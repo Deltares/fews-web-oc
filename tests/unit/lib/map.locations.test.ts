@@ -535,6 +535,7 @@ describe('location map interactions', () => {
     expect(sourceOptions()).toBe(options)
     for (const layerId of [
       mapIds.location.layer.fill,
+      mapIds.location.layer.line,
       mapIds.location.layer.circle,
       mapIds.location.layer.symbol,
       mapIds.location.layer.childSymbol,
