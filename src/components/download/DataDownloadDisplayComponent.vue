@@ -11,7 +11,6 @@
               density="compact"
               variant="outlined"
               clearable
-              :messages="smartQueryMessages"
               hide-details="auto"
               @keydown.enter.prevent="applySmartQuery"
               @click:clear="smartQueryMessage = ''"
