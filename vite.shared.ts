@@ -91,6 +91,7 @@ export function createWebOCConfig(
             `script-src`,
             `'self'`,
             `blob:`,
+            `'wasm-unsafe-eval'`, // smart query language model
             `${env.DEV_CSP_SCRIPT_SRC}`,
             localhostURLs,
           ].join(' '),

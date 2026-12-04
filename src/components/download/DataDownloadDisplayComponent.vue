@@ -12,14 +12,29 @@
               variant="outlined"
               clearable
               prepend-icon="mdi-creation"
-              :messages="smartQueryMessage"
+              :messages="smartQueryMessages"
               @keydown.enter.prevent="applySmartQuery"
               @click:clear="smartQueryMessage = ''"
             >
               <template v-slot:append>
                 <v-btn
+                  :icon="
+                    smartMatching.state.value === 'on'
+                      ? 'mdi-creation'
+                      : 'mdi-creation-outline'
+                  "
+                  :color="
+                    smartMatching.state.value === 'on' ? 'primary' : undefined
+                  "
+                  :loading="smartMatching.state.value === 'loading'"
+                  variant="text"
+                  title="Language model: also match by meaning (loads a local model)"
+                  @click="toggleSmartMatching"
+                />
+                <v-btn
                   variant="tonal"
                   :disabled="!smartQueryText"
+                  :loading="smartQueryBusy"
                   @click="applySmartQuery"
                 >
                   Apply
@@ -213,6 +228,10 @@ import { isEqual, uniqWith } from 'lodash-es'
 import { filterToParams } from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
 import { matchCandidates, parseSmartQuery } from '@/lib/download/smartQuery.ts'
+import {
+  useSmartMatching,
+  type SemanticEntry,
+} from '@/composables/useSmartMatching.ts'
 
 interface Props {
   nodeId?: string | string[]
@@ -392,11 +411,61 @@ function withPickedDay(date: Date, picked: Date): Date {
 
 const smartQueryText = ref('')
 const smartQueryMessage = ref('')
+const smartQueryBusy = ref(false)
+const smartMatching = useSmartMatching()
+const smartQueryMessages = computed(() =>
+  [
+    smartMatching.error.value,
+    smartMatching.state.value === 'loading' ? smartMatching.status.value : '',
+    smartQueryMessage.value,
+  ].filter((message) => message !== ''),
+)
+
+function locationLabel(location: Location): string {
+  return (location.locationName ?? location.locationId).split(' - ')[0]
+}
+
+async function toggleSmartMatching() {
+  if (smartMatching.state.value !== 'off') {
+    smartMatching.stop()
+    return
+  }
+  const attributeValues = getAttributeValues(allLocations.value)
+  const groups: Record<string, SemanticEntry[]> = {
+    parameters: parameterQualifiers.value.map((item, index) => ({
+      id: String(index),
+      text: getParameterName(allParameters.value, item, 'name'),
+    })),
+    locations: allLocations.value.map((location) => ({
+      id: location.locationId,
+      text: locationLabel(location),
+    })),
+  }
+  attributeValues.forEach((values, index) => {
+    groups[`attribute:${index}`] = values.map((value) => ({
+      id: value,
+      text: value,
+    }))
+  })
+  await smartMatching.start(groups)
+}
 
 // Fills only the fields the query mentions; other fields keep their value.
-function applySmartQuery() {
+// The language model, when on, only fills fields the rules left empty.
+async function applySmartQuery() {
+  if (smartQueryBusy.value) return
+  smartQueryBusy.value = true
+  try {
+    await runSmartQuery()
+  } finally {
+    smartQueryBusy.value = false
+  }
+}
+
+async function runSmartQuery() {
+  const text = smartQueryText.value ?? ''
   const result = parseSmartQuery(
-    smartQueryText.value ?? '',
+    text,
     parameterQualifiers.value.map((item) => ({
       item,
       terms: [
@@ -416,38 +485,85 @@ function applySmartQuery() {
   const attributeValues = getAttributeValues(allLocations.value)
   const matchedAttributes = attributeValues.map((values) =>
     matchCandidates(
-      smartQueryText.value ?? '',
+      text,
       values.map((value) => ({ item: value, terms: [value] })),
     ),
   )
 
+  const smartFilled = new Set<string>()
+  if (smartMatching.state.value === 'on') {
+    const emptyGroups = [
+      ...(result.parameters.length === 0 ? ['parameters'] : []),
+      ...(result.locations.length === 0 ? ['locations'] : []),
+      ...matchedAttributes.flatMap((matched, index) =>
+        matched.length === 0 ? [`attribute:${index}`] : [],
+      ),
+    ]
+    const semantic = await smartMatching.match(emptyGroups, text)
+    const parameterIds = semantic['parameters'] ?? []
+    if (parameterIds.length > 0) {
+      result.parameters = parameterIds.map(
+        (id) => parameterQualifiers.value[Number(id)],
+      )
+      smartFilled.add('parameters')
+    }
+    const locationIds = new Set(semantic['locations'] ?? [])
+    if (locationIds.size > 0) {
+      result.locations = allLocations.value.filter((location) =>
+        locationIds.has(location.locationId),
+      )
+      smartFilled.add('locations')
+    }
+    matchedAttributes.forEach((matched, index) => {
+      const values = semantic[`attribute:${index}`] ?? []
+      if (values.length > 0) {
+        matched.push(...values)
+        smartFilled.add(attributes?.[index]?.name ?? '')
+      }
+    })
+  }
+
   const filled: string[] = []
+  let smartQueryWarning = ''
+  const label = (name: string) => (smartFilled.has(name) ? `${name} ✦` : name)
   if (result.parameters.length > 0) {
     selectedParameterQualifiers.value = result.parameters
-    filled.push('parameters')
+    filled.push(label('parameters'))
   }
   if (result.locations.length > 0 || matchedAttributes.some((m) => m.length)) {
+    const requested = matchedAttributes.map((matched) => [...matched])
     selectedAttributes.value = matchedAttributes
     updateLocations()
-    if (result.locations.length > 0) {
-      const selectable = new Set(locations.value)
-      const named = result.locations.filter((item) => selectable.has(item))
-      if (named.length > 0) selectedLocations.value = named
+    if (locations.value.length === 0) {
+      // The recognised filters exclude each other; keep the full list instead.
+      selectedAttributes.value = requested.map(() => [])
+      updateLocations()
+      smartQueryWarning = 'No locations match all recognised filters'
+    } else {
+      if (result.locations.length > 0) {
+        const selectable = new Set(locations.value)
+        const named = result.locations.filter((item) => selectable.has(item))
+        if (named.length > 0) selectedLocations.value = named
+      }
+      attributes?.forEach((attribute, index) => {
+        if (requested[index].length > 0) filled.push(label(attribute.name))
+      })
+      if (result.locations.length > 0) filled.push(label('locations'))
     }
-    attributes?.forEach((attribute, index) => {
-      if (matchedAttributes[index].length > 0) filled.push(attribute.name)
-    })
-    if (result.locations.length > 0) filled.push('locations')
   }
   if (result.startDate && result.endDate) {
     startDate.value = result.startDate
     endDate.value = result.endDate
     filled.push('period')
   }
-  smartQueryMessage.value =
+  smartQueryMessage.value = [
     filled.length > 0
       ? `Filled: ${filled.join(', ')}`
-      : 'Nothing recognised in the query'
+      : 'Nothing recognised in the query',
+    smartQueryWarning,
+  ]
+    .filter((part) => part !== '')
+    .join('. ')
 }
 
 function updateLocations() {

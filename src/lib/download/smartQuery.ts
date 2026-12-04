@@ -176,3 +176,44 @@ export function parseSmartQuery<T, L>(
     endDate: period?.endDate,
   }
 }
+
+/** Splits a query into the separate things it asks for, e.g. "levels in TAS, last week". */
+export function splitPhrases(text: string): string[] {
+  return text
+    .split(/[,;]|\b(?:and|in|at|for|of|from|to|with|the)\b/i)
+    .map((phrase) => phrase.trim())
+    .filter(
+      (phrase) => phrase.length >= 2 && parseDatePeriod(phrase) === undefined,
+    )
+}
+
+export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+  let score = 0
+  for (let i = 0; i < a.length; i++) score += a[i] * b[i]
+  return score
+}
+
+/**
+ * For every phrase, picks the entry with the highest similarity, if it reaches
+ * the threshold. Vectors are expected to be normalized.
+ */
+export function bestSemanticMatches(
+  phraseVectors: Float32Array[],
+  entryVectors: Float32Array[],
+  threshold: number,
+): number[] {
+  const matched = new Set<number>()
+  for (const phrase of phraseVectors) {
+    let best = -1
+    let bestScore = threshold
+    entryVectors.forEach((entry, index) => {
+      const score = cosineSimilarity(phrase, entry)
+      if (score >= bestScore) {
+        best = index
+        bestScore = score
+      }
+    })
+    if (best >= 0) matched.add(best)
+  }
+  return [...matched].sort((a, b) => a - b)
+}

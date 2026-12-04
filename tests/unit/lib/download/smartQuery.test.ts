@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { DateTime } from 'luxon'
 import {
+  bestSemanticMatches,
   matchCandidates,
   parseDatePeriod,
   parseSmartQuery,
+  splitPhrases,
 } from '@/lib/download/smartQuery'
 
 const now = DateTime.fromISO('2024-05-15T10:30:00', { zone: 'utc' })
@@ -59,6 +61,34 @@ describe('parseDatePeriod', () => {
 
   it('returns undefined without a period', () => {
     expect(parseDatePeriod('water level', now)).toBeUndefined()
+  })
+})
+
+describe('splitPhrases', () => {
+  it('splits on separators and filler words', () => {
+    expect(splitPhrases('rainfall in the Kimberley, and Perth')).toEqual([
+      'rainfall',
+      'Kimberley',
+      'Perth',
+    ])
+  })
+})
+
+describe('bestSemanticMatches', () => {
+  const unit = (...values: number[]) => Float32Array.from(values)
+
+  it('picks the best entry per phrase above the threshold', () => {
+    const entries = [unit(1, 0), unit(0, 1), unit(0.6, 0.8)]
+    expect(bestSemanticMatches([unit(1, 0)], entries, 0.5)).toEqual([0])
+    expect(bestSemanticMatches([unit(1, 0), unit(0, 1)], entries, 0.5)).toEqual(
+      [0, 1],
+    )
+  })
+
+  it('ignores phrases that stay below the threshold', () => {
+    expect(
+      bestSemanticMatches([unit(0.5, 0.5)], [unit(1, 0), unit(0, 1)], 0.9),
+    ).toEqual([])
   })
 })
 

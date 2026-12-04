@@ -176,7 +176,7 @@ The Web OC requires the following policies:
 | img-src | 'self' data: blob: `FEWS_WEBSERVICES_DOMAIN`[^1],[^2] |
 | manifest-src | 'self' `FEWS_WEBSERVICES_DOMAIN`[^1] |
 | media-src | 'self' |
-| script-src | 'self'  blob: |
+| script-src | 'self'  blob: 'wasm-unsafe-eval'[^3] |
 | style-src | 'self' 'unsafe-inline' `FEWS_WEBSERVICES_DOMAIN`[^2] |
 | worker-src | 'self' blob: |
 
@@ -185,6 +185,7 @@ Replace `AUTHORITY_DOMAIN` with the domain of the configured OIDC authority prov
 
 [^1]: When a custom `VITE_APP_MANIFEST_URL` is configured make sure the `manifest-src` and `img-src`  configuration includes the `FEWS_WEBSERVICES_DOMAIN` value.
 [^2]: When a custom `customStyleSheet` is configured in the `WebOperatorClient.xml` make sure the `style-src` configuration includes the `FEWS_WEBSERVICES_DOMAIN` value.
+[^3]: Only needed for the optional language model of the data download smart query, which runs WebAssembly in the browser. The model files are not part of the repository; run `npm run nlp:assets` and host them under `nlp/minilm-v1/` next to the application. Without them the language model option shows a message and the rule based smart query keeps working.
 
 For more information, refer to the MDN documentation:
 [Content Security Policy (CSP) - MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)
