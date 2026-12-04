@@ -141,7 +141,7 @@ watch(selectedReport, () => {
   }
 })
 
-const { reportBlob, isPdf } = useReport(
+const { contentAsBlob, contentType } = useReport(
   baseUrl,
   () => selectedReportItem.value?.moduleInstanceId,
   () => selectedReportItem.value?.taskRunId,
@@ -149,7 +149,7 @@ const { reportBlob, isPdf } = useReport(
 )
 
 const src = ref('')
-watch(reportBlob, (blob, _old, onCleanup) => {
+watch(contentAsBlob, (blob, _old, onCleanup) => {
   if (!blob) {
     src.value = ''
     return
@@ -182,7 +182,7 @@ async function downloadFile() {
   })
 
   const baseName = `${report.timeZero}-${report.moduleInstanceId}`
-  const fileName = isPdf.value ? `${baseName}.pdf` : baseName
+  const fileName = contentType.value === 'application/pdf' ? `${baseName}.pdf` : baseName
   const headers = await getRequestHeaders()
   await downloadFileWithXhr(url, fileName, headers)
 }
