@@ -91,7 +91,7 @@
         <v-row v-if="changeTitle" class="ma-1">
           <v-col cols="12">
             <section
-              class="changes-bar d-flex flex-wrap align-center ga-x-4 ga-y-1 px-3 py-2"
+              class="changes-bar d-flex flex-wrap align-center px-3 py-2"
               aria-live="polite"
             >
               <div class="text-overline">
@@ -1527,6 +1527,8 @@ function isSelected(
 }
 
 .changes-bar {
+  column-gap: 8px;
+  row-gap: 4px;
   border: 1px solid rgba(167, 139, 250, 0.4);
   border-radius: 8px;
 }
