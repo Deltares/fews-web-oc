@@ -122,15 +122,14 @@ export function useSmartMatching() {
       await call({ type: 'init' })
       for (const [name, entries] of Object.entries(groups)) {
         const unique = [...new Set(entries.map((entry) => entry.text))]
-        let uniqueVectors = await loadCachedVectors(name, unique)
-        if (!uniqueVectors) {
+        const vectors = await loadCachedVectors(unique)
+        const missing = unique.filter((text) => !vectors.has(text))
+        if (missing.length > 0) {
           status.value = `Indexing ${name}...`
-          uniqueVectors = await embed(unique)
-          void saveCachedVectors(name, unique, uniqueVectors)
+          const embedded = await embed(missing)
+          missing.forEach((text, i) => vectors.set(text, embedded[i]))
+          void saveCachedVectors(missing, embedded)
         }
-        const vectors = new Map(
-          uniqueVectors.map((vector, i) => [unique[i], vector]),
-        )
         index.set(name, {
           ids: entries.map((entry) => entry.id),
           vectors: entries.map((entry) => vectors.get(entry.text)!),
