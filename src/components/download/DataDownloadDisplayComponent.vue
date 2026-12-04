@@ -88,16 +88,86 @@
             </v-btn>
           </v-col>
         </v-row>
+        <v-row v-if="changeTitle" class="ma-1">
+          <v-col cols="12">
+            <section
+              class="changes-bar d-flex flex-wrap align-center ga-x-4 ga-y-1 px-3 py-2"
+              aria-live="polite"
+            >
+              <div class="text-overline">
+                Selection changes
+                <span class="text-medium-emphasis text-none ml-1">
+                  {{ changeTitle }}
+                </span>
+              </div>
+              <template v-if="changes.length > 0">
+                <span
+                  v-for="item in changes"
+                  :key="`${item.field}-${item.kind}-${item.to ?? item.from}`"
+                  class="text-body-2"
+                >
+                  <strong
+                    class="mr-1"
+                    :class="
+                      item.kind === 'added' && !isSuggested(item.field)
+                        ? 'text-success'
+                        : item.kind === 'added'
+                          ? 'suggested'
+                          : item.kind === 'changed'
+                            ? 'text-info'
+                            : 'text-medium-emphasis'
+                    "
+                  >
+                    {{
+                      item.kind === 'added'
+                        ? isSuggested(item.field)
+                          ? '✦'
+                          : '+'
+                        : item.kind === 'cleared'
+                          ? '−'
+                          : '~'
+                    }}
+                  </strong>
+                  <span
+                    :class="`tone-text--${item.field}`"
+                    class="text-caption mr-1"
+                  >
+                    {{ fieldNames[item.field] }}
+                  </span>
+                  <template v-if="item.kind === 'added'">{{
+                    item.to
+                  }}</template>
+                  <s
+                    v-else-if="item.kind === 'cleared'"
+                    class="text-medium-emphasis"
+                  >
+                    {{ item.from }}
+                  </s>
+                  <template v-else>
+                    <s class="text-medium-emphasis">{{ item.from }}</s>
+                    → {{ item.to }}
+                  </template>
+                </span>
+              </template>
+              <span v-else class="text-body-2 text-medium-emphasis">
+                The selection did not change.
+              </span>
+            </section>
+          </v-col>
+        </v-row>
         <v-row class="ma-1 content-row">
           <v-col cols="12" md="4" class="selection-panel d-flex flex-column">
             <section
-              class="field-card field-card--grow"
+              class="field-card field-card--what field-card--grow"
               :class="{
                 'field-card--empty': selectedParameterQualifiers.length === 0,
               }"
             >
               <div class="d-flex align-center">
-                <div class="text-overline">What</div>
+                <div class="text-overline">
+                  What
+                  <span v-if="isSuggested('what')" class="suggested">✦</span>
+                </div>
                 <v-spacer />
                 <v-chip size="x-small">
                   {{ selectedParameterQualifiers.length }} /
@@ -121,11 +191,14 @@
               </v-list>
             </section>
             <section
-              class="field-card field-card--grow"
+              class="field-card field-card--where field-card--grow"
               :class="{ 'field-card--empty': !hasAttributeSelection }"
             >
               <div class="d-flex align-center">
-                <div class="text-overline">Where</div>
+                <div class="text-overline">
+                  Where
+                  <span v-if="isSuggested('where')" class="suggested">✦</span>
+                </div>
                 <v-spacer />
                 <v-btn
                   v-if="hasAttributeSelection"
@@ -167,7 +240,10 @@
                 />
               </v-list>
             </section>
-            <section class="field-card">
+            <section
+              class="field-card field-card--when"
+              :class="{ 'field-card--empty': !tokens.when }"
+            >
               <div class="text-overline">When</div>
               <v-text-field
                 v-model="startDateString"
@@ -216,7 +292,10 @@
                 </template>
               </v-text-field>
             </section>
-            <section class="field-card">
+            <section
+              class="field-card field-card--format"
+              :class="{ 'field-card--empty': !tokens.format }"
+            >
               <div class="text-overline">Format</div>
               <v-chip-group
                 v-model="selectedFormat"
@@ -472,7 +551,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import {
   DocumentFormat,
   Location,
@@ -495,7 +574,11 @@ import { ParameterQualifiersHeader } from '@/lib/download/types'
 import { isEqual, uniqWith } from 'lodash-es'
 import { filterToParams } from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
-import { matchCandidates, parseSmartQuery } from '@/lib/download/smartQuery.ts'
+import {
+  matchCandidates,
+  matchCandidatesByWord,
+  parseSmartQuery,
+} from '@/lib/download/smartQuery.ts'
 import {
   useSmartMatching,
   type SemanticEntry,
@@ -892,19 +975,111 @@ async function startSmartMatching() {
   await smartMatching.start(groups)
 }
 
+type FieldKey = 'what' | 'where' | 'when' | 'format'
+type Token = { value: string; label: string }
+type Change = {
+  field: FieldKey
+  kind: 'added' | 'changed' | 'cleared'
+  from?: string
+  to?: string
+}
+const fieldKeys: FieldKey[] = ['what', 'where', 'when', 'format']
+const fieldNames: Record<FieldKey, string> = {
+  what: 'WHAT',
+  where: 'WHERE',
+  when: 'WHEN',
+  format: 'FORMAT',
+}
+
+const tokens = computed(() => {
+  const result: Partial<Record<FieldKey, Token>> = {}
+  const parameters = selectedParameterQualifiers.value.map(
+    getParameterQualifierName,
+  )
+  if (parameters.length > 0)
+    result.what = { value: parameters.join('|'), label: parameters.join(', ') }
+  const areas = selectedAttributes.value.flat()
+  if (areas.length > 0)
+    result.where = { value: areas.join('|'), label: areas.join(', ') }
+  if (startDateString.value && endDateString.value)
+    result.when = {
+      value: `${startDateString.value}/${endDateString.value}`,
+      label: `${startDateString.value} – ${endDateString.value}`,
+    }
+  if (selectedFormat.value)
+    result.format = {
+      value: selectedFormat.value,
+      label: selectedFormat.value.toUpperCase(),
+    }
+  return result
+})
+
+function diffTokens(
+  previous: Partial<Record<FieldKey, Token>>,
+  next: Partial<Record<FieldKey, Token>>,
+): Change[] {
+  return fieldKeys.flatMap((field): Change[] => {
+    const before = previous[field]
+    const after = next[field]
+    if (!before && after) return [{ field, kind: 'added', to: after.label }]
+    if (before && !after)
+      return [{ field, kind: 'cleared', from: before.label }]
+    if (before && after && before.value !== after.value)
+      return [{ field, kind: 'changed', from: before.label, to: after.label }]
+    return []
+  })
+}
+
+const changes = ref<Change[]>([])
+const changeTitle = ref('')
+// Fields filled in by smart matching, kept while the field holds that value.
+const suggested = ref<Partial<Record<FieldKey, string>>>({})
+let previousTokens = tokens.value
+let interpreting = false
+
+const isSuggested = (field: FieldKey) =>
+  suggested.value[field] !== undefined &&
+  suggested.value[field] === tokens.value[field]?.value
+
+watch(tokens, (next) => {
+  if (!interpreting) {
+    const diff = diffTokens(previousTokens, next)
+    if (diff.length > 0) {
+      if (changeTitle.value !== 'Manual edit') changes.value = []
+      changeTitle.value = 'Manual edit'
+      changes.value = [...changes.value, ...diff].slice(-8)
+    }
+  }
+  previousTokens = next
+})
+
 // Fills only the fields the query mentions; other fields keep their value.
 // The language model, when on, only fills fields the rules left empty.
 async function applySmartQuery() {
   if (smartQueryBusy.value) return
   smartQueryBusy.value = true
+  const before = tokens.value
+  interpreting = true
+  let smartFilled = new Set<string>()
   try {
-    await runSmartQuery()
+    smartFilled = await runSmartQuery()
   } finally {
+    await nextTick()
+    interpreting = false
+    changeTitle.value = `Interpreted “${smartQueryText.value ?? ''}”`
+    changes.value = diffTokens(before, tokens.value)
+    previousTokens = tokens.value
+    const filledByModel: Partial<Record<FieldKey, string>> = {}
+    if (smartFilled.has('parameters'))
+      filledByModel.what = tokens.value.what?.value
+    if ((attributes ?? []).some((item) => smartFilled.has(item.name)))
+      filledByModel.where = tokens.value.where?.value
+    suggested.value = filledByModel
     smartQueryBusy.value = false
   }
 }
 
-async function runSmartQuery() {
+async function runSmartQuery(): Promise<Set<string>> {
   const text = smartQueryText.value ?? ''
   const result = parseSmartQuery(
     text,
@@ -925,14 +1100,18 @@ async function runSmartQuery() {
   )
 
   const attributeValues = getAttributeValues(allLocations.value)
-  const matchedAttributes = attributeValues.map((values) =>
-    matchCandidates(
-      text,
-      values.map((value) => ({ item: value, terms: [value] })),
-    ),
-  )
-
   const smartFilled = new Set<string>()
+  const matchedAttributes = attributeValues.map((values, index) => {
+    const candidates = values.map((value) => ({ item: value, terms: [value] }))
+    const exact = matchCandidates(text, candidates)
+    if (exact.length > 0) return exact
+    const byWord = matchCandidatesByWord(text, candidates)
+    if (byWord.length > 0) smartFilled.add(attributes?.[index]?.name ?? '')
+    return byWord
+  })
+  if (result.parametersByWord && result.parameters.length > 0)
+    smartFilled.add('parameters')
+
   if (smartMatching.state.value === 'on') {
     const emptyGroups = [
       ...(result.parameters.length === 0 ? ['parameters'] : []),
@@ -965,12 +1144,9 @@ async function runSmartQuery() {
     })
   }
 
-  const filled: string[] = []
   let smartQueryWarning = ''
-  const label = (name: string) => (smartFilled.has(name) ? `${name} ✦` : name)
   if (result.parameters.length > 0) {
     selectedParameterQualifiers.value = result.parameters
-    filled.push(label('parameters'))
   }
   if (result.locations.length > 0 || matchedAttributes.some((m) => m.length)) {
     const requested = matchedAttributes.map((matched) => [...matched])
@@ -987,10 +1163,6 @@ async function runSmartQuery() {
         const named = result.locations.filter((item) => selectable.has(item))
         if (named.length > 0) selectedLocations.value = named
       }
-      attributes?.forEach((attribute, index) => {
-        if (requested[index].length > 0) filled.push(label(attribute.name))
-      })
-      if (result.locations.length > 0) filled.push(label('locations'))
     }
   }
   if (result.startDate && result.endDate) {
@@ -1000,16 +1172,12 @@ async function runSmartQuery() {
       DATE_FMT,
     )
     endDateString.value = DateTime.fromJSDate(result.endDate).toFormat(DATE_FMT)
-    filled.push('period')
   }
-  smartQueryMessage.value = [
-    filled.length > 0
-      ? `Filled: ${filled.join(', ')}`
-      : 'Nothing recognised in the query',
-    smartQueryWarning,
-  ]
-    .filter((part) => part !== '')
-    .join('. ')
+  if (result.format) {
+    selectedFormat.value = result.format
+  }
+  smartQueryMessage.value = smartQueryWarning
+  return smartFilled
 }
 
 function updateLocations() {
@@ -1290,6 +1458,77 @@ function isSelected(
 
 .field-card--empty {
   border-style: dashed;
+}
+
+.field-card--what {
+  --tone-rgb: 14, 165, 233;
+}
+.field-card--where {
+  --tone-rgb: 16, 185, 129;
+}
+.field-card--when {
+  --tone-rgb: 217, 70, 239;
+}
+.field-card--format {
+  --tone-rgb: 129, 140, 248;
+}
+
+.field-card--what,
+.field-card--where,
+.field-card--when,
+.field-card--format {
+  border-color: rgba(var(--tone-rgb), 0.5);
+  background: rgba(var(--tone-rgb), 0.08);
+}
+
+.field-card--what.field-card--empty,
+.field-card--where.field-card--empty,
+.field-card--when.field-card--empty,
+.field-card--format.field-card--empty {
+  border-color: rgba(var(--tone-rgb), 0.4);
+  background: transparent;
+}
+
+.field-card--what > div > .text-overline,
+.field-card--where > div > .text-overline,
+.field-card--when > .text-overline,
+.field-card--format > .text-overline {
+  color: rgb(var(--tone-rgb));
+}
+
+.field-card--what :deep(.v-list-item--active),
+.field-card--where :deep(.v-list-item--active) {
+  color: inherit;
+  background: rgba(var(--tone-rgb), 0.2);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone-rgb), 0.5);
+}
+
+.field-card--format :deep(.v-chip--selected) {
+  color: inherit;
+  background: rgba(var(--tone-rgb), 0.2);
+  border-color: rgba(var(--tone-rgb), 0.6);
+}
+
+.suggested {
+  color: rgb(167, 139, 250);
+}
+
+.tone-text--what {
+  color: rgb(14, 165, 233);
+}
+.tone-text--where {
+  color: rgb(16, 185, 129);
+}
+.tone-text--when {
+  color: rgb(217, 70, 239);
+}
+.tone-text--format {
+  color: rgb(129, 140, 248);
+}
+
+.changes-bar {
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 8px;
 }
 
 .option-list {

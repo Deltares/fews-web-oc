@@ -108,4 +108,19 @@ describe('parseSmartQuery', () => {
     expect(result.startDate).toEqual(new Date('2024-05-01T00:00:00Z'))
     expect(result.endDate).toEqual(now.toJSDate())
   })
+
+  it('matches a parameter by word and reads the format', () => {
+    const result = parseSmartQuery(
+      'rainfall nsw yesterday json',
+      [
+        { item: 'P', terms: ['Rainfall Total'] },
+        { item: 'Q', terms: ['Discharge'] },
+      ],
+      [],
+      now,
+    )
+    expect(result.parameters).toEqual(['P'])
+    expect(result.format).toBe('json')
+    expect(result.startDate).toBeDefined()
+  })
 })
