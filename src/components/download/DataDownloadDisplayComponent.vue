@@ -1,6 +1,6 @@
 <template>
-  <v-container>
-    <v-card title="Make a selection to download data" flat>
+  <v-container fluid>
+    <v-card flat>
       <v-alert
         v-if="loadErrors.length > 0"
         type="error"
@@ -76,11 +76,22 @@
               </template>
             </v-text-field>
           </v-col>
+          <v-col cols="auto">
+            <v-btn
+              variant="tonal"
+              prepend-icon="mdi-basket-outline"
+              :color="showBasket ? 'primary' : undefined"
+              :aria-expanded="showBasket"
+              @click="showBasket = !showBasket"
+            >
+              Basket ({{ basket.length }})
+            </v-btn>
+          </v-col>
         </v-row>
-        <v-row class="ma-1">
-          <v-col cols="12" md="4" class="selection-panel">
+        <v-row class="ma-1 content-row">
+          <v-col cols="12" md="4" class="selection-panel d-flex flex-column">
             <section
-              class="field-card"
+              class="field-card field-card--grow"
               :class="{
                 'field-card--empty': selectedParameterQualifiers.length === 0,
               }"
@@ -92,12 +103,6 @@
                   {{ selectedParameterQualifiers.length }} /
                   {{ parameterQualifiers.length }}
                 </v-chip>
-              </div>
-              <div
-                v-if="selectedParameterQualifiers.length === 0 && !loading"
-                class="text-caption text-error"
-              >
-                Select one or more parameters
               </div>
               <v-list density="compact" class="option-list py-0">
                 <v-list-item
@@ -116,39 +121,51 @@
               </v-list>
             </section>
             <section
-              class="field-card"
+              class="field-card field-card--grow"
               :class="{ 'field-card--empty': !hasAttributeSelection }"
             >
-              <div class="text-overline">Where</div>
-              <div v-for="(item, index) in attributes" :key="item.id">
-                <div class="d-flex align-center text-caption">
-                  {{ item.name }}
-                  <v-spacer />
-                  <v-btn
-                    v-if="selectedAttributes[index]?.length"
-                    size="x-small"
-                    variant="text"
-                    icon="mdi-close"
-                    :aria-label="`Clear ${item.name}`"
-                    @click="clearAttribute(index)"
-                  />
-                </div>
-                <v-list density="compact" class="option-list py-0">
-                  <v-list-item
-                    v-for="value in selectableAttributes[index]"
-                    :key="value"
-                    :title="value"
-                    :active="selectedAttributes[index]?.includes(value)"
-                    color="primary"
-                    @click="toggleAttribute(index, value)"
-                  />
-                  <v-list-item
-                    v-if="!selectableAttributes[index]?.length"
-                    class="text-medium-emphasis"
-                    title="No values available"
-                  />
-                </v-list>
+              <div class="d-flex align-center">
+                <div class="text-overline">Where</div>
+                <v-spacer />
+                <v-btn
+                  v-if="hasAttributeSelection"
+                  size="x-small"
+                  variant="text"
+                  icon="mdi-close"
+                  aria-label="Clear where"
+                  @click="clearAttributes"
+                />
               </div>
+              <v-text-field
+                v-model="whereSearch"
+                :label="`Search ${attributes?.map((item) => item.name).join(', ')}`"
+                density="compact"
+                variant="outlined"
+                clearable
+                hide-details
+                class="mb-1 flex-grow-0 flex-shrink-0"
+              />
+              <v-list density="compact" class="option-list py-0">
+                <v-list-item
+                  v-for="item in whereItems"
+                  :key="`${item.index}|${item.value}`"
+                  :title="item.value"
+                  :active="selectedAttributes[item.index]?.includes(item.value)"
+                  color="primary"
+                  @click="toggleAttribute(item.index, item.value)"
+                >
+                  <template v-slot:append>
+                    <span class="text-caption text-medium-emphasis">
+                      {{ item.type }}
+                    </span>
+                  </template>
+                </v-list-item>
+                <v-list-item
+                  v-if="!loading && whereItems.length === 0"
+                  class="text-medium-emphasis"
+                  title="No values available"
+                />
+              </v-list>
             </section>
             <section class="field-card">
               <div class="text-overline">When</div>
@@ -156,11 +173,7 @@
                 v-model="startDateString"
                 label="Start date"
                 density="compact"
-                :rules="[
-                  rules.required,
-                  rules.date,
-                  rules.startDateBeforeEndDate,
-                ]"
+                :rules="[rules.date, rules.startDateBeforeEndDate]"
                 variant="outlined"
                 :key="endDateString"
               >
@@ -183,11 +196,7 @@
                 v-model="endDateString"
                 label="End date"
                 density="compact"
-                :rules="[
-                  rules.required,
-                  rules.date,
-                  rules.endDateAfterStartDate,
-                ]"
+                :rules="[rules.date, rules.endDateAfterStartDate]"
                 variant="outlined"
                 :key="startDateString"
               >
@@ -211,7 +220,6 @@
               <div class="text-overline">Format</div>
               <v-chip-group
                 v-model="selectedFormat"
-                mandatory
                 selected-class="text-primary"
               >
                 <v-chip
@@ -227,9 +235,9 @@
               </v-chip-group>
             </section>
           </v-col>
-          <v-col cols="12" md="8">
+          <v-col cols="12" :md="showBasket ? 5 : 8" class="d-flex flex-column">
             <section
-              class="field-card"
+              class="field-card field-card--grow"
               :class="{ 'field-card--empty': selectedLocations.length === 0 }"
             >
               <div class="d-flex align-center">
@@ -239,12 +247,6 @@
                   {{ selectedLocations.length }} / {{ locations.length }}
                 </v-chip>
               </div>
-              <div
-                v-if="selectedLocations.length === 0 && !loading"
-                class="text-caption text-error"
-              >
-                Select one or more locations
-              </div>
               <v-text-field
                 v-model="locationSearch"
                 label="Search locations"
@@ -252,7 +254,7 @@
                 variant="outlined"
                 clearable
                 hide-details
-                class="mb-1"
+                class="mb-1 flex-grow-0 flex-shrink-0"
               />
               <v-list density="compact" class="py-0">
                 <v-list-item
@@ -270,22 +272,23 @@
               >
                 No locations found
               </div>
-              <v-virtual-scroll
-                v-else
-                :items="filteredLocations"
-                :height="Math.min(filteredLocations.length * 40, 180)"
-                item-height="40"
-              >
-                <template v-slot:default="{ item }">
-                  <v-list-item
-                    density="compact"
-                    :title="getLocationName(item)"
-                    :active="selectedLocationIds.has(item.locationId)"
-                    color="primary"
-                    @click="toggleLocation(item)"
-                  />
-                </template>
-              </v-virtual-scroll>
+              <div v-else class="grow-body">
+                <v-virtual-scroll
+                  :items="filteredLocations"
+                  height="100%"
+                  item-height="40"
+                >
+                  <template v-slot:default="{ item }">
+                    <v-list-item
+                      density="compact"
+                      :title="getLocationName(item)"
+                      :active="selectedLocationIds.has(item.locationId)"
+                      color="primary"
+                      @click="toggleLocation(item)"
+                    />
+                  </template>
+                </v-virtual-scroll>
+              </div>
               <div
                 v-if="hiddenSelectedCount > 0"
                 class="text-caption text-medium-emphasis"
@@ -294,108 +297,169 @@
                 search
               </div>
             </section>
-            <v-card variant="tonal" class="mt-3" title="Review">
-              <v-card-text>
-                <div>
-                  {{ selectedLocations.length }} of
-                  {{ locations.length }} locations,
-                  {{ selectedParameterQualifiers.length }} of
-                  {{ parameterQualifiers.length }} parameters
-                </div>
-                <div>{{ startDateString }} – {{ endDateString }}</div>
-                <div>Format: {{ selectedFormat.toUpperCase() }}</div>
-                <div>Estimated size: unavailable</div>
-                <div
-                  v-if="selectionProblems.length > 0"
-                  class="text-error mt-2"
-                >
-                  <div v-for="problem in selectionProblems" :key="problem">
-                    {{ problem }}
-                  </div>
-                </div>
-              </v-card-text>
-              <v-card-actions>
+            <v-card variant="tonal" class="mt-3">
+              <div class="d-flex align-center px-4 pt-2">
+                <div class="text-overline">Selection</div>
+                <v-spacer />
                 <v-btn
+                  v-if="!nothingSelected"
                   variant="text"
+                  size="small"
                   prepend-icon="mdi-close"
                   @click="clearSelection"
                 >
                   Clear selection
                 </v-btn>
-                <v-spacer />
-                <v-btn
-                  variant="tonal"
-                  prepend-icon="mdi-basket-plus-outline"
-                  :disabled="!canDownload"
-                  @click="addToBasket"
-                >
-                  Add to basket
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-            <v-card variant="outlined" class="mt-3" title="Download basket">
+              </div>
               <v-card-text>
-                <div v-if="basket.length === 0" class="text-medium-emphasis">
-                  The basket is empty. Add selections to download them together.
+                <template v-if="!nothingSelected">
+                  <div>
+                    {{ selectedLocations.length }} of
+                    {{ locations.length }} locations,
+                    {{ selectedParameterQualifiers.length }} of
+                    {{ parameterQualifiers.length }} parameters
+                  </div>
+                  <div v-if="startDateString && endDateString">
+                    {{ startDateString }} – {{ endDateString }}
+                  </div>
+                  <div v-if="selectedFormat">
+                    Format: {{ selectedFormat.toUpperCase() }}
+                  </div>
+                  <div>Estimated size: unavailable</div>
+                </template>
+                <div
+                  v-if="!nothingSelected && selectionProblems.length > 0"
+                  class="mt-2"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Still required
+                  </div>
+                  <div v-for="problem in selectionProblems" :key="problem">
+                    {{ problem }}
+                  </div>
                 </div>
-                <v-list v-else density="compact" class="py-0">
-                  <v-list-item
-                    v-for="entry in basket"
-                    :key="entry.id"
-                    :title="entry.title"
-                    :subtitle="`${entry.detail} · ${entry.count}`"
-                  >
-                    <template v-slot:append>
-                      <v-btn
-                        size="x-small"
-                        variant="text"
-                        icon="mdi-close"
-                        :aria-label="`Remove ${entry.title}`"
-                        @click="removeFromBasket(entry.id)"
-                      />
-                    </template>
-                  </v-list-item>
-                </v-list>
-                <div v-if="basket.length > 0" class="text-caption mt-2">
-                  {{ basket.length }} data request(s) · estimated size
-                  unavailable. Dates are inclusive, {{ getDisplayTimeZone() }}.
+                <div
+                  v-if="nothingSelected"
+                  class="text-caption text-medium-emphasis mt-3"
+                >
+                  <p class="mb-2">
+                    <strong>Built-in rules · always on</strong><br />
+                    Looks for known words: parameter and area names, dates and
+                    month names (also with typos or in Dutch), formats such as
+                    CSV. Fast and predictable, but only understands words it has
+                    been given.
+                  </p>
+                  <p class="mb-2">
+                    <strong>
+                      Smart matching ·
+                      {{ smartMatching.state.value === 'on' ? 'on' : 'off' }}
+                    </strong>
+                    <br />
+                    Compares the meaning of your words with the catalogue, so
+                    “the welsh hills” finds Severn Uplands and “after the new
+                    year floods” finds Storm Henk. It only fills in what the
+                    rules left open, marked ✦.
+                  </p>
+                  <p class="mb-0">
+                    A small language model (MiniLM sentence embeddings, ~23 MB)
+                    running in your browser. Nothing is sent to a server.
+                  </p>
                 </div>
               </v-card-text>
-              <v-card-actions v-if="basket.length > 0">
-                <v-btn variant="text" @click="clearBasket">Clear basket</v-btn>
-                <v-spacer />
-                <v-btn
-                  variant="flat"
-                  color="primary"
-                  prepend-icon="mdi-download"
-                  @click="openDownloadDialog(basket)"
-                >
-                  Download basket
-                </v-btn>
-              </v-card-actions>
             </v-card>
+            <div class="d-flex align-center mt-auto pt-6">
+              <v-spacer />
+              <v-btn
+                variant="tonal"
+                prepend-icon="mdi-basket-plus-outline"
+                :disabled="!canDownload"
+                @click="addToBasket"
+              >
+                Add to basket
+              </v-btn>
+            </div>
+          </v-col>
+          <v-col
+            v-if="showBasket"
+            cols="12"
+            md="3"
+            tag="aside"
+            class="basket-panel d-flex flex-column"
+            aria-label="Download basket"
+          >
+            <div class="d-flex align-center">
+              <div class="text-subtitle-1 font-weight-bold">
+                Download basket
+              </div>
+              <v-spacer />
+              <v-btn
+                size="x-small"
+                variant="text"
+                icon="mdi-close"
+                aria-label="Close basket"
+                @click="showBasket = false"
+              />
+            </div>
+            <div class="mt-2">
+              <div v-if="basket.length === 0" class="text-medium-emphasis">
+                The basket is empty. Add selections to download them together.
+              </div>
+              <div v-else class="d-flex flex-column ga-2">
+                <v-card
+                  v-for="entry in basket"
+                  :key="entry.id"
+                  variant="outlined"
+                  :title="entry.title"
+                  :subtitle="entry.detail"
+                >
+                  <template v-slot:append>
+                    <v-btn
+                      size="x-small"
+                      variant="text"
+                      icon="mdi-close"
+                      :aria-label="`Remove ${entry.title}`"
+                      @click="removeFromBasket(entry.id)"
+                    />
+                  </template>
+                  <v-card-text class="py-0 text-caption">
+                    {{ entry.count }}
+                  </v-card-text>
+                  <v-card-actions class="pt-0">
+                    <v-checkbox
+                      v-model="entry.filter.onlyHeaders"
+                      label="Only download meta-data"
+                      hide-details
+                      density="compact"
+                    />
+                  </v-card-actions>
+                </v-card>
+              </div>
+              <div v-if="basket.length > 0" class="text-caption mt-2">
+                {{ basket.length }} data request(s) · estimated size
+                unavailable. Dates are inclusive, {{ getDisplayTimeZone() }}.
+              </div>
+            </div>
+            <div class="d-flex align-center mt-auto pt-6">
+              <v-btn
+                v-if="basket.length > 0"
+                variant="text"
+                @click="clearBasket"
+                >Clear basket</v-btn
+              >
+              <v-spacer />
+              <v-btn
+                variant="flat"
+                color="primary"
+                prepend-icon="mdi-download"
+                :disabled="basket.length === 0"
+                @click="openDownloadDialog(basket)"
+              >
+                Download
+              </v-btn>
+            </div>
           </v-col>
         </v-row>
       </v-form>
-      <v-card-actions>
-        <v-checkbox
-          v-model="onlyDownloadMetaData"
-          label="Only download meta-data"
-          hide-details
-          density="compact"
-          class="mb-2"
-        />
-        <v-spacer />
-        <v-btn
-          variant="flat"
-          prepend-icon="mdi-download"
-          color="primary"
-          @click="downloadData"
-          :disabled="!canDownload"
-        >
-          Download
-        </v-btn>
-      </v-card-actions>
     </v-card>
     <TimeSeriesFileDownloadComponent
       v-model="showDownloadDialog"
@@ -468,6 +532,7 @@ interface BasketEntry {
 }
 let basketCounter = 0
 const basket = ref<BasketEntry[]>([])
+const showBasket = ref(false)
 const dialogEntries = ref<BasketEntry[]>([])
 const dialogFilters = computed(() =>
   dialogEntries.value.map((entry) => entry.filter),
@@ -498,7 +563,6 @@ const allParameters = ref<TimeSeriesParameter[]>([])
 const parameterQualifiers = ref<ParameterQualifiersHeader[]>([])
 const selectedParameterQualifiers = ref<ParameterQualifiersHeader[]>([])
 const selectableAttributes = ref<string[][]>([])
-const onlyDownloadMetaData = ref(false)
 const errors = ref<string[]>([])
 
 const selectedAttributes = ref<string[][]>([])
@@ -506,34 +570,33 @@ const selectedAttributes = ref<string[][]>([])
 const DATE_FMT = 'yyyy-MM-dd HH:mm'
 
 const startDate = ref<Date>(getStartDateValue())
-const startDateString = ref<string>(
-  DateTime.fromJSDate(startDate.value).toFormat(DATE_FMT),
-)
+const startDateString = ref<string>('')
 
 const endDate = ref<Date>(getEndDateValue())
-const endDateString = ref<string>(
-  DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT),
-)
+const endDateString = ref<string>('')
 
 const parameterQualifiersHeaders: ParameterQualifiersHeader[] = []
 
+// An unset period is reported in the review instead of in the fields.
 const rules = {
   noEmptySelection: (value: any[]) => {
     return (
       (value !== undefined && value.length > 0) || 'Select one or more items'
     )
   },
-  required: (value: string) => (value !== undefined && !!value) || 'Required',
   date: (value: string) => {
-    const date = DateTime.fromFormat(value || '', DATE_FMT)
+    if (!value) return true
+    const date = DateTime.fromFormat(value, DATE_FMT)
     return !Number.isNaN(date.valueOf()) || 'Invalid date'
   },
   startDateBeforeEndDate: (value: string) => {
-    const startDate = DateTime.fromFormat(value || '', DATE_FMT).toJSDate()
+    if (!value || !endDateString.value) return true
+    const startDate = DateTime.fromFormat(value, DATE_FMT).toJSDate()
     return startDate < endDate.value || 'Start date should be before end date'
   },
   endDateAfterStartDate: (value: string) => {
-    const endDate = DateTime.fromFormat(value || '', DATE_FMT).toJSDate()
+    if (!value || !startDateString.value) return true
+    const endDate = DateTime.fromFormat(value, DATE_FMT).toJSDate()
     return endDate > startDate.value || 'End date should be after start date'
   },
 }
@@ -541,10 +604,10 @@ const rules = {
 const loading = ref(true)
 const loadErrors = ref<string[]>([])
 const locationSearch = ref('')
-const selectedFormat = ref('csv')
+const selectedFormat = ref<string | undefined>(undefined)
 const formatItems = computed(() => [
-  { title: 'CSV', value: 'csv', disabled: onlyDownloadMetaData.value },
-  { title: 'SSV', value: 'ssv', disabled: onlyDownloadMetaData.value },
+  { title: 'CSV', value: 'csv', disabled: false },
+  { title: 'SSV', value: 'ssv', disabled: false },
   { title: 'JSON', value: 'json', disabled: false },
   { title: 'PI-XML', value: 'xml', disabled: false },
 ])
@@ -561,8 +624,25 @@ function toggleAttribute(index: number, value: string) {
   updateLocations()
 }
 
-function clearAttribute(index: number) {
-  selectedAttributes.value[index] = []
+const whereSearch = ref('')
+// One list for all area attribute types (e.g. STATE and BASIN_NAME); each row
+// shows its type and the search matches both value and type.
+const whereItems = computed(() => {
+  const search = (whereSearch.value ?? '').trim().toLowerCase()
+  return (attributes ?? []).flatMap((attribute, index) =>
+    (selectableAttributes.value[index] ?? [])
+      .filter(
+        (value) =>
+          search === '' ||
+          value.toLowerCase().includes(search) ||
+          attribute.name.toLowerCase().includes(search),
+      )
+      .map((value) => ({ index, value, type: attribute.name })),
+  )
+})
+
+function clearAttributes() {
+  selectedAttributes.value = (attributes ?? []).map(() => [])
   updateLocations()
 }
 
@@ -572,10 +652,6 @@ function toggleParameter(item: ParameterQualifiersHeader) {
       ? selectedParameterQualifiers.value.filter((other) => other !== item)
       : [...selectedParameterQualifiers.value, item]
 }
-watch(onlyDownloadMetaData, (onlyMetaData) => {
-  if (onlyMetaData && ['csv', 'ssv'].includes(selectedFormat.value))
-    selectedFormat.value = 'json'
-})
 
 const selectedLocationIds = computed(
   () => new Set(selectedLocations.value.map((item) => item.locationId)),
@@ -606,6 +682,16 @@ const hiddenSelectedCount = computed(() => {
   return selectedLocations.value.filter((item) => !shown.has(item.locationId))
     .length
 })
+const nothingSelected = computed(
+  () =>
+    !loading.value &&
+    selectedLocations.value.length === 0 &&
+    selectedParameterQualifiers.value.length === 0 &&
+    !hasAttributeSelection.value &&
+    !startDateString.value &&
+    !endDateString.value &&
+    !selectedFormat.value,
+)
 const selectionProblems = computed(() => {
   if (loading.value) return []
   const problems: string[] = []
@@ -613,6 +699,8 @@ const selectionProblems = computed(() => {
     problems.push('No locations selected')
   if (selectedParameterQualifiers.value.length === 0)
     problems.push('No parameters selected')
+  if (!startDateString.value || !endDateString.value)
+    problems.push('No period set')
   return problems
 })
 const canDownload = computed(
@@ -674,7 +762,7 @@ async function loadLocations() {
   const locationsResponse = await getLocations()
   allLocations.value = locationsResponse
   locations.value = locationsResponse
-  selectedLocations.value = locationsResponse
+  selectedLocations.value = []
   selectableAttributes.value = getAttributeValues(locationsResponse)
 }
 
@@ -692,7 +780,7 @@ async function loadTimeSeriesHeaders() {
     parameterQualifiersHeaders.push(parameterQualifiersHeader)
   })
   parameterQualifiers.value = uniqWith(parameterQualifiersHeaders, isEqual)
-  selectedParameterQualifiers.value = parameterQualifiers.value
+  selectedParameterQualifiers.value = []
 }
 
 watch(startDateString, (newValue) => {
@@ -721,10 +809,12 @@ watch(endDate, (newValue) => {
 
 // Show the selected dates in the new display time zone on a change
 watch(getDisplayTimeZone, () => {
-  startDateString.value = DateTime.fromJSDate(startDate.value).toFormat(
-    DATE_FMT,
-  )
-  endDateString.value = DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT)
+  if (startDateString.value)
+    startDateString.value = DateTime.fromJSDate(startDate.value).toFormat(
+      DATE_FMT,
+    )
+  if (endDateString.value)
+    endDateString.value = DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT)
 })
 
 // The date pickers work in local time, so they get the date in the display
@@ -733,6 +823,9 @@ const startPickerDate = computed<Date>({
   get: () => toWallClockDate(startDate.value),
   set: (picked) => {
     startDate.value = withPickedDay(startDate.value, picked)
+    startDateString.value = DateTime.fromJSDate(startDate.value).toFormat(
+      DATE_FMT,
+    )
   },
 })
 
@@ -740,6 +833,7 @@ const endPickerDate = computed<Date>({
   get: () => toWallClockDate(endDate.value),
   set: (picked) => {
     endDate.value = withPickedDay(endDate.value, picked)
+    endDateString.value = DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT)
   },
 })
 
@@ -902,6 +996,10 @@ async function runSmartQuery() {
   if (result.startDate && result.endDate) {
     startDate.value = result.startDate
     endDate.value = result.endDate
+    startDateString.value = DateTime.fromJSDate(result.startDate).toFormat(
+      DATE_FMT,
+    )
+    endDateString.value = DateTime.fromJSDate(result.endDate).toFormat(DATE_FMT)
     filled.push('period')
   }
   smartQueryMessage.value = [
@@ -982,7 +1080,7 @@ function buildRequest(): BasketEntry | undefined {
     locationIds: joinUniqueStrings(selectedLocationIds),
     parameterIds: joinUniqueStrings(selectedParameterIds),
     qualifierIds: joinUniqueStrings(selectedQualifierIds),
-    onlyHeaders: onlyDownloadMetaData.value,
+    onlyHeaders: false,
   }
   const queryParameters = filterToParams(filter)
   if (queryParameters.length > 7500) {
@@ -1014,14 +1112,12 @@ function openDownloadDialog(entries: BasketEntry[]) {
   showDownloadDialog.value = true
 }
 
-function downloadData() {
-  const request = buildRequest()
-  if (request) openDownloadDialog([request])
-}
-
 function addToBasket() {
   const request = buildRequest()
-  if (request) basket.value.push(request)
+  if (request) {
+    basket.value.push(request)
+    showBasket.value = true
+  }
 }
 
 function removeFromBasket(id: number) {
@@ -1037,6 +1133,9 @@ function clearSelection() {
   updateLocations()
   selectedLocations.value = []
   selectedParameterQualifiers.value = []
+  startDateString.value = ''
+  endDateString.value = ''
+  selectedFormat.value = undefined
   locationSearch.value = ''
 }
 
@@ -1194,7 +1293,33 @@ function isSelected(
 }
 
 .option-list {
-  max-height: 180px;
+  flex: 1 1 0;
+  min-height: 120px;
   overflow-y: auto;
+}
+
+.field-card--grow {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 200px;
+}
+
+.grow-body {
+  flex: 1 1 0;
+  min-height: 160px;
+}
+
+.selection-panel {
+  border-right: 1px solid rgb(var(--v-theme-on-surface), 0.2);
+}
+
+.content-row {
+  min-height: calc(100vh - 220px);
+}
+
+.basket-panel {
+  border-left: 1px solid rgb(var(--v-theme-on-surface), 0.2);
+  padding: 16px;
 }
 </style>
