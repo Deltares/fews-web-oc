@@ -212,7 +212,7 @@ import { ParameterQualifiersHeader } from '@/lib/download/types'
 import { isEqual, uniqWith } from 'lodash-es'
 import { filterToParams } from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
-import { parseSmartQuery } from '@/lib/download/smartQuery.ts'
+import { matchCandidates, parseSmartQuery } from '@/lib/download/smartQuery.ts'
 
 interface Props {
   nodeId?: string | string[]
@@ -413,17 +413,31 @@ function applySmartQuery() {
     })),
   )
 
+  const attributeValues = getAttributeValues(allLocations.value)
+  const matchedAttributes = attributeValues.map((values) =>
+    matchCandidates(
+      smartQueryText.value ?? '',
+      values.map((value) => ({ item: value, terms: [value] })),
+    ),
+  )
+
   const filled: string[] = []
   if (result.parameters.length > 0) {
     selectedParameterQualifiers.value = result.parameters
     filled.push('parameters')
   }
-  if (result.locations.length > 0) {
-    locations.value = allLocations.value
-    selectedAttributes.value = selectedAttributes.value.map(() => [])
+  if (result.locations.length > 0 || matchedAttributes.some((m) => m.length)) {
+    selectedAttributes.value = matchedAttributes
     updateLocations()
-    selectedLocations.value = result.locations
-    filled.push('locations')
+    if (result.locations.length > 0) {
+      const selectable = new Set(locations.value)
+      const named = result.locations.filter((item) => selectable.has(item))
+      if (named.length > 0) selectedLocations.value = named
+    }
+    attributes?.forEach((attribute, index) => {
+      if (matchedAttributes[index].length > 0) filled.push(attribute.name)
+    })
+    if (result.locations.length > 0) filled.push('locations')
   }
   if (result.startDate && result.endDate) {
     startDate.value = result.startDate
