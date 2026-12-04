@@ -11,7 +11,6 @@
               density="compact"
               variant="outlined"
               clearable
-              hide-details="auto"
               prepend-icon="mdi-creation"
               :messages="smartQueryMessage"
               @keydown.enter.prevent="applySmartQuery"
@@ -68,7 +67,10 @@
                 >
               </template>
               <template v-slot:append-inner>
-                <v-chip>{{ parameterQualifiers.length }}</v-chip>
+                <v-chip
+                  >{{ selectedParameterQualifiers.length }} /
+                  {{ parameterQualifiers.length }}</v-chip
+                >
               </template>
             </v-autocomplete>
           </v-col>
@@ -95,7 +97,10 @@
                 >
               </template>
               <template v-slot:append-inner>
-                <v-chip>{{ locations.length }}</v-chip>
+                <v-chip
+                  >{{ selectedLocations.length }} /
+                  {{ locations.length }}</v-chip
+                >
               </template>
             </v-autocomplete>
           </v-col>
