@@ -402,9 +402,9 @@ function applySmartQuery() {
     })),
     allLocations.value.map((item) => ({
       item,
-      terms: [item.locationId, item.locationName, item.shortName].filter(
-        (term): term is string => !!term,
-      ),
+      terms: [item.locationId, item.locationName, item.shortName]
+        .filter((term): term is string => !!term)
+        .flatMap((term) => [term, ...term.split(' - ')]),
     })),
   )
 
