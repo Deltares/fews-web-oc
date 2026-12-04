@@ -11,8 +11,8 @@ export function useReport(
   taskRunId: MaybeRefOrGetter<string | undefined>,
   reportId: MaybeRefOrGetter<number | undefined>,
 ) {
-  const reportBlob = shallowRef<Blob>()
-  const isPdf = ref(false)
+  const contentAsBlob = shallowRef<Blob>()
+  const contentType = shallowRef<string>()
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string>()
@@ -29,13 +29,16 @@ export function useReport(
       _taskRunId === undefined ||
       _reportId === undefined
     ) {
-      reportBlob.value = undefined
-      isPdf.value = false
+      contentAsBlob.value = undefined
+      contentType.value = undefined
       return
     }
 
     isLoading.value = true
     isReady.value = false
+    error.value = undefined
+    contentAsBlob.value = undefined
+    contentType.value = undefined
     try {
       const url = getReportUrl(baseUrl, {
         moduleInstanceId: _moduleInstanceId,
@@ -44,34 +47,34 @@ export function useReport(
       })
       const response = await fetch(url, { headers: await getRequestHeaders() })
       if (!response.ok) throw new Error(`Status ${response.status}`)
-      const contentType = response.headers.get('Content-Type') ?? ''
+      const headerType = response.headers.get('Content-Type') ?? ''
       const buffer = await response.arrayBuffer()
       // Fall back to the PDF magic number when the content type is generic.
-      const pdf =
-        /application\/pdf/i.test(contentType) ||
+      const isPdf =
+        /application\/pdf/i.test(headerType) ||
         new TextDecoder().decode(buffer.slice(0, 5)) === '%PDF-'
       if (_requestId !== requestId) return
-      isPdf.value = pdf
-      reportBlob.value = new Blob([buffer], {
-        type: pdf ? 'application/pdf' : 'text/html',
-      })
-      error.value = undefined
+      const type = isPdf ? 'application/pdf' : 'text/html'
+      contentType.value = type
+      contentAsBlob.value = new Blob([buffer], { type })
     } catch {
       if (_requestId !== requestId) return
       error.value = 'Error loading report'
-      reportBlob.value = undefined
-      isPdf.value = false
+      contentAsBlob.value = undefined
+      contentType.value = undefined
     } finally {
-      isLoading.value = false
-      isReady.value = true
+      if (_requestId === requestId) {
+        isLoading.value = false
+        isReady.value = true
+      }
     }
   }
 
   watchEffect(loadReport)
 
   return {
-    reportBlob,
-    isPdf,
+    contentAsBlob,
+    contentType,
     isReady,
     isLoading,
     error,
