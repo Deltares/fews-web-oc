@@ -177,12 +177,6 @@
                 </span>
               </template>
               <v-spacer />
-              <span
-                v-if="!nothingSelected && selectionProblems.length > 0"
-                class="text-caption text-medium-emphasis text-right"
-              >
-                Still required: {{ selectionProblems.join(', ') }}
-              </span>
               <v-btn
                 v-if="!nothingSelected"
                 variant="text"
@@ -483,6 +477,12 @@
               </v-card-text>
             </v-card>
             <div class="d-flex align-center mt-auto pt-6">
+              <span
+                v-if="!nothingSelected && selectionProblems.length > 0"
+                class="text-caption text-warning"
+              >
+                Still required: {{ selectionProblems.join(', ') }}
+              </span>
               <v-spacer />
               <v-btn
                 variant="tonal"
@@ -539,6 +539,16 @@
                   <v-card-text class="py-0 text-caption">
                     {{ entry.count }}
                   </v-card-text>
+                  <v-card-text class="pb-0">
+                    <v-text-field
+                      v-model="entry.fileName"
+                      label="File name"
+                      :suffix="`.${effectiveFormat(entry)}`"
+                      density="compact"
+                      variant="underlined"
+                      hide-details
+                    />
+                  </v-card-text>
                   <v-card-actions class="pt-0">
                     <v-checkbox
                       v-model="entry.filter.onlyHeaders"
@@ -566,8 +576,9 @@
                 variant="flat"
                 color="primary"
                 prepend-icon="mdi-download"
-                :disabled="basket.length === 0"
-                @click="openDownloadDialog(basket)"
+                :disabled="basket.length === 0 || downloading"
+                :loading="downloading"
+                @click="downloadBasket"
               >
                 Download
               </v-btn>
@@ -576,13 +587,6 @@
         </v-row>
       </v-form>
     </v-card>
-    <TimeSeriesFileDownloadComponent
-      v-model="showDownloadDialog"
-      :initialFileType="selectedFormat"
-      :options="options"
-      :filterPeriods="dialogPeriods"
-      :filter="dialogFilters"
-    />
   </v-container>
 </template>
 
@@ -601,14 +605,21 @@ import {
   TopologyNode,
 } from '@deltares/fews-pi-requests'
 import { DateTime, type DateTimeMaybeValid } from 'luxon'
+import { getFilenameTimestamp } from '@/lib/date'
+import { getDownloadFileUrl } from '@/lib/download/download'
+import { useDownloadDisclaimerStore } from '@/stores/downloadDisclaimer'
+import { useAlertsStore } from '@/stores/alerts'
+import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { getDisplayTimeZone, toWallClockDate } from '@/lib/date/timeZone'
 import { configManager } from '@/services/application-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest.ts'
-import TimeSeriesFileDownloadComponent from '@/components/download/TimeSeriesFileDownloadComponent.vue'
 import { useUserSettingsStore } from '@/stores/userSettings.ts'
 import { ParameterQualifiersHeader } from '@/lib/download/types'
 import { isEqual, uniqWith } from 'lodash-es'
-import { filterToParams } from '@/lib/download/downloadFiles.ts'
+import {
+  filterToParams,
+  downloadFileAttachment,
+} from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
 import {
   findFormatSpans,
@@ -642,7 +653,6 @@ const options = computed<
   }
 })
 
-const showDownloadDialog = ref(false)
 const selectionIsValid = ref(false)
 
 interface BasketEntry {
@@ -650,6 +660,8 @@ interface BasketEntry {
   title: string
   detail: string
   count: string
+  fileName: string
+  format: string
   filter: DataDownloadFilter
   startTime: Date
   endTime: Date
@@ -657,16 +669,7 @@ interface BasketEntry {
 let basketCounter = 0
 const basket = ref<BasketEntry[]>([])
 const showBasket = ref(false)
-const dialogEntries = ref<BasketEntry[]>([])
-const dialogFilters = computed(() =>
-  dialogEntries.value.map((entry) => entry.filter),
-)
-const dialogPeriods = computed(() =>
-  dialogEntries.value.map((entry) => ({
-    startTime: entry.startTime,
-    endTime: entry.endTime,
-  })),
-)
+const downloading = ref(false)
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const piProvider = new PiWebserviceProvider(baseUrl, {
@@ -1386,15 +1389,71 @@ function buildRequest(): BasketEntry | undefined {
       ),
     detail: `${startDateString.value} – ${endDateString.value}`,
     count: `${selectedLocations.value.length} location(s), ${selectedParameterQualifiers.value.length} parameter(s)`,
+    fileName: `timeseries_${getFilenameTimestamp()}_${basketCounter}`,
+    format: selectedFormat.value ?? 'csv',
     filter,
     startTime: startTimeRequest.toJSDate(),
     endTime: endTimeRequest.toJSDate(),
   }
 }
 
-function openDownloadDialog(entries: BasketEntry[]) {
-  dialogEntries.value = entries
-  showDownloadDialog.value = true
+// The webservice cannot return csv or ssv for meta-data only requests.
+function effectiveFormat(entry: BasketEntry): string {
+  const tabular = entry.format === 'csv' || entry.format === 'ssv'
+  return entry.filter.onlyHeaders && tabular ? 'json' : entry.format
+}
+
+function toDocumentFormat(format: string): DocumentFormat {
+  switch (format) {
+    case 'ssv':
+      return DocumentFormat.PI_SSV_ID_AND_NAME
+    case 'json':
+      return DocumentFormat.PI_JSON
+    case 'xml':
+      return DocumentFormat.PI_XML
+    default:
+      return DocumentFormat.PI_CSV_ID_AND_NAME
+  }
+}
+
+function toIsoUtc(date: Date): string | undefined {
+  return (
+    DateTime.fromJSDate(date, { zone: 'UTC' })
+      .set({ millisecond: 0 })
+      .toISO({ suppressMilliseconds: true }) ?? undefined
+  )
+}
+
+async function downloadBasket() {
+  const disclaimerStore = useDownloadDisclaimerStore()
+  await disclaimerStore.ensureShown()
+  if (disclaimerStore.isConfigured && !disclaimerStore.hasAccepted) return
+  downloading.value = true
+  try {
+    const headers = await getRequestHeaders()
+    for (const entry of basket.value) {
+      const format = toDocumentFormat(effectiveFormat(entry))
+      const url = getDownloadFileUrl(baseUrl, entry.filter, format, {
+        startTime: toIsoUtc(entry.startTime),
+        endTime: toIsoUtc(entry.endTime),
+      })
+      try {
+        await downloadFileAttachment(
+          url.href,
+          entry.fileName.trim() || 'timeseries',
+          format,
+          headers,
+        )
+      } catch (error) {
+        useAlertsStore().addAlert({
+          type: 'error',
+          message: error instanceof Error ? error.message : 'Download failed',
+        })
+      }
+    }
+  } finally {
+    downloading.value = false
+  }
 }
 
 function addToBasket() {
