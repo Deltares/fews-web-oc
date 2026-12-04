@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { DateTime } from 'luxon'
 import {
   bestSemanticMatches,
+  findFormatSpans,
+  findPeriodSpans,
+  findPhraseSpans,
+  findWordSpans,
   matchCandidates,
   parseDatePeriod,
   parseSmartQuery,
@@ -93,6 +97,16 @@ describe('bestSemanticMatches', () => {
 })
 
 describe('parseSmartQuery', () => {
+  it('finds the words behind a match', () => {
+    const text = 'Rainfall in NSW yesterday as json'
+    expect(findWordSpans(text, ['Rainfall Total'])).toEqual([
+      { index: 0, length: 8 },
+    ])
+    expect(findPhraseSpans(text, ['nsw'])).toEqual([{ index: 12, length: 3 }])
+    expect(findPeriodSpans(text)).toEqual([{ index: 16, length: 9 }])
+    expect(findFormatSpans(text)).toEqual([{ index: 29, length: 4 }])
+  })
+
   it('combines parameters, locations and period', () => {
     const result = parseSmartQuery(
       'Discharge at Lobith since 2024-05-01',
