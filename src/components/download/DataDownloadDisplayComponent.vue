@@ -3,6 +3,33 @@
     <v-card title="Make a selection to download data" flat>
       <v-form v-model="selectionIsValid">
         <v-row class="ma-1">
+          <v-col>
+            <v-text-field
+              v-model="smartQueryText"
+              label="Smart query"
+              placeholder="e.g. water level and discharge at Lobith, last 7 days"
+              density="compact"
+              variant="outlined"
+              clearable
+              hide-details="auto"
+              prepend-icon="mdi-creation"
+              :messages="smartQueryMessage"
+              @keydown.enter.prevent="applySmartQuery"
+              @click:clear="smartQueryMessage = ''"
+            >
+              <template v-slot:append>
+                <v-btn
+                  variant="tonal"
+                  :disabled="!smartQueryText"
+                  @click="applySmartQuery"
+                >
+                  Apply
+                </v-btn>
+              </template>
+            </v-text-field>
+          </v-col>
+        </v-row>
+        <v-row class="ma-1">
           <v-col v-for="(item, index) in attributes" :key="item.id">
             <v-autocomplete
               v-model="selectedAttributes[index]"
@@ -180,6 +207,7 @@ import { ParameterQualifiersHeader } from '@/lib/download/types'
 import { isEqual, uniqWith } from 'lodash-es'
 import { filterToParams } from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
+import { parseSmartQuery } from '@/lib/download/smartQuery.ts'
 
 interface Props {
   nodeId?: string | string[]
@@ -355,6 +383,52 @@ function withPickedDay(date: Date, picked: Date): Date {
       day: picked.getDate(),
     })
     .toJSDate()
+}
+
+const smartQueryText = ref('')
+const smartQueryMessage = ref('')
+
+// Fills only the fields the query mentions; other fields keep their value.
+function applySmartQuery() {
+  const result = parseSmartQuery(
+    smartQueryText.value ?? '',
+    parameterQualifiers.value.map((item) => ({
+      item,
+      terms: [
+        getParameterName(allParameters.value, item, 'name'),
+        getParameterName(allParameters.value, item, 'short name'),
+        getParameterName(allParameters.value, item, 'id'),
+      ].filter((term) => term !== ''),
+    })),
+    allLocations.value.map((item) => ({
+      item,
+      terms: [item.locationId, item.locationName, item.shortName].filter(
+        (term): term is string => !!term,
+      ),
+    })),
+  )
+
+  const filled: string[] = []
+  if (result.parameters.length > 0) {
+    selectedParameterQualifiers.value = result.parameters
+    filled.push('parameters')
+  }
+  if (result.locations.length > 0) {
+    locations.value = allLocations.value
+    selectedAttributes.value = selectedAttributes.value.map(() => [])
+    updateLocations()
+    selectedLocations.value = result.locations
+    filled.push('locations')
+  }
+  if (result.startDate && result.endDate) {
+    startDate.value = result.startDate
+    endDate.value = result.endDate
+    filled.push('period')
+  }
+  smartQueryMessage.value =
+    filled.length > 0
+      ? `Filled: ${filled.join(', ')}`
+      : 'Nothing recognised in the query'
 }
 
 function updateLocations() {

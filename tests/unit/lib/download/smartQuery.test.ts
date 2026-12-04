@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { DateTime } from 'luxon'
+import {
+  matchCandidates,
+  parseDatePeriod,
+  parseSmartQuery,
+} from '@/lib/download/smartQuery'
+
+const now = DateTime.fromISO('2024-05-15T10:30:00', { zone: 'utc' })
+
+describe('matchCandidates', () => {
+  const candidates = [
+    { item: 'H', terms: ['Water level', 'H.obs'] },
+    { item: 'Q', terms: ['Discharge'] },
+  ]
+
+  it('matches whole phrases case-insensitively, including plurals', () => {
+    expect(matchCandidates('Show water levels please', candidates)).toEqual([
+      'H',
+    ])
+    expect(matchCandidates('discharge and WATER LEVEL', candidates)).toEqual([
+      'H',
+      'Q',
+    ])
+  })
+
+  it('does not match partial words', () => {
+    expect(matchCandidates('undischarged', candidates)).toEqual([])
+  })
+})
+
+describe('parseDatePeriod', () => {
+  it('parses relative periods', () => {
+    const period = parseDatePeriod('last 3 days', now)
+    expect(period?.startDate).toEqual(new Date('2024-05-12T00:00:00Z'))
+    expect(period?.endDate).toEqual(new Date('2024-05-15T00:00:00Z'))
+  })
+
+  it('parses a date range', () => {
+    const period = parseDatePeriod('from 2024-01-10 to 2024-02-01', now)
+    expect(period?.startDate).toEqual(new Date('2024-01-10T00:00:00Z'))
+    expect(period?.endDate).toEqual(new Date('2024-02-01T00:00:00Z'))
+  })
+
+  it('parses a month with year and a bare year', () => {
+    expect(parseDatePeriod('January 2023', now)?.endDate).toEqual(
+      new Date('2023-02-01T00:00:00Z'),
+    )
+    expect(parseDatePeriod('in 2022', now)?.startDate).toEqual(
+      new Date('2022-01-01T00:00:00Z'),
+    )
+  })
+
+  it('uses the previous year for a month in the future', () => {
+    expect(parseDatePeriod('december', now)?.startDate).toEqual(
+      new Date('2023-12-01T00:00:00Z'),
+    )
+  })
+
+  it('returns undefined without a period', () => {
+    expect(parseDatePeriod('water level', now)).toBeUndefined()
+  })
+})
+
+describe('parseSmartQuery', () => {
+  it('combines parameters, locations and period', () => {
+    const result = parseSmartQuery(
+      'Discharge at Lobith since 2024-05-01',
+      [{ item: 'Q', terms: ['Discharge'] }],
+      [
+        { item: 'LOBH', terms: ['Lobith'] },
+        { item: 'BOR', terms: ['Borgharen'] },
+      ],
+      now,
+    )
+    expect(result.parameters).toEqual(['Q'])
+    expect(result.locations).toEqual(['LOBH'])
+    expect(result.startDate).toEqual(new Date('2024-05-01T00:00:00Z'))
+    expect(result.endDate).toEqual(now.toJSDate())
+  })
+})
