@@ -122,6 +122,88 @@ export function matchCandidatesByWord<T>(
     .map(({ item }) => item)
 }
 
+export interface TextSpan {
+  index: number
+  length: number
+}
+
+// Words of the original text with their normalized form and position.
+function textTokens(text: string) {
+  return [...text.matchAll(/[^\s,;.!?]+/g)].flatMap((match) =>
+    normalize(match[0])
+      .split(' ')
+      .filter(Boolean)
+      .map((norm) => ({
+        norm,
+        index: match.index!,
+        end: match.index! + match[0].length,
+      })),
+  )
+}
+
+const sameWord = (word: string, target: string) =>
+  word === target || word === `${target}s` || word === `${target}es`
+
+/** Where each phrase occurs in the text, as spans over the original text. */
+export function findPhraseSpans(text: string, phrases: string[]): TextSpan[] {
+  const tokens = textTokens(text)
+  const spans: TextSpan[] = []
+  for (const phrase of phrases) {
+    const words = normalize(phrase).split(' ').filter(Boolean)
+    if (words.length === 0 || normalize(phrase).length < 2) continue
+    for (let i = 0; i + words.length <= tokens.length; i++) {
+      if (words.every((word, j) => sameWord(tokens[i + j].norm, word))) {
+        const index = tokens[i].index
+        spans.push({ index, length: tokens[i + words.length - 1].end - index })
+      }
+    }
+  }
+  return spans
+}
+
+/** Where meaningful words shared with the terms occur, see matchCandidatesByWord. */
+export function findWordSpans(text: string, terms: string[]): TextSpan[] {
+  const words = new Set(
+    terms
+      .flatMap((term) => normalize(term).split(' '))
+      .filter((word) => word.length >= 4 && !IGNORED_WORDS.has(word)),
+  )
+  return textTokens(text)
+    .filter(
+      (token) =>
+        token.norm.length >= 4 &&
+        !IGNORED_WORDS.has(token.norm) &&
+        (words.has(token.norm) || words.has(token.norm.replace(/(e?s)$/, ''))),
+    )
+    .map((token) => ({ index: token.index, length: token.end - token.index }))
+}
+
+const PERIOD_PATTERN = new RegExp(
+  [
+    '\\b(?:last|past|previous)\\s+(?:\\d+|a|one)?\\s*(?:hour|day|week|month|year)s?\\b',
+    '\\byesterday\\b',
+    '\\btoday\\b',
+    '\\b\\d{4}-\\d{2}-\\d{2}(?:[t\\s]\\d{2}:\\d{2})?\\b',
+    '\\b(?:since|from)\\b',
+    `\\b(?:${MONTHS.join('|')})(?:\\s+\\d{4})?\\b`,
+    '\\b(?:19|20)\\d{2}\\b',
+  ].join('|'),
+  'gi',
+)
+
+export function findPeriodSpans(text: string): TextSpan[] {
+  return [...text.matchAll(PERIOD_PATTERN)].map((match) => ({
+    index: match.index!,
+    length: match[0].length,
+  }))
+}
+
+export function findFormatSpans(text: string): TextSpan[] {
+  return [
+    ...text.matchAll(new RegExp(`\\b(?:${FILE_FORMATS.join('|')})\\b`, 'gi')),
+  ].map((match) => ({ index: match.index!, length: match[0].length }))
+}
+
 export function parseFormat(text: string): string | undefined {
   const words = normalize(text).split(' ')
   return FILE_FORMATS.find((format) => words.includes(format))

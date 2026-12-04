@@ -28,6 +28,7 @@
           <v-col>
             <v-text-field
               v-model="smartQueryText"
+              :class="{ 'smart-query--marked': querySegments.length > 0 }"
               label="Smart query"
               placeholder="e.g. water level and discharge at Lobith, last 7 days"
               density="compact"
@@ -37,6 +38,27 @@
               @keydown.enter.prevent="applySmartQuery"
               @click:clear="smartQueryMessage = ''"
             >
+              <template v-slot:default>
+                <div
+                  v-if="querySegments.length > 0"
+                  class="smart-query__marks"
+                  aria-hidden="true"
+                >
+                  <template
+                    v-for="(segment, index) in querySegments"
+                    :key="index"
+                  >
+                    <span
+                      v-if="segment.name"
+                      :class="`mark--${segment.name}`"
+                      class="mark"
+                    >
+                      {{ segment.text }}
+                    </span>
+                    <span v-else>{{ segment.text }}</span>
+                  </template>
+                </div>
+              </template>
               <template v-slot:details>
                 <div class="text-caption text-medium-emphasis">
                   <div
@@ -88,70 +110,88 @@
             </v-btn>
           </v-col>
         </v-row>
-        <v-row v-if="changeTitle" class="ma-1">
+        <v-row v-if="changeTitle || !nothingSelected" class="ma-1">
           <v-col cols="12">
             <section
               class="changes-bar d-flex flex-wrap align-center px-3 py-2"
               aria-live="polite"
             >
-              <div class="text-overline">
-                Selection changes
-                <span class="text-medium-emphasis text-none ml-1">
-                  {{ changeTitle }}
-                </span>
-              </div>
-              <template v-if="changes.length > 0">
-                <span
-                  v-for="item in changes"
-                  :key="`${item.field}-${item.kind}-${item.to ?? item.from}`"
-                  class="text-body-2"
-                >
-                  <strong
-                    class="mr-1"
-                    :class="
-                      item.kind === 'added' && !isSuggested(item.field)
-                        ? 'text-success'
-                        : item.kind === 'added'
-                          ? 'suggested'
-                          : item.kind === 'changed'
-                            ? 'text-info'
-                            : 'text-medium-emphasis'
-                    "
-                  >
-                    {{
-                      item.kind === 'added'
-                        ? isSuggested(item.field)
-                          ? '✦'
-                          : '+'
-                        : item.kind === 'cleared'
-                          ? '−'
-                          : '~'
-                    }}
-                  </strong>
-                  <span
-                    :class="`tone-text--${item.field}`"
-                    class="text-caption mr-1"
-                  >
-                    {{ fieldNames[item.field] }}
+              <template v-if="changeTitle">
+                <div class="text-overline">
+                  Selection changes
+                  <span class="text-medium-emphasis text-none ml-1">
+                    {{ changeTitle }}
                   </span>
-                  <template v-if="item.kind === 'added'">{{
-                    item.to
-                  }}</template>
-                  <s
-                    v-else-if="item.kind === 'cleared'"
-                    class="text-medium-emphasis"
+                </div>
+                <template v-if="changes.length > 0">
+                  <span
+                    v-for="item in changes"
+                    :key="`${item.field}-${item.kind}-${item.to ?? item.from}`"
+                    class="text-body-2"
                   >
-                    {{ item.from }}
-                  </s>
-                  <template v-else>
-                    <s class="text-medium-emphasis">{{ item.from }}</s>
-                    → {{ item.to }}
-                  </template>
+                    <strong
+                      class="mr-1"
+                      :class="
+                        item.kind === 'added' && !isSuggested(item.field)
+                          ? 'text-success'
+                          : item.kind === 'added'
+                            ? 'suggested'
+                            : item.kind === 'changed'
+                              ? 'text-info'
+                              : 'text-medium-emphasis'
+                      "
+                    >
+                      {{
+                        item.kind === 'added'
+                          ? isSuggested(item.field)
+                            ? '✦'
+                            : '+'
+                          : item.kind === 'cleared'
+                            ? '−'
+                            : '~'
+                      }}
+                    </strong>
+                    <span
+                      :class="`tone-text--${item.field}`"
+                      class="text-caption mr-1"
+                    >
+                      {{ fieldNames[item.field] }}
+                    </span>
+                    <template v-if="item.kind === 'added'">{{
+                      item.to
+                    }}</template>
+                    <s
+                      v-else-if="item.kind === 'cleared'"
+                      class="text-medium-emphasis"
+                    >
+                      {{ item.from }}
+                    </s>
+                    <template v-else>
+                      <s class="text-medium-emphasis">{{ item.from }}</s>
+                      → {{ item.to }}
+                    </template>
+                  </span>
+                </template>
+                <span v-else class="text-body-2 text-medium-emphasis">
+                  The selection did not change.
                 </span>
               </template>
-              <span v-else class="text-body-2 text-medium-emphasis">
-                The selection did not change.
+              <v-spacer />
+              <span
+                v-if="!nothingSelected && selectionProblems.length > 0"
+                class="text-caption text-medium-emphasis text-right"
+              >
+                Still required: {{ selectionProblems.join(', ') }}
               </span>
+              <v-btn
+                v-if="!nothingSelected"
+                variant="text"
+                size="small"
+                prepend-icon="mdi-close"
+                @click="clearSelection"
+              >
+                Reset selection
+              </v-btn>
             </section>
           </v-col>
         </v-row>
@@ -165,7 +205,7 @@
             >
               <div class="d-flex align-center">
                 <div class="text-overline">
-                  What
+                  WHAT
                   <span v-if="isSuggested('what')" class="suggested">✦</span>
                 </div>
                 <v-spacer />
@@ -173,6 +213,14 @@
                   {{ selectedParameterQualifiers.length }} /
                   {{ parameterQualifiers.length }}
                 </v-chip>
+                <v-btn
+                  v-if="selectedParameterQualifiers.length > 0"
+                  size="x-small"
+                  variant="text"
+                  icon="mdi-close"
+                  aria-label="Clear what"
+                  @click="selectedParameterQualifiers = []"
+                />
               </div>
               <v-list density="compact" class="option-list py-0">
                 <v-list-item
@@ -196,7 +244,7 @@
             >
               <div class="d-flex align-center">
                 <div class="text-overline">
-                  Where
+                  WHERE
                   <span v-if="isSuggested('where')" class="suggested">✦</span>
                 </div>
                 <v-spacer />
@@ -244,7 +292,18 @@
               class="field-card field-card--when"
               :class="{ 'field-card--empty': !tokens.when }"
             >
-              <div class="text-overline">When</div>
+              <div class="d-flex align-center">
+                <div class="text-overline">WHEN</div>
+                <v-spacer />
+                <v-btn
+                  v-if="startDateString || endDateString"
+                  size="x-small"
+                  variant="text"
+                  icon="mdi-close"
+                  aria-label="Clear period"
+                  @click="clearPeriod"
+                />
+              </div>
               <v-text-field
                 v-model="startDateString"
                 label="Start date"
@@ -296,7 +355,18 @@
               class="field-card field-card--format"
               :class="{ 'field-card--empty': !tokens.format }"
             >
-              <div class="text-overline">Format</div>
+              <div class="d-flex align-center">
+                <div class="text-overline">FORMAT</div>
+                <v-spacer />
+                <v-btn
+                  v-if="selectedFormat"
+                  size="x-small"
+                  variant="text"
+                  icon="mdi-close"
+                  aria-label="Clear format"
+                  @click="selectedFormat = undefined"
+                />
+              </div>
               <v-chip-group
                 v-model="selectedFormat"
                 selected-class="text-primary"
@@ -325,6 +395,14 @@
                 <v-chip size="x-small">
                   {{ selectedLocations.length }} / {{ locations.length }}
                 </v-chip>
+                <v-btn
+                  v-if="selectedLocations.length > 0"
+                  size="x-small"
+                  variant="text"
+                  icon="mdi-close"
+                  aria-label="Clear locations"
+                  @click="selectedLocations = []"
+                />
               </div>
               <v-text-field
                 v-model="locationSearch"
@@ -376,51 +454,9 @@
                 search
               </div>
             </section>
-            <v-card variant="tonal" class="mt-3">
-              <div class="d-flex align-center px-4 pt-2">
-                <div class="text-overline">Selection</div>
-                <v-spacer />
-                <v-btn
-                  v-if="!nothingSelected"
-                  variant="text"
-                  size="small"
-                  prepend-icon="mdi-close"
-                  @click="clearSelection"
-                >
-                  Clear selection
-                </v-btn>
-              </div>
+            <v-card v-if="nothingSelected" variant="tonal" class="mt-3">
               <v-card-text>
-                <template v-if="!nothingSelected">
-                  <div>
-                    {{ selectedLocations.length }} of
-                    {{ locations.length }} locations,
-                    {{ selectedParameterQualifiers.length }} of
-                    {{ parameterQualifiers.length }} parameters
-                  </div>
-                  <div v-if="startDateString && endDateString">
-                    {{ startDateString }} – {{ endDateString }}
-                  </div>
-                  <div v-if="selectedFormat">
-                    Format: {{ selectedFormat.toUpperCase() }}
-                  </div>
-                  <div>Estimated size: unavailable</div>
-                </template>
-                <div
-                  v-if="!nothingSelected && selectionProblems.length > 0"
-                  class="mt-2"
-                >
-                  <div class="text-caption text-medium-emphasis">
-                    Still required
-                  </div>
-                  <div v-for="problem in selectionProblems" :key="problem">
-                    {{ problem }}
-                  </div>
-                </div>
-                <div
-                  v-if="nothingSelected"
-                  class="text-caption text-medium-emphasis mt-3"
-                >
+                <div class="text-caption text-medium-emphasis">
                   <p class="mb-2">
                     <strong>Built-in rules · always on</strong><br />
                     Looks for known words: parameter and area names, dates and
@@ -575,10 +611,15 @@ import { isEqual, uniqWith } from 'lodash-es'
 import { filterToParams } from '@/lib/download/downloadFiles.ts'
 import { DataDownloadFilter } from '@/lib/download/types/DataDownloadFilter.ts'
 import {
+  findFormatSpans,
+  findPeriodSpans,
+  findPhraseSpans,
+  findWordSpans,
   matchCandidates,
   matchCandidatesByWord,
   parseSmartQuery,
 } from '@/lib/download/smartQuery.ts'
+import type { TextSpan } from '@/lib/download/smartQuery.ts'
 import {
   useSmartMatching,
   type SemanticEntry,
@@ -931,6 +972,32 @@ function withPickedDay(date: Date, picked: Date): Date {
 }
 
 const smartQueryText = ref('')
+
+type QueryMark = TextSpan & { name: FieldKey }
+const queryMarks = ref<QueryMark[]>([])
+const markedText = ref('')
+// Splits the query into plain and coloured parts; only while the text is the
+// one that was interpreted.
+const querySegments = computed(() => {
+  const text = smartQueryText.value ?? ''
+  if (!text || text !== markedText.value || queryMarks.value.length === 0)
+    return []
+  const segments: { text: string; name?: FieldKey }[] = []
+  let position = 0
+  const sorted = [...queryMarks.value].sort((a, b) => a.index - b.index)
+  for (const mark of sorted) {
+    if (mark.index < position) continue
+    if (mark.index > position)
+      segments.push({ text: text.slice(position, mark.index) })
+    segments.push({
+      text: text.slice(mark.index, mark.index + mark.length),
+      name: mark.name,
+    })
+    position = mark.index + mark.length
+  }
+  if (position < text.length) segments.push({ text: text.slice(position) })
+  return segments
+})
 const smartQueryMessage = ref('')
 const smartQueryBusy = ref(false)
 const smartMatching = useSmartMatching()
@@ -997,10 +1064,16 @@ const tokens = computed(() => {
     getParameterQualifierName,
   )
   if (parameters.length > 0)
-    result.what = { value: parameters.join('|'), label: parameters.join(', ') }
+    result.what = {
+      value: [...parameters].sort().join('|'),
+      label: parameters.join(', '),
+    }
   const areas = selectedAttributes.value.flat()
   if (areas.length > 0)
-    result.where = { value: areas.join('|'), label: areas.join(', ') }
+    result.where = {
+      value: [...areas].sort().join('|'),
+      label: areas.join(', '),
+    }
   if (startDateString.value && endDateString.value)
     result.when = {
       value: `${startDateString.value}/${endDateString.value}`,
@@ -1041,14 +1114,15 @@ const isSuggested = (field: FieldKey) =>
   suggested.value[field] !== undefined &&
   suggested.value[field] === tokens.value[field]?.value
 
+// Consecutive manual edits are shown as their net effect, so toggling a value
+// on and off again leaves no change.
+let manualBaseline = tokens.value
+
 watch(tokens, (next) => {
-  if (!interpreting) {
-    const diff = diffTokens(previousTokens, next)
-    if (diff.length > 0) {
-      if (changeTitle.value !== 'Manual edit') changes.value = []
-      changeTitle.value = 'Manual edit'
-      changes.value = [...changes.value, ...diff].slice(-8)
-    }
+  if (!interpreting && diffTokens(previousTokens, next).length > 0) {
+    if (changeTitle.value !== 'Manual edit') manualBaseline = previousTokens
+    changeTitle.value = 'Manual edit'
+    changes.value = diffTokens(manualBaseline, next)
   }
   previousTokens = next
 })
@@ -1101,16 +1175,59 @@ async function runSmartQuery(): Promise<Set<string>> {
 
   const attributeValues = getAttributeValues(allLocations.value)
   const smartFilled = new Set<string>()
+  const wordMatchedAttributes = new Set<number>()
   const matchedAttributes = attributeValues.map((values, index) => {
     const candidates = values.map((value) => ({ item: value, terms: [value] }))
     const exact = matchCandidates(text, candidates)
     if (exact.length > 0) return exact
     const byWord = matchCandidatesByWord(text, candidates)
-    if (byWord.length > 0) smartFilled.add(attributes?.[index]?.name ?? '')
+    if (byWord.length > 0) {
+      smartFilled.add(attributes?.[index]?.name ?? '')
+      wordMatchedAttributes.add(index)
+    }
     return byWord
   })
   if (result.parametersByWord && result.parameters.length > 0)
     smartFilled.add('parameters')
+
+  // The words of the query behind each field, coloured in the input.
+  const marks: QueryMark[] = []
+  const addMarks = (name: FieldKey, spans: TextSpan[]) =>
+    spans.forEach((span) => marks.push({ name, ...span }))
+  const parameterTerms = result.parameters.flatMap((item) => [
+    getParameterName(allParameters.value, item, 'name'),
+    getParameterName(allParameters.value, item, 'short name'),
+    getParameterName(allParameters.value, item, 'id'),
+  ])
+  addMarks(
+    'what',
+    result.parametersByWord
+      ? findWordSpans(text, parameterTerms)
+      : findPhraseSpans(text, parameterTerms),
+  )
+  matchedAttributes.forEach((matched, index) =>
+    addMarks(
+      'where',
+      wordMatchedAttributes.has(index)
+        ? findWordSpans(text, matched)
+        : findPhraseSpans(text, matched),
+    ),
+  )
+  addMarks(
+    'where',
+    findPhraseSpans(
+      text,
+      result.locations.flatMap((item) => [
+        item.locationId,
+        item.locationName ?? '',
+      ]),
+    ),
+  )
+  if (result.startDate && result.endDate)
+    addMarks('when', findPeriodSpans(text))
+  if (result.format) addMarks('format', findFormatSpans(text))
+  queryMarks.value = marks
+  markedText.value = text
 
   if (smartMatching.state.value === 'on') {
     const emptyGroups = [
@@ -1296,6 +1413,11 @@ function clearBasket() {
   basket.value = []
 }
 
+function clearPeriod() {
+  startDateString.value = ''
+  endDateString.value = ''
+}
+
 function clearSelection() {
   selectedAttributes.value = (attributes ?? []).map(() => [])
   updateLocations()
@@ -1456,6 +1578,13 @@ function isSelected(
   margin-bottom: 12px;
 }
 
+.field-card :deep(.v-btn--icon.v-btn--size-x-small) {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  font-size: 10px;
+}
+
 .field-card--empty {
   border-style: dashed;
 }
@@ -1524,6 +1653,42 @@ function isSelected(
 }
 .tone-text--format {
   color: rgb(129, 140, 248);
+}
+
+.smart-query--marked :deep(.v-field__input) {
+  position: relative;
+}
+
+.smart-query--marked :deep(input) {
+  color: transparent;
+  caret-color: rgb(var(--v-theme-on-surface));
+}
+
+.smart-query__marks {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mark {
+  border-radius: 3px;
+}
+.mark--what {
+  background: rgba(14, 165, 233, 0.3);
+}
+.mark--where {
+  background: rgba(16, 185, 129, 0.3);
+}
+.mark--when {
+  background: rgba(217, 70, 239, 0.3);
+}
+.mark--format {
+  background: rgba(129, 140, 248, 0.3);
 }
 
 .changes-bar {
