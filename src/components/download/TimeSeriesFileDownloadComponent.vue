@@ -95,6 +95,7 @@ interface Props {
   filter?: SingleFilter | SingleFilter[]
   startTime?: Date
   endTime?: Date
+  initialFileType?: string
 }
 
 const props = defineProps<Props>()
@@ -191,6 +192,7 @@ watch(
   () => showDialog.value,
   (newValue) => {
     if (!newValue) return
+    if (props.initialFileType) selectedFileType.value = props.initialFileType
     const timestamp = getFilenameTimestamp()
     fileNameInput.value = `timeseries_${timestamp}`
     downloadDisclaimerStore.ensureShown()
