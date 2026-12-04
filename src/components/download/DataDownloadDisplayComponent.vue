@@ -476,7 +476,7 @@
                 </div>
               </v-card-text>
             </v-card>
-            <div class="d-flex align-center mt-auto pt-6">
+            <div class="sticky-footer d-flex align-center mt-auto">
               <span
                 v-if="!nothingSelected && selectionProblems.length > 0"
                 class="text-caption text-warning"
@@ -564,7 +564,7 @@
                 unavailable. Dates are inclusive, {{ getDisplayTimeZone() }}.
               </div>
             </div>
-            <div class="d-flex align-center mt-auto pt-6">
+            <div class="sticky-footer d-flex align-center mt-auto">
               <v-btn
                 v-if="basket.length > 0"
                 variant="text"
@@ -1786,5 +1786,15 @@ function isSelected(
 .basket-panel {
   border-left: 1px solid rgb(var(--v-theme-on-surface), 0.2);
   padding: 16px;
+}
+
+.sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding: 12px 0;
+  background: rgb(var(--v-theme-surface));
+  border-top: 1px solid rgb(var(--v-theme-on-surface), 0.2);
 }
 </style>
