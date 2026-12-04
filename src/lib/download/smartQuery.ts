@@ -7,9 +7,11 @@ export interface SmartQueryCandidate<T> {
 
 export interface SmartQueryResult<T, L> {
   parameters: T[]
+  parametersByWord: boolean
   locations: L[]
   startDate?: Date
   endDate?: Date
+  format?: string
 }
 
 const MONTHS = [
@@ -65,6 +67,64 @@ export function matchCandidates<T>(
       terms.some((term) => containsPhrase(normalizedText, normalize(term))),
     )
     .map(({ item }) => item)
+}
+
+export const FILE_FORMATS = ['csv', 'ssv', 'json', 'xml']
+
+const IGNORED_WORDS = new Set([
+  ...FILE_FORMATS,
+  'last',
+  'past',
+  'previous',
+  'yesterday',
+  'today',
+  'since',
+  'from',
+  'with',
+  'that',
+  'this',
+  'data',
+  'download',
+  'hour',
+  'hours',
+  'day',
+  'days',
+  'week',
+  'weeks',
+  'month',
+  'months',
+  'year',
+  'years',
+  ...MONTHS,
+])
+
+/**
+ * Looser matching: a candidate matches when a meaningful word of the query is
+ * also a word of one of its terms, e.g. "rainfall" finds "Rainfall Total".
+ */
+export function matchCandidatesByWord<T>(
+  text: string,
+  candidates: SmartQueryCandidate<T>[],
+): T[] {
+  const words = new Set(
+    normalize(text)
+      .split(' ')
+      .filter((word) => word.length >= 4 && !IGNORED_WORDS.has(word)),
+  )
+  return candidates
+    .filter(({ terms }) =>
+      terms.some((term) =>
+        normalize(term)
+          .split(' ')
+          .some((word) => words.has(word) || words.has(word.replace(/s$/, ''))),
+      ),
+    )
+    .map(({ item }) => item)
+}
+
+export function parseFormat(text: string): string | undefined {
+  const words = normalize(text).split(' ')
+  return FILE_FORMATS.find((format) => words.includes(format))
 }
 
 function parseIso(text: string, now: DateTime): DateTime | undefined {
@@ -169,11 +229,17 @@ export function parseSmartQuery<T, L>(
   now: DateTime = DateTime.now(),
 ): SmartQueryResult<T, L> {
   const period = parseDatePeriod(text, now)
+  const exact = matchCandidates(text, parameterCandidates)
   return {
-    parameters: matchCandidates(text, parameterCandidates),
+    parameters:
+      exact.length > 0
+        ? exact
+        : matchCandidatesByWord(text, parameterCandidates),
+    parametersByWord: exact.length === 0,
     locations: matchCandidates(text, locationCandidates),
     startDate: period?.startDate,
     endDate: period?.endDate,
+    format: parseFormat(text),
   }
 }
 
