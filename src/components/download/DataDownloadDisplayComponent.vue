@@ -337,6 +337,8 @@ onMounted(async () => {
     loadParameters(),
     loadTimeSeriesHeaders(),
   ])
+  // The language model is enabled globally; index this node's data for it.
+  if (smartMatching.enabled.value) await startSmartMatching()
 })
 
 async function loadLocations() {
@@ -439,10 +441,14 @@ function locationLabel(location: Location): string {
 }
 
 async function toggleSmartMatching() {
-  if (smartMatching.state.value !== 'off') {
+  if (smartMatching.enabled.value) {
     smartMatching.stop()
     return
   }
+  await startSmartMatching()
+}
+
+async function startSmartMatching() {
   const attributeValues = getAttributeValues(allLocations.value)
   const groups: Record<string, SemanticEntry[]> = {
     parameters: parameterQualifiers.value.map((item, index) => ({

@@ -18,95 +18,89 @@ export interface SemanticEntry {
 
 type WithoutId<T> = T extends unknown ? Omit<T, 'requestId'> : never
 
+interface PendingCall {
+  resolve: (reply: EmbeddingReply) => void
+  reject: (error: Error) => void
+}
+
 const SIMILARITY_THRESHOLD = 0.5
 // Attribute values are short codes or names that the model relates loosely, e.g. one state to another.
 const ATTRIBUTE_SIMILARITY_THRESHOLD = 0.7
 
-/**
- * Local sentence-embedding model in a Web Worker. It indexes named groups of
- * entries once and then matches the phrases of a query to them by meaning.
- */
-export function useSmartMatching() {
-  const ready = ref(false)
-  const busy = ref(false)
-  const status = ref('')
-  const error = ref('')
-  const state = computed(() =>
-    ready.value ? 'on' : busy.value ? 'loading' : 'off',
-  )
+// The model is shared by all users of the composable, so it is loaded once
+// and stays enabled when navigating between data download pages.
+const enabled = ref(false)
+const modelReady = ref(false)
+const modelLoading = ref(false)
+const status = ref('')
+const error = ref('')
+let worker: Worker | undefined
+let sequence = 0
+let modelGeneration = 0
+const pending = new Map<string, PendingCall>()
 
-  let worker: Worker | undefined
-  let sequence = 0
-  let generation = 0
-  let pending:
-    | {
-        id: string
-        resolve: (reply: EmbeddingReply) => void
-        reject: (error: Error) => void
-      }
-    | undefined
-  const index = new Map<string, { ids: string[]; vectors: Float32Array[] }>()
+function call(request: WithoutId<EmbeddingRequest>): Promise<EmbeddingReply> {
+  if (!worker) return Promise.reject(new Error('Smart matching is off'))
+  const full = { ...request, requestId: String(++sequence) } as EmbeddingRequest
+  return new Promise((resolve, reject) => {
+    pending.set(full.requestId, { resolve, reject })
+    worker?.postMessage(full)
+  })
+}
 
-  function call(request: WithoutId<EmbeddingRequest>): Promise<EmbeddingReply> {
-    if (!worker) return Promise.reject(new Error('Smart matching is off'))
-    const full = {
-      ...request,
-      requestId: String(++sequence),
-    } as EmbeddingRequest
-    return new Promise((resolve, reject) => {
-      pending = { id: full.requestId, resolve, reject }
-      worker?.postMessage(full)
-    })
+function failPending(reason: Error) {
+  pending.forEach((entry) => entry.reject(reason))
+  pending.clear()
+}
+
+function handleMessage(event: MessageEvent<EmbeddingReply>) {
+  const reply = event.data
+  if (reply.type === 'progress') {
+    status.value = reply.message
+    return
   }
+  const entry = pending.get(reply.requestId)
+  if (!entry) return
+  pending.delete(reply.requestId)
+  if (reply.type === 'error') entry.reject(new Error(reply.message))
+  else entry.resolve(reply)
+}
 
-  function handleMessage(event: MessageEvent<EmbeddingReply>) {
-    const reply = event.data
-    if (!pending || reply.requestId !== pending.id) return
-    if (reply.type === 'progress') {
-      status.value = reply.message
-    } else if (reply.type === 'error') {
-      pending.reject(new Error(reply.message))
-      pending = undefined
-    } else {
-      pending.resolve(reply)
-      pending = undefined
-    }
+async function embed(texts: string[]): Promise<Float32Array[]> {
+  const reply = await call({ type: 'embed', texts })
+  if (reply.type !== 'embedded') throw new Error('Unexpected model reply')
+  return reply.vectors
+}
+
+async function assertAssetsAvailable() {
+  const root = embeddingAssetRoot(import.meta.env.BASE_URL, location.origin)
+  const response = await fetch(embeddingModelFileUrl(root, 'config.json'))
+  const isJson = response.headers.get('content-type')?.includes('json')
+  if (!response.ok || !isJson) {
+    throw new Error(
+      'The language model is not installed. Run "npm run nlp:assets" and reload.',
+    )
   }
+}
 
-  async function embed(texts: string[]): Promise<Float32Array[]> {
-    const reply = await call({ type: 'embed', texts })
-    if (reply.type !== 'embedded') throw new Error('Unexpected model reply')
-    return reply.vectors
-  }
+function stopModel() {
+  modelGeneration++
+  failPending(new Error('Smart matching stopped'))
+  worker?.terminate()
+  worker = undefined
+  enabled.value = false
+  modelReady.value = false
+  modelLoading.value = false
+  status.value = ''
+}
 
-  async function assertAssetsAvailable() {
-    const root = embeddingAssetRoot(import.meta.env.BASE_URL, location.origin)
-    const response = await fetch(embeddingModelFileUrl(root, 'config.json'))
-    const isJson = response.headers.get('content-type')?.includes('json')
-    if (!response.ok || !isJson) {
-      throw new Error(
-        'The language model is not installed. Run "npm run nlp:assets" and reload.',
-      )
-    }
-  }
+let modelLoad: Promise<void> | undefined
 
-  function stop() {
-    generation++
-    pending?.reject(new Error('Smart matching stopped'))
-    pending = undefined
-    worker?.terminate()
-    worker = undefined
-    index.clear()
-    ready.value = false
-    busy.value = false
-    status.value = ''
-  }
-
-  async function start(groups: Record<string, SemanticEntry[]>) {
-    if (busy.value || ready.value) return
-    const current = ++generation
-    busy.value = true
-    error.value = ''
+function loadModel(): Promise<void> {
+  if (modelReady.value) return Promise.resolve()
+  modelLoad ??= (async () => {
+    const current = modelGeneration
+    modelLoading.value = true
     try {
       status.value = 'Checking model files...'
       await assertAssetsAvailable()
@@ -115,11 +109,54 @@ export function useSmartMatching() {
         { type: 'module' },
       )
       worker.onmessage = handleMessage
-      worker.onerror = (event) => {
-        pending?.reject(new Error(event.message || 'Model worker failed'))
-        pending = undefined
-      }
+      worker.onerror = (event) =>
+        failPending(new Error(event.message || 'Model worker failed'))
       await call({ type: 'init' })
+      if (current === modelGeneration) modelReady.value = true
+    } catch (e) {
+      if (current === modelGeneration) {
+        const message = e instanceof Error ? e.message : String(e)
+        stopModel()
+        error.value = message
+      }
+      throw e
+    } finally {
+      if (current === modelGeneration) modelLoading.value = false
+      modelLoad = undefined
+    }
+  })()
+  return modelLoad
+}
+
+/**
+ * Local sentence-embedding model in a Web Worker. Whether it is enabled and
+ * the loaded model are global; each user indexes its own groups of entries
+ * (cheap after the first time because vectors are cached per text) and then
+ * matches the phrases of a query to them by meaning.
+ */
+export function useSmartMatching() {
+  const indexing = ref(false)
+  const indexed = ref(false)
+  const index = new Map<string, { ids: string[]; vectors: Float32Array[] }>()
+  let indexGeneration = 0
+
+  const state = computed(() => {
+    if (!enabled.value) return 'off'
+    return modelReady.value && indexed.value && !indexing.value
+      ? 'on'
+      : 'loading'
+  })
+
+  /** Enables the model (if needed) and indexes the groups for this user. */
+  async function start(groups: Record<string, SemanticEntry[]>) {
+    if (indexing.value) return
+    const current = ++indexGeneration
+    enabled.value = true
+    indexing.value = true
+    indexed.value = false
+    error.value = ''
+    try {
+      await loadModel()
       for (const [name, entries] of Object.entries(groups)) {
         const unique = [...new Set(entries.map((entry) => entry.text))]
         const vectors = await loadCachedVectors(unique)
@@ -130,23 +167,31 @@ export function useSmartMatching() {
           missing.forEach((text, i) => vectors.set(text, embedded[i]))
           void saveCachedVectors(missing, embedded)
         }
+        if (current !== indexGeneration) return
         index.set(name, {
           ids: entries.map((entry) => entry.id),
           vectors: entries.map((entry) => vectors.get(entry.text)!),
         })
       }
-      if (current !== generation) return
-      ready.value = true
+      indexed.value = true
       status.value = 'Smart matching is on'
     } catch (e) {
-      if (current === generation) {
-        const message = e instanceof Error ? e.message : String(e)
-        stop()
-        error.value = message
+      if (current === indexGeneration && enabled.value) {
+        error.value = e instanceof Error ? e.message : String(e)
+        stopModel()
       }
     } finally {
-      if (current === generation) busy.value = false
+      if (current === indexGeneration) indexing.value = false
     }
+  }
+
+  /** Turns the model off everywhere. */
+  function stop() {
+    indexGeneration++
+    index.clear()
+    indexed.value = false
+    indexing.value = false
+    stopModel()
   }
 
   /** Ids of the entries in a group that match a phrase of the query by meaning. */
@@ -156,7 +201,7 @@ export function useSmartMatching() {
   ): Promise<Record<string, string[]>> {
     const phrases = splitPhrases(text)
     const result: Record<string, string[]> = {}
-    if (!ready.value || phrases.length === 0) return result
+    if (state.value !== 'on' || phrases.length === 0) return result
     const phraseVectors = await embed(phrases)
     for (const name of groupNames) {
       const group = index.get(name)
@@ -173,7 +218,20 @@ export function useSmartMatching() {
     return result
   }
 
-  onUnmounted(stop)
+  // Leaving the page drops its index but keeps the shared model loaded.
+  onUnmounted(() => {
+    indexGeneration++
+    index.clear()
+  })
 
-  return { state, status, error, start, stop, match }
+  return {
+    state,
+    enabled,
+    status,
+    error,
+    modelLoading: computed(() => modelLoading.value),
+    start,
+    stop,
+    match,
+  }
 }
