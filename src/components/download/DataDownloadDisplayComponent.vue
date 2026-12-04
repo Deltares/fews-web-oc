@@ -93,6 +93,12 @@
                   {{ parameterQualifiers.length }}
                 </v-chip>
               </div>
+              <div
+                v-if="selectedParameterQualifiers.length === 0 && !loading"
+                class="text-caption text-error"
+              >
+                Select one or more parameters
+              </div>
               <v-list density="compact" class="option-list py-0">
                 <v-list-item
                   v-for="item in parameterQualifiers"
@@ -108,12 +114,6 @@
                   title="No parameters available"
                 />
               </v-list>
-              <div
-                v-if="selectedParameterQualifiers.length === 0 && !loading"
-                class="text-caption text-error"
-              >
-                Select one or more parameters
-              </div>
             </section>
             <section
               class="field-card"
@@ -228,73 +228,72 @@
             </section>
           </v-col>
           <v-col cols="12" md="8">
-            <v-card variant="outlined" class="location-list">
-              <v-card-title class="text-subtitle-1 d-flex align-center">
-                <v-icon start icon="mdi-map-marker-multiple" />
-                Locations
+            <section
+              class="field-card"
+              :class="{ 'field-card--empty': selectedLocations.length === 0 }"
+            >
+              <div class="d-flex align-center">
+                <div class="text-overline">Locations</div>
                 <v-spacer />
-                <v-chip size="small">
+                <v-chip size="x-small">
                   {{ selectedLocations.length }} / {{ locations.length }}
                 </v-chip>
-              </v-card-title>
+              </div>
+              <div
+                v-if="selectedLocations.length === 0 && !loading"
+                class="text-caption text-error"
+              >
+                Select one or more locations
+              </div>
               <v-text-field
                 v-model="locationSearch"
                 label="Search locations"
-                prepend-inner-icon="mdi-magnify"
                 density="compact"
                 variant="outlined"
                 clearable
                 hide-details
-                class="mx-4"
+                class="mb-1"
               />
-              <v-checkbox
-                :model-value="allShownSelected"
-                :indeterminate="someShownSelected && !allShownSelected"
-                :disabled="filteredLocations.length === 0"
-                :label="`Select all ${filteredLocations.length} shown location(s)`"
-                density="compact"
-                hide-details
-                class="mx-4"
-                @update:modelValue="toggleShownLocations"
-              />
+              <v-list density="compact" class="py-0">
+                <v-list-item
+                  :title="`Select all ${filteredLocations.length} shown location(s)`"
+                  :active="allShownSelected"
+                  :disabled="filteredLocations.length === 0"
+                  color="primary"
+                  @click="toggleShownLocations(!allShownSelected)"
+                />
+              </v-list>
               <v-progress-linear v-if="loading" indeterminate />
               <div
                 v-else-if="filteredLocations.length === 0"
-                class="pa-4 text-medium-emphasis"
+                class="text-caption text-medium-emphasis"
               >
                 No locations found
               </div>
               <v-virtual-scroll
                 v-else
                 :items="filteredLocations"
-                :height="Math.min(filteredLocations.length * 40, 280)"
+                :height="Math.min(filteredLocations.length * 40, 180)"
                 item-height="40"
               >
                 <template v-slot:default="{ item }">
-                  <v-checkbox
-                    :model-value="selectedLocationIds.has(item.locationId)"
-                    :label="getLocationName(item)"
+                  <v-list-item
                     density="compact"
-                    hide-details
-                    class="mx-4"
-                    @update:modelValue="toggleLocation(item)"
+                    :title="getLocationName(item)"
+                    :active="selectedLocationIds.has(item.locationId)"
+                    color="primary"
+                    @click="toggleLocation(item)"
                   />
                 </template>
               </v-virtual-scroll>
               <div
                 v-if="hiddenSelectedCount > 0"
-                class="px-4 pb-2 text-caption text-medium-emphasis"
+                class="text-caption text-medium-emphasis"
               >
                 {{ hiddenSelectedCount }} selected location(s) are hidden by the
                 search
               </div>
-              <div
-                v-if="selectedLocations.length === 0 && !loading"
-                class="px-4 pb-2 text-caption text-error"
-              >
-                Select one or more locations
-              </div>
-            </v-card>
+            </section>
             <v-card variant="tonal" class="mt-3" title="Review">
               <v-card-text>
                 <div>
@@ -315,6 +314,65 @@
                   </div>
                 </div>
               </v-card-text>
+              <v-card-actions>
+                <v-btn
+                  variant="text"
+                  prepend-icon="mdi-close"
+                  @click="clearSelection"
+                >
+                  Clear selection
+                </v-btn>
+                <v-spacer />
+                <v-btn
+                  variant="tonal"
+                  prepend-icon="mdi-basket-plus-outline"
+                  :disabled="!canDownload"
+                  @click="addToBasket"
+                >
+                  Add to basket
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+            <v-card variant="outlined" class="mt-3" title="Download basket">
+              <v-card-text>
+                <div v-if="basket.length === 0" class="text-medium-emphasis">
+                  The basket is empty. Add selections to download them together.
+                </div>
+                <v-list v-else density="compact" class="py-0">
+                  <v-list-item
+                    v-for="entry in basket"
+                    :key="entry.id"
+                    :title="entry.title"
+                    :subtitle="`${entry.detail} · ${entry.count}`"
+                  >
+                    <template v-slot:append>
+                      <v-btn
+                        size="x-small"
+                        variant="text"
+                        icon="mdi-close"
+                        :aria-label="`Remove ${entry.title}`"
+                        @click="removeFromBasket(entry.id)"
+                      />
+                    </template>
+                  </v-list-item>
+                </v-list>
+                <div v-if="basket.length > 0" class="text-caption mt-2">
+                  {{ basket.length }} data request(s) · estimated size
+                  unavailable. Dates are inclusive, {{ getDisplayTimeZone() }}.
+                </div>
+              </v-card-text>
+              <v-card-actions v-if="basket.length > 0">
+                <v-btn variant="text" @click="clearBasket">Clear basket</v-btn>
+                <v-spacer />
+                <v-btn
+                  variant="flat"
+                  color="primary"
+                  prepend-icon="mdi-download"
+                  @click="openDownloadDialog(basket)"
+                >
+                  Download basket
+                </v-btn>
+              </v-card-actions>
             </v-card>
           </v-col>
         </v-row>
@@ -343,9 +401,8 @@
       v-model="showDownloadDialog"
       :initialFileType="selectedFormat"
       :options="options"
-      :startTime="downloadStartTime"
-      :endTime="downloadEndTime"
-      :filter="timeSeriesFilter"
+      :filterPeriods="dialogPeriods"
+      :filter="dialogFilters"
     />
   </v-container>
 </template>
@@ -399,9 +456,28 @@ const options = computed<
 
 const showDownloadDialog = ref(false)
 const selectionIsValid = ref(false)
-const downloadStartTime = ref<Date>()
-const downloadEndTime = ref<Date>()
-const timeSeriesFilter = ref<DataDownloadFilter>()
+
+interface BasketEntry {
+  id: number
+  title: string
+  detail: string
+  count: string
+  filter: DataDownloadFilter
+  startTime: Date
+  endTime: Date
+}
+let basketCounter = 0
+const basket = ref<BasketEntry[]>([])
+const dialogEntries = ref<BasketEntry[]>([])
+const dialogFilters = computed(() =>
+  dialogEntries.value.map((entry) => entry.filter),
+)
+const dialogPeriods = computed(() =>
+  dialogEntries.value.map((entry) => ({
+    startTime: entry.startTime,
+    endTime: entry.endTime,
+  })),
+)
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const piProvider = new PiWebserviceProvider(baseUrl, {
@@ -876,12 +952,12 @@ function getEndDateValue() {
   return DateTime.now().startOf('day').toJSDate()
 }
 
-function downloadData() {
-  let startTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
+function buildRequest(): BasketEntry | undefined {
+  const startTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
     startDateString.value,
     DATE_FMT,
   )
-  let endTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
+  const endTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
     endDateString.value,
     DATE_FMT,
   )
@@ -901,23 +977,67 @@ function downloadData() {
   const joinUniqueStrings = (stringArray: string[]) =>
     stringArray.length > 0 ? uniqWith(stringArray).join(',') : undefined
 
-  timeSeriesFilter.value = {
+  const filter: DataDownloadFilter = {
     filterId: filterId,
     locationIds: joinUniqueStrings(selectedLocationIds),
     parameterIds: joinUniqueStrings(selectedParameterIds),
     qualifierIds: joinUniqueStrings(selectedQualifierIds),
     onlyHeaders: onlyDownloadMetaData.value,
   }
-  const queryParameters = filterToParams(timeSeriesFilter.value)
+  const queryParameters = filterToParams(filter)
   if (queryParameters.length > 7500) {
     errors.value.push('Too many parameters or locations selected')
-    return
+    return undefined
   }
 
-  downloadStartTime.value = startTimeRequest.toJSDate()
-  downloadEndTime.value = endTimeRequest.toJSDate()
+  return {
+    id: ++basketCounter,
+    title: selectedParameterQualifiers.value
+      .slice(0, 2)
+      .map((item) => getParameterQualifierName(item))
+      .join(', ')
+      .concat(
+        selectedParameterQualifiers.value.length > 2
+          ? ` +${selectedParameterQualifiers.value.length - 2}`
+          : '',
+      ),
+    detail: `${startDateString.value} – ${endDateString.value}`,
+    count: `${selectedLocations.value.length} location(s), ${selectedParameterQualifiers.value.length} parameter(s)`,
+    filter,
+    startTime: startTimeRequest.toJSDate(),
+    endTime: endTimeRequest.toJSDate(),
+  }
+}
 
+function openDownloadDialog(entries: BasketEntry[]) {
+  dialogEntries.value = entries
   showDownloadDialog.value = true
+}
+
+function downloadData() {
+  const request = buildRequest()
+  if (request) openDownloadDialog([request])
+}
+
+function addToBasket() {
+  const request = buildRequest()
+  if (request) basket.value.push(request)
+}
+
+function removeFromBasket(id: number) {
+  basket.value = basket.value.filter((entry) => entry.id !== id)
+}
+
+function clearBasket() {
+  basket.value = []
+}
+
+function clearSelection() {
+  selectedAttributes.value = (attributes ?? []).map(() => [])
+  updateLocations()
+  selectedLocations.value = []
+  selectedParameterQualifiers.value = []
+  locationSearch.value = ''
 }
 
 function getLocationName(location: Location): string {

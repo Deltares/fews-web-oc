@@ -96,6 +96,7 @@ interface Props {
   startTime?: Date
   endTime?: Date
   initialFileType?: string
+  filterPeriods?: { startTime?: Date; endTime?: Date }[]
 }
 
 const props = defineProps<Props>()
@@ -202,13 +203,16 @@ watch(
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
 // use startTime and endTime if set, otherwise use the options from the store, otherwise use the period form the config
-function determineViewPeriod() {
+function determineViewPeriod(index = 0) {
   const _options = viewPeriodFromStore.value
-  let startDate: Date | null | undefined = props.startTime
-    ? props.startTime
+  const override = props.filterPeriods?.[index]
+  const overrideStart = override?.startTime ?? props.startTime
+  const overrideEnd = override?.endTime ?? props.endTime
+  let startDate: Date | null | undefined = overrideStart
+    ? overrideStart
     : _options?.startTime
-  let endDate: Date | null | undefined = props.endTime
-    ? props.endTime
+  let endDate: Date | null | undefined = overrideEnd
+    ? overrideEnd
     : _options?.endTime
 
   const period = props.config?.period
@@ -253,6 +257,7 @@ function getTopologyActionsFilter(): TimeSeriesTopologyActionsFilter {
 // When downloading multiple filters, disambiguate the file names using the
 // filter's parameter ids (falling back to the index if not available).
 function getFileNameSuffix(filter: SingleFilter, index: number): string {
+  if (props.filterPeriods) return `${index + 1}`
   const parameterIds = (filter as FilterActionsFilter).parameterIds
   if (parameterIds) {
     return Array.isArray(parameterIds) ? parameterIds.join('_') : parameterIds
@@ -262,7 +267,6 @@ function getFileNameSuffix(filter: SingleFilter, index: number): string {
 
 async function downloadFile(downloadFormat: DocumentFormat) {
   if (!canDownload.value) return
-  const viewPeriod = determineViewPeriod()
   const filterList = filters.value.length
     ? filters.value
     : [getTopologyActionsFilter()]
@@ -273,7 +277,7 @@ async function downloadFile(downloadFormat: DocumentFormat) {
         baseUrl,
         filter,
         downloadFormat,
-        viewPeriod,
+        determineViewPeriod(index),
       )
       const fileName =
         filterList.length > 1
