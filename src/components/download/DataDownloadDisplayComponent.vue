@@ -11,26 +11,28 @@
               density="compact"
               variant="outlined"
               clearable
-              prepend-icon="mdi-creation"
               :messages="smartQueryMessages"
               @keydown.enter.prevent="applySmartQuery"
               @click:clear="smartQueryMessage = ''"
             >
-              <template v-slot:append>
-                <v-btn
+              <template v-slot:prepend>
+                <v-icon
                   :icon="
-                    smartMatching.state.value === 'on'
-                      ? 'mdi-creation'
-                      : 'mdi-creation-outline'
+                    smartMatching.state.value === 'loading'
+                      ? 'mdi-loading mdi-spin'
+                      : smartMatching.state.value === 'on'
+                        ? 'mdi-creation'
+                        : 'mdi-creation-outline'
                   "
                   :color="
                     smartMatching.state.value === 'on' ? 'primary' : undefined
                   "
-                  :loading="smartMatching.state.value === 'loading'"
-                  variant="text"
                   title="Language model: also match by meaning (loads a local model)"
+                  style="cursor: pointer"
                   @click="toggleSmartMatching"
                 />
+              </template>
+              <template v-slot:append>
                 <v-btn
                   variant="tonal"
                   :disabled="!smartQueryText"
