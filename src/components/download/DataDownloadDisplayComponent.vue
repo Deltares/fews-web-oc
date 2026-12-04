@@ -12,9 +12,20 @@
               variant="outlined"
               clearable
               :messages="smartQueryMessages"
+              hide-details="auto"
               @keydown.enter.prevent="applySmartQuery"
               @click:clear="smartQueryMessage = ''"
             >
+              <template v-slot:details>
+                <div class="text-caption text-medium-emphasis">
+                  <div
+                    v-for="message in smartQueryMessages"
+                    :key="message.startsWith('Indexing') ? 'indexing' : message"
+                  >
+                    {{ message }}
+                  </div>
+                </div>
+              </template>
               <template v-slot:prepend>
                 <v-icon
                   :icon="
