@@ -6,6 +6,10 @@ import {
   type EmbeddingRequest,
 } from '@/lib/download/embeddingProtocol'
 import { bestSemanticMatches, splitPhrases } from '@/lib/download/smartQuery'
+import {
+  loadCachedVectors,
+  saveCachedVectors,
+} from '@/lib/download/embeddingCache'
 
 export interface SemanticEntry {
   id: string
@@ -118,8 +122,14 @@ export function useSmartMatching() {
       await call({ type: 'init' })
       for (const [name, entries] of Object.entries(groups)) {
         const unique = [...new Set(entries.map((entry) => entry.text))]
+        let uniqueVectors = await loadCachedVectors(name, unique)
+        if (!uniqueVectors) {
+          status.value = `Indexing ${name}...`
+          uniqueVectors = await embed(unique)
+          void saveCachedVectors(name, unique, uniqueVectors)
+        }
         const vectors = new Map(
-          (await embed(unique)).map((vector, i) => [unique[i], vector]),
+          uniqueVectors.map((vector, i) => [unique[i], vector]),
         )
         index.set(name, {
           ids: entries.map((entry) => entry.id),
