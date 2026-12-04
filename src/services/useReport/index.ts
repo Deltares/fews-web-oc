@@ -1,4 +1,7 @@
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import {
+  createTransformRequestFn,
+  getRequestHeaders,
+} from '@/lib/requests/transformRequest'
 import { PiWebserviceProvider, ReportFilter } from '@deltares/fews-pi-requests'
 import { MaybeRefOrGetter, ref, shallowRef, toValue, watchEffect } from 'vue'
 
@@ -8,12 +11,15 @@ export function useReport(
   taskRunId: MaybeRefOrGetter<string | undefined>,
   reportId: MaybeRefOrGetter<number | undefined>,
 ) {
-  const reportHtml = ref<string>('')
+  const reportBlob = shallowRef<Blob>()
+  const isPdf = ref(false)
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string>()
+  let requestId = 0
 
   async function loadReport() {
+    const _requestId = ++requestId
     const _moduleInstanceId = toValue(moduleInstanceId)
     const _taskRunId = toValue(taskRunId)
     const _reportId = toValue(reportId)
@@ -23,25 +29,38 @@ export function useReport(
       _taskRunId === undefined ||
       _reportId === undefined
     ) {
-      reportHtml.value = ''
+      reportBlob.value = undefined
+      isPdf.value = false
       return
     }
 
     isLoading.value = true
     isReady.value = false
     try {
-      const provider = new PiWebserviceProvider(baseUrl, {
-        transformRequestFn: createTransformRequestFn(),
-      })
-      const response = await provider.getReport({
+      const url = getReportUrl(baseUrl, {
         moduleInstanceId: _moduleInstanceId,
         taskRunId: _taskRunId,
         reportId: _reportId,
       })
-      reportHtml.value = response
+      const response = await fetch(url, { headers: await getRequestHeaders() })
+      if (!response.ok) throw new Error(`Status ${response.status}`)
+      const contentType = response.headers.get('Content-Type') ?? ''
+      const buffer = await response.arrayBuffer()
+      // Fall back to the PDF magic number when the content type is generic.
+      const pdf =
+        /application\/pdf/i.test(contentType) ||
+        new TextDecoder().decode(buffer.slice(0, 5)) === '%PDF-'
+      if (_requestId !== requestId) return
+      isPdf.value = pdf
+      reportBlob.value = new Blob([buffer], {
+        type: pdf ? 'application/pdf' : 'text/html',
+      })
+      error.value = undefined
     } catch {
+      if (_requestId !== requestId) return
       error.value = 'Error loading report'
-      reportHtml.value = ''
+      reportBlob.value = undefined
+      isPdf.value = false
     } finally {
       isLoading.value = false
       isReady.value = true
@@ -51,7 +70,8 @@ export function useReport(
   watchEffect(loadReport)
 
   return {
-    reportHtml,
+    reportBlob,
+    isPdf,
     isReady,
     isLoading,
     error,

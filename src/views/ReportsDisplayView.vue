@@ -121,13 +121,6 @@ const reportItems = computed(() => {
   return selectedReport.value?.items ?? []
 })
 
-const src = computed(() => {
-  if (!reportHtml.value) return ''
-  const blob = new Blob([reportHtml.value], { type: 'text/html' })
-  const url = globalThis.URL.createObjectURL(blob)
-  return url
-})
-
 const selectedReportItem = ref<ReportItem>()
 watch(reports, () => {
   if (reports.value?.length) {
@@ -148,12 +141,23 @@ watch(selectedReport, () => {
   }
 })
 
-const { reportHtml } = useReport(
+const { reportBlob, isPdf } = useReport(
   baseUrl,
   () => selectedReportItem.value?.moduleInstanceId,
   () => selectedReportItem.value?.taskRunId,
   () => selectedReportItem.value?.reportId,
 )
+
+const src = ref('')
+watch(reportBlob, (blob, _old, onCleanup) => {
+  if (!blob) {
+    src.value = ''
+    return
+  }
+  const url = globalThis.URL.createObjectURL(blob)
+  src.value = url
+  onCleanup(() => globalThis.URL.revokeObjectURL(url))
+})
 
 function reportItemToId(item: ReportItem) {
   return `${item.moduleInstanceId} - ${item.taskRunId} - ${item.reportId}`
@@ -177,7 +181,8 @@ async function downloadFile() {
     reportId: report.reportId,
   })
 
-  const fileName = `${report.timeZero}-${report.moduleInstanceId}`
+  const baseName = `${report.timeZero}-${report.moduleInstanceId}`
+  const fileName = isPdf.value ? `${baseName}.pdf` : baseName
   const headers = await getRequestHeaders()
   await downloadFileWithXhr(url, fileName, headers)
 }
