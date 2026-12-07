@@ -145,7 +145,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | --------------------------------------------------------------------- | ---: | ------------------------------------------------------------------------------------------ | :--: | ------------------------------------------------------------------------------------------------------------------------------ |
 | `v-btn`                                                               |  193 | `Button` → `UiButton` (prototyped)                                                         |  a   | Pending state for async handlers built in. Icon buttons need `aria-label`.                                                    |
 | `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` (`toggle`) / `SegmentedControl`                                              |  a   |                                                                                                                                |
-| `v-icon`                                                              |  142 | Our `UiIcon` (MDI font or SVG)                                                             |  c   | Not a ui-sdk concern; icon strategy is a separate issue. `ItemIcon` parts keep icons out of accessible names.                  |
+| `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418)                                                             |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
 | `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | Static: markup + Tailwind. Selectable: `Listbox`. Navigation: links + `createRovingFocus`. |  a/b | Biggest migration surface. Decide per use; most are side-panel/navigation lists.                                               |
 | `v-list-group`                                                        |    2 | `Collapsible` or `Tree`                                                                    |  a   |                                                                                                                                |
 | `v-tooltip`                                                           |   51 | `Tooltip`                                                                                  |  a   | Delay grouping, touch, disabled-button support. Wrap as `UiTooltip`.                                                           |
@@ -216,7 +216,7 @@ Negative
    with TanStack Table + `createGridFocus`/`createInlineEdit`.
 3. **Lists.** 232 `v-list*` usages need a per-case decision (static, listbox,
    navigation). Agree on 2–3 `UiList` variants before phase 4.
-4. **Icons.** `v-icon` (142) and the MDI font: separate decision.
+4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon; the prototypes use it.
 5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
    conversion rules with the FEWS time zone setting.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.
