@@ -32,22 +32,17 @@ export const Pending = defineComponent({
   setup() {
     let resolve: () => void = () => {}
     const done = ref(false)
+    // Stays pending until Finish is clicked
+    const save = () =>
+      new Promise<void>((r) => {
+        resolve = () => {
+          done.value = true
+          r()
+        }
+      })
     return () =>
       frame({}, () => [
-        h(
-          UiButton,
-          {
-            variant: 'filled',
-            onClick: () =>
-              new Promise<void>((r) => {
-                resolve = () => {
-                  done.value = true
-                  r()
-                }
-              }),
-          },
-          () => 'Save',
-        ),
+        h(UiButton, { variant: 'filled', onClick: save }, () => 'Save'),
         h(UiButton, { onClick: () => resolve() }, () => 'Finish'),
         h('output', { 'data-testid': 'done' }, String(done.value)),
       ])

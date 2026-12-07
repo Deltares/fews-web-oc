@@ -11,7 +11,8 @@
  */
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
-@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none);
+/* Tailwind v4 import options, which Sonar's CSS parser does not know */
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none); /* NOSONAR(S8777) */
 
 /* Automatic source detection is off (source(none)); only scan the new
    component library for classes */

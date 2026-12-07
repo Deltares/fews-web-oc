@@ -1,5 +1,5 @@
 <template>
-  <Select
+  <SelectRoot
     v-model:value="model"
     :items="items"
     :placeholder="placeholder"
@@ -39,7 +39,7 @@
         </SelectItemIndicator>
       </SelectItem>
     </SelectContent>
-  </Select>
+  </SelectRoot>
 </template>
 
 <script setup lang="ts">
@@ -49,7 +49,7 @@
  * items, label, placeholder, v-model and disabled.
  */
 import {
-  Select,
+  Select as SelectRoot,
   SelectContent,
   SelectItem,
   SelectItemIndicator,
