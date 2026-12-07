@@ -42,7 +42,7 @@ the docs that ship in the package (`node_modules/@ui-sdk/vue/docs`).
 | Styling model       | **Unstyled (headless).** Parts render with `data-slot` and state attributes (`data-open`, `data-highlighted`, `data-selected`, `data-disabled`, `data-pending`, …) and CSS variables (`--anchor-width`, `--available-height`, `--transform-origin`). Style with any CSS; docs use Tailwind. Optional starter stylesheet `@ui-sdk/core/web.css`. |
 | Required CSS        | A small `ui-sdk` cascade layer (`@ui-sdk/core/layer.css` + CSS injected at runtime, with CSP nonce support).                                                                                                                                                                     |
 | Theming / dark mode | No theme system: theming is our CSS. Core offers `createColorScheme` (light/dark/system preference, persisted) and `createPointerKind` (finger vs mouse).                                                                                                                         |
-| Popups              | Render in place and use the browser top layer (`popover`), so they inherit CSS variables from where they are used. `container` can move them.                                                                                                                                    |
+| Popups              | Render in place and use the browser top layer (`popover`), so they inherit CSS variables from where they are used. `container` can move them. **Caveat:** without top-layer/popover support (e.g. Safari 16, Firefox 124) `portalTarget()` teleports them to `document.body`, where they lose theme and density tokens set on an ancestor.                                                                                                                                    |
 | Accessibility       | Follows WAI-ARIA APG patterns: roles, names, states, keyboard (arrows, Home/End, typeahead), focus trap and return for modal dialogs/drawers, Escape dismissal, RTL. Every component page has an Accessibility + "Tested Behavior" section. `@ui-sdk/core/testing` checks a rendered widget against its pattern. |
 | Mobile              | `bindViewport` (on-screen keyboard, safe areas), drawers with snap points/swipe, long-press context menus, touch tooltips.                                                                                                                                                       |
 
@@ -52,7 +52,7 @@ prebuilt". That is no longer true: `@ui-sdk/vue` exports headless components
 for all of them (`button`, `menu` incl. submenus and context menus, `dialog`,
 `alert-dialog`, `tooltip`, `select`, `combobox`, `autocomplete`, `date-input`,
 `date-picker` (incl. ranges), `time-input`, `drawer`, `tree`, `listbox`,
-`popover`, `toast`, …: 56 component pages). What is **not** prebuilt is a data
+`popover`, `toast`, …: 55 component pages). What is **not** prebuilt is a data
 table/grid and a generic virtual list; for those core has behaviors
 (`createGridFocus`, `createCellRange`, `createInlineEdit`,
 `createVirtualizer`, `createListbox`, `createRovingFocus`, `createSelection`,
@@ -108,7 +108,10 @@ beta stalls (see risks).
     layers with **`prefix(tw)`** and **without preflight**. Vuetify 4 puts all
     its CSS in `vuetify-*` layers; ours come later, and the prefix avoids
     class clashes (`.rounded`, `.border`, `.text-center` exist in both). Both
-    can go when Vuetify is removed; then import `layer.css` first.
+    can go when Vuetify is removed; then import `layer.css` first. Until
+    then the `ui-sdk` layer comes after Vuetify's, so its
+    `[data-slot][hidden]` and `[data-mirror]` rules beat Vuetify's; this only
+    matters for elements that mix both.
   - defines tokens `--ui-brand`, `--ui-surface`, `--ui-on-surface`,
     `--ui-border`, `--ui-hover`, `--ui-ring`, … for light (`:root`,
     `.v-theme--light`, `[data-theme=light]`) and dark (`.v-theme--dark`,
@@ -131,7 +134,7 @@ beta stalls (see risks).
   - Recommendation: styled parts as the base, plus opinionated components for
     the high-volume cases (`UiSelect`, `UiButton`, `UiTooltip`).
 - Stories: `src/components/ui/**/*.story.ts`; tests:
-  `tests/components/UiPrototypes.spec.ts` (11 tests: keyboard, pointer,
+  `tests/components/UiPrototypes.spec.ts` (12 tests: keyboard, pointer,
   nested menu, typeahead, pending button, disabled, both themes, both
   densities, and the `pointer: coarse` media query).
 
@@ -220,7 +223,10 @@ Negative
 5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
    conversion rules with the FEWS time zone setting.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.
-7. **Theme switch.** Tokens currently follow Vuetify's `.v-theme--dark`. After
+7. **Theme switch.** Tokens currently follow Vuetify's `.v-theme--dark`. The
+   `tw:dark:` variant also matches a light subtree nested in a dark one; no
+   component uses `tw:dark:` yet. Agree on a minimum browser version (see the
+   popup caveat above), or set the tokens on `body`. After
    Vuetify, use `data-theme` on `<html>` driven by `createColorScheme` or the
    existing user setting.
 8. **Pre-existing test failures** unrelated to this ADR: two

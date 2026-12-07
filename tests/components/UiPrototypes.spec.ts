@@ -89,7 +89,9 @@ test.describe('UiMenu', () => {
     ).toHaveAttribute('aria-disabled', 'true')
 
     // Escape closes only the submenu
+    await expect(page.getByRole('menu')).toHaveCount(2)
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(1)
     await expect(
       page.getByRole('menuitem', { name: 'Export as' }),
     ).toBeFocused()
@@ -166,8 +168,24 @@ test.describe('UiSelect', () => {
       (el) => getComputedStyle(el, '::before').fontFamily,
     )
     expect(fontFamily).toContain('Material Design Icons')
-    const box = await chevron.boundingBox()
-    expect(box?.width).toBeGreaterThan(0)
+    await expect
+      .poll(() =>
+        chevron.evaluate(async () => {
+          await document.fonts.ready
+          return document.fonts.check('16px "Material Design Icons"')
+        }),
+      )
+      .toBe(true)
+  })
+
+  test('shows a focus ring for keyboard focus', async ({ mount, page }) => {
+    const component = await mount('ui/select/UiSelect/Default')
+    const trigger = component.getByRole('combobox', { name: 'Parameter' })
+    await page.keyboard.press('Tab')
+    await expect(trigger).toBeFocused()
+    expect(
+      await trigger.evaluate((el) => getComputedStyle(el).outlineStyle),
+    ).toBe('solid')
   })
 })
 

@@ -11,10 +11,10 @@
  */
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
-@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none);
 
-/* Only scan the new component library for classes */
-@source not '../../node_modules';
+/* Automatic source detection is off (source(none)); only scan the new
+   component library for classes */
 @source '../components/ui';
 
 /* Bridge to the Vuetify theme during the migration, and data-theme after it */

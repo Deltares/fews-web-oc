@@ -82,7 +82,7 @@ const triggerClasses = [
   'tw:h-(--ui-control-height) tw:px-(--ui-control-px)',
   'tw:rounded-(--ui-radius) tw:border tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
-  'tw:cursor-pointer tw:outline-none tw:hover:not-data-disabled:bg-(--ui-hover)',
+  'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
   'tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-(--ui-ring)',
   'tw:data-open:border-(--ui-brand) tw:data-disabled:opacity-50',
 ].join(' ')
