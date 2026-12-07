@@ -1,5 +1,6 @@
 import { createApp, h, shallowRef, type App, type Component } from 'vue'
 import vuetify from '../../src/plugins/vuetify'
+import '../../src/styles/ui.css'
 import { i18n, setI18nLanguage } from '../../src/plugins/i18n'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'

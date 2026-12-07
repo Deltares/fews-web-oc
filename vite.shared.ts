@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import { loadEnv, type PluginOption } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
@@ -145,6 +146,7 @@ export function createWebOCConfig(
       },
     },
     plugins: [
+      tailwindcss(),
       vue({
         template: {
           compilerOptions: {

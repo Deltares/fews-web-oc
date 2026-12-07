@@ -1,6 +1,8 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import vuetify from './plugins/vuetify.js'
+// After Vuetify, so the ui-sdk.dev + Tailwind layers come after its layers
+import './styles/ui.css'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
