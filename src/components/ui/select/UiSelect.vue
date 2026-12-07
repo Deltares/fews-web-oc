@@ -16,16 +16,10 @@
         <SelectValue
           class="tw:flex-1 tw:truncate tw:text-start tw:data-placeholder:text-(--ui-muted)"
         />
-        <svg
+        <i
           aria-hidden="true"
-          viewBox="0 0 24 24"
-          class="tw:size-4 tw:shrink-0 tw:text-(--ui-muted)"
-        >
-          <path
-            fill="currentColor"
-            d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"
-          />
-        </svg>
+          class="mdi mdi-chevron-down tw:shrink-0 tw:text-base tw:leading-none tw:text-(--ui-muted)"
+        />
       </SelectTrigger>
     </div>
     <SelectContent :class="contentClasses" :side-offset="4">
@@ -38,12 +32,10 @@
       >
         <SelectItemText class="tw:flex-1">{{ item.label }}</SelectItemText>
         <SelectItemIndicator class="tw:text-(--ui-brand)">
-          <svg aria-hidden="true" viewBox="0 0 24 24" class="tw:size-4">
-            <path
-              fill="currentColor"
-              d="m9.5 16.2-4.2-4.2-1.4 1.4 5.6 5.6 12-12-1.4-1.4z"
-            />
-          </svg>
+          <i
+            aria-hidden="true"
+            class="mdi mdi-check tw:text-base tw:leading-none"
+          />
         </SelectItemIndicator>
       </SelectItem>
     </SelectContent>

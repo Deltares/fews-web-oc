@@ -156,6 +156,19 @@ test.describe('UiSelect', () => {
     })
     expect(await height(touch.getByRole('combobox'))).toBeGreaterThanOrEqual(44)
   })
+
+  test('uses MDI font icons', async ({ mount }) => {
+    const component = await mount('ui/select/UiSelect/Default')
+    const chevron = component.locator('.mdi-chevron-down')
+    await expect(chevron).toBeVisible()
+    await expect(chevron).toHaveAttribute('aria-hidden', 'true')
+    const fontFamily = await chevron.evaluate(
+      (el) => getComputedStyle(el, '::before').fontFamily,
+    )
+    expect(fontFamily).toContain('Material Design Icons')
+    const box = await chevron.boundingBox()
+    expect(box?.width).toBeGreaterThan(0)
+  })
 })
 
 test.describe('density from the pointer', () => {
