@@ -9,6 +9,7 @@ import { RESOURCE_ICON_SET } from '@/lib/icons'
 import ResourceIcon from '@/components/general/ResourceIcon.vue'
 import { useTheme } from '@/services/useTheme'
 import { breakpoints, mobileBreakpoint } from '@/services/useBreakpoints'
+import { tooltipTouchActivatorProps } from './tooltipTouch'
 
 const vuetify = createVuetify({
   theme: {
@@ -41,6 +42,10 @@ const vuetify = createVuetify({
   defaults: {
     VBtn: {
       variant: 'text',
+    },
+    // A long press opens a tooltip on touch screens, see tooltipTouch.ts
+    VTooltip: {
+      activatorProps: tooltipTouchActivatorProps,
     },
   },
 })

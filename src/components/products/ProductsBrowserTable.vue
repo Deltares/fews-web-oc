@@ -467,12 +467,15 @@ async function onNewProduct(item: ProductMetaDataType) {
   border-bottom: thin solid transparent;
 }
 
-:deep(.v-data-table__tr:hover) .hover-opacity {
-  opacity: 1;
-}
+/* Only hidden until hover where there is hover; always shown on touch */
+@media (hover: hover) {
+  .hover-opacity:not(:focus-visible) {
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+  }
 
-.hover-opacity {
-  opacity: 0;
-  transition: opacity 0.2s ease-in-out;
+  :deep(.v-data-table__tr:hover) .hover-opacity {
+    opacity: 1;
+  }
 }
 </style>

@@ -675,15 +675,21 @@ function getChartLayoutStyle() {
   position: absolute;
   top: 0px;
   right: 0px;
-  opacity: 0;
   width: 32px;
   height: 32px;
   transition: opacity 0.15s;
   z-index: 100;
 }
 
-.chart-with-chips:hover .chart-maximize-btn {
-  opacity: 1;
+/* Only hidden until hover where there is hover; always shown on touch */
+@media (hover: hover) {
+  .chart-maximize-btn:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  .chart-with-chips:hover .chart-maximize-btn {
+    opacity: 1;
+  }
 }
 
 .chart-with-chips.vertical-profile {

@@ -347,12 +347,19 @@ const {
   display: flex;
   align-items: center;
   margin-right: 1px;
-  opacity: 0;
   transition: opacity 0.1s;
 }
 
-.v-expansion-panel-title:hover .expand-icon-container {
-  opacity: 1;
+/* Only hidden until hover where there is hover; always shown on touch */
+@media (hover: hover) {
+  .expand-icon-container {
+    opacity: 0;
+  }
+
+  .v-expansion-panel-title:hover .expand-icon-container,
+  .v-expansion-panel-title:focus-visible .expand-icon-container {
+    opacity: 1;
+  }
 }
 
 .half-height {
