@@ -95,7 +95,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 
 import { containsSubstring } from '@/lib/search'
 
@@ -126,7 +126,7 @@ const active = defineModel<boolean>({ required: true })
 const selectedItems = defineModel<string[]>('selectedItems', { required: true })
 
 const { t } = useI18n()
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 const search = ref<string | undefined>()
 const debouncedSearch = refDebounced(search, 100)
 const showOnlySelected = ref(false)

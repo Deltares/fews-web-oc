@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 
 interface Props {
   title: string
@@ -62,7 +62,7 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 </script>
 
 <style scoped>

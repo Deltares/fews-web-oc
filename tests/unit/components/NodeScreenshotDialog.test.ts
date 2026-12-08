@@ -9,8 +9,8 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 
 const fakeMap = { name: 'map', resize: vi.fn() }
 const mobile = ref(false)
-vi.mock('vuetify', () => ({
-  useDisplay: () => ({ mobile }),
+vi.mock('@/services/useBreakpoints', () => ({
+  useBreakpoints: () => ({ mobile }),
 }))
 const screenshotContext = vi.hoisted(() => ({
   get: vi.fn(() => ({

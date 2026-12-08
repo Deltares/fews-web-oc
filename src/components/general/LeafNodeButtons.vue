@@ -77,7 +77,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { VDialog, VMenu } from 'vuetify/components'
 import type { ColumnItem } from '@/components/general/ColumnItem'
 import BtnGroup from '@/components/general/BtnGroup.vue'
@@ -93,7 +93,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const activeNodeId = defineModel<string>('activeNodeId', { required: true })
 
-const { xs } = useDisplay()
+const { xs } = useBreakpoints()
 
 const isOpen = ref(false)
 // On phones the app bar is too narrow for the label, so only show the icon

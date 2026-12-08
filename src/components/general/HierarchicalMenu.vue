@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 
 import ColumnMenu from '@/components/general/ColumnMenu.vue'
 import TreeMenu from '@/components/general/TreeMenu.vue'
@@ -30,7 +30,7 @@ const props = defineProps<Props>()
 const active = defineModel<string>('active')
 const open = ref<string[]>([])
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 
 const finalType = computed(() => {
   if (props.type === 'auto') {

@@ -29,7 +29,7 @@ import { type WebOCDashboard } from '@deltares/fews-pi-requests'
 import { computed, ref } from 'vue'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { createDateRegistry } from '@deltares/fews-web-oc-composables'
 import { provideSelectedDate } from '@/services/useSelectedDate'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -49,7 +49,7 @@ interface Emits {
 }
 const emit = defineEmits<Emits>()
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 
 const selectedDate = ref<Date>()
 const { combinedDates } = setupDates()

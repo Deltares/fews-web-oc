@@ -1,6 +1,11 @@
 <template>
   <div class="w-100 h-100 d-flex flex-column">
-    <v-navigation-drawer v-model="showFilters" right width="350">
+    <v-navigation-drawer
+      v-model="showFilters"
+      :mobile="mobile"
+      right
+      width="350"
+    >
       <v-list>
         <template v-if="manualFilters.length && systemFilters.length">
           <v-list-subheader>Types</v-list-subheader>
@@ -149,7 +154,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
 import DateSeparator from './DateSeparator.vue'
 import {
@@ -190,7 +195,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 
 const showFilters = ref<boolean>(!mobile.value)
 

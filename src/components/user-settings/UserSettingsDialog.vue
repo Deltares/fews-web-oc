@@ -36,13 +36,13 @@
 
 <script setup lang="ts">
 import UserSettings from './UserSettings.vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { useI18n } from 'vue-i18n'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
 const { t } = useI18n()
 const store = useUserSettingsStore()
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 const dialog = defineModel<boolean>({ default: false })
 </script>

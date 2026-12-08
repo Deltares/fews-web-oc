@@ -86,7 +86,7 @@ import DynamicReportWorkspace from '@/components/reports/DynamicReportWorkspace.
 import { useDynamicReport } from '@/services/useDynamicReport'
 import DateTimeSliderValues from '@/components/general/DateTimeSliderValues.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { toDateArray } from '@/lib/date'
 import { useSelectedDate } from '@/services/useSelectedDate'
@@ -154,7 +154,7 @@ watch(locations, (newLocations) => {
   }
 })
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 </script>
 
 <style scoped>

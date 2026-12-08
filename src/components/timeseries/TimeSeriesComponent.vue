@@ -158,7 +158,7 @@ import { configManager } from '../../services/application-config'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { onBeforeRouteUpdate, onBeforeRouteLeave } from 'vue-router'
 import { until } from '@vueuse/core'
 import { useSelectedDate } from '@/services/useSelectedDate'
@@ -249,7 +249,7 @@ const store = useSystemTimeStore()
 const userSettings = useUserSettingsStore()
 const isEditing = ref(false)
 const confirmationDialog = ref(false)
-const { xs } = useDisplay()
+const { xs } = useBreakpoints()
 const chartGroup = useChartHandlers()
 
 type SubplotListKey = 'chart' | 'elevation'
