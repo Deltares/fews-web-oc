@@ -373,21 +373,25 @@ function setThresholdLines() {
     )
 
     const axisIndexMap = new Map<number, number[]>()
-
     series
       .filter((s) => s.thresholds?.length)
       .forEach((s) => {
-        // Is the same for all thresholds in a series
-        const yAxisIndex = s.thresholds![0].yAxisIndex
+        const thresholdsByAxis = new Map<
+          number,
+          NonNullable<typeof s.thresholds>
+        >()
+        for (const threshold of s.thresholds ?? []) {
+          const thresholds = thresholdsByAxis.get(threshold.yAxisIndex) ?? []
+          thresholds.push(threshold)
+          thresholdsByAxis.set(threshold.yAxisIndex, thresholds)
+        }
 
-        const values = getThresholdValues(
-          s.thresholds ?? [],
-          s.thresholdAxisScaling,
-        )
-
-        const list = axisIndexMap.get(yAxisIndex) ?? []
-        list.push(...values)
-        axisIndexMap.set(yAxisIndex, list)
+        for (const [yAxisIndex, thresholds] of thresholdsByAxis) {
+          const values = getThresholdValues(thresholds, s.thresholdAxisScaling)
+          const axisValues = axisIndexMap.get(yAxisIndex) ?? []
+          axisValues.push(...values)
+          axisIndexMap.set(yAxisIndex, axisValues)
+        }
       })
 
     const config = [{}, {}]
