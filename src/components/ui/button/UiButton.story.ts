@@ -1,11 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 import UiButton from './UiButton.vue'
-import { frame, type FrameProps } from '../storyFrame'
-
-const frameProps = {
-  theme: { type: String, default: 'light' },
-  density: { type: String, default: 'compact' },
-}
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 
 export const Variants = defineComponent({
   props: frameProps,

@@ -6,7 +6,7 @@ import { createVueI18nAdapter } from 'vuetify/locale/adapters/vue-i18n'
 import { i18n } from './i18n'
 import { useI18n } from 'vue-i18n'
 import { RESOURCE_ICON_SET } from '@/lib/icons'
-import ResourceIcon from '@/components/general/ResourceIcon.vue'
+import { resourceIconSet } from './resourceIconSet'
 import { useTheme } from '@/services/useTheme'
 import { breakpoints, mobileBreakpoint } from '@/services/useBreakpoints'
 import { tooltipTouchActivatorProps } from './tooltipTouch'
@@ -18,7 +18,8 @@ const vuetify = createVuetify({
   },
   icons: {
     sets: {
-      [RESOURCE_ICON_SET]: { component: ResourceIcon },
+      // fews:<resource> in Vuetify icon props, rendered by UiIcon
+      [RESOURCE_ICON_SET]: resourceIconSet,
     },
   },
   locale: {

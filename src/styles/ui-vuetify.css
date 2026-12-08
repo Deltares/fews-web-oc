@@ -79,4 +79,50 @@
     text-transform: var(--ui-button-transform);
     letter-spacing: var(--ui-button-tracking);
   }
+
+  /*
+   * Icons (#2418). Vuetify list items style the .v-icon in their prepend and
+   * append slots (medium emphasis, the gap to the title). UiIcon has no
+   * .v-icon class, so it gets the same rules here. Resource icons are images
+   * and are not dimmed, also when Vuetify renders them (the `fews` icon set,
+   * src/plugins/resourceIconSet.ts).
+   */
+  :is(.v-list-item__prepend, .v-list-item__append)
+    > :not([data-icon='resource'])[data-name='ui-icon'],
+  :is(.v-list-item__prepend, .v-list-item__append)
+    > .v-badge
+    :not([data-icon='resource'])[data-name='ui-icon'] {
+    opacity: var(--v-medium-emphasis-opacity);
+  }
+
+  .v-list-item--active
+    :is(.v-list-item__prepend, .v-list-item__append)
+    > [data-name='ui-icon'],
+  .v-list-item--active
+    :is(.v-list-item__prepend, .v-list-item__append)
+    > .v-badge
+    [data-name='ui-icon'],
+  [data-name='ui-icon'][data-icon='resource'] {
+    opacity: 1;
+  }
+
+  :is(.v-list-item__prepend, .v-list-item__append)
+    > [data-name='ui-icon']
+    ~ .v-list-item__spacer {
+    width: var(--v-list-prepend-gap, 32px);
+  }
+
+  .v-list-item--slim
+    .v-list-item__prepend
+    > [data-name='ui-icon']
+    ~ .v-list-item__spacer {
+    width: var(--v-list-prepend-gap, 20px);
+  }
+
+  .v-list-item--slim
+    .v-list-item__append
+    > [data-name='ui-icon']
+    ~ .v-list-item__spacer {
+    width: var(--v-list-slim-spacer-width, 20px);
+  }
 }
