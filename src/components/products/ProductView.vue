@@ -1,6 +1,10 @@
 <template>
   <div class="d-flex flex-row h-100 w-100">
-    <v-navigation-drawer v-model="drawer" :width="650">
+    <!--
+      An overlay below 1280px: next to the 320px main drawer a 650px drawer
+      would leave no room for the product
+    -->
+    <v-navigation-drawer v-model="drawer" :width="650" :mobile="lgAndDown">
       <ProductsBrowserTable
         v-if="tableConfig"
         :products="filteredProducts"
@@ -176,11 +180,13 @@ import { ProductMetaDataType } from '@/services/useProducts/types'
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { getContentType, postProduct } from '@/lib/products/requests'
 import { useLogDisplay } from '@/services/useLogDisplay'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { convert } from 'html-to-text'
 import { clickDownloadUrl } from '@/lib/download'
 import { useRoute, useRouter } from 'vue-router'
 import { isLocalProduct } from '@/lib/products/local'
 
+const { lgAndDown } = useBreakpoints()
 const LOG_DISPLAY_ID = 'email_reports'
 
 interface Props {

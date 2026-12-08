@@ -2,7 +2,7 @@
   <Teleport to="#main-side-panel" defer>
     <div
       class="d-flex flex-column h-100"
-      :style="mobile ? 'width: 100vw;' : 'width: 450px;'"
+      :style="mdAndDown ? 'width: 100vw;' : 'width: 450px;'"
       aria-label="Side panel"
     >
       <v-toolbar density="compact">
@@ -62,7 +62,9 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
-const { mobile } = useBreakpoints()
+// Full width below 1024px: next to the 320px main drawer a 450px panel
+// would leave too little room for the view
+const { mdAndDown } = useBreakpoints()
 </script>
 
 <style scoped>
