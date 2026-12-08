@@ -168,29 +168,10 @@
    * - touch: 44px controls and items, the minimum touch target; buttons are
    *   at least as wide as high. 16px text keeps iOS from zooming into fields.
    *
-   * The media query is the fallback before the script runs. The data-density
-   * rules come after it, so a chosen density beats the pointer.
+   * The pointer media query only applies while <html> has no data-density
+   * yet (before the script runs), so a chosen density always wins.
    */
-  :root {
-    --ui-control-height: 2rem;
-    --ui-control-px: 0.625rem;
-    --ui-control-gap: 0.375rem;
-    --ui-font-size: 0.875rem;
-    --ui-item-height: 1.75rem;
-    --ui-radius: 0.25rem;
-  }
-
-  @media (pointer: coarse) {
-    :root {
-      --ui-control-height: 2.75rem;
-      --ui-control-px: 1rem;
-      --ui-control-gap: 0.5rem;
-      --ui-font-size: 1rem;
-      --ui-item-height: 2.75rem;
-      --ui-radius: 0.5rem;
-    }
-  }
-
+  :root,
   [data-density='compact'] {
     --ui-control-height: 2rem; /* 32px */
     --ui-control-px: 0.625rem;
@@ -216,5 +197,17 @@
     --ui-font-size: 1rem;
     --ui-item-height: 2.75rem; /* 44px */
     --ui-radius: 0.5rem;
+  }
+
+  /* Fallback until the script has set data-density on <html> */
+  @media (pointer: coarse) {
+    :root:not([data-density]) {
+      --ui-control-height: 2.75rem;
+      --ui-control-px: 1rem;
+      --ui-control-gap: 0.5rem;
+      --ui-font-size: 1rem;
+      --ui-item-height: 2.75rem;
+      --ui-radius: 0.5rem;
+    }
   }
 }

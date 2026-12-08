@@ -1,4 +1,4 @@
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, readonly, ref, watch, type Ref } from 'vue'
 import { useInputModality } from '@/services/useBreakpoints'
 
 /** The density a user can choose; `auto` follows the pointer. */
@@ -21,10 +21,16 @@ function isDensitySetting(value: unknown): value is DensitySetting {
  * is shared with useInputModality and lives as long as the page.
  */
 const setting = ref<DensitySetting>('auto')
+let coarsePointer: Readonly<Ref<boolean>> | undefined
+
+function isCoarsePointer(): boolean {
+  coarsePointer ??= useInputModality().coarsePointer
+  return coarsePointer.value
+}
 
 const densityName = computed<DensityName>(() => {
   if (setting.value !== 'auto') return setting.value
-  return useInputModality().coarsePointer.value ? 'touch' : 'compact'
+  return isCoarsePointer() ? 'touch' : 'compact'
 })
 
 /**

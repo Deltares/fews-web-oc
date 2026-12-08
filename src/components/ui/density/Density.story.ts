@@ -30,7 +30,7 @@ const menu = () => [
  * setting, and our controls next to a Vuetify button, which keeps its size.
  * No frame, so `auto` follows the pointer of the browser.
  */
-export const Html = defineComponent({
+export const OnHtml = defineComponent({
   setup() {
     const density = useDensity()
     const initialSetting = density.setting.value

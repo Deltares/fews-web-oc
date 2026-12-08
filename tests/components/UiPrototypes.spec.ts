@@ -197,6 +197,10 @@ test.describe('density from the pointer', () => {
     page,
   }) => {
     const component = await mount('ui/button/UiButton/Variants')
+    // Without data-density anywhere, only the pointer media query applies
+    await page
+      .locator('html')
+      .evaluate((el) => el.removeAttribute('data-density'))
     await component
       .getByTestId('ui-frame')
       .evaluate((el) => el.removeAttribute('data-density'))
@@ -206,5 +210,18 @@ test.describe('density from the pointer', () => {
     expect(
       await height(component.getByRole('button', { name: 'Filled' })),
     ).toBe(44)
+  })
+
+  test('a chosen density beats the coarse pointer', async ({ mount, page }) => {
+    const component = await mount('ui/button/UiButton/Variants')
+    await page
+      .locator('html')
+      .evaluate((el) => el.setAttribute('data-density', 'compact'))
+    await component
+      .getByTestId('ui-frame')
+      .evaluate((el) => el.removeAttribute('data-density'))
+    expect(
+      await height(component.getByRole('button', { name: 'Filled' })),
+    ).toBe(32)
   })
 })

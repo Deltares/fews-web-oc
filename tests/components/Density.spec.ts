@@ -31,7 +31,7 @@ function htmlDensity(page: Page) {
 
 test.describe('density', () => {
   test('is compact on a desktop with auto', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     await choose(component, 'auto')
     await expect(component.getByTestId('density')).toHaveText('compact')
     await expect(htmlDensity(page)).toHaveAttribute('data-density', 'compact')
@@ -41,7 +41,7 @@ test.describe('density', () => {
   })
 
   test('has compact, comfortable and touch sizes', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     const { button, iconButton, select, vuetifyButton } = controls(component)
     const vuetifyHeight = (await size(vuetifyButton)).height
 
@@ -72,7 +72,7 @@ test.describe('density', () => {
   })
 
   test('has 44px menu items for touch', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     await choose(component, 'touch')
     await component.getByRole('button', { name: 'Actions' }).click()
     const item = page.getByRole('menuitem', { name: 'Refresh' })
@@ -80,7 +80,7 @@ test.describe('density', () => {
   })
 
   test('follows data-density on <html>', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     const { button, select } = controls(component)
     await htmlDensity(page).evaluate((el) => (el.dataset.density = 'touch'))
     expect((await size(button)).height).toBe(44)
@@ -98,7 +98,7 @@ test.describe('density with a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true })
 
   test('is touch with auto', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     expect(
       await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
     ).toBe(true)
@@ -111,7 +111,7 @@ test.describe('density with a touch screen', () => {
   })
 
   test('can still be made compact', async ({ mount, page }) => {
-    const component = await mount('ui/density/Density/Html')
+    const component = await mount('ui/density/Density/OnHtml')
     await choose(component, 'compact')
     await expect(htmlDensity(page)).toHaveAttribute('data-density', 'compact')
     expect((await size(controls(component).button)).height).toBe(32)

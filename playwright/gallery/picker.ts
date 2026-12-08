@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { useTheme } from '../../src/services/useTheme'
 import {
   setDensitySetting,
+  useDensity,
   type DensitySetting,
 } from '../../src/services/useDensity'
 
@@ -138,12 +139,19 @@ function createSettings() {
   for (const value of densities) {
     density.add(new Option(value[0].toUpperCase() + value.slice(1), value))
   }
-  density.value = getSearchParam('density', 'auto')
   density.addEventListener('change', () => {
     setSearchParam('density', density.value)
     setDensitySetting(density.value)
   })
-  setDensitySetting(density.value)
+  // Unknown values fall back to auto; stories can also change the setting
+  setDensitySetting(getSearchParam('density', 'auto'))
+  watch(
+    useDensity().setting,
+    (value) => {
+      density.value = value
+    },
+    { immediate: true },
+  )
 
   const styleSheetLabel = document.createElement('label')
   const styleSheet = document.createElement('input')

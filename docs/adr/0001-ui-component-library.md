@@ -206,7 +206,11 @@ beta stalls (see risks).
   | DefaultLayout                                                                                                                                                                                 | `mdAndUp`                  | `mdAndUp`               |
   | TimeControlMenu                                                                                                                                                                               | `smAndUp`                  | `smAndUp`               |
   | LeafNodeButtons, TimeSeriesComponent                                                                                                                                                          | `xs`                       | `xs`                    |
-  | SchematicStatusDisplay                                                                                                                                                                        | `thresholds.md` (container width) | `thresholds.md`  |
+  | SchematicStatusDisplay                                                                                                                                                                        | `thresholds.value.md` (container width) | `thresholds.md`  |
+
+  Two API differences: Vuetify's `thresholds` is a ref (`thresholds.value.md`),
+  ours is a plain object (`thresholds.md`), and `name` returns `2xl` where
+  Vuetify returns `xxl`.
 
   The names match, the pixels do not. Vuetify 4.3 thresholds are `sm` 600,
   `md` 840, `lg` 1145, `xl` 1545, `xxl` 2138, and `mobile` is < `lg` (1145).
