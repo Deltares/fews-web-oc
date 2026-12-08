@@ -9,10 +9,15 @@ export type DensitySetting = 'auto' | DensityName
  */
 export type DensityName = 'compact' | 'comfortable' | 'touch'
 
-const densityNames: readonly DensityName[] = ['compact', 'comfortable', 'touch']
+const densitySettings: ReadonlySet<unknown> = new Set<DensitySetting>([
+  'auto',
+  'compact',
+  'comfortable',
+  'touch',
+])
 
 function isDensitySetting(value: unknown): value is DensitySetting {
-  return value === 'auto' || densityNames.includes(value as DensityName)
+  return densitySettings.has(value)
 }
 
 /*
