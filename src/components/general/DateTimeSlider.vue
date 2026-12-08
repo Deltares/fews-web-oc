@@ -526,22 +526,22 @@ onUnmounted(() => {
 .datetime-slider__track {
   --web-oc-slider-rail-hover: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 24%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 24%,
+    var(--ui-surface)
   );
   --web-oc-slider-mark: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 30%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 30%,
+    var(--ui-surface)
   );
 }
 
 .v-theme--light .datetime-slider__track {
-  --web-oc-slider-rail: rgb(var(--v-theme-surface));
+  --web-oc-slider-rail: var(--ui-surface);
   --web-oc-slider-rail-hover: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 8%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 8%,
+    var(--ui-surface)
   );
 }
 

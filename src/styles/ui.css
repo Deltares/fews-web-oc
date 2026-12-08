@@ -18,43 +18,169 @@
    component library for classes */
 @source '../components/ui';
 
-/* Bridge to the Vuetify theme during the migration, and data-theme after it */
-@custom-variant dark (&:where(.v-theme--dark, .v-theme--dark *, [data-theme='dark'], [data-theme='dark'] *));
+/*
+ * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and
+ * keeps the Vuetify theme in step. The .v-theme--* selectors also follow a
+ * v-theme-provider that forces a theme on part of a Vuetify screen.
+ *
+ * `tw:dark:` applies when the nearest themed ancestor (or the element itself)
+ * is dark, so a light subtree in a dark one is light again. Nesting is
+ * supported up to dark > light > dark, which is all we use.
+ */
+@custom-variant dark {
+  &:where(
+      :is([data-theme='dark'], .v-theme--dark),
+      :is([data-theme='dark'], .v-theme--dark) *
+    ):not(
+      :where(
+        :is([data-theme='dark'], .v-theme--dark)
+          :is([data-theme='light'], .v-theme--light),
+        :is([data-theme='dark'], .v-theme--dark)
+          :is([data-theme='light'], .v-theme--light)
+          *
+      )
+    ) {
+    @slot;
+  }
+  &:where(
+    :is([data-theme='dark'], .v-theme--dark)
+      :is([data-theme='light'], .v-theme--light)
+      :is([data-theme='dark'], .v-theme--dark),
+    :is([data-theme='dark'], .v-theme--dark)
+      :is([data-theme='light'], .v-theme--light)
+      :is([data-theme='dark'], .v-theme--dark)
+      *
+  ) {
+    @slot;
+  }
+}
+
+/*
+ * The tokens as Tailwind colours, shadows and radius: tw:bg-surface,
+ * tw:text-on-surface, tw:border-border, tw:bg-primary tw:text-on-primary,
+ * tw:outline-ring, tw:shadow-overlay, tw:rounded-ui, … `inline` makes the
+ * utilities read the token where they are used, so they follow nested themes.
+ */
+@theme inline {
+  --color-background: var(--ui-background);
+  --color-surface: var(--ui-surface);
+  --color-surface-raised: var(--ui-surface-raised);
+  --color-on-surface: var(--ui-on-surface);
+  --color-contrast: var(--ui-contrast);
+  --color-muted: var(--ui-muted);
+  --color-disabled: var(--ui-disabled);
+  --color-border: var(--ui-border);
+  --color-hover: var(--ui-hover);
+  --color-active: var(--ui-active);
+  --color-ring: var(--ui-ring);
+  --color-brand: var(--ui-brand);
+  --color-on-brand: var(--ui-brand-contrast);
+  --color-primary: var(--ui-primary);
+  --color-on-primary: var(--ui-on-primary);
+  --color-secondary: var(--ui-secondary);
+  --color-on-secondary: var(--ui-on-secondary);
+  --color-error: var(--ui-error);
+  --color-on-error: var(--ui-on-error);
+  --color-warning: var(--ui-warning);
+  --color-on-warning: var(--ui-on-warning);
+  --color-success: var(--ui-success);
+  --color-on-success: var(--ui-on-success);
+  --color-info: var(--ui-info);
+  --color-on-info: var(--ui-on-info);
+  --shadow-raised: var(--ui-shadow-raised);
+  --shadow-overlay: var(--ui-shadow);
+  --shadow-dialog: var(--ui-shadow-dialog);
+  --radius-ui: var(--ui-radius);
+}
 
 @layer theme {
   /*
-   * Design tokens. Organisation branding overrides the --ui-brand-* values,
-   * e.g. from the WebOC config, without touching the components.
+   * Design tokens. The values are those of the Vuetify light and dark themes,
+   * so screens with Vuetify and with these components look the same.
+   *
+   * Branding: organisations override only the --ui-brand* tokens (#2416);
+   * primary, ring and active follow them.
    */
   :root,
   .v-theme--light,
   [data-theme='light'] {
-    --ui-brand: #0d6ab8;
+    --ui-brand: #1867c0;
     --ui-brand-contrast: #ffffff;
+
+    --ui-background: #ffffff;
     --ui-surface: #ffffff;
     --ui-surface-raised: #ffffff;
-    --ui-on-surface: #1b1f24;
-    --ui-muted: #5b6470;
-    --ui-border: #d0d5dc;
-    --ui-hover: rgb(27 31 36 / 0.06);
-    --ui-active: rgb(13 106 184 / 0.12);
-    --ui-ring: #0d6ab8;
-    --ui-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+    /* Opaque on-surface, to mix translucent tints from */
+    --ui-contrast: #000000;
+    /* Vuetify's high, medium and disabled emphasis of on-surface */
+    --ui-on-surface: rgb(0 0 0 / 0.87);
+    --ui-muted: rgb(0 0 0 / 0.6);
+    --ui-disabled: rgb(0 0 0 / 0.38);
+    --ui-border: rgb(0 0 0 / 0.12);
+    --ui-hover: rgb(0 0 0 / 0.04);
+
+    --ui-secondary: #48a9a6;
+    --ui-on-secondary: #ffffff;
+    --ui-error: #b00020;
+    --ui-on-error: #ffffff;
+    --ui-warning: #fb8c00;
+    --ui-on-warning: #ffffff;
+    --ui-success: #4caf50;
+    --ui-on-success: #ffffff;
+    --ui-info: #2196f3;
+    --ui-on-info: #ffffff;
+
+    --ui-shadow-color: rgb(0 0 0 / 0.3);
+    --ui-shadow-ambient: rgb(0 0 0 / 0.15);
   }
 
   .v-theme--dark,
   [data-theme='dark'] {
-    --ui-brand: #6cb4f5;
-    --ui-brand-contrast: #0b1520;
-    --ui-surface: #1e2227;
-    --ui-surface-raised: #2a2f36;
-    --ui-on-surface: #e8eaed;
-    --ui-muted: #a3abb5;
-    --ui-border: #444b55;
-    --ui-hover: rgb(232 234 237 / 0.08);
-    --ui-active: rgb(108 180 245 / 0.18);
-    --ui-ring: #6cb4f5;
-    --ui-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+    --ui-brand: #2196f3;
+    --ui-brand-contrast: #ffffff;
+
+    --ui-background: #121212;
+    --ui-surface: #212121;
+    --ui-surface-raised: #212121;
+    --ui-contrast: #ffffff;
+    --ui-on-surface: #ffffff;
+    --ui-muted: rgb(255 255 255 / 0.7);
+    --ui-disabled: rgb(255 255 255 / 0.5);
+    --ui-border: rgb(255 255 255 / 0.12);
+    --ui-hover: rgb(255 255 255 / 0.04);
+
+    --ui-secondary: #54b6b2;
+    --ui-on-secondary: #ffffff;
+    --ui-error: #cf6679;
+    --ui-on-error: #ffffff;
+    --ui-warning: #fb8c00;
+    --ui-on-warning: #ffffff;
+    --ui-success: #4caf50;
+    --ui-on-success: #ffffff;
+    --ui-info: #2196f3;
+    --ui-on-info: #ffffff;
+
+    --ui-shadow-color: rgb(0 0 0 / 0.3);
+    --ui-shadow-ambient: rgb(0 0 0 / 0.15);
+  }
+
+  /* Derived tokens, the same for both themes */
+  :root,
+  .v-theme--light,
+  .v-theme--dark,
+  [data-theme] {
+    --ui-primary: var(--ui-brand);
+    --ui-on-primary: var(--ui-brand-contrast);
+    --ui-active: color-mix(in srgb, var(--ui-brand) 12%, transparent);
+    --ui-ring: var(--ui-brand);
+    /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
+    --ui-shadow-raised:
+      0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
+    --ui-shadow:
+      0 1px 3px 0 var(--ui-shadow-color), 0 4px 8px 3px var(--ui-shadow-ambient);
+    --ui-shadow-dialog:
+      0 4px 4px 0 var(--ui-shadow-color),
+      0 8px 12px 6px var(--ui-shadow-ambient);
   }
 
   /*

@@ -1,5 +1,5 @@
 .maplibregl-ctrl.maplibregl-ctrl-group {
-  background-color: rgba(var(--v-theme-surface), 0.8);
+  background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
   backdrop-filter: blur(5px);
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
 }
@@ -17,7 +17,7 @@
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-top: 1px solid var(--ui-border);
 }
 
 .maplibregl-terradraw-measure-add-control.hidden {

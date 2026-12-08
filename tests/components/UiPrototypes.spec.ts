@@ -39,8 +39,8 @@ test.describe('UiButton', () => {
     const darkBg = await background(
       dark.getByRole('button', { name: 'Filled' }),
     )
-    expect(lightBg).toBe('rgb(13, 106, 184)')
-    expect(darkBg).toBe('rgb(108, 180, 245)')
+    expect(lightBg).toBe('rgb(24, 103, 192)')
+    expect(darkBg).toBe('rgb(33, 150, 243)')
   })
 
   test('clicks, and stays disabled when disabled', async ({ mount }) => {
@@ -119,7 +119,7 @@ test.describe('UiMenu', () => {
     await component.getByRole('button', { name: 'Actions' }).click()
     const item = page.getByRole('menuitem', { name: 'Refresh' })
     expect(await height(item)).toBeGreaterThanOrEqual(44)
-    expect(await background(page.getByRole('menu'))).toBe('rgb(42, 47, 54)')
+    expect(await background(page.getByRole('menu'))).toBe('rgb(33, 33, 33)')
   })
 })
 
