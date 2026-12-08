@@ -163,6 +163,15 @@
             "dark": "Dunkel"
           }
         },
+        "density": {
+          "label": "Dichte",
+          "options": {
+            "auto": "Automatisch",
+            "compact": "Kompakt",
+            "comfortable": "Komfortabel",
+            "touch": "Touch"
+          }
+        },
         "locale": {
           "label": "Sprache",
           "options": {

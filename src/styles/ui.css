@@ -158,9 +158,18 @@
   }
 
   /*
-   * Density. Compact for a mouse (pointer: fine), touch targets of at least
-   * 44px for a finger (pointer: coarse). data-density forces one of them,
-   * e.g. from a user setting or in tests.
+   * Density (#2417). src/services/useDensity puts data-density on <html>:
+   * the ui.density user setting, or for `auto` compact for a mouse and touch
+   * for a finger (pointer: coarse). data-density on an element forces a
+   * density for its subtree (stories, tests).
+   *
+   * - compact: 32px controls, 28px menu and list items (mouse, the default)
+   * - comfortable: 40px controls, 36px items (mouse, more air)
+   * - touch: 44px controls and items, the minimum touch target; buttons are
+   *   at least as wide as high. 16px text keeps iOS from zooming into fields.
+   *
+   * The pointer media query only applies while <html> has no data-density
+   * yet (before the script runs), so a chosen density always wins.
    */
   :root,
   [data-density='compact'] {
@@ -172,23 +181,33 @@
     --ui-radius: 0.25rem;
   }
 
-  @media (pointer: coarse) {
-    :root {
-      --ui-control-height: 2.75rem; /* 44px */
-      --ui-control-px: 1rem;
-      --ui-control-gap: 0.5rem;
-      --ui-font-size: 1rem; /* 16px keeps iOS from zooming into fields */
-      --ui-item-height: 2.75rem;
-      --ui-radius: 0.5rem;
-    }
+  [data-density='comfortable'] {
+    --ui-control-height: 2.5rem; /* 40px */
+    --ui-control-px: 0.875rem;
+    --ui-control-gap: 0.5rem;
+    --ui-font-size: 0.875rem;
+    --ui-item-height: 2.25rem; /* 36px */
+    --ui-radius: 0.25rem;
   }
 
   [data-density='touch'] {
-    --ui-control-height: 2.75rem;
+    --ui-control-height: 2.75rem; /* 44px */
     --ui-control-px: 1rem;
     --ui-control-gap: 0.5rem;
     --ui-font-size: 1rem;
-    --ui-item-height: 2.75rem;
+    --ui-item-height: 2.75rem; /* 44px */
     --ui-radius: 0.5rem;
+  }
+
+  /* Fallback until the script has set data-density on <html> */
+  @media (pointer: coarse) {
+    :root:not([data-density]) {
+      --ui-control-height: 2.75rem;
+      --ui-control-px: 1rem;
+      --ui-control-gap: 0.5rem;
+      --ui-font-size: 1rem;
+      --ui-item-height: 2.75rem;
+      --ui-radius: 0.5rem;
+    }
   }
 }

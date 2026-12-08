@@ -27,6 +27,7 @@ import { useConfigStore } from '@/stores/config.ts'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import { useUserSettingsStore } from './stores/userSettings'
 import { useThemeFromUserSettings } from './services/useTheme/userSettings'
+import { useDensityFromUserSettings } from './services/useDensity/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
 
@@ -118,6 +119,9 @@ function updateUserSettingBaseMaps(config: MapLayerConfig) {
 
 // The theme is applied to <html> and Vuetify by syncTheme in main.ts
 useThemeFromUserSettings()
+// The density is applied to <html> by syncDensity in main.ts. ui.scale below
+// zooms the whole page on top of it, see docs/adr/0001-ui-component-library.md
+useDensityFromUserSettings()
 
 watch(
   () => userSettingsStore.get('ui.locale')?.value,

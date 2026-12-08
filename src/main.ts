@@ -13,6 +13,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './assets/maplibre-override.css'
 import { runAppBootstrap } from './lib/startup/bootstrap.js'
 import { syncTheme } from './services/useTheme'
+import { syncDensity } from './services/useDensity'
 
 setWorkerUrl(workerUrl)
 // Large location GeoJSON must not monopolize the only map worker.
@@ -31,5 +32,7 @@ app.use(pinia)
 app.use(vuetify)
 // One theme for <html> (our tokens) and the Vuetify components
 syncTheme([vuetify.theme])
+// data-density on <html> for the density tokens of src/components/ui
+syncDensity()
 
 await runAppBootstrap(app)

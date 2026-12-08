@@ -135,10 +135,14 @@ beta stalls (see risks).
     ui-sdk's `createColorScheme` was not used: it is experimental and keeps
     the choice in its own storage, next to our user settings.
   - density tokens `--ui-control-height`, `--ui-item-height`,
-    `--ui-control-px`, `--ui-font-size`, `--ui-radius`: compact (32px controls,
-    28px items) by default and for `pointer: fine`, touch (44px, 16px text to
-    stop iOS zoom) under `@media (pointer: coarse)`; `[data-density=compact|touch]`
-    forces either (user setting, tests).
+    `--ui-control-px`, `--ui-control-gap`, `--ui-font-size`, `--ui-radius`
+    for three densities, selected by `data-density` on `<html>` (see
+    [Density and input modality](#density-and-input-modality-2417)):
+    compact (32px controls, 28px items), comfortable (40px, 36px) and touch
+    (44px controls and items, 16px text to stop iOS zoom). Without
+    `data-density` (before the script runs) `@media (pointer: coarse)` picks
+    touch. `data-density` on an element forces a density for its subtree
+    (stories, tests).
 - Components use only tokens, never colours: `tw:h-(--ui-control-height)`,
   `tw:bg-(--ui-surface-raised)`, `tw:data-highlighted:bg-(--ui-hover)`.
 - Two wrapper styles were tried:
@@ -155,8 +159,88 @@ beta stalls (see risks).
   nested menu, typeahead, pending button, disabled, both themes, both
   densities, and the `pointer: coarse` media query);
   `tests/components/Theme.spec.ts` (a Vuetify and a ui component switch
-  together, OS preference, nested light/dark subtrees) and
-  `tests/unit/services/useTheme.test.ts`.
+  together, OS preference, nested light/dark subtrees),
+  `tests/components/Density.spec.ts` (sizes per density, `<html
+  data-density>`, `auto` with an emulated touch screen),
+  `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts` and
+  `useBreakpoints.test.ts`.
+
+### Density and input modality (#2417)
+
+- **One density state**, `src/services/useDensity`, built like the theme:
+  module-level state, the `ui.density` user setting (`auto`, `compact`,
+  `comfortable`, `touch`; default `auto`; stored with the other user settings,
+  read by `useDensityFromUserSettings` in `App.vue`; unknown values fall back
+  to `auto`). `auto` is touch for `(pointer: coarse)` and compact otherwise,
+  and follows changes (a tablet docked to a keyboard with a trackpad).
+  `syncDensity()` in `main.ts` and the gallery puts the resolved density on
+  `<html data-density>`. A chosen density beats the pointer: the
+  `[data-density]` rules come after the media query in `ui.css`.
+- **`ui.scale`** stays as it is: it sets CSS `zoom` on `<body>` and so scales
+  everything, including charts, maps and Vuetify. Density only sets sizes and
+  spacing of `src/components/ui`; the two multiply. At 80% scale a 44px touch
+  target is 35px on screen, so touch users should keep 100% or more; we do not
+  block it. Once Vuetify is gone `ui.scale` could become a root `font-size`
+  (the tokens are in `rem`), but `zoom` also scales px-based charts, so it
+  stays for now.
+- **Vuetify density is not changed.** Vuetify only has `default`,
+  `comfortable` and `compact`, all screens use `default`, and mapping our
+  `compact` (what `auto` gives on a desktop) to Vuetify's would shrink every
+  `v-btn`, `v-list-item` and field on existing screens (e.g. `v-btn` 36 →
+  24px). Touch would map to `default`, i.e. no change. So there is nothing to
+  gain without changing the current desktop look; Vuetify screens keep their
+  sizes until they are migrated, and existing `density="compact"` props stay.
+- **Breakpoints**: `src/services/useBreakpoints` exposes Tailwind's default
+  breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 — the same
+  as the `tw:sm:` … variants) with the names Vuetify's `useDisplay()` uses:
+  `width`, `height`, `name`, `xs`, `smAndUp`, `mdAndUp`, `lgAndUp`,
+  `xlAndUp`, `smAndDown`, `mdAndDown`, `lgAndDown`, `mobile` (< `lg`) and
+  `thresholds`, plus the input modality `coarsePointer` and `canHover`
+  (`(hover: hover)`), also available as `useInputModality()`. One shared
+  resize listener and media queries for the lifetime of the page. The 15
+  `useDisplay()` callers are not migrated yet. They use:
+
+  | Caller                                                                                                                                                                                        | Uses                       | Becomes                 |
+  | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------- |
+  | DefaultLayout, DashboardDisplay, dialog/SearchDialog, general/SearchDialog, HierarchicalMenu, LogDisplayComponent, NodeScreenshotDialog, SidePanelContent, SpatialDisplayComponent, UserSettingsDialog, DynamicReportDisplayView, TimeControlMenu | `mobile`                   | `mobile`                |
+  | DefaultLayout                                                                                                                                                                                 | `mdAndUp`                  | `mdAndUp`               |
+  | TimeControlMenu                                                                                                                                                                               | `smAndUp`                  | `smAndUp`               |
+  | LeafNodeButtons, TimeSeriesComponent                                                                                                                                                          | `xs`                       | `xs`                    |
+  | SchematicStatusDisplay                                                                                                                                                                        | `thresholds.value.md` (container width) | `thresholds.md`  |
+
+  Two API differences: Vuetify's `thresholds` is a ref (`thresholds.value.md`),
+  ours is a plain object (`thresholds.md`), and `name` returns `2xl` where
+  Vuetify returns `xxl`.
+
+  The names match, the pixels do not. Vuetify 4.3 thresholds are `sm` 600,
+  `md` 840, `lg` 1145, `xl` 1545, `xxl` 2138, and `mobile` is < `lg` (1145).
+  With Tailwind's:
+
+  | Vuetify 4               | Tailwind / `useBreakpoints`   | Windows that change                              |
+  | ----------------------- | ----------------------------- | ------------------------------------------------ |
+  | `xs` < 600              | `xs` < 640                    | 600–639px is now `xs` (phone layout)             |
+  | `smAndUp` ≥ 600         | `smAndUp` ≥ 640               | as above                                         |
+  | `mdAndUp` ≥ 840         | `mdAndUp` ≥ 768               | 768–839px is now `md` and up                     |
+  | `mobile` < 1145 (`lg`)  | `mobile` < 1024 (`lg`)        | 1024–1144px is now desktop (e.g. iPad landscape) |
+  | `thresholds.md` 840     | `thresholds.md` 768           | SSD switches to the narrow layout at 768px       |
+  | `xl` 1545, `xxl` 2138   | `xl` 1280, `2xl` 1536         | not used by callers                              |
+
+  Migrate the callers per feature (phase 4), checking each screen at the
+  changed widths; until then both coexist and agree everywhere else.
+  `mobile` is about the window size; use `coarsePointer` for "is this a
+  finger", e.g. a large touch screen.
+- **No hover-only affordances** in `src/components/ui`: everything shown on
+  hover must also be reachable by tap and keyboard focus. Tailwind v4's
+  `tw:hover:` already only applies for `(hover: hover)`, so touch devices get
+  no sticky hover styles. Tooltips (#2421) will use ui-sdk's `Tooltip`, which
+  opens on hover and on keyboard focus. Its docs are explicit that a tap on
+  a plain tooltip's trigger only presses it and the tooltip stays closed. So:
+  a tooltip only repeats what is available otherwise (icon buttons get an
+  `aria-label`, which `UiTooltip` can reuse as its text); a tip whose text
+  matters on touch goes on a separate info button with `toggleable`
+  (pressing opens and closes it, also on touch) or in a `Popover`/inline
+  text. `canHover` lets a component choose, e.g. to show a label next to an
+  icon on touch.
 
 ## Component mapping
 

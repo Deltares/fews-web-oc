@@ -1,6 +1,11 @@
 import './picker.css'
 import { watch } from 'vue'
 import { useTheme } from '../../src/services/useTheme'
+import {
+  setDensitySetting,
+  useDensity,
+  type DensitySetting,
+} from '../../src/services/useDensity'
 
 type StoryModules = Record<string, () => Promise<unknown>>
 type Mount = (params: { story: string }) => Promise<void>
@@ -9,8 +14,9 @@ type Mount = (params: { story: string }) => Promise<void>
  * Story picker for browsing the gallery by hand. Stories are listed per file,
  * the exports of a file are loaded when it is opened. The selected story is
  * kept in the URL (?story=reports/DynamicReportContent/Isolated), so it can be
- * linked and survives a reload. The theme (?theme=dark) and the default WebOC
- * style sheet (?stylesheet=off) are kept in the URL as well.
+ * linked and survives a reload. The theme (?theme=dark), the density
+ * (?density=touch) and the default WebOC style sheet (?stylesheet=off) are
+ * kept in the URL as well.
  */
 export function createStoryPicker(
   stories: StoryModules,
@@ -122,6 +128,31 @@ function createSettings() {
   })
   applyTheme(theme.value as Theme)
 
+  const density = document.createElement('select')
+  density.ariaLabel = 'Density'
+  const densities: DensitySetting[] = [
+    'auto',
+    'compact',
+    'comfortable',
+    'touch',
+  ]
+  for (const value of densities) {
+    density.add(new Option(value[0].toUpperCase() + value.slice(1), value))
+  }
+  density.addEventListener('change', () => {
+    setSearchParam('density', density.value)
+    setDensitySetting(density.value)
+  })
+  // Unknown values fall back to auto; stories can also change the setting
+  setDensitySetting(getSearchParam('density', 'auto'))
+  watch(
+    useDensity().setting,
+    (value) => {
+      density.value = value
+    },
+    { immediate: true },
+  )
+
   const styleSheetLabel = document.createElement('label')
   const styleSheet = document.createElement('input')
   styleSheet.type = 'checkbox'
@@ -133,7 +164,7 @@ function createSettings() {
   applyWebOcStyleSheet(styleSheet.checked)
   styleSheetLabel.append(styleSheet, ' WebOC style sheet')
 
-  settings.append(theme, styleSheetLabel)
+  settings.append(theme, density, styleSheetLabel)
   return settings
 }
 
