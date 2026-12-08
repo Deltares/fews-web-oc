@@ -202,53 +202,87 @@ beta stalls (see risks).
   breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 — the same
   as the `tw:sm:` … variants) with the names Vuetify's `useDisplay()` uses:
   `width`, `height`, `name`, `xs`, `smAndUp`, `mdAndUp`, `lgAndUp`,
-  `xlAndUp`, `smAndDown`, `mdAndDown`, `lgAndDown`, `mobile` (< `lg`) and
+  `xlAndUp`, `smAndDown`, `mdAndDown`, `lgAndDown`, `mobile` and
   `thresholds`, plus the input modality `coarsePointer` and `canHover`
   (`(hover: hover)`), also available as `useInputModality()`. One shared
-  resize listener and media queries for the lifetime of the page. The 15
-  `useDisplay()` callers are not migrated yet. They use:
+  resize listener and media queries for the lifetime of the page.
+- **`mobile` is below 768px** (`md`, `mobileBreakpoint`): phones and tablets
+  in portrait get the phone layout, a tablet in landscape (1024px and up) and
+  a small laptop the desktop one. Decided in #2448/#2417; < 1024 (`lg`) was
+  the alternative.
+- **All `useDisplay()` callers are migrated** to `useBreakpoints`; there is no
+  `useDisplay` import left in `src/` or the tests. The names match, the
+  pixels do not, so each caller changes at the widths below (Vuetify 4.3:
+  `sm` 600, `md` 840, `lg` 1145, `xl` 1545, `xxl` 2138, `mobile` < 1145):
 
-  | Caller                                                                                                                                                                                        | Uses                       | Becomes                 |
-  | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------- |
-  | DefaultLayout, DashboardDisplay, dialog/SearchDialog, general/SearchDialog, HierarchicalMenu, LogDisplayComponent, NodeScreenshotDialog, SidePanelContent, SpatialDisplayComponent, UserSettingsDialog, DynamicReportDisplayView, TimeControlMenu | `mobile`                   | `mobile`                |
-  | DefaultLayout                                                                                                                                                                                 | `mdAndUp`                  | `mdAndUp`               |
-  | TimeControlMenu                                                                                                                                                                               | `smAndUp`                  | `smAndUp`               |
-  | LeafNodeButtons, TimeSeriesComponent                                                                                                                                                          | `xs`                       | `xs`                    |
-  | SchematicStatusDisplay                                                                                                                                                                        | `thresholds.value.md` (container width) | `thresholds.md`  |
+  | Caller                                                                              | Uses                                              | Was    | Now   | Visible effect between the two                                                                                            |
+  | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ------ | ----- | ------------------------------------------------------------------------------------------------------------------------- |
+  | DefaultLayout                                                                       | `mobile`: "Search" label, rail, drawer            | < 1145 | < 768 | 768–1144px: "Search" label shown; main drawer is permanent (pushes content) instead of an overlay; rail allowed           |
+  | DefaultLayout                                                                       | `mdAndUp`: app bar logo/title                     | ≥ 840  | ≥ 768 | 768–839px: logo and title shown                                                                                           |
+  | UserSettingsDialog, general/SearchDialog, dialog/SearchDialog, NodeScreenshotDialog | `mobile`: fullscreen dialog                       | < 1145 | < 768 | 768–1144px: a centred dialog (600/900/1200px max) instead of fullscreen; dialog/SearchDialog stays open after a pick      |
+  | HierarchicalMenu                                                                    | `mobile`: column or tree menu                     | < 1145 | < 768 | 768–1144px: tree instead of column (drill-down) menu, with menu style "Automatic"                                         |
+  | SidePanelContent                                                                    | `mobile`: 100vw or 450px                          | < 1145 | < 768 | 768–1144px: 450px side panel instead of full width                                                                        |
+  | LogDisplayComponent                                                                 | `mobile`: filters drawer open at start, drawer    | < 1145 | < 768 | 768–1144px: filters open at start and the drawer is beside the log instead of over it                                     |
+  | DashboardDisplay, SpatialDisplayComponent, DynamicReportDisplayView                 | `mobile`: hide the slider speed controls          | < 1145 | < 768 | 768–1144px: speed controls shown                                                                                          |
+  | TimeControlMenu                                                                     | `mobile`: time zone label in the app bar          | < 1145 | < 768 | 768–1144px: time zone (e.g. CET) shown next to the time                                                                   |
+  | TimeControlMenu                                                                     | `smAndUp`: menu or fullscreen dialog, columns     | ≥ 600  | ≥ 640 | 600–639px: fullscreen dialog with stacked columns instead of a menu                                                       |
+  | LeafNodeButtons                                                                     | `xs`: fullscreen list, icon-only button           | < 600  | < 640 | 600–639px: icon-only button, fullscreen list                                                                              |
+  | TimeSeriesComponent                                                                 | `xs`: elevation chart min width 100% or 50%       | < 600  | < 640 | 600–639px: elevation charts take the full width                                                                           |
+  | SchematicStatusDisplay                                                              | `thresholds.md` against its own (container) width | < 840  | < 768 | containers 768–839px: the SSD stays next to an opened time series, with the slider speed controls and the maximize button |
 
-  Two API differences: Vuetify's `thresholds` is a ref (`thresholds.value.md`),
-  ours is a plain object (`thresholds.md`), and `name` returns `2xl` where
-  Vuetify returns `xxl`.
-
-  The names match, the pixels do not. Vuetify 4.3 thresholds are `sm` 600,
-  `md` 840, `lg` 1145, `xl` 1545, `xxl` 2138, and `mobile` is < `lg` (1145).
-  With Tailwind's:
-
-  | Vuetify 4               | Tailwind / `useBreakpoints`   | Windows that change                              |
-  | ----------------------- | ----------------------------- | ------------------------------------------------ |
-  | `xs` < 600              | `xs` < 640                    | 600–639px is now `xs` (phone layout)             |
-  | `smAndUp` ≥ 600         | `smAndUp` ≥ 640               | as above                                         |
-  | `mdAndUp` ≥ 840         | `mdAndUp` ≥ 768               | 768–839px is now `md` and up                     |
-  | `mobile` < 1145 (`lg`)  | `mobile` < 1024 (`lg`)        | 1024–1144px is now desktop (e.g. iPad landscape) |
-  | `thresholds.md` 840     | `thresholds.md` 768           | SSD switches to the narrow layout at 768px       |
-  | `xl` 1545, `xxl` 2138   | `xl` 1280, `2xl` 1536         | not used by callers                              |
-
-  Migrate the callers per feature (phase 4), checking each screen at the
-  changed widths; until then both coexist and agree everywhere else.
-  `mobile` is about the window size; use `coarsePointer` for "is this a
+  SchematicStatusDisplay compares the width of its container, not of the
+  window, so it imports the `breakpoints` constant instead of calling the
+  composable. Vuetify's `thresholds` was a ref, ours is a plain object.
+  TimeControlMenu's columns used Vuetify's grid prop `sm` (CSS, 600px); they
+  now follow `smAndUp` (`:cols`), so the fullscreen dialog never shows them
+  side by side.
+- **Vuetify's own breakpoints follow ours.** Some Vuetify components switch
+  layout from their internal `useDisplay()`: `v-navigation-drawer`
+  (temporary below `mobile`), `v-slide-group`/`v-tabs` (arrows), `v-banner`,
+  `v-date-input`. `createVuetify({ display })` in `src/plugins/vuetify.ts`
+  sets `mobileBreakpoint` 768 and the Tailwind thresholds, so they switch at
+  the same widths as `useBreakpoints`. The two drawers whose content depends
+  on our `mobile` (DefaultLayout, LogDisplayComponent) also get
+  `:mobile="mobile"` explicitly. Vuetify's grid classes (`v-col sm="6"`) are
+  compiled CSS and keep 600/840/1145; avoid mixing them with
+  `useBreakpoints` in one component.
+- `mobile` is about the window size; use `coarsePointer` for "is this a
   finger", e.g. a large touch screen.
-- **No hover-only affordances** in `src/components/ui`: everything shown on
-  hover must also be reachable by tap and keyboard focus. Tailwind v4's
-  `tw:hover:` already only applies for `(hover: hover)`, so touch devices get
-  no sticky hover styles. Tooltips (#2421) will use ui-sdk's `Tooltip`, which
-  opens on hover and on keyboard focus. Its docs are explicit that a tap on
-  a plain tooltip's trigger only presses it and the tooltip stays closed. So:
-  a tooltip only repeats what is available otherwise (icon buttons get an
-  `aria-label`, which `UiTooltip` can reuse as its text); a tip whose text
-  matters on touch goes on a separate info button with `toggleable`
-  (pressing opens and closes it, also on touch) or in a `Popover`/inline
-  text. `canHover` lets a component choose, e.g. to show a label next to an
-  icon on touch.
+- **No hover-only affordances.** Everything shown on hover must also be
+  reachable by touch and keyboard focus. Tailwind v4's `tw:hover:` already
+  only applies for `(hover: hover)`, so touch devices get no sticky hover
+  styles.
+  - **`v-tooltip`: long press.** A Vuetify default
+    (`VTooltip.activatorProps`, `src/plugins/tooltipTouch.ts`) makes every
+    `v-tooltip`, component and directive, open after holding a finger on its
+    activator for 500ms, like Android's tooltips; the next touch closes it.
+    The hold does not click (a button's action does not run) and does not
+    select text or open the context menu. Only `touchstart` is listened to,
+    so mouse and keyboard behave as before. It opens the tooltip through the
+    tooltip's own `mouseenter` listener, since Vuetify's `contextMenu`
+    (long press) prop is not available on `v-tooltip`. A call site that sets
+    its own `activator-props` replaces the default (none do now).
+  - **Hidden until hover**: the chart maximize button (TimeSeriesChart), the
+    delete button in the products table and the expand icon of log messages
+    are only hidden inside `@media (hover: hover)`, so they are always
+    visible on touch, and shown on keyboard focus.
+  - **Sidebar rail**: the "minimal" sidebar style only shows the labels on
+    hover, so without hover (`canHover` false) the full drawer is used.
+  - **Still hover-only**, to do when the component is migrated: the flag
+    tooltip of the time series table (opened by `mouseenter` on the cell,
+    not a `v-tooltip` activator), the labels of the date-time slider ticks
+    (CSS `:hover`; the selected date is shown anyway) and the placeholder of
+    empty editable table cells (a hint; showing it on touch would fill every
+    empty cell).
+  - **Later, with ui-sdk** (#2421): tooltips will use ui-sdk's `Tooltip`,
+    which opens on hover and on keyboard focus. Its docs are explicit that a
+    tap on a plain tooltip's trigger only presses it and the tooltip stays
+    closed. So: a tooltip only repeats what is available otherwise (icon
+    buttons get an `aria-label`, which `UiTooltip` can reuse as its text); a
+    tip whose text matters on touch goes on a separate info button with
+    `toggleable` (pressing opens and closes it, also on touch) or in a
+    `Popover`/inline text, or `UiTooltip` keeps the long press. `canHover`
+    lets a component choose, e.g. to show a label next to an icon on touch.
 
 ### Style options (#2453)
 
