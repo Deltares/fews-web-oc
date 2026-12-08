@@ -124,7 +124,8 @@ beta stalls (see risks).
     look the same. `@theme inline` maps them to Tailwind (`tw:bg-surface`,
     `tw:text-on-surface`, `tw:bg-primary`, `tw:shadow-overlay`,
     `tw:rounded-control`, `tw:rounded-container`, …). Branding = overriding `--ui-brand` and
-    `--ui-brand-contrast`; primary, ring and active follow them.
+    `--ui-brand-contrast`; primary, ring and active follow them (see
+    [Branding](#branding-2416)).
   - The theme has one source of truth, `src/services/useTheme`: the
     `ui.theme` user setting (`auto`, `light`, `dark`, stored with the other
     user settings) and `prefers-color-scheme` for `auto`, including changes
@@ -276,12 +277,12 @@ attribute the default applies, which is the look from before this change.
   gallery. Organisations pick the default, or fix it for everyone, with the
   `ui.shape` default user setting (`value`, `enabled: false`), or change the
   radii themselves by overriding the tokens in their style sheet. The
-  branding config (#2416) can do either; it is not built here.
+  branding config sets the default (see [Branding](#branding-2416)).
 - **Density and shape are independent.** Before, `--ui-radius` was set per
   density (4px, touch 8px). Now density sets only sizes, so touch has 4px
   corners with the default shape.
-- **Border, elevation and button text** are attributes only, for the
-  branding config (#2416) to set; there is no user setting. Hairline is
+- **Border, elevation and button text** are attributes only, set by the
+  branding config (#2416); there is no user setting. Hairline is
   0.5px: one device pixel on high-density screens, 1px elsewhere. `flat`
   sets the shadow tokens to `none`; because each themed element sets them
   again, the rule also matches themed descendants, and `raised` inside
@@ -339,6 +340,81 @@ attribute the default applies, which is the look from before this change.
     so the bottom indicator stays straight.
   - Test these with a screenshot for `square` and `pill`, not only with
     computed `border-radius`.
+
+### Branding (#2416)
+
+Organisations brand the WebOC at runtime with `VITE_BRANDING` in
+`app-config.json`, the existing runtime config that is loaded before
+authentication (an object, or a JSON string in a `.env` file, like
+`VITE_LOGIN_BUTTON_PROPS`). It is read in `runAppBootstrap`, right after
+`app-config.json`, so the login page is branded too. The options are
+documented in `docs/public/app_configuration`.
+
+- **Code**: `src/services/useBranding`, built like `useTheme` and
+  `useShape`: `setBranding()` (bootstrap), `useBranding()` (components) and
+  `syncBranding({ vuetifyTheme })` in `main.ts` and the gallery.
+  - `config.ts`: `parseBrandingConfig`, a typed, hand-written validator.
+    Invalid options are left out with one readable message each (one console
+    warning), so a mistake never breaks the WebOC.
+  - `palette.ts`: pure colour functions. `generateBrandPalette` makes the
+    primary and secondary colour and their on-colours for both themes from
+    one colour, or `{ light, dark }`. Each colour must have 4.5:1 (WCAG AA
+    for text) with the theme surface (`#ffffff` light, `#212121` dark, the
+    worst case of each theme), because `--ui-brand` is also text (outlined
+    and text buttons) and the focus ring. A colour that fails gets the
+    nearest HSL lightness that passes, keeping hue and saturation, and a
+    warning. A dark colour derived from the light one is expected to change
+    and gives no warning. The on-colour is white when it passes, else black
+    (one of them always has at least 4.58:1). A derived dark colour normally
+    gets black text: a colour that contrasts with `#212121` is too light for
+    white text.
+- **Tokens**: the palette is a `<style id="weboc-branding-tokens">` in
+  `@layer theme`, with the selectors of `ui.css`, setting `--ui-brand`,
+  `--ui-brand-contrast`, `--ui-secondary` and `--ui-on-secondary`. Added
+  after `ui.css`, it wins over the defaults; custom style sheets (not in a
+  layer) still win over it, when they use the same selectors. Primary, ring, active and the button variant
+  tokens follow `--ui-brand` as before.
+- **Vuetify** (until it is removed): `syncBranding` sets `primary`,
+  `on-primary`, `secondary` and `on-secondary` of the Vuetify light and dark
+  themes, and restores the originals without a brand. Reports that use
+  `rgb(var(--v-theme-primary))` follow the brand through this as well.
+- **Style options (#2453)**: `border`, `elevation` and `buttonText` set
+  `data-border`, `data-elevation` and `data-button-text` on `<html>`.
+  `shape` is the default of the `ui.shape` user setting, merged into the
+  user setting overrides (`withBrandingOverrides`); `shapeLocked` sets
+  `enabled: false`. A `ui.shape` entry in `default-user-settings.json` wins
+  property by property. The branded default is part of the baseline, so it
+  is not stored as a choice of the user.
+- **Font**: `--font-family` (custom style sheets, charts) and
+  `--v-font-body` (Vuetify) as inline styles on `<html>`, so they win over
+  the `--font-family` of the custom style sheet; `font.url` is a style
+  sheet link.
+- **App bar, login, title, favicon**: `AppBarBrand.vue` (logo for the
+  current theme, optional app name), `LoginView.vue` (logo above the
+  heading, background image) and `usePageMetadata` (title and favicon). The
+  branding wins over `general.title` and `general.icons` of
+  `WebOperatorClient.xml`, so the login page and the WebOC agree; those
+  still apply without a branding config.
+- **Resources**: relative paths are WebResourceFiles of the FEWS config,
+  like `VITE_LOGIN_STYLESHEET_URL`; `/…` and full URLs are used as is.
+- **Deltares default**: without `VITE_BRANDING` nothing is added (no style
+  element, attributes or inline styles), so the WebOC looks as before. The
+  app bar and login page were compared with `origin/next` in light and dark
+  (identical screenshots).
+- **`--v-theme-primary` in custom style sheets** only changes Vuetify, not
+  `--ui-brand`. Rather than a CSS bridge from Vuetify to our tokens, which
+  would break when Vuetify is removed, organisations move the colour to
+  `colors.primary` (see the migration note in the docs). A style sheet that
+  sets `--ui-brand` itself must use the theme selectors of `ui.css`
+  (`:root, .v-theme--light, [data-theme='light']` and
+  `.v-theme--dark, [data-theme='dark']`): Vuetify puts `.v-theme--*` on
+  `v-app` and many components, where `ui.css` sets the token again, so a
+  rule for `<html>` alone does not reach them.
+- Tests: `tests/unit/services/brandingPalette.test.ts`,
+  `brandingConfig.test.ts`, `useBranding.test.ts`, and
+  `tests/components/Branding.spec.ts` (the `branding/Branding` stories
+  `AppBar` and `Login`, with the test brand and without config, plus Linux
+  screenshots in both themes).
 
 ## Component mapping
 
@@ -430,9 +506,9 @@ Negative
    the nearest themed ancestor, so a light subtree in a dark one is light;
    this is spelled out in selectors up to dark > light > dark nesting.
    Remaining: popups teleported to `body` in old browsers (see above) only
-   get the `<html>` theme, not one forced on a subtree; organisation style
-   sheets that override `--v-theme-primary` do not change `--ui-brand` yet
-   (#2416).
+   get the `<html>` theme, not one forced on a subtree. Organisation style
+   sheets that override `--v-theme-primary` do not change `--ui-brand`; they
+   move to `colors.primary` of the branding config (#2416).
 8. **Pre-existing test failures** unrelated to this ADR: two
    `TableCellEdit` "selected date floats at the correct date-column edge"
    tests fail on `origin/next` as well.

@@ -1,0 +1,252 @@
+import { computed, readonly, shallowRef, watch, type Ref } from 'vue'
+import type { ThemeInstance } from 'vuetify'
+import { configManager } from '@/services/application-config'
+import { getResourcesStaticUrl } from '@/lib/fews-config'
+import { useTheme } from '@/services/useTheme'
+import type { UserSettingsOverride } from '@/lib/user-settings/deserializeUserSettings'
+import { parseBrandingConfig, type BrandingConfig } from './config'
+import {
+  brandPaletteCss,
+  generateBrandPalette,
+  vuetifyThemeColors,
+  type BrandPalette,
+} from './palette'
+
+export type { BrandingConfig } from './config'
+export { parseBrandingConfig } from './config'
+export { generateBrandPalette } from './palette'
+
+/** The name of the WebOC without a branding config or `VITE_APP_NAME` */
+export const DEFAULT_APP_NAME = 'Delft-FEWS Web OC'
+
+const DEFAULT_LOGO = `${import.meta.env.BASE_URL}images/logo.png`
+
+const emptyPalette = (): BrandPalette => ({ light: {}, dark: {}, warnings: [] })
+
+/*
+ * The branding of the WebOC, shared by the whole application like the theme.
+ * Set once at startup from app-config.json; without it the WebOC looks as
+ * before (the Deltares default).
+ */
+const branding = shallowRef<BrandingConfig>({})
+const palette = shallowRef<BrandPalette>(emptyPalette())
+
+/**
+ * Sets the branding from the `VITE_BRANDING` config value (an object or a
+ * JSON string). Invalid options and colours without enough contrast are
+ * reported as a console warning; they never break the WebOC.
+ */
+export function setBranding(raw: unknown): void {
+  const { branding: config, errors } = parseBrandingConfig(raw)
+  if (errors.length > 0) {
+    console.warn(
+      `[branding] VITE_BRANDING: invalid options were ignored:\n- ${errors.join('\n- ')}`,
+    )
+  }
+  const generated = generateBrandPalette(config.colors ?? {})
+  if (generated.warnings.length > 0) {
+    console.warn(
+      `[branding] VITE_BRANDING colours:\n- ${generated.warnings.join('\n- ')}`,
+    )
+  }
+  branding.value = config
+  palette.value = generated
+}
+
+/**
+ * The URL of a branding image or style sheet: absolute URLs (`https://…`,
+ * `data:…`) and paths from the root of the server (`/…`) are used as they
+ * are, other paths are files in the WebResourceFiles of the FEWS config,
+ * like `VITE_LOGIN_STYLESHEET_URL`.
+ */
+export function resolveBrandingResource(path: string): string {
+  return /^(?:[a-z][\d+.a-z-]*:|\/)/i.test(path)
+    ? path
+    : getResourcesStaticUrl(path)
+}
+
+/** The app name: the branding, `VITE_APP_NAME`, or the default */
+export function brandingAppName(): string {
+  return (
+    branding.value.appName ??
+    configManager.getWithDefault('VITE_APP_NAME', DEFAULT_APP_NAME)
+  )
+}
+
+/** The configured favicon URL, if any */
+export function brandingFavicon(): string | undefined {
+  const favicon = branding.value.favicon
+  return favicon ? resolveBrandingResource(favicon) : undefined
+}
+
+/**
+ * The branding for components: app name, logo for the current theme and
+ * login background. Works inside and outside components.
+ */
+export function useBranding() {
+  const { isDark } = useTheme()
+  return {
+    config: readonly(branding) as Readonly<Ref<BrandingConfig>>,
+    appName: computed(brandingAppName),
+    showAppNameInAppBar: computed(
+      () => branding.value.showAppNameInAppBar ?? false,
+    ),
+    /** The configured logo for the current theme, if any */
+    logo: computed(() => {
+      const logo = branding.value.logo
+      if (!logo) return undefined
+      return resolveBrandingResource(isDark.value ? logo.dark : logo.light)
+    }),
+    loginBackground: computed(() => {
+      const background = branding.value.loginBackground
+      return background ? resolveBrandingResource(background) : undefined
+    }),
+  }
+}
+
+/**
+ * The app bar logo: the branding logo, the `icons.logo` of the FEWS config,
+ * or the Deltares logo.
+ */
+export function appBarLogo(
+  brandLogo: string | undefined,
+  configuredLogo: string | undefined,
+): string {
+  if (brandLogo) return brandLogo
+  return configuredLogo ? getResourcesStaticUrl(configuredLogo) : DEFAULT_LOGO
+}
+
+/**
+ * The default of the `ui.shape` user setting from the branding, merged with
+ * the `default-user-settings.json` overrides of the FEWS config. A setting in
+ * that file wins over the branding, property by property.
+ */
+export function withBrandingOverrides(
+  overrides: UserSettingsOverride[],
+): UserSettingsOverride[] {
+  const { shape, shapeLocked } = branding.value
+  if (shape === undefined && !shapeLocked) return overrides
+  const brand: UserSettingsOverride = { id: 'ui.shape' }
+  if (shape !== undefined) brand.value = shape
+  if (shapeLocked) brand.enabled = false
+  const configured = overrides.find((o) => o.id === brand.id)
+  return [
+    { ...brand, ...configured },
+    ...overrides.filter((o) => o !== configured),
+  ]
+}
+
+/** The Vuetify theme instance, as far as the branding needs it */
+export type VuetifyThemeTarget = Pick<ThemeInstance, 'themes'>
+type VuetifyColors = ThemeInstance['themes']['value'][string]['colors']
+
+const TOKENS_ID = 'weboc-branding-tokens'
+const FONT_ID = 'weboc-branding-font'
+
+function setHeadElement<K extends 'style' | 'link'>(
+  tag: K,
+  id: string,
+  apply: ((element: HTMLElementTagNameMap[K]) => void) | undefined,
+): void {
+  let element = document.getElementById(id) as HTMLElementTagNameMap[K] | null
+  if (!apply) {
+    element?.remove()
+    return
+  }
+  if (!element) {
+    element = document.createElement(tag)
+    element.id = id
+    document.head.appendChild(element)
+  }
+  apply(element)
+}
+
+function setAttribute(element: HTMLElement, name: string, value?: string) {
+  if (value === undefined) element.removeAttribute(name)
+  else element.setAttribute(name, value)
+}
+
+function setProperty(element: HTMLElement, name: string, value?: string) {
+  if (value === undefined) element.style.removeProperty(name)
+  else element.style.setProperty(name, value)
+}
+
+/**
+ * Keeps the Vuetify theme colours in step with the brand, while Vuetify is
+ * still in use. The original colours are restored without a brand.
+ */
+function syncVuetifyColors(
+  target: VuetifyThemeTarget,
+  brandPalette: BrandPalette,
+  original: Record<string, Partial<VuetifyColors>>,
+) {
+  const colors = vuetifyThemeColors(brandPalette)
+  for (const theme of ['light', 'dark'] as const) {
+    const themeColors = target.themes.value[theme]?.colors
+    if (!themeColors) continue
+    original[theme] ??= Object.fromEntries(
+      ['primary', 'on-primary', 'secondary', 'on-secondary'].map((name) => [
+        name,
+        themeColors[name],
+      ]),
+    )
+    for (const [name, value] of Object.entries(original[theme])) {
+      const next = colors[theme][name] ?? value
+      if (next === undefined) delete themeColors[name]
+      else themeColors[name] = next
+    }
+  }
+}
+
+/**
+ * Applies the branding to `<html>` and keeps it applied: the brand colour
+ * tokens, the Vuetify theme colours, the style options of #2453
+ * (`data-border`, `data-elevation`, `data-button-text`) and the font. The
+ * shape goes through the `ui.shape` user setting, the title and favicon
+ * through usePageMetadata. Returns a function that stops it.
+ */
+export function syncBranding(
+  options: {
+    vuetifyTheme?: VuetifyThemeTarget
+    element?: HTMLElement
+  } = {},
+): () => void {
+  const { vuetifyTheme, element = document.documentElement } = options
+  const original: Record<
+    string,
+    Record<string, string | number | undefined>
+  > = {}
+  return watch(
+    [branding, palette],
+    ([config, brandPalette]) => {
+      const css = brandPaletteCss(brandPalette)
+      setHeadElement(
+        'style',
+        TOKENS_ID,
+        css ? (style) => (style.textContent = css) : undefined,
+      )
+      if (vuetifyTheme) syncVuetifyColors(vuetifyTheme, brandPalette, original)
+
+      setAttribute(element, 'data-border', config.border)
+      setAttribute(element, 'data-elevation', config.elevation)
+      setAttribute(element, 'data-button-text', config.buttonText)
+
+      // Inline, so it wins over the --font-family of the custom style sheet
+      const family = config.font?.family
+      setProperty(element, '--font-family', family)
+      setProperty(element, '--v-font-body', family)
+      const fontUrl = config.font?.url
+      setHeadElement(
+        'link',
+        FONT_ID,
+        fontUrl
+          ? (link) => {
+              link.rel = 'stylesheet'
+              link.href = resolveBrandingResource(fontUrl)
+            }
+          : undefined,
+      )
+    },
+    { immediate: true },
+  )
+}

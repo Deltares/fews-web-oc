@@ -22,4 +22,6 @@ export type ApplicationConfig = {
   VITE_I18N_LOCALE: string
   VITE_FEWS_WEBOC_MF_MANIFEST_URL: string
   VITE_FEWS_WEBOC_CONFIGURATOR_MODE_ALLOWED: boolean | string
+  /** Organisation branding, see src/services/useBranding/config.ts */
+  VITE_BRANDING: string | Record<string, unknown>
 }

@@ -3,7 +3,8 @@ import { ApplicationConfig } from './ApplicationConfig'
 import { getOidcSettings } from '@/services/authentication/oidcSettings'
 
 export class ApplicationConfigManager {
-  _config!: ApplicationConfig
+  // Empty until app-config.json is loaded; get() then uses the build env
+  _config = {} as ApplicationConfig
   _authenticationIsEnabled: boolean = true
 
   update(config: Partial<ApplicationConfig>) {

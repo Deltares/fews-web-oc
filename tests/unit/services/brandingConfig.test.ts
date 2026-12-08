@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest'
+import { parseBrandingConfig } from '@/services/useBranding/config'
+
+const full = {
+  $schema: './branding.schema.json',
+  appName: '  Acme Flood Forecasting ',
+  showAppNameInAppBar: true,
+  logo: { light: 'branding/logo.svg', dark: 'branding/logo-dark.svg' },
+  favicon: 'branding/favicon.ico',
+  colors: {
+    primary: '#0b6e4f',
+    secondary: { light: '#e30613', dark: '#ff6b6b' },
+  },
+  font: { family: '"Inter", sans-serif', url: 'https://fonts.test/inter.css' },
+  loginBackground: '/images/login.jpg',
+  shape: 'pill',
+  shapeLocked: true,
+  border: 'bold',
+  elevation: 'flat',
+  buttonText: 'uppercase',
+}
+
+describe('parseBrandingConfig', () => {
+  it.each([undefined, null, ''])('is empty for %j', (raw) => {
+    expect(parseBrandingConfig(raw)).toEqual({ branding: {}, errors: [] })
+  })
+
+  it('reads every option', () => {
+    expect(parseBrandingConfig(full)).toEqual({
+      branding: {
+        appName: 'Acme Flood Forecasting',
+        showAppNameInAppBar: true,
+        logo: { light: 'branding/logo.svg', dark: 'branding/logo-dark.svg' },
+        favicon: 'branding/favicon.ico',
+        colors: {
+          primary: { light: '#0b6e4f' },
+          secondary: { light: '#e30613', dark: '#ff6b6b' },
+        },
+        font: {
+          family: '"Inter", sans-serif',
+          url: 'https://fonts.test/inter.css',
+        },
+        loginBackground: '/images/login.jpg',
+        shape: 'pill',
+        shapeLocked: true,
+        border: 'bold',
+        elevation: 'flat',
+        buttonText: 'uppercase',
+      },
+      errors: [],
+    })
+  })
+
+  it('reads a JSON string, as from a .env file', () => {
+    expect(parseBrandingConfig(JSON.stringify(full))).toEqual(
+      parseBrandingConfig(full),
+    )
+  })
+
+  it('uses one logo for both themes and a font family as a string', () => {
+    const { branding } = parseBrandingConfig({
+      logo: 'logo.svg',
+      font: 'Inter',
+    })
+    expect(branding.logo).toEqual({ light: 'logo.svg', dark: 'logo.svg' })
+    expect(branding.font).toEqual({ family: 'Inter' })
+  })
+
+  it('trims image paths, so a full URL stays a full URL', () => {
+    const { branding } = parseBrandingConfig({
+      logo: { light: ' https://cdn.test/a.svg ', dark: ' b.svg' },
+    })
+    expect(branding.logo).toEqual({
+      light: 'https://cdn.test/a.svg',
+      dark: 'b.svg',
+    })
+  })
+
+  it('reports invalid JSON and values that are not an object', () => {
+    expect(parseBrandingConfig('{ appName: x }').errors[0]).toMatch(
+      /^invalid JSON: /,
+    )
+    expect(parseBrandingConfig([1]).errors).toEqual(['expected an object'])
+    expect(parseBrandingConfig(42).errors).toEqual(['expected an object'])
+  })
+
+  it('leaves out invalid options and keeps the valid ones', () => {
+    const { branding, errors } = parseBrandingConfig({
+      appName: '',
+      showAppNameInAppBar: 'yes',
+      logo: { dark: 'dark.svg' },
+      colors: {
+        primary: 'green',
+        secondary: { light: '#e30613', dark: 'red', extra: 1 },
+        tertiary: '#000',
+      },
+      font: { url: 'font.css' },
+      shape: 'oval',
+      border: 'thick',
+      elevation: 3,
+      buttonText: 'lowercase',
+      shapeLocked: 1,
+      colour: '#000',
+    })
+    expect(branding).toEqual({
+      colors: { secondary: { light: '#e30613' } },
+    })
+    expect(errors).toEqual([
+      '"appName" must be a non-empty string',
+      '"showAppNameInAppBar" must be true or false',
+      '"logo" must be a non-empty string or { "light": …, "dark": … }',
+      '"colors.primary" must be a hex colour like "#0b6e4f" or { "light": …, "dark": … }',
+      'unknown property "colors.secondary.extra"',
+      '"colors.secondary.dark" must be a hex colour like "#0b6e4f"',
+      'unknown property "colors.tertiary"',
+      '"font.family" is missing',
+      '"shape" must be one of "square", "rounded", "pill", got "oval"',
+      '"border" must be one of "hairline", "normal", "bold", got "thick"',
+      '"elevation" must be one of "raised", "flat", got 3',
+      '"buttonText" must be one of "normal", "uppercase", got "lowercase"',
+      '"shapeLocked" must be true or false',
+      'unknown property "colour"',
+    ])
+  })
+})

@@ -4,6 +4,7 @@ import '../../src/styles/ui.css'
 import { syncTheme } from '../../src/services/useTheme'
 import { syncDensity } from '../../src/services/useDensity'
 import { syncShape } from '../../src/services/useShape'
+import { syncBranding } from '../../src/services/useBranding'
 import { i18n, setI18nLanguage } from '../../src/plugins/i18n'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -13,6 +14,7 @@ const pinia = createPinia()
 syncTheme([vuetify.theme])
 syncDensity()
 syncShape()
+syncBranding({ vuetifyTheme: vuetify.theme })
 
 // Resolve stories via import.meta.glob
 const stories = import.meta.glob('../../src/**/*.story.{ts,js,vue}', {

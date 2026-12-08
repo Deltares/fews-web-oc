@@ -9,6 +9,7 @@ import {
   type UserSettingsOverride,
 } from '@/lib/user-settings/deserializeUserSettings'
 import { fetchWebResourcesDefaultUserSettings } from '@/services/useDefaultUserSettings'
+import { withBrandingOverrides } from '@/services/useBranding'
 
 export { deserializeUserSettings } from '@/lib/user-settings/deserializeUserSettings'
 export type { UserSettingsOverride } from '@/lib/user-settings/deserializeUserSettings'
@@ -100,13 +101,25 @@ export const useUserSettingsStore = defineStore(
   () => {
     const groups = ref<UserSettingsGroup[]>(defaultGroups)
     // Copies, so that runtime changes do not modify the built-in defaults.
+    // The branding (e.g. the default shape) applies before the FEWS config
+    // overrides are loaded, so the WebOC does not first show the defaults,
+    // and a branded default is not stored as a choice of the user.
+    baselineItems = deserializeUserSettings(
+      '[]',
+      defaultUserSettings,
+      withBrandingOverrides([]),
+    )
     const items = ref<UserSettingsItem[]>(
-      defaultUserSettings.map((item) => ({ ...item })),
+      baselineItems.map((item) => ({ ...item })),
     )
     const convertDatum = ref(false)
     const useDisplayUnits = ref(true)
     const preferredLayerKind = ref<LayerKind | null>(null)
-    const webResourcesOverrides = ref<UserSettingsOverride[]>([])
+    // With the branding from the start, so restoreDefaults keeps the branded
+    // defaults before the FEWS config overrides have been loaded.
+    const webResourcesOverrides = ref<UserSettingsOverride[]>(
+      withBrandingOverrides([]),
+    )
     // Option lists updated at runtime (e.g. base maps), by setting id.
     const runtimeOptions = new Map<string, UserSettingsWithIcon[]>()
 
@@ -239,7 +252,9 @@ export const useUserSettingsStore = defineStore(
     }
 
     async function initializeWithWebResources(): Promise<void> {
-      const overrides = await fetchWebResourcesDefaultUserSettings()
+      const overrides = withBrandingOverrides(
+        await fetchWebResourcesDefaultUserSettings(),
+      )
       webResourcesOverrides.value = overrides
 
       const defaults = defaultsWithRuntimeOptions()
@@ -319,7 +334,11 @@ export const useUserSettingsStore = defineStore(
             ),
 
           deserialize: (data) => ({
-            items: deserializeUserSettings(data, defaultUserSettings),
+            items: deserializeUserSettings(
+              data,
+              defaultUserSettings,
+              withBrandingOverrides([]),
+            ),
           }),
         },
       },
