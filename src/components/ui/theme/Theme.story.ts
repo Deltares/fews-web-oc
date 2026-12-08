@@ -60,7 +60,7 @@ export const Toggle = defineComponent({
             {
               'data-testid': 'ui-card',
               class:
-                'tw:bg-surface tw:text-on-surface tw:shadow-raised tw:rounded-ui tw:p-4',
+                'tw:bg-surface tw:text-on-surface tw:shadow-raised tw:rounded-container tw:p-4',
             },
             [
               h(UiButton, { variant: 'filled' }, () => 'Our button'),

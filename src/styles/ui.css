@@ -13,6 +13,8 @@
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
 /* Tailwind v4 import options, which Sonar's CSS parser does not know */
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none); /* NOSONAR(S8777) */
+/* Vuetify components follow the shape, border and elevation tokens */
+@import './ui-vuetify.css';
 
 /* Automatic source detection is off (source(none)); only scan the new
    component library for classes */
@@ -30,10 +32,11 @@
 @custom-variant dark (&:where(:is([data-theme='dark'], .v-theme--dark), :is([data-theme='dark'], .v-theme--dark) *):not(:where(:is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light), :is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) *)), &:where(:is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) :is([data-theme='dark'], .v-theme--dark), :is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) :is([data-theme='dark'], .v-theme--dark) *));
 
 /*
- * The tokens as Tailwind colours, shadows and radius: tw:bg-surface,
+ * The tokens as Tailwind colours, shadows and radii: tw:bg-surface,
  * tw:text-on-surface, tw:border-border, tw:bg-primary tw:text-on-primary,
- * tw:outline-ring, tw:shadow-overlay, tw:rounded-ui, … `inline` makes the
- * utilities read the token where they are used, so they follow nested themes.
+ * tw:outline-ring, tw:shadow-overlay, tw:rounded-control,
+ * tw:rounded-container, … `inline` makes the utilities read the token where
+ * they are used, so they follow nested themes, shapes and densities.
  */
 @theme inline {
   --color-background: var(--ui-background);
@@ -64,7 +67,8 @@
   --shadow-raised: var(--ui-shadow-raised);
   --shadow-overlay: var(--ui-shadow);
   --shadow-dialog: var(--ui-shadow-dialog);
-  --radius-ui: var(--ui-radius);
+  --radius-control: var(--ui-radius-control);
+  --radius-container: var(--ui-radius-container);
 }
 
 @layer theme {
@@ -147,6 +151,16 @@
     --ui-on-primary: var(--ui-brand-contrast);
     --ui-active: color-mix(in srgb, var(--ui-brand) 12%, transparent);
     --ui-ring: var(--ui-brand);
+    /*
+     * The look of each button variant. Which variant a button has stays the
+     * choice of the screen (it shows how important the action is); brands
+     * change how a variant looks by overriding these.
+     */
+    --ui-button-filled-bg: var(--ui-brand);
+    --ui-button-filled-text: var(--ui-brand-contrast);
+    --ui-button-outlined-text: var(--ui-brand);
+    --ui-button-outlined-border: var(--ui-border);
+    --ui-button-text-text: var(--ui-on-surface);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
     --ui-shadow-raised:
       0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
@@ -178,7 +192,6 @@
     --ui-control-gap: 0.375rem;
     --ui-font-size: 0.875rem;
     --ui-item-height: 1.75rem; /* 28px */
-    --ui-radius: 0.25rem;
   }
 
   [data-density='comfortable'] {
@@ -187,7 +200,6 @@
     --ui-control-gap: 0.5rem;
     --ui-font-size: 0.875rem;
     --ui-item-height: 2.25rem; /* 36px */
-    --ui-radius: 0.25rem;
   }
 
   [data-density='touch'] {
@@ -196,7 +208,6 @@
     --ui-control-gap: 0.5rem;
     --ui-font-size: 1rem;
     --ui-item-height: 2.75rem; /* 44px */
-    --ui-radius: 0.5rem;
   }
 
   /* Fallback until the script has set data-density on <html> */
@@ -207,7 +218,94 @@
       --ui-control-gap: 0.5rem;
       --ui-font-size: 1rem;
       --ui-item-height: 2.75rem;
-      --ui-radius: 0.5rem;
     }
+  }
+
+  /*
+   * Shape (#2453). src/services/useShape puts data-shape on <html> from the
+   * ui.shape user setting; data-shape on an element forces a shape for its
+   * subtree (stories, tests). Density sets only sizes, shape only radii.
+   *
+   * - controls: buttons, inputs, selects, chips
+   * - containers: menus, dialogs, cards
+   * - square: no rounded corners; pill: fully round controls, containers
+   *   stay rounded
+   *
+   * Without data-shape the shape is rounded, the current look. Organisations
+   * change the default with the ui.shape default user setting, or the radii
+   * themselves by overriding these tokens.
+   */
+  :root,
+  [data-shape='rounded'] {
+    --ui-radius-control: 0.25rem; /* 4px, as Vuetify */
+    --ui-radius-container: 0.25rem;
+  }
+
+  [data-shape='square'] {
+    --ui-radius-control: 0px;
+    --ui-radius-container: 0px;
+  }
+
+  [data-shape='pill'] {
+    --ui-radius-control: 9999px;
+    --ui-radius-container: 0.25rem;
+  }
+
+  /*
+   * Border weight (#2453): data-border="hairline|normal|bold" on <html> or a
+   * subtree. Hairline is one device pixel on high-density screens and 1px
+   * elsewhere. Buttons follow it with --ui-button-border-width (the outline
+ * of outlined buttons; the other variants have a transparent border of the
+ * same width, so all variants have the same size).
+   */
+  :root,
+  [data-border='normal'] {
+    --ui-border-width: 1px;
+    --ui-button-border-width: var(--ui-border-width);
+  }
+
+  [data-border='hairline'] {
+    --ui-border-width: 0.5px;
+    --ui-button-border-width: var(--ui-border-width);
+  }
+
+  [data-border='bold'] {
+    --ui-border-width: 2px;
+    --ui-button-border-width: var(--ui-border-width);
+  }
+
+  /* Focus ring, around focused controls in --ui-ring */
+  :root {
+    --ui-ring-width: 2px;
+    --ui-ring-offset: 2px;
+  }
+
+  /*
+   * Button text (#2453): data-button-text="uppercase" on <html> or a subtree
+   * gives UPPERCASE button labels with extra letter spacing, as Material
+   * Design 2. `normal` (the default) keeps the case of the label.
+   */
+  :root,
+  [data-button-text='normal'] {
+    --ui-button-transform: none;
+    --ui-button-tracking: normal;
+  }
+
+  [data-button-text='uppercase'] {
+    --ui-button-transform: uppercase;
+    --ui-button-tracking: 0.0892857143em;
+  }
+
+  /*
+   * Elevation (#2453): data-elevation="flat" on <html> or a subtree removes
+   * all shadows; menus and dialogs keep their border. The shadow tokens are
+   * set again on each themed element, so they are cleared there as well.
+   * `raised` (the default) is the current look and can't be nested in flat.
+   */
+  [data-elevation='flat'],
+  [data-elevation='flat'] :is([data-theme], .v-theme--light, .v-theme--dark) {
+    --ui-shadow-raised: none;
+    --ui-shadow: none;
+    --ui-shadow-dialog: none;
   }
 }

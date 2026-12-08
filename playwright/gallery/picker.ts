@@ -6,6 +6,7 @@ import {
   useDensity,
   type DensitySetting,
 } from '../../src/services/useDensity'
+import { setShape, useShape, type ShapeName } from '../../src/services/useShape'
 
 type StoryModules = Record<string, () => Promise<unknown>>
 type Mount = (params: { story: string }) => Promise<void>
@@ -15,8 +16,8 @@ type Mount = (params: { story: string }) => Promise<void>
  * the exports of a file are loaded when it is opened. The selected story is
  * kept in the URL (?story=reports/DynamicReportContent/Isolated), so it can be
  * linked and survives a reload. The theme (?theme=dark), the density
- * (?density=touch) and the default WebOC style sheet (?stylesheet=off) are
- * kept in the URL as well.
+ * (?density=touch), the shape (?shape=pill) and the default WebOC style
+ * sheet (?stylesheet=off) are kept in the URL as well.
  */
 export function createStoryPicker(
   stories: StoryModules,
@@ -153,6 +154,25 @@ function createSettings() {
     { immediate: true },
   )
 
+  const shape = document.createElement('select')
+  shape.ariaLabel = 'Shape'
+  for (const value of ['square', 'rounded', 'pill'] satisfies ShapeName[]) {
+    shape.add(new Option(value[0].toUpperCase() + value.slice(1), value))
+  }
+  shape.addEventListener('change', () => {
+    setSearchParam('shape', shape.value)
+    setShape(shape.value)
+  })
+  // Unknown values fall back to rounded; stories can also change the shape
+  setShape(getSearchParam('shape', 'rounded'))
+  watch(
+    useShape().name,
+    (value) => {
+      shape.value = value
+    },
+    { immediate: true },
+  )
+
   const styleSheetLabel = document.createElement('label')
   const styleSheet = document.createElement('input')
   styleSheet.type = 'checkbox'
@@ -164,7 +184,7 @@ function createSettings() {
   applyWebOcStyleSheet(styleSheet.checked)
   styleSheetLabel.append(styleSheet, ' WebOC style sheet')
 
-  settings.append(theme, density, styleSheetLabel)
+  settings.append(theme, density, shape, styleSheetLabel)
   return settings
 }
 
