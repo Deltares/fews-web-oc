@@ -3,14 +3,17 @@ import { h, type VNode } from 'vue'
 export interface FrameProps {
   theme?: 'light' | 'dark'
   density?: 'compact' | 'comfortable' | 'touch'
+  /** Without a shape the frame follows data-shape on <html> */
+  shape?: 'square' | 'rounded' | 'pill'
 }
 
 /**
- * Wraps a story in a theme and density, so tests can check every combination
- * regardless of the pointer of the browser they run in.
+ * Wraps a story in a theme, density and optionally a shape, so tests can
+ * check every combination regardless of the pointer of the browser they run
+ * in.
  */
 export function frame(
-  { theme = 'light', density = 'compact' }: FrameProps,
+  { theme = 'light', density = 'compact', shape }: FrameProps,
   content: () => VNode | VNode[],
 ) {
   return h(
@@ -18,6 +21,7 @@ export function frame(
     {
       'data-theme': theme,
       'data-density': density,
+      'data-shape': shape,
       'data-testid': 'ui-frame',
       style:
         'padding: 16px; min-height: 320px; background: var(--ui-surface); color: var(--ui-on-surface)',

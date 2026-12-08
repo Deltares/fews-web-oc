@@ -172,6 +172,14 @@
             "touch": "Touch"
           }
         },
+        "shape": {
+          "label": "Shape",
+          "options": {
+            "square": "Square",
+            "rounded": "Rounded",
+            "pill": "Pill"
+          }
+        },
         "locale": {
           "label": "Language",
           "options": {

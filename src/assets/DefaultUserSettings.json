@@ -79,6 +79,30 @@
     "group": "UI"
   },
   {
+    "id": "ui.shape",
+    "type": "oneOfMultiple",
+    "label": "Shape",
+    "value": "rounded",
+    "items": [
+      {
+        "value": "square",
+        "title": "Square",
+        "icon": "mdi-square-outline"
+      },
+      {
+        "value": "rounded",
+        "title": "Rounded",
+        "icon": "mdi-square-rounded-outline"
+      },
+      {
+        "value": "pill",
+        "title": "Pill",
+        "icon": "mdi-pill"
+      }
+    ],
+    "group": "UI"
+  },
+  {
     "id": "ui.locale",
     "type": "oneOfMultiple",
     "label": "Language",

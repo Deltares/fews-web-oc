@@ -123,7 +123,7 @@ beta stalls (see risks).
     Their values are those of the Vuetify light and dark themes, so both
     look the same. `@theme inline` maps them to Tailwind (`tw:bg-surface`,
     `tw:text-on-surface`, `tw:bg-primary`, `tw:shadow-overlay`,
-    `tw:rounded-ui`, …). Branding = overriding `--ui-brand` and
+    `tw:rounded-control`, `tw:rounded-container`, …). Branding = overriding `--ui-brand` and
     `--ui-brand-contrast`; primary, ring and active follow them.
   - The theme has one source of truth, `src/services/useTheme`: the
     `ui.theme` user setting (`auto`, `light`, `dark`, stored with the other
@@ -135,14 +135,15 @@ beta stalls (see risks).
     ui-sdk's `createColorScheme` was not used: it is experimental and keeps
     the choice in its own storage, next to our user settings.
   - density tokens `--ui-control-height`, `--ui-item-height`,
-    `--ui-control-px`, `--ui-control-gap`, `--ui-font-size`, `--ui-radius`
-    for three densities, selected by `data-density` on `<html>` (see
+    `--ui-control-px`, `--ui-control-gap`, `--ui-font-size` for three
+    densities, selected by `data-density` on `<html>` (see
     [Density and input modality](#density-and-input-modality-2417)):
     compact (32px controls, 28px items), comfortable (40px, 36px) and touch
     (44px controls and items, 16px text to stop iOS zoom). Without
     `data-density` (before the script runs) `@media (pointer: coarse)` picks
     touch. `data-density` on an element forces a density for its subtree
-    (stories, tests).
+    (stories, tests). Density sets only sizes; corners come from the shape
+    (see [Style options](#style-options-2453)).
 - Components use only tokens, never colours: `tw:h-(--ui-control-height)`,
   `tw:bg-(--ui-surface-raised)`, `tw:data-highlighted:bg-(--ui-hover)`.
 - Two wrapper styles were tried:
@@ -162,8 +163,14 @@ beta stalls (see risks).
   together, OS preference, nested light/dark subtrees),
   `tests/components/Density.spec.ts` (sizes per density, `<html
   data-density>`, `auto` with an emulated touch screen),
-  `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts` and
-  `useBreakpoints.test.ts`.
+  `tests/components/Style.spec.ts` (shape, border weight, elevation,
+  button text and focus ring, for ours and Vuetify components, plus
+  screenshots of every shape in both themes; the baselines are Linux
+  screenshots made in the Playwright image with
+  `npm run test:component:screenshots`, so those tests are skipped on other
+  platforms),
+  `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts`,
+  `useShape.test.ts` and `useBreakpoints.test.ts`.
 
 ### Density and input modality (#2417)
 
@@ -241,6 +248,97 @@ beta stalls (see risks).
   (pressing opens and closes it, also on touch) or in a `Popover`/inline
   text. `canHover` lets a component choose, e.g. to show a label next to an
   icon on touch.
+
+### Style options (#2453)
+
+Organisations (and, for the shape, users) set the overall look at runtime.
+Every option is an attribute on `<html>` that selects tokens in
+`src/styles/ui.css`, so one build serves every organisation. The same
+attribute on an element applies to its subtree (stories, tests). Without the
+attribute the default applies, which is the look from before this change.
+
+| Option       | Attribute          | Values (default first)          | Tokens                                                   |
+| ------------ | ------------------ | ------------------------------- | -------------------------------------------------------- |
+| Shape        | `data-shape`       | `rounded`, `square`, `pill`     | `--ui-radius-control`, `--ui-radius-container`           |
+| Border       | `data-border`      | `normal`, `hairline`, `bold`    | `--ui-border-width`, `--ui-button-border-width`          |
+| Elevation    | `data-elevation`   | `raised`, `flat`                | `--ui-shadow-raised`, `--ui-shadow`, `--ui-shadow-dialog` |
+| Button text  | `data-button-text` | `normal`, `uppercase`           | `--ui-button-transform`, `--ui-button-tracking`          |
+| Focus ring   | –                  | –                               | `--ui-ring-width` (2px), `--ui-ring-offset` (2px)        |
+
+- **Shape** has two radii: controls (buttons, inputs, selects, chips) and
+  containers (menus, dialogs, cards). `square` sets both to 0, `rounded`
+  both to 4px (Vuetify's radius), `pill` only the controls (9999px), so
+  menus and cards stay rounded. Nested radii are clamped,
+  `max(0px, calc(var(--ui-radius-container) - 2px))`, so they never go
+  negative. The shape is state like theme and density:
+  `src/services/useShape`, the `ui.shape` user setting (default `rounded`;
+  unknown values fall back to it), `syncShape()` in `main.ts` and the
+  gallery. Organisations pick the default, or fix it for everyone, with the
+  `ui.shape` default user setting (`value`, `enabled: false`), or change the
+  radii themselves by overriding the tokens in their style sheet. The
+  branding config (#2416) can do either; it is not built here.
+- **Density and shape are independent.** Before, `--ui-radius` was set per
+  density (4px, touch 8px). Now density sets only sizes, so touch has 4px
+  corners with the default shape.
+- **Border, elevation and button text** are attributes only, for the
+  branding config (#2416) to set; there is no user setting. Hairline is
+  0.5px: one device pixel on high-density screens, 1px elsewhere. `flat`
+  sets the shadow tokens to `none`; because each themed element sets them
+  again, the rule also matches themed descendants, and `raised` inside
+  `flat` is not supported. `uppercase` uses Material Design 2's letter
+  spacing (0.0892857143em).
+- **Button variants stay a choice per button** (`filled`, `outlined`,
+  `text`): the variant shows how important an action is, so a brand cannot
+  switch every button to one variant. A brand changes how a variant looks
+  with `--ui-button-filled-bg`, `--ui-button-filled-text`,
+  `--ui-button-outlined-text`, `--ui-button-outlined-border`,
+  `--ui-button-text-text` and `--ui-button-border-width`. All variants have
+  a border of the same width (transparent for filled and text), so they have
+  the same size.
+- **No `@custom-variant` for the shape** (e.g. `tw:square:`): every
+  component so far is covered by the tokens. Add one when a component needs
+  a different structure per shape, not just a radius.
+- **Vuetify bridge**, `src/styles/ui-vuetify.css`, in its own cascade layer
+  after Vuetify's, until Vuetify is removed. It only bridges values that
+  differ from the default, because Vuetify already has the default look
+  (4px corners, pill chips, round icon buttons, thin borders) and leaving it
+  alone keeps every Vuetify screen unchanged:
+  - `square`/`pill`: `.v-btn`, `.v-btn-group`, `.v-chip` and outlined/filled
+    `.v-field` get the control radius; `.v-card`, menu content and dialog
+    cards the container radius. Elements with an explicit `rounded` prop or
+    class keep it.
+  - `hairline`/`bold`: outlined and `border` variants of buttons, cards,
+    chips, sheets and lists, and the outline of unfocused fields.
+  - `flat`: sets Vuetify's `--v-shadow-key-opacity` and
+    `--v-shadow-ambient-opacity` (which Vuetify never sets itself) to 0,
+    which covers every component shadow and `elevation-*` class.
+  - `uppercase`: `.v-btn` text.
+  Vuetify global defaults were not used: they are read once when a
+  component is created, so they can't follow a runtime change.
+  Vuetify overlays are teleported to `<body>`, so they follow `<html>`, not
+  a shape forced on a subtree.
+- **Known limits of the Vuetify bridge (won't fix).** The bridge is
+  temporary. These only show with a shape other than the default, and they
+  go away when the Vuetify components are replaced:
+  - Buttons in a `.v-btn-group` / `v-btn-toggle` get the control radius
+    each, so with `pill` they show as separate pills inside the group, and
+    the outer corners of a group with its own `rounded` don't match.
+  - Outlined `.v-field`s with `pill` have a lopsided outline: Vuetify draws
+    the left corners on `.v-field__outline__start`, which has a fixed 12px
+    width. Filled fields lose their flat bottom corners.
+  - `square` doesn't reach `.v-alert`, tooltips, expansion panels or
+    snackbars; they keep 4px corners.
+- **Rules for our own group and field components.** The same problems must
+  not come back when we build them:
+  - **Button group / toggle:** the group owns the outer shape (control
+    radius); buttons inside get radius 0 on their inner corners and take the
+    group's radius only on the outer corners of the first and last button.
+  - **Text field:** draw the border on the element that has the radius (or
+    give a separate outline element the same radius), so every shape
+    produces one even outline. Filled fields round only the top corners,
+    so the bottom indicator stays straight.
+  - Test these with a screenshot for `square` and `pill`, not only with
+    computed `border-radius`.
 
 ## Component mapping
 

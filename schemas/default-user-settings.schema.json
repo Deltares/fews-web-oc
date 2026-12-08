@@ -208,6 +208,64 @@
             "type": "object",
             "required": ["id"],
             "properties": {
+              "id": { "type": "string", "const": "ui.shape" },
+              "value": {
+                "anyOf": [
+                  { "type": "string", "const": "square" },
+                  { "type": "string", "const": "rounded" },
+                  { "type": "string", "const": "pill" }
+                ],
+                "description": "Default value: square, rounded, pill."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether users can see and change the setting. When false, the configured value applies to everyone."
+              },
+              "favorite": {
+                "type": "boolean",
+                "description": "Show the setting in the user settings menu by default."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["value"],
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        { "type": "string", "const": "square" },
+                        { "type": "string", "const": "rounded" },
+                        { "type": "string", "const": "pill" }
+                      ],
+                      "description": "Value of the option: square, rounded, pill."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Name of the option. Defaults to the built-in name, or the value."
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "Material Design icon, e.g. mdi-earth."
+                    },
+                    "abbreviation": {
+                      "type": "string",
+                      "description": "Short text shown instead of an icon."
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "Options users can choose from, replacing the built-in options. The default value must be one of them; when omitted, the first option is the default."
+              }
+            },
+            "additionalProperties": false,
+            "title": "Shape",
+            "description": "Override for the \"Shape\" user setting."
+          },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
               "id": { "type": "string", "const": "ui.locale" },
               "value": {
                 "anyOf": [

@@ -28,6 +28,7 @@ import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import { useUserSettingsStore } from './stores/userSettings'
 import { useThemeFromUserSettings } from './services/useTheme/userSettings'
 import { useDensityFromUserSettings } from './services/useDensity/userSettings'
+import { useShapeFromUserSettings } from './services/useShape/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
 
@@ -122,6 +123,8 @@ useThemeFromUserSettings()
 // The density is applied to <html> by syncDensity in main.ts. ui.scale below
 // zooms the whole page on top of it, see docs/adr/0001-ui-component-library.md
 useDensityFromUserSettings()
+// The shape is applied to <html> by syncShape in main.ts
+useShapeFromUserSettings()
 
 watch(
   () => userSettingsStore.get('ui.locale')?.value,

@@ -14,6 +14,7 @@ import './assets/maplibre-override.css'
 import { runAppBootstrap } from './lib/startup/bootstrap.js'
 import { syncTheme } from './services/useTheme'
 import { syncDensity } from './services/useDensity'
+import { syncShape } from './services/useShape'
 
 setWorkerUrl(workerUrl)
 // Large location GeoJSON must not monopolize the only map worker.
@@ -34,5 +35,7 @@ app.use(vuetify)
 syncTheme([vuetify.theme])
 // data-density on <html> for the density tokens of src/components/ui
 syncDensity()
+// data-shape on <html> for the radius tokens, also used by the Vuetify bridge
+syncShape()
 
 await runAppBootstrap(app)

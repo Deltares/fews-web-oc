@@ -59,6 +59,7 @@ import {
   SelectValue,
 } from '@ui-sdk/vue/select'
 import { menuItemClasses, popupClasses } from '../menu/classes'
+import { focusRingClasses } from '../button/variants'
 
 export interface UiSelectItem {
   value: string
@@ -80,10 +81,10 @@ const model = defineModel<string | null>({ default: null })
 const triggerClasses = [
   'tw:inline-flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-48',
   'tw:h-(--ui-control-height) tw:px-(--ui-control-px)',
-  'tw:rounded-(--ui-radius) tw:border tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
-  'tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-(--ui-ring)',
+  focusRingClasses(),
   'tw:data-open:border-(--ui-brand) tw:data-disabled:opacity-50',
 ].join(' ')
 

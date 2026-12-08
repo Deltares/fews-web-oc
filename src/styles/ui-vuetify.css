@@ -1,0 +1,82 @@
+/*
+ * Bridge from the style tokens in ui.css to the Vuetify components that are
+ * still in use (#2453), so the shape, border and elevation settings change
+ * them at runtime as well. Remove with Vuetify.
+ *
+ * Only settings that differ from the default are bridged: Vuetify already has
+ * the default look (4px corners, pill-shaped chips, round icon buttons, thin
+ * borders, its elevations, normal-case button text), and leaving it alone
+ * keeps every Vuetify screen unchanged by default.
+ *
+ * The rules are in their own layer after Vuetify's, so they beat Vuetify's
+ * component and utility classes. Elements with an explicit `rounded` prop or
+ * class (`rounded="lg"`, `rounded-0`, `v-btn--rounded`, …) keep it.
+ *
+ * Vuetify's overlays (menus, dialogs) are teleported to the end of <body>, so
+ * they follow the settings on <html>, not a data-shape on a subtree.
+ */
+@layer ui-vuetify {
+  /* Shape: controls */
+  :where([data-shape='square'], [data-shape='pill'])
+    :is(
+      .v-btn,
+      .v-btn-group,
+      .v-chip,
+      .v-field:not(.v-field--variant-plain, .v-field--variant-underlined)
+    ):not([class*='rounded']) {
+    border-radius: var(--ui-radius-control);
+  }
+
+  /* Shape: containers */
+  :where([data-shape='square'], [data-shape='pill'])
+    :is(
+      .v-card,
+      .v-menu > .v-overlay__content,
+      .v-dialog:not(.v-dialog--fullscreen) > .v-overlay__content > .v-card,
+      .v-dialog:not(.v-dialog--fullscreen) > .v-overlay__content > .v-sheet,
+      .v-dialog:not(.v-dialog--fullscreen)
+        > .v-overlay__content
+        > form
+        > :is(.v-card, .v-sheet)
+    ):not([class*='rounded']) {
+    border-radius: var(--ui-radius-container);
+  }
+
+  /* Border weight: Vuetify's outlines and `border` props are `thin` (1px) */
+  :where([data-border='hairline'], [data-border='bold'])
+    :is(
+      .v-btn--variant-outlined,
+      .v-btn--border,
+      .v-card--variant-outlined,
+      .v-card--border,
+      .v-chip--variant-outlined,
+      .v-chip--border,
+      .v-sheet--border,
+      .v-list--border
+    ) {
+    border-width: var(--ui-border-width);
+  }
+
+  /* Field outlines; a focused outlined field keeps its 2px outline */
+  :where([data-border='hairline'], [data-border='bold'])
+    .v-field:not(.v-field--focused)
+    .v-field__outline {
+    --v-field-border-width: var(--ui-border-width);
+  }
+
+  /*
+   * Elevation: every Vuetify shadow (components and elevation-* classes) is
+   * rgba(var(--v-shadow-color), var(--v-shadow-*-opacity, …)). Vuetify does
+   * not set the opacities itself, so they are inherited from here.
+   */
+  [data-elevation='flat'] {
+    --v-shadow-key-opacity: 0;
+    --v-shadow-ambient-opacity: 0;
+  }
+
+  /* Button text */
+  [data-button-text='uppercase'] .v-btn {
+    text-transform: var(--ui-button-transform);
+    letter-spacing: var(--ui-button-tracking);
+  }
+}

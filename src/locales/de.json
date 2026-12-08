@@ -172,6 +172,14 @@
             "touch": "Touch"
           }
         },
+        "shape": {
+          "label": "Form",
+          "options": {
+            "square": "Eckig",
+            "rounded": "Abgerundet",
+            "pill": "Pille"
+          }
+        },
         "locale": {
           "label": "Sprache",
           "options": {
