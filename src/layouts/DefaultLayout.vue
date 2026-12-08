@@ -15,9 +15,10 @@
       </span>
       <template #prepend>
         <v-app-bar-nav-icon @click.stop="drawer = !drawer"></v-app-bar-nav-icon>
-        <v-btn :to="{ name: 'Default' }" v-if="!isInstalledPWA && mdAndUp">
-          <img height="36px" :src="logoSrc" alt="Application Logo" />
-        </v-btn>
+        <AppBarBrand
+          v-if="!isInstalledPWA && mdAndUp"
+          :to="{ name: 'Default' }"
+        />
         <v-tooltip location="bottom">
           <template #activator="{ props }">
             <v-btn
@@ -213,9 +214,9 @@ import UserSettingsMenu from '../components/user-settings/UserSettingsMenu.vue'
 import TimeControlMenu from '../components/time-control/TimeControlMenu.vue'
 import StartupDialog from '@/components/dialog/StartupDialog.vue'
 import SearchDialog from '@/components/dialog/SearchDialog.vue'
+import AppBarBrand from '@/components/branding/AppBarBrand.vue'
 
 import { configManager } from '@/services/application-config'
-import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { version } from '@/../package.json'
 import { toCharacterIcon } from '@/lib/icons/index.ts'
 import { useUserSettingsStore } from '@/stores/userSettings.ts'
@@ -311,15 +312,6 @@ const currentItemTitle = computed(
     (route.matched[0]?.meta?.title as string | undefined) ??
     '',
 )
-
-const logoSrc = computed(() => {
-  const imagesBaseUrl = `${import.meta.env.BASE_URL}images/`
-  const defaultLogo = `${imagesBaseUrl}logo.png`
-
-  return configStore.general.icons?.logo
-    ? getResourcesStaticUrl(configStore.general.icons.logo)
-    : defaultLogo
-})
 
 // The commit hash is a system detail, only shown in configurator mode.
 const showCommitHash = computed(

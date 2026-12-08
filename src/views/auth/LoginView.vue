@@ -1,7 +1,17 @@
 <template>
   <v-app>
-    <v-main class="weboc-login__main">
+    <v-main
+      class="weboc-login__main"
+      :style="backgroundStyle"
+      data-testid="login-main"
+    >
       <div class="weboc-login__container">
+        <img
+          v-if="logo"
+          :src="logo"
+          :alt="`${appName} logo`"
+          class="weboc-login__logo"
+        />
         <h1 class="weboc-login__title">
           {{ appName }}
         </h1>
@@ -13,11 +23,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { configManager } from '@/services/application-config'
 import { useRoute } from 'vue-router'
 import { authenticationManager } from '@/services/authentication/AuthenticationManager.js'
 import { VBtn } from 'vuetify/components'
+import { useBranding } from '@/services/useBranding'
 
 const route = useRoute()
 
@@ -28,15 +39,22 @@ const buttonProps = ref<VBtn['$props']>({
   variant: 'elevated',
 })
 
-const appName = ref('Delft-FEWS Web OC')
+// The branding, VITE_APP_NAME or the default; the background and logo come
+// from the branding, otherwise from the login style sheet (css/login.css)
+const { appName, logo, loginBackground } = useBranding()
+
+const backgroundStyle = computed(() =>
+  loginBackground.value
+    ? {
+        backgroundImage: `url(${JSON.stringify(loginBackground.value)})`,
+        backgroundPosition: 'center',
+        backgroundSize: 'cover',
+      }
+    : undefined,
+)
 
 onMounted(() => {
-  const name = configManager.getWithDefault(
-    'VITE_APP_NAME',
-    'Delft-FEWS Web OC',
-  )
-  document.title = name
-  appName.value = name
+  document.title = appName.value
 
   const buttonPropsSetting = configManager.getWithDefault(
     'VITE_LOGIN_BUTTON_PROPS',
@@ -58,3 +76,12 @@ function login(): void {
   authenticationManager.userManager.signinRedirect({ state: redirect })
 }
 </script>
+
+<style>
+.weboc-login__logo {
+  display: block;
+  max-width: 100%;
+  max-height: 96px;
+  margin: 0 auto 16px;
+}
+</style>

@@ -25,6 +25,7 @@ import { useSystemTimeStore } from '@/stores/systemTime.js'
 import { initializeModuleFederation } from '@weboc/module-federation'
 import { useConfigStore } from '@/stores/config.js'
 import { loadCustomStyleSheet } from '@/services/useCustomStyleSheet/index.js'
+import { setBranding } from '@/services/useBranding/index.js'
 
 export { loadApplicationConfig } from './config-loader.js'
 export {
@@ -55,6 +56,8 @@ async function bootstrapApp(app: VueApp<Element>): Promise<void> {
     )
   }
 
+  // Before the login page and the app are shown, see syncBranding in main.ts
+  setBranding(configManager.get('VITE_BRANDING'))
   appendConfiguredHeadLinks()
 
   if (configManager.authenticationIsEnabled) {

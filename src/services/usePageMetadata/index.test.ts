@@ -4,6 +4,7 @@ import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { usePageMetadata } from './index'
+import { setBranding } from '@/services/useBranding'
 
 vi.mock('@/lib/fews-config', () => ({
   getResourcesStaticUrl: (resource: string) =>
@@ -24,7 +25,26 @@ describe('usePageMetadata', () => {
 
   afterEach(() => {
     scope.stop()
+    setBranding(undefined)
     document.querySelector("link[rel='icon']")?.remove()
+  })
+
+  it('uses the branding title and favicon over the FEWS config', async () => {
+    setBranding({ appName: 'Acme', favicon: 'branding/favicon.svg' })
+    const general = ref<WebOcGeneralConfig>({
+      title: 'Configured title',
+      icons: { favicon: 'configured.svg' },
+    })
+    scope.run(() => usePageMetadata(general))
+
+    expect(document.title).toBe('Acme')
+    expect(
+      document.querySelector("link[rel='icon']")?.getAttribute('href'),
+    ).toBe('https://example.test/resources/static/branding/favicon.svg')
+
+    general.value = { title: 'Other' }
+    await nextTick()
+    expect(document.title).toBe('Acme')
   })
 
   it('applies metadata that was loaded before the watchers start', () => {
