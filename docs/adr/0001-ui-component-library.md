@@ -164,7 +164,11 @@ beta stalls (see risks).
   `tests/components/Density.spec.ts` (sizes per density, `<html
   data-density>`, `auto` with an emulated touch screen),
   `tests/components/Style.spec.ts` (shape, border weight, elevation,
-  button text and focus ring, for ours and Vuetify components),
+  button text and focus ring, for ours and Vuetify components, plus
+  screenshots of every shape in both themes; the baselines are Linux
+  screenshots made in the Playwright image with
+  `npm run test:component:screenshots`, so those tests are skipped on other
+  platforms),
   `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts`,
   `useShape.test.ts` and `useBreakpoints.test.ts`.
 

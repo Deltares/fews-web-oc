@@ -248,3 +248,26 @@ test.describe('focus ring', () => {
     await expect(select).toHaveCSS('outline-width', '3px')
   })
 })
+
+// Visual check of our components and the Vuetify bridge for every shape in
+// both themes. The baselines are Linux screenshots, the platform CI runs on;
+// other platforms render fonts differently, so these tests only run on
+// Linux. Update the baselines in the Playwright image with
+// `npm run test:component:screenshots`.
+test.describe('screenshots', () => {
+  test.skip(
+    process.platform !== 'linux',
+    'Baselines are Linux screenshots; run npm run test:component:screenshots',
+  )
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const shape of ['rounded', 'square', 'pill']) {
+      test(`${shape} in ${theme}`, async ({ mount, page }) => {
+        const component = await mount('ui/style/Style/OnHtml', { theme })
+        await choose(component, shape)
+        await page.evaluate(() => document.fonts.ready)
+        await expect(component).toHaveScreenshot(`${shape}-${theme}.png`)
+      })
+    }
+  }
+})

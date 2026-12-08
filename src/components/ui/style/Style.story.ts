@@ -129,7 +129,8 @@ export const OnHtml = defineComponent({
     const vuetify = () =>
       h(
         VCard,
-        { 'data-testid': 'v-card', title: 'Vuetify' },
+        // Vuetify follows its own theme, not data-theme on the frame
+        { 'data-testid': 'v-card', title: 'Vuetify', theme: props.theme },
         {
           default: () =>
             h(VCardText, () =>
