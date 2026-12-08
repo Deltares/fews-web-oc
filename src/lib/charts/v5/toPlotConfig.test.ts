@@ -3,6 +3,68 @@ import { handleCache } from '@deltares/fews-web-oc-charts'
 import { defaultChartSettings } from '@/lib/topology/componentSettings'
 import { getV5PlotMargins, toPlotConfig } from './toPlotConfig'
 import { createV5ChartGroup } from '@/services/useChartHandlers/v5'
+import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import type { ThresholdLine } from '@/lib/charts/types/ThresholdLine'
+
+function createThresholdSeries(
+  thresholdAxisScaling: ChartSeries['thresholdAxisScaling'] = 'all thresholds',
+): ChartSeries {
+  const thresholds: ThresholdLine[] = [
+    {
+      id: 'alarm',
+      x1: new Date(0),
+      x2: new Date(1),
+      value: 3.2,
+      description: 'Alarm',
+      labelPosition: 'left',
+      yAxisIndex: 0,
+      color: '#c00',
+      groupId: 'water-level',
+      groupName: 'Water level thresholds',
+    },
+    {
+      id: 'flood',
+      x1: new Date(0),
+      x2: new Date(1),
+      value: 4.5,
+      description: 'Flood',
+      labelPosition: 'right',
+      yAxisIndex: 0,
+      color: '#00c',
+      groupId: 'water-level',
+      groupName: 'Water level thresholds',
+    },
+    {
+      id: 'extreme',
+      x1: new Date(0),
+      x2: new Date(1),
+      value: 8,
+      description: 'Extreme',
+      labelPosition: 'right',
+      yAxisIndex: 0,
+      color: '#900',
+      groupId: 'water-level',
+      groupName: 'Water level thresholds',
+    },
+  ]
+  return {
+    id: 'observation',
+    dataResources: ['observation'],
+    name: 'Observation',
+    type: 'line',
+    options: {
+      x: { key: 'x', axisIndex: 0 },
+      y: { key: 'y', axisIndex: 0 },
+    },
+    unit: 'm',
+    style: { stroke: '#333' },
+    thresholds,
+    thresholdAxisScaling,
+    visibleInLegend: true,
+    visibleInPlot: true,
+    visibleInTable: false,
+  }
+}
 
 describe('getV5PlotMargins', () => {
   it('uses the same default and vertical-profile margins as v4', () => {
@@ -22,6 +84,131 @@ describe('getV5PlotMargins', () => {
       right: 30,
       bottom: 40,
       left: 70,
+    })
+  })
+
+  describe('v5 thresholds', () => {
+    const config = {
+      id: 'thresholds',
+      title: '',
+      yAxis: [{ kind: 'value' as const, position: 'left' as const }],
+      series: [createThresholdSeries()],
+    }
+
+    it('renders stable rule marks and labels with aligned, coloured text', () => {
+      const plotConfig = toPlotConfig(
+        config,
+        {},
+        defaultChartSettings.timeSeriesChart,
+        { domain: [new Date(1000), new Date(5000)] },
+      )
+
+      expect(plotConfig.marks?.map(({ id }) => id)).toEqual([
+        'threshold:water-level:0:alarm:3.2',
+        'threshold-label:threshold:water-level:0:alarm:3.2',
+        'threshold:water-level:0:flood:4.5',
+        'threshold-label:threshold:water-level:0:flood:4.5',
+        'threshold:water-level:0:extreme:8',
+        'threshold-label:threshold:water-level:0:extreme:8',
+      ])
+      expect(plotConfig.marks).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'threshold:water-level:0:alarm:3.2',
+            scale: 'y0',
+            value: 3.2,
+            stroke: '#c00',
+          }),
+          expect.objectContaining({
+            id: 'threshold-label:threshold:water-level:0:alarm:3.2',
+            fill: '#c00',
+            textValues: ['≥ 3.20 m Alarm'],
+            textAnchor: 'start',
+          }),
+        ]),
+      )
+    })
+
+    it('includes only visible threshold levels in autoscaling', () => {
+      const visible = toPlotConfig(
+        config,
+        {},
+        defaultChartSettings.timeSeriesChart,
+      )
+      const ruleId = visible.marks?.find(({ id }) =>
+        id?.startsWith('threshold:'),
+      )?.id
+      expect(ruleId).toBeDefined()
+
+      const hidden = toPlotConfig(
+        config,
+        {},
+        defaultChartSettings.timeSeriesChart,
+        { thresholdVisibility: { [ruleId!]: false } },
+      )
+      const autoscale = hidden.scales?.y0?.options.get().resolved.autoscale
+      if (typeof autoscale !== 'function') {
+        throw new Error('Expected threshold-aware autoscaling')
+      }
+
+      expect(
+        autoscale({
+          kind: 'linear',
+          data: [1, 2],
+          visible: [1, 2],
+          defaultDomain: [0, 1],
+        }),
+      ).toEqual([1, 2, 4.5, 8])
+    })
+
+    it('does not add thresholds to the y-domain when scaling is disabled', () => {
+      const noThresholdScaling = {
+        ...config,
+        series: [createThresholdSeries('no thresholds')],
+      }
+      const plotConfig = toPlotConfig(
+        noThresholdScaling,
+        {},
+        defaultChartSettings.timeSeriesChart,
+      )
+      const autoscale = plotConfig.scales?.y0?.options.get().resolved.autoscale
+      if (typeof autoscale !== 'function') {
+        throw new Error('Expected threshold-aware autoscaling')
+      }
+
+      expect(
+        autoscale({
+          kind: 'linear',
+          data: [1, 2],
+          visible: [1, 2],
+          defaultDomain: [0, 1],
+        }),
+      ).toEqual([1, 2])
+    })
+
+    it('limits threshold autoscaling to two levels when configured', () => {
+      const twoThresholds = {
+        ...config,
+        series: [createThresholdSeries('two thresholds')],
+      }
+      const plotConfig = toPlotConfig(
+        twoThresholds,
+        {},
+        defaultChartSettings.timeSeriesChart,
+      )
+      const autoscale = plotConfig.scales?.y0?.options.get().resolved.autoscale
+      if (typeof autoscale !== 'function') {
+        throw new Error('Expected threshold-aware autoscaling')
+      }
+
+      expect(
+        autoscale({
+          kind: 'linear',
+          data: [1, 2],
+          visible: [1, 2],
+          defaultDomain: [0, 1],
+        }),
+      ).toEqual([1, 2, 3.2, 4.5])
     })
   })
 
