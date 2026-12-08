@@ -180,17 +180,14 @@ export function ensureContrast(
   const bg = relativeLuminance(background)
   if (ratio(luminanceOf(rgb), bg) >= minRatio) return hex
   const hsl = rgbToHsl(rgb)
-  const candidates = [
-    lightnessFor(hsl, bg, minRatio, 0),
-    lightnessFor(hsl, bg, minRatio, 1),
-  ].filter((c): c is string => c !== undefined)
-  if (candidates.length === 0) return bg > 0.18 ? BLACK : WHITE
-  const lightness = (c: string) => rgbToHsl(parseHexColor(c)!)[2]
-  return candidates.reduce((best, c) =>
-    Math.abs(lightness(c) - hsl[2]) < Math.abs(lightness(best) - hsl[2])
-      ? c
-      : best,
-  )
+  const darker = lightnessFor(hsl, bg, minRatio, 0)
+  const lighter = lightnessFor(hsl, bg, minRatio, 1)
+  if (lighter === undefined) return darker ?? (bg > 0.18 ? BLACK : WHITE)
+  if (darker === undefined) return lighter
+  // The smaller change in lightness; darker on a tie
+  const change = (c: string) =>
+    Math.abs(rgbToHsl(parseHexColor(c)!)[2] - hsl[2])
+  return change(lighter) < change(darker) ? lighter : darker
 }
 
 /**
