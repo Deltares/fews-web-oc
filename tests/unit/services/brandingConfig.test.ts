@@ -66,6 +66,16 @@ describe('parseBrandingConfig', () => {
     expect(branding.font).toEqual({ family: 'Inter' })
   })
 
+  it('trims image paths, so a full URL stays a full URL', () => {
+    const { branding } = parseBrandingConfig({
+      logo: { light: ' https://cdn.test/a.svg ', dark: ' b.svg' },
+    })
+    expect(branding.logo).toEqual({
+      light: 'https://cdn.test/a.svg',
+      dark: 'b.svg',
+    })
+  })
+
   it('reports invalid JSON and values that are not an object', () => {
     expect(parseBrandingConfig('{ appName: x }').errors[0]).toMatch(
       /^invalid JSON: /,

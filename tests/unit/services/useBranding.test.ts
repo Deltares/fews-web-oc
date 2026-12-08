@@ -226,6 +226,19 @@ describe('branded shape', () => {
     expect(store.get('ui.shape')?.disabled).toBe(true)
   })
 
+  it('is kept by restoring the defaults before the FEWS config loads', async () => {
+    const { setBranding } = await importBranding()
+    setBranding({ shape: 'pill' })
+    const store = await createUserSettingsStore()
+    store.restoreDefaults()
+    await nextTick()
+    expect(store.get('ui.shape')?.value).toBe('pill')
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(stored.items ?? []).not.toContainEqual(
+      expect.objectContaining({ id: 'ui.shape' }),
+    )
+  })
+
   it('leaves the overrides alone without a branded shape', async () => {
     const { withBrandingOverrides } = await importBranding()
     const list = [{ id: 'ui.theme', value: 'dark' }]

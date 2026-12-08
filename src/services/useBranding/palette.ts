@@ -8,9 +8,12 @@
 export const MIN_CONTRAST = 4.5
 
 /**
- * The surfaces brand colours are shown on, per theme: the lightest surface of
- * the dark theme and the darkest of the light theme (see src/styles/ui.css).
- * A colour that contrasts with these contrasts with every surface.
+ * The surfaces brand colours are checked against, per theme: the darkest
+ * surface token of the light theme and the lightest of the dark theme in
+ * src/styles/ui.css, so a colour that passes passes on every ui.css surface.
+ * Vuetify surfaces that are still in use, like `surface-light` (#eeeeee
+ * light, #424242 dark), are not checked; a colour just above 4.5:1 can be
+ * slightly below it there.
  */
 export const THEME_SURFACES = {
   light: '#ffffff',

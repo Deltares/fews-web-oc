@@ -106,7 +106,10 @@ const color = themed(isHexColor, 'a hex colour like "#0b6e4f"')
 const image: Parser = (value, name, errors) => {
   const parsed = themed(isText, 'a non-empty string')(value, name, errors) as
     { light: string; dark?: string } | undefined
-  if (parsed) return { light: parsed.light, dark: parsed.dark ?? parsed.light }
+  if (parsed) {
+    const light = parsed.light.trim()
+    return { light, dark: parsed.dark?.trim() ?? light }
+  }
 }
 
 /** Parses an object with the given properties; unknown ones are reported */

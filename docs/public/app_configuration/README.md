@@ -90,7 +90,24 @@ Example `app-config.json`:
 }
 ```
 
-only change the Vuetify components, not the new components of the Web OC. Replace them with `colors.primary` (and `colors.secondary`), which sets both and checks the contrast. To set the new tokens directly in a style sheet instead, override `--ui-brand` and `--ui-brand-contrast` (the text colour on it) for `[data-theme='light']` and `[data-theme='dark']`.
+only change the Vuetify components, not the new components of the Web OC. Replace them with `colors.primary` (and `colors.secondary`), which sets both and checks the contrast. To set the new tokens directly in a style sheet instead, override `--ui-brand` and `--ui-brand-contrast` (the text colour on it) with the same selectors as the Web OC uses for its themes. Vuetify sets the theme again on many elements (`.v-theme--light`, `.v-theme--dark`), so a rule for `<html>` alone is not enough:
+
+```css
+:root,
+.v-theme--light,
+[data-theme='light'] {
+  --ui-brand: #0b6e4f;
+  --ui-brand-contrast: #ffffff;
+}
+
+.v-theme--dark,
+[data-theme='dark'] {
+  --ui-brand: #0f9a6f;
+  --ui-brand-contrast: #000000;
+}
+```
+
+Such a style sheet is not checked for contrast.
 
 ## Progressive Web Application Manifest File
 

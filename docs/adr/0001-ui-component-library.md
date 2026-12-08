@@ -372,7 +372,7 @@ documented in `docs/public/app_configuration`.
   `@layer theme`, with the selectors of `ui.css`, setting `--ui-brand`,
   `--ui-brand-contrast`, `--ui-secondary` and `--ui-on-secondary`. Added
   after `ui.css`, it wins over the defaults; custom style sheets (not in a
-  layer) still win over it. Primary, ring, active and the button variant
+  layer) still win over it, when they use the same selectors. Primary, ring, active and the button variant
   tokens follow `--ui-brand` as before.
 - **Vuetify** (until it is removed): `syncBranding` sets `primary`,
   `on-primary`, `secondary` and `on-secondary` of the Vuetify light and dark
@@ -404,7 +404,12 @@ documented in `docs/public/app_configuration`.
 - **`--v-theme-primary` in custom style sheets** only changes Vuetify, not
   `--ui-brand`. Rather than a CSS bridge from Vuetify to our tokens, which
   would break when Vuetify is removed, organisations move the colour to
-  `colors.primary` (see the migration note in the docs).
+  `colors.primary` (see the migration note in the docs). A style sheet that
+  sets `--ui-brand` itself must use the theme selectors of `ui.css`
+  (`:root, .v-theme--light, [data-theme='light']` and
+  `.v-theme--dark, [data-theme='dark']`): Vuetify puts `.v-theme--*` on
+  `v-app` and many components, where `ui.css` sets the token again, so a
+  rule for `<html>` alone does not reach them.
 - Tests: `tests/unit/services/brandingPalette.test.ts`,
   `brandingConfig.test.ts`, `useBranding.test.ts`, and
   `tests/components/Branding.spec.ts` (the `branding/Branding` stories

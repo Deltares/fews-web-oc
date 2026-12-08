@@ -115,7 +115,11 @@ export const useUserSettingsStore = defineStore(
     const convertDatum = ref(false)
     const useDisplayUnits = ref(true)
     const preferredLayerKind = ref<LayerKind | null>(null)
-    const webResourcesOverrides = ref<UserSettingsOverride[]>([])
+    // With the branding from the start, so restoreDefaults keeps the branded
+    // defaults before the FEWS config overrides have been loaded.
+    const webResourcesOverrides = ref<UserSettingsOverride[]>(
+      withBrandingOverrides([]),
+    )
     // Option lists updated at runtime (e.g. base maps), by setting id.
     const runtimeOptions = new Map<string, UserSettingsWithIcon[]>()
 
