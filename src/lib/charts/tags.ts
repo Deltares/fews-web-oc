@@ -10,6 +10,8 @@ export interface Tag {
   tooltip?: string
   interactive: boolean
   seriesIds?: string[]
+  parentId?: string
+  level?: number
 }
 
 export function getMatchingIndexedString(item: string, text?: string) {

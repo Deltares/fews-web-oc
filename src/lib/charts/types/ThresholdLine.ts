@@ -7,4 +7,6 @@ export interface ThresholdLine {
   labelPosition?: 'left' | 'right'
   yAxisIndex: number
   color: string
+  groupId?: string
+  groupName?: string
 }

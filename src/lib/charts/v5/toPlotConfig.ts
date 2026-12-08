@@ -12,9 +12,12 @@ import {
   highlight,
   linearScale,
   line,
+  rule,
   series as seriesMark,
+  text,
   timeScale,
   type AxisHandle,
+  type AutoscalePolicy,
   type BandMark,
   type BarMark,
   type CrosshairHandle,
@@ -25,10 +28,12 @@ import {
   type LineMark,
   type HandleCache,
   type PlotConfig,
+  type RuleMark,
   type ScaleHandle,
   type SeriesMark,
   type SeriesOptions,
   type SeriesStore,
+  type TextMark,
   type ThemeMode,
   type TableInput,
 } from '@deltares/fews-web-oc-charts'
@@ -39,6 +44,13 @@ import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { isReliableData } from '@/lib/charts/dataFromResources'
+import {
+  getThresholdLegendGroup,
+  getThresholdValues,
+  isUniqueThreshold,
+  joinThresholdHeader,
+} from '@/lib/charts/thresholds'
+import type { ThresholdLine } from '@/lib/charts/types/ThresholdLine'
 
 export interface ToPlotConfigOptions {
   domain?: [Date, Date]
@@ -57,6 +69,186 @@ export interface ToPlotConfigOptions {
   isBrush?: boolean
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
+  /** Visibility persisted by threshold mark id across plot updates. */
+  thresholdVisibility?: Readonly<Record<string, boolean>>
+}
+
+function getThresholds(
+  chartSeries: ChartSeries[],
+  resources: Record<string, Series>,
+): ThresholdEntry[] {
+  return chartSeries.flatMap((item) => {
+    const seriesResources = item.dataResources.flatMap((resourceId) => {
+      const directResource = resources[resourceId]
+      if (directResource) return [directResource]
+      return Object.values(resources).filter(
+        (candidate) => candidate.ensemble?.requestKey === resourceId,
+      )
+    })
+    const headerThresholds = seriesResources.flatMap(
+      (resource) => resource.header?.thresholds ?? [],
+    )
+    const resource = seriesResources[0]
+    return (item.thresholds ?? []).map((threshold) => ({
+      item,
+      threshold: joinThresholdHeader(threshold, headerThresholds),
+      unit: item.unit || resource?.header?.unit || '',
+    }))
+  })
+}
+
+function getUniqueThresholds(thresholds: ThresholdEntry[]): ThresholdEntry[] {
+  return thresholds.filter((entry, index) =>
+    isUniqueThreshold(
+      entry.threshold,
+      index,
+      thresholds.map(({ threshold }) => threshold),
+    ),
+  )
+}
+
+function getThresholdMarkId(threshold: ThresholdLine): string {
+  return `threshold:${encodeURIComponent(threshold.groupId ?? 'Thresholds')}:${threshold.yAxisIndex}:${encodeURIComponent(threshold.id)}:${threshold.value}`
+}
+
+function thresholdLabelValue(value: number): number {
+  return value + Math.max(Math.abs(value), 1) * Number.EPSILON * 16
+}
+
+function getThresholdAutoscalePolicy(
+  chartSeries: ChartSeries[],
+  thresholds: ThresholdEntry[],
+  axisIndex: number,
+  visibility: Readonly<Record<string, boolean>> = {},
+  defaultDomain?: readonly number[],
+): AutoscalePolicy | undefined {
+  const axisThresholds = thresholds.filter(
+    ({ threshold }) => threshold.yAxisIndex === axisIndex,
+  )
+  if (axisThresholds.length === 0) return undefined
+
+  const labelValues = axisThresholds.map(({ threshold }) =>
+    thresholdLabelValue(threshold.value),
+  )
+  return (context) => {
+    const values = (context.visible ?? context.data ?? [])
+      .map(Number)
+      .filter(
+        (value) =>
+          Number.isFinite(value) &&
+          !labelValues.some((labelValue) => value === labelValue),
+      )
+    const thresholdValues = chartSeries.flatMap((item) => {
+      const itemThresholds = axisThresholds.filter(
+        (entry) => entry.item === item,
+      )
+      const includedValues = getThresholdValues(
+        itemThresholds.map(({ threshold }) => threshold),
+        item.thresholdAxisScaling,
+      )
+      return itemThresholds.flatMap(({ threshold }) =>
+        includedValues.includes(threshold.value) &&
+        visibility[getThresholdMarkId(threshold)] !== false
+          ? [threshold.value]
+          : [],
+      )
+    })
+    const domain = [...(defaultDomain ?? []), ...values, ...thresholdValues]
+    return domain.length > 0 ? domain : context.defaultDomain
+  }
+}
+
+function createThresholdMarks(context: MarkContext): (RuleMark | TextMark)[] {
+  const { thresholds, yScales, thresholdVisibility, xDomain } = context
+  const uniqueThresholds = getUniqueThresholds(thresholds).filter(
+    ({ threshold }) => yScales[threshold.yAxisIndex] !== undefined,
+  )
+  const offsets = getThresholdLabelOffsets(uniqueThresholds, yScales)
+
+  return uniqueThresholds.flatMap(({ item, threshold, unit }) => {
+    const yScale = yScales[threshold.yAxisIndex]?.id
+    if (!yScale) return []
+
+    const markId = getThresholdMarkId(threshold)
+    const visible = thresholdVisibility[markId] !== false
+    const legendGroup = getThresholdLegendGroup(threshold)
+    const label = [
+      `≥ ${threshold.value.toFixed(2)}`,
+      unit,
+      threshold.description,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const ruleMark = rule({
+      id: markId,
+      scale: yScale,
+      value: threshold.value,
+      stroke: threshold.color,
+      strokeWidth: 1,
+      label,
+      legendGroup,
+      visible,
+    })
+
+    const firstX = Number(xDomain[0] ?? 0)
+    const lastX = Number(xDomain.at(-1) ?? firstX + 1)
+    const labelOnLeft = threshold.labelPosition === 'left'
+    const labelMarkId = `threshold-label:${markId}`
+    const labelMark = text({
+      id: labelMarkId,
+      x: 'x',
+      y: yScale,
+      xValues: [labelOnLeft ? firstX : lastX],
+      yValues: [thresholdLabelValue(threshold.value)],
+      textValues: [label],
+      fill: threshold.color,
+      fontSize: 12,
+      textAnchor: labelOnLeft ? 'start' : 'end',
+      dx: labelOnLeft ? 4 : -4,
+      dy: offsets.get(markId) ?? 0,
+      legendGroup,
+      visible,
+    })
+
+    return [ruleMark, labelMark]
+  })
+}
+
+function getThresholdLabelOffsets(
+  thresholds: ThresholdEntry[],
+  yScales: YScale[],
+): Map<string, number> {
+  const offsets = new Map<string, number>()
+  for (const { id: yScaleId } of yScales) {
+    for (const alignment of ['left', 'right'] as const) {
+      const nearbyThresholds = thresholds
+        .filter(
+          ({ threshold }) =>
+            `y${threshold.yAxisIndex}` === yScaleId &&
+            (threshold.labelPosition ?? 'right') === alignment,
+        )
+        .sort((a, b) => a.threshold.value - b.threshold.value)
+      const values = nearbyThresholds.map(({ threshold }) => threshold.value)
+      const range =
+        Math.max(...values) - Math.min(...values) ||
+        Math.max(...values.map(Math.abs), 1)
+      let offset = 0
+      let previousValue: number | undefined
+      for (const { threshold } of nearbyThresholds) {
+        if (
+          previousValue !== undefined &&
+          threshold.value - previousValue < range * 0.04
+        ) {
+          offset += 14
+        } else {
+          offset = 0
+        }
+        offsets.set(getThresholdMarkId(threshold), offset)
+        previousValue = threshold.value
+      }
+    }
+  }
+  return offsets
 }
 
 type YScale = {
@@ -64,7 +256,14 @@ type YScale = {
   axis: ChartAxis
 }
 
-type PlotMark = BandMark | BarMark | EnsembleMark | SeriesMark | LineMark
+type PlotMark =
+  | BandMark
+  | BarMark
+  | EnsembleMark
+  | RuleMark
+  | SeriesMark
+  | LineMark
+  | TextMark
 
 type MarkContext = {
   chartSeries: ChartSeries[]
@@ -75,6 +274,16 @@ type MarkContext = {
   verticalProfile: boolean
   stackedBarAxes: Set<string>
   ensembleMarks: EnsembleMark[]
+  thresholds: ThresholdEntry[]
+  thresholdVisibility: Readonly<Record<string, boolean>>
+  xDomain: readonly (string | number)[]
+  isBrush: boolean
+}
+
+type ThresholdEntry = {
+  item: ChartSeries
+  threshold: ThresholdLine
+  unit: string
 }
 
 export function toPlotConfig(
@@ -109,6 +318,7 @@ function buildPlotConfig(
       position: 'bottom',
     } satisfies ChartAxis)
   const yScales = getYScales(config.yAxis)
+  const thresholds = getThresholds(config.series, resources)
   const xScale =
     (!options.verticalProfile && options.sharedTimeScale) ||
     createScale('x', xAxis, options, handles, options.domain)
@@ -116,11 +326,25 @@ function buildPlotConfig(
   const directions: Record<string, 'x' | 'y'> = { x: 'x' }
 
   for (const { id, axis: yAxis } of yScales) {
+    const axisIndex = Number(id.slice(1))
     scales[id] =
       (options.verticalProfile &&
         id === 'y0' &&
         options.sharedElevationScale) ||
-      createScale(id, yAxis, options, handles)
+      createScale(
+        id,
+        yAxis,
+        options,
+        handles,
+        undefined,
+        getThresholdAutoscalePolicy(
+          config.series,
+          thresholds,
+          axisIndex,
+          options.thresholdVisibility,
+          yAxis.defaultDomain,
+        ),
+      )
     directions[id] = 'y'
   }
 
@@ -130,7 +354,11 @@ function buildPlotConfig(
     resources,
     yScales,
     handles,
+    thresholds,
     options.verticalProfile,
+    options.thresholdVisibility,
+    xScale.domain.get(),
+    options.isBrush,
   )
 
   return {
@@ -232,6 +460,7 @@ function createScale(
   options: ToPlotConfigOptions,
   handles: HandleCache,
   zoomDomain?: [Date, Date],
+  autoscale?: AutoscalePolicy,
 ): ScaleHandle {
   // A configured domain is the default domain, not a zoom, so a zoom reset
   // shows it again. A zoom is the explicit domain; the handle cache clears it
@@ -241,6 +470,7 @@ function createScale(
   const common = {
     defaultDomain: configuredDomain ?? axisConfig.defaultDomain ?? [0, 1],
     ...(configuredDomain ? { autoscale: 'fixed' as const } : {}),
+    ...(!configuredDomain && autoscale ? { autoscale } : {}),
     ...(zoom ? { domain: zoom } : {}),
     includeZero: axisConfig.includeZero ?? false,
     nice: axisConfig.nice ?? true,
@@ -352,7 +582,11 @@ function createMarks(
   resources: Record<string, Series>,
   yScales: YScale[],
   handles: HandleCache,
+  thresholds: ThresholdEntry[],
   verticalProfile = false,
+  thresholdVisibility: Readonly<Record<string, boolean>> = {},
+  xDomain: readonly (string | number)[] = [],
+  isBrush = false,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
@@ -364,11 +598,16 @@ function createMarks(
     verticalProfile,
     stackedBarAxes: new Set<string>(),
     ensembleMarks: [],
+    thresholds,
+    thresholdVisibility,
+    xDomain,
+    isBrush,
   }
 
   for (const [seriesIndex, item] of chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
   }
+  if (!isBrush) marks.push(...createThresholdMarks(context))
 
   return { marks, ensembleMarks: context.ensembleMarks }
 }
