@@ -56,6 +56,10 @@
       :settings="settings.locationsLayer"
       @click="onLocationClick"
     />
+    <LayerValuesLayer
+      v-if="showLayerValues && showLayer"
+      :geojson="layerValuesGeoJson"
+    />
     <CoordinateSelectorMarker
       v-if="workflowsStore.isSelectingCoordinate"
       v-model:coordinate="workflowsStore.coordinate"
@@ -225,6 +229,7 @@ import AnimatedRasterLayer, {
 } from '@/components/wms/AnimatedRasterLayer.vue'
 import LocationsMapControl from '@/components/wms/LocationsMapControl.vue'
 import LocationsLayer from '@/components/wms/LocationsLayer.vue'
+import LayerValuesLayer from '@/components/wms/locations/LayerValuesLayer.vue'
 import SelectedCoordinateLayer from '@/components/wms/SelectedCoordinateLayer.vue'
 import InformationPanel from '@/components/wms/panel/InformationPanel.vue'
 import OverlayInformationPanel from '@/components/wms/panel/OverlayInformationPanel.vue'
@@ -275,6 +280,7 @@ import { configManager } from '@/services/application-config'
 import { useSelectedElevation } from '@/services/useSelectedElevation'
 import { clamp } from '@/lib/utils/math'
 import { useAggregations } from '@/services/useAggregations'
+import { useLayerLocationValues } from '@/services/useLayerLocationValues'
 import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
@@ -488,6 +494,24 @@ const { timeSeries: maxValuesTimeSeries } = useWmsMaxValuesTimeSeries(
   baseUrl,
   maxTimeSeriesFilter,
 )
+
+const showLayerValues = computed(() =>
+  Boolean(userSettings.get('ui.map.showLayerValues')?.value),
+)
+const { geojson: layerValuesGeoJson } = useLayerLocationValues(baseUrl, {
+  layerName: () => props.layerName,
+  locations: () => props.locations,
+  layerCapabilities: () => props.layerCapabilities,
+  times: () => props.times,
+  selectedDate,
+  aggregationLabel: () =>
+    doShowAggregated.value
+      ? (selectedAggregationLabel.value ?? undefined)
+      : undefined,
+  taskRunId,
+  useDisplayUnits: () => userSettings.useDisplayUnits,
+  enabled: showLayerValues,
+})
 
 // Set the start and end time for the workflow based on the WMS layer capabilities.
 watchEffect(() => {

@@ -476,6 +476,28 @@
             "type": "object",
             "required": ["id"],
             "properties": {
+              "id": { "type": "string", "const": "ui.map.showLayerValues" },
+              "value": {
+                "type": "boolean",
+                "description": "Default value: true or false."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether users can see and change the setting. When false, the configured value applies to everyone."
+              },
+              "favorite": {
+                "type": "boolean",
+                "description": "Show the setting in the user settings menu by default."
+              }
+            },
+            "additionalProperties": false,
+            "title": "Show values of map layer locations",
+            "description": "Override for the \"Show values of map layer locations\" user setting."
+          },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
               "id": {
                 "type": "string",
                 "const": "ui.map.showDataAvailability"

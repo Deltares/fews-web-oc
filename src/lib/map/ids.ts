@@ -17,6 +17,10 @@ export const mapIds = {
     },
     source: getSourceId('location'),
   },
+  layerValues: {
+    layer: getLayerId('layer-values'),
+    source: getSourceId('layer-values'),
+  },
   coordinate: {
     layer: getLayerId('selected-coordinate'),
     source: getSourceId('selected-coordinate'),

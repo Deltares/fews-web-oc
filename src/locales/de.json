@@ -209,6 +209,9 @@
           "showLocationNames": {
             "label": "Standortnamen anzeigen"
           },
+          "showLayerValues": {
+            "label": "Werte der Kartenebenen-Standorte anzeigen"
+          },
           "showDataAvailability": {
             "label": "Datenverfügbarkeit anzeigen"
           },

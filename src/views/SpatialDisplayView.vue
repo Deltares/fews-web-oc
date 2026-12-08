@@ -9,6 +9,7 @@
   </Teleport>
   <SpatialDisplay
     :layer-name="props.layerName"
+    :location-ids="props.locationIds"
     :latitude="props.latitude"
     :longitude="props.longitude"
     @navigate="onNavigate"
@@ -29,6 +30,7 @@ import type { NavigateRoute } from '@/lib/router'
 
 interface Props {
   layerName?: string
+  locationIds?: string
   latitude?: string
   longitude?: string
 }

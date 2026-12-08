@@ -115,7 +115,9 @@ export function useDisplayConfigFilter(
     async ([_filter, _taskRunIds]) => {
       if (_filter === undefined) return
       if (isFilterActionsFilter(_filter)) {
-        if (!_filter.filterId) {
+        // Without a filter, the locations alone scope the request, e.g. for
+        // the locations of a map layer outside a topology node.
+        if (!_filter.filterId && !_filter.locationIds) {
           response.value = undefined
           return
         }

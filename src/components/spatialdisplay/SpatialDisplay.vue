@@ -68,6 +68,8 @@ import { useWmsLayerCapabilities } from '@/services/useWms'
 import type { TopologyNode, Location } from '@deltares/fews-pi-requests'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useFilterLocations } from '@/services/useFilterLocations'
+import { useLayerLocations } from '@/services/useLayerLocations'
+import { isLocationLayer } from '@/services/useLayerLocationValues'
 import {
   type ComponentSettings,
   getDefaultSettings,
@@ -171,10 +173,27 @@ const groupId = computed(
   () => props.topologyNode?.gridDisplaySelection?.groupId,
 )
 
-const { locations, geojson } = useFilterLocations(
+const { locations: filterLocations, geojson: filterGeojson } =
+  useFilterLocations(baseUrl, filterIds, filterOptions)
+// Without a topology node there are no filter locations. For a layer with
+// location series (e.g. polygons), use the locations of the layer instead, so
+// they can be clicked to show their time series.
+const useLayerLocationsFallback = computed(
+  () =>
+    filterIds.value.length === 0 && isLocationLayer(layerCapabilities.value),
+)
+const { locations: layerLocations, geojson: layerGeojson } = useLayerLocations(
   baseUrl,
-  filterIds,
+  () => (useLayerLocationsFallback.value ? props.layerName : undefined),
   filterOptions,
+)
+const locations = computed(() =>
+  useLayerLocationsFallback.value
+    ? layerLocations.value
+    : filterLocations.value,
+)
+const geojson = computed(() =>
+  useLayerLocationsFallback.value ? layerGeojson.value : filterGeojson.value,
 )
 watch(locations, (newLocations) => {
   locationNamesStore.addLocationNames(newLocations ?? [])
