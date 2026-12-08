@@ -255,8 +255,8 @@
    * Border weight (#2453): data-border="hairline|normal|bold" on <html> or a
    * subtree. Hairline is one device pixel on high-density screens and 1px
    * elsewhere. Buttons follow it with --ui-button-border-width (the outline
- * of outlined buttons; the other variants have a transparent border of the
- * same width, so all variants have the same size).
+   * of outlined buttons; the other variants have a transparent border of the
+   * same width, so all variants have the same size).
    */
   :root,
   [data-border='normal'] {
