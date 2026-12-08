@@ -1,5 +1,5 @@
 import { isShapeName, type ShapeName } from '@/services/useShape'
-import { isHexColor, type BrandColor, type BrandColors } from './palette'
+import { isHexColor, type BrandColors } from './palette'
 
 /*
  * The branding config (#2416): the `VITE_BRANDING` key of app-config.json, an
@@ -185,5 +185,3 @@ export function parseBrandingConfig(raw: unknown): BrandingParseResult {
   const branding = (parseBranding(value, '', errors) ?? {}) as BrandingConfig
   return { branding, errors }
 }
-
-export type { BrandColor }
