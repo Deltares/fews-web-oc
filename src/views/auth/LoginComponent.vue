@@ -4,12 +4,18 @@
     <div v-else>
       <v-menu location="bottom" width="200">
         <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" icon>
-            {{ initials }}
+          <v-btn
+            v-bind="props"
+            variant="text"
+            icon
+            :aria-label="t('auth.accountMenu')"
+          >
+            <v-icon v-if="hideUserIdentity || !initials" icon="mdi-account" />
+            <template v-else>{{ initials }}</template>
           </v-btn>
         </template>
         <v-list density="compact">
-          <v-list-item>{{ name }}</v-list-item>
+          <v-list-item v-if="!hideUserIdentity && name">{{ name }}</v-list-item>
           <v-list-item @click="logout">
             <v-list-item-title>{{ t('auth.signOut') }}</v-list-item-title>
           </v-list-item>
@@ -22,6 +28,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { authenticationManager } from '../../services/authentication/AuthenticationManager.js'
+import { configManager } from '@/services/application-config'
 import { useRoute } from 'vue-router'
 import type { User } from 'oidc-client-ts'
 import {
@@ -33,6 +40,9 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
+const hideUserIdentity =
+  String(configManager.get('VITE_AUTH_HIDE_USER_IDENTITY')).toLowerCase() ===
+  'true'
 const route = useRoute()
 const initials = ref('')
 const roles = ref([''])
@@ -65,6 +75,8 @@ watch(user, () => {
     requiresLogin.value = true
   } else {
     requiresLogin.value = false
+    name.value = ''
+    initials.value = ''
     if (user.value.profile?.name !== undefined) {
       name.value = user.value.profile.name
       initials.value = initialsFromUpperCaseName(user.value.profile.name)

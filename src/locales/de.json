@@ -50,6 +50,7 @@
     "copyFailed": "Kopieren fehlgeschlagen"
   },
   "auth": {
+    "accountMenu": "Kontomenü",
     "signOut": "Abmelden"
   },
   "timeControl": {
