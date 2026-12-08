@@ -112,11 +112,28 @@ beta stalls (see risks).
     then the `ui-sdk` layer comes after Vuetify's, so its
     `[data-slot][hidden]` and `[data-mirror]` rules beat Vuetify's; this only
     matters for elements that mix both.
-  - defines tokens `--ui-brand`, `--ui-surface`, `--ui-on-surface`,
-    `--ui-border`, `--ui-hover`, `--ui-ring`, … for light (`:root`,
-    `.v-theme--light`, `[data-theme=light]`) and dark (`.v-theme--dark`,
-    `[data-theme=dark]`). The `.v-theme--*` selectors bridge to the current
-    Vuetify theme during migration. Branding = overriding `--ui-brand*`.
+  - defines semantic tokens (#2415) for light (`:root`, `.v-theme--light`,
+    `[data-theme=light]`) and dark (`.v-theme--dark`, `[data-theme=dark]`):
+    `--ui-background`, `--ui-surface`, `--ui-surface-raised`,
+    `--ui-on-surface`, `--ui-contrast`, `--ui-muted`, `--ui-disabled`,
+    `--ui-border`, `--ui-hover`, `--ui-active`, `--ui-ring`,
+    `--ui-primary`/`--ui-on-primary`, `--ui-secondary`, `--ui-error`,
+    `--ui-warning`, `--ui-success`, `--ui-info` (each with `--ui-on-*`) and
+    the shadows `--ui-shadow-raised`, `--ui-shadow`, `--ui-shadow-dialog`.
+    Their values are those of the Vuetify light and dark themes, so both
+    look the same. `@theme inline` maps them to Tailwind (`tw:bg-surface`,
+    `tw:text-on-surface`, `tw:bg-primary`, `tw:shadow-overlay`,
+    `tw:rounded-ui`, …). Branding = overriding `--ui-brand` and
+    `--ui-brand-contrast`; primary, ring and active follow them.
+  - The theme has one source of truth, `src/services/useTheme`: the
+    `ui.theme` user setting (`auto`, `light`, `dark`, stored with the other
+    user settings) and `prefers-color-scheme` for `auto`, including changes
+    of the OS setting. `syncTheme` (in `main.ts` and the gallery) puts
+    `data-theme` and the `dark` class on `<html>` and calls
+    `vuetify.theme.change`, so Vuetify screens and the new components always
+    show the same theme. `useDark()` reads it and no longer imports Vuetify.
+    ui-sdk's `createColorScheme` was not used: it is experimental and keeps
+    the choice in its own storage, next to our user settings.
   - density tokens `--ui-control-height`, `--ui-item-height`,
     `--ui-control-px`, `--ui-font-size`, `--ui-radius`: compact (32px controls,
     28px items) by default and for `pointer: fine`, touch (44px, 16px text to
@@ -136,7 +153,10 @@ beta stalls (see risks).
 - Stories: `src/components/ui/**/*.story.ts`; tests:
   `tests/components/UiPrototypes.spec.ts` (12 tests: keyboard, pointer,
   nested menu, typeahead, pending button, disabled, both themes, both
-  densities, and the `pointer: coarse` media query).
+  densities, and the `pointer: coarse` media query);
+  `tests/components/Theme.spec.ts` (a Vuetify and a ui component switch
+  together, OS preference, nested light/dark subtrees) and
+  `tests/unit/services/useTheme.test.ts`.
 
 ## Component mapping
 
@@ -223,12 +243,14 @@ Negative
 5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
    conversion rules with the FEWS time zone setting.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.
-7. **Theme switch.** Tokens currently follow Vuetify's `.v-theme--dark`. The
-   `tw:dark:` variant also matches a light subtree nested in a dark one; no
-   component uses `tw:dark:` yet. Agree on a minimum browser version (see the
-   popup caveat above), or set the tokens on `body`. After
-   Vuetify, use `data-theme` on `<html>` driven by `createColorScheme` or the
-   existing user setting.
+7. **Theme switch.** Done in #2415: `data-theme` on `<html>`, driven by the
+   user setting, with Vuetify kept in step. The `tw:dark:` variant follows
+   the nearest themed ancestor, so a light subtree in a dark one is light;
+   this is spelled out in selectors up to dark > light > dark nesting.
+   Remaining: popups teleported to `body` in old browsers (see above) only
+   get the `<html>` theme, not one forced on a subtree; organisation style
+   sheets that override `--v-theme-primary` do not change `--ui-brand` yet
+   (#2416).
 8. **Pre-existing test failures** unrelated to this ADR: two
    `TableCellEdit` "selected date floats at the correct date-column edge"
    tests fail on `origin/next` as well.

@@ -1,6 +1,6 @@
 /*
  * Shared style for the Vuetify sliders (DateTimeSlider and ElevationSlider),
- * styled after the vue-slider antd theme using the Vuetify theme colours.
+ * styled after the vue-slider antd theme using the theme tokens (ui.css).
  *
  * Add the web-oc-slider class to a v-slider and set its colours with:
  *   --web-oc-slider-rail          track background
@@ -14,11 +14,11 @@
 .web-oc-slider {
   --web-oc-slider-rail: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 16%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 16%,
+    var(--ui-surface)
   );
-  --web-oc-slider-fill: rgb(var(--v-theme-primary));
-  --web-oc-slider-thumb: rgb(var(--v-theme-surface));
+  --web-oc-slider-fill: var(--ui-primary);
+  --web-oc-slider-thumb: var(--ui-surface);
   --_web-oc-slider-rail: var(--web-oc-slider-rail);
   --_web-oc-slider-fill: var(--web-oc-slider-fill);
 }
@@ -56,7 +56,7 @@
 
 .web-oc-slider .v-slider-track__tick {
   border-radius: 50%;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
   box-shadow: 0 0 0 2px var(--web-oc-slider-mark, var(--_web-oc-slider-rail));
 }
 
@@ -84,7 +84,7 @@
 }
 
 .web-oc-slider .v-slider-thumb--focused .v-slider-thumb__surface {
-  box-shadow: 0 0 0 5px rgba(var(--v-theme-primary), 0.2);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ui-primary) 20%, transparent);
 }
 
 /* The thumb label only positions the chip, which has its own background */
@@ -109,13 +109,13 @@
   border-radius: 5px;
   font-size: 0.825rem;
   white-space: nowrap;
-  color: rgb(var(--v-theme-on-surface));
+  color: var(--ui-contrast);
   backdrop-filter: blur(5px);
-  background-color: rgba(var(--v-theme-surface), 0.8);
-  /* Tint of the tonal v-chip underlay */
+  background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
+  /* Tint of the tonal v-chip underlay (Vuetify's activated opacity) */
   background-image: linear-gradient(
-    rgba(var(--v-theme-on-surface), var(--v-activated-opacity)),
-    rgba(var(--v-theme-on-surface), var(--v-activated-opacity))
+    color-mix(in srgb, var(--ui-contrast) 12%, transparent),
+    color-mix(in srgb, var(--ui-contrast) 12%, transparent)
   );
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
 }

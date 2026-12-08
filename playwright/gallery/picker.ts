@@ -1,5 +1,6 @@
 import './picker.css'
-import vuetify from '../../src/plugins/vuetify'
+import { watch } from 'vue'
+import { useTheme } from '../../src/services/useTheme'
 
 type StoryModules = Record<string, () => Promise<unknown>>
 type Mount = (params: { story: string }) => Promise<void>
@@ -105,8 +106,6 @@ export function createStoryPicker(
 
 type Theme = 'light' | 'dark' | 'system'
 
-const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
-
 function createSettings() {
   const settings = document.createElement('div')
   settings.className = 'gallery-picker__settings'
@@ -121,7 +120,6 @@ function createSettings() {
     setSearchParam('theme', theme.value)
     applyTheme(theme.value as Theme)
   })
-  prefersDark.addEventListener('change', () => applyTheme(theme.value as Theme))
   applyTheme(theme.value as Theme)
 
   const styleSheetLabel = document.createElement('label')
@@ -144,14 +142,20 @@ function createSettings() {
  * class on <html> that is set by VueUse. The gallery has no <v-app>, so the
  * theme class is set on <body>.
  */
+/** Sets the WebOC theme; syncTheme in main.ts applies it to Vuetify and <html> */
 function applyTheme(theme: Theme) {
-  const dark = theme === 'dark' || (theme === 'system' && prefersDark.matches)
-  const name = dark ? 'dark' : 'light'
-  vuetify.theme.change(name)
-  document.documentElement.classList.toggle('dark', dark)
-  document.body.classList.remove('v-theme--light', 'v-theme--dark')
-  document.body.classList.add(`v-theme--${name}`)
+  useTheme().setSetting(theme === 'system' ? 'auto' : theme)
 }
+
+// The page background follows the Vuetify theme
+watch(
+  useTheme().name,
+  (name) => {
+    document.body.classList.remove('v-theme--light', 'v-theme--dark')
+    document.body.classList.add(`v-theme--${name}`)
+  },
+  { immediate: true },
+)
 
 /**
  * The default WebOC style sheet, used by the WebOC when no customStyleSheet

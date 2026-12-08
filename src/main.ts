@@ -12,6 +12,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './assets/maplibre-override.css'
 import { runAppBootstrap } from './lib/startup/bootstrap.js'
+import { syncTheme } from './services/useTheme'
 
 setWorkerUrl(workerUrl)
 // Large location GeoJSON must not monopolize the only map worker.
@@ -28,5 +29,7 @@ app.config.compilerOptions.isCustomElement = (tag) =>
 
 app.use(pinia)
 app.use(vuetify)
+// One theme for <html> (our tokens) and the Vuetify components
+syncTheme([vuetify.theme])
 
 await runAppBootstrap(app)

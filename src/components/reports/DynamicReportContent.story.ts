@@ -1,5 +1,5 @@
 import { defineComponent, h, onUnmounted, ref, watch, type PropType } from 'vue'
-import { useTheme } from 'vuetify'
+import { useTheme } from '@/services/useTheme'
 import { configManager } from '@/services/application-config'
 import type {
   DynamicReportEdit,
@@ -50,7 +50,7 @@ function configureFewsWebServices() {
 function createStory(html: string) {
   return defineComponent({
     props: {
-      /** Switch the Vuetify theme while the story is mounted */
+      /** Switch the WebOC theme while the story is mounted */
       theme: { type: String as PropType<'light' | 'dark'>, default: undefined },
     },
     setup(props) {
@@ -58,13 +58,13 @@ function createStory(html: string) {
       const lastEdit = ref<DynamicReportEdit>()
 
       const theme = useTheme()
-      const initialTheme = theme.name.value
+      const initialSetting = theme.setting.value
       watch(
         () => props.theme,
-        (name) => theme.change(name ?? initialTheme),
+        (name) => theme.setSetting(name ?? initialSetting),
         { immediate: true },
       )
-      onUnmounted(() => theme.change(initialTheme))
+      onUnmounted(() => theme.setSetting(initialSetting))
 
       return () =>
         h('div', { 'data-testid': 'story' }, [

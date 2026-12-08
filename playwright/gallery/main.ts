@@ -1,11 +1,14 @@
 import { createApp, h, shallowRef, type App, type Component } from 'vue'
 import vuetify from '../../src/plugins/vuetify'
 import '../../src/styles/ui.css'
+import { syncTheme } from '../../src/services/useTheme'
 import { i18n, setI18nLanguage } from '../../src/plugins/i18n'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const pinia = createPinia()
+// Like the WebOC: one theme for <html> and the Vuetify components
+syncTheme([vuetify.theme])
 
 // Resolve stories via import.meta.glob
 const stories = import.meta.glob('../../src/**/*.story.{ts,js,vue}', {

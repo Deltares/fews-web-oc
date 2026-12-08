@@ -290,25 +290,25 @@ watchEffect(() => {
   margin: 0;
   --web-oc-slider-rail: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 8%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 8%,
+    var(--ui-surface)
   );
   --web-oc-slider-rail-hover: color-mix(
     in srgb,
-    rgb(var(--v-theme-on-surface)) 16%,
-    rgb(var(--v-theme-surface))
+    var(--ui-contrast) 16%,
+    var(--ui-surface)
   );
   --web-oc-slider-fill: color-mix(
     in srgb,
-    rgb(var(--v-theme-primary)) 50%,
-    rgb(var(--v-theme-surface))
+    var(--ui-primary) 50%,
+    var(--ui-surface)
   );
   --web-oc-slider-fill-hover: color-mix(
     in srgb,
-    rgb(var(--v-theme-primary)) 75%,
-    rgb(var(--v-theme-surface))
+    var(--ui-primary) 75%,
+    var(--ui-surface)
   );
-  --web-oc-slider-thumb-active: rgb(var(--v-theme-primary));
+  --web-oc-slider-thumb-active: var(--ui-primary);
 }
 
 .elevation-slider__slider > :deep(.v-input__control) {

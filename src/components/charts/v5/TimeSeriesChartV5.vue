@@ -87,6 +87,7 @@ import { toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import {
   initializeV5ElevationScale,
@@ -249,10 +250,7 @@ const chartContainerStyle = computed<CSSProperties>(() => {
 const stores = useSeriesStores(() =>
   props.verticalProfile ? {} : props.series,
 )
-const chartTheme = computed(() => {
-  const value = userSettings.get('ui.theme')?.value
-  return value === 'light' || value === 'dark' ? value : 'auto'
-})
+const { name: chartTheme } = useTheme()
 const handles = handleCache()
 const plotConfig = computed(() =>
   toPlotConfig(
@@ -517,12 +515,9 @@ defineExpose({ getSvgElement, exportImage })
 
 .chart-container {
   --fews-chart-background: var(--canvas-fill);
-  /* Hairline grid one step off the surface, using Vuetify's divider tokens. */
-  --fews-chart-grid: rgba(var(--v-border-color), var(--v-border-opacity));
-  --fews-chart-foreground: rgba(
-    var(--v-theme-on-surface),
-    var(--v-medium-emphasis-opacity)
-  );
+  /* Hairline grid one step off the surface, like a divider. */
+  --fews-chart-grid: var(--ui-border);
+  --fews-chart-foreground: var(--ui-muted);
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
   flex: 1 1 100%;
