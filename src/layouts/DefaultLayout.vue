@@ -203,7 +203,8 @@ import {
   type StyleValue,
   watch,
 } from 'vue'
-import { useDisplay, useRtl, useTheme } from 'vuetify'
+import { useDisplay, useRtl } from 'vuetify'
+import { useTheme } from '@/services/useTheme'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '../stores/config.ts'
 import { useRoute } from 'vue-router'
@@ -229,7 +230,7 @@ const { t } = useI18n()
 
 const { mobile, mdAndUp } = useDisplay()
 
-const theme = useTheme()
+const { name: themeName } = useTheme()
 
 const drawer = ref(true)
 const showSearchDialog = ref(false)
@@ -294,7 +295,7 @@ function updateAppBarStyles() {
 }
 
 watch(
-  () => theme.global.current.value,
+  themeName,
   () => {
     nextTick(updateAppBarStyles)
   },

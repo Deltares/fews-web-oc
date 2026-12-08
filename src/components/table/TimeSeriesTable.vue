@@ -376,7 +376,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { useTheme } from 'vuetify'
+import { useTheme } from '@/services/useTheme'
 import { watchDebounced } from '@vueuse/core'
 import TableTooltip from './TableTooltip.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
@@ -436,12 +436,12 @@ const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 const store = useFewsPropertiesStore()
 const configStore = useConfigStore()
 const { d } = useDisplayDateFormat()
-const theme = useTheme()
+const { name: themeName } = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
 
 provide(flagColorResolverKey, (color) => flagColorResolver.value(color))
 watch(
-  () => theme.global.current.value,
+  themeName,
   () => {
     flagColorResolver.value = createFlagColorResolver()
   },

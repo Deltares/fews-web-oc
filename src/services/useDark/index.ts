@@ -1,9 +1,6 @@
-import { computed } from 'vue'
-import { useTheme } from 'vuetify'
+import { useTheme } from '@/services/useTheme'
 
+/** Whether the WebOC shows the dark theme. */
 export function useDark() {
-  const { current } = useTheme()
-  const isDark = computed(() => current.value.dark)
-
-  return isDark
+  return useTheme().isDark
 }

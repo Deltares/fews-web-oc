@@ -26,8 +26,7 @@ import { useRoute } from 'vue-router'
 import { useConfigStore } from '@/stores/config.ts'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import { useUserSettingsStore } from './stores/userSettings'
-import { useTheme } from 'vuetify'
-import { useDark, usePreferredDark } from '@vueuse/core'
+import { useThemeFromUserSettings } from './services/useTheme/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
 
@@ -51,9 +50,6 @@ import {
 const route = useRoute()
 const configStore = useConfigStore()
 const userSettingsStore = useUserSettingsStore()
-const { change: changeTheme } = useTheme()
-const prefersDark = usePreferredDark()
-const isDark = useDark()
 
 // Initialise task run monitoring and permissions store.
 useTaskRunMonitorStore()
@@ -120,16 +116,8 @@ function updateUserSettingBaseMaps(config: MapLayerConfig) {
   settings.updateSettingItems('ui.map.theme', settingItems)
 }
 
-watchEffect(() => {
-  const themeSetting = userSettingsStore.get('ui.theme')?.value
-  if (typeof themeSetting !== 'string') return
-
-  if (themeSetting === 'auto') {
-    setTheme(prefersDark.value)
-  } else {
-    setTheme(themeSetting === 'dark')
-  }
-})
+// The theme is applied to <html> and Vuetify by syncTheme in main.ts
+useThemeFromUserSettings()
 
 watch(
   () => userSettingsStore.get('ui.locale')?.value,
@@ -153,13 +141,6 @@ watchEffect(() => {
     typeof timeZoneSetting === 'string' ? timeZoneSetting : SYSTEM_TIME_ZONE,
   )
 })
-
-function setTheme(setDark: boolean): void {
-  changeTheme(setDark ? 'dark' : 'light')
-  if (setDark !== isDark.value) {
-    isDark.value = setDark
-  }
-}
 
 watchEffect(() => {
   const setting = userSettingsStore.get('ui.scale')
