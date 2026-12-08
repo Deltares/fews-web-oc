@@ -2,7 +2,7 @@ import { h, type VNode } from 'vue'
 
 export interface FrameProps {
   theme?: 'light' | 'dark'
-  density?: 'compact' | 'touch'
+  density?: 'compact' | 'comfortable' | 'touch'
 }
 
 /**

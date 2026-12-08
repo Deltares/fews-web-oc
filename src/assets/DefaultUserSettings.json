@@ -50,6 +50,35 @@
     "group": "UI"
   },
   {
+    "id": "ui.density",
+    "type": "oneOfMultiple",
+    "label": "Density",
+    "value": "auto",
+    "items": [
+      {
+        "value": "auto",
+        "title": "Automatic",
+        "icon": "mdi-devices"
+      },
+      {
+        "value": "compact",
+        "title": "Compact",
+        "icon": "mdi-view-headline"
+      },
+      {
+        "value": "comfortable",
+        "title": "Comfortable",
+        "icon": "mdi-view-sequential"
+      },
+      {
+        "value": "touch",
+        "title": "Touch",
+        "icon": "mdi-gesture-tap"
+      }
+    ],
+    "group": "UI"
+  },
+  {
     "id": "ui.locale",
     "type": "oneOfMultiple",
     "label": "Language",
