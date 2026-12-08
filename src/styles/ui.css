@@ -76,8 +76,9 @@
    * Design tokens. The values are those of the Vuetify light and dark themes,
    * so screens with Vuetify and with these components look the same.
    *
-   * Branding: organisations override only the --ui-brand* tokens (#2416);
-   * primary, ring and active follow them.
+   * Branding (#2416): src/services/useBranding overrides the --ui-brand*
+   * and --ui-secondary tokens from the branding config, in this layer;
+   * primary, ring and active follow --ui-brand.
    */
   :root,
   .v-theme--light,

@@ -21,6 +21,76 @@ The following settings can be provided:
 | `VITE_FEWS_WEBSERVICES_MAX_URL_LENGTH` | Maximum URL length (number) for FEWS WebServices requests. When exceeded, the request is split into multiple requests. If not set, no limit is applied, so very long URLs may fail (for example with HTTP 414 URI Too Long). |
 | `VITE_FEWS_WEBSERVICES_EXPLODE_QUERY_PARAMETERS` | Controls how array query parameters are serialized (boolean). `true` uses repeated keys (for example `taskRunIds=id1&taskRunIds=id2`), `false` uses comma-separated values (for example `taskRunIds=id1,id2`). If not set, the default is `true`. |
 | `VITE_FEWS_WEBOC_CONFIGURATOR_MODE_ALLOWED` | Allows users to enable the configurator mode from the user settings menu (boolean). The configurator mode shows system details, such as the shared requests side panel, that help to understand the FEWS configuration. The app bar is striped while the mode is enabled. It only changes what is shown, not what data is accessible. If not set, the default is `false`; development builds always allow it. |
+| `VITE_BRANDING` | Organisation branding: app name, logo, favicon, colours, font, login background and style options, as an object (or a JSON string in a `.env` file). See [Branding](#branding). If not set, the Web OC has the Deltares look. |
+
+## Branding
+
+Organisations can brand the Web OC without a rebuild with `VITE_BRANDING` in `app-config.json`. The branding is read before the login page is shown, so the login page and the Web OC look the same. Every option is optional: an option that is not set keeps the Deltares default, and without `VITE_BRANDING` the Web OC looks exactly as before.
+
+Example `app-config.json`:
+
+```json
+{
+  "VITE_FEWS_WEBSERVICES_URL": "https://my-server/FewsWebServices/",
+  "VITE_BRANDING": {
+    "appName": "Acme Flood Forecasting",
+    "showAppNameInAppBar": true,
+    "logo": {
+      "light": "branding/acme-logo.svg",
+      "dark": "branding/acme-logo-dark.svg"
+    },
+    "favicon": "branding/favicon.ico",
+    "colors": {
+      "primary": "#0b6e4f",
+      "secondary": { "light": "#9c6500", "dark": "#ffcc00" }
+    },
+    "font": {
+      "family": "\"Inter\", sans-serif",
+      "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap"
+    },
+    "loginBackground": "branding/login-background.jpg",
+    "shape": "rounded",
+    "shapeLocked": false,
+    "border": "normal",
+    "elevation": "raised",
+    "buttonText": "normal"
+  }
+}
+```
+
+| Option | Value | Default | Description |
+| --- | --- | --- | --- |
+| `appName` | string | `VITE_APP_NAME`, then "Delft-FEWS Web OC" | Browser title, login page heading and the text of the logo. Wins over `VITE_APP_NAME` and the `<title>` of `WebOperatorClient.xml`. |
+| `showAppNameInAppBar` | boolean | `false` | Shows `appName` next to the logo in the app bar. |
+| `logo` | image, or `{ "light": image, "dark": image }` | the logo of `WebOperatorClient.xml`, then the Deltares logo | Logo in the app bar and above the login heading. With `light` and `dark` the logo follows the theme. Without a branding logo the login page has no logo, as before. |
+| `favicon` | image | the favicon of `WebOperatorClient.xml`, then the Deltares favicon | The icon of the browser tab. |
+| `colors.primary` | hex colour, or `{ "light": …, "dark": … }` | Deltares blue | The brand colour: filled buttons, links, outlined buttons, focus rings and selected items, for our components and the Vuetify components. |
+| `colors.secondary` | hex colour, or `{ "light": …, "dark": … }` | Deltares teal | The secondary colour. |
+| `font` | CSS `font-family`, or `{ "family": …, "url": … }` | Exo 2 from the custom style sheet | The font of the Web OC. `url` is a style sheet with the `@font-face` rules, e.g. from Google Fonts or the web resources. |
+| `loginBackground` | image | the image of the login style sheet | Background image of the login page, scaled to cover it. |
+| `shape` | `"square"`, `"rounded"`, `"pill"` | `"rounded"` | Corner shape: the default of the **Shape** user setting. |
+| `shapeLocked` | boolean | `false` | `true` hides the **Shape** user setting, so everyone has `shape`. |
+| `border` | `"hairline"`, `"normal"`, `"bold"` | `"normal"` | Border weight of buttons, inputs, cards and menus. |
+| `elevation` | `"raised"`, `"flat"` | `"raised"` | `"flat"` removes all shadows. |
+| `buttonText` | `"normal"`, `"uppercase"` | `"normal"` | Case of button labels. |
+
+**Images and style sheets** (`logo`, `favicon`, `loginBackground`, `font.url`): a path like `branding/logo.svg` is a file in the `WebResourceFiles` folder of the FEWS configuration, like `VITE_LOGIN_STYLESHEET_URL`. Paths that start with `/` (files on the server of the Web OC, e.g. `/images/my-logo.png`) and full URLs (`https://…`, `data:…`) are used as they are. Ensure the [Content Security Policy](https://deltares.github.io/fews-web-oc/deployments/#content-security-policy-csp-headers) allows them, e.g. `font-src` and `style-src` for a font from another domain. The web resources must be readable before the user has logged in, as for the login style sheet.
+
+**Colours and contrast.** From one colour the Web OC makes the colours of both themes, and the text colour on them (white or black). Each colour must have a contrast of at least 4.5:1 (WCAG AA for text) with the page in that theme, because it is also used for text, like outlined buttons. A colour that does not is made darker (light theme) or lighter (dark theme), keeping its hue, and the Web OC logs a warning in the browser console with the colour that is used instead. Without a `dark` colour the dark theme colour is derived from the light one; it is normally lighter than the brand colour, with black text on it. Give a `dark` colour to choose it yourself. Use hex colours (`#0b6e4f` or `#0b6`).
+
+**Invalid options** are ignored with a warning in the browser console; the Web OC keeps the default for that option.
+
+**Shape and user settings.** `shape` is the default of the **Shape** user setting: users can still choose another shape, unless `shapeLocked` is `true`. A `ui.shape` entry in `default-user-settings.json` of the FEWS configuration wins over the branding.
+
+**Custom style sheets.** The `customStyleSheet` of `WebOperatorClient.xml` still applies on top of the branding, e.g. for the app bar colour (`--weboc-app-bar-bg-color`). Style sheets that set the Vuetify primary colour, for example
+
+```css
+.v-theme--light {
+  --v-theme-primary: 11, 110, 79;
+}
+```
+
+only change the Vuetify components, not the new components of the Web OC. Replace them with `colors.primary` (and `colors.secondary`), which sets both and checks the contrast. To set the new tokens directly in a style sheet instead, override `--ui-brand` and `--ui-brand-contrast` (the text colour on it) for `[data-theme='light']` and `[data-theme='dark']`.
 
 ## Progressive Web Application Manifest File
 
