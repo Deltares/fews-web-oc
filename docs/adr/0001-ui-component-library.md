@@ -313,6 +313,28 @@ attribute the default applies, which is the look from before this change.
   component is created, so they can't follow a runtime change.
   Vuetify overlays are teleported to `<body>`, so they follow `<html>`, not
   a shape forced on a subtree.
+- **Known limits of the Vuetify bridge (won't fix).** The bridge is
+  temporary. These only show with a shape other than the default, and they
+  go away when the Vuetify components are replaced:
+  - Buttons in a `.v-btn-group` / `v-btn-toggle` get the control radius
+    each, so with `pill` they show as separate pills inside the group, and
+    the outer corners of a group with its own `rounded` don't match.
+  - Outlined `.v-field`s with `pill` have a lopsided outline: Vuetify draws
+    the left corners on `.v-field__outline__start`, which has a fixed 12px
+    width. Filled fields lose their flat bottom corners.
+  - `square` doesn't reach `.v-alert`, tooltips, expansion panels or
+    snackbars; they keep 4px corners.
+- **Rules for our own group and field components.** The same problems must
+  not come back when we build them:
+  - **Button group / toggle:** the group owns the outer shape (control
+    radius); buttons inside get radius 0 on their inner corners and take the
+    group's radius only on the outer corners of the first and last button.
+  - **Text field:** draw the border on the element that has the radius (or
+    give a separate outline element the same radius), so every shape
+    produces one even outline. Filled fields round only the top corners,
+    so the bottom indicator stays straight.
+  - Test these with a screenshot for `square` and `pill`, not only with
+    computed `border-radius`.
 
 ## Component mapping
 
