@@ -94,7 +94,11 @@
       </v-toolbar>
       <div class="flex-grow-1 overflow-y-auto">
         <v-row no-gutters>
-          <v-col cols="12" sm :class="smAndUp ? 'border-e' : 'border-b'">
+          <!-- Columns follow smAndUp (640px), not Vuetify's sm (600px) -->
+          <v-col
+            :cols="smAndUp ? undefined : 12"
+            :class="smAndUp ? 'border-e' : 'border-b'"
+          >
             <interval-selector
               v-model="store.selectedInterval"
               @select="store.notifyPeriodSelected()"
@@ -103,7 +107,10 @@
               :selected-description="periodDescription"
             />
           </v-col>
-          <v-col cols="12" sm="auto" :class="{ 'picker-column': smAndUp }">
+          <v-col
+            :cols="smAndUp ? 'auto' : 12"
+            :class="{ 'picker-column': smAndUp }"
+          >
             <div class="d-flex justify-center px-4 pt-3">
               <v-btn-toggle
                 v-model="pickerUnit"
@@ -241,7 +248,7 @@ import IntervalSelector from './IntervalSelector.vue'
 import PeriodRangePicker from './PeriodRangePicker.vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import BtnGroup from '@/components/general/BtnGroup.vue'
 
 import { CLOCK_TICK_MS, useSystemTimeStore } from '@/stores/systemTime'
@@ -278,7 +285,7 @@ const store = useSystemTimeStore()
 const configStore = useConfigStore()
 const userSettings = useUserSettingsStore()
 const { optionTitle } = useUserSettingTranslation()
-const { mobile, smAndUp } = useDisplay()
+const { mobile, smAndUp } = useBreakpoints()
 
 const isOpen = ref(false)
 const isFullscreen = computed(() => !smAndUp.value)

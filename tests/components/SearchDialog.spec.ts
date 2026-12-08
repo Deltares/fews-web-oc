@@ -51,3 +51,28 @@ for (const viewport of [
     await expect.poll(() => rows.count()).toBeLessThan(100)
   })
 }
+
+// useBreakpoints: mobile is below 768px (Tailwind md), Vuetify's was 1145px
+for (const [width, fullscreen] of [
+  [390, true],
+  [800, false],
+  [1280, false],
+] as const) {
+  test(`is ${fullscreen ? '' : 'not '}fullscreen at ${width}px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mount('dialog/SearchDialog/ManyLocations')
+    const dialog = page.locator('.v-dialog')
+    await expect(dialog).toBeVisible()
+    if (fullscreen) {
+      await expect(dialog).toHaveClass(/v-dialog--fullscreen/)
+    } else {
+      await expect(dialog).not.toHaveClass(/v-dialog--fullscreen/)
+      const box = await dialog.locator('.v-overlay__content').boundingBox()
+      expect(box?.width).toBeLessThanOrEqual(900)
+      expect(box?.width).toBeLessThan(width)
+    }
+  })
+}

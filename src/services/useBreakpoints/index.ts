@@ -16,8 +16,11 @@ export const breakpoints = {
 
 export type BreakpointName = 'xs' | keyof typeof breakpoints
 
-/** Below this breakpoint the layout is the one for phones and tablets. */
-export const mobileBreakpoint = 'lg' satisfies keyof typeof breakpoints
+/**
+ * Below this breakpoint (768px) the layout is the one for phones and small
+ * tablets in portrait; a tablet in landscape gets the desktop layout.
+ */
+export const mobileBreakpoint = 'md' satisfies keyof typeof breakpoints
 
 interface SharedState {
   width: Ref<number>
@@ -92,7 +95,7 @@ export function useBreakpoints() {
     smAndDown: below(breakpoints.md),
     mdAndDown: below(breakpoints.lg),
     lgAndDown: below(breakpoints.xl),
-    /** A phone or tablet sized window: narrower than `lg` (1024px). */
+    /** A phone or portrait tablet sized window: narrower than `md` (768px). */
     mobile: below(breakpoints[mobileBreakpoint]),
     thresholds: breakpoints,
     ...useInputModality(),

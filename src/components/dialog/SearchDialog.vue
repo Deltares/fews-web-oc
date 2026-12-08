@@ -303,7 +303,7 @@ import type { SearchItem } from '@/stores/searchContext'
 import { matchSearchTree } from '@/lib/search/tree'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { toResourceIcon } from '@/lib/icons'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { VVirtualScroll } from 'vuetify/components'
 
 const modelValue = defineModel<boolean>({
@@ -314,7 +314,7 @@ const modelValue = defineModel<boolean>({
 const router = useRouter()
 const route = useRoute()
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 const searchContext = useSearchContext()
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const virtualScroll =

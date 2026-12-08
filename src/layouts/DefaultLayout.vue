@@ -50,6 +50,7 @@
     <v-navigation-drawer
       v-model="drawer"
       :location="isRtl ? 'right' : 'left'"
+      :mobile="mobile"
       width="320"
       class="view-sidebar"
       expand-on-hover
@@ -204,7 +205,8 @@ import {
   type StyleValue,
   watch,
 } from 'vue'
-import { useDisplay, useRtl } from 'vuetify'
+import { useRtl } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { useTheme } from '@/services/useTheme'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '../stores/config.ts'
@@ -229,7 +231,7 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { mobile, mdAndUp } = useDisplay()
+const { mobile, mdAndUp, canHover } = useBreakpoints()
 
 const { name: themeName } = useTheme()
 
@@ -333,8 +335,13 @@ const shouldRenderInfoMenu = computed(() => {
   return !currentRoute.meta?.sidebar
 })
 
+// The rail only shows the labels on hover, so without hover (touch) the full
+// drawer is shown
 const useRail = computed(
-  () => settings.get('ui.sidebar-style')?.value === 'minimal' && !mobile.value,
+  () =>
+    settings.get('ui.sidebar-style')?.value === 'minimal' &&
+    !mobile.value &&
+    canHover.value,
 )
 </script>
 

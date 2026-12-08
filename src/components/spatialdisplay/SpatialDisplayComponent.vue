@@ -255,7 +255,7 @@ import type {
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
 import { useColourScalesStore } from '@/stores/colourScales'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import ColourLegend from '@/components/wms/ColourLegend.vue'
 import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -319,7 +319,7 @@ const emit = defineEmits([
   'update:currentTime',
 ])
 
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 
 const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
   leading: true,

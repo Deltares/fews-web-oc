@@ -1,6 +1,11 @@
 <template>
   <div class="w-100 h-100 d-flex flex-column">
-    <v-navigation-drawer v-model="showFilters" right width="350">
+    <v-navigation-drawer
+      v-model="showFilters"
+      :mobile="mdAndDown"
+      right
+      width="350"
+    >
       <v-list>
         <template v-if="manualFilters.length && systemFilters.length">
           <v-list-subheader>Types</v-list-subheader>
@@ -149,7 +154,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
 import DateSeparator from './DateSeparator.vue'
 import {
@@ -190,9 +195,11 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const { mobile } = useDisplay()
+// Below 1024px the 350px filters drawer next to the main drawer would leave
+// too little room for the log, so it is an overlay, closed at start
+const { mdAndDown } = useBreakpoints()
 
-const showFilters = ref<boolean>(!mobile.value)
+const showFilters = ref<boolean>(!mdAndDown.value)
 
 const search = ref<string>()
 const maxCount = ref<number>(20000)
@@ -336,18 +343,6 @@ const {
 
 :deep(.v-expansion-panel-text__wrapper) {
   padding: 0px 0px 5px 0px;
-}
-
-.expand-icon-container {
-  display: flex;
-  align-items: center;
-  margin-right: 1px;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-
-.v-expansion-panel-title:hover .expand-icon-container {
-  opacity: 1;
 }
 
 .half-height {

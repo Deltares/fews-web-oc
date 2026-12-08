@@ -52,7 +52,7 @@ import { configManager } from '@/services/application-config/index.ts'
 import { useSsd, useSsdCapabilities } from '@/services/useSsd/index.ts'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import SsdComponent from '@/components/ssd/SsdComponent.vue'
-import { useDisplay } from 'vuetify'
+import { breakpoints } from '@/services/useBreakpoints'
 import { refDebounced, useElementSize } from '@vueuse/core'
 import {
   getDefaultSettings,
@@ -98,8 +98,6 @@ const sliderDebounceInterval = 500
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const alertsStore = useAlertsStore()
 
-const { thresholds } = useDisplay()
-
 const ssdComponent = ref<InstanceType<typeof SsdComponent> | null>(null)
 const container = ref<HTMLElement | null>(null)
 const ssdContainer = ref<HTMLElement | null>(null)
@@ -141,7 +139,7 @@ const maximized = ref(false)
 
 const { width: containerWidth } = useElementSize(container)
 const mobile = computed(() => {
-  return containerWidth.value < thresholds.value.md
+  return containerWidth.value < breakpoints.md
 })
 
 const hideSSD = computed(() => {
@@ -150,7 +148,7 @@ const hideSSD = computed(() => {
 
 const { width: ssdContainerWidth } = useElementSize(ssdContainer)
 const ssdMobile = computed(() => {
-  return ssdContainerWidth.value < thresholds.value.md
+  return ssdContainerWidth.value < breakpoints.md
 })
 watch(ssdContainerWidth, () => {
   ssdComponent.value?.resize()

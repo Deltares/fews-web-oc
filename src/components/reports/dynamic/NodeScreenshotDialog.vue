@@ -112,7 +112,7 @@ import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { useElementSize } from '@vueuse/core'
-import { useDisplay } from 'vuetify'
+import { useBreakpoints } from '@/services/useBreakpoints'
 
 interface Props {
   settings: ComponentSettings
@@ -124,7 +124,7 @@ const emit = defineEmits<{
   capture: [image: Blob, label: string, caption: string]
 }>()
 const { t } = useI18n()
-const { mobile } = useDisplay()
+const { mobile } = useBreakpoints()
 const store = useTopologyNodesStore()
 const preview = useTemplateRef<HTMLDivElement>('preview')
 const previewArea = useTemplateRef<HTMLDivElement>('previewArea')

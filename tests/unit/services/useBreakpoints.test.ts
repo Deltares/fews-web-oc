@@ -68,12 +68,32 @@ describe('useBreakpoints', () => {
     expect(screen.mobile.value).toBe(true)
   })
 
-  it('is mobile below lg (1024px) and follows resizing', async () => {
+  it.each([
+    [390, true],
+    [767, true],
+    [768, false],
+    [800, false],
+    [1024, false],
+    [1280, false],
+  ])('is mobile below md (768px): %ipx is %s', async (width, mobile) => {
     mockMediaQueries({})
-    resize(1023)
+    resize(width)
+    const { useBreakpoints, mobileBreakpoint } = await importBreakpoints()
+    expect(mobileBreakpoint).toBe('md')
+    expect(useBreakpoints().mobile.value).toBe(mobile)
+  })
+
+  it('is mobile below md (768px) and follows resizing', async () => {
+    mockMediaQueries({})
+    resize(767)
     const { useBreakpoints } = await importBreakpoints()
     const screen = useBreakpoints()
     expect(screen.mobile.value).toBe(true)
+    expect(screen.mdAndUp.value).toBe(false)
+
+    resize(768)
+    expect(screen.mobile.value).toBe(false)
+    expect(screen.mdAndUp.value).toBe(true)
     expect(screen.lgAndUp.value).toBe(false)
 
     resize(1024)
