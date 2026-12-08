@@ -1,29 +1,12 @@
 import { defineComponent, h, onUnmounted, ref } from 'vue'
 import { VBtn } from 'vuetify/components'
 import UiButton from '../button/UiButton.vue'
-import UiSelect, { type UiSelectItem } from '../select/UiSelect.vue'
-import { UiMenu, UiMenuContent, UiMenuItem, UiMenuTrigger } from '../menu/index'
+import UiSelect from '../select/UiSelect.vue'
+import { UiMenu } from '../menu/index'
+import { items, menu, row } from '../storyParts'
 import { useDensity, type DensitySetting } from '@/services/useDensity'
 
 const settings: DensitySetting[] = ['auto', 'compact', 'comfortable', 'touch']
-
-const items: UiSelectItem[] = [
-  { value: 'waterlevel', label: 'Water level' },
-  { value: 'discharge', label: 'Discharge' },
-  { value: 'precipitation', label: 'Precipitation' },
-]
-
-const row = 'display: flex; flex-wrap: wrap; gap: 8px; align-items: end'
-
-const menuItems = () => [
-  h(UiMenuItem, { value: 'refresh' }, () => 'Refresh'),
-  h(UiMenuItem, { value: 'download' }, () => 'Download'),
-]
-
-const menu = () => [
-  h(UiMenuTrigger, { variant: 'outlined' }, () => 'Actions'),
-  h(UiMenuContent, null, menuItems),
-]
 
 /**
  * The WebOC density on <html>, like in the app: buttons to change the
