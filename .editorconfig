@@ -1,8 +1,10 @@
-
 # EditorConfig is awesome: https://EditorConfig.org
 
 # top-most EditorConfig file
 root = true
 
-[*.ts, *.js, *.vue]
+[*]
+end_of_line = lf
+
+[*.{ts,js,vue}]
 quote_type = single
