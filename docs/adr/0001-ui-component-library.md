@@ -221,13 +221,14 @@ beta stalls (see risks).
   | DefaultLayout                                                                       | `mdAndUp`: app bar logo/title                     | ≥ 840  | ≥ 768 | 768–839px: logo and title shown                                                                                           |
   | UserSettingsDialog, general/SearchDialog, dialog/SearchDialog, NodeScreenshotDialog | `mobile`: fullscreen dialog                       | < 1145 | < 768 | 768–1144px: a centred dialog (600/900/1200px max) instead of fullscreen; dialog/SearchDialog stays open after a pick      |
   | HierarchicalMenu                                                                    | `mobile`: column or tree menu                     | < 1145 | < 768 | 768–1144px: tree instead of column (drill-down) menu, with menu style "Automatic"                                         |
-  | SidePanelContent                                                                    | `mobile`: 100vw or 450px                          | < 1145 | < 768 | 768–1144px: 450px side panel instead of full width                                                                        |
-  | LogDisplayComponent                                                                 | `mobile`: filters drawer open at start, drawer    | < 1145 | < 768 | 768–1144px: filters open at start and the drawer is beside the log instead of over it                                     |
+  | SidePanelContent | `mdAndDown`: 100vw or 450px | < 1145 | < 1024 | 1024–1144px: 450px side panel instead of full width |
+  | LogDisplayComponent | `mdAndDown`: filters drawer overlay, closed at start | < 1145 | < 1024 | 1024–1144px: filters open at start and beside the log instead of over it |
   | DashboardDisplay, SpatialDisplayComponent, DynamicReportDisplayView                 | `mobile`: hide the slider speed controls          | < 1145 | < 768 | 768–1144px: speed controls shown                                                                                          |
   | TimeControlMenu                                                                     | `mobile`: time zone label in the app bar          | < 1145 | < 768 | 768–1144px: time zone (e.g. CET) shown next to the time                                                                   |
   | TimeControlMenu                                                                     | `smAndUp`: menu or fullscreen dialog, columns     | ≥ 600  | ≥ 640 | 600–639px: fullscreen dialog with stacked columns instead of a menu                                                       |
   | LeafNodeButtons                                                                     | `xs`: fullscreen list, icon-only button           | < 600  | < 640 | 600–639px: icon-only button, fullscreen list                                                                              |
   | TimeSeriesComponent                                                                 | `xs`: elevation chart min width 100% or 50%       | < 600  | < 640 | 600–639px: elevation charts take the full width                                                                           |
+  | ProductView (new) | `lgAndDown`: products drawer overlay (`:mobile`) | < 1145 (Vuetify) | < 1280 | 1145–1279px: products drawer over the product instead of beside it |
   | SchematicStatusDisplay                                                              | `thresholds.md` against its own (container) width | < 840  | < 768 | containers 768–839px: the SSD stays next to an opened time series, with the slider speed controls and the maximize button |
 
   SchematicStatusDisplay compares the width of its container, not of the
@@ -241,11 +242,18 @@ beta stalls (see risks).
   (temporary below `mobile`), `v-slide-group`/`v-tabs` (arrows), `v-banner`,
   `v-date-input`. `createVuetify({ display })` in `src/plugins/vuetify.ts`
   sets `mobileBreakpoint` 768 and the Tailwind thresholds, so they switch at
-  the same widths as `useBreakpoints`. The two drawers whose content depends
-  on our `mobile` (DefaultLayout, LogDisplayComponent) also get
-  `:mobile="mobile"` explicitly. Vuetify's grid classes (`v-col sm="6"`) are
-  compiled CSS and keep 600/840/1145; avoid mixing them with
-  `useBreakpoints` in one component.
+  the same widths as `useBreakpoints`. The main drawer (DefaultLayout) also
+  gets `:mobile="mobile"` explicitly. Vuetify's grid classes
+  (`v-col sm="6"`) are compiled CSS and keep 600/840/1145; avoid mixing them
+  with `useBreakpoints` in one component.
+- **Wide panels keep a wider rule.** The main drawer (320px) is permanent
+  from 768px, so panels next to it are checked together with it: the
+  products drawer (650px, ProductView) is an overlay below 1280px
+  (`lgAndDown`, passed as `:mobile`); the side panel (450px) is full width
+  and the log filters drawer (350px) an overlay, closed at start, below
+  1024px (`mdAndDown`). Otherwise they would leave no room for the product,
+  map or log at 768–1100px. A new panel beside the main drawer needs the
+  same check. Tested in `tests/components/Breakpoints.spec.ts`.
 - `mobile` is about the window size; use `coarsePointer` for "is this a
   finger", e.g. a large touch screen.
 - **No hover-only affordances.** Everything shown on hover must also be
@@ -256,15 +264,19 @@ beta stalls (see risks).
     (`VTooltip.activatorProps`, `src/plugins/tooltipTouch.ts`) makes every
     `v-tooltip`, component and directive, open after holding a finger on its
     activator for 500ms, like Android's tooltips; the next touch closes it.
-    The hold does not click (a button's action does not run) and does not
-    select text or open the context menu. Only `touchstart` is listened to,
+    A hold that opened a tooltip does not click (a button's action does not
+    run); when no tooltip opens (disabled, or not opening on hover) the
+    release clicks as usual. A drag of more than 10px or a second finger
+    cancels the hold. It does not select text (`user-select` and
+    `-webkit-user-select`) or open the context menu, and restores the
+    activator's styles afterwards. Only `touchstart` is listened to,
     so mouse and keyboard behave as before. It opens the tooltip through the
     tooltip's own `mouseenter` listener, since Vuetify's `contextMenu`
     (long press) prop is not available on `v-tooltip`. A call site that sets
     its own `activator-props` replaces the default (none do now).
   - **Hidden until hover**: the chart maximize button (TimeSeriesChart), the
-    delete button in the products table and the expand icon of log messages
-    are only hidden inside `@media (hover: hover)`, so they are always
+    delete button in the products table are only hidden inside
+    `@media (hover: hover)`, so they are always
     visible on touch, and shown on keyboard focus.
   - **Sidebar rail**: the "minimal" sidebar style only shows the labels on
     hover, so without hover (`canHover` false) the full drawer is used.
