@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { readFile } from 'node:fs/promises'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
+import tailwindcss from '@tailwindcss/vite'
 import { resolve, sep } from 'node:path'
 
 /** Outside the 517x range Vite falls back to when 5173 is in use */
@@ -55,6 +56,7 @@ export default defineConfig({
   },
   plugins: [
     fewsStaticResources(),
+    tailwindcss(),
     vue({
       template: {
         compilerOptions: {
