@@ -15,6 +15,12 @@
         />
       </template>
     </v-tooltip>
+    <!-- A disabled tooltip, as TimeControlMenu has on small screens -->
+    <v-tooltip text="Not shown" location="bottom" disabled>
+      <template #activator="{ props }">
+        <v-btn v-bind="props" @click="clicks++">Open time</v-btn>
+      </template>
+    </v-tooltip>
     <span v-tooltip:bottom="'Last updated 5 minutes ago'" data-testid="status">
       Status
     </span>
