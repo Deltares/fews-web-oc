@@ -2,6 +2,7 @@ import {
   PiWebserviceProvider,
   TopologyActionFilter,
   type ActionsResponse,
+  type FilterActionsFilter,
 } from '@deltares/fews-pi-requests'
 import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
@@ -114,14 +115,7 @@ export function useDisplayConfigFilter(
     [() => toValue(filter), () => toValue(taskRunIds)],
     async ([_filter, _taskRunIds]) => {
       if (_filter === undefined) return
-      if (isFilterActionsFilter(_filter)) {
-        // Without a filter, the locations alone scope the request, e.g. for
-        // the locations of a map layer outside a topology node.
-        if (!_filter.filterId && !_filter.locationIds) {
-          response.value = undefined
-          return
-        }
-
+      if (isActionsFilterForLocations(_filter)) {
         const taskRunsFilter = {
           ..._filter,
           taskRunIds: _taskRunIds?.join(','),
@@ -186,10 +180,23 @@ export function fetchActions(
     transformRequestFn: createTransformRequestFn(),
   })
 
-  if (isFilterActionsFilter(filter)) {
+  if (isActionsFilterForLocations(filter)) {
     return piProvider.getFilterActions(filter)
   } else if (isTimeSeriesGridActionsFilter(filter)) {
     return piProvider.getTimeSeriesGridActions(filter)
   }
   throw new Error('Invalid filter type')
+}
+
+/**
+ * Whether a filter requests the actions of a filter or of locations. Without a
+ * filterId the locations alone scope the request, e.g. for the locations of a
+ * map layer outside a topology node.
+ */
+function isActionsFilterForLocations(
+  filter: Filter,
+): filter is FilterActionsFilter {
+  if (isFilterActionsFilter(filter)) return true
+  if (isTimeSeriesGridActionsFilter(filter)) return false
+  return (filter as FilterActionsFilter).locationIds !== undefined
 }
