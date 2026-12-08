@@ -27,33 +27,7 @@
  * is dark, so a light subtree in a dark one is light again. Nesting is
  * supported up to dark > light > dark, which is all we use.
  */
-@custom-variant dark {
-  &:where(
-      :is([data-theme='dark'], .v-theme--dark),
-      :is([data-theme='dark'], .v-theme--dark) *
-    ):not(
-      :where(
-        :is([data-theme='dark'], .v-theme--dark)
-          :is([data-theme='light'], .v-theme--light),
-        :is([data-theme='dark'], .v-theme--dark)
-          :is([data-theme='light'], .v-theme--light)
-          *
-      )
-    ) {
-    @slot;
-  }
-  &:where(
-    :is([data-theme='dark'], .v-theme--dark)
-      :is([data-theme='light'], .v-theme--light)
-      :is([data-theme='dark'], .v-theme--dark),
-    :is([data-theme='dark'], .v-theme--dark)
-      :is([data-theme='light'], .v-theme--light)
-      :is([data-theme='dark'], .v-theme--dark)
-      *
-  ) {
-    @slot;
-  }
-}
+@custom-variant dark (&:where(:is([data-theme='dark'], .v-theme--dark), :is([data-theme='dark'], .v-theme--dark) *):not(:where(:is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light), :is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) *)), &:where(:is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) :is([data-theme='dark'], .v-theme--dark), :is([data-theme='dark'], .v-theme--dark) :is([data-theme='light'], .v-theme--light) :is([data-theme='dark'], .v-theme--dark) *));
 
 /*
  * The tokens as Tailwind colours, shadows and radius: tw:bg-surface,
