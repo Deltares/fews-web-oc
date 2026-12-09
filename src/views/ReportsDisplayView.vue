@@ -182,7 +182,8 @@ async function downloadFile() {
   })
 
   const baseName = `${report.timeZero}-${report.moduleInstanceId}`
-  const fileName = contentType.value === 'application/pdf' ? `${baseName}.pdf` : baseName
+  const fileName =
+    contentType.value === 'application/pdf' ? `${baseName}.pdf` : baseName
   const headers = await getRequestHeaders()
   await downloadFileWithXhr(url, fileName, headers)
 }
