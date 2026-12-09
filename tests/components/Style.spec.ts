@@ -335,6 +335,103 @@ test.describe('presets', () => {
   })
 })
 
+test.describe('table style compatibility', () => {
+  test('keeps editing stable across the theme, density and shape matrix', async ({
+    mount,
+  }, testInfo) => {
+    const component = await mount('ui/style/Style/Matrix')
+    for (const theme of ['light', 'dark']) {
+      for (const [density, height, fontSize] of [
+        ['compact', 32, '14px'],
+        ['comfortable', 40, '14px'],
+        ['touch', 44, '16px'],
+      ] as const) {
+        for (const shape of ['square', 'rounded', 'pill']) {
+          const cell = component.getByTestId(
+            `cell-${theme}-${density}-${shape}`,
+          )
+          const table = cell.getByRole('table', {
+            name: 'Station observations',
+          })
+          await expect(cell.locator('.ui-table-panel')).toHaveCSS(
+            'border-radius',
+            shape === 'square' ? '0px' : '4px',
+          )
+          await expect(table).toHaveCSS('font-size', fontSize)
+          const before = await table.evaluate((element) => {
+            const origin = element.getBoundingClientRect()
+            return Array.from(element.querySelectorAll('th, td')).map(
+              (item) => {
+                const box = item.getBoundingClientRect()
+                return [box.y - origin.y, box.width, box.height]
+              },
+            )
+          })
+          await cell
+            .getByRole('button', { name: 'Edit value for Alphen', exact: true })
+            .click()
+          const input = cell.getByRole('textbox', {
+            name: 'Alphen value',
+            exact: true,
+          })
+          await expect(input).toHaveCSS('font-size', fontSize)
+          await input.fill('invalid')
+          expect(
+            await table.evaluate((element) => {
+              const origin = element.getBoundingClientRect()
+              return Array.from(element.querySelectorAll('th, td')).map(
+                (item) => {
+                  const box = item.getBoundingClientRect()
+                  return [box.y - origin.y, box.width, box.height]
+                },
+              )
+            }),
+          ).toEqual(before)
+          const valueCell = input.locator('..').locator('..')
+          expect(
+            (await valueCell.boundingBox())!.height,
+          ).toBeGreaterThanOrEqual(height)
+          await expect(valueCell).toHaveCSS('box-shadow', 'none')
+          await expect(input).toHaveCSS('border-top-width', '0px')
+          await expect(input).toHaveCSS('outline-style', 'none')
+          await expect(cell.getByRole('status')).toContainText(
+            'Enter a valid number',
+          )
+          if (shape === 'rounded' && density === 'comfortable') {
+            await cell.screenshot({
+              path: testInfo.outputPath(`table-matrix-${theme}.png`),
+            })
+          }
+        }
+      }
+    }
+  })
+
+  test('follows border weight without adding inner input boxes', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTableEditing/default')
+    await setHtml(page, 'data-border', 'bold')
+    await expect(component.locator('.ui-table-panel')).toHaveCSS(
+      'border-top-width',
+      '2px',
+    )
+    await component
+      .getByRole('button', { name: 'Edit values', exact: true })
+      .click()
+    const input = component.getByRole('textbox', {
+      name: 'Alphen value',
+      exact: true,
+    })
+    await expect(input).toHaveCSS('border-top-width', '0px')
+    expect(await css(input, 'box-shadow')).toContain('0px -2px')
+    await expect(
+      component.getByRole('table').getByRole('columnheader').first(),
+    ).toHaveCSS('border-bottom-width', '2px')
+  })
+})
+
 // Visual check of our components and the Vuetify bridge for every shape in
 // both themes. The baselines are Linux screenshots, the platform CI runs on;
 // other platforms render fonts differently, so these tests only run on

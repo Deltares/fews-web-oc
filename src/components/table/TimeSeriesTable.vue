@@ -4,6 +4,50 @@
     class="table-container"
     @keydown.esc="deselectEditRows"
   >
+    <div v-if="editableHeaders.length && !readOnlyMode" class="table-toolbar">
+      <div class="table-toolbar__heading">
+        <span class="table-toolbar__title">Time series</span>
+        <span v-if="isEditing" class="table-toolbar__badge">Editing</span>
+        <span class="table-toolbar__description">
+          <template v-if="selectedRowDates.size">
+            {{ selectedRowDates.size }}
+            {{ selectionSeriesId ? 'cells' : 'rows' }} selected
+          </template>
+          <template v-else-if="isEditing"
+            >Changes are staged until saved</template
+          >
+          <template v-else
+            >Select a series to edit, or edit all available data</template
+          >
+        </span>
+      </div>
+      <div class="table-toolbar__actions">
+        <template v-if="isEditing">
+          <UiButton v-if="selectedRowDates.size" @click="clearSelected"
+            >Clear selection</UiButton
+          >
+          <template v-if="editedSeriesIds.length > 1">
+            <UiButton @click="stopEdit">Discard all</UiButton>
+            <UiButton
+              variant="filled"
+              :disabled="!changedSeriesIds.size"
+              @click="saveAllChanges"
+            >
+              Save all changes
+            </UiButton>
+          </template>
+        </template>
+        <UiButton
+          v-else
+          variant="outlined"
+          :disabled="isWaitingForTableUpdate"
+          @click="editAllTimeSeries"
+        >
+          <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+          Edit data
+        </UiButton>
+      </div>
+    </div>
     <v-tooltip v-model="tooltip" :activator="activator" :key="activator">
       <TableTooltip v-bind="tooltipItem">/</TableTooltip>
     </v-tooltip>
@@ -122,32 +166,34 @@
                       v-if="isEditingTimeSeries(column.key as string)"
                       class="table-header__actions"
                     >
-                      <v-btn
-                        prepend-icon="mdi-content-save-outline"
+                      <UiButton
                         @click="save(column.key as string)"
                         :disabled="!canSaveTimeSeries(column.key as string)"
-                        color="primary"
-                        variant="flat"
-                        size="small"
-                        class="mr-5 my-2"
-                        >Save</v-btn
+                        variant="filled"
+                        >Save</UiButton
                       >
-                      <v-btn
-                        size="small"
-                        variant="flat"
-                        class="my-2"
-                        @click="stopEditTimeSeries(column.key || '')"
-                        >Cancel</v-btn
+                      <UiButton @click="stopEditTimeSeries(column.key || '')"
+                        >Cancel</UiButton
                       >
                     </div>
-                    <v-btn
+                    <UiButton
                       v-else
-                      size="x-small"
-                      variant="text"
-                      icon="mdi-pencil"
                       @click="toggleEditTimeSeries(column.key as string)"
-                    ></v-btn>
+                      :aria-label="`Edit ${column.title}`"
+                    >
+                      <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+                      Edit
+                    </UiButton>
                   </template>
+                </div>
+                <div
+                  v-if="isEditingTimeSeries(column.key as string)"
+                  class="table-edit-fields"
+                  aria-hidden="true"
+                >
+                  <span>Value</span>
+                  <span>Quality</span>
+                  <span>Comment</span>
                 </div>
                 <div
                   class="table-header-indicator-color"
@@ -195,7 +241,18 @@
               variant="plain"
               type="datetime-local"
             />
-            <div v-else>
+            <div v-else class="table-date-content">
+              <input
+                v-if="isEditing"
+                type="checkbox"
+                class="table-row-checkbox"
+                :aria-label="`Select row at ${item.date.toISOString()}`"
+                :checked="
+                  selectionSeriesId === undefined &&
+                  selectedRowDates.has(item.date.getTime())
+                "
+                @click.stop="handleDateCellClick($event, item.date.getTime())"
+              />
               {{ d(item.date, 'timeSeriesTable__date') }}
             </div>
           </td>
@@ -213,6 +270,7 @@
               v-if="isEditing && canEditItem(item, id)"
               :id="id"
               :item="getEditableItem(item)"
+              :modified="isCellModified(item, id)"
               :focused-field="
                 isCellInSelection(item.date.getTime(), id) &&
                 focusedEditField?.seriesId === id
@@ -399,6 +457,7 @@ import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import { useConfigStore } from '@/stores/config'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   createFlagColorResolver,
   flagColorResolverKey,
@@ -508,6 +567,9 @@ function hasEditedSeriesChanges(
   )
 }
 const tableHeaders = ref<TableHeaders[]>([])
+const editableHeaders = computed(() =>
+  tableHeaders.value.filter((header) => header.editable),
+)
 const tableContainer = ref<HTMLElement | null>(null)
 const tableScrollElement = ref<HTMLElement | null>(null)
 const isSelectedDateVisible = ref(true)
@@ -854,8 +916,7 @@ function canSaveTimeSeries(seriesId: string) {
   return isEditingTimeSeries(seriesId) && changedSeriesIds.value.has(seriesId)
 }
 
-function save(seriesId: string) {
-  if (!canSaveTimeSeries(seriesId)) return
+function getModifiedTimeSeriesData(seriesId: string) {
   const newModifiedData = newTableData.value.filter((item) => {
     const data = item[seriesId] as Partial<TableSeriesData>
     return (
@@ -863,9 +924,40 @@ function save(seriesId: string) {
       !(item.isNewRow && (data.y === null || data.y === undefined))
     )
   })
-  const newTimeSeriesData = tableDataToTimeSeries(newModifiedData, [seriesId])
-  emit('change', newTimeSeriesData)
+  return tableDataToTimeSeries(newModifiedData, [seriesId])
+}
+
+function save(seriesId: string) {
+  if (!canSaveTimeSeries(seriesId)) return
+  emit('change', getModifiedTimeSeriesData(seriesId))
   stopEditTimeSeries(seriesId)
+}
+
+function saveAllChanges() {
+  if (!changedSeriesIds.value.size) return
+  const changes: ReturnType<typeof tableDataToTimeSeries> = {}
+  for (const id of changedSeriesIds.value) {
+    Object.assign(changes, getModifiedTimeSeriesData(id))
+  }
+  emit('change', changes)
+  stopEdit()
+}
+
+function editAllTimeSeries() {
+  for (const header of editableHeaders.value) {
+    if (typeof header.key === 'string' && !isEditingTimeSeries(header.key)) {
+      editTimeSeries(header.key)
+    }
+  }
+}
+
+function isCellModified(item: TableData, seriesId: string) {
+  const modifiedRow = newTableData.value.find(
+    (row) => row.date.getTime() === item.date.getTime(),
+  )
+  return modifiedRow
+    ? hasEditedSeriesChanges(modifiedRow, item, seriesId)
+    : false
 }
 
 function toggleEditTimeSeries(seriesId: string) {
@@ -1248,6 +1340,18 @@ async function handleEditFieldKeydown(event: KeyboardEvent, item: TableData) {
     return
   }
 
+  if (
+    ['ArrowUp', 'ArrowDown'].includes(event.key) &&
+    !(event.target instanceof HTMLSelectElement) &&
+    !(
+      event.target instanceof HTMLInputElement &&
+      event.target.type === 'datetime-local'
+    )
+  ) {
+    await selectEditRowWithKeyboard(event, item, false)
+    return
+  }
+
   if (!['Tab', 'Enter'].includes(event.key)) return
 
   const targetSeriesId = (event.target as HTMLElement).dataset.editSeriesId
@@ -1290,6 +1394,7 @@ function saveEditColumnWithKeyboard(event: KeyboardEvent) {
 async function selectEditRowWithKeyboard(
   event: KeyboardEvent,
   item: TableData,
+  extendSelection = true,
 ) {
   event.preventDefault()
   const currentIndex = tableData.value.findIndex(
@@ -1300,17 +1405,19 @@ async function selectEditRowWithKeyboard(
   const nextRow = tableData.value[nextIndex]
   if (currentIndex < 0 || !nextRow) return
 
-  const targetSeriesId = (event.target as HTMLElement).dataset.editSeriesId
-  const itemDate = item.date.getTime()
-  const isSelected = targetSeriesId
-    ? isCellInSelection(itemDate, targetSeriesId)
-    : selectedRowDates.value.has(itemDate)
-  if (!isSelected) {
-    selectionAnchorDate.value = itemDate
-    selectionSeriesId.value = targetSeriesId
+  if (extendSelection) {
+    const targetSeriesId = (event.target as HTMLElement).dataset.editSeriesId
+    const itemDate = item.date.getTime()
+    const isSelected = targetSeriesId
+      ? isCellInSelection(itemDate, targetSeriesId)
+      : selectedRowDates.value.has(itemDate)
+    if (!isSelected) {
+      selectionAnchorDate.value = itemDate
+      selectionSeriesId.value = targetSeriesId
+    }
+    selectionAnchorDate.value ??= itemDate
+    selectRowRange(nextRow.date.getTime())
   }
-  selectionAnchorDate.value ??= itemDate
-  selectRowRange(nextRow.date.getTime())
   selected.value = nextRow
 
   await focusEditRow(
@@ -1556,7 +1663,12 @@ function updateSelectedDateButtonPosition(
   selectedDateButtonStyle.value = {
     left: `${dateColumnBounds.left - containerBounds.left + 4}px`,
     width: `${Math.max(0, dateColumnBounds.width - 8)}px`,
-    font: dateCellStyle?.font ?? 'inherit',
+    fontFamily: dateCellStyle?.fontFamily ?? 'inherit',
+    fontSize: dateCellStyle?.fontSize ?? 'inherit',
+    fontWeight: dateCellStyle?.fontWeight ?? 'inherit',
+    fontStyle: dateCellStyle?.fontStyle ?? 'inherit',
+    fontVariantNumeric: dateCellStyle?.fontVariantNumeric ?? 'inherit',
+    lineHeight: dateCellStyle?.lineHeight ?? 'inherit',
     textAlign: dateCellStyle?.textAlign ?? 'start',
     paddingLeft: `${Math.max(0, Number.parseFloat(dateCellStyle?.paddingLeft ?? '0') - 5)}px`,
     paddingRight: `${Math.max(0, Number.parseFloat(dateCellStyle?.paddingRight ?? '0') - 5)}px`,
@@ -1605,6 +1717,48 @@ function handleTableScroll() {
   flex: 1 1 100%;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  color: var(--ui-on-surface);
+  background: var(--ui-surface);
+}
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.table-toolbar__heading,
+.table-toolbar__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-toolbar__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.table-toolbar__description {
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+}
+
+.table-toolbar__badge {
+  padding: 3px 7px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-active);
+  color: var(--ui-primary);
+  font-size: 0.6875rem;
+  font-weight: 500;
 }
 
 :deep(input[type='datetime-local']) {
@@ -1629,6 +1783,7 @@ function handleTableScroll() {
   height: auto;
   margin: auto;
   overflow-y: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-status-bar {
@@ -1816,14 +1971,10 @@ function handleTableScroll() {
   width: 100%;
 }
 
-th {
-  padding-top: 20px !important;
-}
-
 th.table-date {
   min-width: 24ch;
   width: 24ch;
-  border-right: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid var(--ui-border);
   align-items: center;
 }
 
@@ -1833,14 +1984,34 @@ th.sticky-column {
 }
 
 td.table-date {
-  border-right: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid var(--ui-border);
   align-items: center;
+}
+
+.table-date-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.table-row-checkbox {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+
+.table-row-checkbox:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 2px;
 }
 
 td.sticky-column {
   position: sticky;
   left: 0;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
 }
 
 :deep(.v-select .v-select__selection-text) {
@@ -1857,26 +2028,6 @@ td.sticky-column {
   z-index: 3;
 }
 
-.v-theme--light td:has(div.table-cell-editable) {
-  background: repeating-linear-gradient(
-    45deg,
-    rgb(var(--v-theme-surface)) 0px,
-    rgb(var(--v-theme-surface)) 12.73px,
-    rgb(240, 240, 240) 12.73px,
-    rgb(240, 240, 240) 25.46px
-  );
-}
-
-.v-theme--dark td:has(div.table-cell-editable) {
-  background: repeating-linear-gradient(
-    45deg,
-    rgb(var(--v-theme-surface)) 0px,
-    rgb(var(--v-theme-surface)) 12.73px,
-    rgba(15, 15, 15) 12.73px,
-    rgba(15, 15, 15) 25.46px
-  );
-}
-
 :deep(tr.row-selectable) {
   user-select: none;
   -webkit-user-select: none;
@@ -1887,26 +2038,33 @@ td.sticky-column {
   -webkit-user-select: text;
 }
 
-:deep(tr.row-selected > td:has(.table-cell-editable)),
-:deep(td.cell-selected:has(.table-cell-editable)) {
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(var(--v-theme-primary), 0.1) 0px,
-    rgba(var(--v-theme-primary), 0.1) 12.73px,
-    rgba(var(--v-theme-primary), 0.2) 12.73px,
-    rgba(var(--v-theme-primary), 0.2) 25.46px
-  );
-}
-
 :deep(tr.row-selected > td),
 :deep(td.cell-selected) {
-  background-color: rgba(var(--v-theme-primary), 0.12);
+  background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface));
+}
+
+:deep(td.cell-selected) {
+  box-shadow: inset 2px 0 var(--ui-primary);
+}
+
+:deep(tr.row-selected .table-cell-editable),
+:deep(td.cell-selected .table-cell-editable) {
+  background: transparent;
 }
 
 .table-header {
-  vertical-align: bottom;
+  vertical-align: middle;
   height: inherit !important;
   max-width: 150px;
+  padding-block: 8px !important;
+  background: color-mix(
+    in srgb,
+    var(--ui-contrast) 3%,
+    var(--ui-surface)
+  ) !important;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .table-header--editing {
@@ -1915,11 +2073,15 @@ td.sticky-column {
 
 .table-header-indicator {
   display: flex;
-  min-height: calc(var(--v-table-header-height) - 16px) !important;
+  min-height: 40px;
   flex-direction: column;
 }
 
 .table-header-indicator-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   flex-grow: 1;
 }
 
@@ -1936,38 +2098,45 @@ td.sticky-column {
 }
 
 .table-header-indicator-color {
-  height: 10px;
+  height: 3px;
   width: 100%;
-  margin-bottom: 5px;
+  margin-top: 6px;
+  border-radius: 2px;
 }
 
 .table-header__actions {
   display: flex;
   flex-direction: row;
   justify-content: flex-end;
+  gap: 4px;
+}
+
+.table-edit-fields {
+  display: grid;
+  grid-template-columns: 10ch 21ch 1fr;
+  margin-top: 6px;
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.table-edit-fields > span {
+  padding-inline: 7px;
+}
+
+.table-edit-fields > span:first-child {
+  text-align: right;
 }
 
 tr {
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
 }
 
 tr.highlighted > td:first-child {
-  border-left: 2px solid rgba(var(--v-theme-primary)) !important;
-}
-tr.highlighted > td:first-child > div {
-  margin-left: -2px;
+  box-shadow: inset 2px 0 var(--ui-primary);
 }
 
-tr.highlighted > td:last-child {
-  border-right: 2px solid rgb(var(--v-theme-primary)) !important;
-}
-
-tr.highlighted:first-child > td {
-  border-top: 2px solid rgb(var(--v-theme-primary)) !important;
-}
-
-tr.highlighted > td,
-tr:has(+ .highlighted) > td {
-  border-bottom: 2px solid rgb(var(--v-theme-primary)) !important;
+tr.highlighted > td {
+  background-color: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface));
 }
 </style>

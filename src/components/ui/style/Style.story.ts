@@ -2,6 +2,7 @@ import { defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
 import { VBtn, VCard, VCardText, VChip, VTextField } from 'vuetify/components'
 import UiButton from '../button/UiButton.vue'
 import UiSelect from '../select/UiSelect.vue'
+import UiTableEditingStory from '../table/UiTableEditing.story.vue'
 import { UiMenu } from '../menu/index'
 import { items, menu, row } from '../storyParts'
 import { frame, type FrameProps } from '../storyFrame'
@@ -65,6 +66,11 @@ export const Matrix = defineComponent({
             `${props.shape} · ${props.density} · ${props.theme}`,
           ),
           card('card', () => [controls(value)]),
+          h(UiTableEditingStory, {
+            theme: props.theme,
+            density: props.density,
+            style: 'padding: 0; min-height: 0; margin-top: 16px',
+          }),
         ]),
       )
     return () =>

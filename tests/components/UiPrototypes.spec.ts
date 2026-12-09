@@ -217,7 +217,7 @@ test.describe('UiTable', () => {
     await expect(delftRow).toHaveAttribute('aria-selected', 'true')
   })
 
-  test('supports keyboard and shift-range selection without selecting from inputs', async ({
+  test('supports keyboard, checkbox and shift-range selection', async ({
     mount,
   }) => {
     const component = await mount('ui/table/UiTable/SortableSelectable')
@@ -231,11 +231,434 @@ test.describe('UiTable', () => {
     })
     await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
     const utrecht = component.getByRole('row', { name: /Utrecht/ })
-    await component.getByRole('spinbutton', { name: 'Utrecht value' }).click()
-    await expect(utrecht).toHaveAttribute('aria-selected', 'false')
+    await component
+      .getByRole('checkbox', { name: 'Select row 4', exact: true })
+      .click()
+    await expect(utrecht).toHaveAttribute('aria-selected', 'true')
     await utrecht.focus()
     await utrecht.press('Enter')
-    await expect(utrecht).toHaveAttribute('aria-selected', 'true')
+    await expect(utrecht).toHaveAttribute('aria-selected', 'false')
+  })
+
+  test('selects all rows and clears selection explicitly', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    const selectAll = component.getByRole('checkbox', {
+      name: 'Select all rows',
+    })
+    await selectAll.check()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(4)
+    await expect(
+      component.getByText('4 selected', { exact: true }),
+    ).toBeVisible()
+    await component.getByRole('button', { name: 'Clear selection' }).click()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(0)
+    await expect(selectAll).not.toBeChecked()
+  })
+
+  test('navigates cells and extends or shrinks selection from the keyboard', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    const row = (name: string) =>
+      component.getByRole('row', { name: new RegExp(name) })
+    await row('Alphen')
+      .getByRole('cell', { name: 'Alphen', exact: true })
+      .click()
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      row('Delft').getByRole('cell', { name: 'Delft', exact: true }),
+    ).toBeFocused()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
+    await expect(row('Delft')).toHaveAttribute('aria-selected', 'true')
+    await expect(row('Gouda')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await expect(row('Delft')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('ArrowRight')
+    await expect(
+      row('Delft').getByRole('cell', { name: 'Discharge', exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press('Control+End')
+    await expect(
+      row('Utrecht').getByRole('cell', { name: '18.2', exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(0)
+    await page.keyboard.press('Space')
+    await expect(row('Utrecht')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Control+a')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(4)
+  })
+
+  test('keeps keyboard navigation focus thin without an extra cell rectangle', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    const row = component.getByRole('row', { name: /Alphen/ })
+    const station = row.getByRole('cell', { name: 'Alphen', exact: true })
+    const parameter = row.getByRole('cell', {
+      name: 'Water level',
+      exact: true,
+    })
+    const checkbox = row.getByRole('checkbox')
+    const unfocusedBorder = await parameter.evaluate(
+      (element) => getComputedStyle(element).borderBottomColor,
+    )
+    await station.click()
+    await page.keyboard.press('ArrowRight')
+    await expect(parameter).toBeFocused()
+    await expect(parameter).toHaveCSS('outline-style', 'none')
+    await expect(parameter).toHaveCSS('box-shadow', 'none')
+    await expect(parameter).not.toHaveCSS(
+      'border-bottom-color',
+      unfocusedBorder,
+    )
+    await page.keyboard.press('ArrowLeft')
+    await expect(station).toBeFocused()
+    await expect(station).toHaveCSS('box-shadow', 'none')
+    await page.keyboard.press('ArrowLeft')
+    await expect(checkbox).toBeFocused()
+    await expect(checkbox).toHaveCSS('outline-width', '1px')
+    await expect(checkbox).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('ArrowRight')
+    await expect(station).toBeFocused()
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Shift+ArrowDown')
+    const delft = component
+      .getByRole('row', { name: /Delft/ })
+      .getByRole('cell', { name: 'Delft', exact: true })
+    await expect(delft).toBeFocused()
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(delft).toBeFocused()
+    await expect(delft).not.toHaveCSS('border-bottom-color', unfocusedBorder)
+    await component.evaluate((element) =>
+      element.style.setProperty('--ui-border-width', '2px'),
+    )
+    await page.keyboard.press('ArrowLeft')
+    await expect(
+      component.getByRole('row', { name: /Delft/ }).getByRole('checkbox'),
+    ).toHaveCSS('outline-width', '2px')
+  })
+
+  test('uses row clicks for a single selection and checkboxes for additive selection', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    await component.getByRole('cell', { name: 'Alphen', exact: true }).click()
+    await component.getByRole('cell', { name: 'Delft', exact: true }).click()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await component
+      .getByRole('checkbox', { name: 'Select row 3', exact: true })
+      .check()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
+    await component
+      .getByRole('cell', { name: 'Utrecht', exact: true })
+      .click({ modifiers: ['Control'] })
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
+  })
+
+  test('navigates editors without hijacking caret movement or modifying values', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTableEditing/default')
+    await component
+      .getByRole('button', { name: 'Edit value for Alphen' })
+      .click()
+    const alphen = component.getByRole('textbox', {
+      name: 'Alphen value',
+      exact: true,
+    })
+    const delft = component.getByRole('textbox', {
+      name: 'Delft value',
+      exact: true,
+    })
+    const gouda = component.getByRole('textbox', {
+      name: 'Gouda value',
+      exact: true,
+    })
+    await alphen.press('ArrowDown')
+    await expect(delft).toBeFocused()
+    await expect(alphen).toHaveValue('1.42')
+    await delft.fill('25.5')
+    await delft.press('ArrowLeft')
+    await expect(delft).toBeFocused()
+    expect(
+      await delft.evaluate(
+        (element: HTMLInputElement) => element.selectionStart,
+      ),
+    ).toBe(3)
+    await delft.press('Enter')
+    await expect(gouda).toBeFocused()
+    await gouda.press('Shift+Enter')
+    await expect(delft).toBeFocused()
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(alphen).toBeFocused()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(delft).toBeFocused()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await delft.press('Control+a')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await expect(delft).toHaveValue('25.5')
+  })
+
+  test('moves focus and range selection beyond rendered virtual rows', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/VirtualizedSelection')
+    const rows = component.locator('tbody tr[data-index]')
+    await expect(rows.first()).toBeVisible()
+    const lastRow = rows.last()
+    const lastIndex = Number(await lastRow.getAttribute('data-index'))
+    const current = component
+      .locator(`tr[data-index="${lastIndex}"]`)
+      .getByRole('checkbox')
+    await current.focus()
+    await current.press('Shift+ArrowDown')
+    const next = component.locator(`tr[data-index="${lastIndex + 1}"]`)
+    await expect(next.getByRole('checkbox')).toBeFocused()
+    await expect(next.getByRole('checkbox')).toBeInViewport()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
+    await next.getByRole('checkbox').press('Shift+ArrowUp')
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(1)
+    await expect(
+      component.locator(`tr[data-index="${lastIndex}"]`).getByRole('checkbox'),
+    ).toBeFocused()
+  })
+
+  test('extends selection past rows that cannot be selected', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTable/VirtualizedSelection')
+    await component
+      .getByRole('checkbox', { name: 'Select row 1', exact: true })
+      .check()
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(
+      component.getByRole('checkbox', { name: 'Select row 3', exact: true }),
+    ).toBeDisabled()
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(
+      component.getByRole('checkbox', { name: 'Select row 4', exact: true }),
+    ).toBeFocused()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
+    await expect(
+      component.getByRole('checkbox', { name: 'Select row 3', exact: true }),
+    ).not.toBeChecked()
+  })
+
+  test('keeps keyboard focus visible behind pinned columns when scrolling horizontally', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTable/VirtualizedSelection')
+    await component.locator('.ui-table-panel').evaluate((element) => {
+      element.style.width = '300px'
+    })
+    const firstRow = component.locator('tr[data-index="0"]')
+    await firstRow.getByRole('cell', { name: 'Station 1', exact: true }).click()
+    await page.keyboard.press('End')
+    const value = firstRow.getByRole('cell', { name: '0', exact: true })
+    await expect(value).toBeFocused()
+    await expect(value).toBeInViewport({ ratio: 1 })
+    expect(
+      await component
+        .locator('.ui-table__viewport')
+        .evaluate((element) => element.scrollLeft),
+    ).toBeGreaterThan(0)
+    await page.keyboard.press('ArrowDown')
+    const nextValue = component
+      .locator('tr[data-index="1"]')
+      .getByRole('cell', { name: '1', exact: true })
+    await expect(nextValue).toBeFocused()
+    await expect(nextValue).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const density of ['compact', 'touch']) {
+    test(`keeps sticky selection cells joined at ${density} density`, async ({
+      mount,
+    }, testInfo) => {
+      const component = await mount('ui/table/UiTable/VirtualizedSelection', {
+        density,
+        theme: 'dark',
+      })
+      await component.locator('.ui-table-panel').evaluate((element) => {
+        element.style.width = '300px'
+      })
+      await component
+        .getByRole('checkbox', { name: 'Select row 1', exact: true })
+        .check()
+      await component
+        .getByRole('checkbox', { name: 'Select row 2', exact: true })
+        .check()
+      await component.locator('.ui-table__viewport').evaluate((element) => {
+        element.scrollLeft = element.scrollWidth
+      })
+      const firstRow = component.locator('tr[data-index="0"]')
+      await expect
+        .poll(() =>
+          firstRow.evaluate((element) => {
+            const cells = Array.from(element.querySelectorAll('td'))
+            return Math.abs(
+              cells[0].getBoundingClientRect().right -
+                cells[1].getBoundingClientRect().left,
+            )
+          }),
+        )
+        .toBeLessThan(0.5)
+      expect(
+        await firstRow
+          .locator('td')
+          .evaluateAll(
+            (cells) =>
+              new Set(
+                cells.map((cell) => getComputedStyle(cell).backgroundColor),
+              ).size,
+          ),
+      ).toBe(1)
+      const nextRow = component.locator('tr[data-index="1"]')
+      const first = await firstRow.boundingBox()
+      const next = await nextRow.boundingBox()
+      expect(first).not.toBeNull()
+      expect(next).not.toBeNull()
+      expect(Math.abs(next!.y - first!.y - first!.height)).toBeLessThan(0.5)
+      await component.screenshot({
+        path: testInfo.outputPath(`selection-${density}.png`),
+      })
+    })
+  }
+
+  test('stages value edits, validates input and saves deliberately', async ({
+    mount,
+  }, testInfo) => {
+    const component = await mount('ui/table/UiTableEditing/default')
+    await expect(component.getByRole('textbox')).toHaveCount(0)
+    await component
+      .getByRole('button', { name: 'Edit value for Alphen' })
+      .click()
+    const value = component.getByRole('textbox', {
+      name: 'Alphen value',
+      exact: true,
+    })
+    await expect(value).toBeFocused()
+    await value.fill('invalid')
+    await expect(value).toHaveAttribute('aria-invalid', 'true')
+    await expect(component.getByRole('alert')).toHaveText('Enter a number')
+    await expect(
+      component.getByRole('button', { name: /^Save/ }),
+    ).toBeDisabled()
+    await value.fill('2.75')
+    await expect(component.getByLabel('Unsaved change')).toBeVisible()
+    await component.screenshot({
+      path: testInfo.outputPath('table-draft-light.png'),
+    })
+    await component
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click()
+    await expect(
+      component.getByRole('button', { name: 'Edit value for Alphen' }),
+    ).toContainText('2.75')
+    await expect(component.getByRole('textbox')).toHaveCount(0)
+    await expect(component.getByRole('status')).toHaveText('1 change saved.')
+  })
+
+  test('applies a draft to selected rows and discards it without changing saved values', async ({
+    mount,
+  }, testInfo) => {
+    const component = await mount('ui/table/UiTableEditing/default', {
+      theme: 'dark',
+    })
+    await component
+      .getByRole('checkbox', { name: 'Select row 1', exact: true })
+      .check()
+    await component
+      .getByRole('checkbox', { name: 'Select row 2', exact: true })
+      .check()
+    await component
+      .getByRole('button', { name: 'Edit values', exact: true })
+      .click()
+    await component
+      .getByRole('textbox', { name: 'Value for selected rows' })
+      .fill('5.5')
+    await component
+      .getByRole('button', { name: 'Apply to 2 rows', exact: true })
+      .click()
+    await expect(
+      component.getByRole('textbox', { name: 'Alphen value', exact: true }),
+    ).toHaveValue('5.5')
+    await expect(
+      component.getByRole('textbox', { name: 'Delft value', exact: true }),
+    ).toHaveValue('5.5')
+    await expect(
+      component.getByRole('button', { name: 'Save changes', exact: true }),
+    ).toBeEnabled()
+    await component.screenshot({
+      path: testInfo.outputPath('table-draft-dark.png'),
+    })
+    await component
+      .getByRole('button', { name: 'Discard', exact: true })
+      .click()
+    await expect(
+      component.getByRole('button', { name: 'Edit value for Alphen' }),
+    ).toContainText('1.42')
+    await expect(
+      component.getByRole('button', { name: 'Edit value for Delft' }),
+    ).toContainText('24.7')
+  })
+
+  test('keeps editing and validation from resizing cells or stacking focus rectangles', async ({
+    mount,
+  }, testInfo) => {
+    const component = await mount('ui/table/UiTableEditing/default')
+    const table = component.getByRole('table', { name: 'Station observations' })
+    const geometry = () =>
+      table.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return Array.from(element.querySelectorAll('th, td')).map((cell) => {
+          const box = cell.getBoundingClientRect()
+          return [box.x - bounds.x, box.y - bounds.y, box.width, box.height]
+        })
+      })
+    const before = await geometry()
+    await component
+      .getByRole('button', { name: 'Edit value for Alphen' })
+      .click()
+    expect(await geometry()).toEqual(before)
+    const input = component.getByRole('textbox', {
+      name: 'Alphen value',
+      exact: true,
+    })
+    await expect(input).toHaveCSS('border-top-width', '0px')
+    await expect(input).toHaveCSS('outline-style', 'none')
+    await expect(input.locator('..').locator('..')).toHaveCSS(
+      'box-shadow',
+      'none',
+    )
+    await input.fill('not a valid numeric value with a long error')
+    expect(await geometry()).toEqual(before)
+    await expect(component.getByRole('status')).toContainText(
+      'Enter a valid number for each marked value',
+    )
+    const tableBounds = await table.boundingBox()
+    const errorBounds = await component.getByRole('status').boundingBox()
+    expect(errorBounds!.y).toBeGreaterThan(tableBounds!.y + tableBounds!.height)
+    await input.press('ArrowDown')
+    await expect(
+      component.getByRole('textbox', { name: 'Delft value', exact: true }),
+    ).toBeFocused()
+    await component.screenshot({
+      path: testInfo.outputPath('stable-editing-error.png'),
+    })
   })
 
   test('renders only the visible rows when virtualized', async ({ mount }) => {
@@ -246,6 +669,34 @@ test.describe('UiTable', () => {
 
     expect(await rows.count()).toBeGreaterThan(0)
     expect(await rows.count()).toBeLessThan(30)
+  })
+
+  test('remains keyboard-accessible after scrolling the initial row out of view', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTable/Virtualized')
+    await component.locator('.ui-table__viewport').evaluate((element) => {
+      element.scrollTop = 5000
+    })
+    await expect
+      .poll(async () =>
+        Number(
+          await component
+            .locator('tbody tr[data-index]')
+            .first()
+            .getAttribute('data-index'),
+        ),
+      )
+      .toBeGreaterThan(0)
+    await expect(component.locator('tbody td[tabindex="0"]')).toHaveCount(1)
+    await component
+      .getByRole('button', { name: 'Latest value', exact: true })
+      .focus()
+    await page.keyboard.press('Tab')
+    await expect(component.locator('tbody td:focus')).toHaveCount(1)
+    await page.keyboard.press('ArrowDown')
+    await expect(component.locator('tbody td:focus')).toHaveCount(1)
   })
 
   test('keeps the target row below the sticky header when jumping', async ({
