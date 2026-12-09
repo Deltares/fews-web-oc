@@ -52,7 +52,8 @@ function vuetifyColors(tokens: PresetTokens): string[] {
 
 function block(selector: string, lines: string[]): string {
   if (lines.length === 0) return ''
-  return `    ${selector} {\n${lines.map((line) => `      ${line}`).join('\n')}\n    }\n`
+  const body = lines.map((line) => '      ' + line).join('\n')
+  return `    ${selector} {\n${body}\n    }\n`
 }
 
 /**
