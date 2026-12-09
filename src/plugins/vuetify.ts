@@ -2,9 +2,8 @@
 import '@/styles/main.scss'
 import '@mdi/font/css/materialdesignicons.css'
 import { createVuetify } from 'vuetify'
-import { createVueI18nAdapter } from 'vuetify/locale/adapters/vue-i18n'
-import { i18n } from './i18n'
-import { useI18n } from 'vue-i18n'
+import { i18n, localeMessagesRevision } from './i18n'
+import { syncVuetifyLocale } from './vuetifyLocale'
 import { RESOURCE_ICON_SET } from '@/lib/icons'
 import { resourceIconSet } from './resourceIconSet'
 import { useTheme } from '@/services/useTheme'
@@ -22,9 +21,8 @@ const vuetify = createVuetify({
       [RESOURCE_ICON_SET]: resourceIconSet,
     },
   },
-  locale: {
-    adapter: createVueI18nAdapter({ i18n, useI18n }),
-  },
+  // Vuetify's own locale adapter; syncVuetifyLocale below keeps it on the
+  // vue-i18n locale and the `$vuetify` messages loaded into vue-i18n.
   // Vuetify components that switch layout themselves (navigation drawer,
   // slide group/tabs, date input) use the same breakpoints as
   // src/services/useBreakpoints. The grid classes (v-col sm="…") are CSS and
@@ -50,5 +48,7 @@ const vuetify = createVuetify({
     },
   },
 })
+
+syncVuetifyLocale(vuetify.locale, i18n.global, localeMessagesRevision)
 
 export default vuetify
