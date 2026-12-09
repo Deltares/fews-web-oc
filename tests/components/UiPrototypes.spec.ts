@@ -189,6 +189,32 @@ test.describe('UiSelect', () => {
   })
 })
 
+test.describe('UiTable', () => {
+  test('sorts rows and selects a row', async ({ mount }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    const table = component.getByRole('table', { name: 'Stations' })
+    const rows = table.locator('tbody > tr:not([aria-hidden="true"])')
+
+    await component.getByRole('button', { name: 'Sort by name' }).click()
+    await component.getByRole('button', { name: 'Sort by name' }).click()
+    await expect(rows.first()).toContainText('Utrecht')
+
+    const delftRow = table.getByRole('row', { name: /Delft/ })
+    await delftRow.click()
+    await expect(delftRow).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('renders only the visible rows when virtualized', async ({ mount }) => {
+    const component = await mount('ui/table/UiTable/Virtualized')
+    const rows = component
+      .getByRole('table', { name: 'Virtualized stations' })
+      .locator('tbody > tr:not([aria-hidden="true"])')
+
+    expect(await rows.count()).toBeGreaterThan(0)
+    expect(await rows.count()).toBeLessThan(30)
+  })
+})
+
 test.describe('density from the pointer', () => {
   test.use({ hasTouch: true, isMobile: true })
 
