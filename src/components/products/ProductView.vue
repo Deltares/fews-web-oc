@@ -87,7 +87,7 @@
                   v-bind="props"
                   :loading="actionIsActive"
                 >
-                  <v-icon size="small">mdi-dots-horizontal</v-icon>
+                  <UiIcon name="mdi-dots-horizontal" size="1.25em" />
                 </v-btn>
               </template>
               <v-list density="compact">
@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import ProductsBrowserTable, {
   type ProductBrowserTableConfig,

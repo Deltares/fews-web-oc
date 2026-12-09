@@ -20,7 +20,7 @@
           @keydown.enter.stop.prevent="selectSelectedItem"
         />
         <v-btn size="small" icon @click="modelValue = false">
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </v-toolbar>
       <div class="search-dialog__mode-hint text-caption text-medium-emphasis">
@@ -76,13 +76,14 @@
                 :data-search-row-index="index"
               >
                 <div class="search-dialog__row-content">
-                  <v-icon size="16">
-                    {{
+                  <UiIcon
+                    :name="
                       row.id === 'topology'
                         ? 'mdi-directions'
                         : 'mdi-map-marker'
-                    }}
-                  </v-icon>
+                    "
+                    :size="16"
+                  />
 
                   <span class="search-dialog__group-title">
                     {{ row.label }}
@@ -119,13 +120,14 @@
                     @mousedown.prevent
                     @click.stop="onToggleTreeItemClick(row.item)"
                   >
-                    <v-icon size="18">
-                      {{
+                    <UiIcon
+                      :name="
                         isTreeItemExpanded(row.item)
                           ? 'mdi-chevron-down'
                           : 'mdi-chevron-right'
-                      }}
-                    </v-icon>
+                      "
+                      :size="18"
+                    />
                   </button>
 
                   <span v-else class="search-dialog__expand-placeholder" />
@@ -139,16 +141,18 @@
                   >
                     <!-- icon -->
                     <span class="search-dialog__icon">
-                      <v-icon v-if="row.item.type === 'topology'" size="16">
-                        {{ row.item.iconName }}
-                      </v-icon>
+                      <UiIcon
+                        v-if="row.item.type === 'topology'"
+                        :name="row.item.iconName"
+                        :size="16"
+                      />
 
-                      <v-icon
+                      <UiIcon
                         v-else-if="
                           row.item.type === 'location' && row.item.iconName
                         "
-                        :icon="toResourceIcon(row.item.iconName)"
-                        size="16"
+                        :name="toResourceIcon(row.item.iconName)"
+                        :size="16"
                       />
 
                       <svg
@@ -264,7 +268,7 @@
         v-if="!searchResults.length"
         class="pa-8 text-center text-medium-emphasis"
       >
-        <v-icon size="40" class="mb-2"> mdi-magnify-close </v-icon>
+        <UiIcon name="mdi-magnify-close" :size="40" class="mb-2" />
 
         <div>No results found</div>
       </div>
@@ -295,6 +299,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'

@@ -9,7 +9,7 @@
           @click="addRow(false)"
           :disabled="disableTableItems"
         >
-          <v-icon>mdi-table-row-plus-before</v-icon>
+          <UiIcon name="mdi-table-row-plus-before" size="calc(1.5em * 6 / 7)" />
         </v-btn>
       </template>
       <span>Insert row</span>
@@ -23,7 +23,7 @@
           @click="addRow(true)"
           :disabled="disableTableItems"
         >
-          <v-icon>mdi-table-row-plus-after</v-icon>
+          <UiIcon name="mdi-table-row-plus-after" size="calc(1.5em * 6 / 7)" />
         </v-btn>
       </template>
       <span>Add row</span>
@@ -37,7 +37,7 @@
           @click="deleteRow()"
           :disabled="disableTableItems"
         >
-          <v-icon>mdi-table-row-remove</v-icon>
+          <UiIcon name="mdi-table-row-remove" size="calc(1.5em * 6 / 7)" />
         </v-btn>
       </template>
       <span>Remove row</span>
@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { Editor } from '@tiptap/vue-3'
 

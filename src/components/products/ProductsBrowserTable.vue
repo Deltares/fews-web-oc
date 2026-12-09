@@ -27,7 +27,7 @@
               >
                 PDF
                 <template v-slot:append v-if="fileType === 'pdf'">
-                  <v-icon color="primary" icon="mdi-check"></v-icon>
+                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
                 </template>
               </v-list-item>
               <v-list-item
@@ -37,7 +37,7 @@
               >
                 Images
                 <template v-slot:append v-if="fileType === 'img'">
-                  <v-icon color="primary" icon="mdi-check"></v-icon>
+                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
                 </template>
               </v-list-item>
               <v-list-item
@@ -47,7 +47,7 @@
               >
                 HTML Documents
                 <template v-slot:append v-if="fileType === 'html'">
-                  <v-icon color="primary" icon="mdi-check"></v-icon>
+                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
                 </template>
               </v-list-item>
             </v-item-group>
@@ -113,7 +113,7 @@
               <th v-if="index === 0" scope="col"></th>
               <th v-else-if="column.key === 'actions'" scope="col">
                 <v-btn icon size="small" variant="plain">
-                  <v-icon icon="mdi-dots-vertical" />
+                  <UiIcon name="mdi-dots-vertical" size="1.5em" />
                   <v-menu
                     activator="parent"
                     :close-on-content-click="false"
@@ -190,9 +190,10 @@
         </template>
         <template v-slot:item.actions="{ item }">
           <div class="d-flex align-center justify-end">
-            <v-icon
+            <UiIcon
               v-if="isLocalProduct(item)"
-              icon="mdi-cloud-sync-outline"
+              name="mdi-cloud-sync-outline"
+              size="1.5em"
               class="text-medium-emphasis"
               v-tooltip:top="'Syncing product to server'"
             />
@@ -227,6 +228,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { useRouter } from 'vue-router'

@@ -28,9 +28,10 @@
             inline
           />
           <template #append>
-            <v-icon size="small">
-              {{ expanded ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
-            </v-icon>
+            <UiIcon
+              :name="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              size="calc(1.25em * 6 / 7)"
+            />
           </template>
         </v-chip>
       </a>
@@ -56,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import CopyUrlButton from './CopyUrlButton.vue'
 import { computed, ref } from 'vue'
 
