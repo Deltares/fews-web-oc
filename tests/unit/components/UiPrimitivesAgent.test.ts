@@ -120,6 +120,8 @@ test('an agent can find and use every base primitive', async () => {
     steps: [
       { ref: 'Save', action: 'press' },
       { ref: 'Refresh', action: 'press' },
+      // By value: @ui-sdk/vue 0.1.0-beta.24 fails on the item label ('Chart'),
+      // which its docs allow. Check later releases and switch to the label.
       { ref: 'View', action: 'setValue', args: ['chart'] },
       { ref: 'Week', action: 'setPressed', args: [true] },
       { ref: 'Close', action: 'press' },
