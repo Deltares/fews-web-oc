@@ -77,7 +77,7 @@ In contrast to this bi-annual release cycle, Web OC is developed incrementally. 
 
 The first Delft-FEWS back-end release compatible with Web OC, is the 2023.02 release. As of June 2025, the development of Web OC assumes that the current version of Web OC remains compatible with the four most recent Delft-FEWS back-end releases. New features requiring upgrades to the WebServices will be supported for the two latest stable branches and bugfixes will be available for all four most recent Delft-FEWS back-end releases. This means that at the time of the 2026.02 release, Web OC will no longer be supported for the 2024.02 back-end release, and new features are supported for the 2026.01 and 2026.02 Delft-FEWS back-end releases.
 
-On the Web OC release page ([Web OC Releases](https://github.com/Deltares/fews-web-oc/releases)), it is indicated which version of Web OC software was current at the time of the bi-annual Delft-FEWS back-end release.
+On the Web OC release page ([Web OC Releases](https://publicwiki.deltares.nl/spaces/FEWSDOC/pages/305758232/Delft-FEWS+Web+Operator+Client+requirements)), it is indicated which version of Web OC software was current at the time of the bi-annual Delft-FEWS back-end release.
 
 ### New Feature request en Bug reports
 The following diagram indicates how new Web OC feature requests and bugs are handled. It does not provide information on planning and financing. For questions regarding these matters, you can contact FEWS-PM at fews-pm@deltares.nl. 
