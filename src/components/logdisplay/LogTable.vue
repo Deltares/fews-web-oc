@@ -23,7 +23,7 @@
         :close-on-content-click="false"
       >
         <template #activator="{ props }">
-          <v-btn v-bind="props" icon>
+          <v-btn v-bind="props" icon aria-label="Log actions">
             <UiIcon name="mdi-dots-horizontal" size="1.25em" />
           </v-btn>
         </template>
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
-import type { ColumnDef } from '@tanstack/vue-table'
+import { useTable, type ColumnDef } from '@tanstack/vue-table'
 import { toHumanReadableDateTime } from '@/lib/date'
 import {
   type LogMessage,
@@ -62,7 +62,7 @@ import { LogDisplayDisseminationAction } from '@deltares/fews-pi-requests'
 import LogDisseminations from '@/components/logdisplay/LogDisseminations.vue'
 import type { TaskRun } from '@/lib/taskruns'
 import UiTable from '@/components/ui/table/UiTable.vue'
-import { uiTableFeatures, useUiTable } from '@/components/ui/table/features'
+import { sortableTableFeatures } from '@/components/ui/table/features'
 
 interface Props {
   logs: LogMessage[]
@@ -77,7 +77,7 @@ const systemDisseminations = computed(() =>
   props.disseminations.filter((d) => d.systemLog),
 )
 
-const columns = computed<ColumnDef<typeof uiTableFeatures, LogMessage>[]>(
+const columns = computed<ColumnDef<typeof sortableTableFeatures, LogMessage>[]>(
   () => {
     const hasDisseminations = systemDisseminations.value.length
     const hasTopologyNodeId = props.logs.some((l) => l.topologyNodeId)
@@ -105,7 +105,8 @@ const columns = computed<ColumnDef<typeof uiTableFeatures, LogMessage>[]>(
   },
 )
 
-const table = useUiTable({
+const table = useTable<typeof sortableTableFeatures, LogMessage>({
+  features: sortableTableFeatures,
   columns,
   data: computed(() => props.logs),
 })

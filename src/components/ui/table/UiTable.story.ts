@@ -1,8 +1,13 @@
-import { defineComponent, h, type Component } from 'vue'
-import type { ColumnDef } from '@tanstack/vue-table'
+import { defineComponent, h, ref } from 'vue'
+import {
+  rowSelectionFeature,
+  sortFn_basic,
+  tableFeatures,
+  useTable,
+} from '@tanstack/vue-table'
 import UiTable from './UiTable.vue'
 import { frame, type FrameProps } from '../storyFrame'
-import { useUiTable, uiTableFeatures } from './features'
+import { sortableTableFeatures } from './features'
 
 interface Station {
   id: string
@@ -18,10 +23,10 @@ const stations: Station[] = [
   { id: 'd', name: 'Utrecht', parameter: 'Temperature', value: 18.2 },
 ]
 
-const columns: ColumnDef<typeof uiTableFeatures, Station>[] = [
+const columns = [
   { accessorKey: 'name', header: 'Station' },
   { accessorKey: 'parameter', header: 'Parameter' },
-  { accessorKey: 'value', header: 'Latest value', sortFn: 'basic' },
+  { accessorKey: 'value', header: 'Latest value', sortFn: sortFn_basic },
 ]
 
 const frameProps = {
@@ -29,12 +34,37 @@ const frameProps = {
   density: { type: String, default: 'compact' },
 }
 
-const UiTableComponent: Component = UiTable
+const selectableFeatures = tableFeatures({
+  ...sortableTableFeatures,
+  rowSelectionFeature,
+})
+
+export const Basic = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const features = tableFeatures({})
+    const table = useTable<typeof features, Station>({
+      features,
+      columns: [
+        { accessorKey: 'name', header: 'Station' },
+        { accessorKey: 'parameter', header: 'Parameter' },
+        { accessorKey: 'value', header: 'Latest value' },
+      ],
+      data: stations,
+    })
+
+    return () =>
+      frame(props as FrameProps, () =>
+        h(UiTable<typeof features, Station>, { table, ariaLabel: 'Stations' }),
+      )
+  },
+})
 
 export const SortableSelectable = defineComponent({
   props: frameProps,
   setup(props) {
-    const table = useUiTable({
+    const table = useTable<typeof selectableFeatures, Station>({
+      features: selectableFeatures,
       columns,
       data: stations,
       getRowId: (station) => station.id,
@@ -42,26 +72,50 @@ export const SortableSelectable = defineComponent({
 
     return () =>
       frame(props as FrameProps, () => [
-        h(UiTableComponent, {
-          table,
-          selectable: true,
-          stickyFirstColumn: true,
-          'aria-label': 'Stations',
-        }),
+        h(
+          UiTable<typeof selectableFeatures, Station>,
+          {
+            table,
+            selectable: true,
+            stickyFirstColumn: true,
+            ariaLabel: 'Stations',
+          },
+          {
+            'cell-value': ({ row }: { row: Station }) =>
+              h('input', {
+                type: 'number',
+                'aria-label': `${row.name} value`,
+                value: row.value,
+              }),
+          },
+        ),
       ])
   },
 })
 
 export const Virtualized = defineComponent({
-  props: frameProps,
+  props: {
+    ...frameProps,
+    multiline: { type: Boolean, default: false },
+  },
   setup(props) {
-    const data = Array.from({ length: 1000 }, (_, index) => ({
-      id: String(index),
-      name: `Station ${index + 1}`,
-      parameter: stations[index % stations.length].parameter,
-      value: (index * 17) % 100,
-    }))
-    const table = useUiTable({
+    const tableView = ref<{
+      scrollToIndex: (index: number, align: 'start') => void
+    } | null>(null)
+    const data = ref(
+      Array.from({ length: 1000 }, (_, index) => ({
+        id: String(index),
+        name: `Station ${index + 1}`,
+        parameter: props.multiline
+          ? `Water level at measuring station ${index + 1}. `.repeat(
+              3 + (index % 4),
+            )
+          : stations[index % stations.length].parameter,
+        value: (index * 17) % 100,
+      })),
+    )
+    const table = useTable<typeof sortableTableFeatures, Station>({
+      features: sortableTableFeatures,
       columns,
       data,
       getRowId: (station) => station.id,
@@ -69,14 +123,32 @@ export const Virtualized = defineComponent({
 
     return () =>
       frame(props as FrameProps, () => [
-        h(UiTableComponent, {
-          table,
-          virtualized: true,
-          rowHeight: 32,
-          height: 320,
-          stickyFirstColumn: true,
-          'aria-label': 'Virtualized stations',
-        }),
+        h(
+          'div',
+          { style: 'width: 480px' },
+          h(UiTable<typeof sortableTableFeatures, Station>, {
+            ref: tableView,
+            table,
+            virtualized: true,
+            height: 320,
+            stickyFirstColumn: true,
+            ariaLabel: 'Virtualized stations',
+          }),
+        ),
+        h(
+          'button',
+          { onClick: () => tableView.value?.scrollToIndex(499, 'start') },
+          'Jump to station 500',
+        ),
+        h(
+          'button',
+          {
+            onClick: () => {
+              data.value = data.value.slice(0, 10)
+            },
+          },
+          'Keep first ten',
+        ),
       ])
   },
 })
