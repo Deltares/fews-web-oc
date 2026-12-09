@@ -1,5 +1,8 @@
 <template>
-  <div class="table-cell-editable">
+  <div
+    class="table-cell-editable"
+    :class="{ 'table-cell-editable--modified': modified }"
+  >
     <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
     <input
       :id="valueInputId"
@@ -87,6 +90,7 @@ interface Props {
   id: string
   item: TableData
   focusedField?: TableSeriesField
+  modified?: boolean
 }
 
 const props = defineProps<Props>()
@@ -124,24 +128,24 @@ function editItem(field: TableSeriesField) {
 
 <style scoped>
 .table-cell-editable {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--ui-primary) 2%, var(--ui-surface));
 }
 
-.table-cell-editable input[type='checkbox'] {
-  display: none;
-  margin-right: 5px;
-  width: 1.5em;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  background-color: rgb(var(--v-theme-surface));
-  color: currentColor;
-  cursor: pointer;
+.table-cell-editable--modified {
+  box-shadow: inset 2px 0 var(--ui-primary);
+}
+
+.table-cell-editable--modified input.table-cell-edit--value {
+  font-weight: 600;
 }
 
 .table-cell-edit {
@@ -151,10 +155,10 @@ function editItem(field: TableSeriesField) {
   min-width: 0;
   height: 30px;
   min-height: 30px;
-  padding: 0px 1px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  padding: 0 7px;
+  border: 1px solid transparent;
   border-radius: 4px;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: transparent;
   color: currentColor;
   font: inherit;
   line-height: 26px;
@@ -164,18 +168,22 @@ function editItem(field: TableSeriesField) {
 }
 
 .table-cell-edit:hover:not(:focus-visible) {
-  border-color: rgba(var(--v-theme-on-surface), 0.6);
+  border-color: var(--ui-border);
+  background-color: var(--ui-surface);
 }
 
 .table-cell-edit:focus-visible,
 .table-cell-edit--column-focused {
   border-color: transparent;
-  outline: 1px solid rgb(var(--v-theme-primary));
+  outline: 1px solid var(--ui-ring);
   outline-offset: -1px;
+  background-color: var(--ui-surface);
 }
 
 input.table-cell-edit--value {
-  width: 8ch;
+  width: 10ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 input.table-cell-edit--comment {
@@ -186,17 +194,17 @@ input.table-cell-edit--comment {
 select.table-cell-edit {
   /* Persistent Unreliable */
   max-width: 21ch;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
 }
 
 .table-cell-edit::placeholder {
-  opacity: 0;
-}
-
-.table-cell-editable:hover > .table-cell-edit::placeholder {
-  opacity: 1;
+  color: var(--ui-muted);
+  opacity: 0.55;
 }
 
 select.table-cell-edit > option {
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
+  color: var(--ui-on-surface);
 }
 </style>

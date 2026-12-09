@@ -72,23 +72,12 @@ export const SortableSelectable = defineComponent({
 
     return () =>
       frame(props as FrameProps, () => [
-        h(
-          UiTable<typeof selectableFeatures, Station>,
-          {
-            table,
-            selectable: true,
-            stickyFirstColumn: true,
-            ariaLabel: 'Stations',
-          },
-          {
-            'cell-value': ({ row }: { row: Station }) =>
-              h('input', {
-                type: 'number',
-                'aria-label': `${row.name} value`,
-                value: row.value,
-              }),
-          },
-        ),
+        h(UiTable<typeof selectableFeatures, Station>, {
+          table,
+          selectable: true,
+          stickyFirstColumn: true,
+          ariaLabel: 'Stations',
+        }),
       ])
   },
 })
@@ -150,5 +139,35 @@ export const Virtualized = defineComponent({
           'Keep first ten',
         ),
       ])
+  },
+})
+
+export const VirtualizedSelection = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const data = Array.from({ length: 1000 }, (_, index) => ({
+      id: String(index),
+      name: `Station ${index + 1}`,
+      parameter: 'Water level',
+      value: index,
+    }))
+    const table = useTable<typeof selectableFeatures, Station>({
+      features: selectableFeatures,
+      columns,
+      data,
+      getRowId: (row) => row.id,
+      enableRowSelection: (row) => row.original.id !== '2',
+    })
+    return () =>
+      frame(props as FrameProps, () =>
+        h(UiTable<typeof selectableFeatures, Station>, {
+          table,
+          selectable: true,
+          virtualized: true,
+          height: 224,
+          stickyFirstColumn: true,
+          ariaLabel: 'Virtualized selection',
+        }),
+      )
   },
 })

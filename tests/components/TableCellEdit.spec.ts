@@ -81,11 +81,74 @@ test.describe('TableCellEdit', () => {
 })
 
 test.describe('TableCellEdit in TimeSeriesTable', () => {
+  test('starts editing explicitly and saves changes across series together', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    await expect(
+      component.getByText('Changes are staged until saved'),
+    ).toBeVisible()
+    const saveAll = component.getByRole('button', {
+      name: 'Save all changes',
+      exact: true,
+    })
+    await expect(saveAll).toBeDisabled()
+    const value = component
+      .getByLabel(/^Value for benchmark-series-0 at /)
+      .first()
+    await value.fill('101')
+    await component
+      .getByLabel(/^Value for benchmark-series-1 at /)
+      .first()
+      .fill('202')
+    await expect(value.locator('..')).toHaveClass(
+      /table-cell-editable--modified/,
+    )
+    await expect(component.locator('.table-row-checkbox').first()).toBeVisible()
+    await saveAll.click()
+    const saved = await component.getByTestId('saved-data').textContent()
+    expect(JSON.parse(saved ?? '{}')).toMatchObject({
+      'benchmark-series-0': [expect.objectContaining({ value: '101' })],
+      'benchmark-series-1': [expect.objectContaining({ value: '202' })],
+    })
+    await expect(component.getByPlaceholder('value')).toHaveCount(0)
+    await expect(
+      component.getByRole('button', { name: 'Edit data', exact: true }),
+    ).toBeVisible()
+  })
+
+  test('discards the editing session without saving changes', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const value = component
+      .getByLabel(/^Value for benchmark-series-0 at /)
+      .first()
+    const originalValue = await value.inputValue()
+    await value.fill('101')
+    await component
+      .getByRole('button', { name: 'Discard all', exact: true })
+      .click()
+    await expect(component.getByTestId('saved-data')).toBeEmpty()
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    await expect(
+      component.getByLabel(/^Value for benchmark-series-0 at /).first(),
+    ).toHaveValue(originalValue)
+  })
+
   for (const viewportWidth of [1280, 800]) {
     test(`editing uses only the required column width at ${viewportWidth}px`, async ({
       mount,
       page,
-    }) => {
+    }, testInfo) => {
       await page.setViewportSize({ width: viewportWidth, height: 800 })
       const component = await mount('table/TimeSeriesTable/EditableCell')
       const header = component
@@ -134,6 +197,11 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await expect(header.getByRole('button', { name: 'Save' })).toBeVisible()
       await expect(header.getByRole('button', { name: 'Cancel' })).toBeVisible()
       await component.getByPlaceholder('comment').fill('Updated comment')
+      if (viewportWidth === 1280) {
+        await component.screenshot({
+          path: testInfo.outputPath('time-series-editing.png'),
+        })
+      }
       await header.getByRole('button', { name: 'Cancel' }).click()
       await expect(component.getByPlaceholder('value')).toHaveCount(0)
     })
@@ -580,15 +648,15 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(lastSelectedRow).toHaveAttribute('aria-selected', 'true')
     await expect(unselectedRow).toHaveAttribute('aria-selected', 'false')
 
-    const selectedStripe = await firstSelectedRow
+    const selectedBackground = await firstSelectedRow
       .locator('td:has(.table-cell-editable)')
       .first()
-      .evaluate((element) => getComputedStyle(element).backgroundImage)
-    const unselectedStripe = await unselectedRow
+      .evaluate((element) => getComputedStyle(element).backgroundColor)
+    const unselectedBackground = await unselectedRow
       .locator('td:has(.table-cell-editable)')
       .first()
-      .evaluate((element) => getComputedStyle(element).backgroundImage)
-    expect(selectedStripe).not.toBe(unselectedStripe)
+      .evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(selectedBackground).not.toBe(unselectedBackground)
 
     await firstSelectedRow.getByPlaceholder('value').focus()
     await expect(
@@ -1017,6 +1085,31 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(rows.nth(3).getByPlaceholder('value')).not.toHaveValue('777')
   })
 
+  test('Arrow keys navigate value and comment fields without changing data', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series 1' })
+      .getByRole('button')
+      .click()
+    const rows = component.locator('tbody tr[data-row-date]')
+    const firstValue = rows.first().getByPlaceholder('value')
+    const originalValue = await firstValue.inputValue()
+    await firstValue.focus()
+    await firstValue.press('ArrowDown')
+    await expect(rows.nth(1).getByPlaceholder('value')).toBeFocused()
+    await expect(firstValue).toHaveValue(originalValue)
+    await rows.nth(1).getByPlaceholder('comment').focus()
+    await rows.nth(1).getByPlaceholder('comment').press('ArrowUp')
+    await expect(rows.first().getByPlaceholder('comment')).toBeFocused()
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(0)
+    await expect(
+      component.getByRole('button', { name: 'Save', exact: true }),
+    ).toBeDisabled()
+  })
+
   test('Shift+Arrow selects rows after a date click without focusing an editor', async ({
     mount,
     page,
@@ -1250,27 +1343,37 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
               const dateCellStyle = getComputedStyle(dateCell)
               const dateText = element.querySelector('time')!
               const arrow = element.querySelector('[data-name="ui-icon"]')!
-              return (
-                button.left >= column.left &&
-                button.right <= column.right &&
-                getComputedStyle(dateText).fontSize ===
-                  dateCellStyle.fontSize &&
-                Math.abs(
-                  dateText.getBoundingClientRect().left -
-                    dateCell.getBoundingClientRect().left -
-                    parseFloat(dateCellStyle.paddingLeft),
-                ) < 1 &&
-                arrow.getBoundingClientRect().left >=
-                  dateText.getBoundingClientRect().right &&
-                Math.abs(
-                  edge === 'up'
-                    ? button.top - header.bottom
-                    : scroll.bottom - button.bottom,
-                ) < 1
-              )
+              return {
+                withinColumn:
+                  button.left >= column.left && button.right <= column.right,
+                matchingFont:
+                  getComputedStyle(dateText).fontSize ===
+                  dateCellStyle.fontSize,
+                textAligned:
+                  Math.abs(
+                    dateText.getBoundingClientRect().left -
+                      dateCell.getBoundingClientRect().left -
+                      parseFloat(dateCellStyle.paddingLeft),
+                  ) < 1,
+                iconAfterText:
+                  arrow.getBoundingClientRect().left >=
+                  dateText.getBoundingClientRect().right,
+                edgeAligned:
+                  Math.abs(
+                    edge === 'up'
+                      ? button.top - header.bottom
+                      : scroll.bottom - button.bottom,
+                  ) < 1,
+              }
             }, direction),
           )
-          .toBe(true)
+          .toEqual({
+            withinColumn: true,
+            matchingFont: true,
+            textAligned: true,
+            iconAfterText: true,
+            edgeAligned: true,
+          })
         await returnButton.hover()
         await expect(
           page.getByRole('tooltip', { name: 'Back to selected date' }),
