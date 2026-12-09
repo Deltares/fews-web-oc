@@ -13,7 +13,7 @@
           @click="onCloseAlert(alert)"
           :aria-label="'Close alert: ' + alert.message"
         >
-          <UiIcon name="mdi-close" size="calc(1.25em * 6 / 7)" />
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </template>
 

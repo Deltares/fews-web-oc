@@ -51,7 +51,11 @@
                         )
                       "
                       :size="16"
-                      :aria-label="category.iconLabel"
+                      :label="
+                        category.iconLabel ??
+                        category.iconName ??
+                        t('search.otherLocations')
+                      "
                     />
                     <svg
                       v-else

@@ -13,7 +13,6 @@
         v-if="item.iconName"
         :name="toResourceIcon(item.iconName)"
         :size="16"
-        :aria-label="item.groupName"
         class="mr-2 location-icon"
         :class="{
           'location-icon-selected': isGroupSelected(item),
@@ -54,7 +53,7 @@
             v-else-if="category.thresholdIconName"
             :name="toResourceIcon(category.thresholdIconName)"
             :size="16"
-            :aria-label="`${item.groupName ?? t('search.otherLocations')} - treshold`"
+            :label="`${item.groupName ?? t('search.otherLocations')} - threshold`"
           />
           <svg
             v-else

@@ -85,7 +85,9 @@
    * append slots (medium emphasis, the gap to the title). UiIcon has no
    * .v-icon class, so it gets the same rules here. Resource icons are images
    * and are not dimmed, also when Vuetify renders them (the `fews` icon set,
-   * src/plugins/resourceIconSet.ts).
+   * src/plugins/resourceIconSet.ts). Only inside list items, so an opacity
+   * utility on a resource icon elsewhere still works (this layer comes after
+   * Tailwind's utilities).
    */
   :is(.v-list-item__prepend, .v-list-item__append)
     > :not([data-icon='resource'])[data-name='ui-icon'],
@@ -102,7 +104,8 @@
     :is(.v-list-item__prepend, .v-list-item__append)
     > .v-badge
     [data-name='ui-icon'],
-  [data-name='ui-icon'][data-icon='resource'] {
+  :is(.v-list-item__prepend, .v-list-item__append)
+    [data-name='ui-icon'][data-icon='resource'] {
     opacity: 1;
   }
 
