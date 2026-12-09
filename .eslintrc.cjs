@@ -1,4 +1,5 @@
 module.exports = {
+  ignorePatterns: ['.worktrees/'],
   env: {
     node: true,
   },
