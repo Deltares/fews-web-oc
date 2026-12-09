@@ -60,7 +60,7 @@
             </v-list-item-action>
           </template>
           <template v-if="item.isPreferred" #append>
-            <v-icon icon="mdi-star" />
+            <UiIcon name="mdi-star" size="1.5em" />
           </template>
         </v-list-item>
       </v-list>
@@ -68,6 +68,7 @@
   </v-menu>
 </template>
 <script setup lang="ts" generic="T">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 

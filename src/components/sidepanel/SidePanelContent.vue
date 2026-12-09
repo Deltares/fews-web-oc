@@ -27,12 +27,13 @@
             icon
             size="small"
           >
-            <v-icon size="small">
-              {{ pinned ? 'mdi-pin' : 'mdi-pin-outline' }}
-            </v-icon>
+            <UiIcon
+              :name="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+              size="1.25em"
+            />
           </v-btn>
           <v-btn @click="emit('close')" icon size="small">
-            <v-icon size="small">mdi-close</v-icon>
+            <UiIcon name="mdi-close" size="1.25em" />
           </v-btn>
         </template>
       </v-toolbar>
@@ -44,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 

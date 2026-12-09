@@ -18,9 +18,9 @@
         >
           <template #prepend>
             <v-list-item-action start>
-              <v-icon
-                icon="mdi-drag-vertical"
-                size="small"
+              <UiIcon
+                name="mdi-drag-vertical"
+                size="1.25em"
                 class="drag-handle"
               />
             </v-list-item-action>
@@ -47,16 +47,16 @@
         <v-list-item v-else-if="element.type === 'gridLayer'" density="compact">
           <template #prepend>
             <v-list-item-action start>
-              <v-icon
-                icon="mdi-drag-vertical"
-                size="small"
+              <UiIcon
+                name="mdi-drag-vertical"
+                size="1.25em"
                 class="drag-handle"
               />
             </v-list-item-action>
             <v-list-item-action
               class="overlay-panel__data-layer-icon text-disabled"
             >
-              <v-icon icon="mdi-layers" />
+              <UiIcon name="mdi-layers" size="1.5em" />
             </v-list-item-action>
           </template>
           <v-list-item-title
@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import draggable from 'vuedraggable'
 import type {
   GetCapabilitiesResponse,

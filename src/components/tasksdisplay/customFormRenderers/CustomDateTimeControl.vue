@@ -16,7 +16,7 @@
         @click="date = stepTime(false)"
         :disabled="!canStepTime(false)"
       >
-        <v-icon>mdi-chevron-down</v-icon>
+        <UiIcon name="mdi-chevron-down" size="1.5em" />
       </v-btn>
       <v-divider vertical />
       <v-btn
@@ -26,13 +26,14 @@
         @click="date = stepTime(true)"
         :disabled="!canStepTime(true)"
       >
-        <v-icon>mdi-chevron-up</v-icon>
+        <UiIcon name="mdi-chevron-up" size="1.5em" />
       </v-btn>
     </template>
   </DateTimeTextField>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { ControlProps } from '@jsonforms/vue'
 import { useJsonFormsControl } from '@jsonforms/vue'
 import { computed, inject, type Ref, ref, watch } from 'vue'

@@ -10,7 +10,7 @@
       <v-menu location="bottom right">
         <template #activator="{ props }">
           <v-btn icon density="compact" v-bind="props">
-            <v-icon size="x-small">mdi-dots-horizontal</v-icon>
+            <UiIcon name="mdi-dots-horizontal" size="1em" />
           </v-btn>
         </template>
         <v-list density="compact">
@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import EditableTitle from '@/components/general/EditableTitle.vue'
 import type { Chart } from '@/lib/analysis'
 

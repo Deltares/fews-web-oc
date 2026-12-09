@@ -260,12 +260,11 @@
           <time :datetime="props.selectedDate.toISOString()">
             {{ d(props.selectedDate, 'timeSeriesTable__date') }}
           </time>
-          <v-icon
-            :icon="
+          <UiIcon
+            :name="
               selectedDateDirection === 'up' ? 'mdi-arrow-up' : 'mdi-arrow-down'
             "
             size="15px"
-            aria-hidden="true"
           />
         </button>
       </template>
@@ -294,7 +293,7 @@
               aria-label="Jump to first loaded row"
               @click="scrollToLoadedBoundary('first')"
             >
-              <v-icon icon="mdi-page-first" size="15px" aria-hidden="true" />
+              <UiIcon name="mdi-page-first" size="15px" />
               <time :datetime="loadedDateRange.start.toISOString()">
                 {{ d(loadedDateRange.start, 'timeSeriesTable__date') }}
               </time>
@@ -313,7 +312,7 @@
               <time :datetime="loadedDateRange.end.toISOString()">
                 {{ d(loadedDateRange.end, 'timeSeriesTable__date') }}
               </time>
-              <v-icon icon="mdi-page-last" size="15px" aria-hidden="true" />
+              <UiIcon name="mdi-page-last" size="15px" />
             </button>
           </v-chip>
         </span>
@@ -365,6 +364,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
   nextTick,

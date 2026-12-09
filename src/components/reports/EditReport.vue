@@ -27,7 +27,7 @@
       Save
     </v-btn>
     <v-btn size="small" icon @click="onClose">
-      <v-icon size="small">mdi-close</v-icon>
+      <UiIcon name="mdi-close" size="1.25em" />
     </v-btn>
   </div>
   <v-sheet theme="light" class="flex-1-1 position-relative">
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { extensions } from '@/components/reports/tiptap/extensions'

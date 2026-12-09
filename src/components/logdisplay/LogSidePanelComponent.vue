@@ -2,7 +2,7 @@
   <div class="d-flex align-center w-100">
     <div v-if="!isSearchVisible" class="d-flex pa-2 ga-2 w-100 align-center">
       <v-btn density="compact" icon @click="toggleSearch" class="ms-1">
-        <v-icon>mdi-magnify</v-icon>
+        <UiIcon name="mdi-magnify" size="1.5em" />
       </v-btn>
       <LogTypeFilter
         v-if="manualFilters.length && systemFilters.length"
@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, nextTick, ref } from 'vue'
 import LogItem from '@/components/logdisplay/LogItem.vue'

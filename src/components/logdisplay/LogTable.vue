@@ -10,7 +10,12 @@
       <!-- empty  -->
     </template>
     <template #item.level="{ item }">
-      <v-icon class="ms-2" :icon="logToIcon(item)" :color="logToColor(item)" />
+      <UiIcon
+        :name="logToIcon(item)"
+        size="1.5em"
+        class="ms-2"
+        :color="logToColor(item)"
+      />
     </template>
     <template #item.actions="{ item }">
       <v-menu
@@ -20,7 +25,7 @@
       >
         <template #activator="{ props }">
           <v-btn v-bind="props" icon>
-            <v-icon size="small">mdi-dots-horizontal</v-icon>
+            <UiIcon name="mdi-dots-horizontal" size="1.25em" />
           </v-btn>
         </template>
         <v-list density="compact">
@@ -42,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toHumanReadableDateTime } from '@/lib/date'
 import {
   type LogMessage,

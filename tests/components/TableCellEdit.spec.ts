@@ -1249,7 +1249,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
               const dateCell = container.querySelector('tbody td.table-date')!
               const dateCellStyle = getComputedStyle(dateCell)
               const dateText = element.querySelector('time')!
-              const arrow = element.querySelector('.v-icon')!
+              const arrow = element.querySelector('[data-name="ui-icon"]')!
               return (
                 button.left >= column.left &&
                 button.right <= column.right &&
@@ -1378,6 +1378,18 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     })
     const returnButton = component.getByTestId('return-to-selected-date')
     await expect(returnButton.locator('.mdi-arrow-up')).toHaveCount(1)
+    // The arrow (UiIcon) keeps its 15px size and sits after the date
+    const arrow = returnButton.locator('[data-name="ui-icon"]')
+    await expect(arrow).toHaveCSS('width', '15px')
+    expect(
+      await returnButton.evaluate(
+        (element) =>
+          element
+            .querySelector('[data-name="ui-icon"]')!
+            .getBoundingClientRect().left >=
+          element.querySelector('time')!.getBoundingClientRect().right,
+      ),
+    ).toBe(true)
     const originalTop = await returnButton.evaluate(
       (element) => element.getBoundingClientRect().top,
     )

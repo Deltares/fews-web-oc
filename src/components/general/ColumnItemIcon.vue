@@ -5,12 +5,13 @@
       :model-value="(item.thresholdCount ?? 0) > 0"
       :content="item.thresholdCount"
     >
-      <v-icon :icon="icon"></v-icon>
+      <UiIcon :name="icon" size="1.5em" />
     </v-badge>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toCharacterIcon } from '@/lib/icons'
 import type { ColumnItem } from '@/components/general/ColumnItem'
 import { computed } from 'vue'

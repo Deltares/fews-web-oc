@@ -17,7 +17,7 @@
       icon
       @click="toggleSidePanel(menuSidePanel.type)"
     >
-      <v-icon :icon="menuSidePanel.icon"></v-icon>
+      <UiIcon :name="menuSidePanel.icon" size="1.5em" />
     </v-btn>
 
     <v-menu v-if="menuSidePanels.length > 1" location="bottom right">
@@ -28,7 +28,10 @@
           aria-label="More Sidepanel Options"
           size="small"
         >
-          <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
+          <UiIcon
+            :name="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="1.5em"
+          />
         </v-btn>
       </template>
 
@@ -73,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type {
   SidePanelSettings,
   TopologyNode,

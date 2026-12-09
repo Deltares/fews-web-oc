@@ -10,7 +10,7 @@
             :disabled="disableUndo"
             @click="editor.chain().undo().run()"
           >
-            <v-icon>mdi-undo-variant</v-icon>
+            <UiIcon name="mdi-undo-variant" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Undo</span>
@@ -25,7 +25,7 @@
             :disabled="disableRedo"
             @click="editor.chain().redo().run()"
           >
-            <v-icon>mdi-redo-variant</v-icon>
+            <UiIcon name="mdi-redo-variant" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Redo</span>
@@ -43,7 +43,7 @@
             @click="editor.chain().focus().toggleBold().run()"
             :active="editor.isActive('bold')"
           >
-            <v-icon>mdi-format-bold</v-icon>
+            <UiIcon name="mdi-format-bold" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Bold</span>
@@ -59,7 +59,7 @@
             @click="editor.chain().focus().toggleItalic().run()"
             :active="editor.isActive('italic')"
           >
-            <v-icon>mdi-format-italic</v-icon>
+            <UiIcon name="mdi-format-italic" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Cursive</span>
@@ -75,7 +75,7 @@
             :active="editor.isActive('underline')"
             @click="editor.chain().focus().toggleUnderline().run()"
           >
-            <v-icon>mdi-format-underline</v-icon>
+            <UiIcon name="mdi-format-underline" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Underline</span>
@@ -92,13 +92,14 @@
             value="highlight"
             @click="editor.chain().focus().toggleHighlight().run()"
           >
-            <v-icon>
-              {{
+            <UiIcon
+              :name="
                 editor.isActive('highlight')
                   ? 'mdi-format-color-marker-cancel'
                   : 'mdi-format-color-highlight'
-              }}
-            </v-icon>
+              "
+              size="calc(1.5em * 6 / 7)"
+            />
           </v-btn>
         </template>
         <span>Mark</span>
@@ -112,8 +113,11 @@
                 size="small"
                 v-bind="{ ...props, ...tooltipProps }"
               >
-                <v-icon>mdi-format-color-text</v-icon>
-                <v-icon>mdi-chevron-down</v-icon>
+                <UiIcon
+                  name="mdi-format-color-text"
+                  size="calc(1.5em * 6 / 7)"
+                />
+                <UiIcon name="mdi-chevron-down" size="calc(1.5em * 6 / 7)" />
               </v-btn>
             </template>
             <span>Text color</span>
@@ -143,7 +147,7 @@
             value="left"
             @click="editor.chain().focus().setTextAlign('left').run()"
           >
-            <v-icon>mdi-format-align-left</v-icon>
+            <UiIcon name="mdi-format-align-left" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Align left</span>
@@ -157,7 +161,7 @@
             value="center"
             @click="editor.chain().focus().setTextAlign('center').run()"
           >
-            <v-icon>mdi-format-align-center</v-icon>
+            <UiIcon name="mdi-format-align-center" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Center</span>
@@ -171,7 +175,7 @@
             value="right"
             @click="editor.chain().focus().setTextAlign('right').run()"
           >
-            <v-icon>mdi-format-align-right</v-icon>
+            <UiIcon name="mdi-format-align-right" size="calc(1.5em * 6 / 7)" />
           </v-btn>
         </template>
         <span>Align right</span>
@@ -185,7 +189,10 @@
             value="justify"
             @click="editor.chain().focus().setTextAlign('justify').run()"
           >
-            <v-icon>mdi-format-align-justify</v-icon>
+            <UiIcon
+              name="mdi-format-align-justify"
+              size="calc(1.5em * 6 / 7)"
+            />
           </v-btn>
         </template>
         <span>Justify</span>
@@ -195,6 +202,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { Editor } from '@tiptap/vue-3'
 

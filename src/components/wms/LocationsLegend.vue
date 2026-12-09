@@ -9,11 +9,10 @@
     @click="toggleAll(item)"
   >
     <template #prepend>
-      <v-icon
+      <UiIcon
         v-if="item.iconName"
-        :icon="toResourceIcon(item.iconName)"
-        :aria-label="item.groupName"
-        size="16"
+        :name="toResourceIcon(item.iconName)"
+        :size="16"
         class="mr-2 location-icon"
         :class="{
           'location-icon-selected': isGroupSelected(item),
@@ -50,11 +49,11 @@
             :hasNonPointFeatures="true"
             :isDark="isDark"
           />
-          <v-icon
+          <UiIcon
             v-else-if="category.thresholdIconName"
-            :icon="toResourceIcon(category.thresholdIconName)"
-            :aria-label="`${item.groupName ?? t('search.otherLocations')} - treshold`"
-            size="16"
+            :name="toResourceIcon(category.thresholdIconName)"
+            :size="16"
+            :label="`${item.groupName ?? t('search.otherLocations')} - threshold`"
           />
           <svg
             v-else
@@ -98,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useI18n } from 'vue-i18n'

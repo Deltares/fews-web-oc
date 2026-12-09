@@ -16,9 +16,11 @@
         <SelectValue
           class="tw:flex-1 tw:truncate tw:text-start tw:data-placeholder:text-(--ui-muted)"
         />
-        <i
-          aria-hidden="true"
-          class="mdi mdi-chevron-down tw:shrink-0 tw:text-base tw:leading-none tw:text-(--ui-muted)"
+        <UiIcon
+          name="mdi-chevron-down"
+          size="sm"
+          color="muted"
+          class="tw:shrink-0"
         />
       </SelectTrigger>
     </div>
@@ -32,10 +34,7 @@
       >
         <SelectItemText class="tw:flex-1">{{ item.label }}</SelectItemText>
         <SelectItemIndicator class="tw:text-(--ui-brand)">
-          <i
-            aria-hidden="true"
-            class="mdi mdi-check tw:text-base tw:leading-none"
-          />
+          <UiIcon name="mdi-check" size="sm" />
         </SelectItemIndicator>
       </SelectItem>
     </SelectContent>
@@ -60,6 +59,7 @@ import {
 } from '@ui-sdk/vue/select'
 import { menuItemClasses, popupClasses } from '../menu/classes'
 import { focusRingClasses } from '../button/variants'
+import UiIcon from '../icon/UiIcon.vue'
 
 export interface UiSelectItem {
   value: string

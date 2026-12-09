@@ -30,11 +30,12 @@
         </text>
       </svg>
     </v-avatar>
-    <v-icon v-else icon="mdi-alert" />
+    <UiIcon v-else name="mdi-alert" size="1.5em" />
   </v-btn>
 </template>
 
 <script lang="ts" setup>
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 

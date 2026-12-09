@@ -462,6 +462,91 @@ documented in `docs/public/app_configuration`.
   `AppBar` and `Login`, with the test brand and without config, plus Linux
   screenshots in both themes).
 
+### Icons (#2418)
+
+- **Keep the MDI webfont** (`@mdi/font`), not an SVG set: FEWS configurators
+  can use any `mdi-*` icon, and the WebOC builds names at runtime
+  (`toCharacterIcon` → `mdi-alpha-*` / `mdi-numeric-*`), so a tree-shaken set
+  of icons known at build time can't be used. The font does not depend on
+  Vuetify and stays after it.
+- **`UiIcon`** (`src/components/ui/icon`) is the icon component:
+  - `name`: `mdi-<name>` renders `<i class="mdi mdi-<name>">` (extra MDI
+    classes such as `mdi-spin` are kept); `fews:<resource>` renders an
+    `<img>` of the FEWS PI webservice icons resource (`toResourceIcon`).
+    Empty and unknown names (and a resource without a webservices URL)
+    render an empty box of the same size, so layouts don't shift.
+    `parseIconName` in `src/lib/icons` is the one parser.
+  - `size`: `sm`, `md` (default) and `lg` follow the density tokens
+    `--ui-icon-size-sm`, `--ui-icon-size`, `--ui-icon-size-lg` in `ui.css`
+    (16/20/24px for compact and comfortable, 20/24/28px for touch); a number
+    is px, another string a CSS length; `inherit` leaves the font size alone.
+    The icon is a 1em square like Vuetify's `.v-icon`.
+  - `color`: a token (`primary`, `secondary`, `muted`, `disabled`, `error`,
+    `warning`, `success`, `info`); without it the glyph is `currentColor`.
+    Data colours (series, flags, task run colours) are a `style`.
+  - Decorative (`aria-hidden="true"`) unless it has a `label`, which makes
+    it `role="img"` with that `aria-label`; an `aria-label` attribute on a
+    decorative icon is never read. Icon buttons name the button, not the
+    icon.
+  - `name` is one or more `mdi-*` classes (`mdi-sync mdi-spin`) or
+    `fews:<resource>`, lowercase as in the MDI font. `v-icon` accepted any
+    class string; a configured `"mdi mdi-water"` or `"MDI-WATER"` now shows
+    an empty box. The configuration docs use names like `mdi-earth`.
+- **Migration of `v-icon`**: 128 of the 142 uses are `UiIcon` now; UiSelect
+  and UiMenuSubTrigger use it too. Vuetify screens keep Vuetify's sizes
+  (they don't follow our density, see above), so migrated icons pass the
+  Vuetify size as an `em` length, which Vuetify also uses: `default` =
+  `1.5em`, `small` = `1.25em`, `x-small` = `1em`, `large` = `1.75em`; px
+  sizes stay px. Vuetify scales icons in text buttons, chips, tabs and button
+  toggles by 6/7 (`--v-icon-size-multiplier`), so icons there get
+  `calc(<size> * 6 / 7)`. Not in icon buttons (`.v-btn--icon`), which keep
+  the full size; a slot can make a `v-btn` an icon button without an `icon`
+  prop (the `#close` slot of `v-alert` sets `icon: '$close'` as a default),
+  so check the rendered class, not the template. When the container is migrated, drop the size (or
+  use `sm`/`lg`) so the icon follows the density. Left as `v-icon` (14):
+  - clickable icons, which Vuetify renders with `role="button"` and
+    `tabindex`, and icons that are a `v-menu` activator: they need a real
+    button first (LogSidePanelComponent, TaskRunSummary follow bell,
+    ImportExportStatusSummary info, DataDownloadDisplayComponent calendars);
+  - Vuetify palette colours that have no token (`grey`,
+    `yellow-darken-1`, `grey-lighten-2`, `light-green-lighten-3`):
+    TaskRunItem, TaskRunSummary status, MicroFrontendOverview status;
+  - `start` icons in chips, whose margins depend on the chip size
+    (BoundingBoxControl, CoordinateSelectorControl, CopyUrlLink,
+    SharedRequestsSidePanel);
+  - the sort icons of `v-data-table` header slots, which are Vuetify aliases
+    (`$sortAsc`) (ProductsBrowserTable, TimeSeriesTable). They go with the
+    table (TanStack Table).
+- **Vuetify bridge** (until Vuetify is removed):
+  - Vuetify list items dim the `.v-icon` in their prepend and append slots
+    and size the gap to the title from it. `ui-vuetify.css` gives
+    `[data-name='ui-icon']` the same rules (medium emphasis, full opacity
+    when active, the 32px/20px spacer). Resource icons are images and are
+    not dimmed, as before. Unlike `.v-icon`, UiIcon doesn't get Vuetify's
+    `forced-colors` (Windows high contrast) colour for icons in active list
+    items; it keeps `currentColor`, which the forced-colors text colour
+    already sets.
+  - Vuetify icon props (`prepend-icon`, `append-icon`, `<v-btn icon>`, …)
+    still go through Vuetify's icon sets. `mdi-*` uses Vuetify's own `mdi`
+    class set (the same font). The `fews` set (`src/plugins/resourceIconSet.ts`)
+    renders `UiIcon` with `size="inherit"`, so Vuetify's classes size it and
+    the resource URL logic exists once; `ResourceIcon.vue` is gone. The set
+    goes with Vuetify.
+- **MapLibre controls** keep their CSS `::before` MDI glyphs in
+  `src/assets/maplibre-override.css`. They are 22px in 29px controls, not one
+  of the icon sizes, so they stay until the controls are restyled (#2429).
+- **Loading**: a build plugin (`mdiFontPreload` in `vite.shared.ts`) adds a
+  `<link rel="preload">` for the woff2 font, with the URL of the `@font-face`
+  (including its `?v=` query, otherwise the font loads twice), to the pages
+  whose style sheets use it. `font-display` stays the browser default: it
+  hides the private-use glyphs for up to 3s instead of drawing fallback
+  boxes, which is what `block` would do as well.
+- Tests: `tests/unit/lib/icons.test.ts` (name parsing, sizes),
+  `tests/unit/components/UiIcon.test.ts` (glyph class, resource URL,
+  ARIA, colour), `tests/components/UiIcon.spec.ts` (the `ui/icon/UiIcon`
+  stories: webfont glyph, resource image, sizes per density, decorative vs
+  labelled, `currentColor` in both themes).
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -472,7 +557,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | --------------------------------------------------------------------- | ---: | ------------------------------------------------------------------------------------------ | :--: | ------------------------------------------------------------------------------------------------------------------------------ |
 | `v-btn`                                                               |  193 | `Button` → `UiButton` (prototyped)                                                         |  a   | Pending state for async handlers built in. Icon buttons need `aria-label`.                                                    |
 | `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` (`toggle`) / `SegmentedControl`                                              |  a   |                                                                                                                                |
-| `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418)                                                             |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
+| `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418; 128 migrated)                                               |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
 | `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | Static: markup + Tailwind. Selectable: `Listbox`. Navigation: links + `createRovingFocus`. |  a/b | Biggest migration surface. Decide per use; most are side-panel/navigation lists.                                               |
 | `v-list-group`                                                        |    2 | `Collapsible` or `Tree`                                                                    |  a   |                                                                                                                                |
 | `v-tooltip`                                                           |   51 | `Tooltip`                                                                                  |  a   | Delay grouping, touch, disabled-button support. Wrap as `UiTooltip`.                                                           |
@@ -543,7 +628,7 @@ Negative
    with TanStack Table + `createGridFocus`/`createInlineEdit`.
 3. **Lists.** 232 `v-list*` usages need a per-case decision (static, listbox,
    navigation). Agree on 2–3 `UiList` variants before phase 4.
-4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon; the prototypes use it.
+4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon. Done in #2418 with `UiIcon` (see [Icons](#icons-2418)); 14 `v-icon` uses wait for their container.
 5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
    conversion rules with the FEWS time zone setting.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.

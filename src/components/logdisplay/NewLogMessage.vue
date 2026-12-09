@@ -48,7 +48,7 @@
             icon
             :disabled="isPosting"
             @click="toggleCurrentRoute"
-            ><v-icon size="small">{{ routeButtonIcon }}</v-icon>
+            ><UiIcon :name="routeButtonIcon" size="1.25em" />
           </v-btn>
         </template>
       </v-tooltip>
@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   createRouteToken,
   levelToColor,

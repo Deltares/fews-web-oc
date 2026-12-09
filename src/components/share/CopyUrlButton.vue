@@ -8,11 +8,12 @@
     density="comfortable"
     aria-label="Copy to clipboard"
   >
-    <v-icon size="small">{{ state.icon }}</v-icon>
+    <UiIcon :name="state.icon" size="1.25em" />
   </v-btn>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 

@@ -7,12 +7,13 @@
     anchor="bottom"
   >
     <template #marker>
-      <v-icon class="text-shadow" size="32px">mdi-map-marker</v-icon>
+      <UiIcon name="mdi-map-marker" size="32px" class="text-shadow" />
     </template>
   </mgl-marker>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { MglMarker } from '@indoorequal/vue-maplibre-gl'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { computed } from 'vue'

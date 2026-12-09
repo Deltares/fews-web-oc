@@ -36,7 +36,11 @@
                   class="pa-0"
                   @click="onDisplayTypeClick(item.value)"
                 >
-                  <v-icon :style="item.iconStyle">{{ item.icon }}</v-icon>
+                  <UiIcon
+                    :name="item.icon"
+                    size="calc(1.5em * 6 / 7)"
+                    :style="item.iconStyle"
+                  />
                 </v-btn>
               </template>
             </v-toolbar-items>
@@ -83,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, StyleValue, watch, watchEffect } from 'vue'
 import WindowComponent from '@/components/general/WindowComponent.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'

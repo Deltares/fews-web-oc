@@ -7,6 +7,12 @@ export interface FrameProps {
   shape?: 'square' | 'rounded' | 'pill'
 }
 
+/** Props of a story that is shown in a frame, see {@link frame} */
+export const frameProps = {
+  theme: { type: String, default: 'light' },
+  density: { type: String, default: 'compact' },
+}
+
 /**
  * Wraps a story in a theme, density and optionally a shape, so tests can
  * check every combination regardless of the pointer of the browser they run

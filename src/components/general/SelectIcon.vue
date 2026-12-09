@@ -1,8 +1,9 @@
 <template>
-  <v-icon class="select-icon" :class="{ active }" :icon />
+  <UiIcon :name="icon" size="1.5em" class="select-icon" :class="{ active }" />
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 interface Props {
   active: boolean
   icon?: string

@@ -14,7 +14,7 @@
           @click="dialog = false"
           aria-label="Close User Settings"
         >
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </v-toolbar>
       <v-card-text class="flex-grow-1 overflow-y-auto">
@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UserSettings from './UserSettings.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useI18n } from 'vue-i18n'

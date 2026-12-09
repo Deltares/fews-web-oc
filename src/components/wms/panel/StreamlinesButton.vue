@@ -7,11 +7,12 @@
     :color="doAnimateStreamlines ? 'primary' : undefined"
   >
     <v-progress-circular v-if="isLoading" size="20" indeterminate />
-    <v-icon v-else>mdi-animation-play</v-icon>
+    <UiIcon v-else name="mdi-animation-play" size="1.5em" />
   </v-btn>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { LayerKind } from '@/lib/streamlines'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { computed, nextTick } from 'vue'

@@ -22,7 +22,7 @@
           class="ps-3"
         />
         <v-btn size="small" icon @click="active = false">
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </v-toolbar>
       <div class="d-flex px-1 pt-3 pb-2 align-center">
@@ -65,12 +65,12 @@
               :open-all="showAll(item, debouncedSearch)"
             >
               <template #prepend="{ item: subItem }">
-                <v-icon
+                <UiIcon
                   v-if="subItem.iconName"
-                  :icon="toResourceIcon(subItem.iconName)"
-                  size="24"
+                  :name="toResourceIcon(subItem.iconName)"
+                  :size="24"
                 />
-                <v-icon v-else>mdi-map-marker</v-icon>
+                <UiIcon v-else name="mdi-map-marker" size="1.5em" />
               </template>
               <template #title="{ item: subItem }">
                 <HighlightMatch
@@ -94,6 +94,7 @@
 </template>
 
 <script lang="ts" setup>
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 

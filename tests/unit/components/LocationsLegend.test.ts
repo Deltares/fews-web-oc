@@ -22,10 +22,10 @@ vi.mock('vuetify/lib/components/VBtn/index.js', () => ({
   VBtn: { template: '<button><slot /></button>' },
 }))
 
-vi.mock('vuetify/lib/components/VIcon/index.js', () => ({
-  VIcon: {
-    props: ['icon'],
-    template: '<img :src="icon" />',
+vi.mock('@/components/ui/icon/UiIcon.vue', () => ({
+  default: {
+    props: ['name'],
+    template: '<img :src="name" />',
   },
 }))
 

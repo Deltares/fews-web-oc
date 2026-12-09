@@ -9,12 +9,11 @@
       @click="startEditing"
     >
       {{ model }}
-      <v-icon
-        icon="mdi-pencil"
-        size="18"
+      <UiIcon
+        name="mdi-pencil"
+        :size="18"
         class="edit-icon pb-1 opacity-0"
         :class="{ 'opacity-100': isHovering }"
-        aria-hidden="true"
       />
     </button>
 
@@ -35,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, watch, nextTick, useTemplateRef } from 'vue'
 import { useElementHover } from '@vueuse/core'
 

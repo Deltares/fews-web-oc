@@ -32,7 +32,7 @@
           >
             <template #activator="{ props }">
               <v-btn density="compact" icon size="small" v-bind="props">
-                <v-icon size="x-small">mdi-dots-horizontal</v-icon>
+                <UiIcon name="mdi-dots-horizontal" size="1em" />
               </v-btn>
             </template>
             <v-list density="compact">
@@ -88,7 +88,7 @@
                   @click="emit('unacknowledgeLog', log)"
                   v-bind="props"
                 >
-                  <v-icon size="x-small">mdi-check</v-icon>
+                  <UiIcon name="mdi-check" size="1em" />
                 </v-btn>
               </template>
               <span>Remove acknowledgement</span>
@@ -124,12 +124,12 @@
         <slot name="actions"></slot>
       </v-card-text>
       <template #append>
-        <v-icon
+        <UiIcon
           v-if="log.level !== 'INFO' && !isEditing"
-          size="small"
-          :icon="logToIcon(log)"
+          :name="logToIcon(log)"
+          size="1.25em"
           :color="logToColor(log)"
-          :disabled="isAcknowledged"
+          :style="isAcknowledged ? { opacity: 0.38 } : undefined"
         />
       </template>
     </v-card>
@@ -137,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toHumanReadableTime } from '@/lib/date'
 import { ref, computed } from 'vue'
 import {

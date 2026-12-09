@@ -39,7 +39,7 @@
         @mousedown.prevent
         @click="emit('step', 1)"
       >
-        <v-icon icon="mdi-chevron-up" :size="iconSize" />
+        <UiIcon name="mdi-chevron-up" :size="iconSize" />
       </button>
       <button
         type="button"
@@ -48,13 +48,14 @@
         @mousedown.prevent
         @click="emit('step', -1)"
       >
-        <v-icon icon="mdi-chevron-down" :size="iconSize" />
+        <UiIcon name="mdi-chevron-down" :size="iconSize" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, useAttrs, useId, type StyleValue } from 'vue'
 
 defineOptions({ inheritAttrs: false })
