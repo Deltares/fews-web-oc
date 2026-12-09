@@ -190,18 +190,52 @@ test.describe('UiSelect', () => {
 })
 
 test.describe('UiTable', () => {
+  test('renders without optional table features', async ({ mount }) => {
+    const component = await mount('ui/table/UiTable/Basic')
+    await expect(component.getByRole('row')).toHaveCount(5)
+    await expect(component.getByRole('button')).toHaveCount(0)
+    await expect(
+      component.getByRole('cell', { name: 'Alphen', exact: true }),
+    ).toBeVisible()
+  })
+
   test('sorts rows and selects a row', async ({ mount }) => {
     const component = await mount('ui/table/UiTable/SortableSelectable')
     const table = component.getByRole('table', { name: 'Stations' })
     const rows = table.locator('tbody > tr:not([aria-hidden="true"])')
 
-    await component.getByRole('button', { name: 'Sort by name' }).click()
-    await component.getByRole('button', { name: 'Sort by name' }).click()
+    await component
+      .getByRole('button', { name: 'Station', exact: true })
+      .click()
+    await component
+      .getByRole('button', { name: 'Station', exact: true })
+      .click()
     await expect(rows.first()).toContainText('Utrecht')
 
     const delftRow = table.getByRole('row', { name: /Delft/ })
-    await delftRow.click()
+    await delftRow.getByRole('cell', { name: 'Delft', exact: true }).click()
     await expect(delftRow).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('supports keyboard and shift-range selection without selecting from inputs', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/SortableSelectable')
+    const alphen = component.getByRole('row', { name: /Alphen/ })
+    const gouda = component.getByRole('row', { name: /Gouda/ })
+    await alphen.focus()
+    await alphen.press('Space')
+    await expect(alphen).toHaveAttribute('aria-selected', 'true')
+    await gouda.getByRole('cell', { name: 'Gouda', exact: true }).click({
+      modifiers: ['Shift'],
+    })
+    await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
+    const utrecht = component.getByRole('row', { name: /Utrecht/ })
+    await component.getByRole('spinbutton', { name: 'Utrecht value' }).click()
+    await expect(utrecht).toHaveAttribute('aria-selected', 'false')
+    await utrecht.focus()
+    await utrecht.press('Enter')
+    await expect(utrecht).toHaveAttribute('aria-selected', 'true')
   })
 
   test('renders only the visible rows when virtualized', async ({ mount }) => {
@@ -212,6 +246,74 @@ test.describe('UiTable', () => {
 
     expect(await rows.count()).toBeGreaterThan(0)
     expect(await rows.count()).toBeLessThan(30)
+  })
+
+  test('keeps the target row below the sticky header when jumping', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/Virtualized')
+    await component.getByRole('button', { name: 'Jump to station 500' }).click()
+    const target = component.getByRole('cell', {
+      name: 'Station 500',
+      exact: true,
+    })
+    await expect(target).toBeVisible()
+    await expect
+      .poll(async () => {
+        const rowBox = await target.boundingBox()
+        const headerBox = await component.locator('thead').boundingBox()
+        if (!rowBox || !headerBox) throw new Error('Table geometry unavailable')
+        return rowBox.y - headerBox.y - headerBox.height
+      })
+      .toBeGreaterThanOrEqual(-1)
+  })
+
+  test('scrolls variable-height rows to the end and handles data shrinking', async ({
+    mount,
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const component = await mount('ui/table/UiTable/Virtualized', {
+      multiline: true,
+      density: 'touch',
+    })
+    const viewport = component.locator('.ui-table__viewport')
+    const finalRow = component.getByRole('cell', {
+      name: 'Station 1000',
+      exact: true,
+    })
+    await expect(async () => {
+      await viewport.evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+      })
+      await expect(finalRow).toBeVisible()
+    }).toPass()
+    await component.getByRole('button', { name: 'Keep first ten' }).click()
+    await expect(
+      component.getByRole('cell', { name: 'Station 10', exact: true }),
+    ).toBeVisible()
+    await expect(
+      component.getByRole('cell', { name: 'Station 1000', exact: true }),
+    ).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('uses the nearest density tokens for measured virtual rows', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/Virtualized', {
+      density: 'touch',
+    })
+    const firstCell = component.getByRole('cell', {
+      name: 'Station 1',
+      exact: true,
+    })
+    expect(await height(firstCell)).toBeGreaterThanOrEqual(44)
+    await component.getByTestId('ui-frame').evaluate((el) => {
+      el.setAttribute('data-density', 'compact')
+    })
+    await expect.poll(() => height(firstCell)).toBeLessThan(40)
   })
 })
 
