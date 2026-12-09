@@ -6,7 +6,11 @@
     :disabled="disabled"
     data-name="ui-chip-group"
     class="tw:flex tw:items-center tw:gap-2"
-    :class="column ? 'tw:flex-wrap' : 'tw:overflow-x-auto'"
+    :class="
+      column
+        ? 'tw:flex-wrap'
+        : 'tw:overflow-x-auto tw:-m-[max(0.25rem,calc((var(--ui-target-size)-var(--ui-chip-height))/2))] tw:p-[max(0.25rem,calc((var(--ui-target-size)-var(--ui-chip-height))/2))]'
+    "
     @value-change="onValueChange"
   >
     <slot />

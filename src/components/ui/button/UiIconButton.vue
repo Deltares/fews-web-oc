@@ -5,6 +5,7 @@
         size: resolvedSize,
         icon: true,
         grouped: !!group,
+        vertical: group?.vertical?.() ?? false,
       })
     "
     :disabled="disabled"

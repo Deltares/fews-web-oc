@@ -180,6 +180,15 @@ export const Groups = defineComponent({
             ],
           ),
           h('output', { 'data-testid': 'period' }, String(free.value)),
+          h(
+            UiToggleGroup,
+            { 'aria-label': 'Layers', orientation: 'vertical', multiple: true },
+            () => [
+              h(UiToggle, { value: 'rivers' }, () => 'Rivers'),
+              h(UiToggle, { value: 'stations' }, () => 'Stations'),
+              h(UiToggle, { value: 'radar' }, () => 'Radar'),
+            ],
+          ),
         ]),
       ])
   },

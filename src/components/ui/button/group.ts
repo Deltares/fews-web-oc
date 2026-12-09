@@ -9,6 +9,8 @@ import type { UiButtonSize, UiButtonVariant } from './variants'
 export interface ButtonGroupContext {
   variant: () => UiButtonVariant | undefined
   size: () => UiButtonSize | undefined
+  /** Whether the group stacks its buttons vertically */
+  vertical?: () => boolean
 }
 
 const buttonGroupKey: InjectionKey<ButtonGroupContext> =

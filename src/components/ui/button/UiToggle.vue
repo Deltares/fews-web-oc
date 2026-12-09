@@ -8,6 +8,7 @@
         size: resolvedSize,
         icon: !!icon && !$slots.default,
         grouped: !!group,
+        vertical: group?.vertical?.() ?? false,
       })
     "
     data-name="ui-toggle"

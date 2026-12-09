@@ -58,5 +58,6 @@ function onValueChange(next: string[]) {
 provideButtonGroup({
   variant: () => props.variant,
   size: () => props.size,
+  vertical: () => props.orientation === 'vertical',
 })
 </script>

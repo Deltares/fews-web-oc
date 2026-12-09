@@ -4,6 +4,7 @@
       buttonClasses(resolvedVariant, {
         size: resolvedSize,
         grouped: !!group,
+        vertical: group?.vertical?.() ?? false,
       }),
       block && 'tw:flex tw:w-full',
     ]"

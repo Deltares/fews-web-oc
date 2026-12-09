@@ -19,6 +19,8 @@ export interface ButtonClassOptions {
   icon?: boolean
   /** In a button or toggle group, which owns the outer corners */
   grouped?: boolean
+  /** The group stacks its buttons vertically */
+  vertical?: boolean
 }
 
 const base = [
@@ -60,7 +62,13 @@ const variants: Record<UiButtonVariant, string> = {
  * square shape). In a group only the outer corners of the first and last
  * button are rounded, and neighbours share their border.
  */
-function corners(icon: boolean, grouped: boolean): string {
+function corners(icon: boolean, grouped: boolean, vertical: boolean): string {
+  if (grouped && vertical) {
+    return [
+      'tw:rounded-none tw:first:rounded-t-(--ui-radius-control) tw:last:rounded-b-(--ui-radius-control)',
+      'tw:not-first:-mt-(--ui-button-border-width) tw:focus-visible:z-10',
+    ].join(' ')
+  }
   if (grouped) {
     return [
       'tw:rounded-none tw:first:rounded-s-(--ui-radius-control) tw:last:rounded-e-(--ui-radius-control)',
@@ -87,12 +95,17 @@ export function focusRingClasses(): string {
 
 export function buttonClasses(
   variant: UiButtonVariant = 'text',
-  { size = 'md', icon = false, grouped = false }: ButtonClassOptions = {},
+  {
+    size = 'md',
+    icon = false,
+    grouped = false,
+    vertical = false,
+  }: ButtonClassOptions = {},
 ): string {
   return [
     base,
     icon ? iconSizes[size] : sizes[size],
-    corners(icon, grouped),
+    corners(icon, grouped, vertical),
     variants[variant],
     size === 'sm' || icon ? touchTargetClasses() : '',
   ]

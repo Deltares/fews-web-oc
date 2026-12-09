@@ -187,6 +187,22 @@ test.describe('UiToggleGroup', () => {
     await expect(component.getByTestId('period')).toHaveText('null')
   })
 
+  test('stacks a vertical group with top and bottom corners', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { shape: 'rounded' })
+    const toggles = component
+      .getByRole('group', { name: 'Layers' })
+      .getByRole('button')
+    await expect(toggles.first()).toHaveCSS('border-top-left-radius', '4px')
+    await expect(toggles.first()).toHaveCSS('border-bottom-left-radius', '0px')
+    await expect(toggles.last()).toHaveCSS('border-top-left-radius', '0px')
+    await expect(toggles.last()).toHaveCSS('border-bottom-left-radius', '4px')
+    const [a, b] = [await box(toggles.first()), await box(toggles.nth(1))]
+    expect(b.x).toBe(a.x)
+    expect(b.y).toBeCloseTo(a.y + a.height - 1, 0)
+  })
+
   test('tints the pressed toggle with the brand colour', async ({ mount }) => {
     for (const [theme, brand] of [
       ['light', 'rgb(24, 103, 192)'],
@@ -242,6 +258,14 @@ test.describe('UiChip', () => {
     await expect(week.locator('[data-name="ui-icon"]')).toHaveClass(/mdi-check/)
     await expect(component.getByTestId('one')).toHaveText('week')
     expect(await hitArea(week)).toMatchObject({ height: 44 })
+    // The scrolling group does not clip the hit area: a tap 5px above the
+    // chip still reaches it
+    const w = await box(week)
+    const hit = await week.evaluate(
+      (el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
+      [w.x + w.width / 2, w.y - 5],
+    )
+    expect(hit).toBe(true)
 
     const parameters = component.getByRole('group', { name: 'Parameters' })
     await parameters.getByRole('button', { name: 'Wind' }).click()
