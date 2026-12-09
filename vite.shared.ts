@@ -1,5 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
-import { loadEnv, type PluginOption } from 'vite'
+import { loadEnv, type Plugin, type PluginOption } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 import { resolve } from 'node:path'
@@ -39,6 +39,63 @@ const localhostURLs = [
   `http://127.0.0.1:*`,
   `https://127.0.0.1:*`,
 ].join(' ')
+
+/**
+ * Preloads the MDI webfont (@mdi/font, imported in src/plugins/vuetify.ts),
+ * so icons do not appear late: without it the browser only requests the
+ * font when the first icon is drawn, after the CSS and the scripts.
+ */
+export function mdiFontPreload(): Plugin {
+  // The URL as the style sheet has it (with its ?v= query), so the preloaded
+  // font is the one the @font-face uses
+  const fontUrl =
+    /url\(["']?(\/[^)"']*materialdesignicons-webfont[^)"']*\.woff2[^)"']*)["']?\)/
+  let base = '/'
+  return {
+    name: 'weboc-mdi-font-preload',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
+    transformIndexHtml: {
+      // After Vite added the style sheets, so only pages that load the font
+      // (not the error page) preload it
+      order: 'post',
+      handler(html, ctx) {
+        const styleSheets = new Set(
+          [
+            ...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g),
+          ].map((match) => match[1]),
+        )
+        const href = Object.values(ctx.bundle ?? {})
+          .filter(
+            (file) =>
+              file.type === 'asset' &&
+              styleSheets.has(`${base}${file.fileName}`),
+          )
+          .map(
+            (file) =>
+              fontUrl.exec(String((file as { source: unknown }).source))?.[1],
+          )
+          .find((url) => url !== undefined)
+        if (!href) return []
+        return [
+          {
+            tag: 'link',
+            attrs: {
+              rel: 'preload',
+              href,
+              as: 'font',
+              type: 'font/woff2',
+              crossorigin: '',
+            },
+            injectTo: 'head',
+          },
+        ]
+      },
+    },
+  }
+}
 
 export const federatedModuleFederationAdapter =
   './src/lib/moduleFederation/index.ts'
@@ -147,6 +204,7 @@ export function createWebOCConfig(
     },
     plugins: [
       tailwindcss(),
+      mdiFontPreload(),
       vue({
         template: {
           compilerOptions: {
