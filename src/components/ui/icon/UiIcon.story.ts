@@ -1,4 +1,5 @@
 import { defineComponent, h } from 'vue'
+import { VAlert, VBtn, VIcon, VList, VListItem } from 'vuetify/components'
 import UiIcon from './UiIcon.vue'
 import type { UiIconColor, UiIconSize } from './icon'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
@@ -43,13 +44,17 @@ const colors: UiIconColor[] = [
  * MDI glyphs and a FEWS resource icon, the density sizes and fixed sizes,
  * the colour tokens, and a labelled next to a decorative icon.
  */
+/** Resource icons come from the FEWS PI webservice; tests mock it */
+function useTestWebservices() {
+  configManager.update({
+    VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+  })
+}
+
 export const Icons = defineComponent({
   props: frameProps,
   setup(props) {
-    // Resource icons come from the FEWS PI webservice; tests mock it
-    configManager.update({
-      VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
-    })
+    useTestWebservices()
     return () =>
       frame(props as FrameProps, () =>
         h('div', { style: 'display: grid; gap: 16px' }, [
@@ -90,5 +95,65 @@ export const CurrentColor = defineComponent({
           'Error',
         ]),
       )
+  },
+})
+
+/**
+ * The Vuetify bridge (until Vuetify is removed): `fews:` in Vuetify icon
+ * props renders UiIcon, UiIcon in list item slots is dimmed like `v-icon`,
+ * and the close button of an alert (an icon button through the slot's
+ * defaults) next to a `v-icon` reference.
+ */
+export const VuetifyBridge = defineComponent({
+  setup() {
+    useTestWebservices()
+    return () =>
+      h('div', { style: 'display: grid; gap: 16px; padding: 16px' }, [
+        h(VList, { density: 'compact' }, () => [
+          h(VListItem, {
+            title: 'Resource',
+            prependIcon: 'fews:spatial.svg',
+            'data-testid': 'list-resource',
+          }),
+          h(
+            VListItem,
+            { title: 'Glyph', 'data-testid': 'list-mdi' },
+            { prepend: () => h(UiIcon, { name: 'mdi-map', size: '1.5em' }) },
+          ),
+          h(VListItem, {
+            title: 'Reference',
+            prependIcon: 'mdi-map',
+            'data-testid': 'list-v-icon',
+          }),
+        ]),
+        h(VBtn, {
+          icon: 'fews:spatial.svg',
+          'aria-label': 'Resource button',
+        }),
+        h(
+          VAlert,
+          { closable: true, text: 'Alert', 'data-testid': 'alert' },
+          {
+            close: () =>
+              h(
+                VBtn,
+                { variant: 'text', size: 'small', 'aria-label': 'Close' },
+                () => h(UiIcon, { name: 'mdi-close', size: '1.25em' }),
+              ),
+          },
+        ),
+        h(
+          VAlert,
+          { closable: true, text: 'Reference', 'data-testid': 'alert-v-icon' },
+          {
+            close: () =>
+              h(
+                VBtn,
+                { variant: 'text', size: 'small', 'aria-label': 'Close' },
+                () => h(VIcon, { icon: 'mdi-close', size: 'small' }),
+              ),
+          },
+        ),
+      ])
   },
 })

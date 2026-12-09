@@ -122,3 +122,61 @@ test('maps colours to the theme tokens', async ({ mount }) => {
   expect(await colour('error')).toBe('rgb(207, 102, 121)')
   expect(await colour('muted')).toBe('rgba(255, 255, 255, 0.7)')
 })
+
+test.describe('Vuetify bridge', () => {
+  const story = 'ui/icon/UiIcon/VuetifyBridge'
+
+  test('renders fews: icons in Vuetify props as UiIcon', async ({ mount }) => {
+    const component = await mount(story)
+    const listIcon = component
+      .getByTestId('list-resource')
+      .locator('[data-name="ui-icon"] img')
+    await expect(listIcon).toHaveAttribute(
+      'src',
+      /\/resources\/icons\/spatial\.svg$/,
+    )
+    expect(await size(listIcon)).toEqual({ width: 24, height: 24 })
+    // Images are not dimmed like the glyphs of a list item
+    await expect(
+      component.getByTestId('list-resource').locator('[data-name="ui-icon"]'),
+    ).toHaveCSS('opacity', '1')
+    const buttonIcon = component
+      .getByRole('button', { name: 'Resource button' })
+      .locator('[data-name="ui-icon"] img')
+    await expect(buttonIcon).toHaveAttribute('src', /spatial\.svg$/)
+  })
+
+  test('dims and spaces UiIcon in list items like v-icon', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    const ours = component.getByTestId('list-mdi')
+    const reference = component.getByTestId('list-v-icon')
+    const opacity = (item: Locator, selector: string) =>
+      item.locator(selector).evaluate((el) => getComputedStyle(el).opacity)
+    expect(await opacity(ours, '[data-name="ui-icon"]')).toBe(
+      await opacity(reference, '.v-icon'),
+    )
+    const spacer = (item: Locator) =>
+      item
+        .locator('.v-list-item__spacer')
+        .evaluate((el) => el.getBoundingClientRect().width)
+    expect(await spacer(ours)).toBe(await spacer(reference))
+    const titleLeft = (item: Locator) =>
+      item
+        .locator('.v-list-item-title')
+        .evaluate((el) => el.getBoundingClientRect().left)
+    expect(await titleLeft(ours)).toBe(await titleLeft(reference))
+  })
+
+  test('keeps the size of the alert close icon', async ({ mount }) => {
+    const component = await mount(story)
+    const ours = await size(
+      component.getByTestId('alert').locator('[data-name="ui-icon"]'),
+    )
+    const reference = await size(
+      component.getByTestId('alert-v-icon').locator('.v-icon'),
+    )
+    expect(ours).toEqual(reference)
+  })
+})
