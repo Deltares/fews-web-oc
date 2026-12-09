@@ -38,6 +38,27 @@ describe('UiIcon', () => {
     expect(icon.querySelector('img')).toBeNull()
   })
 
+  it.each([
+    'mdi-spin',
+    'mdi-rotate-90',
+    'mdi-flip-h',
+    'mdi-dark',
+    'mdi-inactive',
+    'mdi-36px',
+  ])('keeps the MDI modifier %s on the glyph', (modifier) => {
+    const icon = mountIcon({ name: `mdi-loading  ${modifier}` })
+    expect(icon.classList).toContain('mdi')
+    expect(icon.classList).toContain('mdi-loading')
+    expect(icon.classList).toContain(modifier)
+    expect(icon.dataset.icon).toBe('mdi')
+  })
+
+  it('keeps an MDI modifier passed as class', () => {
+    const icon = mountIcon({ name: 'mdi-cog', class: 'mdi-spin' })
+    expect(icon.classList).toContain('mdi-cog')
+    expect(icon.classList).toContain('mdi-spin')
+  })
+
   it('renders a resource icon from the FEWS PI webservice', () => {
     const icon = mountIcon({ name: 'fews:spatial.png' })
     const img = icon.querySelector('img')
