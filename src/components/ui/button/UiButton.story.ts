@@ -6,6 +6,7 @@ import UiToggleGroup from './UiToggleGroup.vue'
 import UiToggle from './UiToggle.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 import { row } from '../storyParts'
+import type { ToggleValue } from './toggle'
 
 export const Variants = defineComponent({
   props: frameProps,
@@ -120,7 +121,7 @@ export const Groups = defineComponent({
               'aria-label': 'View',
               mandatory: true,
               modelValue: view.value,
-              'onUpdate:modelValue': (v: string | string[] | null) =>
+              'onUpdate:modelValue': (v: ToggleValue) =>
                 (view.value = v as string | null),
             },
             () => [
@@ -141,7 +142,7 @@ export const Groups = defineComponent({
               multiple: true,
               size: 'sm',
               modelValue: formats.value,
-              'onUpdate:modelValue': (v: string | string[] | null) =>
+              'onUpdate:modelValue': (v: ToggleValue) =>
                 (formats.value = v as string[]),
             },
             () => [
@@ -169,7 +170,7 @@ export const Groups = defineComponent({
               'aria-label': 'Period',
               variant: 'text',
               modelValue: free.value,
-              'onUpdate:modelValue': (v: string | string[] | null) =>
+              'onUpdate:modelValue': (v: ToggleValue) =>
                 (free.value = v as string | null),
             },
             () => [

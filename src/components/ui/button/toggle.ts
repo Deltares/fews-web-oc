@@ -1,5 +1,6 @@
 // ui-sdk ToggleGroup always holds a list; a single choice is one value or null.
-export type ToggleModel = string | string[] | null | undefined
+export type ToggleValue = string | string[] | null
+export type ToggleModel = ToggleValue | undefined
 
 export function toToggleValue(model: ToggleModel): string[] {
   if (model === null || model === undefined) return []
@@ -9,6 +10,6 @@ export function toToggleValue(model: ToggleModel): string[] {
 export function fromToggleValue(
   value: string[],
   multiple: boolean,
-): string | string[] | null {
+): ToggleValue {
   return multiple ? [...value] : (value[0] ?? null)
 }

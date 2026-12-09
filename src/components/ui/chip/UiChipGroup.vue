@@ -23,7 +23,11 @@
 import { computed } from 'vue'
 import { ToggleGroup } from '@ui-sdk/vue/toggle'
 import { provideChipGroup } from './chip'
-import { fromToggleValue, toToggleValue } from '../button/toggle'
+import {
+  fromToggleValue,
+  toToggleValue,
+  type ToggleValue,
+} from '../button/toggle'
 
 const props = withDefaults(
   defineProps<{
@@ -35,7 +39,7 @@ const props = withDefaults(
   { multiple: false, mandatory: false, disabled: false, column: false },
 )
 
-const model = defineModel<string | string[] | null>({ default: null })
+const model = defineModel<ToggleValue>({ default: null })
 
 const value = computed(() => toToggleValue(model.value))
 

@@ -13,6 +13,7 @@ import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
 import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import type { ToggleValue } from '@/components/ui/button/toggle'
 
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined
@@ -31,8 +32,8 @@ afterEach(() => {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 test('an agent can find and use every base primitive', async () => {
-  const view = ref<string | string[] | null>('map')
-  const periods = ref<string | string[] | null>([])
+  const view = ref<ToggleValue>('map')
+  const periods = ref<ToggleValue>([])
   const save = vi.fn()
   const refresh = vi.fn()
 
@@ -52,8 +53,7 @@ test('an agent can find and use every base primitive', async () => {
           'aria-label': 'View',
           mandatory: true,
           modelValue: view.value,
-          'onUpdate:modelValue': (value: string | string[] | null) =>
-            (view.value = value),
+          'onUpdate:modelValue': (value: ToggleValue) => (view.value = value),
         },
         () => [
           h(UiToggle, { value: 'map' }, () => 'Map'),
@@ -70,7 +70,7 @@ test('an agent can find and use every base primitive', async () => {
           'aria-label': 'Period',
           multiple: true,
           modelValue: periods.value,
-          'onUpdate:modelValue': (value: string | string[] | null) =>
+          'onUpdate:modelValue': (value: ToggleValue) =>
             (periods.value = value),
         },
         () => [

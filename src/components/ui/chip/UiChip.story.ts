@@ -3,6 +3,7 @@ import UiChip from './UiChip.vue'
 import UiChipGroup from './UiChipGroup.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 import { row } from '../storyParts'
+import type { ToggleValue } from '../button/toggle'
 
 const colors = ['neutral', 'primary', 'error', 'warning', 'success'] as const
 const variants = ['tonal', 'filled', 'outlined', 'text'] as const
@@ -63,7 +64,7 @@ export const Group = defineComponent({
               'aria-label': 'Period',
               mandatory: true,
               modelValue: one.value,
-              'onUpdate:modelValue': (v: string | string[] | null) =>
+              'onUpdate:modelValue': (v: ToggleValue) =>
                 (one.value = v as string | null),
             },
             () => [
@@ -80,7 +81,7 @@ export const Group = defineComponent({
               multiple: true,
               column: true,
               modelValue: many.value,
-              'onUpdate:modelValue': (v: string | string[] | null) =>
+              'onUpdate:modelValue': (v: ToggleValue) =>
                 (many.value = v as string[]),
             },
             () => [

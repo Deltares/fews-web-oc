@@ -17,7 +17,7 @@
 import { computed } from 'vue'
 import { ToggleGroup } from '@ui-sdk/vue/toggle'
 import { provideButtonGroup } from './group'
-import { fromToggleValue, toToggleValue } from './toggle'
+import { fromToggleValue, toToggleValue, type ToggleValue } from './toggle'
 import type { UiButtonSize, UiToggleVariant } from './variants'
 
 const props = withDefaults(
@@ -39,7 +39,7 @@ const props = withDefaults(
   },
 )
 
-const model = defineModel<string | string[] | null>({ default: null })
+const model = defineModel<ToggleValue>({ default: null })
 
 const value = computed(() => toToggleValue(model.value))
 
