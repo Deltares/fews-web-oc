@@ -1,8 +1,8 @@
 /**
  * Class strings for buttons, shared with parts that look like a button, such
- * as a menu trigger or a toggle. Sizes come from the density tokens, corners,
- * border weight, text case and the look of each variant from the style
- * tokens in src/styles/ui.css.
+ * as a menu trigger. Sizes come from the density tokens, corners, border
+ * weight, text case and the look of each variant from the style tokens in
+ * src/styles/ui.css.
  *
  * The variant is a choice per button: it shows how important the action is.
  * Brands change how a variant looks (--ui-button-filled-bg, …), not which
@@ -10,16 +10,12 @@
  */
 export type UiButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text'
 
-/** `md` follows --ui-control-height, `sm` --ui-control-height-sm */
 export type UiButtonSize = 'md' | 'sm'
 
 export interface ButtonClassOptions {
   size?: UiButtonSize
-  /** A square button with only an icon */
   icon?: boolean
-  /** In a button or toggle group, which owns the outer corners */
   grouped?: boolean
-  /** The group stacks its buttons vertically */
   vertical?: boolean
 }
 
@@ -44,7 +40,6 @@ const iconSizes: Record<UiButtonSize, string> = {
   sm: 'tw:size-(--ui-control-height-sm) tw:p-0',
 }
 
-/** Hover, unless the button already shows that it is pressed or active */
 const hover =
   'tw:hover:not-data-disabled:not-data-pressed:not-data-active:bg-(--ui-hover)'
 
@@ -53,15 +48,10 @@ const variants: Record<UiButtonVariant, string> = {
     'tw:border-transparent tw:bg-(--ui-button-filled-bg) tw:text-(--ui-button-filled-text) tw:hover:not-data-disabled:brightness-110',
   tonal:
     'tw:border-transparent tw:bg-(--ui-button-tonal-bg) tw:text-(--ui-button-tonal-text) tw:hover:not-data-disabled:brightness-95 tw:dark:hover:not-data-disabled:brightness-125',
-  outlined: `tw:bg-transparent tw:text-(--ui-button-outlined-text) tw:border-(--ui-button-outlined-border) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active)`,
+  outlined: `tw:bg-transparent tw:text-(--ui-button-outlined-text) tw:border-(--ui-button-outlined-border) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active) tw:data-active:text-(--ui-active-text)`,
   text: `tw:border-transparent tw:bg-transparent tw:text-(--ui-button-text-text) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active)`,
 }
 
-/**
- * Corners: the control radius, round for icon buttons (except with the
- * square shape). In a group only the outer corners of the first and last
- * button are rounded, and neighbours share their border.
- */
 function corners(icon: boolean, grouped: boolean, vertical: boolean): string {
   if (grouped && vertical) {
     return [
@@ -80,10 +70,6 @@ function corners(icon: boolean, grouped: boolean, vertical: boolean): string {
     : 'tw:rounded-(--ui-radius-control)'
 }
 
-/**
- * An invisible hit area of at least --ui-target-size (44px for touch, 0 for
- * a mouse) around controls that are drawn smaller than that.
- */
 export function touchTargetClasses(): string {
   return "tw:before:absolute tw:before:top-1/2 tw:before:left-1/2 tw:before:-translate-1/2 tw:before:size-full tw:before:min-w-(--ui-target-size) tw:before:min-h-(--ui-target-size) tw:before:content-['']"
 }
@@ -113,16 +99,16 @@ export function buttonClasses(
     .join(' ')
 }
 
-/** Variants of toggles: a pressed toggle gets the active tint and brand text */
 export type UiToggleVariant = 'outlined' | 'text'
 
-/** Classes of a toggle (ui-sdk.dev Toggle sets data-pressed) */
+// A tint alone doesn't tell pressed from not pressed at 3:1, so a pressed
+// toggle looks like a filled button.
 export function toggleClasses(
   variant: UiToggleVariant = 'outlined',
   options: ButtonClassOptions = {},
 ): string {
   return [
     buttonClasses(variant, options),
-    'tw:data-pressed:bg-(--ui-active) tw:data-pressed:text-(--ui-brand)',
+    'tw:data-pressed:z-[1] tw:data-pressed:border-(--ui-button-filled-bg) tw:data-pressed:bg-(--ui-button-filled-bg) tw:data-pressed:text-(--ui-button-filled-text)',
   ].join(' ')
 }

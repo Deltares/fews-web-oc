@@ -1,8 +1,4 @@
-/**
- * v-model of UiToggleGroup and UiChipGroup: one value (or null) for a single
- * choice, a list with `multiple`. ui-sdk.dev ToggleGroup always works with a
- * list.
- */
+// ui-sdk ToggleGroup always holds a list; a single choice is one value or null.
 export type ToggleModel = string | string[] | null | undefined
 
 export function toToggleValue(model: ToggleModel): string[] {

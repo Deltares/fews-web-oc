@@ -20,12 +20,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A progress bar, the replacement of v-progress-linear, on top of the
- * ui-sdk.dev Progress behavior (progressbar role and value). Without a
- * `value` (or with null) a bar sweeps across the track. Name it with
- * `label`; without one it is hidden from assistive technology.
- */
 import { computed } from 'vue'
 import {
   Progress,
@@ -40,12 +34,9 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    /** 0–100; null or undefined while it is not known how far it is */
     value?: number | null
-    /** Height of the bar: a number is px, a string a CSS length */
     height?: number | string
     color?: UiProgressColor
-    /** Accessible name; without it the bar is decorative */
     label?: string
   }>(),
   { value: null, height: 4, color: 'primary', label: undefined },

@@ -7,7 +7,6 @@ import { row } from '../storyParts'
 const colors = ['neutral', 'primary', 'error', 'warning', 'success'] as const
 const variants = ['tonal', 'filled', 'outlined', 'text'] as const
 
-/** Every variant in token colours, a custom colour, icons and corners */
 export const Chips = defineComponent({
   props: frameProps,
   setup(props) {
@@ -51,7 +50,6 @@ export const Chips = defineComponent({
   },
 })
 
-/** Filter chips: one choice and several */
 export const Group = defineComponent({
   props: frameProps,
   setup(props) {

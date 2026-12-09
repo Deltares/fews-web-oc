@@ -19,10 +19,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A toggle in a UiToggleGroup, identified by its `value`. With only an
- * `icon` it needs a `label`, its accessible name.
- */
 import { computed } from 'vue'
 import { Toggle } from '@ui-sdk/vue/toggle'
 import UiIcon from '../icon/UiIcon.vue'
@@ -37,7 +33,6 @@ const props = withDefaults(
   defineProps<{
     value: string
     icon?: string
-    /** Accessible name when the toggle has only an icon */
     label?: string
     disabled?: boolean
     variant?: UiToggleVariant

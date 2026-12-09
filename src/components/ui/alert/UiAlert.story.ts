@@ -5,7 +5,6 @@ import { frame, frameProps, type FrameProps } from '../storyFrame'
 const types = ['info', 'success', 'warning', 'error'] as const
 const variants = ['filled', 'tonal', 'outlined'] as const
 
-/** Every type in every variant */
 export const Alerts = defineComponent({
   props: frameProps,
   setup(props) {
@@ -29,7 +28,6 @@ export const Alerts = defineComponent({
   },
 })
 
-/** A title, a closable alert and one without an icon */
 export const Closable = defineComponent({
   props: frameProps,
   setup(props) {

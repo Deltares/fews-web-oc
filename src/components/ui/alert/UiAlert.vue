@@ -40,14 +40,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A message in the page, the replacement of v-alert. Errors and warnings
- * are an `alert` (announced right away), info and success a `status`.
- * `closable` adds a close button; v-model (default true) hides the alert,
- * and `close` tells that the user closed it.
- *
- * The icon follows the type; `icon` sets another, `:icon="false"` hides it.
- */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../icon/UiIcon.vue'
@@ -64,7 +56,6 @@ const props = withDefaults(
     text?: string
     icon?: string | false
     closable?: boolean
-    /** Accessible name of the close button; default "Close" */
     closeLabel?: string
   }>(),
   {
@@ -93,9 +84,9 @@ const variants: Record<UiAlertVariant, string> = {
   filled:
     'tw:border-transparent tw:bg-(--ui-alert-color) tw:text-(--ui-alert-on-color)',
   tonal:
-    'tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-alert-color)_12%,var(--ui-surface))] tw:text-[color-mix(in_srgb,var(--ui-alert-color)_75%,var(--ui-contrast))]',
+    'tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-alert-color)_12%,var(--ui-surface))] tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))]',
   outlined:
-    'tw:border-(--ui-alert-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-alert-color)_75%,var(--ui-contrast))]',
+    'tw:border-(--ui-alert-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))]',
 }
 
 const iconName = computed(() =>

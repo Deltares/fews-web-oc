@@ -5,7 +5,6 @@ import UiLabel from '../label/UiLabel.vue'
 import UiButton from '../button/UiButton.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 
-/** Dividers, a spacer in a toolbar and a label */
 export const Layout = defineComponent({
   props: frameProps,
   setup(props) {

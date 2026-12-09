@@ -28,28 +28,18 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A count or a dot on (or with `inline`, after) its content, the
- * replacement of v-badge. The badge itself is hidden from assistive
- * technology: give it a `label` (e.g. "3 unread messages") to tell what it
- * means. Above `max` it shows `max+`.
- */
+// The mark is aria-hidden: `label` tells screen readers what it means.
 import { computed } from 'vue'
 import { chipColorStyle, type UiTokenColor } from '../chip/chip'
 
 const props = withDefaults(
   defineProps<{
     content?: string | number
-    /** A dot instead of the content */
     dot?: boolean
     color?: UiTokenColor | (string & {})
-    /** Numbers above it show as `max+` */
     max?: number
-    /** After the content instead of on its corner */
     inline?: boolean
-    /** What the badge means, for screen readers */
     label?: string
-    /** Hides the badge, not the content */
     show?: boolean
   }>(),
   {

@@ -4,7 +4,6 @@ import UiProgressLinear from './UiProgressLinear.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 import { row } from '../storyParts'
 
-/** Spinners and bars, determinate and indeterminate */
 export const Progress = defineComponent({
   props: frameProps,
   setup(props) {

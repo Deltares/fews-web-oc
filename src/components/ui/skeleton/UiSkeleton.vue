@@ -35,18 +35,12 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A placeholder while content loads, the replacement of v-skeleton-loader.
- * It pulses, unless the user prefers reduced motion. Decorative; give one
- * skeleton of a region a `label` ("Loading locations") to announce it.
- */
 export type UiSkeletonType =
   'text' | 'heading' | 'list-item' | 'list-item-two-line' | 'image'
 
 withDefaults(
   defineProps<{
     type?: UiSkeletonType
-    /** Height of an image: a number is px, a string a CSS length */
     height?: number | string
     label?: string
   }>(),

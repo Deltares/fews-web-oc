@@ -151,6 +151,12 @@
     --ui-primary: var(--ui-brand);
     --ui-on-primary: var(--ui-brand-contrast);
     --ui-active: color-mix(in srgb, var(--ui-brand) 12%, transparent);
+    /* Brand text on --ui-active: plain brand is below 4.5:1 there in dark */
+    --ui-active-text: color-mix(
+      in srgb,
+      var(--ui-brand) 80%,
+      var(--ui-contrast)
+    );
     --ui-ring: var(--ui-brand);
     /*
      * The look of each button variant. Which variant a button has stays the
@@ -163,7 +169,7 @@
     --ui-button-outlined-border: var(--ui-border);
     --ui-button-text-text: var(--ui-on-surface);
     --ui-button-tonal-bg: var(--ui-active);
-    --ui-button-tonal-text: var(--ui-brand);
+    --ui-button-tonal-text: var(--ui-active-text);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
     --ui-shadow-raised:
       0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
@@ -188,10 +194,8 @@
    * Icons (#2418, UiIcon): --ui-icon-size-sm, --ui-icon-size (the default)
    * and --ui-icon-size-lg; 16/20/24px for a mouse, 20/24/28px for touch.
    *
-   * Small controls (#2420): --ui-control-height-sm (small buttons, icon
-   * buttons and toggles) is 24/32/32px and --ui-chip-height 24/28/32px.
-   * They stay below 44px for touch; --ui-target-size (0 for a mouse, 44px
-   * for touch) gives them an invisible 44px hit area instead.
+   * Small controls (#2420) stay below 44px for touch: --ui-target-size gives
+   * them an invisible 44px hit area instead.
    *
    * The pointer media query only applies while <html> has no data-density
    * yet (before the script runs), so a chosen density always wins.
@@ -269,7 +273,6 @@
    * - containers: menus, dialogs, cards
    * - square: no rounded corners; pill: fully round controls, containers
    *   stay rounded
-   * - chips and icon buttons are round, except with square
    *
    * Without data-shape the shape is rounded, the current look. Organisations
    * change the default with the ui.shape default user setting, or the radii
@@ -279,7 +282,6 @@
   [data-shape='rounded'] {
     --ui-radius-control: 0.25rem; /* 4px, as Vuetify */
     --ui-radius-container: 0.25rem;
-    /* Round chips and icon buttons, as Vuetify (#2420) */
     --ui-radius-chip: 9999px;
     --ui-radius-icon-button: 9999px;
   }
@@ -357,11 +359,6 @@
   }
 }
 
-/*
- * Indeterminate progress (#2420): a bar that sweeps across its track, and
- * an arc that grows and shrinks while the circle turns. With reduced motion
- * the components show a still bar and arc instead.
- */
 @keyframes ui-progress-linear {
   from {
     translate: -100% 0;

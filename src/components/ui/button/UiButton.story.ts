@@ -50,7 +50,6 @@ export const Pending = defineComponent({
   },
 })
 
-/** Sizes, icons, loading and active, in every variant */
 export const States = defineComponent({
   props: frameProps,
   setup(props) {
@@ -101,7 +100,6 @@ export const States = defineComponent({
   },
 })
 
-/** A button group and toggle groups; open with a shape to see the corners */
 export const Groups = defineComponent({
   props: frameProps,
   setup(props) {

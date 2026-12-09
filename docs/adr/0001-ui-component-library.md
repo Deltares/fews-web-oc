@@ -612,14 +612,14 @@ not part of this; that happens per feature (#2411).
   arrow keys) set the variant and size of their buttons and own the outer
   corners; neighbours share their border. `UiToggleGroup` v-model is one
   value or null, or a list with `multiple`; `mandatory` maps to
-  `deselectable: false`. A pressed toggle gets `--ui-active` and the brand
-  colour. Toggles with only an icon need a `label`.
+  `deselectable: false`. A pressed toggle looks like a filled button: a
+  tint alone does not tell the state at 3:1. Toggles with only an icon need a `label`.
 - **Chips.** `UiChip` is static text, or a `Toggle` inside `UiChipGroup`
   (v-model like `UiToggleGroup`; `column` wraps). Pressed chips are filled
   and show a check mark, so the state does not depend on colour alone.
   Variants `tonal` (default), `filled`, `outlined`, `text`; `color` is a
   token or any CSS colour (data colours of parameters and statuses), with
-  white text on a filled custom colour. Tinted text is mixed 75% with
+  white text on a filled custom colour. Tinted text is mixed 60% with
   `--ui-contrast` to keep it readable. `square` (Vuetify `label`) uses the
   control radius instead of `--ui-radius-chip`.
 - **Badge.** `UiBadge` shows `content` (`max` → `99+`), a `dot`, or
@@ -646,7 +646,11 @@ not part of this; that happens per feature (#2411).
 - New tokens in `src/styles/ui.css`: `--ui-control-height-sm`,
   `--ui-control-px-sm`, `--ui-chip-height`, `--ui-target-size` (density),
   `--ui-radius-chip`, `--ui-radius-icon-button` (shape),
-  `--ui-button-tonal-bg`, `--ui-button-tonal-text` (style).
+  `--ui-button-tonal-bg`, `--ui-button-tonal-text` (style), `--ui-active-text`
+  (brand text on `--ui-active`, readable in both themes).
+- `tests/unit/components/UiPrimitivesAgent.test.ts` drives the primitives
+  through the ui-sdk.dev agent API in strict mode: every control has a name
+  and can be operated without the DOM.
 
 ## Component mapping
 

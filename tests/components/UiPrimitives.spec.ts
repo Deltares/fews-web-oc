@@ -1,15 +1,11 @@
 import { test, expect, type Locator } from '@playwright/test'
 
-// Base primitives (#2420): buttons, toggles, chips, badge, divider,
-// progress, skeleton and alert
-
 async function box(locator: Locator) {
   const b = await locator.boundingBox()
   if (!b) throw new Error('Element has no bounding box')
   return b
 }
 
-/** Size of the invisible hit area (::before) of a small control */
 async function hitArea(locator: Locator) {
   return locator.evaluate((el) => {
     const style = getComputedStyle(el, '::before')
@@ -25,6 +21,48 @@ const css = (locator: Locator, property: string) =>
     (el, p) => getComputedStyle(el).getPropertyValue(p),
     property,
   )
+
+// Painted colours, so tints and color-mix() count as they are drawn
+async function contrast(locator: Locator) {
+  return locator.evaluate((el) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    const fills = (from: Element | null) => {
+      const layers: string[] = []
+      for (let e = from; e; e = e.parentElement) {
+        layers.unshift(getComputedStyle(e).backgroundColor)
+      }
+      return layers
+    }
+    const paint = (layers: string[]) => {
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, 1, 1)
+      for (const layer of layers) {
+        ctx.fillStyle = layer
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3))
+    }
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((v) => {
+        const c = v / 255
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (a: number[], b: number[]) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (hi + 0.05) / (lo + 0.05)
+    }
+    const own = fills(el)
+    const background = paint(own)
+    return {
+      text: ratio(paint([...own, getComputedStyle(el).color]), background),
+      fill: ratio(background, paint(fills(el.parentElement))),
+    }
+  })
+}
 
 test.describe('UiButton and UiIconButton', () => {
   const story = 'ui/button/UiButton/States'
@@ -52,14 +90,17 @@ test.describe('UiButton and UiIconButton', () => {
     expect(await hitArea(touchClose)).toEqual({ width: 44, height: 44 })
   })
 
-  test('have a tonal variant in both themes', async ({ mount }) => {
-    for (const [theme, brand] of [
-      ['light', 'rgb(24, 103, 192)'],
-      ['dark', 'rgb(33, 150, 243)'],
-    ]) {
+  test('have a readable tonal variant in both themes', async ({ mount }) => {
+    for (const theme of ['light', 'dark']) {
       const component = await mount(story, { theme })
+      for (const name of ['Download tonal', 'Active outlined']) {
+        const button = component.getByRole('button', { name })
+        expect(
+          (await contrast(button)).text,
+          `${name}, ${theme}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
       const tonal = component.getByRole('button', { name: 'Download tonal' })
-      await expect(tonal).toHaveCSS('color', brand)
       expect(await css(tonal, 'background-color')).not.toBe('rgba(0, 0, 0, 0)')
     }
   })
@@ -203,14 +244,16 @@ test.describe('UiToggleGroup', () => {
     expect(b.y).toBeCloseTo(a.y + a.height - 1, 0)
   })
 
-  test('tints the pressed toggle with the brand colour', async ({ mount }) => {
-    for (const [theme, brand] of [
-      ['light', 'rgb(24, 103, 192)'],
-      ['dark', 'rgb(33, 150, 243)'],
-    ]) {
+  test('fills the pressed toggle so its state reads at 3:1', async ({
+    mount,
+  }) => {
+    for (const theme of ['light', 'dark']) {
       const component = await mount(story, { theme })
       const map = component.getByRole('button', { name: 'Map' })
-      await expect(map).toHaveCSS('color', brand)
+      await expect(map).toHaveAttribute('aria-pressed', 'true')
+      expect((await contrast(map)).fill, theme).toBeGreaterThanOrEqual(3)
+      const chart = component.getByRole('button', { name: 'Chart' })
+      expect((await contrast(chart)).fill, theme).toBeLessThan(3)
     }
   })
 })
@@ -308,7 +351,6 @@ test.describe('UiDivider and UiSpacer', () => {
     const v = await box(vertical)
     expect(v.width).toBe(1)
     expect(v.height).toBe(toolbar.height)
-    // The spacer pushes Save to the end of the toolbar
     const save = await box(component.getByRole('button', { name: 'Save' }))
     expect(save.x + save.width).toBeCloseTo(toolbar.x + toolbar.width, 0)
   })
@@ -420,5 +462,36 @@ test.describe('UiAlert', () => {
     await alert.getByRole('button', { name: 'Close' }).click()
     await expect(component.getByRole('alert')).toHaveCount(0)
     await expect(component.getByTestId('closed')).toHaveText('1')
+  })
+})
+
+test.describe('Colour contrast of chips and alerts', () => {
+  // Filled chips and alerts use the --ui-on-<type> palette tokens, which this
+  // test leaves out: their contrast is the palette's.
+  test('tonal, outlined and text variants have 4.5:1 text', async ({
+    mount,
+  }) => {
+    for (const theme of ['light', 'dark']) {
+      const chips = await mount('ui/chip/UiChip/Chips', { theme })
+      for (const variant of ['tonal', 'outlined', 'text']) {
+        const row = chips
+          .getByTestId(`row-${variant}`)
+          .locator('[data-name="ui-chip"]')
+        for (const chip of await row.all()) {
+          const name = `${variant} ${await chip.textContent()}, ${theme}`
+          expect((await contrast(chip)).text, name).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+      const alerts = await mount('ui/alert/UiAlert/Alerts', { theme })
+      for (const variant of ['tonal', 'outlined']) {
+        for (const type of ['info', 'success', 'warning', 'error']) {
+          const alert = alerts.getByTestId(`${variant}-${type}`)
+          expect(
+            (await contrast(alert)).text,
+            `${variant} ${type}, ${theme}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
   })
 })

@@ -21,13 +21,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A button with only an icon, the replacement of `<v-btn icon="…">`. The
- * `label` is required: it is the accessible name of the button. Round,
- * unless the shape is square; in a group it shares the corners of the group.
- * With `sm` the button is drawn smaller but keeps a touch target of
- * --ui-target-size.
- */
 import { computed } from 'vue'
 import ButtonBase from './ButtonBase.vue'
 import UiIcon from '../icon/UiIcon.vue'
@@ -40,16 +33,13 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    /** `mdi-<name>` or `fews:<resource>` */
     icon: string
-    /** Accessible name of the button */
     label: string
     variant?: UiButtonVariant
     size?: UiButtonSize
     loading?: boolean
     active?: boolean
     disabled?: boolean
-    /** Also shows the label as a native tooltip (title) */
     tooltip?: boolean
   }>(),
   {

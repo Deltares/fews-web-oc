@@ -46,15 +46,8 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A circular progress indicator, the replacement of v-progress-circular.
- * Without a `value` (or with null) it spins. With a `label` it is a
- * progressbar (ui-sdk.dev Progress); without one it is decorative, e.g. in a
- * button that is busy, which already tells assistive technology.
- *
- * The size follows the icon sizes (`sm`, `md`, `lg` per density, or a fixed
- * size), the colour is currentColor unless `color` picks a token.
- */
+// Without a label it is decorative: a busy button already tells assistive
+// technology.
 import { computed } from 'vue'
 import { Progress } from '@ui-sdk/vue/progress'
 import { iconBaseClasses, iconSize, type UiIconSize } from '../icon/icon'
@@ -66,14 +59,11 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    /** 0–100; null or undefined while it is not known how far it is */
     value?: number | null
-    /** As UiIcon: `sm`, `md` or `lg` follow the density; a number is px */
     size?: UiIconSize
-    /** Stroke width, in 1/24 of the size */
+    // In 1/24 of the size
     width?: number
     color?: UiProgressColor
-    /** Accessible name; without it the indicator is decorative */
     label?: string
   }>(),
   {

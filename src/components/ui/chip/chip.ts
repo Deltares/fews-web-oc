@@ -1,6 +1,5 @@
 import { inject, provide, type InjectionKey } from 'vue'
 
-/** Colour tokens of chips and badges; `neutral` is the text colour */
 export type UiTokenColor =
   'neutral' | 'primary' | 'secondary' | 'error' | 'warning' | 'success' | 'info'
 
@@ -14,10 +13,7 @@ const tokenColors: readonly string[] = [
   'info',
 ]
 
-/**
- * --ui-chip-color and --ui-chip-on-color (the text on it) for a token, or
- * for any CSS colour (`#e91e63`, `rgb(…)`), with white text on it.
- */
+// A colour that isn't a token gets white text: pick a dark enough one.
 export function chipColorStyle(color: UiTokenColor | (string & {})) {
   if (color === 'neutral') {
     return {

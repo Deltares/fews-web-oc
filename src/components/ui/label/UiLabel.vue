@@ -8,10 +8,5 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A native <label>, the replacement of v-label: name a control by `for`
- * (its id) or by wrapping it. Controls a <label> can't reach (a radio group,
- * a slider) take it as their name through ui-sdk.dev Label.
- */
 import { Label } from '@ui-sdk/vue/label'
 </script>

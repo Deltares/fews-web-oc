@@ -13,11 +13,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A line between groups of content, the replacement of v-divider, as thick
- * as --ui-border-width. A separator for assistive technology unless it is
- * `decorative`. A `vertical` divider stretches to the height of its row.
- */
 import { Separator } from '@ui-sdk/vue/separator'
 
 withDefaults(defineProps<{ vertical?: boolean; decorative?: boolean }>(), {

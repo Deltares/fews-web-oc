@@ -14,13 +14,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * Toggles of which one (or with `multiple` several) can be pressed, the
- * replacement of v-btn-toggle. One tab stop, arrow keys move between the
- * toggles (ui-sdk.dev ToggleGroup). v-model is the value of the pressed
- * toggle (or null), or a list with `multiple`. With `mandatory` the pressed
- * toggle cannot be unpressed. Name the group with `aria-label`.
- */
 import { computed } from 'vue'
 import { ToggleGroup } from '@ui-sdk/vue/toggle'
 import { provideButtonGroup } from './group'
@@ -30,7 +23,6 @@ import type { UiButtonSize, UiToggleVariant } from './variants'
 const props = withDefaults(
   defineProps<{
     multiple?: boolean
-    /** One toggle stays pressed (ignored with `multiple`) */
     mandatory?: boolean
     disabled?: boolean
     variant?: UiToggleVariant

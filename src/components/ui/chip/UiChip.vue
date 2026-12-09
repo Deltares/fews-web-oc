@@ -27,15 +27,7 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A chip, the replacement of v-chip: a short label, a status or a filter.
- * Outside a group it is static text. In a UiChipGroup it is a toggle with
- * a `value`, that shows a check mark when it is pressed (so not only the
- * colour tells).
- *
- * `color` is a token or, for data that brings its own colour (a parameter,
- * a status), any CSS colour.
- */
+// A pressed chip shows a check mark, so not only its colour tells.
 import { computed } from 'vue'
 import { Toggle } from '@ui-sdk/vue/toggle'
 import UiIcon from '../icon/UiIcon.vue'
@@ -50,10 +42,8 @@ const props = withDefaults(
     color?: UiTokenColor | (string & {})
     prependIcon?: string
     appendIcon?: string
-    /** Corners of a control instead of the round chip corners */
     square?: boolean
     disabled?: boolean
-    /** The value of the chip in a UiChipGroup */
     value?: string
   }>(),
   {
@@ -71,12 +61,12 @@ const inGroup = useInChipGroup()
 
 const variants: Record<UiChipVariant, string> = {
   tonal:
-    'tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-chip-color)_12%,transparent)] tw:text-[color-mix(in_srgb,var(--ui-chip-color)_75%,var(--ui-contrast))]',
+    'tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-chip-color)_12%,transparent)] tw:text-[color-mix(in_srgb,var(--ui-chip-color)_60%,var(--ui-contrast))]',
   filled:
     'tw:border-transparent tw:bg-(--ui-chip-color) tw:text-(--ui-chip-on-color)',
   outlined:
-    'tw:border-(--ui-chip-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-chip-color)_75%,var(--ui-contrast))]',
-  text: 'tw:border-transparent tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-chip-color)_75%,var(--ui-contrast))]',
+    'tw:border-(--ui-chip-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-chip-color)_60%,var(--ui-contrast))]',
+  text: 'tw:border-transparent tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-chip-color)_60%,var(--ui-contrast))]',
 }
 
 const classes = computed(() => [

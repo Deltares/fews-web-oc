@@ -25,13 +25,8 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The behavior every button shares: ui-sdk.dev Button (pending while a
- * Promise returned by @click runs), plus `loading` and `active` set by the
- * caller. While busy, a spinner replaces the content but the content keeps
- * its place and accessible name. Classes and native attributes are passed
- * through by UiButton, UiIconButton and UiToggle.
- */
+// While busy the content stays, invisible, so the button keeps its size and
+// accessible name.
 import { useI18n } from 'vue-i18n'
 import { Button } from '@ui-sdk/vue/button'
 import UiProgressCircular from '../progress/UiProgressCircular.vue'

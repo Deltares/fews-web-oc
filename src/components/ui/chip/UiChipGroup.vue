@@ -18,12 +18,8 @@
 </template>
 
 <script setup lang="ts">
-/**
- * Chips to filter with, the replacement of v-chip-group: every UiChip in it
- * is a toggle with a `value`. v-model is the value of the pressed chip, or
- * a list with `multiple`. `column` wraps the chips onto more lines instead
- * of scrolling. Name the group with `aria-label`.
- */
+// overflow-x-auto clips focus rings and touch hit areas: the padding makes room
+// for them, the negative margin keeps the layout.
 import { computed } from 'vue'
 import { ToggleGroup } from '@ui-sdk/vue/toggle'
 import { provideChipGroup } from './chip'

@@ -5,7 +5,6 @@ import UiIcon from '../icon/UiIcon.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 import { row } from '../storyParts'
 
-/** On an icon button and an icon, inline, a dot and above the maximum */
 export const Badges = defineComponent({
   props: frameProps,
   setup(props) {
