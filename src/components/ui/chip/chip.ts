@@ -3,7 +3,7 @@ import { inject, provide, type InjectionKey } from 'vue'
 export type UiTokenColor =
   'neutral' | 'primary' | 'secondary' | 'error' | 'warning' | 'success' | 'info'
 
-const tokenColors: readonly string[] = [
+const tokenColors: ReadonlySet<string> = new Set([
   'neutral',
   'primary',
   'secondary',
@@ -11,7 +11,7 @@ const tokenColors: readonly string[] = [
   'warning',
   'success',
   'info',
-]
+])
 
 // A colour that isn't a token gets white text: pick a dark enough one.
 export function chipColorStyle(color: UiTokenColor | (string & {})) {
@@ -21,7 +21,7 @@ export function chipColorStyle(color: UiTokenColor | (string & {})) {
       '--ui-chip-on-color': 'var(--ui-surface)',
     }
   }
-  if (tokenColors.includes(color)) {
+  if (tokenColors.has(color)) {
     return {
       '--ui-chip-color': `var(--ui-${color})`,
       '--ui-chip-on-color': `var(--ui-on-${color})`,

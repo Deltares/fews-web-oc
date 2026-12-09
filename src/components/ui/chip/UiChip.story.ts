@@ -7,21 +7,20 @@ import { row } from '../storyParts'
 const colors = ['neutral', 'primary', 'error', 'warning', 'success'] as const
 const variants = ['tonal', 'filled', 'outlined', 'text'] as const
 
+const variantRow = (variant: (typeof variants)[number]) =>
+  h(
+    'div',
+    { style: row, 'data-testid': `row-${variant}` },
+    colors.map((color) => h(UiChip, { variant, color }, () => `${color}`)),
+  )
+
 export const Chips = defineComponent({
   props: frameProps,
   setup(props) {
     return () =>
       frame(props as FrameProps, () => [
         h('div', { style: 'display: grid; gap: 8px' }, [
-          ...variants.map((variant) =>
-            h(
-              'div',
-              { style: row, 'data-testid': `row-${variant}` },
-              colors.map((color) =>
-                h(UiChip, { variant, color }, () => `${color}`),
-              ),
-            ),
-          ),
+          ...variants.map(variantRow),
           h('div', { style: row }, [
             h(
               UiChip,

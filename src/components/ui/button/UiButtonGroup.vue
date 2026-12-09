@@ -1,11 +1,10 @@
 <template>
-  <div
-    role="group"
+  <fieldset
     data-name="ui-button-group"
-    class="tw:inline-flex tw:items-stretch tw:isolate"
+    class="tw:m-0 tw:inline-flex tw:min-w-0 tw:items-stretch tw:border-0 tw:p-0 tw:isolate"
   >
     <slot />
-  </div>
+  </fieldset>
 </template>
 
 <script setup lang="ts">
