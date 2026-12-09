@@ -4,313 +4,300 @@
     class="table-container"
     @keydown.esc="deselectEditRows"
   >
-    <div v-if="editableHeaders.length && !readOnlyMode" class="table-toolbar">
-      <div class="table-toolbar__heading">
-        <span class="table-toolbar__title">Time series</span>
-        <span v-if="isEditing" class="table-toolbar__badge">Editing</span>
-        <span class="table-toolbar__description">
-          <template v-if="selectedRowDates.size">
-            {{ selectedRowDates.size }}
-            {{ selectionSeriesId ? 'cells' : 'rows' }} selected
-          </template>
-          <template v-else-if="isEditing"
-            >Changes are staged until saved</template
-          >
-          <template v-else
-            >Select a series to edit, or edit all available data</template
-          >
-        </span>
-      </div>
-      <div class="table-toolbar__actions">
-        <template v-if="isEditing">
-          <UiButton v-if="selectedRowDates.size" @click="clearSelected"
-            >Clear selection</UiButton
-          >
-          <template v-if="editedSeriesIds.length > 1">
-            <UiButton @click="stopEdit">Discard all</UiButton>
-            <UiButton
-              variant="filled"
-              :disabled="!changedSeriesIds.size"
-              @click="saveAllChanges"
-            >
-              Save all changes
-            </UiButton>
-          </template>
-        </template>
-        <UiButton
-          v-else
-          variant="outlined"
-          :disabled="isWaitingForTableUpdate"
-          @click="editAllTimeSeries"
-        >
-          <i class="mdi mdi-pencil-outline" aria-hidden="true" />
-          Edit data
-        </UiButton>
-      </div>
-    </div>
     <v-tooltip v-model="tooltip" :activator="activator" :key="activator">
       <TableTooltip v-bind="tooltipItem">/</TableTooltip>
     </v-tooltip>
-    <v-data-table-virtual
+    <UiTable
       ref="virtualTable"
-      class="data-table"
-      :headers="tableHeaders"
-      :items="tableData"
-      :expanded="editedSeriesIds"
-      :loading="isWaitingForTableUpdate || isLoadingMore"
-      v-model:sortBy="sortBy"
-      item-value="date"
-      :item-height="virtualItemHeight"
-      density="compact"
-      no-filter
-      fixed-header
+      class="table-view"
+      :table="table"
+      virtualized
+      sticky-first-column
       height="100%"
+      :selectable="isEditing"
+      :loading="isWaitingForTableUpdate || isLoadingMore"
+      :cell-selected="isSeriesCellSelected"
+      aria-label="Time series"
+      @row-click="(row, event) => handleRowClick(event, row)"
+      @row-mousedown="(row, event) => handleRowMouseDown(event, row)"
+      @row-keydown="(row, event) => handleEditFieldKeydown(event, row)"
     >
-      <template v-slot:headers="{ columns, toggleSort, isSorted, getSortIcon }">
-        <tr>
-          <template v-for="(column, index) in columns" :key="index">
-            <th
-              v-if="column.key === 'date'"
-              class="table-header table-date sticky-column"
-              scope="col"
-              :class="{
-                'v-data-table__th--sorted': isSorted(column),
-                'v-data-table__th--sortable': column.sortable && !isEditing,
-              }"
+      <template v-if="editableHeaders.length && !readOnlyMode" #toolbar>
+        <div class="ui-table__heading">
+          <span class="ui-table__title"
+            >Time series
+            <span v-if="isEditing" class="ui-table__badge">Editing</span>
+          </span>
+          <span class="ui-table__description">
+            <template v-if="selectedRowDates.size">
+              {{ selectedRowDates.size }}
+              {{ selectionSeriesId ? 'cells' : 'rows' }} selected
+            </template>
+            <template v-else-if="isEditing"
+              >Changes are staged until saved</template
             >
-              <div class="table-header-indicator-text">
-                <button
-                  v-if="column.sortable && !isEditing"
-                  type="button"
-                  class="table-sort-button"
-                  @click="toggleSort(column)"
-                >
-                  {{ column.title }}
-                  <v-icon
-                    class="v-data-table-header__sort-icon"
-                    :icon="getSortIcon(column)"
-                    aria-hidden="true"
-                  />
-                </button>
-                <span v-else>{{ column.title }}</span>
-                <div
-                  v-if="isEditing && nonEquidistantSeries.length > 0"
-                  class="table-header__actions"
-                >
-                  <v-tooltip
-                    :text="
-                      rowAdditionDisabledReason ||
-                      'Insert row before selected row'
-                    "
-                    location="bottom"
-                  >
-                    <template #activator="{ props: tooltipProps }">
-                      <span v-bind="tooltipProps">
-                        <v-btn
-                          icon="mdi-table-row-plus-before"
-                          aria-label="Insert row before selected row"
-                          @click="addRowToTimeSeries(selected, 'before')"
-                          color="primary"
-                          variant="text"
-                          density="compact"
-                          :disabled="rowAdditionDisabled"
-                        />
-                      </span>
-                    </template>
-                  </v-tooltip>
-                  <v-tooltip
-                    :text="
-                      rowAdditionDisabledReason ||
-                      'Insert row after selected row'
-                    "
-                    location="bottom"
-                  >
-                    <template #activator="{ props: tooltipProps }">
-                      <span v-bind="tooltipProps">
-                        <v-btn
-                          icon="mdi-table-row-plus-after"
-                          aria-label="Insert row after selected row"
-                          @click="addRowToTimeSeries(selected, 'after')"
-                          color="primary"
-                          variant="text"
-                          density="compact"
-                          :disabled="rowAdditionDisabled"
-                        />
-                      </span>
-                    </template>
-                  </v-tooltip>
-                </div>
-              </div>
-              <div class="table-header-indicator-color"></div>
-            </th>
-            <th
-              v-else
-              class="table-header"
-              scope="col"
-              :class="{
-                'table-header--editing': isEditingTimeSeries(
-                  column.key as string,
-                ),
-              }"
+            <template v-else
+              >Select a series to edit, or edit all available data</template
             >
-              <div class="table-header-indicator">
-                <div class="table-header-indicator-text">
-                  <span>{{ column.title }}</span>
-                  <template
-                    v-if="
-                      (column as unknown as TableHeaders).editable &&
-                      !readOnlyMode
-                    "
-                  >
-                    <div
-                      v-if="isEditingTimeSeries(column.key as string)"
-                      class="table-header__actions"
-                    >
-                      <UiButton
-                        @click="save(column.key as string)"
-                        :disabled="!canSaveTimeSeries(column.key as string)"
-                        variant="filled"
-                        >Save</UiButton
-                      >
-                      <UiButton @click="stopEditTimeSeries(column.key || '')"
-                        >Cancel</UiButton
-                      >
-                    </div>
-                    <UiButton
-                      v-else
-                      @click="toggleEditTimeSeries(column.key as string)"
-                      :aria-label="`Edit ${column.title}`"
-                    >
-                      <i class="mdi mdi-pencil-outline" aria-hidden="true" />
-                      Edit
-                    </UiButton>
-                  </template>
-                </div>
-                <div
-                  v-if="isEditingTimeSeries(column.key as string)"
-                  class="table-edit-fields"
-                  aria-hidden="true"
-                >
-                  <span>Value</span>
-                  <span>Quality</span>
-                  <span>Comment</span>
-                </div>
-                <div
-                  class="table-header-indicator-color"
-                  :style="{
-                    'background-color': (column as unknown as TableHeaders)
-                      .color,
-                  }"
-                ></div>
-              </div>
-            </th>
+          </span>
+        </div>
+        <div class="ui-table__actions">
+          <template v-if="isEditing">
+            <UiButton v-if="selectedRowDates.size" @click="clearSelected"
+              >Clear selection</UiButton
+            >
+            <template v-if="editedSeriesIds.length > 1">
+              <UiButton @click="stopEdit">Discard all</UiButton>
+              <UiButton
+                variant="filled"
+                :disabled="!changedSeriesIds.size"
+                @click="saveAllChanges"
+              >
+                Save all changes
+              </UiButton>
+            </template>
           </template>
-        </tr>
-      </template>
-      <template #item="{ item }">
-        <tr
-          :class="{
-            highlighted:
-              isEditing && selectionSeriesId !== undefined
-                ? false
-                : isEditing && selectedRowDates.size > 0
-                  ? selectedRowDates.has(item.date.getTime())
-                  : selected?.date === item.date,
-            'row-selected':
-              selectionSeriesId === undefined &&
-              selectedRowDates.has(item.date.getTime()),
-            'row-selectable': isEditing,
-          }"
-          :data-row-date="item.date.toISOString()"
-          :aria-selected="isRowSelected(item)"
-          :tabindex="isEditing ? -1 : undefined"
-          @mousedown="(e) => handleRowMouseDown(e, item)"
-          @click="(e) => handleRowClick(e, item)"
-          @keydown="handleEditFieldKeydown($event, item)"
-        >
-          <td class="table-date sticky-column">
-            <v-text-field
-              v-if="isEditing && item.isNewRow"
-              :modelValue="toISOString(item.date)"
-              @blur="
-                item.date = fromDisplayDateTimeInputValue($event.target.value)
-              "
-              hide-details
-              class="table-cell-editable"
-              density="compact"
-              variant="plain"
-              type="datetime-local"
-            />
-            <div v-else class="table-date-content">
-              <input
-                v-if="isEditing"
-                type="checkbox"
-                class="table-row-checkbox"
-                :aria-label="`Select row at ${item.date.toISOString()}`"
-                :checked="
-                  selectionSeriesId === undefined &&
-                  selectedRowDates.has(item.date.getTime())
-                "
-                @click.stop="handleDateCellClick($event, item.date.getTime())"
-              />
-              {{ d(item.date, 'timeSeriesTable__date') }}
-            </div>
-          </td>
-          <td
-            v-for="id in seriesIds"
-            :key="id"
-            :class="{
-              'cell-selected':
-                selectionSeriesId === id &&
-                selectedRowDates.has(item.date.getTime()),
-            }"
+          <UiButton
+            v-else
+            variant="outlined"
+            :disabled="isWaitingForTableUpdate"
+            @click="editAllTimeSeries"
           >
-            <!-- Table cell when editing data -->
-            <TableCellEdit
-              v-if="isEditing && canEditItem(item, id)"
-              :id="id"
-              :item="getEditableItem(item)"
-              :modified="isCellModified(item, id)"
-              :focused-field="
-                isCellInSelection(item.date.getTime(), id) &&
-                focusedEditField?.seriesId === id
-                  ? focusedEditField.field
-                  : undefined
-              "
-              @update:item="(event, field) => onUpdateItem(event, field)"
-              @focus-field="
-                focusedEditField = $event
-                  ? { seriesId: id, field: $event }
-                  : undefined
-              "
-            />
-            <!-- Table cell when not editing data. Shows additional info about flags. -->
-            <TableCell
-              v-show="!(isEditing && canEditItem(item, id))"
-              :id="id"
-              :item="item"
-              @mouseenter="(event: MouseEvent) => showTooltip(event, item[id])"
-              @mouseleave="(event: MouseEvent) => hideTooltip(event)"
-            />
-          </td>
-        </tr>
+            <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+            Edit data
+          </UiButton>
+        </div>
       </template>
-    </v-data-table-virtual>
+      <template
+        v-if="isEditing && nonEquidistantSeries.length"
+        #header-actions-date
+      >
+        <v-tooltip
+          :text="rowAdditionDisabledReason || 'Insert row before selected row'"
+          location="bottom"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <span v-bind="tooltipProps">
+              <v-btn
+                icon="mdi-table-row-plus-before"
+                aria-label="Insert row before selected row"
+                @click="addRowToTimeSeries(selected, 'before')"
+                color="primary"
+                variant="text"
+                density="compact"
+                :disabled="rowAdditionDisabled"
+              />
+            </span>
+          </template>
+        </v-tooltip>
+        <v-tooltip
+          :text="rowAdditionDisabledReason || 'Insert row after selected row'"
+          location="bottom"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <span v-bind="tooltipProps">
+              <v-btn
+                icon="mdi-table-row-plus-after"
+                aria-label="Insert row after selected row"
+                @click="addRowToTimeSeries(selected, 'after')"
+                color="primary"
+                variant="text"
+                density="compact"
+                :disabled="rowAdditionDisabled"
+              />
+            </span>
+          </template>
+        </v-tooltip>
+      </template>
+      <template
+        v-for="column in editableHeaders"
+        :key="column.key"
+        #[`header-actions-${column.key}`]
+      >
+        <template v-if="!readOnlyMode">
+          <template v-if="isEditingTimeSeries(column.key)">
+            <UiButton
+              @click="save(column.key)"
+              :disabled="!canSaveTimeSeries(column.key)"
+              variant="filled"
+              >Save</UiButton
+            >
+            <UiButton @click="stopEditTimeSeries(column.key)">Cancel</UiButton>
+          </template>
+          <UiButton
+            v-else
+            @click="toggleEditTimeSeries(column.key)"
+            :aria-label="`Edit ${column.title}`"
+          >
+            <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+            Edit
+          </UiButton>
+        </template>
+      </template>
+      <template
+        v-for="id in editedSeriesIds"
+        :key="id"
+        #[`header-details-${id}`]
+      >
+        <div class="ui-table__editor-group" aria-hidden="true">
+          <span>Value</span>
+          <span>Quality</span>
+          <span>Comment</span>
+        </div>
+      </template>
+      <template #cell-date="{ row }">
+        <input
+          v-if="isEditing && row.isNewRow"
+          :value="toISOString(row.date)"
+          @change="updateNewRowDate(row, $event)"
+          class="ui-table__input"
+          aria-label="Date for new row"
+          type="datetime-local"
+          required
+        />
+        <span v-else class="table-date-value">{{
+          d(row.date, 'timeSeriesTable__date')
+        }}</span>
+      </template>
+      <template v-for="id in seriesIds" :key="id" #[`cell-${id}`]="{ row }">
+        <TableCellEdit
+          v-if="isEditing && canEditItem(row, id)"
+          :id="id"
+          :item="getEditableItem(row)"
+          :modified="isCellModified(row, id)"
+          :focused-field="
+            isCellInSelection(row.date.getTime(), id) &&
+            focusedEditField?.seriesId === id
+              ? focusedEditField.field
+              : undefined
+          "
+          @update:item="(event, field) => onUpdateItem(event, field)"
+          @focus-field="
+            focusedEditField = $event
+              ? { seriesId: id, field: $event }
+              : undefined
+          "
+        />
+        <TableCell
+          v-show="!(isEditing && canEditItem(row, id))"
+          :id="id"
+          :item="row"
+          @mouseenter="(event: MouseEvent) => showTooltip(event, row[id])"
+          @mouseleave="(event: MouseEvent) => hideTooltip(event)"
+        />
+      </template>
+      <template #footer>
+        <div class="table-status-bar" data-testid="table-status">
+          <div class="table-status-bar__summary">
+            <span v-if="!isEditing" data-testid="table-status-row-count">
+              {{ tableData.length }}
+              {{ tableData.length === 1 ? 'row' : 'rows' }}
+              loaded
+            </span>
+            <span
+              v-if="loadedDateRange && !isEditing"
+              class="table-status-bar__date-range"
+              data-testid="table-status-date-range"
+              aria-label="Loaded date range"
+            >
+              <v-chip
+                class="table-status-bar__date-chip"
+                height="24"
+                variant="tonal"
+              >
+                <button
+                  type="button"
+                  class="table-status-bar__date-chip-action"
+                  data-testid="jump-to-first-loaded-row"
+                  aria-label="Jump to first loaded row"
+                  @click="scrollToLoadedBoundary('first')"
+                >
+                  <UiIcon name="mdi-page-first" size="15px" />
+                  <time :datetime="loadedDateRange.start.toISOString()">
+                    {{ d(loadedDateRange.start, 'timeSeriesTable__date') }}
+                  </time>
+                </button>
+                <span
+                  class="table-status-bar__date-divider"
+                  aria-hidden="true"
+                ></span>
+                <button
+                  type="button"
+                  class="table-status-bar__date-chip-action"
+                  data-testid="jump-to-last-loaded-row"
+                  aria-label="Jump to last loaded row"
+                  @click="scrollToLoadedBoundary('last')"
+                >
+                  <time :datetime="loadedDateRange.end.toISOString()">
+                    {{ d(loadedDateRange.end, 'timeSeriesTable__date') }}
+                  </time>
+                  <UiIcon name="mdi-page-last" size="15px" />
+                </button>
+              </v-chip>
+            </span>
+          </div>
+          <output
+            class="table-status-bar__activity"
+            data-testid="table-status-activity"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <template v-if="isEditing">
+              <span class="table-status-bar__keyboard-hint">
+                <span>
+                  <kbd>Tab</kbd> / <kbd>Enter</kbd>:
+                  {{
+                    selectedRowDates.size > 0 ? 'cycle fields' : 'move fields'
+                  }}
+                </span>
+                <span v-if="selectedRowDates.size === 0">
+                  <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
+                  >+click / drag: select cells
+                </span>
+                <span v-if="selectedRowDates.size > 0">
+                  <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd>:
+                  {{
+                    selectedRowDates.size === 1
+                      ? 'extend selection'
+                      : 'adjust selection'
+                  }}
+                </span>
+                <span v-if="selectedRowDates.size > 0">
+                  <kbd>Esc</kbd>: deselect rows
+                </span>
+                <span
+                  v-if="
+                    focusedEditField &&
+                    canSaveTimeSeries(focusedEditField.seriesId)
+                  "
+                >
+                  <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
+                  >+<kbd>Enter</kbd>: save column
+                </span>
+              </span>
+            </template>
+            <template v-else-if="props.isLoadingMore"
+              >Loading more data</template
+            >
+            <template v-else-if="isWaitingForTableUpdate || props.isLoading">
+              Updating table
+            </template>
+          </output>
+        </div>
+      </template>
+    </UiTable>
     <v-tooltip
       v-if="props.selectedDate && !isSelectedDateVisible"
       text="Back to selected date"
       :location="selectedDateDirection === 'up' ? 'bottom' : 'top'"
     >
       <template #activator="{ props: tooltipProps }">
-        <button
+        <UiButton
           v-bind="tooltipProps"
-          type="button"
+          variant="outlined"
           class="table-date-return"
           :class="`table-date-return--${selectedDateDirection}`"
-          :style="[
-            selectedDateButtonStyle,
-            { '--selected-date-elevation': selectedDateElevation },
-          ]"
+          :style="selectedDateButtonStyle"
           data-testid="return-to-selected-date"
           aria-label="Back to selected date"
           @click="selectDateRow(true)"
@@ -324,100 +311,9 @@
             "
             size="15px"
           />
-        </button>
+        </UiButton>
       </template>
     </v-tooltip>
-    <div class="table-status-bar" data-testid="table-status">
-      <div class="table-status-bar__summary">
-        <span v-if="!isEditing" data-testid="table-status-row-count">
-          {{ tableData.length }} {{ tableData.length === 1 ? 'row' : 'rows' }}
-          loaded
-        </span>
-        <span
-          v-if="loadedDateRange && !isEditing"
-          class="table-status-bar__date-range"
-          data-testid="table-status-date-range"
-          aria-label="Loaded date range"
-        >
-          <v-chip
-            class="table-status-bar__date-chip"
-            height="24"
-            variant="tonal"
-          >
-            <button
-              type="button"
-              class="table-status-bar__date-chip-action"
-              data-testid="jump-to-first-loaded-row"
-              aria-label="Jump to first loaded row"
-              @click="scrollToLoadedBoundary('first')"
-            >
-              <UiIcon name="mdi-page-first" size="15px" />
-              <time :datetime="loadedDateRange.start.toISOString()">
-                {{ d(loadedDateRange.start, 'timeSeriesTable__date') }}
-              </time>
-            </button>
-            <span
-              class="table-status-bar__date-divider"
-              aria-hidden="true"
-            ></span>
-            <button
-              type="button"
-              class="table-status-bar__date-chip-action"
-              data-testid="jump-to-last-loaded-row"
-              aria-label="Jump to last loaded row"
-              @click="scrollToLoadedBoundary('last')"
-            >
-              <time :datetime="loadedDateRange.end.toISOString()">
-                {{ d(loadedDateRange.end, 'timeSeriesTable__date') }}
-              </time>
-              <UiIcon name="mdi-page-last" size="15px" />
-            </button>
-          </v-chip>
-        </span>
-      </div>
-      <output
-        class="table-status-bar__activity"
-        data-testid="table-status-activity"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        <template v-if="isEditing">
-          <span class="table-status-bar__keyboard-hint">
-            <span>
-              <kbd>Tab</kbd> / <kbd>Enter</kbd>:
-              {{ selectedRowDates.size > 0 ? 'cycle fields' : 'move fields' }}
-            </span>
-            <span v-if="selectedRowDates.size === 0">
-              <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
-              >+click / drag: select cells
-            </span>
-            <span v-if="selectedRowDates.size > 0">
-              <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd>:
-              {{
-                selectedRowDates.size === 1
-                  ? 'extend selection'
-                  : 'adjust selection'
-              }}
-            </span>
-            <span v-if="selectedRowDates.size > 0">
-              <kbd>Esc</kbd>: deselect rows
-            </span>
-            <span
-              v-if="
-                focusedEditField && canSaveTimeSeries(focusedEditField.seriesId)
-              "
-            >
-              <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
-              >+<kbd>Enter</kbd>: save column
-            </span>
-          </span>
-        </template>
-        <template v-else-if="props.isLoadingMore">Loading more data</template>
-        <template v-else-if="isWaitingForTableUpdate || props.isLoading">
-          Updating table
-        </template>
-      </output>
-    </div>
   </div>
 </template>
 
@@ -458,6 +354,17 @@ import { useConfigStore } from '@/stores/config'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import UiTable from '@/components/ui/table/UiTable.vue'
+import type { UiTableHandle } from '@/components/ui/table/types'
+import { sortableTableFeatures } from '@/components/ui/table/features'
+import {
+  functionalUpdate,
+  rowSelectionFeature,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+  type RowSelectionState,
+} from '@tanstack/vue-table'
 import {
   createFlagColorResolver,
   flagColorResolverKey,
@@ -574,12 +481,9 @@ const tableContainer = ref<HTMLElement | null>(null)
 const tableScrollElement = ref<HTMLElement | null>(null)
 const isSelectedDateVisible = ref(true)
 const selectedDateDirection = ref<'up' | 'down'>('down')
-const selectedDateElevation = ref(0)
 const selectedDateButtonStyle = ref<Record<string, string>>({})
-const virtualTable = ref<{
-  scrollToIndex: (index: number, position?: 'start' | 'center' | 'end') => void
-} | null>(null)
-const virtualItemHeight = 32
+const virtualTable = ref<UiTableHandle | null>(null)
+const virtualItemHeight = computed(() => virtualTable.value?.rowHeight ?? 32)
 const paginationThreshold = 100
 let seriesDataLengths = new Map<string, number>()
 let lastProcessedPageRevision = 0
@@ -645,6 +549,65 @@ watch(
   },
   { immediate: true },
 )
+
+const features = tableFeatures({
+  ...sortableTableFeatures,
+  rowSelectionFeature,
+})
+const columns = computed<ColumnDef<typeof features, TableData>[]>(() =>
+  tableHeaders.value.map((header) => ({
+    id: header.key,
+    header: header.title,
+    accessorFn: (row) => row[header.key],
+    enableSorting: header.sortable ?? false,
+    sortFn: 'datetime',
+    meta: {
+      ui: { numeric: header.key !== 'date', accent: header.color },
+    },
+  })),
+)
+const sorting = computed(() =>
+  sortBy.value.map(({ key, order }) => ({ id: key, desc: order === 'desc' })),
+)
+const rowSelection = computed<RowSelectionState>(() => {
+  if (!isEditing.value) {
+    return selected.value ? { [selected.value.date.toISOString()]: true } : {}
+  }
+  if (selectionSeriesId.value !== undefined) return {}
+  return Object.fromEntries(
+    [...selectedRowDates.value].map((date) => [
+      new Date(date).toISOString(),
+      true,
+    ]),
+  )
+})
+const table = useTable<typeof features, TableData>({
+  features,
+  columns,
+  data: tableData,
+  getRowId: (row) => row.date.toISOString(),
+  enableSorting: computed(() => !isEditing.value),
+  state: computed(() => ({
+    sorting: sorting.value,
+    rowSelection: rowSelection.value,
+  })),
+  onSortingChange: (updater) => {
+    sortBy.value = functionalUpdate(updater, sorting.value).map(
+      ({ id, desc }) => ({ key: id, order: desc ? 'desc' : 'asc' }),
+    )
+  },
+  onRowSelectionChange: (updater) => {
+    const next = functionalUpdate(updater, rowSelection.value)
+    selectedRowDates.value = new Set(
+      Object.keys(next)
+        .filter((id) => next[id])
+        .map((id) => new Date(id).getTime()),
+    )
+    selectionSeriesId.value = undefined
+    updateActiveSelectedRow()
+    selectionAnchorDate.value = selected.value?.date.getTime()
+  },
+})
 
 onBeforeMount(() => {
   if (props.config !== undefined) {
@@ -798,7 +761,8 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
     if (addedRowCount > 0) {
       await nextTick()
       if (tableScrollElement.value) {
-        tableScrollElement.value.scrollTop += addedRowCount * virtualItemHeight
+        tableScrollElement.value.scrollTop +=
+          addedRowCount * virtualItemHeight.value
       }
     }
   }
@@ -813,9 +777,7 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
 
 onMounted(async () => {
   await nextTick()
-  tableScrollElement.value =
-    tableContainer.value?.querySelector<HTMLElement>('.v-table__wrapper') ??
-    null
+  tableScrollElement.value = virtualTable.value?.scrollElement ?? null
   tableScrollElement.value?.addEventListener('scroll', handleTableScroll, {
     passive: true,
   })
@@ -827,7 +789,7 @@ onMounted(async () => {
       tableContainer.value,
       tableScrollElement.value,
       tableScrollElement.value?.querySelector('thead'),
-      tableScrollElement.value?.querySelector('th.table-date'),
+      tableScrollElement.value?.querySelector('th[data-column-id="date"]'),
     ]
     for (const target of resizeTargets) {
       if (target) selectedDateResizeObserver.observe(target)
@@ -1002,7 +964,7 @@ function addRowToTimeSeries(
 
   if (row === undefined && tableData.value.length === 0) {
     const newRow = getNewRow(new Date())
-    tableData.value.push(newRow)
+    tableData.value = [...tableData.value, newRow]
     newTableData.value.push(newRow)
     selected.value = newRow
     return
@@ -1027,6 +989,7 @@ function addRowToTimeSeries(
   const newRow = getNewRow(newDate)
 
   tableData.value.splice(index + (addBefore ? 0 : 1), 0, newRow)
+  tableData.value = [...tableData.value]
   newTableData.value.push(newRow)
 }
 
@@ -1061,21 +1024,32 @@ const rowAdditionDisabledReason = computed(() => {
 })
 const rowAdditionDisabled = computed(() => !!rowAdditionDisabledReason.value)
 
-function isRowSelected(item: TableData) {
-  return isEditing.value
-    ? selectedRowDates.value.has(item.date.getTime())
-    : selected.value?.date === item.date
+function isSeriesCellSelected(item: TableData, columnId: string) {
+  return (
+    isEditing.value &&
+    selectionSeriesId.value === columnId &&
+    selectedRowDates.value.has(item.date.getTime())
+  )
+}
+
+function updateNewRowDate(item: TableData, event: Event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  if (!input.reportValidity()) return
+  item.date = fromDisplayDateTimeInputValue(input.value)
+  tableData.value = [...tableData.value]
 }
 
 function isDateCellTarget(target: Element) {
   return (
-    !!target.closest('td.table-date') &&
+    !!target.closest('td[data-column-id="date"]') &&
     !target.closest('input, select, textarea, button')
   )
 }
 
 function handleRowClick(e: MouseEvent, item: TableData) {
   if (suppressRowClick) {
+    e.preventDefault()
     suppressRowClick = false
     return
   }
@@ -1088,6 +1062,7 @@ function handleRowClick(e: MouseEvent, item: TableData) {
   }
   if (!isDateCellTarget(e.target)) return
 
+  e.preventDefault()
   handleDateCellClick(e, item.date.getTime())
 }
 
@@ -1225,10 +1200,10 @@ function updateDragSelection() {
   const y = clamp(drag.pointer.y, bounds.top + 1, bounds.bottom - 1)
   const row = document
     .elementFromPoint(x, y)
-    ?.closest<HTMLElement>('tr[data-row-date]')
-  if (!row?.dataset.rowDate || !scrollElement.contains(row)) return
+    ?.closest<HTMLElement>('tr[data-row-id]')
+  if (!row?.dataset.rowId || !scrollElement.contains(row)) return
 
-  const dateTime = new Date(row.dataset.rowDate).getTime()
+  const dateTime = new Date(row.dataset.rowId).getTime()
   if (!drag.active) {
     if (dateTime === drag.startDate) return
     drag.active = true
@@ -1441,7 +1416,7 @@ async function focusEditRow(
           `[data-edit-series-id="${CSS.escape(seriesId)}"]`,
           `[data-edit-field="${field}"]`,
         ].join('')
-      : `tr[data-row-date="${row.date.toISOString()}"]`
+      : `tr[data-row-id="${row.date.toISOString()}"]`
   await nextTick()
   if (!tableContainer.value?.querySelector(selector)) {
     virtualTable.value?.scrollToIndex(displayIndex, 'start')
@@ -1602,7 +1577,7 @@ function updateSelectedDateVisibility() {
     }
 
     const selectedRow = scrollElement.querySelector<HTMLElement>(
-      `tbody tr[data-row-date="${selectedDateRow.item.date.toISOString()}"]`,
+      `tbody tr[data-row-id="${selectedDateRow.item.date.toISOString()}"]`,
     )
     const scrollBounds = scrollElement.getBoundingClientRect()
     const headerBottom =
@@ -1614,12 +1589,11 @@ function updateSelectedDateVisibility() {
       const firstVisibleIndex = Math.max(
         0,
         Math.floor(
-          (scrollElement.scrollTop - headerHeight) / virtualItemHeight,
+          (scrollElement.scrollTop - headerHeight) / virtualItemHeight.value,
         ),
       )
       selectedDateDirection.value =
         selectedDateRow.displayIndex < firstVisibleIndex ? 'up' : 'down'
-      selectedDateElevation.value = 1
       isSelectedDateVisible.value = false
       return
     }
@@ -1627,20 +1601,11 @@ function updateSelectedDateVisibility() {
     const rowBounds = selectedRow.getBoundingClientRect()
     if (rowBounds.top <= headerBottom) {
       selectedDateDirection.value = 'up'
-      selectedDateElevation.value = Math.min(
-        (headerBottom - rowBounds.top) / virtualItemHeight,
-        1,
-      )
       isSelectedDateVisible.value = false
     } else if (rowBounds.bottom >= scrollBounds.bottom) {
       selectedDateDirection.value = 'down'
-      selectedDateElevation.value = Math.min(
-        (rowBounds.bottom - scrollBounds.bottom) / virtualItemHeight,
-        1,
-      )
       isSelectedDateVisible.value = false
     } else {
-      selectedDateElevation.value = 0
       isSelectedDateVisible.value = true
     }
   })
@@ -1652,12 +1617,12 @@ function updateSelectedDateButtonPosition(
 ) {
   const containerBounds = tableContainer.value?.getBoundingClientRect()
   const dateColumnBounds = tableScrollElement.value
-    ?.querySelector('th.table-date')
+    ?.querySelector('th[data-column-id="date"]')
     ?.getBoundingClientRect()
   if (!containerBounds || !dateColumnBounds) return
 
   const dateCell = tableScrollElement.value?.querySelector(
-    'tbody td.table-date',
+    'tbody td[data-column-id="date"]',
   )
   const dateCellStyle = dateCell ? getComputedStyle(dateCell) : undefined
   selectedDateButtonStyle.value = {
@@ -1718,89 +1683,25 @@ function handleTableScroll() {
   width: 100%;
   height: 100%;
   min-height: 0;
-  color: var(--ui-on-surface);
-  background: var(--ui-surface);
 }
 
-.table-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  min-height: 56px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-border);
-}
-
-.table-toolbar__heading,
-.table-toolbar__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.table-toolbar__title {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.table-toolbar__description {
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-}
-
-.table-toolbar__badge {
-  padding: 3px 7px;
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-active);
-  color: var(--ui-primary);
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-:deep(input[type='datetime-local']) {
-  padding-top: 0;
-  margin-left: -3px;
-  font-size: 14px;
-  letter-spacing: initial;
-}
-
-:deep(td:has(.table-cell-editable)) {
-  padding: 0 !important;
-}
-
-.data-table {
-  --v-table-row-height: 32px;
-  display: flex;
-  position: relative;
+.table-view {
   flex: 1 1 0;
-  flex-direction: column;
-  width: 100%;
   min-height: 0;
-  height: auto;
-  margin: auto;
-  overflow-y: hidden;
-  font-variant-numeric: tabular-nums;
+}
+
+.table-date-value {
+  white-space: nowrap;
 }
 
 .table-status-bar {
   display: flex;
-  flex: 0 0 40px;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 40px;
-  min-height: 40px;
-  max-height: 40px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  overflow: hidden;
-  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
-  color: rgba(var(--v-theme-on-surface), 0.7);
-  font-size: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .table-status-bar__summary {
@@ -1870,21 +1771,7 @@ function handleTableScroll() {
 .table-date-return {
   position: absolute;
   z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 4px;
-  border: 1px solid rgb(var(--v-theme-primary));
-  border-radius: 4px;
-  color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 calc(3px * var(--selected-date-elevation))
-    calc(8px * var(--selected-date-elevation))
-    rgba(0, 0, 0, calc(0.24 * var(--selected-date-elevation)));
-  font: inherit;
-  cursor: pointer;
-  transition: box-shadow 160ms ease;
+  background: var(--ui-surface);
 }
 
 .table-date-return time {
@@ -1901,17 +1788,6 @@ function handleTableScroll() {
 
 .table-date-return--down {
   bottom: var(--selected-date-bottom);
-}
-
-.table-date-return:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .table-date-return {
-    transition: none;
-  }
 }
 
 .table-status-bar__activity {
@@ -1951,192 +1827,10 @@ function handleTableScroll() {
 @media (max-width: 600px) {
   .table-status-bar {
     gap: 4px;
-    padding-inline: 8px;
   }
 
   .table-status-bar__summary {
     gap: 4px 8px;
   }
-}
-
-.data-table.hidden > svg {
-  display: none;
-}
-
-.data-table.fullscreen {
-  max-height: none;
-}
-
-.v-table__wrapper {
-  width: 100%;
-}
-
-th.table-date {
-  min-width: 24ch;
-  width: 24ch;
-  border-right: 1px solid var(--ui-border);
-  align-items: center;
-}
-
-th.sticky-column {
-  position: sticky;
-  left: 0;
-}
-
-td.table-date {
-  border-right: 1px solid var(--ui-border);
-  align-items: center;
-}
-
-.table-date-content {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-
-.table-row-checkbox {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-  accent-color: var(--ui-primary);
-  cursor: pointer;
-}
-
-.table-row-checkbox:focus-visible {
-  outline: 2px solid var(--ui-ring);
-  outline-offset: 2px;
-}
-
-td.sticky-column {
-  position: sticky;
-  left: 0;
-  background-color: var(--ui-surface);
-}
-
-:deep(.v-select .v-select__selection-text) {
-  overflow: unset;
-  text-overflow: unset;
-}
-
-.v-table--fixed-header
-  > .v-table__wrapper
-  > table
-  > thead
-  > tr
-  > th.sticky-column {
-  z-index: 3;
-}
-
-:deep(tr.row-selectable) {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-:deep(tr.row-selectable input, tr.row-selectable select) {
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-:deep(tr.row-selected > td),
-:deep(td.cell-selected) {
-  background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface));
-}
-
-:deep(td.cell-selected) {
-  box-shadow: inset 2px 0 var(--ui-primary);
-}
-
-:deep(tr.row-selected .table-cell-editable),
-:deep(td.cell-selected .table-cell-editable) {
-  background: transparent;
-}
-
-.table-header {
-  vertical-align: middle;
-  height: inherit !important;
-  max-width: 150px;
-  padding-block: 8px !important;
-  background: color-mix(
-    in srgb,
-    var(--ui-contrast) 3%,
-    var(--ui-surface)
-  ) !important;
-  color: var(--ui-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.table-header--editing {
-  width: 1px;
-}
-
-.table-header-indicator {
-  display: flex;
-  min-height: 40px;
-  flex-direction: column;
-}
-
-.table-header-indicator-text {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-grow: 1;
-}
-
-.table-sort-button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.table-header-indicator-color {
-  height: 3px;
-  width: 100%;
-  margin-top: 6px;
-  border-radius: 2px;
-}
-
-.table-header__actions {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.table-edit-fields {
-  display: grid;
-  grid-template-columns: 10ch 21ch 1fr;
-  margin-top: 6px;
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-.table-edit-fields > span {
-  padding-inline: 7px;
-}
-
-.table-edit-fields > span:first-child {
-  text-align: right;
-}
-
-tr {
-  background-color: var(--ui-surface);
-}
-
-tr.highlighted > td:first-child {
-  box-shadow: inset 2px 0 var(--ui-primary);
-}
-
-tr.highlighted > td {
-  background-color: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface));
 }
 </style>

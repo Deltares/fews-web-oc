@@ -500,6 +500,28 @@ theme maps its dark palette to the same roles).
   triplets per theme, and the bridge in `ui-vuetify.css` applies the
   radii and border widths for every preset but `material`. The brand
   palette sets the Vuetify primary as well, so it wins over the preset.
+- **Tables**: `--ui-table-header-bg`, `--ui-table-header-text` and
+  `--ui-table-header-weight` style the header; `--ui-table-hover-bg`,
+  `--ui-table-selected-bg` and `--ui-table-selected-indicator` style row
+  states. `--ui-table-row-border` and `--ui-table-selected-row-border`
+  keep separators visible on both normal and selected rows.
+  `--ui-table-editor-bg`, `--ui-table-editor-border` and
+  `--ui-table-editor-focus-bg` give inline editors a visible input surface
+  and border without changing row sizes. Row surfaces must be opaque so
+  pinned cells cover scrolling content. Material keeps its subtle brand
+  tint, Tempo and Fluent use neutral row states, Material 3 uses tonal
+  surfaces, and Flat keeps borders without elevation. High Contrast adds
+  opaque separators and `--ui-table-focus-outline-style: solid`, using the
+  shared ring colour and width; other presets use a thin cell underline or
+  the input's border.
+  Selection, navigation and editing behavior do not change between presets.
+  `ui/style/Style/Presets` includes an editable table at each preset's default
+  mouse density; `ui/style/Style/Matrix` compares explicit shapes and densities.
+  `UiTable` owns header, cell, selection, sticky-column, toolbar and footer
+  styling, including the time-series and log tables. Shared table fields in
+  `ui/table/fields.css` own editor borders, sizing and focus states. Callers
+  provide column metadata and content slots, not `:deep` overrides for the
+  renderer. Keep caller CSS limited to domain content layout.
 - **Limits**: `data-elevation='raised'` does not bring back the shadows of
   `flat`; Roboto (`material3`) Segoe UI (`fluent`) and RijksSans
   (`rijkshuisstijl`, licensed; a branding `font.url` without `family` loads

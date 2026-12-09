@@ -54,9 +54,7 @@ test.describe('TableCellEdit', () => {
     )
   })
 
-  test('shows a visible keyboard focus ring on native fields', async ({
-    mount,
-  }) => {
+  test('shows one visible focus border on native fields', async ({ mount }) => {
     const component = await mount('table/TableCellEdit/Default')
     const valueInput = component.getByLabel(
       'Value for series-1 at 2025-01-01T00:00:00.000Z',
@@ -65,22 +63,120 @@ test.describe('TableCellEdit', () => {
       'Flag quality for series-1 at 2025-01-01T00:00:00.000Z',
     )
 
+    const unfocusedBorder = await valueInput.evaluate(
+      (element) => getComputedStyle(element).borderTopColor,
+    )
     await valueInput.focus()
-    await expect(valueInput).toHaveCSS('outline-style', 'solid')
-    await expect(valueInput).toHaveCSS('outline-width', '1px')
-    await expect(valueInput).toHaveCSS('outline-offset', '-1px')
-    await expect(valueInput).toHaveCSS('height', '30px')
+    await expect(valueInput).toHaveCSS('outline-style', 'none')
+    await expect(valueInput).toHaveCSS('border-top-width', '1px')
+    await expect(valueInput).not.toHaveCSS('border-top-color', unfocusedBorder)
+    await expect(valueInput).toHaveCSS('height', '26px')
     await expect(valueInput).toHaveCSS('border-radius', '4px')
 
     await flagSelect.focus()
-    await expect(flagSelect).toHaveCSS('outline-style', 'solid')
-    await expect(flagSelect).toHaveCSS('outline-width', '1px')
-    await expect(flagSelect).toHaveCSS('outline-offset', '-1px')
-    await expect(flagSelect).toHaveCSS('height', '30px')
+    await expect(flagSelect).toHaveCSS('outline-style', 'none')
+    await expect(flagSelect).toHaveCSS('border-top-width', '1px')
+    await expect(flagSelect).not.toHaveCSS('border-top-color', unfocusedBorder)
+    await expect(flagSelect).toHaveCSS('height', '26px')
   })
 })
 
 test.describe('TableCellEdit in TimeSeriesTable', () => {
+  test('uses shared density sizing and controlled checkbox selection', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const panel = component.locator('.ui-table-panel')
+    const value = component.getByPlaceholder('value').first()
+    for (const [density, height] of [
+      ['compact', 32],
+      ['comfortable', 40],
+      ['touch', 44],
+    ] as const) {
+      await panel.evaluate((element, density) => {
+        element.setAttribute('data-density', density)
+      }, density)
+      await expect(value).toHaveCSS('height', `${height - 6}px`)
+      await expect(
+        component.locator('tbody tr[data-row-id]').first(),
+      ).toHaveCSS('height', `${height}px`)
+    }
+
+    await component
+      .getByRole('checkbox', { name: 'Select row 1', exact: true })
+      .check()
+    await expect(
+      component.getByText('1 rows selected', { exact: true }),
+    ).toBeVisible()
+    const all = component.getByRole('checkbox', {
+      name: 'Select all rows',
+      exact: true,
+    })
+    await expect(all).toHaveJSProperty('indeterminate', true)
+    await all.check()
+    await expect(
+      component.getByText('200 rows selected', { exact: true }),
+    ).toBeVisible()
+    await all.uncheck()
+    await expect(
+      component.locator('tbody tr[aria-selected="true"]'),
+    ).toHaveCount(0)
+  })
+
+  test('uses table tokens for headers, selected separators and editable inputs', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component.locator('.ui-table-panel').evaluate((element) => {
+      for (const [name, value] of Object.entries({
+        'header-bg': '#eef2ff',
+        'header-text': '#172554',
+        'selected-bg': '#dbeafe',
+        'row-border': '#64748b',
+        'selected-row-border': '#1e40af',
+        'editor-bg': '#ffffff',
+        'editor-border': '#94a3b8',
+        'editor-focus-bg': '#eff6ff',
+      })) {
+        element.style.setProperty(`--ui-table-${name}`, value)
+      }
+    })
+    const header = component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series 1' })
+    await expect(header).toHaveCSS('background-color', 'rgb(238, 242, 255)')
+    await expect(header).toHaveCSS('color', 'rgb(23, 37, 84)')
+    await header.getByRole('button').click()
+    const rows = component.locator('tbody tr[data-row-id]')
+    await rows.nth(1).locator('td[data-column-id="date"]').click()
+    await rows
+      .nth(2)
+      .locator('td[data-column-id="date"]')
+      .click({ modifiers: ['Shift'] })
+    const selectedCell = rows
+      .nth(1)
+      .locator('td[data-column-id="benchmark-series-0"]')
+    await expect(selectedCell).toHaveCSS(
+      'background-color',
+      'rgb(219, 234, 254)',
+    )
+    await expect(selectedCell).toHaveCSS(
+      'border-bottom-color',
+      'rgb(30, 64, 175)',
+    )
+    await expect(
+      rows.nth(3).locator('td[data-column-id="benchmark-series-0"]'),
+    ).toHaveCSS('border-bottom-color', 'rgb(100, 116, 139)')
+    const input = selectedCell.getByPlaceholder('value')
+    await expect(input).toHaveCSS('border-top-color', 'rgb(148, 163, 184)')
+    await input.focus()
+    await expect(input).toHaveCSS('background-color', 'rgb(239, 246, 255)')
+    await expect(input).toHaveCSS('outline-style', 'none')
+  })
+
   test('starts editing explicitly and saves changes across series together', async ({
     mount,
   }) => {
@@ -104,10 +200,8 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByLabel(/^Value for benchmark-series-1 at /)
       .first()
       .fill('202')
-    await expect(value.locator('..')).toHaveClass(
-      /table-cell-editable--modified/,
-    )
-    await expect(component.locator('.table-row-checkbox').first()).toBeVisible()
+    await expect(value).toHaveClass(/ui-table__input--modified/)
+    await expect(component.locator('.ui-table__checkbox').first()).toBeVisible()
     await saveAll.click()
     const saved = await component.getByTestId('saved-data').textContent()
     expect(JSON.parse(saved ?? '{}')).toMatchObject({
@@ -145,7 +239,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
   })
 
   for (const viewportWidth of [1280, 800]) {
-    test(`editing uses only the required column width at ${viewportWidth}px`, async ({
+    test(`editing uses standard cell padding at ${viewportWidth}px`, async ({
       mount,
       page,
     }, testInfo) => {
@@ -154,7 +248,6 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const header = component
         .getByRole('columnheader')
         .filter({ hasText: 'Editable series' })
-      const cells = component.locator('tbody tr[data-row-date] td')
       await header.getByRole('button').click()
       await expect(component.getByPlaceholder('value')).toBeVisible()
       await expect
@@ -171,29 +264,28 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         .toBeLessThanOrEqual(1)
       await expect
         .poll(async () => {
-          const cellWidth = await cells
-            .nth(1)
-            .evaluate((element) => element.getBoundingClientRect().width)
-          const editorWidth = await component
+          return component
             .locator('.table-cell-editable')
-            .evaluate((element) => element.getBoundingClientRect().width)
-          return cellWidth - editorWidth
+            .evaluate((element) => {
+              const cell = element.closest('td')!
+              const style = getComputedStyle(cell)
+              return Math.abs(
+                cell.getBoundingClientRect().width -
+                  element.getBoundingClientRect().width -
+                  parseFloat(style.paddingLeft) -
+                  parseFloat(style.paddingRight),
+              )
+            })
         })
         .toBeLessThanOrEqual(2)
       await expect
         .poll(() =>
-          cells.nth(2).evaluate((element) => {
-            const row = element.parentElement!
-            const dateCell = row.querySelector('td.table-date')!
-            const editor = row.querySelector('.table-cell-editable')!
-            const remainingWidth =
-              row.getBoundingClientRect().width -
-              dateCell.getBoundingClientRect().width -
-              editor.getBoundingClientRect().width
-            return remainingWidth - element.getBoundingClientRect().width
+          component.locator('.table-cell-editable').evaluate((element) => {
+            const cell = element.closest('td')!
+            return parseFloat(getComputedStyle(cell).paddingLeft)
           }),
         )
-        .toBeLessThanOrEqual(2)
+        .toBeGreaterThan(0)
       await expect(header.getByRole('button', { name: 'Save' })).toBeVisible()
       await expect(header.getByRole('button', { name: 'Cancel' })).toBeVisible()
       await component.getByPlaceholder('comment').fill('Updated comment')
@@ -228,14 +320,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const tooltip = page.locator(
       '.v-tooltip.v-overlay--active .v-overlay__content',
     )
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
 
     await expect(before).toBeDisabled()
     await expect(after).toBeDisabled()
     await before.locator('..').hover()
     await expect(tooltip).toHaveText('First select a row')
 
-    await rows.nth(0).locator('td.table-date').click()
+    await rows.nth(0).locator('td[data-column-id="date"]').click()
     await expect(before).toBeEnabled()
     await expect(after).toBeEnabled()
     await before.locator('..').hover()
@@ -245,7 +337,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
 
     await rows
       .nth(1)
-      .locator('td.table-date')
+      .locator('td[data-column-id="date"]')
       .click({ modifiers: ['Shift'] })
     await expect(
       component.locator('tbody tr[aria-selected="true"]'),
@@ -258,11 +350,49 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(tooltip).toHaveText('Select only one row to insert a row')
     await expect(rows).toHaveCount(3)
 
-    await rows.nth(1).locator('td.table-date').click()
+    await rows.nth(1).locator('td[data-column-id="date"]').click()
     await expect(before).toBeEnabled()
     await expect(after).toBeEnabled()
     await after.click()
     await expect(rows).toHaveCount(4)
+  })
+
+  test('saves an inserted row with its edited date and value', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const header = component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series 1' })
+    await header.getByRole('button').click()
+    await component
+      .locator('tbody tr[data-row-id] td[data-column-id="date"]')
+      .first()
+      .click()
+    await component
+      .getByRole('button', {
+        name: 'Insert row after selected row',
+        exact: true,
+      })
+      .click()
+    const date = component.getByLabel('Date for new row')
+    await date.fill('2025-01-01T00:01:30')
+    await date.press('Tab')
+    const row = component.locator(
+      'tbody tr[data-row-id="2025-01-01T00:01:30.000Z"]',
+    )
+    await row.getByPlaceholder('value').fill('123')
+    await header.getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = await component.getByTestId('saved-data').textContent()
+    expect(JSON.parse(saved ?? '{}')).toMatchObject({
+      'benchmark-series-0': [
+        expect.objectContaining({
+          date: '2025-01-01',
+          time: '00:01:30',
+          value: '123',
+        }),
+      ],
+    })
   })
 
   test('shows loaded rows and date range in the status bar', async ({
@@ -271,13 +401,16 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const component = await mount('table/TimeSeriesTable/EditableCell')
     const status = component.getByTestId('table-status')
 
-    await expect(status).toHaveCSS('height', '40px')
+    await expect(component.locator('.ui-table-panel__footer')).toHaveCSS(
+      'min-height',
+      '41px',
+    )
     await expect(status.getByTestId('table-status-row-count')).toHaveText(
       '1 row loaded',
     )
     await expect(status.getByTestId('table-status-row-count')).toHaveCSS(
       'font-size',
-      '14px',
+      '12px',
     )
     await expect(status.getByTestId('table-status-series-count')).toHaveCount(0)
     const range = status.getByTestId('table-status-date-range').locator('time')
@@ -338,7 +471,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
-    const scrollContainer = component.locator('.v-table__wrapper')
+    const scrollContainer = component.locator('.ui-table__viewport')
     const firstDate = '2025-01-01T00:00:00.000Z'
     const lastDate = '2025-01-01T03:19:00.000Z'
 
@@ -347,12 +480,12 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     })
     await component.getByTestId('jump-to-first-loaded-row').click()
     await expect(
-      component.locator(`tr[data-row-date="${firstDate}"]`),
+      component.locator(`tr[data-row-id="${firstDate}"]`),
     ).toBeInViewport()
 
     await component.getByTestId('jump-to-last-loaded-row').click()
     await expect(
-      component.locator(`tr[data-row-date="${lastDate}"]`),
+      component.locator(`tr[data-row-id="${lastDate}"]`),
     ).toBeInViewport()
   })
 
@@ -369,7 +502,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await editableHeader.locator('button').click()
 
     await expect(component.getByPlaceholder('value')).toHaveCount(1)
-    await expect(component.locator('tbody tr[data-row-date]')).toHaveAttribute(
+    await expect(component.locator('tbody tr[data-row-id]')).toHaveAttribute(
       'aria-selected',
       'false',
     )
@@ -383,8 +516,8 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       ),
     ).toHaveValue('12')
     const editedCell = component.locator('td:has(.table-cell-editable)').first()
-    await expect(editedCell).toHaveCSS('padding-left', '0px')
-    await expect(editedCell).toHaveCSS('padding-right', '0px')
+    await expect(editedCell).toHaveCSS('padding-left', '10px')
+    await expect(editedCell).toHaveCSS('padding-right', '10px')
     await expect(component.getByTestId('table-status-row-count')).toHaveCount(0)
     await expect(component.getByTestId('table-status-date-range')).toHaveCount(
       0,
@@ -489,8 +622,8 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       selectModifier,
     ])
 
-    const rows = component.locator('tbody tr[data-row-date]')
-    await rows.nth(1).locator('td.table-date').click()
+    const rows = component.locator('tbody tr[data-row-id]')
+    await rows.nth(1).locator('td[data-column-id="date"]').click()
     await expect(hints).toContainText('Tab / Enter: cycle fields')
     await expect(hints).toContainText('Shift+Up / Down: extend selection')
     await expect(hints.locator('kbd')).toHaveText([
@@ -504,14 +637,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
 
     await rows
       .nth(3)
-      .locator('td.table-date')
+      .locator('td[data-column-id="date"]')
       .click({ modifiers: ['Shift'] })
     await expect(hints).toContainText('Shift+Up / Down: adjust selection')
     await expect(hints).not.toContainText('extend selection')
 
-    await rows.nth(1).locator('td.table-date').click()
+    await rows.nth(1).locator('td[data-column-id="date"]').click()
     await expect(hints).toContainText('extend selection')
-    await rows.nth(1).locator('td.table-date').click()
+    await rows.nth(1).locator('td[data-column-id="date"]').click()
     await expect(hints).toContainText('Tab / Enter: move fields')
     await expect(hints.locator('kbd')).toHaveText([
       'Tab',
@@ -532,14 +665,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .filter({ hasText: 'Editable series 1' })
     await header.getByRole('button').click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const selectedRows = component.locator('tbody tr[aria-selected="true"]')
     const hints = component.getByTestId('table-status-activity')
     for (const focusTarget of ['row', 'field', 'header']) {
-      await rows.nth(1).locator('td.table-date').click()
+      await rows.nth(1).locator('td[data-column-id="date"]').click()
       await rows
         .nth(2)
-        .locator('td.table-date')
+        .locator('td[data-column-id="date"]')
         .click({ modifiers: ['Shift'] })
       await rows.nth(1).getByPlaceholder('comment').fill('Keep this edit')
       if (focusTarget === 'row') {
@@ -553,9 +686,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await page.keyboard.press('Escape')
       await expect(selectedRows).toHaveCount(0)
       await expect(hints).not.toContainText('deselect rows')
-      await expect(
-        component.locator('.table-cell-edit--column-focused'),
-      ).toHaveCount(0)
+      await expect(component.locator('.ui-table__input--active')).toHaveCount(0)
       await expect(rows.nth(1).getByPlaceholder('comment')).toHaveValue(
         'Keep this edit',
       )
@@ -567,7 +698,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       ).toBeEnabled()
       await rows
         .nth(4)
-        .locator('td.table-date')
+        .locator('td[data-column-id="date"]')
         .click({ modifiers: ['Shift'] })
       await expect(selectedRows).toHaveCount(1)
       await page.keyboard.press('Escape')
@@ -583,10 +714,10 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .filter({ hasText: 'Editable series 1' })
     await header.getByRole('button').click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const selectedRow = rows.nth(2)
     const nextRow = rows.nth(3)
-    await selectedRow.locator('td.table-date').click()
+    await selectedRow.locator('td[data-column-id="date"]').click()
     await expect(selectedRow).toHaveAttribute('aria-selected', 'true')
     await expect(nextRow).toHaveAttribute('aria-selected', 'false')
 
@@ -600,7 +731,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(nextRow.getByPlaceholder('value')).not.toBeFocused()
     await expect(nextRow).toHaveAttribute('aria-selected', 'false')
 
-    await selectedRow.locator('td.table-date').click()
+    await selectedRow.locator('td[data-column-id="date"]').click()
     await expect(selectedRow).toHaveAttribute('aria-selected', 'false')
     await expect(nextRow).toHaveAttribute('aria-selected', 'false')
   })
@@ -609,13 +740,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
-    const scrollContainer = component.locator('.v-table__wrapper')
+    const scrollContainer = component.locator('.ui-table__viewport')
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
     await header.getByRole('button').click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     await expect.poll(() => rows.count()).toBeGreaterThan(5)
     const firstSelectedRow = rows.nth(1)
     const middleSelectedRow = rows.nth(2)
@@ -660,14 +791,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
 
     await firstSelectedRow.getByPlaceholder('value').focus()
     await expect(
-      firstSelectedRow.locator('.table-cell-edit--column-focused'),
+      firstSelectedRow.locator('.ui-table__input--active'),
     ).toHaveCount(1)
     await expect(
-      lastSelectedRow.locator('.table-cell-edit--column-focused'),
+      lastSelectedRow.locator('.ui-table__input--active'),
     ).toHaveCount(1)
-    await expect(
-      unselectedRow.locator('.table-cell-edit--column-focused'),
-    ).toHaveCount(0)
+    await expect(unselectedRow.locator('.ui-table__input--active')).toHaveCount(
+      0,
+    )
 
     const initialScrollTop = await scrollContainer.evaluate(
       (element) => element.scrollTop,
@@ -688,7 +819,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       initialScrollTop,
     )
     await expect(
-      firstSelectedRow.locator('.table-cell-edit--column-focused'),
+      firstSelectedRow.locator('.ui-table__input--active'),
     ).toHaveCount(1)
     await expect(unselectedRow).toHaveAttribute('aria-selected', 'false')
 
@@ -726,7 +857,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const selectedRows = component.locator('tbody tr[aria-selected="true"]')
     const anchorField = rows.nth(1).getByPlaceholder('value')
     const targetField = rows.nth(3).getByPlaceholder('value')
@@ -755,13 +886,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const selectedRows = component.locator('tbody tr[aria-selected="true"]')
     for (const field of ['y', 'flagEdit', 'comment']) {
-      await rows.nth(1).locator('td.table-date').click()
+      await rows.nth(1).locator('td[data-column-id="date"]').click()
       await rows
         .nth(2)
-        .locator('td.table-date')
+        .locator('td[data-column-id="date"]')
         .click({ modifiers: ['Shift'] })
       await rows.nth(1).locator(`[data-edit-field="${field}"]`).click()
       await expect(selectedRows).toHaveCount(2)
@@ -769,24 +900,22 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await outsideField.click()
       await expect(outsideField).toBeFocused()
       await expect(selectedRows).toHaveCount(0)
-      await expect(
-        component.locator('.table-cell-edit--column-focused'),
-      ).toHaveCount(0)
+      await expect(component.locator('.ui-table__input--active')).toHaveCount(0)
       await rows
         .nth(4)
-        .locator('td.table-date')
+        .locator('td[data-column-id="date"]')
         .click({ modifiers: ['Shift'] })
       await expect(selectedRows).toHaveCount(1)
       await expect(rows.nth(4)).toHaveAttribute('aria-selected', 'true')
       await rows
         .nth(5)
-        .locator('td.table-date')
+        .locator('td[data-column-id="date"]')
         .click({ modifiers: ['Shift'] })
       await expect(selectedRows).toHaveCount(2)
       await expect(rows.nth(4)).toHaveAttribute('aria-selected', 'true')
       await expect(rows.nth(5)).toHaveAttribute('aria-selected', 'true')
-      await rows.nth(4).locator('td.table-date').click()
-      await rows.nth(4).locator('td.table-date').click()
+      await rows.nth(4).locator('td[data-column-id="date"]').click()
+      await rows.nth(4).locator('td[data-column-id="date"]').click()
     }
   })
 
@@ -795,13 +924,12 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       mount,
     }) => {
       const component = await mount('table/TimeSeriesTable/SelectedDateRow')
-      const scrollContainer = component.locator('.v-table__wrapper')
+      const scrollContainer = component.locator('.ui-table__viewport')
       const initialSelectedRow = component.locator(
         'tbody tr[aria-selected="true"]',
       )
       await expect(initialSelectedRow).toHaveCount(1)
-      const selectedDate =
-        await initialSelectedRow.getAttribute('data-row-date')
+      const selectedDate = await initialSelectedRow.getAttribute('data-row-id')
       const originalScrollTop = await scrollContainer.evaluate(
         (element) => element.scrollTop,
       )
@@ -810,11 +938,9 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         .filter({ hasText: 'Editable series 1' })
       await header.getByRole('button').click()
       const otherRow = component
-        .locator(
-          `tbody tr[data-row-date]:not([data-row-date="${selectedDate}"])`,
-        )
+        .locator(`tbody tr[data-row-id]:not([data-row-id="${selectedDate}"])`)
         .first()
-      await otherRow.locator('td.table-date').click()
+      await otherRow.locator('td[data-column-id="date"]').click()
       await otherRow.getByPlaceholder('value').fill('777')
       await scrollContainer.evaluate((element) => {
         element.scrollTop = 0
@@ -827,7 +953,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         element.scrollTop = scrollTop
       }, originalScrollTop)
       await expect(
-        component.locator(`tr[data-row-date="${selectedDate}"]`),
+        component.locator(`tr[data-row-id="${selectedDate}"]`),
       ).toHaveAttribute('aria-selected', 'true')
       await expect(
         component.locator('tbody tr[aria-selected="true"]'),
@@ -847,12 +973,12 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         .click()
     }
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const firstSelectedRow = rows.nth(1)
     const lastSelectedRow = rows.nth(3)
-    await firstSelectedRow.locator('td.table-date').click()
+    await firstSelectedRow.locator('td[data-column-id="date"]').click()
     await lastSelectedRow
-      .locator('td.table-date')
+      .locator('td[data-column-id="date"]')
       .click({ modifiers: ['Shift'] })
 
     const fields = firstSelectedRow.locator('[data-edit-field]')
@@ -865,9 +991,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         await expect(field).toBeFocused()
         const seriesId = await field.getAttribute('data-edit-series-id')
         const fieldName = await field.getAttribute('data-edit-field')
-        const highlighted = component.locator(
-          '.table-cell-edit--column-focused',
-        )
+        const highlighted = component.locator('.ui-table__input--active')
         await expect(highlighted).toHaveCount(3)
         for (const highlightedField of await highlighted.all()) {
           await expect(highlightedField).toHaveAttribute(
@@ -886,9 +1010,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(firstSelectedRow).toHaveAttribute('aria-selected', 'true')
     await expect(lastSelectedRow).toHaveAttribute('aria-selected', 'true')
     await fields.first().blur()
-    await expect(
-      component.locator('.table-cell-edit--column-focused'),
-    ).toHaveCount(0)
+    await expect(component.locator('.ui-table__input--active')).toHaveCount(0)
   })
 
   for (const modifier of ['Meta', 'Control']) {
@@ -905,7 +1027,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await firstHeader.getByRole('button').click()
       await secondHeader.getByRole('button').click()
 
-      const firstRow = component.locator('tbody tr[data-row-date]').first()
+      const firstRow = component.locator('tbody tr[data-row-id]').first()
       const firstValue = firstRow.getByPlaceholder('value').nth(0)
       const secondValue = firstRow.getByPlaceholder('value').nth(1)
       const hints = component.getByTestId('table-status-activity')
@@ -1036,7 +1158,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const fields = rows.first().locator('[data-edit-field]')
     await fields.first().focus()
     for (let index = 0; index < 3; index++) {
@@ -1059,7 +1181,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const originalFlag = await rows.nth(2).locator('select').inputValue()
     await rows.nth(2).locator('select').focus()
     for (const [from, to, key, count] of [
@@ -1094,7 +1216,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .filter({ hasText: 'Editable series 1' })
       .getByRole('button')
       .click()
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const firstValue = rows.first().getByPlaceholder('value')
     const originalValue = await firstValue.inputValue()
     await firstValue.focus()
@@ -1121,9 +1243,9 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     await rows.nth(2).getByPlaceholder('value').focus()
-    await rows.nth(2).locator('td.table-date').click()
+    await rows.nth(2).locator('td[data-column-id="date"]').click()
     await expect(rows.nth(2)).toBeFocused()
     for (const [key, rowIndex, count] of [
       ['Shift+ArrowDown', 3, 2],
@@ -1138,11 +1260,9 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await expect(
         component.locator('tbody tr[aria-selected="true"]'),
       ).toHaveCount(count)
-      await expect(
-        component.locator('.table-cell-edit--column-focused'),
-      ).toHaveCount(0)
+      await expect(component.locator('.ui-table__input--active')).toHaveCount(0)
     }
-    await rows.nth(4).locator('td.table-date').click()
+    await rows.nth(4).locator('td[data-column-id="date"]').click()
     await page.keyboard.press('Shift+ArrowUp')
     await expect(rows.nth(3)).toBeFocused()
     await expect(rows.nth(3)).toHaveAttribute('aria-selected', 'true')
@@ -1160,22 +1280,22 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('button')
       .click()
 
-    const renderedRows = component.locator('tbody tr[data-row-date]')
+    const renderedRows = component.locator('tbody tr[data-row-id]')
     const firstRenderedDate = await renderedRows
       .first()
-      .getAttribute('data-row-date')
+      .getAttribute('data-row-id')
     const lastRenderedDate = await renderedRows
       .last()
-      .getAttribute('data-row-date')
+      .getAttribute('data-row-id')
     const direction =
       new Date(lastRenderedDate!) < new Date(firstRenderedDate!) ? -1 : 1
     const nextDate = new Date(
       new Date(lastRenderedDate!).getTime() + direction * 60_000,
     ).toISOString()
-    const nextRow = component.locator(`tr[data-row-date="${nextDate}"]`)
+    const nextRow = component.locator(`tr[data-row-id="${nextDate}"]`)
     await expect(nextRow).toHaveCount(0)
     const currentField = component
-      .locator(`tr[data-row-date="${lastRenderedDate}"]`)
+      .locator(`tr[data-row-id="${lastRenderedDate}"]`)
       .getByPlaceholder('comment')
     await currentField.focus()
     await currentField.press('Shift+ArrowDown')
@@ -1188,9 +1308,9 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
-    const rows = component.locator('tbody tr[data-row-date]')
+    const rows = component.locator('tbody tr[data-row-id]')
     const secondColumnEditors = component.locator(
-      'tbody tr[data-row-date] td:nth-child(3) .table-cell-edit--value',
+      'tbody tr[data-row-id] td[data-column-id="benchmark-series-1"] [data-edit-field="y"]',
     )
     const secondHeader = component
       .getByRole('columnheader')
@@ -1205,7 +1325,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .toBe(await rows.count())
     await expect(
       component.locator(
-        'tbody tr[data-row-date] td:nth-child(2) .table-cell-edit--value',
+        'tbody tr[data-row-id] td[data-column-id="benchmark-series-0"] [data-edit-field="y"]',
       ),
     ).toHaveCount(0)
   })
@@ -1253,7 +1373,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
-    const scrollContainer = component.locator('.v-table__wrapper')
+    const scrollContainer = component.locator('.ui-table__viewport')
     for (const boundary of ['bottom', 'top']) {
       await scrollContainer.evaluate((element, edge) => {
         element.scrollTop = edge === 'bottom' ? element.scrollHeight : 0
@@ -1268,7 +1388,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/LoadMore200Rows')
-    const scrollContainer = component.locator('.v-table__wrapper')
+    const scrollContainer = component.locator('.ui-table__viewport')
 
     await expect
       .poll(() => component.locator('tbody tr:has(td:not([colspan]))').count())
@@ -1300,7 +1420,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const component = await mount('table/TimeSeriesTable/SelectedDateRow')
       const selectedRow = component.locator('tbody tr[aria-selected="true"]')
       const returnButton = component.getByTestId('return-to-selected-date')
-      const scrollContainer = component.locator('.v-table__wrapper')
+      const scrollContainer = component.locator('.ui-table__viewport')
       await expect(selectedRow.locator('td').first()).toContainText('2:30')
       await expect(selectedRow).toBeInViewport()
       await expect(returnButton).toHaveCount(0)
@@ -1330,16 +1450,18 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
             returnButton.evaluate((element, edge) => {
               const container = element.closest('.table-container')!
               const column = container
-                .querySelector('th.table-date')!
+                .querySelector('th[data-column-id="date"]')!
                 .getBoundingClientRect()
               const header = container
                 .querySelector('thead')!
                 .getBoundingClientRect()
               const scroll = container
-                .querySelector('.v-table__wrapper')!
+                .querySelector('.ui-table__viewport')!
                 .getBoundingClientRect()
               const button = element.getBoundingClientRect()
-              const dateCell = container.querySelector('tbody td.table-date')!
+              const dateCell = container.querySelector(
+                'tbody td[data-column-id="date"]',
+              )!
               const dateCellStyle = getComputedStyle(dateCell)
               const dateText = element.querySelector('time')!
               const arrow = element.querySelector('[data-name="ui-icon"]')!
@@ -1386,14 +1508,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
   }
 
   for (const direction of ['up', 'down']) {
-    test(`floating date appears when its row starts crossing the ${direction} edge and lifts gradually`, async ({
+    test(`floating date appears when its row starts crossing the ${direction} edge`, async ({
       mount,
     }) => {
       const component = await mount('table/TimeSeriesTable/SelectedDateRow')
-      const scrollContainer = component.locator('.v-table__wrapper')
+      const scrollContainer = component.locator('.ui-table__viewport')
       await scrollContainer.evaluate((element, edge) => {
         const row = element.querySelector(
-          'tr[data-row-date="2025-01-01T02:30:00.000Z"]',
+          'tr[data-row-id="2025-01-01T02:30:00.000Z"]',
         )!
         const header = element.querySelector('thead')!
         const rowBounds = row.getBoundingClientRect()
@@ -1414,7 +1536,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       expect(
         await scrollContainer.evaluate((element, edge) => {
           const rowBounds = element
-            .querySelector('tr[data-row-date="2025-01-01T02:30:00.000Z"]')!
+            .querySelector('tr[data-row-id="2025-01-01T02:30:00.000Z"]')!
             .getBoundingClientRect()
           const headerBottom = element
             .querySelector('thead')!
@@ -1424,51 +1546,10 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
             : rowBounds.top < element.getBoundingClientRect().bottom
         }, direction),
       ).toBe(true)
-      const initialElevation = await returnButton.evaluate((element) =>
-        Number(
-          getComputedStyle(element).getPropertyValue(
-            '--selected-date-elevation',
-          ),
-        ),
-      )
-      expect(initialElevation).toBeGreaterThan(0)
-      expect(initialElevation).toBeLessThan(0.2)
-      await scrollContainer.evaluate((element, edge) => {
-        element.scrollTop += edge === 'up' ? 20 : -20
-      }, direction)
-      await expect
-        .poll(() =>
-          returnButton.evaluate((element) =>
-            Number(
-              getComputedStyle(element).getPropertyValue(
-                '--selected-date-elevation',
-              ),
-            ),
-          ),
-        )
-        .toBeGreaterThan(initialElevation)
-      const intermediateElevation = await returnButton.evaluate((element) =>
-        Number(
-          getComputedStyle(element).getPropertyValue(
-            '--selected-date-elevation',
-          ),
-        ),
-      )
-      expect(intermediateElevation).toBeLessThan(1)
       await scrollContainer.evaluate((element, edge) => {
         element.scrollTop += edge === 'up' ? 100 : -100
       }, direction)
-      await expect
-        .poll(() =>
-          returnButton.evaluate((element) =>
-            Number(
-              getComputedStyle(element).getPropertyValue(
-                '--selected-date-elevation',
-              ),
-            ),
-          ),
-        )
-        .toBe(1)
+      await expect(returnButton).toBeVisible()
     })
   }
 
@@ -1476,7 +1557,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/SelectedDateRow')
-    await component.locator('.v-table__wrapper').evaluate((element) => {
+    await component.locator('.ui-table__viewport').evaluate((element) => {
       element.scrollTop = element.scrollHeight
     })
     const returnButton = component.getByTestId('return-to-selected-date')
@@ -1528,14 +1609,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .filter({ hasText: 'Editable series 1' })
       .getByRole('button')
       .click()
-    const scrollContainer = component.locator('.v-table__wrapper')
+    const scrollContainer = component.locator('.ui-table__viewport')
     await scrollContainer.evaluate((element) => {
       element.scrollTop = 0
     })
     await component
-      .locator('tbody tr[data-row-date]')
+      .locator('tbody tr[data-row-id]')
       .first()
-      .locator('td.table-date')
+      .locator('td[data-column-id="date"]')
       .click()
     await scrollContainer.evaluate((element) =>
       element.dispatchEvent(new Event('scroll')),
@@ -1545,7 +1626,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(returnButton.locator('.mdi-arrow-down')).toHaveCount(1)
     await returnButton.click()
     await expect(
-      component.locator('tr[data-row-date="2025-01-01T02:30:00.000Z"]'),
+      component.locator('tr[data-row-id="2025-01-01T02:30:00.000Z"]'),
     ).toBeInViewport()
     await expect(returnButton).toHaveCount(0)
   })
@@ -1566,10 +1647,14 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     }) => {
       test.setTimeout(120_000)
       const component = await mount(`table/TimeSeriesTable/${benchmark.story}`)
-      const scrollContainer = component.locator('.v-table__wrapper')
+      const scrollContainer = component.locator('.ui-table__viewport')
       const pageSize = 5_000
       const loadCount = 4
       const latencies: number[] = []
+      const rowHeight = await component
+        .locator('tbody tr[data-row-id]')
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().height)
 
       await expect
         .poll(() =>
@@ -1595,7 +1680,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         )
         await expect
           .poll(() => scrollContainer.evaluate((element) => element.scrollTop))
-          .toBeGreaterThanOrEqual(pageSize * 36)
+          .toBeGreaterThanOrEqual(pageSize * rowHeight)
         await expect(component.getByTestId('is-loading-more')).toHaveText(
           'false',
         )

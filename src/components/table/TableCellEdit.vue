@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="table-cell-editable"
-    :class="{ 'table-cell-editable--modified': modified }"
-  >
+  <div class="table-cell-editable ui-table__editor-group">
     <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
     <input
       :id="valueInputId"
@@ -11,9 +8,10 @@
       :data-edit-series-id="props.id"
       data-edit-field="y"
       v-model.number="currentItem.y"
-      class="table-cell-edit table-cell-edit--value"
+      class="ui-table__input ui-table__input--numeric"
       :class="{
-        'table-cell-edit--column-focused': props.focusedField === 'y',
+        'ui-table__input--active': props.focusedField === 'y',
+        'ui-table__input--modified': modified,
       }"
       type="text"
       inputmode="decimal"
@@ -28,9 +26,9 @@
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="flagEdit"
-      class="table-cell-edit"
+      class="ui-table__input"
       :class="{
-        'table-cell-edit--column-focused': props.focusedField === 'flagEdit',
+        'ui-table__input--active': props.focusedField === 'flagEdit',
       }"
       v-model="currentItem.flagEdit"
       @change="editItem('flagEdit')"
@@ -52,9 +50,9 @@
       :data-edit-series-id="props.id"
       data-edit-field="comment"
       v-model="currentItem.comment"
-      class="table-cell-edit table-cell-edit--comment"
+      class="ui-table__input"
       :class="{
-        'table-cell-edit--column-focused': props.focusedField === 'comment',
+        'ui-table__input--active': props.focusedField === 'comment',
       }"
       type="text"
       placeholder="comment"
@@ -125,86 +123,3 @@ function editItem(field: TableSeriesField) {
   emit('update:item', updatedItem, field)
 }
 </script>
-
-<style scoped>
-.table-cell-editable {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  border-radius: 4px;
-  background-color: color-mix(in srgb, var(--ui-primary) 2%, var(--ui-surface));
-}
-
-.table-cell-editable--modified {
-  box-shadow: inset 2px 0 var(--ui-primary);
-}
-
-.table-cell-editable--modified input.table-cell-edit--value {
-  font-weight: 600;
-}
-
-.table-cell-edit {
-  box-sizing: border-box;
-  display: block;
-  flex: 0 0 auto;
-  min-width: 0;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background-color: transparent;
-  color: currentColor;
-  font: inherit;
-  line-height: 26px;
-  transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
-}
-
-.table-cell-edit:hover:not(:focus-visible) {
-  border-color: var(--ui-border);
-  background-color: var(--ui-surface);
-}
-
-.table-cell-edit:focus-visible,
-.table-cell-edit--column-focused {
-  border-color: transparent;
-  outline: 1px solid var(--ui-ring);
-  outline-offset: -1px;
-  background-color: var(--ui-surface);
-}
-
-input.table-cell-edit--value {
-  width: 10ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-input.table-cell-edit--comment {
-  flex: 1 0 10ch;
-  width: 0;
-}
-
-select.table-cell-edit {
-  /* Persistent Unreliable */
-  max-width: 21ch;
-  color: var(--ui-muted);
-  font-size: 0.8125rem;
-}
-
-.table-cell-edit::placeholder {
-  color: var(--ui-muted);
-  opacity: 0.55;
-}
-
-select.table-cell-edit > option {
-  background-color: var(--ui-surface);
-  color: var(--ui-on-surface);
-}
-</style>

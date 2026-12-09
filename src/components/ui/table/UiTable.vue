@@ -15,6 +15,7 @@
         class="ui-table tw:w-full tw:text-left"
         :class="{ 'ui-table--selectable': selectable }"
         :aria-label="ariaLabel"
+        :aria-busy="loading"
         @keydown="onTableKeydown"
       >
         <thead
@@ -51,6 +52,7 @@
             <th
               v-for="header in headerGroup.headers"
               :key="header.id"
+              :data-column-id="header.column.id"
               :colspan="header.colSpan"
               :aria-sort="
                 sortableColumn(header.column).getIsSorted?.() === 'asc'
@@ -66,38 +68,66 @@
               }"
               class="ui-table__header tw:border-b tw:border-border tw:px-3 tw:text-on-surface tw:font-medium"
             >
-              <slot
+              <div
                 v-if="!header.isPlaceholder"
-                :name="`header-${header.column.id}`"
-                :header="header"
+                class="ui-table__header-content"
               >
-                <button
-                  v-if="hasSorting(header.column)"
-                  type="button"
-                  :disabled="!sortableColumn(header.column).getCanSort?.()"
-                  class="ui-table__sort-button tw:inline-flex tw:items-center tw:gap-2 tw:text-inherit"
-                  @click="
-                    sortableColumn(header.column).getToggleSortingHandler?.()?.(
-                      $event,
-                    )
-                  "
+                <div class="ui-table__header-main">
+                  <slot :name="`header-${header.column.id}`" :header="header">
+                    <button
+                      v-if="hasSorting(header.column)"
+                      type="button"
+                      :disabled="!sortableColumn(header.column).getCanSort?.()"
+                      class="ui-table__sort-button tw:inline-flex tw:items-center tw:gap-2 tw:text-inherit"
+                      @click="
+                        sortableColumn(
+                          header.column,
+                        ).getToggleSortingHandler?.()?.($event)
+                      "
+                    >
+                      <FlexRender :header="header" />
+                      <i
+                        class="mdi"
+                        :class="
+                          sortableColumn(header.column).getIsSorted?.() ===
+                          'asc'
+                            ? 'mdi-arrow-up'
+                            : sortableColumn(header.column).getIsSorted?.() ===
+                                'desc'
+                              ? 'mdi-arrow-down'
+                              : 'mdi-unfold-more-horizontal'
+                        "
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <FlexRender v-else :header="header" />
+                  </slot>
+                  <div
+                    v-if="$slots[`header-actions-${header.column.id}`]"
+                    class="ui-table__actions"
+                  >
+                    <slot
+                      :name="`header-actions-${header.column.id}`"
+                      :header="header"
+                    />
+                  </div>
+                </div>
+                <div
+                  v-if="$slots[`header-details-${header.column.id}`]"
+                  class="ui-table__header-details"
                 >
-                  <FlexRender :header="header" />
-                  <i
-                    class="mdi"
-                    :class="
-                      sortableColumn(header.column).getIsSorted?.() === 'asc'
-                        ? 'mdi-arrow-up'
-                        : sortableColumn(header.column).getIsSorted?.() ===
-                            'desc'
-                          ? 'mdi-arrow-down'
-                          : 'mdi-unfold-more-horizontal'
-                    "
-                    aria-hidden="true"
+                  <slot
+                    :name="`header-details-${header.column.id}`"
+                    :header="header"
                   />
-                </button>
-                <FlexRender v-else :header="header" />
-              </slot>
+                </div>
+                <span
+                  v-if="columnMeta(header.column).accent"
+                  class="ui-table__column-accent"
+                  :style="{ background: columnMeta(header.column).accent }"
+                  aria-hidden="true"
+                />
+              </div>
             </th>
           </tr>
         </thead>
@@ -123,16 +153,16 @@
               :key="row.id"
               :ref="measureRow"
               :data-index="index"
+              :data-row-id="row.id"
               :style="{ scrollMarginTop: `${headerHeight}px` }"
               class="ui-table__row"
               :class="{
                 'ui-table__row--selected': selection(row).getIsSelected?.(),
                 'ui-table__row--selectable': canSelect(row),
               }"
-              :aria-selected="
-                canSelect(row) ? selection(row).getIsSelected?.() : undefined
-              "
-              :tabindex="canSelect(row) ? -1 : undefined"
+              :aria-selected="isRowSelected(row)"
+              tabindex="-1"
+              @mousedown="emit('rowMousedown', row.original, $event)"
               @click="onRowClick(row, $event)"
               @focusin="onRowFocus(row, $event)"
             >
@@ -156,6 +186,7 @@
                 v-for="(cell, cellIndex) in visibleCells(row)"
                 :key="cell.id"
                 :data-column-index="cellIndex + (selectable ? 1 : 0)"
+                :data-column-id="cell.column.id"
                 :tabindex="
                   isActiveCell(row, cellIndex + (selectable ? 1 : 0)) ? 0 : -1
                 "
@@ -163,6 +194,10 @@
                   'ui-table__sticky-cell':
                     stickyFirstColumn && firstColumnId === cell.column.id,
                   'ui-table__cell--numeric': isNumeric(cell.column.id),
+                  'ui-table__cell--selected': cellSelected?.(
+                    row.original,
+                    cell.column.id,
+                  ),
                 }"
                 class="ui-table__cell tw:px-3 tw:text-on-surface"
               >
@@ -220,6 +255,7 @@
 >
 import {
   computed,
+  nextTick,
   ref,
   watchEffect,
   watchPostEffect,
@@ -228,6 +264,7 @@ import {
 import { useElementBounding } from '@vueuse/core'
 import type {
   Column,
+  ColumnMeta,
   Column_RowSorting,
   Row,
   Row_ColumnVisibility,
@@ -241,6 +278,7 @@ import type {
 } from '@tanstack/vue-table'
 import { FlexRender } from '@tanstack/vue-table'
 import { useVirtualizer } from '@tanstack/vue-virtual'
+import type { UiTableColumnMeta } from './types'
 
 interface Props {
   table: Table<TFeatures, TData>
@@ -250,6 +288,8 @@ interface Props {
   stickyFirstColumn?: boolean
   selectable?: boolean
   ariaLabel?: string
+  loading?: boolean
+  cellSelected?: (row: TData, columnId: string) => boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -261,6 +301,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   rowClick: [row: TData, event: MouseEvent]
+  rowMousedown: [row: TData, event: MouseEvent]
+  rowKeydown: [row: TData, event: KeyboardEvent]
 }>()
 
 watchEffect(() => {
@@ -271,6 +313,8 @@ watchEffect(() => {
 
 const scrollElement = ref<HTMLDivElement | null>(null)
 const tableHeader = ref<HTMLTableSectionElement | null>(null)
+const measuredRowHeight = ref(32)
+const rowHeight = computed(() => props.rowHeight ?? measuredRowHeight.value)
 const { height: headerHeight } = useElementBounding(tableHeader, {
   updateTiming: 'next-frame',
   windowScroll: false,
@@ -327,14 +371,32 @@ watchPostEffect(() => {
 })
 
 function isNumeric(columnId: string) {
-  return typeof rows.value[0]?.getValue(columnId) === 'number'
+  const column = columns.value.find((column) => column.id === columnId)
+  return (
+    (column && columnMeta(column).numeric) ??
+    typeof rows.value[0]?.getValue(columnId) === 'number'
+  )
+}
+function columnMeta(column: Column<TFeatures, TData>): UiTableColumnMeta {
+  const meta = column.columnDef.meta as ColumnMeta<TFeatures, TData> | undefined
+  return meta?.ui ?? {}
+}
+
+function isRowSelected(row: Row<TFeatures, TData>) {
+  return (
+    selection(row).getIsSelected?.() ||
+    visibleCells(row).some((cell) =>
+      props.cellSelected?.(row.original, cell.column.id),
+    ) ||
+    false
+  )
 }
 const virtualizer = useVirtualizer(
   computed(() => ({
     enabled: props.virtualized,
     getScrollElement: () => scrollElement.value,
     count: rows.value.length,
-    estimateSize: () => props.rowHeight ?? 32,
+    estimateSize: () => rowHeight.value,
     getItemKey: (index: number) => rows.value[index].id,
     scrollMargin: headerHeight.value,
     scrollPaddingStart: headerHeight.value,
@@ -457,8 +519,11 @@ function updateSelection(
     return
   }
   rangeBase = undefined
-  if (!additive) tableSelection.value.resetRowSelection?.(true)
-  selection(row).toggleSelected?.(checked)
+  if (additive) {
+    selection(row).toggleSelected?.(checked)
+  } else {
+    tableSelection.value.setRowSelection?.(checked ? { [row.id]: true } : {})
+  }
   selectionAnchor = row.id
 }
 
@@ -522,6 +587,8 @@ function revealCell(cell: HTMLTableCellElement) {
 }
 
 function onRowClick(row: Row<TFeatures, TData>, event: MouseEvent) {
+  emit('rowClick', row.original, event)
+  if (event.defaultPrevented) return
   if (!(event.target instanceof Element)) return
   if (
     !event.target.closest(
@@ -542,7 +609,6 @@ function onRowClick(row: Row<TFeatures, TData>, event: MouseEvent) {
       false,
     )
   }
-  emit('rowClick', row.original, event)
 }
 
 function focusCell(rowIndex: number, columnIndex: number, control = true) {
@@ -584,6 +650,8 @@ function onTableKeydown(event: KeyboardEvent) {
   const rowIndex = Number(rowElement.dataset.index)
   const row = rows.value[rowIndex]
   if (!row) return
+  emit('rowKeydown', row.original, event)
+  if (event.defaultPrevented) return
   const columnIndex = target.closest<HTMLTableCellElement>('td')?.cellIndex ?? 0
   const textInput =
     target instanceof HTMLInputElement && target.type !== 'checkbox'
@@ -691,7 +759,14 @@ function onTableKeydown(event: KeyboardEvent) {
 
 function measureRow(element: Element | ComponentPublicInstance | null) {
   if (props.virtualized && element instanceof HTMLTableRowElement) {
-    virtualizer.value.measureElement(element)
+    // Measure after both virtual spacers update to avoid clamping scroll mid-patch.
+    nextTick(() => {
+      if (!element.isConnected) return
+      if (element.dataset.index === '0') {
+        measuredRowHeight.value = element.getBoundingClientRect().height
+      }
+      virtualizer.value.measureElement(element)
+    })
   }
 }
 
@@ -708,28 +783,23 @@ function scrollToIndex(
   }
 }
 
-defineExpose({ scrollElement, scrollToIndex })
+defineExpose({ scrollElement, scrollToIndex, rowHeight })
 </script>
 
 <style scoped>
 .ui-table-panel {
-  --ui-table-header-bg: color-mix(
-    in srgb,
-    var(--ui-contrast) 3%,
-    var(--ui-surface)
-  );
-  --ui-table-selected-bg: color-mix(
-    in srgb,
-    var(--ui-primary) 7%,
-    var(--ui-surface)
-  );
   --ui-table-selection-width: calc(var(--ui-control-height) + 8px);
   overflow: hidden;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
   border: var(--ui-border-width) solid var(--ui-border);
   border-radius: var(--ui-radius-container);
   background: var(--ui-surface);
   color: var(--ui-on-surface);
+  font-family: var(--font-family, inherit);
   font-size: var(--ui-font-size);
 }
 
@@ -746,6 +816,7 @@ defineExpose({ scrollElement, scrollToIndex })
 .ui-table__viewport {
   overflow-anchor: none;
   min-height: 0;
+  flex: 1 1 auto;
 }
 
 .ui-table__viewport--virtualized {
@@ -768,16 +839,44 @@ defineExpose({ scrollElement, scrollToIndex })
 
 .ui-table__header {
   background: var(--ui-table-header-bg);
-  color: var(--ui-muted);
+  color: var(--ui-table-header-text);
   white-space: nowrap;
   font-size: calc(var(--ui-font-size) - 1px);
-  font-weight: 500;
+  font-weight: var(--ui-table-header-weight);
   border-bottom: var(--ui-border-width) solid var(--ui-border);
+}
+
+.ui-table__header-content {
+  position: relative;
+}
+
+.ui-table__header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-control-gap);
+}
+
+.ui-table__header:has(.ui-table__actions) {
+  padding-block: 4px;
+}
+
+.ui-table__header-details {
+  margin-top: 4px;
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.ui-table__column-accent {
+  position: absolute;
+  inset: auto 0 calc(-1 * var(--ui-border-width));
+  height: 2px;
 }
 
 .ui-table__cell {
   background: var(--ui-table-cell-bg, var(--ui-surface));
-  border-bottom: var(--ui-border-width) solid var(--ui-border);
+  border-bottom: var(--ui-border-width) solid var(--ui-table-row-border);
 }
 
 .ui-table__cell--numeric {
@@ -793,6 +892,9 @@ defineExpose({ scrollElement, scrollToIndex })
   justify-content: flex-end;
 }
 
+.ui-table__header--numeric .ui-table__header-main {
+  justify-content: flex-end;
+}
 .ui-table__sticky-cell {
   position: sticky;
   left: 0;
@@ -870,6 +972,7 @@ defineExpose({ scrollElement, scrollToIndex })
   appearance: none;
   display: inline-block;
   position: relative;
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
   border: var(--ui-border-width) solid
@@ -896,23 +999,22 @@ defineExpose({ scrollElement, scrollToIndex })
   background: var(--ui-primary);
 }
 
-.ui-table__checkbox:checked::after {
+.ui-table__checkbox:is(:checked, :indeterminate)::after {
   content: '';
   position: absolute;
-  left: 4px;
-  top: 1px;
-  width: 5px;
-  height: 9px;
-  border: solid var(--ui-on-primary);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  inset: 0;
+  background: var(--ui-on-primary);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+.ui-table__checkbox:checked::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8 3 3 5-6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .ui-table__checkbox:indeterminate::after {
-  content: '';
-  position: absolute;
-  inset: 6px 3px;
-  background: var(--ui-on-primary);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 .ui-table__checkbox:disabled {
@@ -925,11 +1027,7 @@ defineExpose({ scrollElement, scrollToIndex })
 }
 
 .ui-table__row:hover {
-  --ui-table-cell-bg: color-mix(
-    in srgb,
-    var(--ui-contrast) 3%,
-    var(--ui-surface)
-  );
+  --ui-table-cell-bg: var(--ui-table-hover-bg);
 }
 
 .ui-table__row--selected {
@@ -940,25 +1038,42 @@ defineExpose({ scrollElement, scrollToIndex })
   --ui-table-cell-bg: var(--ui-table-selected-bg);
 }
 
-.ui-table__row--selected:has(+ .ui-table__row--selected) > td {
-  border-bottom-color: var(--ui-table-selected-bg);
+.ui-table__row--selected > td,
+.ui-table__cell--selected {
+  border-bottom-color: var(--ui-table-selected-row-border);
 }
 
-.ui-table__row--selected > :first-child {
-  box-shadow: inset var(--ui-border-width) 0 var(--ui-primary);
+.ui-table__cell--selected {
+  background: var(--ui-table-selected-bg);
+}
+
+.ui-table__row--selected > :first-child,
+.ui-table__cell--selected {
+  box-shadow: inset var(--ui-border-width) 0 var(--ui-table-selected-indicator);
 }
 
 .ui-table__row:focus-visible {
   outline: none;
 }
 
-.ui-table__cell:focus-visible {
-  outline: none;
-}
-
 .ui-table__row .ui-table__cell:focus-visible,
 .ui-table__row:focus-visible > .ui-table__cell:first-child {
   border-bottom-color: var(--ui-ring);
+  outline: var(--ui-ring-width) var(--ui-table-focus-outline-style)
+    var(--ui-ring);
+  outline-offset: calc(-1 * var(--ui-ring-width));
+}
+
+@media (forced-colors: active) {
+  .ui-table__checkbox:is(:checked, :indeterminate) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .ui-table__checkbox:is(:checked, :indeterminate)::after {
+    background: HighlightText;
+  }
 }
 
 .ui-table__spacer {

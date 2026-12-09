@@ -12,17 +12,19 @@
       aria-label="Station observations"
     >
       <template #toolbar>
-        <div class="table-workspace__heading">
-          <div class="table-workspace__title">
+        <div class="ui-table__heading">
+          <div class="ui-table__title">
             Station observations
             <span
-              class="table-workspace__badge"
+              class="ui-table__badge"
               :aria-hidden="!editing"
               :style="{ visibility: editing ? 'visible' : 'hidden' }"
               >Editing</span
             >
           </div>
-          <p>Review measurements. Save explicitly to apply your edits.</p>
+          <span class="ui-table__description"
+            >Review measurements. Save explicitly to apply your edits.</span
+          >
         </div>
         <div ref="actions" class="table-workspace__actions">
           <div
@@ -77,8 +79,8 @@
             v-model="draft[row.id]"
             type="text"
             inputmode="decimal"
-            class="table-workspace__input"
-            :class="{ 'table-workspace__input--changed': isChanged(row) }"
+            class="ui-table__input ui-table__input--numeric table-workspace__input"
+            :class="{ 'ui-table__input--modified': isChanged(row) }"
             :aria-label="`${row.name} value`"
             :aria-invalid="!validValue(draft[row.id])"
             :aria-describedby="
@@ -88,7 +90,7 @@
           <button
             v-else
             type="button"
-            class="table-workspace__read-value"
+            class="ui-table__cell-action table-workspace__read-value"
             :aria-label="`Edit value for ${row.name}`"
             @click="startEditing(row.id)"
           >
@@ -300,29 +302,6 @@ function applyToSelection() {
   font-size: var(--ui-font-size);
 }
 
-.table-workspace__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.table-workspace__heading p {
-  margin: 4px 0 0;
-  color: var(--ui-muted);
-  font-size: 0.8125rem;
-}
-
-.table-workspace__badge {
-  padding: 3px 7px;
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-active);
-  color: var(--ui-primary);
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
 .table-workspace__action-group {
   display: flex;
   align-items: center;
@@ -349,23 +328,7 @@ function applyToSelection() {
 
 .table-workspace__read-value,
 .table-workspace__input {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: calc(var(--ui-control-height) - var(--ui-border-width));
-  padding: 0 0 0 18px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.table-workspace__read-value {
-  cursor: pointer;
+  padding-left: 18px;
 }
 
 .table-workspace__read-value .mdi {
@@ -388,10 +351,6 @@ function applyToSelection() {
   margin-left: auto;
 }
 
-.table-workspace__input--changed {
-  font-weight: 500;
-}
-
 .table-workspace__changed {
   position: absolute;
   left: 4px;
@@ -403,26 +362,12 @@ function applyToSelection() {
   background: var(--ui-primary);
 }
 
-.table-workspace__input[aria-invalid='true'] {
-  box-shadow: inset 0 calc(-1 * var(--ui-border-width)) var(--ui-error);
-}
-
 .table-workspace__invalid {
   position: absolute;
   left: 0;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ui-error);
-}
-
-.table-workspace__input:focus,
-.table-workspace__read-value:focus-visible {
-  outline: none;
-  box-shadow: inset 0 calc(-1 * var(--ui-border-width)) var(--ui-ring);
-}
-
-.table-workspace__input[aria-invalid='true']:focus {
-  box-shadow: inset 0 calc(-1 * var(--ui-border-width)) var(--ui-error);
 }
 
 .table-workspace__batch-field input:focus-visible {
