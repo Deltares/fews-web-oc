@@ -20,7 +20,9 @@
     "maximizeChart": "Maximize chart",
     "restoreChart": "Restore chart",
     "apply": "Apply",
-    "reset": "Reset"
+    "reset": "Reset",
+    "close": "Close",
+    "loading": "Loading"
   },
   "analysis": {
     "correlation": {

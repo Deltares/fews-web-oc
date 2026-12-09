@@ -1,6 +1,11 @@
 import { defineComponent, h, ref } from 'vue'
 import UiButton from './UiButton.vue'
+import UiIconButton from './UiIconButton.vue'
+import UiButtonGroup from './UiButtonGroup.vue'
+import UiToggleGroup from './UiToggleGroup.vue'
+import UiToggle from './UiToggle.vue'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { row } from '../storyParts'
 
 export const Variants = defineComponent({
   props: frameProps,
@@ -14,6 +19,7 @@ export const Variants = defineComponent({
             { variant: 'filled', onClick: () => clicks.value++ },
             () => 'Filled',
           ),
+          h(UiButton, { variant: 'tonal' }, () => 'Tonal'),
           h(UiButton, { variant: 'outlined' }, () => 'Outlined'),
           h(UiButton, { variant: 'text' }, () => 'Text'),
           h(UiButton, { variant: 'filled', disabled: true }, () => 'Disabled'),
@@ -40,6 +46,141 @@ export const Pending = defineComponent({
         h(UiButton, { variant: 'filled', onClick: save }, () => 'Save'),
         h(UiButton, { onClick: () => resolve() }, () => 'Finish'),
         h('output', { 'data-testid': 'done' }, String(done.value)),
+      ])
+  },
+})
+
+/** Sizes, icons, loading and active, in every variant */
+export const States = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const loading = ref(true)
+    const variants = ['filled', 'tonal', 'outlined', 'text'] as const
+    return () =>
+      frame(props as FrameProps, () => [
+        h('div', { style: 'display: grid; gap: 8px' }, [
+          ...variants.map((variant) =>
+            h('div', { style: row, 'data-testid': `row-${variant}` }, [
+              h(UiButton, { variant, prependIcon: 'mdi-download' }, () =>
+                variant === 'text' ? 'Download text' : `Download ${variant}`,
+              ),
+              h(
+                UiButton,
+                { variant, size: 'sm', appendIcon: 'mdi-chevron-down' },
+                () => `Small ${variant}`,
+              ),
+              h(
+                UiButton,
+                { variant, loading: loading.value },
+                () => `Loading ${variant}`,
+              ),
+              h(UiButton, { variant, active: true }, () => `Active ${variant}`),
+              h(UiIconButton, {
+                variant,
+                icon: 'mdi-refresh',
+                label: `Refresh ${variant}`,
+              }),
+              h(UiIconButton, {
+                variant,
+                size: 'sm',
+                icon: 'mdi-close',
+                label: `Close ${variant}`,
+              }),
+            ]),
+          ),
+          h(
+            UiButton,
+            {
+              'data-testid': 'toggle-loading',
+              onClick: () => (loading.value = !loading.value),
+            },
+            () => 'Toggle loading',
+          ),
+        ]),
+      ])
+  },
+})
+
+/** A button group and toggle groups; open with a shape to see the corners */
+export const Groups = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const view = ref<string | null>('map')
+    const formats = ref<string[]>(['bold'])
+    const free = ref<string | null>(null)
+    return () =>
+      frame(props as FrameProps, () => [
+        h('div', { style: 'display: grid; gap: 12px; justify-items: start' }, [
+          h(UiButtonGroup, { 'aria-label': 'Zoom' }, () => [
+            h(UiButton, null, () => 'Zoom in'),
+            h(UiButton, null, () => 'Reset'),
+            h(UiIconButton, { icon: 'mdi-magnify-minus', label: 'Zoom out' }),
+          ]),
+          h(
+            UiToggleGroup,
+            {
+              'aria-label': 'View',
+              mandatory: true,
+              modelValue: view.value,
+              'onUpdate:modelValue': (v: string | string[] | null) =>
+                (view.value = v as string | null),
+            },
+            () => [
+              h(UiToggle, { value: 'map', icon: 'mdi-map' }, () => 'Map'),
+              h(
+                UiToggle,
+                { value: 'chart', icon: 'mdi-chart-line' },
+                () => 'Chart',
+              ),
+              h(UiToggle, { value: 'table', icon: 'mdi-table' }, () => 'Table'),
+            ],
+          ),
+          h('output', { 'data-testid': 'view' }, String(view.value)),
+          h(
+            UiToggleGroup,
+            {
+              'aria-label': 'Format',
+              multiple: true,
+              size: 'sm',
+              modelValue: formats.value,
+              'onUpdate:modelValue': (v: string | string[] | null) =>
+                (formats.value = v as string[]),
+            },
+            () => [
+              h(UiToggle, {
+                value: 'bold',
+                icon: 'mdi-format-bold',
+                label: 'Bold',
+              }),
+              h(UiToggle, {
+                value: 'italic',
+                icon: 'mdi-format-italic',
+                label: 'Italic',
+              }),
+              h(UiToggle, {
+                value: 'underline',
+                icon: 'mdi-format-underline',
+                label: 'Underline',
+              }),
+            ],
+          ),
+          h('output', { 'data-testid': 'formats' }, formats.value.join(',')),
+          h(
+            UiToggleGroup,
+            {
+              'aria-label': 'Period',
+              variant: 'text',
+              modelValue: free.value,
+              'onUpdate:modelValue': (v: string | string[] | null) =>
+                (free.value = v as string | null),
+            },
+            () => [
+              h(UiToggle, { value: 'day' }, () => 'Day'),
+              h(UiToggle, { value: 'week' }, () => 'Week'),
+            ],
+          ),
+          h('output', { 'data-testid': 'period' }, String(free.value)),
+        ]),
       ])
   },
 })

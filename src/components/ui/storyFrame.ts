@@ -11,6 +11,7 @@ export interface FrameProps {
 export const frameProps = {
   theme: { type: String, default: 'light' },
   density: { type: String, default: 'compact' },
+  shape: { type: String, default: undefined },
 }
 
 /**

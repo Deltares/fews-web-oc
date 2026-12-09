@@ -579,6 +579,75 @@ documented in `docs/public/app_configuration`.
   loading in `loadLocale` and `localeMessagesRevision`.
 - Tests: `tests/unit/plugins/vuetifyLocale.test.ts`.
 
+### Base primitives (#2420)
+
+Our replacements for the most used presentational Vuetify parts, in
+`src/components/ui/*`. They use the density, shape, style and theme tokens
+only, so they work in both themes, every density and every shape. Stories:
+`button/UiButton`, `chip/UiChip`, `badge/UiBadge`, `divider/UiDivider`,
+`progress/UiProgress`, `skeleton/UiSkeleton`, `alert/UiAlert`. Tests:
+`tests/components/UiPrimitives.spec.ts`,
+`tests/unit/components/UiPrimitives.test.ts`. Migrating the call sites is
+not part of this; that happens per feature (#2411).
+
+- **Buttons.** `UiButton` (text label, optional `prepend-icon` /
+  `append-icon`) and `UiIconButton` (only an icon; `label` is required and
+  is its accessible name) share `ButtonBase` on the ui-sdk.dev `Button`.
+  Variants `filled`, `tonal`, `outlined`, `text` (Vuetify `flat`/`elevated`
+  → `filled`, `plain` → `text`); `color` is not a prop: brands restyle a
+  variant through `--ui-button-*`. Sizes: `md` follows
+  `--ui-control-height`, `sm` (Vuetify `small`/`x-small`, `density="compact"`)
+  `--ui-control-height-sm`. Icon buttons are round, square with the square
+  shape. `loading` shows a spinner over the content (which keeps its width
+  and accessible name), sets `aria-busy` and keeps the button focusable but
+  inert; a Promise from `@click` does the same through `data-pending`.
+  `active` tints the button (Vuetify `active`).
+- **Touch targets.** Small buttons, icon buttons and interactive chips are
+  drawn below 44px for touch (`--ui-control-height-sm` 32px,
+  `--ui-chip-height` 32px) but get an invisible `::before` hit area of
+  `--ui-target-size` (44px for touch, 0 for a mouse), so rows of them stay
+  compact without missed taps.
+- **Groups.** `UiButtonGroup` (`role="group"`, default `outlined`) and
+  `UiToggleGroup` + `UiToggle` (ui-sdk.dev `ToggleGroup`: one tab stop,
+  arrow keys) set the variant and size of their buttons and own the outer
+  corners; neighbours share their border. `UiToggleGroup` v-model is one
+  value or null, or a list with `multiple`; `mandatory` maps to
+  `deselectable: false`. A pressed toggle gets `--ui-active` and the brand
+  colour. Toggles with only an icon need a `label`.
+- **Chips.** `UiChip` is static text, or a `Toggle` inside `UiChipGroup`
+  (v-model like `UiToggleGroup`; `column` wraps). Pressed chips are filled
+  and show a check mark, so the state does not depend on colour alone.
+  Variants `tonal` (default), `filled`, `outlined`, `text`; `color` is a
+  token or any CSS colour (data colours of parameters and statuses), with
+  white text on a filled custom colour. Tinted text is mixed 75% with
+  `--ui-contrast` to keep it readable. `square` (Vuetify `label`) uses the
+  control radius instead of `--ui-radius-chip`.
+- **Badge.** `UiBadge` shows `content` (`max` → `99+`), a `dot`, or
+  `inline` after its content. The mark is `aria-hidden`; `label` adds the
+  meaning for screen readers.
+- **Divider, spacer, label.** `UiDivider` is the ui-sdk.dev `Separator`
+  (`vertical`, `decorative`), `--ui-border-width` thick. `UiSpacer` is a
+  `tw:grow` element; in our own markup prefer `tw:grow` / `tw:ms-auto`.
+  `UiLabel` is the ui-sdk.dev `Label` (native `<label>`).
+- **Progress and skeleton.** `UiProgressCircular` (sizes as `UiIcon`,
+  currentColor by default) and `UiProgressLinear` (ui-sdk.dev `Progress`)
+  are indeterminate without a `value`. With a `label` they are a
+  `progressbar`; without one decorative, e.g. inside a busy button.
+  `UiSkeleton` types `text`, `heading`, `list-item`, `list-item-two-line`,
+  `image`. Animations stop for `prefers-reduced-motion`.
+- **Alert.** `UiAlert` types `info`, `success`, `warning`, `error` with
+  Vuetify's icons (`icon` overrides, `:icon="false"` hides); variants
+  `filled` (default, as Vuetify), `tonal`, `outlined`. Errors and warnings
+  are `role="alert"`, the others `role="status"`. `closable` adds a close
+  button (label `common.close`), v-model hides it and `close` is emitted.
+- **No component** for `v-img` (a native `<img>` with `alt`,
+  `tw:object-cover`/`tw:object-contain` and `loading="lazy"`) and `v-hover`
+  (CSS `:hover`/`group-hover:`; ui-sdk.dev has no image component).
+- New tokens in `src/styles/ui.css`: `--ui-control-height-sm`,
+  `--ui-control-px-sm`, `--ui-chip-height`, `--ui-target-size` (density),
+  `--ui-radius-chip`, `--ui-radius-icon-button` (shape),
+  `--ui-button-tonal-bg`, `--ui-button-tonal-text` (style).
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -587,17 +656,17 @@ Counts are occurrences in `src/` on 2026-12-07.
 
 | Vuetify                                                               | Uses | Target                                                                                     | Kind | Notes                                                                                                                          |
 | --------------------------------------------------------------------- | ---: | ------------------------------------------------------------------------------------------ | :--: | ------------------------------------------------------------------------------------------------------------------------------ |
-| `v-btn`                                                               |  193 | `Button` → `UiButton` (prototyped)                                                         |  a   | Pending state for async handlers built in. Icon buttons need `aria-label`.                                                    |
-| `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` (`toggle`) / `SegmentedControl`                                              |  a   |                                                                                                                                |
+| `v-btn`                                                               |  193 | `Button` → `UiButton`, `UiIconButton` (#2420)                                              |  a   | Pending state for async handlers built in. `UiIconButton` requires a `label`.                                                 |
+| `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` → `UiToggleGroup` + `UiToggle`; `UiButtonGroup` (#2420)                      |  a   |                                                                                                                                |
 | `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418; 128 migrated)                                               |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
 | `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | Static: markup + Tailwind. Selectable: `Listbox`. Navigation: links + `createRovingFocus`. |  a/b | Biggest migration surface. Decide per use; most are side-panel/navigation lists.                                               |
 | `v-list-group`                                                        |    2 | `Collapsible` or `Tree`                                                                    |  a   |                                                                                                                                |
 | `v-tooltip`                                                           |   51 | `Tooltip`                                                                                  |  a   | Delay grouping, touch, disabled-button support. Wrap as `UiTooltip`.                                                           |
 | `v-menu`                                                              |   39 | `Menu` (incl. submenus, checkbox/radio items, context menu) → `UiMenu*` (prototyped)       |  a   | Some `v-menu` uses are really popovers with forms → `Popover`.                                                                 |
-| `v-chip`, `v-chip-group`                                              |   43 | Markup + Tailwind; interactive: `Toggle`/`ToggleGroup`; input chips: `TokenInput`          | a/c  |                                                                                                                                |
+| `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
 | `v-card*`, `v-sheet`                                                  |   95 | Markup + Tailwind (`UiCard`)                                                               |  c   | Presentational only.                                                                                                           |
-| `v-divider`, `v-spacer`                                               |   84 | `Separator` / flex utilities                                                               | a/c  |                                                                                                                                |
-| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input`, `Textarea`, `Field`, `Label`                                                      |  a   | `Field` wires label, description, errors.                                                                                      |
+| `v-divider`, `v-spacer`                                               |   84 | `Separator` → `UiDivider`; `UiSpacer` / flex utilities (#2420)                             | a/c  |                                                                                                                                |
+| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input`, `Textarea`, `Field`, `Label` (`UiLabel`, #2420)                                   |  a   | `Field` wires label, description, errors.                                                                                      |
 | `v-number-input`                                                      |    9 | `NumberInput`                                                                              |  a   |                                                                                                                                |
 | `v-select`                                                            |   18 | `Select` → `UiSelect` (prototyped)                                                         |  a   | Multiple, groups, search, async, virtualized supported.                                                                        |
 | `v-autocomplete`                                                      |    5 | `Combobox` / `Autocomplete`                                                                |  a   |                                                                                                                                |
@@ -614,9 +683,9 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-expansion-panel*`, `v-expand-transition`                           |    5 | `Accordion` / `Collapsible`                                                                |  a   |                                                                                                                                |
 | `v-toolbar`, `v-toolbar-items`                                        |   23 | `Toolbar`                                                                                  |  a   | Roving focus between controls.                                                                                                 |
 | `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | Layout markup + Tailwind grid/flex | c | |
-| `v-alert`                                                             |   15 | Markup + Tailwind (`role="alert"`/`status`); transient: `Toast`                            |  c   |                                                                                                                                |
-| `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress`; skeleton as markup                                                             | a/c  |                                                                                                                                |
-| `v-badge`, `v-avatar`, `v-img`                                        |    6 | Markup; `Avatar`, `Image`                                                                  | a/c  |                                                                                                                                |
+| `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `Toast`                             |  c   |                                                                                                                                |
+| `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress` → `UiProgressCircular`, `UiProgressLinear`; `UiSkeleton` (#2420)                | a/c  |                                                                                                                                |
+| `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
 | `v-color-picker`                                                      |    2 | `ColorPicker`                                                                              |  a   |                                                                                                                                |
 | `v-file-input`                                                        |    1 | `FileInput`                                                                                |  a   |                                                                                                                                |
 | `v-timeline(-item)`                                                   |    2 | `Timeline`                                                                                 |  a   |                                                                                                                                |

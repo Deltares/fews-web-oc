@@ -1,0 +1,400 @@
+import { test, expect, type Locator } from '@playwright/test'
+
+// Base primitives (#2420): buttons, toggles, chips, badge, divider,
+// progress, skeleton and alert
+
+async function box(locator: Locator) {
+  const b = await locator.boundingBox()
+  if (!b) throw new Error('Element has no bounding box')
+  return b
+}
+
+/** Size of the invisible hit area (::before) of a small control */
+async function hitArea(locator: Locator) {
+  return locator.evaluate((el) => {
+    const style = getComputedStyle(el, '::before')
+    return {
+      width: parseFloat(style.width),
+      height: parseFloat(style.height),
+    }
+  })
+}
+
+const css = (locator: Locator, property: string) =>
+  locator.evaluate(
+    (el, p) => getComputedStyle(el).getPropertyValue(p),
+    property,
+  )
+
+test.describe('UiButton and UiIconButton', () => {
+  const story = 'ui/button/UiButton/States'
+
+  test('have the control sizes of the density', async ({ mount }) => {
+    const compact = await mount(story, { density: 'compact' })
+    const refresh = compact.getByRole('button', { name: 'Refresh filled' })
+    expect(await box(refresh)).toMatchObject({ width: 32, height: 32 })
+    const small = compact.getByRole('button', { name: 'Small filled' })
+    expect((await box(small)).height).toBe(24)
+    const close = compact.getByRole('button', { name: 'Close filled' })
+    expect(await box(close)).toMatchObject({ width: 24, height: 24 })
+    // A mouse needs no bigger hit area than the button itself
+    const mouseArea = await hitArea(close)
+    expect(mouseArea.width).toBeLessThanOrEqual(24)
+    expect(mouseArea.height).toBeLessThanOrEqual(24)
+
+    const touch = await mount(story, { density: 'touch' })
+    expect(
+      (await box(touch.getByRole('button', { name: 'Download filled' })))
+        .height,
+    ).toBe(44)
+    const touchClose = touch.getByRole('button', { name: 'Close filled' })
+    expect((await box(touchClose)).height).toBe(32)
+    expect(await hitArea(touchClose)).toEqual({ width: 44, height: 44 })
+  })
+
+  test('have a tonal variant in both themes', async ({ mount }) => {
+    for (const [theme, brand] of [
+      ['light', 'rgb(24, 103, 192)'],
+      ['dark', 'rgb(33, 150, 243)'],
+    ]) {
+      const component = await mount(story, { theme })
+      const tonal = component.getByRole('button', { name: 'Download tonal' })
+      await expect(tonal).toHaveCSS('color', brand)
+      expect(await css(tonal, 'background-color')).not.toBe('rgba(0, 0, 0, 0)')
+    }
+  })
+
+  test('show icons and an icon-only button by its label', async ({ mount }) => {
+    const component = await mount(story)
+    const download = component.getByRole('button', {
+      name: 'Download outlined',
+    })
+    await expect(download.locator('[data-name="ui-icon"]')).toHaveClass(
+      /mdi-download/,
+    )
+    const refresh = component.getByRole('button', { name: 'Refresh text' })
+    await expect(refresh).toHaveAttribute('data-name', 'ui-icon-button')
+    await expect(refresh).toHaveAttribute('aria-label', 'Refresh text')
+  })
+
+  test('are busy while loading and keep their name and size', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    const button = component.getByRole('button', { name: 'Loading filled' })
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect(button).toHaveAttribute('data-loading')
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    await expect(
+      button.locator('[data-name="ui-progress-circular"]'),
+    ).toBeVisible()
+    const width = (await box(button)).width
+    await component.getByTestId('toggle-loading').click()
+    await expect(button).not.toHaveAttribute('aria-busy')
+    await expect(
+      button.locator('[data-name="ui-progress-circular"]'),
+    ).toHaveCount(0)
+    expect((await box(button)).width).toBe(width)
+  })
+
+  test('show that they are active', async ({ mount }) => {
+    const component = await mount(story)
+    const active = component.getByRole('button', { name: 'Active outlined' })
+    await expect(active).toHaveAttribute('data-active')
+    expect(await css(active, 'background-color')).not.toBe('rgba(0, 0, 0, 0)')
+  })
+})
+
+test.describe('UiButtonGroup', () => {
+  const story = 'ui/button/UiButton/Groups'
+
+  for (const [shape, outer] of [
+    ['square', '0px'],
+    ['rounded', '4px'],
+    ['pill', '9999px'],
+  ]) {
+    test(`owns the outer corners with the ${shape} shape`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { shape })
+      const group = component.getByRole('group', { name: 'Zoom' })
+      const buttons = group.getByRole('button')
+      await expect(buttons).toHaveCount(3)
+      await expect(buttons.first()).toHaveCSS('border-top-left-radius', outer)
+      await expect(buttons.first()).toHaveCSS('border-top-right-radius', '0px')
+      await expect(buttons.nth(1)).toHaveCSS('border-top-left-radius', '0px')
+      await expect(buttons.nth(1)).toHaveCSS('border-top-right-radius', '0px')
+      await expect(buttons.last()).toHaveCSS('border-top-left-radius', '0px')
+      await expect(buttons.last()).toHaveCSS('border-top-right-radius', outer)
+      // Neighbours share their border
+      const [a, b] = [await box(buttons.first()), await box(buttons.nth(1))]
+      expect(b.x).toBeCloseTo(a.x + a.width - 1, 0)
+    })
+  }
+
+  test('gives its buttons the outlined variant', async ({ mount }) => {
+    const component = await mount(story)
+    const zoomIn = component.getByRole('button', { name: 'Zoom in' })
+    expect(await css(zoomIn, 'border-top-color')).not.toBe('rgba(0, 0, 0, 0)')
+  })
+})
+
+test.describe('UiToggleGroup', () => {
+  const story = 'ui/button/UiButton/Groups'
+
+  test('keeps one toggle pressed when mandatory', async ({ mount }) => {
+    const component = await mount(story)
+    const view = component.getByRole('group', { name: 'View' })
+    const map = view.getByRole('button', { name: 'Map' })
+    const chart = view.getByRole('button', { name: 'Chart' })
+    await expect(map).toHaveAttribute('aria-pressed', 'true')
+    await chart.click()
+    await expect(chart).toHaveAttribute('aria-pressed', 'true')
+    await expect(map).toHaveAttribute('aria-pressed', 'false')
+    await expect(component.getByTestId('view')).toHaveText('chart')
+    await chart.click()
+    await expect(chart).toHaveAttribute('aria-pressed', 'true')
+    await expect(component.getByTestId('view')).toHaveText('chart')
+  })
+
+  test('moves between toggles with the arrow keys', async ({ mount, page }) => {
+    const component = await mount(story)
+    const view = component.getByRole('group', { name: 'View' })
+    await view.getByRole('button', { name: 'Map' }).focus()
+    await page.keyboard.press('ArrowRight')
+    const chart = view.getByRole('button', { name: 'Chart' })
+    await expect(chart).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(component.getByTestId('view')).toHaveText('chart')
+  })
+
+  test('presses several toggles with multiple', async ({ mount }) => {
+    const component = await mount(story)
+    const format = component.getByRole('group', { name: 'Format' })
+    await format.getByRole('button', { name: 'Italic' }).click()
+    await expect(component.getByTestId('formats')).toHaveText('bold,italic')
+    await format.getByRole('button', { name: 'Bold' }).click()
+    await expect(component.getByTestId('formats')).toHaveText('italic')
+  })
+
+  test('unpresses a toggle unless mandatory', async ({ mount }) => {
+    const component = await mount(story)
+    const period = component.getByRole('group', { name: 'Period' })
+    const day = period.getByRole('button', { name: 'Day' })
+    await day.click()
+    await expect(component.getByTestId('period')).toHaveText('day')
+    await day.click()
+    await expect(component.getByTestId('period')).toHaveText('null')
+  })
+
+  test('tints the pressed toggle with the brand colour', async ({ mount }) => {
+    for (const [theme, brand] of [
+      ['light', 'rgb(24, 103, 192)'],
+      ['dark', 'rgb(33, 150, 243)'],
+    ]) {
+      const component = await mount(story, { theme })
+      const map = component.getByRole('button', { name: 'Map' })
+      await expect(map).toHaveCSS('color', brand)
+    }
+  })
+})
+
+test.describe('UiChip', () => {
+  test('has the chip height of the density', async ({ mount }) => {
+    for (const [density, height] of [
+      ['compact', 24],
+      ['comfortable', 28],
+      ['touch', 32],
+    ] as const) {
+      const component = await mount('ui/chip/UiChip/Chips', { density })
+      expect((await box(component.getByTestId('icon'))).height).toBe(height)
+    }
+  })
+
+  test('is round unless square', async ({ mount }) => {
+    const component = await mount('ui/chip/UiChip/Chips', { shape: 'rounded' })
+    await expect(component.getByTestId('icon')).toHaveCSS(
+      'border-top-left-radius',
+      '9999px',
+    )
+    await expect(component.getByTestId('square')).toHaveCSS(
+      'border-top-left-radius',
+      '4px',
+    )
+  })
+
+  test('takes a custom colour', async ({ mount }) => {
+    const component = await mount('ui/chip/UiChip/Chips')
+    const custom = component.getByTestId('custom')
+    expect(await css(custom, 'background-color')).toBe(
+      'color(srgb 0.913725 0.117647 0.388235 / 0.12)',
+    )
+  })
+
+  test('is a toggle in a chip group', async ({ mount }) => {
+    const component = await mount('ui/chip/UiChip/Group', {
+      density: 'touch',
+    })
+    const period = component.getByRole('group', { name: 'Period' })
+    const week = period.getByRole('button', { name: 'Week' })
+    await week.click()
+    await expect(week).toHaveAttribute('aria-pressed', 'true')
+    await expect(week.locator('[data-name="ui-icon"]')).toHaveClass(/mdi-check/)
+    await expect(component.getByTestId('one')).toHaveText('week')
+    expect(await hitArea(week)).toMatchObject({ height: 44 })
+
+    const parameters = component.getByRole('group', { name: 'Parameters' })
+    await parameters.getByRole('button', { name: 'Wind' }).click()
+    await expect(component.getByTestId('many')).toHaveText('rain,wind')
+    await parameters.getByRole('button', { name: 'Water level' }).click({
+      force: true,
+    })
+    await expect(component.getByTestId('many')).toHaveText('rain,wind')
+  })
+})
+
+test.describe('UiBadge', () => {
+  test('shows a count, its maximum and a dot', async ({ mount }) => {
+    const component = await mount('ui/badge/UiBadge/Badges')
+    const mark = (id: string) =>
+      component.getByTestId(id).locator('[data-name="ui-badge-mark"]')
+    await expect(mark('count')).toHaveText('3')
+    await expect(mark('count')).toHaveAttribute('aria-hidden', 'true')
+    await expect(component.getByTestId('count')).toContainText('3 new messages')
+    await expect(mark('max')).toHaveText('99+')
+    expect(await box(mark('dot'))).toMatchObject({ width: 8, height: 8 })
+    await expect(mark('inline')).toHaveCSS('position', 'static')
+    await expect(mark('count')).toHaveCSS('position', 'absolute')
+  })
+})
+
+test.describe('UiDivider and UiSpacer', () => {
+  test('separate content', async ({ mount }) => {
+    const component = await mount('ui/divider/UiDivider/Layout')
+    const horizontal = component.getByTestId('horizontal')
+    await expect(horizontal).toHaveAttribute('role', 'separator')
+    expect((await box(horizontal)).height).toBe(1)
+    await expect(component.getByTestId('decorative')).not.toHaveAttribute(
+      'role',
+      'separator',
+    )
+    const vertical = component.getByTestId('vertical')
+    await expect(vertical).toHaveAttribute('aria-orientation', 'vertical')
+    const toolbar = await box(component.getByTestId('toolbar'))
+    const v = await box(vertical)
+    expect(v.width).toBe(1)
+    expect(v.height).toBe(toolbar.height)
+    // The spacer pushes Save to the end of the toolbar
+    const save = await box(component.getByRole('button', { name: 'Save' }))
+    expect(save.x + save.width).toBeCloseTo(toolbar.x + toolbar.width, 0)
+  })
+
+  test('names a control with a label', async ({ mount }) => {
+    const component = await mount('ui/divider/UiDivider/Layout')
+    await expect(component.getByLabel('Name')).toHaveAttribute(
+      'id',
+      'story-name',
+    )
+  })
+})
+
+test.describe('Progress', () => {
+  test('is a progressbar with a label, decorative without', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/progress/UiProgress/Progress')
+    const spinner = component.getByRole('progressbar', {
+      name: 'Loading locations',
+    })
+    await expect(spinner).not.toHaveAttribute('aria-valuenow')
+    await expect(spinner).toHaveAttribute('data-indeterminate')
+    const download = component.getByRole('progressbar', { name: 'Download' })
+    await expect(download).toHaveAttribute('aria-valuenow', '40')
+    await expect(component.getByTestId('decorative')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    expect(await box(component.getByTestId('decorative'))).toMatchObject({
+      width: 20,
+      height: 20,
+    })
+    await expect(component.getByRole('progressbar')).toHaveCount(4)
+  })
+
+  test('fills the bar to its value', async ({ mount }) => {
+    const component = await mount('ui/progress/UiProgress/Progress')
+    const bar = component.getByRole('progressbar', { name: 'Import' })
+    await expect(bar).toHaveAttribute('aria-valuenow', '40')
+    const track = await box(bar)
+    const indicator = await box(
+      bar.locator('[data-name="ui-progress-indicator"]'),
+    )
+    expect(indicator.width / track.width).toBeCloseTo(0.4, 2)
+    expect(track.height).toBe(4)
+  })
+
+  test('stops moving for reduced motion', async ({ mount, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const component = await mount('ui/progress/UiProgress/Progress')
+    const spinner = component
+      .getByRole('progressbar', { name: 'Loading locations' })
+      .locator('svg')
+    await expect(spinner).toHaveCSS('animation-name', 'none')
+  })
+})
+
+test.describe('UiSkeleton', () => {
+  test('is decorative unless labelled, and pulses', async ({ mount, page }) => {
+    const component = await mount('ui/skeleton/UiSkeleton/Skeletons')
+    const skeletons = component.locator('[data-name="ui-skeleton"]')
+    await expect(skeletons).toHaveCount(5)
+    await expect(component.getByRole('status')).toHaveText('Loading locations')
+    await expect(skeletons.first()).toHaveAttribute('aria-hidden', 'true')
+    const bone = skeletons.first().locator('div').first()
+    await expect(bone).toHaveCSS('animation-name', 'pulse')
+    expect(
+      (await box(component.locator('[data-type="image"] > div'))).height,
+    ).toBe(120)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(bone).toHaveCSS('animation-name', 'none')
+  })
+})
+
+test.describe('UiAlert', () => {
+  test('announces errors and warnings as alerts', async ({ mount }) => {
+    const component = await mount('ui/alert/UiAlert/Alerts')
+    await expect(component.getByRole('alert')).toHaveCount(6)
+    await expect(component.getByRole('status')).toHaveCount(6)
+    await expect(
+      component.getByTestId('filled-error').locator('[data-name="ui-icon"]'),
+    ).toHaveClass(/mdi-close-circle/)
+  })
+
+  test('has the colour of its type in both themes', async ({ mount }) => {
+    for (const [theme, error] of [
+      ['light', 'rgb(176, 0, 32)'],
+      ['dark', 'rgb(207, 102, 121)'],
+    ]) {
+      const component = await mount('ui/alert/UiAlert/Alerts', { theme })
+      const filled = component.getByTestId('filled-error')
+      await expect(filled).toHaveCSS('background-color', error)
+      await expect(filled).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await expect(component.getByTestId('outlined-error')).toHaveCSS(
+        'border-top-color',
+        error,
+      )
+    }
+  })
+
+  test('closes', async ({ mount }) => {
+    const component = await mount('ui/alert/UiAlert/Closable')
+    const alert = component.getByRole('alert')
+    await expect(alert).toContainText('Import failed')
+    await expect(
+      component.getByTestId('no-icon').locator('[data-name="ui-icon"]'),
+    ).toHaveCount(0)
+    await alert.getByRole('button', { name: 'Close' }).click()
+    await expect(component.getByRole('alert')).toHaveCount(0)
+    await expect(component.getByTestId('closed')).toHaveText('1')
+  })
+})
