@@ -558,10 +558,11 @@ documented in `docs/public/app_configuration`.
   vue-i18n. The `$vuetify` messages are still loaded into vue-i18n
   (`loadLocale`), so WebResources translations (`locales/<language>.json`)
   can still override Vuetify texts. Vuetify's English messages are the
-  fallback, so a missing key never shows the raw key. vue-i18n's messages
-  are only shallowly reactive outside the browser, so `i18n.ts` increases
-  `localeMessagesRevision` whenever it sets messages and the sync watches
-  it.
+  fallback, so a missing key never shows the raw key. vue-i18n's
+  `setLocaleMessage` mutates the messages object in place, so watching
+  `messages` does not fire; `i18n.ts` increases `localeMessagesRevision`
+  whenever it sets messages and the sync watches that. Always set messages
+  through `i18n.ts`, not `i18n.global.setLocaleMessage` directly.
 - Through Vuetify's locale, the remaining `v-date-picker`, `v-date-input`
   (date adapter locale, e.g. `de` → `de-DE`), `v-number-input` (decimal and
   group separators), data tables and pagination follow the app locale.

@@ -34,9 +34,10 @@ const datetimeFormats: I18nOptions['datetimeFormats'] = {
 }
 
 /**
- * Increases whenever locale messages are set. vue-i18n's messages are only
- * shallowly reactive outside the browser, so code that derives from them,
- * such as syncVuetifyLocale, watches this as well.
+ * Increases whenever locale messages are set. vue-i18n's setLocaleMessage
+ * mutates the messages object in place, so watchers on `messages` do not
+ * fire; code that derives from them, such as syncVuetifyLocale, watches this
+ * instead. Always set messages through setLocaleMessage below.
  */
 export const localeMessagesRevision = shallowRef(0)
 

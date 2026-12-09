@@ -41,8 +41,10 @@ export function vuetifyMessages(
  * source of the app locale, and Vuetify's texts, date adapter (pickers,
  * date inputs) and number separators (number inputs) follow it.
  *
- * `messagesRevision` must change whenever messages are set, because
- * vue-i18n's messages are not deeply reactive in every environment.
+ * `messagesRevision` must change whenever messages are set. vue-i18n's
+ * `setLocaleMessage`/`mergeLocaleMessage` mutate the messages object in
+ * place, so watching `messages` itself never fires; all message writes must
+ * go through a wrapper that bumps the revision.
  */
 export function syncVuetifyLocale(
   target: VuetifyLocaleTarget,
@@ -51,13 +53,9 @@ export function syncVuetifyLocale(
 ): WatchStopHandle {
   target.fallback.value = VUETIFY_FALLBACK_LOCALE
   return watch(
-    [
-      () => source.locale.value,
-      () => messagesRevision.value,
-      () => source.messages.value,
-    ],
-    ([locale, , messages]) => {
-      target.messages.value = vuetifyMessages(messages)
+    [() => source.locale.value, () => messagesRevision.value],
+    ([locale]) => {
+      target.messages.value = vuetifyMessages(source.messages.value)
       target.current.value = locale
     },
     { immediate: true, flush: 'sync' },

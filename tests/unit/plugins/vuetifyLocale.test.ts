@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, shallowRef } from 'vue'
+import { nextTick, shallowRef, type WatchStopHandle } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createVuetify } from 'vuetify'
 import { de } from 'vuetify/locale'
@@ -15,7 +15,12 @@ vi.mock('@/lib/fews-config', () => ({
   getResourcesStaticUrl: (resource: string) => resource,
 }))
 
+const stopSyncs: WatchStopHandle[] = []
+const initialAppLocale = i18n.global.locale.value
+
 afterEach(() => {
+  stopSyncs.splice(0).forEach((stop) => stop())
+  i18n.global.locale.value = initialAppLocale
   vi.unstubAllGlobals()
 })
 
@@ -23,7 +28,7 @@ function setup() {
   const i18n = createI18n({ legacy: false, locale: 'en-GB', messages: {} })
   const revision = shallowRef(0)
   const vuetify = createVuetify()
-  syncVuetifyLocale(vuetify.locale, i18n.global, revision)
+  stopSyncs.push(syncVuetifyLocale(vuetify.locale, i18n.global, revision))
   function setLocaleMessage(locale: string, messages: Record<string, any>) {
     i18n.global.setLocaleMessage(locale, messages)
     revision.value++
@@ -92,7 +97,9 @@ describe('syncVuetifyLocale', () => {
 
   it('follows the app i18n instance and its WebResources translations', async () => {
     const vuetify = createVuetify()
-    syncVuetifyLocale(vuetify.locale, i18n.global, localeMessagesRevision)
+    stopSyncs.push(
+      syncVuetifyLocale(vuetify.locale, i18n.global, localeMessagesRevision),
+    )
 
     await loadLocale('de')
     i18n.global.locale.value = 'de'
