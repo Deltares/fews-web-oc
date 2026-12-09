@@ -23,6 +23,7 @@
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none); /* NOSONAR(S8777) */
 /* Vuetify components follow the shape, border and elevation tokens */
 @import './ui-vuetify.css';
+@import '../components/ui/table/fields.css';
 
 /* Automatic source detection is off (source(none)); only scan the new
    component library for classes */
@@ -172,6 +173,32 @@
     --ui-button-outlined-text: var(--ui-brand);
     --ui-button-outlined-border: var(--ui-border);
     --ui-button-text-text: var(--ui-on-surface);
+    /*
+     * Tables share structure and interactions across presets. These surfaces
+     * are opaque so pinned cells cover the content scrolling underneath.
+     */
+    --ui-table-header-bg: color-mix(
+      in srgb,
+      var(--ui-contrast) 3%,
+      var(--ui-surface)
+    );
+    --ui-table-header-text: var(--ui-muted);
+    --ui-table-hover-bg: var(--ui-table-header-bg);
+    --ui-table-selected-bg: color-mix(
+      in srgb,
+      var(--ui-primary) 7%,
+      var(--ui-surface)
+    );
+    --ui-table-row-border: var(--ui-border);
+    --ui-table-selected-row-border: color-mix(
+      in srgb,
+      var(--ui-contrast) 20%,
+      var(--ui-table-selected-bg)
+    );
+    --ui-table-selected-indicator: var(--ui-primary);
+    --ui-table-editor-bg: var(--ui-surface);
+    --ui-table-editor-border: var(--ui-border);
+    --ui-table-editor-focus-bg: var(--ui-surface);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
     --ui-shadow-raised:
       0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
@@ -291,6 +318,8 @@
     /* Focus ring, around focused controls in --ui-ring */
     --ui-ring-width: 2px;
     --ui-ring-offset: 2px;
+    --ui-table-header-weight: 500;
+    --ui-table-focus-outline-style: none;
   }
 }
 

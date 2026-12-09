@@ -638,7 +638,7 @@ test.describe('UiTable', () => {
       name: 'Alphen value',
       exact: true,
     })
-    await expect(input).toHaveCSS('border-top-width', '0px')
+    await expect(input).toHaveCSS('border-top-width', '1px')
     await expect(input).toHaveCSS('outline-style', 'none')
     await expect(input.locator('..').locator('..')).toHaveCSS(
       'box-shadow',

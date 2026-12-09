@@ -1,10 +1,5 @@
 <template>
-  <UiTable
-    :table="table"
-    virtualized
-    :row-height="41"
-    aria-label="Log messages"
-  >
+  <UiTable :table="table" virtualized aria-label="Log messages">
     <template #cell-level="{ row }">
       <UiIcon
         :name="logToIcon(row)"
