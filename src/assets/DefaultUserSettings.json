@@ -137,6 +137,11 @@
         "value": "high-contrast",
         "title": "High contrast",
         "icon": "mdi-contrast-box"
+      },
+      {
+        "value": "rijkshuisstijl",
+        "title": "Rijkshuisstijl",
+        "icon": "mdi-bank-outline"
       }
     ],
     "group": "UI"

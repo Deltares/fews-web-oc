@@ -188,7 +188,8 @@
             "material3": "Material 3",
             "fluent": "Fluent",
             "flat": "Flach",
-            "high-contrast": "Hoher Kontrast"
+            "high-contrast": "Hoher Kontrast",
+            "rijkshuisstijl": "Rijkshuisstijl"
           }
         },
         "locale": {

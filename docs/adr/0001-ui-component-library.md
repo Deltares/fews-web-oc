@@ -467,8 +467,10 @@ documented in `docs/public/app_configuration`.
 A preset is a named set of token values, so the WebOC can look like another
 design system without changing a component: `material` (the defaults of
 `ui.css`, Material Design 2), `tempo` (the RemarkableEarth Tempo app,
-ui-sdk.dev + Tailwind in the shadcn/ui style), `material3`, `fluent`, `flat`
-and `high-contrast`.
+ui-sdk.dev + Tailwind in the shadcn/ui style), `material3`, `fluent`, `flat`,
+`high-contrast` and `rijkshuisstijl` (values from
+`@rijkshuisstijl-community/design-tokens` 18, theme lintblauw; the dark
+theme maps its dark palette to the same roles).
 
 - **State and setting**: `src/services/usePreset`, the `ui.preset` user
   setting (default `material`; unknown values fall back to it),
@@ -499,7 +501,9 @@ and `high-contrast`.
   radii and border widths for every preset but `material`. The brand
   palette sets the Vuetify primary as well, so it wins over the preset.
 - **Limits**: `data-elevation='raised'` does not bring back the shadows of
-  `flat`; Roboto (`material3`) and Segoe UI (`fluent`) are not bundled and
+  `flat`; Roboto (`material3`) Segoe UI (`fluent`) and RijksSans
+  (`rijkshuisstijl`, licensed; a branding `font.url` without `family` loads
+  it) are not bundled and
   fall back to the system font; `prefers-contrast: more` does not choose
   `high-contrast` yet.
 - Tests: `tests/unit/services/usePreset.test.ts` and the `presets` tests in

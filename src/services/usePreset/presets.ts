@@ -14,6 +14,7 @@ export const PRESET_NAMES = [
   'fluent',
   'flat',
   'high-contrast',
+  'rijkshuisstijl',
 ] as const
 
 export type PresetName = (typeof PRESET_NAMES)[number]
@@ -415,6 +416,97 @@ const highContrast: PresetDefinition = {
   },
 }
 
+/**
+ * Rijkshuisstijl, the style of the Dutch central government: the tokens of
+ * the Rijkshuisstijl Community design system
+ * (@rijkshuisstijl-community/design-tokens 18, theme lintblauw) in hex.
+ * Lintblauw for actions, cool greys, 4px corners, 1px borders, a black focus
+ * ring and 48px targets (comfortable). The dark theme uses the dark palette
+ * of the tokens with the same roles. RijksSans is not public: an
+ * organisation with a licence adds its @font-face, e.g. with the branding
+ * `font.url`; until then Fira Sans or Arial is used.
+ */
+const rijkshuisstijl: PresetDefinition = {
+  density: 'comfortable',
+  font: '"RijksSansVF", "RijksSans", "Fira Sans", Arial, Verdana, sans-serif',
+  tokens: {
+    'preset-radius-control': '4px',
+    'preset-radius-container': '4px',
+    'ring-width': '2px',
+    'ring-offset': '2px',
+  },
+  light: {
+    brand: '#154273',
+    'brand-contrast': '#ffffff',
+    background: '#ffffff',
+    surface: '#ffffff',
+    'surface-raised': '#ffffff',
+    contrast: '#0f172a',
+    'on-surface': '#0f172a',
+    muted: '#334155',
+    disabled: '#cbd5e1',
+    border: '#64748b',
+    hover: '#dce3ea',
+    active: '#b8c6d5',
+    ring: '#000000',
+    secondary: '#01689b',
+    'on-secondary': '#ffffff',
+    error: '#d52b1e',
+    'on-error': '#ffffff',
+    warning: '#ffb612',
+    'on-warning': '#0f172a',
+    success: '#39870c',
+    'on-success': '#ffffff',
+    info: '#007bc7',
+    'on-info': '#ffffff',
+    'button-filled-bg': '#154273',
+    'button-filled-text': '#ffffff',
+    'button-outlined-border': '#154273',
+    'button-outlined-text': '#154273',
+    'button-text-text': '#154273',
+    ...shadows(
+      '0 1px 2px 0 rgb(0 0 0 / 0.06), 0 2px 4px 0 rgb(0 0 0 / 0.04)',
+      '0 4px 8px 0 rgb(0 0 0 / 0.1), 0 16px 32px 0 rgb(0 0 0 / 0.08)',
+      '0 4px 8px 0 rgb(0 0 0 / 0.1), 0 16px 32px 0 rgb(0 0 0 / 0.08)',
+    ),
+  },
+  dark: {
+    brand: '#6492c9',
+    'brand-contrast': '#000000',
+    background: '#090b0e',
+    surface: '#090b0e',
+    'surface-raised': '#12161c',
+    contrast: '#d2def9',
+    'on-surface': '#d2def9',
+    muted: '#9fafc7',
+    disabled: '#586474',
+    border: '#8090a8',
+    hover: '#272f38',
+    active: '#182f48',
+    ring: '#ffffff',
+    secondary: '#4597cd',
+    'on-secondary': '#000000',
+    error: '#f34c3b',
+    'on-error': '#000000',
+    warning: '#c57f00',
+    'on-warning': '#000000',
+    success: '#57a537',
+    'on-success': '#000000',
+    info: '#3095e3',
+    'on-info': '#000000',
+    'button-filled-bg': '#6492c9',
+    'button-filled-text': '#000000',
+    'button-outlined-border': '#6492c9',
+    'button-outlined-text': '#6492c9',
+    'button-text-text': '#6492c9',
+    ...shadows(
+      '0 1px 2px 0 rgb(0 0 0 / 0.4), 0 2px 4px 0 rgb(0 0 0 / 0.3)',
+      '0 4px 8px 0 rgb(0 0 0 / 0.5), 0 16px 32px 0 rgb(0 0 0 / 0.4)',
+      '0 4px 8px 0 rgb(0 0 0 / 0.5), 0 16px 32px 0 rgb(0 0 0 / 0.4)',
+    ),
+  },
+}
+
 /** Every preset except `material`, which is the defaults of ui.css */
 export const PRESETS: Readonly<
   Record<Exclude<PresetName, 'material'>, PresetDefinition>
@@ -424,4 +516,5 @@ export const PRESETS: Readonly<
   fluent,
   flat,
   'high-contrast': highContrast,
+  rijkshuisstijl,
 }

@@ -298,6 +298,15 @@ test.describe('presets', () => {
       }),
     ).toHaveCSS('border-top-width', '2px')
 
+    // Lintblauw on our and Vuetify's primary buttons
+    const rijkshuisstijl = cell('preset-rijkshuisstijl-light')
+    for (const button of [
+      rijkshuisstijl.getByRole('button', { name: 'Save' }),
+      rijkshuisstijl.locator('.v-btn'),
+    ]) {
+      await expect(button).toHaveCSS('background-color', 'rgb(21, 66, 115)')
+    }
+
     // material is the defaults of ui.css
     await expect(
       cell('preset-material-light').getByRole('button', { name: 'Save' }),

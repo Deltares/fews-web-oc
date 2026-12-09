@@ -23,8 +23,12 @@ export interface ThemedImage {
 }
 
 export interface BrandingFont {
-  /** A CSS font-family value, e.g. `"Inter", sans-serif` */
-  family: string
+  /**
+   * A CSS font-family value, e.g. `"Inter", sans-serif`. Without it the
+   * font of the theme preset is used, e.g. to only load RijksSans for the
+   * `rijkshuisstijl` preset with `url`.
+   */
+  family?: string
   /** Style sheet with the @font-face rules, e.g. from Google Fonts */
   url?: string
 }
@@ -148,8 +152,8 @@ const font: Parser = (value, name, errors) => {
   if (isText(value)) return { family: value.trim() }
   const parsed = object({ family: text, url: text })(value, name, errors) as
     Partial<BrandingFont> | undefined
-  if (parsed?.family) return parsed
-  if (parsed) errors.push(`"${name}.family" is missing`)
+  if (parsed?.family || parsed?.url) return parsed
+  if (parsed) errors.push(`"${name}" needs a "family" or a "url"`)
 }
 
 const shapes: ShapeName[] = ['square', 'rounded', 'pill']
