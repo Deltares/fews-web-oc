@@ -24,7 +24,11 @@
               class="systemtime-status systemtime-status--running"
               :aria-label="periodTooltip ?? 'System time mode'"
             >
-              <v-icon class="systemtime-status__icon" :icon="periodIcon" />
+              <UiIcon
+                :name="periodIcon"
+                size="1.5em"
+                class="systemtime-status__icon"
+              />
               <span
                 class="systemtime-status__dot"
                 :class="{ 'systemtime-status__dot--pulse': syncPulseActive }"
@@ -65,9 +69,10 @@
           class="last-btn"
           :aria-label="t('timeControl.title')"
         >
-          <v-icon>{{
-            isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'
-          }}</v-icon>
+          <UiIcon
+            :name="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="1.5em"
+          />
         </v-btn>
       </BtnGroup>
     </template>
@@ -89,7 +94,7 @@
           :aria-label="t('timeControl.close')"
           @click="isOpen = false"
         >
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </v-toolbar>
       <div class="flex-grow-1 overflow-y-auto">
@@ -242,6 +247,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, computed, mergeProps, watchEffect, watch } from 'vue'
 import { VDialog, VMenu } from 'vuetify/components'
 import IntervalSelector from './IntervalSelector.vue'

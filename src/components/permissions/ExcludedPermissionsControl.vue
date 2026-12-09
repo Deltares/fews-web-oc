@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="d-flex align-center px-4 py-3">
-      <v-icon icon="mdi-shield-off-outline" class="mr-3" />
+      <UiIcon name="mdi-shield-off-outline" size="1.5em" class="mr-3" />
 
       <div>
         <div class="text-body-1">
@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 

@@ -13,7 +13,7 @@
         size="small"
         @click="setTimeZero(previousTimeZero)"
       >
-        <v-icon>mdi-chevron-down</v-icon>
+        <UiIcon name="mdi-chevron-down" size="1.5em" />
       </v-btn>
       <v-divider vertical />
       <v-btn
@@ -22,13 +22,14 @@
         size="small"
         @click="setTimeZero(nextTimeZero)"
       >
-        <v-icon>mdi-chevron-up</v-icon>
+        <UiIcon name="mdi-chevron-up" size="1.5em" />
       </v-btn>
     </template>
   </DateTimeTextField>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import DateTimeTextField from '@/components/general/DateTimeTextField.vue'
 import { configManager } from '@/services/application-config'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'

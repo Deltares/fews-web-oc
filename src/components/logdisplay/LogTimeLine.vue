@@ -7,10 +7,10 @@
   >
     <v-timeline-item v-for="log in logs" :key="log.id" size="0">
       <template #icon>
-        <v-icon
-          :icon="levelToIcon(log.level)"
+        <UiIcon
+          :name="levelToIcon(log.level)"
+          size="1.25em"
           :color="levelToColor(log.level)"
-          size="small"
         />
       </template>
       <div class="d-flex flex-column log_item__content">
@@ -32,7 +32,7 @@
                 density="compact"
                 size="small"
               >
-                <v-icon size="x-small">mdi-dots-horizontal</v-icon>
+                <UiIcon name="mdi-dots-horizontal" size="1em" />
               </v-btn>
             </template>
             <v-list density="compact">
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type {
   ForecasterNoteGroup,
   LogDisplayDisseminationAction,

@@ -1,7 +1,7 @@
 <template>
   <div v-if="isSupported">
     <div class="d-flex align-center px-4 py-3">
-      <v-icon icon="mdi-puzzle-outline" class="mr-3" />
+      <UiIcon name="mdi-puzzle-outline" size="1.5em" class="mr-3" />
 
       <span class="text-body-1">Micro Frontends</span>
 
@@ -27,7 +27,7 @@
         :disabled="isChecking"
         @click="checkAllRemotes"
       >
-        <v-icon />
+        <UiIcon name="mdi-refresh" size="1.5em" />
         <v-tooltip activator="parent" location="bottom">
           Refresh status
         </v-tooltip>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useMicroFrontEnd } from '@/composables/useMicroFrontEnd'
 import type { MicroFrontendRemote } from '@/lib/moduleFederation/types'

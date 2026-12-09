@@ -93,7 +93,10 @@
         @click="showFilters = !showFilters"
         :aria-label="showFilters ? 'Hide filters' : 'Show filters'"
       >
-        <v-icon>{{ showFilters ? 'mdi-menu-open' : 'mdi-menu-close' }}</v-icon>
+        <UiIcon
+          :name="showFilters ? 'mdi-menu-open' : 'mdi-menu-close'"
+          size="1.5em"
+        />
       </v-btn>
       <v-spacer />
       <v-btn @click="refreshLogs" :loading="isLoading" icon="mdi-refresh">
@@ -153,6 +156,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'

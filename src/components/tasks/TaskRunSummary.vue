@@ -17,7 +17,7 @@
                 :text="t('workflow.startedByMe')"
               >
                 <template #activator="{ props }">
-                  <v-icon v-bind="props" icon="mdi-account" />
+                  <UiIcon name="mdi-account" size="1.5em" v-bind="props" />
                 </template>
               </v-tooltip>
               <v-tooltip
@@ -87,6 +87,7 @@
   </v-card>
 </template>
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   convertTaskStatusToString,
   getColorForTaskStatus,

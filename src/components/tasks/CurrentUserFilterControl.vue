@@ -10,13 +10,14 @@
         :color="color"
         @click="toggleShowCurrentUserOnly"
       >
-        <v-icon :icon="icon" />
+        <UiIcon :name="icon" size="calc(1.5em * 6 / 7)" />
       </v-chip>
     </template>
   </v-tooltip>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 

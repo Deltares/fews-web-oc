@@ -21,7 +21,11 @@
           :aria-label="`${settingLabel} ${item.title}`"
           v-tooltip:top="item.title"
         >
-          <v-icon v-if="item.icon">{{ item.icon }}</v-icon>
+          <UiIcon
+            v-if="item.icon"
+            :name="item.icon"
+            size="calc(1.5em * 6 / 7)"
+          />
           <span v-else>{{ item.abbreviation ?? item.title }}</span>
         </v-btn>
       </v-btn-toggle>
@@ -42,9 +46,12 @@
         :class="{ 'mt-2': !inline, inline }"
       >
         <template #selection="{ item }">
-          <v-icon class="me-2" size="small" v-if="item.icon">
-            {{ item.icon }}
-          </v-icon>
+          <UiIcon
+            v-if="item.icon"
+            :name="item.icon"
+            size="1.25em"
+            class="me-2"
+          />
           <span v-else-if="item.abbreviation" class="abbreviation me-2">
             {{ item.abbreviation }}
           </span>
@@ -74,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { type UserSettingsItemOneOf } from '@/stores/userSettings'
 import { useUserSettingTranslation } from '@/services/useUserSettingTranslation'
 import { computed } from 'vue'
