@@ -485,8 +485,13 @@ documented in `docs/public/app_configuration`.
     `warning`, `success`, `info`); without it the glyph is `currentColor`.
     Data colours (series, flags, task run colours) are a `style`.
   - Decorative (`aria-hidden="true"`) unless it has a `label`, which makes
-    it `role="img"` with that `aria-label`. Icon buttons name the button,
-    not the icon.
+    it `role="img"` with that `aria-label`; an `aria-label` attribute on a
+    decorative icon is never read. Icon buttons name the button, not the
+    icon.
+  - `name` is one or more `mdi-*` classes (`mdi-sync mdi-spin`) or
+    `fews:<resource>`, lowercase as in the MDI font. `v-icon` accepted any
+    class string; a configured `"mdi mdi-water"` or `"MDI-WATER"` now shows
+    an empty box. The configuration docs use names like `mdi-earth`.
 - **Migration of `v-icon`**: 128 of the 142 uses are `UiIcon` now; UiSelect
   and UiMenuSubTrigger use it too. Vuetify screens keep Vuetify's sizes
   (they don't follow our density, see above), so migrated icons pass the
@@ -494,7 +499,10 @@ documented in `docs/public/app_configuration`.
   `1.5em`, `small` = `1.25em`, `x-small` = `1em`, `large` = `1.75em`; px
   sizes stay px. Vuetify scales icons in text buttons, chips, tabs and button
   toggles by 6/7 (`--v-icon-size-multiplier`), so icons there get
-  `calc(<size> * 6 / 7)`. When the container is migrated, drop the size (or
+  `calc(<size> * 6 / 7)`. Not in icon buttons (`.v-btn--icon`), which keep
+  the full size; a slot can make a `v-btn` an icon button without an `icon`
+  prop (the `#close` slot of `v-alert` sets `icon: '$close'` as a default),
+  so check the rendered class, not the template. When the container is migrated, drop the size (or
   use `sm`/`lg`) so the icon follows the density. Left as `v-icon` (14):
   - clickable icons, which Vuetify renders with `role="button"` and
     `tabindex`, and icons that are a `v-menu` activator: they need a real
@@ -514,7 +522,10 @@ documented in `docs/public/app_configuration`.
     and size the gap to the title from it. `ui-vuetify.css` gives
     `[data-name='ui-icon']` the same rules (medium emphasis, full opacity
     when active, the 32px/20px spacer). Resource icons are images and are
-    not dimmed, as before.
+    not dimmed, as before. Unlike `.v-icon`, UiIcon doesn't get Vuetify's
+    `forced-colors` (Windows high contrast) colour for icons in active list
+    items; it keeps `currentColor`, which the forced-colors text colour
+    already sets.
   - Vuetify icon props (`prepend-icon`, `append-icon`, `<v-btn icon>`, …)
     still go through Vuetify's icon sets. `mdi-*` uses Vuetify's own `mdi`
     class set (the same font). The `fews` set (`src/plugins/resourceIconSet.ts`)
