@@ -1,4 +1,9 @@
 import { isShapeName, type ShapeName } from '@/services/useShape'
+import {
+  isPresetName,
+  PRESET_NAMES,
+  type PresetName,
+} from '@/services/usePreset/presets'
 import { isHexColor, type BrandColors } from './palette'
 
 /*
@@ -38,6 +43,10 @@ export interface BrandingConfig {
   shape?: ShapeName
   /** Hides the `ui.shape` user setting, so everyone has `shape` */
   shapeLocked?: boolean
+  /** Default of the `ui.preset` user setting (#2470) */
+  preset?: PresetName
+  /** Hides the `ui.preset` user setting, so everyone has `preset` */
+  presetLocked?: boolean
   border?: BorderName
   elevation?: ElevationName
   buttonText?: ButtonTextName
@@ -155,6 +164,8 @@ const parseBranding = object({
   loginBackground: text,
   shape: oneOf(shapes, isShapeName),
   shapeLocked: boolean,
+  preset: oneOf(PRESET_NAMES, isPresetName),
+  presetLocked: boolean,
   border: oneOf(['hairline', 'normal', 'bold']),
   elevation: oneOf(['raised', 'flat']),
   buttonText: oneOf(['normal', 'uppercase']),

@@ -175,10 +175,14 @@ describe('brandPaletteCss', () => {
         "  :root, .v-theme--light, [data-theme='light'] {\n" +
         '    --ui-brand: #0b6e4f;\n' +
         '    --ui-brand-contrast: #ffffff;\n' +
+        '    --v-theme-primary: 11,110,79;\n' +
+        '    --v-theme-on-primary: 255,255,255;\n' +
         '  }\n' +
         "  .v-theme--dark, [data-theme='dark'] {\n" +
         '    --ui-brand: #0f9a6f;\n' +
         '    --ui-brand-contrast: #000000;\n' +
+        '    --v-theme-primary: 15,154,111;\n' +
+        '    --v-theme-on-primary: 0,0,0;\n' +
         '  }\n' +
         '}\n',
     )

@@ -180,6 +180,17 @@
             "pill": "Pille"
           }
         },
+        "preset": {
+          "label": "Design-Vorlage",
+          "options": {
+            "material": "Material",
+            "tempo": "Tempo",
+            "material3": "Material 3",
+            "fluent": "Fluent",
+            "flat": "Flach",
+            "high-contrast": "Hoher Kontrast"
+          }
+        },
         "locale": {
           "label": "Sprache",
           "options": {

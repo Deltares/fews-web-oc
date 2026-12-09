@@ -3,7 +3,9 @@
  * still in use (#2453), so the shape, border and elevation settings change
  * them at runtime as well. Remove with Vuetify.
  *
- * Only settings that differ from the default are bridged: Vuetify already has
+ * Only settings that differ from the default are bridged (and every theme
+ * preset other than `material`, which sets radii and border widths of its
+ * own, #2470): Vuetify already has
  * the default look (4px corners, pill-shaped chips, round icon buttons, thin
  * borders, its elevations, normal-case button text), and leaving it alone
  * keeps every Vuetify screen unchanged by default.
@@ -17,7 +19,11 @@
  */
 @layer ui-vuetify {
   /* Shape: controls */
-  :where([data-shape='square'], [data-shape='pill'])
+  :where(
+      [data-shape='square'],
+      [data-shape='pill'],
+      [data-preset]:not([data-preset='material'])
+    )
     :is(
       .v-btn,
       .v-btn-group,
@@ -28,7 +34,11 @@
   }
 
   /* Shape: containers */
-  :where([data-shape='square'], [data-shape='pill'])
+  :where(
+      [data-shape='square'],
+      [data-shape='pill'],
+      [data-preset]:not([data-preset='material'])
+    )
     :is(
       .v-card,
       .v-menu > .v-overlay__content,
@@ -43,7 +53,11 @@
   }
 
   /* Border weight: Vuetify's outlines and `border` props are `thin` (1px) */
-  :where([data-border='hairline'], [data-border='bold'])
+  :where(
+      [data-border='hairline'],
+      [data-border='bold'],
+      [data-preset]:not([data-preset='material'])
+    )
     :is(
       .v-btn--variant-outlined,
       .v-btn--border,
@@ -58,7 +72,11 @@
   }
 
   /* Field outlines; a focused outlined field keeps its 2px outline */
-  :where([data-border='hairline'], [data-border='bold'])
+  :where(
+      [data-border='hairline'],
+      [data-border='bold'],
+      [data-preset]:not([data-preset='material'])
+    )
     .v-field:not(.v-field--focused)
     .v-field__outline {
     --v-field-border-width: var(--ui-border-width);

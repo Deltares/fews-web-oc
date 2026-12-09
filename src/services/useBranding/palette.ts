@@ -286,9 +286,19 @@ const THEME_SELECTORS: Record<ThemeName, string> = {
 }
 
 /**
+ * A hex colour as the `r,g,b` triplet of Vuetify's `--v-theme-*` variables,
+ * which it uses as `rgb(var(--v-theme-primary))`.
+ */
+export function vuetifyRgb(hex: string): string | undefined {
+  return parseHexColor(hex)?.join(',')
+}
+
+/**
  * The palette as CSS for the `--ui-*` tokens, with the selectors of
  * src/styles/ui.css, in the same `theme` layer. Added after ui.css, it
- * overrides its defaults; custom style sheets (not in a layer) still win.
+ * overrides its defaults and a theme preset (src/services/usePreset); custom
+ * style sheets (not in a layer) still win. The Vuetify colours are in it as
+ * well, so they win over the Vuetify colours of a preset.
  * Empty when the palette has no colours.
  */
 export function brandPaletteCss(palette: BrandPalette): string {
@@ -297,8 +307,12 @@ export function brandPaletteCss(palette: BrandPalette): string {
       const declarations = CSS_TOKENS.filter(
         ([key]) => palette[theme][key] !== undefined,
       ).map(([key, token]) => `    ${token}: ${palette[theme][key]};`)
+      const vuetify = VUETIFY_COLORS.flatMap(([key, name]) => {
+        const rgb = vuetifyRgb(palette[theme][key] ?? '')
+        return rgb ? [`    --v-theme-${name}: ${rgb};`] : []
+      })
       if (declarations.length === 0) return ''
-      return `  ${THEME_SELECTORS[theme]} {\n${declarations.join('\n')}\n  }\n`
+      return `  ${THEME_SELECTORS[theme]} {\n${[...declarations, ...vuetify].join('\n')}\n  }\n`
     })
     .join('')
   return blocks ? `@layer theme {\n${blocks}}\n` : ''

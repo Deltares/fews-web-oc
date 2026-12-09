@@ -1,7 +1,11 @@
 import { computed, readonly, ref, watch, type Ref } from 'vue'
 import { useInputModality } from '@/services/useBreakpoints'
+import { usePreset } from '@/services/usePreset'
 
-/** The density a user can choose; `auto` follows the pointer. */
+/**
+ * The density a user can choose; `auto` follows the pointer (and for a mouse
+ * the theme preset).
+ */
 export type DensitySetting = 'auto' | DensityName
 /**
  * The density that is shown: compact for a mouse, comfortable in between,
@@ -35,7 +39,8 @@ function isCoarsePointer(): boolean {
 
 const densityName = computed<DensityName>(() => {
   if (setting.value !== 'auto') return setting.value
-  return isCoarsePointer() ? 'touch' : 'compact'
+  // A mouse gets the density of the theme preset (#2470)
+  return isCoarsePointer() ? 'touch' : usePreset().density.value
 })
 
 /**

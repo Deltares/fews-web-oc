@@ -29,6 +29,7 @@ import { useUserSettingsStore } from './stores/userSettings'
 import { useThemeFromUserSettings } from './services/useTheme/userSettings'
 import { useDensityFromUserSettings } from './services/useDensity/userSettings'
 import { useShapeFromUserSettings } from './services/useShape/userSettings'
+import { usePresetFromUserSettings } from './services/usePreset/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
 
@@ -125,6 +126,8 @@ useThemeFromUserSettings()
 useDensityFromUserSettings()
 // The shape is applied to <html> by syncShape in main.ts
 useShapeFromUserSettings()
+// The preset is applied to <html> by syncPreset in main.ts
+usePresetFromUserSettings()
 
 watch(
   () => userSettingsStore.get('ui.locale')?.value,

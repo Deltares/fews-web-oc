@@ -51,6 +51,8 @@ Example `app-config.json`:
     "loginBackground": "branding/login-background.jpg",
     "shape": "rounded",
     "shapeLocked": false,
+    "preset": "material",
+    "presetLocked": false,
     "border": "normal",
     "elevation": "raised",
     "buttonText": "normal"
@@ -70,6 +72,8 @@ Example `app-config.json`:
 | `loginBackground` | image | the image of the login style sheet | Background image of the login page, scaled to cover it. |
 | `shape` | `"square"`, `"rounded"`, `"pill"` | `"rounded"` | Corner shape: the default of the **Shape** user setting. |
 | `shapeLocked` | boolean | `false` | `true` hides the **Shape** user setting, so everyone has `shape`. |
+| `preset` | `"material"`, `"tempo"`, `"material3"`, `"fluent"`, `"flat"`, `"high-contrast"` | `"material"` | Theme preset: the default of the **Theme preset** user setting. |
+| `presetLocked` | boolean | `false` | `true` hides the **Theme preset** user setting, so everyone has `preset`. |
 | `border` | `"hairline"`, `"normal"`, `"bold"` | `"normal"` | Border weight of buttons, inputs, cards and menus. |
 | `elevation` | `"raised"`, `"flat"` | `"raised"` | `"flat"` removes all shadows. |
 | `buttonText` | `"normal"`, `"uppercase"` | `"normal"` | Case of button labels. |
@@ -80,7 +84,9 @@ Example `app-config.json`:
 
 **Invalid options** are ignored with a warning in the browser console; the Web OC keeps the default for that option.
 
-**Shape and user settings.** `shape` is the default of the **Shape** user setting: users can still choose another shape, unless `shapeLocked` is `true`. A `ui.shape` entry in `default-user-settings.json` of the FEWS configuration wins over the branding.
+**Shape, preset and user settings.** `shape` is the default of the **Shape** user setting: users can still choose another shape, unless `shapeLocked` is `true`. The same goes for `preset` and `presetLocked` with the **Theme preset** user setting. A `ui.shape` or `ui.preset` entry in `default-user-settings.json` of the FEWS configuration wins over the branding.
+
+**Theme presets.** A preset is a complete look: colours, corners, borders, shadows, font and the density for a mouse. `material` is the look of the Web OC (Material Design 2), `tempo` neutral greys with a sky-blue accent (the Tempo app, shadcn/ui style), `material3` Material Design 3 with pill-shaped buttons and larger corners, `fluent` Microsoft's Fluent 2 with small corners, thin borders and light shadows, `flat` square corners without shadows for busy operational screens and wall displays, and `high-contrast` black and white with thick borders, for accessibility. The other branding options win over the preset: `colors` replaces its brand colours, `font` its font, and `border`, `elevation` and `buttonText` its borders, shadows and button text. The shape setting still chooses between square, rounded (the corners of the preset) and pill.
 
 **Custom style sheets.** The `customStyleSheet` of `WebOperatorClient.xml` still applies on top of the branding, e.g. for the app bar colour (`--weboc-app-bar-bg-color`). Style sheets that set the Vuetify primary colour, for example
 

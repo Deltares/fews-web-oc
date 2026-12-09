@@ -462,6 +462,49 @@ documented in `docs/public/app_configuration`.
   `AppBar` and `Login`, with the test brand and without config, plus Linux
   screenshots in both themes).
 
+### Theme presets (#2470)
+
+A preset is a named set of token values, so the WebOC can look like another
+design system without changing a component: `material` (the defaults of
+`ui.css`, Material Design 2), `tempo` (the RemarkableEarth Tempo app,
+ui-sdk.dev + Tailwind in the shadcn/ui style), `material3`, `fluent`, `flat`
+and `high-contrast`.
+
+- **State and setting**: `src/services/usePreset`, the `ui.preset` user
+  setting (default `material`; unknown values fall back to it),
+  `syncPreset()` in `main.ts` and the gallery sets `data-preset` on
+  `<html>`. The branding config has `preset` and `presetLocked`, merged
+  into the user setting like `shape` (`withBrandingOverrides`).
+- **Definitions in TypeScript** (`presets.ts`): per preset the common
+  tokens (radii, border and ring width), the tokens per theme (colours,
+  shadows, button colours), a font, Vuetify variables and the density for a
+  mouse (`auto` density uses it; a finger still gets `touch`). `css.ts`
+  turns them into CSS that `syncPreset` adds once as
+  `<style id="weboc-preset-tokens">`, every preset in an
+  `@scope ([data-preset='…'])` block, so a `data-preset` on a subtree works
+  (the `ui/style/Style/Presets` story) and the nearest one wins.
+- **Cascade**: `ui.css` is split into `theme.base` (the defaults),
+  `theme.preset` and `theme.options` (`data-border`, `data-button-text`,
+  `data-elevation='flat'`). Rules directly in `theme` (the branding
+  palette) beat all sublayers, so: defaults < preset < style options <
+  brand colours. The branding font and custom style sheets win over the
+  preset font.
+- **Shape**: a preset sets `--ui-preset-radius-control` and
+  `--ui-preset-radius-container`, which the `rounded` shape (and the
+  containers of `pill`) use; `square` and `pill` still apply. These
+  variables resolve where `data-shape` is, so a preset on a subtree needs a
+  `data-shape` on the same element.
+- **Vuetify**: the preset colours (hex) also set Vuetify's `--v-theme-*`
+  triplets per theme, and the bridge in `ui-vuetify.css` applies the
+  radii and border widths for every preset but `material`. The brand
+  palette sets the Vuetify primary as well, so it wins over the preset.
+- **Limits**: `data-elevation='raised'` does not bring back the shadows of
+  `flat`; Roboto (`material3`) and Segoe UI (`fluent`) are not bundled and
+  fall back to the system font; `prefers-contrast: more` does not choose
+  `high-contrast` yet.
+- Tests: `tests/unit/services/usePreset.test.ts` and the `presets` tests in
+  `tests/components/Style.spec.ts`.
+
 ### Icons (#2418)
 
 - **Keep the MDI webfont** (`@mdi/font`), not an SVG set: FEWS configurators

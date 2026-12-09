@@ -7,6 +7,11 @@ import {
   type DensitySetting,
 } from '../../src/services/useDensity'
 import { setShape, useShape, type ShapeName } from '../../src/services/useShape'
+import {
+  PRESET_NAMES,
+  setPreset,
+  usePreset,
+} from '../../src/services/usePreset'
 
 type StoryModules = Record<string, () => Promise<unknown>>
 type Mount = (params: { story: string }) => Promise<void>
@@ -16,7 +21,8 @@ type Mount = (params: { story: string }) => Promise<void>
  * the exports of a file are loaded when it is opened. The selected story is
  * kept in the URL (?story=reports/DynamicReportContent/Isolated), so it can be
  * linked and survives a reload. The theme (?theme=dark), the density
- * (?density=touch), the shape (?shape=pill) and the default WebOC style
+ * (?density=touch), the shape (?shape=pill), the preset (?preset=tempo) and
+ * the default WebOC style
  * sheet (?stylesheet=off) are kept in the URL as well.
  */
 export function createStoryPicker(
@@ -173,6 +179,22 @@ function createSettings() {
     { immediate: true },
   )
 
+  const preset = document.createElement('select')
+  preset.ariaLabel = 'Preset'
+  for (const value of PRESET_NAMES) preset.add(new Option(value, value))
+  preset.addEventListener('change', () => {
+    setSearchParam('preset', preset.value)
+    setPreset(preset.value)
+  })
+  setPreset(getSearchParam('preset', 'material'))
+  watch(
+    usePreset().name,
+    (value) => {
+      preset.value = value
+    },
+    { immediate: true },
+  )
+
   const styleSheetLabel = document.createElement('label')
   const styleSheet = document.createElement('input')
   styleSheet.type = 'checkbox'
@@ -184,7 +206,7 @@ function createSettings() {
   applyWebOcStyleSheet(styleSheet.checked)
   styleSheetLabel.append(styleSheet, ' WebOC style sheet')
 
-  settings.append(theme, density, shape, styleSheetLabel)
+  settings.append(theme, density, shape, preset, styleSheetLabel)
   return settings
 }
 

@@ -117,23 +117,29 @@ export function appBarLogo(
 }
 
 /**
- * The default of the `ui.shape` user setting from the branding, merged with
- * the `default-user-settings.json` overrides of the FEWS config. A setting in
- * that file wins over the branding, property by property.
+ * The defaults of the `ui.shape` and `ui.preset` user settings from the
+ * branding, merged with the `default-user-settings.json` overrides of the
+ * FEWS config. A setting in that file wins over the branding, property by
+ * property.
  */
 export function withBrandingOverrides(
   overrides: UserSettingsOverride[],
 ): UserSettingsOverride[] {
-  const { shape, shapeLocked } = branding.value
-  if (shape === undefined && !shapeLocked) return overrides
-  const brand: UserSettingsOverride = { id: 'ui.shape' }
-  if (shape !== undefined) brand.value = shape
-  if (shapeLocked) brand.enabled = false
-  const configured = overrides.find((o) => o.id === brand.id)
+  const { shape, shapeLocked, preset, presetLocked } = branding.value
   return [
-    { ...brand, ...configured },
-    ...overrides.filter((o) => o !== configured),
-  ]
+    ['ui.shape', shape, shapeLocked] as const,
+    ['ui.preset', preset, presetLocked] as const,
+  ].reduce((result, [id, value, locked]) => {
+    if (value === undefined && !locked) return result
+    const brand: UserSettingsOverride = { id }
+    if (value !== undefined) brand.value = value
+    if (locked) brand.enabled = false
+    const configured = result.find((o) => o.id === id)
+    return [
+      { ...brand, ...configured },
+      ...result.filter((o) => o !== configured),
+    ]
+  }, overrides)
 }
 
 /** The Vuetify theme instance, as far as the branding needs it */
