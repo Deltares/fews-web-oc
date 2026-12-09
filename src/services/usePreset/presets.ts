@@ -424,11 +424,12 @@ const highContrast: PresetDefinition = {
  * ring and 48px targets (comfortable). The dark theme uses the dark palette
  * of the tokens with the same roles. RijksSans is not public: an
  * organisation with a licence adds its @font-face, e.g. with the branding
- * `font.url`; until then Fira Sans or Arial is used.
+ * `font.url`. The older RO Sans in public/fonts/RO comes next
+ * (`font.url` "fonts/RO/fonts.css"), then Fira Sans or Arial.
  */
 const rijkshuisstijl: PresetDefinition = {
   density: 'comfortable',
-  font: '"RijksSansVF", "RijksSans", "Fira Sans", Arial, Verdana, sans-serif',
+  font: '"RijksSansVF", "RijksSans", "RO-Sans", "Fira Sans", Arial, Verdana, sans-serif',
   tokens: {
     'preset-radius-control': '4px',
     'preset-radius-container': '4px',
