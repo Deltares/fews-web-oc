@@ -1249,7 +1249,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
               const dateCell = container.querySelector('tbody td.table-date')!
               const dateCellStyle = getComputedStyle(dateCell)
               const dateText = element.querySelector('time')!
-              const arrow = element.querySelector('.v-icon')!
+              const arrow = element.querySelector('[data-name="ui-icon"]')!
               return (
                 button.left >= column.left &&
                 button.right <= column.right &&

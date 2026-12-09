@@ -9,14 +9,18 @@
     @dragend="onDragEnd"
   >
     <template #marker>
-      <v-icon size="32px" color="primary" class="marker-icon">
-        mdi-map-marker
-      </v-icon>
+      <UiIcon
+        name="mdi-map-marker"
+        size="32px"
+        color="primary"
+        class="marker-icon"
+      />
     </template>
   </mgl-marker>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { coordinateToString } from '@/lib/workflows'
 import { useMap } from '@/services/useMap'
 import { MglMarker } from '@indoorequal/vue-maplibre-gl'

@@ -5,7 +5,7 @@
     icon
     name="Time series actions"
   >
-    <v-icon size="small">mdi-dots-horizontal</v-icon>
+    <UiIcon name="mdi-dots-horizontal" size="1.25em" />
     <v-menu activator="parent" density="compact">
       <v-list>
         <v-list-item
@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {

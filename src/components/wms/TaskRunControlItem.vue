@@ -1,7 +1,11 @@
 <template>
   <v-list-item>
     <div class="d-flex align-center ga-2">
-      <v-icon icon="mdi-circle" size="sm" :color :disabled="item?.isCurrent" />
+      <UiIcon
+        name="mdi-circle"
+        size="1em"
+        :style="{ color, opacity: item?.isCurrent ? 0.38 : undefined }"
+      />
 
       <div>
         <v-list-item-title class="selected-task-run-title">
@@ -18,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { toHumanReadableDateTime } from '@/lib/date'

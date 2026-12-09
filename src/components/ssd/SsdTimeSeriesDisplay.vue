@@ -12,7 +12,7 @@
           size="small"
           @click="displayType = item.value"
         >
-          <v-icon>{{ item.icon }}</v-icon>
+          <UiIcon :name="item.icon" size="calc(1.5em * 6 / 7)" />
         </v-btn>
       </v-toolbar-items>
       <span class="mx-5">{{ displayConfig?.title }}</span>
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { configManager } from '@/services/application-config'
 import { useSsdPi, UseSsdPiOptions } from '@/services/useSsdPi/index.ts'

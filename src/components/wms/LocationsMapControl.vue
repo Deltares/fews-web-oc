@@ -1,9 +1,10 @@
 <template>
   <ControlChip v-if="hasLocations" :class="{ 'pr-0': showLocations }">
     <v-btn @click="showLocations = !showLocations" density="compact" icon>
-      <v-icon size="large">
-        {{ showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off' }}
-      </v-icon>
+      <UiIcon
+        :name="showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off'"
+        size="1.75em"
+      />
     </v-btn>
     <template v-if="showLocations">
       <v-divider vertical />
@@ -40,17 +41,17 @@
                       :hasNonPointFeatures="true"
                       :isDark="isDark"
                     />
-                    <v-icon
+                    <UiIcon
                       v-else-if="
                         category.thresholdIconName ?? category.iconName
                       "
-                      :icon="
+                      :name="
                         toResourceIcon(
                           category.thresholdIconName ?? category.iconName ?? '',
                         )
                       "
+                      :size="16"
                       :aria-label="category.iconLabel"
-                      size="16"
                     />
                     <svg
                       v-else
@@ -115,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { type Location } from '@deltares/fews-pi-requests'
 import ControlChip from '@/components/wms/ControlChip.vue'

@@ -1,9 +1,10 @@
 <template>
   <ControlChip :class="{ 'pe-0': showLayer }">
     <v-btn @click="showLayer = !showLayer" density="compact" icon>
-      <v-icon size="large">{{
-        showLayer ? 'mdi-layers' : 'mdi-layers-off'
-      }}</v-icon>
+      <UiIcon
+        :name="showLayer ? 'mdi-layers' : 'mdi-layers-off'"
+        size="1.75em"
+      />
     </v-btn>
 
     <slot v-if="showLayer" name="chip-prepend" />
@@ -40,13 +41,17 @@
             @click="updateLayer(layerOption?.name)"
             density="compact"
             ><template #prepend>
-              <v-icon class="ps-6" size="x-small">{{
-                layers.length === 1
-                  ? ''
-                  : layerOption?.name === props.layerName
-                    ? 'mdi-radiobox-marked'
-                    : 'mdi-radiobox-blank'
-              }}</v-icon>
+              <UiIcon
+                :name="
+                  layers.length === 1
+                    ? ''
+                    : layerOption?.name === props.layerName
+                      ? 'mdi-radiobox-marked'
+                      : 'mdi-radiobox-blank'
+                "
+                size="1em"
+                class="ps-6"
+              />
             </template>
           </v-list-item>
         </div>
@@ -73,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ControlChip from '@/components/wms/ControlChip.vue'
 import SelectIcon from '@/components/general/SelectIcon.vue'

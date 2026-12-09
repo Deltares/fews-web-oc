@@ -52,7 +52,7 @@
               :text="t('workflow.startedByMe')"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props" icon="mdi-account" size="small" />
+                <UiIcon name="mdi-account" size="1.25em" v-bind="props" />
               </template>
             </v-tooltip>
             <v-btn
@@ -84,6 +84,7 @@
   </v-card>
 </template>
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { TaskRun, TaskStatus } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { computed } from 'vue'

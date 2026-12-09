@@ -1,5 +1,5 @@
 <template>
-  <v-icon v-if="icon" :size="12" :icon="toResourceIcon(icon)" />
+  <UiIcon v-if="icon" :name="toResourceIcon(icon)" :size="12" />
   <v-chip
     v-if="count"
     size="small"
@@ -13,6 +13,7 @@
 </template>
 
 <script lang="ts" setup>
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toResourceIcon } from '@/lib/icons'
 
 interface Props {

@@ -12,7 +12,7 @@
   </v-list-item>
   <v-list-item v-if="active" class="pt-0">
     <template v-slot:prepend>
-      <v-icon></v-icon>
+      <UiIcon size="1.5em" />
     </template>
     <v-list-item-action>
       <v-btn-toggle
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { AggregationItem } from '@/lib/aggregation'
 import { toDateRangeString } from '@/lib/date'
 import { computed } from 'vue'

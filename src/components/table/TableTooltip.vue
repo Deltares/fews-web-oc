@@ -1,19 +1,26 @@
 <template>
   <div v-show="props.flag">
-    <v-icon :style="{ color: props.flagColor }">mdi-flag-variant</v-icon>
+    <UiIcon
+      name="mdi-flag-variant"
+      size="1.5em"
+      :style="{ color: props.flagColor }"
+    />
     {{ props.flagName }}
   </div>
   <div v-show="props.flagSource">
-    <v-icon>mdi-access-point</v-icon>
+    <UiIcon name="mdi-access-point" size="1.5em" />
     {{ props.flagSource }}
   </div>
   <div v-show="props.comment">
-    <v-icon>mdi-comment</v-icon> {{ props.comment }}
+    <UiIcon name="mdi-comment" size="1.5em" /> {{ props.comment }}
   </div>
-  <div v-show="props.user"><v-icon>mdi-account</v-icon> {{ props.user }}</div>
+  <div v-show="props.user">
+    <UiIcon name="mdi-account" size="1.5em" /> {{ props.user }}
+  </div>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 interface Props {
   flag?: string
   flagName?: string

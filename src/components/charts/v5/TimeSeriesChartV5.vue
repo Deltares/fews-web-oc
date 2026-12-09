@@ -42,9 +42,10 @@
           "
           @click="emit('toggle-maximize')"
         >
-          <v-icon>{{
-            maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'
-          }}</v-icon>
+          <UiIcon
+            :name="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
+            size="1.5em"
+          />
         </v-btn>
       </template>
     </v-tooltip>
@@ -60,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
