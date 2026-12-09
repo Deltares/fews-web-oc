@@ -547,6 +547,38 @@ documented in `docs/public/app_configuration`.
   stories: webfont glyph, resource image, sizes per density, decorative vs
   labelled, `currentColor` in both themes).
 
+### Locale and translations (#2419)
+
+- **vue-i18n is the only source of the app locale and texts.** The
+  `ui.locale` user setting (`App.vue`) and `VITE_I18N_LOCALE` (bootstrap)
+  set `i18n.global.locale` through `setI18nLanguage`.
+- **No `createVueI18nAdapter`.** Vuetify uses its own locale adapter, and
+  `syncVuetifyLocale` (`src/plugins/vuetifyLocale.ts`, called in
+  `src/plugins/vuetify.ts`) sets its `current` locale and messages from
+  vue-i18n. The `$vuetify` messages are still loaded into vue-i18n
+  (`loadLocale`), so WebResources translations (`locales/<language>.json`)
+  can still override Vuetify texts. Vuetify's English messages are the
+  fallback, so a missing key never shows the raw key. vue-i18n's
+  `setLocaleMessage` mutates the messages object in place, so watching
+  `messages` does not fire; `i18n.ts` increases `localeMessagesRevision`
+  whenever it sets messages and the sync watches that. Always set messages
+  through `i18n.ts`, not `i18n.global.setLocaleMessage` directly.
+- Through Vuetify's locale, the remaining `v-date-picker`, `v-date-input`
+  (date adapter locale, e.g. `de` → `de-DE`), `v-number-input` (decimal and
+  group separators), data tables and pagination follow the app locale.
+- Vuetify only translates `$vuetify.*` keys now; it no longer passes other
+  strings in text props (`no-data-text`, …) through vue-i18n. Pass
+  translated text with `t()`, as the app already does.
+- **Ui components** have no built-in texts: labels, placeholders and
+  `aria-label`s are props, translated by the caller, or come from
+  `useI18n().t` inside the component. Locale-aware `@ui-sdk/vue` parts
+  (`DatePicker`, `Calendar`, `DateInput`, `NumberInput`) get
+  `:locale="locale"` from `useI18n()`; don't rely on their browser
+  default. Format dates in the display time zone with `useDisplayDateFormat`.
+- When Vuetify is removed (#2443), drop `vuetifyLocale.ts`, the `$vuetify`
+  loading in `loadLocale` and `localeMessagesRevision`.
+- Tests: `tests/unit/plugins/vuetifyLocale.test.ts`.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`

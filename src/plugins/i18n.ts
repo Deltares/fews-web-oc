@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { createI18n, I18n, I18nOptions } from 'vue-i18n'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 
@@ -30,6 +31,19 @@ const datetimeFormats: I18nOptions['datetimeFormats'] = {
       minute: 'numeric',
     },
   },
+}
+
+/**
+ * Increases whenever locale messages are set. vue-i18n's setLocaleMessage
+ * mutates the messages object in place, so watchers on `messages` do not
+ * fire; code that derives from them, such as syncVuetifyLocale, watches this
+ * instead. Always set messages through setLocaleMessage below.
+ */
+export const localeMessagesRevision = shallowRef(0)
+
+function setLocaleMessage(locale: string, messages: Record<string, any>) {
+  i18n.global.setLocaleMessage(locale, messages)
+  localeMessagesRevision.value++
 }
 
 type LocaleModule = () => Promise<{ default: Record<string, any> }>
@@ -85,7 +99,7 @@ export async function loadLocale(locale: string) {
     const a = await appLocales[languageCode]()
     Object.assign(messages, a.default)
   }
-  i18n.global.setLocaleMessage(locale, messages)
+  setLocaleMessage(locale, messages)
 }
 
 export async function loadLocaleMessages(locale: string) {
@@ -175,7 +189,7 @@ export async function loadWebResourcesTranslations(
     string,
     unknown
   >
-  i18n.global.setLocaleMessage(
+  setLocaleMessage(
     locale,
     mergeMessages(existing, remoteMessages as Record<string, unknown>),
   )
