@@ -1,14 +1,15 @@
 <template>
-  <v-icon
+  <UiIcon
     v-if="showLoading"
-    icon="mdi-loading mdi-spin"
-    :color
-    :size
+    name="mdi-loading mdi-spin"
+    :size="size"
     class="overlay-spinner"
+    :style="{ color }"
   />
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { onMounted, ref } from 'vue'
 
 interface Props {

@@ -44,15 +44,16 @@
                     :model-value="isGroupSelected(groupKey)"
                     density="compact"
                   />
-                  <v-icon icon="mdi-chart-bar" class="ps-2" />
+                  <UiIcon name="mdi-chart-bar" size="1.5em" class="ps-2" />
                 </v-list-item-action>
               </template>
               <template #append>
                 <v-list-item-action end>
-                  <v-icon
+                  <UiIcon
+                    name="mdi-chevron-down"
+                    size="1.5em"
                     class="menu-icon"
                     :class="{ 'active-menu-icon': isOpen }"
-                    icon="mdi-chevron-down"
                   />
                 </v-list-item-action>
               </template>
@@ -78,10 +79,11 @@
                   @update:model-value="select"
                   density="compact"
                 />
-                <v-icon
-                  icon="mdi-chart-timeline-variant"
-                  :color="getItemColor(item)"
+                <UiIcon
+                  name="mdi-chart-timeline-variant"
+                  size="1.5em"
                   class="ps-2"
+                  :style="{ color: getItemColor(item) }"
                 />
               </v-list-item-action>
             </template>
@@ -98,6 +100,7 @@
 </template>
 
 <script setup lang="ts" generic="Item, Id, Multiple extends boolean = false">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 
 interface Props {

@@ -16,10 +16,14 @@
           class="last-btn"
           :aria-label="`Leaf node: ${activeName}`"
         >
-          <v-icon>mdi-filter-variant</v-icon>
+          <UiIcon name="mdi-filter-variant" size="1.5em" />
         </v-btn>
         <template v-else>
-          <v-icon class="leaf-node-buttons__icon">mdi-filter-variant</v-icon>
+          <UiIcon
+            name="mdi-filter-variant"
+            size="1.5em"
+            class="leaf-node-buttons__icon"
+          />
           <span class="leaf-node-buttons__label">{{ activeName }}</span>
           <v-btn
             icon
@@ -27,9 +31,10 @@
             class="last-btn"
             :aria-label="`Leaf node: ${activeName}`"
           >
-            <v-icon>{{
-              isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'
-            }}</v-icon>
+            <UiIcon
+              :name="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              size="1.5em"
+            />
           </v-btn>
         </template>
       </BtnGroup>
@@ -38,7 +43,7 @@
     <v-card>
       <v-toolbar v-if="isPhone" :title="activeName" density="compact">
         <v-btn size="small" icon aria-label="Close" @click="isOpen = false">
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="1.25em" />
         </v-btn>
       </v-toolbar>
       <v-list>
@@ -51,7 +56,7 @@
           >
             {{ item.name }}
             <template #append>
-              <v-icon size="xsmall">{{ item.icon }}</v-icon>
+              <UiIcon :name="item.icon" size="1em" />
             </template>
           </v-list-item>
           <v-list-item
@@ -62,7 +67,7 @@
           >
             {{ item.name }}
             <template #append>
-              <v-icon v-if="item.icon" size="xsmall">{{ item.icon }}</v-icon>
+              <UiIcon v-if="item.icon" :name="item.icon" size="1em" />
               <ThresholdSummaryChip
                 :icon="item.thresholdIcon"
                 :count="item.thresholdCount"
@@ -76,6 +81,7 @@
 </template>
 
 <script lang="ts" setup>
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { VDialog, VMenu } from 'vuetify/components'

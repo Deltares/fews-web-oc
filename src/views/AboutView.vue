@@ -12,13 +12,13 @@
           class="ma-4"
         >
           Unfortunately, you do not have access
-          <v-icon>mdi-emoticon-sad-outline</v-icon>
+          <UiIcon name="mdi-emoticon-sad-outline" size="1.5em" />
         </v-alert>
 
         <!-- WebOC -->
         <div class="px-4 py-3">
           <div class="d-flex align-center">
-            <v-icon icon="mdi-application-outline" class="mr-3" />
+            <UiIcon name="mdi-application-outline" size="1.5em" class="mr-3" />
             <span class="text-body-1"> FEWS WebOC </span>
             <v-spacer />
             <div class="d-flex flex-wrap justify-end ga-2">
@@ -48,7 +48,7 @@
         <!-- Web Service -->
         <div class="px-4 py-3">
           <div class="d-flex align-center">
-            <v-icon icon="mdi-server-outline" class="mr-3" />
+            <UiIcon name="mdi-server-outline" size="1.5em" class="mr-3" />
             <span class="text-body-1"> FEWS Web Services </span>
             <v-spacer />
             <div class="d-flex flex-wrap justify-end ga-2">
@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { version as packageVersion } from '../../package.json'

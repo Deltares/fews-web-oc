@@ -72,7 +72,7 @@
         >
           <template v-slot:activator="{ props }">
             <v-btn v-bind="props" density="compact" variant="text" icon>
-              <v-icon>mdi-play-speed</v-icon>
+              <UiIcon name="mdi-play-speed" size="1.5em" />
               <v-tooltip location="top" activator="parent">
                 <span>Playback speed</span>
               </v-tooltip>
@@ -119,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
   onMounted,

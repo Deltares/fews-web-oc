@@ -14,12 +14,13 @@
       :target="tab.target"
       :to="tab.to"
       :icon="tab.icon"
-      ><v-icon size="large">{{ tab.icon }}</v-icon></v-btn
-    >
+      ><UiIcon :name="tab.icon" size="1.75em"
+    /></v-btn>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   displayTabsForNode,
   type DisplayTab,

@@ -13,7 +13,7 @@
           @click="onCloseAlert(alert)"
           :aria-label="'Close alert: ' + alert.message"
         >
-          <v-icon size="small">mdi-close</v-icon>
+          <UiIcon name="mdi-close" size="calc(1.25em * 6 / 7)" />
         </v-btn>
       </template>
 
@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { type Alert, useAlertsStore } from '@/stores/alerts'
 
 const alertsStore = useAlertsStore()

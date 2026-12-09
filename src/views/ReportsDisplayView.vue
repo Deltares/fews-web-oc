@@ -55,7 +55,7 @@
         @click="downloadFile"
         aria-label="Download Report"
       >
-        <v-icon>mdi-download</v-icon>
+        <UiIcon name="mdi-download" size="1.5em" />
         <v-tooltip activator="parent" location="bottom"
           >Download Report</v-tooltip
         >
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useReports } from '@/services/useReports'
 import {
   type ReportItem,

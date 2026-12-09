@@ -10,7 +10,7 @@
       @click="onTitleClick"
     >
       <template v-slot:prepend icon>
-        <v-icon>mdi-arrow-left</v-icon>
+        <UiIcon name="mdi-arrow-left" size="1.5em" />
       </template>
 
       <slot name="menu-title" :text="currentParent?.name" :depth="currentLevel">
@@ -49,10 +49,16 @@
               </template>
               <v-list-item-title>{{ child.name }}</v-list-item-title>
               <template v-slot:append>
-                <v-icon v-if="child.children?.length">mdi-chevron-right</v-icon>
-                <v-icon v-else-if="child.appendIcon" small>{{
-                  child.appendIcon
-                }}</v-icon>
+                <UiIcon
+                  v-if="child.children?.length"
+                  name="mdi-chevron-right"
+                  size="1.5em"
+                />
+                <UiIcon
+                  v-else-if="child.appendIcon"
+                  :name="child.appendIcon"
+                  size="1.5em"
+                />
               </template>
             </v-list-item>
             <!-- LeafNode with external url-->
@@ -68,7 +74,7 @@
               </template>
               <v-list-item-title>{{ child.name }}</v-list-item-title>
               <template v-slot:append>
-                <v-icon size="xsmall">mdi-open-in-new</v-icon>
+                <UiIcon name="mdi-open-in-new" size="1em" />
               </template>
             </v-list-item>
             <!-- LeafNode -->
@@ -83,9 +89,11 @@
               </template>
               <v-list-item-title>{{ child.name }}</v-list-item-title>
               <template v-slot:append>
-                <v-icon v-if="child.appendIcon" small>{{
-                  child.appendIcon
-                }}</v-icon>
+                <UiIcon
+                  v-if="child.appendIcon"
+                  :name="child.appendIcon"
+                  size="1.5em"
+                />
               </template>
             </v-list-item>
           </template>
@@ -96,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import type { ColumnItem } from './ColumnItem'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'

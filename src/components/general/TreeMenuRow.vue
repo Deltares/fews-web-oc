@@ -11,8 +11,11 @@
     </template>
     <v-list-item-title>{{ item.name }}</v-list-item-title>
     <template #append>
-      <v-icon v-if="item.appendIcon">{{ item.appendIcon }}</v-icon>
-      <v-icon>{{ open ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+      <UiIcon v-if="item.appendIcon" :name="item.appendIcon" size="1.5em" />
+      <UiIcon
+        :name="open ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+        size="1.5em"
+      />
     </template>
   </v-list-item>
   <v-list-item
@@ -27,7 +30,7 @@
     </template>
     <v-list-item-title>{{ item.name }}</v-list-item-title>
     <template #append>
-      <v-icon size="xsmall">mdi-open-in-new</v-icon>
+      <UiIcon name="mdi-open-in-new" size="1em" />
     </template>
   </v-list-item>
   <v-list-item
@@ -43,14 +46,13 @@
     </template>
     <v-list-item-title>{{ item.name }}</v-list-item-title>
     <template #append>
-      <v-icon v-if="item.appendIcon" size="xsmall">{{
-        item.appendIcon
-      }}</v-icon>
+      <UiIcon v-if="item.appendIcon" :name="item.appendIcon" size="1em" />
     </template>
   </v-list-item>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'
 import type { ColumnItem } from './ColumnItem.js'

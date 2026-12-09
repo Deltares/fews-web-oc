@@ -68,7 +68,7 @@
             :to="item.to"
           >
             <template v-slot:prepend>
-              <v-icon :icon="item.icon"></v-icon>
+              <UiIcon :name="item.icon" size="1.5em" />
             </template>
             <v-list-item-title v-text="item.title"></v-list-item-title>
           </v-list-item>
@@ -102,7 +102,7 @@
                 :to="item.to"
               >
                 <template v-slot:prepend>
-                  <v-icon :icon="item.icon"></v-icon>
+                  <UiIcon :name="item.icon" size="1.5em" />
                 </template>
                 <v-list-item-title v-text="item.title"></v-list-item-title>
               </v-list-item>
@@ -194,6 +194,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
   effectScope,
