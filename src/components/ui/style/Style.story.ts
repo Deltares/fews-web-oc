@@ -6,6 +6,7 @@ import { UiMenu } from '../menu/index'
 import { items, menu, row } from '../storyParts'
 import { frame, type FrameProps } from '../storyFrame'
 import { useShape, type ShapeName } from '@/services/useShape'
+import { PRESET_NAMES, type PresetName } from '@/services/usePreset'
 
 const shapes: ShapeName[] = ['square', 'rounded', 'pill']
 const densities = ['compact', 'comfortable', 'touch'] as const
@@ -50,7 +51,7 @@ function controls(value: { value: string | null }) {
 export const Matrix = defineComponent({
   setup() {
     const value = ref<string | null>('discharge')
-    const cell = (props: Required<FrameProps>) =>
+    const cell = (props: Required<Omit<FrameProps, 'preset'>>) =>
       h(
         'section',
         {
@@ -177,5 +178,59 @@ export const OnHtml = defineComponent({
           vuetify(),
         ]),
       ])
+  },
+})
+
+/**
+ * Every theme preset (#2470) × light/dark, each in its own frame with the
+ * rounded shape, our controls and Vuetify ones. The density is the one of the
+ * preset for a mouse. Open a menu to see the container radius of a popup.
+ */
+export const Presets = defineComponent({
+  props: {
+    presets: {
+      type: Array as PropType<readonly PresetName[]>,
+      default: PRESET_NAMES,
+    },
+  },
+  setup(props) {
+    const value = ref<string | null>('discharge')
+    const cell = (preset: PresetName, theme: 'light' | 'dark') =>
+      h(
+        'section',
+        {
+          'data-testid': `preset-${preset}-${theme}`,
+          'aria-label': `${preset}, ${theme}`,
+        },
+        frame({ theme, shape: 'rounded', preset }, () => [
+          h(
+            'p',
+            { style: 'margin: 0 0 8px; font: 12px monospace' },
+            `${preset} · ${theme}`,
+          ),
+          card('card', () => [
+            controls(value),
+            h('div', { style: row }, [
+              h(
+                VBtn,
+                { color: 'primary', variant: 'flat', theme },
+                () => 'Vuetify',
+              ),
+              h(VChip, { theme }, () => 'Chip'),
+            ]),
+          ]),
+        ]),
+      )
+    return () =>
+      h(
+        'div',
+        {
+          style:
+            'display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr))',
+        },
+        props.presets.flatMap((preset) =>
+          themes.map((theme) => cell(preset, theme)),
+        ),
+      )
   },
 })

@@ -245,3 +245,16 @@ describe('branded shape', () => {
     expect(withBrandingOverrides(list)).toBe(list)
   })
 })
+
+describe('branded preset', () => {
+  it('is the default of the ui.preset user setting, next to the shape', async () => {
+    const { setBranding } = await importBranding()
+    setBranding({ shape: 'pill', preset: 'tempo', presetLocked: true })
+    const store = await createUserSettingsStore()
+    await store.initializeWithWebResources()
+    expect(store.get('ui.preset')?.value).toBe('tempo')
+    expect(store.get('ui.preset')?.disabled).toBe(true)
+    expect(store.get('ui.shape')?.value).toBe('pill')
+    expect(store.get('ui.shape')?.disabled).toBeUndefined()
+  })
+})

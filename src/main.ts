@@ -15,6 +15,7 @@ import { runAppBootstrap } from './lib/startup/bootstrap.js'
 import { syncTheme } from './services/useTheme'
 import { syncDensity } from './services/useDensity'
 import { syncShape } from './services/useShape'
+import { syncPreset } from './services/usePreset'
 import { syncBranding } from './services/useBranding'
 
 setWorkerUrl(workerUrl)
@@ -38,6 +39,8 @@ syncTheme([vuetify.theme])
 syncDensity()
 // data-shape on <html> for the radius tokens, also used by the Vuetify bridge
 syncShape()
+// data-preset on <html> and the tokens of the theme presets
+syncPreset()
 // Brand colours (tokens and Vuetify theme), style options and font; the
 // branding itself is read from app-config.json in runAppBootstrap
 syncBranding({ vuetifyTheme: vuetify.theme })
