@@ -103,6 +103,50 @@
     "group": "UI"
   },
   {
+    "id": "ui.preset",
+    "type": "oneOfMultiple",
+    "label": "Theme preset",
+    "value": "material",
+    "items": [
+      {
+        "value": "material",
+        "title": "Material",
+        "icon": "mdi-material-design"
+      },
+      {
+        "value": "tempo",
+        "title": "Tempo",
+        "icon": "mdi-timer-outline"
+      },
+      {
+        "value": "material3",
+        "title": "Material 3",
+        "icon": "mdi-palette-outline"
+      },
+      {
+        "value": "fluent",
+        "title": "Fluent",
+        "icon": "mdi-microsoft-windows"
+      },
+      {
+        "value": "flat",
+        "title": "Flat",
+        "icon": "mdi-square-outline"
+      },
+      {
+        "value": "high-contrast",
+        "title": "High contrast",
+        "icon": "mdi-contrast-box"
+      },
+      {
+        "value": "rijkshuisstijl",
+        "title": "Rijkshuisstijl",
+        "icon": "mdi-bank-outline"
+      }
+    ],
+    "group": "UI"
+  },
+  {
     "id": "ui.locale",
     "type": "oneOfMultiple",
     "label": "Language",

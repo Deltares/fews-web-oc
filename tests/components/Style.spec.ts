@@ -249,6 +249,92 @@ test.describe('focus ring', () => {
   })
 })
 
+// Theme presets (#2470): tokens per data-preset, also on a subtree, and the
+// Vuetify colours and shapes that follow them
+test.describe('presets', () => {
+  test('change the tokens of our and Vuetify components', async ({ mount }) => {
+    const component = await mount('ui/style/Style/Presets')
+    const cell = (name: string) => component.getByTestId(name)
+
+    const tempo = cell('preset-tempo-light')
+    await expect(tempo.getByRole('button', { name: 'Save' })).toHaveCSS(
+      'background-color',
+      'rgb(23, 23, 23)',
+    )
+    await expect(tempo.getByRole('button', { name: 'Save' })).toHaveCSS(
+      'border-radius',
+      '6px',
+    )
+    await expect(tempo.getByTestId('card')).toHaveCSS('border-radius', '8px')
+    await expect(tempo.locator('.v-btn')).toHaveCSS(
+      'background-color',
+      'rgb(3, 105, 161)',
+    )
+    await expect(tempo.locator('.v-btn')).toHaveCSS('border-radius', '6px')
+
+    // The dark theme on the same element as the preset
+    await expect(
+      cell('preset-tempo-dark').getByRole('button', { name: 'Save' }),
+    ).toHaveCSS('background-color', 'rgb(245, 245, 245)')
+
+    const material3 = cell('preset-material3-light')
+    await expect(material3.getByRole('button', { name: 'Save' })).toHaveCSS(
+      'border-radius',
+      '9999px',
+    )
+    await expect(material3.getByTestId('card')).toHaveCSS(
+      'border-radius',
+      '12px',
+    )
+
+    const flat = cell('preset-flat-light')
+    await expect(flat.getByTestId('card')).toHaveCSS('border-radius', '0px')
+    await expect(flat.getByTestId('card')).toHaveCSS('box-shadow', 'none')
+    await expect(flat.locator('.v-btn')).toHaveCSS('border-radius', '0px')
+
+    await expect(
+      cell('preset-high-contrast-light').getByRole('button', {
+        name: 'Cancel',
+      }),
+    ).toHaveCSS('border-top-width', '2px')
+
+    // Lintblauw on our and Vuetify's primary buttons
+    const rijkshuisstijl = cell('preset-rijkshuisstijl-light')
+    for (const button of [
+      rijkshuisstijl.getByRole('button', { name: 'Save' }),
+      rijkshuisstijl.locator('.v-btn'),
+    ]) {
+      await expect(button).toHaveCSS('background-color', 'rgb(21, 66, 115)')
+    }
+
+    // material is the defaults of ui.css
+    await expect(
+      cell('preset-material-light').getByRole('button', { name: 'Save' }),
+    ).toHaveCSS('border-radius', '4px')
+  })
+
+  test('lose to the brand colours', async ({ mount, page }) => {
+    const component = await mount('ui/style/Style/Presets', {
+      presets: ['tempo'],
+    })
+    await page.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'test-brand'
+      style.textContent =
+        "@layer theme { :root, [data-theme='light'] { --ui-brand: #e30613; } }"
+      document.head.append(style)
+    })
+    await expect(
+      component.getByTestId('preset-tempo-light').getByTestId('card'),
+    ).toHaveCSS('border-radius', '8px')
+    const brand = await component
+      .getByTestId('preset-tempo-light')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-brand'))
+    expect(brand.trim()).toBe('#e30613')
+    await page.evaluate(() => document.getElementById('test-brand')?.remove())
+  })
+})
+
 // Visual check of our components and the Vuetify bridge for every shape in
 // both themes. The baselines are Linux screenshots, the platform CI runs on;
 // other platforms render fonts differently, so these tests only run on

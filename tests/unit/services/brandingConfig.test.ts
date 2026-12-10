@@ -15,6 +15,8 @@ const full = {
   loginBackground: '/images/login.jpg',
   shape: 'pill',
   shapeLocked: true,
+  preset: 'fluent',
+  presetLocked: false,
   border: 'bold',
   elevation: 'flat',
   buttonText: 'uppercase',
@@ -43,6 +45,8 @@ describe('parseBrandingConfig', () => {
         loginBackground: '/images/login.jpg',
         shape: 'pill',
         shapeLocked: true,
+        preset: 'fluent',
+        presetLocked: false,
         border: 'bold',
         elevation: 'flat',
         buttonText: 'uppercase',
@@ -64,6 +68,14 @@ describe('parseBrandingConfig', () => {
     })
     expect(branding.logo).toEqual({ light: 'logo.svg', dark: 'logo.svg' })
     expect(branding.font).toEqual({ family: 'Inter' })
+  })
+
+  it('reads a font url without a family, for the font of the preset', () => {
+    const { branding, errors } = parseBrandingConfig({
+      font: { url: 'fonts/rijkssans.css' },
+    })
+    expect(branding.font).toEqual({ url: 'fonts/rijkssans.css' })
+    expect(errors).toEqual([])
   })
 
   it('trims image paths, so a full URL stays a full URL', () => {
@@ -94,7 +106,7 @@ describe('parseBrandingConfig', () => {
         secondary: { light: '#e30613', dark: 'red', extra: 1 },
         tertiary: '#000',
       },
-      font: { url: 'font.css' },
+      font: {},
       shape: 'oval',
       border: 'thick',
       elevation: 3,
@@ -113,7 +125,7 @@ describe('parseBrandingConfig', () => {
       'unknown property "colors.secondary.extra"',
       '"colors.secondary.dark" must be a hex colour like "#0b6e4f"',
       'unknown property "colors.tertiary"',
-      '"font.family" is missing',
+      '"font" needs a "family" or a "url"',
       '"shape" must be one of "square", "rounded", "pill", got "oval"',
       '"border" must be one of "hairline", "normal", "bold", got "thick"',
       '"elevation" must be one of "raised", "flat", got 3',

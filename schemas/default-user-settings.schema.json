@@ -266,6 +266,72 @@
             "type": "object",
             "required": ["id"],
             "properties": {
+              "id": { "type": "string", "const": "ui.preset" },
+              "value": {
+                "anyOf": [
+                  { "type": "string", "const": "material" },
+                  { "type": "string", "const": "tempo" },
+                  { "type": "string", "const": "material3" },
+                  { "type": "string", "const": "fluent" },
+                  { "type": "string", "const": "flat" },
+                  { "type": "string", "const": "high-contrast" },
+                  { "type": "string", "const": "rijkshuisstijl" }
+                ],
+                "description": "Default value: material, tempo, material3, fluent, flat, high-contrast, rijkshuisstijl."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether users can see and change the setting. When false, the configured value applies to everyone."
+              },
+              "favorite": {
+                "type": "boolean",
+                "description": "Show the setting in the user settings menu by default."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["value"],
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        { "type": "string", "const": "material" },
+                        { "type": "string", "const": "tempo" },
+                        { "type": "string", "const": "material3" },
+                        { "type": "string", "const": "fluent" },
+                        { "type": "string", "const": "flat" },
+                        { "type": "string", "const": "high-contrast" },
+                        { "type": "string", "const": "rijkshuisstijl" }
+                      ],
+                      "description": "Value of the option: material, tempo, material3, fluent, flat, high-contrast, rijkshuisstijl."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Name of the option. Defaults to the built-in name, or the value."
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "Material Design icon, e.g. mdi-earth."
+                    },
+                    "abbreviation": {
+                      "type": "string",
+                      "description": "Short text shown instead of an icon."
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "Options users can choose from, replacing the built-in options. The default value must be one of them; when omitted, the first option is the default."
+              }
+            },
+            "additionalProperties": false,
+            "title": "Theme preset",
+            "description": "Override for the \"Theme preset\" user setting."
+          },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
               "id": { "type": "string", "const": "ui.locale" },
               "value": {
                 "anyOf": [

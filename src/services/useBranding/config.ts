@@ -1,4 +1,9 @@
 import { isShapeName, type ShapeName } from '@/services/useShape'
+import {
+  isPresetName,
+  PRESET_NAMES,
+  type PresetName,
+} from '@/services/usePreset/presets'
 import { isHexColor, type BrandColors } from './palette'
 
 /*
@@ -18,8 +23,12 @@ export interface ThemedImage {
 }
 
 export interface BrandingFont {
-  /** A CSS font-family value, e.g. `"Inter", sans-serif` */
-  family: string
+  /**
+   * A CSS font-family value, e.g. `"Inter", sans-serif`. Without it the
+   * font of the theme preset is used, e.g. to only load RijksSans for the
+   * `rijkshuisstijl` preset with `url`.
+   */
+  family?: string
   /** Style sheet with the @font-face rules, e.g. from Google Fonts */
   url?: string
 }
@@ -38,6 +47,10 @@ export interface BrandingConfig {
   shape?: ShapeName
   /** Hides the `ui.shape` user setting, so everyone has `shape` */
   shapeLocked?: boolean
+  /** Default of the `ui.preset` user setting (#2470) */
+  preset?: PresetName
+  /** Hides the `ui.preset` user setting, so everyone has `preset` */
+  presetLocked?: boolean
   border?: BorderName
   elevation?: ElevationName
   buttonText?: ButtonTextName
@@ -139,8 +152,8 @@ const font: Parser = (value, name, errors) => {
   if (isText(value)) return { family: value.trim() }
   const parsed = object({ family: text, url: text })(value, name, errors) as
     Partial<BrandingFont> | undefined
-  if (parsed?.family) return parsed
-  if (parsed) errors.push(`"${name}.family" is missing`)
+  if (parsed?.family || parsed?.url) return parsed
+  if (parsed) errors.push(`"${name}" needs a "family" or a "url"`)
 }
 
 const shapes: ShapeName[] = ['square', 'rounded', 'pill']
@@ -155,6 +168,8 @@ const parseBranding = object({
   loginBackground: text,
   shape: oneOf(shapes, isShapeName),
   shapeLocked: boolean,
+  preset: oneOf(PRESET_NAMES, isPresetName),
+  presetLocked: boolean,
   border: oneOf(['hairline', 'normal', 'bold']),
   elevation: oneOf(['raised', 'flat']),
   buttonText: oneOf(['normal', 'uppercase']),
