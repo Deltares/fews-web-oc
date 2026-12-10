@@ -161,6 +161,12 @@
     --ui-primary: var(--ui-brand);
     --ui-on-primary: var(--ui-brand-contrast);
     --ui-active: color-mix(in srgb, var(--ui-brand) 12%, transparent);
+    /* Brand text on --ui-active: plain brand is below 4.5:1 there in dark */
+    --ui-active-text: color-mix(
+      in srgb,
+      var(--ui-brand) 80%,
+      var(--ui-contrast)
+    );
     --ui-ring: var(--ui-brand);
     /*
      * The look of each button variant. Which variant a button has stays the
@@ -172,6 +178,8 @@
     --ui-button-outlined-text: var(--ui-brand);
     --ui-button-outlined-border: var(--ui-border);
     --ui-button-text-text: var(--ui-on-surface);
+    --ui-button-tonal-bg: var(--ui-active);
+    --ui-button-tonal-text: var(--ui-active-text);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
     --ui-shadow-raised:
       0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
@@ -196,6 +204,9 @@
    * Icons (#2418, UiIcon): --ui-icon-size-sm, --ui-icon-size (the default)
    * and --ui-icon-size-lg; 16/20/24px for a mouse, 20/24/28px for touch.
    *
+   * Small controls (#2420) stay below 44px for touch: --ui-target-size gives
+   * them an invisible 44px hit area instead.
+   *
    * The pointer media query only applies while <html> has no data-density
    * yet (before the script runs), so a chosen density always wins.
    */
@@ -209,6 +220,10 @@
     --ui-icon-size-sm: 1rem; /* 16px */
     --ui-icon-size: 1.25rem; /* 20px */
     --ui-icon-size-lg: 1.5rem; /* 24px */
+    --ui-control-height-sm: 1.5rem; /* 24px */
+    --ui-control-px-sm: 0.5rem;
+    --ui-chip-height: 1.5rem; /* 24px */
+    --ui-target-size: 0px;
   }
 
   [data-density='comfortable'] {
@@ -220,6 +235,10 @@
     --ui-icon-size-sm: 1rem;
     --ui-icon-size: 1.25rem;
     --ui-icon-size-lg: 1.5rem;
+    --ui-control-height-sm: 2rem; /* 32px */
+    --ui-control-px-sm: 0.625rem;
+    --ui-chip-height: 1.75rem; /* 28px */
+    --ui-target-size: 0px;
   }
 
   [data-density='touch'] {
@@ -231,6 +250,10 @@
     --ui-icon-size-sm: 1.25rem; /* 20px */
     --ui-icon-size: 1.5rem; /* 24px */
     --ui-icon-size-lg: 1.75rem; /* 28px */
+    --ui-control-height-sm: 2rem; /* 32px, with a 44px target */
+    --ui-control-px-sm: 0.75rem;
+    --ui-chip-height: 2rem; /* 32px, with a 44px target */
+    --ui-target-size: 2.75rem; /* 44px */
   }
 
   /* Fallback until the script has set data-density on <html> */
@@ -244,6 +267,10 @@
       --ui-icon-size-sm: 1.25rem;
       --ui-icon-size: 1.5rem;
       --ui-icon-size-lg: 1.75rem;
+      --ui-control-height-sm: 2rem;
+      --ui-control-px-sm: 0.75rem;
+      --ui-chip-height: 2rem;
+      --ui-target-size: 2.75rem;
     }
   }
 
@@ -267,16 +294,22 @@
   [data-shape='rounded'] {
     --ui-radius-control: var(--ui-preset-radius-control, 0.25rem);
     --ui-radius-container: var(--ui-preset-radius-container, 0.25rem);
+    --ui-radius-chip: 9999px;
+    --ui-radius-icon-button: 9999px;
   }
 
   [data-shape='square'] {
     --ui-radius-control: 0px;
     --ui-radius-container: 0px;
+    --ui-radius-chip: 0px;
+    --ui-radius-icon-button: 0px;
   }
 
   [data-shape='pill'] {
     --ui-radius-control: 9999px;
     --ui-radius-container: var(--ui-preset-radius-container, 0.25rem);
+    --ui-radius-chip: 9999px;
+    --ui-radius-icon-button: 9999px;
   }
 
   /*
@@ -344,5 +377,29 @@
     --ui-shadow-raised: none;
     --ui-shadow: none;
     --ui-shadow-dialog: none;
+  }
+}
+
+@keyframes ui-progress-linear {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+
+@keyframes ui-progress-circular {
+  0% {
+    stroke-dasharray: 1 100;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 60 100;
+    stroke-dashoffset: -15;
+  }
+  100% {
+    stroke-dasharray: 60 100;
+    stroke-dashoffset: -100;
   }
 }

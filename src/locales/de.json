@@ -20,7 +20,9 @@
     "maximizeChart": "Diagramm maximieren",
     "restoreChart": "Diagramm wiederherstellen",
     "apply": "Anwenden",
-    "reset": "Zurücksetzen"
+    "reset": "Zurücksetzen",
+    "close": "Schließen",
+    "loading": "Wird geladen"
   },
   "analysis": {
     "correlation": {
