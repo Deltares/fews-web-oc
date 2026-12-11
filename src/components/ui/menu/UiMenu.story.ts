@@ -8,8 +8,10 @@ import {
   UiMenuSubContent,
   UiMenuSubTrigger,
   UiMenuTrigger,
+  UiNestedMenu,
+  type UiMenuNode,
 } from './index'
-import { frame, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 
 // Slot contents as separate functions, to keep the render functions flat
 const exportItems = () => [
@@ -47,6 +49,53 @@ export const Nested = defineComponent({
       frame(props as FrameProps, () => [
         h(UiMenu, { onAction }, menu),
         h('output', { 'data-testid': 'action' }, action.value),
+      ])
+  },
+})
+
+// The shape of the ColumnItems of HierarchicalMenu
+const tree: UiMenuNode[] = [
+  {
+    id: 'rivers',
+    name: 'Rivers',
+    icon: 'mdi-waves',
+    children: [
+      {
+        id: 'rhine',
+        name: 'Rhine',
+        children: [
+          { id: 'lobith', name: 'Lobith', to: '/topology/lobith' },
+          { id: 'kaub', name: 'Kaub', to: '/topology/kaub' },
+        ],
+      },
+      { id: 'meuse', name: 'Meuse', to: '/topology/meuse' },
+    ],
+  },
+  { id: 'reports', name: 'Reports', icon: 'mdi-file-document' },
+  {
+    id: 'docs',
+    name: 'Documentation',
+    href: 'https://example.com/docs',
+    target: '_blank',
+    appendIcon: 'mdi-open-in-new',
+  },
+  { id: 'archive', name: 'Archive', disabled: true },
+]
+
+export const NestedData = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const selected = ref('')
+    const onSelect = (item: UiMenuNode) => (selected.value = item.id)
+    return () =>
+      frame(props as FrameProps, () => [
+        h(UiNestedMenu, {
+          items: tree,
+          label: 'Navigate',
+          variant: 'outlined',
+          onSelect,
+        }),
+        h('output', { 'data-testid': 'selected' }, selected.value),
       ])
   },
 })

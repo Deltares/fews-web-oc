@@ -286,14 +286,14 @@ beta stalls (see risks).
     (CSS `:hover`; the selected date is shown anyway) and the placeholder of
     empty editable table cells (a hint; showing it on touch would fill every
     empty cell).
-  - **Later, with ui-sdk** (#2421): tooltips will use ui-sdk's `Tooltip`,
+  - **With ui-sdk** (#2421, done: `UiTooltip`): tooltips use ui-sdk's `Tooltip`,
     which opens on hover and on keyboard focus. Its docs are explicit that a
     tap on a plain tooltip's trigger only presses it and the tooltip stays
     closed. So: a tooltip only repeats what is available otherwise (icon
     buttons get an `aria-label`, which `UiTooltip` can reuse as its text); a
     tip whose text matters on touch goes on a separate info button with
     `toggleable` (pressing opens and closes it, also on touch) or in a
-    `Popover`/inline text, or `UiTooltip` keeps the long press. `canHover`
+    `Popover`/inline text. `UiTooltip` keeps the long press (`long-press`, on by default). `canHover`
     lets a component choose, e.g. to show a label next to an icon on touch.
 
 ### Style options (#2453)
@@ -699,6 +699,67 @@ not part of this; that happens per feature (#2411).
   through the ui-sdk.dev agent API in strict mode: every control has a name
   and can be operated without the DOM.
 
+### Overlays (#2421)
+
+Menus, tooltips, dialogs, popovers and toasts on the ui-sdk.dev components,
+in `src/components/ui/{menu,tooltip,dialog,popover,toast}`. They open in the
+top layer (`popover`/`<dialog>`), so no `z-index` or teleport is needed and
+the theme tokens of the page still apply. Stories: `menu/UiMenu`
+(`NestedData`), `tooltip/UiTooltip`, `dialog/UiDialog`,
+`popover/UiPopover`, `toast/UiToast`. Tests:
+`tests/components/UiOverlays.spec.ts`,
+`tests/unit/components/UiOverlays.test.ts`. Migrating the call sites is not
+part of this; that happens per feature (#2411), as for #2420.
+
+- **Positioning.** Menus, submenus, tooltips and popovers are anchored by
+  ui-sdk.dev: `side`/`align`/`sideOffset`, flipped and shifted to stay
+  `collision-padding` (8px) inside the window. Popups grow from their anchor
+  (`--transform-origin`, shared `popupMotionClasses`); animations stop for
+  `prefers-reduced-motion`.
+- **Dismissal and focus.** All overlays close on Escape and on a press
+  outside, and return focus to their trigger. Dialogs are modal (focus
+  trapped, page inert, scrim `--ui-scrim`); `persistent` ignores Escape and
+  outside presses (Vuetify `persistent`), `closable` shows the close button
+  (`common.close`), `initial-focus` picks the first focused element. Dialogs
+  nest: Escape closes the top one only. `UiDialogClose`/`UiPopoverClose`
+  (`#render`) close from a button in the content; `@closed` fires after the
+  closing animation.
+- **Full-screen dialogs.** `fullscreen` is `true`, `false` or `auto`
+  (default): full screen in windows narrower than `md` (768px), and in
+  windows lower than 500px with a coarse pointer (a phone in landscape).
+  The full-screen dialog uses the visual viewport height and the safe-area
+  insets, so the on-screen keyboard and notches do not hide its actions;
+  the header and actions stay, the body scrolls. Windowed dialogs are
+  `max-width` (default 560px) wide.
+- **Menus.** `UiMenu*` (prototyped in #2413) for hand-written menus;
+  `UiNestedMenu` renders a tree of `UiMenuNode`s, the shape of
+  `ColumnItem` of `HierarchicalMenu`, with submenus (hover, ArrowRight/Left),
+  router links (`to`, a real `<a href>` so modifier clicks open a tab),
+  external links (`href`, `target`) and actions (`@select`). Menus stay
+  popovers on phones (ui-sdk.dev `presentation="auto"` sheets are not used
+  yet).
+- **Tooltips.** `UiTooltip` opens after `delay` (500ms, Vuetify's default
+  hover delay) on hover, at once on keyboard focus, closes on Escape and is
+  `aria-describedby` of its trigger. On touch it keeps the long press of
+  #2417 (`tooltip/longPress.ts`, the same rules as
+  `plugins/tooltipTouch.ts`); `toggleable` tooltips open with a tap (an info
+  button). Colours: new `--ui-surface-variant` / `--ui-on-surface-variant`
+  tokens (Vuetify's `surface-variant`; in the dark theme lighter, `#a3a3a3`
+  on `#121212`, for 4.5:1 contrast).
+- **Popovers.** `UiPopover` is non-modal by default (focus moves into it,
+  the page stays usable); `modal` traps focus. Its default slot gets `close`. Use it
+  for `v-menu`s that hold forms or filters.
+- **Toasts.** `toast(...)`, `toast.success/info/warning/error/loading`,
+  `toast.promise` (ui-sdk.dev `createToaster`, 5s by default) and one
+  `UiToastRegion` in the app layout: a labelled region
+  (`common.notifications`) at the bottom start, above the on-screen keyboard
+  and inside the safe area, at most 3 visible, swipe to dismiss, an
+  optional action and cancel button. Types are coloured like a filled
+  `UiAlert`. The `Alerts` store and `Alerts.vue` stay until the call sites
+  move (#2411).
+- `UiIconButton`'s `tooltip` prop is still a `title`; wrapping it in
+  `UiTooltip` is left to the migration, with the checkbox/radio menu items.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -712,8 +773,8 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418; 128 migrated)                                               |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
 | `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | Static: markup + Tailwind. Selectable: `Listbox`. Navigation: links + `createRovingFocus`. |  a/b | Biggest migration surface. Decide per use; most are side-panel/navigation lists.                                               |
 | `v-list-group`                                                        |    2 | `Collapsible` or `Tree`                                                                    |  a   |                                                                                                                                |
-| `v-tooltip`                                                           |   51 | `Tooltip`                                                                                  |  a   | Delay grouping, touch, disabled-button support. Wrap as `UiTooltip`.                                                           |
-| `v-menu`                                                              |   39 | `Menu` (incl. submenus, checkbox/radio items, context menu) → `UiMenu*` (prototyped)       |  a   | Some `v-menu` uses are really popovers with forms → `Popover`.                                                                 |
+| `v-tooltip`                                                           |   51 | `Tooltip` → `UiTooltip` (#2421)                                                            |  a   | Hover delay, focus, Escape; long press on touch, `toggleable` for info buttons.                                                |
+| `v-menu`                                                              |   39 | `Menu` → `UiMenu*`, `UiNestedMenu` (trees, #2421); forms: `Popover` → `UiPopover`          |  a   | Some `v-menu` uses are really popovers with forms → `UiPopover`.                                                               |
 | `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
 | `v-card*`, `v-sheet`                                                  |   95 | Markup + Tailwind (`UiCard`)                                                               |  c   | Presentational only.                                                                                                           |
 | `v-divider`, `v-spacer`                                               |   84 | `Separator` → `UiDivider`; `UiSpacer` / flex utilities (#2420)                             | a/c  |                                                                                                                                |
@@ -723,7 +784,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-autocomplete`                                                      |    5 | `Combobox` / `Autocomplete`                                                                |  a   |                                                                                                                                |
 | `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox`, `Switch`                                                                       |  a   |                                                                                                                                |
 | `v-slider`                                                            |    3 | `Slider`                                                                                   |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
-| `v-dialog`                                                            |   15 | `Dialog`, `AlertDialog`                                                                    |  a   | Focus trap/return, nested dialogs, dirty-form guard.                                                                           |
+| `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
 | `v-navigation-drawer`                                                 |    4 | Desktop: layout + `Resizable`; mobile: `Drawer`                                            | a/c  | Persistent side panels are layout, not overlays.                                                                               |
 | `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
 | `VTimePicker` (labs)                                                  |    0 | `TimeInput`                                                                                |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
@@ -734,7 +795,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-expansion-panel*`, `v-expand-transition`                           |    5 | `Accordion` / `Collapsible`                                                                |  a   |                                                                                                                                |
 | `v-toolbar`, `v-toolbar-items`                                        |   23 | `Toolbar`                                                                                  |  a   | Roving focus between controls.                                                                                                 |
 | `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | Layout markup + Tailwind grid/flex | c | |
-| `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `Toast`                             |  c   |                                                                                                                                |
+| `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `toast()` + `UiToastRegion` (#2421) |  c   |                                                                                                                                |
 | `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress` → `UiProgressCircular`, `UiProgressLinear`; `UiSkeleton` (#2420)                | a/c  |                                                                                                                                |
 | `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
 | `v-color-picker`                                                      |    2 | `ColorPicker`                                                                              |  a   |                                                                                                                                |

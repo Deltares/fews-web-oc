@@ -22,7 +22,8 @@
     "apply": "Anwenden",
     "reset": "Zurücksetzen",
     "close": "Schließen",
-    "loading": "Wird geladen"
+    "loading": "Wird geladen",
+    "notifications": "Benachrichtigungen"
   },
   "analysis": {
     "correlation": {

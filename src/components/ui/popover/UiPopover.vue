@@ -1,0 +1,67 @@
+<template>
+  <Popover v-model:open="open" :modal="modal">
+    <PopoverTrigger>
+      <template #render="{ props: triggerProps }">
+        <slot name="activator" :props="triggerProps" />
+      </template>
+    </PopoverTrigger>
+    <PopoverContent
+      :side="side"
+      :align="align"
+      :side-offset="sideOffset"
+      :collision-padding="8"
+      :initial-focus="initialFocus"
+      :class="popoverClasses"
+      data-name="ui-popover"
+    >
+      <PopoverTitle
+        v-if="title"
+        class="tw:m-0 tw:mb-2 tw:text-(length:--ui-font-size) tw:font-medium"
+      >
+        {{ title }}
+      </PopoverTitle>
+      <slot :close="close" />
+    </PopoverContent>
+  </Popover>
+</template>
+
+<script setup lang="ts">
+/**
+ * Rich content, such as a small form, next to its activator. It is placed
+ * on the side with room and follows the activator. Escape, a press outside
+ * or focus leaving it closes it, and focus returns to the activator.
+ */
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@ui-sdk/vue/popover'
+import { popoverClasses } from './classes'
+
+withDefaults(
+  defineProps<{
+    title?: string
+    side?: 'top' | 'bottom' | 'left' | 'right'
+    align?: 'start' | 'center' | 'end'
+    sideOffset?: number
+    /** `true` makes the page inert and traps focus while it is open */
+    modal?: boolean
+    initialFocus?: 'content' | HTMLElement | (() => HTMLElement | null)
+  }>(),
+  {
+    title: undefined,
+    side: 'bottom',
+    align: 'start',
+    sideOffset: 4,
+    modal: false,
+    initialFocus: undefined,
+  },
+)
+
+const open = defineModel<boolean>('open', { default: false })
+
+function close() {
+  open.value = false
+}
+</script>

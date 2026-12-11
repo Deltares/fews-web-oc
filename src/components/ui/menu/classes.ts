@@ -1,3 +1,11 @@
+// Fade and scale in from the trigger; none for prefers-reduced-motion
+export const popupMotionClasses = [
+  'tw:origin-(--transform-origin) tw:transition-[opacity,scale] tw:duration-150',
+  'tw:data-starting-style:opacity-0 tw:data-starting-style:scale-95',
+  'tw:data-ending-style:opacity-0 tw:data-ending-style:scale-95',
+  'tw:motion-reduce:transition-none',
+].join(' ')
+
 // Without a min-width, so a select can match the width of its trigger
 export const popupClasses = [
   'tw:max-h-(--available-height) tw:overflow-auto tw:p-1',
