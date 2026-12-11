@@ -13,6 +13,7 @@ The following settings can be provided:
 |                                     | If not configured the web oc can be accessed without authentication.                                                  |
 | `VITE_AUTH_METADATA_URL`            | Url of the OIDC meta data, e.g. "https://login.microsoftonline.com/MYTENANTID/v2.0/.well-known/openid-configuration". |
 | `VITE_AUTH_SCOPE`                   | Scope, e.g. "openid profile email Offline_Access api://myclientid/Delft-FEWSWebServices".                             |
+| `VITE_AUTH_HIDE_USER_IDENTITY`      | Set to `true` to hide the user's name and initials in the header account menu while keeping Sign out. Defaults to `false`. This only affects the display; user identifiers may still be used elsewhere. |
 | `VITE_MAPBOX_TOKEN`                 | Mapbox token. Can be retrieved from: https://account.mapbox.com/access-tokens. Optional since v1.1.0.                                       |
 |  `VITE_APP_NAME`                    | Set the application name shown on the Login screen and browser title. Note this setting is overruled by the `<title>` configured in the `WebOperatorClient.xml` in the FEWS configuration. This might change in the future. |
 |  `VITE_APP_MANIFEST_URL`            | Use a custom PWA manifest. The manifest file and referenced assets must be placed in the web resources of the FEWS config. |  

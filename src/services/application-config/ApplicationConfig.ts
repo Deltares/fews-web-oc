@@ -10,6 +10,7 @@ export type ApplicationConfig = {
   VITE_APP_MANIFEST_URL: string
   VITE_AUTH_AUTHORITY: string
   VITE_AUTH_ID: string
+  VITE_AUTH_HIDE_USER_IDENTITY: boolean | string
   VITE_AUTH_METADATA_URL: string
   VITE_AUTH_SCOPE: string
   VITE_FEWS_ARCHIVE_WEBSERVICES_URL: string

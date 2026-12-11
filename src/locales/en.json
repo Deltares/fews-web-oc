@@ -51,6 +51,7 @@
     "copyFailed": "Failed to copy"
   },
   "auth": {
+    "accountMenu": "Account menu",
     "signOut": "Sign out"
   },
   "timeControl": {
