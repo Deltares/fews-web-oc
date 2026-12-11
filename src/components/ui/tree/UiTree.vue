@@ -61,6 +61,7 @@ import {
   type UiTreeItem,
 } from './tree'
 import { cssLength, useVirtualizer } from '../virtual/useVirtualizer'
+import { selectionValue } from '../list/listbox'
 
 defineOptions({ inheritAttrs: false })
 
@@ -174,13 +175,7 @@ const treeProps = computed(() => ({
   items: props.items,
   mode: props.mode,
   value:
-    props.mode === 'multiple'
-      ? Array.isArray(value.value)
-        ? value.value
-        : value.value === null
-          ? []
-          : [value.value]
-      : value.value,
+    props.mode === 'multiple' ? selectionValue(value.value, true) : value.value,
   'onUpdate:value': (next: string | string[] | null) => (value.value = next),
   expanded: expanded.value,
   'onUpdate:expanded': (next: string[]) => (expanded.value = next),

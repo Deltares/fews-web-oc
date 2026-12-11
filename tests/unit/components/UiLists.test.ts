@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { rovingIndex } from '@/components/ui/list/roving'
-import { listboxOptions } from '@/components/ui/list/listbox'
+import { listboxOptions, selectionValue } from '@/components/ui/list/listbox'
 import {
   findTreeItem,
   treeAncestors,
   type UiTreeItem,
 } from '@/components/ui/tree/tree'
+
+describe('selectionValue', () => {
+  it('makes an array of a multiple selection', () => {
+    expect(selectionValue(null, true)).toEqual([])
+    expect(selectionValue('a', true)).toEqual(['a'])
+    expect(selectionValue(['a', 'b'], true)).toEqual(['a', 'b'])
+  })
+
+  it('makes one value of a single selection', () => {
+    expect(selectionValue(['a', 'b'], false)).toBe('a')
+    expect(selectionValue([], false)).toBeNull()
+    expect(selectionValue('a', false)).toBe('a')
+  })
+})
 
 describe('rovingIndex', () => {
   it('moves by one and stops at the ends', () => {

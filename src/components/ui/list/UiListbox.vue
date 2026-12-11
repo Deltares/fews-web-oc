@@ -100,6 +100,7 @@ import {
   isListboxOption,
   listboxOptions,
   provideListboxMultiple,
+  selectionValue,
   type UiListboxEntry,
   type UiListboxOption,
 } from './listbox'
@@ -157,15 +158,7 @@ const listboxClasses =
 
 const listboxProps = computed(() => ({
   'data-name': 'ui-listbox',
-  value: props.multiple
-    ? Array.isArray(model.value)
-      ? model.value
-      : model.value === null
-        ? []
-        : [model.value]
-    : Array.isArray(model.value)
-      ? (model.value[0] ?? null)
-      : model.value,
+  value: selectionValue(model.value, props.multiple),
   multiple: props.multiple,
   activation: props.activation,
   deselectable: props.deselectable,

@@ -18,7 +18,9 @@ export {
 } from '@ui-sdk/vue/listbox'
 export {
   listboxOptions,
+  selectionValue,
   type UiListboxEntry,
   type UiListboxGroup as UiListboxGroupData,
   type UiListboxOption,
+  type UiSelection,
 } from './listbox'

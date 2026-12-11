@@ -33,35 +33,37 @@ const logs = [
   },
 ]
 
+function logItem(log: (typeof logs)[number]) {
+  return h(
+    UiTimelineItem,
+    {
+      key: log.datetime,
+      title: log.title,
+      time: log.time,
+      datetime: log.datetime,
+      description: log.description,
+      icon: log.icon,
+      color: log.color,
+    },
+    {
+      append: () =>
+        h(UiIconButton, {
+          icon: 'mdi-dots-vertical',
+          variant: 'text',
+          size: 'sm',
+          label: `Actions for ${log.title}`,
+        }),
+    },
+  )
+}
+
 export const Log = defineComponent({
   props: frameProps,
   setup(props) {
     return () =>
       frame(props as FrameProps, () =>
         h(UiTimeline, { 'aria-label': 'Log', style: 'width: 400px' }, () =>
-          logs.map((log) =>
-            h(
-              UiTimelineItem,
-              {
-                key: log.datetime,
-                title: log.title,
-                time: log.time,
-                datetime: log.datetime,
-                description: log.description,
-                icon: log.icon,
-                color: log.color,
-              },
-              {
-                append: () =>
-                  h(UiIconButton, {
-                    icon: 'mdi-dots-vertical',
-                    variant: 'text',
-                    size: 'sm',
-                    label: `Actions for ${log.title}`,
-                  }),
-              },
-            ),
-          ),
+          logs.map(logItem),
         ),
       )
   },

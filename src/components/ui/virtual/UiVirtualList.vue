@@ -7,17 +7,17 @@
     @keydown="onKeydown"
     @focusin="onFocusin"
   >
-    <div
-      :role="list ? 'list' : undefined"
+    <component
+      :is="list ? 'ul' : 'div'"
       :aria-label="ariaLabel"
-      class="tw:relative tw:w-full"
+      class="tw:relative tw:m-0 tw:w-full tw:list-none tw:p-0"
       :style="{ height: `${size}px` }"
     >
-      <div
+      <component
+        :is="list ? 'li' : 'div'"
         v-for="row in rows"
         :key="row.key"
         :ref="measure(row.index)"
-        :role="list ? 'listitem' : undefined"
         :aria-setsize="list ? items.length : undefined"
         :aria-posinset="list ? row.index + 1 : undefined"
         :data-index="row.index"
@@ -25,8 +25,8 @@
         :style="{ transform: `translateY(${row.start}px)` }"
       >
         <slot :item="items[row.index]" :index="row.index" />
-      </div>
-    </div>
+      </component>
+    </component>
   </div>
 </template>
 
@@ -152,6 +152,18 @@ function canFocus(action: HTMLElement): boolean {
   )
 }
 
+/** The element of a row once it renders, waiting up to `frames` frames */
+function renderedRow(
+  index: number,
+  frames: number,
+): Promise<HTMLElement | null> {
+  const row = rowElement(index)
+  if (row || frames === 0) return Promise.resolve(row)
+  return new Promise(requestAnimationFrame).then(() =>
+    renderedRow(index, frames - 1),
+  )
+}
+
 /** The action of a row, rendering the row first if it is scrolled away */
 async function renderedAction(index: number): Promise<HTMLElement | null> {
   const now = rowElement(index)
@@ -159,12 +171,7 @@ async function renderedAction(index: number): Promise<HTMLElement | null> {
   scrollToIndex(index)
   await nextTick()
   // The virtualizer renders the row on the next frame after it scrolls
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const row = rowElement(index)
-    if (row) return actionIn(row)
-    await new Promise(requestAnimationFrame)
-  }
-  return null
+  return actionIn(await renderedRow(index, 5))
 }
 
 /**
@@ -196,15 +203,14 @@ function onKeydown(event: KeyboardEvent) {
   if (index === null) return
   event.preventDefault()
   if (index === current) return
-  const step =
-    event.key === 'Home'
-      ? 1
-      : event.key === 'End'
-        ? -1
-        : index > current
-          ? 1
-          : -1
-  void focusRow(index, step)
+  void focusRow(index, moveStep(event.key, index, current))
+}
+
+/** The direction to look for a row that takes focus */
+function moveStep(key: string, index: number, current: number): 1 | -1 {
+  if (key === 'Home') return 1
+  if (key === 'End') return -1
+  return index > current ? 1 : -1
 }
 
 function onFocusin(event: FocusEvent) {

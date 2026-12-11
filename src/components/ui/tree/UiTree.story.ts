@@ -1,5 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiTree, type UiTreeItem } from './index'
+import type { UiSelection } from '../list/index'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 
 const box = 'width: 320px; border: 1px solid var(--ui-border)'
@@ -38,7 +39,7 @@ const topology: UiTreeItem[] = [
 export const Basic = defineComponent({
   props: frameProps,
   setup(props) {
-    const value = ref<string | string[] | null>(null)
+    const value = ref<UiSelection>(null)
     const expanded = ref<string[]>(['rhine'])
     const action = ref('')
     return () =>
@@ -46,7 +47,7 @@ export const Basic = defineComponent({
         h(UiTree, {
           items: topology,
           value: value.value,
-          'onUpdate:value': (v: string | string[] | null) => (value.value = v),
+          'onUpdate:value': (v: UiSelection) => (value.value = v),
           expanded: expanded.value,
           'onUpdate:expanded': (v: string[]) => (expanded.value = v),
           onAction: (v: string) => (action.value = v),
@@ -143,7 +144,7 @@ const large: UiTreeItem[] = Array.from({ length: 100 }, (_, i) => ({
 export const Virtual = defineComponent({
   props: frameProps,
   setup(props) {
-    const value = ref<string | string[] | null>(null)
+    const value = ref<UiSelection>(null)
     return () =>
       frame(props as FrameProps, () => [
         h(UiTree, {
@@ -151,7 +152,7 @@ export const Virtual = defineComponent({
           virtual: true,
           height: 280,
           value: value.value,
-          'onUpdate:value': (v: string | string[] | null) => (value.value = v),
+          'onUpdate:value': (v: UiSelection) => (value.value = v),
           'aria-label': 'Locations',
           style: box,
         }),

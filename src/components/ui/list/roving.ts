@@ -69,7 +69,7 @@ export function useListRovingFocus(
       (last && focusable.includes(last) ? last : undefined) ??
       focusable.find(
         (item) =>
-          item.hasAttribute('data-active') ||
+          'active' in item.dataset ||
           item.getAttribute('aria-current') === 'page',
       ) ??
       focusable[0]

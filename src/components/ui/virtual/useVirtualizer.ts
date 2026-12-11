@@ -83,9 +83,11 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   })
 
   function rowIndex(target: EventTarget | null): number | null {
-    const row = (target as HTMLElement | null)?.closest?.('[data-index]')
+    const row = (target as HTMLElement | null)?.closest?.<HTMLElement>(
+      '[data-index]',
+    )
     if (!row || !scroller.value?.contains(row)) return null
-    const index = Number(row.getAttribute('data-index'))
+    const index = Number(row.dataset.index)
     return Number.isInteger(index) ? index : null
   }
   function onFocusin(event: FocusEvent) {

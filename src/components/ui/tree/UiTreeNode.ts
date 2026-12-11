@@ -57,6 +57,17 @@ const UiTreeNode = defineComponent({
     if (!context) throw new Error('UiTreeNode is used outside a UiTree')
     const { slots, checkable, hrefOf } = context
 
+    function prependContent(scope: {
+      item: UiTreeItem
+      state: UiTreeItemState
+    }): VNode | VNode[] | undefined {
+      if (slots.prepend) return slots.prepend(scope) as VNode[]
+      if (scope.item.icon) {
+        return h(UiIcon, { name: scope.item.icon, class: 'tw:shrink-0' })
+      }
+      return undefined
+    }
+
     function labelContent(state: UiTreeItemState): VNode[] {
       const item = props.item
       const scope = { item, state }
@@ -80,11 +91,7 @@ const UiTreeNode = defineComponent({
                 state.checked !== false ? 'tw:text-(--ui-brand)' : undefined,
             }),
           ),
-        slots.prepend
-          ? slots.prepend(scope)
-          : item.icon
-            ? h(UiIcon, { name: item.icon, class: 'tw:shrink-0' })
-            : undefined,
+        prependContent(scope),
         h(
           'span',
           { class: listTextClasses },

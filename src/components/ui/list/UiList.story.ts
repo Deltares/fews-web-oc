@@ -7,6 +7,7 @@ import {
   UiListbox,
   type UiListboxEntry,
   type UiListboxOption,
+  type UiSelection,
 } from './index'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 
@@ -44,6 +45,7 @@ export const Nav = defineComponent({
   props: frameProps,
   setup(props) {
     const clicked = ref('')
+    const click = (name: string) => () => (clicked.value = name)
     const open = ref(false)
     return () =>
       frame(props as FrameProps, () => [
@@ -70,11 +72,11 @@ export const Nav = defineComponent({
             () => [
               h(UiListItem, {
                 title: 'Rhine',
-                onClick: () => (clicked.value = 'Rhine'),
+                onClick: click('Rhine'),
               }),
               h(UiListItem, {
                 title: 'Meuse',
-                onClick: () => (clicked.value = 'Meuse'),
+                onClick: click('Meuse'),
               }),
             ],
           ),
@@ -115,7 +117,7 @@ export const Listbox = defineComponent({
         h(UiListbox, {
           items: parameters,
           modelValue: value.value,
-          'onUpdate:modelValue': (v: string | string[] | null) =>
+          'onUpdate:modelValue': (v: UiSelection) =>
             (value.value = v as string | null),
           'aria-label': 'Parameter',
           style: box,
@@ -155,7 +157,7 @@ export const Multiple = defineComponent({
           items: grouped,
           multiple: true,
           modelValue: value.value,
-          'onUpdate:modelValue': (v: string | string[] | null) =>
+          'onUpdate:modelValue': (v: UiSelection) =>
             (value.value = v as string[]),
           'aria-label': 'Time series',
           style: box,
@@ -187,7 +189,7 @@ export const VirtualListbox = defineComponent({
           virtual: true,
           height: 240,
           modelValue: value.value,
-          'onUpdate:modelValue': (v: string | string[] | null) =>
+          'onUpdate:modelValue': (v: UiSelection) =>
             (value.value = v as string | null),
           'aria-label': 'Location',
           style: box,

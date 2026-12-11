@@ -24,6 +24,24 @@ export interface UiListboxSeparator {
 export type UiListboxEntry =
   UiListboxOption | UiListboxGroup | UiListboxSeparator
 
+/** What is selected: one value, several, or none */
+export type UiSelection = string | string[] | null
+
+/**
+ * A selection in the shape a single or a `multiple` selection takes: an
+ * array, or one value or null
+ */
+export function selectionValue(
+  selection: UiSelection,
+  multiple: boolean,
+): UiSelection {
+  if (multiple) {
+    if (Array.isArray(selection)) return selection
+    return selection === null ? [] : [selection]
+  }
+  return Array.isArray(selection) ? (selection[0] ?? null) : selection
+}
+
 export function isListboxOption(
   entry: UiListboxEntry,
 ): entry is UiListboxOption {
