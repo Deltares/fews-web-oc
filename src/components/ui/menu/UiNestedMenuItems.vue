@@ -21,7 +21,7 @@
         <a
           v-bind="itemProps"
           :class="linkClasses"
-          :href="linkOf(item)"
+          :href="item.disabled ? undefined : linkOf(item)"
           :target="item.target"
           :rel="item.target === '_blank' ? 'noopener' : undefined"
           @click="navigate($event, item)"
@@ -81,6 +81,10 @@ function linkOf(item: UiMenuNode): string | undefined {
 
 // Router links navigate in the app, unless the user asks for a new tab
 function navigate(event: MouseEvent, item: UiMenuNode) {
+  if (item.disabled) {
+    event.preventDefault()
+    return
+  }
   if (!item.to || !router || item.href || item.target) return
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   if (event.button !== 0) return

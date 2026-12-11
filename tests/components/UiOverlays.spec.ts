@@ -330,6 +330,13 @@ test.describe('UiNestedMenu', () => {
     await expect(docs).toHaveAttribute('href', 'https://example.com/docs')
     await expect(docs).toHaveAttribute('target', '_blank')
 
+    const archive = page.getByRole('menuitem', { name: 'Archive' })
+    await expect(archive).not.toHaveAttribute('href')
+    const url = page.url()
+    await archive.click({ force: true })
+    expect(page.url()).toBe(url)
+    await expect(component.getByTestId('selected')).toHaveText('')
+
     await page.getByRole('menuitem', { name: 'Rivers' }).hover()
     await page.getByRole('menuitem', { name: 'Meuse' }).click()
     await expect(component.getByTestId('selected')).toHaveText('meuse')

@@ -79,7 +79,7 @@ const tree: UiMenuNode[] = [
     target: '_blank',
     appendIcon: 'mdi-open-in-new',
   },
-  { id: 'archive', name: 'Archive', disabled: true },
+  { id: 'archive', name: 'Archive', to: '/archive', disabled: true },
 ]
 
 export const NestedData = defineComponent({

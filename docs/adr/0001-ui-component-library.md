@@ -716,8 +716,9 @@ part of this; that happens per feature (#2411), as for #2420.
   `collision-padding` (8px) inside the window. Popups grow from their anchor
   (`--transform-origin`, shared `popupMotionClasses`); animations stop for
   `prefers-reduced-motion`.
-- **Dismissal and focus.** All overlays close on Escape and on a press
-  outside, and return focus to their trigger. Dialogs are modal (focus
+- **Dismissal and focus.** All overlays close on Escape and return focus to
+  their trigger; menus, tooltips, popovers and modal dialogs also close on a
+  press outside (a `modal=false` dialog does not). Dialogs are modal (focus
   trapped, page inert, scrim `--ui-scrim`); `persistent` ignores Escape and
   outside presses (Vuetify `persistent`), `closable` shows the close button
   (`common.close`), `initial-focus` picks the first focused element. Dialogs

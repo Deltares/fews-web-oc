@@ -63,8 +63,8 @@
 <script setup lang="ts">
 /**
  * A modal dialog: the page behind it is inert, focus stays inside and goes
- * back to the activator when it closes. Escape and a press outside close it,
- * unless it is `persistent`. With `fullscreen="auto"` (the default) it fills
+ * back to the activator when it closes. Escape closes it and, when modal, a
+ * press outside too, unless it is `persistent`. With `fullscreen="auto"` (the default) it fills
  * the window on phones and in short windows on touch screens. Close it from
  * the content with `<UiDialogClose>` or v-model.
  */
