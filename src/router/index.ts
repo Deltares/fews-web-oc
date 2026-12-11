@@ -130,7 +130,7 @@ export const dynamicRoutes: Readonly<RouteRecordRaw[]> = [
         meta: { sidebar: true },
       },
       {
-        path: 'location/:locationId',
+        path: 'location/:locationIds',
         name: 'SpatialDisplayWithLocation',
         component: Empty,
         props: true,

@@ -209,6 +209,9 @@
           "showLocationNames": {
             "label": "Show location names"
           },
+          "showLayerValues": {
+            "label": "Show values of map layer locations"
+          },
           "showDataAvailability": {
             "label": "Show data availability"
           },
