@@ -761,6 +761,55 @@ part of this; that happens per feature (#2411), as for #2420.
 - `UiIconButton`'s `tooltip` prop is still a `title`; wrapping it in
   `UiTooltip` is left to the migration, with the checkbox/radio menu items.
 
+### Lists, tree and virtual scroll (#2422)
+
+Lists, a tree, virtual scrolling and a timeline in
+`src/components/ui/{list,tree,virtual,timeline}`. Stories: `list/UiList`,
+`tree/UiTree`, `virtual/UiVirtualList`, `timeline/UiTimeline`. Tests:
+`tests/components/UiLists.spec.ts`, `tests/unit/components/UiLists.test.ts`.
+Call sites move per feature (#2411), as for #2420 and #2421.
+
+The three `UiList` variants (open risk 3):
+
+- **Static** (`UiList` + `UiListItem`, `UiListSubheader`): a `<ul>` of rows
+  with a title, subtitle and icons or slots. No behaviour; the row height
+  and padding follow the density tokens, the corners the shape.
+- **Navigation** (`UiList nav`): items with `to` are router links (a real
+  `<a href>`, active on their route with `aria-current="page"`, `exact` for
+  the exact route), `href` plain links, items with `@click` buttons. The
+  list is one tab stop; the arrow keys, Home and End move between the items
+  (roving focus, `list/roving.ts`, no wrap); the tab stop is the item last
+  focused, else the active one. `UiListGroup` shows and hides nested items
+  (`Collapsible`, `v-model:open`), indented one level.
+- **Selection** (`UiListbox`): ui-sdk.dev `Listbox`, `v-model` one value or
+  an array with `multiple`. Options come as `items` (with groups and
+  separators) or `UiListboxItem`s; a check mark or checkbox shows the
+  selection. Focus wraps and skips disabled options; typing finds an option.
+  Replaces `v-list` with `v-model:selected` and `v-item-group`.
+
+- **Virtual scroll.** `useVirtualizer` wraps ui-sdk.dev `createVirtualizer`:
+  rows are measured (so they may differ in height), the focused row stays
+  rendered, `onEnd` loads more. `UiVirtualList` (in place of
+  `v-virtual-scroll`) renders a slot per row with `role="list"` and
+  `aria-setsize`/`aria-posinset`; with `nav` it has the roving focus of a
+  nav list over all rows, scrolling rows into view. `UiListbox virtual` and
+  `UiTree virtual` render only the options or rows in view; they need a
+  `height` or `max-height`.
+- **Tree.** `UiTree` (ui-sdk.dev `Tree`, in place of `v-treeview` and nested
+  `v-list-group`s): `v-model:value`, `v-model:expanded`, `v-model:checked`;
+  `mode` none/single/multiple; `checkable` with a mixed state on branches
+  (`checkStrategy`); `loadChildren` for lazy branches (`children: []`);
+  items with `to`/`href` are links (modifier and middle clicks open a tab).
+  `current` marks the item of the page and expands its ancestors. Slots
+  `prepend`, `label`, `append` get the item and its state.
+- **Timeline.** `UiTimeline` + `UiTimelineItem` (ui-sdk.dev `Timeline`, in
+  place of `v-timeline`): a marker (a dot in a colour token, or an icon), a
+  title that names the event, a `<time>`, a description and an `append`
+  slot for actions. One tab stop, arrow keys between events; `status`
+  marks steps complete, current or upcoming; `feed` for a log that loads as
+  it scrolls.
+- Keyboard focus draws the ring inside the row, so neighbouring rows and
+  scroll containers do not clip it.
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -770,10 +819,10 @@ Counts are occurrences in `src/` on 2026-12-07.
 | Vuetify                                                               | Uses | Target                                                                                     | Kind | Notes                                                                                                                          |
 | --------------------------------------------------------------------- | ---: | ------------------------------------------------------------------------------------------ | :--: | ------------------------------------------------------------------------------------------------------------------------------ |
 | `v-btn`                                                               |  193 | `Button` → `UiButton`, `UiIconButton` (#2420)                                              |  a   | Pending state for async handlers built in. `UiIconButton` requires a `label`.                                                 |
-| `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` → `UiToggleGroup` + `UiToggle`; `UiButtonGroup` (#2420)                      |  a   |                                                                                                                                |
+| `v-btn-toggle`, `v-btn-group`, `v-item-group`                         |   15 | `ToggleGroup` → `UiToggleGroup` + `UiToggle`; `UiButtonGroup` (#2420); lists: `UiListbox` (#2422) |  a   |                                                                                                                                |
 | `v-icon`                                                              |  142 | Our `UiIcon` (MDI font, #2418; 128 migrated)                                               |  c   | Keep `@mdi/font`: configurators can use any `mdi-*` icon, so no build-time SVG set. `ItemIcon` parts keep icons out of accessible names. |
-| `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | Static: markup + Tailwind. Selectable: `Listbox`. Navigation: links + `createRovingFocus`. |  a/b | Biggest migration surface. Decide per use; most are side-panel/navigation lists.                                               |
-| `v-list-group`                                                        |    2 | `Collapsible` or `Tree`                                                                    |  a   |                                                                                                                                |
+| `v-list`, `v-list-item(-title/-subtitle/-action)`, `v-list-subheader` |  232 | `UiList` (static), `UiList nav` (links + roving focus), `Listbox` → `UiListbox` (#2422)    |  a/b | Biggest migration surface. Decide per use between the three variants; most are side-panel/navigation lists.                   |
+| `v-list-group`                                                        |    2 | `Collapsible` → `UiListGroup`, or `Tree` → `UiTree` (#2422)                                |  a   |                                                                                                                                |
 | `v-tooltip`                                                           |   51 | `Tooltip` → `UiTooltip` (#2421)                                                            |  a   | Hover delay, focus, Escape; long press on touch, `toggleable` for info buttons.                                                |
 | `v-menu`                                                              |   39 | `Menu` → `UiMenu*`, `UiNestedMenu` (trees, #2421); forms: `Popover` → `UiPopover`          |  a   | Some `v-menu` uses are really popovers with forms → `UiPopover`.                                                               |
 | `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
@@ -790,8 +839,8 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
 | `VTimePicker` (labs)                                                  |    0 | `TimeInput`                                                                                |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
 | `v-data-table`, `v-data-table-virtual`, `v-data-table-footer`         |    5 | **TanStack Table** + `createGridFocus`, `createCellRange`, `createInlineEdit`, `createVirtualizer`; `Pagination` |  b/c | No prebuilt table. Highest-risk item: time-series table with inline edit (`TableCellEdit`).                                    |
-| `v-virtual-scroll`                                                    |   10 | `createVirtualizer` (TanStack Virtual as fallback)                                         |  b   |                                                                                                                                |
-| `v-treeview`                                                          |    1 | `Tree` (virtualized, lazy children, checkboxes)                                            |  a   |                                                                                                                                |
+| `v-virtual-scroll`                                                    |   10 | `createVirtualizer` → `UiVirtualList`, `useVirtualizer` (#2422)                            |  b   | Rows are measured; the focused row stays rendered.                                                                             |
+| `v-treeview`                                                          |    1 | `Tree` → `UiTree` (virtualized, lazy children, checkboxes, links; #2422)                   |  a   |                                                                                                                                |
 | `v-tabs`, `v-tab`, `v-window(-item)`                                  |   10 | `Tabs`                                                                                     |  a   |                                                                                                                                |
 | `v-expansion-panel*`, `v-expand-transition`                           |    5 | `Accordion` / `Collapsible`                                                                |  a   |                                                                                                                                |
 | `v-toolbar`, `v-toolbar-items`                                        |   23 | `Toolbar`                                                                                  |  a   | Roving focus between controls.                                                                                                 |
@@ -801,7 +850,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
 | `v-color-picker`                                                      |    2 | `ColorPicker`                                                                              |  a   |                                                                                                                                |
 | `v-file-input`                                                        |    1 | `FileInput`                                                                                |  a   |                                                                                                                                |
-| `v-timeline(-item)`                                                   |    2 | `Timeline`                                                                                 |  a   |                                                                                                                                |
+| `v-timeline(-item)`                                                   |    2 | `Timeline` → `UiTimeline` + `UiTimelineItem` (#2422)                                       |  a   |                                                                                                                                |
 | `v-form`                                                              |    3 | Native `<form>` + `Field`                                                                  |  a   |                                                                                                                                |
 | `v-hover`, `v-theme-provider`, `v-defaults-provider`                  |    5 | CSS `:hover`; `data-theme`; props/CSS variables                                            |  c   |                                                                                                                                |
 | `@jsonforms/vue-vuetify`                                              |    – | Own renderer set on `Field`/`Input`/`Select`/…                                              |  c   | Separate phase (#2411).                                                                                                        |
@@ -840,8 +889,9 @@ Negative
 2. **Data table.** No prebuilt grid. `TimeSeriesTable` (inline edit,
    virtualised, sticky date column) is the riskiest screen; spike it early
    with TanStack Table + `createGridFocus`/`createInlineEdit`.
-3. **Lists.** 232 `v-list*` usages need a per-case decision (static, listbox,
-   navigation). Agree on 2–3 `UiList` variants before phase 4.
+3. **Lists.** 232 `v-list*` usages need a per-case decision. Three variants
+   are agreed in #2422: static `UiList`, `UiList nav` and `UiListbox` (see
+   [Lists, tree and virtual scroll](#lists-tree-and-virtual-scroll-2422)).
 4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon. Done in #2418 with `UiIcon` (see [Icons](#icons-2418)); 14 `v-icon` uses wait for their container.
 5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
    conversion rules with the FEWS time zone setting.
