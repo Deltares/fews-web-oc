@@ -11,7 +11,7 @@
       :show-export="
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
-      class="flex-1-1"
+      class="flex-1-1 dynamic-report-workspace"
     >
       <template
         v-if="locations.length || settings.report.downloadReport"
@@ -56,6 +56,7 @@
       v-model:selectedDate="selectedDateOfSlider"
       :dates="times"
       :hide-speed-controls="mobile"
+      class="flex-shrink-0"
     >
       <template #below-track>
         <DateTimeSliderValues
@@ -158,6 +159,11 @@ const { mobile } = useBreakpoints()
 </script>
 
 <style scoped>
+/* Let the report scroll instead of pushing the time slider out of view */
+.dynamic-report-workspace {
+  min-height: 0;
+}
+
 .location-select :deep(.v-field) {
   border-radius: 4px;
   padding-inline: 8px;

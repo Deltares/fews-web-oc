@@ -243,6 +243,20 @@ This placement applies each time editing starts, including when reopening
 local edits. The marker survives preview and HTML export. Positioning the
 caret does not change report content or add a placeholder.
 
+*Links in a dynamic report*
+
+Plain links work: a same-origin `<a href="/topology/...">` navigates inside the Web OC without a page reload, and a link to another site opens in a new tab. Scripts are not allowed in a report.
+
+For a link that does not depend on the URL structure, use a link node. It can wrap any content, such as an SVG sparkline:
+
+```html
+<a data-input-type="link" data-link-type="topology" data-link-node="viewer_coastal_waves">Waves</a>
+<a data-input-type="link" data-link-type="ssd" data-link-panel="cs_130977" data-link-node="optional_node">SSD</a>
+<a data-input-type="link" data-link-type="timeseries" data-link-time-series-index="TS_INDEX">Chart</a>
+```
+
+A link node with a missing or unknown `data-link-*` attribute renders its content without a link. `timeseries` links report the click to the Web OC, opening a chart for the series is not implemented yet.
+
 *Styling a dynamic report*
 
 Style the report template with CSS classes. Put the CSS rules in a `<style>` element in the template, or in a style sheet in the FEWS static resources (`WebResourceFiles`) that is linked with a relative path:
