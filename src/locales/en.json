@@ -22,7 +22,8 @@
     "apply": "Apply",
     "reset": "Reset",
     "close": "Close",
-    "loading": "Loading"
+    "loading": "Loading",
+    "notifications": "Notifications"
   },
   "analysis": {
     "correlation": {
