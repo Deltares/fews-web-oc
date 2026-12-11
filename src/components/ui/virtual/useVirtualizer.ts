@@ -1,0 +1,193 @@
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onUpdated,
+  ref,
+  shallowRef,
+  watch,
+  type Ref,
+  type WatchSource,
+} from 'vue'
+import {
+  createVirtualizer,
+  type VirtualAlign,
+  type VirtualItem,
+} from '@ui-sdk/core'
+
+export type { VirtualItem }
+
+/** A height or width: a number is px */
+export function cssLength(value: number | string | undefined) {
+  return typeof value === 'number' ? `${value}px` : value
+}
+
+export interface UseVirtualizerOptions {
+  /** How many rows there are; read reactively */
+  count: () => number
+  /** The height of a row before it is measured, in pixels; read reactively */
+  estimate: () => number
+  /** A stable key per row, so a measured height follows its row */
+  key?: (index: number) => string
+  /** Rows rendered past each edge @default 4 */
+  overscan?: number
+  /** More rows to keep rendered wherever the scroller is */
+  keep?: () => readonly number[]
+  /** Runs once per count when the end comes near, to load more */
+  onEnd?: () => void
+  /** Text find in page should find in rows that aren't rendered */
+  findable?: (index: number) => string
+  /** Changes that move rows without changing their count, like a new sort */
+  deps?: WatchSource
+}
+
+/**
+ * Renders only the rows of a long list that are in view, on the virtualizer of
+ * ui-sdk.dev. Bind `scroller` to the element that scrolls, render `rows`
+ * absolutely positioned (at `start`) in a box `size` tall, with
+ * `data-index` and `:ref="measure(index)"` on each.
+ *
+ * The row with focus stays rendered while it is scrolled away, so the
+ * keyboard never drops focus to the page.
+ */
+export function useVirtualizer(options: UseVirtualizerOptions) {
+  const scroller: Ref<HTMLElement | null> = ref(null)
+  const focused = ref<number | null>(null)
+
+  const virtualizer = createVirtualizer({
+    count: options.count,
+    estimate: () => options.estimate(),
+    key: options.key,
+    overscan: options.overscan,
+    keep: () => {
+      const extra = options.keep?.() ?? []
+      return focused.value === null ? extra : [focused.value, ...extra]
+    },
+    onEnd: options.onEnd,
+    findable: options.findable,
+  })
+
+  const snapshot = shallowRef<VirtualItem[]>(virtualizer.items())
+  // The virtualizer refreshes after a render: until then, rows past a count
+  // that shrank must not render
+  const rows = computed(() => {
+    const count = options.count()
+    return snapshot.value.every((row) => row.index < count)
+      ? snapshot.value
+      : snapshot.value.filter((row) => row.index < count)
+  })
+  const size = ref(virtualizer.size())
+  const unsubscribe = virtualizer.subscribe(() => {
+    snapshot.value = virtualizer.items()
+    size.value = virtualizer.size()
+  })
+
+  function rowIndex(target: EventTarget | null): number | null {
+    const row = (target as HTMLElement | null)?.closest?.<HTMLElement>(
+      '[data-index]',
+    )
+    if (!row || !scroller.value?.contains(row)) return null
+    const index = Number(row.dataset.index)
+    return Number.isInteger(index) ? index : null
+  }
+  function onFocusin(event: FocusEvent) {
+    focused.value = rowIndex(event.target)
+  }
+  function onFocusout(event: FocusEvent) {
+    if (!scroller.value?.contains(event.relatedTarget as Node | null)) {
+      focused.value = null
+    }
+  }
+
+  watch(
+    scroller,
+    (el, _, onCleanup) => {
+      if (!el) return
+      const disconnect = virtualizer.connect(el, {
+        findable: !!options.findable,
+      })
+      el.addEventListener('focusin', onFocusin)
+      el.addEventListener('focusout', onFocusout)
+      onCleanup(() => {
+        disconnect()
+        el.removeEventListener('focusin', onFocusin)
+        el.removeEventListener('focusout', onFocusout)
+      })
+    },
+    { flush: 'post' },
+  )
+
+  watch(
+    [options.count, options.deps ?? (() => undefined)],
+    () => virtualizer.refresh(),
+    { flush: 'post' },
+  )
+  watch(options.estimate, () => virtualizer.reset())
+
+  // Rows are measured once per element and index. Vue unsets a row's ref when
+  // the row unmounts, also when the rows render in a child's slot and this
+  // component doesn't update: elements that left the page are swept then.
+  const measured = new Map<HTMLElement, { index: number; stop: () => void }>()
+  let sweeping = false
+  function scheduleSweep() {
+    if (sweeping) return
+    sweeping = true
+    void nextTick(() => {
+      sweeping = false
+      sweep()
+    })
+  }
+  function measure(index: number) {
+    return (ref: unknown) => {
+      if (ref == null) {
+        scheduleSweep()
+        return
+      }
+      // A component's ref is its instance: measure its element
+      const el = typeof ref === 'object' && '$el' in ref ? ref.$el : ref
+      if (!(el instanceof HTMLElement)) return
+      const current = measured.get(el)
+      if (current?.index === index) return
+      current?.stop()
+      measured.set(el, { index, stop: virtualizer.measure(index, el) })
+    }
+  }
+  function sweep() {
+    for (const [el, { stop }] of measured) {
+      if (!el.isConnected) {
+        stop()
+        measured.delete(el)
+      }
+    }
+  }
+  onUpdated(sweep)
+
+  onBeforeUnmount(() => {
+    unsubscribe()
+    for (const { stop } of measured.values()) stop()
+    measured.clear()
+  })
+
+  function scrollToIndex(
+    index: number,
+    {
+      align = 'auto',
+      behavior,
+    }: { align?: VirtualAlign; behavior?: ScrollBehavior } = {},
+  ) {
+    virtualizer.scrollToIndex(index, { align, behavior })
+  }
+
+  return {
+    scroller,
+    /** Ref callback for the scrolling element */
+    bindScroller: (el: unknown) => {
+      scroller.value = el instanceof HTMLElement ? el : null
+    },
+    rows,
+    size,
+    measure,
+    scrollToIndex,
+    refresh: () => virtualizer.refresh(),
+  }
+}
