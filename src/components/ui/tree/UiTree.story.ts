@@ -111,6 +111,25 @@ export const Links = defineComponent({
   },
 })
 
+// The items load after `current` is known, like a topology fetched after the
+// route
+export const LateLinks = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const items = ref<UiTreeItem[]>([])
+    return () =>
+      frame(props as FrameProps, () => [
+        h('button', { onClick: () => (items.value = links) }, 'Load'),
+        h(UiTree, {
+          items: items.value,
+          current: 'home',
+          'aria-label': 'Displays',
+          style: box,
+        }),
+      ])
+  },
+})
+
 const large: UiTreeItem[] = Array.from({ length: 100 }, (_, i) => ({
   value: `group${i}`,
   label: `Group ${i}`,

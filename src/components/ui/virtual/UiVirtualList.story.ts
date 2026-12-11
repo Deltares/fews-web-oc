@@ -38,6 +38,7 @@ export const Nav = defineComponent({
                 title: item.name,
                 subtitle: item.river,
                 prependIcon: 'mdi-map-marker',
+                disabled: item.id === 'loc2',
                 onClick: () => (clicked.value = item.id),
               }),
           },

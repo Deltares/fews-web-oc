@@ -145,19 +145,44 @@ function syncTabStop() {
 }
 onUpdated(syncTabStop)
 
-async function focusRow(index: number) {
-  tabStop.value = index
+function canFocus(action: HTMLElement): boolean {
+  return (
+    action.getAttribute('aria-disabled') !== 'true' &&
+    !action.matches(':disabled')
+  )
+}
+
+/** The action of a row, rendering the row first if it is scrolled away */
+async function renderedAction(index: number): Promise<HTMLElement | null> {
+  const now = rowElement(index)
+  if (now) return actionIn(now)
   scrollToIndex(index)
   await nextTick()
   // The virtualizer renders the row on the next frame after it scrolls
   for (let attempt = 0; attempt < 5; attempt++) {
-    const action = actionIn(rowElement(index))
-    if (action) {
+    const row = rowElement(index)
+    if (row) return actionIn(row)
+    await new Promise(requestAnimationFrame)
+  }
+  return null
+}
+
+/**
+ * Focuses the first row from `index` on, going `step`, whose action can take
+ * focus: rows that are disabled or have no link or button are skipped. The
+ * tab stop moves only once the focus does.
+ */
+async function focusRow(index: number, step: 1 | -1) {
+  for (let i = index; i >= 0 && i < props.items.length; i += step) {
+    const action = await renderedAction(i)
+    if (!action || !canFocus(action)) continue
+    scrollToIndex(i)
+    action.focus()
+    if (document.activeElement === action) {
+      tabStop.value = i
       syncTabStop()
-      action.focus()
       return
     }
-    await new Promise(requestAnimationFrame)
   }
 }
 
@@ -166,14 +191,20 @@ function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement
   const row = target.closest<HTMLElement>('[data-index]')
   if (!row || !target.closest(listActionSelector)) return
-  const index = rovingIndex(
-    Number(row.dataset.index),
-    props.items.length,
-    event.key,
-  )
+  const current = Number(row.dataset.index)
+  const index = rovingIndex(current, props.items.length, event.key)
   if (index === null) return
   event.preventDefault()
-  void focusRow(index)
+  if (index === current) return
+  const step =
+    event.key === 'Home'
+      ? 1
+      : event.key === 'End'
+        ? -1
+        : index > current
+          ? 1
+          : -1
+  void focusRow(index, step)
 }
 
 function onFocusin(event: FocusEvent) {

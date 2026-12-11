@@ -174,10 +174,16 @@ export const VirtualListbox = defineComponent({
   props: frameProps,
   setup(props) {
     const value = ref<string | null>(null)
+    const items = ref(many)
     return () =>
       frame(props as FrameProps, () => [
+        h(
+          'button',
+          { onClick: () => (items.value = many.slice(0, 2)) },
+          'Filter',
+        ),
         h(UiListbox, {
-          items: many,
+          items: items.value,
           virtual: true,
           height: 240,
           modelValue: value.value,

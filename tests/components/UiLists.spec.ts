@@ -114,6 +114,18 @@ test.describe('UiListbox', () => {
     await page.keyboard.press('Space')
     await expect(component.getByTestId('value')).toHaveText('loc9999')
   })
+
+  test('virtual: the rows follow when the options shrink', async ({
+    mount,
+    page,
+  }) => {
+    const errors: Error[] = []
+    page.on('pageerror', (error) => errors.push(error))
+    const component = await mount('ui/list/UiList/VirtualListbox')
+    await component.getByRole('button', { name: 'Filter' }).click()
+    await expect(component.getByRole('option')).toHaveCount(2)
+    expect(errors).toEqual([])
+  })
 })
 
 test.describe('UiVirtualList', () => {
@@ -137,6 +149,15 @@ test.describe('UiVirtualList', () => {
     ).toHaveAttribute('tabindex', '-1')
     await first.focus()
     await page.keyboard.press('ArrowDown')
+    await expect(
+      component.getByRole('button', { name: /Location 1\b/ }),
+    ).toBeFocused()
+    // The disabled row is skipped, both ways
+    await page.keyboard.press('ArrowDown')
+    const third = component.getByRole('button', { name: /Location 3\b/ })
+    await expect(third).toBeFocused()
+    await expect(third).toHaveAttribute('tabindex', '0')
+    await page.keyboard.press('ArrowUp')
     await expect(
       component.getByRole('button', { name: /Location 1\b/ }),
     ).toBeFocused()
@@ -219,6 +240,14 @@ test.describe('UiTree', () => {
     await expect(
       component.getByRole('treeitem', { name: 'Documentation' }).locator('a'),
     ).toHaveAttribute('href', 'https://example.com/docs')
+  })
+
+  test('current shows when the items arrive later', async ({ mount }) => {
+    const component = await mount('ui/tree/UiTree/LateLinks')
+    await component.getByRole('button', { name: 'Load' }).click()
+    const home = component.getByRole('treeitem', { name: 'Home' })
+    await expect(home).toBeVisible()
+    await expect(home).toHaveAttribute('aria-current', 'page')
   })
 
   test('virtual: renders a part of a large tree', async ({ mount, page }) => {

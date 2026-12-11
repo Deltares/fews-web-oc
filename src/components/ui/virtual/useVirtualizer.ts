@@ -1,4 +1,6 @@
 import {
+  computed,
+  nextTick,
   onBeforeUnmount,
   onUpdated,
   ref,
@@ -65,10 +67,18 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     findable: options.findable,
   })
 
-  const rows = shallowRef<VirtualItem[]>(virtualizer.items())
+  const snapshot = shallowRef<VirtualItem[]>(virtualizer.items())
+  // The virtualizer refreshes after a render: until then, rows past a count
+  // that shrank must not render
+  const rows = computed(() => {
+    const count = options.count()
+    return snapshot.value.every((row) => row.index < count)
+      ? snapshot.value
+      : snapshot.value.filter((row) => row.index < count)
+  })
   const size = ref(virtualizer.size())
   const unsubscribe = virtualizer.subscribe(() => {
-    rows.value = virtualizer.items()
+    snapshot.value = virtualizer.items()
     size.value = virtualizer.size()
   })
 
@@ -112,13 +122,27 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   )
   watch(options.estimate, () => virtualizer.reset())
 
-  // Rows are measured once per element and index; elements that left the
-  // page are swept after each update.
+  // Rows are measured once per element and index. Vue unsets a row's ref when
+  // the row unmounts, also when the rows render in a child's slot and this
+  // component doesn't update: elements that left the page are swept then.
   const measured = new Map<HTMLElement, { index: number; stop: () => void }>()
+  let sweeping = false
+  function scheduleSweep() {
+    if (sweeping) return
+    sweeping = true
+    void nextTick(() => {
+      sweeping = false
+      sweep()
+    })
+  }
   function measure(index: number) {
     return (ref: unknown) => {
+      if (ref == null) {
+        scheduleSweep()
+        return
+      }
       // A component's ref is its instance: measure its element
-      const el = ref && typeof ref === 'object' && '$el' in ref ? ref.$el : ref
+      const el = typeof ref === 'object' && '$el' in ref ? ref.$el : ref
       if (!(el instanceof HTMLElement)) return
       const current = measured.get(el)
       if (current?.index === index) return

@@ -110,14 +110,19 @@ const value = defineModel<string | string[] | null>('value', { default: null })
 const expanded = defineModel<string[]>('expanded', { default: () => [] })
 const checked = defineModel<string[]>('checked', { default: () => [] })
 
-// The item of the current page shows: its ancestors expand
+// The item of the current page shows: its ancestors expand, also when the
+// items, or the children of a lazy branch, arrive after `current`. Runs only
+// when the path changes, so a branch the user collapsed stays collapsed.
 watch(
-  () => props.current,
-  (current) => {
-    if (!current) return
-    const missing = (treeAncestors(props.items, current) ?? []).filter(
-      (ancestor) => !expanded.value.includes(ancestor),
-    )
+  () =>
+    props.current
+      ? treeAncestors(props.items, props.current)?.join('\u0000')
+      : undefined,
+  (path) => {
+    if (!path) return
+    const missing = path
+      .split('\u0000')
+      .filter((ancestor) => !expanded.value.includes(ancestor))
     if (missing.length) expanded.value = [...expanded.value, ...missing]
   },
   { immediate: true },
