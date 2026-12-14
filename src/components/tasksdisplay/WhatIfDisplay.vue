@@ -131,7 +131,7 @@ import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
 
 import { isDateTimeControl, rankWith } from '@jsonforms/core'
 import { vuetifyRenderers } from '@jsonforms/vue-vuetify'
-import { computed, provide, ref, watch } from 'vue'
+import { computed, markRaw, provide, ref, watch } from 'vue'
 import { ErrorObject } from 'ajv'
 
 import { JsonForms } from '@jsonforms/vue'
@@ -216,7 +216,7 @@ const selectedWorkflow = computed<WorkflowItem | undefined>(() => {
 // We override all date/time controls with our own, to make sure they are
 // consistent with each other.
 const customDateTimeTester = rankWith(3, isDateTimeControl)
-const formRenderers = Object.freeze([
+const formRenderers = markRaw([
   { tester: customDateTimeTester, renderer: CustomDateTimeControl },
   ...vuetifyRenderers,
 ])
