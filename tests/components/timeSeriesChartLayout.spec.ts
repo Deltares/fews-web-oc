@@ -110,3 +110,25 @@ for (const withBrush of [false, true]) {
       .toBe(false)
   })
 }
+
+test('keeps a usable canvas for weighted charts in a compact container', async ({
+  page,
+}) => {
+  const fixture = await mountChartStory(page, 'ThreeCompactWeightedCharts')
+  const canvases = fixture.locator('.chart-container svg .canvas > rect')
+  await expect(canvases).toHaveCount(3)
+  await expect
+    .poll(() =>
+      canvases.evaluateAll((elements) =>
+        elements.map((element) => Number(element.getAttribute('height'))),
+      ),
+    )
+    .toEqual([40, 40, 40])
+  await expect
+    .poll(() =>
+      fixture.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true)
+})
