@@ -210,6 +210,13 @@
     "group": "Map"
   },
   {
+    "id": "ui.map.showLayerValues",
+    "type": "boolean",
+    "label": "Show values of map layer locations",
+    "value": false,
+    "group": "Map"
+  },
+  {
     "id": "ui.map.showDataAvailability",
     "type": "boolean",
     "label": "Show data availability",

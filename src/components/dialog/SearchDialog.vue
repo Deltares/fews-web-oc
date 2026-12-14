@@ -663,7 +663,7 @@ const routeFactories: Record<
       : router.resolve({
           name: 'SpatialDisplayWithLocation',
           params: {
-            locationId: params.locationId,
+            locationIds: params.locationId,
           },
         }),
 
@@ -752,7 +752,7 @@ function routeForLocationIds(locationIds: string[]) {
     ? router.resolve({
         name: 'SpatialDisplayWithLocation',
         params: {
-          locationId: locationIds[0],
+          locationIds: locationIds[0],
         },
       })
     : router.resolve({
