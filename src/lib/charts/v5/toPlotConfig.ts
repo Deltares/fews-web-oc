@@ -133,11 +133,7 @@ function getThresholdAutoscalePolicy(
   return (context) => {
     const values = (context.visible ?? context.data ?? [])
       .map(Number)
-      .filter(
-        (value) =>
-          Number.isFinite(value) &&
-          !labelValues.some((labelValue) => value === labelValue),
-      )
+      .filter((value) => Number.isFinite(value) && !labelValues.includes(value))
     const thresholdValues = chartSeries.flatMap((item) => {
       const itemThresholds = axisThresholds.filter(
         (entry) => entry.item === item,
@@ -355,10 +351,8 @@ function buildPlotConfig(
     yScales,
     handles,
     thresholds,
-    options.verticalProfile,
-    options.thresholdVisibility,
     xScale.domain.get(),
-    options.isBrush,
+    options,
   )
 
   return {
@@ -583,10 +577,8 @@ function createMarks(
   yScales: YScale[],
   handles: HandleCache,
   thresholds: ThresholdEntry[],
-  verticalProfile = false,
-  thresholdVisibility: Readonly<Record<string, boolean>> = {},
   xDomain: readonly (string | number)[] = [],
-  isBrush = false,
+  { thresholdVisibility = {}, verticalProfile = false, isBrush = false },
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
