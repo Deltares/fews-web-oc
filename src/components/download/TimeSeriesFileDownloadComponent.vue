@@ -265,22 +265,16 @@ async function downloadFile(downloadFormat: DocumentFormat) {
     ? filters.value
     : [getTopologyActionsFilter()]
   const headers = await getRequestHeaders()
-  await Promise.all(
-    filterList.map((filter, index) => {
-      const url = getDownloadFileUrl(
-        baseUrl,
-        filter,
-        downloadFormat,
-        viewPeriod,
-      )
-      const fileName =
-        filterList.length > 1
-          ? `${fileNameInput.value}_${getFileNameSuffix(filter, index)}`
-          : fileNameInput.value
+  const promises = filterList.map((filter, index) => {
+    const url = getDownloadFileUrl(baseUrl, filter, downloadFormat, viewPeriod)
+    const fileName =
+      filterList.length > 1
+        ? `${fileNameInput.value}_${getFileNameSuffix(filter, index)}`
+        : fileNameInput.value
 
-      return downloadFileSafe(url.href, fileName, downloadFormat, headers)
-    }),
-  )
+    return downloadFileSafe(url.href, fileName, downloadFormat, headers)
+  })
+  await Promise.all(promises)
 }
 
 async function downloadFileSafe(
