@@ -786,7 +786,7 @@ function selectSelectedItem(event?: KeyboardEvent): void {
 
 function selectSelectedLocation(event?: KeyboardEvent): void {
   const item = searchResults.value[selectedIndex.value]
-  if (!item || item.type !== 'location') {
+  if (item?.type !== 'location') {
     return
   }
 
