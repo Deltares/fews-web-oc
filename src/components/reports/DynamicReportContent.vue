@@ -200,10 +200,14 @@ watch(
     await nextTick()
     previousEditor?.destroy()
     const report = sanitizeDynamicReport(html)
-    const { styles, styling } = styleHtml
+    const sanitizedStyleHtml = styleHtml
       ? sanitizeDynamicReport(styleHtml)
       : report
+    if (!report || !sanitizedStyleHtml) return
+
     const { fragment } = report
+    const { styles, styling } = sanitizedStyleHtml
+
     // Load the style sheets before showing the report to prevent a flash of
     // unstyled content
     const reportStyleSheets = await createDynamicReportStyleSheets(styles)
@@ -221,15 +225,16 @@ watch(
       ...reportStyleSheets,
     ])
     if (editable) {
-      const content = document.createElement('div')
-      content.appendChild(
-        props.initialEditorHtml
-          ? sanitizeDynamicReport(props.initialEditorHtml).fragment
-          : fragment,
-      )
+      const contentDiv = document.createElement('div')
+      const initFragment = props.initialEditorHtml
+        ? sanitizeDynamicReport(props.initialEditorHtml)?.fragment
+        : fragment
+      if (initFragment) {
+        contentDiv.appendChild(initFragment)
+      }
       const nextEditor = new Editor({
         extensions: dynamicReportExtensions,
-        content: content.innerHTML,
+        content: contentDiv.innerHTML,
         onUpdate: ({ editor }) => emit('update', editor.getHTML()),
       })
       editorTarget.value = container
