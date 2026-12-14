@@ -127,13 +127,13 @@ function getThresholdAutoscalePolicy(
   )
   if (axisThresholds.length === 0) return undefined
 
-  const labelValues = axisThresholds.map(({ threshold }) =>
-    thresholdLabelValue(threshold.value),
+  const labelValues = new Set(
+    axisThresholds.map(({ threshold }) => thresholdLabelValue(threshold.value)),
   )
   return (context) => {
     const values = (context.visible ?? context.data ?? [])
       .map(Number)
-      .filter((value) => Number.isFinite(value) && !labelValues.includes(value))
+      .filter((value) => Number.isFinite(value) && !labelValues.has(value))
     const thresholdValues = chartSeries.flatMap((item) => {
       const itemThresholds = axisThresholds.filter(
         (entry) => entry.item === item,
@@ -276,6 +276,16 @@ type MarkContext = {
   isBrush: boolean
 }
 
+type CreateMarksOptions = Pick<
+  MarkContext,
+  'chartSeries' | 'stores' | 'resources' | 'yScales' | 'handles' | 'thresholds'
+> & {
+  thresholdVisibility?: Readonly<Record<string, boolean>>
+  verticalProfile?: boolean
+  isBrush?: boolean
+  xDomain?: readonly (string | number)[]
+}
+
 type ThresholdEntry = {
   item: ChartSeries
   threshold: ThresholdLine
@@ -344,16 +354,16 @@ function buildPlotConfig(
     directions[id] = 'y'
   }
 
-  const { marks, ensembleMarks } = createMarks(
-    config.series,
+  const { marks, ensembleMarks } = createMarks({
+    chartSeries: config.series,
     stores,
     resources,
     yScales,
     handles,
     thresholds,
-    xScale.domain.get(),
-    options,
-  )
+    ...options,
+    xDomain: xScale.domain.get(),
+  })
 
   return {
     title: config.title,
@@ -570,16 +580,18 @@ function getYAxisPosition(yAxis: ChartAxis, index: number): 'left' | 'right' {
   return index === 0 ? 'left' : 'right'
 }
 
-function createMarks(
-  chartSeries: ChartSeries[],
-  stores: Readonly<Record<string, SeriesStore>>,
-  resources: Record<string, Series>,
-  yScales: YScale[],
-  handles: HandleCache,
-  thresholds: ThresholdEntry[],
-  xDomain: readonly (string | number)[] = [],
-  { thresholdVisibility = {}, verticalProfile = false, isBrush = false },
-): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
+function createMarks({
+  chartSeries,
+  stores,
+  resources,
+  yScales,
+  handles,
+  thresholds,
+  thresholdVisibility = {},
+  verticalProfile = false,
+  isBrush = false,
+  xDomain = [],
+}: CreateMarksOptions): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
     chartSeries,
