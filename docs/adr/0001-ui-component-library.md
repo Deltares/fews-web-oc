@@ -810,6 +810,76 @@ The three `UiList` variants (open risk 3):
   it scrolls.
 - Keyboard focus draws the ring inside the row, so neighbouring rows and
   scroll containers do not clip it.
+
+### Layout and containers (#2426)
+
+App shell, drawer, toolbar, tabs, expansion panels, card, sheet and a theme
+provider in `src/components/ui/{layout,drawer,toolbar,tabs,expansion,card,theme}`.
+Stories: `layout/UiLayout`, `drawer/UiNavigationDrawer`, `toolbar/UiToolbar`,
+`tabs/UiTabs`, `expansion/UiExpansionPanels`, `card/UiCard`,
+`theme/UiThemeProvider`. Tests: `tests/components/UiLayout.spec.ts`,
+`tests/unit/components/UiLayout.test.ts`. Call sites move per feature
+(#2431 and later), as for #2420–#2422. New tokens in `ui.css`:
+`--ui-surface-light` (`tw:bg-surface-light`, the app bar and tonal cards)
+and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
+
+- **App shell.** `UiLayout` (in place of `v-app`/`v-layout`) is a flex box:
+  a column with header and footer, or a row with `UiNavigationDrawer`s and
+  `UiMain` (`<main>`, the scroll container). No measured layout as in
+  Vuetify: the drawers take space in the flow, so nothing is positioned
+  over the content and no `app` prop is needed. `UiFooter` is a `<footer>`
+  bar; `UiSpacer` pushes content apart.
+- **Navigation drawer.** `UiNavigationDrawer`: `v-model:open` (not
+  `v-model`, as for the other Ui overlays), `location` start/end (logical,
+  so it follows RTL), `width`, `rail` + `railWidth` with `expandOnHover`
+  (expands over the content on hover and keyboard focus, without moving
+  it), and `temporary` (a modal ui-sdk.dev `Drawer` with a backdrop, focus
+  trap, Escape and focus return; needs a `label`). Without `temporary` the
+  drawer is part of the layout and a closed drawer is `inert`. Vuetify's
+  `mobile` breakpoint becomes `:temporary="isMobile"` at the call site.
+  Not ported: `floating`, `scrim`, `touchless` (swipe), `permanent` (the
+  default), `absolute`.
+- **Toolbar.** `UiToolbar` is a bar (`v-toolbar`, `v-app-bar`) with
+  `prepend`, `title`, default and `append` slots; height from the density
+  token, `color` surface-light/surface/transparent, `border`; no `density`
+  or `height` props. The controls in it are separate tab stops, as in
+  Vuetify. `UiToolbarItems` (`v-toolbar-items`) is a ui-sdk.dev `Toolbar`:
+  `role="toolbar"` with a required `label`, one tab stop, arrow keys between
+  `UiToolbarButton`s, toggle groups and inputs; `orientation`, `loop`.
+- **Tabs and window.** `UiTabs` (ui-sdk.dev `Tabs`) takes `items` or
+  `UiTab`s in `#tabs` and `UiTabPanel`s as content: `v-model` the value
+  (the first enabled tab without one), arrow keys, Home/End, automatic or
+  `activation="manual"`, `orientation`, `align`, `stacked` icons, an
+  animated indicator. Panels mount lazily, `keepMounted` keeps them.
+  `UiWindow` + `UiWindowItem` (`v-window`) show one item by `v-model`
+  without tabs (steppers, wizards). Not ported: tab colours/variants,
+  `v-slide-group` arrows (tabs wrap or scroll), window arrows and
+  transitions.
+- **Expansion panels.** `UiExpansionPanels` + `UiExpansionPanel` (ui-sdk.dev
+  `Accordion`): `v-model` one value or null, an array with `multiple`;
+  headers are buttons in a heading (`headingLevel`), with `title`, `text`,
+  `prependIcon` or slots; the height animates (none with reduced motion).
+  The panels look like Vuetify's `accordion` variant; no `popout` or
+  `inset`. Per the APG the arrow keys do not move between headers.
+- **Card and sheet.** `UiCard` (`variant` elevated/outlined/flat/tonal,
+  `title`, `subtitle`, `prependIcon`, `text`, `#append`, `#actions`,
+  `loading`) or composed with `UiCardTitle`, `UiCardSubtitle`, `UiCardText`,
+  `UiCardActions`. A card is not interactive: no `to`, `href` or click
+  ripple; put a button or link in it or wrap it. `UiSheet` is a surface
+  (`variant`, `color`, `rounded`). Colours other than the surfaces are not
+  ported; status colours belong to `UiAlert`/`UiChip`.
+- **Theme provider.** `UiThemeProvider theme="dark"` sets `data-theme` and
+  `v-theme--dark` on a wrapper, so the Ui components and Tailwind tokens in
+  it use that theme (`withBackground` paints the background). Vuetify
+  components take their theme from injection, not the DOM: inside the
+  provider they need a `v-theme-provider` until they are migrated.
+- **Grid.** No `UiContainer`/`UiRow`/`UiCol`: Tailwind grid and flex. A
+  container is `tw:mx-auto tw:w-full tw:max-w-screen-xl tw:p-4`, a row
+  `tw:grid tw:grid-cols-12 tw:gap-4`, a column `tw:col-span-12
+  tw:md:col-span-6` (`cols="12" md="6"`); `v-col` without size is
+  `tw:grow` in a `tw:flex` row. Tailwind breakpoints (sm 640, md 768,
+  lg 1024, xl 1280px) differ from Vuetify's (600/960/1280/1920px). Story:
+  `layout/UiLayout` Grid.
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -826,7 +896,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-tooltip`                                                           |   51 | `Tooltip` → `UiTooltip` (#2421)                                                            |  a   | Hover delay, focus, Escape; long press on touch, `toggleable` for info buttons.                                                |
 | `v-menu`                                                              |   39 | `Menu` → `UiMenu*`, `UiNestedMenu` (trees, #2421); forms: `Popover` → `UiPopover`          |  a   | Some `v-menu` uses are really popovers with forms → `UiPopover`.                                                               |
 | `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
-| `v-card*`, `v-sheet`                                                  |   95 | Markup + Tailwind (`UiCard`)                                                               |  c   | Presentational only.                                                                                                           |
+| `v-card*`, `v-sheet` | 95 | `UiCard` + `UiCardTitle`/`Subtitle`/`Text`/`Actions`, `UiSheet` (#2426) | c | Presentational only; no `to`/click. |
 | `v-divider`, `v-spacer`                                               |   84 | `Separator` → `UiDivider`; `UiSpacer` / flex utilities (#2420)                             | a/c  |                                                                                                                                |
 | `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input`, `Textarea`, `Field`, `Label` (`UiLabel`, #2420)                                   |  a   | `Field` wires label, description, errors.                                                                                      |
 | `v-number-input`                                                      |    9 | `NumberInput`                                                                              |  a   |                                                                                                                                |
@@ -835,16 +905,16 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox`, `Switch`                                                                       |  a   |                                                                                                                                |
 | `v-slider`                                                            |    3 | `Slider`                                                                                   |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
 | `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
-| `v-navigation-drawer`                                                 |    4 | Desktop: layout + `Resizable`; mobile: `Drawer`                                            | a/c  | Persistent side panels are layout, not overlays.                                                                               |
+| `v-navigation-drawer` | 4 | `UiNavigationDrawer` (#2426): layout (rail, expand on hover) or `temporary` → `Drawer` | a/c | Persistent side panels are layout, not overlays. `v-model:open`. |
 | `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
 | `VTimePicker` (labs)                                                  |    0 | `TimeInput`                                                                                |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
 | `v-data-table`, `v-data-table-virtual`, `v-data-table-footer`         |    5 | **TanStack Table** + `createGridFocus`, `createCellRange`, `createInlineEdit`, `createVirtualizer`; `Pagination` |  b/c | No prebuilt table. Highest-risk item: time-series table with inline edit (`TableCellEdit`).                                    |
 | `v-virtual-scroll`                                                    |   10 | `createVirtualizer` → `UiVirtualList`, `useVirtualizer` (#2422)                            |  b   | Rows are measured; the focused row stays rendered.                                                                             |
 | `v-treeview`                                                          |    1 | `Tree` → `UiTree` (virtualized, lazy children, checkboxes, links; #2422)                   |  a   |                                                                                                                                |
-| `v-tabs`, `v-tab`, `v-window(-item)`                                  |   10 | `Tabs`                                                                                     |  a   |                                                                                                                                |
-| `v-expansion-panel*`, `v-expand-transition`                           |    5 | `Accordion` / `Collapsible`                                                                |  a   |                                                                                                                                |
-| `v-toolbar`, `v-toolbar-items`                                        |   23 | `Toolbar`                                                                                  |  a   | Roving focus between controls.                                                                                                 |
-| `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | Layout markup + Tailwind grid/flex | c | |
+| `v-tabs`, `v-tab`, `v-window(-item)` | 10 | `Tabs` → `UiTabs`, `UiTab`, `UiTabPanel`; `UiWindow`, `UiWindowItem` (#2426) | a | |
+| `v-expansion-panel*`, `v-expand-transition` | 5 | `Accordion` → `UiExpansionPanels` + `UiExpansionPanel` (#2426); `Collapsible` | a | |
+| `v-toolbar`, `v-toolbar-items` | 23 | `UiToolbar` (bar); `Toolbar` → `UiToolbarItems`, `UiToolbarButton` (#2426) | a/c | Roving focus between controls in `UiToolbarItems`. |
+| `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | `UiLayout`, `UiToolbar`, `UiMain`, `UiFooter` (#2426); Tailwind grid/flex | c | No grid components; see Layout and containers. |
 | `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `toast()` + `UiToastRegion` (#2421) |  c   |                                                                                                                                |
 | `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress` → `UiProgressCircular`, `UiProgressLinear`; `UiSkeleton` (#2420)                | a/c  |                                                                                                                                |
 | `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
@@ -852,7 +922,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-file-input`                                                        |    1 | `FileInput`                                                                                |  a   |                                                                                                                                |
 | `v-timeline(-item)`                                                   |    2 | `Timeline` → `UiTimeline` + `UiTimelineItem` (#2422)                                       |  a   |                                                                                                                                |
 | `v-form`                                                              |    3 | Native `<form>` + `Field`                                                                  |  a   |                                                                                                                                |
-| `v-hover`, `v-theme-provider`, `v-defaults-provider`                  |    5 | CSS `:hover`; `data-theme`; props/CSS variables                                            |  c   |                                                                                                                                |
+| `v-hover`, `v-theme-provider`, `v-defaults-provider` | 5 | CSS `:hover`; `UiThemeProvider` (`data-theme`, #2426); props/CSS variables | c | |
 | `@jsonforms/vue-vuetify`                                              |    – | Own renderer set on `Field`/`Input`/`Select`/…                                              |  c   | Separate phase (#2411).                                                                                                        |
 
 ## Consequences

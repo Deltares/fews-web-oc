@@ -50,6 +50,7 @@
   --color-background: var(--ui-background);
   --color-surface: var(--ui-surface);
   --color-surface-raised: var(--ui-surface-raised);
+  --color-surface-light: var(--ui-surface-light);
   --color-on-surface: var(--ui-on-surface);
   --color-contrast: var(--ui-contrast);
   --color-muted: var(--ui-muted);
@@ -125,6 +126,15 @@
     /* Vuetify's surface-variant, for tooltips and toasts (#2421) */
     --ui-surface-variant: #424242;
     --ui-on-surface-variant: #eeeeee;
+    /*
+     * Vuetify's surface-light (#eeeeee on white), for toolbars (#2426).
+     * Mixed from the surface, so it follows the surface of a preset.
+     */
+    --ui-surface-light: color-mix(
+      in srgb,
+      var(--ui-contrast) 6.7%,
+      var(--ui-surface)
+    );
   }
 
   .v-theme--dark,
@@ -158,6 +168,12 @@
 
     --ui-surface-variant: #a3a3a3;
     --ui-on-surface-variant: #121212;
+    /* About Vuetify's dark surface-light, #424242 on #212121 */
+    --ui-surface-light: color-mix(
+      in srgb,
+      var(--ui-contrast) 15%,
+      var(--ui-surface)
+    );
   }
 
   /* Derived tokens, the same for both themes */
@@ -216,6 +232,9 @@
    * Small controls (#2420) stay below 44px for touch: --ui-target-size gives
    * them an invisible 44px hit area instead.
    *
+   * Toolbars, app bars and footers (#2426) are --ui-toolbar-height high:
+   * 40px compact, 48px comfortable, 56px touch.
+   *
    * The pointer media query only applies while <html> has no data-density
    * yet (before the script runs), so a chosen density always wins.
    */
@@ -233,6 +252,7 @@
     --ui-control-px-sm: 0.5rem;
     --ui-chip-height: 1.5rem; /* 24px */
     --ui-target-size: 0px;
+    --ui-toolbar-height: 2.5rem; /* 40px */
   }
 
   [data-density='comfortable'] {
@@ -248,6 +268,7 @@
     --ui-control-px-sm: 0.625rem;
     --ui-chip-height: 1.75rem; /* 28px */
     --ui-target-size: 0px;
+    --ui-toolbar-height: 3rem; /* 48px */
   }
 
   [data-density='touch'] {
@@ -263,6 +284,7 @@
     --ui-control-px-sm: 0.75rem;
     --ui-chip-height: 2rem; /* 32px, with a 44px target */
     --ui-target-size: 2.75rem; /* 44px */
+    --ui-toolbar-height: 3.5rem; /* 56px */
   }
 
   /* Fallback until the script has set data-density on <html> */
@@ -280,6 +302,7 @@
       --ui-control-px-sm: 0.75rem;
       --ui-chip-height: 2rem;
       --ui-target-size: 2.75rem;
+      --ui-toolbar-height: 3.5rem;
     }
   }
 
