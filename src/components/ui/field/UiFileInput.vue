@@ -20,7 +20,7 @@
       :name="name"
       :required="required"
       :disabled="disabled"
-      class="tw:flex tw:flex-col tw:gap-2"
+      class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:w-full"
       @reject="(rejected) => emit('reject', rejected)"
     >
       <FileInputDropzone v-if="dropzone" :class="dropzoneClasses">
@@ -33,7 +33,7 @@
         </FileInputTrigger>
       </FileInputDropzone>
       <div v-else :class="fieldControlBoxClasses">
-        <FileInputTrigger :class="triggerClasses">
+        <FileInputTrigger :class="[triggerClasses, 'tw:shrink-0']">
           <UiIcon name="mdi-paperclip" size="sm" />
           {{ triggerLabel }}
         </FileInputTrigger>
@@ -41,16 +41,18 @@
           class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-(length:--ui-font-size) tw:text-(--ui-muted)"
         >
           {{
-            state.value.length
-              ? state.value.map((file) => file.name).join(', ')
-              : placeholder
+            state.value.length > 1
+              ? `${state.value.length} files selected`
+              : state.value.length === 1
+                ? state.value[0].name
+                : placeholder
           }}
         </span>
       </div>
       <FileInputList
         v-if="state.value.length"
         :aria-label="listLabel"
-        class="tw:flex tw:flex-col tw:gap-1"
+        class="tw:flex tw:flex-col tw:gap-1 tw:min-w-0 tw:w-full"
       >
         <FileInputItem v-slot="{ state: itemState }" :class="fileItemClasses">
           <UiIcon name="mdi-file-outline" size="sm" color="muted" />
@@ -168,7 +170,7 @@ const dropzoneClasses = [
 ].join(' ')
 
 const fileItemClasses = [
-  'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-h-(--ui-control-height-sm) tw:px-(--ui-control-px)',
+  'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0 tw:w-full tw:min-h-(--ui-control-height-sm) tw:px-(--ui-control-px)',
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface)',
 ].join(' ')

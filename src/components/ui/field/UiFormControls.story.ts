@@ -90,7 +90,10 @@ export const Controls = defineComponent({
           }),
           h(
             'output',
-            { 'data-testid': 'files' },
+            {
+              'data-testid': 'files',
+              style: 'min-width: 0; overflow-wrap: anywhere;',
+            },
             files.value.map((f) => f.name).join(','),
           ),
 

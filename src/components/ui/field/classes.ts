@@ -2,7 +2,7 @@ import { focusRingClasses, touchTargetClasses } from '../button/variants'
 
 export type UiFieldDensity = 'compact' | 'comfortable' | 'touch'
 
-export const fieldRootClasses = 'tw:flex tw:flex-col tw:gap-1'
+export const fieldRootClasses = 'tw:flex tw:flex-col tw:gap-1 tw:min-w-0'
 
 export const fieldLabelClasses =
   'tw:text-(length:--ui-font-size) tw:font-medium tw:text-(--ui-muted) tw:data-invalid:text-(--ui-error)'
@@ -14,7 +14,7 @@ export const fieldErrorClasses =
   'tw:m-0 tw:text-(length:--ui-font-size) tw:text-(--ui-error)'
 
 export const fieldControlBoxClasses = [
-  'tw:flex tw:items-center tw:gap-(--ui-control-gap)',
+  'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0 tw:w-full',
   'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px)',
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
