@@ -924,6 +924,33 @@ Form controls, shared field wrapper and validation in
   input texts, empty text, …) come from `t('common.…')`; props override
   them. `UiNumberField` formats in the app locale unless `locale` is set.
 
+### Date/time inputs and pickers (#2424)
+
+Date, time, date-time and period/range controls in
+`src/components/ui/date-time`. Stories: `date-time/UiDateTime` (`Inputs`,
+`Pickers`, `DateTimePicker`, `PeriodPicker`). Tests:
+`tests/components/UiDateTime.spec.ts`,
+`tests/unit/components/UiDateTime.test.ts`. Call sites move per feature
+(#2411).
+
+- **Time-zone & locale conversion.** `conversion.ts` bridges WebOC `Date`
+  instants and `src/lib/date/timeZone.ts` (`getDisplayTimeZone()`, Luxon)
+  with ui-sdk.dev's zone-less ISO strings (`YYYY-MM-DD`, `HH:mm[:ss]`,
+  `YYYY-MM-DDTHH:mm[:ss]`), and compares instants (`isSameInstant`) so
+  programmatic updates never trigger reactivity loops.
+- **Inputs & pickers.** `UiCalendar` (`Calendar`, single/multiple/range,
+  month/year selects), `UiDateInput` (`DateInput`), `UiTimeInput`
+  (`TimeInput`), `UiDatePicker` (`DatePicker`, single and range with
+  `presets` and sheet/popover presentation), `UiDateTimePicker` (unified
+  app-wide date-time picker per #1286 with `min`/`max`, `#prepend`/`#append`
+  slots for What-if step buttons in #2428, `hints`, external `errors`, and
+  optional time-zone badge), `UiDateTimeRangePicker` (start/end date-time
+  range with calendar range + start/end time popover and presets), and
+  `UiPeriodPicker` (day/month/year range selection for time-control).
+- **Native pickers on touch.** `nativeOnTouch` defaults to `'auto'` and
+  renders native `<input type="date" | "time" | "datetime-local">` when
+  `density === 'touch'` (or global `useDensity().isTouch`).
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -1007,8 +1034,7 @@ Negative
    are agreed in #2422: static `UiList`, `UiList nav` and `UiListbox` (see
    [Lists, tree and virtual scroll](#lists-tree-and-virtual-scroll-2422)).
 4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon. Done in #2418 with `UiIcon` (see [Icons](#icons-2418)); 14 `v-icon` uses wait for their container.
-5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
-   conversion rules with the FEWS time zone setting.
+5. **Date/time and time zones.** Resolved in #2424: `src/components/ui/date-time/conversion.ts` converts between WebOC `Date` instants in the reactive `getDisplayTimeZone()` (Luxon) and ui-sdk's zone-less ISO strings.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.
 7. **Theme switch.** Done in #2415: `data-theme` on `<html>`, driven by the
    user setting, with Vuetify kept in step. The `tw:dark:` variant follows
