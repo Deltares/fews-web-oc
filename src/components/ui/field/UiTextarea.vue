@@ -9,21 +9,21 @@
     :class="rootClass"
     :style="rootStyle"
   >
-    <div class="tw:relative tw:flex tw:items-start">
+    <div class="tw:relative">
       <FieldTextarea
         v-bind="textareaAttrs"
         v-model:value="model"
         :auto-resize="autoResize"
         :read-only="readonly"
         :rows="rows"
-        :class="[textareaClasses, showClear ? 'tw:pe-9' : '']"
+        :class="[textareaClasses, showClear && 'tw:pe-8']"
         @blur="onBlur"
       />
       <button
         v-if="showClear"
         type="button"
         :aria-label="clearLabel ?? 'Clear'"
-        :class="`${fieldClearClasses} tw:absolute tw:end-1 tw:top-1`"
+        :class="clearButtonClasses"
         @click="clear"
       >
         <UiIcon name="mdi-close" size="sm" />
@@ -37,7 +37,7 @@ import { computed, useAttrs, type StyleValue } from 'vue'
 import { Textarea as FieldTextarea } from '@ui-sdk/vue/textarea'
 import { focusRingClasses } from '../button/variants'
 import UiIcon from '../icon/UiIcon.vue'
-import { fieldClearClasses, type UiFieldDensity } from './classes'
+import { fieldClearBaseClasses, type UiFieldDensity } from './classes'
 import {
   useFieldValidation,
   type ValidateOn,
@@ -103,14 +103,16 @@ const textareaAttrs = computed(() => {
 })
 
 const textareaClasses = [
-  'tw:w-full tw:min-w-0 tw:px-(--ui-control-px) tw:py-2',
+  'tw:block tw:w-full tw:min-w-0 tw:min-h-11 tw:px-(--ui-control-px) tw:py-2',
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size) tw:font-sans',
   'tw:placeholder:text-(--ui-muted) tw:resize-y',
-  focusRingClasses(),
+  'tw:disabled:opacity-50 tw:disabled:cursor-not-allowed',
   'tw:aria-invalid:border-(--ui-error)',
-  'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
+  focusRingClasses(),
 ].join(' ')
+
+const clearButtonClasses = `tw:absolute tw:end-2 tw:top-2 ${fieldClearBaseClasses}`
 
 const {
   errors: resolvedErrors,

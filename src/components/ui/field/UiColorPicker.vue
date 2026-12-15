@@ -24,14 +24,17 @@
         class="tw:relative tw:h-36 tw:w-full tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-crosshair tw:touch-none"
         style="background: var(--color-area-background)"
       >
-        <ColorPickerAreaThumb :class="thumbClasses" />
+        <ColorPickerAreaThumb
+          :class="areaThumbClasses"
+          style="background: var(--color-picker-color)"
+        />
       </ColorPickerArea>
       <ColorPickerSlider
         channel="hue"
         class="tw:relative tw:h-3 tw:w-full tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-pointer tw:touch-none"
         style="background: var(--color-slider-background)"
       >
-        <ColorPickerSliderThumb :class="thumbClasses" />
+        <ColorPickerSliderThumb :class="sliderThumbClasses" />
       </ColorPickerSlider>
       <ColorPickerSlider
         v-if="alpha"
@@ -39,7 +42,7 @@
         class="tw:relative tw:h-3 tw:w-full tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-pointer tw:touch-none"
         style="background: var(--color-slider-background)"
       >
-        <ColorPickerSliderThumb :class="thumbClasses" />
+        <ColorPickerSliderThumb :class="sliderThumbClasses" />
       </ColorPickerSlider>
       <div class="tw:flex tw:items-center tw:gap-(--ui-control-gap)">
         <ColorPickerSwatch
@@ -131,9 +134,16 @@ const rootStyle = computed(() => attrs.style as StyleValue)
 
 const resolvedErrors = computed(() => normalizeErrors(props.errors))
 
-const thumbClasses = [
+const areaThumbClasses = [
   'tw:size-4 tw:-translate-1/2 tw:rounded-full',
-  'tw:border-solid tw:border-2 tw:border-white tw:shadow-(--ui-shadow-raised)',
+  'tw:border-solid tw:border-2 tw:border-white tw:ring-1 tw:ring-black/30 tw:shadow-(--ui-shadow-raised)',
+  focusRingClasses(),
+  touchTargetClasses(),
+].join(' ')
+
+const sliderThumbClasses = [
+  'tw:top-1/2 tw:size-4 tw:-translate-1/2 tw:rounded-full',
+  'tw:bg-(--ui-surface) tw:border-solid tw:border-2 tw:border-(--ui-brand) tw:shadow-(--ui-shadow-raised)',
   focusRingClasses(),
   touchTargetClasses(),
 ].join(' ')

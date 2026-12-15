@@ -29,13 +29,15 @@ export const fieldInputClasses = [
   'tw:placeholder:text-(--ui-muted) tw:disabled:cursor-not-allowed',
 ].join(' ')
 
-export const fieldClearClasses = [
-  'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center',
+export const fieldClearBaseClasses = [
+  'tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center',
   'tw:border-0 tw:bg-transparent tw:p-0 tw:rounded-(--ui-radius-icon-button)',
   'tw:cursor-pointer tw:text-(--ui-muted) tw:hover:text-(--ui-on-surface)',
   focusRingClasses(),
   touchTargetClasses(),
 ].join(' ')
+
+export const fieldClearClasses = `tw:relative ${fieldClearBaseClasses}`
 
 export const fieldStepButtonClasses = [
   'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center',
