@@ -30,8 +30,9 @@ export const toolbarItemsClasses = [
   'tw:outline-none',
 ].join(' ')
 
+/** data-orientation is the direction of the line: across the toolbar */
 export const toolbarSeparatorClasses = [
   'tw:shrink-0 tw:border-0 tw:bg-(--ui-border)',
-  'tw:data-[orientation=horizontal]:mx-1 tw:data-[orientation=horizontal]:h-[1.5em] tw:data-[orientation=horizontal]:w-(--ui-border-width)',
-  'tw:data-[orientation=vertical]:my-1 tw:data-[orientation=vertical]:self-stretch tw:data-[orientation=vertical]:h-(--ui-border-width)',
+  'tw:data-[orientation=vertical]:mx-1 tw:data-[orientation=vertical]:h-[1.5em] tw:data-[orientation=vertical]:w-(--ui-border-width)',
+  'tw:data-[orientation=horizontal]:my-1 tw:data-[orientation=horizontal]:self-stretch tw:data-[orientation=horizontal]:h-(--ui-border-width)',
 ].join(' ')

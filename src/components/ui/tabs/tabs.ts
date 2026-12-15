@@ -13,6 +13,13 @@ export type UiTabsAlign = 'start' | 'center' | 'end' | 'stretch'
 interface TabsContext {
   stacked: () => boolean
   align: () => UiTabsAlign
+  /** A UiTab adds itself, in mount order; returns its removal */
+  register: (tab: RegisteredTab) => () => void
+}
+
+export interface RegisteredTab {
+  value: () => string
+  disabled: () => boolean
 }
 
 const tabsKey: InjectionKey<TabsContext> = Symbol('UiTabs')

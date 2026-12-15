@@ -80,6 +80,37 @@ export const Vertical = defineComponent({
   },
 })
 
+/** Tabs and a window sharing one v-model that starts at null */
+export const Shared = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const tab = ref<string | null>(null)
+    return () =>
+      frame(props as FrameProps, () => [
+        h(
+          UiTabs,
+          {
+            modelValue: tab.value,
+            'onUpdate:modelValue': (next: string | null) => (tab.value = next),
+            label: 'Views',
+          },
+          {
+            tabs: () => [
+              h(UiTab, { value: 'chart', label: 'Chart' }),
+              h(UiTab, { value: 'table', label: 'Table' }),
+            ],
+          },
+        ),
+        h(UiWindow, { modelValue: tab.value, 'data-testid': 'window' }, () => [
+          h(UiWindowItem, { value: 'chart' }, () => h('p', 'Chart view')),
+          h(UiWindowItem, { value: 'table' }, () => h('p', 'Table view')),
+        ]),
+        h('output', { 'data-testid': 'value' }, tab.value ?? ''),
+        h('button', { onClick: () => (tab.value = null) }, 'Reset'),
+      ])
+  },
+})
+
 /** A window switched by a toggle group, as v-window without tabs */
 export const Window = defineComponent({
   props: frameProps,

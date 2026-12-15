@@ -50,6 +50,7 @@ const props = withDefaults(
     /** The aria-current of an active button, e.g. `page` */
     current?: 'page' | 'step' | 'location' | 'true'
     disabled?: boolean
+    /** A disabled button stays reachable with the arrow keys, as in the APG toolbar */
     focusableWhenDisabled?: boolean
     /** The label as a native tooltip of an icon button */
     tooltip?: boolean
@@ -64,7 +65,7 @@ const props = withDefaults(
     active: false,
     current: undefined,
     disabled: false,
-    focusableWhenDisabled: false,
+    focusableWhenDisabled: true,
     tooltip: false,
   },
 )

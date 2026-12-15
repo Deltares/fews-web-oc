@@ -42,6 +42,7 @@
  * `stacked` puts icons above the text, like Vuetify's `stacked` tabs on
  * phones.
  */
+import { nextTick, watch } from 'vue'
 import {
   Tabs,
   TabsIndicator,
@@ -51,6 +52,7 @@ import {
 import UiTab from './UiTab.vue'
 import {
   provideTabs,
+  type RegisteredTab,
   tabsIndicatorClasses,
   tabsListClasses,
   type UiTabItem,
@@ -82,8 +84,28 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null })
 
+// Without a value, ui-sdk selects the first enabled tab but emits nothing;
+// write it back so a v-model shared with a UiWindow shows the same item,
+// like Vuetify's mandatory tabs.
+const registered: RegisteredTab[] = []
+
+function selectFirst() {
+  if (model.value !== null) return
+  const first = registered.find((tab) => !tab.disabled())
+  if (first) model.value = first.value()
+}
+
+watch(model, (value) => {
+  if (value === null) nextTick(selectFirst)
+})
+
 provideTabs({
   stacked: () => props.stacked,
   align: () => props.align,
+  register(tab) {
+    registered.push(tab)
+    nextTick(selectFirst)
+    return () => registered.splice(registered.indexOf(tab), 1)
+  },
 })
 </script>

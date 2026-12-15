@@ -66,7 +66,6 @@ export const Items = defineComponent({
                 icon: 'mdi-printer',
                 label: 'Print',
                 disabled: true,
-                focusableWhenDisabled: true,
               }),
               h(UiToolbarSeparator),
               h(

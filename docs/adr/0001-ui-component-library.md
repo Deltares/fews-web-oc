@@ -848,7 +848,8 @@ and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
   `UiToolbarButton`s, toggle groups and inputs; `orientation`, `loop`.
 - **Tabs and window.** `UiTabs` (ui-sdk.dev `Tabs`) takes `items` or
   `UiTab`s in `#tabs` and `UiTabPanel`s as content: `v-model` the value
-  (the first enabled tab without one), arrow keys, Home/End, automatic or
+  (a `null` model is set to the first enabled tab, so a shared `UiWindow`
+  shows the same item), arrow keys, Home/End, automatic or
   `activation="manual"`, `orientation`, `align`, `stacked` icons, an
   animated indicator. Panels mount lazily, `keepMounted` keeps them.
   `UiWindow` + `UiWindowItem` (`v-window`) show one item by `v-model`

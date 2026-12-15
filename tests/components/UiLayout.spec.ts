@@ -177,7 +177,7 @@ test.describe('UiToolbar', () => {
 
     await download.focus()
     await page.keyboard.press('ArrowRight')
-    // Disabled but focusable, so it can be found
+    // Disabled buttons stay focusable by default, so they can be found
     await expect(print).toBeFocused()
     await expect(print).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('ArrowRight')
@@ -214,6 +214,29 @@ test.describe('UiToolbar', () => {
       .getByRole('button', { name: 'Sort' })
       .boundingBox()
     expect(sort!.y).toBeGreaterThan(filter!.y)
+  })
+
+  test('separators are a vertical line in a horizontal toolbar', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/toolbar/UiToolbar/Items')
+    const line = await component
+      .locator('[data-name="ui-toolbar-separator"]')
+      .first()
+      .boundingBox()
+    expect(line!.width).toBeGreaterThan(0)
+    expect(line!.height).toBeGreaterThan(line!.width)
+  })
+
+  test('separators are a horizontal line in a vertical toolbar', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/toolbar/UiToolbar/Vertical')
+    const line = await component
+      .locator('[data-name="ui-toolbar-separator"]')
+      .boundingBox()
+    expect(line!.height).toBeGreaterThan(0)
+    expect(line!.width).toBeGreaterThan(line!.height)
   })
 })
 
@@ -318,6 +341,19 @@ test.describe('UiWindow', () => {
     await expect(component.getByRole('tab')).toHaveCount(0)
     await component.getByRole('button', { name: 'Table' }).click()
     await expect(window).toHaveText('Table view')
+  })
+
+  test('tabs with a null v-model set it to the first tab', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/tabs/UiTabs/Shared')
+    await expect(component.getByTestId('value')).toHaveText('chart')
+    await expect(component.getByTestId('window')).toHaveText('Chart view')
+    await component.getByRole('tab', { name: 'Table' }).click()
+    await expect(component.getByTestId('window')).toHaveText('Table view')
+    await component.getByRole('button', { name: 'Reset' }).click()
+    await expect(component.getByTestId('value')).toHaveText('chart')
+    await expect(component.getByTestId('window')).toHaveText('Chart view')
   })
 })
 
