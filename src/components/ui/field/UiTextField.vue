@@ -19,7 +19,7 @@
           class="tw:shrink-0"
         />
       </slot>
-      <Input
+      <FieldInput
         v-bind="inputAttrs"
         v-model="model"
         :read-only="readonly"
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { Input, InputClear, InputGroup } from '@ui-sdk/vue/input'
+import { Input as FieldInput, InputClear, InputGroup } from '@ui-sdk/vue/input'
 import UiIcon from '../icon/UiIcon.vue'
 import {
   fieldClearClasses,

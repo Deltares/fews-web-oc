@@ -86,7 +86,7 @@
         </SelectEmpty>
         <div
           v-if="virtualized"
-          ref="scroller"
+          :ref="setScroller"
           class="tw:overflow-y-auto"
           :style="{ maxHeight: `${listHeight}px` }"
           @scroll="onScroll"
@@ -145,7 +145,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useAttrs, watch, type StyleValue } from 'vue'
+import { computed, useAttrs, type StyleValue } from 'vue'
 import {
   Select as SelectRoot,
   SelectClear,
@@ -168,8 +168,11 @@ import {
   type ValidationRule,
 } from '../field/validation'
 import UiIcon from '../icon/UiIcon.vue'
-import { menuItemClasses, popupClasses } from '../menu/classes'
-import { resolveItemHeight, scrollForRow, visibleRows } from './virtualWindow'
+import {
+  selectContentClasses as contentClasses,
+  selectItemClasses as itemClasses,
+  useVirtualSelectList,
+} from './virtualWindow'
 
 export interface UiSelectItem {
   value: string
@@ -241,49 +244,12 @@ const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
 const rootStyle = computed(() => attrs.style as StyleValue)
 
-const scroller = ref<HTMLDivElement | null>(null)
-const scrollTop = ref(0)
-const measuredItemHeight = ref(32)
-const effectiveItemHeight = computed(
-  () => props.itemHeight ?? measuredItemHeight.value,
-)
-
-watch(scroller, (el) => {
-  scrollTop.value = el ? el.scrollTop : 0
-  if (el) {
-    measuredItemHeight.value = resolveItemHeight(el, props.itemHeight)
-  }
-})
-
-function onScroll(event: Event) {
-  scrollTop.value = (event.currentTarget as HTMLDivElement).scrollTop
-}
-
-function onHighlight(_value: unknown, details: { index: number }) {
-  if (!props.virtualized) return
-  const el = scroller.value
-  if (el && details.index >= 0) {
-    el.scrollTop = scrollForRow(
-      details.index,
-      el.scrollTop,
-      el.clientHeight || props.listHeight,
-      effectiveItemHeight.value,
-    )
-    scrollTop.value = el.scrollTop
-  }
-}
-
-function windowed(list: UiSelectItem[]) {
-  const { start, end } = visibleRows(
-    scrollTop.value,
-    props.listHeight,
-    list.length,
-    effectiveItemHeight.value,
-  )
-  return list
-    .slice(start, end)
-    .map((item, offset) => ({ item, index: start + offset }))
-}
+const { setScroller, effectiveItemHeight, onScroll, onHighlight, windowed } =
+  useVirtualSelectList<UiSelectItem>({
+    virtualized: () => props.virtualized,
+    itemHeight: () => props.itemHeight,
+    listHeight: () => props.listHeight,
+  })
 
 const triggerClasses = [
   'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-48',
@@ -303,10 +269,6 @@ const searchInputClasses = [
   'tw:placeholder:text-(--ui-muted)',
   focusRingClasses(),
 ].join(' ')
-
-const contentClasses = `${popupClasses} tw:min-w-(--anchor-width)`
-
-const itemClasses = `${menuItemClasses} tw:data-selected:font-semibold`
 
 const {
   errors: resolvedErrors,

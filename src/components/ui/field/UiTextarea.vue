@@ -10,7 +10,7 @@
     :style="rootStyle"
   >
     <div class="tw:relative tw:flex tw:items-start">
-      <Textarea
+      <FieldTextarea
         v-bind="textareaAttrs"
         v-model:value="model"
         :auto-resize="autoResize"
@@ -34,7 +34,7 @@
 
 <script setup lang="ts">
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { Textarea } from '@ui-sdk/vue/textarea'
+import { Textarea as FieldTextarea } from '@ui-sdk/vue/textarea'
 import { focusRingClasses } from '../button/variants'
 import UiIcon from '../icon/UiIcon.vue'
 import { fieldClearClasses, type UiFieldDensity } from './classes'
