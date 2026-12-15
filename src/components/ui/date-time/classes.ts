@@ -85,3 +85,62 @@ export const datePickerPresetClasses = [
   'tw:data-disabled:opacity-40 tw:data-disabled:cursor-not-allowed',
   focusRingClasses(),
 ].join(' ')
+
+export const calendarClasses =
+  'tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:data-disabled:opacity-50'
+
+/** The month and year selects in the calendar header */
+export const calendarMonthYearClasses =
+  'tw:flex tw:items-center tw:justify-center tw:gap-1 tw:flex-1'
+
+/** The month grids, side by side when there is room */
+export const calendarMonthsClasses = 'tw:flex tw:flex-wrap tw:gap-4'
+
+/** A section under the calendar in a popup: times or presets */
+export const calendarFooterClasses =
+  'tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:pt-2 tw:border-t tw:border-t-(--ui-border) tw:border-x-0 tw:border-b-0 tw:border-solid'
+
+export const calendarPresetsClasses = `${calendarFooterClasses} tw:gap-1.5`
+
+export const popupTimeLabelClasses =
+  'tw:text-(length:--ui-font-size) tw:text-(--ui-muted)'
+
+/** The box around a time input in a calendar popup */
+export const popupTimeBoxClasses = [
+  'tw:inline-flex tw:items-center tw:h-(--ui-control-height-sm) tw:px-2',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:bg-(--ui-surface)',
+].join(' ')
+
+export const rangeSeparatorClasses = 'tw:text-(--ui-muted) tw:shrink-0'
+
+/** The start and end inputs of a range, wrapping when narrow */
+export const rangeInputsClasses =
+  'tw:inline-flex tw:items-center tw:flex-1 tw:min-w-0 tw:gap-1.5 tw:flex-wrap'
+
+/** The segments of one end of a range: as wide as their text */
+export const rangeSegmentGroupClasses =
+  'tw:inline-flex tw:items-center tw:gap-0 tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:tabular-nums'
+
+export const timeZoneBadgeClasses =
+  'tw:shrink-0 tw:text-(length:--ui-font-size) tw:text-(--ui-muted) tw:select-none'
+
+export const periodPickerClasses =
+  'tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:w-64'
+
+export const periodGridClasses = 'tw:grid tw:grid-cols-3 tw:gap-y-1'
+
+export const periodCellClasses = [
+  'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-full',
+  'tw:h-(--ui-control-height-sm) tw:px-2 tw:rounded-(--ui-radius-control)',
+  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-transparent',
+  'tw:bg-transparent tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
+  'tw:cursor-pointer tw:select-none tw:transition-colors',
+  'tw:hover:not-data-selected:bg-(--ui-hover)',
+  'tw:data-today:border-(--ui-brand) tw:data-today:font-semibold',
+  'tw:data-range-middle:bg-(--ui-active) tw:data-range-middle:rounded-none',
+  'tw:data-range-start:bg-(--ui-brand) tw:data-range-start:text-(--ui-on-primary) tw:data-range-start:rounded-s-(--ui-radius-control) tw:data-range-start:rounded-e-none',
+  'tw:data-range-end:bg-(--ui-brand) tw:data-range-end:text-(--ui-on-primary) tw:data-range-end:rounded-e-(--ui-radius-control) tw:data-range-end:rounded-s-none',
+  'tw:[&[data-range-start][data-range-end]]:rounded-(--ui-radius-control)',
+  focusRingClasses(),
+  touchTargetClasses(),
+].join(' ')

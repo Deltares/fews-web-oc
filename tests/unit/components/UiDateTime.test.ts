@@ -11,6 +11,14 @@ import {
   toIsoDateTime,
   toIsoTime,
 } from '@/components/ui/date-time/conversion'
+import {
+  periodBounds,
+  periodEnd,
+  periodIndex,
+  periodKeyTarget,
+  periodPage,
+  periodStart,
+} from '@/components/ui/date-time/period'
 
 describe('date-time conversion helpers', () => {
   it('formats and parses ISO date/time strings in an explicit time zone', () => {
@@ -85,5 +93,36 @@ describe('date-time conversion helpers', () => {
       'en-GB',
     )
     expect(label).toContain('UTC')
+  })
+})
+
+describe('period grid', () => {
+  it('maps ISO dates to months and years and back', () => {
+    const march = periodIndex('2024-03-15', 'month')
+    expect(march).toBe(2024 * 12 + 2)
+    expect(periodStart(march, 'month')).toBe('2024-03-01')
+    expect(periodEnd(march, 'month')).toBe('2024-03-31')
+    // A leap year February
+    expect(periodEnd(periodIndex('2024-02', 'month'), 'month')).toBe(
+      '2024-02-29',
+    )
+    expect(periodIndex('2024-03-15', 'year')).toBe(2024)
+    expect(periodStart(2024, 'year')).toBe('2024-01-01')
+    expect(periodEnd(2024, 'year')).toBe('2024-12-31')
+  })
+
+  it('pages by 12 and orders a range picked backwards', () => {
+    expect(periodPage(periodIndex('2024-12', 'month'))).toBe(2024 * 12)
+    expect(periodPage(2031)).toBe(2028)
+    expect(periodBounds(2030, 2025)).toEqual([2025, 2030])
+  })
+
+  it('moves focus by cell, row, page and to the ends of the page', () => {
+    expect(periodKeyTarget('ArrowRight', 2025, 2016)).toBe(2026)
+    expect(periodKeyTarget('ArrowUp', 2025, 2016)).toBe(2022)
+    expect(periodKeyTarget('PageDown', 2025, 2016)).toBe(2037)
+    expect(periodKeyTarget('Home', 2025, 2016)).toBe(2016)
+    expect(periodKeyTarget('End', 2025, 2016)).toBe(2027)
+    expect(periodKeyTarget('Enter', 2025, 2016)).toBeNull()
   })
 })

@@ -10,6 +10,7 @@
     :style="rootStyle"
   >
     <div
+      data-name="ui-date-input"
       :class="fieldControlBoxClasses"
       :data-disabled="disabled ? '' : undefined"
     >
@@ -39,7 +40,7 @@
         :min="min"
         :max="max"
         :unavailable="unavailable"
-        :locale="locale"
+        :locale="resolvedLocale"
         :disabled="disabled"
         :read-only="readonly"
         :required="required"
@@ -58,7 +59,7 @@
       <button
         v-if="showClear"
         type="button"
-        :aria-label="clearLabel ?? 'Clear'"
+        :aria-label="clearLabel ?? t('common.clear')"
         :class="fieldClearClasses"
         @click="clear"
       >
@@ -70,7 +71,14 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A date (or date and time) input in a field, in place of v-date-input
+ * without its calendar: a segment per part, in the order and format of the app
+ * locale, as an ISO date. On touch it renders the native input instead, unless
+ * `nativeOnTouch` is false.
+ */
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { DateMatchers, HourCycle } from '@ui-sdk/core/date-input'
 import { DateInput, DateInputSegment } from '@ui-sdk/vue/date-input'
 import UiIcon from '../icon/UiIcon.vue'
@@ -88,7 +96,7 @@ import {
 import UiField from '../field/UiField.vue'
 import { segmentClasses, segmentGroupClasses } from './classes'
 import type { NativeOnTouch } from './conversion'
-import { useNativePicker, useRootAttrs } from './useDateTimeField'
+import { useAppLocale, useNativePicker, useRootAttrs } from './useDateTimeField'
 
 defineOptions({ inheritAttrs: false })
 
@@ -106,13 +114,16 @@ const props = withDefaults(
     min?: string
     max?: string
     unavailable?: DateMatchers
+    /** The app locale by default */
     locale?: string
     disabled?: boolean
     readonly?: boolean
     required?: boolean
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
     density?: UiFieldDensity
+    /** The native input on touch: `auto` in touch density or on a touch screen */
     nativeOnTouch?: NativeOnTouch
   }>(),
   {
@@ -140,6 +151,9 @@ const props = withDefaults(
 )
 
 const model = defineModel<string | null>({ default: null })
+
+const { t } = useI18n()
+const resolvedLocale = useAppLocale(() => props.locale)
 
 const useNative = useNativePicker(
   () => props.nativeOnTouch,

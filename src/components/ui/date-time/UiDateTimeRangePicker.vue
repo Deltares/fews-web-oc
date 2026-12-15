@@ -10,6 +10,7 @@
     :style="rootStyle"
   >
     <div
+      data-name="ui-date-time-range-picker"
       :class="[fieldControlBoxClasses, 'tw:flex-wrap']"
       :data-disabled="disabled ? '' : undefined"
     >
@@ -25,14 +26,12 @@
           :required="required"
           :disabled="disabled"
           :readonly="readonly"
-          :aria-label="startAriaLabel"
+          :aria-label="resolvedStartAriaLabel"
           :class="fieldInputClasses"
           @input="onNativeStartInput"
           @blur="onBlur"
         />
-        <span class="tw:text-(--ui-muted) tw:shrink-0" aria-hidden="true"
-          >–</span
-        >
+        <span :class="rangeSeparatorClasses" aria-hidden="true">–</span>
         <input
           type="datetime-local"
           :value="endIsoDateTime ?? ''"
@@ -43,16 +42,13 @@
           :required="required"
           :disabled="disabled"
           :readonly="readonly"
-          :aria-label="endAriaLabel"
+          :aria-label="resolvedEndAriaLabel"
           :class="fieldInputClasses"
           @input="onNativeEndInput"
           @blur="onBlur"
         />
       </template>
-      <div
-        v-else
-        class="tw:inline-flex tw:items-center tw:flex-1 tw:min-w-0 tw:gap-1.5 tw:flex-wrap"
-      >
+      <div v-else :class="rangeInputsClasses">
         <DateInput
           v-slot="{ state }"
           :value="startIsoDateTime"
@@ -60,13 +56,13 @@
           :hour-cycle="hourCycle"
           :min="minDateTime"
           :max="maxDateTime"
-          :locale="locale"
+          :locale="resolvedLocale"
           :disabled="disabled"
           :read-only="readonly"
           :required="required"
           :name="startName"
-          :aria-label="startAriaLabel"
-          class="tw:inline-flex tw:items-center tw:gap-0 tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:tabular-nums"
+          :aria-label="resolvedStartAriaLabel"
+          :class="rangeSegmentGroupClasses"
           @value-change="onStartSegmentChange"
           @focusout="onBlur"
         >
@@ -77,9 +73,7 @@
             :class="segmentClasses"
           />
         </DateInput>
-        <span class="tw:text-(--ui-muted) tw:shrink-0" aria-hidden="true"
-          >–</span
-        >
+        <span :class="rangeSeparatorClasses" aria-hidden="true">–</span>
         <DateInput
           v-slot="{ state }"
           :value="endIsoDateTime"
@@ -87,13 +81,13 @@
           :hour-cycle="hourCycle"
           :min="startIsoDateTime ?? minDateTime"
           :max="maxDateTime"
-          :locale="locale"
+          :locale="resolvedLocale"
           :disabled="disabled"
           :read-only="readonly"
           :required="required"
           :name="endName"
-          :aria-label="endAriaLabel"
-          class="tw:inline-flex tw:items-center tw:gap-0 tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:tabular-nums"
+          :aria-label="resolvedEndAriaLabel"
+          :class="rangeSegmentGroupClasses"
           @value-change="onEndSegmentChange"
           @focusout="onBlur"
         >
@@ -105,16 +99,13 @@
           />
         </DateInput>
       </div>
-      <span
-        v-if="showTimeZone && timeZoneBadge"
-        class="tw:shrink-0 tw:text-(length:--ui-font-size) tw:text-(--ui-muted) tw:select-none"
-      >
+      <span v-if="showTimeZone && timeZoneBadge" :class="timeZoneBadgeClasses">
         {{ timeZoneBadge }}
       </span>
       <button
         v-if="showClear"
         type="button"
-        :aria-label="clearLabel ?? 'Clear'"
+        :aria-label="clearLabel ?? t('common.clear')"
         :class="fieldClearClasses"
         @click="clear"
       >
@@ -131,7 +122,7 @@
             v-bind="triggerProps"
             type="button"
             :disabled="disabled || readonly"
-            :aria-label="calendarLabel ?? 'Open calendar'"
+            :aria-label="calendarLabel ?? t('common.openCalendar')"
             :class="calendarNavButtonClasses"
           >
             <UiIcon name="mdi-calendar-range" size="sm" />
@@ -144,34 +135,28 @@
             :model-value="isoDateRange"
             :min="minDate"
             :max="maxDate"
-            :locale="locale"
+            :locale="resolvedLocale"
             :time-zone="resolvedTimeZone"
             :disabled="disabled"
             :readonly="readonly"
             @update:model-value="onCalendarRangeSelect"
           />
-          <div
-            class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:pt-2 tw:border-t tw:border-t-(--ui-border) tw:border-x-0 tw:border-b-0 tw:border-solid"
-          >
+          <div :class="[calendarFooterClasses, 'tw:justify-between']">
             <div
               v-for="item in popupTimeInputs"
               :key="item.key"
               class="tw:inline-flex tw:items-center tw:gap-1.5"
             >
-              <span
-                class="tw:text-(length:--ui-font-size) tw:text-(--ui-muted)"
-              >
+              <span :class="popupTimeLabelClasses">
                 {{ item.label }}
               </span>
-              <div
-                class="tw:inline-flex tw:items-center tw:h-(--ui-control-height-sm) tw:px-2 tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:bg-(--ui-surface)"
-              >
+              <div :class="popupTimeBoxClasses">
                 <TimeInput
                   v-slot="{ state }"
                   :value="item.value"
                   :granularity="granularity"
                   :hour-cycle="hourCycle"
-                  :locale="locale"
+                  :locale="resolvedLocale"
                   :disabled="disabled"
                   :read-only="readonly"
                   :aria-label="item.label"
@@ -188,10 +173,7 @@
               </div>
             </div>
           </div>
-          <div
-            v-if="presets?.length"
-            class="tw:flex tw:flex-wrap tw:gap-1.5 tw:pt-2 tw:border-t tw:border-t-(--ui-border) tw:border-x-0 tw:border-b-0 tw:border-solid"
-          >
+          <div v-if="presets?.length" :class="calendarPresetsClasses">
             <button
               v-for="preset in presets"
               :key="preset.label"
@@ -218,7 +200,16 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A range of two date-times, in place of a pair of v-date-inputs: the value
+ * is `[start, end]` as `Date`s, shown and typed in the display time zone and
+ * the app locale. The popup has a range calendar, a time input for each end
+ * and presets. The value only changes once both ends are valid and the start
+ * is not after the end. On touch it renders two native inputs instead, unless
+ * `nativeOnTouch` is false.
+ */
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { CalendarValue } from '@ui-sdk/core/calendar'
 import type { HourCycle } from '@ui-sdk/core/date-input'
 import { DateInput, DateInputSegment } from '@ui-sdk/vue/date-input'
@@ -240,10 +231,18 @@ import {
 import UiField from '../field/UiField.vue'
 import UiCalendar from './UiCalendar.vue'
 import {
+  calendarFooterClasses,
   calendarNavButtonClasses,
+  calendarPresetsClasses,
   datePickerPresetClasses,
+  popupTimeBoxClasses,
+  popupTimeLabelClasses,
+  rangeInputsClasses,
+  rangeSegmentGroupClasses,
+  rangeSeparatorClasses,
   segmentClasses,
   segmentGroupClasses,
+  timeZoneBadgeClasses,
 } from './classes'
 import {
   fromIsoDate,
@@ -259,6 +258,7 @@ import {
   type NativeOnTouch,
 } from './conversion'
 import {
+  useAppLocale,
   useDateTimeBounds,
   useDateTimeHints,
   useNativePicker,
@@ -276,13 +276,20 @@ const props = withDefaults(
   defineProps<{
     label?: string
     name?: string
+    /** The form name of the start */
     startName?: string
+    /** The form name of the end */
     endName?: string
+    /** The label of the start input */
     startAriaLabel?: string
+    /** The label of the end input */
     endAriaLabel?: string
+    /** The label of the start time input in the popup */
     startTimeLabel?: string
+    /** The label of the end time input in the popup */
     endTimeLabel?: string
     hint?: string
+    /** More hints, listed under the field */
     hints?: string[]
     errors?: string[]
     rules?: ValidationRule<[Date, Date] | null>[]
@@ -291,18 +298,26 @@ const props = withDefaults(
     max?: Date
     granularity?: DateTimeGranularity
     hourCycle?: HourCycle
+    /** The app locale by default */
     locale?: string
+    /** The display time zone by default */
     timeZone?: string
+    /** Show the abbreviation of the time zone, like CET */
     showTimeZone?: boolean
+    /** Months shown side by side in the popup */
     months?: number
+    /** Shortcuts under the calendar, like Last 24 hours */
     presets?: UiDateTimeRangePreset[]
     disabled?: boolean
     readonly?: boolean
     required?: boolean
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
+    /** The label of the button that opens the calendar */
     calendarLabel?: string
     density?: UiFieldDensity
+    /** The native inputs on touch: `auto` in touch density or on a touch screen */
     nativeOnTouch?: NativeOnTouch
   }>(),
   {
@@ -310,10 +325,10 @@ const props = withDefaults(
     name: undefined,
     startName: undefined,
     endName: undefined,
-    startAriaLabel: 'Start date and time',
-    endAriaLabel: 'End date and time',
-    startTimeLabel: 'Start time',
-    endTimeLabel: 'End time',
+    startAriaLabel: undefined,
+    endAriaLabel: undefined,
+    startTimeLabel: undefined,
+    endTimeLabel: undefined,
     hint: undefined,
     hints: undefined,
     errors: () => [],
@@ -341,6 +356,15 @@ const props = withDefaults(
 
 const model = defineModel<[Date, Date] | null>({ default: null })
 
+const { t } = useI18n()
+const resolvedLocale = useAppLocale(() => props.locale)
+const resolvedStartAriaLabel = computed(
+  () => props.startAriaLabel ?? t('common.startDateTime'),
+)
+const resolvedEndAriaLabel = computed(
+  () => props.endAriaLabel ?? t('common.endDateTime'),
+)
+
 const popoverOpen = ref(false)
 const useNative = useNativePicker(
   () => props.nativeOnTouch,
@@ -358,7 +382,7 @@ const timeZoneBadge = computed(() =>
     ? getTimeZoneShortName(
         model.value?.[0],
         resolvedTimeZone.value,
-        props.locale,
+        resolvedLocale.value,
       )
     : '',
 )
@@ -390,13 +414,13 @@ const endIsoTime = computed<string | null>(() =>
 const popupTimeInputs = computed(() => [
   {
     key: 'start',
-    label: props.startTimeLabel,
+    label: props.startTimeLabel ?? t('common.startTime'),
     value: startIsoTime.value,
     onChange: onStartPopupTimeChange,
   },
   {
     key: 'end',
-    label: props.endTimeLabel,
+    label: props.endTimeLabel ?? t('common.endTime'),
     value: endIsoTime.value,
     onChange: onEndPopupTimeChange,
   },

@@ -10,27 +10,24 @@
     :previous-label="previousLabel"
     :next-label="nextLabel"
     :aria-label="ariaLabel"
+    data-name="ui-period-picker"
   />
-  <div
-    v-else
-    class="tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:w-64"
-    :aria-label="ariaLabel"
-  >
+  <div v-else data-name="ui-period-picker" :class="periodPickerClasses">
     <div :class="calendarHeaderClasses">
       <button
         type="button"
-        :aria-label="previousLabel ?? 'Previous page'"
+        :aria-label="previousLabel ?? t('common.previousPage')"
         :class="calendarNavButtonClasses"
-        @click="pageStart -= pageSize"
+        @click="pageStart -= periodPageSize"
       >
         <UiIcon name="mdi-chevron-left" size="sm" />
       </button>
       <span :class="calendarHeadingClasses">{{ pageLabel }}</span>
       <button
         type="button"
-        :aria-label="nextLabel ?? 'Next page'"
+        :aria-label="nextLabel ?? t('common.nextPage')"
         :class="calendarNavButtonClasses"
-        @click="pageStart += pageSize"
+        @click="pageStart += periodPageSize"
       >
         <UiIcon name="mdi-chevron-right" size="sm" />
       </button>
@@ -39,7 +36,7 @@
       ref="gridRef"
       role="grid"
       :aria-label="ariaLabel ?? pageLabel"
-      class="tw:grid tw:grid-cols-3 tw:gap-y-1"
+      :class="periodGridClasses"
       @mouseleave="hoveredIndex = undefined"
       @keydown="onGridKeydown"
     >
@@ -59,12 +56,12 @@
             type="button"
             :tabindex="cell.index === focusableIndex ? 0 : -1"
             :data-index="cell.index"
-            :data-selected="isInRange(cell.index) ? '' : undefined"
-            :data-range-start="isRangeStart(cell.index) ? '' : undefined"
-            :data-range-middle="isRangeMiddle(cell.index) ? '' : undefined"
-            :data-range-end="isRangeEnd(cell.index) ? '' : undefined"
+            :data-selected="inRange(cell.index) ? '' : undefined"
+            :data-range-start="cell.index === bounds?.[0] ? '' : undefined"
+            :data-range-middle="inRangeMiddle(cell.index) ? '' : undefined"
+            :data-range-end="cell.index === bounds?.[1] ? '' : undefined"
             :data-today="cell.index === currentIndex ? '' : undefined"
-            :aria-pressed="isInRange(cell.index)"
+            :aria-pressed="inRange(cell.index)"
             :aria-current="cell.index === currentIndex ? 'date' : undefined"
             :class="periodCellClasses"
             @click="onCellSelect(cell.index)"
@@ -80,25 +77,49 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Picks a range of whole days, months or years, as a pair of ISO dates from
+ * the first day of the first period to the last day of the last. Days use
+ * UiCalendar in range mode; months and years a grid of 12 per page.
+ *
+ * In the grid, a first press starts the range and a second ends it, in
+ * either order; Escape drops a started range. One tab stop: the arrow keys,
+ * Page Up, Page Down, Home and End move between the periods, paging as
+ * needed.
+ */
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CalendarValue, ISOMonth } from '@ui-sdk/core/calendar'
-import { getDisplayTimeZone } from '@/lib/date/timeZone'
-import { focusRingClasses, touchTargetClasses } from '../button/variants'
+import { useI18n } from 'vue-i18n'
 import UiIcon from '../icon/UiIcon.vue'
 import UiCalendar from './UiCalendar.vue'
 import {
   calendarHeaderClasses,
   calendarHeadingClasses,
   calendarNavButtonClasses,
+  periodCellClasses,
+  periodGridClasses,
+  periodPickerClasses,
 } from './classes'
-import { toIsoDate } from './conversion'
+import {
+  periodBounds,
+  periodColumns,
+  periodEnd,
+  periodIndex,
+  periodKeyTarget,
+  periodPage,
+  periodPageSize,
+  periodStart,
+} from './period'
+import { useAppLocale, useToday } from './useDateTimeField'
 
 export type UiPeriodUnit = 'day' | 'month' | 'year'
 
 const props = withDefaults(
   defineProps<{
     unit: UiPeriodUnit
+    /** A date in the month or page to show first; the selection or today by default */
     anchor?: string
+    /** Today, as an ISO date; in `timeZone` by default */
     now?: string
     locale?: string
     timeZone?: string
@@ -119,25 +140,14 @@ const props = withDefaults(
 
 const model = defineModel<[string, string] | null>({ default: null })
 
-const resolvedTimeZone = computed(() => props.timeZone ?? getDisplayTimeZone())
-const resolvedNow = computed(
-  () => props.now ?? toIsoDate(new Date(), resolvedTimeZone.value),
+const { t } = useI18n()
+const resolvedLocale = useAppLocale(() => props.locale)
+const { resolvedTimeZone, resolvedToday: resolvedNow } = useToday(
+  () => props.timeZone,
+  () => props.now,
 )
 
-function parseIsoParts(iso: string): [number, number, number] {
-  const [y, m = 1, d = 1] = iso.split('-').map(Number)
-  return [y, m, d]
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate()
-}
-
-// Day mode delegates directly to UiCalendar in range mode
+// Days: UiCalendar in range mode
 const dayModel = computed<CalendarValue>({
   get: () => model.value,
   set: (value) => {
@@ -164,96 +174,62 @@ watch(
   },
 )
 
-// Month & Year grid (12 cells per page, roving tabindex)
-const pageSize = 12
-const columns = 3
+// Months and years: a grid with roving focus
+const gridUnit = computed(() => (props.unit === 'year' ? 'year' : 'month'))
 const gridRef = ref<HTMLElement | null>(null)
 const pendingStart = ref<number | undefined>(undefined)
 const hoveredIndex = ref<number | undefined>(undefined)
 const focusedIndex = ref<number | undefined>(undefined)
 
-function toIndex(iso: string): number {
-  const [year, month] = parseIsoParts(iso)
-  return props.unit === 'month' ? year * 12 + (month - 1) : year
+function anchorIndex(anchor = props.anchor) {
+  return periodIndex(
+    anchor ?? model.value?.[1] ?? resolvedNow.value,
+    gridUnit.value,
+  )
 }
 
-function toRangeStartIso(index: number): string {
-  if (props.unit === 'month') {
-    const year = Math.floor(index / 12)
-    const month = (index % 12) + 1
-    return `${year}-${pad2(month)}-01`
-  }
-  return `${index}-01-01`
-}
-
-function toRangeEndIso(index: number): string {
-  if (props.unit === 'month') {
-    const year = Math.floor(index / 12)
-    const month = (index % 12) + 1
-    return `${year}-${pad2(month)}-${pad2(daysInMonth(year, month))}`
-  }
-  return `${index}-12-31`
-}
-
-function pageStartFor(iso: string): number {
-  const index = toIndex(iso)
-  return Math.floor(index / pageSize) * pageSize
-}
-
-const pageStart = ref(
-  pageStartFor(props.anchor ?? model.value?.[1] ?? resolvedNow.value),
-)
+const pageStart = ref(periodPage(anchorIndex()))
 
 watch([() => props.unit, () => props.anchor], ([, nextAnchor]) => {
   pendingStart.value = undefined
-  pageStart.value = pageStartFor(
-    nextAnchor ?? model.value?.[1] ?? resolvedNow.value,
-  )
+  pageStart.value = periodPage(anchorIndex(nextAnchor))
 })
 
-const currentIndex = computed(() => toIndex(resolvedNow.value))
+const currentIndex = computed(() =>
+  periodIndex(resolvedNow.value, gridUnit.value),
+)
 
-const activeBounds = computed<[number, number] | null>(() => {
+const bounds = computed<[number, number] | null>(() => {
   if (pendingStart.value !== undefined) {
-    const other = hoveredIndex.value ?? pendingStart.value
-    return pendingStart.value <= other
-      ? [pendingStart.value, other]
-      : [other, pendingStart.value]
+    return periodBounds(
+      pendingStart.value,
+      hoveredIndex.value ?? pendingStart.value,
+    )
   }
   if (!model.value) return null
-  return [toIndex(model.value[0]), toIndex(model.value[1])]
+  return [
+    periodIndex(model.value[0], gridUnit.value),
+    periodIndex(model.value[1], gridUnit.value),
+  ]
 })
 
-function isInRange(index: number): boolean {
-  if (!activeBounds.value) return false
-  return index >= activeBounds.value[0] && index <= activeBounds.value[1]
+function inRange(index: number): boolean {
+  return !!bounds.value && index >= bounds.value[0] && index <= bounds.value[1]
 }
 
-function isRangeStart(index: number): boolean {
-  return activeBounds.value !== null && index === activeBounds.value[0]
-}
-
-function isRangeEnd(index: number): boolean {
-  return activeBounds.value !== null && index === activeBounds.value[1]
-}
-
-function isRangeMiddle(index: number): boolean {
-  return (
-    activeBounds.value !== null &&
-    index > activeBounds.value[0] &&
-    index < activeBounds.value[1]
-  )
+function inRangeMiddle(index: number): boolean {
+  return !!bounds.value && index > bounds.value[0] && index < bounds.value[1]
 }
 
 const cells = computed(() => {
   const formatter =
-    props.unit === 'month'
-      ? new Intl.DateTimeFormat(props.locale, {
+    gridUnit.value === 'month'
+      ? new Intl.DateTimeFormat(resolvedLocale.value, {
           month: 'short',
           timeZone: 'UTC',
         })
       : undefined
-  return Array.from({ length: pageSize }, (_, offset) => {
+  return Array.from({ length: periodPageSize }, (_, offset) => {
     const index = pageStart.value + offset
     const label = formatter
       ? formatter.format(new Date(Date.UTC(2026, offset, 1)))
@@ -262,40 +238,28 @@ const cells = computed(() => {
   })
 })
 
-const rows = computed(() => {
-  const result: Array<typeof cells.value> = []
-  for (let i = 0; i < cells.value.length; i += columns) {
-    result.push(cells.value.slice(i, i + columns))
-  }
-  return result
-})
+const rows = computed(() =>
+  Array.from({ length: periodPageSize / periodColumns }, (_, row) =>
+    cells.value.slice(row * periodColumns, (row + 1) * periodColumns),
+  ),
+)
 
 const pageLabel = computed(() => {
-  if (props.unit === 'month') return String(Math.floor(pageStart.value / 12))
-  return `${pageStart.value} – ${pageStart.value + pageSize - 1}`
+  if (gridUnit.value === 'month') return String(pageStart.value / 12)
+  return `${pageStart.value} – ${pageStart.value + periodPageSize - 1}`
 })
 
+// The tab stop: the period last focused, else the range start, else today,
+// else the first on the page
 const focusableIndex = computed(() => {
-  const min = pageStart.value
-  const max = pageStart.value + pageSize - 1
-  if (
-    focusedIndex.value !== undefined &&
-    focusedIndex.value >= min &&
-    focusedIndex.value <= max
-  ) {
-    return focusedIndex.value
-  }
-  if (
-    activeBounds.value &&
-    activeBounds.value[0] >= min &&
-    activeBounds.value[0] <= max
-  ) {
-    return activeBounds.value[0]
-  }
-  if (currentIndex.value >= min && currentIndex.value <= max) {
-    return currentIndex.value
-  }
-  return min
+  const onPage = (index: number | undefined): index is number =>
+    index !== undefined &&
+    index >= pageStart.value &&
+    index < pageStart.value + periodPageSize
+  if (onPage(focusedIndex.value)) return focusedIndex.value
+  if (onPage(bounds.value?.[0])) return bounds.value[0]
+  if (onPage(currentIndex.value)) return currentIndex.value
+  return pageStart.value
 })
 
 function onCellFocus(index: number) {
@@ -311,16 +275,16 @@ function onCellSelect(index: number) {
     hoveredIndex.value = index
     return
   }
-  const start = Math.min(pendingStart.value, index)
-  const end = Math.max(pendingStart.value, index)
+  const [start, end] = periodBounds(pendingStart.value, index)
   pendingStart.value = undefined
-  model.value = [toRangeStartIso(start), toRangeEndIso(end)]
+  model.value = [
+    periodStart(start, gridUnit.value),
+    periodEnd(end, gridUnit.value),
+  ]
 }
 
 async function moveFocus(next: number) {
-  if (next < pageStart.value || next >= pageStart.value + pageSize) {
-    pageStart.value = Math.floor(next / pageSize) * pageSize
-  }
+  pageStart.value = periodPage(next)
   focusedIndex.value = next
   await nextTick()
   gridRef.value
@@ -329,43 +293,14 @@ async function moveFocus(next: number) {
 }
 
 function onGridKeydown(event: KeyboardEvent) {
-  const current = focusableIndex.value
-  const keyDelta: Record<string, number> = {
-    ArrowLeft: -1,
-    ArrowRight: 1,
-    ArrowUp: -columns,
-    ArrowDown: columns,
-    PageUp: -pageSize,
-    PageDown: pageSize,
-  }
-  if (event.key in keyDelta) {
-    event.preventDefault()
-    void moveFocus(current + keyDelta[event.key])
-  } else if (event.key === 'Home') {
-    event.preventDefault()
-    void moveFocus(pageStart.value)
-  } else if (event.key === 'End') {
-    event.preventDefault()
-    void moveFocus(pageStart.value + pageSize - 1)
-  } else if (event.key === 'Escape' && pendingStart.value !== undefined) {
+  if (event.key === 'Escape' && pendingStart.value !== undefined) {
     event.preventDefault()
     pendingStart.value = undefined
+    return
   }
+  const next = periodKeyTarget(event.key, focusableIndex.value, pageStart.value)
+  if (next === null) return
+  event.preventDefault()
+  void moveFocus(next)
 }
-
-const periodCellClasses = [
-  'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-full',
-  'tw:h-(--ui-control-height-sm) tw:px-2 tw:rounded-(--ui-radius-control)',
-  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-transparent',
-  'tw:bg-transparent tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
-  'tw:cursor-pointer tw:select-none tw:transition-colors',
-  'tw:hover:not-data-selected:bg-(--ui-hover)',
-  'tw:data-today:border-(--ui-brand) tw:data-today:font-semibold',
-  'tw:data-range-middle:bg-(--ui-active) tw:data-range-middle:rounded-none',
-  'tw:data-range-start:bg-(--ui-brand) tw:data-range-start:text-(--ui-on-primary) tw:data-range-start:rounded-s-(--ui-radius-control) tw:data-range-start:rounded-e-none',
-  'tw:data-range-end:bg-(--ui-brand) tw:data-range-end:text-(--ui-on-primary) tw:data-range-end:rounded-e-(--ui-radius-control) tw:data-range-end:rounded-s-none',
-  'tw:[&[data-range-start][data-range-end]]:rounded-(--ui-radius-control)',
-  focusRingClasses(),
-  touchTargetClasses(),
-].join(' ')
 </script>

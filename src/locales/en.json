@@ -39,7 +39,19 @@
     "filterOptions": "Filter options…",
     "noMatchingOptions": "No matching options",
     "toggleOptions": "Toggle options",
-    "removeItem": "Remove {item}"
+    "removeItem": "Remove {item}",
+    "openCalendar": "Open calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "startDateTime": "Start date and time",
+    "endDateTime": "End date and time",
+    "time": "Time",
+    "startTime": "Start time",
+    "endTime": "End time"
   },
   "analysis": {
     "correlation": {

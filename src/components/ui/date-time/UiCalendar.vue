@@ -11,7 +11,7 @@
     :deselectable="deselectable"
     :months="months"
     :page-by="pageBy"
-    :locale="locale"
+    :locale="resolvedLocale"
     :week-starts-on="weekStartsOn"
     :weekday-format="weekdayFormat"
     :month-format="monthFormat"
@@ -22,29 +22,30 @@
     :min-days="minDays"
     :max-days="maxDays"
     :allow-unavailable="allowUnavailable"
-    class="tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:data-disabled:opacity-50"
+    data-name="ui-calendar"
+    :class="calendarClasses"
   >
     <div :class="calendarHeaderClasses">
       <CalendarPrevious
-        :aria-label="previousLabel"
+        :aria-label="previousLabel ?? t('common.previousMonth')"
         :class="calendarNavButtonClasses"
       >
         <UiIcon name="mdi-chevron-left" size="sm" />
       </CalendarPrevious>
-      <div
-        v-if="monthYearSelect"
-        class="tw:flex tw:items-center tw:justify-center tw:gap-1 tw:flex-1"
-      >
+      <div v-if="monthYearSelect" :class="calendarMonthYearClasses">
         <CalendarHeading class="tw:sr-only" />
         <CalendarMonthSelect :class="calendarSelectClasses" />
         <CalendarYearSelect :class="calendarSelectClasses" />
       </div>
       <CalendarHeading v-else :class="calendarHeadingClasses" />
-      <CalendarNext :aria-label="nextLabel" :class="calendarNavButtonClasses">
+      <CalendarNext
+        :aria-label="nextLabel ?? t('common.nextMonth')"
+        :class="calendarNavButtonClasses"
+      >
         <UiIcon name="mdi-chevron-right" size="sm" />
       </CalendarNext>
     </div>
-    <div class="tw:flex tw:flex-wrap tw:gap-4">
+    <div :class="calendarMonthsClasses">
       <CalendarGrid
         v-for="offset in monthOffsets"
         :key="offset"
@@ -63,7 +64,14 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A calendar, in place of v-date-picker without its input: one date, several
+ * (`multiple`) or a range, as ISO dates. Today and the selection follow the
+ * display time zone and the app locale. The arrow keys move a day or a week,
+ * Page Up and Page Down a month, Home and End to the start and end of a week.
+ */
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type {
   CalendarMode,
   CalendarValue,
@@ -83,18 +91,20 @@ import {
   CalendarWeeks,
   CalendarYearSelect,
 } from '@ui-sdk/vue/calendar'
-import { getDisplayTimeZone } from '@/lib/date/timeZone'
 import UiIcon from '../icon/UiIcon.vue'
 import {
+  calendarClasses,
   calendarDayClasses,
   calendarGridClasses,
   calendarHeaderClasses,
   calendarHeadingClasses,
+  calendarMonthsClasses,
+  calendarMonthYearClasses,
   calendarNavButtonClasses,
   calendarSelectClasses,
   calendarWeekdayClasses,
 } from './classes'
-import { toIsoDate } from './conversion'
+import { useAppLocale, useToday } from './useDateTimeField'
 
 const props = withDefaults(
   defineProps<{
@@ -105,19 +115,28 @@ const props = withDefaults(
     disabled?: boolean
     readonly?: boolean
     deselectable?: boolean
+    /** Months shown side by side */
     months?: number
+    /** The previous and next buttons move a month or all months shown */
     pageBy?: 'month' | 'page'
+    /** The app locale by default */
     locale?: string
     weekStartsOn?: number
     weekdayFormat?: 'narrow' | 'short' | 'long' | 'two-letter'
     monthFormat?: 'narrow' | 'short' | 'long'
     fixedWeeks?: boolean
     showOutsideDays?: boolean
+    /** Today, as an ISO date; in `timeZone` by default */
     today?: string
+    /** The display time zone by default */
     timeZone?: string
+    /** The shortest range in days, in range mode */
     minDays?: number
+    /** The longest range in days, in range mode */
     maxDays?: number
+    /** A range may span unavailable dates */
     allowUnavailable?: boolean
+    /** Selects for the month and year in the header */
     monthYearSelect?: boolean
     previousLabel?: string
     nextLabel?: string
@@ -152,9 +171,11 @@ const props = withDefaults(
 const model = defineModel<CalendarValue>({ default: null })
 const month = defineModel<ISOMonth | undefined>('month', { default: undefined })
 
-const resolvedTimeZone = computed(() => props.timeZone ?? getDisplayTimeZone())
-const resolvedToday = computed(
-  () => props.today ?? toIsoDate(new Date(), resolvedTimeZone.value),
+const { t } = useI18n()
+const resolvedLocale = useAppLocale(() => props.locale)
+const { resolvedTimeZone, resolvedToday } = useToday(
+  () => props.timeZone,
+  () => props.today,
 )
 const monthOffsets = computed(() =>
   Array.from({ length: Math.max(1, props.months) }, (_, i) => i),

@@ -1,3 +1,9 @@
+/**
+ * Date and time fields, pickers and calendars, in place of v-date-picker,
+ * v-date-input and VTimePicker. They show and parse in the app locale and
+ * the display time zone; the ISO conversions turn their values into `Date`s
+ * and back.
+ */
 export { default as UiCalendar } from './UiCalendar.vue'
 export { default as UiDateInput } from './UiDateInput.vue'
 export { default as UiDatePicker } from './UiDatePicker.vue'
@@ -12,10 +18,7 @@ export {
   fromIsoDate,
   fromIsoDateTime,
   fromIsoTime,
-  getTimeZoneShortName,
-  isSameInstant,
   isValidDate,
-  resolveNativePicker,
   toIsoDate,
   toIsoDateTime,
   toIsoTime,

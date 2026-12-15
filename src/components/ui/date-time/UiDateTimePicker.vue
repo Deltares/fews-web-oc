@@ -10,6 +10,7 @@
     :style="rootStyle"
   >
     <div
+      data-name="ui-date-time-picker"
       :class="fieldControlBoxClasses"
       :data-disabled="disabled ? '' : undefined"
     >
@@ -38,7 +39,7 @@
         :hour-cycle="hourCycle"
         :min="minDateTime"
         :max="maxDateTime"
-        :locale="locale"
+        :locale="resolvedLocale"
         :disabled="disabled"
         :read-only="readonly"
         :required="required"
@@ -55,16 +56,13 @@
           :class="segmentClasses"
         />
       </DateInput>
-      <span
-        v-if="showTimeZone && timeZoneBadge"
-        class="tw:shrink-0 tw:text-(length:--ui-font-size) tw:text-(--ui-muted) tw:select-none"
-      >
+      <span v-if="showTimeZone && timeZoneBadge" :class="timeZoneBadgeClasses">
         {{ timeZoneBadge }}
       </span>
       <button
         v-if="showClear"
         type="button"
-        :aria-label="clearLabel ?? 'Clear'"
+        :aria-label="clearLabel ?? t('common.clear')"
         :class="fieldClearClasses"
         @click="clear"
       >
@@ -81,7 +79,7 @@
             v-bind="triggerProps"
             type="button"
             :disabled="disabled || readonly"
-            :aria-label="calendarLabel ?? 'Open calendar'"
+            :aria-label="calendarLabel ?? t('common.openCalendar')"
             :class="calendarNavButtonClasses"
           >
             <UiIcon name="mdi-calendar-clock" size="sm" />
@@ -93,30 +91,26 @@
             :model-value="isoDate"
             :min="minDate"
             :max="maxDate"
-            :locale="locale"
+            :locale="resolvedLocale"
             :time-zone="resolvedTimeZone"
             :disabled="disabled"
             :readonly="readonly"
             @update:model-value="onCalendarSelect"
           />
-          <div
-            class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:pt-2 tw:border-t tw:border-t-(--ui-border) tw:border-x-0 tw:border-b-0 tw:border-solid"
-          >
-            <span class="tw:text-(length:--ui-font-size) tw:text-(--ui-muted)">
-              {{ timeLabel }}
+          <div :class="[calendarFooterClasses, 'tw:justify-between']">
+            <span :class="popupTimeLabelClasses">
+              {{ resolvedTimeLabel }}
             </span>
-            <div
-              class="tw:inline-flex tw:items-center tw:h-(--ui-control-height-sm) tw:px-2 tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:bg-(--ui-surface)"
-            >
+            <div :class="popupTimeBoxClasses">
               <TimeInput
                 v-slot="{ state }"
                 :value="isoTime"
                 :granularity="granularity"
                 :hour-cycle="hourCycle"
-                :locale="locale"
+                :locale="resolvedLocale"
                 :disabled="disabled"
                 :read-only="readonly"
-                :aria-label="timeLabel"
+                :aria-label="resolvedTimeLabel"
                 :class="segmentGroupClasses"
                 @value-change="onPopupTimeChange"
               >
@@ -144,7 +138,15 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A date and time input with a calendar popup, in place of v-date-input with
+ * a time: the value is a `Date`, shown and typed in the display time zone and
+ * the app locale. The popup has a calendar for the date and an input for the
+ * time. On touch it renders the native input instead, unless `nativeOnTouch`
+ * is false.
+ */
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { CalendarValue } from '@ui-sdk/core/calendar'
 import type { HourCycle } from '@ui-sdk/core/date-input'
 import { DateInput, DateInputSegment } from '@ui-sdk/vue/date-input'
@@ -166,9 +168,13 @@ import {
 import UiField from '../field/UiField.vue'
 import UiCalendar from './UiCalendar.vue'
 import {
+  calendarFooterClasses,
   calendarNavButtonClasses,
+  popupTimeBoxClasses,
+  popupTimeLabelClasses,
   segmentClasses,
   segmentGroupClasses,
+  timeZoneBadgeClasses,
 } from './classes'
 import {
   fromIsoDate,
@@ -184,6 +190,7 @@ import {
   type NativeOnTouch,
 } from './conversion'
 import {
+  useAppLocale,
   useDateTimeBounds,
   useDateTimeHints,
   useNativePicker,
@@ -198,6 +205,7 @@ const props = withDefaults(
     ariaLabel?: string
     name?: string
     hint?: string
+    /** More hints, listed under the field */
     hints?: string[]
     errors?: string[]
     rules?: ValidationRule<Date | null>[]
@@ -206,17 +214,24 @@ const props = withDefaults(
     max?: Date
     granularity?: DateTimeGranularity
     hourCycle?: HourCycle
+    /** The app locale by default */
     locale?: string
+    /** The display time zone by default */
     timeZone?: string
+    /** Show the abbreviation of the time zone, like CET */
     showTimeZone?: boolean
     disabled?: boolean
     readonly?: boolean
     required?: boolean
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
+    /** The label of the button that opens the calendar */
     calendarLabel?: string
+    /** The label of the time input in the popup */
     timeLabel?: string
     density?: UiFieldDensity
+    /** The native input on touch: `auto` in touch density or on a touch screen */
     nativeOnTouch?: NativeOnTouch
   }>(),
   {
@@ -241,13 +256,17 @@ const props = withDefaults(
     clearable: false,
     clearLabel: undefined,
     calendarLabel: undefined,
-    timeLabel: 'Time',
+    timeLabel: undefined,
     density: undefined,
     nativeOnTouch: 'auto',
   },
 )
 
 const model = defineModel<Date | null>({ default: null })
+
+const { t } = useI18n()
+const resolvedLocale = useAppLocale(() => props.locale)
+const resolvedTimeLabel = computed(() => props.timeLabel ?? t('common.time'))
 
 const popoverOpen = ref(false)
 const useNative = useNativePicker(
@@ -263,7 +282,11 @@ const { resolvedTimeZone, minDateTime, maxDateTime, minDate, maxDate } =
   })
 const timeZoneBadge = computed(() =>
   props.showTimeZone
-    ? getTimeZoneShortName(model.value, resolvedTimeZone.value, props.locale)
+    ? getTimeZoneShortName(
+        model.value,
+        resolvedTimeZone.value,
+        resolvedLocale.value,
+      )
     : '',
 )
 

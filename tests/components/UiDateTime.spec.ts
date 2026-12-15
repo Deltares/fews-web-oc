@@ -118,8 +118,8 @@ test.describe('UiDateTimePicker', () => {
       '2026-10-16T13:00:00.000Z',
     )
 
-    // Switch time zone to Europe/Amsterdam (CEST = UTC+2 in mid-October):
-    // displayed hour changes from 13 to 15 while underlying ISO instant stays unchanged!
+    // In Europe/Amsterdam (CEST, UTC+2 in mid-October) the hour shows 15,
+    // the instant stays the same
     await component.getByRole('button', { name: 'Europe/Amsterdam' }).click()
     const hourSegment = component.locator(
       '[data-slot="date-input-segment"][data-type="hour"]',

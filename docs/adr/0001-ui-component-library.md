@@ -928,17 +928,18 @@ Form controls, shared field wrapper and validation in
 
 Date, time, date-time and period/range controls in
 `src/components/ui/date-time`. Stories: `date-time/UiDateTime` (`Inputs`,
-`Pickers`, `DateTimePicker`, `PeriodPicker`). Tests:
-`tests/components/UiDateTime.spec.ts`,
-`tests/unit/components/UiDateTime.test.ts`. Call sites move per feature
+`Pickers`, `DateTimePicker`, `DateTimeRangePicker`, `PeriodPicker`).
+Tests: `tests/components/UiDateTime.spec.ts`,
+`tests/unit/components/UiDateTime.test.ts`,
+`tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
 (#2411).
 
-- **Time-zone & locale conversion.** `conversion.ts` bridges WebOC `Date`
+- **Time zones.** `conversion.ts` bridges WebOC `Date`
   instants and `src/lib/date/timeZone.ts` (`getDisplayTimeZone()`, Luxon)
   with ui-sdk.dev's zone-less ISO strings (`YYYY-MM-DD`, `HH:mm[:ss]`,
   `YYYY-MM-DDTHH:mm[:ss]`), and compares instants (`isSameInstant`) so
   programmatic updates never trigger reactivity loops.
-- **Inputs & pickers.** `UiCalendar` (`Calendar`, single/multiple/range,
+- **Inputs and pickers.** `UiCalendar` (`Calendar`, single/multiple/range,
   month/year selects), `UiDateInput` (`DateInput`), `UiTimeInput`
   (`TimeInput`), `UiDatePicker` (`DatePicker`, single and range with
   `presets` and sheet/popover presentation), `UiDateTimePicker` (unified
@@ -950,6 +951,12 @@ Date, time, date-time and period/range controls in
 - **Native pickers on touch.** `nativeOnTouch` defaults to `'auto'` and
   renders native `<input type="date" | "time" | "datetime-local">` when
   `density === 'touch'` (or global `useDensity().isTouch`).
+- **Texts and locale.** Components format in the app locale
+  (`useAppLocale`) unless `locale` is set. Default labels (open calendar,
+  previous/next month, start/end date, …) come from `t('common.…')`; props
+  override them.
+- **Period grid.** `period.ts` holds the pure grid, range and keyboard logic
+  of `UiPeriodPicker`, unit tested without a DOM.
 
 ## Component mapping
 
@@ -977,8 +984,8 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-slider`                                                            |    3 | `Slider` → `UiSlider` (#2423)                                                              |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
 | `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
 | `v-navigation-drawer` | 4 | `UiNavigationDrawer` (#2426): layout (rail, expand on hover) or `temporary` → `Drawer` | a/c | Persistent side panels are layout, not overlays. `v-model:open`. |
-| `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
-| `VTimePicker` (labs)                                                  |    0 | `TimeInput`                                                                                |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
+| `v-date-input`, `v-date-picker`                                       |    7 | `DateInput` → `UiDateInput`, `DatePicker` → `UiDatePicker`/`UiDateTimePicker`/`UiDateTimeRangePicker`, `Calendar` → `UiCalendar` (#2424) |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
+| `VTimePicker` (labs)                                                  |    0 | `TimeInput` → `UiTimeInput` (#2424)                                                        |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
 | `v-data-table`, `v-data-table-virtual`, `v-data-table-footer`         |    5 | **TanStack Table** + `createGridFocus`, `createCellRange`, `createInlineEdit`, `createVirtualizer`; `Pagination` |  b/c | No prebuilt table. Highest-risk item: time-series table with inline edit (`TableCellEdit`).                                    |
 | `v-virtual-scroll`                                                    |   10 | `createVirtualizer` → `UiVirtualList`, `useVirtualizer` (#2422)                            |  b   | Rows are measured; the focused row stays rendered.                                                                             |
 | `v-treeview`                                                          |    1 | `Tree` → `UiTree` (virtualized, lazy children, checkboxes, links; #2422)                   |  a   |                                                                                                                                |
