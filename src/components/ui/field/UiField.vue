@@ -29,6 +29,11 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * The frame of a form field: the label, the control in the slot, the hint
+ * and the error messages, wired up for assistive technology. The fields in
+ * ui/field and ui/select render in it; use it for a control of your own.
+ */
 import { computed } from 'vue'
 import {
   Field,

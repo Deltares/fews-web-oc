@@ -6,6 +6,7 @@
 export { default as UiVirtualList } from './UiVirtualList.vue'
 export {
   cssLength,
+  rowStyle,
   useVirtualizer,
   type UseVirtualizerOptions,
   type VirtualItem,

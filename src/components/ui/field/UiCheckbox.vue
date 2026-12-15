@@ -29,10 +29,7 @@
         </CheckboxIndicator>
       </Checkbox>
       <div v-if="label || hint" class="tw:flex tw:flex-col tw:gap-0.5">
-        <FieldLabel
-          v-if="label"
-          class="tw:cursor-pointer tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed"
-        >
+        <FieldLabel v-if="label" :class="fieldInlineLabelClasses">
           {{ label }}
         </FieldLabel>
         <FieldDescription v-if="hint" :class="fieldHintClasses">
@@ -55,6 +52,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A checkbox with its label, in place of v-checkbox. The value is `true`,
+ * `false` or `'indeterminate'`; the label and hint sit beside the box.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
 import type { CheckedState } from '@ui-sdk/core/checkbox'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
@@ -64,11 +65,12 @@ import {
   FieldError,
   FieldLabel,
 } from '@ui-sdk/vue/field'
-import { focusRingClasses, touchTargetClasses } from '../button/variants'
 import UiIcon from '../icon/UiIcon.vue'
 import {
+  checkboxClasses,
   fieldErrorClasses,
   fieldHintClasses,
+  fieldInlineLabelClasses,
   fieldRootClasses,
   type UiFieldDensity,
 } from './classes'
@@ -116,18 +118,6 @@ const controlAttrs = computed(() => {
   const { class: _c, style: _s, ...rest } = attrs
   return rest
 })
-
-const checkboxClasses = [
-  'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center tw:size-5 tw:p-0',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:cursor-pointer tw:transition-colors',
-  'tw:data-checked:border-(--ui-brand) tw:data-checked:bg-(--ui-brand)',
-  'tw:data-indeterminate:border-(--ui-brand) tw:data-indeterminate:bg-(--ui-brand)',
-  'tw:aria-invalid:border-(--ui-error)',
-  'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
-  focusRingClasses(),
-  touchTargetClasses(),
-].join(' ')
 
 const {
   errors: resolvedErrors,

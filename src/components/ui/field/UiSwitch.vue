@@ -18,13 +18,10 @@
         :class="switchClasses"
         @blur="onBlur"
       >
-        <SwitchThumb :class="thumbClasses" />
+        <SwitchThumb :class="switchThumbClasses" />
       </Switch>
       <div v-if="label || hint" class="tw:flex tw:flex-col tw:gap-0.5">
-        <FieldLabel
-          v-if="label"
-          class="tw:cursor-pointer tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed"
-        >
+        <FieldLabel v-if="label" :class="fieldInlineLabelClasses">
           {{ label }}
         </FieldLabel>
         <FieldDescription v-if="hint" :class="fieldHintClasses">
@@ -47,6 +44,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * An on/off switch with its label, in place of v-switch. The value is a
+ * boolean; the label and hint sit beside the switch.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
 import {
   Field,
@@ -55,11 +56,13 @@ import {
   FieldLabel,
 } from '@ui-sdk/vue/field'
 import { Switch, SwitchThumb } from '@ui-sdk/vue/switch'
-import { focusRingClasses, touchTargetClasses } from '../button/variants'
 import {
   fieldErrorClasses,
   fieldHintClasses,
+  fieldInlineLabelClasses,
   fieldRootClasses,
+  switchClasses,
+  switchThumbClasses,
   type UiFieldDensity,
 } from './classes'
 import {
@@ -106,23 +109,6 @@ const controlAttrs = computed(() => {
   const { class: _c, style: _s, ...rest } = attrs
   return rest
 })
-
-const switchClasses = [
-  'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:h-6 tw:w-10 tw:p-0.5',
-  'tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:cursor-pointer tw:transition-colors',
-  'tw:data-checked:border-(--ui-brand) tw:data-checked:bg-(--ui-brand)',
-  'tw:aria-invalid:border-(--ui-error)',
-  'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
-  focusRingClasses(),
-  touchTargetClasses(),
-].join(' ')
-
-const thumbClasses = [
-  'tw:block tw:size-4 tw:rounded-full tw:bg-(--ui-muted) tw:transition-transform',
-  'tw:data-checked:translate-x-4 tw:data-checked:bg-(--ui-brand-contrast)',
-  'tw:motion-reduce:transition-none',
-].join(' ')
 
 const {
   errors: resolvedErrors,

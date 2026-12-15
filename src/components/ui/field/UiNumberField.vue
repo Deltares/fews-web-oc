@@ -11,13 +11,14 @@
   >
     <NumberInput
       v-model:value="model"
+      data-name="ui-number-field"
       :min="min"
       :max="max"
       :step="step"
       :large-step="largeStep"
       :small-step="smallStep"
       :format="format"
-      :locale="locale"
+      :locale="locale ?? appLocale"
       :wheel="wheel"
       :disabled="disabled"
       :read-only="readonly"
@@ -36,7 +37,7 @@
         </slot>
         <NumberInputDecrement
           v-if="!hideControls"
-          :aria-label="decrementLabel"
+          :aria-label="decrementLabel ?? t('common.decrease')"
           :class="fieldStepButtonClasses"
         >
           <UiIcon name="mdi-minus" size="sm" />
@@ -48,7 +49,7 @@
         />
         <NumberInputIncrement
           v-if="!hideControls"
-          :aria-label="incrementLabel"
+          :aria-label="incrementLabel ?? t('common.increase')"
           :class="fieldStepButtonClasses"
         >
           <UiIcon name="mdi-plus" size="sm" />
@@ -68,7 +69,13 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A number input in a field, in place of v-number-input. It formats and
+ * parses in the app locale, steps with the arrow keys, Page Up and Page Down
+ * and the buttons, and keeps the value between `min` and `max`.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   NumberInput,
   NumberInputControl,
@@ -110,8 +117,11 @@ const props = withDefaults(
     largeStep?: number
     smallStep?: number
     format?: Intl.NumberFormatOptions
+    /** Formats and parses the number; the app locale by default */
     locale?: string
+    /** Step with the mouse wheel while focused */
     wheel?: boolean
+    /** Without the decrease and increase buttons */
     hideControls?: boolean
     decrementLabel?: string
     incrementLabel?: string
@@ -138,14 +148,16 @@ const props = withDefaults(
     locale: undefined,
     wheel: false,
     hideControls: false,
-    decrementLabel: 'Decrease',
-    incrementLabel: 'Increase',
+    decrementLabel: undefined,
+    incrementLabel: undefined,
     prependIcon: undefined,
     appendIcon: undefined,
   },
 )
 
 const model = defineModel<number | null>({ default: null })
+
+const { t, locale: appLocale } = useI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)

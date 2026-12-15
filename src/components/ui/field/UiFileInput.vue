@@ -20,38 +20,39 @@
       :name="name"
       :required="required"
       :disabled="disabled"
+      data-name="ui-file-input"
       class="tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:w-full"
       @reject="(rejected) => emit('reject', rejected)"
     >
-      <FileInputDropzone v-if="dropzone" :class="dropzoneClasses">
+      <FileInputDropzone v-if="dropzone" :class="fileDropzoneClasses">
         <UiIcon name="mdi-upload" size="md" color="muted" />
         <span class="tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)">
-          {{ dropzoneText }}
+          {{ dropzoneText ?? t('common.dropFilesHere') }}
         </span>
         <FileInputTrigger :class="triggerClasses">
-          {{ triggerLabel }}
+          {{ triggerLabel ?? t('common.chooseFile') }}
         </FileInputTrigger>
       </FileInputDropzone>
       <div v-else :class="fieldControlBoxClasses">
         <FileInputTrigger :class="[triggerClasses, 'tw:shrink-0']">
           <UiIcon name="mdi-paperclip" size="sm" />
-          {{ triggerLabel }}
+          {{ triggerLabel ?? t('common.chooseFile') }}
         </FileInputTrigger>
         <span
           class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-(length:--ui-font-size) tw:text-(--ui-muted)"
         >
           {{
             state.value.length > 1
-              ? `${state.value.length} files selected`
+              ? t('common.filesSelected', { count: state.value.length })
               : state.value.length === 1
                 ? state.value[0].name
-                : placeholder
+                : (placeholder ?? t('common.noFileSelected'))
           }}
         </span>
       </div>
       <FileInputList
         v-if="state.value.length"
-        :aria-label="listLabel"
+        :aria-label="listLabel ?? t('common.selectedFiles')"
         class="tw:flex tw:flex-col tw:gap-1 tw:min-w-0 tw:w-full"
       >
         <FileInputItem v-slot="{ state: itemState }" :class="fileItemClasses">
@@ -66,7 +67,10 @@
           >
             {{ formatFileSize(itemState.file.size) }}
           </span>
-          <FileInputItemRemove :class="fieldClearClasses">
+          <FileInputItemRemove
+            :aria-label="t('common.removeFile', { name: itemState.file.name })"
+            :class="fieldClearClasses"
+          >
             <UiIcon name="mdi-close" size="sm" />
           </FileInputItemRemove>
         </FileInputItem>
@@ -76,7 +80,14 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A file input in a field, in place of v-file-input: a button, or a drop zone
+ * with `dropzone`, and the list of selected files with their sizes. Files
+ * that don't pass `accept`, `maxSize` and the other limits are emitted with
+ * `reject`.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { FileInputOptions, FileRejection } from '@ui-sdk/core/file-input'
 import {
   FileInput,
@@ -92,6 +103,8 @@ import UiIcon from '../icon/UiIcon.vue'
 import {
   fieldClearClasses,
   fieldControlBoxClasses,
+  fileDropzoneClasses,
+  fileItemClasses,
   type UiFieldDensity,
 } from './classes'
 import {
@@ -119,10 +132,13 @@ const props = withDefaults(
     maxFiles?: number
     minSize?: number
     maxSize?: number
+    /** A drop zone for dragged files, with the button in it */
     dropzone?: boolean
     dropzoneText?: string
     triggerLabel?: string
+    /** Shown while no file is selected */
     placeholder?: string
+    /** The accessible name of the list of selected files */
     listLabel?: string
   }>(),
   {
@@ -141,10 +157,10 @@ const props = withDefaults(
     minSize: undefined,
     maxSize: undefined,
     dropzone: false,
-    dropzoneText: 'Drop files here',
-    triggerLabel: 'Choose file',
-    placeholder: 'No file selected',
-    listLabel: 'Selected files',
+    dropzoneText: undefined,
+    triggerLabel: undefined,
+    placeholder: undefined,
+    listLabel: undefined,
   },
 )
 
@@ -154,26 +170,13 @@ const emit = defineEmits<{
 
 const model = defineModel<File[]>({ default: () => [] })
 
+const { t } = useI18n()
+
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
 const rootStyle = computed(() => attrs.style as StyleValue)
 
 const triggerClasses = buttonClasses('outlined', { size: 'sm' })
-
-const dropzoneClasses = [
-  'tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:p-4',
-  'tw:rounded-(--ui-radius-container) tw:border-dashed tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface)',
-  'tw:data-drag-over:border-(--ui-brand) tw:data-drag-over:bg-(--ui-active)',
-  'tw:data-drag-reject:border-(--ui-error)',
-  'tw:data-disabled:opacity-50',
-].join(' ')
-
-const fileItemClasses = [
-  'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0 tw:w-full tw:min-h-(--ui-control-height-sm) tw:px-(--ui-control-px)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface)',
-].join(' ')
 
 const {
   errors: resolvedErrors,

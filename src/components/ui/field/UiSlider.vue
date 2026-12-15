@@ -33,33 +33,15 @@
           class="tw:text-(length:--ui-font-size) tw:tabular-nums tw:text-(--ui-muted)"
         />
       </div>
-      <SliderControl
-        :class="
-          orientation === 'vertical'
-            ? 'tw:flex tw:w-6 tw:h-40 tw:items-center tw:justify-center tw:cursor-pointer tw:touch-none'
-            : 'tw:flex tw:h-6 tw:w-full tw:items-center tw:cursor-pointer tw:touch-none'
-        "
-      >
-        <SliderTrack
-          :class="
-            orientation === 'vertical'
-              ? 'tw:relative tw:h-full tw:w-1 tw:rounded-full tw:bg-(--ui-border)'
-              : 'tw:relative tw:h-1 tw:w-full tw:rounded-full tw:bg-(--ui-border)'
-          "
-        >
-          <SliderIndicator
-            :class="
-              orientation === 'vertical'
-                ? 'tw:w-full tw:rounded-full tw:bg-(--ui-brand)'
-                : 'tw:h-full tw:rounded-full tw:bg-(--ui-brand)'
-            "
-          />
+      <SliderControl :class="sliderControlClasses(orientation)">
+        <SliderTrack :class="sliderTrackClasses(orientation)">
+          <SliderIndicator :class="sliderIndicatorClasses(orientation)" />
           <SliderThumb
             v-for="thumb in thumbs"
             :key="thumb.index"
             :index="thumb.index"
             :aria-label="thumb.label"
-            :class="thumbClasses"
+            :class="sliderThumbClasses"
           />
         </SliderTrack>
       </SliderControl>
@@ -82,6 +64,11 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A slider, in place of v-slider and v-range-slider: an array value gives
+ * one thumb per number. Keyboard: the arrow keys step, Page Up and Page Down
+ * take `largeStep`, Home and End go to `min` and `max`.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
 import {
   Field,
@@ -97,13 +84,17 @@ import {
   SliderTrack,
   SliderValue,
 } from '@ui-sdk/vue/slider'
-import { touchTargetClasses } from '../button/variants'
 import {
   fieldErrorClasses,
   fieldHintClasses,
   fieldLabelClasses,
   fieldRootClasses,
+  sliderControlClasses,
+  sliderIndicatorClasses,
+  sliderThumbClasses,
+  sliderTrackClasses,
   type UiFieldDensity,
+  type UiSliderOrientation,
 } from './classes'
 import { normalizeErrors } from './validation'
 
@@ -122,9 +113,11 @@ const props = withDefaults(
     max?: number
     step?: number
     largeStep?: number
-    orientation?: 'horizontal' | 'vertical'
+    orientation?: UiSliderOrientation
     format?: Intl.NumberFormatOptions
+    /** Show the formatted value next to the label */
     showValue?: boolean
+    /** The accessible name of each thumb, for a range */
     thumbLabels?: string[]
   }>(),
   {
@@ -163,12 +156,4 @@ const thumbs = computed(() => {
       (!props.label && count === 1 ? props.ariaLabel : undefined),
   }))
 })
-
-const thumbClasses = [
-  'tw:size-4 tw:-translate-1/2 tw:rounded-full',
-  'tw:border-solid tw:border-2 tw:border-(--ui-brand) tw:bg-(--ui-surface)',
-  'tw:cursor-grab tw:data-dragging:cursor-grabbing',
-  'tw:has-[:focus-visible]:outline-solid tw:has-[:focus-visible]:outline-(length:--ui-ring-width) tw:has-[:focus-visible]:outline-offset-(--ui-ring-offset) tw:has-[:focus-visible]:outline-(--ui-ring)',
-  touchTargetClasses(),
-].join(' ')
 </script>

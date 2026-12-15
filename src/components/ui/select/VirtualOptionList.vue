@@ -20,8 +20,13 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * The options of a UiSelect or UiAutocomplete with `virtualized`: renders
+ * only the options in view and keeps the highlighted one rendered, so the
+ * arrow keys can reach every option. Internal to ui/select.
+ */
 import { ref, type CSSProperties } from 'vue'
-import { cssLength, useVirtualizer } from '../virtual/useVirtualizer'
+import { cssLength, rowStyle, useVirtualizer } from '../virtual/useVirtualizer'
 import type { UiSelectItem } from './UiSelect.vue'
 
 const props = withDefaults(
@@ -54,15 +59,6 @@ const { bindScroller, rows, size, measure, scrollToIndex } = useVirtualizer({
   keep: () => (highlighted.value >= 0 ? [highlighted.value] : []),
   deps: () => props.items,
 })
-
-function rowStyle(start: number): CSSProperties {
-  return {
-    position: 'absolute',
-    insetInline: 0,
-    top: 0,
-    transform: `translateY(${start}px)`,
-  }
-}
 
 function highlight(index: number) {
   highlighted.value = index

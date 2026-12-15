@@ -87,7 +87,7 @@
  * for lists of thousands of locations or filters: then `items` must be flat
  * options and the list needs a `height` or `maxHeight`.
  */
-import { computed, ref, toRef, type CSSProperties, type StyleValue } from 'vue'
+import { computed, ref, toRef, type StyleValue } from 'vue'
 import {
   Listbox,
   ListboxGroup,
@@ -104,7 +104,7 @@ import {
   type UiListboxEntry,
   type UiListboxOption,
 } from './listbox'
-import { cssLength, useVirtualizer } from '../virtual/useVirtualizer'
+import { cssLength, rowStyle, useVirtualizer } from '../virtual/useVirtualizer'
 
 defineOptions({ inheritAttrs: false })
 
@@ -215,14 +215,4 @@ const scrollerStyle = computed<StyleValue>(() => ({
   height: cssLength(props.height),
   maxHeight: cssLength(props.maxHeight),
 }))
-
-function rowStyle(start: number): CSSProperties {
-  return {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    transform: `translateY(${start}px)`,
-  }
-}
 </script>

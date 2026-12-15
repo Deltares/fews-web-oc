@@ -1,3 +1,8 @@
+/**
+ * Form fields, in place of v-form and the Vuetify inputs. Each field renders
+ * its label, hint and errors, validates with `rules` and registers with the
+ * UiForm it is in.
+ */
 export { default as UiField } from './UiField.vue'
 export { default as UiForm, type UiFormValidationResult } from './UiForm.vue'
 export { default as UiTextField } from './UiTextField.vue'
@@ -16,4 +21,4 @@ export {
   type ValidateOn,
   type ValidationRule,
 } from './validation'
-export type { UiFieldDensity } from './classes'
+export type { UiFieldDensity, UiSliderOrientation } from './classes'

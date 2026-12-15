@@ -5,6 +5,12 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A form, in place of v-form: the fields in it register themselves, and
+ * `v-model` is whether they're all valid (`null` before validation). Submit
+ * validates every field first and emits `submit` with `valid`. `validate`,
+ * `reset` and `resetValidation` are exposed.
+ */
 import { nextTick, watch } from 'vue'
 import { provideFormContext, type FieldValidationResult } from './validation'
 

@@ -888,7 +888,8 @@ Form controls, shared field wrapper and validation in
 `src/components/ui/{field,select}`. Stories: `field/UiTextField`,
 `field/UiFormControls`, `select/UiSelect`. Tests:
 `tests/components/UiField.spec.ts`, `tests/components/UiSelect.spec.ts`,
-`tests/unit/components/UiField.test.ts`. Call sites move per feature
+`tests/unit/components/UiField.test.ts`,
+`tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
 (#2411), as for #2420, #2421 and #2422.
 
 - **Shared field wrapper.** `UiField` wraps ui-sdk.dev `Field`,
@@ -915,7 +916,13 @@ Form controls, shared field wrapper and validation in
   (`Combobox`) support single and `multiple` selection, chips (removable in
   `UiAutocomplete`), `clearable`, filtering/search, `createAgent()` actions
   and `virtualized` option lists via `VirtualOptionList` on
-  `useVirtualizer` (`createVirtualizer`).
+  `useVirtualizer` (`createVirtualizer`). Virtual rows are positioned with
+  `rowStyle` from `ui/virtual`, as in `UiListbox` and `UiTree`. Selected
+  values are plain chips (`selectChipClasses`, chip tokens), not `UiChip`,
+  which is a toggle button.
+- **Texts and locale.** Default labels (clear, increase/decrease, file
+  input texts, empty text, …) come from `t('common.…')`; props override
+  them. `UiNumberField` formats in the app locale unless `locale` is set.
 
 ## Component mapping
 

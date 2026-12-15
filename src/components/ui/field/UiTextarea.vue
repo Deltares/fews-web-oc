@@ -9,7 +9,7 @@
     :class="rootClass"
     :style="rootStyle"
   >
-    <div class="tw:relative">
+    <div data-name="ui-textarea" class="tw:relative">
       <FieldTextarea
         v-bind="textareaAttrs"
         v-model:value="model"
@@ -22,8 +22,8 @@
       <button
         v-if="showClear"
         type="button"
-        :aria-label="clearLabel ?? 'Clear'"
-        :class="clearButtonClasses"
+        :aria-label="clearLabel ?? t('common.clear')"
+        :class="textareaClearClasses"
         @click="clear"
       >
         <UiIcon name="mdi-close" size="sm" />
@@ -33,11 +33,19 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A multi-line text input in a field, in place of v-textarea. `autoResize`
+ * grows it with its text; `clearable` adds a clear button while it has text.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Textarea as FieldTextarea } from '@ui-sdk/vue/textarea'
-import { focusRingClasses } from '../button/variants'
 import UiIcon from '../icon/UiIcon.vue'
-import { fieldClearBaseClasses, type UiFieldDensity } from './classes'
+import {
+  textareaClasses,
+  textareaClearClasses,
+  type UiFieldDensity,
+} from './classes'
 import {
   useFieldValidation,
   type ValidateOn,
@@ -58,9 +66,11 @@ const props = withDefaults(
     disabled?: boolean
     readonly?: boolean
     density?: UiFieldDensity
+    /** Grow with the text instead of scrolling */
     autoResize?: boolean
     rows?: number
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
   }>(),
   {
@@ -82,6 +92,8 @@ const props = withDefaults(
 
 const model = defineModel<string>({ default: '' })
 
+const { t } = useI18n()
+
 const showClear = computed(
   () =>
     (props.clearable || Boolean(props.clearLabel)) &&
@@ -101,18 +113,6 @@ const textareaAttrs = computed(() => {
   const { class: _c, style: _s, ...rest } = attrs
   return rest
 })
-
-const textareaClasses = [
-  'tw:block tw:w-full tw:min-w-0 tw:min-h-11 tw:px-(--ui-control-px) tw:py-2',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size) tw:font-sans',
-  'tw:placeholder:text-(--ui-muted) tw:resize-y',
-  'tw:disabled:opacity-50 tw:disabled:cursor-not-allowed',
-  'tw:aria-invalid:border-(--ui-error)',
-  focusRingClasses(),
-].join(' ')
-
-const clearButtonClasses = `tw:absolute tw:end-2 tw:top-2 ${fieldClearBaseClasses}`
 
 const {
   errors: resolvedErrors,

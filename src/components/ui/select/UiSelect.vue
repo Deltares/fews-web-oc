@@ -20,7 +20,7 @@
       :name="name"
       @highlight="onHighlight"
     >
-      <div class="tw:flex tw:items-center tw:gap-1">
+      <div data-name="ui-select" class="tw:flex tw:items-center tw:gap-1">
         <SelectTrigger
           :class="triggerClasses"
           :aria-label="label ? undefined : ariaLabel"
@@ -36,7 +36,7 @@
           <SelectValue
             v-if="multiple && chips"
             v-slot="{ state }"
-            class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-1 tw:text-start tw:data-placeholder:text-(--ui-muted)"
+            :class="`${selectChipsClasses} tw:text-start tw:data-placeholder:text-(--ui-muted)`"
           >
             <template v-if="state.placeholder">
               {{ placeholder }}
@@ -45,7 +45,7 @@
               <span
                 v-for="itemLabel in state.labels"
                 :key="itemLabel"
-                class="tw:inline-flex tw:items-center tw:rounded-(--ui-radius-chip) tw:bg-(--ui-active) tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-(--ui-active-text)"
+                :class="selectChipClasses"
               >
                 {{ itemLabel }}
               </span>
@@ -64,7 +64,7 @@
         </SelectTrigger>
         <SelectClear
           v-if="clearable || clearLabel"
-          :aria-label="clearLabel ?? 'Clear selection'"
+          :aria-label="clearLabel ?? t('common.clearSelection')"
           :class="fieldClearClasses"
         >
           <UiIcon name="mdi-close" size="sm" />
@@ -73,16 +73,13 @@
       <SelectContent :class="contentClasses" :side-offset="4">
         <div v-if="searchable" class="tw:p-1 tw:pb-2">
           <SelectInput
-            :placeholder="searchPlaceholder"
-            :aria-label="searchPlaceholder"
+            :placeholder="searchPlaceholder ?? t('common.filterOptions')"
+            :aria-label="searchPlaceholder ?? t('common.filterOptions')"
             :class="searchInputClasses"
           />
         </div>
-        <SelectEmpty
-          v-if="searchable"
-          class="tw:px-(--ui-control-px) tw:py-2 tw:text-(length:--ui-font-size) tw:text-(--ui-muted)"
-        >
-          {{ emptyText }}
+        <SelectEmpty v-if="searchable" :class="selectEmptyClasses">
+          {{ emptyText ?? t('common.noMatchingOptions') }}
         </SelectEmpty>
         <SelectList v-if="virtualized" v-slot="{ state }">
           <VirtualOptionList
@@ -133,7 +130,14 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A select in a field, in place of v-select. One value, or several with
+ * `multiple` (shown as chips with `chips`). `searchable` adds a filter input
+ * to the popup; `virtualized` renders only the options in view, for long
+ * lists. Validates like the other fields, also inside a UiForm.
+ */
 import { computed, ref, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Select as SelectRoot,
   SelectClear,
@@ -147,7 +151,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui-sdk/vue/select'
-import { focusRingClasses } from '../button/variants'
 import { fieldClearClasses, type UiFieldDensity } from '../field/classes'
 import UiField from '../field/UiField.vue'
 import {
@@ -157,8 +160,13 @@ import {
 } from '../field/validation'
 import UiIcon from '../icon/UiIcon.vue'
 import {
+  selectChipClasses,
+  selectChipsClasses,
   selectContentClasses as contentClasses,
+  selectEmptyClasses,
   selectItemClasses as itemClasses,
+  selectSearchInputClasses as searchInputClasses,
+  selectTriggerClasses as triggerClasses,
 } from './classes'
 import VirtualOptionList from './VirtualOptionList.vue'
 
@@ -188,14 +196,21 @@ const props = withDefaults(
     required?: boolean
     density?: UiFieldDensity
     multiple?: boolean
+    /** With `multiple`, show the selected values as chips */
     chips?: boolean
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
+    /** A filter input in the popup */
     searchable?: boolean
     searchPlaceholder?: string
+    /** Shown when the filter matches no option */
     emptyText?: string
+    /** Render only the options in view */
     virtualized?: boolean
+    /** The height of an option before it is measured, in px */
     itemHeight?: number
+    /** The maximum height of the option list, in px */
     listHeight?: number
     prependIcon?: string
   }>(),
@@ -217,8 +232,8 @@ const props = withDefaults(
     clearable: false,
     clearLabel: undefined,
     searchable: false,
-    searchPlaceholder: 'Filter options…',
-    emptyText: 'No matching options',
+    searchPlaceholder: undefined,
+    emptyText: undefined,
     virtualized: false,
     itemHeight: undefined,
     listHeight: 256,
@@ -227,6 +242,8 @@ const props = withDefaults(
 )
 
 const model = defineModel<UiSelectValue>({ default: null })
+
+const { t } = useI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
@@ -237,25 +254,6 @@ const virtualList = ref<InstanceType<typeof VirtualOptionList> | null>(null)
 function onHighlight(_value: unknown, details: { index: number }) {
   if (props.virtualized) virtualList.value?.highlight(details.index)
 }
-
-const triggerClasses = [
-  'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-48',
-  'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px) tw:py-1',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
-  'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
-  focusRingClasses(),
-  'tw:data-open:border-(--ui-brand) tw:aria-invalid:border-(--ui-error)',
-  'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
-].join(' ')
-
-const searchInputClasses = [
-  'tw:w-full tw:h-(--ui-control-height-sm) tw:px-(--ui-control-px-sm)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
-  'tw:placeholder:text-(--ui-muted)',
-  focusRingClasses(),
-].join(' ')
 
 const {
   errors: resolvedErrors,

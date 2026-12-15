@@ -21,7 +21,11 @@
       :name="name"
       @highlight="onHighlight"
     >
-      <div data-slot="combobox-control" :class="boxClasses">
+      <div
+        data-slot="combobox-control"
+        data-name="ui-autocomplete"
+        :class="boxClasses"
+      >
         <UiIcon
           v-if="prependIcon"
           :name="prependIcon"
@@ -29,20 +33,19 @@
           color="muted"
           class="tw:shrink-0"
         />
-        <ComboboxChips
-          v-if="multiple"
-          class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-1 tw:py-1"
-        >
+        <ComboboxChips v-if="multiple" :class="`${selectChipsClasses} tw:py-1`">
           <ComboboxValue v-slot="{ state }">
             <ComboboxChip
               v-for="(val, index) in (state.value as string[]) ?? []"
               :key="val"
               :value="val"
-              class="tw:inline-flex tw:items-center tw:gap-1 tw:rounded-(--ui-radius-chip) tw:bg-(--ui-active) tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-(--ui-active-text)"
+              :class="selectChipClasses"
             >
               <span>{{ state.labels[index] }}</span>
               <ComboboxChipRemove
-                :aria-label="`Remove ${state.labels[index]}`"
+                :aria-label="
+                  t('common.removeItem', { item: state.labels[index] })
+                "
                 :class="chipRemoveClasses"
               >
                 <UiIcon name="mdi-close" size="sm" />
@@ -65,20 +68,21 @@
         />
         <ComboboxClear
           v-if="clearable || clearLabel"
-          :aria-label="clearLabel ?? 'Clear selection'"
+          :aria-label="clearLabel ?? t('common.clearSelection')"
           :class="fieldClearClasses"
         >
           <UiIcon name="mdi-close" size="sm" />
         </ComboboxClear>
-        <ComboboxTrigger :aria-label="toggleLabel" :class="fieldClearClasses">
+        <ComboboxTrigger
+          :aria-label="toggleLabel ?? t('common.toggleOptions')"
+          :class="fieldClearClasses"
+        >
           <UiIcon name="mdi-chevron-down" size="sm" />
         </ComboboxTrigger>
       </div>
       <ComboboxContent :class="contentClasses" :side-offset="4">
-        <ComboboxEmpty
-          class="tw:px-(--ui-control-px) tw:py-2 tw:text-(length:--ui-font-size) tw:text-(--ui-muted)"
-        >
-          {{ emptyText }}
+        <ComboboxEmpty :class="selectEmptyClasses">
+          {{ emptyText ?? t('common.noMatchingOptions') }}
         </ComboboxEmpty>
         <ComboboxList v-if="virtualized" v-slot="{ state }">
           <VirtualOptionList
@@ -131,7 +135,14 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A combobox in a field, in place of v-autocomplete: typing filters the
+ * options. With `multiple`, the selected values are chips in the input;
+ * `allowCustomValue` keeps text that matches no option. `virtualized`
+ * renders only the options in view, for long lists.
+ */
 import { computed, ref, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Combobox as ComboboxRoot,
   ComboboxChip,
@@ -148,7 +159,6 @@ import {
   ComboboxTrigger,
   ComboboxValue,
 } from '@ui-sdk/vue/combobox'
-import { focusRingClasses, touchTargetClasses } from '../button/variants'
 import {
   fieldClearClasses,
   fieldControlBoxClasses,
@@ -164,7 +174,11 @@ import {
 import UiIcon from '../icon/UiIcon.vue'
 import type { UiSelectItem, UiSelectValue } from './UiSelect.vue'
 import {
+  selectChipClasses,
+  selectChipRemoveClasses as chipRemoveClasses,
+  selectChipsClasses,
   selectContentClasses as contentClasses,
+  selectEmptyClasses,
   selectItemClasses as itemClasses,
 } from './classes'
 import VirtualOptionList from './VirtualOptionList.vue'
@@ -187,13 +201,20 @@ const props = withDefaults(
     required?: boolean
     density?: UiFieldDensity
     multiple?: boolean
+    /** Keep typed text that matches no option as the value */
     allowCustomValue?: boolean
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
+    /** The label of the button that opens the options */
     toggleLabel?: string
+    /** Shown when the typed text matches no option */
     emptyText?: string
+    /** Render only the options in view */
     virtualized?: boolean
+    /** The height of an option before it is measured, in px */
     itemHeight?: number
+    /** The maximum height of the option list, in px */
     listHeight?: number
     prependIcon?: string
   }>(),
@@ -214,8 +235,8 @@ const props = withDefaults(
     allowCustomValue: false,
     clearable: false,
     clearLabel: undefined,
-    toggleLabel: 'Toggle options',
-    emptyText: 'No matching options',
+    toggleLabel: undefined,
+    emptyText: undefined,
     virtualized: false,
     itemHeight: undefined,
     listHeight: 256,
@@ -224,6 +245,8 @@ const props = withDefaults(
 )
 
 const model = defineModel<UiSelectValue>({ default: null })
+
+const { t } = useI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
@@ -244,13 +267,6 @@ function onHighlight(_value: unknown, details: { index: number }) {
 }
 
 const boxClasses = `${fieldControlBoxClasses} tw:min-w-48`
-
-const chipRemoveClasses = [
-  'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:border-0 tw:bg-transparent tw:p-0',
-  'tw:cursor-pointer tw:text-current tw:rounded-full',
-  focusRingClasses(),
-  touchTargetClasses(),
-].join(' ')
 
 const {
   errors: resolvedErrors,

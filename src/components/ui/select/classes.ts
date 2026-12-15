@@ -1,4 +1,45 @@
+import { focusRingClasses, touchTargetClasses } from '../button/variants'
 import { menuItemClasses, popupClasses } from '../menu/classes'
+
+export const selectTriggerClasses = [
+  'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-48',
+  'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px) tw:py-1',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
+  'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
+  focusRingClasses(),
+  'tw:data-open:border-(--ui-brand) tw:aria-invalid:border-(--ui-error)',
+  'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
+].join(' ')
+
+/** The selected values of a multiple select or autocomplete, as chips */
+export const selectChipsClasses =
+  'tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-1'
+
+/** A selected value; not a UiChip, which is a toggle button */
+export const selectChipClasses = [
+  'tw:inline-flex tw:items-center tw:gap-1 tw:h-(--ui-chip-height) tw:px-2',
+  'tw:rounded-(--ui-radius-chip) tw:bg-(--ui-active) tw:text-(--ui-active-text)',
+  'tw:text-xs tw:font-medium tw:whitespace-nowrap',
+].join(' ')
+
+export const selectChipRemoveClasses = [
+  'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:border-0 tw:bg-transparent tw:p-0',
+  'tw:cursor-pointer tw:text-current tw:rounded-full',
+  focusRingClasses(),
+  touchTargetClasses(),
+].join(' ')
+
+export const selectSearchInputClasses = [
+  'tw:w-full tw:h-(--ui-control-height-sm) tw:px-(--ui-control-px-sm)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
+  'tw:placeholder:text-(--ui-muted)',
+  focusRingClasses(),
+].join(' ')
+
+export const selectEmptyClasses =
+  'tw:px-(--ui-control-px) tw:py-2 tw:text-(length:--ui-font-size) tw:text-(--ui-muted)'
 
 export const selectContentClasses = `${popupClasses} tw:min-w-(--anchor-width)`
 

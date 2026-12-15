@@ -9,7 +9,7 @@
     :class="rootClass"
     :style="rootStyle"
   >
-    <InputGroup :class="fieldControlBoxClasses">
+    <InputGroup data-name="ui-text-field" :class="fieldControlBoxClasses">
       <slot name="prefix">
         <UiIcon
           v-if="prependIcon"
@@ -37,7 +37,7 @@
       </slot>
       <InputClear
         v-if="clearable || clearLabel"
-        :aria-label="clearLabel ?? 'Clear'"
+        :aria-label="clearLabel ?? t('common.clear')"
         :class="fieldClearClasses"
       >
         <UiIcon name="mdi-close" size="sm" />
@@ -47,7 +47,13 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * A text input in a field, in place of v-text-field. Attributes like `type`
+ * and `placeholder` go to the input. Icons or the `prefix` and `suffix` slots
+ * frame the input; `clearable` adds a clear button.
+ */
 import { computed, useAttrs, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Input as FieldInput, InputClear, InputGroup } from '@ui-sdk/vue/input'
 import UiIcon from '../icon/UiIcon.vue'
 import {
@@ -77,6 +83,7 @@ const props = withDefaults(
     readonly?: boolean
     density?: UiFieldDensity
     clearable?: boolean
+    /** Implies `clearable` */
     clearLabel?: string
     prependIcon?: string
     appendIcon?: string
@@ -99,6 +106,8 @@ const props = withDefaults(
 )
 
 const model = defineModel<string>({ default: '' })
+
+const { t } = useI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
