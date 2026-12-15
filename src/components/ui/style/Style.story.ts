@@ -38,7 +38,8 @@ function controls(value: { value: string | null }) {
       items,
       ariaLabel: 'Parameter',
       modelValue: value.value,
-      'onUpdate:modelValue': (v: string | null) => (value.value = v),
+      'onUpdate:modelValue': (v) =>
+        (value.value = Array.isArray(v) ? (v[0] ?? null) : v),
     }),
     h(UiMenu, null, menu),
   ])
