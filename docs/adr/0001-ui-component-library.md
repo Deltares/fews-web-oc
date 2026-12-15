@@ -888,7 +888,7 @@ Form controls, shared field wrapper and validation in
 `src/components/ui/{field,select}`. Stories: `field/UiTextField`,
 `field/UiFormControls`, `select/UiSelect`. Tests:
 `tests/components/UiField.spec.ts`, `tests/components/UiSelect.spec.ts`,
-`src/components/ui/field/validation.test.ts`. Call sites move per feature
+`tests/unit/components/UiField.test.ts`. Call sites move per feature
 (#2411), as for #2420, #2421 and #2422.
 
 - **Shared field wrapper.** `UiField` wraps ui-sdk.dev `Field`,

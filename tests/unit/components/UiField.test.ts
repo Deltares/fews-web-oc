@@ -4,7 +4,7 @@ import {
   evaluateRules,
   normalizeErrors,
   useFieldValidation,
-} from './validation'
+} from '@/components/ui/field/validation'
 
 describe('normalizeErrors', () => {
   it('returns an empty array for undefined or empty input', () => {
