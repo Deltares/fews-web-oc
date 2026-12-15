@@ -1,4 +1,4 @@
-import { TimeStep } from '@deltares/fews-pi-requests'
+import type { Header, TimeStep } from '@deltares/fews-pi-requests'
 
 export interface SeriesHeader {
   name?: string
@@ -7,6 +7,7 @@ export interface SeriesHeader {
   source?: string
   unit?: string
   timeStep?: TimeStep
+  thresholds?: Header['thresholds']
   version?: string
   timeZone?: string
 }

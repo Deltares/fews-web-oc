@@ -164,6 +164,7 @@ export function useTimeSeries(
   fetchingEnabled?: MaybeRefOrGetter<boolean>,
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
+  transformRequestUrl?: (request: string) => string,
 ): UseTimeSeriesReturn {
   return useTimeSeriesData(
     requests,
@@ -171,7 +172,26 @@ export function useTimeSeries(
     fetchingEnabled,
     selectedTime,
     refresh,
+    transformRequestUrl,
   ).timeSeries
+}
+
+export function withThresholds(request: string): string {
+  const hashIndex = request.indexOf('#')
+  const hash = hashIndex === -1 ? '' : request.slice(hashIndex)
+  const requestWithoutHash =
+    hashIndex === -1 ? request : request.slice(0, hashIndex)
+  const queryIndex = requestWithoutHash.indexOf('?')
+  const path =
+    queryIndex === -1
+      ? requestWithoutHash
+      : requestWithoutHash.slice(0, queryIndex)
+  const query = new URLSearchParams(
+    queryIndex === -1 ? '' : requestWithoutHash.slice(queryIndex + 1),
+  )
+  query.set('showThresholds', 'true')
+
+  return `${path}?${query}${hash}`
 }
 
 export interface UsePaginatedTimeSeriesReturn extends UseTimeSeriesReturn {
@@ -480,6 +500,7 @@ function convertTimeSeriesResultToSeries(
       : timeZoneOffsetString(+response.timeZone)
   series.header.timeZone = timeZone
   series.header.version = response.version
+  series.header.thresholds = header.thresholds
   series.header.name = `${header.stationName} - ${header.parameterId} (${header.moduleInstanceId})`
 
   series.header.unit = header.units

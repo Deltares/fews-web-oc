@@ -14,8 +14,7 @@ import {
 } from './styles'
 import type { ChartAxis, ChartAxisPosition } from './types/ChartAxis'
 import { hashString } from '../utils/hash.js'
-
-const MAX_MILLISECONDS_FROM_EPOCH = 8.64e15
+import { getThresholdLinesFromItem } from './thresholds'
 
 export function timeSeriesDisplayToChartConfig(
   subplot: TimeSeriesDisplaySubplot,
@@ -169,30 +168,6 @@ function getChartSeries(
     thresholds: getThresholdLinesFromItem(items[0], config),
     thresholdAxisScaling: items[0].thresholdAxisScaling,
   }
-}
-
-function getThresholdLinesFromItem(
-  item: TimeSeriesDisplaySubplotItem,
-  config: ChartConfig,
-) {
-  if (item.type === 'horizontalColorCode') return []
-  if (item.thresholds === undefined) return []
-  const yAxisIndex = config.yAxis?.findIndex(
-    (yAxis) => yAxis.position === item.yAxis?.axisPosition,
-  )
-  return item.thresholds.flatMap((threshold) => {
-    if (threshold.value === undefined) return []
-    return {
-      id: 'Thresholds',
-      x1: new Date(-MAX_MILLISECONDS_FROM_EPOCH),
-      x2: new Date(MAX_MILLISECONDS_FROM_EPOCH),
-      value: threshold.value,
-      description: threshold.label ?? '',
-      labelPosition: threshold.labelAlignment,
-      yAxisIndex: yAxisIndex ?? 0,
-      color: threshold.color ?? item.color ?? 'currentColor',
-    }
-  })
 }
 
 function getChartOptions(

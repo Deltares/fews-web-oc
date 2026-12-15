@@ -152,6 +152,7 @@ import {
   postTimeSeriesEdit,
   usePaginatedTimeSeries,
   useTimeSeries,
+  withThresholds,
 } from '../../services/useTimeSeries/index.ts'
 import type { PiTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables'
 import { configManager } from '../../services/application-config'
@@ -339,6 +340,9 @@ const { series: chartSeries } = useTimeSeries(
   () => props.config.requests,
   chartOptions,
   () => tab.value === DisplayType.TimeSeriesChart,
+  undefined,
+  undefined,
+  withThresholds,
 )
 const { series: brushChartSeries } = useTimeSeries(
   () => props.config.requests,

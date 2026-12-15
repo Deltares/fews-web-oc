@@ -30,6 +30,7 @@
             density="default"
             class="ma-0"
             variant="text"
+            :class="{ 'chart-legend-child': tag.parentId }"
             @click="toggleLine(tag, $event)"
             :disabled="!tag.interactive"
           >
@@ -226,6 +227,10 @@ function onToggleExpand() {
 
 .chart-legend.overlay.require-expand {
   padding-right: 26px;
+}
+
+.chart-legend-child {
+  margin-inline-start: 16px;
 }
 
 .semi-transparent {

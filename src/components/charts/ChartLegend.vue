@@ -30,6 +30,7 @@
               role="button"
               density="default"
               :variant="tag.disabled ? 'text' : 'tonal'"
+              :class="{ 'chart-legend-child': tag.parentId }"
               @click="toggleLine(tag, $event)"
               :disabled="!tag.interactive"
             >
@@ -225,6 +226,10 @@ function onToggleExpand() {
 
 .chart-legend {
   margin-top: 2px;
+}
+
+.chart-legend-child {
+  margin-inline-start: 16px;
 }
 
 .chart-legend.require-expand {

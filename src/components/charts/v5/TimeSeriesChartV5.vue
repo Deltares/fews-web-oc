@@ -68,6 +68,7 @@ import {
   handleCache,
   type DomainChangeSource,
   type LayoutChangeDetail,
+  type LegendEntry,
   crosshair,
   crossSectionSelect,
   pan,
@@ -128,6 +129,7 @@ const { locale } = useI18n()
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const margin = ref<ChartMargin>({})
 const legendTags = ref<Tag[]>([])
+const thresholdVisibility = ref<Record<string, boolean>>({})
 
 function configuredDomain(): [Date, Date] | [number, number] | undefined {
   const axis = props.config.xAxis?.find((candidate) =>
@@ -269,6 +271,7 @@ const plotConfig = computed(() =>
       plugins: interactions,
       crosshair: crosshairInteraction,
       handles,
+      thresholdVisibility: thresholdVisibility.value,
       sharedTimeScale: chartGroup.v5?.timeScale,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
@@ -360,6 +363,7 @@ watch(
     onCleanup(() => controller.abort())
 
     const updateLegend = (entries = currentPlot.legend.entries.get()) => {
+      updateThresholdVisibility(entries)
       legendTags.value = getV5LegendTags(entries, props.forecastLegend)
     }
 
@@ -461,6 +465,29 @@ function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
     plot.value.legend.isolate(tag.id, 'external')
   } else {
     plot.value.legend.setVisible(tag.id, !tag.disabled, 'external')
+  }
+}
+
+function updateThresholdVisibility(entries: readonly LegendEntry[]) {
+  const visibility = { ...thresholdVisibility.value }
+  const visit = (items: readonly LegendEntry[]) => {
+    for (const entry of items) {
+      if (entry.markId.startsWith('threshold:')) {
+        visibility[entry.markId] = entry.visibility !== 'hidden'
+      }
+      visit(entry.children)
+    }
+  }
+  visit(entries)
+
+  if (
+    Object.keys(visibility).length !==
+      Object.keys(thresholdVisibility.value).length ||
+    Object.entries(visibility).some(
+      ([id, visible]) => thresholdVisibility.value[id] !== visible,
+    )
+  ) {
+    thresholdVisibility.value = visibility
   }
 }
 
