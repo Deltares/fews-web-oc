@@ -80,35 +80,23 @@
         >
           {{ emptyText }}
         </ComboboxEmpty>
-        <div
-          v-if="virtualized"
-          :ref="setScroller"
-          class="tw:overflow-y-auto"
-          :style="{ maxHeight: `${listHeight}px` }"
-          @scroll="onScroll"
-        >
-          <ComboboxList v-slot="{ state }">
-            <div
-              class="tw:relative"
-              :style="{
-                height: `${state.items.length * effectiveItemHeight}px`,
-              }"
-            >
+        <ComboboxList v-if="virtualized" v-slot="{ state }">
+          <VirtualOptionList
+            ref="virtualList"
+            :items="state.items as UiSelectItem[]"
+            :estimate="itemHeight"
+            :max-height="listHeight"
+          >
+            <template #item="{ item, index, measure, style }">
               <ComboboxItem
-                v-for="{ item, index } in windowed(
-                  state.items as UiSelectItem[],
-                )"
-                :key="item.value"
+                :ref="measure"
+                :data-index="index"
                 :value="item.value"
                 :label="item.label"
                 :disabled="item.disabled"
                 :index="index"
-                :class="`${itemClasses} tw:absolute tw:inset-x-0`"
-                :style="{
-                  top: `${index * effectiveItemHeight}px`,
-                  height: `${effectiveItemHeight}px`,
-                  minHeight: `${effectiveItemHeight}px`,
-                }"
+                :class="itemClasses"
+                :style="style"
               >
                 <ComboboxItemText class="tw:flex-1 tw:truncate">
                   {{ item.label }}
@@ -117,9 +105,9 @@
                   <UiIcon name="mdi-check" size="sm" />
                 </ComboboxItemIndicator>
               </ComboboxItem>
-            </div>
-          </ComboboxList>
-        </div>
+            </template>
+          </VirtualOptionList>
+        </ComboboxList>
         <ComboboxList v-else>
           <ComboboxItem
             v-for="item in items"
@@ -143,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useAttrs, type StyleValue } from 'vue'
+import { computed, ref, useAttrs, type StyleValue } from 'vue'
 import {
   Combobox as ComboboxRoot,
   ComboboxChip,
@@ -178,8 +166,8 @@ import type { UiSelectItem, UiSelectValue } from './UiSelect.vue'
 import {
   selectContentClasses as contentClasses,
   selectItemClasses as itemClasses,
-  useVirtualSelectList,
-} from './virtualWindow'
+} from './classes'
+import VirtualOptionList from './VirtualOptionList.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -249,12 +237,11 @@ function itemToLabel(value: string): string {
   return labelMap.value.get(value) ?? value
 }
 
-const { setScroller, effectiveItemHeight, onScroll, onHighlight, windowed } =
-  useVirtualSelectList<UiSelectItem>({
-    virtualized: () => props.virtualized,
-    itemHeight: () => props.itemHeight,
-    listHeight: () => props.listHeight,
-  })
+const virtualList = ref<InstanceType<typeof VirtualOptionList> | null>(null)
+
+function onHighlight(_value: unknown, details: { index: number }) {
+  if (props.virtualized) virtualList.value?.highlight(details.index)
+}
 
 const boxClasses = `${fieldControlBoxClasses} tw:min-w-48`
 
