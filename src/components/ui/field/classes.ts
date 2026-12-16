@@ -19,7 +19,7 @@ export const fieldControlBoxClasses = [
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:has-[input:focus-visible]:outline-solid tw:has-[input:focus-visible]:outline-(length:--ui-ring-width) tw:has-[input:focus-visible]:outline-offset-(--ui-ring-offset) tw:has-[input:focus-visible]:outline-(--ui-ring)',
-  'tw:has-[input[aria-invalid=true]]:border-(--ui-error)',
+  'tw:has-[input[aria-invalid=true]]:border-(--ui-error) tw:in-data-invalid:border-(--ui-error)',
   'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
 ].join(' ')
 

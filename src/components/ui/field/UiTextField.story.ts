@@ -1,15 +1,11 @@
 import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref } from 'vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 import UiTextField from './UiTextField.vue'
 
 export const Default = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-    disabled: { type: Boolean, default: false },
-  },
+  props: { ...frameProps, disabled: { type: Boolean, default: false } },
   setup(props) {
     const value = ref('initial')
     const errors = ref<string[]>([])
@@ -23,35 +19,38 @@ export const Default = defineComponent({
           hint: 'Enter a station name',
           errors: errors.value,
           clearLabel: 'Clear station',
+          style: 'max-width: 340px',
           disabled: props.disabled,
           modelValue: value.value,
           'onUpdate:modelValue': (v: string) => (value.value = v),
         }),
         h('output', { 'data-testid': 'value' }, value.value),
-        h(
-          UiButton,
-          {
-            onClick: () =>
-              (errors.value = errors.value.length ? [] : ['Unknown station']),
-          },
-          () => 'Toggle error',
-        ),
-        h(
-          UiButton,
-          {
-            onClick: async () => {
-              const result = await agent.act({
-                steps: [
-                  { ref: 'Station', action: 'setValue', args: ['Delta'] },
-                ],
-              })
-              agentResult.value = result.ok
-                ? 'ok'
-                : (result.error?.message ?? 'failed')
+        h('div', { style: 'display: flex; gap: 8px;' }, [
+          h(
+            UiButton,
+            {
+              onClick: () =>
+                (errors.value = errors.value.length ? [] : ['Unknown station']),
             },
-          },
-          () => 'Set station as agent',
-        ),
+            () => 'Toggle error',
+          ),
+          h(
+            UiButton,
+            {
+              onClick: async () => {
+                const result = await agent.act({
+                  steps: [
+                    { ref: 'Station', action: 'setValue', args: ['Delta'] },
+                  ],
+                })
+                agentResult.value = result.ok
+                  ? 'ok'
+                  : (result.error?.message ?? 'failed')
+              },
+            },
+            () => 'Set station as agent',
+          ),
+        ]),
         h('output', { 'data-testid': 'agent-result' }, agentResult.value),
       ])
   },
@@ -75,10 +74,7 @@ export const NativeValidation = defineComponent({
 })
 
 export const Options = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const query = ref('Rhine')
     const readonlyVal = ref('Locked value')
@@ -100,6 +96,7 @@ export const Options = defineComponent({
           label: 'Readonly code',
           readonly: true,
           clearable: true,
+          style: 'max-width: 280px',
           modelValue: readonlyVal.value,
           'onUpdate:modelValue': (v: string) => (readonlyVal.value = v),
         }),

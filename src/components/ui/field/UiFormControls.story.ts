@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import type { CheckedState } from '@ui-sdk/vue/checkbox'
 import UiButton from '../button/UiButton.vue'
-import { frame, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 import {
   UiCheckbox,
   UiColorPicker,
@@ -15,10 +15,7 @@ import {
 } from './index'
 
 export const Controls = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const notes = ref('Initial note')
     const threshold = ref<number | null>(1.5)
@@ -109,10 +106,7 @@ export const Controls = defineComponent({
 })
 
 export const ValidationForm = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const formRef = ref<InstanceType<typeof UiForm> | null>(null)
     const valid = ref<boolean | null>(null)

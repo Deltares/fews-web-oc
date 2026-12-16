@@ -1,7 +1,7 @@
 import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref } from 'vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 import UiAutocomplete from './UiAutocomplete.vue'
 import UiSelect, { type UiSelectItem, type UiSelectValue } from './UiSelect.vue'
 
@@ -19,10 +19,7 @@ const manyItems: UiSelectItem[] = Array.from({ length: 500 }, (_, i) => ({
 }))
 
 export const Default = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const value = ref<string | null>(null)
     return () =>
@@ -30,6 +27,7 @@ export const Default = defineComponent({
         h(UiSelect, {
           items,
           label: 'Parameter',
+          style: 'max-width: 340px',
           placeholder: 'Choose a parameter',
           modelValue: value.value,
           'onUpdate:modelValue': (v) =>
@@ -41,10 +39,7 @@ export const Default = defineComponent({
 })
 
 export const MultiAndSearch = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const selected = ref<UiSelectValue>(['waterlevel'])
     return () =>
@@ -52,6 +47,7 @@ export const MultiAndSearch = defineComponent({
         h(UiSelect, {
           items,
           label: 'Parameters',
+          style: 'max-width: 340px',
           placeholder: 'Choose parameters',
           multiple: true,
           chips: true,
@@ -74,10 +70,7 @@ export const MultiAndSearch = defineComponent({
 })
 
 export const Virtualized = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const selected = ref<UiSelectValue>(null)
     return () =>
@@ -85,6 +78,7 @@ export const Virtualized = defineComponent({
         h(UiSelect, {
           items: manyItems,
           label: 'Station',
+          style: 'max-width: 340px',
           placeholder: 'Pick from 500 stations',
           virtualized: true,
           searchable: true,
@@ -104,10 +98,7 @@ export const Virtualized = defineComponent({
 })
 
 export const Autocomplete = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const single = ref<UiSelectValue>(null)
     const multi = ref<UiSelectValue>(['discharge'])
@@ -152,26 +143,28 @@ export const Autocomplete = defineComponent({
               : (multi.value ?? ''),
           ),
 
-          h(
-            UiButton,
-            {
-              onClick: async () => {
-                const result = await agent.act({
-                  steps: [
-                    {
-                      ref: 'Primary parameter',
-                      action: 'setValue',
-                      args: ['wind'],
-                    },
-                  ],
-                })
-                agentResult.value = result.ok
-                  ? 'ok'
-                  : (result.error?.message ?? 'failed')
+          h('div', { style: 'display: flex; gap: 8px;' }, [
+            h(
+              UiButton,
+              {
+                onClick: async () => {
+                  const result = await agent.act({
+                    steps: [
+                      {
+                        ref: 'Primary parameter',
+                        action: 'setValue',
+                        args: ['wind'],
+                      },
+                    ],
+                  })
+                  agentResult.value = result.ok
+                    ? 'ok'
+                    : (result.error?.message ?? 'failed')
+                },
               },
-            },
-            () => 'Select as agent',
-          ),
+              () => 'Select as agent',
+            ),
+          ]),
           h('output', { 'data-testid': 'agent-result' }, agentResult.value),
         ]),
       ])
@@ -179,10 +172,7 @@ export const Autocomplete = defineComponent({
 })
 
 export const AutocompleteVirtualized = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const selected = ref<UiSelectValue>(null)
     return () =>
@@ -190,6 +180,7 @@ export const AutocompleteVirtualized = defineComponent({
         h(UiAutocomplete, {
           items: manyItems,
           label: 'Station search',
+          style: 'max-width: 340px',
           placeholder: 'Search 500 stations...',
           virtualized: true,
           clearable: true,

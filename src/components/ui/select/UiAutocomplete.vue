@@ -22,6 +22,7 @@
       @highlight="onHighlight"
     >
       <div
+        ref="box"
         data-slot="combobox-control"
         data-name="ui-autocomplete"
         :class="boxClasses"
@@ -80,7 +81,7 @@
           <UiIcon name="mdi-chevron-down" size="sm" />
         </ComboboxTrigger>
       </div>
-      <ComboboxContent :class="contentClasses" :side-offset="4">
+      <ComboboxContent :anchor="box" :class="contentClasses" :side-offset="4">
         <ComboboxEmpty :class="selectEmptyClasses">
           {{ emptyText ?? t('common.noMatchingOptions') }}
         </ComboboxEmpty>
@@ -260,6 +261,7 @@ function itemToLabel(value: string): string {
   return labelMap.value.get(value) ?? value
 }
 
+const box = ref<HTMLElement | null>(null)
 const virtualList = ref<InstanceType<typeof VirtualOptionList> | null>(null)
 
 function onHighlight(_value: unknown, details: { index: number }) {

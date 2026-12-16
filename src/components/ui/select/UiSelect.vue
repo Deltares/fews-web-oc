@@ -20,7 +20,7 @@
       :name="name"
       @highlight="onHighlight"
     >
-      <div data-name="ui-select" class="tw:flex tw:items-center tw:gap-1">
+      <div ref="box" data-name="ui-select" :class="selectBoxClasses">
         <SelectTrigger
           :class="triggerClasses"
           :aria-label="label ? undefined : ariaLabel"
@@ -55,22 +55,22 @@
             v-else
             class="tw:flex-1 tw:truncate tw:text-start tw:data-placeholder:text-(--ui-muted)"
           />
-          <UiIcon
-            name="mdi-chevron-down"
-            size="sm"
-            color="muted"
-            class="tw:shrink-0"
-          />
         </SelectTrigger>
         <SelectClear
           v-if="clearable || clearLabel"
           :aria-label="clearLabel ?? t('common.clearSelection')"
-          :class="fieldClearClasses"
+          :class="`${fieldClearClasses} tw:z-1`"
         >
           <UiIcon name="mdi-close" size="sm" />
         </SelectClear>
+        <UiIcon
+          name="mdi-chevron-down"
+          size="sm"
+          color="muted"
+          class="tw:shrink-0 tw:pointer-events-none"
+        />
       </div>
-      <SelectContent :class="contentClasses" :side-offset="4">
+      <SelectContent :anchor="box" :class="contentClasses" :side-offset="4">
         <div v-if="searchable" class="tw:p-1 tw:pb-2">
           <SelectInput
             :placeholder="searchPlaceholder ?? t('common.filterOptions')"
@@ -166,6 +166,7 @@ import {
   selectEmptyClasses,
   selectItemClasses as itemClasses,
   selectSearchInputClasses as searchInputClasses,
+  selectBoxClasses,
   selectTriggerClasses as triggerClasses,
 } from './classes'
 import VirtualOptionList from './VirtualOptionList.vue'
@@ -249,6 +250,7 @@ const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
 const rootStyle = computed(() => attrs.style as StyleValue)
 
+const box = ref<HTMLElement | null>(null)
 const virtualList = ref<InstanceType<typeof VirtualOptionList> | null>(null)
 
 function onHighlight(_value: unknown, details: { index: number }) {
