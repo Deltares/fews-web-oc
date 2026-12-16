@@ -40,6 +40,11 @@
       @mouseleave="hoveredIndex = undefined"
       @keydown="onGridKeydown"
     >
+      <thead class="tw:sr-only">
+        <tr>
+          <th :colspan="periodColumns">{{ pageLabel }}</th>
+        </tr>
+      </thead>
       <tbody>
         <tr
           v-for="(row, rowIndex) in rows"
