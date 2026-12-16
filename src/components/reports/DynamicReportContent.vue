@@ -1,5 +1,9 @@
 <template>
-  <div class="dynamic-report-root overflow-y-auto" @click="onClick">
+  <div
+    class="dynamic-report-root overflow-y-auto"
+    @click="onClick"
+    @keydown="onKeydown"
+  >
     <!-- Content is managed outside of Vue, Vue nodes are teleported into it -->
     <div ref="host" />
     <Teleport v-if="editor && editorTarget" :to="editorTarget">
@@ -90,14 +94,17 @@ function markLinks(container: HTMLElement) {
   })
 }
 
-function onClick(event: MouseEvent) {
-  if (props.editable || !isPlainClick(event)) return
+function findLink(event: Event) {
   const path = event.composedPath()
-  const element = path.find(
+  return path.find(
     (target): target is HTMLElement =>
       target instanceof HTMLElement &&
       target.matches(DYNAMIC_REPORT_LINK_SELECTOR),
   )
+}
+
+function activateLink(event: MouseEvent) {
+  const element = findLink(event)
   if (!element) return
 
   if (element.dataset.inputType === 'link') {
@@ -129,6 +136,29 @@ function onClick(event: MouseEvent) {
         : result.path,
     )
   }
+}
+
+function onClick(event: MouseEvent) {
+  if (props.editable || !isPlainClick(event)) return
+  activateLink(event)
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (
+    props.editable ||
+    event.defaultPrevented ||
+    (event.key !== 'Enter' && event.key !== ' ') ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return
+
+  const element = findLink(event)
+  if (!element) return
+  event.preventDefault()
+  element.click()
 }
 
 defineSlots<{
