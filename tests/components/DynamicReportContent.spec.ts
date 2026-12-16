@@ -106,6 +106,23 @@ for (const story of ['WebOc', 'Isolated'] as const) {
   })
 }
 
+test('report links support keyboard activation like clicks', async ({
+  mount,
+}) => {
+  const component = await mount('reports/DynamicReportContent/KeyboardLink')
+  const link = component.getByRole('link', { name: 'Open report' })
+  const activations = component.getByTestId('link-activations')
+
+  await link.click()
+  await expect(activations).toHaveText('report')
+
+  await link.press('Enter')
+  await expect(activations).toHaveText('report,report')
+
+  await link.press('Space')
+  await expect(activations).toHaveText('report,report,report')
+})
+
 test.describe('DynamicReportContent styling', () => {
   test.beforeEach(async ({ page }) => {
     await mockFewsWebServices(page)

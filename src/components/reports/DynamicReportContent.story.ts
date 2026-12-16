@@ -121,6 +121,32 @@ export const Isolated = createStory(isolatedReportHtml)
 export const WebOcOverlay = createStory(withOverlay(webocReportHtml))
 export const IsolatedOverlay = createStory(withOverlay(isolatedReportHtml))
 
+export const KeyboardLink = defineComponent({
+  setup() {
+    const activations = ref<string[]>([])
+    const html = `<body>
+      <span id="sym:report" data-input-type="link"
+            data-link-type="timeseries"
+            data-link-time-series-index="report">
+        Open report
+      </span>
+    </body>`
+
+    return () =>
+      h('div', [
+        h(DynamicReportContent, {
+          html,
+          onOpenTimeSeries: (index: string) => activations.value.push(index),
+        }),
+        h(
+          'output',
+          { 'data-testid': 'link-activations' },
+          activations.value.join(','),
+        ),
+      ])
+  },
+})
+
 function createTableEditingStory(html: string) {
   return defineComponent({
     setup() {

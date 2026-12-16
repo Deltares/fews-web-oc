@@ -40,6 +40,8 @@ export function findDynamicReportNodes(root: ParentNode): DynamicReportNode[] {
   const nodes: DynamicReportNode[] = []
   elements.forEach((element, index) => {
     if (element.closest('[data-readonly="true"]')) return
+    // Links keep their content and are handled by a click listener
+    if (element.dataset.inputType === 'link') return
     const { inputType, timeSeriesIndex, time } = element.dataset
     if (!inputType || !time || !timeSeriesIndex) {
       console.warn('Invalid dynamic report input element', element)
