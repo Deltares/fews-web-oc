@@ -49,59 +49,70 @@ export const Items = defineComponent({
   setup(props) {
     const clicked = ref('')
     const view = ref<string | null>('chart')
-    return () =>
-      frame(props as FrameProps, () => [
-        h(UiToolbar, { title: 'Display', 'data-testid': 'toolbar' }, () => [
-          h('div', { class: 'tw:ms-auto' }),
-          h(
-            UiToolbarItems,
-            { label: 'Display tools', 'data-testid': 'items' },
-            () => [
-              h(UiToolbarButton, {
-                icon: 'mdi-download',
-                label: 'Download',
-                onClick: () => (clicked.value = 'download'),
-              }),
-              h(UiToolbarButton, {
-                icon: 'mdi-printer',
-                label: 'Print',
-                disabled: true,
-              }),
-              h(UiToolbarSeparator),
-              h(
-                UiToggleGroup,
-                {
-                  modelValue: view.value,
-                  'onUpdate:modelValue': (value: string | string[] | null) =>
-                    (view.value = value as string | null),
-                  mandatory: true,
-                  'aria-label': 'View',
-                },
-                () => [
-                  h(UiToggle, {
-                    value: 'chart',
-                    icon: 'mdi-chart-line',
-                    label: 'Chart',
-                  }),
-                  h(UiToggle, {
-                    value: 'table',
-                    icon: 'mdi-table',
-                    label: 'Table',
-                  }),
-                ],
-              ),
-              h(UiToolbarSeparator),
-              h(UiToolbarButton, {
-                prependIcon: 'mdi-refresh',
-                label: 'Refresh',
-                onClick: () => (clicked.value = 'refresh'),
-              }),
-            ],
-          ),
-        ]),
-        h('output', { 'data-testid': 'clicked' }, clicked.value),
-        h('output', { 'data-testid': 'view' }, view.value ?? ''),
+
+    const renderToggleGroup = () =>
+      h(
+        UiToggleGroup,
+        {
+          modelValue: view.value,
+          'onUpdate:modelValue': (value: string | string[] | null) =>
+            (view.value = value as string | null),
+          mandatory: true,
+          'aria-label': 'View',
+        },
+        () => [
+          h(UiToggle, {
+            value: 'chart',
+            icon: 'mdi-chart-line',
+            label: 'Chart',
+          }),
+          h(UiToggle, {
+            value: 'table',
+            icon: 'mdi-table',
+            label: 'Table',
+          }),
+        ],
+      )
+
+    const renderToolbarItems = () =>
+      h(
+        UiToolbarItems,
+        { label: 'Display tools', 'data-testid': 'items' },
+        () => [
+          h(UiToolbarButton, {
+            icon: 'mdi-download',
+            label: 'Download',
+            onClick: () => (clicked.value = 'download'),
+          }),
+          h(UiToolbarButton, {
+            icon: 'mdi-printer',
+            label: 'Print',
+            disabled: true,
+          }),
+          h(UiToolbarSeparator),
+          renderToggleGroup(),
+          h(UiToolbarSeparator),
+          h(UiToolbarButton, {
+            prependIcon: 'mdi-refresh',
+            label: 'Refresh',
+            onClick: () => (clicked.value = 'refresh'),
+          }),
+        ],
+      )
+
+    const renderToolbar = () =>
+      h(UiToolbar, { title: 'Display', 'data-testid': 'toolbar' }, () => [
+        h('div', { class: 'tw:ms-auto' }),
+        renderToolbarItems(),
       ])
+
+    const renderContent = () => [
+      renderToolbar(),
+      h('output', { 'data-testid': 'clicked' }, clicked.value),
+      h('output', { 'data-testid': 'view' }, view.value ?? ''),
+    ]
+
+    return () => frame(props as FrameProps, renderContent)
   },
 })
 

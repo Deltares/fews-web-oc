@@ -13,75 +13,83 @@ export const AppShell = defineComponent({
   setup(props) {
     const open = ref(true)
     const rail = ref(false)
+
+    const renderToolbar = () =>
+      h(
+        UiToolbar,
+        { tag: 'header', title: 'Delft-FEWS', border: true },
+        {
+          prepend: () =>
+            h(UiIconButton, {
+              icon: 'mdi-menu',
+              label: 'Menu',
+              'data-testid': 'menu',
+              onClick: () => (open.value = !open.value),
+            }),
+          append: () =>
+            h(UiIconButton, {
+              icon: rail.value ? 'mdi-chevron-right' : 'mdi-chevron-left',
+              label: 'Rail',
+              'data-testid': 'rail',
+              onClick: () => (rail.value = !rail.value),
+            }),
+        },
+      )
+
+    const renderNavigationItems = (narrow: boolean) =>
+      ['Map', 'Charts', 'Reports'].map((title) =>
+        h(UiListItem, {
+          title: narrow ? undefined : title,
+          prependIcon: 'mdi-circle-outline',
+          'aria-label': narrow ? title : undefined,
+          onClick: () => {},
+        }),
+      )
+
+    const renderNavigationDrawer = () =>
+      h(
+        UiNavigationDrawer,
+        {
+          open: open.value,
+          'onUpdate:open': (value: boolean) => (open.value = value),
+          rail: rail.value,
+          expandOnHover: true,
+          width: 220,
+          tag: 'nav',
+          label: 'Main',
+          'data-testid': 'drawer',
+        },
+        {
+          default: ({ rail: narrow }: { rail: boolean }) =>
+            h(UiList, { nav: true }, () => renderNavigationItems(narrow)),
+        },
+      )
+
+    const renderFooter = () =>
+      h(UiFooter, { border: true, 'data-testid': 'footer' }, () => [
+        'Deltares',
+        h(UiSpacer),
+        'v1',
+      ])
+
+    const renderLayout = () =>
+      h(UiLayout, null, {
+        top: renderToolbar,
+        default: () => [
+          renderNavigationDrawer(),
+          h(UiMain, { 'data-testid': 'main' }, () =>
+            h('p', { style: 'margin: 16px' }, 'Content'),
+          ),
+        ],
+        bottom: renderFooter,
+      })
+
     return () =>
       frame(props as FrameProps, () =>
         h(
           'div',
           { style: 'height: 360px; border: 1px solid var(--ui-border)' },
-          [
-            h(UiLayout, null, {
-              top: () =>
-                h(
-                  UiToolbar,
-                  { tag: 'header', title: 'Delft-FEWS', border: true },
-                  {
-                    prepend: () =>
-                      h(UiIconButton, {
-                        icon: 'mdi-menu',
-                        label: 'Menu',
-                        'data-testid': 'menu',
-                        onClick: () => (open.value = !open.value),
-                      }),
-                    append: () =>
-                      h(UiIconButton, {
-                        icon: rail.value
-                          ? 'mdi-chevron-right'
-                          : 'mdi-chevron-left',
-                        label: 'Rail',
-                        'data-testid': 'rail',
-                        onClick: () => (rail.value = !rail.value),
-                      }),
-                  },
-                ),
-              default: () => [
-                h(
-                  UiNavigationDrawer,
-                  {
-                    open: open.value,
-                    'onUpdate:open': (value: boolean) => (open.value = value),
-                    rail: rail.value,
-                    expandOnHover: true,
-                    width: 220,
-                    tag: 'nav',
-                    label: 'Main',
-                    'data-testid': 'drawer',
-                  },
-                  {
-                    default: ({ rail: narrow }: { rail: boolean }) =>
-                      h(UiList, { nav: true }, () =>
-                        ['Map', 'Charts', 'Reports'].map((title) =>
-                          h(UiListItem, {
-                            title: narrow ? undefined : title,
-                            prependIcon: 'mdi-circle-outline',
-                            'aria-label': narrow ? title : undefined,
-                            onClick: () => {},
-                          }),
-                        ),
-                      ),
-                  },
-                ),
-                h(UiMain, { 'data-testid': 'main' }, () =>
-                  h('p', { style: 'margin: 16px' }, 'Content'),
-                ),
-              ],
-              bottom: () =>
-                h(UiFooter, { border: true, 'data-testid': 'footer' }, () => [
-                  'Deltares',
-                  h(UiSpacer),
-                  'v1',
-                ]),
-            }),
-          ],
+          [renderLayout()],
         ),
       )
   },

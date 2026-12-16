@@ -17,56 +17,59 @@ const variants: UiCardVariant[] = ['elevated', 'outlined', 'flat', 'tonal']
 export const Cards = defineComponent({
   props: frameProps,
   setup(props) {
-    return () =>
-      frame(props as FrameProps, () =>
-        h(
-          'div',
-          {
-            class: 'tw:grid tw:grid-cols-2 tw:gap-4',
-            style: 'max-width: 640px',
-          },
-          [
-            ...variants.map((variant) =>
-              h(
-                UiCard,
-                {
-                  variant,
-                  title: `Card ${variant}`,
-                  subtitle: 'Subtitle',
-                  text: 'Some text in the card.',
-                  prependIcon: 'mdi-information',
-                  'data-testid': `card-${variant}`,
-                },
-                {
-                  append: () =>
-                    h(UiIconButton, {
-                      icon: 'mdi-dots-vertical',
-                      label: 'More',
-                    }),
-                  actions: () => [
-                    h(UiSpacer),
-                    h(UiButton, null, () => 'Cancel'),
-                    h(UiButton, { variant: 'filled' }, () => 'Save'),
-                  ],
-                },
-              ),
-            ),
-            h(
-              UiCard,
-              {
-                loading: true,
-                variant: 'outlined',
-                'data-testid': 'card-loading',
-              },
-              () => [
-                h(UiCardTitle, { tag: 'h3' }, () => 'Composed card'),
-                h(UiCardText, null, () => 'Built from the parts.'),
-                h(UiCardActions, null, () => h(UiButton, null, () => 'Open')),
-              ],
-            ),
-          ],
-        ),
+    const renderActions = () => [
+      h(UiSpacer),
+      h(UiButton, null, () => 'Cancel'),
+      h(UiButton, { variant: 'filled' }, () => 'Save'),
+    ]
+
+    const renderVariantCard = (variant: (typeof variants)[number]) =>
+      h(
+        UiCard,
+        {
+          variant,
+          title: `Card ${variant}`,
+          subtitle: 'Subtitle',
+          text: 'Some text in the card.',
+          prependIcon: 'mdi-information',
+          'data-testid': `card-${variant}`,
+        },
+        {
+          append: () =>
+            h(UiIconButton, {
+              icon: 'mdi-dots-vertical',
+              label: 'More',
+            }),
+          actions: renderActions,
+        },
       )
+
+    const renderLoadingCard = () =>
+      h(
+        UiCard,
+        {
+          loading: true,
+          variant: 'outlined',
+          'data-testid': 'card-loading',
+        },
+        () => [
+          h(UiCardTitle, { tag: 'h3' }, () => 'Composed card'),
+          h(UiCardText, null, () => 'Built from the parts.'),
+          h(UiCardActions, null, () => h(UiButton, null, () => 'Open')),
+        ],
+      )
+
+    const renderCards = () =>
+      h(
+        'div',
+        {
+          class: 'tw:grid tw:grid-cols-2 tw:gap-4',
+          style: 'max-width: 640px',
+        },
+        [...variants.map(renderVariantCard), renderLoadingCard()],
+      )
+
+    return () => frame(props as FrameProps, renderCards)
   },
 })
 
