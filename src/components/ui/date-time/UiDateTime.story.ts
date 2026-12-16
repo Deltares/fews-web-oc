@@ -309,6 +309,10 @@ export const DateTimeRangePicker = defineComponent({
   },
 })
 
+const periodUnits: UiPeriodUnit[] = ['day', 'month', 'year']
+const unitToggles = () =>
+  periodUnits.map((u) => h(UiToggle, { key: u, value: u }, () => u))
+
 export const PeriodPicker = defineComponent({
   props: frameProps,
   setup(props) {
@@ -328,10 +332,7 @@ export const PeriodPicker = defineComponent({
               'onUpdate:modelValue': (v: ToggleValue) =>
                 (unit.value = v as UiPeriodUnit),
             },
-            () =>
-              (['day', 'month', 'year'] as UiPeriodUnit[]).map((u) =>
-                h(UiToggle, { key: u, value: u }, () => u),
-              ),
+            unitToggles,
           ),
           h(UiPeriodPicker, {
             unit: unit.value,

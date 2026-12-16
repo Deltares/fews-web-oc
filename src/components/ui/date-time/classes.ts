@@ -127,7 +127,10 @@ export const timeZoneBadgeClasses =
 export const periodPickerClasses =
   'tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:w-64'
 
-export const periodGridClasses = 'tw:grid tw:grid-cols-3 tw:gap-y-1'
+export const periodGridClasses = 'tw:w-full tw:table-fixed tw:border-collapse'
+
+/** Rows after the first get the gap that the grid used to add */
+export const periodRowClasses = 'tw:not-first:*:pt-1'
 
 export const periodCellClasses = [
   'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-full',

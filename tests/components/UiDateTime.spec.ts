@@ -230,9 +230,9 @@ test.describe('UiPeriodPicker', () => {
     )
 
     // Verify month grid uses valid ARIA grid -> row -> gridcell structure
-    await expect(component.locator('[role="grid"] > [role="row"]')).toHaveCount(
-      4,
-    )
+    const grid = component.getByRole('grid')
+    await expect(grid.getByRole('row')).toHaveCount(4)
+    await expect(grid.getByRole('gridcell')).toHaveCount(12)
 
     // Pick Feb -> Apr in month grid
     await component.getByRole('button', { name: 'Feb' }).click()

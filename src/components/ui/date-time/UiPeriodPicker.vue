@@ -32,7 +32,7 @@
         <UiIcon name="mdi-chevron-right" size="sm" />
       </button>
     </div>
-    <div
+    <table
       ref="gridRef"
       role="grid"
       :aria-label="ariaLabel ?? pageLabel"
@@ -40,39 +40,35 @@
       @mouseleave="hoveredIndex = undefined"
       @keydown="onGridKeydown"
     >
-      <div
-        v-for="(row, rowIndex) in rows"
-        :key="rowIndex"
-        role="row"
-        class="tw:contents"
-      >
-        <div
-          v-for="cell in row"
-          :key="cell.index"
-          role="gridcell"
-          class="tw:flex tw:justify-center"
+      <tbody>
+        <tr
+          v-for="(row, rowIndex) in rows"
+          :key="rowIndex"
+          :class="periodRowClasses"
         >
-          <button
-            type="button"
-            :tabindex="cell.index === focusableIndex ? 0 : -1"
-            :data-index="cell.index"
-            :data-selected="inRange(cell.index) ? '' : undefined"
-            :data-range-start="cell.index === bounds?.[0] ? '' : undefined"
-            :data-range-middle="inRangeMiddle(cell.index) ? '' : undefined"
-            :data-range-end="cell.index === bounds?.[1] ? '' : undefined"
-            :data-today="cell.index === currentIndex ? '' : undefined"
-            :aria-pressed="inRange(cell.index)"
-            :aria-current="cell.index === currentIndex ? 'date' : undefined"
-            :class="periodCellClasses"
-            @click="onCellSelect(cell.index)"
-            @mouseenter="hoveredIndex = cell.index"
-            @focus="onCellFocus(cell.index)"
-          >
-            {{ cell.label }}
-          </button>
-        </div>
-      </div>
-    </div>
+          <td v-for="cell in row" :key="cell.index" class="tw:p-0">
+            <button
+              type="button"
+              :tabindex="cell.index === focusableIndex ? 0 : -1"
+              :data-index="cell.index"
+              :data-selected="inRange(cell.index) ? '' : undefined"
+              :data-range-start="cell.index === bounds?.[0] ? '' : undefined"
+              :data-range-middle="inRangeMiddle(cell.index) ? '' : undefined"
+              :data-range-end="cell.index === bounds?.[1] ? '' : undefined"
+              :data-today="cell.index === currentIndex ? '' : undefined"
+              :aria-pressed="inRange(cell.index)"
+              :aria-current="cell.index === currentIndex ? 'date' : undefined"
+              :class="periodCellClasses"
+              @click="onCellSelect(cell.index)"
+              @mouseenter="hoveredIndex = cell.index"
+              @focus="onCellFocus(cell.index)"
+            >
+              {{ cell.label }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </template>
 
@@ -98,6 +94,7 @@ import {
   calendarNavButtonClasses,
   periodCellClasses,
   periodGridClasses,
+  periodRowClasses,
   periodPickerClasses,
 } from './classes'
 import {

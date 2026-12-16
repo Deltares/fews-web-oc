@@ -3,6 +3,18 @@ import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import type { UiFieldDensity } from '../field/classes'
 
 export type DateTimeGranularity = 'hour' | 'minute' | 'second'
+
+const timeFormats: Record<DateTimeGranularity, string> = {
+  hour: "HH':00'",
+  minute: 'HH:mm',
+  second: 'HH:mm:ss',
+}
+
+const dateTimeFormats: Record<DateTimeGranularity, string> = {
+  hour: "yyyy-MM-dd'T'HH':00'",
+  minute: "yyyy-MM-dd'T'HH:mm",
+  second: "yyyy-MM-dd'T'HH:mm:ss",
+}
 export type NativeOnTouch = 'auto' | boolean
 
 function resolveZone(timeZone?: string): string {
@@ -39,13 +51,7 @@ export function toIsoTime(
   timeZone?: string,
 ): string {
   if (!isValidDate(date)) return ''
-  const format =
-    granularity === 'second'
-      ? 'HH:mm:ss'
-      : granularity === 'hour'
-        ? "HH':00'"
-        : 'HH:mm'
-  return toZonedDateTime(date, timeZone).toFormat(format)
+  return toZonedDateTime(date, timeZone).toFormat(timeFormats[granularity])
 }
 
 export function toIsoDateTime(
@@ -54,13 +60,7 @@ export function toIsoDateTime(
   timeZone?: string,
 ): string {
   if (!isValidDate(date)) return ''
-  const format =
-    granularity === 'second'
-      ? "yyyy-MM-dd'T'HH:mm:ss"
-      : granularity === 'hour'
-        ? "yyyy-MM-dd'T'HH':00'"
-        : "yyyy-MM-dd'T'HH:mm"
-  return toZonedDateTime(date, timeZone).toFormat(format)
+  return toZonedDateTime(date, timeZone).toFormat(dateTimeFormats[granularity])
 }
 
 export function fromIsoDate(
