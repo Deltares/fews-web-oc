@@ -3,9 +3,12 @@ import type { CalendarValue } from '@ui-sdk/core/calendar'
 import type { DatePickerValue } from '@ui-sdk/core/date-picker'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import UiButton from '../button/UiButton.vue'
+import UiIconButton from '../button/UiIconButton.vue'
+import UiToggle from '../button/UiToggle.vue'
+import UiToggleGroup from '../button/UiToggleGroup.vue'
+import type { ToggleValue } from '../button/toggle'
 import type { UiFieldDensity } from '../field/classes'
-import UiIcon from '../icon/UiIcon.vue'
-import { frame, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps } from '../storyFrame'
 import {
   UiCalendar,
   UiDateInput,
@@ -18,10 +21,7 @@ import {
 } from './index'
 
 export const Inputs = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const date = ref<string | null>('2026-10-16')
     const time = ref<string | null>('14:30')
@@ -34,7 +34,6 @@ export const Inputs = defineComponent({
           h(UiDateInput, {
             label: 'Start date',
             hint: 'Type day, month and year or use arrow keys',
-            locale: 'en-GB',
             density,
             clearable: true,
             modelValue: date.value,
@@ -76,10 +75,7 @@ export const Inputs = defineComponent({
 })
 
 export const Pickers = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const single = ref<DatePickerValue>('2026-10-16')
     const range = ref<DatePickerValue>(['2026-10-10', '2026-10-16'])
@@ -102,7 +98,6 @@ export const Pickers = defineComponent({
           h(UiDatePicker, {
             label: 'Forecast date',
             today: '2026-10-16',
-            locale: 'en-GB',
             clearable: true,
             modelValue: single.value,
             'onUpdate:modelValue': (v: DatePickerValue) => (single.value = v),
@@ -119,7 +114,6 @@ export const Pickers = defineComponent({
             months: 2,
             monthFormat: 'short',
             today: '2026-10-16',
-            locale: 'en-GB',
             presets,
             clearable: true,
             modelValue: range.value,
@@ -148,10 +142,7 @@ export const Pickers = defineComponent({
 })
 
 export const DateTimePicker = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const value = ref<Date | null>(new Date('2026-10-16T12:00:00Z'))
     const min = new Date('2026-10-10T00:00:00Z')
@@ -181,7 +172,6 @@ export const DateTimePicker = defineComponent({
               label: 'What-if start time',
               min,
               max,
-              locale: 'en-GB',
               hourCycle: 24,
               density: props.density as UiFieldDensity,
               timeZone: timeZone.value,
@@ -200,28 +190,20 @@ export const DateTimePicker = defineComponent({
             },
             {
               append: () => [
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    'aria-label': 'Step back 1 hour',
-                    class:
-                      'tw:inline-flex tw:items-center tw:justify-center tw:size-(--ui-control-height-sm) tw:border-0 tw:bg-transparent tw:cursor-pointer tw:text-(--ui-on-surface) tw:rounded-(--ui-radius-icon-button) tw:hover:bg-(--ui-hover)',
-                    onClick: () => step(-1),
-                  },
-                  [h(UiIcon, { name: 'mdi-chevron-down', size: 'sm' })],
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    'aria-label': 'Step forward 1 hour',
-                    class:
-                      'tw:inline-flex tw:items-center tw:justify-center tw:size-(--ui-control-height-sm) tw:border-0 tw:bg-transparent tw:cursor-pointer tw:text-(--ui-on-surface) tw:rounded-(--ui-radius-icon-button) tw:hover:bg-(--ui-hover)',
-                    onClick: () => step(1),
-                  },
-                  [h(UiIcon, { name: 'mdi-chevron-up', size: 'sm' })],
-                ),
+                h(UiIconButton, {
+                  icon: 'mdi-chevron-down',
+                  label: 'Step back 1 hour',
+                  variant: 'text',
+                  size: 'sm',
+                  onClick: () => step(-1),
+                }),
+                h(UiIconButton, {
+                  icon: 'mdi-chevron-up',
+                  label: 'Step forward 1 hour',
+                  variant: 'text',
+                  size: 'sm',
+                  onClick: () => step(1),
+                }),
               ],
             },
           ),
@@ -277,10 +259,7 @@ export const DateTimePicker = defineComponent({
 })
 
 export const DateTimeRangePicker = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const range = ref<[Date, Date] | null>([
       new Date('2026-10-14T06:00:00Z'),
@@ -308,7 +287,6 @@ export const DateTimeRangePicker = defineComponent({
         h('div', { style: 'display: grid; gap: 16px; max-width: 520px;' }, [
           h(UiDateTimeRangePicker, {
             label: 'Forecast window',
-            locale: 'en-GB',
             hourCycle: 24,
             timeZone: 'UTC',
             showTimeZone: true,
@@ -332,10 +310,7 @@ export const DateTimeRangePicker = defineComponent({
 })
 
 export const PeriodPicker = defineComponent({
-  props: {
-    theme: { type: String, default: 'light' },
-    density: { type: String, default: 'compact' },
-  },
+  props: frameProps,
   setup(props) {
     const unit = ref<UiPeriodUnit>('month')
     const period = ref<[string, string] | null>(['2026-03-01', '2026-05-31'])
@@ -343,24 +318,25 @@ export const PeriodPicker = defineComponent({
     return () =>
       frame(props as FrameProps, () => [
         h('div', { style: 'display: grid; gap: 16px; max-width: 360px;' }, [
-          h('div', { style: 'display: flex; gap: 8px;' }, [
-            (['day', 'month', 'year'] as UiPeriodUnit[]).map((u) =>
-              h(
-                UiButton,
-                {
-                  key: u,
-                  variant: unit.value === u ? 'filled' : 'outlined',
-                  onClick: () => (unit.value = u),
-                },
-                () => u,
+          h(
+            UiToggleGroup,
+            {
+              'aria-label': 'Unit',
+              mandatory: true,
+              size: 'sm',
+              modelValue: unit.value,
+              'onUpdate:modelValue': (v: ToggleValue) =>
+                (unit.value = v as UiPeriodUnit),
+            },
+            () =>
+              (['day', 'month', 'year'] as UiPeriodUnit[]).map((u) =>
+                h(UiToggle, { key: u, value: u }, () => u),
               ),
-            ),
-          ]),
+          ),
           h(UiPeriodPicker, {
             unit: unit.value,
             now: '2026-10-16',
             anchor: '2026-10-16',
-            locale: 'en-GB',
             modelValue: period.value,
             'onUpdate:modelValue': (v: [string, string] | null) =>
               (period.value = v),

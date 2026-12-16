@@ -33,14 +33,14 @@ export const calendarSelectClasses = [
 ].join(' ')
 
 export const calendarGridClasses =
-  'tw:border-separate tw:border-spacing-y-0.5 tw:border-spacing-x-0 tw:w-full'
+  'tw:border-separate tw:border-spacing-y-0.5 tw:border-spacing-x-0'
 
 export const calendarWeekdayClasses =
-  'tw:pb-1 tw:text-center tw:text-(length:--ui-font-size) tw:font-medium tw:text-(--ui-muted) tw:w-(--ui-control-height-sm)'
+  'tw:pb-1 tw:text-center tw:text-(length:--ui-font-size) tw:font-medium tw:text-(--ui-muted) tw:w-(--ui-control-height)'
 
 export const calendarDayClasses = [
   'tw:relative tw:text-center tw:align-middle',
-  'tw:size-(--ui-control-height-sm) tw:rounded-(--ui-radius-control)',
+  'tw:size-(--ui-control-height) tw:rounded-(--ui-radius-control)',
   'tw:border-solid tw:border-(length:--ui-border-width) tw:border-transparent',
   'tw:bg-transparent tw:p-0 tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
   'tw:cursor-pointer tw:select-none tw:transition-colors',
@@ -87,7 +87,7 @@ export const datePickerPresetClasses = [
 ].join(' ')
 
 export const calendarClasses =
-  'tw:inline-flex tw:flex-col tw:gap-2 tw:select-none tw:data-disabled:opacity-50'
+  'tw:inline-flex tw:w-fit tw:flex-col tw:gap-2 tw:select-none tw:data-disabled:opacity-50'
 
 /** The month and year selects in the calendar header */
 export const calendarMonthYearClasses =
@@ -131,7 +131,7 @@ export const periodGridClasses = 'tw:grid tw:grid-cols-3 tw:gap-y-1'
 
 export const periodCellClasses = [
   'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:w-full',
-  'tw:h-(--ui-control-height-sm) tw:px-2 tw:rounded-(--ui-radius-control)',
+  'tw:h-(--ui-control-height) tw:px-2 tw:rounded-(--ui-radius-control)',
   'tw:border-solid tw:border-(length:--ui-border-width) tw:border-transparent',
   'tw:bg-transparent tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
   'tw:cursor-pointer tw:select-none tw:transition-colors',
