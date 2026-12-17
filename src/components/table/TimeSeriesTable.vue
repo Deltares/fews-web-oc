@@ -295,7 +295,7 @@
         <UiButton
           v-bind="tooltipProps"
           variant="outlined"
-          class="table-date-return"
+          class="table-date-return tw:*:first:min-w-0 tw:*:first:flex-1"
           :class="`table-date-return--${selectedDateDirection}`"
           :style="selectedDateButtonStyle"
           data-testid="return-to-selected-date"
