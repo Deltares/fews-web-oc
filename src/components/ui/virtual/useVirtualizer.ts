@@ -6,6 +6,7 @@ import {
   ref,
   shallowRef,
   watch,
+  type CSSProperties,
   type Ref,
   type WatchSource,
 } from 'vue'
@@ -20,6 +21,20 @@ export type { VirtualItem }
 /** A height or width: a number is px */
 export function cssLength(value: number | string | undefined) {
   return typeof value === 'number' ? `${value}px` : value
+}
+
+/**
+ * The style of a rendered row: absolutely positioned at its `start`, for rows
+ * that can't take Tailwind classes, like a component's own root
+ */
+export function rowStyle(start: number): CSSProperties {
+  return {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    transform: `translateY(${start}px)`,
+  }
 }
 
 export interface UseVirtualizerOptions {

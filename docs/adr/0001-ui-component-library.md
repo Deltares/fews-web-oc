@@ -881,6 +881,49 @@ and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
   `tw:grow` in a `tw:flex` row. Tailwind breakpoints (sm 640, md 768,
   lg 1024, xl 1280px) differ from Vuetify's (600/960/1280/1920px). Story:
   `layout/UiLayout` Grid.
+
+### Form inputs and validation (#2423)
+
+Form controls, shared field wrapper and validation in
+`src/components/ui/{field,select}`. Stories: `field/UiTextField`,
+`field/UiFormControls`, `select/UiSelect`. Tests:
+`tests/components/UiField.spec.ts`, `tests/components/UiSelect.spec.ts`,
+`tests/unit/components/UiField.test.ts`,
+`tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
+(#2411), as for #2420, #2421 and #2422.
+
+- **Shared field wrapper.** `UiField` wraps ui-sdk.dev `Field`,
+  `FieldLabel`, `FieldDescription` and `FieldError`: optional `label` (or
+  `aria-label` on label-less controls), `hint`, `density`, and externally
+  supplied `errors` (e.g. JSON Forms errors for #2428), trimmed and
+  deduplicated with rule errors. Native `<input>`/`<textarea>`/`<button>`
+  resets are explicit because Tailwind preflight is disabled.
+- **Validation rules and `UiForm`.** `validation.ts` (`useFieldValidation`,
+  `evaluateRules`, `normalizeErrors`) and `UiForm` (`<form novalidate>`)
+  provide a Vuetify-compatible `:rules` API (`(value) => boolean | string |
+  Promise<boolean | string>`), `validateOn` (`input`, `blur`, `submit`),
+  `v-model` validity, and exposed `validate()`, `reset()` and
+  `resetValidation()`.
+- **Inputs.** `UiTextField` (`Input`/`InputGroup`/`InputClear`,
+  `prependIcon`/`appendIcon`, `clearable`, `readonly`), `UiTextarea`
+  (`Textarea`, `autoResize`, `clearable`), `UiNumberField` (`NumberInput`,
+  keeps partially typed decimals like `0.`, `0.0`, `0.001` and `-` while
+  typing per #888), `UiCheckbox` (`Checkbox`), `UiSwitch` (`Switch`),
+  `UiSlider` (`Slider`, single or range), `UiFileInput` (`FileInput`,
+  compact trigger or dropzone), `UiColorPicker` (`ColorPicker`, area,
+  hue/alpha sliders, hex input, swatches).
+- **Select and autocomplete.** `UiSelect` (`Select`) and `UiAutocomplete`
+  (`Combobox`) support single and `multiple` selection, chips (removable in
+  `UiAutocomplete`), `clearable`, filtering/search, `createAgent()` actions
+  and `virtualized` option lists via `VirtualOptionList` on
+  `useVirtualizer` (`createVirtualizer`). Virtual rows are positioned with
+  `rowStyle` from `ui/virtual`, as in `UiListbox` and `UiTree`. Selected
+  values are plain chips (`selectChipClasses`, chip tokens), not `UiChip`,
+  which is a toggle button.
+- **Texts and locale.** Default labels (clear, increase/decrease, file
+  input texts, empty text, …) come from `t('common.…')`; props override
+  them. `UiNumberField` formats in the app locale unless `locale` is set.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -899,12 +942,12 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
 | `v-card*`, `v-sheet` | 95 | `UiCard` + `UiCardTitle`/`Subtitle`/`Text`/`Actions`, `UiSheet` (#2426) | c | Presentational only; no `to`/click. |
 | `v-divider`, `v-spacer`                                               |   84 | `Separator` → `UiDivider`; `UiSpacer` / flex utilities (#2420)                             | a/c  |                                                                                                                                |
-| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input`, `Textarea`, `Field`, `Label` (`UiLabel`, #2420)                                   |  a   | `Field` wires label, description, errors.                                                                                      |
-| `v-number-input`                                                      |    9 | `NumberInput`                                                                              |  a   |                                                                                                                                |
-| `v-select`                                                            |   18 | `Select` → `UiSelect` (prototyped)                                                         |  a   | Multiple, groups, search, async, virtualized supported.                                                                        |
-| `v-autocomplete`                                                      |    5 | `Combobox` / `Autocomplete`                                                                |  a   |                                                                                                                                |
-| `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox`, `Switch`                                                                       |  a   |                                                                                                                                |
-| `v-slider`                                                            |    3 | `Slider`                                                                                   |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
+| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input` → `UiTextField`, `Textarea` → `UiTextarea`, `Field` → `UiField` (#2423); `Label` (`UiLabel`, #2420) |  a   | `UiField` wires label, hint, external + rule errors, icons, clearable.                                                         |
+| `v-number-input`                                                      |    9 | `NumberInput` → `UiNumberField` (#2423)                                                    |  a   | Keeps partially typed values (`0.`, `0.0`, `-`) while typing (#888).                                                           |
+| `v-select`                                                            |   18 | `Select` → `UiSelect` (#2423)                                                              |  a   | Single/multiple, chips, clearable, searchable, virtualized (`useVirtualizer`).                                                 |
+| `v-autocomplete`                                                      |    5 | `Combobox` → `UiAutocomplete` (#2423)                                                      |  a   | Single/multiple, removable chips, filtering, clearable, virtualized (`useVirtualizer`).                                        |
+| `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox` → `UiCheckbox`, `Switch` → `UiSwitch` (#2423)                                   |  a   |                                                                                                                                |
+| `v-slider`                                                            |    3 | `Slider` → `UiSlider` (#2423)                                                              |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
 | `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
 | `v-navigation-drawer` | 4 | `UiNavigationDrawer` (#2426): layout (rail, expand on hover) or `temporary` → `Drawer` | a/c | Persistent side panels are layout, not overlays. `v-model:open`. |
 | `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
@@ -919,10 +962,10 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `toast()` + `UiToastRegion` (#2421) |  c   |                                                                                                                                |
 | `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress` → `UiProgressCircular`, `UiProgressLinear`; `UiSkeleton` (#2420)                | a/c  |                                                                                                                                |
 | `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
-| `v-color-picker`                                                      |    2 | `ColorPicker`                                                                              |  a   |                                                                                                                                |
-| `v-file-input`                                                        |    1 | `FileInput`                                                                                |  a   |                                                                                                                                |
+| `v-color-picker`                                                      |    2 | `ColorPicker` → `UiColorPicker` (#2423)                                                    |  a   |                                                                                                                                |
+| `v-file-input`                                                        |    1 | `FileInput` → `UiFileInput` (#2423)                                                        |  a   |                                                                                                                                |
 | `v-timeline(-item)`                                                   |    2 | `Timeline` → `UiTimeline` + `UiTimelineItem` (#2422)                                       |  a   |                                                                                                                                |
-| `v-form`                                                              |    3 | Native `<form>` + `Field`                                                                  |  a   |                                                                                                                                |
+| `v-form`                                                              |    3 | `UiForm` + `Field` + `validation.ts` (#2423)                                               |  a/b | Vuetify-compatible `:rules`, `validate()`, `reset()`, `resetValidation()`.                                                     |
 | `v-hover`, `v-theme-provider`, `v-defaults-provider` | 5 | CSS `:hover`; `UiThemeProvider` (`data-theme`, #2426); props/CSS variables | c | |
 | `@jsonforms/vue-vuetify`                                              |    – | Own renderer set on `Field`/`Input`/`Select`/…                                              |  c   | Separate phase (#2411).                                                                                                        |
 
