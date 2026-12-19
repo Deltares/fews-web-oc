@@ -23,7 +23,23 @@
     "reset": "Reset",
     "close": "Close",
     "loading": "Loading",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "clear": "Clear",
+    "clearSelection": "Clear selection",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "colorValue": "Color value",
+    "colorPresets": "Color presets",
+    "dropFilesHere": "Drop files here",
+    "chooseFile": "Choose file",
+    "noFileSelected": "No file selected",
+    "selectedFiles": "Selected files",
+    "filesSelected": "{count} files selected",
+    "removeFile": "Remove {name}",
+    "filterOptions": "Filter options…",
+    "noMatchingOptions": "No matching options",
+    "toggleOptions": "Toggle options",
+    "removeItem": "Remove {item}"
   },
   "analysis": {
     "correlation": {
