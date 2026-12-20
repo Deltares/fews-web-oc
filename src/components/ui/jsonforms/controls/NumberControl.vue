@@ -1,0 +1,63 @@
+<template>
+  <UiNumberField
+    v-if="control.visible"
+    :model-value="value"
+    :label="label"
+    :name="name"
+    :hint="hint"
+    :errors="errors"
+    :disabled="disabled"
+    :readonly="readonly"
+    :min="schema.minimum"
+    :max="schema.maximum"
+    :step="step"
+    :format="format"
+    data-name="jsonforms-number"
+    @update:model-value="onChange"
+  />
+</template>
+
+<script setup lang="ts">
+/**
+ * A number or integer in a number field. It keeps partially typed decimals
+ * like `0.0` while typing (#888); integers are formatted without decimals.
+ */
+import type { ControlElement } from '@jsonforms/core'
+import {
+  rendererProps,
+  useJsonFormsControl,
+  type ControlProps,
+} from '@jsonforms/vue'
+import { computed } from 'vue'
+import UiNumberField from '../../field/UiNumberField.vue'
+import { useControlField } from '../control'
+
+const props = defineProps(rendererProps<ControlElement>())
+
+const { control, handleChange } = useJsonFormsControl(props as ControlProps)
+const { label, hint, errors, disabled, readonly, name } =
+  useControlField(control)
+
+const schema = computed(() => control.value.schema)
+const isInteger = computed(() => schema.value.type === 'integer')
+const step = computed(
+  () => schema.value.multipleOf ?? (isInteger.value ? 1 : undefined),
+)
+// Intl formats at most 3 decimals by default, which would round 0.0001
+const format = computed<Intl.NumberFormatOptions>(() =>
+  isInteger.value
+    ? { maximumFractionDigits: 0 }
+    : { maximumFractionDigits: 20 },
+)
+
+const value = computed<number | null>(() => {
+  const data = control.value.data
+  if (data === undefined || data === null || data === '') return null
+  const number = Number(data)
+  return Number.isNaN(number) ? null : number
+})
+
+function onChange(number: number | null) {
+  handleChange(control.value.path, number ?? undefined)
+}
+</script>

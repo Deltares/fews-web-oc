@@ -431,5 +431,24 @@
     "screenshotMapFailed": "Could not load the node map.",
     "screenshotCaptureFailed": "Could not capture the map. Wait for it to load and try again.",
     "screenshotInsertFailed": "Could not add the screenshot. The report may have changed or reached its screenshot limit."
+  },
+  "jsonForms": {
+    "addItem": "Add {label}",
+    "removeItem": "Remove item {index}",
+    "moveItemUp": "Move item {index} up",
+    "moveItemDown": "Move item {index} down",
+    "noItems": "No items",
+    "item": "Item {index}",
+    "unsupported": "This field cannot be shown: {element}",
+    "previousTimeStep": "Previous time step",
+    "nextTimeStep": "Next time step",
+    "timeStep": "Time step: {timeStep}",
+    "earliestValidTime": "Earliest valid time: {time}",
+    "latestValidTime": "Latest valid time: {time}",
+    "categories": "Categories",
+    "categoryHasErrors": "has errors",
+    "previousStep": "Previous",
+    "nextStep": "Next",
+    "step": "Step {index} of {count}"
   }
 }

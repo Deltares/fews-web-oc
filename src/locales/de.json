@@ -431,5 +431,24 @@
     "screenshotMapFailed": "Die Knotenkarte konnte nicht geladen werden.",
     "screenshotCaptureFailed": "Die Karte konnte nicht aufgenommen werden. Warten Sie, bis sie geladen ist, und versuchen Sie es erneut.",
     "screenshotInsertFailed": "Der Screenshot konnte nicht hinzugefügt werden. Der Bericht wurde möglicherweise geändert oder das Screenshot-Limit erreicht."
+  },
+  "jsonForms": {
+    "addItem": "{label} hinzufügen",
+    "removeItem": "Element {index} entfernen",
+    "moveItemUp": "Element {index} nach oben verschieben",
+    "moveItemDown": "Element {index} nach unten verschieben",
+    "noItems": "Keine Elemente",
+    "item": "Element {index}",
+    "unsupported": "Dieses Feld kann nicht angezeigt werden: {element}",
+    "previousTimeStep": "Vorheriger Zeitschritt",
+    "nextTimeStep": "Nächster Zeitschritt",
+    "timeStep": "Zeitschritt: {timeStep}",
+    "earliestValidTime": "Früheste gültige Zeit: {time}",
+    "latestValidTime": "Späteste gültige Zeit: {time}",
+    "categories": "Kategorien",
+    "categoryHasErrors": "fehlerhaft",
+    "previousStep": "Zurück",
+    "nextStep": "Weiter",
+    "step": "Schritt {index} von {count}"
   }
 }
