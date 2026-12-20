@@ -36,6 +36,13 @@
   overflow: hidden;
 }
 
+/* The custom controls are a <fieldset> for their group semantics */
+fieldset.map-control {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
 .maplibregl-ctrl.maplibregl-ctrl-group:empty {
   display: none;
 }

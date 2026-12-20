@@ -3,9 +3,9 @@
     <div class="control-chip__extension-slot">
       <slot name="extension"></slot>
     </div>
-    <div role="group" class="map-control control-chip" v-bind="$attrs">
+    <fieldset class="map-control control-chip" v-bind="$attrs">
       <slot></slot>
-    </div>
+    </fieldset>
   </div>
 </template>
 

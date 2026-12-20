@@ -7,10 +7,9 @@
     side="right"
   >
     <template #activator="{ props: hintProps }">
-      <div
+      <fieldset
         ref="button-toggle"
         v-bind="hasHint ? hintProps : {}"
-        role="group"
         class="map-control button-container"
         :class="{ 'button-container--grid': isGrid }"
         :style="gridStyle"
@@ -42,7 +41,7 @@
             <slot name="tooltip" :item="item"></slot>
           </UiTooltip>
         </template>
-      </div>
+      </fieldset>
     </template>
     <slot name="hint"></slot>
   </UiTooltip>
@@ -87,7 +86,7 @@ function isActive(item: T): boolean {
   return item[props.valueKey] === selection.value
 }
 
-const buttonContainer = useTemplateRef<HTMLDivElement>('button-toggle')
+const buttonContainer = useTemplateRef<HTMLFieldSetElement>('button-toggle')
 
 const slots = useSlots()
 const hasHint = computed(() => slots.hint !== undefined)
