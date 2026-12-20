@@ -21,7 +21,7 @@ The following settings can be provided:
 | `VITE_FEWS_WEBSERVICES_MAX_URL_LENGTH` | Maximum URL length (number) for FEWS WebServices requests. When exceeded, the request is split into multiple requests. If not set, no limit is applied, so very long URLs may fail (for example with HTTP 414 URI Too Long). |
 | `VITE_FEWS_WEBSERVICES_EXPLODE_QUERY_PARAMETERS` | Controls how array query parameters are serialized (boolean). `true` uses repeated keys (for example `taskRunIds=id1&taskRunIds=id2`), `false` uses comma-separated values (for example `taskRunIds=id1,id2`). If not set, the default is `true`. |
 | `VITE_FEWS_WEBOC_CONFIGURATOR_MODE_ALLOWED` | Allows users to enable the configurator mode from the user settings menu (boolean). The configurator mode shows system details, such as the shared requests side panel, that help to understand the FEWS configuration. The app bar is striped while the mode is enabled. It only changes what is shown, not what data is accessible. If not set, the default is `false`; development builds always allow it. |
-| `VITE_BRANDING` | Organisation branding: app name, logo, favicon, colours, font, login background and style options, as an object (or a JSON string in a `.env` file). See [Branding](#branding). If not set, the Web OC has the Deltares look. |
+| `VITE_BRANDING` | Organisation branding: app name, logo, favicon, colours, app bar, font, login background and style options, as an object (or a JSON string in a `.env` file). See [Branding](#branding). If not set, the Web OC has the Deltares look. |
 
 ## Branding
 
@@ -44,6 +44,7 @@ Example `app-config.json`:
       "primary": "#0b6e4f",
       "secondary": { "light": "#9c6500", "dark": "#ffcc00" }
     },
+    "appBar": "primary",
     "font": {
       "family": "\"Inter\", sans-serif",
       "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap"
@@ -64,10 +65,11 @@ Example `app-config.json`:
 | --- | --- | --- | --- |
 | `appName` | string | `VITE_APP_NAME`, then "Delft-FEWS Web OC" | Browser title, login page heading and the text of the logo. Wins over `VITE_APP_NAME` and the `<title>` of `WebOperatorClient.xml`. |
 | `showAppNameInAppBar` | boolean | `false` | Shows `appName` next to the logo in the app bar. |
-| `logo` | image, or `{ "light": image, "dark": image }` | the logo of `WebOperatorClient.xml`, then the Deltares logo | Logo in the app bar and above the login heading. With `light` and `dark` the logo follows the theme. Without a branding logo the login page has no logo, as before. |
+| `logo` | image, or `{ "light": image, "dark": image }` | the logo of `WebOperatorClient.xml`, then the Deltares logo | Logo in the app bar and above the login heading. `light` is the logo **for light backgrounds** (usually dark-coloured), `dark` the logo **for dark backgrounds** (usually white). The app bar shows the one that fits the app bar colour, the login page the one that fits the page theme. See [App bar](#app-bar). Without a branding logo the login page has no logo, as before. |
 | `favicon` | image | the favicon of `WebOperatorClient.xml`, then the Deltares favicon | The icon of the browser tab. |
 | `colors.primary` | hex colour, or `{ "light": …, "dark": … }` | Deltares blue | The brand colour: filled buttons, links, outlined buttons, focus rings and selected items, for our components and the Vuetify components. |
 | `colors.secondary` | hex colour, or `{ "light": …, "dark": … }` | Deltares teal | The secondary colour. |
+| `appBar` | hex colour or `"primary"`, `{ "light": …, "dark": … }`, or `{ "color": …, "image": … }` | the colour of the custom style sheet (Deltares navy) | Background of the app bar. `"primary"` is the brand colour of `colors.primary` in each theme. `image` is a background image (an image, or `{ "light": image, "dark": image }` per theme). See [App bar](#app-bar). |
 | `font` | CSS `font-family`, or `{ "family": …, "url": … }` (`family` or `url`) | Exo 2 from the custom style sheet | The font of the Web OC. `url` is a style sheet with the `@font-face` rules, e.g. from Google Fonts or the web resources. Without `family` only the style sheet is loaded and the font of the theme preset is kept. |
 | `loginBackground` | image | the image of the login style sheet | Background image of the login page, scaled to cover it. |
 | `shape` | `"square"`, `"rounded"`, `"pill"` | `"rounded"` | Corner shape: the default of the **Shape** user setting. |
@@ -82,13 +84,30 @@ Example `app-config.json`:
 
 **Colours and contrast.** From one colour the Web OC makes the colours of both themes, and the text colour on them (white or black). Each colour must have a contrast of at least 4.5:1 (WCAG AA for text) with the page in that theme, because it is also used for text, like outlined buttons. A colour that does not is made darker (light theme) or lighter (dark theme), keeping its hue, and the Web OC logs a warning in the browser console with the colour that is used instead. Without a `dark` colour the dark theme colour is derived from the light one; it is normally lighter than the brand colour, with black text on it. Give a `dark` colour to choose it yourself. Use hex colours (`#0b6e4f` or `#0b6`).
 
+### App bar
+
+`appBar` sets the background of the app bar, for example:
+
+```json
+"appBar": "#0b6e4f"
+"appBar": "primary"
+"appBar": { "light": "#ffcc00", "dark": "#0d0e35" }
+"appBar": { "color": "primary", "image": "branding/app-bar.jpg" }
+```
+
+Without `dark` the light colour is also used in the dark theme; `"primary"` then is the brand colour of each theme, which is lighter in the dark theme (see below). The text and icons on the app bar are white, or black when white does not have a contrast of 4.5:1 (WCAG AA) with the colour; one of the two always has, so the app bar colour itself is used as given. A background image is shown over the colour; choose a colour that matches the image, because the text colour is chosen for the colour. The colour is also the `theme-color` of the browser (the colour of the title bar of an installed Web OC).
+
+**The logo on the app bar** follows the app bar colour, not the theme: on an app bar with white text (a dark app bar, like the Deltares navy) the app bar shows `logo.dark`, the logo for dark backgrounds, also in the light theme; on an app bar with black text `logo.light`. So with a light theme and the default navy app bar, give a white logo as `logo.dark`. The login page shows the logo for the page theme.
+
+**Custom style sheets.** The app bar colour of the branding wins over `--weboc-app-bar-bg-color` and `--weboc-app-bar-bg-image` in the `customStyleSheet` of `WebOperatorClient.xml`. Without `appBar` (or for the part that is not set, e.g. the image) the style sheet decides, as before.
+
 **Invalid options** are ignored with a warning in the browser console; the Web OC keeps the default for that option.
 
 **Shape, preset and user settings.** `shape` is the default of the **Shape** user setting: users can still choose another shape, unless `shapeLocked` is `true`. The same goes for `preset` and `presetLocked` with the **Theme preset** user setting. A `ui.shape` or `ui.preset` entry in `default-user-settings.json` of the FEWS configuration wins over the branding.
 
 **Theme presets.** A preset is a complete look: colours, corners, borders, shadows, font and the density for a mouse. `material` is the look of the Web OC (Material Design 2), `tempo` neutral greys with a sky-blue accent (the Tempo app, shadcn/ui style), `material3` Material Design 3 with pill-shaped buttons and larger corners, `fluent` Microsoft's Fluent 2 with small corners, thin borders and light shadows, `flat` square corners without shadows for busy operational screens and wall displays, and `high-contrast` black and white with thick borders, for accessibility, and `rijkshuisstijl` the style of the Dutch central government (Rijkshuisstijl Community design tokens: lintblauw, 4px corners, comfortable density). The RijksSans font is licensed and not included: with a licence, put the font files and a style sheet with their `@font-face` rules (family `RijksSansVF` or `RijksSans`) in the web resources and load it with `"font": { "url": "…/rijkssans.css" }`; without it the older RO Sans that comes with the Web OC is used when loaded with `"font": { "url": "fonts/RO/fonts.css" }`, else Fira Sans or Arial. The other branding options win over the preset: `colors` replaces its brand colours, `font` its font, and `border`, `elevation` and `buttonText` its borders, shadows and button text. The shape setting still chooses between square, rounded (the corners of the preset) and pill.
 
-**Custom style sheets.** The `customStyleSheet` of `WebOperatorClient.xml` still applies on top of the branding, e.g. for the app bar colour (`--weboc-app-bar-bg-color`). Style sheets that set the Vuetify primary colour, for example
+**Custom style sheets.** The `customStyleSheet` of `WebOperatorClient.xml` still applies on top of the branding, e.g. for the app bar colour (`--weboc-app-bar-bg-color`) when `appBar` is not set; `appBar` wins over it. Style sheets that set the Vuetify primary colour, for example
 
 ```css
 .v-theme--light {
