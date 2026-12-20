@@ -106,7 +106,11 @@ describeFromVersion('202502', 'Download NetCDF', () => {
     ).toBeVisible()
 
     // Download button should be disabled without a bounding box
-    await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled()
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Download', exact: true }),
+    ).toBeDisabled()
   })
 
   test('should close the dialog when clicking cancel', async ({ page }) => {
