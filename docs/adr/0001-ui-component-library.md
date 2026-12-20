@@ -958,6 +958,48 @@ Tests: `tests/components/UiDateTime.spec.ts`,
 - **Period grid.** `period.ts` holds the pure grid, range and keyboard logic
   of `UiPeriodPicker`, unit tested without a DOM.
 
+### JSON Forms renderers (#2428)
+
+The What-if form (`WhatIfDisplay.vue`) renders `<json-forms>` with our own
+renderer set in `src/components/ui/jsonforms` instead of
+`@jsonforms/vue-vuetify`, which is removed. `@jsonforms/core` and
+`@jsonforms/vue` stay. Story: `jsonforms/JsonForms` (`Nested`, `WhatIf`,
+`Arrays`). Tests: `tests/components/JsonForms.spec.ts`,
+`tests/unit/components/JsonFormsRenderers.test.ts`,
+`src/lib/whatif/dateTime.test.ts`, `src/lib/whatif/utils.test.ts`.
+
+- **Renderers** (`uiRenderers`, ranks in `testers.ts`): string
+  (`options.multi` → `UiTextarea`), number and integer (`UiNumberField`,
+  #888), boolean (`UiCheckbox`, `options.toggle` → `UiSwitch`), enum and
+  oneOf (`UiSelect`), multi-select enum (unique array of enum values),
+  date, time, date-time (`UiDateTimePicker`, #1286), nested objects and
+  arrays (list with add, move and remove); vertical, horizontal, group,
+  categorization and label elements. Anything else gets a visible
+  notice (`FallbackRenderer`) instead of nothing.
+- **Layouts** dispatch their children with `DispatchRenderer`, so any
+  nesting works. Groups and nested objects are fieldsets; their depth
+  (provide/inject) sets the heading level (h3…) and the look: a frame, a
+  rule at the start, then only an indent from depth 3. Horizontal layouts
+  are a grid that stacks below a container width of 28rem (`@container`),
+  so it also works in the narrow What-if panel. Categorizations are tabs,
+  or steps with `options.variant: "stepper"`; hidden categories are left
+  out and tabs of categories with errors show an error icon.
+- **Validation model unchanged**: `validation-mode="NoValidation"` with
+  `additional-errors` from `getErrorsForProperties`, shown through
+  `UiField`. It now validates nested objects, so `instancePath` matches the
+  nested data path, and puts required errors on the parent object with
+  `missingProperty`, as Ajv does, so JSON Forms shows them on the control.
+- **Ajv must be raw.** JSON Forms keeps `core.ajv` in reactive `data()`;
+  a proxied Ajv breaks its code generation the first time a rule
+  condition is compiled. Pass `createJsonFormsAjv()` (`markRaw`).
+- **Date-time** keeps the What-if behaviour of the old
+  `CustomDateTimeControl`: alignment to the cardinal time step, stepping
+  buttons, the relative view period around `whatIfReferenceTime`, and hints.
+  The pure helpers are in `src/lib/whatif/dateTime.ts`.
+- Labels of required properties keep the asterisk (`uiJsonFormsConfig`,
+  `hideRequiredAsterisk` hides it). Texts of the renderers are under
+  `jsonForms.*` in the locales.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -1001,7 +1043,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-timeline(-item)`                                                   |    2 | `Timeline` → `UiTimeline` + `UiTimelineItem` (#2422)                                       |  a   |                                                                                                                                |
 | `v-form`                                                              |    3 | `UiForm` + `Field` + `validation.ts` (#2423)                                               |  a/b | Vuetify-compatible `:rules`, `validate()`, `reset()`, `resetValidation()`.                                                     |
 | `v-hover`, `v-theme-provider`, `v-defaults-provider` | 5 | CSS `:hover`; `UiThemeProvider` (`data-theme`, #2426); props/CSS variables | c | |
-| `@jsonforms/vue-vuetify`                                              |    – | Own renderer set on `Field`/`Input`/`Select`/…                                              |  c   | Separate phase (#2411).                                                                                                        |
+| `@jsonforms/vue-vuetify` | – | Own renderer set in `ui/jsonforms` on `UiField`/`UiTextField`/`UiSelect`/… (#2428) | c | See JSON Forms renderers. `@jsonforms/core` and `@jsonforms/vue` stay. |
 
 ## Consequences
 
