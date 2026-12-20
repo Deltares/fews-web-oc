@@ -1,20 +1,22 @@
 <template>
-  <v-btn
-    :icon="state.icon"
-    :color="state.color"
-    :disabled="disabled"
-    v-tooltip:bottom="state.tooltip"
-    @click.stop="copyToClipboard"
-    density="comfortable"
-    aria-label="Copy to clipboard"
-  >
-    <UiIcon :name="state.icon" size="1.25em" />
-  </v-btn>
+  <UiTooltip :text="state.tooltip" type="description">
+    <template #activator="{ props: tooltipProps }">
+      <UiIconButton
+        v-bind="tooltipProps"
+        :icon="state.icon"
+        label="Copy to clipboard"
+        :disabled="disabled"
+        :style="colorStyle"
+        @click.stop="copyToClipboard"
+      />
+    </template>
+  </UiTooltip>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { ref, watch } from 'vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
@@ -25,13 +27,25 @@ const props = defineProps<Props>()
 
 const { t } = useI18n()
 
-const initialState = {
-  icon: 'mdi-content-copy',
-  tooltip: t('share.copyLink'),
-  color: 'default',
+interface CopyState {
+  icon: string
+  tooltip: string
+  color?: 'success' | 'error'
 }
 
-const state = ref({ ...initialState })
+const initialState: CopyState = {
+  icon: 'mdi-content-copy',
+  tooltip: t('share.copyLink'),
+}
+
+const state = ref<CopyState>({ ...initialState })
+
+// The icon shows whether copying worked
+const colorStyle = computed(() =>
+  state.value.color
+    ? { '--ui-button-text-text': `var(--ui-${state.value.color})` }
+    : undefined,
+)
 
 watch(
   () => props.url,

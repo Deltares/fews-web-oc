@@ -1,106 +1,97 @@
 <template>
-  <div class="pa-4 h-100 overflow-auto">
-    <div class="d-flex flex-column ga-4">
-      <div class="d-flex ga-2">
-        <v-btn-toggle v-model="embedType" density="compact" border mandatory>
-          <v-btn
-            value="link"
-            :text="t('share.link')"
-            prepend-icon="mdi-link-variant"
-          />
-          <v-btn
-            value="iframe"
-            :text="t('share.iframe')"
-            prepend-icon="mdi-code-tags"
-          />
-        </v-btn-toggle>
-        <v-btn-toggle
-          v-if="routeHasMap"
-          v-model="viewType"
-          density="compact"
-          border
-          mandatory
-        >
-          <v-btn value="map" :text="t('share.map')" prepend-icon="mdi-map" />
-          <v-btn
+  <div class="tw:p-4 tw:h-full tw:overflow-auto">
+    <div class="tw:flex tw:flex-col tw:gap-4">
+      <div class="tw:flex tw:flex-wrap tw:gap-2">
+        <UiToggleGroup v-model="embedType" mandatory>
+          <UiToggle value="link" icon="mdi-link-variant">
+            {{ t('share.link') }}
+          </UiToggle>
+          <UiToggle value="iframe" icon="mdi-code-tags">
+            {{ t('share.iframe') }}
+          </UiToggle>
+        </UiToggleGroup>
+        <UiToggleGroup v-if="routeHasMap" v-model="viewType" mandatory>
+          <UiToggle value="map" icon="mdi-map">{{ t('share.map') }}</UiToggle>
+          <UiToggle
             value="chart"
-            :text="t('share.chart')"
-            prepend-icon="mdi-chart-line"
-            :class="{ disabled: !routeHasChart }"
-          />
-        </v-btn-toggle>
+            icon="mdi-chart-line"
+            :disabled="!routeHasChart"
+          >
+            {{ t('share.chart') }}
+          </UiToggle>
+        </UiToggleGroup>
       </div>
       <CopyUrlField :url />
-      <div v-if="embedType === 'iframe'" class="d-flex ga-2">
-        <v-number-input
-          v-model.number="iframeWidth"
+      <div v-if="embedType === 'iframe'" class="tw:flex tw:gap-2">
+        <UiNumberField
+          v-model="iframeWidth"
           :min="0"
           :step="100"
           label="Width"
-          density="compact"
-          hide-details
-          variant="outlined"
+          class="tw:flex-1"
         />
-        <v-number-input
-          v-model.number="iframeHeight"
+        <UiNumberField
+          v-model="iframeHeight"
           :min="0"
           :step="100"
           label="Height"
-          density="compact"
-          hide-details
-          variant="outlined"
+          class="tw:flex-1"
         />
       </div>
     </div>
 
-    <v-card flat border class="my-4">
-      <v-toolbar density="compact">
-        <v-switch
+    <UiCard variant="outlined" class="tw:my-4 tw:overflow-hidden">
+      <UiToolbar>
+        <UiSwitch
           v-model="applySettings"
           :label="t('share.applySettings')"
-          class="ms-4"
-          color="primary"
-          hide-details
+          class="tw:ms-3"
         />
-      </v-toolbar>
-      <v-divider />
-
-      <v-list v-if="applySettings" density="compact" class="py-0">
-        <v-list-group v-for="group in store.groups" :key="group.id">
-          <template #activator="{ props }">
-            <v-list-item
-              v-bind="props"
-              :title="group.title"
-              :prepend-icon="group.icon"
-            />
-          </template>
-
-          <template
-            v-for="setting in getSettingsByGroup(group.id)"
-            :key="setting.id"
+      </UiToolbar>
+      <template v-if="applySettings">
+        <UiDivider decorative />
+        <UiList>
+          <UiListGroup
+            v-for="group in store.groups"
+            :key="group.id"
+            :title="group.title"
+            :prepend-icon="group.icon"
           >
-            <UserSettingsOneOfMultiple
-              v-if="setting.type === 'oneOfMultiple'"
-              v-model="setting.value"
-              :setting="setting"
-              inline
-            />
+            <li
+              v-for="setting in getSettingsByGroup(group.id)"
+              :key="setting.id"
+            >
+              <UserSettingsOneOfMultiple
+                v-if="setting.type === 'oneOfMultiple'"
+                v-model="setting.value"
+                :setting="setting"
+                inline
+              />
 
-            <UserSettingsBoolean
-              v-else-if="setting.type === 'boolean'"
-              v-model="setting.value"
-              :setting="setting"
-              inline
-            />
-          </template>
-        </v-list-group>
-      </v-list>
-    </v-card>
+              <UserSettingsBoolean
+                v-else-if="setting.type === 'boolean'"
+                v-model="setting.value"
+                :setting="setting"
+                inline
+              />
+            </li>
+          </UiListGroup>
+        </UiList>
+      </template>
+    </UiCard>
   </div>
 </template>
 
 <script lang="ts" setup>
 import CopyUrlField from './CopyUrlField.vue'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiNumberField from '@/components/ui/field/UiNumberField.vue'
+import UiSwitch from '@/components/ui/field/UiSwitch.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import { UiCard } from '@/components/ui/card'
+import { UiList, UiListGroup } from '@/components/ui/list'
 import { useRoute, useRouter } from 'vue-router'
 
 import UserSettingsBoolean from '@/components/user-settings/UserSettingsBoolean.vue'
@@ -179,26 +170,15 @@ const embedUrl = computed(() => {
   return new URL(href, globalThis.location.origin).toString()
 })
 
-const iframeWidth = ref(600)
-const iframeHeight = ref(400)
+const iframeWidth = ref<number | null>(600)
+const iframeHeight = ref<number | null>(400)
 
 const url = computed(() => {
   switch (embedType.value) {
     case 'link':
       return embedUrl.value
     case 'iframe':
-      return `<iframe src="${embedUrl.value}" width="${iframeWidth.value}" height="${iframeHeight.value}" frameborder="0" allowfullscreen></iframe>`
+      return `<iframe src="${embedUrl.value}" width="${iframeWidth.value ?? 0}" height="${iframeHeight.value ?? 0}" frameborder="0" allowfullscreen></iframe>`
   }
 })
 </script>
-
-<style scoped>
-:deep(.v-list-group__items .v-list-item) {
-  --indent-padding: 0px;
-}
-
-.disabled {
-  pointer-events: none;
-  opacity: var(--v-disabled-opacity);
-}
-</style>
