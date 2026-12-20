@@ -43,12 +43,13 @@ const isInteger = computed(() => schema.value.type === 'integer')
 const step = computed(
   () => schema.value.multipleOf ?? (isInteger.value ? 1 : undefined),
 )
-// Intl formats at most 3 decimals by default, which would round 0.0001
-const format = computed<Intl.NumberFormatOptions>(() =>
-  isInteger.value
-    ? { maximumFractionDigits: 0 }
-    : { maximumFractionDigits: 20 },
-)
+// Intl formats at most 3 decimals by default, which would round 0.0001.
+// No grouping: form values (seconds, counts, ids) read and copy better as
+// plain digits, like the previous Vuetify field showed them.
+const format = computed<Intl.NumberFormatOptions>(() => ({
+  maximumFractionDigits: isInteger.value ? 0 : 20,
+  useGrouping: false,
+}))
 
 const value = computed<number | null>(() => {
   const data = control.value.data

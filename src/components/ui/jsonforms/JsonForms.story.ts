@@ -210,6 +210,12 @@ const whatIfProperties = [
     minValue: 1,
     maxValue: 50,
   },
+  {
+    id: 'period',
+    type: 'integer',
+    name: 'Simulation period [seconds]',
+    defaultValue: 86400,
+  },
   { id: 'dryRun', type: 'boolean', name: 'Dry run', defaultValue: false },
   {
     id: 'start',

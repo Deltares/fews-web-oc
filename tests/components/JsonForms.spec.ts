@@ -189,6 +189,16 @@ test('number fields keep typed decimals (#888) and show range errors', async ({
   await expect(factor).toHaveValue('0.01')
   await expect.poll(async () => (await data(component)).factor).toBe(0.01)
 
+  // Plain digits, no thousands separator
+  const period = component.getByRole('textbox', {
+    name: 'Simulation period [seconds]',
+  })
+  await expect(period).toHaveValue('86400')
+  await period.fill('172800')
+  await period.blur()
+  await expect(period).toHaveValue('172800')
+  await expect.poll(async () => (await data(component)).period).toBe(172800)
+
   const members = component.getByRole('textbox', { name: 'Members*' })
   await members.fill('')
   await members.blur()
