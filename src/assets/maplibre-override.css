@@ -1,147 +1,321 @@
+/*
+ * MapLibre built-in controls (navigation, geolocate, attribution, scale) and
+ * the Terra Draw measure control, restyled with the design tokens of
+ * src/styles/ui.css (#2429).
+ *
+ * - Colours: the control groups and the attribution are UI chrome and follow
+ *   the application theme tokens, like the other controls on the map. The
+ *   scale bar is drawn directly on the map and follows the base map instead
+ *   (.map--dark / .map--light, set by MapTheme.vue), like the coordinates
+ *   next to it.
+ * - Size: buttons are --ui-control-height square and glyphs --ui-icon-size,
+ *   so they follow the density: 32px buttons with 20px icons for a mouse,
+ *   44px with 24px icons for touch.
+ * - Shape and elevation: --ui-radius-container, --ui-border-width and
+ *   --ui-shadow-raised.
+ * - Icons: glyphs of the MDI webfont (as UiIcon) instead of MapLibre's SVG
+ *   background images, drawn in currentColor.
+ *
+ * Not in a cascade layer: maplibre-gl.css is unlayered and would win over
+ * any layer.
+ */
+
+/* Control groups */
+
 .maplibregl-ctrl.maplibregl-ctrl-group {
+  color: var(--ui-on-surface);
   background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
   backdrop-filter: blur(5px);
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+  border: var(--ui-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius-container);
+  box-shadow: var(--ui-shadow-raised);
+  overflow: hidden;
 }
 
-.map--dark .maplibregl-ctrl-scale {
-  color: #fff;
-  background-color: hsla(0, 0%, 0%, 0.6);
-  border-color: #fff;
+.maplibregl-ctrl.maplibregl-ctrl-group:empty {
+  display: none;
 }
 
 .maplibregl-ctrl-group button {
-  color: currentColor;
-  height: 32px;
-  width: 32px;
+  display: grid;
+  place-items: center;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  color: inherit;
+  font-size: var(--ui-icon-size);
+  line-height: 1;
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid var(--ui-border);
+  border-top: var(--ui-border-width) solid var(--ui-border);
+}
+
+@media (hover: hover) {
+  .maplibregl-ctrl button:not(:disabled):hover {
+    background-color: var(--ui-hover);
+  }
+}
+
+.maplibregl-ctrl button:not(:disabled):active {
+  background-color: var(--ui-hover);
+}
+
+/* Focus ring inside the button, the group clips everything outside it */
+.maplibregl-ctrl-group button:focus,
+.maplibregl-ctrl-group button:focus:focus-visible,
+.maplibregl-ctrl-attrib-button:focus {
+  box-shadow: none;
+}
+
+.maplibregl-ctrl-group button:focus-visible {
+  outline: var(--ui-ring-width) solid var(--ui-ring);
+  outline-offset: calc(-1 * var(--ui-ring-width));
+}
+
+.maplibregl-ctrl-group button:disabled {
+  color: var(--ui-disabled);
+}
+
+/* MapLibre fades the icon of a disabled button; the colour does that here */
+.maplibregl-ctrl button:disabled .maplibregl-ctrl-icon {
+  opacity: 1;
+}
+
+/*
+ * Glyphs of the built-in controls. The icon span fills the button. The
+ * attribute selector raises the specificity to that of MapLibre's
+ * geolocate state rules, which would add their SVG icons again.
+ */
+.maplibregl-ctrl-group button[class*='maplibregl-ctrl-'] .maplibregl-ctrl-icon {
+  display: grid;
+  place-items: center;
+  background-image: none;
+}
+
+.maplibregl-ctrl-group .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl-group button[class*='maplibregl-terradraw-']::before,
+.maplibregl-ctrl-attrib-button::before {
+  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
+  font-size: var(--ui-icon-size);
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before {
+  content: '\F0415'; /* mdi-plus */
+}
+
+.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before {
+  content: '\F0374'; /* mdi-minus */
+}
+
+/* MapLibre rotates the icon span with the bearing of the map */
+.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon::before {
+  content: '\F018B'; /* mdi-compass */
+}
+
+/* Geolocate, with the states of MapLibre's GeolocateControl */
+.maplibregl-ctrl
+  button.maplibregl-ctrl-geolocate
+  .maplibregl-ctrl-icon::before {
+  content: '\F01A4'; /* mdi-crosshairs-gps */
+}
+
+.maplibregl-ctrl
+  button.maplibregl-ctrl-geolocate:disabled
+  .maplibregl-ctrl-icon::before {
+  content: '\F0F45'; /* mdi-crosshairs-off */
+}
+
+/* Following the location */
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate-active,
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate-waiting {
+  color: var(--ui-primary);
+}
+
+/* Showing the location, without following it */
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate-background {
+  color: var(--ui-primary);
+}
+
+.maplibregl-ctrl
+  button.maplibregl-ctrl-geolocate-background
+  .maplibregl-ctrl-icon::before,
+.maplibregl-ctrl
+  button.maplibregl-ctrl-geolocate-background-error
+  .maplibregl-ctrl-icon::before {
+  content: '\F01A3'; /* mdi-crosshairs */
+}
+
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate-active-error,
+.maplibregl-ctrl button.maplibregl-ctrl-geolocate-background-error {
+  color: var(--ui-error);
+}
+
+/* Terra Draw measure control */
+
+/*
+ * The selected mode, and the expand button while the tools are expanded.
+ * --ui-active is a tint of the brand colour, as selected list items.
+ */
+.maplibregl-terradraw-add-control.active,
+.maplibregl-terradraw-measure-add-control.active,
+.maplibregl-terradraw-valhalla-add-control.active,
+.maplibregl-terradraw-measure-render-button.enabled {
+  color: var(--ui-active-text);
+  background-color: var(--ui-active);
+}
+
+@media (hover: hover) {
+  .maplibregl-ctrl button.active:not(:disabled):hover,
+  .maplibregl-ctrl button.enabled:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--ui-active), var(--ui-hover));
+  }
 }
 
 .maplibregl-terradraw-measure-add-control.hidden {
   display: none;
 }
 
-.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
-.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon,
-.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon,
-.maplibregl-ctrl button.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon,
-.maplibregl-ctrl
-  button.maplibregl-ctrl-geolocate:disabled
-  .maplibregl-ctrl-icon {
-  background-image: unset;
-}
-
-.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F0415'; /* mdi-plus */
-  font-size: 22px;
-  line-height: 32px;
-}
-
-.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F0374'; /* mdi-minus */
-  font-size: 22px;
-  line-height: 32px;
-}
-
-.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F018B'; /* mdi-compass */
-  font-size: 22px;
-  line-height: 32px;
-}
-
-.maplibregl-ctrl
-  button.maplibregl-ctrl-geolocate
-  .maplibregl-ctrl-icon::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F01A4'; /* mdi-crosshairs-gps */
-  font-size: 22px;
-  line-height: 32px;
-}
-.maplibregl-ctrl
-  button.maplibregl-ctrl-geolocate:disabled
-  .maplibregl-ctrl-icon::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F0F45'; /* mdi-crosshairs-off */
-  font-size: 22px;
-  line-height: 32px;
-  opacity: 0.5;
-}
-
-.maplibregl-terradraw-add-control.active,
-.maplibregl-terradraw-measure-add-control.active,
-.maplibregl-terradraw-valhalla-add-control.active {
-  background-color: color-mix(in srgb, currentColor 20%, transparent);
-}
-
+/* Delete and download are disabled while there are no features */
 .maplibregl-terradraw-measure-add-control:disabled {
-  opacity: 0.5;
   pointer-events: none;
 }
 
 .maplibregl-terradraw-measure-render-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F08F0'; /*mdi-map-marker-distance */
-  line-height: 32px;
-  font-size: 22px;
+  content: '\F08F0'; /* mdi-map-marker-distance */
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-rectangle-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F065F'; /* mdi-shape-rectangle-plus */
-  font-size: 22px;
-  line-height: 32px;
+.maplibregl-terradraw-measure-add-select-button::before {
+  content: '\F01C0'; /* mdi-cursor-default */
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-polygon-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F065E'; /* mdi-shape-polygon-plus */
-  font-size: 22px;
-  line-height: 32px;
-}
-
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-linestring-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
+.maplibregl-terradraw-measure-add-linestring-button::before {
   content: '\F055E'; /* mdi-vector-line */
-  font-size: 22px;
-  line-height: 32px;
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-freehand-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F0DEB'; /* mdi-pencil-plus */
-  font-size: 22px;
-  line-height: 32px;
+.maplibregl-terradraw-measure-add-rectangle-button::before {
+  content: '\F065F'; /* mdi-shape-rectangle-plus */
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-circle-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
+.maplibregl-terradraw-measure-add-polygon-button::before {
+  content: '\F065E'; /* mdi-shape-polygon-plus */
+}
+
+.maplibregl-terradraw-measure-add-circle-button::before {
   content: '\F065D'; /* mdi-shape-circle-plus */
-  font-size: 22px;
-  line-height: 32px;
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-add-select-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F01C0'; /*mdi-cursor-default */
-  font-size: 22px;
-  line-height: 32px;
+.maplibregl-terradraw-measure-add-freehand-button::before {
+  content: '\F0DEB'; /* mdi-pencil-plus */
 }
 
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-delete-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F01B4'; /*mdi-delete*/
-  font-size: 22px;
-  line-height: 32px;
+.maplibregl-terradraw-measure-delete-button::before {
+  content: '\F01B4'; /* mdi-delete */
 }
-.maplibregl-terradraw-measure-add-control.maplibregl-terradraw-measure-download-button::before {
-  font-family: 'Material Design Icons'; /* NOSONAR(S4649) */
-  content: '\F1774'; /*mdi-file-marker*/
-  font-size: 22px;
-  line-height: 32px;
+
+.maplibregl-terradraw-measure-download-button::before {
+  content: '\F1774'; /* mdi-file-marker */
+}
+
+/*
+ * Attribution. Compact (the ⓘ button) it is --ui-control-height-sm high:
+ * 24px for a mouse, 32px for touch.
+ */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  color: var(--ui-on-surface);
+  background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
+  font-size: 0.75rem;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ui-muted);
+}
+
+.maplibregl-ctrl-attrib a:hover {
+  color: var(--ui-on-surface);
+}
+
+@media screen {
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    --map-attrib-size: var(--ui-control-height-sm);
+    --map-attrib-py: calc((var(--map-attrib-size) - 1.25rem) / 2);
+
+    min-height: 1.25rem;
+    padding: var(--map-attrib-py) var(--map-attrib-size) var(--map-attrib-py) 0;
+    line-height: 1.25rem;
+    color: var(--ui-on-surface);
+    background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
+    backdrop-filter: blur(5px);
+    border: var(--ui-border-width) solid var(--ui-border);
+    border-radius: calc(var(--map-attrib-size) / 2);
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding: var(--map-attrib-py) var(--map-attrib-size) var(--map-attrib-py)
+      var(--ui-control-px-sm);
+  }
+
+  .maplibregl-ctrl-bottom-left
+    > .maplibregl-ctrl-attrib.maplibregl-compact-show,
+  .maplibregl-ctrl-top-left > .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding: var(--map-attrib-py) var(--ui-control-px-sm) var(--map-attrib-py)
+      var(--map-attrib-size);
+    border-radius: calc(var(--map-attrib-size) / 2);
+  }
+
+  .maplibregl-ctrl-attrib-button,
+  .maplibregl-ctrl-attrib.maplibregl-compact-show
+    .maplibregl-ctrl-attrib-button {
+    width: var(--map-attrib-size);
+    height: var(--map-attrib-size);
+    background-color: transparent;
+    border-radius: inherit;
+  }
+
+  .maplibregl-ctrl-attrib-button:focus-visible {
+    outline: var(--ui-ring-width) solid var(--ui-ring);
+    outline-offset: calc(-1 * var(--ui-ring-width));
+  }
+
+  /* The ⓘ, MapLibre draws it as a background image of the button */
+  .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+    display: grid;
+    place-items: center;
+    background-image: none;
+    color: inherit;
+  }
+
+  .maplibregl-ctrl-attrib-button::before {
+    content: '\F02FD'; /* mdi-information-outline */
+    font-size: var(--ui-icon-size-sm);
+  }
+
+  /* A 44px hit area for touch, as small controls (#2420) */
+  .maplibregl-ctrl-attrib-button::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--ui-target-size));
+    height: max(100%, var(--ui-target-size));
+    translate: -50% -50%;
+  }
+}
+
+/* Scale bar, on the base map */
+.maplibregl-ctrl.maplibregl-ctrl-scale {
+  color: #000;
+  background-color: hsla(0, 0%, 100%, 0.75);
+  border-color: currentColor;
+  border-width: 0 var(--ui-border-width) var(--ui-border-width);
+  font-size: 0.75rem;
+}
+
+.map--dark .maplibregl-ctrl.maplibregl-ctrl-scale {
+  color: #fff;
+  background-color: hsla(0, 0%, 0%, 0.6);
 }
