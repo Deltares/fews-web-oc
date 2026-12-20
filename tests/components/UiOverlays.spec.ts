@@ -302,6 +302,35 @@ test.describe('UiPopover', () => {
   })
 })
 
+test.describe('UiPopover as a sheet', () => {
+  test('slides up along the bottom of the window and closes on Escape', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/popover/UiPopover/Sheet')
+    const filter = component.getByRole('button', { name: 'Filter' })
+    await filter.click()
+    const sheet = page.getByRole('dialog', { name: 'Filter locations' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toHaveAttribute('data-presentation', 'sheet')
+    const viewport = page.viewportSize()!
+    // Wait for the sheet to come to rest at the bottom
+    await expect
+      .poll(async () => {
+        const box = (await sheet.boundingBox())!
+        return Math.round(box.y + box.height)
+      })
+      .toBe(viewport.height)
+    const box = (await sheet.boundingBox())!
+    expect(box.x).toBe(0)
+    expect(box.width).toBe(viewport.width)
+
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(filter).toBeFocused()
+  })
+})
+
 test.describe('UiNestedMenu', () => {
   test('opens submenus from data with the keyboard', async ({
     mount,

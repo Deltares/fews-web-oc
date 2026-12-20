@@ -203,6 +203,16 @@ test.describe('UiPopover', () => {
       ).toBeVisible()
     },
   )
+
+  axeInEveryCombination(
+    'ui/popover/UiPopover/Sheet',
+    async (component, page) => {
+      await component.getByRole('button', { name: 'Filter' }).click()
+      await expect(
+        page.getByRole('dialog', { name: 'Filter locations' }),
+      ).toBeVisible()
+    },
+  )
 })
 
 test.describe('UiTree', () => {
