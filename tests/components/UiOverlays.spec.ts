@@ -189,6 +189,37 @@ test.describe('UiDialog', () => {
     await expect(dialog).toBeHidden()
   })
 
+  // Playwright's getByRole still finds inert elements, so check the attribute
+  // and the browser's accessibility tree, which is what screen readers get.
+  test('hides the page from assistive technology while open', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const component = await mount('ui/dialog/UiDialog/Dialogs')
+    const run = component.getByRole('button', { name: 'Run' })
+    const isInert = () => run.evaluate((el) => el.closest('[inert]') !== null)
+    const cdp = await page.context().newCDPSession(page)
+    const inAxTree = async () => {
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+      return nodes.some((node) => !node.ignored && node.name?.value === 'Run')
+    }
+    expect(await isInert()).toBe(false)
+    expect(await inAxTree()).toBe(true)
+
+    await component.getByRole('button', { name: 'Edit' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit location' })
+    await expect(dialog).toBeVisible()
+    expect(await isInert()).toBe(true)
+    expect(await inAxTree()).toBe(false)
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect(await isInert()).toBe(false)
+    expect(await inAxTree()).toBe(true)
+    await cdp.detach()
+  })
+
   test('a persistent dialog stays open', async ({ mount, page }) => {
     await page.setViewportSize({ width: 1024, height: 768 })
     const component = await mount('ui/dialog/UiDialog/Dialogs')
