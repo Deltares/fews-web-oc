@@ -66,7 +66,7 @@
       :overlay="overlay"
     />
     <MapToolsControl />
-    <div class="mapcomponent__controls-container">
+    <MapThemeProvider class="mapcomponent__controls-container">
       <BoundingBoxControl
         v-if="workflowsStore.isDrawingBoundingBox"
         v-model:active="workflowsStore.isDrawingBoundingBox"
@@ -153,7 +153,7 @@
           @changeLocationIds="onLocationsChange"
         />
       </template>
-    </div>
+    </MapThemeProvider>
     <ElevationSlider
       v-if="layerHasElevation"
       v-model="currentElevation"
@@ -260,6 +260,7 @@ import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
 import CoordinateSelectorMarker from '@/components/wms/CoordinateSelectorMarker.vue'
 import CoordinateSelectorControl from '@/components/map/CoordinateSelectorControl.vue'
+import MapThemeProvider from '@/components/map/MapThemeProvider.vue'
 import { FeatureCollection, Geometry } from 'geojson'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'

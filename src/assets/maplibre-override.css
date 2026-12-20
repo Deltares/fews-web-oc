@@ -3,11 +3,11 @@
  * the Terra Draw measure control, restyled with the design tokens of
  * src/styles/ui.css (#2429).
  *
- * - Colours: the control groups and the attribution are UI chrome and follow
- *   the application theme tokens, like the other controls on the map. The
- *   scale bar is drawn directly on the map and follows the base map instead
- *   (.map--dark / .map--light, set by MapTheme.vue), like the coordinates
- *   next to it.
+ * - Colours: everything on the map follows the base map, not the application
+ *   theme. MapTheme.vue sets data-theme on the map container, so the control
+ *   groups and the attribution take the matching tokens; the custom controls
+ *   get the same theme from MapThemeProvider.vue. The scale bar keeps its own
+ *   map colours (.map--dark / .map--light), like the coordinates next to it.
  * - Size: buttons are --ui-control-height square and glyphs --ui-icon-size,
  *   so they follow the density: 32px buttons with 20px icons for a mouse,
  *   44px with 24px icons for touch.
