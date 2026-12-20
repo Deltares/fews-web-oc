@@ -284,12 +284,15 @@ beta stalls (see risks).
     visible on touch, and shown on keyboard focus.
   - **Sidebar rail**: the "minimal" sidebar style only shows the labels on
     hover, so without hover (`canHover` false) the full drawer is used.
-  - **Still hover-only**, to do when the component is migrated: the flag
-    tooltip of the time series table (opened by `mouseenter` on the cell,
-    not a `v-tooltip` activator), the labels of the date-time slider ticks
-    (CSS `:hover`; the selected date is shown anyway) and the placeholder of
-    empty editable table cells (a hint; showing it on touch would fill every
-    empty cell).
+  - **Date-time slider ticks** (#2461): a mouse hovering a tick shows the
+    labels of all ticks. On touch, only the label of the tick nearest to the
+    finger is shown while it touches or drags the slider, above the thumb
+    label, and hidden 1s after release. The hover rules sit inside
+    `@media (hover: hover)`, so a tap does not leave the labels on.
+  - **Still hover-only**, to do with #2425: the flag tooltip of the time
+    series table (opened by `mouseenter` on the cell, not a `v-tooltip`
+    activator) and the placeholder of empty editable table cells (a hint;
+    showing it on touch would fill every empty cell).
   - **With ui-sdk** (#2421, done: `UiTooltip`): tooltips use ui-sdk's `Tooltip`,
     which opens on hover and on keyboard focus. Its docs are explicit that a
     tap on a plain tooltip's trigger only presses it and the tooltip stays
