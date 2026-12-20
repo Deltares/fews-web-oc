@@ -286,37 +286,44 @@ export function getErrorsForProperties(
     }
     if (value === undefined || value === null) continue
 
-    if (property.type === 'object') {
-      if (isPlainObject(value)) {
-        errors.push(
-          ...getErrorsForProperties(
+    errors.push(...getValueErrors(value, property, path, title, referenceTime))
+  }
+
+  return errors
+}
+
+/** The errors of a single, present value against its property schema */
+function getValueErrors(
+  value: ScenarioValue,
+  property: ExtendedJsonSchema7,
+  path: string,
+  title: string,
+  referenceTime: Date,
+): ErrorObject[] {
+  switch (property.type) {
+    case 'object':
+      return isPlainObject(value)
+        ? getErrorsForProperties(
             value as ScenarioData,
             property,
             referenceTime,
             path,
-          ),
-        )
-      }
-      continue
-    }
-    if (property.type === 'integer') {
-      errors.push(...getIntegerErrors(value, path, title))
-    }
-    if (property.type === 'number' || property.type === 'integer') {
-      errors.push(...getNumberErrors(value, path, title, property))
-    }
-    if (
-      property.type === 'string' &&
-      property.format === 'date-time' &&
-      property.dateValidation
-    ) {
-      errors.push(
-        ...getDateTimeErrors(value, path, title, property, referenceTime),
-      )
-    }
+          )
+        : []
+    case 'integer':
+      return [
+        ...getIntegerErrors(value, path, title),
+        ...getNumberErrors(value, path, title, property),
+      ]
+    case 'number':
+      return getNumberErrors(value, path, title, property)
+    case 'string':
+      return property.format === 'date-time' && property.dateValidation
+        ? getDateTimeErrors(value, path, title, property, referenceTime)
+        : []
+    default:
+      return []
   }
-
-  return errors
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

@@ -32,7 +32,7 @@ export function appliedOptions(
   config: Record<string, unknown> | undefined,
   options: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
-  return { ...(config ?? {}), ...(options ?? {}) }
+  return { ...config, ...options }
 }
 
 export function useControlField(control: ComputedRef<ControlState>) {
@@ -61,10 +61,20 @@ export interface EnumOption {
   value: unknown
 }
 
+/**
+ * The string key of an enum value, as a select item value. Enum values are
+ * normally primitives; objects are keyed by their JSON so they stay distinct.
+ */
+export function enumKey(value: unknown): string {
+  return typeof value === 'object' && value !== null
+    ? JSON.stringify(value)
+    : String(value)
+}
+
 /** The options of an enum as select items, whose values are strings */
 export function enumItems(options: EnumOption[] | undefined) {
   return (options ?? []).map((option) => ({
-    value: String(option.value),
+    value: enumKey(option.value),
     label: option.label,
   }))
 }
@@ -75,10 +85,11 @@ export function enumValue(
   value: string | null,
 ): unknown {
   if (value === null) return undefined
-  return (options ?? []).find((option) => String(option.value) === value)?.value
+  return (options ?? []).find((option) => enumKey(option.value) === value)
+    ?.value
 }
 
 /** The select item value of the data of an enum control */
 export function enumSelection(data: unknown): string | null {
-  return data === undefined || data === null ? null : String(data)
+  return data === undefined || data === null ? null : enumKey(data)
 }
