@@ -19,11 +19,12 @@ import { appBarLogo, useBranding } from '@/services/useBranding'
 defineProps<{ to: RouteLocationRaw }>()
 
 const configStore = useConfigStore()
-const { appName, logo, showAppNameInAppBar } = useBranding()
+const { appName, appBarLogo: brandLogo, showAppNameInAppBar } = useBranding()
 
-// The branding logo for the current theme, the FEWS config logo, or Deltares
+// The branding logo for the app bar background (#2459), the FEWS config
+// logo, or Deltares
 const logoSrc = computed(() =>
-  appBarLogo(logo.value, configStore.general.icons?.logo),
+  appBarLogo(brandLogo.value, configStore.general.icons?.logo),
 )
 // With the name next to it the logo is decorative
 const logoAlt = computed(() =>

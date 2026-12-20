@@ -439,8 +439,39 @@ documented in `docs/public/app_configuration`.
   `--v-font-body` (Vuetify) as inline styles on `<html>`, so they win over
   the `--font-family` of the custom style sheet; `font.url` is a style
   sheet link.
+- **App bar colour (#2459)**: `appBar` is a hex colour, `"primary"` (the
+  generated brand colour of each theme), `{ light, dark }`, or
+  `{ color, image }`. `appBar.ts` makes the background and the text colour
+  per theme: `onColor`, white when it has 4.5:1, else black. One of them
+  always has at least 4.58:1 on an opaque colour, so the bar colour is never
+  adjusted and needs no contrast warning; `"primary"` without
+  `colors.primary` is ignored with a warning. It is applied through the
+  variables the custom style sheets already use, `--weboc-app-bar-bg-color`
+  and `--weboc-app-bar-bg-image`, plus `--weboc-app-bar-color` for the text,
+  in `<style id="weboc-branding-app-bar">` on `:root` and `:root.dark`.
+  `useAppBarStyle` (used by `DefaultLayout` and the story) reads them as
+  `updateAppBarStyles` did, so `<meta name="theme-color">` and the
+  configurator-mode stripes (`currentColor`) follow. Without branding no text
+  colour is set and Vuetify picks it from `color`, as before.
+  - **Precedence**: the branding app bar wins over the custom style sheet
+    (not in a layer, `!important`), unlike the brand colour tokens. The
+    default style sheet (`weboc-default-style.css`) always sets
+    `--weboc-app-bar-bg-color`, so otherwise `appBar` would never apply.
+    Options that are not set (no image, no colour) still come from the
+    style sheet.
+  - **Logo by background**: `logo.light` / `logo.dark` mean "for light /
+    dark backgrounds". The app bar logo (`useBranding().appBarLogo`) follows
+    the colours of the bar as shown, which `useAppBarStyle` reports with
+    `setAppBarColors`: the logo for dark backgrounds where the bar has light
+    text. The text colour decides, not the background: without branding
+    `appBar`, Vuetify picks the text colour with APCA, which gives white
+    text on mid colours (e.g. `#1e88e5`) where WCAG would pick black, and
+    the logo must match the icons next to it. So it also works for a bar
+    colour from a custom style sheet. Without a text colour the background
+    decides; a transparent or unknown bar falls back to the page theme. The login page logo (`logo`) stays on the page
+    theme. No separate `appBarLogo` option: the two logos cover it.
 - **App bar, login, title, favicon**: `AppBarBrand.vue` (logo for the
-  current theme, optional app name), `LoginView.vue` (logo above the
+  app bar background, optional app name), `LoginView.vue` (logo above the
   heading, background image) and `usePageMetadata` (title and favicon). The
   branding wins over `general.title` and `general.icons` of
   `WebOperatorClient.xml`, so the login page and the WebOC agree; those
@@ -461,10 +492,13 @@ documented in `docs/public/app_configuration`.
   `v-app` and many components, where `ui.css` sets the token again, so a
   rule for `<html>` alone does not reach them.
 - Tests: `tests/unit/services/brandingPalette.test.ts`,
-  `brandingConfig.test.ts`, `useBranding.test.ts`, and
-  `tests/components/Branding.spec.ts` (the `branding/Branding` stories
-  `AppBar` and `Login`, with the test brand and without config, plus Linux
-  screenshots in both themes).
+  `brandingConfig.test.ts`, `brandingAppBar.test.ts`, `useBranding.test.ts`,
+  and `tests/components/Branding.spec.ts` (the `branding/Branding` stories
+  `AppBar` and `Login`, with the test brand and without config, and the
+  test brand with a light and a dark app bar, plus Linux screenshots in
+  both themes). The `AppBar` story sets the navy of the default style sheet
+  as a custom style sheet would; the screenshots without branding are
+  unchanged by #2459.
 
 ### Theme presets (#2470)
 

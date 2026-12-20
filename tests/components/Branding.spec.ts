@@ -12,9 +12,17 @@ const black = 'rgb(0, 0, 0)'
 const brandLight = 'rgb(11, 110, 79)' // #0b6e4f, passes AA on white
 const brandDark = 'rgb(15, 154, 111)' // #0f9a6f, lightened for #212121
 const secondaryLight = 'rgb(144, 115, 0)' // #907300, #ffcc00 adjusted
+// The app bar of the Deltares default style sheet, and of the test brand
+const navy = 'rgb(8, 12, 128)' // #080c80
+const yellow = 'rgb(255, 204, 0)' // #ffcc00, the "light" test app bar
+const darkGreen = 'rgb(11, 61, 46)' // #0b3d2e, the "primary" bar, dark theme
+// The test brand logo for light backgrounds is green, for dark ones white
+const logoForLightBackgrounds = /%230b6e4f/
+const logoForDarkBackgrounds = /%23ffffff/
 
 function parts(component: Locator) {
   return {
+    bar: component.getByTestId('app-bar'),
     brand: component.getByTestId('app-bar-brand'),
     logo: component.getByTestId('app-bar-brand').locator('img'),
     name: component.getByTestId('app-bar-name'),
@@ -76,18 +84,12 @@ test.describe('app bar', () => {
     await expect(p.save).toHaveCSS('text-transform', 'uppercase')
   })
 
-  test('uses the dark logo and dark palette in a dark theme', async ({
-    mount,
-  }) => {
-    const light = await mount('branding/Branding/AppBar', { brand: true })
-    const lightLogo = await parts(light).logo.getAttribute('src')
-
+  test('uses the dark palette in a dark theme', async ({ mount }) => {
     const component = await mount('branding/Branding/AppBar', {
       brand: true,
       theme: 'dark',
     })
     const p = parts(component)
-    await expect(p.logo).not.toHaveAttribute('src', lightLogo!)
     await expect(p.save).toHaveCSS('background-color', brandDark)
     // White on the lightened brand colour fails AA, so the text is black
     await expect(p.save).toHaveCSS('color', black)
@@ -120,6 +122,102 @@ test.describe('app bar', () => {
   })
 })
 
+// The app bar colour and the logo on it (#2459)
+test.describe('app bar colour', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`is the style sheet colour without branding (${theme})`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mount('branding/Branding/AppBar', { theme })
+      const p = parts(component)
+      await expect(p.bar).toHaveCSS('background-color', navy)
+      await expect(p.bar).toHaveCSS('color', white)
+      await expect(page.locator('#weboc-branding-app-bar')).toHaveCount(0)
+    })
+
+    test(`shows the logo for dark backgrounds on the navy bar (${theme})`, async ({
+      mount,
+    }) => {
+      const component = await mount('branding/Branding/AppBar', {
+        brand: true,
+        theme,
+      })
+      const p = parts(component)
+      await expect(p.bar).toHaveCSS('background-color', navy)
+      await expect(p.logo).toHaveAttribute('src', logoForDarkBackgrounds)
+    })
+
+    test(`has black text and the logo for light backgrounds on a light bar (${theme})`, async ({
+      mount,
+    }) => {
+      const component = await mount('branding/Branding/AppBar', {
+        brand: true,
+        appBar: 'light',
+        theme,
+      })
+      const p = parts(component)
+      // The branding wins over the colour of the style sheet
+      await expect(p.bar).toHaveCSS('background-color', yellow)
+      await expect(p.bar).toHaveCSS('color', black)
+      await expect(p.name).toHaveCSS('color', black)
+      await expect(p.logo).toHaveAttribute('src', logoForLightBackgrounds)
+    })
+  }
+
+  // Without branding appBar, Vuetify picks the text colour with APCA: white
+  // on this mid blue, where WCAG would pick black. The logo follows the text.
+  test('matches the logo to the text on a mid-colour style sheet bar', async ({
+    mount,
+  }) => {
+    const component = await mount('branding/Branding/AppBar', {
+      brand: true,
+      styleSheetBar: '#1e88e5',
+    })
+    const p = parts(component)
+    await expect(p.bar).toHaveCSS('background-color', 'rgb(30, 136, 229)')
+    await expect(p.bar).toHaveCSS('color', white)
+    await expect(p.logo).toHaveAttribute('src', logoForDarkBackgrounds)
+  })
+
+  test('uses the brand colour for "primary", with white text', async ({
+    mount,
+  }) => {
+    const component = await mount('branding/Branding/AppBar', {
+      brand: true,
+      appBar: 'primary',
+    })
+    const p = parts(component)
+    await expect(p.bar).toHaveCSS('background-color', brandLight)
+    await expect(p.bar).toHaveCSS('color', white)
+    await expect(p.name).toHaveCSS('color', white)
+    await expect(p.logo).toHaveAttribute('src', logoForDarkBackgrounds)
+  })
+
+  test('uses the dark colour of the app bar in a dark theme', async ({
+    mount,
+  }) => {
+    const component = await mount('branding/Branding/AppBar', {
+      brand: true,
+      appBar: 'primary',
+      theme: 'dark',
+    })
+    const p = parts(component)
+    await expect(p.bar).toHaveCSS('background-color', darkGreen)
+    await expect(p.bar).toHaveCSS('color', white)
+    await expect(p.logo).toHaveAttribute('src', logoForDarkBackgrounds)
+  })
+
+  test('goes back to the style sheet colour without branding', async ({
+    mount,
+  }) => {
+    await mount('branding/Branding/AppBar', { brand: true, appBar: 'light' })
+    const component = await mount('branding/Branding/AppBar')
+    await expect(parts(component).bar).toHaveCSS('background-color', navy)
+    await expect(parts(component).bar).toHaveCSS('color', white)
+  })
+})
+
 test.describe('login view', () => {
   test('looks as before without a branding config', async ({ mount, page }) => {
     const component = await mount('branding/Branding/Login')
@@ -134,6 +232,20 @@ test.describe('login view', () => {
     )
     await expect(page).toHaveTitle('Delft-FEWS Web OC')
   })
+
+  for (const [theme, logo] of [
+    ['light', logoForLightBackgrounds],
+    ['dark', logoForDarkBackgrounds],
+  ] as const) {
+    test(`shows the logo for the page theme (${theme})`, async ({ mount }) => {
+      const component = await mount('branding/Branding/Login', {
+        brand: true,
+        appBar: 'light',
+        theme,
+      })
+      await expect(component.getByRole('img')).toHaveAttribute('src', logo)
+    })
+  }
 
   test('shows the brand logo, name and background', async ({ mount, page }) => {
     const component = await mount('branding/Branding/Login', { brand: true })
@@ -180,6 +292,22 @@ test.describe('screenshots', () => {
           await expect(target).toHaveScreenshot(`${name}.png`)
         })
       }
+    }
+  }
+
+  // A light and a dark (brand colour) app bar of the branding (#2459)
+  for (const appBar of ['light', 'primary']) {
+    for (const theme of ['light', 'dark'] as const) {
+      const name = `AppBar-brand-${appBar}-bar-${theme}`
+      test(name, async ({ mount, page }) => {
+        const component = await mount('branding/Branding/AppBar', {
+          brand: true,
+          appBar,
+          theme,
+        })
+        await page.evaluate(() => document.fonts.ready)
+        await expect(component).toHaveScreenshot(`${name}.png`)
+      })
     }
   }
 })

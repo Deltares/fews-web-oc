@@ -198,17 +198,14 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
   effectScope,
-  nextTick,
   onMounted,
   onUnmounted,
   ref,
   useTemplateRef,
-  type StyleValue,
   watch,
 } from 'vue'
 import { useRtl } from 'vuetify'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { useTheme } from '@/services/useTheme'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '../stores/config.ts'
 import { useRoute } from 'vue-router'
@@ -218,6 +215,7 @@ import TimeControlMenu from '../components/time-control/TimeControlMenu.vue'
 import StartupDialog from '@/components/dialog/StartupDialog.vue'
 import SearchDialog from '@/components/dialog/SearchDialog.vue'
 import AppBarBrand from '@/components/branding/AppBarBrand.vue'
+import { useAppBarStyle } from '@/components/branding/useAppBarStyle'
 
 import { configManager } from '@/services/application-config'
 import { version } from '@/../package.json'
@@ -233,8 +231,6 @@ const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
 const { mobile, mdAndUp, canHover } = useBreakpoints()
-
-const { name: themeName } = useTheme()
 
 const drawer = ref(true)
 const showSearchDialog = ref(false)
@@ -262,9 +258,13 @@ watch(
 onUnmounted(() => sharedRequestTrackerScope?.stop())
 
 const showHash = ref(false)
-const appBarStyle = ref<StyleValue>()
-const appBarColor = ref<string>('')
 const appBar = useTemplateRef('appBar')
+// The app bar colour of the custom style sheet or the branding
+const {
+  color: appBarColor,
+  style: appBarStyle,
+  update: updateAppBarStyles,
+} = useAppBarStyle(appBar)
 
 const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
 
@@ -279,32 +279,8 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 
 onMounted(() => {
   document.addEventListener('keydown', onGlobalKeydown)
-  updateAppBarStyles()
 })
 onUnmounted(() => document.removeEventListener('keydown', onGlobalKeydown))
-
-function updateAppBarStyles() {
-  appBarColor.value = getComputedStyle(
-    appBar.value?.$el ?? document.documentElement,
-  ).getPropertyValue('--weboc-app-bar-bg-color')
-  const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) {
-    meta.setAttribute('content', appBarColor.value)
-  }
-
-  appBarStyle.value = {
-    backgroundImage: 'var(--weboc-app-bar-bg-image)',
-    backgroundSize: 'cover',
-  }
-}
-
-watch(
-  themeName,
-  () => {
-    nextTick(updateAppBarStyles)
-  },
-  { immediate: true },
-)
 
 useCustomStyleSheet({ onload: updateAppBarStyles })
 
