@@ -4,7 +4,7 @@ import { UiLayout, UiMain } from '../layout'
 import UiButton from '../button/UiButton.vue'
 import UiList from '../list/UiList.vue'
 import UiListItem from '../list/UiListItem.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 function items(narrow: boolean) {
   return h(UiList, { nav: true }, () =>
@@ -128,3 +128,6 @@ export const Temporary = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Permanent, Rail)

@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import type { CheckedState } from '@ui-sdk/vue/checkbox'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import {
   UiCheckbox,
   UiColorPicker,
@@ -206,3 +206,6 @@ export const ValidationForm = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Controls, ValidationForm)

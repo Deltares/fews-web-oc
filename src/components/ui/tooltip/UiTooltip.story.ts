@@ -2,7 +2,7 @@ import { defineComponent, h, ref } from 'vue'
 import { UiTooltip } from './index'
 import UiButton from '../button/UiButton.vue'
 import UiIconButton from '../button/UiIconButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 
 export const Tooltips = defineComponent({
@@ -59,3 +59,6 @@ export const Tooltips = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Tooltips)

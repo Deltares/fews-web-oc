@@ -8,7 +8,7 @@ import {
 import UiIconButton from '../button/UiIconButton.vue'
 import UiToggleGroup from '../button/UiToggleGroup.vue'
 import UiToggle from '../button/UiToggle.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 /** The colours of a toolbar, with a title and buttons */
 export const Toolbars = defineComponent({
@@ -135,3 +135,6 @@ export const Vertical = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Toolbars, Items, Vertical)

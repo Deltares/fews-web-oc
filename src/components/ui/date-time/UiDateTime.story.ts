@@ -8,7 +8,7 @@ import UiToggle from '../button/UiToggle.vue'
 import UiToggleGroup from '../button/UiToggleGroup.vue'
 import type { ToggleValue } from '../button/toggle'
 import type { UiFieldDensity } from '../field/classes'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import {
   UiCalendar,
   UiDateInput,
@@ -351,3 +351,12 @@ export const PeriodPicker = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(
+  Inputs,
+  Pickers,
+  DateTimePicker,
+  DateTimeRangePicker,
+  PeriodPicker,
+)

@@ -1,7 +1,7 @@
 import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref } from 'vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import UiAutocomplete from './UiAutocomplete.vue'
 import UiSelect, { type UiSelectItem, type UiSelectValue } from './UiSelect.vue'
 
@@ -197,3 +197,6 @@ export const AutocompleteVirtualized = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Default, MultiAndSearch, Autocomplete)

@@ -2,7 +2,7 @@ import { defineComponent, h } from 'vue'
 import { VAlert, VBtn, VIcon, VList, VListItem } from 'vuetify/components'
 import UiIcon from './UiIcon.vue'
 import type { UiIconColor, UiIconSize } from './icon'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 import { configManager } from '@/services/application-config'
 
@@ -157,3 +157,6 @@ export const VuetifyBridge = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Icons, CurrentColor)

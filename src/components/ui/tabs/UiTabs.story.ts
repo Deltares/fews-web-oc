@@ -2,7 +2,7 @@ import { defineComponent, h, ref } from 'vue'
 import { UiTab, UiTabPanel, UiTabs, UiWindow, UiWindowItem } from './index'
 import UiToggleGroup from '../button/UiToggleGroup.vue'
 import UiToggle from '../button/UiToggle.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const items = [
   { value: 'functions', label: 'Functions', icon: 'mdi-function' },
@@ -139,3 +139,6 @@ export const Window = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Tabs, Vertical, Window)

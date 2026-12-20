@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiTree, type UiTreeItem } from './index'
 import type { UiSelection } from '../list/index'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const box = 'width: 320px; border: 1px solid var(--ui-border)'
 
@@ -160,3 +160,6 @@ export const Virtual = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Basic, Checkable, Links)

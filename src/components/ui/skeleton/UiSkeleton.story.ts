@@ -1,6 +1,6 @@
 import { defineComponent, h } from 'vue'
 import UiSkeleton from './UiSkeleton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 export const Skeletons = defineComponent({
   props: frameProps,
@@ -20,3 +20,6 @@ export const Skeletons = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Skeletons)

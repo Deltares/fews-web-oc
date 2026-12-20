@@ -2,7 +2,7 @@ import { defineComponent, h } from 'vue'
 import UiBadge from './UiBadge.vue'
 import UiIconButton from '../button/UiIconButton.vue'
 import UiIcon from '../icon/UiIcon.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 
 export const Badges = defineComponent({
@@ -31,3 +31,6 @@ export const Badges = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Badges)

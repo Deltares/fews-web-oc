@@ -1,7 +1,7 @@
 import { defineComponent, h, onUnmounted } from 'vue'
 import { createToaster, UiToastRegion } from './index'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 
 export const Toasts = defineComponent({
@@ -52,3 +52,6 @@ export const Toasts = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Toasts)
