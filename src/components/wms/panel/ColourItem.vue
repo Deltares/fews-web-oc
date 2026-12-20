@@ -1,25 +1,24 @@
 <template>
-  <v-list-item :title="item.title" density="compact">
-    <div class="d-flex align-center ga-1">
+  <span class="colour-item">
+    <span class="colour-item__content">
+      <span class="colour-item__title">{{ item.title }}</span>
       <ColourStrip
         v-if="item.useGradients !== false"
         :colourMap="item.colourMap"
         :useGradients="item.useGradients"
-        class="my-2"
+        class="tw:my-1"
       />
       <ColourLegendTable
         v-else
-        class="mt-1"
+        class="tw:mt-1"
         :colourMap="item.colourMap"
         horizontal
         hideLabels
         style="max-width: 250px"
       />
-    </div>
-    <template #append>
-      <slot name="append" />
-    </template>
-  </v-list-item>
+    </span>
+    <slot name="append" />
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -28,8 +27,30 @@ import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
 import type { ColourScale } from '@/stores/colourScales'
 
 interface Props {
-  selected?: boolean
   item: ColourScale
 }
 defineProps<Props>()
 </script>
+
+<style scoped>
+.colour-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  min-width: 0;
+  text-align: start;
+}
+
+.colour-item__content {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.colour-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

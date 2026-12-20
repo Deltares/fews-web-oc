@@ -1,77 +1,70 @@
 <template>
-  <v-list density="compact">
-    <v-list-item-subtitle class="ps-3 pb-1">
-      {{ t('wms.layers') }}
-    </v-list-item-subtitle>
+  <div class="overlay-panel">
+    <div :class="listSubheaderClasses">{{ t('wms.layers') }}</div>
     <draggable
       v-model="overlays"
       item-key="id"
-      class="list-group"
+      tag="ul"
+      :class="listClasses"
       ghost-class="overlay-panel__ghost"
+      handle=".drag-handle"
     >
       <template #item="{ element }">
-        <v-list-item
+        <li
           v-if="
             element.type === 'overLay' || element.type === 'externalOverLay'
           "
-          density="compact"
+          class="overlay-panel__item"
         >
-          <template #prepend>
-            <v-list-item-action start>
-              <UiIcon
-                name="mdi-drag-vertical"
-                size="1.25em"
-                class="drag-handle"
-              />
-            </v-list-item-action>
-            <v-list-item-action start>
-              <v-checkbox-btn v-model="element.visible" />
-            </v-list-item-action>
-          </template>
-          <v-list-item-title>{{ getTitle(element) }}</v-list-item-title>
-          <v-list-item-subtitle>
-            <v-slider
-              v-model="element.opacity"
+          <UiIcon
+            name="mdi-drag-vertical"
+            class="drag-handle"
+            data-drawer-no-drag
+          />
+          <div class="overlay-panel__content">
+            <UiCheckbox
+              :model-value="element.visible"
+              :label="getTitle(element)"
+              @update:model-value="element.visible = $event === true"
+            />
+            <UiSlider
+              :model-value="element.opacity"
               :min="0"
               :max="1"
               :step="0.1"
-              density="compact"
-              :track-fill-color="`rgba(0, 0, 0, ${element.opacity})`"
-              hide-details
-              thumb-size="12"
-              height="12"
-              class="overlay-panel__gradient-slider"
+              :aria-label="t('wms.opacityOf', { layer: getTitle(element) })"
+              class="overlay-panel__slider"
+              @update:model-value="setOpacity(element, $event)"
             />
-          </v-list-item-subtitle>
-        </v-list-item>
-        <v-list-item v-else-if="element.type === 'gridLayer'" density="compact">
-          <template #prepend>
-            <v-list-item-action start>
-              <UiIcon
-                name="mdi-drag-vertical"
-                size="1.25em"
-                class="drag-handle"
-              />
-            </v-list-item-action>
-            <v-list-item-action
-              class="overlay-panel__data-layer-icon text-disabled"
-            >
-              <UiIcon name="mdi-layers" size="1.5em" />
-            </v-list-item-action>
-          </template>
-          <v-list-item-title
-            class="overlay-panel__data-layer-title text-disabled"
-            disabled
-            >{{ getTitle(element) }}</v-list-item-title
-          >
-        </v-list-item>
+          </div>
+        </li>
+        <li
+          v-else-if="element.type === 'gridLayer'"
+          class="overlay-panel__item"
+        >
+          <UiIcon
+            name="mdi-drag-vertical"
+            class="drag-handle"
+            data-drawer-no-drag
+          />
+          <UiIcon
+            name="mdi-layers"
+            class="overlay-panel__data-layer-icon tw:text-(--ui-disabled)"
+          />
+          <span class="overlay-panel__data-layer-title">
+            {{ getTitle(element) }}
+          </span>
+        </li>
       </template>
     </draggable>
-  </v-list>
+  </div>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiSlider from '@/components/ui/field/UiSlider.vue'
+import { listClasses, listSubheaderClasses } from '@/components/ui/list/classes'
 import draggable from 'vuedraggable'
 import type {
   GetCapabilitiesResponse,
@@ -94,6 +87,10 @@ const overlays = defineModel<Overlay[]>('overlays', {
   set: (overlays) => [...overlays].reverse(),
 })
 
+function setOpacity(overlay: Overlay, value: number | number[]): void {
+  overlay.opacity = Array.isArray(value) ? value[0] : value
+}
+
 function getTitle(overlay: Overlay): string {
   if (overlay.type === 'gridLayer') {
     return props.layer?.title ?? t('wms.noDataLayer')
@@ -111,34 +108,45 @@ function getTitle(overlay: Overlay): string {
 </script>
 
 <style scoped>
+.overlay-panel__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-control-gap);
+  min-height: var(--ui-item-height);
+  padding: 4px var(--ui-control-px) 4px 0;
+}
+
+.drag-handle {
+  flex-shrink: 0;
+  margin-block: calc((var(--ui-item-height) - 8px - var(--ui-icon-size)) / 2);
+  cursor: grab;
+}
+
+.overlay-panel__content {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.overlay-panel__slider {
+  padding-inline-start: calc(var(--ui-icon-size) + var(--ui-control-gap));
+}
+
 .overlay-panel__ghost {
   opacity: 0.5;
-  background: #c8ebfb;
-}
-
-:deep(.v-slider.v-input--horizontal > .v-input__control) {
-  height: 12px !important;
-  min-height: 12px !important;
-}
-
-.overlay-panel__gradient-slider :deep(.v-slider-track__background) {
-  background: linear-gradient(
-    to right,
-    rgba(var(--v-theme-on-surface), 0) 0%,
-    rgba(var(--v-theme-on-surface), 1) 100%
-  ) !important;
-}
-
-.overlay-panel__gradient-slider :deep(.v-slider-track__fill) {
-  opacity: 0 !important;
+  background: var(--ui-active);
 }
 
 .overlay-panel__data-layer-icon {
-  width: 28px;
-  justify-content: center;
+  flex-shrink: 0;
+  margin-block: calc((var(--ui-item-height) - 8px - var(--ui-icon-size)) / 2);
 }
 
 .overlay-panel__data-layer-title {
+  align-self: center;
+  color: var(--ui-disabled);
   text-decoration-style: dashed;
 }
 </style>

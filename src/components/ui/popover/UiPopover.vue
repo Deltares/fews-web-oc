@@ -1,5 +1,5 @@
 <template>
-  <Popover v-model:open="open" :modal="modal">
+  <Popover v-model:open="open" :modal="modal" :presentation="presentation">
     <PopoverTrigger>
       <template #render="{ props: triggerProps }">
         <slot name="activator" :props="triggerProps" />
@@ -12,6 +12,7 @@
       :collision-padding="8"
       :initial-focus="initialFocus"
       :class="popoverClasses"
+      :aria-label="title ? undefined : label"
       data-name="ui-popover"
     >
       <PopoverTitle
@@ -30,6 +31,10 @@
  * Rich content, such as a small form, next to its activator. It is placed
  * on the side with room and follows the activator. Escape, a press outside
  * or focus leaving it closes it, and focus returns to the activator.
+ *
+ * With `presentation="sheet"` it slides up from the bottom of the window
+ * instead, as a bottom sheet that a downward swipe dismisses; `"auto"` does
+ * that on small touch screens. A sheet is modal unless `modal` is false.
  */
 import {
   Popover,
@@ -42,19 +47,26 @@ import { popoverClasses } from './classes'
 withDefaults(
   defineProps<{
     title?: string
+    /** The accessible name when there is no title */
+    label?: string
     side?: 'top' | 'bottom' | 'left' | 'right'
     align?: 'start' | 'center' | 'end'
     sideOffset?: number
     /** `true` makes the page inert and traps focus while it is open */
     modal?: boolean
+    /** `sheet` is a bottom sheet; `auto` one on small touch screens */
+    presentation?: 'popover' | 'sheet' | 'auto'
     initialFocus?: 'content' | HTMLElement | (() => HTMLElement | null)
   }>(),
   {
     title: undefined,
+    label: undefined,
     side: 'bottom',
     align: 'start',
     sideOffset: 4,
-    modal: false,
+    // Not false: a sheet is modal by default, a popover is not
+    modal: undefined,
+    presentation: 'popover',
     initialFocus: undefined,
   },
 )

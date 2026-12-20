@@ -27,11 +27,16 @@
 /* Automatic source detection is off (source(none)); only scan the new
    component library and the feature folders migrated to it for classes */
 @source '../components/ui';
+/* General components and dialogs (#2432) */
 @source '../components/general';
 @source '../components/dialog';
 @source '../components/share';
 @source '../components/permissions';
 @source '../components/microfrontend';
+/* Custom map controls and their panels (#2430) */
+@source '../components/map';
+@source '../components/wms';
+@source '../components/spatialdisplay';
 
 /*
  * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and

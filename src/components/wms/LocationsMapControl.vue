@@ -1,120 +1,110 @@
 <template>
-  <ControlChip v-if="hasLocations" :class="{ 'pr-0': showLocations }">
-    <v-btn @click="showLocations = !showLocations" density="compact" icon>
-      <UiIcon
-        :name="showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off'"
-        size="1.75em"
-      />
-    </v-btn>
+  <ControlChip v-if="hasLocations">
+    <UiIconButton
+      :icon="showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off'"
+      :label="t('search.showLocations')"
+      :aria-pressed="showLocations"
+      @click="showLocations = !showLocations"
+    />
     <template v-if="showLocations">
-      <v-divider vertical />
-      <v-menu transition="slide-y-transition" :close-on-content-click="false">
-        <template #activator="{ props: menuProps, isActive }">
-          <v-btn
-            v-bind="menuProps"
-            variant="text"
-            class="locations-search pl-0"
+      <UiDivider vertical />
+      <span class="locations-map-control__categories">
+        <UiTooltip
+          v-for="category in categories"
+          :key="category.value"
+          :text="categoryLabel(category)"
+          :delay="tooltipOpenDelay"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <UiButton
+              v-bind="tooltipProps"
+              size="sm"
+              class="location-icon"
+              :class="{
+                'location-icon-selected': isIconSelected(category.value),
+              }"
+              :aria-label="categoryLabel(category)"
+              :aria-pressed="isIconSelected(category.value)"
+              @click="toggleIcon(category.value)"
+            >
+              <LocationGeometryIcon
+                v-if="!category.isPointCategory"
+                :hasPointFeatures="false"
+                :hasNonPointFeatures="true"
+                :isDark="isDark"
+              />
+              <UiIcon
+                v-else-if="category.thresholdIconName ?? category.iconName"
+                :name="
+                  toResourceIcon(
+                    category.thresholdIconName ?? category.iconName ?? '',
+                  )
+                "
+                :size="16"
+              />
+              <svg
+                v-else
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="8"
+                  cy="8"
+                  r="5"
+                  fill="#dfdfdf"
+                  stroke="black"
+                  stroke-width="1.5"
+                />
+              </svg>
+            </UiButton>
+          </template>
+        </UiTooltip>
+      </span>
+      <UiDivider vertical />
+      <MapControlPanel :label="t('search.selectedLocations')">
+        <template #activator="{ props: activatorProps, open }">
+          <UiButton
+            v-bind="activatorProps"
+            class="locations-search tw:min-w-0 tw:pe-1"
             :aria-label="t('search.selectedLocations')"
           >
-            <template v-for="category in categories" :key="category.value">
-              <v-tooltip
-                :text="
-                  category.iconLabel ??
-                  category.iconName ??
-                  t('search.otherLocations')
-                "
-                location="bottom"
-              >
-                <template v-slot:activator="{ props }">
-                  <v-btn
-                    v-bind="props"
-                    class="location-icon"
-                    :class="{
-                      'location-icon-selected': isIconSelected(category.value),
-                    }"
-                    size="xsmall"
-                    @click.stop="toggleIcon(category.value)"
-                  >
-                    <LocationGeometryIcon
-                      v-if="!category.isPointCategory"
-                      :hasPointFeatures="false"
-                      :hasNonPointFeatures="true"
-                      :isDark="isDark"
-                    />
-                    <UiIcon
-                      v-else-if="
-                        category.thresholdIconName ?? category.iconName
-                      "
-                      :name="
-                        toResourceIcon(
-                          category.thresholdIconName ?? category.iconName ?? '',
-                        )
-                      "
-                      :size="16"
-                      :label="
-                        category.iconLabel ??
-                        category.iconName ??
-                        t('search.otherLocations')
-                      "
-                    />
-                    <svg
-                      v-else
-                      viewBox="0 0 16 16"
-                      width="16"
-                      height="16"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        cx="8"
-                        cy="8"
-                        r="5"
-                        fill="#dfdfdf"
-                        stroke="black"
-                        stroke-width="1.5"
-                      />
-                    </svg>
-                  </v-btn>
-                </template>
-              </v-tooltip>
-            </template>
-            <v-divider vertical />
-            <span class="ml-2">
+            <span v-if="selectedLocations.length" class="tw:truncate">
               {{ formatLocationsText(selectedLocations) }}
             </span>
-            <template #append>
-              <SelectIcon :active="isActive" />
-            </template>
-          </v-btn>
+            <SelectIcon :active="open" />
+          </UiButton>
         </template>
-        <v-list class="information-panel-list" density="compact" width="280">
-          <LocationsLegend
-            v-model="selectedLocationCategories"
-            :items="categories"
-            :isDark="isDark"
-          ></LocationsLegend>
-          <v-divider class="my-2" />
-          <v-list-subheader>{{
-            t('search.selectedLocations')
-          }}</v-list-subheader>
-          <v-list-item v-if="selectedLocations.length === 0">
-            <v-list-item-title class="text-medium-emphasis">
+        <LocationsLegend
+          v-model="selectedLocationCategories"
+          :items="categories"
+          :isDark="isDark"
+        />
+        <UiDivider class="tw:my-2" />
+        <UiList>
+          <UiListSubheader>{{ t('search.selectedLocations') }}</UiListSubheader>
+          <UiListItem v-if="selectedLocations.length === 0">
+            <span class="tw:text-(--ui-muted)">
               {{ t('search.noSelectedLocation') }}
-            </v-list-item-title>
-          </v-list-item>
-          <v-list-item
+            </span>
+          </UiListItem>
+          <UiListItem
             v-for="location in selectedLocations"
             :key="location.locationId"
             :title="location.locationName"
           >
-            <v-list-item-subtitle>
-              {{ t('search.locationId') }}: {{ location.locationId }}
-            </v-list-item-subtitle>
-            <v-list-item-subtitle v-if="location.description">
-              {{ location.description }}
-            </v-list-item-subtitle>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+            <template #subtitle>
+              <span :class="listSubtitleClasses">
+                {{ t('search.locationId') }}: {{ location.locationId }}
+              </span>
+              <span v-if="location.description" :class="listSubtitleClasses">
+                {{ location.description }}
+              </span>
+            </template>
+          </UiListItem>
+        </UiList>
+      </MapControlPanel>
     </template>
   </ControlChip>
 </template>
@@ -124,6 +114,13 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { type Location } from '@deltares/fews-pi-requests'
 import ControlChip from '@/components/wms/ControlChip.vue'
+import MapControlPanel from '@/components/map/MapControlPanel.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
+import { listSubtitleClasses } from '@/components/ui/list/classes'
+import { UiTooltip } from '@/components/ui/tooltip'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import LocationsLegend from './LocationsLegend.vue'
 import { toResourceIcon } from '@/lib/icons'
@@ -292,6 +289,10 @@ function getLocationsFromIds(locationIds: string[]) {
     .filter((location): location is Location => location !== undefined)
 }
 
+function categoryLabel(category: IconOption): string {
+  return category.iconLabel ?? category.iconName ?? t('search.otherLocations')
+}
+
 function isIconSelected(iconValue: string): boolean {
   return selectedLocationCategories.value.includes(iconValue)
 }
@@ -342,11 +343,17 @@ function formatLocationsText(locations: Location[]) {
 </script>
 
 <style scoped>
+.locations-map-control__categories {
+  display: flex;
+  align-items: center;
+  padding-inline: 2px;
+}
+
 .location-icon {
-  padding-left: 2px;
-  padding-right: 2px;
+  padding-inline: 2px;
   opacity: 0.3;
 }
+
 .location-icon-selected {
   opacity: 1;
 }

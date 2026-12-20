@@ -1,57 +1,50 @@
 <template>
-  <v-hover v-model="isHovering">
-    <template #default="{ props }">
-      <v-btn-toggle
+  <!-- A single tooltip for the whole grid, shown while it is expanded -->
+  <UiTooltip
+    :open="isGrid && hasHint"
+    :disabled="!hasHint"
+    :long-press="false"
+    side="right"
+  >
+    <template #activator="{ props: hintProps }">
+      <fieldset
         ref="button-toggle"
-        v-bind="props"
-        v-model="selection"
-        density="compact"
-        variant="flat"
-        mandatory
-        class="overflow-x-auto button-container"
+        v-bind="hasHint ? hintProps : {}"
+        class="map-control button-container"
         :class="{ 'button-container--grid': isGrid }"
         :style="gridStyle"
+        @mouseenter="isHovering = true"
+        @mouseleave="isHovering = false"
         @wheel="onWheel"
         @keydown="onKeydown"
       >
         <!-- In a grid, tooltips would cover neighbouring buttons -->
-        <v-tooltip
-          v-for="(item, index) in items"
-          :key="index"
-          location="top"
-          :disabled="isGrid"
-        >
-          <template #activator="{ props: tooltipProps }">
-            <ExtensionButton
-              v-if="isActive(item) || isExpanded"
-              v-bind="tooltipProps"
-              :isActive="isActive(item)"
-              :value="item[valueKey]"
-              :text="getButtonText(item)"
-              :icon="getItemProperty(item, iconKey)"
-              :activePrependIcon="isGrid ? undefined : activePrependIcon"
-              :compact="isGrid"
-              :class="getCornerClasses(index)"
-              :data-is-active="isActive(item)"
-            />
-          </template>
-          <slot name="tooltip" :item="item"></slot>
-        </v-tooltip>
-      </v-btn-toggle>
+        <template v-for="(item, index) in items" :key="index">
+          <UiTooltip
+            v-if="isActive(item) || isExpanded"
+            side="top"
+            :disabled="isGrid || !$slots.tooltip"
+          >
+            <template #activator="{ props: tooltipProps }">
+              <ExtensionButton
+                v-bind="tooltipProps"
+                :isActive="isActive(item)"
+                :value="item[valueKey]"
+                :text="getButtonText(item)"
+                :icon="getItemProperty(item, iconKey)"
+                :activePrependIcon="isGrid ? undefined : activePrependIcon"
+                :compact="isGrid"
+                :data-is-active="isActive(item)"
+                @click="selection = item[valueKey]"
+              />
+            </template>
+            <slot name="tooltip" :item="item"></slot>
+          </UiTooltip>
+        </template>
+      </fieldset>
     </template>
-  </v-hover>
-  <!-- A single tooltip for the whole grid, shown while it is expanded -->
-  <v-tooltip
-    v-if="$slots.hint && buttonContainer"
-    :activator="buttonContainer"
-    :model-value="isGrid"
-    :open-on-hover="false"
-    :open-on-focus="false"
-    :open-on-click="false"
-    location="end"
-  >
     <slot name="hint"></slot>
-  </v-tooltip>
+  </UiTooltip>
 </template>
 
 <script
@@ -68,15 +61,9 @@
   "
 >
 import { useFocusWithin } from '@vueuse/core'
-import {
-  type ComponentPublicInstance,
-  computed,
-  nextTick,
-  ref,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, nextTick, ref, useSlots, useTemplateRef, watch } from 'vue'
 
+import { UiTooltip } from '@/components/ui/tooltip'
 import ExtensionButton from '@/components/wms/panel/ExtensionButton.vue'
 
 interface Props {
@@ -99,14 +86,13 @@ function isActive(item: T): boolean {
   return item[props.valueKey] === selection.value
 }
 
-const buttonToggle = useTemplateRef<ComponentPublicInstance>('button-toggle')
-const buttonContainer = computed<HTMLDivElement | null>(() => {
-  if (buttonToggle.value === null) return null
-  return buttonToggle.value.$el as HTMLDivElement
-})
+const buttonContainer = useTemplateRef<HTMLFieldSetElement>('button-toggle')
+
+const slots = useSlots()
+const hasHint = computed(() => slots.hint !== undefined)
 
 const isHovering = ref<boolean>(false)
-const { focused } = useFocusWithin(buttonToggle)
+const { focused } = useFocusWithin(buttonContainer)
 const isExpanded = computed<boolean>(() => isHovering.value || focused.value)
 
 const isGrid = computed<boolean>(
@@ -117,42 +103,6 @@ const gridStyle = computed(() =>
     ? { gridTemplateColumns: `repeat(${props.columns}, 1fr)` }
     : undefined,
 )
-
-const allCorners = [
-  'corner--top-start',
-  'corner--top-end',
-  'corner--bottom-start',
-  'corner--bottom-end',
-]
-
-// Only the outer corners of the buttons are rounded, also for the active
-// button. When collapsed only the active button is shown, so it has all
-// corners rounded. When expanded the buttons form a single row or a grid; with
-// an incomplete last row, the last button of the row above also forms an outer
-// corner.
-function getCornerClasses(index: number): string[] {
-  if (!isExpanded.value) return allCorners
-
-  const numItems = props.items.length
-  const columns = isGrid.value ? (props.columns ?? numItems) : numItems
-  const lastIndex = numItems - 1
-  const lastRow = Math.floor(lastIndex / columns)
-  const row = Math.floor(index / columns)
-  const isRowEnd = index % columns === columns - 1 || index === lastIndex
-  const isAboveIncompleteLastRow =
-    row === lastRow - 1 && index + columns > lastIndex
-
-  const classes: string[] = []
-  if (index === 0) classes.push('corner--top-start')
-  if (row === 0 && isRowEnd) classes.push('corner--top-end')
-  if (row === lastRow && index % columns === 0) {
-    classes.push('corner--bottom-start')
-  }
-  if (index === lastIndex || (isRowEnd && isAboveIncompleteLastRow)) {
-    classes.push('corner--bottom-end')
-  }
-  return classes
-}
 
 watch(isExpanded, async (newIsExpanded) => {
   // All buttons of a grid are visible, so there is no need to scroll.
@@ -266,36 +216,22 @@ async function onWheel(event: WheelEvent): Promise<void> {
 
 <style scoped>
 .button-container {
+  display: flex;
   max-width: 400px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .button-container.button-container--grid {
   display: grid;
   /* Same row height as the collapsed button group */
-  grid-auto-rows: 36px;
+  grid-auto-rows: var(--ui-control-height-sm);
   width: max-content;
   max-width: none;
   height: auto;
 }
 
-/* Square buttons, also when active, except at the outer corners */
-.button-container.v-btn-group .v-btn {
-  border-radius: 0;
-}
-
-.button-container.v-btn-group .corner--top-start {
-  border-start-start-radius: 4px;
-}
-
-.button-container.v-btn-group .corner--top-end {
-  border-start-end-radius: 4px;
-}
-
-.button-container.v-btn-group .corner--bottom-start {
-  border-end-start-radius: 4px;
-}
-
-.button-container.v-btn-group .corner--bottom-end {
-  border-end-end-radius: 4px;
+.button-container > * {
+  flex-shrink: 0;
 }
 </style>

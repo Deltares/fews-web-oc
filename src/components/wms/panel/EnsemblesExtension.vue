@@ -11,7 +11,7 @@
     <template #hint>
       <strong>{{ toLabel(selection?.ensembleId ?? '') }}</strong>
       <div>{{ t('ensembles.membersRange', { range: memberRange }) }}</div>
-      <div class="d-flex flex-column ga-1 pt-2">
+      <div class="tw:flex tw:flex-col tw:gap-1 tw:pt-2">
         <KeyboardHint
           :keys="['←', '→']"
           :label="t('ensembles.previousNextMember')"

@@ -46,12 +46,13 @@ const createControl = (): IControl => ({
     container = document.createElement('div')
     container.className = 'maplibregl-ctrl maplibregl-ctrl-group'
 
+    // Styled as the built-in control buttons (maplibre-override.css): the
+    // glyph takes the icon size of the density from the button.
     const button = document.createElement('button')
-    button.className = 'maplibregl-ctrl-icon'
     button.type = 'button'
     button.title = t('download.downloadData')
-    // MDI icon for download
-    button.innerHTML = `<i class="mdi mdi-download" style="font-size: 20px;"></i>`
+    button.setAttribute('aria-label', t('download.downloadData'))
+    button.innerHTML = '<i class="mdi mdi-download" aria-hidden="true"></i>'
 
     button.addEventListener('click', handleButtonClick)
     container.appendChild(button)

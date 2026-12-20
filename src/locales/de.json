@@ -154,7 +154,8 @@
     "noSelectedLocation": "Keine Messstellen ausgewählt",
     "locationId": "ID",
     "searchForLocations": "Messstelle",
-    "searchLocation": "Messstelle"
+    "searchLocation": "Messstelle",
+    "showLocations": "Messstellen anzeigen"
   },
   "userSettings": {
     "allSettings": "Alle Einstellungen",
@@ -343,7 +344,19 @@
     "previousNext": "vorherige/nächste",
     "selectLayers": "Layerauswahl",
     "timeRange": "Zeitbereich",
-    "unnamedLayer": "Unbenannter Layer"
+    "unnamedLayer": "Unbenannter Layer",
+    "showLayer": "Layer anzeigen",
+    "layerInformation": "Layerinformationen",
+    "animateStreamlines": "Stromlinien animieren",
+    "colourScale": "Farbskala",
+    "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
+    "opacityOf": "Deckkraft von {layer}",
+    "showAccumulated": "Akkumulierte Daten anzeigen",
+    "accumulation": "Akkumulation",
+    "showTaskRuns": "Taskläufe anzeigen",
+    "selectTaskRun": "Tasklauf auswählen",
+    "currentTaskRuns": "Aktuell",
+    "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
     "documentFile": "Informationen",
