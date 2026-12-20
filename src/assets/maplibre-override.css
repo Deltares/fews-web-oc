@@ -20,9 +20,13 @@
  * any layer.
  */
 
-/* Control groups */
+/*
+ * Control groups. The custom controls of WebOC (.map-control, see
+ * ControlChip.vue and #2430) share the container with the built-in ones.
+ */
 
-.maplibregl-ctrl.maplibregl-ctrl-group {
+.maplibregl-ctrl.maplibregl-ctrl-group,
+.map-control {
   color: var(--ui-on-surface);
   background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
   backdrop-filter: blur(5px);
@@ -60,6 +64,14 @@
   background-color: var(--ui-hover);
 }
 
+/*
+ * Buttons of the custom controls: square like the built-in ones, the
+ * container rounds the outer corners.
+ */
+.map-control :is([data-name='ui-button'], [data-name='ui-icon-button']) {
+  border-radius: 0;
+}
+
 /* Focus ring inside the button, the group clips everything outside it */
 .maplibregl-ctrl-group button:focus,
 .maplibregl-ctrl-group button:focus:focus-visible,
@@ -67,7 +79,8 @@
   box-shadow: none;
 }
 
-.maplibregl-ctrl-group button:focus-visible {
+.maplibregl-ctrl-group button:focus-visible,
+.map-control :focus-visible {
   outline: var(--ui-ring-width) solid var(--ui-ring);
   outline-offset: calc(-1 * var(--ui-ring-width));
 }

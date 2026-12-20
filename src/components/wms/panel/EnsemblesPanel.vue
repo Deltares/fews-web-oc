@@ -1,19 +1,14 @@
 <template>
-  <v-list-item prepend-icon="mdi-source-fork mdi-rotate-90">
-    <div class="d-flex align-center ga-2">
-      <v-select
+  <InformationPanelRow icon="mdi-source-fork mdi-rotate-90">
+    <div class="tw:flex tw:items-center tw:gap-2">
+      <UiSelect
         v-if="selectableEnsembles.length > 1"
-        v-model="selectedEnsembleId"
-        :items="selectableEnsembles"
-        item-value="ensembleId"
-        :item-title="(ensemble: Ensemble) => toLabel(ensemble.ensembleId)"
+        v-model="ensembleIdValue"
+        :items="ensembleItems"
         :aria-label="t('ensembles.ensemble')"
-        variant="outlined"
-        density="compact"
-        hide-details
-        class="ensemble-select stepper-field-select"
+        class="ensemble-select"
       />
-      <span v-else class="ensemble-label text-truncate font-weight-medium">
+      <span v-else class="ensemble-label tw:truncate tw:font-medium">
         {{ toLabel(selectedEnsembleId ?? '') }}
       </span>
       <NumberStepperField
@@ -28,26 +23,23 @@
         @blur="commitMemberText"
         @keydown="onMemberKeydown"
       />
-      <v-select
+      <UiSelect
         v-else
-        v-model="selectedEnsembleMemberId"
-        :items="ensembleMemberIds"
+        v-model="memberIdValue"
+        :items="memberItems"
         :aria-label="t('ensembles.member')"
-        variant="outlined"
-        density="compact"
-        hide-details
-        class="member-input member-select stepper-field-select"
+        class="member-input member-select"
       />
     </div>
-    <v-list-item-subtitle class="pt-1">
+    <span :class="listSubtitleClasses" class="tw:pt-1">
       {{
         t('ensembles.description', {
           ensemble: toLabel(selectedEnsembleId ?? ''),
           range: memberRange,
         })
       }}
-    </v-list-item-subtitle>
-  </v-list-item>
+    </span>
+  </InformationPanelRow>
 </template>
 
 <script setup lang="ts">
@@ -56,6 +48,13 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import NumberStepperField from '@/components/general/NumberStepperField.vue'
+import { listSubtitleClasses } from '@/components/ui/list/classes'
+import {
+  UiSelect,
+  type UiSelectItem,
+  type UiSelectValue,
+} from '@/components/ui/select'
+import InformationPanelRow from './InformationPanelRow.vue'
 import { type EnsembleSelection, isWholeNumberMemberId } from '@/lib/ensemble'
 import { toLabel } from '@/lib/utils/toLabel'
 
@@ -76,6 +75,21 @@ const selectableEnsembles = computed(() =>
   props.ensembles.filter((ensemble) => ensemble.ensembleMemberIds.length > 0),
 )
 
+const ensembleItems = computed<UiSelectItem[]>(() =>
+  selectableEnsembles.value.map((ensemble) => ({
+    value: ensemble.ensembleId,
+    label: toLabel(ensemble.ensembleId),
+  })),
+)
+
+// The selects allow no empty value: keep the current one instead
+const ensembleIdValue = computed({
+  get: () => selectedEnsembleId.value,
+  set: (value: UiSelectValue) => {
+    if (typeof value === 'string') selectedEnsembleId.value = value
+  },
+})
+
 const selectedEnsemble = computed<Ensemble | null>(() => {
   if (selectedEnsembleId.value === null) return null
   const ensemble = props.ensembles.find(
@@ -86,6 +100,20 @@ const selectedEnsemble = computed<Ensemble | null>(() => {
 
 const ensembleMemberIds = computed(() => {
   return selectedEnsemble.value?.ensembleMemberIds ?? []
+})
+
+const memberItems = computed<UiSelectItem[]>(() =>
+  ensembleMemberIds.value.map((memberId) => ({
+    value: memberId,
+    label: memberId,
+  })),
+)
+
+const memberIdValue = computed({
+  get: () => selectedEnsembleMemberId.value,
+  set: (value: UiSelectValue) => {
+    if (typeof value === 'string') selectedEnsembleMemberId.value = value
+  },
 })
 
 // Ensemble member IDs are usually integers, in which case we show a number
@@ -251,28 +279,5 @@ watch(
 
 .member-select {
   width: 130px;
-}
-
-/* Match the height and border of NumberStepperField */
-.stepper-field-select :deep(.v-field) {
-  --v-input-control-height: 36px;
-  --v-input-padding-top: 6px;
-  --v-field-padding-bottom: 6px;
-}
-
-.stepper-field-select :deep(.v-field__outline) {
-  --v-field-border-opacity: var(--v-border-opacity);
-  color: rgb(var(--v-border-color));
-}
-
-.stepper-field-select :deep(.v-field:hover .v-field__outline) {
-  --v-field-border-opacity: 0.6;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.stepper-field-select :deep(.v-field.v-field--focused .v-field__outline) {
-  --v-field-border-opacity: 1;
-  --v-field-border-width: 1px;
-  color: rgb(var(--v-theme-primary));
 }
 </style>

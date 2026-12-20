@@ -154,7 +154,8 @@
     "noSelectedLocation": "No locations selected",
     "locationId": "ID",
     "searchForLocations": "Search for locations",
-    "searchLocation": "Search locations"
+    "searchLocation": "Search locations",
+    "showLocations": "Show locations"
   },
   "userSettings": {
     "allSettings": "All settings",
@@ -343,7 +344,19 @@
     "previousNext": "previous/next",
     "selectLayers": "Select layers",
     "timeRange": "Time range",
-    "unnamedLayer": "Unnamed layer"
+    "unnamedLayer": "Unnamed layer",
+    "showLayer": "Show layer",
+    "layerInformation": "Layer information",
+    "animateStreamlines": "Animate streamlines",
+    "colourScale": "Colour scale",
+    "resetColourScaleRange": "Reset current colour scale range",
+    "opacityOf": "Opacity of {layer}",
+    "showAccumulated": "Show accumulated data",
+    "accumulation": "Accumulation",
+    "showTaskRuns": "Show task runs",
+    "selectTaskRun": "Select task run",
+    "currentTaskRuns": "Current",
+    "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
     "documentFile": "More info",

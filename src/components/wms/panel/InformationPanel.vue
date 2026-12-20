@@ -1,75 +1,71 @@
 <template>
-  <ControlChip :class="{ 'pe-0': showLayer }">
-    <v-btn @click="showLayer = !showLayer" density="compact" icon>
-      <UiIcon
-        :name="showLayer ? 'mdi-layers' : 'mdi-layers-off'"
-        size="1.75em"
-      />
-    </v-btn>
+  <ControlChip>
+    <UiIconButton
+      :icon="showLayer ? 'mdi-layers' : 'mdi-layers-off'"
+      :label="t('wms.showLayer')"
+      :aria-pressed="!!showLayer"
+      @click="showLayer = !showLayer"
+    />
 
-    <slot v-if="showLayer" name="chip-prepend" />
+    <template v-if="showLayer">
+      <UiDivider vertical />
+      <slot name="chip-prepend" />
 
-    <v-menu
-      transition="slide-y-transition"
-      :close-on-content-click="false"
-      v-if="showLayer"
-    >
-      <template v-slot:activator="{ props, isActive }">
-        <v-btn variant="text" v-bind="props" aria-label="Layer information">
-          <span :class="{ 'text-decoration-line-through': completelyMissing }">
-            {{ title }}
-          </span>
-          <slot name="chip-append-inner"></slot>
-          <template #append>
-            <SelectIcon :active="isActive" />
-          </template>
-        </v-btn>
-      </template>
-      <v-list class="information-panel-list">
-        <v-list-item prepend-icon="mdi-layers">
-          <v-list-item-subtitle>{{
-            t('wms.selectLayers')
-          }}</v-list-item-subtitle>
-          <v-list-item-title>{{ layers[0]?.groupTitle }}</v-list-item-title>
-        </v-list-item>
-        <div class="information-panel-list__layers overflow-y-auto">
-          <v-list-item
+      <MapControlPanel :label="t('wms.layerInformation')" :width="320">
+        <template #activator="{ props: activatorProps, open }">
+          <UiButton
+            v-bind="activatorProps"
+            :aria-label="t('wms.layerInformation')"
+            class="tw:min-w-0 tw:pe-1"
+          >
+            <span
+              class="tw:truncate tw:normal-case"
+              :class="{ 'tw:line-through': completelyMissing }"
+            >
+              {{ title }}
+            </span>
+            <SelectIcon :active="open" />
+          </UiButton>
+        </template>
+        <InformationPanelRow icon="mdi-layers">
+          <span :class="listSubtitleClasses">{{ t('wms.selectLayers') }}</span>
+          <span :class="listTitleClasses">{{ layers[0]?.groupTitle }}</span>
+        </InformationPanelRow>
+        <UiList class="information-panel-list__layers tw:overflow-y-auto">
+          <UiListItem
             v-for="layerOption in layers"
             :key="layerOption?.name"
             :title="layerOption?.title"
             :active="layerOption?.name === props.layerName"
             @click="updateLayer(layerOption?.name)"
-            density="compact"
-            ><template #prepend>
+          >
+            <template #prepend>
               <UiIcon
+                v-if="layers.length > 1"
                 :name="
-                  layers.length === 1
-                    ? ''
-                    : layerOption?.name === props.layerName
-                      ? 'mdi-radiobox-marked'
-                      : 'mdi-radiobox-blank'
+                  layerOption?.name === props.layerName
+                    ? 'mdi-radiobox-marked'
+                    : 'mdi-radiobox-blank'
                 "
-                size="1em"
-                class="ps-6"
+                class="information-panel-list__radio"
               />
             </template>
-          </v-list-item>
-        </div>
-        <v-divider></v-divider>
-        <v-list-item prepend-icon="mdi-clock-time-four-outline">
-          <v-list-item-title>
-            <span class="text-medium-emphasis">T0:</span>
+          </UiListItem>
+        </UiList>
+        <UiDivider />
+        <InformationPanelRow icon="mdi-clock-time-four-outline">
+          <span :class="listTitleClasses">
+            <span class="tw:text-(--ui-muted)">T0:</span>
             {{ analysisTime }}
-          </v-list-item-title>
-          <v-list-item-subtitle>
-            {{ formattedTimeRange }}
-          </v-list-item-subtitle>
-        </v-list-item>
+          </span>
+          <span :class="listSubtitleClasses">{{ formattedTimeRange }}</span>
+        </InformationPanelRow>
         <slot></slot>
-      </v-list>
-    </v-menu>
+      </MapControlPanel>
 
-    <slot v-if="showLayer" name="chip-append" />
+      <slot name="chip-append-inner"></slot>
+      <slot name="chip-append" />
+    </template>
 
     <template #extension v-if="showLayer">
       <slot name="extension" />
@@ -81,6 +77,16 @@
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ControlChip from '@/components/wms/ControlChip.vue'
+import MapControlPanel from '@/components/map/MapControlPanel.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import { UiList, UiListItem } from '@/components/ui/list'
+import {
+  listSubtitleClasses,
+  listTitleClasses,
+} from '@/components/ui/list/classes'
+import InformationPanelRow from './InformationPanelRow.vue'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import type { Layer } from '@deltares/fews-wms-requests'
 import { useI18n } from 'vue-i18n'
@@ -102,8 +108,6 @@ interface Props {
 
 const props = defineProps<Props>()
 const showLayer = defineModel<boolean>('showLayer')
-
-const showMenu = ref(false)
 
 interface Emits {
   changeLayer: [string]
@@ -144,12 +148,17 @@ watch(
 
 function updateLayer(newLayerName?: string) {
   selectedLayer.value = newLayerName
-  showMenu.value = false
 }
 </script>
 
 <style scoped>
 .information-panel-list__layers {
   max-height: 220px;
+}
+
+/* Indented under the icon of the row above */
+.information-panel-list__radio {
+  flex-shrink: 0;
+  margin-inline-start: calc(var(--ui-icon-size) + var(--ui-control-gap));
 }
 </style>

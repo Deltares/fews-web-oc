@@ -25,8 +25,12 @@
 @import './ui-vuetify.css';
 
 /* Automatic source detection is off (source(none)); only scan the new
-   component library for classes */
+   component library and the features migrated to it for classes */
 @source '../components/ui';
+/* Custom map controls and their panels (#2430) */
+@source '../components/map';
+@source '../components/wms';
+@source '../components/spatialdisplay';
 
 /*
  * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and

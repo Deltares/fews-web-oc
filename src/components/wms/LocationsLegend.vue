@@ -1,47 +1,54 @@
 <template>
-  <v-list-item
-    v-for="item in itemGroups"
-    :key="item.groupName ?? defaultIconValue"
-    :prepend-gap="0"
-    :class="{
-      'text-disabled': !isGroupSelected(item),
-    }"
-    @click="toggleAll(item)"
-  >
-    <template #prepend>
-      <UiIcon
-        v-if="item.iconName"
-        :name="toResourceIcon(item.iconName)"
-        :size="16"
-        class="mr-2 location-icon"
+  <UiList :aria-label="t('search.locationsLegend')">
+    <li
+      v-for="item in itemGroups"
+      :key="item.groupName ?? defaultIconValue"
+      class="locations-legend__row"
+    >
+      <button
+        type="button"
+        class="locations-legend__group"
         :class="{
-          'location-icon-selected': isGroupSelected(item),
+          'locations-legend__group--deselected': !isGroupSelected(item),
         }"
-      />
-      <LocationGeometryIcon
-        v-else
-        class="mr-2 location-icon"
-        :class="{
-          'location-icon-selected': isGroupSelected(item),
-        }"
-        :hasPointFeatures="item.hasPointFeatures"
-        :hasNonPointFeatures="item.hasNonPointFeatures"
-        :isDark="isDark"
-      />
-    </template>
-    <v-list-item-title>
-      {{ item.groupName ?? t('search.otherLocations') }}
-    </v-list-item-title>
-    <template #append>
-      <template v-for="category in item.categories" :key="category.value">
-        <v-btn
+        :aria-pressed="isGroupSelected(item)"
+        @click="toggleAll(item)"
+      >
+        <UiIcon
+          v-if="item.iconName"
+          :name="toResourceIcon(item.iconName)"
+          :size="16"
+          class="location-icon"
+          :class="{
+            'location-icon-selected': isGroupSelected(item),
+          }"
+        />
+        <LocationGeometryIcon
+          v-else
+          class="location-icon"
+          :class="{
+            'location-icon-selected': isGroupSelected(item),
+          }"
+          :hasPointFeatures="item.hasPointFeatures"
+          :hasNonPointFeatures="item.hasNonPointFeatures"
+          :isDark="isDark"
+        />
+        <span class="locations-legend__title">
+          {{ item.groupName ?? t('search.otherLocations') }}
+        </span>
+      </button>
+      <span class="locations-legend__categories">
+        <UiButton
+          v-for="category in item.categories"
           v-show="item.categories.length > 1"
-          size="xsmall"
-          @click.stop="toggleItem(category.value)"
-          class="location-icon h-100"
+          :key="category.value"
+          size="sm"
+          class="location-icon locations-legend__category"
           :class="{
             'location-icon-selected': isSelected(category.value),
           }"
+          :aria-pressed="isSelected(category.value)"
+          @click="toggleItem(category.value)"
         >
           <LocationGeometryIcon
             v-if="!category.isPointCategory"
@@ -90,14 +97,16 @@
               stroke-width="1.5"
             />
           </svg>
-        </v-btn>
-      </template>
-    </template>
-  </v-list-item>
+        </UiButton>
+      </span>
+    </li>
+  </UiList>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { UiList } from '@/components/ui/list'
 import { computed } from 'vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useI18n } from 'vue-i18n'
@@ -191,10 +200,63 @@ function toggleAll(group: LegendItemGroup): void {
 </script>
 
 <style scoped>
+.locations-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-end: var(--ui-control-px);
+}
+
+/* A list row (src/components/ui/list/classes.ts) that toggles the group */
+.locations-legend__group {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--ui-item-height);
+  align-items: center;
+  gap: 8px;
+  padding: 4px var(--ui-control-px);
+  border: 0;
+  border-radius: max(0px, calc(var(--ui-radius-container) - 2px));
+  background: transparent;
+  color: var(--ui-on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .locations-legend__group:hover {
+    background-color: var(--ui-hover);
+  }
+}
+
+.locations-legend__group:focus-visible {
+  outline: var(--ui-ring-width) solid var(--ui-ring);
+  outline-offset: calc(-1 * var(--ui-ring-width));
+}
+
+.locations-legend__group--deselected {
+  color: var(--ui-disabled);
+}
+
+.locations-legend__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locations-legend__categories {
+  display: flex;
+  align-items: center;
+}
+
+.locations-legend__category {
+  padding-inline: 2px;
+}
+
 .location-icon {
-  padding-left: 2px;
-  padding-right: 2px;
-  height: 32px;
+  flex-shrink: 0;
   opacity: 0.3;
 }
 

@@ -1,24 +1,21 @@
 <template>
-  <v-list-item>
-    <div class="d-flex align-center ga-2">
-      <UiIcon
-        name="mdi-circle"
-        size="1em"
-        :style="{ color, opacity: item?.isCurrent ? 0.38 : undefined }"
-      />
-
-      <div>
-        <v-list-item-title class="selected-task-run-title">
-          {{ workflowName }}
-        </v-list-item-title>
-
-        <v-list-item-subtitle class="selected-task-run-subtitle">
-          {{ timeZeroString }}
-        </v-list-item-subtitle>
-      </div>
-      <slot name="append" />
-    </div>
-  </v-list-item>
+  <span class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-start">
+    <UiIcon
+      name="mdi-circle"
+      size="1em"
+      class="tw:shrink-0"
+      :style="{ color, opacity: item?.isCurrent ? 0.38 : undefined }"
+    />
+    <span class="tw:flex tw:min-w-0 tw:flex-col">
+      <span class="selected-task-run-title tw:truncate">
+        {{ workflowName }}
+      </span>
+      <span class="selected-task-run-subtitle tw:truncate tw:text-(--ui-muted)">
+        {{ timeZeroString }}
+      </span>
+    </span>
+    <slot name="append" />
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -56,11 +53,15 @@ const color = computed(() => {
 
 <style scoped>
 .selected-task-run-title {
-  line-height: 1;
-  font-size: 0.875rem;
+  line-height: 1.1;
+  font-weight: normal;
+  text-transform: none;
 }
 
 .selected-task-run-subtitle {
   font-size: 0.75rem;
+  line-height: 1.1;
+  font-weight: normal;
+  text-transform: none;
 }
 </style>

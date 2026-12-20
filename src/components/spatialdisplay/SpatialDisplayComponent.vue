@@ -66,7 +66,7 @@
       :overlay="overlay"
     />
     <MapToolsControl />
-    <div class="mapcomponent__controls-container pa-2 ga-2">
+    <div class="mapcomponent__controls-container">
       <BoundingBoxControl
         v-if="workflowsStore.isDrawingBoundingBox"
         v-model:active="workflowsStore.isDrawingBoundingBox"
@@ -96,14 +96,14 @@
           @changeLayer="onLayerChange"
         >
           <template v-if="canSelectEnsemble">
-            <v-divider />
+            <UiDivider />
             <EnsemblesPanel
               v-model="ensembleSelection"
               :ensembles="ensembles"
             />
           </template>
           <template v-if="aggregations.length > 0">
-            <v-divider />
+            <UiDivider />
             <AggregationPanel
               v-model="selectedAggregationLabel"
               v-model:active="doShowAggregated"
@@ -111,7 +111,7 @@
             />
           </template>
           <template v-if="layerOptions">
-            <v-divider />
+            <UiDivider />
             <ColourPanel
               v-model="currentColourScale"
               :items="currentColourScales"
@@ -122,12 +122,10 @@
               v-if="canUseStreamlines"
               :isLoading="isLoading"
               v-model:layer-kind="layerKind"
-              @click.stop.prevent
-              class="ms-2"
             />
           </template>
           <template #extension>
-            <div class="d-flex align-start ga-1">
+            <div class="tw:flex tw:items-start tw:gap-1">
               <AggregationExtension
                 v-if="doShowAggregated && aggregations.length > 0"
                 :aggregations="aggregations"
@@ -239,6 +237,7 @@ import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import BoundingBoxControl from '@/components/map/BoundingBoxControl.vue'
 import MapToolsControl from '@/components/map/MapToolsControl.vue'
 import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import debounce from 'lodash-es/debounce'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -806,11 +805,17 @@ function onCoordinateMoved(lat: number, lng: number): void {
   }
 }
 
+/* The custom controls wrap before the column of MapLibre controls on the
+   right (10px from the edge, --ui-control-height wide), so they never overlap
+   it, also on a phone. */
 .mapcomponent__controls-container {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
   position: absolute;
-  max-width: 100%;
+  max-width: calc(100% - var(--ui-control-height) - 12px);
   z-index: 3;
 }
 

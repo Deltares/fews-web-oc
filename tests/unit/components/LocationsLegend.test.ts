@@ -5,29 +5,18 @@ import { createI18n } from 'vue-i18n'
 import LocationsLegend from '@/components/wms/LocationsLegend.vue'
 import en from '@/locales/en.json'
 
-vi.mock('vuetify/lib/components/VList/index.js', () => ({
-  VListItem: {
-    template: `
-      <div>
-        <div class="v-list-item__prepend"><slot name="prepend" /></div>
-        <slot />
-        <div class="v-list-item__append"><slot name="append" /></div>
-      </div>
-    `,
-  },
-  VListItemTitle: { template: '<div class="v-list-item-title"><slot /></div>' },
-}))
-
-vi.mock('vuetify/lib/components/VBtn/index.js', () => ({
-  VBtn: { template: '<button><slot /></button>' },
-}))
-
 vi.mock('@/components/ui/icon/UiIcon.vue', () => ({
   default: {
     props: ['name'],
     template: '<img :src="name" />',
   },
 }))
+
+function isDeselected(label: Element): boolean | undefined {
+  return label
+    .closest('button')
+    ?.classList.contains('locations-legend__group--deselected')
+}
 
 const defaultCategory = {
   category: 'station',
@@ -82,12 +71,17 @@ describe('LocationsLegend', () => {
     mountLegend([category()])
 
     expect(
-      container.querySelector('.v-list-item__prepend img')?.getAttribute('src'),
+      container
+        .querySelector('.locations-legend__group img')
+        ?.getAttribute('src'),
     ).toBe('fews:station.svg')
-    expect(container.querySelector('.v-list-item__prepend circle')).toBeNull()
     expect(
-      container.querySelector<HTMLButtonElement>('.v-list-item__append button')
-        ?.style.display,
+      container.querySelector('.locations-legend__group circle'),
+    ).toBeNull()
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        '.locations-legend__categories button',
+      )?.style.display,
     ).toBe('none')
   })
 
@@ -98,17 +92,21 @@ describe('LocationsLegend', () => {
     ])
 
     expect(
-      container.querySelector('.v-list-item__prepend img')?.getAttribute('src'),
+      container
+        .querySelector('.locations-legend__group img')
+        ?.getAttribute('src'),
     ).toBe('fews:station.svg')
     expect(
       Array.from(
-        container.querySelectorAll('.v-list-item__append img'),
+        container.querySelectorAll('.locations-legend__categories img'),
         (icon) => icon.getAttribute('src'),
       ),
     ).toEqual(['fews:warning.svg', 'fews:alarm.svg'])
     expect(
       Array.from(
-        container.querySelectorAll<HTMLButtonElement>('button'),
+        container.querySelectorAll<HTMLButtonElement>(
+          '.locations-legend__categories button',
+        ),
         (button) => button.style.display,
       ),
     ).toEqual(['', ''])
@@ -127,7 +125,9 @@ describe('LocationsLegend', () => {
     ])
 
     expect(
-      container.querySelector('.v-list-item__prepend img')?.getAttribute('src'),
+      container
+        .querySelector('.locations-legend__group img')
+        ?.getAttribute('src'),
     ).toBe('fews:station.svg')
   })
 
@@ -135,9 +135,9 @@ describe('LocationsLegend', () => {
     mountLegend([category({ iconName: undefined })])
 
     expect(
-      container.querySelector('.v-list-item__prepend circle'),
+      container.querySelector('.locations-legend__group circle'),
     ).not.toBeNull()
-    expect(container.querySelector('.v-list-item__prepend img')).toBeNull()
+    expect(container.querySelector('.locations-legend__group img')).toBeNull()
   })
 
   it('retains the polygon fallback for non-point groups', () => {
@@ -151,35 +151,25 @@ describe('LocationsLegend', () => {
     ])
 
     expect(
-      container.querySelector('.v-list-item__prepend polygon'),
+      container.querySelector('.locations-legend__group polygon'),
     ).not.toBeNull()
-    expect(container.querySelector('.v-list-item__prepend circle')).toBeNull()
-  })
-
-  it('disables the extra prepend gap for resource and geometry icons', () => {
-    mountLegend([
-      category(),
-      category({ iconLabel: 'Points', iconName: undefined }),
-      category({
-        iconLabel: 'Areas',
-        iconName: undefined,
-        isPointCategory: false,
-        hasPointFeatures: false,
-        hasNonPointFeatures: true,
-      }),
-    ])
-
-    expect(container.querySelectorAll('[prepend-gap="0"]')).toHaveLength(3)
+    expect(
+      container.querySelector('.locations-legend__group circle'),
+    ).toBeNull()
   })
 
   it('still toggles the group when its location icon is clicked', async () => {
     const props = mountLegend([category()])
-    container.querySelector<HTMLElement>('.v-list-item__prepend img')!.click()
+    container
+      .querySelector<HTMLElement>('.locations-legend__group img')!
+      .click()
     await nextTick()
 
     expect(props.modelValue).toEqual([])
     expect(
-      container.querySelector('.v-list-item__prepend .location-icon-selected'),
+      container.querySelector(
+        '.locations-legend__group .location-icon-selected',
+      ),
     ).toBeNull()
   })
 
@@ -208,8 +198,9 @@ describe('LocationsLegend', () => {
     ])
 
     expect(
-      Array.from(container.querySelectorAll('.v-list-item-title'), (label) =>
-        label.textContent?.trim(),
+      Array.from(
+        container.querySelectorAll('.locations-legend__title'),
+        (label) => label.textContent?.trim(),
       ),
     ).toEqual([
       'Stations',
@@ -219,7 +210,7 @@ describe('LocationsLegend', () => {
     ])
     expect(
       Array.from(
-        container.querySelectorAll('.v-list-item__append'),
+        container.querySelectorAll('.locations-legend__categories'),
         (append) => append.querySelectorAll('button').length,
       ),
     ).toEqual([2, 2, 1, 2])
@@ -240,17 +231,15 @@ describe('LocationsLegend', () => {
         iconName: undefined,
       }),
     ])
-    const labels = container.querySelectorAll<HTMLElement>('.v-list-item-title')
+    const labels = container.querySelectorAll<HTMLElement>(
+      '.locations-legend__title',
+    )
     labels[0].click()
     await nextTick()
 
     expect(props.modelValue).toEqual(['other-icon', 'other-location'])
-    expect(labels[0].parentElement?.classList.contains('text-disabled')).toBe(
-      true,
-    )
-    expect(labels[1].parentElement?.classList.contains('text-disabled')).toBe(
-      false,
-    )
+    expect(isDeselected(labels[0])).toBe(true)
+    expect(isDeselected(labels[1])).toBe(false)
 
     labels[2].click()
     await nextTick()

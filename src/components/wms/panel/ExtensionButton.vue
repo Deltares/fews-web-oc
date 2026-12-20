@@ -1,19 +1,24 @@
 <template>
-  <v-btn
-    :value="value"
-    class="information-panel__tab text-label-medium"
-    size="small"
+  <UiButton
+    :size="compact ? 'sm' : 'md'"
+    class="information-panel__tab"
     :class="{ active: isActive, 'information-panel__tab--compact': compact }"
+    :active="isActive"
+    :aria-pressed="isActive"
+    :aria-label="hasText ? undefined : String(value)"
     :prepend-icon="prependIcon"
-    :icon="icon"
     :append-icon="appendIcon"
-    :text="buttonText"
-    :min-width="compact ? 0 : isActive ? '55px' : '30px'"
-  />
+    :style="{ minWidth: compact ? '0' : isActive ? '55px' : '30px' }"
+  >
+    <template v-if="hasText">{{ text }}</template>
+    <UiIcon v-else-if="icon" :name="icon" size="sm" />
+  </UiButton>
 </template>
 
 <script setup lang="ts" generic="T">
 import { computed } from 'vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 
 interface Props {
   isActive: boolean
@@ -30,13 +35,7 @@ const hasText = computed<boolean>(
   () => props.text !== undefined && props.text !== '',
 )
 
-// Use icon instead of append icon when no text is present.
-const buttonText = computed<string | undefined>(() =>
-  hasText.value ? props.text : undefined,
-)
-const icon = computed<string | undefined>(() =>
-  hasText.value ? undefined : props.icon,
-)
+// The icon follows the text; without text the icon is the content.
 const appendIcon = computed<string | undefined>(() =>
   hasText.value ? props.icon : undefined,
 )
@@ -48,16 +47,11 @@ const prependIcon = computed<string | undefined>(() =>
 
 <style scoped>
 .information-panel__tab {
-  padding: 5px 10px;
-  background-color: rgba(var(--v-theme-surface), 0.8);
-  cursor: pointer;
+  padding-inline: 10px;
+  text-transform: none;
 }
 
 .information-panel__tab.information-panel__tab--compact {
-  padding: 4px 6px;
-}
-
-.information-panel__tab.active {
-  border-radius: 3px;
+  padding-inline: 6px;
 }
 </style>
