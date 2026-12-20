@@ -11,6 +11,10 @@ const full = {
     primary: '#0b6e4f',
     secondary: { light: '#e30613', dark: '#ff6b6b' },
   },
+  appBar: {
+    color: { light: 'primary', dark: '#0b3d2e' },
+    image: 'branding/app-bar.jpg',
+  },
   font: { family: '"Inter", sans-serif', url: 'https://fonts.test/inter.css' },
   loginBackground: '/images/login.jpg',
   shape: 'pill',
@@ -37,6 +41,13 @@ describe('parseBrandingConfig', () => {
         colors: {
           primary: { light: '#0b6e4f' },
           secondary: { light: '#e30613', dark: '#ff6b6b' },
+        },
+        appBar: {
+          color: { light: 'primary', dark: '#0b3d2e' },
+          image: {
+            light: 'branding/app-bar.jpg',
+            dark: 'branding/app-bar.jpg',
+          },
         },
         font: {
           family: '"Inter", sans-serif',
@@ -133,5 +144,60 @@ describe('parseBrandingConfig', () => {
       '"shapeLocked" must be true or false',
       'unknown property "colour"',
     ])
+  })
+
+  describe('appBar', () => {
+    const appBar = (value: unknown) => parseBrandingConfig({ appBar: value })
+
+    it.each([
+      ['#0b6e4f', { color: { light: '#0b6e4f' } }],
+      ['primary', { color: { light: 'primary' } }],
+      [
+        { light: '#ffcc00', dark: 'primary' },
+        { color: { light: '#ffcc00', dark: 'primary' } },
+      ],
+      [{ color: '#0b6' }, { color: { light: '#0b6' } }],
+      [
+        { image: { light: 'bar.jpg', dark: 'bar-dark.jpg' } },
+        { image: { light: 'bar.jpg', dark: 'bar-dark.jpg' } },
+      ],
+    ])('reads %j', (value, expected) => {
+      expect(appBar(value)).toEqual({
+        branding: { appBar: expected },
+        errors: [],
+      })
+    })
+
+    it.each([
+      [
+        'navy',
+        '"appBar" must be a hex colour like "#0b6e4f" or "primary" or { "light": …, "dark": … }',
+      ],
+      [
+        { dark: '#000' },
+        '"appBar" must be a hex colour, "primary", { "light": …, "dark": … } or { "color": …, "image": … }',
+      ],
+      [
+        { light: '#fff', dark: 'secondary' },
+        '"appBar.dark" must be a hex colour like "#0b6e4f" or "primary"',
+      ],
+      [
+        { color: 'red', image: '' },
+        '"appBar.color" must be a hex colour like "#0b6e4f" or "primary" or { "light": …, "dark": … }',
+      ],
+      [{ color: '#fff', height: 64 }, 'unknown property "appBar.height"'],
+    ])('reports %j', (value, error) => {
+      expect(appBar(value).errors).toContain(error)
+    })
+
+    it('keeps the valid part of an app bar', () => {
+      expect(appBar({ light: '#fff', dark: 'secondary' }).branding).toEqual({
+        appBar: { color: { light: '#fff' } },
+      })
+      expect(appBar({ color: 'red', image: '' }).branding).toEqual({})
+      expect(appBar({ color: '#fff', height: 64 }).branding).toEqual({
+        appBar: { color: { light: '#fff' } },
+      })
+    })
   })
 })

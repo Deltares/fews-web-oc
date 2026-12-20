@@ -2,6 +2,7 @@ import {
   defineComponent,
   h,
   onUnmounted,
+  ref,
   watchEffect,
   type PropType,
 } from 'vue'
@@ -9,6 +10,7 @@ import { VAppBar, VBtn, VLayout, VMain } from 'vuetify/components'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { row } from '@/components/ui/storyParts'
 import AppBarBrand from './AppBarBrand.vue'
+import { useAppBarStyle } from './useAppBarStyle'
 import LoginView from '@/views/auth/LoginView.vue'
 import { setBranding } from '@/services/useBranding'
 import { useTheme, type ThemeName } from '@/services/useTheme'
@@ -30,13 +32,14 @@ const logo = (fill: string) =>
 
 /**
  * A test brand. The yellow secondary colour fails WCAG AA on white, so the
- * light theme gets an adjusted one. The images are data URLs, so the stories
- * need no server.
+ * light theme gets an adjusted one. The logo is green for light backgrounds
+ * and white for dark ones. The images are data URLs, so the stories need no
+ * server.
  */
 export const TEST_BRAND = {
   appName: 'Acme Flood Forecasting',
   showAppNameInAppBar: true,
-  logo: { light: logo('#ffffff'), dark: logo('#7fd1b0') },
+  logo: { light: logo('#0b6e4f'), dark: logo('#ffffff') },
   colors: { primary: '#0b6e4f', secondary: '#ffcc00' },
   loginBackground: svg(
     `width="16" height="9"><defs><linearGradient id="g"><stop offset="0" stop-color="#0b6e4f"/><stop offset="1" stop-color="#ffcc00"/></linearGradient></defs><rect width="16" height="9" fill="url(#g)"/>`,
@@ -45,10 +48,39 @@ export const TEST_BRAND = {
   buttonText: 'uppercase',
 }
 
+/**
+ * App bars of the test brand (#2459): a light one (black text, the logo for
+ * light backgrounds) and a dark one, the brand colour, in both themes
+ */
+export const TEST_APP_BARS = {
+  light: { color: '#ffcc00' },
+  primary: { color: { light: 'primary', dark: '#0b3d2e' } },
+} as const
+
+export type TestAppBar = keyof typeof TEST_APP_BARS
+
 const brandProps = {
   /** Shows the test brand; without it the Deltares default */
   brand: { type: Boolean, default: false },
+  /** An app bar colour of the test brand; without it the style sheet's */
+  appBar: { type: String as PropType<TestAppBar | ''>, default: '' },
   theme: { type: String as PropType<ThemeName>, default: 'light' },
+}
+
+/**
+ * The app bar colour of the Deltares default style sheet
+ * (public/weboc-default-style.css), as a custom style sheet sets it. Navy in
+ * both themes, as the stories had it before #2459, so the screenshots without
+ * branding stay the same.
+ */
+const STYLE_SHEET = ':root { --weboc-app-bar-bg-color: #080c80; }'
+
+function useStoryStyleSheet() {
+  const style = document.createElement('style')
+  style.id = 'story-custom-style-sheet'
+  style.textContent = STYLE_SHEET
+  document.head.appendChild(style)
+  onUnmounted(() => style.remove())
 }
 
 /**
@@ -56,13 +88,24 @@ const brandProps = {
  * The shape takes the same path as in the WebOC: the branding gives the
  * default of the ui.shape user setting.
  */
-function useStoryBranding(props: { brand: boolean; theme: ThemeName }) {
+function useStoryBranding(props: {
+  brand: boolean
+  appBar: TestAppBar | ''
+  theme: ThemeName
+}) {
   const theme = useTheme()
   const userSettings = useUserSettingsStore()
   const initialTheme = theme.setting.value
   useShapeFromUserSettings()
   watchEffect(() => {
-    setBranding(props.brand ? TEST_BRAND : undefined)
+    setBranding(
+      props.brand
+        ? {
+            ...TEST_BRAND,
+            ...(props.appBar ? { appBar: TEST_APP_BARS[props.appBar] } : {}),
+          }
+        : undefined,
+    )
     theme.setSetting(props.theme)
     userSettings.initializeWithWebResources()
   })
@@ -74,18 +117,28 @@ function useStoryBranding(props: { brand: boolean; theme: ThemeName }) {
 }
 
 /**
- * The app bar with the brand (logo and name) and buttons that use the brand
+ * The app bar with the brand (logo and name), its colour from the style
+ * sheet or the branding as in the WebOC, and buttons that use the brand
  * colour tokens: ours and Vuetify's.
  */
 export const AppBar = defineComponent({
   props: brandProps,
   setup(props) {
+    useStoryStyleSheet()
     useStoryBranding(props)
+    const appBar = ref()
+    const { color, style } = useAppBarStyle(appBar)
     return () =>
       h(VLayout, { style: 'height: 220px' }, () => [
         h(
           VAppBar,
-          { density: 'compact', color: '#080c80', 'data-testid': 'app-bar' },
+          {
+            ref: appBar,
+            density: 'compact',
+            color: color.value,
+            style: style.value,
+            'data-testid': 'app-bar',
+          },
           { prepend: () => h(AppBarBrand, { to: '/' }) },
         ),
         h(VMain, { class: 'tw:bg-background' }, () =>
