@@ -1,9 +1,5 @@
 <template>
-  <li
-    data-name="ui-list-subheader"
-    role="presentation"
-    :class="listSubheaderClasses"
-  >
+  <li data-name="ui-list-subheader" :class="listSubheaderClasses">
     <slot>{{ title }}</slot>
   </li>
 </template>

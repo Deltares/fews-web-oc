@@ -18,6 +18,7 @@
     :class="classes"
     :style="chipColorStyle(color)"
     :data-disabled="disabled ? '' : undefined"
+    :aria-disabled="disabled ? 'true' : undefined"
     data-name="ui-chip"
   >
     <UiIcon v-if="prependIcon" :name="prependIcon" size="sm" />
