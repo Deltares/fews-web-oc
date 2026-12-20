@@ -45,7 +45,7 @@ export const calendarDayClasses = [
   'tw:bg-transparent tw:p-0 tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
   'tw:cursor-pointer tw:select-none tw:transition-colors',
   'tw:hover:not-data-disabled:not-data-unavailable:not-data-selected:bg-(--ui-hover)',
-  'tw:data-outside:text-(--ui-muted) tw:data-outside:opacity-60',
+  'tw:data-outside:text-(--ui-muted)',
   'tw:data-today:border-(--ui-brand) tw:data-today:font-semibold',
   'tw:data-preview:not-data-range-start:not-data-range-end:bg-(--ui-active) tw:data-preview:not-data-range-start:not-data-range-end:rounded-none',
   'tw:data-selected:not-data-range-middle:bg-(--ui-brand) tw:data-selected:not-data-range-middle:text-(--ui-on-primary)',

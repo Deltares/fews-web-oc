@@ -10,7 +10,7 @@ import {
 import UiButton from '../button/UiButton.vue'
 import UiIconButton from '../button/UiIconButton.vue'
 import UiSpacer from '../layout/UiSpacer.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const variants: UiCardVariant[] = ['elevated', 'outlined', 'flat', 'tonal']
 
@@ -104,3 +104,6 @@ export const Sheets = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Cards, Sheets)

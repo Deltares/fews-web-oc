@@ -11,7 +11,7 @@ import {
   UiNestedMenu,
   type UiMenuNode,
 } from './index'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 // Slot contents as separate functions, to keep the render functions flat
 const exportItems = () => [
@@ -99,3 +99,6 @@ export const NestedData = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Nested, NestedData)

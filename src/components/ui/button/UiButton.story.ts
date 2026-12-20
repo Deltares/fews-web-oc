@@ -4,7 +4,7 @@ import UiIconButton from './UiIconButton.vue'
 import UiButtonGroup from './UiButtonGroup.vue'
 import UiToggleGroup from './UiToggleGroup.vue'
 import UiToggle from './UiToggle.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 import type { ToggleValue } from './toggle'
 
@@ -192,3 +192,6 @@ export const Groups = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Variants, States, Groups)

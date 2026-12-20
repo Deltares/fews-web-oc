@@ -5,7 +5,7 @@ import { UiToolbar } from '../toolbar'
 import UiIconButton from '../button/UiIconButton.vue'
 import UiList from '../list/UiList.vue'
 import UiListItem from '../list/UiListItem.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 /** An app: app bar, drawer with a rail, main content and a footer */
 export const AppShell = defineComponent({
@@ -149,3 +149,6 @@ export const Grid = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(AppShell, Grid)

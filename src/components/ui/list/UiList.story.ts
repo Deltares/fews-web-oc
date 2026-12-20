@@ -9,7 +9,7 @@ import {
   type UiListboxOption,
   type UiSelection,
 } from './index'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const box = 'width: 320px; border: 1px solid var(--ui-border)'
 
@@ -198,3 +198,6 @@ export const VirtualListbox = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Static, Nav, Listbox, Multiple)

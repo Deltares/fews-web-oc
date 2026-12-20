@@ -7,8 +7,9 @@ test.describe('UiList', () => {
   test('renders a static list of items', async ({ mount }) => {
     const component = await mount('ui/list/UiList/Static')
     const list = component.getByRole('list')
-    // The subheader is presentation, not an item
-    await expect(list.getByRole('listitem')).toHaveCount(3)
+    // The subheader is an item too: a <ul> may only hold <li> (axe "list")
+    await expect(list.getByRole('listitem')).toHaveCount(4)
+    await expect(list.getByRole('listitem').first()).toHaveText('Locations')
     await expect(list.getByText('Lobith')).toBeVisible()
     await expect(list.getByText('Rhine')).toBeVisible()
     await expect(component.locator('[data-list-action]')).toHaveCount(0)

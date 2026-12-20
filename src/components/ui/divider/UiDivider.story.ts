@@ -3,7 +3,7 @@ import UiDivider from './UiDivider.vue'
 import UiSpacer from '../layout/UiSpacer.vue'
 import UiLabel from '../label/UiLabel.vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 export const Layout = defineComponent({
   props: frameProps,
@@ -35,3 +35,6 @@ export const Layout = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Layout)

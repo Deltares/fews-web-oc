@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiPopover } from './index'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 export const Popovers = defineComponent({
   props: frameProps,
@@ -54,3 +54,6 @@ export const Popovers = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Popovers)

@@ -1,6 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 import UiAlert from './UiAlert.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const types = ['info', 'success', 'warning', 'error'] as const
 const variants = ['filled', 'tonal', 'outlined'] as const
@@ -60,3 +60,6 @@ export const Closable = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Alerts, Closable)

@@ -1,7 +1,7 @@
 import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref } from 'vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import UiTextField from './UiTextField.vue'
 
 export const Default = defineComponent({
@@ -104,3 +104,6 @@ export const Options = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Default, Options)

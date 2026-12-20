@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiVirtualList } from './index'
 import { UiListItem } from '../list/index'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 interface Location {
   id: string
@@ -78,3 +78,6 @@ export const LoadMore = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Nav)

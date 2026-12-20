@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiDialog, UiDialogClose } from './index'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 
 type Activator = { props: object }
@@ -115,3 +115,6 @@ export const Dialogs = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Dialogs)

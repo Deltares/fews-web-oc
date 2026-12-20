@@ -1,7 +1,7 @@
 import { defineComponent, h } from 'vue'
 import UiThemeProvider from './UiThemeProvider.vue'
 import UiButton from '../button/UiButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 /** A part of the page in the other theme, and one that keeps it */
 export const Provider = defineComponent({
@@ -31,3 +31,6 @@ export const Provider = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Provider)

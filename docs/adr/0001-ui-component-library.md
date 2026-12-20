@@ -172,6 +172,10 @@ beta stalls (see risks).
   platforms),
   `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts`,
   `useShape.test.ts` and `useBreakpoints.test.ts`.
+- Every component has a `Matrix` story (`matrixOf` in `storyFrame.ts`): light
+  and dark × compact and touch. `tests/components/UiA11y.spec.ts` checks
+  them, and the open states of the interactive components, with axe and the
+  keyboard (#2427). Usage guidelines: [`docs/ui-components.md`](../ui-components.md).
 
 ### Density and input modality (#2417)
 

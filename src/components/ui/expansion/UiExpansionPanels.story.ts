@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { UiExpansionPanel, UiExpansionPanels } from './index'
 import type { UiSelection } from '../list/listbox'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 export const Panels = defineComponent({
   props: { ...frameProps, multiple: { type: Boolean, default: false } },
@@ -43,3 +43,6 @@ export const Panels = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Panels)
