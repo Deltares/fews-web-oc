@@ -17,7 +17,7 @@
       {{ prefix }}
     </label>
     <!-- Visually hidden, the field is labelled by its context -->
-    <label :id="labelId" :for="inputId" class="d-sr-only">{{ label }}</label>
+    <label :id="labelId" :for="inputId" class="tw:sr-only">{{ label }}</label>
     <input
       :id="inputId"
       :aria-labelledby="labelId"
@@ -115,21 +115,22 @@ defineExpose({
   align-items: stretch;
   box-sizing: border-box;
   height: var(--number-stepper-field-height);
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 4px;
-  background-color: rgb(var(--v-theme-surface));
+  border: var(--ui-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius-control);
+  background-color: var(--ui-surface);
+  color: var(--ui-on-surface);
   transition:
     border-color 120ms ease,
     background-color 120ms ease;
 }
 
 .number-stepper-field:hover:not(:focus-within) {
-  border-color: rgba(var(--v-theme-on-surface), 0.6);
+  border-color: var(--ui-muted);
 }
 
 .number-stepper-field:focus-within {
   border-color: transparent;
-  outline: 1px solid rgb(var(--v-theme-primary));
+  outline: var(--ui-ring-width) solid var(--ui-ring);
   outline-offset: -1px;
 }
 
@@ -148,8 +149,8 @@ defineExpose({
 .number-stepper-field__prefix {
   display: flex;
   align-items: center;
-  padding-left: 4px;
-  opacity: var(--v-medium-emphasis-opacity);
+  padding-inline-start: 4px;
+  color: var(--ui-muted);
   cursor: text;
   user-select: none;
 }
@@ -178,6 +179,6 @@ defineExpose({
 }
 
 .number-stepper-field__steppers > button:hover {
-  background-color: rgba(var(--v-theme-on-surface), var(--v-hover-opacity));
+  background-color: var(--ui-hover);
 }
 </style>

@@ -40,10 +40,10 @@ const path = computed(() =>
 
 <style scoped>
 .qr-background {
-  fill: rgb(var(--v-theme-surface));
+  fill: var(--ui-surface);
 }
 
 .qr-foreground {
-  fill: rgb(var(--v-theme-on-surface));
+  fill: var(--ui-on-surface);
 }
 </style>

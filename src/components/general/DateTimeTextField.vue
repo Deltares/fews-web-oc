@@ -1,26 +1,24 @@
 <template>
-  <v-text-field
+  <UiTextField
     v-model="dateString"
     type="datetime-local"
     :min="minString"
     :max="maxString"
     :label="label"
-    density="compact"
-    variant="outlined"
+    :hint="hint"
+    :errors="errorMessages"
     class="datetime-field"
-    :messages="messages"
-    :error-messages="errorMessages"
-    :hide-details="hideDetails"
     @change="updateModelValue()"
   >
-    <template v-for="(_, slot) of slots" v-slot:[slot]="scope">
-      <slot :name="slot" v-bind="scope" />
+    <template v-if="$slots['append-inner']" #suffix>
+      <slot name="append-inner" />
     </template>
-  </v-text-field>
+  </UiTextField>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useSlots, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
 import {
   fromDisplayDateTimeInputValue,
   getDisplayTimeZone,
@@ -37,8 +35,10 @@ interface Props {
 
 const props = defineProps<Props>()
 
-// tsc doesnt understand useSlots type
-const slots = useSlots() as Record<string, () => void>
+defineSlots<{
+  /** Controls at the end of the field, e.g. buttons to step the time */
+  'append-inner'?(): unknown
+}>()
 
 const modelValue = defineModel<Date>({ required: true })
 
@@ -49,12 +49,9 @@ const minString = computed<string | undefined>(() =>
 const maxString = computed<string | undefined>(() =>
   props.max ? toDisplayDateTimeInputValue(props.max) : undefined,
 )
-const hideDetails = computed<boolean>(() => {
-  const hasMessages = props.messages !== undefined && props.messages.length > 0
-  const hasErrorMessages =
-    props.errorMessages !== undefined && props.errorMessages.length > 0
-  return !hasMessages && !hasErrorMessages
-})
+const hint = computed<string | undefined>(() =>
+  props.messages?.length ? props.messages.join(' ') : undefined,
+)
 
 watch(
   [modelValue, getDisplayTimeZone],
@@ -68,9 +65,3 @@ function updateModelValue() {
   modelValue.value = fromDisplayDateTimeInputValue(dateString.value)
 }
 </script>
-
-<style scoped>
-.datetime-field :deep(.v-field) {
-  padding-right: 0;
-}
-</style>

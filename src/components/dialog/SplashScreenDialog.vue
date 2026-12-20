@@ -1,25 +1,45 @@
 <template>
-  <v-dialog v-model="showDialog" max-width="900" role="dialog">
-    <v-card @click="showDialog = false" style="cursor: default">
-      <v-img :src="imgUrl" />
+  <Dialog v-model:open="showDialog">
+    <DialogBackdrop :class="dialogBackdropClasses" />
+    <!-- A click anywhere on the splash screen closes it -->
+    <DialogContent
+      :class="dialogContentClasses(false)"
+      :style="{ '--ui-dialog-width': '900px' }"
+      class="tw:cursor-default"
+      initial-focus="content"
+      data-name="ui-dialog"
+      @click="showDialog = false"
+    >
+      <DialogTitle class="tw:sr-only">Delft-FEWS WebOC</DialogTitle>
+      <img :src="imgUrl" alt="" class="tw:block tw:w-full tw:h-auto" />
       <div class="info-overlay" aria-label="Version Information">
         <div v-if="version">Delft-FEWS WebOC Version {{ version }}</div>
         <a
           v-if="termsComponent"
-          @click.prevent="routeToTerms"
-          variant="text"
+          href="#"
           class="terms-button"
+          @click.prevent="routeToTerms"
           >{{ termsComponent.title }}</a
         >
       </div>
-    </v-card>
-  </v-dialog>
+    </DialogContent>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
 import { useConfigStore } from '@/stores/config'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import {
+  dialogBackdropClasses,
+  dialogContentClasses,
+} from '@/components/ui/dialog/classes'
 
 interface Props {
   imgUrl: string
@@ -53,13 +73,14 @@ function routeToTerms() {
 .info-overlay {
   position: absolute;
   bottom: 12px;
-  right: 20px;
+  inset-inline-end: 20px;
   color: white;
-  text-align: right;
+  text-align: end;
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 .terms-button {
+  color: inherit;
   cursor: pointer;
 }
 </style>
