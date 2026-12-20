@@ -28,6 +28,7 @@ import UiSelect from '../../select/UiSelect.vue'
 import type { UiSelectValue } from '../../select/UiSelect.vue'
 import {
   enumItems,
+  enumKey,
   enumSelection,
   enumValue,
   type EnumOption,
@@ -64,9 +65,7 @@ const emit = defineEmits<{ change: [value: unknown] }>()
 const items = computed(() => enumItems(props.options))
 const selection = computed<UiSelectValue>(() => {
   if (!props.multiple) return enumSelection(props.data)
-  return Array.isArray(props.data)
-    ? props.data.map((value) => String(value))
-    : []
+  return Array.isArray(props.data) ? props.data.map(enumKey) : []
 })
 
 function onChange(value: UiSelectValue) {
