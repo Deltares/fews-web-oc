@@ -8,7 +8,10 @@
     >
       <v-slider
         class="web-oc-slider datetime-slider__track"
-        :class="{ 'datetime-slider__track--keyboard': isKeyboardActive }"
+        :class="{
+          'datetime-slider__track--keyboard': isKeyboardActive,
+          'datetime-slider__track--touch': touchTick !== undefined,
+        }"
         v-model="dateIndex"
         :min="0"
         :max="maxIndex"
@@ -39,6 +42,9 @@
             v-if="markLabels[tick.value]"
             with-background
             class="web-oc-slider-chip"
+            :class="{
+              'datetime-slider__touch-tick-label': tick.value === touchTick,
+            }"
           >
             {{ markLabels[tick.value] }}
           </v-theme-provider>
@@ -182,12 +188,18 @@ const dragGestureStartY = ref(0)
 const isTrackingDragGesture = ref(false)
 
 const DRAG_UP_THRESHOLD_PX = 24
+// How long the tick label under the finger stays after the finger is lifted
+const TOUCH_TICK_LABEL_HIDE_DELAY_MS = 1000
 // Roughly the width of a date label, so that labels shown together do not overlap
 const MIN_MARK_LABEL_SPACING_PX = 100
 
 const { width: sliderWidth } = useElementSize(sliderContainer)
 // Show the thumb label while the slider is operated with the keyboard
 const isKeyboardActive = ref(false)
+// The tick nearest to the finger on a touch screen, its label is shown
+const touchTick = ref<number>()
+let touchTickHideTimer: ReturnType<typeof setTimeout> | undefined
+let isTouchingSlider = false
 
 const markLabels = computed<Record<number, string>>(() => {
   const ticks = getEquallySpacedSliderTicks(
@@ -351,6 +363,51 @@ function onPointerUp(): void {
   stopDragGestureTracking()
 }
 
+// Touch screens cannot hover the ticks, so show the label of the tick nearest
+// to the finger while it touches or drags the slider. Touch events, unlike
+// pointer events, keep coming when the browser starts to scroll.
+function showTouchTick(clientX: number): void {
+  const track = sliderContainer.value?.querySelector('.v-slider-track')
+  if (!track || tickValues.value.length === 0) return
+  const { left, width } = track.getBoundingClientRect()
+  const fraction = maxIndex.value > 0 ? (clientX - left) / width : 0
+  const index = fraction * maxIndex.value
+  clearTimeout(touchTickHideTimer)
+  touchTick.value = tickValues.value.reduce((nearest, tick) =>
+    Math.abs(tick - index) < Math.abs(nearest - index) ? tick : nearest,
+  )
+}
+
+function hideTouchTick(): void {
+  clearTimeout(touchTickHideTimer)
+  touchTickHideTimer = undefined
+  touchTick.value = undefined
+}
+
+function onTouchStart(event: TouchEvent): void {
+  if (event.touches.length !== 1 || !isSliderGestureElement(event.target)) {
+    return
+  }
+  isTouchingSlider = true
+  showTouchTick(event.touches[0].clientX)
+}
+
+function onTouchMove(event: TouchEvent): void {
+  if (!isTouchingSlider) return
+  if (event.touches.length !== 1) {
+    onTouchEnd()
+    return
+  }
+  showTouchTick(event.touches[0].clientX)
+}
+
+function onTouchEnd(): void {
+  if (!isTouchingSlider) return
+  isTouchingSlider = false
+  clearTimeout(touchTickHideTimer)
+  touchTickHideTimer = setTimeout(hideTouchTick, TOUCH_TICK_LABEL_HIDE_DELAY_MS)
+}
+
 function togglePlay(): void {
   if (playTimeoutTimer.value) {
     stopPlay()
@@ -452,6 +509,12 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
+  sliderContainer.value?.addEventListener('touchstart', onTouchStart, {
+    passive: true,
+  })
+  window.addEventListener('touchmove', onTouchMove, { passive: true })
+  window.addEventListener('touchend', onTouchEnd)
+  window.addEventListener('touchcancel', onTouchEnd)
 })
 
 onUnmounted(() => {
@@ -459,6 +522,11 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  sliderContainer.value?.removeEventListener('touchstart', onTouchStart)
+  window.removeEventListener('touchmove', onTouchMove)
+  window.removeEventListener('touchend', onTouchEnd)
+  window.removeEventListener('touchcancel', onTouchEnd)
+  hideTouchTick()
   stopDragGestureTracking()
   showSnapshotFrames.value = false
   stopFollowTimer()
@@ -575,7 +643,9 @@ onUnmounted(() => {
 
 /* Vuetify's hover mode hides the label when the pointer leaves the thumb
    during a drag, so show it on hover, while dragging and on keyboard use.
-   :focus-visible is not used, Vuetify focuses the thumb on mouse presses too */
+   :focus-visible is not used, Vuetify focuses the thumb on mouse presses too.
+   Hover only counts with a pointer that can hover: a tap leaves the thumb
+   hovered on a touch screen. */
 .datetime-slider__track :deep(.v-slider-thumb__label-container) {
   opacity: 0;
   visibility: hidden;
@@ -584,8 +654,6 @@ onUnmounted(() => {
     visibility 0.2s;
 }
 
-.datetime-slider__track
-  :deep(.v-slider-thumb:hover .v-slider-thumb__label-container),
 .datetime-slider__track
   :deep(.v-slider-thumb--pressed .v-slider-thumb__label-container),
 .datetime-slider__track--keyboard
@@ -606,12 +674,29 @@ onUnmounted(() => {
   transition: opacity 0.3s;
 }
 
-/* Hovering any dot shows the labels of all dots */
+@media (hover: hover) {
+  .datetime-slider__track
+    :deep(.v-slider-thumb:hover .v-slider-thumb__label-container) {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* Hovering any dot shows the labels of all dots */
+  .datetime-slider__track:not(.datetime-slider__track--touch)
+    :deep(
+      .v-slider-track__ticks:has(.v-slider-track__tick:hover)
+        .v-slider-track__tick-label
+    ) {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* On a touch screen only the label of the tick nearest to the finger, above
+   the thumb label (32px chip plus a 4px gap) so the two do not overlap */
 .datetime-slider__track
-  :deep(
-    .v-slider-track__ticks:has(.v-slider-track__tick:hover)
-      .v-slider-track__tick-label
-  ) {
+  :deep(.v-slider-track__tick-label:has(.datetime-slider__touch-tick-label)) {
+  margin-bottom: calc(11px + 32px + 4px);
   opacity: 1;
   visibility: visible;
 }
