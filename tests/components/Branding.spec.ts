@@ -165,6 +165,21 @@ test.describe('app bar colour', () => {
     })
   }
 
+  // Without branding appBar, Vuetify picks the text colour with APCA: white
+  // on this mid blue, where WCAG would pick black. The logo follows the text.
+  test('matches the logo to the text on a mid-colour style sheet bar', async ({
+    mount,
+  }) => {
+    const component = await mount('branding/Branding/AppBar', {
+      brand: true,
+      styleSheetBar: '#1e88e5',
+    })
+    const p = parts(component)
+    await expect(p.bar).toHaveCSS('background-color', 'rgb(30, 136, 229)')
+    await expect(p.bar).toHaveCSS('color', white)
+    await expect(p.logo).toHaveAttribute('src', logoForDarkBackgrounds)
+  })
+
   test('uses the brand colour for "primary", with white text', async ({
     mount,
   }) => {

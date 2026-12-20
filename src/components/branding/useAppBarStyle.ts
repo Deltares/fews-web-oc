@@ -11,7 +11,7 @@ import {
 import { useTheme } from '@/services/useTheme'
 import {
   APP_BAR_TEXT_VARIABLE,
-  setAppBarBackground,
+  setAppBarColors,
   useBranding,
 } from '@/services/useBranding'
 
@@ -20,8 +20,8 @@ import {
  * custom style sheet and the branding (#2459): `--weboc-app-bar-bg-color`,
  * `--weboc-app-bar-bg-image` and `--weboc-app-bar-color` (the text, only set
  * by the branding). Also sets `<meta name="theme-color">` and tells the
- * branding the colour of the bar as shown, so the app bar logo can follow
- * it. Call `update` again when the custom style sheet has loaded.
+ * branding the colours of the bar as shown, so the app bar logo matches the
+ * text and icons on it. Call `update` again when the custom style sheet has loaded.
  */
 export function useAppBarStyle(
   appBar: Readonly<
@@ -54,17 +54,17 @@ export function useAppBarStyle(
       // Without branding Vuetify picks the text colour from `color`
       ...(text ? { color: text } : {}),
     }
-    // The colour as shown, once Vuetify has rendered the new `color`
+    // The colours as shown, once Vuetify has rendered the new `color`
     nextTick(() => {
       const bar = element()
-      setAppBarBackground(
-        bar ? getComputedStyle(bar).backgroundColor : undefined,
-      )
+      if (!bar) return setAppBarColors()
+      const shown = getComputedStyle(bar)
+      setAppBarColors({ background: shown.backgroundColor, text: shown.color })
     })
   }
 
   onMounted(update)
-  onUnmounted(() => setAppBarBackground(undefined))
+  onUnmounted(() => setAppBarColors())
   watch([themeName, config], () => nextTick(update), { immediate: true })
 
   return { color, style, update }

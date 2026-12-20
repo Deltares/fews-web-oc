@@ -43,7 +43,7 @@ const appBarPalette = shallowRef<AppBarPalette>({ warnings: [] })
  * The background colour of the app bar as shown, from `getComputedStyle`,
  * set by `useAppBarStyle`. Decides which logo the app bar shows.
  */
-const appBarBackground = shallowRef<string | undefined>()
+const appBarColors = shallowRef<{ background?: string; text?: string }>({})
 
 /**
  * Sets the branding from the `VITE_BRANDING` config value (an object or a
@@ -71,11 +71,26 @@ export function setBranding(raw: unknown): void {
 }
 
 /**
- * Sets the background colour of the app bar as shown (a computed CSS colour,
- * or undefined without an app bar), so the app bar logo can follow it.
+ * Sets the colours of the app bar as shown (computed CSS colours, or
+ * undefined without an app bar), so the app bar logo can follow them.
  */
-export function setAppBarBackground(color: string | undefined): void {
-  appBarBackground.value = color
+export function setAppBarColors(
+  colors: { background?: string; text?: string } = {},
+): void {
+  appBarColors.value = colors
+}
+
+/**
+ * Whether the app bar is dark. Its text colour decides: without branding
+ * `appBar`, Vuetify picks white or black text with its own (APCA) rule, which
+ * differs from WCAG for mid colours, and the logo has to match the icons and
+ * text next to it. Falls back to the background, then undefined.
+ */
+function isAppBarDark(): boolean | undefined {
+  const { background, text } = appBarColors.value
+  const darkText = isDarkBackground(text)
+  if (darkText !== undefined) return !darkText
+  return isDarkBackground(background)
 }
 
 /**
@@ -127,13 +142,13 @@ export function useBranding() {
     }),
     /**
      * The configured logo for the app bar, if any: the logo for dark
-     * backgrounds when the app bar is dark (it has white text), whatever the
-     * page theme. Without a known app bar colour it follows the page theme.
+     * backgrounds when the app bar has light (white) text, whatever the page
+     * theme. Without a known app bar colour it follows the page theme.
      */
     appBarLogo: computed(() => {
       const logo = branding.value.logo
       if (!logo) return undefined
-      const dark = isDarkBackground(appBarBackground.value) ?? isDark.value
+      const dark = isAppBarDark() ?? isDark.value
       return resolveBrandingResource(dark ? logo.dark : logo.light)
     }),
     loginBackground: computed(() => {

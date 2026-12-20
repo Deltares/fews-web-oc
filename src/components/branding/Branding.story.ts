@@ -65,20 +65,20 @@ const brandProps = {
   /** An app bar colour of the test brand; without it the style sheet's */
   appBar: { type: String as PropType<TestAppBar | ''>, default: '' },
   theme: { type: String as PropType<ThemeName>, default: 'light' },
+  /** The app bar colour of the custom style sheet; the Deltares navy */
+  styleSheetBar: { type: String, default: '#080c80' },
 }
 
 /**
- * The app bar colour of the Deltares default style sheet
- * (public/weboc-default-style.css), as a custom style sheet sets it. Navy in
- * both themes, as the stories had it before #2459, so the screenshots without
- * branding stay the same.
+ * The app bar colour of a custom style sheet, as the WebOC loads it. By
+ * default the navy of the Deltares style sheet
+ * (public/weboc-default-style.css) in both themes, as the stories had it
+ * before #2459, so the screenshots without branding stay the same.
  */
-const STYLE_SHEET = ':root { --weboc-app-bar-bg-color: #080c80; }'
-
-function useStoryStyleSheet() {
+function useStoryStyleSheet(color: string) {
   const style = document.createElement('style')
   style.id = 'story-custom-style-sheet'
-  style.textContent = STYLE_SHEET
+  style.textContent = `:root { --weboc-app-bar-bg-color: ${color}; }`
   document.head.appendChild(style)
   onUnmounted(() => style.remove())
 }
@@ -124,7 +124,7 @@ function useStoryBranding(props: {
 export const AppBar = defineComponent({
   props: brandProps,
   setup(props) {
-    useStoryStyleSheet()
+    useStoryStyleSheet(props.styleSheetBar)
     useStoryBranding(props)
     const appBar = ref()
     const { color, style } = useAppBarStyle(appBar)

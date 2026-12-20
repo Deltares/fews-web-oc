@@ -461,11 +461,14 @@ documented in `docs/public/app_configuration`.
     style sheet.
   - **Logo by background**: `logo.light` / `logo.dark` mean "for light /
     dark backgrounds". The app bar logo (`useBranding().appBarLogo`) follows
-    the computed background colour of the bar as shown, which
-    `useAppBarStyle` reports with `setAppBarBackground`: the logo for dark
-    backgrounds where the bar gets white text. So it also works for a bar
-    colour from a custom style sheet. A transparent or unknown bar falls
-    back to the page theme. The login page logo (`logo`) stays on the page
+    the colours of the bar as shown, which `useAppBarStyle` reports with
+    `setAppBarColors`: the logo for dark backgrounds where the bar has light
+    text. The text colour decides, not the background: without branding
+    `appBar`, Vuetify picks the text colour with APCA, which gives white
+    text on mid colours (e.g. `#1e88e5`) where WCAG would pick black, and
+    the logo must match the icons next to it. So it also works for a bar
+    colour from a custom style sheet. Without a text colour the background
+    decides; a transparent or unknown bar falls back to the page theme. The login page logo (`logo`) stays on the page
     theme. No separate `appBarLogo` option: the two logos cover it.
 - **App bar, login, title, favicon**: `AppBarBrand.vue` (logo for the
   app bar background, optional app name), `LoginView.vue` (logo above the

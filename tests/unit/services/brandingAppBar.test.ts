@@ -104,7 +104,7 @@ describe('appBarCss', () => {
     expect(hasAppBarPalette(palette)).toBe(true)
     expect(appBarCss(palette, (path) => `https://cdn.test/${path}`)).toBe(
       [
-        ':root {',
+        ':root:not(.dark) {',
         '  --weboc-app-bar-bg-color: #ffcc00 !important;',
         '  --weboc-app-bar-color: #000000 !important;',
         '  --weboc-app-bar-bg-image: url("https://cdn.test/bar.jpg") !important;',
@@ -126,7 +126,7 @@ describe('appBarCss', () => {
     )
     expect(appBarCss(palette)).toBe(
       [
-        ':root {',
+        ':root:not(.dark) {',
         '  --weboc-app-bar-bg-image: url("a \\"b\\".jpg") !important;',
         '}',
         ':root.dark {',
@@ -135,6 +135,19 @@ describe('appBarCss', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('leaves a theme without a usable colour to the style sheet', () => {
+    // "primary" without colors.primary in dark: only a light rule, and that
+    // rule must not match the dark theme
+    const palette = generateAppBarPalette(
+      { color: { light: '#ffffff', dark: 'primary' } },
+      noBrand,
+    )
+    expect(palette.dark).toBeUndefined()
+    const css = appBarCss(palette)
+    expect(css).toContain(':root:not(.dark) {')
+    expect(css).not.toContain(':root.dark')
   })
 
   it('is empty without colours or image', () => {

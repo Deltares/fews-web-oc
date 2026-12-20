@@ -116,31 +116,51 @@ describe('useBranding', () => {
     )
   })
 
-  it('picks the app bar logo by the app bar background', async () => {
-    const { useBranding, setBranding, setAppBarBackground } =
-      await importBranding()
+  it('picks the app bar logo by the colours of the app bar', async () => {
+    const { useBranding, setBranding, setAppBarColors } = await importBranding()
     const { setThemeSetting } = await import('@/services/useTheme')
     setBranding(brand)
     const branding = useBranding()
     const lightLogo = 'https://fews.test/resources/static/logo.svg'
 
-    // A dark (navy) bar: the logo for dark backgrounds, in both themes
-    setAppBarBackground('rgb(8, 12, 128)')
+    // A dark (navy) bar with white text: the logo for dark backgrounds, in
+    // both themes
+    setAppBarColors({
+      background: 'rgb(8, 12, 128)',
+      text: 'rgb(255, 255, 255)',
+    })
     setThemeSetting('light')
     expect(branding.appBarLogo.value).toBe('/dark.svg')
     // The login page logo still follows the page theme
     expect(branding.logo.value).toBe(lightLogo)
 
-    // A light (yellow) bar in the dark theme
-    setAppBarBackground('rgb(249, 225, 30)')
+    // A light (yellow) bar with black text in the dark theme
+    setAppBarColors({
+      background: 'rgb(249, 225, 30)',
+      text: 'rgb(0, 0, 0)',
+    })
     setThemeSetting('dark')
     expect(branding.appBarLogo.value).toBe(lightLogo)
     expect(branding.logo.value).toBe('/dark.svg')
 
-    // An unknown or transparent bar follows the page theme
-    setAppBarBackground('rgba(0, 0, 0, 0)')
+    // A mid-blue style sheet bar: WCAG would pick black text, but Vuetify
+    // shows white; the logo follows the text that is shown
+    setAppBarColors({
+      background: 'rgb(30, 136, 229)',
+      text: 'rgb(255, 255, 255)',
+    })
+    setThemeSetting('light')
     expect(branding.appBarLogo.value).toBe('/dark.svg')
-    setAppBarBackground(undefined)
+
+    // Without a text colour the background decides
+    setAppBarColors({ background: 'rgb(8, 12, 128)' })
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+
+    // An unknown or transparent bar follows the page theme
+    setAppBarColors({ background: 'rgba(0, 0, 0, 0)' })
+    setThemeSetting('dark')
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+    setAppBarColors()
     setThemeSetting('light')
     expect(branding.appBarLogo.value).toBe(lightLogo)
   })

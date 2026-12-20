@@ -108,8 +108,9 @@ function cssUrl(url: string): string {
 
 /**
  * The palette as the app bar CSS variables on `<html>`, for the light
- * (`:root`) and the dark theme (`:root.dark`, the class of useTheme that
- * custom style sheets use). Not in a layer and `!important`, so the branding
+ * (`:root:not(.dark)`) and the dark theme (`:root.dark`, the class of useTheme
+ * that custom style sheets use). The light rule leaves the dark theme alone,
+ * so a theme without a usable colour keeps the colour of the style sheet. Not in a layer and `!important`, so the branding
  * wins over the same variables in a custom style sheet. Empty when the
  * palette sets nothing.
  */
@@ -118,7 +119,7 @@ export function appBarCss(
   resolve: (path: string) => string = (path) => path,
 ): string {
   const selectors: Record<ThemeName, string> = {
-    light: ':root',
+    light: ':root:not(.dark)',
     dark: ':root.dark',
   }
   return (['light', 'dark'] as const)
