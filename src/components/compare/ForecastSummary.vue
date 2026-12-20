@@ -36,10 +36,7 @@
                 {{ `${whatIfTemplate.name}` }}
               </v-list-item-subtitle>
               <v-list-item-subtitle v-if="task.description">
-                <SingleLineWithOverflowTooltip
-                  :text="task.description"
-                  max-width="400"
-                />
+                <SingleLineWithOverflowTooltip :text="task.description" />
               </v-list-item-subtitle>
               <v-list-item-subtitle
                 :class="{ 'text-wrap': expanded, 'text-wrap-no': !expanded }"

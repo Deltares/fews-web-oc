@@ -1,29 +1,33 @@
 <template>
-  <v-dialog
-    v-model="modelValue"
-    transition="dialog-top-transition"
-    :fullscreen="mobile"
-    :max-width="mobile ? undefined : '900'"
-    :height="mobile ? undefined : '60vh'"
-    class="search-dialog"
-    @keydown="onKeydown"
-  >
-    <v-card rounded="lg" class="search-dialog__card">
-      <v-toolbar density="compact" class="d-flex flex-row w-100 align-items">
+  <Dialog v-model:open="modelValue">
+    <DialogBackdrop :class="dialogBackdropClasses" />
+    <DialogContent
+      :class="dialogContentClasses(mobile)"
+      :style="contentStyle"
+      :initial-focus="() => searchInput"
+      :data-fullscreen="mobile ? '' : undefined"
+      data-name="ui-dialog"
+      class="search-dialog"
+      @keydown="onKeydown"
+    >
+      <DialogTitle class="tw:sr-only">Search</DialogTitle>
+      <UiToolbar class="tw:pe-2">
         <input
           ref="searchInput"
           v-model="searchContext.search"
           type="text"
           :placeholder="searchPlaceholder"
           aria-label="Search"
-          class="search-dialog__input ml-2"
+          class="search-dialog__input tw:ms-2"
           @keydown.enter.stop.prevent="selectSelectedItem"
         />
-        <v-btn size="small" icon @click="modelValue = false">
-          <UiIcon name="mdi-close" size="1.25em" />
-        </v-btn>
-      </v-toolbar>
-      <div class="search-dialog__mode-hint text-caption text-medium-emphasis">
+        <UiIconButton
+          icon="mdi-close"
+          :label="t('common.close')"
+          @click="modelValue = false"
+        />
+      </UiToolbar>
+      <div class="search-dialog__mode-hint">
         <template v-if="searchMode === 'location'">
           <span class="search-dialog__mode-hint-current">
             <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
@@ -57,14 +61,16 @@
         </template>
       </div>
 
-      <v-divider />
+      <UiDivider decorative />
 
       <div class="search-dialog__results">
         <div class="search-dialog__scroll-container">
-          <v-virtual-scroll
+          <UiVirtualList
             ref="virtualScroll"
             :items="visibleRows"
+            :item-key="rowKey"
             :item-height="48"
+            :list="false"
             class="search-dialog__virtual-scroll"
           >
             <template #default="{ item: row, index }">
@@ -260,23 +266,23 @@
                 </div>
               </div>
             </template>
-          </v-virtual-scroll>
+          </UiVirtualList>
         </div>
       </div>
 
       <div
         v-if="!searchResults.length"
-        class="pa-8 text-center text-medium-emphasis"
+        class="tw:p-8 tw:text-center tw:text-(--ui-muted)"
       >
-        <UiIcon name="mdi-magnify-close" :size="40" class="mb-2" />
+        <UiIcon name="mdi-magnify-close" :size="40" class="tw:mb-2" />
 
         <div>No results found</div>
       </div>
 
-      <v-divider />
+      <UiDivider decorative />
 
       <div
-        class="d-flex align-center ga-4 px-4 py-2 text-caption text-medium-emphasis"
+        class="tw:flex tw:items-center tw:gap-4 tw:px-4 tw:py-2 tw:text-xs tw:text-(--ui-muted)"
       >
         <span>
           <kbd>↑</kbd>
@@ -294,8 +300,8 @@
           Close
         </span>
       </div>
-    </v-card>
-  </v-dialog>
+    </DialogContent>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -309,7 +315,21 @@ import { matchSearchTree } from '@/lib/search/tree'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { VVirtualScroll } from 'vuetify/components'
+import { useI18n } from 'vue-i18n'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import { UiVirtualList } from '@/components/ui/virtual'
+import {
+  dialogBackdropClasses,
+  dialogContentClasses,
+} from '@/components/ui/dialog/classes'
 
 const modelValue = defineModel<boolean>({
   type: Boolean,
@@ -322,8 +342,20 @@ const route = useRoute()
 const { mobile } = useBreakpoints()
 const searchContext = useSearchContext()
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
-const virtualScroll =
-  useTemplateRef<InstanceType<typeof VVirtualScroll>>('virtualScroll')
+const virtualScroll = useTemplateRef<{
+  $el: HTMLElement
+  scrollToIndex: (
+    index: number,
+    options?: { align?: 'start' | 'end' | 'auto' },
+  ) => void
+}>('virtualScroll')
+
+const { t } = useI18n()
+
+// Fullscreen on phones, else 900px wide and 60% of the window high
+const contentStyle = computed(() =>
+  mobile.value ? undefined : { '--ui-dialog-width': '900px', height: '60vh' },
+)
 
 const LOCATION_SEARCH_SHORTCUT = '@' as const
 const ROUTE_SEARCH_SHORTCUT = '#' as const
@@ -393,12 +425,16 @@ interface TreeRow {
 
 type VisibleRow = GroupRow | TreeRow
 
+function rowKey(row: VisibleRow): string {
+  return row.kind === 'group' ? `group:${row.id}` : `item:${row.item.id}`
+}
+
 /**
  * The actual virtualized dataset.
  *
  * This is the most important optimization:
  *
- * v-virtual-scroll now receives individual rows rather than
+ * The virtual list receives individual rows rather than
  * two root treeviews.
  */
 const visibleRows = computed<VisibleRow[]>(() => {
@@ -916,9 +952,9 @@ function scrollSelectedItemIntoView(): void {
   const viewport = container.getBoundingClientRect()
   const bounds = row.getBoundingClientRect()
   if (bounds.top < viewport.top) {
-    virtual.scrollToIndex(virtualIndex, 'start')
+    virtual.scrollToIndex(virtualIndex, { align: 'start' })
   } else if (bounds.bottom > viewport.bottom) {
-    virtual.scrollToIndex(virtualIndex, 'end')
+    virtual.scrollToIndex(virtualIndex, { align: 'end' })
   }
 }
 
@@ -952,12 +988,6 @@ watch(modelValue, async (value) => {
 </script>
 
 <style scoped>
-.search-dialog__card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
 .search-dialog__input {
   box-sizing: border-box;
   flex: 1 1 auto;
@@ -971,11 +1001,14 @@ watch(modelValue, async (value) => {
 }
 
 .search-dialog__input::placeholder {
-  color: rgb(var(--v-theme-on-surface), 0.6);
+  color: var(--ui-muted);
 }
 
 .search-dialog__mode-hint {
   display: flex;
+  flex-wrap: wrap;
+  color: var(--ui-muted);
+  font-size: 0.75rem;
   gap: 16px;
   align-items: center;
   min-height: 28px;
@@ -989,7 +1022,7 @@ watch(modelValue, async (value) => {
 }
 
 .search-dialog__mode-hint-current {
-  color: rgb(var(--v-theme-primary));
+  color: var(--ui-active-text);
 }
 
 .search-dialog__results {
@@ -1017,13 +1050,12 @@ watch(modelValue, async (value) => {
   box-sizing: border-box;
   min-height: 48px;
   width: 100%;
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-inline: 8px;
   cursor: pointer;
 }
 
 .search-dialog__row--selected {
-  background-color: rgb(var(--v-theme-primary), 0.12);
+  background-color: var(--ui-active);
 }
 
 .search-dialog__row-content {
@@ -1038,7 +1070,7 @@ watch(modelValue, async (value) => {
 }
 
 .search-dialog__group-title {
-  color: rgb(var(--v-theme-primary));
+  color: var(--ui-active-text);
   font-weight: 500;
 }
 
@@ -1076,7 +1108,7 @@ watch(modelValue, async (value) => {
   color: inherit;
   background: transparent;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1086,7 +1118,7 @@ watch(modelValue, async (value) => {
   justify-content: center;
   flex: 0 0 24px;
   width: 24px;
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 .search-dialog__content {
@@ -1108,8 +1140,8 @@ watch(modelValue, async (value) => {
 }
 
 .search-dialog__id-match {
-  margin-left: 8px;
-  color: rgb(var(--v-theme-on-surface), 0.6);
+  margin-inline-start: 8px;
+  color: var(--ui-muted);
   font-size: 0.8em;
   font-style: italic;
 }
@@ -1117,7 +1149,7 @@ watch(modelValue, async (value) => {
 .search-dialog__route-path {
   display: block;
   overflow: hidden;
-  color: rgb(var(--v-theme-on-surface), 0.6);
+  color: var(--ui-muted);
   font-size: 0.8em;
   font-style: italic;
   text-overflow: ellipsis;
@@ -1128,7 +1160,7 @@ watch(modelValue, async (value) => {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  color: rgb(var(--v-theme-on-surface), 0.6);
+  color: var(--ui-muted);
   font-size: 0.8em;
 }
 

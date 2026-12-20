@@ -64,13 +64,13 @@ for (const [width, fullscreen] of [
   }) => {
     await page.setViewportSize({ width, height: 844 })
     await mount('dialog/SearchDialog/ManyLocations')
-    const dialog = page.locator('.v-dialog')
+    const dialog = page.getByRole('dialog', { name: 'Search' })
     await expect(dialog).toBeVisible()
     if (fullscreen) {
-      await expect(dialog).toHaveClass(/v-dialog--fullscreen/)
+      await expect(dialog).toHaveAttribute('data-fullscreen')
     } else {
-      await expect(dialog).not.toHaveClass(/v-dialog--fullscreen/)
-      const box = await dialog.locator('.v-overlay__content').boundingBox()
+      await expect(dialog).not.toHaveAttribute('data-fullscreen')
+      const box = await dialog.boundingBox()
       expect(box?.width).toBeLessThanOrEqual(900)
       expect(box?.width).toBeLessThan(width)
     }

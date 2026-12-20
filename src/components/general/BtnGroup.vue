@@ -31,8 +31,8 @@ const slots = useSlots()
   position: absolute;
   inset: 0; /* fill the container */
   border-radius: 20px;
-  background-color: currentColor;
-  opacity: var(--v-activated-opacity); /* hidden by default */
+  /* The colour of the bar it is on, like an activated button */
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
   transition: opacity 0.18s ease;
   pointer-events: none; /* let labels get hover for their tooltips */
 }
@@ -44,7 +44,7 @@ const slots = useSlots()
 
 .icon-group:has(.last-btn:focus-visible),
 .icon-group:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: var(--ui-ring-width) solid var(--ui-ring);
   outline-offset: -1px;
 }
 </style>

@@ -1,33 +1,28 @@
 <template>
-  <v-text-field
+  <UiTextField
     :model-value="url"
     readonly
-    hide-details
-    density="compact"
-    ref="field"
-    @focus="selectEmbedUrl"
     :disabled="!url"
-    variant="outlined"
-    class="text-mono"
+    aria-label="URL"
+    class="tw:font-mono"
+    @focus="selectUrl"
   >
-    <template #append-inner>
+    <template #suffix>
       <CopyUrlButton :url="url" />
     </template>
-  </v-text-field>
+  </UiTextField>
 </template>
 
 <script setup lang="ts">
+import UiTextField from '@/components/ui/field/UiTextField.vue'
 import CopyUrlButton from './CopyUrlButton.vue'
-import { useTemplateRef } from 'vue'
 
 interface Props {
   url: string
 }
-const props = defineProps<Props>()
+defineProps<Props>()
 
-const field = useTemplateRef('field')
-
-function selectEmbedUrl() {
-  field.value?.select()
+function selectUrl(event: FocusEvent) {
+  ;(event.target as HTMLInputElement).select()
 }
 </script>

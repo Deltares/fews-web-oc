@@ -1,25 +1,24 @@
 <template>
-  <v-toolbar
-    density="compact"
-    class="column-menu--toolbar"
-    data-testid="column-menu--toolbar"
-  >
-    <v-list-item
-      v-if="currentLevel"
-      class="column-menu--title"
-      @click="onTitleClick"
-    >
-      <template v-slot:prepend icon>
-        <UiIcon name="mdi-arrow-left" size="1.5em" />
-      </template>
-
-      <slot name="menu-title" :text="currentParent?.name" :depth="currentLevel">
-        <v-list-item-title>
-          {{ currentParent?.name }}
-        </v-list-item-title>
-      </slot>
-    </v-list-item>
-  </v-toolbar>
+  <UiToolbar class="column-menu--toolbar" data-testid="column-menu--toolbar">
+    <UiList v-if="currentLevel" class="column-menu--title">
+      <UiListItem @click="onTitleClick">
+        <template #prepend>
+          <UiIcon
+            name="mdi-arrow-left"
+            size="1.5em"
+            class="tw:shrink-0 tw:rtl:-scale-x-100"
+          />
+        </template>
+        <slot
+          name="menu-title"
+          :text="currentParent?.name"
+          :depth="currentLevel"
+        >
+          <span class="tw:truncate">{{ currentParent?.name }}</span>
+        </slot>
+      </UiListItem>
+    </UiList>
+  </UiToolbar>
   <div class="column-menu--window" data-testid="column-menu--window">
     <Transition :name="transitionName">
       <div
@@ -28,76 +27,70 @@
         class="column-menu--pane"
         data-testid="column-menu--window-item"
       >
-        <v-virtual-scroll
+        <UiVirtualList
           :items="currentParent.children ?? []"
           item-key="id"
           height="100%"
+          :item-height="40"
+          nav
+          :aria-label="currentParent.name"
         >
           <template #default="{ item: child }">
-            <v-list-item
+            <UiListItem
               v-if="child.children?.length"
-              @click="
-                (event) => {
-                  onItemClick(event, child)
-                }
-              "
-              :class="getClass(child)"
+              :active="isActive(child)"
               data-testid="column-menu--item"
+              @click="(event: MouseEvent) => onItemClick(event, child)"
             >
-              <template v-slot:prepend>
+              <template #prepend>
                 <ColumnItemIcon :item="child" />
               </template>
-              <v-list-item-title>{{ child.name }}</v-list-item-title>
-              <template v-slot:append>
+              <span class="tw:truncate">{{ child.name }}</span>
+              <template #append>
                 <UiIcon
-                  v-if="child.children?.length"
                   name="mdi-chevron-right"
                   size="1.5em"
-                />
-                <UiIcon
-                  v-else-if="child.appendIcon"
-                  :name="child.appendIcon"
-                  size="1.5em"
+                  class="tw:rtl:-scale-x-100"
                 />
               </template>
-            </v-list-item>
+            </UiListItem>
             <!-- LeafNode with external url-->
-            <v-list-item
+            <UiListItem
               v-else-if="child.href"
               :href="child.href"
               target="_blank"
-              :class="getClass(child)"
+              :active="isActive(child)"
               data-testid="column-menu--item"
             >
-              <template v-slot:prepend>
+              <template #prepend>
                 <ColumnItemIcon :item="child" leaf />
               </template>
-              <v-list-item-title>{{ child.name }}</v-list-item-title>
-              <template v-slot:append>
+              <span class="tw:truncate">{{ child.name }}</span>
+              <template #append>
                 <UiIcon name="mdi-open-in-new" size="1em" />
               </template>
-            </v-list-item>
+            </UiListItem>
             <!-- LeafNode -->
-            <v-list-item
+            <UiListItem
               v-else
               :to="child.to"
-              :class="getClass(child)"
+              :active="isActive(child)"
               data-testid="column-menu--item"
             >
-              <template v-slot:prepend>
+              <template #prepend>
                 <ColumnItemIcon :item="child" leaf />
               </template>
-              <v-list-item-title>{{ child.name }}</v-list-item-title>
-              <template v-slot:append>
+              <span class="tw:truncate">{{ child.name }}</span>
+              <template #append>
                 <UiIcon
                   v-if="child.appendIcon"
                   :name="child.appendIcon"
                   size="1.5em"
                 />
               </template>
-            </v-list-item>
+            </UiListItem>
           </template>
-        </v-virtual-scroll>
+        </UiVirtualList>
       </div>
     </Transition>
   </div>
@@ -105,6 +98,9 @@
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import { UiList, UiListItem } from '@/components/ui/list'
+import { UiVirtualList } from '@/components/ui/virtual'
 import { computed, ref, watch } from 'vue'
 import type { ColumnItem } from './ColumnItem'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'
@@ -152,8 +148,9 @@ const transitionName = computed(() =>
     : 'column-menu--back',
 )
 
-function getClass(child: ColumnItem): string {
-  return child.id === active.value ? 'primary--text v-list-item--active' : ''
+// The active item; links are also active on their own route
+function isActive(child: ColumnItem): boolean | undefined {
+  return child.id === active.value ? true : undefined
 }
 
 // Set when navigating back, the stack is restored to this once the stack has
@@ -193,7 +190,7 @@ function onTitleClick(): void {
   active.value = ''
 }
 
-function onItemClick(event: Event, item: ColumnItem): void {
+function onItemClick(event: MouseEvent, item: ColumnItem): void {
   const s = stack.value
   if (item.children?.length) {
     event.preventDefault()
@@ -213,6 +210,7 @@ function onItemClick(event: Event, item: ColumnItem): void {
 
 .column-menu--title {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Give the virtual scrollers a bounded height to scroll in. */
@@ -247,6 +245,17 @@ function onItemClick(event: Event, item: ColumnItem): void {
   transform: translateX(-100%);
 }
 
+/* Right to left, levels slide the other way */
+.column-menu--forward-enter-from:dir(rtl),
+.column-menu--back-leave-to:dir(rtl) {
+  transform: translateX(-100%);
+}
+
+.column-menu--forward-leave-to:dir(rtl),
+.column-menu--back-enter-from:dir(rtl) {
+  transform: translateX(100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .column-menu--forward-enter-active,
   .column-menu--forward-leave-active,
@@ -254,16 +263,5 @@ function onItemClick(event: Event, item: ColumnItem): void {
   .column-menu--back-leave-active {
     transition-duration: 0s;
   }
-}
-
-.alert-icon {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  background-color: rgba(
-    var(--v-theme-surface),
-    var(--v-high-emphasis-opacity)
-  );
-  border-radius: 50%;
 }
 </style>
