@@ -224,9 +224,17 @@ beta stalls (see risks).
     the estimate always equals the rendered rows, also after a density
     change. `useVirtualizer` reads the total size again after a new estimate:
     ui-sdk's virtualizer only notifies when the rows in view change, not when
-    only the size of the rows out of view does. It measures rows with
-    `getBoundingClientRect`, so a row measured while a dialog scales in is a
-    little smaller until it resizes.
+    only the size of the rows out of view does, and it measures the rendered
+    rows again after a new estimate (`reset()` forgets every measured size).
+  - ui-sdk's virtualizer measures rows with `getBoundingClientRect`, which
+    includes the transforms of their ancestors: a row measured while a dialog
+    scales in came out a little smaller, and different in every frame. A row
+    that then measured a different size in ui-sdk's ResizeObserver moved the
+    rows and rendered new ones while the observer was still delivering:
+    `ResizeObserver loop completed with undelivered notifications` (#2508).
+    `useVirtualizer` gives each measured row a `getBoundingClientRect` whose
+    size is the row's layout size (its border box from `getComputedStyle`,
+    without transforms), so rows measure the same during an animation.
   - The date-time slider's follow-now, speed, step and play buttons are
     `UiIconButton`s (were `v-btn density="compact"`, 28px in every density),
     with an `aria-label`; the speed button is the activator of both the
