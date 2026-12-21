@@ -360,7 +360,7 @@ test.describe('UiTable', () => {
     await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
     await component
       .getByRole('cell', { name: 'Utrecht', exact: true })
-      .click({ modifiers: ['Control'] })
+      .click({ modifiers: ['ControlOrMeta'] })
     await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
   })
 
@@ -465,12 +465,47 @@ test.describe('UiTable', () => {
     await component.locator('.ui-table-panel').evaluate((element) => {
       element.style.width = '300px'
     })
+    async function expectVisibleCell(cell: Locator) {
+      await expect(cell).toBeFocused()
+      await expect(cell).toBeInViewport()
+      // Scroll offsets round to whole pixels while cell bounds can be fractional.
+      await expect
+        .poll(() =>
+          cell.evaluate((element) => {
+            const viewport = element.closest('.ui-table__viewport')!
+            const bounds = viewport.getBoundingClientRect()
+            const header = viewport
+              .querySelector('thead')!
+              .getBoundingClientRect()
+            const pinned = element
+              .closest('tr')!
+              .cells[1].getBoundingClientRect()
+            const rect = element.getBoundingClientRect()
+            return Math.max(
+              pinned.right - rect.left,
+              rect.right -
+                bounds.left -
+                viewport.clientLeft -
+                viewport.clientWidth,
+              header.bottom - rect.top,
+              rect.bottom -
+                bounds.top -
+                viewport.clientTop -
+                viewport.clientHeight,
+            )
+          }),
+        )
+        .toBeLessThan(1)
+    }
+
+    await component.evaluate(async () => {
+      await document.fonts.ready
+    })
     const firstRow = component.locator('tr[data-index="0"]')
     await firstRow.getByRole('cell', { name: 'Station 1', exact: true }).click()
     await page.keyboard.press('End')
     const value = firstRow.getByRole('cell', { name: '0', exact: true })
-    await expect(value).toBeFocused()
-    await expect(value).toBeInViewport({ ratio: 1 })
+    await expectVisibleCell(value)
     expect(
       await component
         .locator('.ui-table__viewport')
@@ -480,8 +515,7 @@ test.describe('UiTable', () => {
     const nextValue = component
       .locator('tr[data-index="1"]')
       .getByRole('cell', { name: '1', exact: true })
-    await expect(nextValue).toBeFocused()
-    await expect(nextValue).toBeInViewport({ ratio: 1 })
+    await expectVisibleCell(nextValue)
   })
 
   for (const density of ['compact', 'touch']) {
@@ -629,6 +663,9 @@ test.describe('UiTable', () => {
           return [box.x - bounds.x, box.y - bounds.y, box.width, box.height]
         })
       })
+    await component.evaluate(async () => {
+      await document.fonts.ready
+    })
     const before = await geometry()
     await component
       .getByRole('button', { name: 'Edit value for Alphen' })
@@ -659,6 +696,35 @@ test.describe('UiTable', () => {
     await component.screenshot({
       path: testInfo.outputPath('stable-editing-error.png'),
     })
+  })
+
+  test('keeps focus and row positions when scrolling away from a focused row', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/VirtualizedSelection')
+    const viewport = component.locator('.ui-table__viewport')
+    const first = component.locator(
+      'tr[data-index="0"] td[data-column-id="value"]',
+    )
+    await first.focus()
+    const height = await viewport.evaluate((el) => el.scrollHeight)
+    await viewport.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect
+      .poll(() =>
+        viewport.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return document
+            .elementFromPoint(box.left + 50, box.bottom - 12)
+            ?.closest('tr[data-index]')
+            ?.getAttribute('data-index')
+        }),
+      )
+      .toBeTruthy()
+    await expect(first).toBeFocused()
+    await expect(first).not.toBeInViewport()
+    expect(await viewport.evaluate((el) => el.scrollHeight)).toBe(height)
   })
 
   test('renders only the visible rows when virtualized', async ({ mount }) => {
