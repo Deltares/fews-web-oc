@@ -19,10 +19,7 @@
           @click="login"
           v-bind="buttonProps"
           :variant="buttonVariant"
-          :style="{
-            backgroundColor:
-              buttonProps.color === 'primary' ? undefined : buttonProps.color,
-          }"
+          :style="buttonStyle"
           class="weboc-login__button"
         >
           {{ buttonProps.text }}</UiButton
@@ -59,6 +56,25 @@ const buttonVariant = computed(() => {
     return variant
   return variant === 'plain' ? 'text' : 'filled'
 })
+
+const buttonStyle = computed(() => {
+  const { color } = buttonProps.value
+  if (!color || color === 'primary') return undefined
+  switch (buttonVariant.value) {
+    case 'filled':
+      return { backgroundColor: color }
+    case 'outlined':
+      return { color, borderColor: color }
+    case 'tonal':
+      return {
+        color,
+        backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
+      }
+    case 'text':
+      return { color }
+  }
+})
+
 // The branding, VITE_APP_NAME or the default; the background and logo come
 // from the branding, otherwise from the login style sheet (css/login.css)
 const { appName, logo, loginBackground } = useBranding()
