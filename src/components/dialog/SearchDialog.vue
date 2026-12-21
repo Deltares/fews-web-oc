@@ -125,17 +125,18 @@
                   :style="{ '--tree-depth': row.depth }"
                   :data-search-item-id="row.item.id"
                   :data-search-row-index="index"
+                  @select="(event: Event) => onItemSelect(event, row.item)"
                 >
                   <div class="search-dialog__row-content">
                     <div class="search-dialog__indent" aria-hidden="true" />
 
                     <!-- An option can't hold a button: the arrow keys expand
-                         and collapse from the keyboard -->
+                         and collapse from the keyboard, onItemSelect handles
+                         a click -->
                     <span
                       v-if="row.item.children?.length"
                       class="search-dialog__expand-button"
                       aria-hidden="true"
-                      @click.stop="toggleTreeItem(row.item)"
                     >
                       <UiIcon
                         :name="
@@ -798,6 +799,16 @@ function onAction(value: string, { event }: CommandActionDetails): void {
 
   if (mobile.value) {
     close()
+  }
+}
+
+function onItemSelect(event: Event, item: SearchItem): void {
+  if (
+    event.target instanceof Element &&
+    event.target.closest('.search-dialog__expand-button')
+  ) {
+    event.preventDefault()
+    toggleTreeItem(item)
   }
 }
 
