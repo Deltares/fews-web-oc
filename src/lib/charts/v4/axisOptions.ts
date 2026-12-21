@@ -4,7 +4,7 @@ import {
   AxisPosition,
   AxisType,
 } from '@deltares/fews-web-oc-charts'
-import { getDisplayTimeZone } from '@/lib/date/timeZone'
+export { getAxisTimeZone } from '../timeZone'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type {
   ChartAxis,
@@ -155,16 +155,6 @@ function getLocaleOptions(locale: string): Partial<CartesianAxesOptions> {
   }
 }
 
-/**
- * The time zone of time axes: the display time zone, or the browser's time
- * zone, which is also the default of the charts library.
- */
-export function getAxisTimeZone(): string {
-  return (
-    getDisplayTimeZone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  )
-}
-
 function getTimeZoneOptions(timeZone: string): Partial<CartesianAxesOptions> {
   return {
     x: [
@@ -176,15 +166,20 @@ function getTimeZoneOptions(timeZone: string): Partial<CartesianAxesOptions> {
 }
 
 /**
- * Changes the time zone of the x-axes of an existing chart. The axes copy
+ * Changes the locale and time zone of the x-axes of an existing chart. The axes copy
  * their options when they are created, so update those copies as well.
  */
-export function setAxisTimeZone(axis: CartesianAxes, timeZone: string): void {
+export function setAxisDateFormat(
+  axis: CartesianAxes,
+  locale: string,
+  timeZone: string,
+): void {
   for (const options of axis.options.x) {
+    options.locale = locale
     options.timeZone = timeZone
   }
   for (const [key, handle] of Object.entries(axis.axisHandles)) {
-    if (key.startsWith('x')) handle.options.timeZone = timeZone
+    if (key.startsWith('x')) Object.assign(handle.options, { locale, timeZone })
   }
   axis.redraw()
 }

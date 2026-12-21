@@ -61,6 +61,8 @@
 </template>
 
 <script setup lang="ts">
+import { getAxisTimeZone } from '@/lib/charts/timeZone'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
@@ -128,7 +130,7 @@ useResizeObserver(
 )
 const userSettings = useUserSettingsStore()
 const { locale } = useI18n()
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const legendTags = ref<Tag[]>([])
 
@@ -199,7 +201,10 @@ const tooltipInteraction = tooltip({
   axis: props.verticalProfile ? 'y' : 'x',
   position: props.verticalProfile ? 'top' : 'right',
   crosshair: crosshairInteraction,
-  formatValue: (_value, context) => context.defaultText,
+  formatValue: (value, context) =>
+    !props.verticalProfile && context.axis === 'x' && typeof value === 'number'
+      ? d(value, 'dateTimeSeconds')
+      : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
     return axis === valueAxis ? getUnitForMark(mark.id) : ''
@@ -279,8 +284,8 @@ const plotConfig = computed(() =>
 const plot = usePlot(chartContainer, plotConfig)
 
 watch(
-  locale,
-  (nextLocale) => {
+  [locale, getAxisTimeZone],
+  ([nextLocale, timeZone]) => {
     chartGroup.v5?.timeScale.update({ locale: nextLocale, timeZone })
     chartGroup.v5?.elevationScale.update({ locale: nextLocale, timeZone })
   },

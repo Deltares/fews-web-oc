@@ -1,3 +1,6 @@
+import { toMultiScaleDateLabel } from '@/lib/date'
+import { getAxisTimeZone } from '@/lib/charts/timeZone'
+import { i18n } from '@/plugins/i18n'
 import {
   axis,
   type AlignGroup,
@@ -245,8 +248,8 @@ function createScale(
     includeZero: axisConfig.includeZero ?? false,
     nice: axisConfig.nice ?? true,
     reverse: axisConfig.reverse ?? false,
-    locale: axisConfig.locale ?? options.locale ?? 'en',
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    locale: axisConfig.locale ?? options.locale ?? i18n.global.locale.value,
+    timeZone: getAxisTimeZone(),
   }
 
   switch (axisConfig.kind) {
@@ -294,6 +297,7 @@ function createXAxis(
   options: ToPlotConfigOptions,
   handles: HandleCache,
 ): AxisHandle {
+  const locale = xAxis.locale ?? options.locale ?? i18n.global.locale.value
   return handles.use('axis:x', axis, 'x', {
     position: xAxis.position === 'top' ? 'top' : 'bottom',
     label: settings.xAxis.xLabel ? (xAxis.label ?? '') : '',
@@ -305,9 +309,20 @@ function createXAxis(
       (xAxis.showGrid ?? xAxis.kind !== 'time'),
     tickCount: settings.xAxis.xTicks ? 6 : 1,
     style: 'classic',
-    locale: xAxis.locale ?? options.locale,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    ...(!settings.xAxis.xTicks ? { format: () => '' } : {}),
+    locale,
+    timeZone: getAxisTimeZone(),
+    format: !settings.xAxis.xTicks
+      ? () => ''
+      : xAxis.kind === 'time'
+        ? (value) => {
+            const tick = new Date(Number(value))
+            // Keep subsecond ticks distinct at high zoom.
+            const ms = tick.getUTCMilliseconds()
+            return ms
+              ? '.' + String(ms).padStart(3, '0')
+              : toMultiScaleDateLabel(tick, tick, locale)
+          }
+        : undefined,
   })
 }
 
@@ -332,8 +347,8 @@ function createYAxes(
       grid: settings.yAxis.yTicks && (yAxis.showGrid ?? isPrimary),
       tickCount: settings.yAxis.yTicks ? 6 : 1,
       style: 'classic',
-      locale: yAxis.locale ?? options.locale,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
+      timeZone: getAxisTimeZone(),
       ...(!settings.yAxis.yTicks ? { format: () => '' } : {}),
     })
   })

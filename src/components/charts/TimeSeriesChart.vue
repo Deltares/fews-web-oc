@@ -108,7 +108,7 @@ import {
 import {
   getAxisOptions,
   getAxisTimeZone,
-  setAxisTimeZone,
+  setAxisDateFormat,
 } from '@/lib/charts/v4/axisOptions'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import {
@@ -259,8 +259,8 @@ useResizeObserver(
   ([entry]) => (brushContainerHeight.value = entry.contentRect.height),
 )
 
-watch(getAxisTimeZone, (timeZone) => {
-  if (axis && !props.verticalProfile) setAxisTimeZone(axis, timeZone)
+watch([locale, getAxisTimeZone], ([locale, timeZone]) => {
+  if (axis && !props.verticalProfile) setAxisDateFormat(axis, locale, timeZone)
 })
 
 watch(

@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { brush, handleCache, ModifierKey } from '@deltares/fews-web-oc-charts'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -35,7 +36,6 @@ const sync = chartGroup.v5
 const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
 const { locale } = useI18n()
 const userSettings = useUserSettingsStore()
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const interaction = brush({
   mode: 'x',
   modifier: ModifierKey.None,
@@ -74,8 +74,8 @@ const plotConfig = computed(() =>
 usePlot(chartContainer, plotConfig)
 
 watch(
-  locale,
-  (nextLocale) => {
+  [locale, getAxisTimeZone],
+  ([nextLocale, timeZone]) => {
     sync?.brushTimeScale.update({ locale: nextLocale, timeZone })
   },
   { immediate: true },
