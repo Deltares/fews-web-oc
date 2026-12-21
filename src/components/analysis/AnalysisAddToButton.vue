@@ -1,36 +1,42 @@
 <template>
   <AnalysisAddButton
     :disabled="numberOfNewCharts === 0"
-    text="Create new charts"
+    title="Create new charts"
     :loading="loadingNewCharts"
-    class="mr-2"
+    class="tw:mr-2"
     @click="emit('addToChart')"
   />
 
-  <v-menu>
-    <template #activator="{ props }">
-      <AnalysisAddButton
-        v-bind="props"
-        :disabled="!filterCharts.length"
-        title="Add to chart"
-        :loading="loadingAddToChart"
-        icon="mdi-playlist-plus"
-      />
-    </template>
-    <v-list>
-      <v-list-item
+  <UiMenu>
+    <UiMenuTrigger
+      variant="filled"
+      :disabled="!filterCharts.length || loadingAddToChart"
+    >
+      <UiProgressCircular v-if="loadingAddToChart" indeterminate />
+      <UiIcon v-else name="mdi-playlist-plus" />
+      Add to chart
+    </UiMenuTrigger>
+    <UiMenuContent>
+      <UiMenuItem
         v-for="chart in filterCharts"
         :key="chart.id"
-        :title="chart.title"
-        prepend-icon="mdi-chart-bar"
-        density="compact"
-        @click="emit('addToChart', chart)"
-      />
-    </v-list>
-  </v-menu>
+        :value="chart.id"
+        @select="emit('addToChart', chart)"
+      >
+        <UiIcon name="mdi-chart-bar" />
+        {{ chart.title }}
+      </UiMenuItem>
+    </UiMenuContent>
+  </UiMenu>
 </template>
 
 <script setup lang="ts">
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
+import UiMenuTrigger from '@/components/ui/menu/UiMenuTrigger.vue'
+import UiMenuItem from '@/components/ui/menu/UiMenuItem.vue'
+import UiMenuContent from '@/components/ui/menu/UiMenuContent.vue'
+import { UiMenu } from '@/components/ui/menu'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import AnalysisAddButton from './AnalysisAddButton.vue'
 import { canAddFilterToChart, Chart } from '@/lib/analysis'
 import type { FilterActionsFilter } from '@deltares/fews-pi-requests'

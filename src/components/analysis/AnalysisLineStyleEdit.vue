@@ -1,18 +1,14 @@
 <template>
-  <v-select
+  <UiSelect
     v-model="lineStyle"
     :items="lineStyles"
-    density="compact"
-    variant="outlined"
-    width="150"
-    item-value="value"
-    item-title="label"
-    hide-details
+    class="tw:w-36"
     label="Line Style"
   />
 </template>
 
 <script setup lang="ts">
+import UiSelect from '@/components/ui/select/UiSelect.vue'
 import { lineStyles } from '@/lib/charts/styles'
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
 import { computed } from 'vue'

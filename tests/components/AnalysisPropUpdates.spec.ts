@@ -10,11 +10,8 @@ test.describe('analysis components update nested props immutably', () => {
       .getByRole('combobox', { name: 'Collection' })
       .press('ArrowDown')
 
-    const secondCollection = page
-      .locator('.v-overlay--active .v-list-item')
-      .filter({ hasText: 'Second' })
-    await secondCollection.locator('button').click()
-    await page.getByText('Delete Collection', { exact: true }).waitFor()
+    await page.getByRole('option', { name: 'Second' }).click()
+    await component.getByRole('button', { name: 'Delete Collection' }).click()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     await expect(component.getByTestId('prop-value')).toHaveText('First')
@@ -61,4 +58,46 @@ test.describe('analysis components update nested props immutably', () => {
       'Updated editor title',
     )
   })
+})
+
+test('agent updates the line style and preserves its suffix', async ({
+  mount,
+}) => {
+  const component = await mount('analysis/AnalysisPropUpdates/AgentLineStyle')
+  await component
+    .getByRole('button', { name: 'Set line style as agent' })
+    .click()
+  await expect(component.getByTestId('prop-value')).toHaveText('dotted;thick')
+})
+
+test('chart actions open from the keyboard and dismiss with Escape', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount('analysis/AnalysisPropUpdates/ChartCard')
+  const trigger = component.getByRole('button', { name: 'Chart actions' })
+  await trigger.press('Enter')
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Edit',
+    'Download',
+    'Save as Image',
+    'Remove',
+  ])
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
+
+test('choosing a marker closes the picker and keeps the editor open', async ({
+  mount,
+  page,
+}) => {
+  await mount('analysis/AnalysisPropUpdates/ChartEdit')
+  const marker = page.getByRole('button', { name: 'Marker style' })
+  await marker.click()
+  const circle = page.getByRole('button', { name: 'Circle', exact: true })
+  await circle.click()
+  await expect(circle).toBeHidden()
+  await expect(marker).toBeVisible()
+  await marker.click()
+  await expect(circle).toHaveAttribute('aria-pressed', 'true')
 })

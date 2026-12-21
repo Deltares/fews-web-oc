@@ -1,16 +1,17 @@
 <template>
-  <v-btn
-    :variant="disabled ? 'text' : 'flat'"
+  <UiButton
+    :variant="disabled ? 'text' : 'filled'"
     :disabled="disabled"
     :prepend-icon="icon"
-    :text="title"
-    :color="disabled ? undefined : 'primary'"
     :loading="loading"
     @click="emit('click', $event)"
-  />
+  >
+    {{ title }}
+  </UiButton>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
 interface Props {
   disabled?: boolean
   loading?: boolean

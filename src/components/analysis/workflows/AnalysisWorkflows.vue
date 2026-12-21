@@ -1,35 +1,35 @@
 <template>
-  <div class="d-flex flex-column h-100">
-    <v-tabs
+  <div class="tw:flex tw:flex-col tw:h-full">
+    <UiTabs
       v-model="selectedFunction"
-      variant="outlined"
-      density="compact"
-      mobile
-      class="flex-0-0"
-      align-tabs="center"
+      class="tw:h-full"
+      align="center"
+      label="Analysis workflows"
+      :items="tabs"
     >
-      <v-tab
+      <UiTabPanel
         v-for="tab in tabs"
         :key="tab.value"
         :value="tab.value"
-        :prepend-icon="tab.icon"
-        :text="tab.text"
-      />
-    </v-tabs>
-    <div class="flex-1-1 overflow-auto">
-      <AnalysisWorkflow
-        v-if="
-          activeWorkflowToolbox && selectedFunction === activeWorkflowToolbox.id
-        "
-        :key="activeWorkflowToolbox?.id"
-        :customToolBox="activeWorkflowToolbox"
-        @addChart="emit('addChart', $event)"
-      />
-    </div>
+        class="tw:min-h-0 tw:flex-1 tw:overflow-auto"
+      >
+        <AnalysisWorkflow
+          v-if="
+            activeWorkflowToolbox &&
+            selectedFunction === activeWorkflowToolbox.id
+          "
+          :key="activeWorkflowToolbox?.id"
+          :customToolBox="activeWorkflowToolbox"
+          @addChart="emit('addChart', $event)"
+        />
+      </UiTabPanel>
+    </UiTabs>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiTabs from '@/components/ui/tabs/UiTabs.vue'
+import UiTabPanel from '@/components/ui/tabs/UiTabPanel.vue'
 import AnalysisWorkflow from '@/components/analysis/workflows/AnalysisWorkflow.vue'
 import { computed, ref, watch } from 'vue'
 import type { CollectionEmits } from '@/lib/analysis'
@@ -51,7 +51,7 @@ const tabs = computed(() => {
   return props.workflows.map((item) => ({
     value: item.id,
     icon: item.iconId,
-    text: item.name,
+    label: item.name,
   }))
 })
 

@@ -1,44 +1,43 @@
 <template>
-  <div class="d-flex flex-column h-100">
-    <v-tabs
+  <div class="tw:flex tw:flex-col tw:h-full">
+    <UiTabs
       v-model="selectedFunction"
-      variant="outlined"
-      density="compact"
-      mobile
-      class="flex-0-0"
-      align-tabs="center"
+      class="tw:h-full"
+      align="center"
+      label="Analysis functions"
+      :items="tabs"
     >
-      <v-tab
+      <UiTabPanel
         v-for="tab in tabs"
         :key="tab.value"
         :value="tab.value"
-        :prepend-icon="tab.icon"
-        :text="tab.text"
-      />
-    </v-tabs>
-    <div class="flex-1-1 overflow-auto">
-      <AnalysisCorrelation
-        v-if="selectedFunction === 'correlation'"
-        :charts
-        :series
-        @addChart="emit('addChart', $event)"
-        :isActive="isActive"
-      />
-      <AnalysisTimeResampling
-        v-if="selectedFunction === 'time-resampling'"
-        :charts
-        :series
-        :startTime
-        :endTime
-        :settings
-        @addChart="emit('addChart', $event)"
-        :isActive="isActive"
-      />
-    </div>
+        class="tw:min-h-0 tw:flex-1 tw:overflow-auto"
+      >
+        <AnalysisCorrelation
+          v-if="selectedFunction === 'correlation'"
+          :charts
+          :series
+          @addChart="emit('addChart', $event)"
+          :isActive="isActive"
+        />
+        <AnalysisTimeResampling
+          v-if="selectedFunction === 'time-resampling'"
+          :charts
+          :series
+          :startTime
+          :endTime
+          :settings
+          @addChart="emit('addChart', $event)"
+          :isActive="isActive"
+        />
+      </UiTabPanel>
+    </UiTabs>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiTabs from '@/components/ui/tabs/UiTabs.vue'
+import UiTabPanel from '@/components/ui/tabs/UiTabPanel.vue'
 import AnalysisCorrelation from '@/components/analysis/functions/AnalysisCorrelation.vue'
 import AnalysisTimeResampling from '@/components/analysis/functions/AnalysisTimeResampling.vue'
 import { computed, ref, watch } from 'vue'
@@ -68,13 +67,13 @@ const tabs = computed(() => {
       enabled: toolboxes?.correlation?.enabled ?? false,
       value: 'correlation',
       icon: 'mdi-function-variant',
-      text: 'Correlation',
+      label: 'Correlation',
     },
     {
       enabled: toolboxes?.resampling?.enabled ?? false,
       value: 'time-resampling',
       icon: 'mdi-sigma',
-      text: 'Time Resampling',
+      label: 'Time Resampling',
     },
   ].filter((tab) => tab.enabled)
 })

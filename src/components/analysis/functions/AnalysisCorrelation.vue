@@ -1,7 +1,7 @@
 <template>
-  <div class="d-flex flex-column h-100 pa-2 ga-1">
+  <div class="tw:flex tw:flex-col tw:h-full tw:p-2 tw:gap-1">
     <GroupSelect
-      class="flex-0-0"
+      class="tw:flex-none"
       v-model="selectedTimeseries"
       :items="allSeries"
       label="X Axis Time Series"
@@ -13,7 +13,7 @@
     />
 
     <GroupSelect
-      class="flex-0-0"
+      class="tw:flex-none"
       v-model="selectedSecondTimeseries"
       :items="allSeries"
       label="Y Axis Time Series"
@@ -24,48 +24,33 @@
       :groupBy="(item) => item.chart.id"
     />
 
-    <div class="d-flex flex-0-0 ga-2">
+    <div class="tw:flex tw:flex-none tw:gap-2">
       <SelectCard
-        class="flex-1-1 w-100"
+        class="tw:flex-1 tw:w-full"
         v-model="selectedRegressionEquation"
         :items="regressionEquations"
         label="Regression Equation"
         :getItemValue="(item) => item"
         :getItemTitle="(item) => item.label"
       />
-      <div class="flex-1-1 w-100">
-        <v-toolbar height="32" color="transparent">
-          <span>{{ t('thresholds.thresholds') }}</span>
-        </v-toolbar>
+      <div class="tw:flex-1 tw:w-full">
+        <div class="tw:h-8">
+          <span> {{ t('thresholds.thresholds') }}</span>
+        </div>
 
-        <v-number-input
+        <UiNumberField
           v-model="upperThreshold"
           label="Upper Threshold"
-          hide-details
-          density="compact"
-          variant="outlined"
-          clearable
-          control-variant="stacked"
-          :precision="null"
-          class="mb-2"
+          class="tw:mb-2"
         />
 
-        <v-number-input
-          v-model="lowerThreshold"
-          label="Lower Threshold"
-          hide-details
-          density="compact"
-          variant="outlined"
-          clearable
-          control-variant="stacked"
-          :precision="null"
-        />
+        <UiNumberField v-model="lowerThreshold" label="Lower Threshold" />
       </div>
     </div>
 
-    <v-spacer />
-    <div class="d-flex pt-2">
-      <v-spacer />
+    <UiSpacer />
+    <div class="tw:flex tw:pt-2">
+      <UiSpacer />
       <AnalysisAddButton
         :disabled="!selectedTimeseries || !selectedSecondTimeseries"
         @click="addChart"
@@ -75,6 +60,8 @@
 </template>
 
 <script setup lang="ts">
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiNumberField from '@/components/ui/field/UiNumberField.vue'
 import AnalysisAddButton from '@/components/analysis/AnalysisAddButton.vue'
 import GroupSelect from '@/components/general/GroupSelect.vue'
 import SelectCard from '@/components/general/SelectCard.vue'

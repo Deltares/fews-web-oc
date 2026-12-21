@@ -1,5 +1,5 @@
 <template>
-  <div class="overflow-y-auto">
+  <div class="tw:overflow-y-auto">
     <template v-for="chart in collection.charts" :key="chart.id">
       <AnalysisFilterChart
         v-if="chart.type === 'filter'"

@@ -1,3 +1,4 @@
+import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, shallowRef, type Component } from 'vue'
 import AnalysisChartCard from './AnalysisChartCard.vue'
 import AnalysisChartEdit from './AnalysisChartEdit.vue'
@@ -116,3 +117,25 @@ export const ChartEdit = stateful(
   (chart) => chart.title,
   { modelValue: true, 'onUpdate:modelValue': () => {} },
 )
+
+export const AgentLineStyle = defineComponent({
+  setup() {
+    const agent = createAgent()
+    return () =>
+      h('div', [
+        h(LineStyle),
+        h(
+          'button',
+          {
+            onClick: () =>
+              agent.act({
+                steps: [
+                  { ref: 'Line Style', action: 'setValue', args: ['dotted'] },
+                ],
+              }),
+          },
+          'Set line style as agent',
+        ),
+      ])
+  },
+})

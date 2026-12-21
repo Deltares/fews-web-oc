@@ -4,18 +4,18 @@
       v-if="task && !isLoading"
       :task
       :canVisualize="false"
-      class="mb-2 mx-3"
+      class="tw:mb-2 tw:mx-3"
     />
-    <v-skeleton-loader
+    <UiSkeleton
       v-else
-      height="70"
       type="list-item-two-line"
-      class="rounded-lg px-4"
+      class="tw:h-[70px] tw:rounded-lg"
     />
   </AnalysisChartCard>
 </template>
 
 <script setup lang="ts">
+import UiSkeleton from '@/components/ui/skeleton/UiSkeleton.vue'
 import TaskRunSummary from '@/components/tasks/TaskRunSummary.vue'
 import AnalysisChartCard from '@/components/analysis/AnalysisChartCard.vue'
 import {

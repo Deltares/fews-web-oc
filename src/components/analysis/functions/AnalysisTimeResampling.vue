@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-column h-100 pa-2 ga-2">
+  <div class="tw:flex tw:flex-col tw:h-full tw:p-2 tw:gap-2">
     <GroupSelect
       v-model="selectedTimeseriesIds"
       :items="allSeries"
@@ -12,7 +12,7 @@
       :multiple="true"
     />
 
-    <div class="d-flex ga-2 w-100">
+    <div class="tw:flex tw:gap-2 tw:w-full">
       <SelectCard
         v-model="selectedResamplingMethods"
         :items="resamplingMethods"
@@ -20,7 +20,7 @@
         :getItemValue="(item) => item"
         :getItemTitle="(item) => item.label"
         :multiple="true"
-        class="w-50"
+        class="tw:w-1/2"
       />
 
       <SelectCard
@@ -30,19 +30,17 @@
         :getItemValue="(item) => item"
         :getItemTitle="(item) => item.label"
         :multiple="true"
-        class="w-50"
+        class="tw:w-1/2"
       />
     </div>
-    <v-checkbox
+    <UiCheckbox
       v-model="includeOriginals"
       label="Include original time series"
-      density="compact"
-      hide-details
     />
 
-    <v-spacer />
-    <div class="d-flex ga-2">
-      <v-spacer />
+    <UiSpacer />
+    <div class="tw:flex tw:gap-2">
+      <UiSpacer />
       <AnalysisAddToButton
         :charts
         :filters
@@ -55,6 +53,8 @@
 </template>
 
 <script setup lang="ts">
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
 import SelectCard from '@/components/general/SelectCard.vue'
 import GroupSelect from '@/components/general/GroupSelect.vue'
 import AnalysisAddToButton from '@/components/analysis/AnalysisAddToButton.vue'

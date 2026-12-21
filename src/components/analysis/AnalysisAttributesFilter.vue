@@ -1,48 +1,50 @@
 <template>
-  <v-menu
+  <UiPopover
+    label="Filter locations"
+    max-width="36rem"
     v-if="Object.keys(locationAttributes).length > 0"
-    :close-on-content-click="false"
-    max-height="400"
   >
     <template #activator="{ props }">
-      <v-btn
+      <UiIconButton
         v-bind="props"
         icon="mdi-filter"
-        variant="plain"
-        density="compact"
-        class="ms-1"
-        size="small"
+        label="Filter locations"
+        variant="text"
+        class="tw:ms-1"
       />
     </template>
-    <v-card>
-      <v-card-text>
-        <div class="attributes-grid ga-2">
+    <div class="tw:max-h-96 tw:overflow-auto">
+      <UiCardText>
+        <div class="attributes-grid tw:gap-2">
           <div
             v-for="attribute in Object.values(locationAttributes)"
             :key="attribute.id"
           >
-            <span>{{ attribute.name }}</span>
-            <v-select
+            <UiSelect
               v-model="selectedAttributes[attribute.id]"
-              :items="Object.keys(attribute.valueToLocationIds ?? {})"
-              item-value="value"
-              item-title="value"
+              :items="
+                Object.keys(attribute.valueToLocationIds ?? {}).map(
+                  (value) => ({ value, label: value }),
+                )
+              "
+              :label="attribute.name"
               placeholder="Select values"
-              variant="outlined"
-              hide-details
-              density="compact"
               multiple
-              width="250"
+              class="tw:w-60"
               clearable
             />
           </div>
         </div>
-      </v-card-text>
-    </v-card>
-  </v-menu>
+      </UiCardText>
+    </div>
+  </UiPopover>
 </template>
 
 <script setup lang="ts">
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
 import {
   Location,
   LocationAttributeSelection1,
