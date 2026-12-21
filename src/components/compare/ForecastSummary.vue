@@ -2,13 +2,14 @@
   <UiCard variant="outlined" @click="toggleTaskSelection">
     <div class="tw:py-2 tw:px-1">
       <div class="tw:flex tw:items-center tw:gap-1">
-        <div @click.stop>
+        <div>
           <UiCheckbox
             :model-value="selected"
             :style="{ '--ui-brand': taskRunColor }"
             :disabled="task.isCurrent"
             aria-label="Visualize in charts"
             title="Visualize in charts"
+            @click.stop
             @update:model-value="toggleTaskSelection"
           />
         </div>
