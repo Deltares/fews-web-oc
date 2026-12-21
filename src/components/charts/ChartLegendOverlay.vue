@@ -15,33 +15,13 @@
           class="chart-legend overlay tw:flex tw:flex-col tw:items-start"
           :class="{ 'require-expand': requiresExpand }"
         >
-          <UiTooltip
+          <ChartLegendItem
             v-for="tag in tags"
             :key="tag.id"
-            :text="tag.tooltip"
-            :disabled="!tag.tooltip"
-          >
-            <template #activator="{ props: trigger }">
-              <UiButton
-                v-bind="trigger"
-                class="tw:max-w-full tw:data-disabled:opacity-100! tw:[&>span]:min-w-0"
-                size="sm"
-                :aria-pressed="!tag.disabled"
-                variant="text"
-                @click="toggleLine(tag, $event)"
-                :disabled="!tag.interactive"
-              >
-                <div
-                  v-if="tag.legendSvg"
-                  class="legend-symbol tw:me-2"
-                  :class="{ hidden: tag.disabled }"
-                  v-html="tag.legendSvg"
-                />
-
-                <span class="tw:truncate">{{ tag.name }}</span>
-              </UiButton>
-            </template>
-          </UiTooltip>
+            :tag="tag"
+            overlay
+            @toggle="toggleLine(tag, $event)"
+          />
         </div>
       </div>
       <UiIconButton
@@ -59,9 +39,8 @@
 </template>
 
 <script setup lang="ts">
-import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import ChartLegendItem from './ChartLegendItem.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import UiButton from '@/components/ui/button/UiButton.vue'
 import type { ChartMargin } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { Tag } from '@/lib/charts/tags'
 import { onClickOutside, useElementSize, useToggle } from '@vueuse/core'
@@ -233,15 +212,5 @@ function onToggleExpand() {
 
 .chart-legend-container.overlay {
   margin-left: 0;
-}
-
-.legend-symbol {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.overlay .hidden {
-  opacity: 0;
 }
 </style>

@@ -22,7 +22,9 @@ cases.forEach(({ name, url }) => {
   test.describe(`Download Time Series with ${name}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(base + url)
-      const actionmenu = page.locator('button[name="Time series actions"]')
+      const actionmenu = page.getByRole('button', {
+        name: 'Time series actions',
+      })
       // Wait for the action menu to be visible
       await expect(actionmenu).toBeVisible()
       await actionmenu.click()
