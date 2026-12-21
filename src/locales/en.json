@@ -160,6 +160,7 @@
     "years": "Years"
   },
   "thresholds": {
+    "warningCount": "{count} warning | {count} warnings",
     "count": "Count",
     "countBy": {
       "Locations": "Locations",
@@ -305,6 +306,13 @@
             "full labels": "Full labels"
           }
         },
+        "layout": {
+          "label": "Layout",
+          "options": {
+            "classic": "Classic",
+            "framed": "Framed"
+          }
+        },
         "singleKeyShortcuts": {
           "label": "Single key shortcuts"
         },
@@ -420,6 +428,8 @@
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Non-current data",
+    "pinHint": "Keep panel open when changing nodes",
+    "unpinHint": "Use the panel configured for each node",
     "pin": "Pin panel",
     "runTask": "Run tasks",
     "share": "Share",

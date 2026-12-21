@@ -1,10 +1,15 @@
 <template>
   <UiButton
+    :class="rail ? 'rail-thresholds' : 'app-bar-thresholds'"
+    :title="rail ? t('sidePanel.thresholds') : undefined"
     variant="text"
     size="sm"
     :aria-pressed="active"
     :active="active"
-    aria-label="Thresholds button"
+    :aria-label="rail ? t('sidePanel.thresholds') : 'Thresholds button'"
+    :aria-description="
+      warningCount ? t('thresholds.warningCount', warningCount) : undefined
+    "
   >
     <svg
       v-if="maxWarningLevelColor"
@@ -33,19 +38,35 @@
       </text>
     </svg>
     <UiIcon v-else name="mdi-alert" size="1.5em" />
+    <span v-if="rail" aria-hidden="true">{{ warningCount }}</span>
+    <span
+      v-else-if="warningCount"
+      class="app-bar-warning-count"
+      aria-hidden="true"
+      >{{ t('thresholds.warningCount', warningCount) }}</span
+    >
   </UiButton>
 </template>
 
 <script lang="ts" setup>
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 const warningLevelsStore = useWarningLevelsStore()
+const { t } = useI18n()
+const warningCount = computed(() =>
+  warningLevelsStore.warningLevels.reduce(
+    (total, level) => total + (level.severity > 0 ? level.count : 0),
+    0,
+  ),
+)
 
 interface Props {
   active: boolean
+  rail?: boolean
 }
 defineProps<Props>()
 

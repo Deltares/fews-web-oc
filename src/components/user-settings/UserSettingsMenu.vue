@@ -7,7 +7,7 @@
     <template #activator="{ props: triggerProps }">
       <UiIconButton
         v-bind="triggerProps"
-        icon="mdi-cog"
+        icon="mdi-cog-outline"
         label="User Settings"
       />
     </template>

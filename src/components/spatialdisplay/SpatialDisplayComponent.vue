@@ -1,4 +1,9 @@
 <template>
+  <header
+    v-if="framed"
+    ref="mapHeader"
+    class="weboc-pane-header spatial-map-header"
+  />
   <MapComponent
     :bounds="bounds"
     :map-style="mapStyle"
@@ -66,103 +71,111 @@
       :overlay="overlay"
     />
     <MapToolsControl />
-    <MapThemeProvider class="mapcomponent__controls-container">
-      <BoundingBoxControl
-        v-if="workflowsStore.isDrawingBoundingBox"
-        v-model:active="workflowsStore.isDrawingBoundingBox"
-        v-model:boundingBox="workflowsStore.boundingBox"
-      />
-      <CoordinateSelectorControl
-        v-else-if="workflowsStore.isSelectingCoordinate"
-        v-model:active="workflowsStore.isSelectingCoordinate"
-        :coordinate="workflowsStore.coordinate"
-      />
-      <template v-else>
-        <OverlayInformationPanel v-if="hasOverlays">
-          <OverlayPanel
-            v-model:overlays="overlays"
-            :layer="layerCapabilities"
-            :capabilities="staticCapabilities"
-          />
-        </OverlayInformationPanel>
-        <InformationPanel
-          v-if="layerCapabilities"
-          :layerName="layerName"
-          :groupId="groupId"
-          :isLoading="isLoading"
-          :currentTime="selectedDate"
-          :layerCapabilities="layerCapabilities"
-          v-model:show-layer="showLayer"
-          @changeLayer="onLayerChange"
-        >
-          <template v-if="canSelectEnsemble">
-            <UiDivider />
-            <EnsemblesPanel
-              v-model="ensembleSelection"
-              :ensembles="ensembles"
-            />
-          </template>
-          <template v-if="aggregations.length > 0">
-            <UiDivider />
-            <AggregationPanel
-              v-model="selectedAggregationLabel"
-              v-model:active="doShowAggregated"
-              :items="aggregations"
-            />
-          </template>
-          <template v-if="layerOptions">
-            <UiDivider />
-            <ColourPanel
-              v-model="currentColourScale"
-              :items="currentColourScales"
-            />
-          </template>
-          <template #chip-append-inner>
-            <StreamlinesButton
-              v-if="canUseStreamlines"
-              :isLoading="isLoading"
-              v-model:layer-kind="layerKind"
-            />
-          </template>
-          <template #extension>
-            <div ref="extensions" class="tw:flex tw:items-start tw:gap-1">
-              <span
-                v-if="doShowAggregated && aggregations.length > 0"
-                class="tw:inline-flex"
-              >
-                <AggregationExtension
-                  ref="aggregationExtension"
-                  :aggregations="aggregations"
-                  v-model:selected-aggregation-label="selectedAggregationLabel"
-                />
-                <ShortcutBadge shortcut="spatialDisplay.aggregation" />
-              </span>
-              <span v-if="canSelectEnsemble" class="tw:inline-flex">
-                <EnsemblesExtension
-                  ref="ensemblesExtension"
-                  v-model="ensembleSelection"
-                  :ensembles="ensembles"
-                />
-                <ShortcutBadge shortcut="spatialDisplay.ensemble" />
-              </span>
-            </div>
-          </template>
-        </InformationPanel>
-        <TaskRunControl v-model:taskRunId="taskRunId" />
-        <LocationsMapControl
-          v-if="settings.locationsLayer.locationSearchEnabled"
-          v-model:showLocations="showLocationsLayer"
-          width="50vw"
-          max-width="250"
-          :locations="locations"
-          :geojson="geojson"
-          :locationToChildrenMap="locationToChildrenMap"
-          :selectedLocationIds="selectedLocationIds"
-          v-model:selectedLocationCategories="selectedLocationCategories"
-          @changeLocationIds="onLocationsChange"
+    <!-- Keep the map injection context when docking controls above the map. -->
+    <Teleport :to="mapHeader" :disabled="!mapHeader">
+      <component
+        :is="mapHeader ? 'div' : MapThemeProvider"
+        class="mapcomponent__controls-container"
+      >
+        <BoundingBoxControl
+          v-if="workflowsStore.isDrawingBoundingBox"
+          v-model:active="workflowsStore.isDrawingBoundingBox"
+          v-model:boundingBox="workflowsStore.boundingBox"
         />
-      </template>
-    </MapThemeProvider>
+        <CoordinateSelectorControl
+          v-else-if="workflowsStore.isSelectingCoordinate"
+          v-model:active="workflowsStore.isSelectingCoordinate"
+          :coordinate="workflowsStore.coordinate"
+        />
+        <template v-else>
+          <OverlayInformationPanel v-if="hasOverlays">
+            <OverlayPanel
+              v-model:overlays="overlays"
+              :layer="layerCapabilities"
+              :capabilities="staticCapabilities"
+            />
+          </OverlayInformationPanel>
+          <InformationPanel
+            v-if="layerCapabilities"
+            :layerName="layerName"
+            :groupId="groupId"
+            :isLoading="isLoading"
+            :currentTime="selectedDate"
+            :layerCapabilities="layerCapabilities"
+            v-model:show-layer="showLayer"
+            @changeLayer="onLayerChange"
+          >
+            <template v-if="canSelectEnsemble">
+              <UiDivider />
+              <EnsemblesPanel
+                v-model="ensembleSelection"
+                :ensembles="ensembles"
+              />
+            </template>
+            <template v-if="aggregations.length > 0">
+              <UiDivider />
+              <AggregationPanel
+                v-model="selectedAggregationLabel"
+                v-model:active="doShowAggregated"
+                :items="aggregations"
+              />
+            </template>
+            <template v-if="layerOptions">
+              <UiDivider />
+              <ColourPanel
+                v-model="currentColourScale"
+                :items="currentColourScales"
+              />
+            </template>
+            <template #chip-append-inner>
+              <StreamlinesButton
+                v-if="canUseStreamlines"
+                :isLoading="isLoading"
+                v-model:layer-kind="layerKind"
+              />
+            </template>
+            <template #extension>
+              <div ref="extensions" class="tw:flex tw:items-start tw:gap-1">
+                <span
+                  v-if="doShowAggregated && aggregations.length > 0"
+                  class="tw:inline-flex"
+                >
+                  <AggregationExtension
+                    ref="aggregationExtension"
+                    :aggregations="aggregations"
+                    v-model:selected-aggregation-label="
+                      selectedAggregationLabel
+                    "
+                  />
+                  <ShortcutBadge shortcut="spatialDisplay.aggregation" />
+                </span>
+                <span v-if="canSelectEnsemble" class="tw:inline-flex">
+                  <EnsemblesExtension
+                    ref="ensemblesExtension"
+                    v-model="ensembleSelection"
+                    :ensembles="ensembles"
+                  />
+                  <ShortcutBadge shortcut="spatialDisplay.ensemble" />
+                </span>
+              </div>
+            </template>
+          </InformationPanel>
+          <TaskRunControl v-model:taskRunId="taskRunId" />
+          <LocationsMapControl
+            v-if="settings.locationsLayer.locationSearchEnabled"
+            v-model:showLocations="showLocationsLayer"
+            width="50vw"
+            max-width="250"
+            :locations="locations"
+            :geojson="geojson"
+            :locationToChildrenMap="locationToChildrenMap"
+            :selectedLocationIds="selectedLocationIds"
+            v-model:selectedLocationCategories="selectedLocationCategories"
+            @changeLocationIds="onLocationsChange"
+          />
+        </template>
+      </component>
+    </Teleport>
     <ElevationSlider
       v-if="layerHasElevation"
       v-model="currentElevation"
@@ -444,6 +457,10 @@ const isLoading = ref(false)
 
 const legendLayerStyles = ref<Style[]>()
 const userSettings = useUserSettingsStore()
+const mapHeader = ref<HTMLElement>()
+const framed = computed(
+  () => !mobile.value && userSettings.get('ui.layout')?.value === 'framed',
+)
 
 const showLayer = ref<boolean>(true)
 const layerKind = ref(LayerKind.Static)

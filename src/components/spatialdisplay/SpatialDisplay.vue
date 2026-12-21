@@ -1,7 +1,7 @@
 <template>
   <div class="container" ref="container">
     <div
-      class="child-container map-container tw:flex-col tw:flex"
+      class="child-container map-container weboc-pane tw:flex-col tw:flex"
       :class="{ 'force-hide': maximized, 'has-chart': showChartPanel }"
     >
       <SpatialDisplayComponent
@@ -29,7 +29,10 @@
         <template #map><slot name="map" /></template>
       </SpatialDisplayComponent>
     </div>
-    <div v-if="showChartPanel" class="child-container tw:flex-col tw:flex">
+    <div
+      v-if="showChartPanel"
+      class="child-container weboc-pane tw:flex-col tw:flex"
+    >
       <SpatialTimeSeriesDisplay
         :layerName="layerName"
         :locationIds="locationIds"
