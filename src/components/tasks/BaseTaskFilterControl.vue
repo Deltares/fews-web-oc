@@ -1,6 +1,6 @@
 <template>
   <div class="tw:ms-2 tw:flex tw:items-center">
-    <Select multiple :value="selectedValues" @value-change="onValueChange">
+    <SelectRoot multiple :value="selectedValues" @value-change="onValueChange">
       <SelectTrigger :aria-label="label" :class="buttonClasses('text')">
         {{ label }}
         <span
@@ -103,7 +103,7 @@
           </SelectList>
         </div>
       </SelectContent>
-    </Select>
+    </SelectRoot>
   </div>
 </template>
 
@@ -111,7 +111,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  Select,
+  Select as SelectRoot,
   SelectContent,
   SelectEmpty,
   SelectGroup,
