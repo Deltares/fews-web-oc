@@ -334,10 +334,16 @@ beta stalls (see risks).
     finger is shown while it touches or drags the slider, above the thumb
     label, and hidden 1s after release. The hover rules sit inside
     `@media (hover: hover)`, so a tap does not leave the labels on.
-  - **Still hover-only**, to do with #2425: the flag tooltip of the time
-    series table (opened by `mouseenter` on the cell, not a `v-tooltip`
-    activator) and the placeholder of empty editable table cells (a hint;
-    showing it on touch would fill every empty cell).
+  - **Time series table flag tooltip** (#2461): a long press on a cell opens
+    it, with `createLongPress`, so like `UiTooltip` the next touch closes it,
+    a drag cancels it and a tap only presses. Scrolling the table closes it
+    too. Hover uses pointer events and ignores touch: the emulated mouse
+    events of a tap used to open it. With the keyboard it opens on the
+    focused cell (`:focus-visible`) and describes it; the arrow keys move
+    between cells, so there is still one tab stop. Cells being edited have no
+    flag tooltip with any input, as before.
+  - **Empty editable table cells** (#2461): the "value" and "comment"
+    placeholders are always visible, not only on hover.
   - **With ui-sdk** (#2421, done: `UiTooltip`): tooltips use ui-sdk's `Tooltip`,
     which opens on hover and on keyboard focus. Its docs are explicit that a
     tap on a plain tooltip's trigger only presses it and the tooltip stays
