@@ -741,7 +741,8 @@ function getPairedData(
         !Number.isFinite(low) ||
         !Number.isFinite(high)
         ? null
-        : [low, high]
+        : // The band mark needs an ascending pair; bounds may cross in the data
+          [Math.min(low, high), Math.max(low, high)]
     }),
   }
 }
