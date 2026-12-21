@@ -1,11 +1,13 @@
 <template>
   <div class="non-current-data__panel">
-    <div class="tw:flex tw:p-2 tw:gap-2 tw:items-center">
+    <div
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
+    >
       <div class="tw:grow" />
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="non-current-data__content">
-      <p v-if="sortedTasks.length === 0">
+      <p v-if="sortedTasks.length === 0" class="tw:m-0 tw:p-4 tw:text-muted">
         No tasks with data to visualize for this display.
       </p>
       <!-- Important to have item-height as it greatly improves performance -->
@@ -22,7 +24,12 @@
             v-if="!isTaskRun(task)"
             class="tw:mx-2 tw:px-1 tw:self-start"
             variant="text"
-            :append-icon="getTaskSectionIcon(task.label)"
+            :aria-expanded="isSectionExpanded(task.label)"
+            :append-icon="
+              isSectionExpanded(task.label)
+                ? 'mdi-chevron-down'
+                : 'mdi-chevron-right'
+            "
             @click="toggleTaskSection(task.label)"
           >
             {{ formatSectionLabel(task.label) }}
@@ -42,22 +49,26 @@
       </UiVirtualList>
     </div>
     <UiDivider />
-    <footer class="tw:flex tw:items-center tw:p-2">
-      <div class="tw:ms-3">Last updated: {{ lastUpdatedString }}</div>
+    <UiFooter>
+      <div class="tw:truncate tw:text-muted">
+        Last updated: {{ lastUpdatedString }}
+      </div>
       <div class="tw:grow" />
       <UiIconButton
         size="sm"
         label="Refresh forecasts"
+        tooltip
         variant="text"
         icon="mdi-refresh"
         :loading="isLoading"
         @click="refreshTaskRuns()"
       />
-    </footer>
+    </UiFooter>
   </div>
 </template>
 <script setup lang="ts">
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import UiFooter from '@/components/ui/layout/UiFooter.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -157,13 +168,8 @@ function toggleTaskSection(label: string) {
   }
 }
 
-function getTaskSectionIcon(label: string) {
-  if (label === 'Current') {
-    return showCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  } else if (label === 'Non Current') {
-    return showNonCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  }
-  return ''
+function isSectionExpanded(label: string) {
+  return label === 'Current' ? showCurrent.value : showNonCurrent.value
 }
 
 function formatSectionLabel(label: string) {

@@ -1,21 +1,28 @@
 <template>
   <div class="task-runs-panel tw:h-full">
-    <div class="tw:flex tw:pt-3 tw:pb-2 tw:items-center">
+    <div
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
+    >
       <WorkflowFilterControl v-model="selectedWorkflowIds" />
       <TaskStatusFilterControl v-model="selectedTaskStatuses" />
       <CurrentUserFilterControl v-model="showCurrentUserOnly" />
       <UiSpacer />
       <PeriodFilterControl v-model="period" />
     </div>
-    <div v-if="hasLoadedAtLeastOnce" class="task-content">
-      <div v-if="sortedTasks.length === 0">
+    <div class="task-content" :aria-busy="isLoading">
+      <div
+        v-if="hasLoadedAtLeastOnce && sortedTasks.length === 0"
+        class="tw:m-0 tw:p-4 tw:text-muted"
+      >
         {{ t('workflow.noTasksAvailable') }}
       </div>
 
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
-        v-else
+        v-else-if="hasLoadedAtLeastOnce"
         class="tw:overflow-y-auto tw:h-full"
+        :aria-label="t('sidePanel.taskOverview')"
+        :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
         :items="groupedTasks"
         :item-height="62"
       >
@@ -24,7 +31,12 @@
             v-if="!isTaskRun(task)"
             class="tw:mx-2 tw:px-1"
             variant="text"
-            :append-icon="getTaskSectionIcon(task.label)"
+            :aria-expanded="isSectionExpanded(task.label)"
+            :append-icon="
+              isSectionExpanded(task.label)
+                ? 'mdi-chevron-down'
+                : 'mdi-chevron-right'
+            "
             @click="toggleTaskSection(task.label)"
           >
             {{ task.label }}
@@ -45,23 +57,24 @@
     </div>
     <UiDivider />
     <UiFooter>
-      <div class="refresh-container tw:ms-3">
+      <div class="tw:truncate tw:text-muted">
         Last updated: {{ lastUpdatedString }}
       </div>
       <UiSpacer />
-      <UiButton
-        variant="text"
-        prepend-icon="mdi-refresh"
-        aria-label="Refresh"
+      <UiIconButton
+        size="sm"
+        tooltip
+        icon="mdi-refresh"
+        label="Refresh"
         :loading="isLoading"
         @click="refreshTaskRuns()"
-      >
-      </UiButton>
+      />
     </UiFooter>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiFooter from '@/components/ui/layout/UiFooter.vue'
@@ -189,13 +202,8 @@ function toggleTaskSection(label: string) {
   }
 }
 
-function getTaskSectionIcon(label: string) {
-  if (label === 'Current') {
-    return showCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  } else if (label === 'Non Current') {
-    return showNonCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  }
-  return ''
+function isSectionExpanded(label: string) {
+  return label === 'Current' ? showCurrent.value : showNonCurrent.value
 }
 
 const lastUpdatedString = computed<string>(() => {
@@ -206,10 +214,6 @@ const lastUpdatedString = computed<string>(() => {
 </script>
 
 <style scoped>
-.refresh-container {
-  height: 28px;
-}
-
 .task-runs-panel {
   display: grid;
   grid-template-rows: auto 1fr auto auto;

@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="warningLevelsStore.warningLevels.length"
-    class="tw:flex tw:items-center tw:justify-between tw:p-2"
+    class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2 tw:justify-between"
   >
     {{ t('thresholds.warningSeverityLevels') }}
     <UiMenu v-if="hasMultipleCrossingsAtLocation">
@@ -21,6 +21,8 @@
     </UiMenu>
   </div>
   <UiChipGroup
+    v-if="warningLevelsStore.warningLevels.length"
+    :aria-label="t('thresholds.warningSeverityLevels')"
     class="tw:px-2 tw:py-2 tw:flex tw:flex-wrap tw:flex-none"
     v-model="warningLevelsStore.selectedWarningLevelIds"
     multiple
@@ -49,18 +51,19 @@
       </UiChip>
     </template>
   </UiChipGroup>
-  <div>
-    <span>
-      {{
-        warningLevelsStore.warningLevels.length === 0
-          ? t('thresholds.noThresholdCrossing')
-          : t('thresholds.activeThresholdCrossings')
-      }}
-    </span>
+  <h3
+    v-if="warningLevelsStore.warningLevels.length"
+    class="tw:m-0 tw:p-2 tw:text-sm tw:font-medium"
+  >
+    {{ t('thresholds.activeThresholdCrossings') }}
+  </h3>
+  <div v-else class="tw:p-4 tw:text-muted">
+    {{ t('thresholds.noThresholdCrossing') }}
   </div>
   <!-- Important to have item-height as it greatly improves performance -->
   <UiVirtualList
     ref="virtualScroll"
+    :aria-label="t('thresholds.activeThresholdCrossings')"
     class="scroll-container tw:flex-1"
     :items="groupedCrossings"
     :item-height="52"

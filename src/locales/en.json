@@ -414,6 +414,10 @@
     "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
+    "back": "Back",
+    "home": "Home",
+    "pinHint": "Keep panel open when changing nodes",
+    "unpinHint": "Use the panel configured for each node",
     "documentFile": "More info",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",

@@ -414,6 +414,10 @@
     "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
+    "back": "Zurück",
+    "home": "Startseite",
+    "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
+    "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "documentFile": "Informationen",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",

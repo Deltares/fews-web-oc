@@ -1,54 +1,73 @@
 <template>
   <Teleport to="#main-side-panel" defer>
-    <div
+    <aside
       v-bind="$attrs"
-      class="tw:flex tw:flex-col tw:h-full"
+      class="tw:flex tw:flex-col tw:h-full tw:min-w-0 tw:overflow-hidden tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)"
       :style="mdAndDown ? 'width: 100vw;' : 'width: 450px;'"
-      aria-label="Side panel"
+      :aria-label="title"
     >
-      <UiToolbar>
-        <UiButton
-          v-if="canGoBack"
-          @click="emit('back')"
-          size="sm"
-          class="tw:ms-1"
-          aria-label="Back"
-          prepend-icon="mdi-arrow-left"
-        />
-        <div id="sidepanel-prepend-teleport-target"></div>
-        <span class="tw:w-full" :class="canGoBack ? 'tw:ps-2' : 'tw:ps-4'">
-          {{ title }}
-        </span>
-        <template #append>
-          <UiButton
-            @click="emit('update:pinned', !pinned)"
-            :active="pinned"
-            :aria-label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
-            :aria-pressed="pinned"
+      <UiToolbar border class="weboc-pane-header">
+        <template #prepend>
+          <UiIconButton
+            v-if="canGoBack"
+            @click="emit('back')"
             size="sm"
+            class="tw:ms-1"
+            :label="t('sidePanel.back')"
+            tooltip
+            icon="mdi-arrow-left"
+          />
+          <div
+            id="sidepanel-prepend-teleport-target"
+            class="tw:empty:hidden"
+          ></div>
+        </template>
+        <template #title>
+          <h2
+            class="tw:m-0 tw:truncate tw:text-base tw:font-medium"
+            :title="title"
           >
-            <UiIcon
-              :name="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
-              size="1.25em"
-            />
-          </UiButton>
-          <UiButton @click="emit('close')" aria-label="Close" size="sm">
-            <UiIcon name="mdi-close" size="1.25em" />
-          </UiButton>
+            {{ title }}
+          </h2>
+        </template>
+        <template #append>
+          <UiTooltip
+            type="description"
+            side="bottom"
+            :text="pinned ? t('sidePanel.unpinHint') : t('sidePanel.pinHint')"
+          >
+            <template #activator="{ props }">
+              <UiIconButton
+                v-bind="props"
+                @click="emit('update:pinned', !pinned)"
+                :active="pinned"
+                :label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
+                :aria-pressed="pinned"
+                size="sm"
+                :icon="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+              />
+            </template>
+          </UiTooltip>
+          <UiIconButton
+            @click="emit('close')"
+            :label="t('common.close')"
+            tooltip
+            size="sm"
+            icon="mdi-close"
+          />
         </template>
       </UiToolbar>
 
-      <!-- Main slot -->
       <slot></slot>
-    </div>
+    </aside>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import UiButton from '@/components/ui/button/UiButton.vue'
+import { UiTooltip } from '@/components/ui/tooltip'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 

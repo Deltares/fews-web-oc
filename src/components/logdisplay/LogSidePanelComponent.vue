@@ -1,12 +1,13 @@
 <template>
-  <div class="tw:flex tw:items-center tw:w-full">
+  <div ref="searchBar" class="tw:flex tw:items-center tw:w-full tw:shrink-0">
     <div
       v-if="!isSearchVisible"
-      class="tw:flex tw:p-2 tw:gap-2 tw:w-full tw:items-center"
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2 tw:w-full"
     >
       <UiIconButton
         @click="toggleSearch"
-        class="tw:ms-1"
+        size="sm"
+        tooltip
         icon="mdi-magnify"
         label="Search"
       />
@@ -22,8 +23,8 @@
     </div>
     <UiTextField
       v-else
-      ref="searchField"
       v-model="search"
+      aria-label="Search logs"
       placeholder="Search"
       clearable
       class="tw:px-1 tw:py-1"
@@ -31,7 +32,8 @@
     >
       <template #prefix>
         <UiIconButton
-          icon="mdi-magnify"
+          icon="mdi-arrow-left"
+          size="sm"
           label="Close search"
           @click="toggleSearch"
         />
@@ -75,16 +77,12 @@
       </template>
     </UiVirtualList>
   </div>
-  <div class="tw:p-2">
-    <NewLogMessage
-      v-if="noteGroup"
-      :noteGroup="noteGroup"
-      @newNote="refreshLogs"
-    />
+  <div v-if="noteGroup" class="tw:p-2">
+    <NewLogMessage :noteGroup="noteGroup" @newNote="refreshLogs" />
   </div>
   <UiDivider />
-  <UiFooter class="tw:flex tw:flex-none">
-    <div class="refresh-container tw:ms-3">
+  <UiFooter>
+    <div class="tw:truncate tw:text-muted">
       Last updated: {{ lastUpdatedString }}
     </div>
     <UiSpacer />
@@ -93,6 +91,8 @@
       variant="text"
       :loading="isLoading"
       @click="refreshLogs()"
+      size="sm"
+      tooltip
       label="Refresh"
     />
   </UiFooter>
@@ -159,7 +159,7 @@ const maxCount = ref<number>(20000)
 const selectedLevels = ref<LogLevel[]>([...logLevels])
 const selectedLogTypes = ref<LogType[]>([...logTypes])
 const isSearchVisible = ref<boolean>(false)
-const searchField = ref<HTMLElement | null>(null)
+const searchBar = ref<HTMLElement | null>(null)
 const shouldHideFilter = ref<boolean>(false)
 let hideTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -256,12 +256,11 @@ const {
 
 async function toggleSearch() {
   isSearchVisible.value = !isSearchVisible.value
-  if (isSearchVisible.value) {
-    await nextTick()
-    ;(searchField.value as any)?.$el?.querySelector('input')?.focus()
-  } else {
-    search.value = undefined
-  }
+  if (!isSearchVisible.value) search.value = undefined
+  await nextTick()
+  searchBar.value
+    ?.querySelector<HTMLElement>(isSearchVisible.value ? 'input' : 'button')
+    ?.focus()
 }
 
 function scheduleHideFilter() {

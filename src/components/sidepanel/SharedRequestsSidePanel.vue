@@ -1,6 +1,8 @@
 <template>
   <div class="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
-    <div class="tw:flex tw:items-center tw:gap-2 tw:p-2">
+    <div
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
+    >
       <UiChip variant="tonal" color="primary">
         {{ activeCount }} in flight
       </UiChip>
@@ -8,12 +10,12 @@
         {{ history.length }} / 100 recent
       </span>
       <UiSpacer />
-      <UiButton
-        prepend-icon="mdi-delete-sweep-outline"
+      <UiIconButton
+        icon="mdi-delete-sweep-outline"
         size="sm"
         variant="text"
-        aria-label="Clear ended requests"
-        title="Clear ended requests"
+        label="Clear ended requests"
+        tooltip
         :disabled="!hasEndedRequests"
         @click="clearEndedSharedRequestHistory"
       />
@@ -164,7 +166,7 @@
 </template>
 
 <script setup lang="ts">
-import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiExpansionPanel from '@/components/ui/expansion/UiExpansionPanel.vue'
