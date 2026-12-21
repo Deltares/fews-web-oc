@@ -38,6 +38,9 @@
 @source '../components/map';
 @source '../components/wms';
 @source '../components/spatialdisplay';
+/* Time control and user settings (#2439) */
+@source '../components/time-control';
+@source '../components/user-settings';
 
 /*
  * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and

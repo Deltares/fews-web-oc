@@ -8,12 +8,15 @@ const mapUrl =
 async function enableDataDownloadTools(page: Page) {
   await page.getByRole('button', { name: 'User Settings' }).click()
   await page.getByRole('button', { name: 'All settings' }).click()
-  const toggle = page.getByRole('checkbox', {
+  const toggle = page.getByRole('switch', {
     name: 'Show map data download',
   })
   // check() instead of click(): the FEWS config may already enable the tools.
   await toggle.check()
-  await page.getByRole('button', { name: 'Close User Settings' }).click()
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Close' })
+    .click()
 }
 
 describeFromVersion('202502', 'Download NetCDF', () => {

@@ -5,9 +5,12 @@ const base = '/topology/early_warning/node'
 async function switchToSystemUnits(page: Page) {
   await page.getByRole('button', { name: 'User Settings' }).click()
   await page.getByRole('button', { name: 'All settings' }).click()
-  await page.getByRole('combobox').filter({ hasText: 'Display' }).click()
-  await page.getByRole('option', { name: 'Unit System System' }).click()
-  await page.getByRole('button', { name: 'Close User Settings' }).click()
+  await page.getByRole('combobox', { name: 'Unit System' }).click()
+  await page.getByRole('option', { name: 'System', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Close' })
+    .click()
 }
 
 function locateLegendSvg(page: Page) {

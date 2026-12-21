@@ -1,93 +1,73 @@
 <template>
-  <v-list-item
-    :disabled="setting.disabled"
-    :subtitle="subtitle"
-    density="compact"
+  <div
+    data-name="user-settings-one-of-multiple"
+    class="tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-h-(--ui-item-height) tw:px-(--ui-control-px) tw:py-1"
+    :class="{ 'tw:opacity-50': setting.disabled }"
   >
-    <v-list-item-action>
-      <v-btn-toggle
-        v-if="setting.items.length < 4 && !inline"
-        density="compact"
-        class="my-2 multi-line-toggle"
-        v-model="modelValue"
-        mandatory
-        :aria-label="settingLabel"
-      >
-        <v-btn
-          v-for="item of options"
-          :key="item.value"
-          :value="item.value"
-          :disabled="item.disabled"
-          :aria-label="`${settingLabel} ${item.title}`"
-          v-tooltip:top="item.title"
+    <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
+      <template v-if="isToggle">
+        <span :id="labelId" :class="listSubtitleClasses">
+          {{ settingLabel }}
+        </span>
+        <UiToggleGroup
+          v-model="value"
+          mandatory
+          :disabled="setting.disabled"
+          :aria-labelledby="labelId"
+          class="tw:flex-wrap"
         >
-          <UiIcon
-            v-if="item.icon"
-            :name="item.icon"
-            size="calc(1.5em * 6 / 7)"
-          />
-          <span v-else>{{ item.abbreviation ?? item.title }}</span>
-        </v-btn>
-      </v-btn-toggle>
-
-      <v-select
-        v-else
-        v-model="modelValue"
-        :items="options"
-        variant="solo-filled"
-        density="compact"
-        :label="inline ? settingLabel : undefined"
-        item-title="title"
-        item-value="value"
-        item-props
-        flat
-        hide-details
-        :aria-label="settingLabel"
-        :class="{ 'mt-2': !inline, inline }"
-      >
-        <template #selection="{ item }">
-          <UiIcon
-            v-if="item.icon"
-            :name="item.icon"
-            size="1.25em"
-            class="me-2"
-          />
-          <span v-else-if="item.abbreviation" class="abbreviation me-2">
-            {{ item.abbreviation }}
-          </span>
-          {{ item.title }}
-        </template>
-        <template #item="{ item, props }">
-          <v-list-item
-            v-bind="props"
-            :disabled="item.disabled === true"
-            :aria-label="`${settingLabel} ${item.title}`"
-            :prepend-icon="item.icon"
+          <!-- An icon is named by its tooltip, a short text is described by it -->
+          <UiTooltip
+            v-for="item of options"
+            :key="item.value"
+            :text="item.title"
+            :type="item.icon ? 'label' : 'description'"
+            side="top"
           >
-            <template v-if="!item.icon && item.abbreviation" #prepend>
-              <span class="abbreviation list-abbreviation">
-                {{ item.abbreviation }}
-              </span>
+            <template #activator="{ props: tooltipProps }">
+              <UiToggle
+                v-bind="tooltipProps"
+                :value="item.value"
+                :icon="item.icon"
+                :label="item.title"
+                :disabled="item.disabled"
+              >
+                <template v-if="!item.icon" #default>
+                  {{ item.abbreviation ?? item.title }}
+                </template>
+              </UiToggle>
             </template>
-          </v-list-item>
-        </template>
-      </v-select>
-    </v-list-item-action>
-
-    <template #append>
-      <slot name="append" />
-    </template>
-  </v-list-item>
+          </UiTooltip>
+        </UiToggleGroup>
+      </template>
+      <UiSelect
+        v-else
+        v-model="value"
+        :items="selectItems"
+        :label="inline ? settingLabel : undefined"
+        :aria-label="settingLabel"
+        :disabled="setting.disabled"
+        :prepend-icon="selectedOption?.icon"
+        class="tw:w-full"
+      />
+    </div>
+    <slot name="append" />
+  </div>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import { listSubtitleClasses } from '@/components/ui/list/classes'
+import { UiSelect, type UiSelectItem } from '@/components/ui/select'
+import { UiTooltip } from '@/components/ui/tooltip'
 import { type UserSettingsItemOneOf } from '@/stores/userSettings'
 import { useUserSettingTranslation } from '@/services/useUserSettingTranslation'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 interface Props {
   setting: UserSettingsItemOneOf
+  /** Shows a select with a label, as in the settings dialog */
   inline?: boolean
 }
 const props = defineProps<Props>()
@@ -95,6 +75,7 @@ const props = defineProps<Props>()
 const modelValue = defineModel<string>({ required: true })
 
 const { label, optionTitle } = useUserSettingTranslation()
+const labelId = useId()
 
 const settingLabel = computed(() => label(props.setting))
 
@@ -105,40 +86,28 @@ const options = computed(() =>
   })),
 )
 
-const subtitle = computed(() => {
-  if (props.inline) return
-  return settingLabel.value
+// Few options fit in a row of buttons, more go in a select
+const isToggle = computed(() => !props.inline && props.setting.items.length < 4)
+
+const selectItems = computed<UiSelectItem[]>(() =>
+  options.value.map((item) => ({
+    value: item.value,
+    label: item.abbreviation
+      ? `${item.abbreviation} · ${item.title}`
+      : item.title,
+    disabled: item.disabled,
+  })),
+)
+
+const selectedOption = computed(() =>
+  options.value.find((item) => item.value === modelValue.value),
+)
+
+// Both controls also emit null or arrays, which a setting cannot hold
+const value = computed({
+  get: () => modelValue.value,
+  set: (value: unknown) => {
+    if (typeof value === 'string') modelValue.value = value
+  },
 })
 </script>
-
-<style scoped>
-.multi-line-toggle {
-  width: 200px;
-  flex-wrap: wrap;
-}
-
-.multi-line-toggle .v-btn {
-  height: 36px !important;
-}
-
-:deep(.v-btn-group--density-compact.v-btn-group) {
-  height: unset;
-}
-
-/* Takes the place and size of an icon. */
-.abbreviation {
-  display: inline-block;
-  min-width: 24px;
-  text-align: center;
-  font-weight: 500;
-}
-
-/* Matches the gap Vuetify adds after a prepended icon. */
-.list-abbreviation {
-  margin-inline-end: 32px;
-}
-
-:deep(.inline.v-select .v-field__input) {
-  --v-input-control-height: 45px;
-}
-</style>

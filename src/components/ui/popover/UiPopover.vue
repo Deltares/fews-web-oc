@@ -13,6 +13,7 @@
       :initial-focus="initialFocus"
       :class="popoverClasses"
       :aria-label="title ? undefined : label"
+      :style="maxWidth ? { '--ui-popover-max-width': maxWidth } : undefined"
       data-name="ui-popover"
     >
       <PopoverTitle
@@ -57,6 +58,8 @@ withDefaults(
     /** `sheet` is a bottom sheet; `auto` one on small touch screens */
     presentation?: 'popover' | 'sheet' | 'auto'
     initialFocus?: 'content' | HTMLElement | (() => HTMLElement | null)
+    /** A CSS length; 24rem by default, never wider than the window */
+    maxWidth?: string
   }>(),
   {
     title: undefined,
@@ -68,6 +71,7 @@ withDefaults(
     modal: undefined,
     presentation: 'popover',
     initialFocus: undefined,
+    maxWidth: undefined,
   },
 )
 

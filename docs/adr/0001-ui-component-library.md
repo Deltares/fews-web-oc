@@ -1066,6 +1066,45 @@ Tests: `tests/components/UiDateTime.spec.ts`,
 - **Period grid.** `period.ts` holds the pure grid, range and keyboard logic
   of `UiPeriodPicker`, unit tested without a DOM.
 
+### Time control and user settings (#2439)
+
+`src/components/time-control` and `src/components/user-settings` use only
+the ui library. Stories: `time-control/TimeControl` and
+`user-settings/UserSettings`; tests:
+`tests/components/TimeControlUserSettings.spec.ts` and
+`tests/unit/components/IntervalSelector.test.ts`.
+
+- **Popover, not a menu.** The time control and the quick settings hold
+  form controls (lists, toggles, a calendar, switches), so they are a
+  `UiPopover` and not a `role="menu"`. On phones (below `sm`, as before) the
+  time control is a fullscreen `UiDialog`. `UiPopover` got a `maxWidth`
+  prop (`--ui-popover-max-width`, default 24rem) for the 35rem time control.
+- **Period picker.** `PeriodRangePicker` and `PeriodRangeGrid` are replaced
+  by `UiPeriodPicker` (#2424), with ISO dates in the display time zone. A
+  month or year range is applied after its second press (one press on the
+  same cell twice is a single period); before, the first press applied a
+  single month or year at once.
+- **Time zone and sync status.** The time zone is a menu of radio items
+  (`MenuRadioGroup`), closed on a pick. The sync status is a button with a
+  `toggleable` tooltip, so its explanation is also reachable on touch.
+  Visible text is part of every accessible name (axe
+  `label-content-name-mismatch`), e.g. "Time control 12:34 CET".
+- **Settings rows.** A setting with fewer than four options is a
+  `UiToggleGroup` in the quick settings (icons named by their tooltip, short
+  texts described by it), otherwise and in the dialog a `UiSelect` with the
+  icon of the selected option; booleans are a `UiSwitch`; the favourite star
+  is a toggle button (`aria-pressed`). Groups are `<section>`s with a heading.
+- **Theme, density and branding settings.** `ui.theme` (#2415),
+  `ui.density` (#2417), `ui.shape` (#2453) and `ui.preset` (#2470) are the
+  user settings for the look; the branding config sets or locks their
+  defaults (#2416). Border, elevation and button text stay branding-only,
+  as decided in #2453.
+- **Tailwind sources.** Both folders are added to the `@source` list in
+  `ui.css`; classes used only there were not generated before.
+- `chipClasses` and `chipInteractiveClasses` moved from `UiChip` to
+  `chip/chip.ts`, so buttons that look like a chip (the time zone and sync
+  status) share them.
+
 ### JSON Forms renderers (#2428)
 
 The What-if form (`WhatIfDisplay.vue`) renders `<json-forms>` with our own
