@@ -1,17 +1,10 @@
-import { defineComponent, h, provide, ref, useTemplateRef } from 'vue'
-import {
-  createMemoryHistory,
-  createRouter,
-  routeLocationKey,
-  routerKey,
-} from 'vue-router'
+import { defineComponent, h, ref, useTemplateRef } from 'vue'
 import type { Ensemble } from '@deltares/fews-wms-requests'
 import type { AggregationItem } from '@/lib/aggregation'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
-import { useUserSettingsStore } from '@/stores/userSettings'
-import { SINGLE_KEY_SHORTCUTS_SETTING } from '@/services/useShortcut'
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
+import { setupShortcutStory } from '@/components/shortcuts/storySetup'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import AggregationExtension from './AggregationExtension.vue'
 import EnsemblesExtension from './EnsemblesExtension.vue'
@@ -40,17 +33,7 @@ export const Default = defineComponent({
     singleKeyShortcuts: { type: Boolean, default: true },
   },
   setup(props) {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/', component: { render: () => null } }],
-    })
-    provide(routerKey, router)
-    provide(routeLocationKey, router.currentRoute.value)
-    const settings = useUserSettingsStore()
-    const setting = settings.get(SINGLE_KEY_SHORTCUTS_SETTING)
-    if (setting?.type === 'boolean') {
-      settings.add({ ...setting, value: props.singleKeyShortcuts })
-    }
+    setupShortcutStory(props.singleKeyShortcuts)
 
     const aggregation = ref<string | null>('1h')
     const ensemble = ref<EnsembleSelection | null>({
