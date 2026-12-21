@@ -168,7 +168,9 @@ test.describe('density of the search dialog', () => {
         routes: true,
       })
       await expect(htmlDensity(page)).toHaveAttribute('data-density', density)
-      const input = page.getByRole('textbox', { name: 'Search', exact: true })
+      const input = page.getByRole('combobox', {
+        name: 'Search locations and routes',
+      })
       await expectHeight(input, inputHeight)
 
       const list = page.locator('.search-dialog__virtual-scroll')
@@ -196,7 +198,9 @@ test.describe('density of the search dialog', () => {
   }) => {
     await mount('dialog/SearchDialog/ManyLocations', { density: 'compact' })
     const list = page.locator('.search-dialog__virtual-scroll')
-    const input = page.getByRole('textbox', { name: 'Search', exact: true })
+    const input = page.getByRole('combobox', {
+      name: 'Search locations and routes',
+    })
     // A group row and 20,000 locations, all as high as estimated
     const rows = 20_001
     for (const [density, rowHeight] of [

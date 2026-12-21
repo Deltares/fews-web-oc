@@ -1845,16 +1845,7 @@ function handleTableScroll() {
 }
 
 .table-status-bar__keyboard-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 5px;
   margin-right: 3px;
-  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
-  border-radius: 4px;
-  font-size: 11px;
   vertical-align: 0.15em;
 }
 

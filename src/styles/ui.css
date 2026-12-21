@@ -19,6 +19,8 @@
  * src/services/useBranding are directly in `theme`, after all sublayers.
  */
 @layer theme.base, theme.preset, theme.options;
+/* Element defaults, below the utilities so a tw: class still wins */
+@layer base;
 /* Tailwind v4 import options, which Sonar's CSS parser does not know */
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none); /* NOSONAR(S8777) */
 /* Vuetify components follow the shape, border and elevation tokens */
@@ -458,6 +460,26 @@
     --ui-shadow-raised: none;
     --ui-shadow: none;
     --ui-shadow-dialog: none;
+  }
+}
+
+@layer base {
+  /* A key in a keyboard hint. Without Tailwind's preflight the browser
+     only makes <kbd> monospace. */
+  kbd {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    border: var(--ui-border-width, 1px) solid
+      color-mix(in srgb, currentColor 60%, transparent);
+    border-radius: var(--ui-radius-control, 4px);
+    font-size: 11px;
+    font-style: normal;
+    line-height: 1;
   }
 }
 
