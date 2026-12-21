@@ -1,15 +1,17 @@
 <template>
   <!-- A single tooltip for the whole grid, shown while it is expanded -->
   <UiTooltip
+    type="description"
     :open="isGrid && hasHint"
     :disabled="!hasHint"
     :long-press="false"
     side="right"
   >
-    <template #activator="{ props: hintProps }">
+    <template #activator="{ props: { type: _type, ...hintProps } }">
       <fieldset
         ref="button-toggle"
         v-bind="hasHint ? hintProps : {}"
+        :aria-label="label"
         class="map-control button-container"
         :class="{ 'button-container--grid': isGrid }"
         :style="gridStyle"
@@ -19,7 +21,7 @@
         @keydown="onKeydown"
       >
         <!-- In a grid, tooltips would cover neighbouring buttons -->
-        <template v-for="(item, index) in items" :key="index">
+        <template v-for="item in items" :key="item[valueKey]">
           <UiTooltip
             v-if="isActive(item) || isExpanded"
             side="top"
@@ -28,6 +30,7 @@
             <template #activator="{ props: tooltipProps }">
               <ExtensionButton
                 v-bind="tooltipProps"
+                :tabindex="isActive(item) ? 0 : -1"
                 :isActive="isActive(item)"
                 :value="item[valueKey]"
                 :text="getButtonText(item)"
@@ -35,7 +38,7 @@
                 :activePrependIcon="isGrid ? undefined : activePrependIcon"
                 :compact="isGrid"
                 :data-is-active="isActive(item)"
-                @click="selection = item[valueKey]"
+                @click="!isActive(item) && (selection = item[valueKey])"
               />
             </template>
             <slot name="tooltip" :item="item"></slot>
@@ -43,7 +46,7 @@
         </template>
       </fieldset>
     </template>
-    <slot name="hint"></slot>
+    <slot name="hint" :columns="gridColumns"></slot>
   </UiTooltip>
 </template>
 
@@ -51,7 +54,7 @@
   setup
   lang="ts"
   generic="
-    U,
+    U extends string,
     T extends Record<ValueKey, U> &
       Partial<Record<Exclude<TextKey, undefined>, string>> &
       Partial<Record<Exclude<IconKey, undefined>, string>>,
@@ -60,13 +63,14 @@
     IconKey extends keyof T | undefined = undefined
   "
 >
-import { useFocusWithin } from '@vueuse/core'
+import { useFocusWithin, useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, useSlots, useTemplateRef, watch } from 'vue'
 
 import { UiTooltip } from '@/components/ui/tooltip'
 import ExtensionButton from '@/components/wms/panel/ExtensionButton.vue'
 
 interface Props {
+  label: string
   items: T[]
   valueKey: ValueKey
   textKey?: TextKey
@@ -74,7 +78,7 @@ interface Props {
   activePrependIcon?: string
   // Text of the active button when collapsed, e.g. to give more context.
   collapsedText?: string
-  // Show the expanded buttons in a grid with this number of columns instead of
+  // Show at most this many columns in the expanded grid instead of
   // a horizontally scrolling row.
   columns?: number
 }
@@ -98,20 +102,50 @@ const isExpanded = computed<boolean>(() => isHovering.value || focused.value)
 const isGrid = computed<boolean>(
   () => props.columns !== undefined && isExpanded.value,
 )
+const gridColumns = ref(props.columns ?? 1)
 const gridStyle = computed(() =>
   isGrid.value
-    ? { gridTemplateColumns: `repeat(${props.columns}, 1fr)` }
+    ? { gridTemplateColumns: `repeat(${gridColumns.value}, 1fr)` }
     : undefined,
 )
 
-watch(isExpanded, async (newIsExpanded) => {
-  // All buttons of a grid are visible, so there is no need to scroll.
-  if (!newIsExpanded || isGrid.value) return
-  // First, wait for the DOM to update.
-  await nextTick()
+const mapBounds = computed(() =>
+  buttonContainer.value?.closest<HTMLElement>(
+    '.spatial-map-header, .maplibregl-map',
+  ),
+)
 
-  // Make sure we scroll the currently selected button into view upon expansion
-  // of the toggle.
+function fitGrid() {
+  const grid = buttonContainer.value
+  if (!grid || !isGrid.value || !props.columns) return
+  const right =
+    mapBounds.value?.getBoundingClientRect().right ?? window.innerWidth
+  const border = grid.offsetWidth - grid.clientWidth
+  const available = right - grid.getBoundingClientRect().left - border - 8
+  // Equal-width tracks at max-content give the widest member's natural width.
+  const cellWidth = Math.ceil(grid.clientWidth / gridColumns.value)
+  if (!cellWidth) return
+  gridColumns.value = Math.max(
+    1,
+    Math.min(
+      props.columns,
+      props.items.length,
+      Math.floor(available / cellWidth),
+    ),
+  )
+}
+
+useResizeObserver([buttonContainer, mapBounds], () => {
+  // Resizing the observed grid inside the callback triggers a ResizeObserver loop.
+  if (isGrid.value) requestAnimationFrame(fitGrid)
+})
+
+watch(isExpanded, async (newIsExpanded) => {
+  if (!newIsExpanded) return
+  await nextTick()
+  if (isGrid.value) return fitGrid()
+
+  // Scroll the selected button of an expanded row into view.
   const button = buttonContainer.value?.querySelector<HTMLButtonElement>(
     'button[data-is-active="true"]',
   )
@@ -172,7 +206,7 @@ defineExpose({ focus })
 // Arrow keys select the previous or next item, and in a grid also the item in
 // the row above or below. Focus moves along so the selection stays visible.
 async function onKeydown(event: KeyboardEvent): Promise<void> {
-  const rowStep = isGrid.value ? props.columns : undefined
+  const rowStep = isGrid.value ? gridColumns.value : undefined
   const steps: Record<string, number | undefined> = {
     ArrowLeft: -1,
     ArrowRight: 1,
@@ -239,8 +273,7 @@ async function onWheel(event: WheelEvent): Promise<void> {
 
 .button-container.button-container--grid {
   display: grid;
-  /* Same row height as the collapsed button group */
-  grid-auto-rows: var(--ui-control-height-sm);
+  grid-auto-rows: max(var(--ui-control-height-sm), var(--ui-target-size));
   width: max-content;
   max-width: none;
   height: auto;

@@ -1,6 +1,6 @@
 <template>
   <InformationPanelRow icon="mdi-source-fork mdi-rotate-90">
-    <div class="tw:flex tw:items-center tw:gap-2">
+    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
       <UiSelect
         v-if="selectableEnsembles.length > 1"
         v-model="ensembleIdValue"
@@ -16,7 +16,8 @@
         v-model="memberText"
         :label="t('ensembles.member')"
         :size="memberInputSize"
-        :height="36"
+        :height="32"
+        style="--number-stepper-field-height: var(--ui-control-height)"
         prefix="#"
         class="member-input"
         @step="stepMember"
@@ -30,15 +31,10 @@
         :aria-label="t('ensembles.member')"
         class="member-input member-select"
       />
+      <span :class="listSubtitleClasses" :title="memberRangeLabel">
+        {{ memberRangeLabel }}
+      </span>
     </div>
-    <span :class="listSubtitleClasses" class="tw:pt-1">
-      {{
-        t('ensembles.description', {
-          ensemble: toLabel(selectedEnsembleId ?? ''),
-          range: memberRange,
-        })
-      }}
-    </span>
   </InformationPanelRow>
 </template>
 
@@ -142,6 +138,10 @@ const memberRange = computed(() => {
   const lastMemberId = ensembleMemberIds.value.at(-1) ?? ''
   return `${firstMemberId}–${lastMemberId}`
 })
+
+const memberRangeLabel = computed(() =>
+  t('ensembles.membersRange', { range: memberRange.value }),
+)
 
 const selectedEnsembleMemberNumber = computed<number | null>({
   get: () => {
@@ -269,7 +269,7 @@ watch(
 <style scoped>
 .ensemble-select,
 .ensemble-label {
-  flex: 1 1 0;
+  flex: 1 1 6rem;
   min-width: 0;
 }
 

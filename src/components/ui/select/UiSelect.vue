@@ -20,7 +20,7 @@
       :name="name"
       @highlight="onHighlight"
     >
-      <div data-name="ui-select" class="tw:relative tw:flex tw:min-w-48">
+      <div data-name="ui-select" class="tw:relative tw:flex tw:min-w-select">
         <SelectTrigger
           :class="triggerClasses"
           :aria-label="label ? undefined : ariaLabel"

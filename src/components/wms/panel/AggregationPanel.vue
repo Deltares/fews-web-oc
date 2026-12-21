@@ -1,33 +1,34 @@
 <template>
   <InformationPanelRow icon="mdi-clock-end">
-    <UiSwitch v-model="active" :label="t('wms.showAccumulated')" />
-  </InformationPanelRow>
-  <InformationPanelRow v-if="active">
-    <UiToggleGroup
-      v-model="toggleValue"
-      mandatory
-      size="sm"
-      class="tw:flex-wrap"
-      :aria-label="t('wms.accumulation')"
-    >
-      <UiTooltip v-for="item in items" :key="item.id" side="top">
-        <template #activator="{ props: tooltipProps }">
-          <UiToggle
-            v-bind="tooltipProps"
-            :value="item.id"
-            :icon="item.icon"
-            :label="item.id"
-          >
-            <template v-if="item.shortLabel" #default>
-              {{ item.shortLabel }}
-            </template>
-          </UiToggle>
-        </template>
-        <strong>{{ item.type }} {{ item.id }}</strong>
-        <div>{{ toDateRangeString(item.startDate, item.endDate) }}</div>
-      </UiTooltip>
-    </UiToggleGroup>
-    <span :class="listSubtitleClasses" class="tw:pt-1">
+    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-(--ui-control-gap)">
+      <UiSwitch v-model="active" :label="t('wms.accumulation')" />
+      <UiToggleGroup
+        v-if="active"
+        v-model="toggleValue"
+        mandatory
+        size="sm"
+        class="tw:flex-wrap"
+        :aria-label="t('wms.accumulation')"
+      >
+        <UiTooltip v-for="item in items" :key="item.id" side="top">
+          <template #activator="{ props: tooltipProps }">
+            <UiToggle
+              v-bind="tooltipProps"
+              :value="item.id"
+              :icon="item.icon"
+              :label="item.id"
+            >
+              <template v-if="item.shortLabel" #default>
+                {{ item.shortLabel }}
+              </template>
+            </UiToggle>
+          </template>
+          <strong>{{ item.type }} {{ item.id }}</strong>
+          <div>{{ toDateRangeString(item.startDate, item.endDate) }}</div>
+        </UiTooltip>
+      </UiToggleGroup>
+    </div>
+    <span v-if="active" :class="listSubtitleClasses" class="tw:pt-1">
       {{
         toDateRangeString(
           selectedAggregation?.startDate,

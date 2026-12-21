@@ -91,7 +91,9 @@ export function useWmsEnsembles(
   }
 
   function initialiseEnsembleSelection(): EnsembleSelection | null {
-    const firstEnsemble = ensembles.value[0]
+    const firstEnsemble = ensembles.value.find(
+      (ensemble) => ensemble.ensembleMemberIds.length > 0,
+    )
     const firstMemberId = firstEnsemble?.ensembleMemberIds[0]
     if (firstEnsemble === undefined || firstMemberId === undefined) return null
     return {

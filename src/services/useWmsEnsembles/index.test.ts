@@ -95,3 +95,17 @@ test('remembers the selected member per ensemble', async () => {
   await nextTick()
   expect(selection.value?.ensembleMemberId).toBe('1')
 })
+
+test('skips empty ensembles when choosing an initial member', () => {
+  const { selection, canSelectEnsemble } = useWmsEnsembles(
+    layerWithEnsembles([
+      { ensembleId: 'empty', ensembleMemberIds: [] },
+      { ensembleId: 'available', ensembleMemberIds: ['2', '1'] },
+    ]),
+  )
+  expect(canSelectEnsemble.value).toBe(true)
+  expect(selection.value).toEqual({
+    ensembleId: 'available',
+    ensembleMemberId: '1',
+  })
+})

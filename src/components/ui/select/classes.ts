@@ -8,7 +8,7 @@ import { fieldClearBaseClasses } from '../field/classes'
  * end of the trigger, before the chevron.
  */
 export const selectTriggerClasses = [
-  'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-48',
+  'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0',
   'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px) tw:py-1',
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',

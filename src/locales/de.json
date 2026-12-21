@@ -414,7 +414,6 @@
     "colourScale": "Farbskala",
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
-    "showAccumulated": "Akkumulierte Daten anzeigen",
     "accumulation": "Akkumulation",
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
@@ -482,7 +481,6 @@
     "ensemble": "Ensemble",
     "member": "Ensemblemitglied",
     "hoverSummary": "{value}{unit} · Mitglied {member} · Min–Max {minimum}–{maximum}",
-    "description": "Ensemble {ensemble}, Mitglieder {range}",
     "membersRange": "Mitglieder {range}",
     "previousNextMember": "vorheriges/nächstes Mitglied",
     "previousNextRow": "vorherige/nächste Zeile"
