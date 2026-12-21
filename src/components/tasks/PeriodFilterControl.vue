@@ -1,7 +1,7 @@
 <template>
   <UiSelect
     class="tw:ms-auto tw:min-w-32"
-    aria-label="Period"
+    :aria-label="t('periodFilter.period')"
     :items="
       activeOptions.map((option) => ({ value: option.id, label: option.title }))
     "

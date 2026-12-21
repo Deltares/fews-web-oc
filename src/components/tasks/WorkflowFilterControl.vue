@@ -2,7 +2,7 @@
   <UiFilterSelect
     v-model="selectedWorkflowIds"
     :items="workflowItems"
-    label="Workflows"
+    :label="t('workflow.workflows')"
     sortItems
     searchable
   />
@@ -12,6 +12,9 @@ import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 
 import UiFilterSelect from '@/components/ui/select/UiFilterSelect.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()
 const selectedWorkflowIds = defineModel<string[]>({ required: true })

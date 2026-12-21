@@ -10,7 +10,7 @@
           class="tw:tabular-nums"
           :color="item.lastSuccessfulTimeBackgroundColor"
           :variant="isDark ? 'tonal' : 'filled'"
-          title="Last successful time"
+          :title="t('importExportStatus.lastSuccessfulTime')"
         >
           {{ lastSuccessfulTime }}
         </UiChip>
@@ -24,12 +24,12 @@
           v-if="item.filesFailedCount > 0"
           color="error"
           :variant="isDark ? 'tonal' : 'filled'"
-          title="Files failed"
+          :title="t('importExportStatus.filesFailed')"
         >
           {{ item.filesFailedCount }}
         </UiChip>
         <span class="tw:shrink-0 tw:text-xs tw:text-muted">
-          {{ item.statusType }}
+          {{ t(`importExportStatus.${item.statusType}`) }}
         </span>
         <CollapsibleTrigger>
           <template #render="{ props: triggerProps }">
@@ -45,18 +45,18 @@
       </div>
       <CollapsiblePanel>
         <UiListItem>
-          <small>Last successful time</small>
+          <small>{{ t('importExportStatus.lastSuccessfulTime') }}</small>
           <span class="tw:text-sm">{{ lastSuccessfulTime }}</span>
         </UiListItem>
         <UiListItem v-if="hasText(item.taskRunId)">
-          <small>Task run ID</small>
+          <small>{{ t('importExportStatus.taskRunId') }}</small>
           <div class="tw:flex tw:items-center tw:gap-2">
             <span class="tw:text-sm">{{ item.taskRunId }}</span>
             <UiTooltip
               :text="
                 showLogsNotFoundTooltip
-                  ? 'Logs not found'
-                  : 'Open logs for task run'
+                  ? t('importExportStatus.logsNotFound')
+                  : t('importExportStatus.openLogs')
               "
               side="top"
               :open="showLogsNotFoundTooltip || hovered"
@@ -69,7 +69,7 @@
                   v-bind="props"
                   class="log-launch-button"
                   variant="text"
-                  label="Open logs for task run"
+                  :label="t('importExportStatus.openLogs')"
                   @click.stop="onTaskRunIdClick(item.taskRunId)"
                 />
               </template>
@@ -77,15 +77,15 @@
           </div>
         </UiListItem>
         <UiListItem v-if="hasText(item.workflowId)">
-          <small>Workflow ID</small>
+          <small>{{ t('importExportStatus.workflowId') }}</small>
           <span class="tw:text-sm">{{ item.workflowId }}</span>
         </UiListItem>
         <UiListItem v-if="hasText(item.workflowName)">
-          <small>Workflow name</small>
+          <small>{{ t('importExportStatus.workflowName') }}</small>
           <span class="tw:text-sm">{{ item.workflowName }}</span>
         </UiListItem>
         <UiListItem>
-          <small>Directory</small>
+          <small>{{ t('importExportStatus.directory') }}</small>
           <span class="tw:text-sm tw:wrap-anywhere">{{ item.directory }}</span>
         </UiListItem>
         <UiListItem v-if="feedMeta.visible">
@@ -110,18 +110,18 @@
           </div>
         </UiListItem>
         <UiListItem>
-          <small>Last Successful File</small>
+          <small>{{ t('importExportStatus.lastSuccessfulFile') }}</small>
           <span class="tw:text-sm tw:wrap-anywhere">{{
             item.lastSuccessfulFile
           }}</span>
         </UiListItem>
         <UiListItem v-if="hasText(item.status)">
-          <small>Status</small>
+          <small>{{ t('importExportStatus.status') }}</small>
           <span class="tw:text-sm">{{ item.status }}</span>
         </UiListItem>
         <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
           <UiListItem class="tw:grow">
-            <small>Files successful</small>
+            <small>{{ t('importExportStatus.filesSuccessful') }}</small>
             <template v-slot:append>
               <UiChip>
                 {{ item.filesSuccessfulCount }}
@@ -129,7 +129,7 @@
             </template>
           </UiListItem>
           <UiListItem class="tw:grow">
-            <small>Files failed</small>
+            <small>{{ t('importExportStatus.filesFailed') }}</small>
             <template v-slot:append>
               <UiChip
                 :color="item.filesFailedCount ? 'error' : 'neutral'"
@@ -157,6 +157,7 @@ import {
   CollapsibleTrigger,
 } from '@ui-sdk/vue/collapsible'
 import { computed, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { ImportExportStatusItem } from './statusTypes'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { canOpenTaskRunLogs } from '@/lib/log/utils'
@@ -180,6 +181,7 @@ const expanded = defineModel<boolean>('expanded', {
   default: false,
 })
 
+const { t } = useI18n()
 const isDark = useDark()
 const configStore = useConfigStore()
 const logDisplayId = computed(
@@ -233,7 +235,7 @@ const feedMeta = computed(() => {
   if (hasName) {
     return {
       visible: true,
-      label: 'Data feed name',
+      label: t('importExportStatus.dataFeedName'),
       value: item.dataFeedName,
       showTooltip: hasDescription,
     }
@@ -242,7 +244,7 @@ const feedMeta = computed(() => {
   if (useFallback) {
     return {
       visible: true,
-      label: 'Data feed',
+      label: t('importExportStatus.dataFeed'),
       value: item.dataFeed,
       showTooltip: true,
     }
@@ -250,7 +252,7 @@ const feedMeta = computed(() => {
 
   return {
     visible: false,
-    label: 'Data feed name',
+    label: t('importExportStatus.dataFeedName'),
     value: '',
     showTooltip: false,
   }

@@ -5,81 +5,93 @@
     class="tw:cursor-pointer"
     @click="onExpansionPanelToggle"
   >
-    <Collapsible v-model:open="expanded" class="tw:p-2">
-      <div class="tw:flex tw:items-center tw:gap-1 tw:text-sm">
-        <span class="tw:me-auto">{{ timeZeroString }}</span>
-        <span v-if="isCurrentUsersTask" :title="t('workflow.startedByMe')">
-          <UiIcon
-            name="mdi-account"
-            size="1.5em"
-            :label="t('workflow.startedByMe')"
-          />
-        </span>
-        <UiIconButton
-          v-if="canBeFollowed"
-          :icon="isFollowed ? 'mdi-bell' : 'mdi-bell-off'"
-          :label="
-            t(isFollowed ? 'workflow.following' : 'workflow.notFollowing')
-          "
-          tooltip
-          :aria-pressed="isFollowed"
-          @click.stop="toggleFollow"
-        />
-        <CollapsibleTrigger>
-          <template #render="{ props: triggerProps }">
-            <UiIconButton
-              v-bind="triggerProps"
-              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              :label="workflowTitle"
-              @click.stop
-            />
-          </template>
-        </CollapsibleTrigger>
-      </div>
-      <div class="tw:flex tw:items-center tw:gap-2">
+    <Collapsible v-model:open="expanded">
+      <div class="tw:flex tw:items-center tw:gap-2 tw:ps-2">
         <UiTooltip :text="statusString">
           <template #activator="{ props: trigger }">
-            <span v-bind="trigger" :class="statusClass">
+            <span v-bind="trigger" class="tw:flex-none" :class="statusClass">
               <UiIcon :name="statusIcon" size="20px" />
             </span>
           </template>
         </UiTooltip>
-        <div
-          class="tw:min-w-0 tw:grow"
-          :class="expanded ? 'tw:wrap-anywhere' : 'tw:truncate'"
+        <span
+          class="tw:flex-none tw:text-xs tw:text-muted tw:tabular-nums"
+          :title="`T0: ${timeZeroString}`"
         >
-          {{ workflowTitle }}
+          {{ shortTimeZeroString }}
+        </span>
+        <div
+          class="tw:min-w-0 tw:flex-1 tw:py-1 tw:text-sm"
+          :class="{ 'tw:wrap-anywhere': expanded }"
+        >
+          <div
+            :class="{ 'tw:truncate': !expanded }"
+            :title="expanded ? undefined : workflowTitle"
+          >
+            {{ workflowTitle }}
+          </div>
           <div
             v-if="whatIfTemplate"
-            class="tw:text-sm"
+            class="tw:text-xs tw:text-muted"
             :class="{ 'tw:truncate': !expanded }"
           >
             {{ whatIfTemplate.name }}
           </div>
           <div
             v-if="task.description"
-            class="tw:truncate tw:text-sm"
+            class="tw:truncate tw:text-xs tw:text-muted"
             :title="task.description"
           >
             {{ task.description }}
           </div>
         </div>
+        <div class="tw:flex tw:flex-none tw:items-center">
+          <span v-if="isCurrentUsersTask" :title="t('workflow.startedByMe')">
+            <UiIcon
+              name="mdi-account"
+              size="sm"
+              :label="t('workflow.startedByMe')"
+            />
+          </span>
+          <UiIconButton
+            v-if="canBeFollowed"
+            :icon="isFollowed ? 'mdi-bell' : 'mdi-bell-off'"
+            :label="
+              t(isFollowed ? 'workflow.following' : 'workflow.notFollowing')
+            "
+            tooltip
+            :aria-pressed="isFollowed"
+            @click.stop="toggleFollow"
+          />
+          <CollapsibleTrigger>
+            <template #render="{ props: triggerProps }">
+              <UiIconButton
+                v-bind="triggerProps"
+                :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                :label="workflowTitle"
+                @click.stop
+              />
+            </template>
+          </CollapsibleTrigger>
+        </div>
       </div>
       <CollapsiblePanel>
-        <DataTable class="tw:mt-4" :tableData="tableData" />
-        <template v-if="task.whatIfScenario">
-          <hr class="tw:my-2 tw:border-border" />
-          <WhatIfScenarioSummary
-            :what-if-scenario="task.whatIfScenario"
-            :num-columns="2"
-          />
-        </template>
+        <div class="tw:p-2">
+          <DataTable :tableData="tableData" />
+          <template v-if="task.whatIfScenario">
+            <hr class="tw:my-2 tw:border-border" />
+            <WhatIfScenarioSummary
+              :what-if-scenario="task.whatIfScenario"
+              :num-columns="2"
+            />
+          </template>
+        </div>
       </CollapsiblePanel>
     </Collapsible>
     <TaskRunProgress
       v-if="isRunning"
       :dispatch-timestamp="task.dispatchTimestamp"
-      :expected-runtime-seconds="expectedRunTimeSeconds"
+      :expected-runtime-seconds="expectedRuntimeSeconds"
       color="info"
     />
   </UiCard>
@@ -91,15 +103,13 @@ import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
-  convertTaskStatusToString,
   getColorForTaskStatus,
   getIconForTaskStatus,
   getTaskStatusCategory,
+  getTaskStatusLabelKey,
   TaskRun,
-  TaskStatus,
   TaskStatusCategory,
 } from '@/lib/taskruns'
-import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import {
   Collapsible,
   CollapsiblePanel,
@@ -108,20 +118,12 @@ import {
 import { computed } from 'vue'
 import TaskRunProgress from './TaskRunProgress.vue'
 import DataTable from '@/components/general/DataTable.vue'
-import {
-  toDateAbsDifferenceString,
-  toDateRangeString,
-  toHumanReadableDateTime,
-} from '@/lib/date'
-import { useAvailableWhatIfTemplatesStore } from '@/stores/availableWhatIfTemplates'
+import { useTaskRunDetails } from '@/services/useTaskRunDetails'
 import WhatIfScenarioSummary from './WhatIfScenarioSummary.vue'
 
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-
-const availableWorkflowsStore = useAvailableWorkflowsStore()
-const availableWhatIfTemplatesStore = useAvailableWhatIfTemplatesStore()
 
 interface Props {
   task: TaskRun
@@ -144,117 +146,17 @@ const expanded = defineModel<boolean>('expanded', {
   default: false,
 })
 
-const tableData = computed(() => [
-  {
-    columns: [{ header: 'Task Description', value: props.task.description }],
-  },
-  {
-    columns: [
-      { header: 'Workflow Description', value: workflow.value?.description },
-    ],
-  },
-  {
-    columns: [
-      { header: 'User', value: props.task.userId ?? 'No user' },
-      { header: 'Task run ID', value: props.task.taskRunId },
-    ],
-  },
-  {
-    columns: [{ header: 'T0', value: timeZeroString.value }],
-  },
-  {
-    columns: [
-      {
-        header: 'Output time span',
-        subHeader: outputTimeDifferenceString.value,
-        value: outputTimeString.value,
-      },
-    ],
-  },
-  {
-    columns: [
-      {
-        header: 'Task duration',
-        subHeader: taskDurationDifferenceString.value,
-        value: taskDurationString.value,
-      },
-    ],
-  },
-  {
-    columns: [
-      {
-        header: 'Expected completion time',
-        value: expectedCompletionTimeString.value,
-      },
-    ],
-  },
-])
+const {
+  workflowTitle,
+  whatIfTemplate,
+  expectedRuntimeSeconds,
+  isRunning,
+  timeZeroString,
+  shortTimeZeroString,
+  tableData,
+} = useTaskRunDetails(() => props.task)
 
-const workflow = computed(() =>
-  availableWorkflowsStore.byId(props.task.workflowId),
-)
-
-const whatIfTemplate = computed(() =>
-  availableWhatIfTemplatesStore.byId(workflow.value?.whatIfTemplateId),
-)
-
-const expectedRunTimeSeconds = computed(
-  () => workflow.value?.expectedRuntimeSeconds ?? null,
-)
-
-const workflowTitle = computed(() => workflow.value?.name ?? 'Unknown workflow')
-
-const isRunning = computed<boolean>(
-  () => props.task.status === TaskStatus.Running,
-)
-
-const timeZeroString = computed<string>(() =>
-  toHumanReadableDateTime(props.task.timeZeroTimestamp),
-)
-
-const taskDurationString = computed(() =>
-  toDateRangeString(
-    props.task.dispatchTimestamp,
-    props.task.completionTimestamp,
-  ),
-)
-
-const taskDurationDifferenceString = computed(() =>
-  toDateAbsDifferenceString(
-    props.task.dispatchTimestamp,
-    props.task.completionTimestamp,
-  ),
-)
-
-const outputTimeString = computed(() =>
-  toDateRangeString(
-    props.task.outputStartTimestamp,
-    props.task.outputEndTimestamp,
-  ),
-)
-
-const outputTimeDifferenceString = computed(() =>
-  toDateAbsDifferenceString(
-    props.task.outputStartTimestamp,
-    props.task.outputEndTimestamp,
-  ),
-)
-
-const expectedCompletionTimeString = computed(() => {
-  if (!isRunning.value) return
-
-  const expectedRunTime = expectedRunTimeSeconds.value
-  if (expectedRunTime === null || props.task.dispatchTimestamp === null) {
-    return
-  }
-  const expectedCompletionTimestamp =
-    props.task.dispatchTimestamp + expectedRunTime * 1000
-  return toHumanReadableDateTime(expectedCompletionTimestamp)
-})
-
-const statusString = computed<string>(() =>
-  convertTaskStatusToString(props.task.status),
-)
+const statusString = computed(() => t(getTaskStatusLabelKey(props.task.status)))
 const statusColor = computed(() =>
   getColorForTaskStatus(props.task.status, props.task.isCurrent),
 )

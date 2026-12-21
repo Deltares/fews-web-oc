@@ -456,7 +456,22 @@
     "unknownWorkflow": "Unbekannter Workflow",
     "taskRunFinishedMessage": "Die Aufgabenausführung für Workflow {name}, gestartet am {datetime}, ist {statusVerb}.",
     "following": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird angezeigt",
-    "notFollowing": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird nicht angezeigt"
+    "notFollowing": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird nicht angezeigt",
+    "workflows": "Workflows",
+    "current": "Aktuell",
+    "currentDefaultView": "Aktuell (Standardansicht)",
+    "nonCurrent": "Nicht aktuell",
+    "forecasts": "Vorhersagen",
+    "noTasksToVisualize": "Keine Tasks mit darstellbaren Daten für diese Anzeige.",
+    "visualizeInCharts": "In Diagrammen darstellen",
+    "taskDescription": "Taskbeschreibung",
+    "workflowDescription": "Workflow-Beschreibung",
+    "user": "Benutzer",
+    "noUser": "Kein Benutzer",
+    "taskRunId": "Tasklauf-ID",
+    "outputTimeSpan": "Ausgabezeitraum",
+    "taskDuration": "Taskdauer",
+    "expectedCompletionTime": "Erwartete Fertigstellung"
   },
   "taskDuration": {
     "noExpectedRuntime": "Keine erwartete Laufzeit",
@@ -481,7 +496,8 @@
   },
   "periodFilter": {
     "all": "Alle",
-    "last": "Letzte {duration}"
+    "last": "Letzte {duration}",
+    "period": "Zeitraum"
   },
   "ensembles": {
     "ensemble": "Ensemble",
@@ -539,5 +555,49 @@
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen"
+  },
+  "taskStatus": {
+    "status": "Status",
+    "invalid": "Ungültig",
+    "pending": "Ausstehend",
+    "terminated": "Abgebrochen",
+    "running": "Laufend",
+    "failed": "Fehlgeschlagen",
+    "completed": "Abgeschlossen",
+    "completedFullySuccessful": "Vollständig erfolgreich abgeschlossen",
+    "completedPartlySuccessful": "Teilweise erfolgreich abgeschlossen",
+    "approved": "Genehmigt",
+    "approvedPartlySuccessful": "Genehmigt, teilweise erfolgreich",
+    "amalgamated": "Zusammengeführt",
+    "partlyCompleted": "Teilweise abgeschlossen"
+  },
+  "importExportStatus": {
+    "source": "Quelle",
+    "import": "Import",
+    "export": "Export",
+    "failedOnly": "Nur fehlgeschlagene",
+    "none": {
+      "all": "Keine Importe oder Exporte",
+      "import": "Keine Importe",
+      "export": "Keine Exporte"
+    },
+    "noneFailed": {
+      "all": "Keine fehlgeschlagenen Importe oder Exporte",
+      "import": "Keine fehlgeschlagenen Importe",
+      "export": "Keine fehlgeschlagenen Exporte"
+    },
+    "lastSuccessfulTime": "Letzter erfolgreicher Zeitpunkt",
+    "lastSuccessfulFile": "Letzte erfolgreiche Datei",
+    "taskRunId": "Tasklauf-ID",
+    "workflowId": "Workflow-ID",
+    "workflowName": "Workflow-Name",
+    "directory": "Verzeichnis",
+    "dataFeed": "Datenfeed",
+    "dataFeedName": "Name des Datenfeeds",
+    "status": "Status",
+    "filesSuccessful": "Erfolgreiche Dateien",
+    "filesFailed": "Fehlgeschlagene Dateien",
+    "openLogs": "Logs des Tasklaufs öffnen",
+    "logsNotFound": "Logs nicht gefunden"
   }
 }

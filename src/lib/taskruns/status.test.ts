@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
-import { getExhaustiveTaskStatusCategories } from './status'
+import de from '@/locales/de.json'
+import en from '@/locales/en.json'
+import {
+  getExhaustiveTaskStatusCategories,
+  getTaskStatusLabelKey,
+} from './status'
 import { TaskStatus, TaskStatusCategory } from './types'
 
 describe('getExhaustiveTaskStatusCategories', () => {
@@ -37,4 +42,17 @@ describe('getExhaustiveTaskStatusCategories', () => {
 
     expect(result).toEqual([])
   })
+})
+
+test('every status and category has a label in each locale', () => {
+  const values = [
+    ...Object.values(TaskStatus),
+    ...Object.values(TaskStatusCategory),
+  ]
+  for (const locale of [en, de]) {
+    for (const value of values) {
+      const key = getTaskStatusLabelKey(value).replace('taskStatus.', '')
+      expect(locale.taskStatus, value).toHaveProperty(key)
+    }
+  }
 })

@@ -1,23 +1,19 @@
 import { TaskStatus, TaskStatusCategory } from './types'
 
 interface TaskStatusCategoryDefinition {
-  name: string
   category: TaskStatusCategory
   statuses: TaskStatus[]
 }
 const STATUS_CATEGORIES: TaskStatusCategoryDefinition[] = [
   {
-    name: 'Pending',
     category: TaskStatusCategory.Pending,
     statuses: [TaskStatus.Pending],
   },
   {
-    name: 'Running',
     category: TaskStatusCategory.Running,
     statuses: [TaskStatus.Running],
   },
   {
-    name: 'Completed',
     category: TaskStatusCategory.Completed,
     statuses: [
       TaskStatus.CompletedFullySuccessful,
@@ -26,7 +22,6 @@ const STATUS_CATEGORIES: TaskStatusCategoryDefinition[] = [
     ],
   },
   {
-    name: 'Partly Completed',
     category: TaskStatusCategory.PartlyCompleted,
     statuses: [
       TaskStatus.CompletePartlySuccessful,
@@ -35,7 +30,6 @@ const STATUS_CATEGORIES: TaskStatusCategoryDefinition[] = [
     ],
   },
   {
-    name: 'Failed',
     category: TaskStatusCategory.Failed,
     statuses: [TaskStatus.Invalid, TaskStatus.Terminated, TaskStatus.Failed],
   },
@@ -45,16 +39,12 @@ export function getAllTaskStatusCategories(): TaskStatusCategory[] {
   return Object.values(TaskStatusCategory)
 }
 
-export function getTaskStatusCategoryName(
-  category: TaskStatusCategory,
+/** The locale key of a status or category, e.g. `taskStatus.partlyCompleted`. */
+export function getTaskStatusLabelKey(
+  status: TaskStatus | TaskStatusCategory,
 ): string {
-  const definition = STATUS_CATEGORIES.find(
-    (current) => current.category === category,
-  )
-  if (!definition) {
-    throw new Error(`No definition for task status category "${category}".`)
-  }
-  return definition.name
+  const key = status.replace(/ (\w)/g, (_, letter) => letter.toUpperCase())
+  return `taskStatus.${key}`
 }
 
 export function getTaskStatusCategory(status: TaskStatus): TaskStatusCategory {

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import ImportExportStatusControl from '@/components/systemmonitor/ImportExportStatusControl.vue'
 import type { ImportExportStatusItem } from '@/components/systemmonitor/statusTypes'
@@ -61,6 +63,7 @@ function mount(statusType: 'import' | 'export' | 'all' = 'all') {
   app = createApp({
     render: () => h(ImportExportStatusControl, { statusType }),
   })
+  app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.mount(document.body.appendChild(document.createElement('div')))
 }
 
@@ -90,41 +93,48 @@ function emptyMessage() {
   return document.querySelector('p')?.textContent?.trim()
 }
 
-test('All is checked at first and each option shows its count', () => {
+function failedOnly() {
+  return [...document.querySelectorAll<HTMLElement>('[aria-pressed]')].find(
+    (el) => el.textContent?.includes('Failed only'),
+  )!
+}
+
+function text(element: HTMLElement) {
+  return element.textContent?.replace(/\s+/g, ' ').trim()
+}
+
+test('everything is shown at first and each filter shows its count', () => {
   mount()
   expect(feeds()).toEqual(['import-ok', 'import-failed', 'export-ok'])
   expect(radio('Source', 'All').getAttribute('aria-checked')).toBe('true')
-  expect(radio('Status', 'All').getAttribute('aria-checked')).toBe('true')
   expect(labels('Source')).toEqual(['All 3', 'Import 2', 'Export 1'])
-  expect(labels('Status')).toEqual(['All 3', 'Successful 2', 'Unsuccessful 1'])
+  expect(failedOnly().getAttribute('aria-pressed')).toBe('false')
+  expect(text(failedOnly())).toBe('Failed only 1')
 })
 
 test('combines both filters, counts within the other filter, and says when nothing matches', async () => {
   mount()
-  radio('Source', 'Import').click()
-  await nextTick()
-  expect(feeds()).toEqual(['import-ok', 'import-failed'])
-  expect(labels('Status')).toEqual(['All 2', 'Successful 1', 'Unsuccessful 1'])
-
-  radio('Status', 'Unsuccessful').click()
+  failedOnly().click()
   await nextTick()
   expect(feeds()).toEqual(['import-failed'])
+  expect(failedOnly().getAttribute('aria-pressed')).toBe('true')
   expect(labels('Source')).toEqual(['All 1', 'Import 1', 'Export 0'])
 
   radio('Source', 'Export').click()
   await nextTick()
   expect(feeds()).toEqual([])
-  expect(emptyMessage()).toBe('No unsuccessful exports')
+  expect(text(failedOnly())).toBe('Failed only 0')
+  expect(emptyMessage()).toBe('No failed exports')
 
+  failedOnly().click()
   radio('Source', 'All').click()
-  radio('Status', 'All').click()
   await nextTick()
   expect(feeds()).toEqual(['import-ok', 'import-failed', 'export-ok'])
 })
 
-test('a single-source view has no source filter', () => {
+test('a single-source view has no source filter', async () => {
   mount('export')
-  expect(document.querySelector('[aria-label="Source"]')).toBeNull()
+  expect(document.querySelector('[role="radiogroup"]')).toBeNull()
   expect(feeds()).toEqual(['export-ok'])
-  expect(labels('Status')).toEqual(['All 1', 'Successful 1', 'Unsuccessful 0'])
+  expect(text(failedOnly())).toBe('Failed only 0')
 })

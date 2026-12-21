@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createAgent } from '@ui-sdk/vue/agent'
+import en from '@/locales/en.json'
 import TaskStatusFilterControl from '@/components/tasks/TaskStatusFilterControl.vue'
 import { TaskStatus } from '@/lib/taskruns'
 
@@ -27,7 +28,7 @@ function mountStatusFilter() {
     createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { common: { selectAll: 'Select all' } } },
+      messages: { en },
     }),
   )
   app.mount(document.body.appendChild(document.createElement('div')))
@@ -88,6 +89,6 @@ test('pending and running have no group of their own', () => {
           .querySelector('[data-slot="select-group-label"]')!
           .textContent!.trim(),
     )
-    expect(groups).toEqual(['Completed', 'Partly Completed', 'Failed'])
+    expect(groups).toEqual(['Completed', 'Partly completed', 'Failed'])
   })
 })
