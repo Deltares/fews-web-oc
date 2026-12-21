@@ -1,11 +1,12 @@
 <template>
   <UiSelect
-    class="tw:me-2 tw:min-w-32"
+    class="tw:ms-auto tw:min-w-32"
     aria-label="Period"
     :items="
       activeOptions.map((option) => ({ value: option.id, label: option.title }))
     "
     :model-value="selectedOption?.id ?? null"
+    style="--ui-select-width: 8rem"
     @update:model-value="
       numSecondsBack =
         options.find((option) => option.id === $event)?.numSecondsBack ?? null

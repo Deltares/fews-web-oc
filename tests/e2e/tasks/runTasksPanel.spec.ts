@@ -20,7 +20,7 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
 
     await openTasksPanel(page)
 
-    const sidePanel = page.getByLabel('Side panel')
+    const sidePanel = page.getByRole('complementary', { name: 'Run tasks' })
     await expect(sidePanel).toContainText('SFINCS Palmiet scenario')
 
     // Check default input values
@@ -88,7 +88,7 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
 
     await openTasksPanel(page)
 
-    const sidePanel = page.getByLabel('Side panel')
+    const sidePanel = page.getByRole('complementary', { name: 'Run tasks' })
     await expect(sidePanel).toContainText('Regrid precipitation')
 
     // Check default input values
@@ -157,7 +157,7 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
 
     await openTasksPanel(page)
 
-    const sidePanel = page.getByLabel('Side panel')
+    const sidePanel = page.getByRole('complementary', { name: 'Run tasks' })
     await expect(sidePanel).toContainText('Particle tracking')
 
     // Check coordinate values

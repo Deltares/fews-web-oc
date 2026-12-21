@@ -1,11 +1,12 @@
 <template>
   <div class="non-current-data__panel">
-    <div class="tw:flex tw:p-2 tw:gap-2 tw:items-center">
-      <div class="tw:grow" />
+    <div
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
+    >
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="non-current-data__content">
-      <p v-if="sortedTasks.length === 0">
+      <p v-if="sortedTasks.length === 0" class="tw:m-0 tw:p-4 tw:text-muted">
         No tasks with data to visualize for this display.
       </p>
       <!-- Important to have item-height as it greatly improves performance -->
@@ -22,7 +23,10 @@
             v-if="!isTaskRun(task)"
             class="tw:mx-2 tw:px-1 tw:self-start"
             variant="text"
-            :append-icon="getTaskSectionIcon(task.label)"
+            :aria-expanded="task.expanded"
+            :append-icon="
+              task.expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'
+            "
             @click="toggleTaskSection(task.label)"
           >
             {{ formatSectionLabel(task.label) }}
@@ -41,30 +45,22 @@
         </template>
       </UiVirtualList>
     </div>
-    <UiDivider />
-    <footer class="tw:flex tw:items-center tw:p-2">
-      <div class="tw:ms-3">Last updated: {{ lastUpdatedString }}</div>
-      <div class="tw:grow" />
-      <UiIconButton
-        size="sm"
-        label="Refresh forecasts"
-        variant="text"
-        icon="mdi-refresh"
-        :loading="isLoading"
-        @click="refreshTaskRuns()"
-      />
-    </footer>
+    <PanelRefreshFooter
+      :timestamp="lastUpdatedTimestamp"
+      :loading="isLoading"
+      :label="$t('sidePanel.refreshForecasts')"
+      @refresh="refreshTaskRuns()"
+    />
   </div>
 </template>
 <script setup lang="ts">
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, ref, watch } from 'vue'
 
 import { RelativePeriod } from '@/lib/period'
+import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
 import { sortTasks, isTaskRun } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
@@ -114,12 +110,8 @@ const {
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 
-const showCurrent = ref(true)
-const showNonCurrent = ref(true)
-
-const currentTasks = computed(() =>
-  sortedTasks.value.filter((task) => task.isCurrent),
-)
+const { currentTasks, groupedTasks, toggleTaskSection } =
+  useTaskSections(sortedTasks)
 
 watch(
   currentTasks,
@@ -129,61 +121,18 @@ watch(
   { immediate: true },
 )
 
-const groupedTasks = computed(() => {
-  const nonCurrentTasks = sortedTasks.value.filter((task) => !task.isCurrent)
-
-  const result = []
-  if (currentTasks.value.length) {
-    result.push({ isHeader: true, label: 'Current' })
-    if (showCurrent.value) {
-      result.push(...currentTasks.value)
-    }
-  }
-  if (nonCurrentTasks.length) {
-    result.push({ isHeader: true, label: 'Non Current' })
-    if (showNonCurrent.value) {
-      result.push(...nonCurrentTasks)
-    }
-  }
-
-  return result
-})
-
-function toggleTaskSection(label: string) {
-  if (label === 'Current') {
-    showCurrent.value = !showCurrent.value
-  } else if (label === 'Non Current') {
-    showNonCurrent.value = !showNonCurrent.value
-  }
-}
-
-function getTaskSectionIcon(label: string) {
-  if (label === 'Current') {
-    return showCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  } else if (label === 'Non Current') {
-    return showNonCurrent.value ? 'mdi-chevron-down' : 'mdi-chevron-right'
-  }
-  return ''
-}
-
 function formatSectionLabel(label: string) {
   if (label === 'Current') {
     return 'Current (default view)'
   }
   return label
 }
-
-const lastUpdatedString = computed<string>(() => {
-  const lastUpdated = lastUpdatedTimestamp.value
-  if (lastUpdated === null) return '—'
-  return toDisplayLocaleString(lastUpdated)
-})
 </script>
 
 <style scoped>
 .non-current-data__panel {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }

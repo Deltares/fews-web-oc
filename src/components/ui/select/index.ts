@@ -8,3 +8,4 @@ export {
   type UiSelectValue,
 } from './UiSelect.vue'
 export { default as UiAutocomplete } from './UiAutocomplete.vue'
+export { default as UiFilterSelect } from './UiFilterSelect.vue'

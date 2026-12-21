@@ -2,6 +2,7 @@
   <InformationPanelExtension
     ref="extension"
     v-model="selectedAggregationLabel"
+    :label="t('wms.accumulation')"
     :items="aggregations"
     value-key="id"
     text-key="shortLabel"

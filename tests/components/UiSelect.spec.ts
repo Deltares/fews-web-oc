@@ -26,6 +26,20 @@ test.describe('UiSelect', () => {
     await expect(component.getByTestId('value')).toHaveText('')
   })
 
+  test('has a preferred width and shrinks in narrow containers', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/select/UiSelect/Widths')
+    for (const [name, width] of [
+      ['In a row', 192],
+      ['Narrow', 100],
+      ['In a narrow row', 100],
+    ] as const) {
+      const trigger = component.getByRole('combobox', { name, exact: true })
+      await expect(trigger).toHaveCSS('width', `${width}px`)
+    }
+  })
+
   test('virtualizes large option lists', async ({ mount, page }) => {
     const component = await mount('ui/select/UiSelect/Virtualized')
     await component.getByRole('combobox', { name: 'Station' }).click()
@@ -109,4 +123,23 @@ test.describe('UiAutocomplete', () => {
       .evaluate((el) => el.getBoundingClientRect().height)
     expect(height).toBeGreaterThanOrEqual(44)
   })
+})
+
+test('searchable filter keeps earlier choices and returns focus on Escape', async ({
+  mount,
+  page,
+}) => {
+  await mount('ui/select/UiSelect/SearchableFilter')
+  const trigger = page.getByRole('combobox', { name: 'Parameters' })
+  await trigger.click()
+  const options = page.getByRole('option')
+  await expect(options.nth(1)).toHaveText('Wind speed')
+  await options.nth(1).click()
+  const search = page.getByPlaceholder('Filter options…')
+  await search.fill('water')
+  await expect(page.getByRole('option', { name: 'Wind speed' })).toBeHidden()
+  await page.getByRole('option', { name: 'Water level' }).click()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(page.locator('output')).toHaveText('wind, waterlevel')
 })

@@ -417,7 +417,6 @@
     "colourScale": "Colour scale",
     "resetColourScaleRange": "Reset current colour scale range",
     "opacityOf": "Opacity of {layer}",
-    "showAccumulated": "Show accumulated data",
     "accumulation": "Accumulation",
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
@@ -425,6 +424,11 @@
     "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
+    "lastUpdated": "Last updated: {time}",
+    "refresh": "Refresh",
+    "refreshForecasts": "Refresh forecasts",
+    "back": "Back",
+    "home": "Home",
     "documentFile": "More info",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",
@@ -483,7 +487,6 @@
     "ensemble": "Ensemble",
     "member": "Member",
     "hoverSummary": "{value}{unit} · member {member} · min–max {minimum}–{maximum}",
-    "description": "Ensemble {ensemble}, members {range}",
     "membersRange": "Members {range}",
     "previousNextMember": "previous/next member",
     "previousNextRow": "previous/next row"

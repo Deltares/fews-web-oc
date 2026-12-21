@@ -8,7 +8,9 @@
     :aria-label="hasText ? undefined : String(value)"
     :prepend-icon="prependIcon"
     :append-icon="appendIcon"
-    :style="{ minWidth: compact ? '0' : isActive ? '55px' : '30px' }"
+    :style="{
+      minWidth: compact ? 'var(--ui-target-size)' : isActive ? '55px' : '30px',
+    }"
   >
     <template v-if="hasText">{{ text }}</template>
     <UiIcon v-else-if="icon" :name="icon" size="sm" />
@@ -52,6 +54,7 @@ const prependIcon = computed<string | undefined>(() =>
 }
 
 .information-panel__tab.information-panel__tab--compact {
+  min-height: var(--ui-target-size);
   padding-inline: 6px;
 }
 </style>

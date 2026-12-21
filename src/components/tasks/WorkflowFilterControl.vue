@@ -1,5 +1,5 @@
 <template>
-  <BaseTasksFilterControl
+  <UiFilterSelect
     v-model="selectedWorkflowIds"
     :items="workflowItems"
     label="Workflows"
@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 
-import BaseTasksFilterControl from '@/components/tasks/BaseTaskFilterControl.vue'
+import UiFilterSelect from '@/components/ui/select/UiFilterSelect.vue'
 import { computed } from 'vue'
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()

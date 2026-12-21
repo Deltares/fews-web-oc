@@ -1,11 +1,10 @@
 <template>
-  <BaseTaskFilterControl v-model="modelValue" :items="items" label="Log Types">
-  </BaseTaskFilterControl>
+  <UiFilterSelect v-model="modelValue" :items="items" label="Log Types" />
 </template>
 
 <script setup lang="ts">
 import { logTypes, type LogType } from '@/lib/log'
-import BaseTaskFilterControl from '@/components/tasks/BaseTaskFilterControl.vue'
+import UiFilterSelect from '@/components/ui/select/UiFilterSelect.vue'
 import { ref } from 'vue'
 
 const modelValue = defineModel<LogType[]>({ required: true })

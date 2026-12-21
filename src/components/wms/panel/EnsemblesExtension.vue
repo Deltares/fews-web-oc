@@ -2,6 +2,7 @@
   <InformationPanelExtension
     ref="extension"
     v-model="selectedEnsembleMemberId"
+    :label="t('ensembles.member')"
     :items="extensionItems"
     value-key="value"
     text-key="value"
@@ -9,7 +10,7 @@
     :collapsed-text="collapsedText"
     :columns="10"
   >
-    <template #hint>
+    <template #hint="{ columns }">
       <strong>{{ toLabel(selection?.ensembleId ?? '') }}</strong>
       <div>{{ t('ensembles.membersRange', { range: memberRange }) }}</div>
       <div class="tw:flex tw:flex-col tw:gap-1 tw:pt-2">
@@ -18,6 +19,7 @@
           :label="t('ensembles.previousNextMember')"
         />
         <KeyboardHint
+          v-if="ensembleMemberIds.length > columns"
           :keys="['↑', '↓']"
           :label="t('ensembles.previousNextRow')"
         />

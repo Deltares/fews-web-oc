@@ -2,6 +2,7 @@ import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref } from 'vue'
 import UiButton from '../button/UiButton.vue'
 import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
+import UiFilterSelect from './UiFilterSelect.vue'
 import UiAutocomplete from './UiAutocomplete.vue'
 import UiSelect, { type UiSelectItem, type UiSelectValue } from './UiSelect.vue'
 
@@ -200,3 +201,49 @@ export const AutocompleteVirtualized = defineComponent({
 
 /** Light and dark, compact and touch, next to each other */
 export const Matrix = matrixOf(Default, MultiAndSearch, Autocomplete)
+
+export const SearchableFilter = defineComponent({
+  setup() {
+    const selected = ref<string[]>([])
+    const options = items
+      .filter((item) => !item.disabled)
+      .map((item) => ({
+        id: item.value,
+        title: item.label,
+        value: item.value,
+        isPreferred: item.value === 'wind',
+      }))
+    return () =>
+      h('div', [
+        h(UiFilterSelect<string>, {
+          label: 'Parameters',
+          items: options,
+          searchable: true,
+          sortItems: true,
+          modelValue: selected.value,
+          'onUpdate:modelValue': (value: string[]) => (selected.value = value),
+        }),
+        h('output', selected.value.join(', ')),
+      ])
+  },
+})
+
+/** The preferred width in a row, and shrinking in a narrow container */
+export const Widths = defineComponent({
+  setup() {
+    const select = (label: string) =>
+      h(UiSelect, {
+        ariaLabel: label,
+        items: [{ value: 'a', label: 'A' }],
+        modelValue: 'a',
+      })
+    return () =>
+      h('div', [
+        h('div', { style: 'display: flex' }, [select('In a row')]),
+        h('div', { style: 'width: 100px' }, [select('Narrow')]),
+        h('div', { style: 'display: flex; width: 100px' }, [
+          select('In a narrow row'),
+        ]),
+      ])
+  },
+})

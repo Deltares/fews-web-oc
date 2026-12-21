@@ -1,6 +1,12 @@
 <template>
-  <Teleport to="#sidepanel-prepend-teleport-target" defer>
-    <UiButton prepend-icon="mdi-home" aria-label="Home" @click="goHome" />
+  <Teleport v-if="url !== null" to="#sidepanel-prepend-teleport-target" defer>
+    <UiIconButton
+      icon="mdi-home"
+      :label="$t('sidePanel.home')"
+      size="sm"
+      tooltip
+      @click="goHome"
+    />
   </Teleport>
 
   <iframe
@@ -10,12 +16,12 @@
     title="Information Document"
     class="tw:w-full tw:h-full tw:m-0 tw:p-0 tw:border-none"
   ></iframe>
-  <div v-else class="tw:p-4">
+  <div v-else class="tw:p-4 tw:text-muted">
     <span>No information document configured</span>
   </div>
 </template>
 <script setup lang="ts">
-import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { computed, useTemplateRef } from 'vue'

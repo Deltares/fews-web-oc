@@ -14,6 +14,7 @@ const baseItem: ImportExportStatusItem = {
   dataFeedName: 'Feed Name 1',
   dataFeedDescription: 'Feed description 1',
   lastSuccessfulTime: '2026-01-01T12:00:00Z',
+  lastSuccessfulTimeBackgroundColor: '#ccff99',
   lastSuccessfulFile: 'last-successful-file.csv',
   filesSuccessfulCount: 4,
   filesFailedCount: 1,

@@ -114,7 +114,10 @@
   gap: 4px;
 }
 
-.weboc-layout[data-layout='framed'] .spatial-map-header .map-control {
+/* An expanded grid opens over the map, so it keeps the look of a panel */
+.weboc-layout[data-layout='framed']
+  .spatial-map-header
+  .map-control:not(.button-container--grid) {
   background: transparent;
   box-shadow: none;
   border: none;

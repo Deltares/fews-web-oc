@@ -1,7 +1,7 @@
 <template>
   <div class="status-panel tw:h-full tw:flex tw:flex-col">
     <div
-      class="tw:flex tw:flex-wrap tw:gap-x-4 tw:gap-y-2 tw:px-2 tw:pt-3 tw:pb-2 tw:items-center tw:shrink-0"
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
     >
       <UiSegmentedControl
         v-if="isCombinedMode"
@@ -19,7 +19,7 @@
       v-if="filteredStatusItems.length"
       class="tw:overflow-y-auto tw:grow"
       :items="filteredStatusItems"
-      :item-height="62"
+      :item-height="42"
     >
       <template #default="{ item }">
         <div class="tw:my-1 tw:mx-2">

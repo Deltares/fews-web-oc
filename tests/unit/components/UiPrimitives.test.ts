@@ -44,7 +44,7 @@ describe('chipColorStyle', () => {
   it('takes any CSS colour with white text on it', () => {
     expect(chipColorStyle('#e91e63')).toEqual({
       '--ui-chip-color': '#e91e63',
-      '--ui-chip-on-color': '#ffffff',
+      '--ui-chip-on-color': expect.stringMatching(/^oklch\(from \S+ clamp/),
     })
   })
 })

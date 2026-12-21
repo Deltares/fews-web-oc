@@ -298,7 +298,7 @@ beta stalls (see risks).
 - **Wide panels keep a wider rule.** The main drawer (320px) is permanent
   from 768px, so panels next to it are checked together with it: the
   products drawer (650px, ProductView) is an overlay below 1280px
-  (`lgAndDown`, passed as `:mobile`); the side panel (450px) is full width
+  (`lgAndDown`, passed as `:mobile`); the side panel (450px, or the `width` in `panels.ts`) is full width
   and the log filters drawer (350px) an overlay, closed at start, below
   1024px (`mdAndDown`). Otherwise they would leave no room for the product,
   map or log at 768–1100px. A new panel beside the main drawer needs the
@@ -1104,8 +1104,9 @@ the ui library. Stories: `time-control/TimeControl` and
   user settings for the look; the branding config sets or locks their
   defaults (#2416). Border, elevation and button text stay branding-only,
   as decided in #2453.
-- **Tailwind sources.** Both folders are added to the `@source` list in
-  `ui.css`; classes used only there were not generated before.
+- **Tailwind sources.** `ui.css` scans all of `src`. It used to list the
+  migrated folders one by one, so classes used only in a folder that was not
+  listed were not generated.
 - `chipClasses` and `chipInteractiveClasses` moved from `UiChip` to
   `chip/chip.ts`, so buttons that look like a chip (the time zone and sync
   status) share them.
