@@ -1,0 +1,42 @@
+/*
+ * The style sheet of @deltares/fews-web-oc-ui: the tokens and utilities of
+ * the WebOC (src/styles/ui.css) for the classes of the exported components.
+ * The build puts everything in the cascade layer `fews-web-oc-ui`, see
+ * build/css.ts.
+ */
+@layer reset;
+@import '../../../src/styles/ui.css';
+
+@source '../../../src/components/ui';
+@source not '../../../src/components/ui/**/*.story.*';
+@source not '../../../src/components/ui/story*.ts';
+@source not '../../../src/components/ui/jsonforms';
+@source not '../../../src/components/ui/layout';
+@source not '../../../src/components/ui/drawer';
+
+/*
+ * The components expect border-box sizes and controls with the font of the
+ * page. An app may not have such a reset, and this style sheet must not add
+ * one for the whole page: only for the elements of the components, with no
+ * specificity and in the lowest layer.
+ */
+@layer reset {
+  :where([data-slot], [data-name^='ui-'], [class^='tw:'], [class*=' tw:']),
+  :where([class^='ui-table'], [class*=' ui-table']),
+  :where([data-slot], [class^='tw:'], [class*=' tw:'])::before,
+  :where([data-slot], [class^='tw:'], [class*=' tw:'])::after {
+    box-sizing: border-box;
+  }
+
+  :where(button, input, select, textarea):where(
+    [data-slot],
+    [class^='tw:'],
+    [class*=' tw:'],
+    [class^='ui-table'],
+    [class*=' ui-table']
+  ) {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+}

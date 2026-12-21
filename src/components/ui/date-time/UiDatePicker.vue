@@ -175,7 +175,7 @@
  * native input instead, unless `nativeOnTouch` is false.
  */
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type { DateMatchers, ISOMonth } from '@ui-sdk/core/calendar'
 import type { DatePickerMode, DatePickerValue } from '@ui-sdk/core/date-picker'
 import {
@@ -351,7 +351,7 @@ const nativePicker = useNativePicker(
 )
 const useNative = computed(() => props.mode === 'single' && nativePicker.value)
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const resolvedLocale = useAppLocale(() => props.locale)
 const { resolvedTimeZone, resolvedToday } = useToday(
   () => props.timeZone,

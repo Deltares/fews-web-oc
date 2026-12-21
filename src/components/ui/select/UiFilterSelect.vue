@@ -109,7 +109,7 @@
 
 <script setup lang="ts" generic="T extends string">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import {
   Select as SelectRoot,
   SelectContent,
@@ -124,13 +124,14 @@ import {
   SelectSeparator,
   SelectTrigger,
 } from '@ui-sdk/vue/select'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { menuItemClasses as itemClasses } from '@/components/ui/menu/classes'
-import { buttonClasses } from '@/components/ui/button/variants'
+import UiIcon from '../icon/UiIcon.vue'
+import { menuItemClasses as itemClasses } from '../menu/classes'
+import { buttonClasses } from '../button/variants'
 import {
   selectEmptyClasses,
   selectSearchInputClasses as searchInputClasses,
-} from '@/components/ui/select/classes'
+} from './classes'
+import type { UiFilterSelectItem } from './filterSelect'
 
 const panelClasses = [
   'tw:flex tw:flex-col tw:w-72 tw:max-w-(--available-width) tw:max-h-(--available-height) tw:overflow-hidden',
@@ -139,36 +140,29 @@ const panelClasses = [
   'tw:text-(length:--ui-font-size) tw:outline-none',
 ].join(' ')
 
-interface SelectItem {
-  id: string
-  title: string
-  value: T
-  isPreferred?: boolean
-  /** Consecutive items in one group share a select-all; a group of one has none */
-  group?: string
-}
-
 interface Section {
   key: string
   group?: string
-  items: SelectItem[]
+  items: UiFilterSelectItem<T>[]
 }
 
-interface Props {
-  label: string
-  items: SelectItem[]
-  sortItems?: boolean
-  searchable?: boolean
-}
-const props = withDefaults(defineProps<Props>(), {
-  sortItems: false,
-  searchable: false,
-})
+const props = withDefaults(
+  defineProps<{
+    label: string
+    items: UiFilterSelectItem<T>[]
+    sortItems?: boolean
+    searchable?: boolean
+  }>(),
+  {
+    sortItems: false,
+    searchable: false,
+  },
+)
 const selectedValues = defineModel<T[]>({ required: true })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
-const sortedItems = computed<SelectItem[]>(() => {
+const sortedItems = computed<UiFilterSelectItem<T>[]>(() => {
   if (!props.sortItems) return props.items
 
   return props.items.toSorted((a, b) => {

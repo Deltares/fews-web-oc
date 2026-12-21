@@ -1,0 +1,7 @@
+/*
+ * Imported before every other style sheet. Micro frontends may load the
+ * style sheet of @deltares/fews-web-oc-ui, which is in this layer. Declared
+ * first it has the lowest priority, so it never changes the WebOC, which has
+ * the same styles itself.
+ */
+@layer fews-web-oc-ui;

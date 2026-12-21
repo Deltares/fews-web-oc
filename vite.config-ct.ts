@@ -73,6 +73,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, './src'),
+      '@deltares/fews-web-oc-ui': resolve(
+        import.meta.dirname,
+        './packages/ui/src/index.ts',
+      ),
       '@weboc/module-federation': resolve(
         import.meta.dirname,
         './src/lib/moduleFederation/standalone.ts',

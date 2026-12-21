@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "composite": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
@@ -10,6 +11,7 @@
     "vite.config.ts",
     "vite.shared.ts",
     "vite.config.standalone.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "packages/ui/package.json"
   ]
 }

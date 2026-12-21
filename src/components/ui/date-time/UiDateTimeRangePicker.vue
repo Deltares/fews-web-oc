@@ -209,7 +209,7 @@
  * `nativeOnTouch` is false.
  */
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type { CalendarValue } from '@ui-sdk/core/calendar'
 import type { HourCycle } from '@ui-sdk/core/date-input'
 import { DateInput, DateInputSegment } from '@ui-sdk/vue/date-input'
@@ -356,7 +356,7 @@ const props = withDefaults(
 
 const model = defineModel<[Date, Date] | null>({ default: null })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const resolvedLocale = useAppLocale(() => props.locale)
 const resolvedStartAriaLabel = computed(
   () => props.startAriaLabel ?? t('common.startDateTime'),

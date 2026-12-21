@@ -27,7 +27,7 @@
 <script setup lang="ts">
 // While busy the content stays, invisible, so the button keeps its size and
 // accessible name.
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import { Button } from '@ui-sdk/vue/button'
 import UiProgressCircular from '../progress/UiProgressCircular.vue'
 import type { UiIconSize } from '../icon/icon'
@@ -51,5 +51,5 @@ withDefaults(
   },
 )
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 </script>

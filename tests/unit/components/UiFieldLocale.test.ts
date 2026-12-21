@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
-import { createI18n } from 'vue-i18n'
+import { configureUi } from '@/components/ui/config'
 import UiDateInput from '@/components/ui/date-time/UiDateInput.vue'
 import UiNumberField from '@/components/ui/field/UiNumberField.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
@@ -11,6 +11,7 @@ let app: App | undefined
 afterEach(() => {
   app?.unmount()
   app = undefined
+  configureUi({ locale: undefined })
   document.body.innerHTML = ''
 })
 
@@ -28,21 +29,7 @@ test('fields format in the app locale and translate their default labels', async
       }),
     ],
   })
-  app.use(
-    createI18n({
-      legacy: false,
-      locale: 'de',
-      messages: {
-        de: {
-          common: {
-            clear: 'Leeren',
-            decrease: 'Verringern',
-            increase: 'Erhöhen',
-          },
-        },
-      },
-    }),
-  )
+  configureUi({ locale: 'de' })
   app.mount(container)
   await nextTick()
   await nextTick()

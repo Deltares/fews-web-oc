@@ -2,7 +2,79 @@
 
 Web OC uses [Module Federation](https://module-federation.io/) to load independently deployed micro frontend components at runtime.
 
-See [FEWS WebOC micro frontend demos](https://deltares.github.io/fews-web-oc-components/micro-frontends/) for examples.
+See [FEWS WebOC micro frontend demos](https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/) for examples.
+
+## Build the user interface
+
+Use [`@deltares/fews-web-oc-ui`](https://github.com/Deltares/fews-web-oc/tree/main/packages/ui#readme), the UI components of the Web OC itself. Do not use Vuetify in a micro frontend: the Web OC is moving away from it (see [Migrate from Vuetify](#migrate-from-vuetify)).
+
+The Web OC shares the package at runtime. Your components follow its theme (light and dark), density, branding, language and display time zone without extra code.
+
+1. Install the package:
+
+   ```sh
+   npm install --save-exact @deltares/fews-web-oc-ui@alpha
+   ```
+
+   > [!NOTE]
+   > The package is an alpha version: components and props can still change. It is available from npm once its first version is published.
+
+2. Share it and Vue in the Module Federation configuration:
+
+   ```ts
+   federation({
+     name: 'my-micro-frontend',
+     filename: 'remoteEntry.js',
+     manifest: true,
+     exposes: { './my-panel': './src/MyPanel.vue' },
+     shared: {
+       vue: { singleton: true },
+       '@deltares/fews-web-oc-ui': { singleton: true },
+     },
+   })
+   ```
+
+3. Use the components in the exposed components:
+
+   ```vue
+   <script setup lang="ts">
+   import { UiButton, UiCard } from '@deltares/fews-web-oc-ui'
+   </script>
+
+   <template>
+     <UiCard title="Water levels">
+       <UiButton variant="filled">Refresh</UiButton>
+     </UiCard>
+   </template>
+   ```
+
+4. Import `@deltares/fews-web-oc-ui/style.css` and call `configureUi` only in the `main.ts` of a standalone page of your project. In the Web OC, the Web OC does both.
+
+Use the design tokens (`--ui-*`) for your own styles, so they follow the theme and the branding of the organisation as well. The README of the package lists them.
+
+### Migrate from Vuetify
+
+Remove `vuetify` from the dependencies and the `shared` configuration, and replace the components by those of the package. `v-btn` becomes `UiButton` or `UiIconButton`, `v-text-field` `UiTextField`, `v-data-table` `UiTable`, and so on; the [component mapping](https://github.com/Deltares/fews-web-oc/blob/main/docs/adr/0001-ui-component-library.md#component-mapping) lists all of them.
+
+Replace the CSS variables of Vuetify by the tokens. The `--v-*` variables disappear from the Web OC when Vuetify is removed.
+
+| Vuetify                                                          | `@deltares/fews-web-oc-ui`                       |
+| ---------------------------------------------------------------- | ------------------------------------------------ |
+| `rgb(var(--v-theme-background))`                                 | `var(--ui-background)`                           |
+| `rgb(var(--v-theme-surface))`                                    | `var(--ui-surface)`                              |
+| `rgb(var(--v-theme-surface-light))`                              | `var(--ui-surface-light)`                        |
+| `rgb(var(--v-theme-on-surface))`, `on-background`                | `var(--ui-on-surface)`                           |
+| `rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity))` | `var(--ui-muted)`                             |
+| `rgba(var(--v-theme-on-surface), var(--v-disabled-opacity))`     | `var(--ui-disabled)`                             |
+| `rgba(var(--v-border-color), var(--v-border-opacity))`           | `var(--ui-border)`                               |
+| `rgba(var(--v-theme-on-surface), var(--v-hover-opacity))`        | `var(--ui-hover)`                                |
+| `rgb(var(--v-theme-primary))`, `on-primary`                      | `var(--ui-primary)`, `var(--ui-on-primary)`      |
+| `rgb(var(--v-theme-secondary))`, `on-secondary`                  | `var(--ui-secondary)`, `var(--ui-on-secondary)`  |
+| `rgb(var(--v-theme-error))`, also `warning`, `success`, `info`   | `var(--ui-error)`, …, each with `--ui-on-…`      |
+| `rgba(var(--v-theme-primary), 0.2)`                              | `color-mix(in srgb, var(--ui-primary) 20%, transparent)` |
+
+> [!IMPORTANT]
+> The variables of Vuetify are three numbers (`24, 103, 192`), the tokens are complete colours. Remove the `rgb()` around them: `rgb(var(--ui-primary))` is not valid.
 
 ## Deploy the Micro Frontend
 
@@ -27,7 +99,7 @@ Use HTTPS when Web OC is served over HTTPS. For micro frontend hosting, it is re
 
 ## Configure Web OC
 
-If Web OC uses a [Content Security Policy (CSP)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP), allow the remote origin in the applicable directives, including `connect-src` for manifest requests and `script-src` for scripts. Allow any additional asset origins as needed.
+If Web OC uses a [Content Security Policy (CSP)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP), allow the remote origin in the applicable directives, including `connect-src` for manifest requests, `script-src` for scripts and `style-src` for style sheets. Allow any additional asset origins as needed.
 
 Web OC reads `app-config.json` from its deployment base path at startup, for example `https://weboc.example.org/weboc/app-config.json`. For a source build, the file is `public/app-config.json` and is copied to the build output.
 
@@ -62,9 +134,9 @@ The `VITE_FEWS_WEBOC_MF_MANIFEST_URL` setting points to a **Web OC remote regist
 
 ## Test with the Demo Micro Frontends
 
-The [demo app](https://deltares.github.io/fews-web-oc-components/micro-frontends/) is publicly hosted on GitHub Pages. It provides a [main panel](https://deltares.github.io/fews-web-oc-components/micro-frontends/main) showing Palmiet locations on an interactive globe and a [critical points overview](https://deltares.github.io/fews-web-oc-components/micro-frontends/critical-points) showing forecast water levels ranked by threshold exceedance. These standalone views use sample data: opening them verifies access to the demo site, not connectivity to your FEWS Web Services or integration with Web OC.
+The [demo app](https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/) is publicly hosted on GitHub Pages. It provides a [main panel](https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/main) showing Palmiet locations on an interactive globe and a [critical points overview](https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/critical-points) showing forecast water levels ranked by threshold exceedance. These standalone views use sample data: opening them verifies access to the demo site, not connectivity to your FEWS Web Services or integration with Web OC.
 
-The demo micro frontends are available through the [demo Module Federation manifest](https://deltares.github.io/fews-web-oc-components/micro-frontends/mf-manifest.json).
+The demo micro frontends are available through the [demo Module Federation manifest](https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/mf-manifest.json).
 
 To connect to them, publish this Web OC registry manifest, for example as `https://weboc.example.org/weboc/micro-frontends.json`:
 
@@ -74,7 +146,7 @@ To connect to them, publish this Web OC registry manifest, for example as `https
   "remotes": [
     {
       "name": "test-micro-frontend",
-      "entry": "https://deltares.github.io/fews-web-oc-components/micro-frontends/mf-manifest.json"
+      "entry": "https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/mf-manifest.json"
     }
   ]
 }
@@ -89,8 +161,8 @@ Use `test-micro-frontend` as the `remoteId` in the Delft-FEWS configuration, and
 
 ### Demo Deployment Considerations
 
-- **Network access:** Users' browsers need outbound HTTPS access to `https://deltares.github.io`, including the manifest, `remoteEntry.js`, and assets under `/fews-web-oc-components/micro-frontends/`. Access from the Web OC server alone is not sufficient; check corporate proxies and browser network restrictions.
-- **Browser security:** Allow `https://deltares.github.io` in Web OC's applicable CSP directives, including `connect-src` and `script-src`. Check CORS responses from the remote host and allow any additional origins needed by the selected component's assets or data requests.
+- **Network access:** Users' browsers need outbound HTTPS access to `https://deltares.github.io`, including the manifest, `remoteEntry.js`, and assets under `/fews-web-oc-components/micro-frontend-demos/`. Access from the Web OC server alone is not sufficient; check corporate proxies and browser network restrictions.
+- **Browser security:** Allow `https://deltares.github.io` in Web OC's applicable CSP directives, including `connect-src`, `script-src` and `style-src`. Check CORS responses from the remote host and allow any additional origins needed by the selected component's assets or data requests.
 - **Integration checks:** Use the registry example above and the matching Delft-FEWS definitions. Test the actual topology display with your FEWS Web Services and authentication settings; the standalone sample-data demo does not validate these settings.
 - **Compatibility:** Review the remote manifest's `shared` dependencies and required versions against the Web OC build. The demo shares Vue as a singleton, so dependency compatibility matters when updating either application.
 - **Self-hosting:** The published demo manifest has a `publicPath` pointing to GitHub Pages. Copying only that manifest does not relocate its assets. Build and publish the complete remote with its public asset URL set to your hosting location.

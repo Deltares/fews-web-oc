@@ -1,0 +1,43 @@
+name: UI package
+
+# Builds @deltares/fews-web-oc-ui, installs the packed package in a Vue app
+# and a micro frontend outside the repository, and tests both in the browser.
+on:
+  pull_request:
+    branches: [main, next]
+    paths:
+      - '.github/workflows/ui-package.yml'
+      - 'packages/ui/**'
+      - 'src/components/ui/**'
+      - 'src/plugins/ui.ts'
+      - 'src/styles/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'vite.shared.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: npm run patch-package
+      - name: Build the package
+        run: npm run build:ui
+      - name: Install the packed package in the fixture and build it
+        run: npm run test:install -w @deltares/fews-web-oc-ui
+      # Types of the Web OC are checked by "Run npm build"
+      - name: Build the Web OC
+        run: npx vite build
+      - run: npx playwright install --with-deps chromium
+      - name: Test the fixture on its own and in the Web OC
+        run: npm test -w @deltares/fews-web-oc-ui

@@ -56,10 +56,9 @@
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue'
-import { routerKey } from 'vue-router'
 import { MenuItem, MenuSub } from '@ui-sdk/vue/menu'
 import UiIcon from '../icon/UiIcon.vue'
+import { useUiRouter } from '../router'
 import UiMenuSubContent from './UiMenuSubContent.vue'
 import UiMenuSubTrigger from './UiMenuSubTrigger.vue'
 import { menuItemClasses } from './classes'
@@ -69,7 +68,7 @@ defineOptions({ name: 'UiNestedMenuItems' })
 
 defineProps<{ items: UiMenuNode[] }>()
 
-const router = inject(routerKey, null)
+const router = useUiRouter()
 
 const linkClasses = `${menuItemClasses} tw:no-underline tw:text-inherit`
 

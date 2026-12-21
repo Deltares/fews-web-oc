@@ -4,9 +4,8 @@
  * zone.
  */
 import { computed, useAttrs, type ComputedRef, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { getDisplayTimeZone } from '@/lib/date/timeZone'
-import { useDensity } from '@/services/useDensity'
+import { useInputModality } from '@/services/useBreakpoints'
+import { getUiLocale, getUiTimeZone, isUiTouch } from '../config'
 import type { UiFieldDensity } from '../field/classes'
 import {
   isValidDate,
@@ -34,21 +33,21 @@ export function useNativePicker(
   nativeOnTouch: () => NativeOnTouch,
   density: () => UiFieldDensity | undefined,
 ): ComputedRef<boolean> {
-  const { isTouch } = useDensity()
+  // isUiTouch may read the media query: start it in setup, not in the computed
+  useInputModality()
   return computed(() =>
-    resolveNativePicker(nativeOnTouch(), density(), isTouch.value),
+    resolveNativePicker(nativeOnTouch(), density(), isUiTouch()),
   )
 }
 
 /**
- * The app locale (vue-i18n), unless the field has its own: the ui-sdk.dev
+ * The app locale, unless the field has its own: the ui-sdk.dev
  * parts would take the browser's
  */
 export function useAppLocale(
   locale: () => string | undefined,
 ): ComputedRef<string> {
-  const { locale: appLocale } = useI18n()
-  return computed(() => locale() ?? appLocale.value)
+  return computed(() => locale() ?? getUiLocale())
 }
 
 /** The time zone, the display time zone by default, and today in it */
@@ -56,7 +55,7 @@ export function useToday(
   timeZone: () => string | undefined,
   today: () => string | undefined,
 ) {
-  const resolvedTimeZone = computed(() => timeZone() ?? getDisplayTimeZone())
+  const resolvedTimeZone = computed(() => timeZone() ?? getUiTimeZone())
   const resolvedToday = computed(
     () => today() ?? toIsoDate(new Date(), resolvedTimeZone.value),
   )

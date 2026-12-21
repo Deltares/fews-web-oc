@@ -1,0 +1,63 @@
+{
+  "name": "@deltares/fews-web-oc-ui",
+  "version": "0.1.0-alpha.0",
+  "description": "The UI components of the Delft-FEWS Web OC, for its micro frontends and other Vue apps",
+  "keywords": [
+    "delft-fews",
+    "fews",
+    "vue",
+    "components",
+    "micro-frontend"
+  ],
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/Deltares/fews-web-oc/tree/main/packages/ui#readme",
+  "bugs": {
+    "url": "https://github.com/Deltares/fews-web-oc/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Deltares/fews-web-oc.git",
+    "directory": "packages/ui"
+  },
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/packages/ui/src/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && node build/types.ts && node build/licence.ts",
+    "test:install": "node tests/install.ts",
+    "test": "playwright test -c playwright.config.ts"
+  },
+  "dependencies": {
+    "@tanstack/vue-table": "^9.3.1",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/vue": "0.1.0-beta.26",
+    "@vueuse/core": "^15.0.0",
+    "luxon": "^3.7.2"
+  },
+  "peerDependencies": {
+    "@mdi/font": "^7.4.47",
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@mdi/font": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org",
+    "tag": "alpha"
+  }
+}

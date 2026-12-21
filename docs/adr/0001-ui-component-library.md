@@ -1153,6 +1153,43 @@ renderer set in `src/components/ui/jsonforms` instead of
   `hideRequiredAsterisk` hides it). Texts of the renderers are under
   `jsonForms.*` in the locales.
 
+### Package for micro frontends (#2442)
+
+Micro frontends no longer use Vuetify. They use our components from the npm
+package `@deltares/fews-web-oc-ui`, which the WebOC also shares at runtime
+through Module Federation. Usage: `packages/ui/README.md`.
+
+- **The source stays in `src/components/ui`.** `packages/ui` has only the
+  public entry (`src/index.ts`, explicit exports), the build and the tests.
+  In the WebOC the package name resolves to that entry, so host and package
+  can't differ. Left out for now: `jsonforms`, `layout` and `drawer`.
+- **No app code in the components.** They read the locale, texts, display
+  time zone, touch density and FEWS icon URL from `ui/config`
+  (`configureUi`); `src/plugins/ui.ts` connects it to the WebOC. The router
+  comes from the Vue app, if it has one. `build/boundary.ts` fails the
+  package build, and `tests/unit/lib/uiPackage.test.ts` the unit tests, when
+  the entry reaches a module of the app.
+- **Texts are injected, vue-i18n is not shared.** As a peer dependency every
+  remote would need vue-i18n and its plugin, only for a few labels, and
+  `useI18n()` throws without them. Instead `translate` asks the app first (in
+  the WebOC including the overrides of an organisation), then the package's
+  own English and German texts.
+- **One shared singleton.** The configuration and the toasts are module
+  state, so there must be one copy in a page. ui-sdk, TanStack Table and
+  Luxon come with the package and are not shared separately. The ui-sdk
+  version is exact, as long as it is a beta.
+- **One style sheet in the cascade layer `fews-web-oc-ui`**, which the WebOC
+  declares before all other layers (`src/styles/layers.css`). A remote that
+  loads it changes nothing in the WebOC, not even with an older version. It
+  has no global reset: only the elements of the components get one.
+  `src/styles/weboc.css` has what only the WebOC needs, such as the Vuetify
+  bridge.
+- **Tested as a consumer.** `packages/ui/tests` installs the packed tarball
+  outside the repository, checks its types (also with `nodenext`), builds an
+  app and a remote, and tests both in the browser, the remote in the WebOC.
+- Costs of sharing for the WebOC: about 8 kB gzip on first load (+1%),
+  because the shared module has all exports.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`

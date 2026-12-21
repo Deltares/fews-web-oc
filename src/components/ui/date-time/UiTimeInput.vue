@@ -76,7 +76,7 @@
  * touch it renders the native input instead, unless `nativeOnTouch` is false.
  */
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type { HourCycle } from '@ui-sdk/core/date-input'
 import type { TimeInputGranularity } from '@ui-sdk/core/time-input'
 import { TimeInput, TimeInputSegment } from '@ui-sdk/vue/time-input'
@@ -149,7 +149,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const resolvedLocale = useAppLocale(() => props.locale)
 
 const useNative = useNativePicker(

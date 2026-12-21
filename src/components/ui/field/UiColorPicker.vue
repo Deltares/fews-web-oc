@@ -79,7 +79,7 @@
  * input in `format`, and optional preset `swatches`.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type { ColorFormat, ColorPickerSpace } from '@ui-sdk/core/color-picker'
 import {
   ColorPicker,
@@ -150,7 +150,7 @@ const props = withDefaults(
 
 const model = defineModel<string>({ default: '#1867c0' })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
