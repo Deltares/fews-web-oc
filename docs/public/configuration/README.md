@@ -546,6 +546,8 @@ Available settings:
 | UI | `ui.timeZone` | Time zone | `system`, `UTC` or an IANA time zone | `system` |
 | UI | `ui.hierarchical-menu-style` | Menu style | `auto`, `tree`, `column` | `auto` |
 | UI | `ui.sidebar-style` | Sidebar style | `minimal`, `full labels` | `full labels` |
+| UI | `ui.singleKeyShortcuts` | Single key shortcuts | `true`, `false` | `true` |
+| UI | `ui.showShortcutsButton` | Show keyboard shortcuts button | `true`, `false` | `true` |
 | Map | `ui.map.theme` | Basemap | `automatic`, `light`, `dark` or a base map id | `automatic` |
 | Map | `ui.map.showLocationNames` | Show location names | `true`, `false` | `true` |
 | Map | `ui.map.showDataAvailability` | Show data availability | `true`, `false` | `false` |

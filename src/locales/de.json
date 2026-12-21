@@ -68,6 +68,45 @@
     "about": "Über",
     "switchTo": "Wechseln zu"
   },
+  "shortcuts": {
+    "title": "Tastenkombinationen",
+    "offInSettings": "in den Einstellungen ausgeschaltet",
+    "showOnPage": "Auf der Seite anzeigen",
+    "hintsShown": "Tastenkombinationen werden auf der Seite angezeigt. Eine Taste drücken oder klicken, um sie auszublenden.",
+    "groups": {
+      "global": "Überall",
+      "search": "Suchdialog",
+      "table": "Zeitreihentabelle, beim Bearbeiten",
+      "displays": "Anzeigemenü"
+    },
+    "global": {
+      "search": "Suchen",
+      "showShortcuts": "Tastenkombinationen anzeigen"
+    },
+    "search": {
+      "close": "Suche schließen",
+      "navigate": "Durch die Ergebnisse bewegen",
+      "collapse": "Gruppe ein- oder ausklappen",
+      "open": "Route öffnen oder Ort auswählen",
+      "addLocation": "Ort hinzufügen oder entfernen",
+      "locations": "Nur Orte suchen (als erstes Zeichen)",
+      "routes": "Nur Routen suchen (als erstes Zeichen)",
+      "clear": "Suche leeren, dann schließen"
+    },
+    "table": {
+      "moveFields": "Zum nächsten Feld wechseln",
+      "selectCells": "Zellen auswählen",
+      "extendSelection": "Zeilenauswahl erweitern oder anpassen",
+      "saveColumn": "Spalte speichern",
+      "deselectRows": "Zeilenauswahl aufheben"
+    },
+    "displays": {
+      "byNumber": "Anzeige über ihre Nummer wählen oder ihren Namen tippen"
+    },
+    "with": {
+      "clickOrDrag": "Klicken oder Ziehen"
+    }
+  },
   "about": {
     "qrCodeTitle": "Web OC auf einem anderen Gerät öffnen",
     "qrCodeDescription": "Scannen Sie diesen QR-Code mit der Kamera Ihres Smartphones oder Tablets, um {url} im Browser zu öffnen. Es wird die Startseite geöffnet, nicht die aktuelle Ansicht; verwenden Sie Teilen, um eine bestimmte Ansicht zu senden. Möglicherweise müssen Sie sich auf dem Gerät anmelden."
@@ -258,6 +297,12 @@
             "minimal": "Minimal",
             "full labels": "Vollständige Beschriftungen"
           }
+        },
+        "singleKeyShortcuts": {
+          "label": "Tastenkürzel mit einer Taste"
+        },
+        "showShortcutsButton": {
+          "label": "Schaltfläche für Tastenkombinationen anzeigen"
         },
         "map": {
           "theme": {

@@ -228,6 +228,16 @@ test('clears the search with Escape, then closes', async ({ mount, page }) => {
   await expect(dialog).toBeHidden()
 })
 
+test('closes with the search shortcut', async ({ mount, page }) => {
+  await mount('dialog/SearchDialog/Tree')
+  const dialog = page.getByRole('dialog', { name: 'Search' })
+  await expect(dialog).toBeVisible()
+  await page
+    .getByRole('combobox', { name: 'Search locations and routes' })
+    .press('ControlOrMeta+k')
+  await expect(dialog).toBeHidden()
+})
+
 test('lets an agent search and open a route', async ({ mount, page }) => {
   await mount('dialog/SearchDialog/Tree')
   await expect(page.getByRole('option')).toHaveCount(6)

@@ -239,6 +239,20 @@
     "group": "UI"
   },
   {
+    "id": "ui.singleKeyShortcuts",
+    "type": "boolean",
+    "label": "Single key shortcuts",
+    "value": true,
+    "group": "UI"
+  },
+  {
+    "id": "ui.showShortcutsButton",
+    "type": "boolean",
+    "label": "Show keyboard shortcuts button",
+    "value": true,
+    "group": "UI"
+  },
+  {
     "id": "ui.map.theme",
     "type": "oneOfMultiple",
     "label": "Basemap",
