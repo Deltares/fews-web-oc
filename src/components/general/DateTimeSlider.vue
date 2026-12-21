@@ -6,57 +6,59 @@
       @keydown="isKeyboardActive = true"
       @pointerdown="isKeyboardActive = false"
     >
-      <v-slider
-        class="web-oc-slider datetime-slider__track"
+      <UiSlider
+        class="datetime-slider__track tw:[--thumb:var(--ui-surface)] tw:dark:[--thumb:#fff]"
         :class="{
           'datetime-slider__track--keyboard': isKeyboardActive,
           'datetime-slider__track--touch': touchTick !== undefined,
         }"
-        v-model="dateIndex"
-        :min="0"
+        :aria-label="t('timeControl.selectedTime')"
+        :model-value="dateIndex"
         :max="maxIndex"
-        :step="1"
-        :ticks="tickValues"
-        show-ticks="always"
-        thumb-label="always"
-        thumb-size="14"
-        track-size="4"
-        tick-size="4"
-        hide-details
-        elevation="0"
-        :ripple="false"
-        @update:model-value="stopFollowNow"
+        :format="formatIndex"
+        @update:model-value="onSliderInput"
       >
-        <template #thumb-label="{ modelValue }">
-          <v-theme-provider
-            with-background
-            class="web-oc-slider-chip web-oc-slider-chip--arrow-down"
+        <template #track>
+          <span
+            class="datetime-slider__ticks"
+            data-testid="slider-ticks"
+            aria-hidden="true"
           >
-            {{
-              dates[modelValue] ? toDisplayLocaleString(dates[modelValue]) : ''
-            }}
-          </v-theme-provider>
+            <span
+              v-for="tick in tickValues"
+              :key="tick"
+              class="datetime-slider__tick"
+              :class="{ 'datetime-slider__tick--filled': tick <= dateIndex }"
+              :style="{ insetInlineStart: tickPosition(tick) }"
+              data-testid="slider-tick"
+            >
+              <span
+                class="datetime-slider__tick-label slider-chip"
+                :class="{
+                  'datetime-slider__tick-label--touch': tick === touchTick,
+                }"
+                data-testid="slider-tick-label"
+                >{{ markLabels[tick] }}</span
+              >
+            </span>
+          </span>
         </template>
-        <template #tick-label="{ tick }">
-          <v-theme-provider
-            v-if="markLabels[tick.value]"
-            with-background
-            class="web-oc-slider-chip"
-            :class="{
-              'datetime-slider__touch-tick-label': tick.value === touchTick,
-            }"
+        <template #thumb>
+          <span
+            class="datetime-slider__thumb-label slider-chip slider-chip--arrow-down"
+            data-testid="slider-thumb-label"
+            aria-hidden="true"
+            >{{ dateString }}</span
           >
-            {{ markLabels[tick.value] }}
-          </v-theme-provider>
         </template>
-      </v-slider>
+      </UiSlider>
       <slot name="below-track"></slot>
     </div>
     <div class="datetime-slider__actions">
       <slot name="prepend"></slot>
       <div class="now-tracking-control">
-        <v-tooltip :text="nowTrackingTooltip" location="top">
-          <template v-slot:activator="{ props: tooltipProps }">
+        <UiTooltip :text="nowTrackingTooltip" type="description" side="top">
+          <template #activator="{ props: tooltipProps }">
             <UiIconButton
               v-bind="tooltipProps"
               :icon="nowButtonIcon"
@@ -66,40 +68,45 @@
               @click="toggleFollowNow"
             />
           </template>
-        </v-tooltip>
+        </UiTooltip>
         <span class="datetime-slider__datefield">{{ dateString }}</span>
       </div>
-      <v-spacer />
+      <UiSpacer />
       <div class="play-controls">
-        <v-menu
-          offset="25"
-          transition="fade-transition"
-          v-if="!hideSpeedControls"
-        >
-          <template v-slot:activator="{ props: menuProps }">
-            <v-tooltip :text="t('timeControl.playbackSpeed')" location="top">
-              <template v-slot:activator="{ props: tooltipProps }">
-                <UiIconButton
-                  v-bind="mergeProps(menuProps, tooltipProps)"
-                  icon="mdi-play-speed"
-                  :label="t('timeControl.playbackSpeed')"
-                />
-              </template>
-            </v-tooltip>
-          </template>
-
-          <v-list class="pa-1">
-            <v-list-item
-              v-for="speed in availableSpeeds"
-              :key="speed"
-              :active="speed === currentSpeed"
-              rounded
-              density="compact"
-              @click="setSpeed(speed)"
-              :title="formatSpeed(speed)"
-            />
-          </v-list>
-        </v-menu>
+        <UiMenu v-if="!hideSpeedControls">
+          <UiTooltip :text="t('timeControl.playbackSpeed')" side="top">
+            <template #activator="{ props: tooltipProps }">
+              <MenuTrigger v-bind="tooltipProps">
+                <template #render="{ props: triggerProps }">
+                  <UiIconButton
+                    v-bind="triggerProps"
+                    icon="mdi-play-speed"
+                    :label="t('timeControl.playbackSpeed')"
+                  />
+                </template>
+              </MenuTrigger>
+            </template>
+          </UiTooltip>
+          <UiMenuContent>
+            <MenuRadioGroup
+              :value="String(currentSpeed)"
+              @value-change="setSpeed(Number($event))"
+            >
+              <MenuRadioItem
+                v-for="speed in availableSpeeds"
+                :key="speed"
+                :value="String(speed)"
+                close-on-select
+                :class="menuItemClasses"
+              >
+                <span class="tw:flex-1">{{ formatSpeed(speed) }}</span>
+                <MenuItemIndicator class="tw:text-(--ui-brand)">
+                  <UiIcon name="mdi-check" size="sm" />
+                </MenuItemIndicator>
+              </MenuRadioItem>
+            </MenuRadioGroup>
+          </UiMenuContent>
+        </UiMenu>
         <UiIconButton
           icon="mdi-skip-previous"
           :label="t('timeControl.previousStep')"
@@ -123,10 +130,21 @@
 </template>
 
 <script setup lang="ts">
+import {
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from '@ui-sdk/vue/menu'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiSlider from '@/components/ui/field/UiSlider.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import { UiMenu, UiMenuContent } from '@/components/ui/menu'
+import { menuItemClasses } from '@/components/ui/menu/classes'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import {
   computed,
-  mergeProps,
   onMounted,
   onUnmounted,
   ref,
@@ -277,11 +295,7 @@ const followNowLabel = computed(() =>
     : t('timeControl.followCurrentTime'),
 )
 
-const dateString = computed(() =>
-  props.dates[dateIndex.value]
-    ? toDisplayLocaleString(props.dates[dateIndex.value])
-    : '',
-)
+const dateString = computed(() => formatIndex(dateIndex.value))
 
 // Tooltip text for now-tracking control depending on if we use Date.now() or specified time
 const nowTrackingTooltip = computed(() => {
@@ -297,6 +311,21 @@ const nowTrackingTooltip = computed(() => {
   }
   return t('timeControl.followCurrentTime')
 })
+
+function onSliderInput(index: number | number[]): void {
+  if (Array.isArray(index)) return
+  dateIndex.value = index
+  stopFollowNow()
+}
+
+// Screen readers announce the date instead of its index
+function formatIndex(index: number): string {
+  return props.dates[index] ? toDisplayLocaleString(props.dates[index]) : ''
+}
+
+function tickPosition(index: number): string {
+  return maxIndex.value > 0 ? `${(index / maxIndex.value) * 100}%` : '0%'
+}
 
 function toggleFollowNow(): void {
   doFollowNow.value = !doFollowNow.value
@@ -336,7 +365,7 @@ function setDateToNow(): void {
 
 function isSliderGestureElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return Boolean(target.closest('.v-slider-thumb, .v-slider-track, .v-slider'))
+  return Boolean(target.closest('[data-slot="slider-control"]'))
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -367,7 +396,9 @@ function onPointerUp(): void {
 // to the finger while it touches or drags the slider. Touch events, unlike
 // pointer events, keep coming when the browser starts to scroll.
 function showTouchTick(clientX: number): void {
-  const track = sliderContainer.value?.querySelector('.v-slider-track')
+  const track = sliderContainer.value?.querySelector(
+    '[data-slot="slider-track"]',
+  )
   if (!track || tickValues.value.length === 0) return
   const { left, width } = track.getBoundingClientRect()
   const fraction = maxIndex.value > 0 ? (clientX - left) / width : 0
@@ -620,102 +651,108 @@ onUnmounted(() => {
   color: var(--ui-primary);
 }
 
-/* Colours for the shared slider style (assets/slider.css) */
-.datetime-slider__track {
-  --web-oc-slider-rail-hover: color-mix(
-    in srgb,
-    var(--ui-contrast) 24%,
-    var(--ui-surface)
-  );
-  --web-oc-slider-mark: color-mix(
-    in srgb,
-    var(--ui-contrast) 30%,
-    var(--ui-surface)
-  );
-}
-
-.v-theme--light .datetime-slider__track {
-  --web-oc-slider-rail: var(--ui-surface);
-  --web-oc-slider-rail-hover: color-mix(
-    in srgb,
-    var(--ui-contrast) 8%,
-    var(--ui-surface)
-  );
-}
-
 /* The track spans the full width, so it lines up with the below-track slot */
-.datetime-slider__track :deep(.v-input__control) {
-  min-height: 18px;
-  margin: 0;
+.datetime-slider__track {
+  --fill: var(--ui-primary);
+  --rail: color-mix(in srgb, var(--ui-contrast) 16%, var(--ui-surface));
+  --rail-hover: color-mix(in srgb, var(--ui-contrast) 24%, var(--ui-surface));
+  --mark: color-mix(in srgb, var(--ui-contrast) 30%, var(--ui-surface));
 }
 
-/* Vuetify insets the first and last tick, put them at the track ends */
-.datetime-slider__track :deep(.v-slider-track__tick--first) {
-  margin-inline-start: 0;
+.datetime-slider__track :deep([data-slot='slider-control']) {
+  height: 18px;
 }
 
-.datetime-slider__track :deep(.v-slider-track__tick--last) {
-  margin-inline-start: 100%;
+.datetime-slider__track :deep([data-slot='slider-track']) {
+  background-color: var(--rail);
+  transition: background-color 0.3s;
+}
+
+.datetime-slider__track:hover :deep([data-slot='slider-track']) {
+  background-color: var(--rail-hover);
+}
+
+.datetime-slider__track :deep([data-slot='slider-indicator']) {
+  height: 6px;
+  margin-top: -1px;
+  background-color: var(--fill);
+}
+
+.datetime-slider__track :deep([data-slot='slider-thumb']) {
+  width: 14px;
+  height: 14px;
+  border-color: var(--fill);
+  background-color: var(--thumb);
+  transition: box-shadow 0.3s;
+}
+
+.datetime-slider__track :deep([data-slot='slider-thumb']:focus-within) {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--fill) 20%, transparent);
+}
+
+.datetime-slider__tick {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  margin-inline-start: -2px;
+  border-radius: 50%;
+  background-color: var(--ui-surface);
+  box-shadow: 0 0 0 2px var(--mark);
+}
+
+.datetime-slider__tick--filled {
+  box-shadow: 0 0 0 2px var(--fill);
 }
 
 /* Larger hover area around the small tick dots */
-.datetime-slider__track :deep(.v-slider-track__tick::after) {
+.datetime-slider__tick::after {
   content: '';
   position: absolute;
   inset: -6px;
 }
 
-/* Tooltip above the thumb, with the arrow tip touching the thumb */
-.datetime-slider__track :deep(.v-slider-thumb__label) {
-  bottom: 6px;
-}
-
-/* Vuetify's hover mode hides the label when the pointer leaves the thumb
-   during a drag, so show it on hover, while dragging and on keyboard use.
-   :focus-visible is not used, Vuetify focuses the thumb on mouse presses too.
-   Hover only counts with a pointer that can hover: a tap leaves the thumb
-   hovered on a touch screen. */
-.datetime-slider__track :deep(.v-slider-thumb__label-container) {
+.datetime-slider__thumb-label,
+.datetime-slider__tick-label {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   opacity: 0;
   visibility: hidden;
+}
+
+/* Above the thumb, with the arrow tip touching it. Shown on hover, while
+   dragging and on keyboard use; not on :focus-within alone, a mouse press
+   focuses the thumb too. Hover only counts with a pointer that can hover: a
+   tap leaves the thumb hovered on a touch screen. */
+.datetime-slider__thumb-label {
+  bottom: calc(100% + 8px);
   transition:
     opacity 0.2s,
     visibility 0.2s;
 }
 
-.datetime-slider__track
-  :deep(.v-slider-thumb--pressed .v-slider-thumb__label-container),
-.datetime-slider__track--keyboard
-  :deep(.v-slider-thumb--focused .v-slider-thumb__label-container) {
-  opacity: 1;
-  visibility: visible;
-}
-
 /* Same height above the track as the thumb label */
-.datetime-slider__track :deep(.v-slider-track__tick-label) {
-  bottom: 100%;
-  left: 50%;
-  margin: 0 0 11px 0;
-  transform: translateX(-50%);
-  opacity: 0;
-  visibility: hidden;
+.datetime-slider__tick-label {
+  bottom: calc(100% + 11px);
   pointer-events: none;
   transition: opacity 0.3s;
 }
 
-@media (hover: hover) {
-  .datetime-slider__track
-    :deep(.v-slider-thumb:hover .v-slider-thumb__label-container) {
-    opacity: 1;
-    visibility: visible;
-  }
+:deep([data-slot='slider-thumb'][data-dragging]) .datetime-slider__thumb-label,
+.datetime-slider__track--keyboard
+  :deep([data-slot='slider-thumb']:focus-within)
+  .datetime-slider__thumb-label {
+  opacity: 1;
+  visibility: visible;
+}
 
+@media (hover: hover) {
+  :deep([data-slot='slider-thumb']:hover) .datetime-slider__thumb-label,
   /* Hovering any dot shows the labels of all dots */
   .datetime-slider__track:not(.datetime-slider__track--touch)
-    :deep(
-      .v-slider-track__ticks:has(.v-slider-track__tick:hover)
-        .v-slider-track__tick-label
-    ) {
+    .datetime-slider__ticks:has(.datetime-slider__tick:hover)
+    .datetime-slider__tick-label {
     opacity: 1;
     visibility: visible;
   }
@@ -723,9 +760,8 @@ onUnmounted(() => {
 
 /* On a touch screen only the label of the tick nearest to the finger, above
    the thumb label (32px chip plus a 4px gap) so the two do not overlap */
-.datetime-slider__track
-  :deep(.v-slider-track__tick-label:has(.datetime-slider__touch-tick-label)) {
-  margin-bottom: calc(11px + 32px + 4px);
+.datetime-slider__tick-label--touch {
+  bottom: calc(100% + 11px + 32px + 4px);
   opacity: 1;
   visibility: visible;
 }

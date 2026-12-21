@@ -1,7 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test'
 
 async function visibleTickLabelBoxes(component: Locator) {
-  const labels = component.locator('.v-slider-track__tick-label')
+  const labels = component.getByTestId('slider-tick-label')
   const boxes = []
   for (const label of await labels.all()) {
     if (await label.isVisible()) boxes.push((await label.boundingBox())!)
@@ -13,7 +13,7 @@ for (const story of ['ExtraWide', 'Wide', 'Narrow']) {
   test(`${story}: date labels do not overlap`, async ({ mount }) => {
     const component = await mount(`general/DateTimeSlider/${story}`)
 
-    await component.locator('.v-slider-track__tick').first().hover()
+    await component.getByTestId('slider-tick').first().hover()
     const boxes = await visibleTickLabelBoxes(component)
     expect(boxes.length).toBeGreaterThan(1)
 
@@ -30,7 +30,7 @@ test('shows more date labels on wider sliders', async ({ mount }) => {
   const counts: number[] = []
   for (const story of ['Narrow', 'Wide', 'ExtraWide']) {
     const component = await mount(`general/DateTimeSlider/${story}`)
-    await component.locator('.v-slider-track__tick').last().hover()
+    await component.getByTestId('slider-tick').last().hover()
     counts.push((await visibleTickLabelBoxes(component)).length)
   }
   expect(counts[1]).toBeGreaterThan(counts[0])
@@ -43,8 +43,8 @@ test('prefers day boundaries over hours when labels compete', async ({
   const component = await mount('general/DateTimeSlider/NarrowFromNoon')
 
   // The thumb covers the first tick
-  await component.locator('.v-slider-track__tick').last().hover()
-  const labels = component.locator('.v-slider-track__tick-label')
+  await component.getByTestId('slider-tick').last().hover()
+  const labels = component.getByTestId('slider-tick-label')
   await expect(labels.first()).toBeVisible()
 
   const texts = (await labels.allTextContents()).map((text) => text.trim())
@@ -58,8 +58,8 @@ test('keeps the thumb label visible while dragging off the thumb', async ({
 }) => {
   const component = await mount('general/DateTimeSlider/Wide')
   const page = component.page()
-  const thumb = component.locator('.v-slider-thumb')
-  const label = component.locator('.web-oc-slider-chip--arrow-down')
+  const thumb = component.locator('[data-slot=slider-thumb]')
+  const label = component.getByTestId('slider-thumb-label')
 
   await expect(label).toBeHidden()
 
@@ -80,17 +80,17 @@ test('keeps the thumb label visible while dragging off the thumb', async ({
 
 test('shows the thumb label on keyboard focus', async ({ mount, page }) => {
   const component = await mount('general/DateTimeSlider/Wide')
-  const label = component.locator('.web-oc-slider-chip--arrow-down')
+  const label = component.getByTestId('slider-thumb-label')
 
   await page.mouse.move(0, 0)
-  await component.locator('.v-slider-thumb').focus()
+  await component.getByRole('slider', { name: 'Selected time' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(label).toBeVisible()
 })
 
 test('has a white thumb in the dark theme', async ({ mount }) => {
   const component = await mount('general/DateTimeSlider/WideDark')
-  await expect(component.locator('.v-slider-thumb__surface')).toHaveCSS(
+  await expect(component.locator('[data-slot=slider-thumb]')).toHaveCSS(
     'background-color',
     'rgb(255, 255, 255)',
   )
@@ -143,7 +143,7 @@ for (const { story, top, bottom } of [
 
       const targets = [
         ...(await panel.locator('[data-name="ui-icon-button"]').all()),
-        panel.locator('.v-slider-thumb__surface'),
+        panel.locator('[data-slot=slider-thumb]'),
       ]
       expect(targets.length).toBeGreaterThan(3)
       for (const target of targets) {
@@ -169,7 +169,9 @@ test.describe('with a touch screen', () => {
   /** A real finger on the track: touch events through CDP */
   async function touchTrack(component: Locator, fraction: number) {
     const page = component.page()
-    const box = (await component.locator('.v-slider-track').boundingBox())!
+    const box = (await component
+      .locator('[data-slot=slider-track]')
+      .boundingBox())!
     const y = box.y + box.height / 2
     const at = (f: number) => ({ x: box.x + f * box.width, y })
     const cdp = await page.context().newCDPSession(page)
@@ -198,13 +200,13 @@ test.describe('with a touch screen', () => {
   }
 
   const visibleLabels = (component: Locator) =>
-    component.locator('.v-slider-track__tick-label').filter({ visible: true })
+    component.getByTestId('slider-tick-label').filter({ visible: true })
 
   test('shows the label of the tick under the finger while dragging', async ({
     mount,
   }) => {
     const component = await mount('general/DateTimeSlider/Wide')
-    const thumbLabel = component.locator('.web-oc-slider-chip--arrow-down')
+    const thumbLabel = component.getByTestId('slider-thumb-label')
     await expect(visibleLabels(component)).toHaveCount(0)
 
     const finger = await touchTrack(component, 0.2)
@@ -233,9 +235,7 @@ test.describe('with a touch screen', () => {
     await finger.release()
     await expect(visibleLabels(component)).toHaveCount(0)
     // The tap moved the thumb but did not leave its label on
-    await expect(
-      component.locator('.web-oc-slider-chip--arrow-down'),
-    ).toBeHidden()
+    await expect(component.getByTestId('slider-thumb-label')).toBeHidden()
   })
 })
 
@@ -244,13 +244,13 @@ test('a mouse hovering a tick still shows all tick labels', async ({
 }) => {
   const component = await mount('general/DateTimeSlider/Wide')
   const labels = component
-    .locator('.v-slider-track__tick-label')
+    .getByTestId('slider-tick-label')
     .filter({ visible: true })
   await expect(labels).toHaveCount(0)
-  await component.locator('.v-slider-track__tick').nth(1).hover()
+  await component.getByTestId('slider-tick').nth(1).hover()
   expect(await labels.count()).toBeGreaterThan(1)
   await expect(labels).toHaveCount(
-    await component.locator('.v-slider-track__tick-label').count(),
+    await component.getByTestId('slider-tick-label').count(),
   )
 })
 
@@ -327,13 +327,75 @@ test.describe('buttons', () => {
       page.getByRole('tooltip', { name: 'Playback speed' }),
     ).toBeVisible()
     await speed.click()
-    const option = page.locator('.v-list-item').filter({ hasText: '2x' })
-    await expect(option.first()).toBeVisible()
-    await option.first().click()
-    await expect(option.first()).toBeHidden()
+    const option = (name: string) =>
+      page.getByRole('menuitemradio', { name, exact: true })
+    await expect(option('Normal')).toBeChecked()
+    await option('2x').click()
+    await expect(option('2x')).toBeHidden()
     await speed.click()
-    await expect(
-      page.locator('.v-list-item--active').filter({ hasText: '2x' }),
-    ).toBeVisible()
+    await expect(option('2x')).toBeChecked()
+    await expect(option('Normal')).not.toBeChecked()
+  })
+})
+
+test.describe('slider', () => {
+  const slider = (component: Locator) =>
+    component.getByRole('slider', { name: 'Selected time' })
+
+  test('arrow keys select a date and stop following now', async ({ mount }) => {
+    const component = await mount('general/DateTimeSlider/Stateful')
+    const index = component.getByTestId('index')
+    await expect(component.getByTestId('following')).toHaveText('true')
+    await expect(index).toHaveText('10')
+
+    await slider(component).press('ArrowRight')
+    await expect(index).toHaveText('11')
+    await expect(component.getByTestId('following')).toHaveText('false')
+    await slider(component).press('ArrowLeft')
+    await expect(index).toHaveText('10')
+    await slider(component).press('End')
+    await expect(index).toHaveText('335')
+    await slider(component).press('Home')
+    await expect(index).toHaveText('0')
+  })
+
+  test('announces the date instead of the index', async ({ mount }) => {
+    const component = await mount('general/DateTimeSlider/Stateful')
+    const date = component.locator('.datetime-slider__datefield')
+    await expect(slider(component)).toHaveAttribute(
+      'aria-valuetext',
+      (await date.textContent())!,
+    )
+  })
+
+  test('a press on the track selects a date', async ({ mount }) => {
+    const component = await mount('general/DateTimeSlider/Stateful')
+    const track = component.locator('[data-slot=slider-track]')
+    const { width } = (await track.boundingBox())!
+    await track.click({ position: { x: width / 2, y: 2 } })
+    await expect(component.getByTestId('index')).toHaveText(/^16[78]$/)
+    await expect(component.getByTestId('following')).toHaveText('false')
+  })
+
+  test('dragging up shows the snapshots', async ({ mount, page }) => {
+    const component = await mount('general/DateTimeSlider/Stateful')
+    const box = (await component
+      .locator('[data-slot=slider-thumb]')
+      .boundingBox())!
+    await page.mouse.move(box.x + 7, box.y + 7)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 7, box.y - 10, { steps: 3 })
+    await expect(component.getByTestId('snapshots')).toHaveText('false')
+    await page.mouse.move(box.x + 7, box.y - 30, { steps: 3 })
+    await expect(component.getByTestId('snapshots')).toHaveText('true')
+    await page.mouse.up()
+  })
+
+  test('renders without dates', async ({ mount, page }) => {
+    const errors: Error[] = []
+    page.on('pageerror', (error) => errors.push(error))
+    const component = await mount('general/DateTimeSlider/NoDates')
+    await expect(slider(component)).toHaveValue('0')
+    expect(errors).toEqual([])
   })
 })
