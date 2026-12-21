@@ -256,3 +256,40 @@ test('lets an agent search and open a route', async ({ mount, page }) => {
     '/topology/node/rivers/rhine',
   )
 })
+
+test('switches the search mode with the Locations and Routes toggles', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/Tree')
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  const locations = page.getByRole('button', { name: 'Search only locations' })
+  const routes = page.getByRole('button', { name: 'Search only routes' })
+  const options = page.getByRole('option')
+  await expect(page.getByRole('group', { name: 'Search mode' })).toBeVisible()
+  await expect(locations).toHaveAttribute('aria-pressed', 'false')
+
+  await input.fill('r')
+  await locations.click()
+  await expect(input).toHaveValue('@r')
+  await expect(input).toBeFocused()
+  await expect(locations).toHaveAttribute('aria-pressed', 'true')
+  await expect(options).toHaveText([])
+
+  await routes.click()
+  await expect(input).toHaveValue('#r')
+  await expect(routes).toHaveAttribute('aria-pressed', 'true')
+  await expect(locations).toHaveAttribute('aria-pressed', 'false')
+  await expect(options).toHaveText([/Rivers/, /Rhine/, /Meuse/])
+
+  await routes.click()
+  await expect(input).toHaveValue('r')
+  await expect(routes).toHaveAttribute('aria-pressed', 'false')
+  await expect(input).toBeFocused()
+
+  // Typing a prefix presses its toggle
+  await input.fill('@')
+  await expect(locations).toHaveAttribute('aria-pressed', 'true')
+})

@@ -35,40 +35,40 @@
           />
         </UiToolbar>
         <div class="search-dialog__mode-hint">
-          <template v-if="searchMode === 'location'">
-            <span class="search-dialog__mode-hint-current">
-              <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
-              Searching locations
-            </span>
-            <span
-              >Remove {{ LOCATION_SEARCH_SHORTCUT }} to search for
-              anything</span
-            >
-          </template>
+          <span :class="{ 'search-dialog__mode-hint-current': searchMode }">{{
+            searchMode === 'location'
+              ? 'Searching locations'
+              : searchMode === 'route'
+                ? 'Searching routes'
+                : 'Search all groups'
+          }}</span>
 
-          <template v-else-if="searchMode === 'route'">
-            <span class="search-dialog__mode-hint-current">
-              <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
-              Searching routes
-            </span>
-            <span
-              >Remove {{ ROUTE_SEARCH_SHORTCUT }} to search for anything</span
-            >
-          </template>
-
-          <template v-else>
-            <span>Search all groups</span>
-
-            <span>
+          <UiToggleGroup
+            :model-value="searchMode ?? null"
+            variant="text"
+            size="sm"
+            aria-label="Search mode"
+            @update:model-value="onSearchModeChange"
+          >
+            <UiToggle value="location" aria-label="Search only locations">
               <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
               Locations
-            </span>
-
-            <span>
+            </UiToggle>
+            <UiToggle value="route" aria-label="Search only routes">
               <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
               Routes
-            </span>
-          </template>
+            </UiToggle>
+          </UiToggleGroup>
+
+          <span v-if="searchMode">
+            Remove
+            {{
+              searchMode === 'location'
+                ? LOCATION_SEARCH_SHORTCUT
+                : ROUTE_SEARCH_SHORTCUT
+            }}
+            to search for anything
+          </span>
         </div>
 
         <UiDivider decorative />
@@ -320,6 +320,9 @@ import {
   type CommandValueChangeDetails,
 } from '@ui-sdk/vue/command'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import type { ToggleValue } from '@/components/ui/button/toggle'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { UiVirtualList } from '@/components/ui/virtual'
@@ -386,6 +389,21 @@ const searchMode = computed<SearchMode | undefined>(() => {
   }
   return undefined
 })
+
+const searchModePrefixes: Record<SearchMode, string> = {
+  location: LOCATION_SEARCH_SHORTCUT,
+  route: ROUTE_SEARCH_SHORTCUT,
+}
+
+// Swaps the prefix in front of the search text, then returns to the field
+function onSearchModeChange(value: ToggleValue): void {
+  const mode = value === 'location' || value === 'route' ? value : undefined
+  const text = searchMode.value
+    ? searchContext.search.slice(1)
+    : searchContext.search
+  searchContext.search = mode ? `${searchModePrefixes[mode]}${text}` : text
+  command.focus()
+}
 
 const searchPlaceholder = computed(() => {
   switch (searchMode.value) {
@@ -817,7 +835,7 @@ function onHighlightChange(
 }
 
 watch(
-  searchQuery,
+  [searchQuery, searchMode],
   () => {
     openedTreeIds.value = getDefaultOpenedIds()
     highlightedId.value = searchResults.value[0]?.id ?? null
