@@ -200,3 +200,102 @@
   /* The chart library supplies the dash pattern inline. Keep severity colours. */
   stroke-dasharray: 6 4 !important;
 }
+
+.app-bar-warning-count {
+  display: none;
+}
+
+.weboc-layout[data-layout='framed'] .weboc-app-bar {
+  min-height: max(48px, var(--ui-toolbar-height));
+  padding-inline: 4px 8px;
+  gap: 8px;
+  --bar-radius: calc(2 * var(--ui-radius-control));
+
+  & .weboc-app-bar-brand__name {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  & .app-bar-search {
+    min-height: 32px;
+    width: min(240px, 30vw);
+    justify-content: flex-start;
+    padding-inline: 10px 6px;
+    gap: 8px;
+    border-radius: var(--bar-radius);
+    background-color: var(--ui-sheet);
+    color: var(--ui-muted);
+    font-size: 14px;
+    font-weight: 400;
+    box-shadow: inset 0 0 0 1px var(--ui-seam);
+  }
+
+  & .app-bar-search > span {
+    width: 100%;
+    gap: 8px;
+  }
+
+  & .app-bar-search kbd {
+    margin-inline-start: auto;
+    font: inherit;
+    font-size: 11px;
+    border: 1px solid var(--ui-seam);
+    border-radius: var(--ui-radius-control);
+    padding: 1px 5px;
+  }
+
+  & .icon-group__underlay {
+    display: none;
+  }
+
+  & .time-control-btn {
+    border-radius: var(--bar-radius);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+  }
+
+  & .time-control-btn__button {
+    height: max(32px, var(--ui-control-height));
+  }
+
+  & .time-control-btn:hover {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  & .app-bar-thresholds:has(.app-bar-warning-count) {
+    background-color: color-mix(
+      in srgb,
+      var(--ui-warning) 18%,
+      var(--ui-sheet)
+    );
+    color: var(--ui-on-surface);
+    border-radius: var(--bar-radius);
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 13px;
+    min-height: 32px;
+  }
+
+  & .app-bar-thresholds svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  @media (min-width: 1150px) {
+    & .app-bar-warning-count {
+      display: inline;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    & .app-bar-search {
+      width: auto;
+      padding-inline: 8px;
+    }
+
+    & .app-bar-search > span > :is(span, kbd) {
+      display: none;
+    }
+  }
+}

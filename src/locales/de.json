@@ -153,6 +153,7 @@
     "years": "Jahre"
   },
   "thresholds": {
+    "warningCount": "{count} Warnung | {count} Warnungen",
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
     "count": "Anzahl",
     "countBy": {

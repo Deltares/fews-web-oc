@@ -153,6 +153,7 @@
     "years": "Years"
   },
   "thresholds": {
+    "warningCount": "{count} warning | {count} warnings",
     "count": "Count",
     "countBy": {
       "Locations": "Locations",

@@ -6,7 +6,7 @@
         ref="appBar"
         color="transparent"
         :style="appBarStyle"
-        class="tw:relative"
+        class="tw:relative weboc-app-bar"
         :class="{ 'configurator-mode': configuratorMode.isEnabled }"
         data-test-id="app-bar"
         aria-label="Application header"
@@ -25,13 +25,19 @@
           :to="{ name: 'Default' }"
         />
         <UiButton
+          class="app-bar-search"
           prepend-icon="mdi-magnify"
           aria-label="Search"
           :title="`Search ${searchShortcutText}`"
           :aria-keyshortcuts="searchShortcutAria"
           @click="showSearchDialog = !showSearchDialog"
         >
-          <span v-if="!mobile">Search</span>
+          <span v-if="!mobile">{{
+            framed ? t('search.searchLocation') : 'Search'
+          }}</span>
+          <kbd v-if="framed && searchShortcutText" aria-hidden="true">{{
+            searchShortcutText
+          }}</kbd>
           <ShortcutBadge shortcut="global.search" />
         </UiButton>
         <div id="app-bar-content-start" />
