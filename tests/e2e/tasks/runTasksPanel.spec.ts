@@ -38,9 +38,9 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
     await expect(precipitationOffset).toHaveValue('0')
 
     // Switch scenario
-    const scenarioCombo = page
-      .getByRole('combobox')
-      .filter({ hasText: 'Select what-if scenario' })
+    const scenarioCombo = sidePanel.getByRole('combobox', {
+      name: 'Select what-if scenario',
+    })
     await scenarioCombo.click()
     const scenarioMap = page.getByRole('option', {
       name: 'SFINCS Palmiet scenario map',
