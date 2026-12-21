@@ -1,6 +1,6 @@
 <template>
   <UiCard variant="outlined">
-    <div class="tw:p-0 tw:h-full log-item">
+    <Collapsible v-model:open="expanded" class="tw:p-0 tw:h-full log-item">
       <UiCard
         class="tw:flex tw:items-center tw:px-2 tw:gap-2 tw:w-full"
         @click="onExpansionPanelToggle"
@@ -19,8 +19,7 @@
           <span>{{ getStringForStatus(taskRun?.status) }}</span>
         </UiTooltip>
         <div
-          class="tw:py-2 tw:w-full tw:select-text tw:cursor-pointer"
-          style="max-width: calc(100% - 40px)"
+          class="tw:py-2 tw:min-w-0 tw:flex-1 tw:select-text tw:cursor-pointer"
         >
           <div class="tw:flex tw:items-center tw:gap-2">
             <div class="tw:truncate">
@@ -60,20 +59,33 @@
             </div>
           </div>
         </div>
+        <CollapsibleTrigger>
+          <template #render="{ props: triggerProps }">
+            <UiIconButton
+              v-bind="triggerProps"
+              class="tw:shrink-0"
+              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              :label="title ?? 'Task run'"
+              @click.stop
+            />
+          </template>
+        </CollapsibleTrigger>
       </UiCard>
-      <slot
-        name="expansion"
-        :expanded="expanded"
-        :logs="logs"
-        :taskRun="taskRun"
-      >
-        <DataTable
-          v-if="expanded && taskRun"
-          class="tw:mt-4 wide-only"
-          :tableData="tableData"
-        />
-      </slot>
-    </div>
+      <CollapsiblePanel>
+        <slot
+          name="expansion"
+          :expanded="expanded"
+          :logs="logs"
+          :taskRun="taskRun"
+        >
+          <DataTable
+            v-if="taskRun"
+            class="tw:mt-4 wide-only"
+            :tableData="tableData"
+          />
+        </slot>
+      </CollapsiblePanel>
+    </Collapsible>
   </UiCard>
 </template>
 
@@ -83,6 +95,12 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/vue/collapsible'
 import DataTable from '@/components/general/DataTable.vue'
 import {
   type LogMessage,

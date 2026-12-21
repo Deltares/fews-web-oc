@@ -48,4 +48,43 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
     await expect(component.getByText('Workflow name')).toHaveCount(0)
     await expect(component.getByText('Status')).toHaveCount(0)
   })
+
+  test('expands and collapses from its disclosure button', async ({
+    mount,
+  }) => {
+    const component = await mount(
+      'systemmonitor/ImportExportStatusSummary/Collapsed',
+    )
+    const trigger = component.getByRole('button', { name: 'Feed Name 1' })
+
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(component.getByText('Directory')).toHaveCount(0)
+
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(component.getByText('Directory')).toBeVisible()
+    const panelId = await trigger.getAttribute('aria-controls')
+    expect(panelId).toBeTruthy()
+    await expect(component.locator(`[id="${panelId}"]`)).toContainText(
+      'Directory',
+    )
+
+    await trigger.press('Enter')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(component.getByText('Directory')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
+
+  test('toggles when the card is clicked', async ({ mount }) => {
+    const component = await mount(
+      'systemmonitor/ImportExportStatusSummary/Collapsed',
+    )
+    const trigger = component.getByRole('button', { name: 'Feed Name 1' })
+
+    await component.getByText('feed-1').click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+    await component.getByText('Directory').click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
 })

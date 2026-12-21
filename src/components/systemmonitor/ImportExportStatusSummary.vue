@@ -1,53 +1,68 @@
 <template>
-  <UiCard variant="outlined" @click="onExpansionPanelToggle">
-    <!-- Row 1: Date + Source + Error count (summary) -->
-    <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
-      <UiListItem class="tw:px-2 date-time-item">
-        <small v-if="expanded"> Last successful time </small>
-        <UiChip
-          :color="item.lastSuccessfulTimeBackgroundColor"
-          :variant="isDark ? 'tonal' : 'filled'"
-        >
-          {{
-            item.lastSuccessfulTime
-              ? toHumanReadableDateTime(item.lastSuccessfulTime)
-              : '-'
-          }}
-        </UiChip>
-      </UiListItem>
-      <UiListItem class="tw:grow tw:self-start tw:ps-2">
-        <small>
-          Source
-          <UiChip class="tw:ms-1" variant="tonal">
-            {{ item.statusType }}
+  <UiCard
+    variant="outlined"
+    class="tw:cursor-pointer"
+    @click="onExpansionPanelToggle"
+  >
+    <Collapsible v-model:open="expanded">
+      <!-- Row 1: Date + Source + Error count (summary) -->
+      <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
+        <UiListItem class="tw:px-2 date-time-item">
+          <small v-if="expanded"> Last successful time </small>
+          <UiChip
+            :color="item.lastSuccessfulTimeBackgroundColor"
+            :variant="isDark ? 'tonal' : 'filled'"
+          >
+            {{
+              item.lastSuccessfulTime
+                ? toHumanReadableDateTime(item.lastSuccessfulTime)
+                : '-'
+            }}
           </UiChip>
-        </small>
-        <span
-          class="tw:text-sm tw:truncate"
-          :class="[
-            item.filesFailedCount > 0 && !expanded
-              ? 'datafeed-label'
-              : 'datafeed-label long',
-          ]"
-        >
-          {{ item.dataFeed }}
-        </span>
-        <template v-slot:append>
-          <transition name="fade-slide">
-            <UiChip
-              v-show="!expanded && item.filesFailedCount > 0"
-              :color="item.filesFailedCount ? 'error' : 'neutral'"
-              size="sm"
-              :variant="isDark ? 'tonal' : 'filled'"
-            >
-              {{ item.filesFailedCount }}
+        </UiListItem>
+        <UiListItem class="tw:grow tw:self-start tw:ps-2">
+          <small>
+            Source
+            <UiChip class="tw:ms-1" variant="tonal">
+              {{ item.statusType }}
             </UiChip>
-          </transition>
-        </template>
-      </UiListItem>
-    </div>
-    <Transition>
-      <div v-if="expanded">
+          </small>
+          <span
+            class="tw:text-sm tw:truncate"
+            :class="[
+              item.filesFailedCount > 0 && !expanded
+                ? 'datafeed-label'
+                : 'datafeed-label long',
+            ]"
+          >
+            {{ item.dataFeed }}
+          </span>
+          <template v-slot:append>
+            <transition name="fade-slide">
+              <UiChip
+                v-show="!expanded && item.filesFailedCount > 0"
+                :color="item.filesFailedCount ? 'error' : 'neutral'"
+                size="sm"
+                :variant="isDark ? 'tonal' : 'filled'"
+              >
+                {{ item.filesFailedCount }}
+              </UiChip>
+            </transition>
+          </template>
+        </UiListItem>
+        <CollapsibleTrigger>
+          <template #render="{ props: triggerProps }">
+            <UiIconButton
+              v-bind="triggerProps"
+              class="tw:self-center tw:shrink-0 tw:me-1"
+              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              :label="feedLabel"
+              @click.stop
+            />
+          </template>
+        </CollapsibleTrigger>
+      </div>
+      <CollapsiblePanel>
         <UiListItem v-if="hasText(item.taskRunId)">
           <small>Task run ID</small>
           <div class="tw:flex tw:items-center tw:gap-2">
@@ -147,8 +162,8 @@
             </template>
           </UiListItem>
         </div>
-      </div>
-    </Transition>
+      </CollapsiblePanel>
+    </Collapsible>
   </UiCard>
 </template>
 <script setup lang="ts">
@@ -158,6 +173,11 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/vue/collapsible'
 import { computed, onUnmounted, ref } from 'vue'
 import type { ImportExportStatusItem } from './statusTypes'
 import { toHumanReadableDateTime } from '@/lib/date'
@@ -213,6 +233,8 @@ function onExpansionPanelToggle() {
     expanded.value = !expanded.value
   }
 }
+
+const feedLabel = computed(() => item.dataFeedName?.trim() || item.dataFeed)
 
 function hasText(value?: string): boolean {
   return Boolean(value && value.trim() !== '')

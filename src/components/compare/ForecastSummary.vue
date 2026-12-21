@@ -1,6 +1,6 @@
 <template>
   <UiCard variant="outlined" @click="toggleTaskSelection">
-    <div class="tw:py-2 tw:px-1">
+    <Collapsible v-model:open="expanded" class="tw:py-2 tw:px-1">
       <div class="tw:flex tw:items-center tw:gap-1">
         <div>
           <UiCheckbox
@@ -36,23 +36,29 @@
             <UiIcon name="mdi-account" size="1.25em" v-bind="props" />
           </template>
         </UiTooltip>
-        <UiIconButton
-          size="sm"
-          :aria-expanded="expanded"
-          :label="expanded ? 'Collapse forecast' : 'Expand forecast'"
-          :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-          @click.stop="onExpansionPanelToggle"
-        ></UiIconButton>
+        <CollapsibleTrigger>
+          <template #render="{ props: triggerProps }">
+            <UiIconButton
+              v-bind="triggerProps"
+              size="sm"
+              :label="workflowTitle"
+              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              @click.stop
+            />
+          </template>
+        </CollapsibleTrigger>
       </div>
-      <DataTable v-if="expanded" class="tw:mt-4" :tableData="tableData" />
-      <div v-if="expanded && task.whatIfScenario">
-        <UiDivider class="tw:my-2" />
-        <WhatIfScenarioSummary
-          :what-if-scenario="task.whatIfScenario"
-          :num-columns="2"
-        />
-      </div>
-    </div>
+      <CollapsiblePanel>
+        <DataTable class="tw:mt-4" :tableData="tableData" />
+        <template v-if="task.whatIfScenario">
+          <UiDivider class="tw:my-2" />
+          <WhatIfScenarioSummary
+            :what-if-scenario="task.whatIfScenario"
+            :num-columns="2"
+          />
+        </template>
+      </CollapsiblePanel>
+    </Collapsible>
     <ForecastRange
       v-if="startTime && endTime"
       :startTime="startTime"
@@ -72,6 +78,11 @@ import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { TaskRun, TaskStatus } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/vue/collapsible'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ForecastRange from './ForecastRange.vue'
@@ -213,13 +224,6 @@ const expectedCompletionTimeString = computed(() => {
     task.dispatchTimestamp + expectedRunTime * 1000
   return toHumanReadableDateTime(expectedCompletionTimestamp)
 })
-
-function onExpansionPanelToggle() {
-  // Only expand when no text is selected
-  if (globalThis.getSelection()?.toString() === '') {
-    expanded.value = !expanded.value
-  }
-}
 
 function toggleTaskSelection() {
   if (task.isCurrent) return
