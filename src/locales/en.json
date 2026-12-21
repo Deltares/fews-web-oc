@@ -339,6 +339,8 @@
   "wms": {
     "layers": "Layers",
     "measureRestoreFailed": "The measured features could not be restored and have been removed.",
+    "reorder": "Reorder {layer}",
+    "reorderHelp": "Press Space to pick up or drop, arrow keys to move, Escape to cancel.",
     "noDataLayer": "No data layer available",
     "overlays": "Overlays",
     "previousNext": "previous/next",
