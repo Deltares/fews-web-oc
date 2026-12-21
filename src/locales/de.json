@@ -339,6 +339,8 @@
   "wms": {
     "layers": "Layer",
     "measureRestoreFailed": "Die Messungen konnten nicht wiederhergestellt werden und wurden entfernt.",
+    "reorder": "{layer} verschieben",
+    "reorderHelp": "Leertaste zum Aufnehmen oder Ablegen, Pfeiltasten zum Verschieben, Escape zum Abbrechen.",
     "noDataLayer": "Kein Datenlayer verfügbar",
     "overlays": "Layerauswahl",
     "previousNext": "vorherige/nächste",
