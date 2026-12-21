@@ -1,5 +1,6 @@
 <template>
   <InformationPanelExtension
+    ref="extension"
     v-model="selectedEnsembleMemberId"
     :items="extensionItems"
     value-key="value"
@@ -27,7 +28,7 @@
 
 <script setup lang="ts">
 import { Ensemble } from '@deltares/fews-wms-requests'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { EnsembleSelection } from '@/lib/ensemble'
@@ -45,6 +46,13 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 
 const selection = defineModel<EnsembleSelection | null>({ required: true })
+
+const extension = useTemplateRef<{ focus: () => void }>('extension')
+
+defineExpose({
+  /** Focuses the active member, which expands the grid */
+  focus: () => extension.value?.focus(),
+})
 
 const ensembleMemberIds = computed<string[]>(() => {
   const selectedEnsembleId = selection.value?.ensembleId

@@ -135,17 +135,28 @@
               />
             </template>
             <template #extension>
-              <div class="tw:flex tw:items-start tw:gap-1">
-                <AggregationExtension
+              <div ref="extensions" class="tw:flex tw:items-start tw:gap-1">
+                <span
                   v-if="doShowAggregated && aggregations.length > 0"
-                  :aggregations="aggregations"
-                  v-model:selected-aggregation-label="selectedAggregationLabel"
-                />
-                <EnsemblesExtension
-                  v-if="canSelectEnsemble"
-                  v-model="ensembleSelection"
-                  :ensembles="ensembles"
-                />
+                  class="tw:inline-flex"
+                >
+                  <AggregationExtension
+                    ref="aggregationExtension"
+                    :aggregations="aggregations"
+                    v-model:selected-aggregation-label="
+                      selectedAggregationLabel
+                    "
+                  />
+                  <ShortcutBadge shortcut="spatialDisplay.aggregation" />
+                </span>
+                <span v-if="canSelectEnsemble" class="tw:inline-flex">
+                  <EnsemblesExtension
+                    ref="ensemblesExtension"
+                    v-model="ensembleSelection"
+                    :ensembles="ensembles"
+                  />
+                  <ShortcutBadge shortcut="spatialDisplay.ensemble" />
+                </span>
               </div>
             </template>
           </InformationPanel>
@@ -215,7 +226,14 @@ import DateTimeSliderValues from '@/components/general/DateTimeSliderValues.vue'
 import MapComponent from '@/components/map/MapComponent.vue'
 import AnimatedStreamlineRasterLayer from '@/components/wms/AnimatedStreamlineRasterLayer.vue'
 
-import { ref, computed, watch, watchEffect, onScopeDispose } from 'vue'
+import {
+  ref,
+  computed,
+  watch,
+  watchEffect,
+  onScopeDispose,
+  useTemplateRef,
+} from 'vue'
 import {
   createPinia,
   disposePinia,
@@ -241,6 +259,8 @@ import AggregationPanel from '@/components/wms/panel/AggregationPanel.vue'
 import EnsemblesPanel from '@/components/wms/panel/EnsemblesPanel.vue'
 import AggregationExtension from '@/components/wms/panel/AggregationExtension.vue'
 import EnsemblesExtension from '@/components/wms/panel/EnsemblesExtension.vue'
+import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
+import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
 import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
 import ElevationSlider from '@/components/wms/ElevationSlider.vue'
@@ -417,6 +437,12 @@ const { doShowAggregated, selectedAggregationLabel, aggregations } =
   useAggregations(selectedDate, () => props.layerCapabilities)
 
 watch([doShowAggregated, selectedAggregationLabel], () => setLayerOptions())
+
+useSpatialDisplayShortcuts({
+  aggregation: useTemplateRef('aggregationExtension'),
+  ensemble: useTemplateRef('ensemblesExtension'),
+  extensions: useTemplateRef<HTMLElement>('extensions'),
+})
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
 defineExpose({

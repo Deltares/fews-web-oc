@@ -75,6 +75,7 @@
     "hintsShown": "Tastenkombinationen werden auf der Seite angezeigt. Eine Taste drücken oder klicken, um sie auszublenden.",
     "groups": {
       "global": "Überall",
+      "spatialDisplay": "Kartenansicht",
       "search": "Suchdialog",
       "table": "Zeitreihentabelle, beim Bearbeiten",
       "displays": "Anzeigemenü"
@@ -82,6 +83,11 @@
     "global": {
       "search": "Suchen",
       "showShortcuts": "Tastenkombinationen anzeigen"
+    },
+    "spatialDisplay": {
+      "aggregation": "Zu den Aggregationen, dann mit ← → eine auswählen",
+      "ensemble": "Zu den Ensemblemitgliedern, dann mit den Pfeiltasten eines auswählen",
+      "focusMap": "Von den Aggregationen oder Ensemblemitgliedern zurück zur Karte"
     },
     "search": {
       "close": "Suche schließen",
