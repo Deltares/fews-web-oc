@@ -554,7 +554,15 @@
   "charts": {
     "legend": "Legend",
     "expandLegend": "Expand legend",
-    "collapseLegend": "Collapse legend"
+    "collapseLegend": "Collapse legend",
+    "displayType": {
+      "label": "Display",
+      "chart": "Chart",
+      "verticalProfile": "Vertical profile",
+      "table": "Table",
+      "information": "Information",
+      "report": "Report"
+    }
   },
   "taskStatus": {
     "status": "Status",

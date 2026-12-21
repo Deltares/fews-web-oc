@@ -29,7 +29,7 @@ test.describe('Switching Nodes with TopologySpatialDisplayWithLocation', () => {
 
     await expect(page.getByText('Water Level (m + MSL)')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Chart', exact: true }),
+      page.getByRole('radio', { name: 'Chart', exact: true }),
     ).toBeVisible()
 
     await page.getByText('Rivers').click()
@@ -37,7 +37,7 @@ test.describe('Switching Nodes with TopologySpatialDisplayWithLocation', () => {
 
     await expect(page.getByText('Water Level (m + MSL)')).not.toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Chart', exact: true }),
+      page.getByRole('radio', { name: 'Chart', exact: true }),
     ).not.toBeVisible()
     await expect(page).not.toHaveURL(/\/location\//)
   })
@@ -68,14 +68,14 @@ test.describe('Switching Nodes with TopologySpatialDisplayWithCoordinates', () =
 
     await expect(page.getByText('Water Level (m + MSL)')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Chart', exact: true }),
+      page.getByRole('radio', { name: 'Chart', exact: true }),
     ).toBeVisible()
 
     await page.getByRole('link').filter({ hasText: 'Critical points' }).click()
 
     await expect(page.getByText('Water Level (m + MSL)')).not.toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Chart', exact: true }),
+      page.getByRole('radio', { name: 'Chart', exact: true }),
     ).not.toBeVisible()
   })
 })

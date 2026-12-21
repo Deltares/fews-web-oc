@@ -1,19 +1,25 @@
 <template>
   <WindowComponent>
     <template v-slot:toolbar>
-      <UiToolbarItems label="Display type">
-        <UiToolbarButton
-          v-for="item in displayTypeItems"
-          :key="item.value"
-          :label="item.label"
-          :icon="item.icon"
-          :active="displayType === item.value"
-          size="sm"
-          @click="displayType = item.value"
-        />
-      </UiToolbarItems>
-      <span class="tw:mx-5">{{ displayConfig?.title }}</span>
-      <div class="tw:flex-1" />
+      <UiSegmentedControl
+        class="tw:shrink-0"
+        :label="t('charts.displayType.label')"
+        :items="displayTypeItems"
+        :model-value="displayType"
+        @update:model-value="displayType = $event ?? displayType"
+      />
+      <UiDivider
+        v-if="displayConfig?.title"
+        vertical
+        decorative
+        class="tw:mx-1 tw:my-2"
+      />
+      <span
+        class="tw:min-w-0 tw:flex-1 tw:truncate tw:px-2"
+        :title="displayConfig?.title"
+      >
+        {{ displayConfig?.title }}
+      </span>
     </template>
     <template v-slot:toolbar-append>
       <slot name="toolbar-append" />
@@ -24,9 +30,13 @@
 </template>
 
 <script setup lang="ts">
-import UiToolbarItems from '@/components/ui/toolbar/UiToolbarItems.vue'
-import UiToolbarButton from '@/components/ui/toolbar/UiToolbarButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import {
+  UiSegmentedControl,
+  type UiSegmentedItem,
+} from '@/components/ui/segmented'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { configManager } from '@/services/application-config'
 import { useSsdPi, UseSsdPiOptions } from '@/services/useSsdPi/index.ts'
 import WindowComponent from '@/components/general/WindowComponent.vue'
@@ -37,12 +47,6 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 interface Props {
   panelId?: string
   objectId?: string
-}
-
-interface DisplayTypeItem {
-  icon: string
-  label: string
-  value: DisplayType
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -63,19 +67,20 @@ const options = computed<UseSsdPiOptions>(() => {
   }
 })
 
+const { t } = useI18n()
 const displayType = ref(DisplayType.TimeSeriesChart)
-const displayTypeItems: DisplayTypeItem[] = [
+const displayTypeItems = computed<UiSegmentedItem<DisplayType>[]>(() => [
   {
     icon: 'mdi-chart-line',
-    label: 'Chart',
+    label: t('charts.displayType.chart'),
     value: DisplayType.TimeSeriesChart,
   },
   {
     icon: 'mdi-table',
-    label: 'Table',
+    label: t('charts.displayType.table'),
     value: DisplayType.TimeSeriesTable,
   },
-]
+])
 
 const { displayConfig } = useSsdPi(
   baseUrl,

@@ -18,35 +18,28 @@
             class="tw:flex tw:w-full"
           />
           <template v-else>
-            <div class="tw:flex tw:flex-none">
-              <template v-if="displayTypeItems.length > 1">
-                <UiButton
-                  v-for="item in displayTypeItems"
-                  :key="item.value"
-                  :value="item.value"
-                  :aria-label="item.label"
-                  :title="item.label"
-                  :aria-pressed="displayType === item.value"
-                  :active="displayType === item.value"
-                  :disabled="item.disabled"
-                  variant="text"
-                  size="sm"
-                  class="tw:min-w-12 tw:p-0!"
-                  @click="onDisplayTypeClick(item.value)"
-                >
-                  <UiIcon
-                    :name="item.icon"
-                    size="calc(1.5em * 6 / 7)"
-                    :style="item.iconStyle"
-                  />
-                </UiButton>
-              </template>
+            <template v-if="displayTypeItems.length > 1">
+              <UiSegmentedControl
+                class="tw:shrink-0"
+                :label="t('charts.displayType.label')"
+                :items="displayTypeItems"
+                :model-value="displayType"
+                @update:model-value="onDisplayTypeChange"
+              />
+              <UiDivider
+                v-if="displayConfig?.title"
+                vertical
+                decorative
+                class="tw:mx-1 tw:my-2"
+              />
+            </template>
+            <div class="tw:flex tw:min-w-0 tw:flex-1">
+              <slot name="toolbar-title">
+                <span class="tw:truncate tw:px-2" :title="displayConfig?.title">
+                  {{ displayConfig?.title }}
+                </span>
+              </slot>
             </div>
-
-            <slot name="toolbar-title">
-              <span class="tw:ms-5">{{ displayConfig?.title }}</span>
-            </slot>
-            <div class="tw:grow" />
           </template>
         </template>
         <template v-if="!reportExportMode" v-slot:toolbar-append>
@@ -85,9 +78,13 @@
 </template>
 
 <script setup lang="ts">
-import UiButton from '@/components/ui/button/UiButton.vue'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { computed, ref, StyleValue, watch, watchEffect } from 'vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import {
+  UiSegmentedControl,
+  type UiSegmentedItem,
+} from '@/components/ui/segmented'
+import { computed, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import WindowComponent from '@/components/general/WindowComponent.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import TimeSeriesDisplayActions from '@/components/timeseries/TimeSeriesDisplayActions.vue'
@@ -118,6 +115,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { downloadReport: true })
+const { t } = useI18n()
 const reportExportMode = ref(false)
 const reportToolbarTarget = ref<HTMLElement>()
 const reportDownloadEnabled = computed(
@@ -125,14 +123,6 @@ const reportDownloadEnabled = computed(
     props.downloadReport &&
     (props.reportSettings?.report.downloadReport ?? true),
 )
-
-interface DisplayTypeItem {
-  icon: string
-  label: string
-  value: DisplayType
-  iconStyle?: StyleValue
-  disabled?: boolean
-}
 
 function toDisplayType(
   value: typeof props.settings.general.startPanel,
@@ -171,13 +161,14 @@ watch(
   { immediate: true },
 )
 
-function onDisplayTypeClick(value: DisplayType) {
+function onDisplayTypeChange(value: DisplayType | null) {
+  if (value === null) return
   displayType.value = value
   userSelectedDisplayType.value = true
 }
 
 function openReportExport() {
-  onDisplayTypeClick(DisplayType.DynamicReport)
+  onDisplayTypeChange(DisplayType.DynamicReport)
   reportExportMode.value = true
 }
 
@@ -194,7 +185,7 @@ watch(
   { flush: 'sync' },
 )
 
-const displayTypeItems = ref<DisplayTypeItem[]>([])
+const displayTypeItems = ref<UiSegmentedItem<DisplayType>[]>([])
 
 watchEffect(() => {
   const noElevationCharts =
@@ -215,34 +206,34 @@ watchEffect(() => {
   const enabledItems = [
     {
       icon: 'mdi-chart-line',
-      label: 'Chart',
+      label: t('charts.displayType.chart'),
       value: DisplayType.TimeSeriesChart,
       hidden: !chartEnabled,
     },
     {
       icon: 'mdi-elevation-rise',
-      label: 'Vertical profile',
+      label: t('charts.displayType.verticalProfile'),
       value: DisplayType.ElevationChart,
-      iconStyle: 'transform: rotate(-90deg);',
+      iconClass: 'tw:-rotate-90',
       disabled: noElevationCharts,
       hidden: !elevationChartEnabled,
     },
     {
       icon: 'mdi-table',
-      label: 'Table',
+      label: t('charts.displayType.table'),
       value: DisplayType.TimeSeriesTable,
       hidden: !tableEnabled,
     },
     {
       icon: 'mdi-information-outline',
-      label: 'Information',
+      label: t('charts.displayType.information'),
       value: DisplayType.Information,
       disabled: noTooltip,
       hidden: !metaDataEnabled,
     },
     {
       icon: 'mdi-table-clock',
-      label: 'Report',
+      label: t('charts.displayType.report'),
       value: DisplayType.DynamicReport,
       disabled: noDynamicReport,
       hidden: !dynamicReportEnabled,

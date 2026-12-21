@@ -15,10 +15,13 @@
       v-slot="{ state }"
       :value="item.value"
       :disabled="item.disabled"
-      :class="segmentedItemClasses"
+      :aria-label="item.icon ? item.label : undefined"
+      :title="item.icon ? item.label : undefined"
+      :class="[segmentedItemClasses, item.icon && segmentedIconItemClasses]"
     >
       <slot name="item" :item="item" :checked="state.checked">
-        {{ item.label }}
+        <UiIcon v-if="item.icon" :name="item.icon" :class="item.iconClass" />
+        {{ item.icon ? '' : item.label }}
         <span v-if="item.count !== undefined" :class="segmentedCountClasses">
           {{ item.count }}
         </span>
@@ -35,9 +38,11 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from '@ui-sdk/vue/segmented-control'
+import UiIcon from '../icon/UiIcon.vue'
 import {
   segmentedControlClasses,
   segmentedCountClasses,
+  segmentedIconItemClasses,
   segmentedIndicatorClasses,
   segmentedItemClasses,
 } from './classes'

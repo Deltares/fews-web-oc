@@ -30,5 +30,9 @@ export const segmentedItemClasses = [
   touchTargetClasses(),
 ].join(' ')
 
+// Without text there is no bold to mark the checked item, so its icon is coloured
+export const segmentedIconItemClasses =
+  'tw:data-checked:not-data-disabled:text-(--ui-active-text)'
+
 export const segmentedCountClasses =
   'tw:text-xs tw:tabular-nums tw:text-(--ui-muted)'
