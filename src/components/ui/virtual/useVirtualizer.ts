@@ -76,7 +76,9 @@ function layoutSize(
  * rows move and new ones render while the observer is still delivering, and
  * observing those reports "ResizeObserver loop completed with undelivered
  * notifications" (#2508). A row takes up its layout size in the list, so the
- * virtualizer gets that, until the returned function runs.
+ * virtualizer gets that, until the returned function runs. Other code that
+ * reads the row's rect meanwhile gets the layout size too (the position is
+ * still the real one).
  */
 function measureLayout(el: HTMLElement): () => void {
   el.getBoundingClientRect = () => {
@@ -253,9 +255,11 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   watch(options.estimate, () => {
     virtualizer.reset()
     // reset() forgets every measured size, and a row is measured again only
-    // when it resizes: measure the rendered rows now
+    // when it resizes: measure the rendered rows now. Skip rows past a count
+    // that shrank in the same tick, their item is gone.
+    const count = options.count()
     for (const [el, { index }] of measured) {
-      if (el.isConnected) virtualizer.measure(index, el)
+      if (el.isConnected && index < count) virtualizer.measure(index, el)
     }
     syncSize()
   })
