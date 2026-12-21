@@ -360,7 +360,7 @@ test.describe('UiTable', () => {
     await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(2)
     await component
       .getByRole('cell', { name: 'Utrecht', exact: true })
-      .click({ modifiers: ['Control'] })
+      .click({ modifiers: ['ControlOrMeta'] })
     await expect(component.locator('tr[aria-selected="true"]')).toHaveCount(3)
   })
 
@@ -498,6 +498,9 @@ test.describe('UiTable', () => {
         .toBeLessThan(1)
     }
 
+    await component.evaluate(async () => {
+      await document.fonts.ready
+    })
     const firstRow = component.locator('tr[data-index="0"]')
     await firstRow.getByRole('cell', { name: 'Station 1', exact: true }).click()
     await page.keyboard.press('End')
@@ -660,6 +663,9 @@ test.describe('UiTable', () => {
           return [box.x - bounds.x, box.y - bounds.y, box.width, box.height]
         })
       })
+    await component.evaluate(async () => {
+      await document.fonts.ready
+    })
     const before = await geometry()
     await component
       .getByRole('button', { name: 'Edit value for Alphen' })
