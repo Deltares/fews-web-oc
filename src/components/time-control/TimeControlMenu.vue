@@ -110,9 +110,10 @@
 
     <UiDivider />
 
-    <!-- Date, time and time zone on one text baseline -->
+    <!-- Date, time and time zone; as high as the search dialog footer, with
+         room for the touch targets of the chips -->
     <div
-      class="time-control-info tw:flex tw:flex-wrap tw:items-baseline tw:gap-2 tw:p-4"
+      class="time-control-info tw:flex tw:min-h-8 tw:flex-wrap tw:items-center tw:gap-x-2 tw:px-4 tw:py-[max(0.25rem,calc((var(--ui-target-size)-var(--ui-chip-height))/2))]"
       data-name="time-control-info"
     >
       <span>{{ systemTimeDetails.date }}</span>
@@ -238,8 +239,9 @@
     <template #activator="{ props: triggerProps }">
       <ReuseActivator :trigger-props="triggerProps" />
     </template>
+    <!-- As wide as the popover inside its borders, or it scrolls sideways -->
     <div
-      class="tw:-m-3 tw:w-140 tw:max-w-[calc(100vw-1rem)] tw:max-h-[calc(100dvh-72px)] tw:overflow-y-auto"
+      class="tw:-m-3 tw:w-[calc(35rem-2*var(--ui-border-width))] tw:max-w-[calc(100vw-1rem-2*var(--ui-border-width))] tw:max-h-[calc(100dvh-72px)] tw:overflow-y-auto"
     >
       <ReuseContent />
     </div>
@@ -333,6 +335,8 @@ const chipButtonClasses = [
   ...chipClasses('tonal'),
   chipInteractiveClasses,
   'tw:font-[inherit]',
+  // The size of the other text in the footer, not the smaller chip text
+  'tw:text-(length:--ui-font-size)!',
 ]
 
 const intervalItems = computed(() => {
