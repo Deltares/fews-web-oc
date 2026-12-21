@@ -4,6 +4,7 @@
     :items="workflowItems"
     label="Workflows"
     sortItems
+    searchable
   />
 </template>
 <script setup lang="ts">

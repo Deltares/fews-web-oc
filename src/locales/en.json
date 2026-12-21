@@ -36,6 +36,7 @@
     "selectedFiles": "Selected files",
     "filesSelected": "{count} files selected",
     "removeFile": "Remove {name}",
+    "filterBy": "Filter by {label}",
     "filterOptions": "Filter options…",
     "noMatchingOptions": "No matching options",
     "toggleOptions": "Toggle options",

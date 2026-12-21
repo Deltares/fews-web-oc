@@ -1,24 +1,40 @@
 import { test, expect } from '@playwright/test'
 
-test('combines categories and individual statuses, then clears the filter', async ({
+test('toggles a category and single statuses, then clears the filter', async ({
   mount,
   page,
 }) => {
   const component = await mount('tasks/TaskFilters/Status')
   const statuses = component.getByTestId('statuses')
   const initial = await statuses.innerText()
-  const trigger = component.getByRole('button', { name: 'Status', exact: true })
+  const trigger = component.getByRole('combobox', { name: 'Status' })
+  const badge = trigger.locator('[data-name="filter-count"]')
+  const width = (await trigger.boundingBox())?.width
   await trigger.press('Enter')
-  await page.getByRole('button', { name: 'Pending' }).click()
+  await page.getByRole('option', { name: 'Select all' }).click()
+  await expect(statuses).toHaveText('')
+  await page.getByRole('option', { name: 'Pending' }).click()
   await expect(statuses).toHaveText('pending')
-  await page.getByRole('checkbox', { name: 'Running' }).click()
-  await expect(statuses).toHaveText('pending, running')
-  await expect(page.getByRole('button', { name: 'Running' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  const failed = page
+    .getByRole('group', { name: 'Failed' })
+    .locator('[data-slot="select-select-all"]')
+  await failed.click()
+  await expect(failed).toHaveAttribute('aria-checked', 'true')
+  await expect(statuses).toContainText('terminated')
+  await expect(
+    page.getByRole('option', { name: 'Select all' }),
+  ).toHaveAttribute('aria-checked', 'mixed')
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
-  await component.getByRole('button', { name: 'Clear Status filter' }).click()
-  await expect(statuses).toHaveText(initial)
+  await expect(badge).toBeVisible()
+  await expect(badge).toContainText('4')
+  expect((await trigger.boundingBox())?.width).toBe(width)
+  await trigger.press('Enter')
+  await expect(page.getByText('Filter by Status')).toBeVisible()
+  await page.getByRole('option', { name: 'Select all' }).click()
+  const cleared = await statuses.innerText()
+  expect(cleared.split(', ').toSorted()).toEqual(initial.split(', ').toSorted())
+  await page.keyboard.press('Escape')
+  await expect(badge).toBeHidden()
+  expect((await trigger.boundingBox())?.width).toBe(width)
 })
