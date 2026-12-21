@@ -14,7 +14,7 @@ const groupsKey = 'userSettings.groups'
  * Keys follow the setting id, e.g. `userSettings.items.charts.brush.label` and
  * `userSettings.items.charts.scrollZoomMode.options.xy`. Without a translation
  * the text from the setting definition (English) is used, e.g. for option
- * values containing dots (`ui.scale`) or options added at runtime (base maps).
+ * values containing dots or options added at runtime (base maps).
  * Option titles set in the FEWS config are used as is.
  */
 export function useUserSettingTranslation() {

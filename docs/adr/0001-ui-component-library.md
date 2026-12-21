@@ -188,13 +188,17 @@ beta stalls (see risks).
   `syncDensity()` in `main.ts` and the gallery puts the resolved density on
   `<html data-density>`. A chosen density beats the pointer: the
   `[data-density]` rules come after the media query in `ui.css`.
-- **`ui.scale`** stays as it is: it sets CSS `zoom` on `<body>` and so scales
-  everything, including charts, maps and Vuetify. Density only sets sizes and
-  spacing of `src/components/ui`; the two multiply. At 80% scale a 44px touch
-  target is 35px on screen, so touch users should keep 100% or more; we do not
-  block it. Once Vuetify is gone `ui.scale` could become a root `font-size`
-  (the tokens are in `rem`), but `zoom` also scales px-based charts, so it
-  stays for now.
+- **`ui.scale` is removed (#2462).** It set CSS `zoom` on `<body>`, which
+  multiplied with density: at 80% a 44px touch target was 35px on screen,
+  below the 44px minimum, and blocking scales below 100% on a coarse pointer
+  would have tied two settings together for little gain. Browser zoom
+  (Ctrl/Cmd +/−, pinch zoom on touch) does the same job: it also scales
+  charts, maps and Vuetify, is remembered per site by the browser, and keeps
+  media queries such as the breakpoints and `(pointer: coarse)` consistent
+  with what is on screen. Density is now the only WebOC setting for sizes. A
+  `ui.scale` saved by an older version is ignored and dropped on the next
+  save; one in a FEWS config `default-user-settings.json` is ignored with a
+  "unknown setting id" warning.
 - **Vuetify density is not changed.** Vuetify only has `default`,
   `comfortable` and `compact`, all screens use `default`, and mapping our
   `compact` (what `auto` gives on a desktop) to Vuetify's would shrink every
