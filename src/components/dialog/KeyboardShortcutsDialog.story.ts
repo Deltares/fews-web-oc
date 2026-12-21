@@ -63,7 +63,7 @@ export const Default = defineComponent({
       h(UiButton, null, () => 'Focus target'),
       h(UiButton, { onClick: () => searches.value++ }, () => [
         'Search',
-        h(ShortcutBadge, { id: 'global.search' }),
+        h(ShortcutBadge, { shortcut: 'global.search' }),
       ]),
       h('span', { 'data-test-id': 'searches' }, String(searches.value)),
       h(ShortcutHintsStatus),

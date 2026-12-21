@@ -32,7 +32,7 @@ import {
 } from '@/services/useShortcut'
 import { shortcutHintsActive } from '@/services/useShortcut/hints'
 
-const props = defineProps<{ id: RegisteredShortcutId }>()
+const props = defineProps<{ shortcut: RegisteredShortcutId }>()
 
 const marker = useTemplateRef<HTMLElement>('marker')
 const anchor = computed(() => {
@@ -46,7 +46,7 @@ watch(shortcutHintsActive, (active) => {
   if (active) bounds.update()
 })
 
-const { text } = useDefinedShortcutHint(props.id)
+const { text } = useDefinedShortcutHint(props.shortcut)
 const singleKeyEnabled = useSingleKeyShortcutsEnabled()
 
 const visible = computed(
@@ -54,7 +54,7 @@ const visible = computed(
     shortcutHintsActive.value &&
     bounds.width.value > 0 &&
     (singleKeyEnabled.value ||
-      !isSingleKeyShortcut(getShortcutDefinition(props.id).keys)),
+      !isSingleKeyShortcut(getShortcutDefinition(props.shortcut).keys)),
 )
 
 // Over the top end corner of the element

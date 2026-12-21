@@ -32,7 +32,7 @@
           @click="showSearchDialog = !showSearchDialog"
         >
           <span v-if="!mobile">Search</span>
-          <ShortcutBadge id="global.search" />
+          <ShortcutBadge shortcut="global.search" />
         </UiButton>
         <div id="app-bar-content-start" />
         <div
@@ -107,7 +107,7 @@
                 <UiIcon name="mdi-help-circle-outline" />
                 <ShortcutBadge
                   v-if="!showShortcutsButton"
-                  id="global.showShortcuts"
+                  shortcut="global.showShortcuts"
                 />
               </UiMenuTrigger>
               <UiMenuContent side="top">
@@ -150,7 +150,7 @@
                 data-test-id="keyboard-shortcuts-button"
                 @click="showShortcutsOverview = true"
               />
-              <ShortcutBadge id="global.showShortcuts" />
+              <ShortcutBadge shortcut="global.showShortcuts" />
             </span>
           </div>
           <UiButton

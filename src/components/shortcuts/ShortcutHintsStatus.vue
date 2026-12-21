@@ -1,15 +1,15 @@
 <template>
   <!-- The live region stays in the page, so the message is announced -->
   <Teleport to="body">
-    <div role="status" class="shortcut-hints-status-region">
-      <div
+    <output class="shortcut-hints-status-region">
+      <span
         v-if="shortcutHintsActive"
-        class="shortcut-hints-status tw:px-3 tw:py-2 tw:text-sm"
+        class="shortcut-hints-status tw:block tw:px-3 tw:py-2 tw:text-sm"
         data-name="shortcut-hints-status"
       >
         {{ t('shortcuts.hintsShown') }}
-      </div>
-    </div>
+      </span>
+    </output>
   </Teleport>
 </template>
 
@@ -23,6 +23,7 @@ const { t } = useI18n()
 
 <style scoped>
 .shortcut-hints-status-region {
+  display: block;
   position: fixed;
   z-index: 10000;
   bottom: 16px;
