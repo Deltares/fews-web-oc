@@ -206,6 +206,40 @@ beta stalls (see risks).
   24px). Touch would map to `default`, i.e. no change. So there is nothing to
   gain without changing the current desktop look; Vuetify screens keep their
   sizes until they are migrated, and existing `density="compact"` props stay.
+- **Sizes that follow the density (#2503).** Components outside
+  `src/components/ui` size from the same tokens instead of fixed pixels;
+  measured per density in `tests/components/Density.spec.ts`:
+
+  | Element                                   | Token                                         | Compact | Comfortable | Touch |
+  | ----------------------------------------- | --------------------------------------------- | ------: | ----------: | ----: |
+  | List, tree and menu rows (one line)       | `--ui-item-height`                            |    28px |        36px |  44px |
+  | Search dialog input                       | `--ui-control-height`                         |    32px |        40px |  44px |
+  | Search dialog rows (title and route)      | `--ui-item-height` + 0.75rem                  |    40px |        48px |  56px |
+  | Date-time slider buttons (`UiIconButton`) | `--ui-control-height`                         |    32px |        40px |  44px |
+
+  - List rows have `--ui-item-py` padding (3px compact, 4px otherwise): with
+    4px, a line of 14px text (21px) made compact rows 29px instead of 28px.
+  - The search dialog's virtual list gets its `item-height` from a hidden
+    element that is `--search-dialog-row-height` high (`useElementSize`), so
+    the estimate always equals the rendered rows, also after a density
+    change. `useVirtualizer` reads the total size again after a new estimate:
+    ui-sdk's virtualizer only notifies when the rows in view change, not when
+    only the size of the rows out of view does. It measures rows with
+    `getBoundingClientRect`, so a row measured while a dialog scales in is a
+    little smaller until it resizes.
+  - The date-time slider's follow-now, speed, step and play buttons are
+    `UiIconButton`s (were `v-btn density="compact"`, 28px in every density),
+    with an `aria-label`; the speed button is the activator of both the
+    `v-menu` and its `v-tooltip` (`mergeProps`), so the long press of
+    `tooltipTouch` still works. Follow-now is a toggle (`aria-pressed`); the
+    step buttons step on click (they used `mousedown`, so the keyboard could
+    not step) and stop playing. The row of buttons is `--ui-control-height`
+    high with 4px below, so the slider grows from 50px to 54px (compact),
+    62px (comfortable) and 66px (touch); the map controls and elevation
+    slider above it in `SpatialDisplayComponent` keep clear with offsets in
+    `calc(… + var(--ui-control-height))`. In touch the gaps between the
+    buttons shrink and the date text may truncate, so the buttons fit a
+    390px phone inside its rounded screen corners.
 - **Breakpoints**: `src/services/useBreakpoints` exposes Tailwind's default
   breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 — the same
   as the `tw:sm:` … variants) with the names Vuetify's `useDisplay()` uses:

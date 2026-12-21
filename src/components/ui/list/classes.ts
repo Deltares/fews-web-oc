@@ -11,7 +11,7 @@ const rowRadius = 'tw:rounded-[max(0px,calc(var(--ui-radius-container)-2px))]'
 
 export const listRowClasses = [
   'tw:relative tw:box-border tw:flex tw:w-full tw:items-center tw:gap-(--ui-control-gap)',
-  'tw:min-h-(--ui-item-height) tw:py-1 tw:pe-(--ui-control-px)',
+  'tw:min-h-(--ui-item-height) tw:py-(--ui-item-py) tw:pe-(--ui-control-px)',
   'tw:ps-[calc(var(--ui-control-px)+var(--ui-list-indent,0px))]',
   rowRadius,
   'tw:text-start tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface) tw:no-underline',

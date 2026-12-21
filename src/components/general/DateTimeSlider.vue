@@ -57,12 +57,12 @@
       <div class="now-tracking-control">
         <v-tooltip :text="nowTrackingTooltip" location="top">
           <template v-slot:activator="{ props: tooltipProps }">
-            <v-btn
+            <UiIconButton
               v-bind="tooltipProps"
-              density="compact"
-              variant="text"
               :icon="nowButtonIcon"
-              :color="nowButtonColor"
+              :label="followNowLabel"
+              :aria-pressed="doFollowNow ? 'true' : 'false'"
+              :class="{ 'datetime-slider__button--active': doFollowNow }"
               @click="toggleFollowNow"
             />
           </template>
@@ -76,13 +76,16 @@
           transition="fade-transition"
           v-if="!hideSpeedControls"
         >
-          <template v-slot:activator="{ props }">
-            <v-btn v-bind="props" density="compact" variant="text" icon>
-              <UiIcon name="mdi-play-speed" size="1.5em" />
-              <v-tooltip location="top" activator="parent">
-                <span>Playback speed</span>
-              </v-tooltip>
-            </v-btn>
+          <template v-slot:activator="{ props: menuProps }">
+            <v-tooltip :text="t('timeControl.playbackSpeed')" location="top">
+              <template v-slot:activator="{ props: tooltipProps }">
+                <UiIconButton
+                  v-bind="mergeProps(menuProps, tooltipProps)"
+                  icon="mdi-play-speed"
+                  :label="t('timeControl.playbackSpeed')"
+                />
+              </template>
+            </v-tooltip>
           </template>
 
           <v-list class="pa-1">
@@ -97,26 +100,21 @@
             />
           </v-list>
         </v-menu>
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           icon="mdi-skip-previous"
-          @mousedown="stepBackward"
-          @mouseup="stopPlay"
+          :label="t('timeControl.previousStep')"
+          @click="onStepBackward"
         />
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           :icon="playButtonIcon"
-          :color="playButtonColor"
+          :label="isPlaying ? t('timeControl.pause') : t('timeControl.play')"
+          :class="{ 'datetime-slider__button--active': isPlaying }"
           @click="togglePlay"
         />
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           icon="mdi-skip-next"
-          @mousedown="stepForward"
-          @mouseup="stopPlay"
+          :label="t('timeControl.nextStep')"
+          @click="onStepForward"
         />
       </div>
       <slot name="append"></slot>
@@ -125,9 +123,10 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import {
   computed,
+  mergeProps,
   onMounted,
   onUnmounted,
   ref,
@@ -267,14 +266,15 @@ const nowButtonIcon = computed(() => {
   const iconName = 'mdi-clock'
   return hasSpecifiedNow ? iconName : `${iconName}-outline`
 })
+const isPlaying = computed(() => playTimeoutTimer.value !== undefined)
 const playButtonIcon = computed(() =>
-  playTimeoutTimer.value ? 'mdi-pause' : 'mdi-play',
+  isPlaying.value ? 'mdi-pause' : 'mdi-play',
 )
-const nowButtonColor = computed(() =>
-  doFollowNow.value ? 'primary' : undefined,
-)
-const playButtonColor = computed(() =>
-  playTimeoutTimer.value ? 'primary' : undefined,
+// The follow button is a toggle (aria-pressed), so its name stays the same
+const followNowLabel = computed(() =>
+  props.now
+    ? t('timeControl.followSpecifiedTime')
+    : t('timeControl.followCurrentTime'),
 )
 
 const dateString = computed(() =>
@@ -470,6 +470,17 @@ function continuePlay(): void {
   )
 }
 
+// A step stops playing, also with the keyboard and on touch screens
+function onStepBackward(): void {
+  stepBackward()
+  stopPlay()
+}
+
+function onStepForward(): void {
+  stepForward()
+  stopPlay()
+}
+
 function stepBackward(): void {
   stopFollowNow()
   decrement(stepIncrement)
@@ -565,10 +576,16 @@ onUnmounted(() => {
   padding: 0px var(--datetime-slider-inline-padding);
 }
 
+/* The buttons are --ui-control-height high: 32px compact, 40px comfortable,
+   44px touch, with 4px below them (more in rounded corners). A parent that
+   keeps clear of the slider (SpatialDisplayComponent) counts on this. */
 .datetime-slider__actions {
   display: flex;
   flex-direction: row;
-  height: calc(32px + var(--datetime-slider-bottom-padding) - 6px);
+  align-items: flex-start;
+  height: calc(
+    var(--ui-control-height) + var(--datetime-slider-bottom-padding) - 2px
+  );
   padding: 0px var(--datetime-slider-inline-padding)
     var(--datetime-slider-bottom-padding);
 }
@@ -576,19 +593,31 @@ onUnmounted(() => {
 .datetime-slider__datefield {
   margin: auto;
   width: 20ch;
-  flex: 2 0 20%;
+  flex: 2 1 20%;
+  /* Never push the buttons out of a narrow slider */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* 44px touch buttons are their own touch target (--ui-target-size), so they
+   need less room between them; that keeps them in a phone-wide slider */
 .now-tracking-control {
   display: flex;
   flex-direction: row;
-  gap: 15px;
+  gap: max(8px, 15px - var(--ui-target-size));
 }
 
 .play-controls {
   display: flex;
   flex-direction: row;
-  gap: 10px;
+  gap: max(0px, 10px - var(--ui-target-size));
+}
+
+/* Following now or playing */
+.datetime-slider__button--active {
+  color: var(--ui-primary);
 }
 
 /* Colours for the shared slider style (assets/slider.css) */

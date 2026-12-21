@@ -605,13 +605,19 @@ function getDefaultLayerKind() {
   return LayerKind.Streamline
 }
 
+// Clear of the date time slider, whose buttons are --ui-control-height high
+// (32px compact, 40px comfortable, 44px touch)
 const offsetBottomControls = computed(() => {
   if (!showDateTimeSlider.value || !props.times?.length) return '0px'
-  return showTimeSnapshotFrames.value ? '130px' : '60px'
+  return showTimeSnapshotFrames.value
+    ? 'calc(102px + var(--ui-control-height))'
+    : 'calc(32px + var(--ui-control-height))'
 })
 
 const elevationSliderBottom = computed(() => {
-  return showTimeSnapshotFrames.value ? '185px' : '115px'
+  return showTimeSnapshotFrames.value
+    ? 'calc(157px + var(--ui-control-height))'
+    : 'calc(87px + var(--ui-control-height))'
 })
 
 const layerHasElevation = computed(() => {
