@@ -590,7 +590,8 @@ test.describe('table style compatibility', () => {
             shape === 'square' ? '0px' : '4px',
           )
           await expect(table).toHaveCSS('font-size', fontSize)
-          const before = await table.evaluate((element) => {
+          const before = await table.evaluate(async (element) => {
+            await document.fonts.ready
             const origin = element.getBoundingClientRect()
             return Array.from(element.querySelectorAll('th, td')).map(
               (item) => {
