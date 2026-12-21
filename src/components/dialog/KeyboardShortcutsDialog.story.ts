@@ -1,10 +1,4 @@
-import { defineComponent, h, provide, ref } from 'vue'
-import {
-  createMemoryHistory,
-  createRouter,
-  routeLocationKey,
-  routerKey,
-} from 'vue-router'
+import { defineComponent, h, ref } from 'vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   UiMenu,
@@ -12,12 +6,9 @@ import {
   UiMenuItem,
   UiMenuTrigger,
 } from '@/components/ui/menu'
-import {
-  SINGLE_KEY_SHORTCUTS_SETTING,
-  useDefinedShortcut,
-} from '@/services/useShortcut'
-import { useUserSettingsStore } from '@/stores/userSettings'
+import { useDefinedShortcut } from '@/services/useShortcut'
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
+import { setupShortcutStory } from '@/components/shortcuts/storySetup'
 import ShortcutHintsStatus from '@/components/shortcuts/ShortcutHintsStatus.vue'
 import KeyboardShortcutsDialog from './KeyboardShortcutsDialog.vue'
 
@@ -31,18 +22,7 @@ export const Default = defineComponent({
     singleKeyShortcuts: { type: Boolean, default: true },
   },
   setup(props) {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/', component: { render: () => null } }],
-    })
-    provide(routerKey, router)
-    provide(routeLocationKey, router.currentRoute.value)
-
-    const settings = useUserSettingsStore()
-    const setting = settings.get(SINGLE_KEY_SHORTCUTS_SETTING)
-    if (setting?.type === 'boolean') {
-      settings.add({ ...setting, value: props.singleKeyShortcuts })
-    }
+    setupShortcutStory(props.singleKeyShortcuts)
 
     const open = ref(false)
     const searches = ref(0)

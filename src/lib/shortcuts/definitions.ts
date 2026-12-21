@@ -24,6 +24,11 @@ export const shortcutDefinitions = {
     search: { keys: 'mod+k', handledBy: 'registry' },
     showShortcuts: { keys: '?', handledBy: 'registry' },
   },
+  spatialDisplay: {
+    aggregation: { keys: 'a', handledBy: 'registry' },
+    ensemble: { keys: 'e', handledBy: 'registry' },
+    focusMap: { keys: 'escape', handledBy: 'registry' },
+  },
   search: {
     close: { keys: 'mod+k', handledBy: 'registry' },
     navigate: { keys: 'up down', handledBy: 'component' },
@@ -117,16 +122,18 @@ const COMMAND_MODIFIERS = new Set([
 ])
 
 /**
- * Whether one of the alternatives is a character key without Command,
- * Control or Option, like `"?"` or `"shift+a"`. WCAG 2.1.4 requires that
- * these can be turned off.
+ * Whether one of the alternatives is a character key (a letter, digit or
+ * symbol) without Command, Control or Option, like `"?"` or `"shift+a"`.
+ * WCAG 2.1.4 requires that these can be turned off. Keys like Escape or the
+ * arrows are not characters.
  */
 export function isSingleKeyShortcut(keys: string): boolean {
-  return shortcutAlternatives(keys).some((alternative) =>
-    alternative
-      .toLowerCase()
-      .split('+')
-      .slice(0, -1)
-      .every((modifier) => !COMMAND_MODIFIERS.has(modifier)),
-  )
+  return shortcutAlternatives(keys).some((alternative) => {
+    const parts = alternative.toLowerCase().split('+')
+    const key = parts.at(-1) ?? ''
+    return (
+      key.length === 1 &&
+      parts.slice(0, -1).every((modifier) => !COMMAND_MODIFIERS.has(modifier))
+    )
+  })
 }

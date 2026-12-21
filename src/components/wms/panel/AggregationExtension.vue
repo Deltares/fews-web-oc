@@ -1,5 +1,6 @@
 <template>
   <InformationPanelExtension
+    ref="extension"
     v-model="selectedAggregationLabel"
     :items="aggregations"
     value-key="id"
@@ -20,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import KeyboardHint from '@/components/general/KeyboardHint.vue'
@@ -40,4 +42,11 @@ const selectedAggregationLabel = defineModel<string | null>(
   'selectedAggregationLabel',
   { required: true },
 )
+
+const extension = useTemplateRef<{ focus: () => void }>('extension')
+
+defineExpose({
+  /** Focuses the active aggregation, which expands the extension */
+  focus: () => extension.value?.focus(),
+})
 </script>

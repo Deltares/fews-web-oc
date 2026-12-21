@@ -58,6 +58,11 @@ describe('isSingleKeyShortcut', () => {
     expect(isSingleKeyShortcut('mod+k e')).toBe(true)
   })
 
+  it('is false for keys that are not characters', () => {
+    expect(isSingleKeyShortcut('escape')).toBe(false)
+    expect(isSingleKeyShortcut('shift+up')).toBe(false)
+  })
+
   it('is false with Command, Control or Option', () => {
     expect(isSingleKeyShortcut('mod+k')).toBe(false)
     expect(isSingleKeyShortcut('ctrl+shift+z alt+y')).toBe(false)
