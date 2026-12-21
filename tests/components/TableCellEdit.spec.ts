@@ -1,8 +1,18 @@
 import { test, expect, type Locator } from '@playwright/test'
 
+/**
+ * A key as ui-sdk's formatShortcut shows it: wrapped in a left-to-right
+ * isolate, so a right-to-left layout does not reorder it.
+ */
+function isolated(key: string) {
+  return `\u2066${key}\u2069`
+}
+
 async function getSaveModifier(component: Locator) {
-  return component.evaluate(() =>
-    /Mac|iPod|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl',
+  return isolated(
+    await component.evaluate(() =>
+      /Mac|iPod|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl',
+    ),
   )
 }
 
@@ -642,7 +652,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await component.getByPlaceholder('value').fill('18.5')
       await expect(
         component.getByTestId('table-status-activity').locator('kbd'),
-      ).toHaveText(['Tab', 'Enter', modifier, modifier, 'Enter'])
+      ).toHaveText([
+        'Tab',
+        'Enter',
+        isolated(modifier),
+        isolated(modifier),
+        'Enter',
+      ])
     })
   }
 

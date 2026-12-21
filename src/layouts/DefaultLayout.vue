@@ -27,11 +27,12 @@
         <UiButton
           prepend-icon="mdi-magnify"
           aria-label="Search"
-          :title="isMac ? 'Search ⌘+K' : 'Search Ctrl+K'"
-          :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
+          :title="`Search ${searchShortcutText}`"
+          :aria-keyshortcuts="searchShortcutAria"
           @click="showSearchDialog = !showSearchDialog"
         >
           <span v-if="!mobile">Search</span>
+          <ShortcutBadge shortcut="global.search" />
         </UiButton>
         <div id="app-bar-content-start" />
         <div
@@ -97,33 +98,61 @@
       <template #append="{ rail }">
         <UiDivider />
         <div class="tw:flex tw:items-center tw:justify-between tw:p-2">
-          <UiMenu>
-            <UiMenuTrigger aria-label="Help">
-              <UiIcon name="mdi-help-circle-outline" />
-            </UiMenuTrigger>
-            <UiMenuContent side="top">
-              <UiMenuItem
-                v-for="item in helpMenu?.url"
-                :key="item.name"
-                @select="item.url && openHelp(item.url)"
-                >{{ item.name }}<UiIcon name="mdi-open-in-new" />
-              </UiMenuItem>
-              <UiMenuItem
-                v-for="item in helpMenu?.path"
-                :key="item.name"
-                @select="
-                  $router.push({
-                    name: 'HtmlDisplay',
-                    params: { path: item.path },
-                  })
-                "
-                >{{ item.name }}</UiMenuItem
-              >
-              <UiMenuItem @select="$router.push({ name: 'About' })">{{
-                t('layout.about')
-              }}</UiMenuItem>
-            </UiMenuContent>
-          </UiMenu>
+          <div
+            class="tw:flex tw:items-center tw:gap-1"
+            :class="rail && 'tw:flex-col'"
+          >
+            <UiMenu>
+              <UiMenuTrigger aria-label="Help">
+                <UiIcon name="mdi-help-circle-outline" />
+                <ShortcutBadge
+                  v-if="!showShortcutsButton"
+                  shortcut="global.showShortcuts"
+                />
+              </UiMenuTrigger>
+              <UiMenuContent side="top">
+                <UiMenuItem
+                  v-for="item in helpMenu?.url"
+                  :key="item.name"
+                  @select="item.url && openHelp(item.url)"
+                  >{{ item.name }}<UiIcon name="mdi-open-in-new" />
+                </UiMenuItem>
+                <UiMenuItem
+                  v-for="item in helpMenu?.path"
+                  :key="item.name"
+                  @select="
+                    $router.push({
+                      name: 'HtmlDisplay',
+                      params: { path: item.path },
+                    })
+                  "
+                  >{{ item.name }}</UiMenuItem
+                >
+                <UiMenuItem
+                  :aria-keyshortcuts="shortcutsOverviewAria"
+                  @select="showShortcutsOverview = true"
+                  >{{ t('shortcuts.title')
+                  }}<kbd aria-hidden="true" class="tw:ms-auto">{{
+                    shortcutsOverviewText
+                  }}</kbd></UiMenuItem
+                >
+                <UiMenuItem @select="$router.push({ name: 'About' })">{{
+                  t('layout.about')
+                }}</UiMenuItem>
+              </UiMenuContent>
+            </UiMenu>
+            <span v-if="showShortcutsButton" class="tw:inline-flex">
+              <UiIconButton
+                icon="mdi-keyboard-outline"
+                :label="t('shortcuts.title')"
+                :title="`${t('shortcuts.title')} (${shortcutsOverviewText})`"
+                :aria-keyshortcuts="shortcutsOverviewAria"
+                data-test-id="keyboard-shortcuts-button"
+                @click="showShortcutsOverview = true"
+              />
+              <ShortcutBadge shortcut="global.showShortcuts" />
+            </span>
+          </div>
           <UiButton
             v-if="!rail && configuratorMode.isEnabled"
             size="sm"
@@ -151,6 +180,8 @@
       </div>
       <StartupDialog />
       <SearchDialog v-model="showSearchDialog" />
+      <KeyboardShortcutsDialog v-model="showShortcutsOverview" />
+      <ShortcutHintsStatus />
     </UiMain>
   </UiLayout>
 </template>
@@ -173,7 +204,6 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
   effectScope,
-  onMounted,
   onUnmounted,
   ref,
   useTemplateRef,
@@ -189,6 +219,9 @@ import UserSettingsMenu from '../components/user-settings/UserSettingsMenu.vue'
 import TimeControlMenu from '../components/time-control/TimeControlMenu.vue'
 import StartupDialog from '@/components/dialog/StartupDialog.vue'
 import SearchDialog from '@/components/dialog/SearchDialog.vue'
+import KeyboardShortcutsDialog from '@/components/dialog/KeyboardShortcutsDialog.vue'
+import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
+import ShortcutHintsStatus from '@/components/shortcuts/ShortcutHintsStatus.vue'
 import AppBarBrand from '@/components/branding/AppBarBrand.vue'
 import { useAppBarStyle } from '@/components/branding/useAppBarStyle'
 
@@ -198,6 +231,10 @@ import { toCharacterIcon } from '@/lib/icons/index.ts'
 import { useUserSettingsStore } from '@/stores/userSettings.ts'
 import { useCustomStyleSheet } from '@/services/useCustomStyleSheet/index.ts'
 import { useSharedRequestHistoryTracker } from '@/services/useSharedRequestHistory'
+import {
+  useDefinedShortcut,
+  useDefinedShortcutHint,
+} from '@/services/useShortcut'
 import { useConfiguratorModeStore } from '@/stores/configuratorMode'
 
 const configStore = useConfigStore()
@@ -205,7 +242,7 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { mobile, mdAndUp, canHover } = useBreakpoints()
+const { mobile, mdAndUp, canHover, coarsePointer } = useBreakpoints()
 
 const drawer = ref(!mobile.value)
 
@@ -248,21 +285,27 @@ const appBar = useTemplateRef('appBar')
 const { style: appBarStyle, update: updateAppBarStyles } =
   useAppBarStyle(appBar)
 
-const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+// The search dialog is modal, which pauses page shortcuts, so it registers
+// its own Mod+K to close itself again.
+useDefinedShortcut('global.search', () => (showSearchDialog.value = true))
+const { text: searchShortcutText, ariaKeyshortcuts: searchShortcutAria } =
+  useDefinedShortcutHint('global.search')
 
-function onGlobalKeydown(event: KeyboardEvent): void {
-  const modifierPressed = isMac ? event.metaKey : event.ctrlKey
+const showShortcutsOverview = ref(false)
+useDefinedShortcut(
+  'global.showShortcuts',
+  () => (showShortcutsOverview.value = true),
+)
+const { text: shortcutsOverviewText, ariaKeyshortcuts: shortcutsOverviewAria } =
+  useDefinedShortcutHint('global.showShortcuts')
 
-  if (modifierPressed && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    showSearchDialog.value = !showSearchDialog.value
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', onGlobalKeydown)
-})
-onUnmounted(() => document.removeEventListener('keydown', onGlobalKeydown))
+// Only with a keyboard and a mouse, and unless the user turned it off
+const showShortcutsButton = computed(
+  () =>
+    canHover.value &&
+    !coarsePointer.value &&
+    settings.get('ui.showShortcutsButton')?.value !== false,
+)
 
 useCustomStyleSheet({ onload: updateAppBarStyles })
 

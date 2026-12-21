@@ -300,6 +300,7 @@ import { refDebounced, useElementSize } from '@vueuse/core'
 import { useSearchContext } from '@/stores/searchContext'
 import type { SearchItem } from '@/stores/searchContext'
 import { matchSearchTree } from '@/lib/search/tree'
+import { useDefinedShortcut } from '@/services/useShortcut'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -356,6 +357,12 @@ const { t } = useI18n()
 function searchInputElement(): HTMLInputElement | null {
   return searchInput.value?.$el ?? null
 }
+
+// Mod+K toggles the search, but the page shortcut that opens it pauses while
+// this modal is open. This one belongs to the dialog and closes it.
+useDefinedShortcut('search.close', () => (modelValue.value = false), {
+  layer: searchInputElement,
+})
 
 // The rows are --search-dialog-row-height high, which follows the density.
 // The virtual list gets the rendered height, also after a density change.
