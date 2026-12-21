@@ -22,33 +22,39 @@
             >{{ displayConfig?.title }}</UiButton
           >
         </template>
-        <output
-          v-if="displayIndexBuffer || displaySearchBuffer"
-          class="plot-selection-input"
-          aria-label="Plot selection input"
-        >
-          {{ displayIndexBuffer || displaySearchBuffer }}
-        </output>
         <div
           ref="displayList"
-          class="tw:flex tw:flex-col tw:max-h-[400px] tw:overflow-y-auto"
+          @keydown.capture="handlePlotSearch"
+          class="plot-selection-list"
         >
-          <UiButton
-            v-for="(display, index) in displays"
-            :key="display.plotId"
-            @click="selectedPlotId = display.plotId"
-            variant="text"
-            :aria-pressed="selectedPlotId === display.plotId"
-            :active="selectedPlotId === display.plotId"
+          <output
+            v-if="displayIndexBuffer || displaySearchBuffer"
+            class="plot-selection-input"
+            aria-label="Plot selection input"
           >
-            <div class="tw:flex tw:items-center tw:justify-between tw:gap-3">
-              <HighlightMatch
-                :value="display.id"
-                :query="displaySearchBuffer"
-              />
-              <kbd>{{ index + 1 }}</kbd>
-            </div>
-          </UiButton>
+            {{ displayIndexBuffer || displaySearchBuffer }}
+          </output>
+          <div class="plot-selection-options">
+            <Listbox aria-label="Plots" v-model:value="selectedPlotId">
+              <ListboxItem
+                v-for="(display, index) in displays"
+                :key="display.plotId"
+                :value="display.plotId"
+                :class="menuItemClasses"
+                class="tw:aria-selected:bg-(--ui-hover)"
+              >
+                <div
+                  class="tw:flex tw:items-center tw:justify-between tw:gap-3"
+                >
+                  <HighlightMatch
+                    :value="display.id"
+                    :query="displaySearchBuffer"
+                  />
+                  <kbd>{{ index + 1 }}</kbd>
+                </div>
+              </ListboxItem>
+            </Listbox>
+          </div>
         </div>
       </UiPopover>
     </template>
@@ -56,6 +62,8 @@
 </template>
 
 <script setup lang="ts">
+import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
+import { menuItemClasses } from '@/components/ui/menu/classes'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
@@ -188,7 +196,8 @@ watch(displays, () => {
 watch(nodeId, resetSelectionInput)
 
 const selectedDisplay = () =>
-  displayList.value?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? null
+  displayList.value?.querySelector<HTMLElement>('[aria-selected="true"]') ??
+  null
 const focusSelectedDisplay = () => {
   if (!isDisplayMenuOpen.value) return
 
@@ -297,6 +306,14 @@ const scheduleIndexSelection = () => {
   }, DISPLAY_BUFFER_RESET_MS)
 }
 
+// Plot numbers and substring search have their own buffering rules.
+function handlePlotSearch(event: KeyboardEvent) {
+  if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey)
+    return
+  event.stopPropagation()
+  onMenuKeydown(event)
+}
+
 const onMenuKeydown = (event: KeyboardEvent) => {
   if (!isDisplayMenuOpen.value) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -351,10 +368,20 @@ watch(isDisplayMenuOpen, (isOpen, _, onCleanup) => {
 </script>
 
 <style scoped>
+.plot-selection-list {
+  position: relative;
+  padding-top: 2rem;
+}
+
+.plot-selection-options {
+  max-height: min(400px, calc(var(--available-height, 100vh) - 4rem));
+  overflow-y: auto;
+}
+
 .plot-selection-input {
   display: block;
   position: absolute;
-  bottom: calc(100% + 4px);
+  top: 0;
   right: 0;
   z-index: 1;
   width: max-content;
