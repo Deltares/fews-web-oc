@@ -1,15 +1,15 @@
 <template>
-  <UiTooltip :text="label" type="label" side="top">
+  <!-- A button, so keyboard and touch users can open the tooltip that names it -->
+  <UiTooltip :text="label" type="label" side="top" toggleable>
     <template #activator="{ props: tooltipProps }">
-      <span
+      <button
         v-bind="tooltipProps"
-        role="img"
-        tabindex="0"
-        class="tw:inline-flex tw:shrink-0"
+        type="button"
+        class="tw:inline-flex tw:shrink-0 tw:cursor-default tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0"
         data-test-id="disabled-user-setting-indicator"
       >
         <UiIcon name="mdi-eye-off-outline" color="warning" />
-      </span>
+      </button>
     </template>
   </UiTooltip>
 </template>
