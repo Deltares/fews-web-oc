@@ -6,6 +6,7 @@ import {
   ref,
   shallowRef,
   watch,
+  type CSSProperties,
   type Ref,
   type WatchSource,
 } from 'vue'
@@ -20,6 +21,81 @@ export type { VirtualItem }
 /** A height or width: a number is px */
 export function cssLength(value: number | string | undefined) {
   return typeof value === 'number' ? `${value}px` : value
+}
+
+/**
+ * The style of a rendered row: absolutely positioned at its `start`, for rows
+ * that can't take Tailwind classes, like a component's own root
+ */
+export function rowStyle(start: number): CSSProperties {
+  return {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    transform: `translateY(${start}px)`,
+  }
+}
+
+/**
+ * The size an element takes up in layout, its border box without the
+ * transforms of its ancestors
+ */
+function layoutSize(
+  el: HTMLElement,
+  axis: 'width' | 'height',
+  fallback: number,
+): number {
+  const style = getComputedStyle(el)
+  const size = Number.parseFloat(style[axis])
+  // `auto`: the element has no box of its own, like an inline one
+  if (Number.isNaN(size)) return fallback
+  if (style.boxSizing === 'border-box') return size
+  const edges =
+    axis === 'height'
+      ? [
+          style.paddingTop,
+          style.paddingBottom,
+          style.borderTopWidth,
+          style.borderBottomWidth,
+        ]
+      : [
+          style.paddingLeft,
+          style.paddingRight,
+          style.borderLeftWidth,
+          style.borderRightWidth,
+        ]
+  return edges.reduce(
+    (total, edge) => total + (Number.parseFloat(edge) || 0),
+    size,
+  )
+}
+
+/**
+ * ui-sdk's virtualizer measures a row with `getBoundingClientRect`, which
+ * includes the transforms of its ancestors: a row measured while a dialog
+ * scales in (95% → 100%) comes out a little smaller, and differently in every
+ * frame. When its ResizeObserver then finds the row a different size, the
+ * rows move and new ones render while the observer is still delivering, and
+ * observing those reports "ResizeObserver loop completed with undelivered
+ * notifications" (#2508). A row takes up its layout size in the list, so the
+ * virtualizer gets that, until the returned function runs. Other code that
+ * reads the row's rect meanwhile gets the layout size too (the position is
+ * still the real one).
+ */
+function measureLayout(el: HTMLElement): () => void {
+  el.getBoundingClientRect = () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect.call(el)
+    return new DOMRect(
+      rect.x,
+      rect.y,
+      layoutSize(el, 'width', rect.width),
+      layoutSize(el, 'height', rect.height),
+    )
+  }
+  return () => {
+    Reflect.deleteProperty(el, 'getBoundingClientRect')
+  }
 }
 
 export interface UseVirtualizerOptions {
@@ -117,12 +193,21 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     { flush: 'post' },
   )
 
+  // The virtualizer only notifies when the rows in view change, not when
+  // just the total size does: e.g. a new estimate (a density change) when the
+  // rows in view were already measured at that height. Read the size again.
+  function syncSize() {
+    size.value = virtualizer.size()
+  }
+
   watch(
     [options.count, options.deps ?? (() => undefined)],
-    () => virtualizer.refresh(),
+    () => {
+      virtualizer.refresh()
+      syncSize()
+    },
     { flush: 'post' },
   )
-  watch(options.estimate, () => virtualizer.reset())
 
   // Rows are measured once per element and index. Vue unsets a row's ref when
   // the row unmounts, also when the rows render in a child's slot and this
@@ -149,7 +234,15 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
       const current = measured.get(el)
       if (current?.index === index) return
       current?.stop()
-      measured.set(el, { index, stop: virtualizer.measure(index, el) })
+      const unmeasure = measureLayout(el)
+      const stop = virtualizer.measure(index, el)
+      measured.set(el, {
+        index,
+        stop: () => {
+          stop()
+          unmeasure()
+        },
+      })
     }
   }
   function sweep() {
@@ -161,6 +254,18 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     }
   }
   onUpdated(sweep)
+
+  watch(options.estimate, () => {
+    virtualizer.reset()
+    // reset() forgets every measured size, and a row is measured again only
+    // when it resizes: measure the rendered rows now. Skip rows past a count
+    // that shrank in the same tick, their item is gone.
+    const count = options.count()
+    for (const [el, { index }] of measured) {
+      if (el.isConnected && index < count) virtualizer.measure(index, el)
+    }
+    syncSize()
+  })
 
   onBeforeUnmount(() => {
     unsubscribe()
@@ -188,6 +293,9 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     size,
     measure,
     scrollToIndex,
-    refresh: () => virtualizer.refresh(),
+    refresh: () => {
+      virtualizer.refresh()
+      syncSize()
+    },
   }
 }

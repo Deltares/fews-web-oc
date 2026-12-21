@@ -1,11 +1,9 @@
 <template>
   <div class="d-flex h-100 w-100 overflow-hidden">
-    <v-navigation-drawer
-      v-model="drawer"
-      permanent
-      :mobile="false"
+    <UiNavigationDrawer
+      v-model:open="drawer"
+      label="Analysis selection"
       width="500"
-      class="his-selection"
     >
       <div v-show="tab === 'data-selection'" class="h-100">
         <AnalysisDataSelection
@@ -32,7 +30,7 @@
       <div v-show="tab === 'workflows'">
         <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
       </div>
-    </v-navigation-drawer>
+    </UiNavigationDrawer>
     <div class="flex-0-0">
       <v-toolbar-items class="flex-column mt-2 border-e border-t border-b">
         <v-btn
@@ -81,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { UiNavigationDrawer } from '@/components/ui/drawer'
 import AnalysisDataSelection from '@/components/analysis/AnalysisDataSelection.vue'
 import AnalysisCollectionCharts from './AnalysisCollectionCharts.vue'
 import AnalysisCollection from '@/components/analysis/AnalysisCollection.vue'

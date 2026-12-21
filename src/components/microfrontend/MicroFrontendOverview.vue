@@ -1,16 +1,13 @@
 <template>
   <div v-if="isSupported">
-    <div class="d-flex align-center px-4 py-3">
-      <UiIcon name="mdi-puzzle-outline" size="1.5em" class="mr-3" />
+    <div class="tw:flex tw:items-center tw:gap-2 tw:px-4 tw:py-3">
+      <UiIcon name="mdi-puzzle-outline" size="1.5em" class="tw:me-1" />
 
-      <span class="text-body-1">Micro Frontends</span>
+      <span>Micro Frontends</span>
 
-      <v-spacer />
+      <UiSpacer />
 
-      <span
-        v-if="remotes.length > 0"
-        class="text-caption text-medium-emphasis mr-2"
-      >
+      <span v-if="remotes.length > 0" class="tw:text-xs tw:text-(--ui-muted)">
         {{
           lastChecked
             ? toDisplayLocaleString(lastChecked, timeOfDayOptions)
@@ -18,68 +15,60 @@
         }}
       </span>
 
-      <v-btn
+      <UiIconButton
         v-if="remotes.length > 0"
         icon="mdi-refresh"
-        variant="text"
-        size="small"
+        label="Refresh status"
+        tooltip
+        size="sm"
         :loading="isChecking"
-        :disabled="isChecking"
         @click="checkAllRemotes"
-      >
-        <UiIcon name="mdi-refresh" size="1.5em" />
-        <v-tooltip activator="parent" location="bottom">
-          Refresh status
-        </v-tooltip>
-      </v-btn>
+      />
     </div>
 
-    <v-list slim class="py-0">
-      <div v-for="remote in remotes" :key="remote.name" class="px-4 py-3">
-        <div class="d-flex align-center">
-          <v-icon
-            size="small"
-            :icon="statusIcon(statuses[remote.name])"
-            :color="statusColor(statuses[remote.name])"
-            class="mr-3"
+    <ul class="tw:m-0 tw:list-none tw:p-0">
+      <li v-for="remote in remotes" :key="remote.name" class="tw:px-4 tw:py-3">
+        <div class="tw:flex tw:items-center tw:gap-3">
+          <UiIcon
+            :name="statusIcon(statuses[remote.name])"
+            :color="statusColor(statuses[remote.name]) ?? 'muted'"
+            size="sm"
+            :class="{ 'mdi-spin': statuses[remote.name] === 'checking' }"
           />
 
-          <span class="text-body-1">
+          <span>
             {{ remote.name }}
           </span>
 
-          <v-spacer />
+          <UiSpacer />
 
-          <div class="d-flex align-center ga-3">
-            <span
-              v-if="responseTimes[remote.name] !== undefined"
-              class="text-caption text-medium-emphasis"
-            >
-              {{ responseTimes[remote.name] }} ms
-            </span>
+          <span
+            v-if="responseTimes[remote.name] !== undefined"
+            class="tw:text-xs tw:text-(--ui-muted)"
+          >
+            {{ responseTimes[remote.name] }} ms
+          </span>
 
-            <v-chip
-              :color="statusColor(statuses[remote.name])"
-              size="small"
-              variant="tonal"
-            >
-              {{ statusLabel(statuses[remote.name]) }}
-            </v-chip>
-          </div>
+          <UiChip :color="statusColor(statuses[remote.name]) ?? 'neutral'">
+            {{ statusLabel(statuses[remote.name]) }}
+          </UiChip>
         </div>
 
-        <div class="text-body-1 ml-8 mt-2">
+        <div class="tw:ms-8 tw:mt-2">
           <a :href="getRemoteEntryUrl(remote.entry)" target="_blank">
             {{ remote.entry }}
           </a>
         </div>
-      </div>
-    </v-list>
+      </li>
+    </ul>
   </div>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useMicroFrontEnd } from '@/composables/useMicroFrontEnd'
 import type { MicroFrontendRemote } from '@/lib/moduleFederation/types'
@@ -104,7 +93,10 @@ const remotes = computed(() => {
   return getRemotes()
 })
 
-function statusColor(status: RemoteStatus | undefined): string {
+// A colour token; unknown has none
+function statusColor(
+  status: RemoteStatus | undefined,
+): 'success' | 'error' | 'warning' | undefined {
   switch (status) {
     case 'up':
       return 'success'
@@ -113,7 +105,7 @@ function statusColor(status: RemoteStatus | undefined): string {
     case 'checking':
       return 'warning'
     default:
-      return 'grey'
+      return undefined
   }
 }
 

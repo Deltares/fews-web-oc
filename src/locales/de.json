@@ -23,7 +23,35 @@
     "reset": "Zurücksetzen",
     "close": "Schließen",
     "loading": "Wird geladen",
-    "notifications": "Benachrichtigungen"
+    "notifications": "Benachrichtigungen",
+    "clear": "Leeren",
+    "clearSelection": "Auswahl aufheben",
+    "decrease": "Verringern",
+    "increase": "Erhöhen",
+    "colorValue": "Farbwert",
+    "colorPresets": "Farbvorgaben",
+    "dropFilesHere": "Dateien hier ablegen",
+    "chooseFile": "Datei auswählen",
+    "noFileSelected": "Keine Datei ausgewählt",
+    "selectedFiles": "Ausgewählte Dateien",
+    "filesSelected": "{count} Dateien ausgewählt",
+    "removeFile": "{name} entfernen",
+    "filterOptions": "Optionen filtern…",
+    "noMatchingOptions": "Keine passenden Optionen",
+    "toggleOptions": "Optionen ein-/ausblenden",
+    "removeItem": "{item} entfernen",
+    "openCalendar": "Kalender öffnen",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "startDate": "Startdatum",
+    "endDate": "Enddatum",
+    "startDateTime": "Startdatum und -zeit",
+    "endDateTime": "Enddatum und -zeit",
+    "time": "Uhrzeit",
+    "startTime": "Startzeit",
+    "endTime": "Endzeit"
   },
   "analysis": {
     "correlation": {
@@ -58,7 +86,6 @@
   "timeControl": {
     "browserTime": "Browser Zeit",
     "browserTimeZone": "Zeitzone des Browsers",
-    "close": "Schließen",
     "days": "Tage",
     "defaultPeriod": "Je Display festgelegt",
     "followCurrentTime": "Aktuelle Zeit verfolgen",
@@ -66,10 +93,15 @@
     "lastSynced": "Systemzeit um {time} mit dem Server synchronisiert",
     "months": "Monate",
     "nextPage": "Weiter",
+    "nextStep": "Nächster Zeitschritt",
     "now": "jetzt",
+    "pause": "Pause",
     "period": "Zeitraum",
     "periodPresets": "Zeitraum-Voreinstellungen",
+    "play": "Abspielen",
+    "playbackSpeed": "Wiedergabegeschwindigkeit",
     "previousPage": "Zurück",
+    "previousStep": "Vorheriger Zeitschritt",
     "runningWindow": "Laufendes Zeitfenster",
     "runningWindowHint": "Bewegt sich mit der Systemzeit",
     "syncFailed": "Systemzeit konnte nicht mit dem Server synchronisiert werden",
@@ -126,7 +158,8 @@
     "noSelectedLocation": "Keine Messstellen ausgewählt",
     "locationId": "ID",
     "searchForLocations": "Messstelle",
-    "searchLocation": "Messstelle"
+    "searchLocation": "Messstelle",
+    "showLocations": "Messstellen anzeigen"
   },
   "userSettings": {
     "allSettings": "Alle Einstellungen",
@@ -226,9 +259,6 @@
             "full labels": "Vollständige Beschriftungen"
           }
         },
-        "scale": {
-          "label": "Skalierung der Oberfläche"
-        },
         "map": {
           "theme": {
             "label": "Basiskarte",
@@ -310,12 +340,26 @@
   "wms": {
     "layers": "Layer",
     "measureRestoreFailed": "Die Messungen konnten nicht wiederhergestellt werden und wurden entfernt.",
+    "reorder": "{layer} verschieben",
+    "reorderHelp": "Leertaste zum Aufnehmen oder Ablegen, Pfeiltasten zum Verschieben, Escape zum Abbrechen.",
     "noDataLayer": "Kein Datenlayer verfügbar",
     "overlays": "Layerauswahl",
     "previousNext": "vorherige/nächste",
     "selectLayers": "Layerauswahl",
     "timeRange": "Zeitbereich",
-    "unnamedLayer": "Unbenannter Layer"
+    "unnamedLayer": "Unbenannter Layer",
+    "showLayer": "Layer anzeigen",
+    "layerInformation": "Layerinformationen",
+    "animateStreamlines": "Stromlinien animieren",
+    "colourScale": "Farbskala",
+    "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
+    "opacityOf": "Deckkraft von {layer}",
+    "showAccumulated": "Akkumulierte Daten anzeigen",
+    "accumulation": "Akkumulation",
+    "showTaskRuns": "Taskläufe anzeigen",
+    "selectTaskRun": "Tasklauf auswählen",
+    "currentTaskRuns": "Aktuell",
+    "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
     "documentFile": "Informationen",
@@ -403,5 +447,24 @@
     "screenshotMapFailed": "Die Knotenkarte konnte nicht geladen werden.",
     "screenshotCaptureFailed": "Die Karte konnte nicht aufgenommen werden. Warten Sie, bis sie geladen ist, und versuchen Sie es erneut.",
     "screenshotInsertFailed": "Der Screenshot konnte nicht hinzugefügt werden. Der Bericht wurde möglicherweise geändert oder das Screenshot-Limit erreicht."
+  },
+  "jsonForms": {
+    "addItem": "{label} hinzufügen",
+    "removeItem": "Element {index} entfernen",
+    "moveItemUp": "Element {index} nach oben verschieben",
+    "moveItemDown": "Element {index} nach unten verschieben",
+    "noItems": "Keine Elemente",
+    "item": "Element {index}",
+    "unsupported": "Dieses Feld kann nicht angezeigt werden: {element}",
+    "previousTimeStep": "Vorheriger Zeitschritt",
+    "nextTimeStep": "Nächster Zeitschritt",
+    "timeStep": "Zeitschritt: {timeStep}",
+    "earliestValidTime": "Früheste gültige Zeit: {time}",
+    "latestValidTime": "Späteste gültige Zeit: {time}",
+    "categories": "Kategorien",
+    "categoryHasErrors": "fehlerhaft",
+    "previousStep": "Zurück",
+    "nextStep": "Weiter",
+    "step": "Schritt {index} von {count}"
   }
 }

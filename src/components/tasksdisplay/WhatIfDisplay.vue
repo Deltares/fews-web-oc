@@ -76,10 +76,10 @@
               :schema="jsonSchema"
               :uischema="uiSchema"
               :data="selectedProperties"
-              :renderers="formRenderers"
-              :ajv="undefined"
+              :renderers="uiRenderers"
+              :ajv="ajv"
               validation-mode="NoValidation"
-              :config="jsonFormsConfig"
+              :config="uiJsonFormsConfig"
               @change="onPropertiesChange"
               :additional-errors="additionalErrors"
             />
@@ -124,17 +124,18 @@
   </div>
 </template>
 <script setup lang="ts">
-import CustomDateTimeControl from './customFormRenderers/CustomDateTimeControl.vue'
-import jsonFormsConfig from '@/assets/JsonFormsConfig.json'
 import WhatIfScenarioSelect from './WhatIfScenarioSelect.vue'
 import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
 
-import { isDateTimeControl, rankWith } from '@jsonforms/core'
-import { vuetifyRenderers } from '@jsonforms/vue-vuetify'
 import { computed, provide, ref, watch } from 'vue'
 import { ErrorObject } from 'ajv'
 
 import { JsonForms } from '@jsonforms/vue'
+import {
+  createJsonFormsAjv,
+  uiJsonFormsConfig,
+  uiRenderers,
+} from '@/components/ui/jsonforms'
 import ExpectedWorkflowRuntime from './ExpectedWorkflowRuntime.vue'
 import AvailableWorkflowServers from './AvailableWorkflowServers.vue'
 import type {
@@ -187,6 +188,7 @@ const selectedProperties = ref<ScenarioData>({})
 watch(selectedWhatIfTemplate, () => (selectedWhatIfScenario.value = undefined))
 
 const additionalErrors = ref<ErrorObject[]>([])
+const ajv = createJsonFormsAjv()
 
 const isPosting = ref<boolean>(false)
 
@@ -212,14 +214,6 @@ const selectedWorkflow = computed<WorkflowItem | undefined>(() => {
         (wf) => wf.whatIfTemplateId === selectedWhatIfTemplateId,
       )
 })
-
-// We override all date/time controls with our own, to make sure they are
-// consistent with each other.
-const customDateTimeTester = rankWith(3, isDateTimeControl)
-const formRenderers = Object.freeze([
-  { tester: customDateTimeTester, renderer: CustomDateTimeControl },
-  ...vuetifyRenderers,
-])
 
 const whatIfTemplates = computed(() =>
   props.workflows

@@ -1,5 +1,4 @@
 import { h } from 'vue'
-import { VList } from 'vuetify/components'
 import LocationsLegend from './LocationsLegend.vue'
 import { configManager } from '@/services/application-config'
 
@@ -35,11 +34,11 @@ export const MixedIcons = () => {
     },
   ]
 
-  return h(VList, { density: 'compact', width: 280 }, () =>
+  return h('div', { style: 'width: 280px' }, [
     h(LocationsLegend, {
       items,
       modelValue: items.map((item) => item.value),
       isDark: false,
     }),
-  )
+  ])
 }

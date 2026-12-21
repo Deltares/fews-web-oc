@@ -1,6 +1,6 @@
 <template>
   <div
-    class="dynamic-report-root overflow-y-auto"
+    class="dynamic-report-root tw:overflow-y-auto"
     @click="onClick"
     @keydown="onKeydown"
   >

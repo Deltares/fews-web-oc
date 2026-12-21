@@ -3,150 +3,97 @@
     v-if="dialogOpen && downloadType === 'pointCloud'"
     v-model="bbox"
   />
-  <v-dialog v-model="showDialog" max-width="400">
-    <v-card>
-      <v-card-title class="text-h6">{{
-        t('download.downloadData')
-      }}</v-card-title>
-      <v-card-text class="pb-0">
-        <v-select
-          v-model="downloadType"
-          :items="downloadOptions"
-          :label="t('download.dataType')"
-          item-title="title"
-          item-value="value"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="mb-3"
-        />
+  <UiDialog
+    v-model:open="showDialog"
+    :title="t('download.downloadData')"
+    :max-width="400"
+  >
+    <div class="tw:flex tw:flex-col tw:gap-3">
+      <UiSelect
+        v-model="downloadTypeValue"
+        :items="downloadOptions"
+        :label="t('download.dataType')"
+      />
 
-        <v-select
-          v-model="fileFormat"
-          :items="fileFormatOptions"
-          :label="t('download.fileFormat')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="mb-3"
-        />
+      <UiSelect
+        v-model="fileFormatValue"
+        :items="fileFormatOptions"
+        :label="t('download.fileFormat')"
+      />
 
-        <div v-if="downloadType === 'pointCloud'" class="mb-3">
-          <div class="d-flex align-center gap-2 mb-1">
-            <span class="text-body-2 text-medium-emphasis flex-grow-1">
-              {{
-                bbox
-                  ? t('download.boundingBox')
-                  : t('download.selectBoundingBox')
-              }}
-            </span>
-            <v-tooltip location="top">
-              <template v-slot:activator="{ props: tooltipProps }">
-                <v-btn
-                  v-bind="tooltipProps"
-                  icon="mdi-selection-drag"
-                  variant="tonal"
-                  density="comfortable"
-                  :aria-label="t('download.drawBoundingBox')"
-                  :active="isDrawingBbox"
-                  @click="toggleDrawingMode"
-                />
-              </template>
-              <span>{{ t('download.selectBoundingBox') }}</span>
-            </v-tooltip>
-          </div>
-          <div v-if="bbox" class="d-flex flex-column gap-3 mt-2">
-            <div class="d-flex gap-3 py-2">
-              <v-text-field
-                type="number"
-                :model-value="Math.round(bbox.lonMin * 10000) / 10000"
-                @update:model-value="bbox = { ...bbox!, lonMin: +$event }"
-                label="Longitude"
-                suffix="°E"
-                density="compact"
-                variant="outlined"
-                hide-details
-                style="padding-right: 4px"
+      <div
+        v-if="downloadType === 'pointCloud'"
+        class="tw:flex tw:flex-col tw:gap-3"
+      >
+        <div class="tw:flex tw:items-center tw:gap-2">
+          <span class="tw:flex-1 tw:text-(--ui-muted)">
+            {{
+              bbox ? t('download.boundingBox') : t('download.selectBoundingBox')
+            }}
+          </span>
+          <UiTooltip :text="t('download.selectBoundingBox')" side="top">
+            <template #activator="{ props: tooltipProps }">
+              <UiIconButton
+                v-bind="tooltipProps"
+                icon="mdi-selection-drag"
+                variant="tonal"
+                :label="t('download.drawBoundingBox')"
+                :active="isDrawingBbox"
+                :aria-pressed="isDrawingBbox"
+                @click="toggleDrawingMode"
               />
-              <v-text-field
-                type="number"
-                :model-value="Math.round(bbox.lonMax * 10000) / 10000"
-                @update:model-value="bbox = { ...bbox!, lonMax: +$event }"
-                label="Longitude"
-                suffix="°E"
-                density="compact"
-                variant="outlined"
-                hide-details
-              />
-            </div>
-            <div class="d-flex gap-3">
-              <v-text-field
-                type="number"
-                :model-value="Math.round(bbox.latMin * 10000) / 10000"
-                @update:model-value="bbox = { ...bbox!, latMin: +$event }"
-                label="Latitude"
-                suffix="°N"
-                density="compact"
-                variant="outlined"
-                hide-details
-                style="padding-right: 4px"
-              />
-              <v-text-field
-                type="number"
-                :model-value="Math.round(bbox.latMax * 10000) / 10000"
-                @update:model-value="bbox = { ...bbox!, latMax: +$event }"
-                label="Latitude"
-                suffix="°N"
-                density="compact"
-                variant="outlined"
-                hide-details
-              />
-            </div>
-          </div>
+            </template>
+          </UiTooltip>
         </div>
+        <div v-if="bbox" class="tw:grid tw:grid-cols-2 tw:gap-3">
+          <UiTextField
+            v-for="field in bboxFields"
+            :key="field.key"
+            type="number"
+            :label="field.label"
+            :model-value="String(Math.round(bbox[field.key] * 10000) / 10000)"
+            @update:model-value="updateBbox(field.key, $event)"
+          >
+            <template #suffix>
+              <span class="tw:text-(--ui-muted)">{{ field.suffix }}</span>
+            </template>
+          </UiTextField>
+        </div>
+      </div>
 
-        <v-text-field
-          v-model="startTimeInput"
-          :label="t('download.startTime')"
-          type="datetime-local"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="mb-3"
-        />
+      <UiTextField
+        v-model="startTimeInput"
+        :label="t('download.startTime')"
+        type="datetime-local"
+      />
 
-        <v-text-field
-          v-model="endTimeInput"
-          :label="t('download.endTime')"
-          type="datetime-local"
-          density="compact"
-          variant="outlined"
-          hide-details
-        />
-      </v-card-text>
-      <div class="d-flex mx-6 my-2">
+      <UiTextField
+        v-model="endTimeInput"
+        :label="t('download.endTime')"
+        type="datetime-local"
+      />
+
+      <div class="tw:flex">
         <CopyUrlLink :url="url" :disabled="!canDownload" />
       </div>
-      <div class="d-flex mx-6">
+      <div class="tw:flex">
         <DownloadDisclaimerAcceptance />
       </div>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="dialogOpen = false">
-          {{ t('common.cancel') }}
-        </v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          :loading="isDownloading"
-          :disabled="!canDownload"
-          @click="download"
-        >
-          {{ t('download.download') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </div>
+    <template #actions>
+      <UiButton @click="dialogOpen = false">
+        {{ t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        variant="filled"
+        :loading="isDownloading"
+        :disabled="!canDownload"
+        @click="download"
+      >
+        {{ t('download.download') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
@@ -161,6 +108,16 @@ import {
   toDisplayDateTimeInputValue,
 } from '@/lib/date/timeZone'
 import CopyUrlLink from '@/components/share/CopyUrlLink.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { UiDialog } from '@/components/ui/dialog'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import {
+  UiSelect,
+  type UiSelectItem,
+  type UiSelectValue,
+} from '@/components/ui/select'
+import { UiTooltip } from '@/components/ui/tooltip'
 import DrawBoundingBoxControl from './DrawBoundingBoxControl.vue'
 import type { BoundingBox } from '@/services/useBoundingBox'
 import {
@@ -182,7 +139,7 @@ const props = defineProps<Props>()
 const dialogOpen = defineModel<boolean>({ default: false })
 const { t } = useI18n()
 const bbox = ref<BoundingBox | null>(null)
-const downloadType = ref<'fullGrid' | 'pointCloud'>('fullGrid')
+const downloadType = ref<DownloadType>('fullGrid')
 const fileFormat = ref<NetCdfFormat>('netcdf4')
 const startTimeInput = ref('')
 const endTimeInput = ref('')
@@ -190,20 +147,46 @@ const isDownloading = ref(false)
 const downloadDisclaimerStore = useDownloadDisclaimerStore()
 const alertStore = useAlertsStore()
 
-const downloadOptions = computed(() => [
-  { title: t('download.fullGrid'), value: 'fullGrid' },
-  { title: t('download.pointCloud'), value: 'pointCloud' },
+type DownloadType = 'fullGrid' | 'pointCloud'
+
+const downloadOptions = computed<UiSelectItem[]>(() => [
+  { label: t('download.fullGrid'), value: 'fullGrid' },
+  { label: t('download.pointCloud'), value: 'pointCloud' },
 ])
 
-interface FileFormatOption {
-  title: string
-  value: NetCdfFormat
-}
-
-const fileFormatOptions: FileFormatOption[] = [
-  { title: 'netcdf4', value: 'netcdf4' },
-  { title: 'netcdf3', value: 'netcdf3' },
+const fileFormatOptions: UiSelectItem[] = [
+  { label: 'netcdf4', value: 'netcdf4' },
+  { label: 'netcdf3', value: 'netcdf3' },
 ]
+
+// The selects allow no empty value: keep the current one instead
+const downloadTypeValue = computed({
+  get: () => downloadType.value,
+  set: (value: UiSelectValue) => {
+    if (typeof value === 'string') downloadType.value = value as DownloadType
+  },
+})
+
+const fileFormatValue = computed({
+  get: () => fileFormat.value,
+  set: (value: UiSelectValue) => {
+    if (typeof value === 'string') fileFormat.value = value as NetCdfFormat
+  },
+})
+
+type BoundingBoxKey = 'lonMin' | 'lonMax' | 'latMin' | 'latMax'
+
+const bboxFields: { key: BoundingBoxKey; label: string; suffix: string }[] = [
+  { key: 'lonMin', label: 'Longitude', suffix: '°E' },
+  { key: 'lonMax', label: 'Longitude', suffix: '°E' },
+  { key: 'latMin', label: 'Latitude', suffix: '°N' },
+  { key: 'latMax', label: 'Latitude', suffix: '°N' },
+]
+
+function updateBbox(key: BoundingBoxKey, value: string): void {
+  if (!bbox.value) return
+  bbox.value = { ...bbox.value, [key]: +value }
+}
 
 const isDrawingBbox = ref(false)
 

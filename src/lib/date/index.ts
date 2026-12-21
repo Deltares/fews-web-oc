@@ -1,9 +1,7 @@
 import { DateTime, Duration, DurationLikeObject } from 'luxon'
-import {
-  getDisplayTimeZone,
-  toDisplayDateTime,
-  toDisplayDateTimeInputValue,
-} from './timeZone'
+import { toDisplayDateTime, toDisplayDateTimeInputValue } from './timeZone'
+import { formatDisplayDate } from './formatDisplayDate'
+import type { DisplayDateFormat } from './formats'
 
 type DateInput = Date | string | number | undefined | null
 
@@ -95,72 +93,19 @@ export function convertTimestampToFewsPiParameter(timestamp: number): string {
 }
 
 export function toHumanReadableDate(date: DateInput): string {
-  if (date === undefined || date === null) {
-    return '—'
-  }
-  if (typeof date === 'string' || typeof date === 'number') {
-    return toHumanReadableDate(new Date(date))
-  }
-  // dd/MM/yyyy
-  return date.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: getDisplayTimeZone(),
-  })
+  return formatDisplayDate(date, 'date')
 }
 
 export function toHumanReadableDateTime(date: DateInput): string {
-  if (date === undefined || date === null) {
-    return '—'
-  }
-  if (typeof date === 'string' || typeof date === 'number') {
-    return toHumanReadableDateTime(new Date(date))
-  }
-  // dd/MM/yyyy, HH:mm:ss
-  return date.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-    timeZone: getDisplayTimeZone(),
-  })
+  return formatDisplayDate(date, 'dateTimeSeconds')
 }
 
 export function toHumanReadableTime(date: DateInput): string {
-  if (date === undefined || date === null) {
-    return '—'
-  }
-  if (typeof date === 'string' || typeof date === 'number') {
-    return toHumanReadableTime(new Date(date))
-  }
-  // HH:mm:ss
-  return date.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: getDisplayTimeZone(),
-  })
+  return formatDisplayDate(date, 'time')
 }
 
 export function toShortHumanReadableDate(date: DateInput): string {
-  if (date === undefined || date === null) {
-    return '—'
-  }
-  if (typeof date === 'string' || typeof date === 'number') {
-    return toShortHumanReadableDate(new Date(date))
-  }
-  return date.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: getDisplayTimeZone(),
-  })
+  return formatDisplayDate(date, 'shortDateTime')
 }
 
 export function toDateRangeString(
@@ -314,16 +259,13 @@ export function getDateBoundaryUnit(date: Date): DateBoundaryUnit {
   return 'year'
 }
 
-const multiScaleFormatOptions: Record<
-  DateBoundaryUnit,
-  Intl.DateTimeFormatOptions
-> = {
-  second: { hour: '2-digit', minute: '2-digit', second: '2-digit' },
-  minute: { hour: '2-digit', minute: '2-digit' },
-  hour: { hour: '2-digit', minute: '2-digit' },
-  day: { day: 'numeric', month: 'short' },
-  month: { month: 'short' },
-  year: { year: 'numeric' },
+const multiScaleFormats: Record<DateBoundaryUnit, DisplayDateFormat> = {
+  second: 'timeSeconds',
+  minute: 'time',
+  hour: 'time',
+  day: 'day',
+  month: 'month',
+  year: 'year',
 }
 
 /**
@@ -332,7 +274,7 @@ const multiScaleFormatOptions: Record<
  * day and other hours show the time, in the display time zone.
  * @param date - The date to format.
  * @param boundary - The date that determines the unit, e.g. a d3 tick.
- * @param locale - The locale to format with, defaults to the browser locale.
+ * @param locale - The locale to format with, defaults to the app locale.
  * @returns The formatted date.
  */
 export function toMultiScaleDateLabel(
@@ -340,10 +282,9 @@ export function toMultiScaleDateLabel(
   boundary: Date = date,
   locale?: string,
 ): string {
-  const options = multiScaleFormatOptions[getDateBoundaryUnit(boundary)]
-  return date.toLocaleString(locale, {
-    ...options,
-    hourCycle: 'h23',
-    timeZone: getDisplayTimeZone(),
-  })
+  return formatDisplayDate(
+    date,
+    multiScaleFormats[getDateBoundaryUnit(boundary)],
+    locale,
+  )
 }

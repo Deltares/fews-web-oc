@@ -1,18 +1,18 @@
 <template>
-  <v-btn
+  <UiIconButton
+    icon="mdi-animation-play"
+    :label="t('wms.animateStreamlines')"
+    :loading="isLoading"
+    :active="doAnimateStreamlines"
+    :aria-pressed="doAnimateStreamlines"
+    :class="{ 'tw:text-(--ui-primary)': doAnimateStreamlines }"
     @click="toggleLayerType"
-    icon
-    density="compact"
-    variant="plain"
-    :color="doAnimateStreamlines ? 'primary' : undefined"
-  >
-    <v-progress-circular v-if="isLoading" size="20" indeterminate />
-    <UiIcon v-else name="mdi-animation-play" size="1.5em" />
-  </v-btn>
+  />
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { useI18n } from 'vue-i18n'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { LayerKind } from '@/lib/streamlines'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { computed, nextTick } from 'vue'
@@ -25,6 +25,7 @@ defineProps<Props>()
 const layerKind = defineModel<LayerKind>('layerKind', { required: true })
 
 const userSettingsStore = useUserSettingsStore()
+const { t } = useI18n()
 
 const doAnimateStreamlines = computed<boolean>({
   get: () => layerKind.value === LayerKind.Streamline,

@@ -23,7 +23,35 @@
     "reset": "Reset",
     "close": "Close",
     "loading": "Loading",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "clear": "Clear",
+    "clearSelection": "Clear selection",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "colorValue": "Color value",
+    "colorPresets": "Color presets",
+    "dropFilesHere": "Drop files here",
+    "chooseFile": "Choose file",
+    "noFileSelected": "No file selected",
+    "selectedFiles": "Selected files",
+    "filesSelected": "{count} files selected",
+    "removeFile": "Remove {name}",
+    "filterOptions": "Filter options…",
+    "noMatchingOptions": "No matching options",
+    "toggleOptions": "Toggle options",
+    "removeItem": "Remove {item}",
+    "openCalendar": "Open calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "startDateTime": "Start date and time",
+    "endDateTime": "End date and time",
+    "time": "Time",
+    "startTime": "Start time",
+    "endTime": "End time"
   },
   "analysis": {
     "correlation": {
@@ -58,7 +86,6 @@
   "timeControl": {
     "browserTime": "Browser time",
     "browserTimeZone": "Browser time zone",
-    "close": "Close",
     "days": "Days",
     "defaultPeriod": "Set per display",
     "followCurrentTime": "Follow current time",
@@ -66,10 +93,15 @@
     "lastSynced": "System time synchronised with the server at {time}",
     "months": "Months",
     "nextPage": "Next",
+    "nextStep": "Next time step",
     "now": "now",
+    "pause": "Pause",
     "period": "Period",
     "periodPresets": "Period presets",
+    "play": "Play",
+    "playbackSpeed": "Playback speed",
     "previousPage": "Previous",
+    "previousStep": "Previous time step",
     "runningWindow": "Running window",
     "runningWindowHint": "Moves with the system time",
     "syncFailed": "System time could not be synchronised with the server",
@@ -126,7 +158,8 @@
     "noSelectedLocation": "No locations selected",
     "locationId": "ID",
     "searchForLocations": "Search for locations",
-    "searchLocation": "Search locations"
+    "searchLocation": "Search locations",
+    "showLocations": "Show locations"
   },
   "userSettings": {
     "allSettings": "All settings",
@@ -226,9 +259,6 @@
             "full labels": "Full labels"
           }
         },
-        "scale": {
-          "label": "UI scale"
-        },
         "map": {
           "theme": {
             "label": "Basemap",
@@ -310,12 +340,26 @@
   "wms": {
     "layers": "Layers",
     "measureRestoreFailed": "The measured features could not be restored and have been removed.",
+    "reorder": "Reorder {layer}",
+    "reorderHelp": "Press Space to pick up or drop, arrow keys to move, Escape to cancel.",
     "noDataLayer": "No data layer available",
     "overlays": "Overlays",
     "previousNext": "previous/next",
     "selectLayers": "Select layers",
     "timeRange": "Time range",
-    "unnamedLayer": "Unnamed layer"
+    "unnamedLayer": "Unnamed layer",
+    "showLayer": "Show layer",
+    "layerInformation": "Layer information",
+    "animateStreamlines": "Animate streamlines",
+    "colourScale": "Colour scale",
+    "resetColourScaleRange": "Reset current colour scale range",
+    "opacityOf": "Opacity of {layer}",
+    "showAccumulated": "Show accumulated data",
+    "accumulation": "Accumulation",
+    "showTaskRuns": "Show task runs",
+    "selectTaskRun": "Select task run",
+    "currentTaskRuns": "Current",
+    "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
     "documentFile": "More info",
@@ -403,5 +447,24 @@
     "screenshotMapFailed": "Could not load the node map.",
     "screenshotCaptureFailed": "Could not capture the map. Wait for it to load and try again.",
     "screenshotInsertFailed": "Could not add the screenshot. The report may have changed or reached its screenshot limit."
+  },
+  "jsonForms": {
+    "addItem": "Add {label}",
+    "removeItem": "Remove item {index}",
+    "moveItemUp": "Move item {index} up",
+    "moveItemDown": "Move item {index} down",
+    "noItems": "No items",
+    "item": "Item {index}",
+    "unsupported": "This field cannot be shown: {element}",
+    "previousTimeStep": "Previous time step",
+    "nextTimeStep": "Next time step",
+    "timeStep": "Time step: {timeStep}",
+    "earliestValidTime": "Earliest valid time: {time}",
+    "latestValidTime": "Latest valid time: {time}",
+    "categories": "Categories",
+    "categoryHasErrors": "has errors",
+    "previousStep": "Previous",
+    "nextStep": "Next",
+    "step": "Step {index} of {count}"
   }
 }

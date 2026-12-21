@@ -54,7 +54,7 @@ test.describe('ColumnMenu', () => {
 
     await component
       .getByTestId('column-menu--toolbar')
-      .locator('.v-list-item')
+      .getByRole('button')
       .click()
 
     await expect(component.getByTestId('column-menu--toolbar')).toHaveText('')
@@ -75,7 +75,7 @@ test.describe('ColumnMenu', () => {
 
     await component
       .getByTestId('column-menu--toolbar')
-      .locator('.v-list-item')
+      .getByRole('button')
       .click()
 
     await expect(component.getByTestId('column-menu--toolbar')).toHaveText('A')

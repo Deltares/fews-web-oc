@@ -560,7 +560,6 @@ Available settings:
 | UI | `ui.timeZone` | Time zone | `system`, `UTC` or an IANA time zone | `system` |
 | UI | `ui.hierarchical-menu-style` | Menu style | `auto`, `tree`, `column` | `auto` |
 | UI | `ui.sidebar-style` | Sidebar style | `minimal`, `full labels` | `full labels` |
-| UI | `ui.scale` | UI scale | `0.8`, `0.85`, `0.9`, `0.95`, `1`, `1.1`, `1.2` | `1` |
 | Map | `ui.map.theme` | Basemap | `automatic`, `light`, `dark` or a base map id | `automatic` |
 | Map | `ui.map.showLocationNames` | Show location names | `true`, `false` | `true` |
 | Map | `ui.map.showDataAvailability` | Show data availability | `true`, `false` | `false` |

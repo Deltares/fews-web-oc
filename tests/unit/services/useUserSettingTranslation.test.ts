@@ -97,8 +97,11 @@ describe('useUserSettingTranslation', () => {
     const { optionTitle } = withTranslation('de')
 
     expect(
-      optionTitle({ id: 'ui.scale' }, { value: '0.8', title: '80%' }),
-    ).toBe('80%')
+      optionTitle(
+        { id: 'ui.map.theme' },
+        { value: 'osm.light', title: 'OpenStreetMap light' },
+      ),
+    ).toBe('OpenStreetMap light')
   })
 
   it('falls back for a locale without messages', () => {

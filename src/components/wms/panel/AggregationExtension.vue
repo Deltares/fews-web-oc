@@ -13,7 +13,7 @@
       <KeyboardHint
         :keys="['←', '→']"
         :label="t('wms.previousNext')"
-        class="pt-2"
+        class="tw:pt-2"
       />
     </template>
   </InformationPanelExtension>

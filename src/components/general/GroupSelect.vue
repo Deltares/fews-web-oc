@@ -1,107 +1,56 @@
 <template>
-  <div class="d-flex flex-column overflow-auto">
-    <v-toolbar height="32" color="transparent">
-      <span>{{ label }}</span>
-      <v-btn
-        v-if="multiple && listSelected.length > 0"
+  <div class="tw:flex tw:flex-col tw:min-h-0 tw:overflow-auto">
+    <div class="tw:flex tw:shrink-0 tw:items-center tw:gap-1 tw:min-h-8">
+      <span :id="labelId">{{ label }}</span>
+      <UiIconButton
+        v-if="multiple && checkedKeys.length > 0"
         icon="mdi-refresh"
-        variant="plain"
-        density="compact"
+        :label="t('common.clearSelection')"
+        size="sm"
         @click="clearSelection"
       />
-      <v-spacer />
+      <UiSpacer />
       <slot name="append-title" />
-    </v-toolbar>
-    <v-list
-      v-model:selected="listSelected"
-      class="overflow-auto flex-1-1 py-0 border-opacity-25"
-      :select-strategy="multiple ? 'leaf' : undefined"
-      border
-      rounded
-      density="compact"
-      :lines="false"
+    </div>
+    <UiTree
+      v-model:expanded="expanded"
+      :items="treeItems"
+      :mode="multiple ? 'none' : 'single'"
+      :value="multiple ? null : (checkedKeys[0] ?? null)"
+      :checkable="multiple"
+      check-strategy="leaf"
+      :checked="checkedKeys"
+      :aria-labelledby="labelId"
+      class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:rounded-(--ui-radius-container) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)"
+      @update:value="onSelect"
+      @update:checked="onCheck"
+      @action="onAction"
     >
-      <div
-        v-for="(groupItems, groupKey, index) in groupedItems"
-        :key="groupKey"
-      >
-        <v-list-group density="compact" class="grouped-select-list">
-          <template #activator="{ props, isOpen }">
-            <!-- Group Header -->
-            <v-list-item
-              :title="getItemGroupTitle(groupItems[0])"
-              density="compact"
-              v-bind="props"
-              min-height="25"
-              class="py-0"
-            >
-              <template #prepend>
-                <v-list-item-action start>
-                  <v-checkbox-btn
-                    v-if="multiple"
-                    @click.stop="() => toggleGroup(groupKey)"
-                    :indeterminate="isGroupIndeterminate(groupKey)"
-                    :model-value="isGroupSelected(groupKey)"
-                    density="compact"
-                  />
-                  <UiIcon name="mdi-chart-bar" size="1.5em" class="ps-2" />
-                </v-list-item-action>
-              </template>
-              <template #append>
-                <v-list-item-action end>
-                  <UiIcon
-                    name="mdi-chevron-down"
-                    size="1.5em"
-                    class="menu-icon"
-                    :class="{ 'active-menu-icon': isOpen }"
-                  />
-                </v-list-item-action>
-              </template>
-            </v-list-item>
-            <v-divider v-if="isOpen" />
-          </template>
-
-          <!-- Group Items -->
-          <v-list-item
-            v-for="(item, index) in groupItems"
-            :key="index"
-            density="compact"
-            :title="getItemTitle(item)"
-            :value="getItemValue(item)"
-            min-height="25"
-            class="py-0"
-          >
-            <template #prepend="{ isSelected, select }">
-              <v-list-item-action start>
-                <v-checkbox-btn
-                  v-if="multiple"
-                  :model-value="isSelected"
-                  @update:model-value="select"
-                  density="compact"
-                />
-                <UiIcon
-                  name="mdi-chart-timeline-variant"
-                  size="1.5em"
-                  class="ps-2"
-                  :style="{ color: getItemColor(item) }"
-                />
-              </v-list-item-action>
-            </template>
-          </v-list-item>
-          <v-divider
-            v-if="
-              groupItems.length && index < Object.keys(groupedItems).length - 1
-            "
-          />
-        </v-list-group>
-      </div>
-    </v-list>
+      <template #prepend="{ item }">
+        <UiIcon
+          v-if="isGroupKey(item.value)"
+          name="mdi-chart-bar"
+          class="tw:shrink-0"
+        />
+        <UiIcon
+          v-else
+          name="mdi-chart-timeline-variant"
+          class="tw:shrink-0"
+          :style="{ color: colorOf(item.value) }"
+        />
+      </template>
+    </UiTree>
   </div>
 </template>
 
 <script setup lang="ts" generic="Item, Id, Multiple extends boolean = false">
+import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { computed } from 'vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import { UiTree, type UiTreeItem } from '@/components/ui/tree'
+import { indexOfValue } from './selectValues'
 
 interface Props {
   items: Item[]
@@ -122,60 +71,91 @@ const selected = defineModel<Selected>({
   required: true,
 })
 
-const listSelected = computed({
-  get: () => {
-    if (props.multiple) {
-      return selected.value as NonNullable<Selected>[]
-    } else {
-      return selected.value ? [selected.value] : []
+const { t } = useI18n()
+const labelId = useId()
+const expanded = ref<string[]>([])
+
+// The tree works with strings: a group is its key, an item its index
+const groupPrefix = 'group:'
+const itemPrefix = 'item:'
+
+function isGroupKey(key: string): boolean {
+  return key.startsWith(groupPrefix)
+}
+
+function itemOf(key: string): Item | undefined {
+  if (!key.startsWith(itemPrefix)) return undefined
+  return props.items[Number(key.slice(itemPrefix.length))]
+}
+
+const values = computed(() => props.items.map(props.getItemValue))
+
+const treeItems = computed<UiTreeItem[]>(() => {
+  const groups = new Map<string, UiTreeItem>()
+  props.items.forEach((item, index) => {
+    const group = props.groupBy(item)
+    let node = groups.get(group)
+    if (!node) {
+      node = {
+        value: `${groupPrefix}${group}`,
+        label: props.getItemGroupTitle(item),
+        children: [],
+      }
+      groups.set(group, node)
     }
-  },
-  set: (value) => {
-    if (props.multiple) {
-      selected.value = value as Selected
-    } else {
-      selected.value = value.length ? value[0] : (undefined as Selected)
-    }
-  },
+    node.children!.push({
+      value: `${itemPrefix}${index}`,
+      label: props.getItemTitle(item),
+    })
+  })
+  return [...groups.values()]
 })
 
-const groupedItems = computed(() =>
-  props.items.reduce<Record<string, Item[]>>((acc, item) => {
-    const group = props.groupBy(item)
-    if (!acc[group]) acc[group] = []
-    acc[group].push(item)
-    return acc
-  }, {}),
+const selectedValues = computed<Id[]>(() => {
+  if (props.multiple) return (selected.value as Id[]) ?? []
+  return selected.value === undefined ? [] : [selected.value as Id]
+})
+
+const checkedKeys = computed(() =>
+  selectedValues.value
+    .map((value) => indexOfValue(values.value, value))
+    .filter((index) => index >= 0)
+    .map((index) => `${itemPrefix}${index}`),
 )
 
-function isGroupSelected(group: string): boolean {
-  const ids = getIds(group)
-  return props.multiple
-    ? ids.every((id) => (selected.value as Id[]).includes(id))
-    : ids.includes(selected.value as Id)
+function colorOf(key: string): string | undefined {
+  const item = itemOf(key)
+  return item === undefined ? undefined : props.getItemColor(item)
 }
 
-function isGroupIndeterminate(group: string): boolean {
-  const ids = getIds(group)
-  const selectedCount = props.multiple
-    ? ids.filter((id) => (selected.value as Id[]).includes(id)).length
-    : -1
-  return selectedCount > 0 && selectedCount < ids.length
+function valuesOf(keys: string[]): Id[] {
+  return keys
+    .filter((key) => !isGroupKey(key))
+    .map((key) => values.value[Number(key.slice(itemPrefix.length))])
 }
 
-function toggleGroup(group: string) {
+function onCheck(keys: string[]) {
   if (!props.multiple) return
-
-  const ids = getIds(group)
-  const selectedIds = selected.value as Id[]
-  const newSelected = isGroupSelected(group)
-    ? selectedIds.filter((id) => !ids.includes(id))
-    : Array.from(new Set([...selectedIds, ...ids]))
-  selected.value = newSelected as Selected
+  selected.value = valuesOf(keys) as Selected
 }
 
-function getIds(group: string): Id[] {
-  return groupedItems.value[group].map(props.getItemValue)
+// Only items can be selected; a press on a group expands it
+function onSelect(value: string | string[] | null) {
+  if (props.multiple) return
+  const key = [value ?? []].flat()[0]
+  if (key !== undefined && isGroupKey(key)) return
+  selected.value = (
+    key === undefined ? undefined : valuesOf([key])[0]
+  ) as Selected
+}
+
+// A press on an item toggles its checkbox, like on the checkbox itself
+function onAction(key: string) {
+  if (!props.multiple || isGroupKey(key)) return
+  const keys = checkedKeys.value.includes(key)
+    ? checkedKeys.value.filter((checked) => checked !== key)
+    : [...checkedKeys.value, key]
+  selected.value = valuesOf(keys) as Selected
 }
 
 function clearSelection() {
@@ -186,25 +166,3 @@ function clearSelection() {
   }
 }
 </script>
-
-<style scoped>
-.grouped-select-list {
-  --prepend-width: 0px;
-}
-
-.menu-icon {
-  transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.active-menu-icon {
-  transform: rotate(180deg);
-}
-
-:deep(.v-list-item) {
-  font-size: 0.875rem;
-}
-
-:deep(.v-list-item-title) {
-  font-size: 0.875rem;
-}
-</style>

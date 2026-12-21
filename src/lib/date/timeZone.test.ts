@@ -88,7 +88,7 @@ describe('toDisplayLocaleString', () => {
     expect(
       toDisplayLocaleString(date, { hour: '2-digit', hourCycle: 'h23' }),
     ).toBe(
-      date.toLocaleString(undefined, {
+      date.toLocaleString('en-GB', {
         hour: '2-digit',
         hourCycle: 'h23',
         timeZone: 'Asia/Tokyo',

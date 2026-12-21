@@ -9,6 +9,17 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport)
+    // A ResizeObserver loop is reported to the window, not as a page error
+    // (#2508): scrolling while the dialog scales in caused one
+    await page.addInitScript(() => {
+      const errors: string[] = []
+      Object.assign(window, { resizeObserverErrors: errors })
+      window.addEventListener('error', (event) => {
+        if (event.message.includes('ResizeObserver loop')) {
+          errors.push(event.message)
+        }
+      })
+    })
     await mount('dialog/SearchDialog/ManyLocations')
 
     const list = page.locator('.search-dialog__virtual-scroll')
@@ -18,9 +29,10 @@ for (const viewport of [
     await expect
       .poll(() => list.evaluate((element) => element.clientHeight))
       .toBeLessThan(viewport.height)
+    // 20,000 rows of 40px (compact)
     await expect
       .poll(() => list.evaluate((element) => element.scrollHeight))
-      .toBeGreaterThan(900_000)
+      .toBeGreaterThan(790_000)
 
     await list.evaluate((element) => {
       element.scrollTop = element.scrollHeight
@@ -49,6 +61,14 @@ for (const viewport of [
     await expect(selected).toHaveAttribute('data-search-item-id', 'station-40')
     await expect(selected).toBeInViewport()
     await expect.poll(() => rows.count()).toBeLessThan(100)
+
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { resizeObserverErrors: string[] })
+            .resizeObserverErrors,
+      ),
+    ).toEqual([])
   })
 }
 
@@ -64,13 +84,13 @@ for (const [width, fullscreen] of [
   }) => {
     await page.setViewportSize({ width, height: 844 })
     await mount('dialog/SearchDialog/ManyLocations')
-    const dialog = page.locator('.v-dialog')
+    const dialog = page.getByRole('dialog', { name: 'Search' })
     await expect(dialog).toBeVisible()
     if (fullscreen) {
-      await expect(dialog).toHaveClass(/v-dialog--fullscreen/)
+      await expect(dialog).toHaveAttribute('data-fullscreen')
     } else {
-      await expect(dialog).not.toHaveClass(/v-dialog--fullscreen/)
-      const box = await dialog.locator('.v-overlay__content').boundingBox()
+      await expect(dialog).not.toHaveAttribute('data-fullscreen')
+      const box = await dialog.boundingBox()
       expect(box?.width).toBeLessThanOrEqual(900)
       expect(box?.width).toBeLessThan(width)
     }

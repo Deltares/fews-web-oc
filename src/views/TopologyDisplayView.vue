@@ -1,5 +1,5 @@
 <template>
-  <Teleport v-if="hasSideBar" to="#web-oc-sidebar-target">
+  <Teleport v-if="hasSideBar" defer to="#web-oc-sidebar-target">
     <TopologySidebar
       :nodeId="nodeId"
       :topologyId="topologyId"
@@ -46,7 +46,7 @@
     </Teleport>
   </template>
 
-  <div class="d-flex w-100 h-100">
+  <div class="tw:flex tw:w-full tw:h-full">
     <router-view v-slot="{ Component }">
       <component
         :is="Component"

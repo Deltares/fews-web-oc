@@ -11,10 +11,18 @@ import {
   vuetifyThemeColors,
   type BrandPalette,
 } from './palette'
+import {
+  appBarCss,
+  generateAppBarPalette,
+  hasAppBarPalette,
+  isDarkBackground,
+  type AppBarPalette,
+} from './appBar'
 
 export type { BrandingConfig } from './config'
 export { parseBrandingConfig } from './config'
 export { generateBrandPalette } from './palette'
+export { APP_BAR_TEXT_VARIABLE, generateAppBarPalette } from './appBar'
 
 /** The name of the WebOC without a branding config or `VITE_APP_NAME` */
 export const DEFAULT_APP_NAME = 'Delft-FEWS Web OC'
@@ -30,6 +38,12 @@ const emptyPalette = (): BrandPalette => ({ light: {}, dark: {}, warnings: [] })
  */
 const branding = shallowRef<BrandingConfig>({})
 const palette = shallowRef<BrandPalette>(emptyPalette())
+const appBarPalette = shallowRef<AppBarPalette>({ warnings: [] })
+/**
+ * The background colour of the app bar as shown, from `getComputedStyle`,
+ * set by `useAppBarStyle`. Decides which logo the app bar shows.
+ */
+const appBarColors = shallowRef<{ background?: string; text?: string }>({})
 
 /**
  * Sets the branding from the `VITE_BRANDING` config value (an object or a
@@ -44,13 +58,34 @@ export function setBranding(raw: unknown): void {
     )
   }
   const generated = generateBrandPalette(config.colors ?? {})
-  if (generated.warnings.length > 0) {
+  const appBar = generateAppBarPalette(config.appBar, generated)
+  const warnings = [...generated.warnings, ...appBar.warnings]
+  if (warnings.length > 0) {
     console.warn(
-      `[branding] VITE_BRANDING colours:\n- ${generated.warnings.join('\n- ')}`,
+      `[branding] VITE_BRANDING colours:\n- ${warnings.join('\n- ')}`,
     )
   }
   branding.value = config
   palette.value = generated
+  appBarPalette.value = appBar
+}
+
+/**
+ * Sets the colours of the app bar as shown (computed CSS colours, or
+ * undefined without an app bar), so the app bar logo can follow them.
+ */
+export function setAppBarColors(
+  colors: { background?: string; text?: string } = {},
+): void {
+  appBarColors.value = colors
+}
+
+// Match the logo to the displayed text, falling back to the background.
+function isAppBarDark(): boolean | undefined {
+  const { background, text } = appBarColors.value
+  const darkText = isDarkBackground(text)
+  if (darkText !== undefined) return !darkText
+  return isDarkBackground(background)
 }
 
 /**
@@ -91,11 +126,25 @@ export function useBranding() {
     showAppNameInAppBar: computed(
       () => branding.value.showAppNameInAppBar ?? false,
     ),
-    /** The configured logo for the current theme, if any */
+    /**
+     * The configured logo for the page theme, if any: the logo for dark
+     * backgrounds in the dark theme. For the login page.
+     */
     logo: computed(() => {
       const logo = branding.value.logo
       if (!logo) return undefined
       return resolveBrandingResource(isDark.value ? logo.dark : logo.light)
+    }),
+    /**
+     * The configured logo for the app bar, if any: the logo for dark
+     * backgrounds when the app bar has light (white) text, whatever the page
+     * theme. Without a known app bar colour it follows the page theme.
+     */
+    appBarLogo: computed(() => {
+      const logo = branding.value.logo
+      if (!logo) return undefined
+      const dark = isAppBarDark() ?? isDark.value
+      return resolveBrandingResource(dark ? logo.dark : logo.light)
     }),
     loginBackground: computed(() => {
       const background = branding.value.loginBackground
@@ -147,6 +196,7 @@ export type VuetifyThemeTarget = Pick<ThemeInstance, 'themes'>
 type VuetifyColors = ThemeInstance['themes']['value'][string]['colors']
 
 const TOKENS_ID = 'weboc-branding-tokens'
+const APP_BAR_ID = 'weboc-branding-app-bar'
 const FONT_ID = 'weboc-branding-font'
 
 function setHeadElement<K extends 'style' | 'link'>(
@@ -206,7 +256,7 @@ function syncVuetifyColors(
 
 /**
  * Applies the branding to `<html>` and keeps it applied: the brand colour
- * tokens, the Vuetify theme colours, the style options of #2453
+ * tokens, the app bar colours, the Vuetify theme colours, the style options of #2453
  * (`data-border`, `data-elevation`, `data-button-text`) and the font. The
  * shape goes through the `ui.shape` user setting, the title and favicon
  * through usePageMetadata. Returns a function that stops it.
@@ -223,13 +273,22 @@ export function syncBranding(
     Record<string, string | number | undefined>
   > = {}
   return watch(
-    [branding, palette],
-    ([config, brandPalette]) => {
+    [branding, palette, appBarPalette],
+    ([config, brandPalette, appBar]) => {
       const css = brandPaletteCss(brandPalette)
       setHeadElement(
         'style',
         TOKENS_ID,
         css ? (style) => (style.textContent = css) : undefined,
+      )
+      // The app bar variables; they win over the custom style sheet
+      setHeadElement(
+        'style',
+        APP_BAR_ID,
+        hasAppBarPalette(appBar)
+          ? (style) =>
+              (style.textContent = appBarCss(appBar, resolveBrandingResource))
+          : undefined,
       )
       if (vuetifyTheme) syncVuetifyColors(vuetifyTheme, brandPalette, original)
 

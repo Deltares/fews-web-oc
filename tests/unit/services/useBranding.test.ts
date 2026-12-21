@@ -116,6 +116,64 @@ describe('useBranding', () => {
     )
   })
 
+  it('picks the app bar logo by the colours of the app bar', async () => {
+    const { useBranding, setBranding, setAppBarColors } = await importBranding()
+    const { setThemeSetting } = await import('@/services/useTheme')
+    setBranding(brand)
+    const branding = useBranding()
+    const lightLogo = 'https://fews.test/resources/static/logo.svg'
+
+    // A dark (navy) bar with white text: the logo for dark backgrounds, in
+    // both themes
+    setAppBarColors({
+      background: 'rgb(8, 12, 128)',
+      text: 'rgb(255, 255, 255)',
+    })
+    setThemeSetting('light')
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+    // The login page logo still follows the page theme
+    expect(branding.logo.value).toBe(lightLogo)
+
+    // A light (yellow) bar with black text in the dark theme
+    setAppBarColors({
+      background: 'rgb(249, 225, 30)',
+      text: 'rgb(0, 0, 0)',
+    })
+    setThemeSetting('dark')
+    expect(branding.appBarLogo.value).toBe(lightLogo)
+    expect(branding.logo.value).toBe('/dark.svg')
+
+    // A mid-blue style sheet bar: WCAG would pick black text, but Vuetify
+    // shows white; the logo follows the text that is shown
+    setAppBarColors({
+      background: 'rgb(30, 136, 229)',
+      text: 'rgb(255, 255, 255)',
+    })
+    setThemeSetting('light')
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+
+    // Without a text colour the background decides
+    setAppBarColors({ background: 'rgb(8, 12, 128)' })
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+
+    // An unknown or transparent bar follows the page theme
+    setAppBarColors({ background: 'rgba(0, 0, 0, 0)' })
+    setThemeSetting('dark')
+    expect(branding.appBarLogo.value).toBe('/dark.svg')
+    setAppBarColors()
+    setThemeSetting('light')
+    expect(branding.appBarLogo.value).toBe(lightLogo)
+  })
+
+  it('warns about an app bar "primary" without a brand colour', async () => {
+    const { setBranding } = await importBranding()
+    setBranding({ appBar: 'primary' })
+    expect(console.warn).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
+      'appBar "primary" needs colors.primary',
+    )
+  })
+
   it('picks the app bar logo: branding, FEWS config, Deltares', async () => {
     const { appBarLogo } = await importBranding()
     expect(appBarLogo('/brand.svg', 'fews.svg')).toBe('/brand.svg')
@@ -132,6 +190,7 @@ describe('syncBranding', () => {
     const vuetifyTheme = fakeVuetifyTheme()
     const stop = syncBranding({ vuetifyTheme })
     expect(document.getElementById('weboc-branding-tokens')).toBeNull()
+    expect(document.getElementById('weboc-branding-app-bar')).toBeNull()
     expect(html.getAttribute('style')).toBeNull()
     expect(html.hasAttribute('data-border')).toBe(false)
     expect(vuetifyTheme.themes.value).toEqual(fakeVuetifyTheme().themes.value)
@@ -166,9 +225,29 @@ describe('syncBranding', () => {
       'on-primary': '#000000',
     })
 
+    // The colours of the bar are only set with an app bar config
+    expect(document.getElementById('weboc-branding-app-bar')).toBeNull()
+    setBranding({ ...brand, appBar: { color: 'primary', image: 'bar.jpg' } })
+    await nextTick()
+    const appBar = document.getElementById('weboc-branding-app-bar')
+    expect(appBar?.textContent).toContain(
+      '--weboc-app-bar-bg-color: #0b6e4f !important;',
+    )
+    expect(appBar?.textContent).toContain(
+      'url("https://fews.test/resources/static/bar.jpg")',
+    )
+    // After the custom style sheet in the head, and it still wins
+    const styleSheet = document.createElement('style')
+    styleSheet.textContent = ':root { --weboc-app-bar-bg-color: #080c80; }'
+    document.head.appendChild(styleSheet)
+    expect(
+      getComputedStyle(html).getPropertyValue('--weboc-app-bar-bg-color'),
+    ).toBe('#0b6e4f')
+
     // Back to the defaults when the branding is removed
     setBranding(undefined)
     await nextTick()
+    expect(document.getElementById('weboc-branding-app-bar')).toBeNull()
     expect(document.getElementById('weboc-branding-tokens')).toBeNull()
     expect(document.getElementById('weboc-branding-font')).toBeNull()
     expect(html.hasAttribute('data-border')).toBe(false)

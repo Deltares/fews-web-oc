@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import UiProgressCircular from './UiProgressCircular.vue'
 import UiProgressLinear from './UiProgressLinear.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 
 export const Progress = defineComponent({
@@ -42,3 +42,6 @@ export const Progress = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Progress)

@@ -46,7 +46,6 @@ import {
   toRef,
   useSlots,
   watch,
-  type CSSProperties,
   type StyleValue,
 } from 'vue'
 import { useRouter } from 'vue-router'
@@ -60,7 +59,7 @@ import {
   treeContextKey,
   type UiTreeItem,
 } from './tree'
-import { cssLength, useVirtualizer } from '../virtual/useVirtualizer'
+import { cssLength, rowStyle, useVirtualizer } from '../virtual/useVirtualizer'
 import { selectionValue } from '../list/listbox'
 
 defineOptions({ inheritAttrs: false })
@@ -220,16 +219,6 @@ const scrollerStyle = computed<StyleValue>(() => ({
   height: cssLength(props.height),
   maxHeight: cssLength(props.maxHeight),
 }))
-
-function rowStyle(start: number): CSSProperties {
-  return {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    transform: `translateY(${start}px)`,
-  }
-}
 
 defineExpose({
   /** Scrolls a row of a virtualized tree into view */

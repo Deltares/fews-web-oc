@@ -1,37 +1,7 @@
 import { shallowRef } from 'vue'
 import { createI18n, I18n, I18nOptions } from 'vue-i18n'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
-
-const datetimeFormats: I18nOptions['datetimeFormats'] = {
-  'en-GB': {
-    timeControl__mobile: {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    },
-    timeSeriesTable__date: {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-    },
-  },
-  de: {
-    timeControl__mobile: {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    },
-    timeSeriesTable__date: {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-    },
-  },
-}
+import { displayDateFormats } from '@/lib/date/formats'
 
 /**
  * Increases whenever locale messages are set. vue-i18n's setLocaleMessage
@@ -195,7 +165,15 @@ export async function loadWebResourcesTranslations(
   )
 }
 
+const datetimeFormats: I18nOptions['datetimeFormats'] = Object.fromEntries(
+  Object.values(languageLocales).map((locale) => [
+    locale,
+    { ...displayDateFormats },
+  ]),
+)
+
 export const i18n = createI18n({
+  locale: 'en-GB',
   legacy: false,
   fallbackLocale: 'en-GB',
   messages: {},

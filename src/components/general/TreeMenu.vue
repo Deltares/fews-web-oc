@@ -1,9 +1,11 @@
 <template>
-  <v-virtual-scroll
+  <UiVirtualList
     ref="scroller"
     :items="rows"
     item-key="key"
     height="100%"
+    :item-height="40"
+    nav
     class="weboc-treemenu"
     data-test-id="topology-tree"
   >
@@ -17,13 +19,14 @@
         @toggle="toggle(row.item.id)"
       />
     </template>
-  </v-virtual-scroll>
+  </UiVirtualList>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { ColumnItem } from './ColumnItem'
 import TreeMenuRow from './TreeMenuRow.vue'
+import { UiVirtualList } from '@/components/ui/virtual'
 import { useMenuItemsStack } from '@/services/useMenuItemsStack'
 
 interface Props {
@@ -116,7 +119,7 @@ const scroller = ref<{
 async function scrollToActive() {
   await nextTick()
   // Already rendered (e.g. the user clicked it), so no need to scroll.
-  if (scroller.value?.$el?.querySelector('.v-list-item--active')) return
+  if (scroller.value?.$el?.querySelector('[data-tree-menu-active]')) return
   const index = rows.value.findIndex((row) => row.item.id === props.active)
   if (index >= 0) scroller.value?.scrollToIndex(index)
 }
@@ -131,10 +134,7 @@ async function scrollToActive() {
 
 /* The collapsed rail is too narrow for a scrollbar; hide it but keep the
    tree scrollable with the mouse wheel. */
-:global(
-  .v-navigation-drawer--rail:not(.v-navigation-drawer--is-hovering)
-    .weboc-treemenu
-) {
+:global([data-rail]:not([data-expanded]) .weboc-treemenu) {
   scrollbar-width: none;
 }
 </style>

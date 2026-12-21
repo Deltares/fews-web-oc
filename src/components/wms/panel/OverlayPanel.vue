@@ -1,78 +1,70 @@
 <template>
-  <v-list density="compact">
-    <v-list-item-subtitle class="ps-3 pb-1">
-      {{ t('wms.layers') }}
-    </v-list-item-subtitle>
-    <draggable
-      v-model="overlays"
-      item-key="id"
-      class="list-group"
-      ghost-class="overlay-panel__ghost"
+  <div class="overlay-panel">
+    <div :class="listSubheaderClasses">{{ t('wms.layers') }}</div>
+    <SortableRoot
+      v-slot="{ state }"
+      :value="keys"
+      :class="listClasses"
+      @value-change="commit"
     >
-      <template #item="{ element }">
-        <v-list-item
-          v-if="
-            element.type === 'overLay' || element.type === 'externalOverLay'
-          "
-          density="compact"
+      <SortableItem
+        v-for="element in ordered(state.order)"
+        :key="keyOf(element)"
+        :value="keyOf(element)"
+        class="overlay-panel__item"
+      >
+        <SortableHandle
+          :value="keyOf(element)"
+          class="drag-handle"
+          :class="focusRingClasses()"
+          data-drawer-no-drag
+          :aria-label="t('wms.reorder', { layer: getTitle(element) })"
+          :aria-description="t('wms.reorderHelp')"
         >
-          <template #prepend>
-            <v-list-item-action start>
-              <UiIcon
-                name="mdi-drag-vertical"
-                size="1.25em"
-                class="drag-handle"
-              />
-            </v-list-item-action>
-            <v-list-item-action start>
-              <v-checkbox-btn v-model="element.visible" />
-            </v-list-item-action>
-          </template>
-          <v-list-item-title>{{ getTitle(element) }}</v-list-item-title>
-          <v-list-item-subtitle>
-            <v-slider
-              v-model="element.opacity"
-              :min="0"
-              :max="1"
-              :step="0.1"
-              density="compact"
-              :track-fill-color="`rgba(0, 0, 0, ${element.opacity})`"
-              hide-details
-              thumb-size="12"
-              height="12"
-              class="overlay-panel__gradient-slider"
-            />
-          </v-list-item-subtitle>
-        </v-list-item>
-        <v-list-item v-else-if="element.type === 'gridLayer'" density="compact">
-          <template #prepend>
-            <v-list-item-action start>
-              <UiIcon
-                name="mdi-drag-vertical"
-                size="1.25em"
-                class="drag-handle"
-              />
-            </v-list-item-action>
-            <v-list-item-action
-              class="overlay-panel__data-layer-icon text-disabled"
-            >
-              <UiIcon name="mdi-layers" size="1.5em" />
-            </v-list-item-action>
-          </template>
-          <v-list-item-title
-            class="overlay-panel__data-layer-title text-disabled"
-            disabled
-            >{{ getTitle(element) }}</v-list-item-title
-          >
-        </v-list-item>
-      </template>
-    </draggable>
-  </v-list>
+          <UiIcon name="mdi-drag-vertical" />
+        </SortableHandle>
+        <div v-if="element.type !== 'gridLayer'" class="overlay-panel__content">
+          <UiCheckbox
+            :model-value="element.visible"
+            :label="getTitle(element)"
+            @update:model-value="element.visible = $event === true"
+          />
+          <UiSlider
+            :model-value="element.opacity"
+            :min="0"
+            :max="1"
+            :step="0.1"
+            :aria-label="t('wms.opacityOf', { layer: getTitle(element) })"
+            class="overlay-panel__slider"
+            @update:model-value="setOpacity(element, $event)"
+          />
+        </div>
+        <template v-else>
+          <UiIcon
+            name="mdi-layers"
+            class="overlay-panel__data-layer-icon tw:text-(--ui-disabled)"
+          />
+          <span class="overlay-panel__data-layer-title">
+            {{ getTitle(element) }}
+          </span>
+        </template></SortableItem
+      ></SortableRoot
+    >
+  </div>
 </template>
 
 <script setup lang="ts">
+import { focusRingClasses } from '@/components/ui/button/variants'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import draggable from 'vuedraggable'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiSlider from '@/components/ui/field/UiSlider.vue'
+import { listClasses, listSubheaderClasses } from '@/components/ui/list/classes'
+import { computed } from 'vue'
+import {
+  SortableRoot,
+  SortableItem,
+  SortableHandle,
+} from '@/components/ui/list/sortable'
 import type {
   GetCapabilitiesResponse,
   Layer,
@@ -90,9 +82,40 @@ const props = defineProps<Props>()
 // UI displays topmost overlay first, but style.json stores it last
 // This mismatch requires bidirectional reversal in both get/set accessors
 const overlays = defineModel<Overlay[]>('overlays', {
+  required: true,
   get: (overlays) => [...overlays].reverse(),
   set: (overlays) => [...overlays].reverse(),
 })
+
+// Grid and external layers can lack IDs or share a display name.
+const layerKeys = new WeakMap<Overlay, string>()
+let nextKey = 0
+
+function keyOf(layer: Overlay) {
+  let key = layerKeys.get(layer)
+  if (!key) {
+    key = String(++nextKey)
+    layerKeys.set(layer, key)
+  }
+  return key
+}
+const byKey = computed(
+  () => new Map(overlays.value.map((layer) => [keyOf(layer), layer])),
+)
+const keys = computed(() => Array.from(byKey.value.keys()))
+function ordered(order: string[]) {
+  return order
+    .map((key) => byKey.value.get(key))
+    .filter((layer) => layer !== undefined)
+}
+function commit(order: string[]) {
+  const layers = ordered(order)
+  if (layers.length === overlays.value.length) overlays.value = layers
+}
+
+function setOpacity(overlay: Overlay, value: number | number[]): void {
+  overlay.opacity = Array.isArray(value) ? value[0] : value
+}
 
 function getTitle(overlay: Overlay): string {
   if (overlay.type === 'gridLayer') {
@@ -111,34 +134,50 @@ function getTitle(overlay: Overlay): string {
 </script>
 
 <style scoped>
-.overlay-panel__ghost {
+.overlay-panel__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-control-gap);
+  min-height: var(--ui-item-height);
+  padding: 4px var(--ui-control-px) 4px 0;
+}
+
+.drag-handle {
+  flex-shrink: 0;
+  touch-action: none;
+  min-width: var(--ui-item-height);
+  min-height: var(--ui-item-height);
+  cursor: grab;
+}
+
+.overlay-panel__content {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.overlay-panel__slider {
+  padding-inline-start: calc(var(--ui-icon-size) + var(--ui-control-gap));
+}
+
+.overlay-panel__item[data-dragging] {
+  position: relative;
+  z-index: 1;
+  translate: var(--drag-x, 0) var(--drag-y, 0);
   opacity: 0.5;
-  background: #c8ebfb;
-}
-
-:deep(.v-slider.v-input--horizontal > .v-input__control) {
-  height: 12px !important;
-  min-height: 12px !important;
-}
-
-.overlay-panel__gradient-slider :deep(.v-slider-track__background) {
-  background: linear-gradient(
-    to right,
-    rgba(var(--v-theme-on-surface), 0) 0%,
-    rgba(var(--v-theme-on-surface), 1) 100%
-  ) !important;
-}
-
-.overlay-panel__gradient-slider :deep(.v-slider-track__fill) {
-  opacity: 0 !important;
+  background: var(--ui-active);
 }
 
 .overlay-panel__data-layer-icon {
-  width: 28px;
-  justify-content: center;
+  flex-shrink: 0;
+  margin-block: calc((var(--ui-item-height) - 8px - var(--ui-icon-size)) / 2);
 }
 
 .overlay-panel__data-layer-title {
+  align-self: center;
+  color: var(--ui-disabled);
   text-decoration-style: dashed;
 }
 </style>

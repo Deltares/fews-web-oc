@@ -3,10 +3,21 @@ import { VBtn } from 'vuetify/components'
 import UiButton from '../button/UiButton.vue'
 import UiSelect from '../select/UiSelect.vue'
 import { UiMenu } from '../menu/index'
+import { UiList, UiListItem } from '../list/index'
+import { UiTree, type UiTreeItem } from '../tree/index'
 import { items, menu, row } from '../storyParts'
 import { useDensity, type DensitySetting } from '@/services/useDensity'
 
 const settings: DensitySetting[] = ['auto', 'compact', 'comfortable', 'touch']
+
+const treeItems: UiTreeItem[] = [
+  {
+    value: 'rhine',
+    label: 'Rhine',
+    icon: 'mdi-folder',
+    children: [{ value: 'lobith', label: 'Lobith', icon: 'mdi-map-marker' }],
+  },
+]
 
 /**
  * The WebOC density on <html>, like in the app: buttons to change the
@@ -49,7 +60,8 @@ export const OnHtml = defineComponent({
           items,
           label: 'Parameter',
           modelValue: value.value,
-          'onUpdate:modelValue': (v: string | null) => (value.value = v),
+          'onUpdate:modelValue': (v) =>
+            (value.value = Array.isArray(v) ? (v[0] ?? null) : v),
         }),
         h(UiMenu, null, menu),
         h(
@@ -57,6 +69,20 @@ export const OnHtml = defineComponent({
           { color: 'primary', variant: 'flat', 'data-testid': 'v-btn' },
           () => 'Vuetify',
         ),
+      ])
+
+    // A list and a tree: their rows are --ui-item-height high
+    const lists = () =>
+      h('div', { style: row }, [
+        h('div', { style: 'width: 200px' }, [
+          h(UiList, { 'aria-label': 'Stations' }, () => [
+            h(UiListItem, { title: 'Lobith', onClick: () => {} }),
+            h(UiListItem, { title: 'Olst', prependIcon: 'mdi-map-marker' }),
+          ]),
+        ]),
+        h('div', { style: 'width: 200px' }, [
+          h(UiTree, { items: treeItems, 'aria-label': 'Topology' }),
+        ]),
       ])
 
     return () =>
@@ -74,6 +100,7 @@ export const OnHtml = defineComponent({
           ),
           status(),
           controls(),
+          lists(),
         ],
       )
   },

@@ -1,19 +1,16 @@
 <template>
-  <div class="d-flex w-100 h-100 flex-row">
-    <div class="h-100 d-flex flex-column child-container">
-      <div class="w-100 d-flex flex-1-1 overflow-x-auto overflow-y-auto">
+  <div class="tw:flex tw:w-full tw:h-full tw:flex-row">
+    <div class="tw:h-full tw:flex tw:flex-col child-container">
+      <div
+        class="tw:w-full tw:flex tw:flex-1 tw:overflow-x-auto tw:overflow-y-auto"
+      >
         <div
           v-if="microFrontEndError"
-          class="d-flex h-100 justify-center align-center"
+          class="tw:flex tw:h-full tw:justify-center tw:items-center"
         >
-          <v-alert
-            type="error"
-            density="compact"
-            variant="tonal"
-            class="microfrontend-error"
-          >
+          <UiAlert type="error" variant="tonal" class="microfrontend-error">
             {{ microFrontEndError }}
-          </v-alert>
+          </UiAlert>
         </div>
         <component
           v-else-if="loaded"
@@ -25,7 +22,7 @@
         />
       </div>
       <DateTimeSlider
-        class="w-100"
+        class="tw:w-full"
         v-if="combinedDates.length > 0"
         v-model:selectedDate="selectedDateOfSlider"
         :dates="combinedDates"
@@ -39,9 +36,10 @@
         :topologyNode="topologyNode"
       >
         <template #toolbar-append>
-          <v-btn
-            size="small"
-            icon="mdi-close"
+          <UiButton
+            size="sm"
+            prepend-icon="mdi-close"
+            aria-label="Close"
             @click="closeTimeSeriesDisplay"
           />
         </template>
@@ -51,6 +49,9 @@
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+
 import {
   computed,
   defineAsyncComponent,

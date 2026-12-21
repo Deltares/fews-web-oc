@@ -2,12 +2,19 @@ import { test, expect, type Locator } from '@playwright/test'
 
 async function startEdit(component: Locator) {
   await component.locator('.elevation-slider__edit-button').click()
-  const input = component.getByLabel('Elevation', { exact: true })
+  const input = component.getByRole('textbox', { name: 'Elevation' })
   await expect(input).toBeFocused()
   return input
 }
 
 test.describe('ElevationSlider', () => {
+  test('sets elevation through the agent', async ({ mount }) => {
+    const component = await mount('wms/ElevationSlider/MinMax')
+    await component
+      .getByRole('button', { name: 'Set elevation as agent' })
+      .click()
+    await expect(component.getByTestId('elevation-value')).toHaveText('-20')
+  })
   test('accepts a comma as decimal separator', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/MinMax')
 
@@ -45,7 +52,9 @@ test.describe('ElevationSlider', () => {
     await input.fill('-20')
     await input.press('Enter')
 
-    await expect(component.locator('.v-slider-thumb')).toBeFocused()
+    await expect(
+      component.getByRole('slider', { name: 'Elevation' }),
+    ).toBeFocused()
   })
 
   test('commits on blur without stealing focus', async ({ mount }) => {
@@ -64,7 +73,7 @@ test.describe('ElevationSlider', () => {
     mount,
   }) => {
     const component = await mount('wms/ElevationSlider/DescendingTicks')
-    const thumb = component.locator('.v-slider-thumb')
+    const thumb = component.getByRole('slider', { name: 'Elevation' })
     const value = component.getByTestId('elevation-value')
 
     await thumb.focus()
@@ -83,25 +92,21 @@ test.describe('ElevationSlider', () => {
 
   test('draws the lowest tick at the bottom', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/DescendingTicks')
-    const thumb = component.locator('.v-slider-thumb')
+    const thumb = component.getByRole('slider', { name: 'Elevation' })
     const value = component.getByTestId('elevation-value')
-    // Vuetify measures the thumb position from the top of a vertical slider
     const position = () =>
-      thumb.evaluate((el) =>
-        (el as HTMLElement).style.getPropertyValue('--v-slider-thumb-position'),
-      )
-
+      thumb.evaluate((el) => el.getBoundingClientRect().top)
     await thumb.focus()
     await thumb.press('ArrowUp')
     await thumb.press('ArrowUp')
     await expect(value).toHaveText('0')
-    expect(await position()).toBe('0%')
+    const top = await position()
 
     await thumb.press('ArrowDown')
     await thumb.press('ArrowDown')
     await thumb.press('ArrowDown')
     await expect(value).toHaveText('-50')
-    expect(await position()).toBe('100%')
+    expect(await position()).toBeGreaterThan(top)
   })
 
   test('snaps typed values to the nearest tick', async ({ mount }) => {
@@ -119,7 +124,7 @@ test.describe('ElevationSlider', () => {
 
   test('exposes the elevation as aria-valuetext', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/DescendingTicks')
-    const thumb = component.locator('.v-slider-thumb')
+    const thumb = component.getByRole('slider', { name: 'Elevation' })
 
     await expect(thumb).toHaveAttribute('aria-valuetext', '-10 m')
     await thumb.focus()
@@ -129,7 +134,7 @@ test.describe('ElevationSlider', () => {
 
   test('has a white thumb in the dark theme', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/MinMaxDark')
-    await expect(component.locator('.v-slider-thumb__surface')).toHaveCSS(
+    await expect(component.locator('[data-slot=slider-thumb]')).toHaveCSS(
       'background-color',
       'rgb(255, 255, 255)',
     )

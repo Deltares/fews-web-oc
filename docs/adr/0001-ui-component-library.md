@@ -77,9 +77,8 @@ table/grid and a generic virtual list; for those core has behaviors
    including the table.
 2. **ui-sdk.dev + targeted complements (recommended).** ui-sdk.dev for all
    interactive primitives; TanStack Table (`@tanstack/vue-table`, MIT, 9.3.1)
-   for table state (sorting, filtering, column sizing/visibility); TanStack
-   Virtual (`@tanstack/vue-virtual`, MIT, 3.13.x) if `createVirtualizer` falls
-   short for very large tables (variable heights, two-axis virtualisation).
+   for table state (sorting, filtering, column sizing and visibility). The
+   shared ui-sdk `useVirtualizer` handles row virtualisation in lists and tables.
 3. **Reka UI** (`reka-ui`, MIT, 2.12.0, Vue-only, stable, successor to Radix
    Vue) as the base instead of ui-sdk.dev. Mature and widely used, but it is
    another API family, has no mobile/viewport helpers or grid behaviors on the
@@ -95,8 +94,8 @@ in a dialog), and that is where a11y bugs come from.
 
 Adopt **option 2**: `@ui-sdk/vue` + `@ui-sdk/core` as the behavior layer for
 our own component library in `src/components/ui`, styled with Tailwind CSS v4
-and design tokens in CSS variables; TanStack Table for table state, TanStack
-Virtual only where `createVirtualizer` is not enough. Pin exact ui-sdk
+and design tokens in CSS variables; TanStack Table for table state and
+ui-sdk `createVirtualizer` for row virtualisation. Pin exact ui-sdk
 versions while it is in beta. Re-evaluate at GA, or switch to Reka UI if the
 beta stalls (see risks).
 
@@ -172,6 +171,10 @@ beta stalls (see risks).
   platforms),
   `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts`,
   `useShape.test.ts` and `useBreakpoints.test.ts`.
+- Every component has a `Matrix` story (`matrixOf` in `storyFrame.ts`): light
+  and dark × compact and touch. `tests/components/UiA11y.spec.ts` checks
+  them, and the open states of the interactive components, with axe and the
+  keyboard (#2427). Usage guidelines: [`docs/ui-components.md`](../ui-components.md).
 
 ### Density and input modality (#2417)
 
@@ -184,13 +187,17 @@ beta stalls (see risks).
   `syncDensity()` in `main.ts` and the gallery puts the resolved density on
   `<html data-density>`. A chosen density beats the pointer: the
   `[data-density]` rules come after the media query in `ui.css`.
-- **`ui.scale`** stays as it is: it sets CSS `zoom` on `<body>` and so scales
-  everything, including charts, maps and Vuetify. Density only sets sizes and
-  spacing of `src/components/ui`; the two multiply. At 80% scale a 44px touch
-  target is 35px on screen, so touch users should keep 100% or more; we do not
-  block it. Once Vuetify is gone `ui.scale` could become a root `font-size`
-  (the tokens are in `rem`), but `zoom` also scales px-based charts, so it
-  stays for now.
+- **`ui.scale` is removed (#2462).** It set CSS `zoom` on `<body>`, which
+  multiplied with density: at 80% a 44px touch target was 35px on screen,
+  below the 44px minimum, and blocking scales below 100% on a coarse pointer
+  would have tied two settings together for little gain. Browser zoom
+  (Ctrl/Cmd +/−, pinch zoom on touch) does the same job: it also scales
+  charts, maps and Vuetify, is remembered per site by the browser, and keeps
+  media queries such as the breakpoints and `(pointer: coarse)` consistent
+  with what is on screen. Density is now the only WebOC setting for sizes. A
+  `ui.scale` saved by an older version is ignored and dropped on the next
+  save; one in a FEWS config `default-user-settings.json` is ignored with a
+  "unknown setting id" warning.
 - **Vuetify density is not changed.** Vuetify only has `default`,
   `comfortable` and `compact`, all screens use `default`, and mapping our
   `compact` (what `auto` gives on a desktop) to Vuetify's would shrink every
@@ -198,6 +205,48 @@ beta stalls (see risks).
   24px). Touch would map to `default`, i.e. no change. So there is nothing to
   gain without changing the current desktop look; Vuetify screens keep their
   sizes until they are migrated, and existing `density="compact"` props stay.
+- **Sizes that follow the density (#2503).** Components outside
+  `src/components/ui` size from the same tokens instead of fixed pixels;
+  measured per density in `tests/components/Density.spec.ts`:
+
+  | Element                                   | Token                                         | Compact | Comfortable | Touch |
+  | ----------------------------------------- | --------------------------------------------- | ------: | ----------: | ----: |
+  | List, tree and menu rows (one line)       | `--ui-item-height`                            |    28px |        36px |  44px |
+  | Search dialog input                       | `--ui-control-height`                         |    32px |        40px |  44px |
+  | Search dialog rows (title and route)      | `--ui-item-height` + 0.75rem                  |    40px |        48px |  56px |
+  | Date-time slider buttons (`UiIconButton`) | `--ui-control-height`                         |    32px |        40px |  44px |
+
+  - List rows have `--ui-item-py` padding (3px compact, 4px otherwise): with
+    4px, a line of 14px text (21px) made compact rows 29px instead of 28px.
+  - The search dialog's virtual list gets its `item-height` from a hidden
+    element that is `--search-dialog-row-height` high (`useElementSize`), so
+    the estimate always equals the rendered rows, also after a density
+    change. `useVirtualizer` reads the total size again after a new estimate:
+    ui-sdk's virtualizer only notifies when the rows in view change, not when
+    only the size of the rows out of view does, and it measures the rendered
+    rows again after a new estimate (`reset()` forgets every measured size).
+  - ui-sdk's virtualizer measures rows with `getBoundingClientRect`, which
+    includes the transforms of their ancestors: a row measured while a dialog
+    scales in came out a little smaller, and different in every frame. A row
+    that then measured a different size in ui-sdk's ResizeObserver moved the
+    rows and rendered new ones while the observer was still delivering:
+    `ResizeObserver loop completed with undelivered notifications` (#2508).
+    `useVirtualizer` gives each measured row a `getBoundingClientRect` whose
+    size is the row's layout size (its border box from `getComputedStyle`,
+    without transforms), so rows measure the same during an animation.
+  - The date-time slider's follow-now, speed, step and play buttons are
+    `UiIconButton`s (were `v-btn density="compact"`, 28px in every density),
+    with an `aria-label`; the speed button is the activator of both the
+    `v-menu` and its `v-tooltip` (`mergeProps`), so the long press of
+    `tooltipTouch` still works. Follow-now is a toggle (`aria-pressed`); the
+    step buttons step on click (they used `mousedown`, so the keyboard could
+    not step) and stop playing. The row of buttons is `--ui-control-height`
+    high with 4px below, so the slider grows from 50px to 54px (compact),
+    62px (comfortable) and 66px (touch); the map controls and elevation
+    slider above it in `SpatialDisplayComponent` keep clear with offsets in
+    `calc(… + var(--ui-control-height))`. In touch the gaps between the
+    buttons shrink and the date text may truncate, so the buttons fit a
+    390px phone inside its rounded screen corners.
 - **Breakpoints**: `src/services/useBreakpoints` exposes Tailwind's default
   breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 — the same
   as the `tw:sm:` … variants) with the names Vuetify's `useDisplay()` uses:
@@ -280,12 +329,15 @@ beta stalls (see risks).
     visible on touch, and shown on keyboard focus.
   - **Sidebar rail**: the "minimal" sidebar style only shows the labels on
     hover, so without hover (`canHover` false) the full drawer is used.
-  - **Still hover-only**, to do when the component is migrated: the flag
-    tooltip of the time series table (opened by `mouseenter` on the cell,
-    not a `v-tooltip` activator), the labels of the date-time slider ticks
-    (CSS `:hover`; the selected date is shown anyway) and the placeholder of
-    empty editable table cells (a hint; showing it on touch would fill every
-    empty cell).
+  - **Date-time slider ticks** (#2461): a mouse hovering a tick shows the
+    labels of all ticks. On touch, only the label of the tick nearest to the
+    finger is shown while it touches or drags the slider, above the thumb
+    label, and hidden 1s after release. The hover rules sit inside
+    `@media (hover: hover)`, so a tap does not leave the labels on.
+  - **Still hover-only**, to do with #2425: the flag tooltip of the time
+    series table (opened by `mouseenter` on the cell, not a `v-tooltip`
+    activator) and the placeholder of empty editable table cells (a hint;
+    showing it on touch would fill every empty cell).
   - **With ui-sdk** (#2421, done: `UiTooltip`): tooltips use ui-sdk's `Tooltip`,
     which opens on hover and on keyboard focus. Its docs are explicit that a
     tap on a plain tooltip's trigger only presses it and the tooltip stays
@@ -435,8 +487,39 @@ documented in `docs/public/app_configuration`.
   `--v-font-body` (Vuetify) as inline styles on `<html>`, so they win over
   the `--font-family` of the custom style sheet; `font.url` is a style
   sheet link.
+- **App bar colour (#2459)**: `appBar` is a hex colour, `"primary"` (the
+  generated brand colour of each theme), `{ light, dark }`, or
+  `{ color, image }`. `appBar.ts` makes the background and the text colour
+  per theme: `onColor`, white when it has 4.5:1, else black. One of them
+  always has at least 4.58:1 on an opaque colour, so the bar colour is never
+  adjusted and needs no contrast warning; `"primary"` without
+  `colors.primary` is ignored with a warning. It is applied through the
+  variables the custom style sheets already use, `--weboc-app-bar-bg-color`
+  and `--weboc-app-bar-bg-image`, plus `--weboc-app-bar-color` for the text,
+  in `<style id="weboc-branding-app-bar">` on `:root` and `:root.dark`.
+  `useAppBarStyle` (used by `DefaultLayout` and the story) reads them as
+  `updateAppBarStyles` did, so `<meta name="theme-color">` and the
+  configurator-mode stripes (`currentColor`) follow. Without branding no text
+  colour is set and Vuetify picks it from `color`, as before.
+  - **Precedence**: the branding app bar wins over the custom style sheet
+    (not in a layer, `!important`), unlike the brand colour tokens. The
+    default style sheet (`weboc-default-style.css`) always sets
+    `--weboc-app-bar-bg-color`, so otherwise `appBar` would never apply.
+    Options that are not set (no image, no colour) still come from the
+    style sheet.
+  - **Logo by background**: `logo.light` / `logo.dark` mean "for light /
+    dark backgrounds". The app bar logo (`useBranding().appBarLogo`) follows
+    the colours of the bar as shown, which `useAppBarStyle` reports with
+    `setAppBarColors`: the logo for dark backgrounds where the bar has light
+    text. The text colour decides, not the background: without branding
+    `appBar`, Vuetify picks the text colour with APCA, which gives white
+    text on mid colours (e.g. `#1e88e5`) where WCAG would pick black, and
+    the logo must match the icons next to it. So it also works for a bar
+    colour from a custom style sheet. Without a text colour the background
+    decides; a transparent or unknown bar falls back to the page theme. The login page logo (`logo`) stays on the page
+    theme. No separate `appBarLogo` option: the two logos cover it.
 - **App bar, login, title, favicon**: `AppBarBrand.vue` (logo for the
-  current theme, optional app name), `LoginView.vue` (logo above the
+  app bar background, optional app name), `LoginView.vue` (logo above the
   heading, background image) and `usePageMetadata` (title and favicon). The
   branding wins over `general.title` and `general.icons` of
   `WebOperatorClient.xml`, so the login page and the WebOC agree; those
@@ -457,10 +540,13 @@ documented in `docs/public/app_configuration`.
   `v-app` and many components, where `ui.css` sets the token again, so a
   rule for `<html>` alone does not reach them.
 - Tests: `tests/unit/services/brandingPalette.test.ts`,
-  `brandingConfig.test.ts`, `useBranding.test.ts`, and
-  `tests/components/Branding.spec.ts` (the `branding/Branding` stories
-  `AppBar` and `Login`, with the test brand and without config, plus Linux
-  screenshots in both themes).
+  `brandingConfig.test.ts`, `brandingAppBar.test.ts`, `useBranding.test.ts`,
+  and `tests/components/Branding.spec.ts` (the `branding/Branding` stories
+  `AppBar` and `Login`, with the test brand and without config, and the
+  test brand with a light and a dark app bar, plus Linux screenshots in
+  both themes). The `AppBar` story sets the navy of the default style sheet
+  as a custom style sheet would; the screenshots without branding are
+  unchanged by #2459.
 
 ### Theme presets (#2470)
 
@@ -500,6 +586,28 @@ theme maps its dark palette to the same roles).
   triplets per theme, and the bridge in `ui-vuetify.css` applies the
   radii and border widths for every preset but `material`. The brand
   palette sets the Vuetify primary as well, so it wins over the preset.
+- **Tables**: `--ui-table-header-bg`, `--ui-table-header-text` and
+  `--ui-table-header-weight` style the header; `--ui-table-hover-bg`,
+  `--ui-table-selected-bg` and `--ui-table-selected-indicator` style row
+  states. `--ui-table-row-border` and `--ui-table-selected-row-border`
+  keep separators visible on both normal and selected rows.
+  `--ui-table-editor-bg`, `--ui-table-editor-border` and
+  `--ui-table-editor-focus-bg` give inline editors a visible input surface
+  and border without changing row sizes. Row surfaces must be opaque so
+  pinned cells cover scrolling content. Material keeps its subtle brand
+  tint, Tempo and Fluent use neutral row states, Material 3 uses tonal
+  surfaces, and Flat keeps borders without elevation. High Contrast adds
+  opaque separators and `--ui-table-focus-outline-style: solid`, using the
+  shared ring colour and width; other presets use a thin cell underline or
+  the input's border.
+  Selection, navigation and editing behavior do not change between presets.
+  `ui/style/Style/Presets` includes an editable table at each preset's default
+  mouse density; `ui/style/Style/Matrix` compares explicit shapes and densities.
+  `UiTable` owns header, cell, selection, sticky-column, toolbar and footer
+  styling, including the time-series and log tables. Shared table fields in
+  `ui/table/fields.css` own editor borders, sizing and focus states. Callers
+  provide column metadata and content slots, not `:deep` overrides for the
+  renderer. Keep caller CSS limited to domain content layout.
 - **Limits**: `data-elevation='raised'` does not bring back the shadows of
   `flat`; Roboto (`material3`) Segoe UI (`fluent`) and RijksSans
   (`rijkshuisstijl`, licensed; a branding `font.url` without `family` loads
@@ -810,6 +918,240 @@ The three `UiList` variants (open risk 3):
   it scrolls.
 - Keyboard focus draws the ring inside the row, so neighbouring rows and
   scroll containers do not clip it.
+
+### Layout and containers (#2426)
+
+App shell, drawer, toolbar, tabs, expansion panels, card, sheet and a theme
+provider in `src/components/ui/{layout,drawer,toolbar,tabs,expansion,card,theme}`.
+Stories: `layout/UiLayout`, `drawer/UiNavigationDrawer`, `toolbar/UiToolbar`,
+`tabs/UiTabs`, `expansion/UiExpansionPanels`, `card/UiCard`,
+`theme/UiThemeProvider`. Tests: `tests/components/UiLayout.spec.ts`,
+`tests/unit/components/UiLayout.test.ts`. Call sites move per feature
+(#2431 and later), as for #2420–#2422. New tokens in `ui.css`:
+`--ui-surface-light` (`tw:bg-surface-light`, the app bar and tonal cards)
+and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
+
+- **App shell.** `UiLayout` (in place of `v-app`/`v-layout`) is a flex box:
+  a column with header and footer, or a row with `UiNavigationDrawer`s and
+  `UiMain` (`<main>`, the scroll container). No measured layout as in
+  Vuetify: the drawers take space in the flow, so nothing is positioned
+  over the content and no `app` prop is needed. `UiFooter` is a `<footer>`
+  bar; `UiSpacer` pushes content apart.
+- **Navigation drawer.** `UiNavigationDrawer`: `v-model:open` (not
+  `v-model`, as for the other Ui overlays), `location` start/end (logical,
+  so it follows RTL), `width`, `rail` + `railWidth` with `expandOnHover`
+  (expands over the content on hover and keyboard focus, without moving
+  it), and `temporary` (a modal ui-sdk.dev `Drawer` with a backdrop, focus
+  trap, Escape and focus return; needs a `label`). Without `temporary` the
+  drawer is part of the layout and a closed drawer is `inert`. Vuetify's
+  `mobile` breakpoint becomes `:temporary="isMobile"` at the call site.
+  Not ported: `floating`, `scrim`, `touchless` (swipe), `permanent` (the
+  default), `absolute`.
+- **Toolbar.** `UiToolbar` is a bar (`v-toolbar`, `v-app-bar`) with
+  `prepend`, `title`, default and `append` slots; height from the density
+  token, `color` surface-light/surface/transparent, `border`; no `density`
+  or `height` props. The controls in it are separate tab stops, as in
+  Vuetify. `UiToolbarItems` (`v-toolbar-items`) is a ui-sdk.dev `Toolbar`:
+  `role="toolbar"` with a required `label`, one tab stop, arrow keys between
+  `UiToolbarButton`s, toggle groups and inputs; `orientation`, `loop`.
+- **Tabs and window.** `UiTabs` (ui-sdk.dev `Tabs`) takes `items` or
+  `UiTab`s in `#tabs` and `UiTabPanel`s as content: `v-model` the value
+  (a `null` model is set to the first enabled tab, so a shared `UiWindow`
+  shows the same item), arrow keys, Home/End, automatic or
+  `activation="manual"`, `orientation`, `align`, `stacked` icons, an
+  animated indicator. Panels mount lazily, `keepMounted` keeps them.
+  `UiWindow` + `UiWindowItem` (`v-window`) show one item by `v-model`
+  without tabs (steppers, wizards). Not ported: tab colours/variants,
+  `v-slide-group` arrows (tabs wrap or scroll), window arrows and
+  transitions.
+- **Expansion panels.** `UiExpansionPanels` + `UiExpansionPanel` (ui-sdk.dev
+  `Accordion`): `v-model` one value or null, an array with `multiple`;
+  headers are buttons in a heading (`headingLevel`), with `title`, `text`,
+  `prependIcon` or slots; the height animates (none with reduced motion).
+  The panels look like Vuetify's `accordion` variant; no `popout` or
+  `inset`. Per the APG the arrow keys do not move between headers.
+- **Card and sheet.** `UiCard` (`variant` elevated/outlined/flat/tonal,
+  `title`, `subtitle`, `prependIcon`, `text`, `#append`, `#actions`,
+  `loading`) or composed with `UiCardTitle`, `UiCardSubtitle`, `UiCardText`,
+  `UiCardActions`. A card is not interactive: no `to`, `href` or click
+  ripple; put a button or link in it or wrap it. `UiSheet` is a surface
+  (`variant`, `color`, `rounded`). Colours other than the surfaces are not
+  ported; status colours belong to `UiAlert`/`UiChip`.
+- **Theme provider.** `UiThemeProvider theme="dark"` sets `data-theme` and
+  `v-theme--dark` on a wrapper, so the Ui components and Tailwind tokens in
+  it use that theme (`withBackground` paints the background). Vuetify
+  components take their theme from injection, not the DOM: inside the
+  provider they need a `v-theme-provider` until they are migrated.
+- **Grid.** No `UiContainer`/`UiRow`/`UiCol`: Tailwind grid and flex. A
+  container is `tw:mx-auto tw:w-full tw:max-w-screen-xl tw:p-4`, a row
+  `tw:grid tw:grid-cols-12 tw:gap-4`, a column `tw:col-span-12
+  tw:md:col-span-6` (`cols="12" md="6"`); `v-col` without size is
+  `tw:grow` in a `tw:flex` row. Tailwind breakpoints (sm 640, md 768,
+  lg 1024, xl 1280px) differ from Vuetify's (600/960/1280/1920px). Story:
+  `layout/UiLayout` Grid.
+
+### Form inputs and validation (#2423)
+
+Form controls, shared field wrapper and validation in
+`src/components/ui/{field,select}`. Stories: `field/UiTextField`,
+`field/UiFormControls`, `select/UiSelect`. Tests:
+`tests/components/UiField.spec.ts`, `tests/components/UiSelect.spec.ts`,
+`tests/unit/components/UiField.test.ts`,
+`tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
+(#2411), as for #2420, #2421 and #2422.
+
+- **Shared field wrapper.** `UiField` wraps ui-sdk.dev `Field`,
+  `FieldLabel`, `FieldDescription` and `FieldError`: optional `label` (or
+  `aria-label` on label-less controls), `hint`, `density`, and externally
+  supplied `errors` (e.g. JSON Forms errors for #2428), trimmed and
+  deduplicated with rule errors. Native `<input>`/`<textarea>`/`<button>`
+  resets are explicit because Tailwind preflight is disabled.
+- **Validation rules and `UiForm`.** `validation.ts` (`useFieldValidation`,
+  `evaluateRules`, `normalizeErrors`) and `UiForm` (`<form novalidate>`)
+  provide a Vuetify-compatible `:rules` API (`(value) => boolean | string |
+  Promise<boolean | string>`), `validateOn` (`input`, `blur`, `submit`),
+  `v-model` validity, and exposed `validate()`, `reset()` and
+  `resetValidation()`.
+- **Inputs.** `UiTextField` (`Input`/`InputGroup`/`InputClear`,
+  `prependIcon`/`appendIcon`, `clearable`, `readonly`), `UiTextarea`
+  (`Textarea`, `autoResize`, `clearable`), `UiNumberField` (`NumberInput`,
+  keeps partially typed decimals like `0.`, `0.0`, `0.001` and `-` while
+  typing per #888), `UiCheckbox` (`Checkbox`), `UiSwitch` (`Switch`),
+  `UiSlider` (`Slider`, single or range), `UiFileInput` (`FileInput`,
+  compact trigger or dropzone), `UiColorPicker` (`ColorPicker`, area,
+  hue/alpha sliders, hex input, swatches).
+- **Select and autocomplete.** `UiSelect` (`Select`) and `UiAutocomplete`
+  (`Combobox`) support single and `multiple` selection, chips (removable in
+  `UiAutocomplete`), `clearable`, filtering/search, `createAgent()` actions
+  and `virtualized` option lists via `VirtualOptionList` on
+  `useVirtualizer` (`createVirtualizer`). Virtual rows are positioned with
+  `rowStyle` from `ui/virtual`, as in `UiListbox` and `UiTree`. Selected
+  values are plain chips (`selectChipClasses`, chip tokens), not `UiChip`,
+  which is a toggle button.
+- **Texts and locale.** Default labels (clear, increase/decrease, file
+  input texts, empty text, …) come from `t('common.…')`; props override
+  them. `UiNumberField` formats in the app locale unless `locale` is set.
+
+### Date/time inputs and pickers (#2424)
+
+Date, time, date-time and period/range controls in
+`src/components/ui/date-time`. Stories: `date-time/UiDateTime` (`Inputs`,
+`Pickers`, `DateTimePicker`, `DateTimeRangePicker`, `PeriodPicker`).
+Tests: `tests/components/UiDateTime.spec.ts`,
+`tests/unit/components/UiDateTime.test.ts`,
+`tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
+(#2411).
+
+- **Time zones.** `conversion.ts` bridges WebOC `Date`
+  instants and `src/lib/date/timeZone.ts` (`getDisplayTimeZone()`, Luxon)
+  with ui-sdk.dev's zone-less ISO strings (`YYYY-MM-DD`, `HH:mm[:ss]`,
+  `YYYY-MM-DDTHH:mm[:ss]`), and compares instants (`isSameInstant`) so
+  programmatic updates never trigger reactivity loops.
+- **Inputs and pickers.** `UiCalendar` (`Calendar`, single/multiple/range,
+  month/year selects), `UiDateInput` (`DateInput`), `UiTimeInput`
+  (`TimeInput`), `UiDatePicker` (`DatePicker`, single and range with
+  `presets` and sheet/popover presentation), `UiDateTimePicker` (unified
+  app-wide date-time picker per #1286 with `min`/`max`, `#prepend`/`#append`
+  slots for What-if step buttons in #2428, `hints`, external `errors`, and
+  optional time-zone badge), `UiDateTimeRangePicker` (start/end date-time
+  range with calendar range + start/end time popover and presets), and
+  `UiPeriodPicker` (day/month/year range selection for time-control).
+- **Native pickers on touch.** `nativeOnTouch` defaults to `'auto'` and
+  renders native `<input type="date" | "time" | "datetime-local">` when
+  `density === 'touch'` (or global `useDensity().isTouch`).
+- **Texts and locale.** Components format in the app locale
+  (`useAppLocale`) unless `locale` is set. Default labels (open calendar,
+  previous/next month, start/end date, …) come from `t('common.…')`; props
+  override them.
+- **Period grid.** `period.ts` holds the pure grid, range and keyboard logic
+  of `UiPeriodPicker`, unit tested without a DOM.
+
+### Time control and user settings (#2439)
+
+`src/components/time-control` and `src/components/user-settings` use only
+the ui library. Stories: `time-control/TimeControl` and
+`user-settings/UserSettings`; tests:
+`tests/components/TimeControlUserSettings.spec.ts` and
+`tests/unit/components/IntervalSelector.test.ts`.
+
+- **Popover, not a menu.** The time control and the quick settings hold
+  form controls (lists, toggles, a calendar, switches), so they are a
+  `UiPopover` and not a `role="menu"`. On phones (below `sm`, as before) the
+  time control is a fullscreen `UiDialog`. `UiPopover` got a `maxWidth`
+  prop (`--ui-popover-max-width`, default 24rem) for the 35rem time control.
+- **Period picker.** `PeriodRangePicker` and `PeriodRangeGrid` are replaced
+  by `UiPeriodPicker` (#2424), with ISO dates in the display time zone. In
+  all three units (days, months and years) a custom period is applied after
+  the second press: `UiCalendar` in range mode and the period grid only
+  emit a complete range. Pressing the same cell twice gives a single day,
+  month or year. Before, the first press applied that single day, month or
+  year at once and a second press extended it. Restoring that is open: it
+  needs `UiPeriodPicker` to report the pending start (for example a
+  `pending` event), which `onPickerUpdate` in `TimeControlMenu` would apply
+  as a period of one unit.
+- **Time zone and sync status.** The time zone is a menu of radio items
+  (`MenuRadioGroup`), closed on a pick. The sync status is a button with a
+  `toggleable` tooltip, so its explanation is also reachable on touch.
+  Visible text is part of every accessible name (axe
+  `label-content-name-mismatch`), e.g. "Time control 12:34 CET".
+- **Settings rows.** A setting with fewer than four options is a
+  `UiToggleGroup` in the quick settings (icons named by their tooltip, short
+  texts described by it), otherwise and in the dialog a `UiSelect` with the
+  icon of the selected option; booleans are a `UiSwitch`; the favourite star
+  is a toggle button (`aria-pressed`). Groups are `<section>`s with a heading.
+- **Theme, density and branding settings.** `ui.theme` (#2415),
+  `ui.density` (#2417), `ui.shape` (#2453) and `ui.preset` (#2470) are the
+  user settings for the look; the branding config sets or locks their
+  defaults (#2416). Border, elevation and button text stay branding-only,
+  as decided in #2453.
+- **Tailwind sources.** Both folders are added to the `@source` list in
+  `ui.css`; classes used only there were not generated before.
+- `chipClasses` and `chipInteractiveClasses` moved from `UiChip` to
+  `chip/chip.ts`, so buttons that look like a chip (the time zone and sync
+  status) share them.
+
+### JSON Forms renderers (#2428)
+
+The What-if form (`WhatIfDisplay.vue`) renders `<json-forms>` with our own
+renderer set in `src/components/ui/jsonforms` instead of
+`@jsonforms/vue-vuetify`, which is removed. `@jsonforms/core` and
+`@jsonforms/vue` stay. Story: `jsonforms/JsonForms` (`Nested`, `WhatIf`,
+`Arrays`). Tests: `tests/components/JsonForms.spec.ts`,
+`tests/unit/components/JsonFormsRenderers.test.ts`,
+`src/lib/whatif/dateTime.test.ts`, `src/lib/whatif/utils.test.ts`.
+
+- **Renderers** (`uiRenderers`, ranks in `testers.ts`): string
+  (`options.multi` → `UiTextarea`), number and integer (`UiNumberField`,
+  #888), boolean (`UiCheckbox`, `options.toggle` → `UiSwitch`), enum and
+  oneOf (`UiSelect`), multi-select enum (unique array of enum values),
+  date, time, date-time (`UiDateTimePicker`, #1286), nested objects and
+  arrays (list with add, move and remove); vertical, horizontal, group,
+  categorization and label elements. Anything else gets a visible
+  notice (`FallbackRenderer`) instead of nothing.
+- **Layouts** dispatch their children with `DispatchRenderer`, so any
+  nesting works. Groups and nested objects are fieldsets; their depth
+  (provide/inject) sets the heading level (h3…) and the look: a frame, a
+  rule at the start, then only an indent from depth 3. Horizontal layouts
+  are a grid that stacks below a container width of 28rem (`@container`),
+  so it also works in the narrow What-if panel. Categorizations are tabs,
+  or steps with `options.variant: "stepper"`; hidden categories are left
+  out and tabs of categories with errors show an error icon.
+- **Validation model unchanged**: `validation-mode="NoValidation"` with
+  `additional-errors` from `getErrorsForProperties`, shown through
+  `UiField`. It now validates nested objects, so `instancePath` matches the
+  nested data path, and puts required errors on the parent object with
+  `missingProperty`, as Ajv does, so JSON Forms shows them on the control.
+- **Ajv must be raw.** JSON Forms keeps `core.ajv` in reactive `data()`;
+  a proxied Ajv breaks its code generation the first time a rule
+  condition is compiled. Pass `createJsonFormsAjv()` (`markRaw`).
+- **Date-time** keeps the What-if behaviour of the old
+  `CustomDateTimeControl`: alignment to the cardinal time step, stepping
+  buttons, the relative view period around `whatIfReferenceTime`, and hints.
+  The pure helpers are in `src/lib/whatif/dateTime.ts`.
+- Labels of required properties keep the asterisk (`uiJsonFormsConfig`,
+  `hideRequiredAsterisk` hides it). Texts of the renderers are under
+  `jsonForms.*` in the locales.
+
 ## Component mapping
 
 (a) = prebuilt `@ui-sdk/vue` component, (b) = compose from `@ui-sdk/core`
@@ -826,34 +1168,34 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-tooltip`                                                           |   51 | `Tooltip` → `UiTooltip` (#2421)                                                            |  a   | Hover delay, focus, Escape; long press on touch, `toggleable` for info buttons.                                                |
 | `v-menu`                                                              |   39 | `Menu` → `UiMenu*`, `UiNestedMenu` (trees, #2421); forms: `Popover` → `UiPopover`          |  a   | Some `v-menu` uses are really popovers with forms → `UiPopover`.                                                               |
 | `v-chip`, `v-chip-group`                                              |   43 | `UiChip`; interactive: `Toggle`/`ToggleGroup` → `UiChipGroup` (#2420); input chips: `TokenInput` | a/c  |                                                                                                                                |
-| `v-card*`, `v-sheet`                                                  |   95 | Markup + Tailwind (`UiCard`)                                                               |  c   | Presentational only.                                                                                                           |
+| `v-card*`, `v-sheet` | 95 | `UiCard` + `UiCardTitle`/`Subtitle`/`Text`/`Actions`, `UiSheet` (#2426) | c | Presentational only; no `to`/click. |
 | `v-divider`, `v-spacer`                                               |   84 | `Separator` → `UiDivider`; `UiSpacer` / flex utilities (#2420)                             | a/c  |                                                                                                                                |
-| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input`, `Textarea`, `Field`, `Label` (`UiLabel`, #2420)                                   |  a   | `Field` wires label, description, errors.                                                                                      |
-| `v-number-input`                                                      |    9 | `NumberInput`                                                                              |  a   |                                                                                                                                |
-| `v-select`                                                            |   18 | `Select` → `UiSelect` (prototyped)                                                         |  a   | Multiple, groups, search, async, virtualized supported.                                                                        |
-| `v-autocomplete`                                                      |    5 | `Combobox` / `Autocomplete`                                                                |  a   |                                                                                                                                |
-| `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox`, `Switch`                                                                       |  a   |                                                                                                                                |
-| `v-slider`                                                            |    3 | `Slider`                                                                                   |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
+| `v-text-field`, `v-textarea`, `v-label`                               |   28 | `Input` → `UiTextField`, `Textarea` → `UiTextarea`, `Field` → `UiField` (#2423); `Label` (`UiLabel`, #2420) |  a   | `UiField` wires label, hint, external + rule errors, icons, clearable.                                                         |
+| `v-number-input`                                                      |    9 | `NumberInput` → `UiNumberField` (#2423)                                                    |  a   | Keeps partially typed values (`0.`, `0.0`, `-`) while typing (#888).                                                           |
+| `v-select`                                                            |   18 | `Select` → `UiSelect` (#2423)                                                              |  a   | Single/multiple, chips, clearable, searchable, virtualized (`useVirtualizer`).                                                 |
+| `v-autocomplete`                                                      |    5 | `Combobox` → `UiAutocomplete` (#2423)                                                      |  a   | Single/multiple, removable chips, filtering, clearable, virtualized (`useVirtualizer`).                                        |
+| `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox` → `UiCheckbox`, `Switch` → `UiSwitch` (#2423)                                   |  a   |                                                                                                                                |
+| `v-slider`                                                            |    3 | `Slider` → `UiSlider` (#2423)                                                              |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
 | `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
-| `v-navigation-drawer`                                                 |    4 | Desktop: layout + `Resizable`; mobile: `Drawer`                                            | a/c  | Persistent side panels are layout, not overlays.                                                                               |
-| `v-date-input`, `v-date-picker`                                       |    7 | `DateInput`, `DatePicker` (single/range), `Calendar`                                       |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
-| `VTimePicker` (labs)                                                  |    0 | `TimeInput`                                                                                |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
+| `v-navigation-drawer` | 4 | `UiNavigationDrawer` (#2426): layout (rail, expand on hover) or `temporary` → `Drawer` | a/c | Persistent side panels are layout, not overlays. `v-model:open`. |
+| `v-date-input`, `v-date-picker`                                       |    7 | `DateInput` → `UiDateInput`, `DatePicker` → `UiDatePicker`/`UiDateTimePicker`/`UiDateTimeRangePicker`, `Calendar` → `UiCalendar` (#2424) |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |
+| `VTimePicker` (labs)                                                  |    0 | `TimeInput` → `UiTimeInput` (#2424)                                                        |  a   | Only aliased in the Vite configs, not used in `src/`. Segmented input, no clock face.                                                                                                |
 | `v-data-table`, `v-data-table-virtual`, `v-data-table-footer`         |    5 | **TanStack Table** + `createGridFocus`, `createCellRange`, `createInlineEdit`, `createVirtualizer`; `Pagination` |  b/c | No prebuilt table. Highest-risk item: time-series table with inline edit (`TableCellEdit`).                                    |
 | `v-virtual-scroll`                                                    |   10 | `createVirtualizer` → `UiVirtualList`, `useVirtualizer` (#2422)                            |  b   | Rows are measured; the focused row stays rendered.                                                                             |
 | `v-treeview`                                                          |    1 | `Tree` → `UiTree` (virtualized, lazy children, checkboxes, links; #2422)                   |  a   |                                                                                                                                |
-| `v-tabs`, `v-tab`, `v-window(-item)`                                  |   10 | `Tabs`                                                                                     |  a   |                                                                                                                                |
-| `v-expansion-panel*`, `v-expand-transition`                           |    5 | `Accordion` / `Collapsible`                                                                |  a   |                                                                                                                                |
-| `v-toolbar`, `v-toolbar-items`                                        |   23 | `Toolbar`                                                                                  |  a   | Roving focus between controls.                                                                                                 |
-| `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | Layout markup + Tailwind grid/flex | c | |
+| `v-tabs`, `v-tab`, `v-window(-item)` | 10 | `Tabs` → `UiTabs`, `UiTab`, `UiTabPanel`; `UiWindow`, `UiWindowItem` (#2426) | a | |
+| `v-expansion-panel*`, `v-expand-transition` | 5 | `Accordion` → `UiExpansionPanels` + `UiExpansionPanel` (#2426); `Collapsible` | a | |
+| `v-toolbar`, `v-toolbar-items` | 23 | `UiToolbar` (bar); `Toolbar` → `UiToolbarItems`, `UiToolbarButton` (#2426) | a/c | Roving focus between controls in `UiToolbarItems`. |
+| `v-app`, `v-app-bar(-nav-icon)`, `v-main`, `v-layout`, `v-footer`, `v-container`, `v-row`, `v-col` | 35 | `UiLayout`, `UiToolbar`, `UiMain`, `UiFooter` (#2426); Tailwind grid/flex | c | No grid components; see Layout and containers. |
 | `v-alert`                                                             |   15 | `UiAlert` (`role="alert"`/`status`, #2420); transient: `toast()` + `UiToastRegion` (#2421) |  c   |                                                                                                                                |
 | `v-progress-circular`, `v-progress-linear`, `v-skeleton-loader`       |    9 | `Progress` → `UiProgressCircular`, `UiProgressLinear`; `UiSkeleton` (#2420)                | a/c  |                                                                                                                                |
 | `v-badge`, `v-avatar`, `v-img`                                        |    6 | `UiBadge` (#2420); `Avatar`; native `<img>`                                                | a/c  | ui-sdk.dev has no image component.                                                                                             |
-| `v-color-picker`                                                      |    2 | `ColorPicker`                                                                              |  a   |                                                                                                                                |
-| `v-file-input`                                                        |    1 | `FileInput`                                                                                |  a   |                                                                                                                                |
+| `v-color-picker`                                                      |    2 | `ColorPicker` → `UiColorPicker` (#2423)                                                    |  a   |                                                                                                                                |
+| `v-file-input`                                                        |    1 | `FileInput` → `UiFileInput` (#2423)                                                        |  a   |                                                                                                                                |
 | `v-timeline(-item)`                                                   |    2 | `Timeline` → `UiTimeline` + `UiTimelineItem` (#2422)                                       |  a   |                                                                                                                                |
-| `v-form`                                                              |    3 | Native `<form>` + `Field`                                                                  |  a   |                                                                                                                                |
-| `v-hover`, `v-theme-provider`, `v-defaults-provider`                  |    5 | CSS `:hover`; `data-theme`; props/CSS variables                                            |  c   |                                                                                                                                |
-| `@jsonforms/vue-vuetify`                                              |    – | Own renderer set on `Field`/`Input`/`Select`/…                                              |  c   | Separate phase (#2411).                                                                                                        |
+| `v-form`                                                              |    3 | `UiForm` + `Field` + `validation.ts` (#2423)                                               |  a/b | Vuetify-compatible `:rules`, `validate()`, `reset()`, `resetValidation()`.                                                     |
+| `v-hover`, `v-theme-provider`, `v-defaults-provider` | 5 | CSS `:hover`; `UiThemeProvider` (`data-theme`, #2426); props/CSS variables | c | |
+| `@jsonforms/vue-vuetify` | – | Own renderer set in `ui/jsonforms` on `UiField`/`UiTextField`/`UiSelect`/… (#2428) | c | See JSON Forms renderers. `@jsonforms/core` and `@jsonforms/vue` stay. |
 
 ## Consequences
 
@@ -893,8 +1235,7 @@ Negative
    are agreed in #2422: static `UiList`, `UiList nav` and `UiListbox` (see
    [Lists, tree and virtual scroll](#lists-tree-and-virtual-scroll-2422)).
 4. **Icons.** Decided in #2418: keep the MDI webfont, because FEWS configurators can use any `mdi-*` icon. Done in #2418 with `UiIcon` (see [Icons](#icons-2418)); 14 `v-icon` uses wait for their container.
-5. **Date/time and time zones.** ui-sdk date values are zone-less; confirm
-   conversion rules with the FEWS time zone setting.
+5. **Date/time and time zones.** Resolved in #2424: `src/components/ui/date-time/conversion.ts` converts between WebOC `Date` instants in the reactive `getDisplayTimeZone()` (Luxon) and ui-sdk's zone-less ISO strings.
 6. **Screen readers.** Not tested with NVDA/VoiceOver yet.
 7. **Theme switch.** Done in #2415: `data-theme` on `<html>`, driven by the
    user setting, with Vuetify kept in step. The `tw:dark:` variant follows

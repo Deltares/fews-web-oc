@@ -29,7 +29,8 @@
     "format": "prettier .  --write",
     "patch-package": "patch-package",
     "sonar": "sonar-scanner -Dsonar.host.url=$SONAR_URL -Dsonar.login=$SONAR_TOKEN -Dsonar.projectKey=$SONAR_KEY -Dsonar.projectName='Delft-FEWS Web OC'",
-    "test:component:screenshots": "docker run --rm --ipc=host -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.64.1-noble bash -c 'npm ci --ignore-scripts && npm run patch-package && npx playwright test -c playwright-ct.config.ts --grep screenshots --update-snapshots'"
+    "test:component:screenshots": "docker run --rm --ipc=host -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.64.1-noble bash -c 'npm ci --ignore-scripts && npm run patch-package && npx playwright test -c playwright-ct.config.ts --grep screenshots --update-snapshots'",
+    "test:component:a11y": "playwright test -c playwright-ct.config.ts UiA11y.spec.ts"
   },
   "dependencies": {
     "@deltares/fews-pi-requests": "^3.7.0",
@@ -42,10 +43,10 @@
     "@indoorequal/vue-maplibre-gl": "^9.0.1",
     "@jsonforms/core": "^3.8.0",
     "@jsonforms/vue": "^3.8.0",
-    "@jsonforms/vue-vuetify": "^3.8.0",
     "@module-federation/enhanced": "^2.9.0",
     "@module-federation/vite": "^1.22.0",
     "@noble/hashes": "^2.4.0",
+    "@tanstack/vue-table": "^9.3.1",
     "@tiptap/core": "^3.29.1",
     "@tiptap/extension-blockquote": "^3.29.1",
     "@tiptap/extension-bold": "^3.29.1",
@@ -82,8 +83,8 @@
     "@turf/helpers": "^7.3.5",
     "@turf/projection": "^7.3.5",
     "@turf/turf": "^7.3.5",
-    "@ui-sdk/core": "0.1.0-beta.24",
-    "@ui-sdk/vue": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/vue": "0.1.0-beta.26",
     "@vueuse/core": "^15.0.0",
     "@watergis/maplibre-gl-terradraw": "^1.17.0",
     "d3": "^7.9.0",
@@ -103,10 +104,10 @@
     "vue": "^3.5.40",
     "vue-i18n": "^11.4.8",
     "vue-router": "^5.2.0",
-    "vuedraggable": "^4.1.0",
     "vuetify": "^4.1.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@mdi/font": "^7.4.47",
     "@playwright/test": "1.64.1",
     "@shadcn/lint": "^0.2.5",
@@ -138,9 +139,6 @@
     "vue-tsc": "^3.2.8"
   },
   "overrides": {
-    "@jsonforms/vue-vuetify": {
-      "vuetify": "^4.1.6"
-    },
     "@module-federation/dts-plugin": {
       "undici": "^7.30.1"
     },

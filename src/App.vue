@@ -2,7 +2,7 @@
   <Suspense>
     <template #default>
       <component
-        style="height: 100%"
+        class="tw:h-full"
         :is="layoutComponent"
         :key="permissionsStore.excludedPermissionsKey"
       ></component>
@@ -121,8 +121,7 @@ function updateUserSettingBaseMaps(config: MapLayerConfig) {
 
 // The theme is applied to <html> and Vuetify by syncTheme in main.ts
 useThemeFromUserSettings()
-// The density is applied to <html> by syncDensity in main.ts. ui.scale below
-// zooms the whole page on top of it, see docs/adr/0001-ui-component-library.md
+// The density is applied to <html> by syncDensity in main.ts
 useDensityFromUserSettings()
 // The shape is applied to <html> by syncShape in main.ts
 useShapeFromUserSettings()
@@ -151,32 +150,4 @@ watchEffect(() => {
     typeof timeZoneSetting === 'string' ? timeZoneSetting : SYSTEM_TIME_ZONE,
   )
 })
-
-watchEffect(() => {
-  const setting = userSettingsStore.get('ui.scale')
-  const uiScale =
-    setting?.type === 'oneOfMultiple' &&
-    typeof setting.value === 'string' &&
-    setting.items.some((item) => item.value === setting.value)
-      ? setting.value
-      : '1'
-  applyUiScale(uiScale)
-})
-
-function applyUiScale(value: string): void {
-  document.body.style.zoom = value
-}
 </script>
-
-<style>
-.v-table--fixed-header > .v-table__wrapper > table > thead > tr > th {
-  border-bottom: 0 !important;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-
-.pointer-events-none {
-  pointer-events: none;
-}
-</style>

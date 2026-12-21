@@ -381,7 +381,7 @@ describe('v5 static chart config', () => {
     expect(withoutTicks.axes![0]).toBe(first.axes![0])
     expect(withoutTicks.axes![0].options.get().resolved.format?.(1)).toBe('')
     settings.xAxis.xTicks = true
-    expect(build().axes![0].options.get().resolved.format).toBeUndefined()
+    expect(build().axes![0].options.get().resolved.format?.(1)).toBe('.001')
   })
 
   it('forgets removed handles and replaces handles when their inputs change', () => {

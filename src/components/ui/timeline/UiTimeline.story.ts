@@ -1,7 +1,7 @@
 import { defineComponent, h } from 'vue'
 import { UiTimeline, UiTimelineItem } from './index'
 import UiIconButton from '../button/UiIconButton.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 
 const logs = [
   {
@@ -94,3 +94,6 @@ export const Steps = defineComponent({
       )
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Log, Steps)

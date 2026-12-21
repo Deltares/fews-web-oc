@@ -1,0 +1,103 @@
+.ui-table__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: calc(var(--ui-control-height) - 2 * var(--ui-border-width) - 4px);
+  padding: 0 7px;
+  border: var(--ui-border-width) solid var(--ui-table-editor-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-table-editor-bg);
+  color: inherit;
+  font: inherit;
+}
+
+.ui-table__input--numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-table__cell-action {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: calc(var(--ui-control-height) - 2 * var(--ui-border-width) - 4px);
+  padding: 0 7px;
+  border: var(--ui-border-width) solid transparent;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.ui-table__input:focus,
+.ui-table__input--active,
+.ui-table__cell-action:focus-visible {
+  border-color: var(--ui-ring);
+  outline: var(--ui-ring-width) var(--ui-table-focus-outline-style)
+    var(--ui-ring);
+  outline-offset: calc(-1 * var(--ui-ring-width));
+  background: var(--ui-table-editor-focus-bg);
+}
+
+.ui-table__input[aria-invalid='true'] {
+  border-color: var(--ui-error);
+}
+
+.ui-table__input::placeholder {
+  color: var(--ui-muted);
+}
+
+.ui-table__input option {
+  background: var(--ui-surface);
+  color: var(--ui-on-surface);
+}
+
+.ui-table__editor-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(10ch, 1fr);
+  align-items: center;
+  gap: 4px;
+  min-width: 32ch;
+}
+
+.ui-table__input--modified {
+  font-weight: 600;
+}
+
+.ui-table__heading {
+  display: grid;
+  gap: 4px;
+}
+
+.ui-table__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ui-font-size);
+  font-weight: 600;
+}
+
+.ui-table__description {
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+}
+
+.ui-table__badge {
+  padding: 3px 7px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-active);
+  color: var(--ui-primary);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.ui-table__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-control-gap);
+}

@@ -191,3 +191,5 @@ src/
 
 - [Playwright Component Testing](https://playwright.dev/docs/test-components)
 - [Vue Testing Guide](https://vuejs.org/guide/scaling-up/testing.html)
+
+Guidelines for the ui library, its stories and accessibility tests: [docs/ui-components.md](docs/ui-components.md).

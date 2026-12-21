@@ -2,6 +2,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { createI18n } from 'vue-i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getFewsConfig } from '@/lib/fews-config'
 import type { WebOcComponent } from '@/lib/fews-config/types'
@@ -218,8 +219,9 @@ describe('HTML display configuration', () => {
     })
     const element = document.createElement('div')
     const app = createApp({ render: () => h(RouterView) })
-    app.component('v-alert', { render: () => h('div') })
-    app.use(pinia).use(router)
+    // The "Resource not found" alert is translated
+    const i18n = createI18n({ legacy: false, locale: 'en', messages: {} })
+    app.use(pinia).use(router).use(i18n)
 
     try {
       await router.push('/resources/manual')

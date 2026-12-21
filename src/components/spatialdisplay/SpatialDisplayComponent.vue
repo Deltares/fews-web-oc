@@ -66,7 +66,7 @@
       :overlay="overlay"
     />
     <MapToolsControl />
-    <div class="mapcomponent__controls-container pa-2 ga-2">
+    <MapThemeProvider class="mapcomponent__controls-container">
       <BoundingBoxControl
         v-if="workflowsStore.isDrawingBoundingBox"
         v-model:active="workflowsStore.isDrawingBoundingBox"
@@ -96,14 +96,14 @@
           @changeLayer="onLayerChange"
         >
           <template v-if="canSelectEnsemble">
-            <v-divider />
+            <UiDivider />
             <EnsemblesPanel
               v-model="ensembleSelection"
               :ensembles="ensembles"
             />
           </template>
           <template v-if="aggregations.length > 0">
-            <v-divider />
+            <UiDivider />
             <AggregationPanel
               v-model="selectedAggregationLabel"
               v-model:active="doShowAggregated"
@@ -111,7 +111,7 @@
             />
           </template>
           <template v-if="layerOptions">
-            <v-divider />
+            <UiDivider />
             <ColourPanel
               v-model="currentColourScale"
               :items="currentColourScales"
@@ -122,12 +122,10 @@
               v-if="canUseStreamlines"
               :isLoading="isLoading"
               v-model:layer-kind="layerKind"
-              @click.stop.prevent
-              class="ms-2"
             />
           </template>
           <template #extension>
-            <div class="d-flex align-start ga-1">
+            <div class="tw:flex tw:items-start tw:gap-1">
               <AggregationExtension
                 v-if="doShowAggregated && aggregations.length > 0"
                 :aggregations="aggregations"
@@ -155,7 +153,7 @@
           @changeLocationIds="onLocationsChange"
         />
       </template>
-    </div>
+    </MapThemeProvider>
     <ElevationSlider
       v-if="layerHasElevation"
       v-model="currentElevation"
@@ -193,7 +191,7 @@
           :values="maxValuesTimeSeries"
           :colour-scale="currentColourScale ?? null"
           height="6px"
-          class="mb-1"
+          class="tw:mb-1"
           style="margin-top: -7px"
         />
       </template>
@@ -239,6 +237,7 @@ import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import BoundingBoxControl from '@/components/map/BoundingBoxControl.vue'
 import MapToolsControl from '@/components/map/MapToolsControl.vue'
 import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import debounce from 'lodash-es/debounce'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -261,6 +260,7 @@ import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
 import CoordinateSelectorMarker from '@/components/wms/CoordinateSelectorMarker.vue'
 import CoordinateSelectorControl from '@/components/map/CoordinateSelectorControl.vue'
+import MapThemeProvider from '@/components/map/MapThemeProvider.vue'
 import { FeatureCollection, Geometry } from 'geojson'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'
@@ -605,13 +605,19 @@ function getDefaultLayerKind() {
   return LayerKind.Streamline
 }
 
+// Clear of the date time slider, whose buttons are --ui-control-height high
+// (32px compact, 40px comfortable, 44px touch)
 const offsetBottomControls = computed(() => {
   if (!showDateTimeSlider.value || !props.times?.length) return '0px'
-  return showTimeSnapshotFrames.value ? '130px' : '60px'
+  return showTimeSnapshotFrames.value
+    ? 'calc(102px + var(--ui-control-height))'
+    : 'calc(32px + var(--ui-control-height))'
 })
 
 const elevationSliderBottom = computed(() => {
-  return showTimeSnapshotFrames.value ? '185px' : '115px'
+  return showTimeSnapshotFrames.value
+    ? 'calc(157px + var(--ui-control-height))'
+    : 'calc(87px + var(--ui-control-height))'
 })
 
 const layerHasElevation = computed(() => {
@@ -791,7 +797,7 @@ function onCoordinateMoved(lat: number, lng: number): void {
   right: var(--slider-inset);
   z-index: 1000;
   backdrop-filter: blur(5px);
-  background-color: rgba(var(--v-theme-surface), 0.8);
+  background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
 }
 
@@ -806,16 +812,18 @@ function onCoordinateMoved(lat: number, lng: number): void {
   }
 }
 
+/* The custom controls wrap before the column of MapLibre controls on the
+   right (10px from the edge, --ui-control-height wide), so they never overlap
+   it, also on a phone. */
 .mapcomponent__controls-container {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
   position: absolute;
-  max-width: 100%;
+  max-width: calc(100% - var(--ui-control-height) - 12px);
   z-index: 3;
-}
-
-.mapcomponent__controls-container :deep(.v-slide-group__content) {
-  padding: 0 8px;
 }
 </style>
 

@@ -1,81 +1,90 @@
 <template>
-  <v-list-item
-    prepend-icon="mdi-palette"
+  <InformationPanelRow
     v-if="currentScale && currentScales"
-    class="pe-1"
+    icon="mdi-palette"
+    icon-class="colour-panel__icon"
   >
     <ColourItem
       v-if="currentScales.length === 1"
       :item="currentScale"
-      rounded
-      class="px-0"
+      class="colour-panel__item"
     />
-    <v-menu v-else v-model="showMenu" :close-on-content-click="false">
-      <template #activator="{ props, isActive }">
-        <ColourItem :item="currentScale" v-bind="props" rounded class="px-0">
+    <UiMenu v-else @action="selectScale">
+      <UiMenuTrigger
+        class="colour-panel__trigger"
+        :aria-label="`${t('wms.colourScale')}: ${currentScale.title}`"
+      >
+        <ColourItem :item="currentScale" class="tw:flex-1">
           <template #append>
-            <SelectIcon :active="isActive" />
+            <UiIcon name="mdi-chevron-down" />
           </template>
         </ColourItem>
-      </template>
-
-      <v-list density="compact">
-        <ColourItem
-          v-for="(item, index) in currentScales"
-          :item="item"
+      </UiMenuTrigger>
+      <UiMenuContent>
+        <UiMenuItem
+          v-for="item in currentScales"
           :key="item.id"
-          :active="item.id === currentScale?.id"
-          @click="selectScale(index)"
-        />
-      </v-list>
-    </v-menu>
+          :value="item.id"
+        >
+          <ColourItem :item="item" class="tw:flex-1">
+            <template #append>
+              <UiIcon
+                name="mdi-check"
+                :class="{ 'tw:invisible': item.id !== currentScale?.id }"
+              />
+            </template>
+          </ColourItem>
+        </UiMenuItem>
+      </UiMenuContent>
+    </UiMenu>
     <div
-      v-if="mutableColorScaleRange && currentScale.useGradients !== false"
-      class="d-flex ga-2 pt-3"
+      v-if="currentScale.useGradients !== false && currentScale.range"
+      class="tw:flex tw:items-start tw:gap-2 tw:pt-2"
     >
-      <v-text-field
-        v-model.number="mutableColorScaleRange.min"
+      <UiTextField
+        v-model="minText"
         label="Min"
-        variant="plain"
-        hide-details
-        density="compact"
+        inputmode="decimal"
+        :errors="minErrors"
+        class="tw:min-w-0 tw:flex-1"
         @keydown.enter.stop="changeCurrentColourScaleRange"
         @blur="changeCurrentColourScaleRange"
-        :rules="[rules.required, rules.smallerThanMax]"
       />
-      <v-text-field
-        v-model.number="mutableColorScaleRange.max"
+      <UiTextField
+        v-model="maxText"
         label="Max"
-        variant="plain"
-        hide-details
-        density="compact"
+        inputmode="decimal"
+        :errors="maxErrors"
+        class="tw:min-w-0 tw:flex-1"
         @keydown.enter.stop="changeCurrentColourScaleRange"
         @blur="changeCurrentColourScaleRange"
-        :rules="[rules.required, rules.biggerThanMin]"
       />
-      <div class="d-flex align-center pe-2">
-        <v-btn
-          icon="mdi-restore"
-          variant="plain"
-          density="compact"
-          aria-label="Reset current colour scale range"
-          :disabled="currentScale?.isInitialRange"
-          @click="resetCurrentScaleRange"
-        />
-      </div>
+      <UiIconButton
+        icon="mdi-restore"
+        :label="t('wms.resetColourScaleRange')"
+        :disabled="currentScale?.isInitialRange"
+        class="colour-panel__reset"
+        @click="resetCurrentScaleRange"
+      />
     </div>
-  </v-list-item>
+  </InformationPanelRow>
 </template>
 
 <script setup lang="ts">
-import ColourItem from '@/components/wms/panel/ColourItem.vue'
-import SelectIcon from '@/components/general/SelectIcon.vue'
-import {
-  useColourScalesStore,
-  type ColourScale,
-  type Range,
-} from '@/stores/colourScales'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import ColourItem from '@/components/wms/panel/ColourItem.vue'
+import InformationPanelRow from './InformationPanelRow.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import {
+  UiMenu,
+  UiMenuContent,
+  UiMenuItem,
+  UiMenuTrigger,
+} from '@/components/ui/menu'
+import { useColourScalesStore, type ColourScale } from '@/stores/colourScales'
 
 interface Props {
   items: ColourScale[]
@@ -84,45 +93,57 @@ interface Props {
 const props = defineProps<Props>()
 const modelValue = defineModel<ColourScale | undefined>()
 
+const { t } = useI18n()
 const colourScalesStore = useColourScalesStore()
-
-const showMenu = ref(false)
-
-const rules = {
-  required: (v: number) =>
-    (v !== null && v !== undefined && String(v) !== '') || 'Field is required',
-  biggerThanZero: (v: number) =>
-    v >= 0 || 'Value must be bigger or equal than 0',
-  smallerThanMax: (v: number) =>
-    (mutableColorScaleRange.value && v < mutableColorScaleRange.value.max) ||
-    'Value must be smaller than max',
-  biggerThanMin: (v: number) =>
-    (mutableColorScaleRange.value && v > mutableColorScaleRange.value.min) ||
-    'Value must be bigger than min',
-}
 
 const currentScale = computed(() => modelValue.value)
 const currentScales = computed(() => props.items)
 
-const mutableColorScaleRange = ref<Range>()
+// The entered range, as text while it is edited
+const minText = ref('')
+const maxText = ref('')
 watch(
   () => currentScale.value?.range,
-  () => {
-    mutableColorScaleRange.value = currentScale.value?.range
-      ? { ...currentScale.value?.range }
-      : undefined
+  (range) => {
+    minText.value = range ? String(range.min) : ''
+    maxText.value = range ? String(range.max) : ''
   },
   { immediate: true, deep: true },
 )
 
-const changeCurrentColourScaleRange = () => {
-  if (mutableColorScaleRange.value === undefined) return
-  if (currentScale.value === undefined) return
+function toNumber(text: string): number | undefined {
+  if (text.trim() === '') return undefined
+  const value = Number(text)
+  return Number.isFinite(value) ? value : undefined
+}
 
-  colourScalesStore.setRange(
-    currentScale.value.id,
-    mutableColorScaleRange.value,
-  )
+const enteredMin = computed(() => toNumber(minText.value))
+const enteredMax = computed(() => toNumber(maxText.value))
+
+const minErrors = computed(() => {
+  if (enteredMin.value === undefined) return ['Field is required']
+  if (enteredMax.value !== undefined && enteredMin.value >= enteredMax.value) {
+    return ['Value must be smaller than max']
+  }
+  return []
+})
+
+const maxErrors = computed(() => {
+  if (enteredMax.value === undefined) return ['Field is required']
+  if (enteredMin.value !== undefined && enteredMax.value <= enteredMin.value) {
+    return ['Value must be bigger than min']
+  }
+  return []
+})
+
+function changeCurrentColourScaleRange() {
+  if (currentScale.value === undefined) return
+  if (enteredMin.value === undefined || enteredMax.value === undefined) return
+
+  colourScalesStore.setRange(currentScale.value.id, {
+    min: enteredMin.value,
+    max: enteredMax.value,
+  })
 }
 
 function resetCurrentScaleRange() {
@@ -130,15 +151,35 @@ function resetCurrentScaleRange() {
   colourScalesStore.resetRange(currentScale.value.id)
 }
 
-function selectScale(index: number) {
-  modelValue.value = currentScales.value[index]
-  showMenu.value = false
+function selectScale(id: string) {
+  const scale = currentScales.value.find((item) => item.id === id)
+  if (scale) modelValue.value = scale
 }
 </script>
 
 <style scoped>
-.scales-container {
-  max-height: 300px;
-  overflow-y: auto;
+/* Centred on the colour scale, which is higher than a line of text */
+.information-panel-row :deep(.colour-panel__icon) {
+  margin-block: 8px;
+}
+
+.colour-panel__item {
+  padding-block: 4px;
+}
+
+.colour-panel__trigger {
+  width: 100%;
+  height: auto;
+  min-height: var(--ui-item-height);
+  justify-content: flex-start;
+  padding: 4px;
+  margin-inline-start: -4px;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.colour-panel__reset {
+  margin-top: calc(1lh + 4px);
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
-  <v-app>
-    <v-main
+  <UiLayout full-height>
+    <UiMain
       class="weboc-login__main"
       :style="backgroundStyle"
       data-testid="login-main"
@@ -15,28 +15,64 @@
         <h1 class="weboc-login__title">
           {{ appName }}
         </h1>
-        <v-btn @click="login" v-bind="buttonProps" class="weboc-login__button">
-        </v-btn>
+        <UiButton
+          @click="login"
+          v-bind="buttonProps"
+          :variant="buttonVariant"
+          :style="buttonStyle"
+          class="weboc-login__button"
+        >
+          {{ buttonProps.text }}</UiButton
+        >
       </div>
-    </v-main>
-  </v-app>
+    </UiMain>
+  </UiLayout>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiLayout from '@/components/ui/layout/UiLayout.vue'
+import UiMain from '@/components/ui/layout/UiMain.vue'
+
 import { computed, onMounted, ref } from 'vue'
 import { configManager } from '@/services/application-config'
 import { useRoute } from 'vue-router'
 import { authenticationManager } from '@/services/authentication/AuthenticationManager.js'
-import { VBtn } from 'vuetify/components'
+
 import { useBranding } from '@/services/useBranding'
 
 const route = useRoute()
 
-const buttonProps = ref<VBtn['$props']>({
+const buttonProps = ref({
   prependIcon: 'mdi-login',
   text: 'Login',
   color: 'primary',
   variant: 'elevated',
+})
+
+const buttonVariant = computed(() => {
+  const variant = buttonProps.value.variant
+  if (variant === 'text' || variant === 'tonal' || variant === 'outlined')
+    return variant
+  return variant === 'plain' ? 'text' : 'filled'
+})
+
+const buttonStyle = computed(() => {
+  const { color } = buttonProps.value
+  if (!color || color === 'primary') return undefined
+  switch (buttonVariant.value) {
+    case 'filled':
+      return { backgroundColor: color }
+    case 'outlined':
+      return { color, borderColor: color }
+    case 'tonal':
+      return {
+        color,
+        backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
+      }
+    case 'text':
+      return { color }
+  }
 })
 
 // The branding, VITE_APP_NAME or the default; the background and logo come

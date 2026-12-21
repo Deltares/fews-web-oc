@@ -4,10 +4,12 @@
     :dashboard="dashboard"
     @navigate="emit('navigate', $event)"
   />
-  <v-alert v-else-if="dashboardId && isReady">No dashboard available</v-alert>
+  <UiAlert v-else-if="dashboardId && isReady">No dashboard available</UiAlert>
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
+
 import { computed } from 'vue'
 import DashboardDisplay from '@/components/dashboard/DashboardDisplay.vue'
 import type { TopologyNode } from '@deltares/fews-pi-requests'

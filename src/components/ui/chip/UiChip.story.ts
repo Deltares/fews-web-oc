@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import UiChip from './UiChip.vue'
 import UiChipGroup from './UiChipGroup.vue'
-import { frame, frameProps, type FrameProps } from '../storyFrame'
+import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { row } from '../storyParts'
 import type { ToggleValue } from '../button/toggle'
 
@@ -99,3 +99,6 @@ export const Group = defineComponent({
       ])
   },
 })
+
+/** Light and dark, compact and touch, next to each other */
+export const Matrix = matrixOf(Chips, Group)

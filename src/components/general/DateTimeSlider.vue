@@ -8,7 +8,10 @@
     >
       <v-slider
         class="web-oc-slider datetime-slider__track"
-        :class="{ 'datetime-slider__track--keyboard': isKeyboardActive }"
+        :class="{
+          'datetime-slider__track--keyboard': isKeyboardActive,
+          'datetime-slider__track--touch': touchTick !== undefined,
+        }"
         v-model="dateIndex"
         :min="0"
         :max="maxIndex"
@@ -39,6 +42,9 @@
             v-if="markLabels[tick.value]"
             with-background
             class="web-oc-slider-chip"
+            :class="{
+              'datetime-slider__touch-tick-label': tick.value === touchTick,
+            }"
           >
             {{ markLabels[tick.value] }}
           </v-theme-provider>
@@ -51,12 +57,12 @@
       <div class="now-tracking-control">
         <v-tooltip :text="nowTrackingTooltip" location="top">
           <template v-slot:activator="{ props: tooltipProps }">
-            <v-btn
+            <UiIconButton
               v-bind="tooltipProps"
-              density="compact"
-              variant="text"
               :icon="nowButtonIcon"
-              :color="nowButtonColor"
+              :label="followNowLabel"
+              :aria-pressed="doFollowNow ? 'true' : 'false'"
+              :class="{ 'datetime-slider__button--active': doFollowNow }"
               @click="toggleFollowNow"
             />
           </template>
@@ -70,13 +76,16 @@
           transition="fade-transition"
           v-if="!hideSpeedControls"
         >
-          <template v-slot:activator="{ props }">
-            <v-btn v-bind="props" density="compact" variant="text" icon>
-              <UiIcon name="mdi-play-speed" size="1.5em" />
-              <v-tooltip location="top" activator="parent">
-                <span>Playback speed</span>
-              </v-tooltip>
-            </v-btn>
+          <template v-slot:activator="{ props: menuProps }">
+            <v-tooltip :text="t('timeControl.playbackSpeed')" location="top">
+              <template v-slot:activator="{ props: tooltipProps }">
+                <UiIconButton
+                  v-bind="mergeProps(menuProps, tooltipProps)"
+                  icon="mdi-play-speed"
+                  :label="t('timeControl.playbackSpeed')"
+                />
+              </template>
+            </v-tooltip>
           </template>
 
           <v-list class="pa-1">
@@ -91,26 +100,21 @@
             />
           </v-list>
         </v-menu>
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           icon="mdi-skip-previous"
-          @mousedown="stepBackward"
-          @mouseup="stopPlay"
+          :label="t('timeControl.previousStep')"
+          @click="onStepBackward"
         />
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           :icon="playButtonIcon"
-          :color="playButtonColor"
+          :label="isPlaying ? t('timeControl.pause') : t('timeControl.play')"
+          :class="{ 'datetime-slider__button--active': isPlaying }"
           @click="togglePlay"
         />
-        <v-btn
-          density="compact"
-          variant="text"
+        <UiIconButton
           icon="mdi-skip-next"
-          @mousedown="stepForward"
-          @mouseup="stopPlay"
+          :label="t('timeControl.nextStep')"
+          @click="onStepForward"
         />
       </div>
       <slot name="append"></slot>
@@ -119,9 +123,10 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import {
   computed,
+  mergeProps,
   onMounted,
   onUnmounted,
   ref,
@@ -182,12 +187,18 @@ const dragGestureStartY = ref(0)
 const isTrackingDragGesture = ref(false)
 
 const DRAG_UP_THRESHOLD_PX = 24
+// How long the tick label under the finger stays after the finger is lifted
+const TOUCH_TICK_LABEL_HIDE_DELAY_MS = 1000
 // Roughly the width of a date label, so that labels shown together do not overlap
 const MIN_MARK_LABEL_SPACING_PX = 100
 
 const { width: sliderWidth } = useElementSize(sliderContainer)
 // Show the thumb label while the slider is operated with the keyboard
 const isKeyboardActive = ref(false)
+// The tick nearest to the finger on a touch screen, its label is shown
+const touchTick = ref<number>()
+let touchTickHideTimer: ReturnType<typeof setTimeout> | undefined
+let isTouchingSlider = false
 
 const markLabels = computed<Record<number, string>>(() => {
   const ticks = getEquallySpacedSliderTicks(
@@ -255,14 +266,15 @@ const nowButtonIcon = computed(() => {
   const iconName = 'mdi-clock'
   return hasSpecifiedNow ? iconName : `${iconName}-outline`
 })
+const isPlaying = computed(() => playTimeoutTimer.value !== undefined)
 const playButtonIcon = computed(() =>
-  playTimeoutTimer.value ? 'mdi-pause' : 'mdi-play',
+  isPlaying.value ? 'mdi-pause' : 'mdi-play',
 )
-const nowButtonColor = computed(() =>
-  doFollowNow.value ? 'primary' : undefined,
-)
-const playButtonColor = computed(() =>
-  playTimeoutTimer.value ? 'primary' : undefined,
+// The follow button is a toggle (aria-pressed), so its name stays the same
+const followNowLabel = computed(() =>
+  props.now
+    ? t('timeControl.followSpecifiedTime')
+    : t('timeControl.followCurrentTime'),
 )
 
 const dateString = computed(() =>
@@ -351,6 +363,51 @@ function onPointerUp(): void {
   stopDragGestureTracking()
 }
 
+// Touch screens cannot hover the ticks, so show the label of the tick nearest
+// to the finger while it touches or drags the slider. Touch events, unlike
+// pointer events, keep coming when the browser starts to scroll.
+function showTouchTick(clientX: number): void {
+  const track = sliderContainer.value?.querySelector('.v-slider-track')
+  if (!track || tickValues.value.length === 0) return
+  const { left, width } = track.getBoundingClientRect()
+  const fraction = maxIndex.value > 0 ? (clientX - left) / width : 0
+  const index = fraction * maxIndex.value
+  clearTimeout(touchTickHideTimer)
+  touchTick.value = tickValues.value.reduce((nearest, tick) =>
+    Math.abs(tick - index) < Math.abs(nearest - index) ? tick : nearest,
+  )
+}
+
+function hideTouchTick(): void {
+  clearTimeout(touchTickHideTimer)
+  touchTickHideTimer = undefined
+  touchTick.value = undefined
+}
+
+function onTouchStart(event: TouchEvent): void {
+  if (event.touches.length !== 1 || !isSliderGestureElement(event.target)) {
+    return
+  }
+  isTouchingSlider = true
+  showTouchTick(event.touches[0].clientX)
+}
+
+function onTouchMove(event: TouchEvent): void {
+  if (!isTouchingSlider) return
+  if (event.touches.length !== 1) {
+    onTouchEnd()
+    return
+  }
+  showTouchTick(event.touches[0].clientX)
+}
+
+function onTouchEnd(): void {
+  if (!isTouchingSlider) return
+  isTouchingSlider = false
+  clearTimeout(touchTickHideTimer)
+  touchTickHideTimer = setTimeout(hideTouchTick, TOUCH_TICK_LABEL_HIDE_DELAY_MS)
+}
+
 function togglePlay(): void {
   if (playTimeoutTimer.value) {
     stopPlay()
@@ -413,6 +470,17 @@ function continuePlay(): void {
   )
 }
 
+// A step stops playing, also with the keyboard and on touch screens
+function onStepBackward(): void {
+  stepBackward()
+  stopPlay()
+}
+
+function onStepForward(): void {
+  stepForward()
+  stopPlay()
+}
+
 function stepBackward(): void {
   stopFollowNow()
   decrement(stepIncrement)
@@ -452,6 +520,12 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
   window.addEventListener('pointercancel', onPointerUp)
+  sliderContainer.value?.addEventListener('touchstart', onTouchStart, {
+    passive: true,
+  })
+  window.addEventListener('touchmove', onTouchMove, { passive: true })
+  window.addEventListener('touchend', onTouchEnd)
+  window.addEventListener('touchcancel', onTouchEnd)
 })
 
 onUnmounted(() => {
@@ -459,6 +533,11 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  sliderContainer.value?.removeEventListener('touchstart', onTouchStart)
+  window.removeEventListener('touchmove', onTouchMove)
+  window.removeEventListener('touchend', onTouchEnd)
+  window.removeEventListener('touchcancel', onTouchEnd)
+  hideTouchTick()
   stopDragGestureTracking()
   showSnapshotFrames.value = false
   stopFollowTimer()
@@ -497,10 +576,16 @@ onUnmounted(() => {
   padding: 0px var(--datetime-slider-inline-padding);
 }
 
+/* The buttons are --ui-control-height high: 32px compact, 40px comfortable,
+   44px touch, with 4px below them (more in rounded corners). A parent that
+   keeps clear of the slider (SpatialDisplayComponent) counts on this. */
 .datetime-slider__actions {
   display: flex;
   flex-direction: row;
-  height: calc(32px + var(--datetime-slider-bottom-padding) - 6px);
+  align-items: flex-start;
+  height: calc(
+    var(--ui-control-height) + var(--datetime-slider-bottom-padding) - 2px
+  );
   padding: 0px var(--datetime-slider-inline-padding)
     var(--datetime-slider-bottom-padding);
 }
@@ -508,19 +593,31 @@ onUnmounted(() => {
 .datetime-slider__datefield {
   margin: auto;
   width: 20ch;
-  flex: 2 0 20%;
+  flex: 2 1 20%;
+  /* Never push the buttons out of a narrow slider */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* 44px touch buttons are their own touch target (--ui-target-size), so they
+   need less room between them; that keeps them in a phone-wide slider */
 .now-tracking-control {
   display: flex;
   flex-direction: row;
-  gap: 15px;
+  gap: max(8px, 15px - var(--ui-target-size));
 }
 
 .play-controls {
   display: flex;
   flex-direction: row;
-  gap: 10px;
+  gap: max(0px, 10px - var(--ui-target-size));
+}
+
+/* Following now or playing */
+.datetime-slider__button--active {
+  color: var(--ui-primary);
 }
 
 /* Colours for the shared slider style (assets/slider.css) */
@@ -575,7 +672,9 @@ onUnmounted(() => {
 
 /* Vuetify's hover mode hides the label when the pointer leaves the thumb
    during a drag, so show it on hover, while dragging and on keyboard use.
-   :focus-visible is not used, Vuetify focuses the thumb on mouse presses too */
+   :focus-visible is not used, Vuetify focuses the thumb on mouse presses too.
+   Hover only counts with a pointer that can hover: a tap leaves the thumb
+   hovered on a touch screen. */
 .datetime-slider__track :deep(.v-slider-thumb__label-container) {
   opacity: 0;
   visibility: hidden;
@@ -584,8 +683,6 @@ onUnmounted(() => {
     visibility 0.2s;
 }
 
-.datetime-slider__track
-  :deep(.v-slider-thumb:hover .v-slider-thumb__label-container),
 .datetime-slider__track
   :deep(.v-slider-thumb--pressed .v-slider-thumb__label-container),
 .datetime-slider__track--keyboard
@@ -606,12 +703,29 @@ onUnmounted(() => {
   transition: opacity 0.3s;
 }
 
-/* Hovering any dot shows the labels of all dots */
+@media (hover: hover) {
+  .datetime-slider__track
+    :deep(.v-slider-thumb:hover .v-slider-thumb__label-container) {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* Hovering any dot shows the labels of all dots */
+  .datetime-slider__track:not(.datetime-slider__track--touch)
+    :deep(
+      .v-slider-track__ticks:has(.v-slider-track__tick:hover)
+        .v-slider-track__tick-label
+    ) {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* On a touch screen only the label of the tick nearest to the finger, above
+   the thumb label (32px chip plus a 4px gap) so the two do not overlap */
 .datetime-slider__track
-  :deep(
-    .v-slider-track__ticks:has(.v-slider-track__tick:hover)
-      .v-slider-track__tick-label
-  ) {
+  :deep(.v-slider-track__tick-label:has(.datetime-slider__touch-tick-label)) {
+  margin-bottom: calc(11px + 32px + 4px);
   opacity: 1;
   visibility: visible;
 }

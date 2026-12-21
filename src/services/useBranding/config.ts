@@ -16,10 +16,30 @@ export type BorderName = 'hairline' | 'normal' | 'bold'
 export type ElevationName = 'raised' | 'flat'
 export type ButtonTextName = 'normal' | 'uppercase'
 
-/** An image per theme; a single image is used for both */
+/**
+ * An image for light and one for dark backgrounds; a single image is used
+ * for both. Which one is shown depends on where the image is: the login page
+ * follows the page theme, the app bar its own background (#2459).
+ */
 export interface ThemedImage {
   light: string
   dark: string
+}
+
+/**
+ * The app bar colour per theme; without `dark` the light one is used. Each is
+ * a hex colour, or `"primary"` for the generated brand colour.
+ */
+export interface AppBarColor {
+  light: string
+  dark?: string
+}
+
+/** The app bar (#2459), applied as `--weboc-app-bar-bg-color` and co. */
+export interface BrandingAppBar {
+  color?: AppBarColor
+  /** Background image, like `--weboc-app-bar-bg-image` */
+  image?: ThemedImage
 }
 
 export interface BrandingFont {
@@ -38,9 +58,11 @@ export interface BrandingConfig {
   appName?: string
   /** Shows the app name next to the logo in the app bar */
   showAppNameInAppBar?: boolean
+  /** Logo for light and for dark backgrounds */
   logo?: ThemedImage
   favicon?: string
   colors?: BrandColors
+  appBar?: BrandingAppBar
   font?: BrandingFont
   loginBackground?: string
   /** Default of the `ui.shape` user setting */
@@ -148,6 +170,37 @@ function object(properties: Record<string, Parser>): Parser {
   }
 }
 
+export function isAppBarColor(value: unknown): value is string {
+  return value === 'primary' || isHexColor(value)
+}
+
+const appBarColor = themed(
+  isAppBarColor,
+  'a hex colour like "#0b6e4f" or "primary"',
+)
+
+const appBarObject = object({ color: appBarColor, image })
+
+/**
+ * `"#0b6e4f"`, `"primary"`, `{ "light": …, "dark": … }`, or
+ * `{ "color": …, "image": … }` with a colour as before and a background image
+ */
+const appBar: Parser = (value, name, errors) => {
+  if (isObject(value) && ('color' in value || 'image' in value)) {
+    const parsed = appBarObject(value, name, errors) as
+      BrandingAppBar | undefined
+    return parsed?.color || parsed?.image ? parsed : undefined
+  }
+  if (isObject(value) && !('light' in value)) {
+    errors.push(
+      `"${name}" must be a hex colour, "primary", { "light": …, "dark": … } or { "color": …, "image": … }`,
+    )
+    return
+  }
+  const color = appBarColor(value, name, errors)
+  return color ? { color } : undefined
+}
+
 const font: Parser = (value, name, errors) => {
   if (isText(value)) return { family: value.trim() }
   const parsed = object({ family: text, url: text })(value, name, errors) as
@@ -164,6 +217,7 @@ const parseBranding = object({
   logo: image,
   favicon: text,
   colors: object({ primary: color, secondary: color }),
+  appBar,
   font,
   loginBackground: text,
   shape: oneOf(shapes, isShapeName),

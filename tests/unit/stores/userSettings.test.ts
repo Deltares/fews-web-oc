@@ -251,6 +251,66 @@ describe('userSettings store – persistence', () => {
   })
 })
 
+describe('userSettings store – removed ui.scale setting', () => {
+  function createStore() {
+    const pinia = createPinia()
+    pinia.use(piniaPluginPersistedstate)
+    createApp({}).use(pinia)
+    setActivePinia(pinia)
+    return useUserSettingsStore()
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  // ui.scale (CSS zoom on <body>) was removed in #2462, browser zoom replaces
+  // it. Values saved by older versions or set in a FEWS config are ignored.
+  it('ignores a stored and a configured ui.scale', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockFewsConfigFile({
+      settings: [
+        { id: 'ui.scale', value: '0.8', enabled: false },
+        { id: 'ui.theme', value: 'dark' },
+      ],
+    })
+    storeLocalSettings([
+      { id: 'ui.scale', value: '0.85', favorite: true },
+      { id: 'ui.map.showCoordinates', value: true },
+    ])
+
+    const store = createStore()
+    await store.initializeWithWebResources()
+
+    expect(store.get('ui.scale')).toBeUndefined()
+    expect(store.items.map((item) => item.id)).not.toContain('ui.scale')
+    expect(store.listByGroup('UI').map((item) => item.id)).not.toContain(
+      'ui.scale',
+    )
+    expect(store.get('ui.theme')?.value).toBe('dark')
+    expect(store.get('ui.map.showCoordinates')?.value).toBe(true)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('unknown setting id "ui.scale"'),
+    )
+
+    // The stale entry is dropped the next time the settings are saved.
+    const theme = store.get('ui.theme')!
+    store.add({ ...theme, value: 'light' } as typeof theme)
+    await nextTick()
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').items
+    expect(saved).toEqual([
+      { id: 'ui.theme', value: 'light' },
+      { id: 'ui.map.showCoordinates', value: true },
+    ])
+  })
+})
+
 describe('userSettings store – locale setting', () => {
   function uiSettingIds(store: ReturnType<typeof useUserSettingsStore>) {
     return store.listByGroup('UI').map((item) => item.id)

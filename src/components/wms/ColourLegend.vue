@@ -1,6 +1,6 @@
 <template>
   <div class="map__colour-legend">
-    <p class="my-1">{{ title }}</p>
+    <p class="tw:my-1">{{ title }}</p>
     <ColourLegendTable :colourMap="colourMap" />
   </div>
 </template>

@@ -1,53 +1,40 @@
 <template>
-  <div class="d-flex flex-column overflow-auto">
-    <v-toolbar height="32" class="toolbar">
-      <span class="ms-2">{{ label }}</span>
+  <div class="tw:flex tw:flex-col tw:min-h-0 tw:overflow-auto">
+    <div
+      class="tw:flex tw:shrink-0 tw:items-center tw:gap-1 tw:min-h-8 tw:ps-2"
+    >
+      <span :id="labelId">{{ label }}</span>
       <slot name="prepend-title" />
-      <v-btn
-        v-show="multiple && listSelected.length > 0"
+      <UiIconButton
+        v-show="multiple && selectedKeys.length > 0"
         icon="mdi-refresh"
-        variant="plain"
-        density="compact"
+        :label="t('common.clearSelection')"
+        size="sm"
         @click="clearSelected"
       />
-      <v-spacer />
+      <UiSpacer />
       <slot name="append-title" />
-    </v-toolbar>
+    </div>
     <slot name="prepend" />
-    <v-list
-      v-model:selected="listSelected"
-      class="overflow-auto flex-1-1 py-0"
-      :select-strategy="multiple ? 'leaf' : undefined"
-      border
-      rounded
-      density="compact"
-    >
-      <v-list-item
-        v-for="(item, index) in items"
-        :key="index"
-        :value="getItemValue?.(item) ?? item"
-        :title="getItemTitle?.(item) ?? String(item)"
-        :lines="false"
-        density="compact"
-        min-height="25"
-        class="py-0"
-      >
-        <template v-if="multiple" #prepend="{ isSelected, select }">
-          <v-list-item-action start>
-            <v-checkbox-btn
-              :model-value="isSelected"
-              @update:model-value="select"
-              density="compact"
-            />
-          </v-list-item-action>
-        </template>
-      </v-list-item>
-    </v-list>
+    <UiListbox
+      :model-value="listboxValue"
+      :items="options"
+      :multiple="multiple"
+      deselectable
+      :aria-labelledby="labelId"
+      class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:rounded-(--ui-radius-container) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)"
+      @update:model-value="onUpdate"
+    />
   </div>
 </template>
 
 <script setup lang="ts" generic="Item, Id, Multiple extends boolean = false">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import { UiListbox, type UiListboxOption } from '@/components/ui/list'
+import { indexOfValue } from './selectValues'
 
 interface Props {
   items: Item[]
@@ -69,22 +56,44 @@ const selected = defineModel<Selected>({
   required: true,
 })
 
-const listSelected = computed({
-  get: () => {
-    if (props.multiple) {
-      return selected.value as NonNullable<Selected>[]
-    } else {
-      return selected.value ? [selected.value] : []
-    }
-  },
-  set: (value) => {
-    if (props.multiple) {
-      selected.value = value as Selected
-    } else {
-      selected.value = value.length ? value[0] : (undefined as Selected)
-    }
-  },
+const { t } = useI18n()
+const labelId = useId()
+
+// The listbox works with strings: an item is its index
+const values = computed(() =>
+  props.items.map(
+    (item) => (props.getItemValue?.(item) ?? item) as SelectedType,
+  ),
+)
+
+const options = computed<UiListboxOption[]>(() =>
+  props.items.map((item, index) => ({
+    value: String(index),
+    label: props.getItemTitle?.(item) ?? String(item),
+  })),
+)
+
+const selectedValues = computed<SelectedType[]>(() => {
+  if (props.multiple) return (selected.value as SelectedType[]) ?? []
+  return selected.value === undefined ? [] : [selected.value as SelectedType]
 })
+
+const selectedKeys = computed(() =>
+  selectedValues.value
+    .map((value) => indexOfValue(values.value, value))
+    .filter((index) => index >= 0)
+    .map(String),
+)
+
+const listboxValue = computed(() =>
+  props.multiple ? selectedKeys.value : (selectedKeys.value[0] ?? null),
+)
+
+function onUpdate(value: string | string[] | null) {
+  const keys = [value ?? []].flat()
+  const next = keys.map((key) => values.value[Number(key)])
+  selected.value = (props.multiple ? next : next[0]) as Selected
+}
 
 function clearSelected() {
   if (Array.isArray(selected.value)) {
@@ -94,17 +103,3 @@ function clearSelected() {
   }
 }
 </script>
-
-<style scoped>
-:deep(.v-list-item) {
-  font-size: 0.875rem;
-}
-
-:deep(.v-list-item-title) {
-  font-size: 0.875rem;
-}
-
-.toolbar {
-  background-color: transparent;
-}
-</style>

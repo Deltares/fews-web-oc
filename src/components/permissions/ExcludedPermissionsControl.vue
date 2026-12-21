@@ -1,65 +1,60 @@
 <template>
   <div>
-    <div class="d-flex align-center px-4 py-3">
-      <UiIcon name="mdi-shield-off-outline" size="1.5em" class="mr-3" />
+    <div class="tw:flex tw:items-center tw:px-4 tw:py-3">
+      <UiIcon name="mdi-shield-off-outline" size="1.5em" class="tw:me-3" />
 
       <div>
-        <div class="text-body-1">
+        <div>
           {{ t('userSettings.permissions') }}
         </div>
-        <div class="text-caption text-medium-emphasis">
+        <div class="tw:text-xs tw:text-(--ui-muted)">
           {{ subtitle }}
         </div>
       </div>
     </div>
 
-    <v-container v-if="canExcludePermissions" fluid class="pt-0 pb-3 pl-12">
-      <v-row dense>
-        <v-col
+    <div v-if="canExcludePermissions" class="tw:ps-12 tw:pe-4 tw:pb-3">
+      <div
+        class="tw:grid tw:grid-cols-1 tw:sm:grid-cols-3 tw:gap-x-4 tw:gap-y-1"
+      >
+        <UiCheckbox
           v-for="permissionId in permissionsStore.assignedPermissionIds"
           :key="permissionId"
-          cols="12"
-          md="4"
-          sm="4"
+          :model-value="isActive[permissionId]"
+          :label="permissionsStore.getPermissionName(permissionId)"
+          @update:model-value="isActive[permissionId] = $event === true"
+        />
+      </div>
+
+      <div class="tw:flex tw:justify-end tw:gap-2 tw:pt-2">
+        <UiButton
+          size="sm"
+          :disabled="!hasExcludedPermissions"
+          @click="resetPermissions()"
         >
-          <v-checkbox-btn
-            v-model="isActive[permissionId]"
-            density="compact"
-            class="permission-checkbox"
-            :label="permissionsStore.getPermissionName(permissionId)"
-          />
-        </v-col>
-      </v-row>
+          {{ t('common.reset') }}
+        </UiButton>
 
-      <v-row dense justify="end">
-        <v-col cols="auto" class="d-flex ga-2">
-          <v-btn
-            color="primary"
-            size="small"
-            variant="text"
-            :text="t('common.reset')"
-            :disabled="!hasExcludedPermissions"
-            @click="resetPermissions()"
-          />
+        <UiButton
+          variant="filled"
+          size="sm"
+          :disabled="!hasPendingChanges"
+          @click="applyPendingChanges()"
+        >
+          {{ t('common.apply') }}
+        </UiButton>
+      </div>
+    </div>
 
-          <v-btn
-            color="primary"
-            size="small"
-            variant="flat"
-            :text="t('common.apply')"
-            :disabled="!hasPendingChanges"
-            @click="applyPendingChanges()"
-          />
-        </v-col>
-      </v-row>
-    </v-container>
-
-    <v-divider />
+    <UiDivider />
   </div>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -115,10 +110,3 @@ function initialiseCheckboxes(): void {
   isActive.value = newIsActive
 }
 </script>
-
-<style scoped>
-.permission-checkbox :deep(.v-label) {
-  font-size: 0.85rem;
-  opacity: 1;
-}
-</style>

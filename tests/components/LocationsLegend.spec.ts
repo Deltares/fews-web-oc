@@ -18,17 +18,15 @@ test('legend labels align without an extra icon-dependent gap', async ({
     await gallery.mount({ story: 'wms/LocationsLegend/MixedIcons' })
   })
   const component = page.locator('#root')
-  const labels = component.locator('.v-list-item-title')
+  const labels = component.locator('.locations-legend__title')
   await expect(labels).toHaveText(['Stations', 'Points', 'Areas'])
 
   const positions = await component
-    .locator('.v-list-item')
+    .locator('.locations-legend__group')
     .evaluateAll((rows) =>
       rows.map((row) => {
-        const icon = row.querySelector(
-          '.v-list-item__prepend > .location-icon',
-        )!
-        const label = row.querySelector('.v-list-item-title')!
+        const icon = row.querySelector('.location-icon')!
+        const label = row.querySelector('.locations-legend__title')!
         return {
           left: label.getBoundingClientRect().left,
           gap:

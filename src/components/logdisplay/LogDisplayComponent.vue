@@ -1,9 +1,10 @@
 <template>
-  <div class="w-100 h-100 d-flex flex-column">
-    <v-navigation-drawer
-      v-model="showFilters"
-      :mobile="mdAndDown"
-      right
+  <div class="tw:flex tw:h-full tw:w-full">
+    <UiNavigationDrawer
+      v-model:open="showFilters"
+      :temporary="mdAndDown"
+      location="end"
+      label="Log filters"
       width="350"
     >
       <v-list>
@@ -86,76 +87,79 @@
       <v-footer>
         <v-spacer />
       </v-footer>
-    </v-navigation-drawer>
-    <v-toolbar density="compact">
-      <v-btn
-        icon
-        @click="showFilters = !showFilters"
-        :aria-label="showFilters ? 'Hide filters' : 'Show filters'"
-      >
-        <UiIcon
-          :name="showFilters ? 'mdi-menu-open' : 'mdi-menu-close'"
-          size="1.5em"
-        />
-      </v-btn>
-      <v-spacer />
-      <v-btn @click="refreshLogs" :loading="isLoading" icon="mdi-refresh">
-      </v-btn>
-      <span class="mx-2">Total:</span>
-      <span style="width: 4rem"> {{ logMessages.length }}</span>
-    </v-toolbar>
-    <div class="logs-container">
-      <div class="flex-0-0 d-flex justify-center py-2">
-        <div class="flex-0-0 d-flex flex-column ga-2 align-left">
-          <NewLogMessage
-            v-if="noteGroup"
-            :noteGroup="noteGroup"
-            @newNote="refreshLogs"
+    </UiNavigationDrawer>
+    <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col">
+      <v-toolbar density="compact">
+        <v-btn
+          icon
+          @click="showFilters = !showFilters"
+          :aria-label="showFilters ? 'Hide filters' : 'Show filters'"
+        >
+          <UiIcon
+            :name="showFilters ? 'mdi-menu-open' : 'mdi-menu-close'"
+            size="1.5em"
           />
-          <v-text-field
-            v-model="search"
-            placeholder="Search"
-            prepend-inner-icon="mdi-magnify"
-            variant="outlined"
-            rounded
-            clearable
-            hide-details
-            density="compact"
-          />
+        </v-btn>
+        <v-spacer />
+        <v-btn @click="refreshLogs" :loading="isLoading" icon="mdi-refresh">
+        </v-btn>
+        <span class="mx-2">Total:</span>
+        <span style="width: 4rem"> {{ logMessages.length }}</span>
+      </v-toolbar>
+      <div class="logs-container">
+        <div class="flex-0-0 d-flex justify-center py-2">
+          <div class="flex-0-0 d-flex flex-column ga-2 align-left">
+            <NewLogMessage
+              v-if="noteGroup"
+              :noteGroup="noteGroup"
+              @newNote="refreshLogs"
+            />
+            <v-text-field
+              v-model="search"
+              placeholder="Search"
+              prepend-inner-icon="mdi-magnify"
+              variant="outlined"
+              rounded
+              clearable
+              hide-details
+              density="compact"
+            />
+          </div>
         </div>
+        <v-virtual-scroll
+          class="scroll-container h-100"
+          :items="groupedByTaskRunId"
+          :item-height="50"
+          v-if="groupedByTaskRunId.length"
+        >
+          <template #default="{ item }">
+            <DateSeparator
+              v-if="item.type === 'dateSeparator'"
+              :date="item.date"
+            />
+            <LogItem
+              v-else-if="item.type === 'logItem'"
+              :logs="item.logs"
+              :taskRuns="taskRuns"
+              :disseminations="disseminations"
+              :disseminationStatus="disseminationStatus"
+              :userName="preferredUsername"
+              :noteGroup="noteGroup"
+              @disseminate-log="disseminateLog"
+              @delete-log="deleteLog"
+              @edit-log="editLog"
+              @acknowledge-log="acknowledgeLog"
+              @unacknowledge-log="unacknowledgeLog"
+            />
+          </template>
+        </v-virtual-scroll>
       </div>
-      <v-virtual-scroll
-        class="scroll-container h-100"
-        :items="groupedByTaskRunId"
-        :item-height="50"
-        v-if="groupedByTaskRunId.length"
-      >
-        <template #default="{ item }">
-          <DateSeparator
-            v-if="item.type === 'dateSeparator'"
-            :date="item.date"
-          />
-          <LogItem
-            v-else-if="item.type === 'logItem'"
-            :logs="item.logs"
-            :taskRuns="taskRuns"
-            :disseminations="disseminations"
-            :disseminationStatus="disseminationStatus"
-            :userName="preferredUsername"
-            :noteGroup="noteGroup"
-            @disseminate-log="disseminateLog"
-            @delete-log="deleteLog"
-            @edit-log="editLog"
-            @acknowledge-log="acknowledgeLog"
-            @unacknowledge-log="unacknowledgeLog"
-          />
-        </template>
-      </v-virtual-scroll>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'

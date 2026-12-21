@@ -1,10 +1,11 @@
 <template>
   <div v-if="htmlText" class="html-content" v-html="htmlText"></div>
-  <v-alert v-else class="ma-10">Resource not found</v-alert>
+  <UiAlert v-else variant="tonal" class="tw:m-10" text="Resource not found" />
 </template>
 
 <script setup lang="ts">
 import { computedAsync } from '@vueuse/core'
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 
 interface Props {
   url: string | undefined

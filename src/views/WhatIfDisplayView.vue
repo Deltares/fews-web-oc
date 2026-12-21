@@ -1,5 +1,5 @@
 <template>
-  <div v-if="whatIfWorkflows.length === 0" class="ma-4">
+  <div v-if="whatIfWorkflows.length === 0" class="tw:m-4">
     {{ t('workflow.noTasksConfiguredForNode') }}
   </div>
   <WhatIfDisplay

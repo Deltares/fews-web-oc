@@ -1,9 +1,6 @@
 import { useI18n } from 'vue-i18n'
 import { getDisplayTimeZone } from '@/lib/date/timeZone'
-
-// Formatting with a time zone option bypasses the formatter cache of
-// vue-i18n, so cache the formatters per locale, key and time zone here.
-const formatters = new Map<string, Intl.DateTimeFormat>()
+import { getDateFormatter, type DisplayDateFormat } from '@/lib/date/formats'
 
 /**
  * Like `d` of `useI18n`, but formats dates in the display time zone of the
@@ -12,7 +9,9 @@ const formatters = new Map<string, Intl.DateTimeFormat>()
 export function useDisplayDateFormat() {
   const { d: i18nDate, locale, fallbackLocale, getDateTimeFormat } = useI18n()
 
-  function getFormatter(key: string): Intl.DateTimeFormat | undefined {
+  function getFormatter(
+    key: DisplayDateFormat,
+  ): Intl.DateTimeFormat | undefined {
     const timeZone = getDisplayTimeZone()
     const locales = [locale.value]
     if (typeof fallbackLocale.value === 'string') {
@@ -25,20 +24,11 @@ export function useDisplayDateFormat() {
       >
       const options = formats[key]
       if (!options) continue
-      const cacheKey = `${targetLocale}|${key}|${timeZone ?? ''}`
-      let formatter = formatters.get(cacheKey)
-      if (!formatter) {
-        formatter = new Intl.DateTimeFormat(targetLocale, {
-          ...options,
-          timeZone,
-        })
-        formatters.set(cacheKey, formatter)
-      }
-      return formatter
+      return getDateFormatter(options, targetLocale, timeZone)
     }
   }
 
-  function d(value: Date | number, key: string): string {
+  function d(value: Date | number, key: DisplayDateFormat): string {
     const formatter = getFormatter(key)
     if (formatter) return formatter.format(value)
     return i18nDate(value, { key, timeZone: getDisplayTimeZone() })

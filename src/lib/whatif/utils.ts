@@ -254,60 +254,102 @@ function convertMultiplierToHours(multiplier: number, unit: string): number {
   }
 }
 
+/**
+ * Validates What-if properties against their JSON schema. Properties of type
+ * `object` are validated recursively, so the `instancePath` of an error
+ * matches the data path of the control it belongs to. Required errors follow
+ * the Ajv convention: the path of the parent object plus `missingProperty`.
+ */
 export function getErrorsForProperties(
   properties: ScenarioData,
   schema: ExtendedJsonSchema7 | undefined,
   referenceTime: Date,
-) {
+  instancePath = '',
+): ErrorObject[] {
   const errors: ErrorObject[] = []
-  for (const key in properties) {
-    if (!schema?.properties) continue
+  if (!schema?.properties) return errors
 
-    const property = schema.properties[key] as ExtendedJsonSchema7
+  const keys = new Set([
+    ...Object.keys(properties ?? {}),
+    ...(schema.required ?? []),
+  ])
+  for (const key of keys) {
+    const property = schema.properties[key] as ExtendedJsonSchema7 | undefined
     if (!property) continue
 
-    const title = property.title
+    const value = properties?.[key]
+    const path = `${instancePath}/${key}`
+    const title = property.title ?? key
 
-    if (property.type === 'integer') {
-      errors.push(...getIntegerErrors(properties[key], key, title))
-    }
     if (schema.required?.includes(key)) {
-      errors.push(...getRequiredErrors(properties[key], key))
+      errors.push(...getRequiredErrors(value, key, title, instancePath))
     }
-    if (property.type === 'number' || property.type === 'integer') {
-      errors.push(...getNumberErrors(properties[key], key, title, property))
-    }
-    if (
-      property.type === 'string' &&
-      property.format === 'date-time' &&
-      property.dateValidation
-    ) {
-      errors.push(
-        ...getDateTimeErrors(
-          properties[key],
-          key,
-          title,
-          property,
-          referenceTime,
-        ),
-      )
-    }
+    if (value === undefined || value === null) continue
+
+    errors.push(...getValueErrors(value, property, path, title, referenceTime))
   }
 
   return errors
 }
 
+/** The errors of a single, present value against its property schema */
+function getValueErrors(
+  value: ScenarioValue,
+  property: ExtendedJsonSchema7,
+  path: string,
+  title: string,
+  referenceTime: Date,
+): ErrorObject[] {
+  switch (property.type) {
+    case 'object':
+      return isPlainObject(value)
+        ? getErrorsForProperties(
+            value as ScenarioData,
+            property,
+            referenceTime,
+            path,
+          )
+        : []
+    case 'integer':
+      return [
+        ...getIntegerErrors(value, path, title),
+        ...getNumberErrors(value, path, title, property),
+      ]
+    case 'number':
+      return getNumberErrors(value, path, title, property)
+    case 'string':
+      return property.format === 'date-time' && property.dateValidation
+        ? getDateTimeErrors(value, path, title, property, referenceTime)
+        : []
+    default:
+      return []
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  )
+}
+
+function schemaPathOf(instancePath: string): string {
+  return `#${instancePath.replace(/\/([^/]+)/g, '/properties/$1')}`
+}
+
 function getIntegerErrors(
   value: ScenarioValue | undefined,
-  key: string,
-  title: string | undefined,
+  path: string,
+  title: string,
 ): ErrorObject[] {
   if (isInteger(String(value))) return []
   return [
     {
       keyword: 'type',
-      instancePath: `/${key}`,
-      schemaPath: `#/properties/${key}/type`,
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/type`,
       params: { type: 'integer' },
       message: `"${title}" must be an integer`,
     },
@@ -317,23 +359,25 @@ function getIntegerErrors(
 function getRequiredErrors(
   value: ScenarioValue | undefined,
   key: string,
+  title: string,
+  parentPath: string,
 ): ErrorObject[] {
   if (value !== undefined && value !== null) return []
   return [
     {
       keyword: 'required',
-      instancePath: `/${key}`,
-      schemaPath: `#/required`,
+      instancePath: parentPath,
+      schemaPath: `${schemaPathOf(parentPath)}/required`,
       params: { missingProperty: key },
-      message: `"${key}" is a required property`,
+      message: `"${title}" is a required property`,
     },
   ]
 }
 
 function getNumberErrors(
   value: ScenarioValue | undefined,
-  key: string,
-  title: string | undefined,
+  path: string,
+  title: string,
   property: ExtendedJsonSchema7,
 ): ErrorObject[] {
   const errors: ErrorObject[] = []
@@ -344,8 +388,8 @@ function getNumberErrors(
   if (!isNumber(String(value))) {
     errors.push({
       keyword: 'type',
-      instancePath: `/${key}`,
-      schemaPath: `#/properties/${key}/type`,
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/type`,
       params: { type: 'number' },
       message: `"${title}" must be a number`,
     })
@@ -353,8 +397,8 @@ function getNumberErrors(
   if (min !== undefined && num < min) {
     errors.push({
       keyword: 'minimum',
-      instancePath: `/${key}`,
-      schemaPath: `#/properties/${key}/minimum`,
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/minimum`,
       params: { comparison: '>=', limit: min },
       message: `"${title}" must be greater than or equal to ${min}`,
     })
@@ -362,8 +406,8 @@ function getNumberErrors(
   if (max !== undefined && num > max) {
     errors.push({
       keyword: 'maximum',
-      instancePath: `/${key}`,
-      schemaPath: `#/properties/${key}/maximum`,
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/maximum`,
       params: { comparison: '<=', limit: max },
       message: `"${title}" must be less than or equal to ${max}`,
     })
@@ -374,8 +418,8 @@ function getNumberErrors(
 
 function getDateTimeErrors(
   value: ScenarioValue | undefined,
-  key: string,
-  title: string | undefined,
+  path: string,
+  title: string,
   property: ExtendedJsonSchema7,
   referenceTime: Date,
 ): ErrorObject[] {
@@ -386,8 +430,8 @@ function getDateTimeErrors(
     return [
       {
         keyword: 'invalid',
-        instancePath: `/${key}`,
-        schemaPath: `#/properties/${key}/format`,
+        instancePath: path,
+        schemaPath: `${schemaPathOf(path)}/format`,
         params: {},
         message: `"${title}" must be a valid date/time string`,
       },
@@ -404,8 +448,8 @@ function getDateTimeErrors(
     const timeStepHours = property.dateValidation.cardinalTimeStep.timeStepHours
     errors.push({
       keyword: 'invalid',
-      instancePath: `/${key}`,
-      schemaPath: `#/properties/${key}/dateValidation/cardinalTimeStep`,
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/dateValidation/cardinalTimeStep`,
       params: { timeStepHours },
       message: `"${title}" must be aligned to a time step of ${formatTimeStep(timeStepHours)}`,
     })
@@ -423,8 +467,8 @@ function getDateTimeErrors(
           : `"${title}" must be on or before ${toHumanReadableDateTime(endDate)}`
       errors.push({
         keyword: 'date-out-of-range',
-        instancePath: `/${key}`,
-        schemaPath: `#/properties/${key}/dateValidation/relativeViewPeriod`,
+        instancePath: path,
+        schemaPath: `${schemaPathOf(path)}/dateValidation/relativeViewPeriod`,
         params: { startDate, endDate },
         message,
       })

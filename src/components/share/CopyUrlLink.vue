@@ -1,49 +1,49 @@
 <template>
-  <v-card variant="flat" class="copy-url-link w-100">
-    <div class="d-flex align-center">
+  <div class="copy-url-link tw:w-full">
+    <div class="tw:flex tw:items-center tw:gap-1">
       <a
         :href="url"
         target="_blank"
         rel="noopener noreferrer"
-        class="copy-url-link__anchor d-flex align-center text-truncate ga-1"
+        class="copy-url-link__anchor tw:flex tw:items-center tw:gap-1"
         :class="{ 'copy-url-link__anchor--disabled': !url }"
       >
-        <v-chip density="compact" color="primary" label class="flex-shrink-0">
-          FEWS PI
-        </v-chip>
-        <v-chip label density="compact" class="text-truncate">
-          {{ pathChipLabel }}
-        </v-chip>
-        <v-chip
-          density="compact"
-          label
-          class="copy-url-link__query-chip flex-shrink-0"
-          @click.prevent="expanded = !expanded"
-        >
-          <v-icon size="small" start icon="mdi-filter-variant" />
-          <v-badge
+        <UiChip variant="filled" color="primary" square>FEWS PI</UiChip>
+        <UiChip square class="tw:min-w-0 tw:shrink">
+          <span class="tw:truncate">{{ pathChipLabel }}</span>
+        </UiChip>
+      </a>
+      <!-- Next to the link, not in it: a button inside a link is invalid -->
+      <button
+        type="button"
+        class="copy-url-link__query-toggle"
+        :aria-expanded="expanded ? 'true' : 'false'"
+        :aria-label="`Query parameters: ${queryParams.length}`"
+        :disabled="!url"
+        @click="expanded = !expanded"
+      >
+        <UiChip square>
+          <UiIcon name="mdi-filter-variant" size="sm" />
+          <UiBadge
             v-if="queryParams.length"
             :content="queryParams.length"
-            color="primary"
             inline
           />
-          <template #append>
-            <UiIcon
-              :name="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              size="calc(1.25em * 6 / 7)"
-            />
-          </template>
-        </v-chip>
-      </a>
+          <UiIcon
+            :name="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="sm"
+          />
+        </UiChip>
+      </button>
 
-      <v-spacer />
+      <UiSpacer />
       <CopyUrlButton :url="url" />
     </div>
-    <table v-if="expanded" class="copy-url-link__query-table text-label-small">
+    <table v-if="expanded" class="copy-url-link__query-table tw:text-xs">
       <thead>
         <tr>
-          <th class="d-none">Key</th>
-          <th class="d-none">Value</th>
+          <th class="tw:sr-only">Key</th>
+          <th class="tw:sr-only">Value</th>
         </tr>
       </thead>
       <tbody>
@@ -53,11 +53,14 @@
         </tr>
       </tbody>
     </table>
-  </v-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiBadge from '@/components/ui/badge/UiBadge.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import CopyUrlButton from './CopyUrlButton.vue'
 import { computed, ref } from 'vue'
 
@@ -107,8 +110,25 @@ const queryParams = computed(() => {
   opacity: 0.5;
 }
 
-.copy-url-link__query-chip {
+.copy-url-link__query-toggle {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  color: inherit;
+  background: transparent;
+  font: inherit;
   cursor: pointer;
+}
+
+.copy-url-link__query-toggle:focus-visible {
+  outline: var(--ui-ring-width) solid var(--ui-ring);
+  outline-offset: var(--ui-ring-offset);
+}
+
+.copy-url-link__query-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .copy-url-link__query-table {
@@ -119,11 +139,11 @@ const queryParams = computed(() => {
 .copy-url-link__query-table td {
   padding: 2px 8px;
   vertical-align: top;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: var(--ui-border-width) solid var(--ui-border);
 }
 
 .copy-url-link__query-name {
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: var(--ui-muted);
   white-space: nowrap;
 }
 
