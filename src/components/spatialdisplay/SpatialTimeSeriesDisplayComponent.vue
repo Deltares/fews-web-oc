@@ -1,6 +1,6 @@
 <template>
-  <div class="d-flex flex-column w-100 h-100">
-    <div class="d-flex flex-1-1-100 h-100">
+  <div class="tw:flex tw:flex-col tw:size-full">
+    <div class="tw:flex tw:flex-[1_1_100%] tw:h-full">
       <TimeSeriesWindowComponent
         :displayConfig="displayConfig"
         :elevationChartDisplayconfig="elevationChartDisplayconfig"

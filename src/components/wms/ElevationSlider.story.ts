@@ -1,5 +1,5 @@
+import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref, type PropType } from 'vue'
-import { VThemeProvider } from 'vuetify/components'
 import ElevationSlider from './ElevationSlider.vue'
 
 const ElevationSliderStory = defineComponent({
@@ -11,6 +11,7 @@ const ElevationSliderStory = defineComponent({
   },
   setup(props) {
     const value = ref(props.initialValue)
+    const agent = createAgent()
 
     return () =>
       h('div', [
@@ -27,6 +28,16 @@ const ElevationSliderStory = defineComponent({
           }),
         ]),
         h('output', { 'data-testid': 'elevation-value' }, String(value.value)),
+        h(
+          'button',
+          {
+            onClick: () =>
+              agent.act({
+                steps: [{ ref: 'Elevation', action: 'setValue', args: [-20] }],
+              }),
+          },
+          'Set elevation as agent',
+        ),
         h('input', { 'aria-label': 'Other field' }),
       ])
   },
@@ -44,6 +55,6 @@ export const DescendingTicks = () =>
   })
 
 export const MinMaxDark = () =>
-  h(VThemeProvider, { theme: 'dark', withBackground: true }, () =>
+  h('div', { 'data-theme': 'dark' }, [
     h(ElevationSliderStory, { initialValue: -10, minValue: -50, maxValue: 0 }),
-  )
+  ])

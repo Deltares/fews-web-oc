@@ -1,75 +1,57 @@
 <template>
-  <v-card
-    border
-    flat
-    density="compact"
-    :ripple="false"
-    @click="toggleTaskSelection"
-  >
-    <v-card-text class="py-2 px-1 h-100 flex-grow-1">
-      <div class="d-flex w-100">
-        <div class="w-100">
-          <div class="d-flex align-center ga-1 w-100">
-            <v-checkbox-btn
-              v-model="selected"
-              class="flex-0-0"
-              density="compact"
-              :color="taskRunColor"
-              :disabled="task.isCurrent"
-              @click.stop="toggleTaskSelection"
-            >
-              <v-tooltip
-                text="Visualize in charts"
-                open-delay="500"
-                activator="parent"
-              />
-            </v-checkbox-btn>
-
-            <div class="flex-1-1 overflow-hidden">
-              <div :class="{ 'text-wrap': expanded }">
-                {{ workflowTitle }}
-              </div>
-              <v-list-item-subtitle
-                v-if="whatIfTemplate"
-                :class="{ 'text-wrap': expanded, 'text-wrap-no': !expanded }"
-              >
-                {{ `${whatIfTemplate.name}` }}
-              </v-list-item-subtitle>
-              <v-list-item-subtitle v-if="task.description">
-                <SingleLineWithOverflowTooltip :text="task.description" />
-              </v-list-item-subtitle>
-              <v-list-item-subtitle
-                :class="{ 'text-wrap': expanded, 'text-wrap-no': !expanded }"
-              >
-                {{ timeZeroString }}
-              </v-list-item-subtitle>
+  <UiCard variant="outlined" @click="toggleTaskSelection">
+    <div class="tw:py-2 tw:px-1">
+      <div class="tw:flex tw:items-center tw:gap-1">
+        <div @click.stop>
+          <UiCheckbox
+            :model-value="selected"
+            :style="{ '--ui-brand': taskRunColor }"
+            :disabled="task.isCurrent"
+            aria-label="Visualize in charts"
+            title="Visualize in charts"
+            @update:model-value="toggleTaskSelection"
+          />
+        </div>
+        <div
+          class="tw:min-w-0 tw:flex-1"
+          :class="expanded ? 'tw:whitespace-normal' : 'tw:truncate'"
+        >
+          {{ workflowTitle }}
+          <div class="tw:text-sm tw:text-(--ui-muted)">
+            <div v-if="whatIfTemplate" :class="{ 'tw:truncate': !expanded }">
+              {{ whatIfTemplate.name }}
             </div>
-            <v-tooltip
-              v-if="isCurrentUsersTask"
-              :text="t('workflow.startedByMe')"
-            >
-              <template #activator="{ props }">
-                <UiIcon name="mdi-account" size="1.25em" v-bind="props" />
-              </template>
-            </v-tooltip>
-            <v-btn
-              density="compact"
-              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              @click.stop="onExpansionPanelToggle"
-              end
-            ></v-btn>
+            <SingleLineWithOverflowTooltip
+              v-if="task.description"
+              :text="task.description"
+            />
+            <div :class="{ 'tw:truncate': !expanded }">
+              {{ timeZeroString }}
+            </div>
           </div>
         </div>
+        <UiTooltip v-if="isCurrentUsersTask" :text="t('workflow.startedByMe')">
+          <template #activator="{ props }">
+            <UiIcon name="mdi-account" size="1.25em" v-bind="props" />
+          </template>
+        </UiTooltip>
+        <UiIconButton
+          size="sm"
+          :aria-expanded="expanded"
+          :label="expanded ? 'Collapse forecast' : 'Expand forecast'"
+          :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+          @click.stop="onExpansionPanelToggle"
+        ></UiIconButton>
       </div>
-      <DataTable v-if="expanded" class="mt-4" :tableData="tableData" />
+      <DataTable v-if="expanded" class="tw:mt-4" :tableData="tableData" />
       <div v-if="expanded && task.whatIfScenario">
-        <v-divider class="my-2" />
+        <UiDivider class="tw:my-2" />
         <WhatIfScenarioSummary
           :what-if-scenario="task.whatIfScenario"
           :num-columns="2"
         />
       </div>
-    </v-card-text>
+    </div>
     <ForecastRange
       v-if="startTime && endTime"
       :startTime="startTime"
@@ -78,9 +60,14 @@
       :startForecastTime="new Date(task.outputStartTimestamp ?? 0)"
       :endForecastTime="new Date(task.outputEndTimestamp ?? 0)"
     />
-  </v-card>
+  </UiCard>
 </template>
 <script setup lang="ts">
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { TaskRun, TaskStatus } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -122,7 +109,7 @@ const {
 
 const taskRunColor = computed(() => {
   // Get color from store, fallback to contrast color if not found
-  return taskRunColorsStore.getColor(task.taskRunId) || '--contrast-color'
+  return taskRunColorsStore.getColor(task.taskRunId) || 'var(--ui-contrast)'
 })
 
 const expanded = defineModel<boolean>('expanded', {
@@ -130,16 +117,9 @@ const expanded = defineModel<boolean>('expanded', {
   default: false,
 })
 
-// This should be done with :model-value but its internal watch sometimes
-// doesn't trigger when the value changes
-const selected = computed({
-  get() {
-    return taskRunsStore.taskRunIsSelected(task) || task.isCurrent
-  },
-  set(_) {
-    // No-op
-  },
-})
+const selected = computed(
+  () => taskRunsStore.taskRunIsSelected(task) || !!task.isCurrent,
+)
 
 const tableData = computed(() => [
   {
@@ -250,24 +230,3 @@ function toggleTaskSelection() {
   }
 }
 </script>
-
-<style scoped>
-.selection-container {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-}
-
-.text-wrap {
-  white-space: normal;
-}
-
-.text-wrap-no {
-  white-space: nowrap;
-}
-
-.title {
-  font-size: 0.875rem;
-}
-</style>

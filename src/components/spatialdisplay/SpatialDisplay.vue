@@ -1,7 +1,7 @@
 <template>
   <div class="container" ref="container">
     <div
-      class="child-container map-container flex-column d-flex"
+      class="child-container map-container tw:flex-col tw:flex"
       :class="{ 'force-hide': maximized, 'has-chart': showChartPanel }"
     >
       <SpatialDisplayComponent
@@ -29,7 +29,7 @@
         <template #map><slot name="map" /></template>
       </SpatialDisplayComponent>
     </div>
-    <div v-if="showChartPanel" class="child-container flex-column d-flex">
+    <div v-if="showChartPanel" class="child-container tw:flex-col tw:flex">
       <SpatialTimeSeriesDisplay
         :layerName="layerName"
         :locationIds="locationIds"
@@ -43,15 +43,17 @@
         :taskRunId="taskRunId"
       >
         <template #toolbar-append>
-          <v-btn
-            size="small"
+          <UiIconButton
+            size="sm"
             class="maximize-button"
+            :label="maximized ? 'Restore time series' : 'Maximize time series'"
             :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
             @click="maximized = !maximized"
           />
-          <v-btn
-            size="small"
+          <UiIconButton
+            size="sm"
             icon="mdi-close"
+            label="Close time series"
             @click="closeTimeSeriesDisplay"
           />
         </template>
@@ -61,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import SpatialDisplayComponent from '@/components/spatialdisplay/SpatialDisplayComponent.vue'
 import { configManager } from '@/services/application-config'

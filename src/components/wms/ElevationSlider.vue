@@ -1,34 +1,27 @@
 <template>
   <div ref="rootElement" class="elevation-slider">
-    <v-slider
-      ref="sliderComponent"
-      class="web-oc-slider elevation-slider__slider"
-      :model-value="sliderModelValue"
-      :max="sliderMax"
-      :min="sliderMin"
-      :step="sliderStep"
-      :ticks="sliderTicks"
-      direction="vertical"
-      show-ticks="always"
-      thumb-label="always"
-      thumb-size="14"
-      track-size="4"
-      tick-size="4"
-      height="200px"
-      hide-details
-      no-keyboard
-      elevation="0"
-      :ripple="false"
-      @update:model-value="onSliderInput"
-      @keydown="onSliderKeydown"
-    >
-      <template #thumb-label>
-        <v-theme-provider
-          with-background
+    <div class="web-oc-slider tw:relative" @keydown.capture="onSliderKeydown">
+      <UiSlider
+        orientation="vertical"
+        aria-label="Elevation"
+        :model-value="sliderModelValue"
+        :max="sliderMax"
+        :min="sliderMin"
+        :step="sliderStep"
+        @update:model-value="onSliderInput"
+      />
+      <span
+        v-for="tick in new Set(sliderTicks)"
+        :key="tick"
+        class="tw:absolute tw:pointer-events-none tw:left-1/2 tw:-translate-x-1/2 tw:translate-y-1/2 tw:size-1 tw:rounded-full tw:bg-(--ui-contrast)"
+        :style="{ bottom: position(tick) }"
+      />
+      <div
+        class="tw:absolute tw:right-[26px] tw:translate-y-1/2"
+        :style="{ bottom: position(sliderModelValue) }"
+      >
+        <div
           class="web-oc-slider-chip web-oc-slider-chip--arrow-right elevation-slider__tooltip"
-          @mousedown.stop
-          @touchstart.stop
-          @pointerdown.stop
         >
           <NumberStepperField
             v-if="isEditing"
@@ -52,14 +45,14 @@
             {{ Math.round(currentValue) }}
           </button>
           {{ props.unit }}
-        </v-theme-provider>
-      </template>
-      <template #tick-label></template>
-    </v-slider>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiSlider from '@/components/ui/field/UiSlider.vue'
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { scaleLinear } from 'd3-scale'
 import { clamp, floatPrecision } from '@/lib/utils/math'
@@ -88,7 +81,15 @@ const isEditing = ref(false)
 
 const rootElement = ref<HTMLElement>()
 const tooltipInput = ref<InstanceType<typeof NumberStepperField>>()
-const sliderComponent = ref<{ focus: () => void }>()
+const sliderInput = () =>
+  rootElement.value?.querySelector<HTMLInputElement>('input[type="range"]')
+function position(value: number) {
+  return (
+    ((value - sliderMin.value) / (sliderMax.value - sliderMin.value || 1)) *
+      100 +
+    '%'
+  )
+}
 
 const numberOfMarks = 8
 const marks = ref<number[]>([])
@@ -154,7 +155,8 @@ const onInputChange = (value: number) => {
   emit('update:modelValue', nextValue)
 }
 
-const onSliderInput = (input: number) => {
+const onSliderInput = (input: number | number[]) => {
+  if (Array.isArray(input)) return
   if (hasProvidedTicks.value) {
     onInputChange(sortedTicks.value[input])
     return
@@ -186,11 +188,13 @@ const stepEditValue = (direction: 1 | -1) => {
 }
 
 function onSliderKeydown(e: KeyboardEvent) {
+  if (e.target !== sliderInput()) return
   const ticks = activeTicks.value
   let newValue: number | undefined
   switch (e.key) {
     case 'ArrowRight':
     case 'ArrowUp':
+      e.stopPropagation()
       e.preventDefault()
       newValue =
         ticks.find((value) => value > currentValue.value) ?? ticks.at(-1)
@@ -198,12 +202,14 @@ function onSliderKeydown(e: KeyboardEvent) {
       break
     case 'ArrowLeft':
     case 'ArrowDown':
+      e.stopPropagation()
       e.preventDefault()
       newValue =
         ticks.findLast((value) => value < currentValue.value) ?? ticks.at(0)
       if (newValue !== undefined) onInputChange(newValue)
       break
     case 'Enter':
+      e.stopPropagation()
       e.preventDefault()
       activateEdit()
       break
@@ -222,7 +228,7 @@ const activateEdit = () => {
 const closeTooltip = (refocusSlider = true) => {
   if (!isEditing.value) return
   isEditing.value = false
-  if (refocusSlider) sliderComponent.value?.focus()
+  if (refocusSlider) sliderInput()?.focus()
 }
 
 const commitEdit = () => {
@@ -254,13 +260,16 @@ watch(sortedTicks, () => syncSliderPosFromValue(currentValue.value))
 
 // In ticks mode the slider value is a tick index, so expose the elevation
 // to assistive technology through aria-valuetext
-watchEffect(() => {
-  const thumb = rootElement.value?.querySelector('.v-slider-thumb')
-  thumb?.setAttribute(
-    'aria-valuetext',
-    `${Math.round(currentValue.value)} ${props.unit}`.trim(),
-  )
-})
+watchEffect(
+  () => {
+    const thumb = sliderInput()
+    thumb?.setAttribute(
+      'aria-valuetext',
+      `${Math.round(currentValue.value)} ${props.unit}`.trim(),
+    )
+  },
+  { flush: 'post' },
+)
 
 watchEffect(() => {
   if (hasProvidedTicks.value) {
@@ -285,44 +294,12 @@ watchEffect(() => {
   padding: 7px;
 }
 
-/* Colours for the shared slider style (assets/slider.css) */
-.elevation-slider__slider {
-  margin: 0;
-  --web-oc-slider-rail: color-mix(
-    in srgb,
-    var(--ui-contrast) 8%,
-    var(--ui-surface)
-  );
-  --web-oc-slider-rail-hover: color-mix(
-    in srgb,
-    var(--ui-contrast) 16%,
-    var(--ui-surface)
-  );
-  --web-oc-slider-fill: color-mix(
-    in srgb,
-    var(--ui-primary) 50%,
-    var(--ui-surface)
-  );
-  --web-oc-slider-fill-hover: color-mix(
-    in srgb,
-    var(--ui-primary) 75%,
-    var(--ui-surface)
-  );
-  --web-oc-slider-thumb-active: var(--ui-primary);
+.elevation-slider :deep([data-slot='slider-control']) {
+  height: 200px;
 }
-
-.elevation-slider__slider > :deep(.v-input__control) {
-  min-height: 200px;
+.elevation-slider :deep([data-slot='slider-thumb']) {
+  background: white;
 }
-
-/* Tooltip on the left of the thumb, with the arrow tip touching the thumb */
-.elevation-slider__slider :deep(.v-slider-thumb__label) {
-  top: 0;
-  left: auto;
-  right: calc(var(--v-slider-thumb-size) + 6px);
-  transform: translateY(-50%);
-}
-
 .elevation-slider__tooltip {
   gap: 4px;
   font-family: var(--font-primary);
