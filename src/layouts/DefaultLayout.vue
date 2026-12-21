@@ -1,5 +1,5 @@
 <template>
-  <UiLayout full-height>
+  <UiLayout full-height class="weboc-layout">
     <template #top>
       <UiToolbar
         tag="header"

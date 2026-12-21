@@ -16,15 +16,13 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
       page.getByRole('button', { name: 'Download Report' }),
     ).toBeVisible()
 
-    const combo = page
-      .getByRole('combobox')
-      .filter({ hasText: 'Analysis timeAnalysis' })
+    const combo = page.getByRole('combobox', { name: 'Analysis time' })
     await expect(combo).toBeVisible()
 
     await combo.click()
-    const list = await page.getByRole('listbox', { name: 'Analysis time' })
+    const list = page.getByRole('listbox', { name: 'Analysis time' })
     await expect(list.getByText('2025-03-14T10:00:00Z')).toBeVisible()
-    await expect(list.getByText('Current', { exact: true })).toBeVisible()
+    await expect(list.getByText(/\(Current\)$/)).toBeVisible()
   })
 
   test('when selecting topology node with no reports the no report should be visible', async ({
