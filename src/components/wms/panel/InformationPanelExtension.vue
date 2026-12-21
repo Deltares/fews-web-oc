@@ -154,6 +154,21 @@ async function selectRelative(
   return true
 }
 
+/**
+ * Focuses the active button, or the first one. Focus expands the extension,
+ * after which the arrow keys select an item.
+ */
+function focus(): void {
+  const container = buttonContainer.value
+  const button =
+    container?.querySelector<HTMLButtonElement>(
+      'button[data-is-active="true"]',
+    ) ?? container?.querySelector<HTMLButtonElement>('button')
+  button?.focus()
+}
+
+defineExpose({ focus })
+
 // Arrow keys select the previous or next item, and in a grid also the item in
 // the row above or below. Focus moves along so the selection stays visible.
 async function onKeydown(event: KeyboardEvent): Promise<void> {

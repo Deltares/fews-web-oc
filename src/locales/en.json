@@ -75,6 +75,7 @@
     "hintsShown": "Shortcuts are shown on the page. Press a key or click to hide them.",
     "groups": {
       "global": "Anywhere",
+      "spatialDisplay": "Spatial display",
       "search": "Search dialog",
       "table": "Time series table, while editing",
       "displays": "Display menu"
@@ -82,6 +83,11 @@
     "global": {
       "search": "Search",
       "showShortcuts": "Show keyboard shortcuts"
+    },
+    "spatialDisplay": {
+      "aggregation": "Go to the aggregations, then ← → to select one",
+      "ensemble": "Go to the ensemble members, then the arrow keys to select one",
+      "focusMap": "Back to the map from the aggregations or ensemble members"
     },
     "search": {
       "close": "Close search",
