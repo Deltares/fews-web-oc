@@ -42,7 +42,9 @@ for (const viewport of [
     ).toBeVisible()
     await expect.poll(() => rows.count()).toBeLessThan(100)
 
-    const input = page.getByRole('textbox', { name: 'Search', exact: true })
+    const input = page.getByRole('combobox', {
+      name: 'Search locations and routes',
+    })
     await input.fill('STATION 19999')
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toContainText('Station 19999')
@@ -57,7 +59,7 @@ for (const viewport of [
     for (let index = 0; index < 40; index++) {
       await input.press('ArrowDown')
     }
-    const selected = list.locator('.search-dialog__row--selected')
+    const selected = list.locator('[data-highlighted]')
     await expect(selected).toHaveAttribute('data-search-item-id', 'station-40')
     await expect(selected).toBeInViewport()
     await expect.poll(() => rows.count()).toBeLessThan(100)
@@ -96,3 +98,161 @@ for (const [width, fullscreen] of [
     }
   })
 }
+
+test('is a combobox that points to the highlighted option', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/Tree')
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  await expect(input).toBeFocused()
+  const listbox = page.getByRole('listbox')
+  const options = listbox.getByRole('option')
+  // The group rows Routes and Locations aren't options
+  await expect(options).toHaveText([
+    /Rivers/,
+    /Rhine/,
+    /Meuse/,
+    /Basin/,
+    /Gauge A/,
+    /Gauge B/,
+  ])
+  await expect(input).toHaveAttribute(
+    'aria-activedescendant',
+    (await options.first().getAttribute('id'))!,
+  )
+
+  await input.press('ArrowDown')
+  await expect(options.nth(1)).toHaveAttribute('data-highlighted')
+  await expect(input).toHaveAttribute(
+    'aria-activedescendant',
+    (await options.nth(1).getAttribute('id'))!,
+  )
+})
+
+test('expands and collapses the highlighted item with the arrow keys', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/Tree')
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  const options = page.getByRole('option')
+  await expect(options).toHaveCount(6)
+
+  await input.press('ArrowLeft')
+  await expect(options).toHaveText([/Rivers/, /Basin/, /Gauge A/, /Gauge B/])
+  await expect(options.first()).toHaveAttribute('data-highlighted')
+
+  await input.press('ArrowRight')
+  await expect(options).toHaveCount(6)
+
+  // On an item without children the arrow keys move the caret
+  await input.fill('ga')
+  await expect(options).toHaveText([/Basin/, /Gauge A/, /Gauge B/])
+  await input.press('ArrowDown')
+  await expect(options.nth(1)).toHaveAttribute('data-highlighted')
+  await input.press('ArrowLeft')
+  await expect(options).toHaveCount(3)
+  expect(
+    await input.evaluate((el: HTMLInputElement) => el.selectionStart),
+  ).toBe(1)
+})
+
+test('expands with the chevron without running the item', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/Tree')
+  const options = page.getByRole('option')
+  const route = page.getByTestId('route')
+  await expect(route).toHaveText('/')
+
+  await options
+    .filter({ hasText: 'Basin' })
+    .locator('.search-dialog__expand-button')
+    .click()
+  await expect(options).toHaveText([/Rivers/, /Rhine/, /Meuse/, /Basin/])
+  await expect(route).toHaveText('/')
+  await expect(
+    page.getByRole('combobox', { name: 'Search locations and routes' }),
+  ).toBeFocused()
+})
+
+test('opens a route with Enter and toggles a parent route', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/Tree')
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  const options = page.getByRole('option')
+  const route = page.getByTestId('route')
+
+  await input.press('Enter')
+  await expect(options).toHaveText([/Rivers/, /Basin/, /Gauge A/, /Gauge B/])
+  await expect(route).toHaveText('/')
+  await input.press('Enter')
+  await expect(options).toHaveCount(6)
+
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(route).toHaveText('/topology/node/rivers/rhine')
+})
+
+test('selects a location with a click', async ({ mount, page }) => {
+  await mount('dialog/SearchDialog/Tree')
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  await input.fill('gauge b')
+  await page.getByRole('option', { name: /Gauge B/ }).click()
+  await expect(page.getByTestId('route')).toHaveText('/map/location/gauge-b')
+})
+
+test('clears the search with Escape, then closes', async ({ mount, page }) => {
+  await mount('dialog/SearchDialog/Tree')
+  const dialog = page.getByRole('dialog', { name: 'Search' })
+  const input = page.getByRole('combobox', {
+    name: 'Search locations and routes',
+  })
+  await input.fill('rhine')
+  await input.press('Escape')
+  await expect(input).toHaveValue('')
+  await expect(dialog).toBeVisible()
+  await input.press('Escape')
+  await expect(dialog).toBeHidden()
+})
+
+test('lets an agent search and open a route', async ({ mount, page }) => {
+  await mount('dialog/SearchDialog/Tree')
+  await expect(page.getByRole('option')).toHaveCount(6)
+
+  const result = await page.evaluate(() => {
+    const { searchAgent } = window as unknown as {
+      searchAgent: ReturnType<typeof import('@ui-sdk/vue/agent').createAgent>
+    }
+    return searchAgent.act({
+      steps: [
+        {
+          ref: 'locations and routes',
+          action: 'setQuery',
+          args: ['rhine'],
+        },
+        {
+          ref: 'locations and routes',
+          action: 'run',
+          args: ['topology:default:rhine'],
+        },
+      ],
+    })
+  })
+  expect(result.ok).toBe(true)
+  await expect(page.getByTestId('route')).toHaveText(
+    '/topology/node/rivers/rhine',
+  )
+})

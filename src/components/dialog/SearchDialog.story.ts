@@ -13,6 +13,7 @@ import {
   routerKey,
 } from 'vue-router'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
+import { createAgent } from '@ui-sdk/vue/agent'
 import { useSearchContext } from '@/stores/searchContext'
 import { useDensity, type DensitySetting } from '@/services/useDensity'
 import SearchDialog from './SearchDialog.vue'
@@ -78,5 +79,83 @@ export const ManyLocations = defineComponent({
         modelValue: open.value,
         'onUpdate:modelValue': (value: boolean) => (open.value = value),
       })
+  },
+})
+
+/**
+ * The search dialog with a small tree: a route with two child routes and a
+ * location with two child locations. It shows the current route below the
+ * dialog, and puts an agent bridge on `window.searchAgent`.
+ */
+export const Tree = defineComponent({
+  setup() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/topology/:topologyId?/node/:nodeId*',
+          name: 'TopologyDisplay',
+          component: Empty,
+        },
+        {
+          path: '/map/:layerName?',
+          name: 'SpatialDisplay',
+          component: Empty,
+          children: [
+            {
+              path: 'location/:locationId',
+              name: 'SpatialDisplayWithLocation',
+              component: Empty,
+            },
+          ],
+        },
+      ],
+    })
+    provide(routerKey, router)
+    provide(routeLocationKey, router.currentRoute.value)
+
+    const searchContext = useSearchContext()
+    searchContext.search = ''
+    searchContext.setTopologyNodes(
+      [
+        {
+          id: 'rivers',
+          name: 'Rivers',
+          topologyNodes: [
+            { id: 'rhine', name: 'Rhine', url: 'https://example.com' },
+            { id: 'meuse', name: 'Meuse', url: 'https://example.com' },
+          ],
+        },
+      ] as TopologyNode[],
+      undefined,
+    )
+    searchContext.setLocations([
+      { locationId: 'basin', locationName: 'Basin' },
+      {
+        locationId: 'gauge-a',
+        locationName: 'Gauge A',
+        parentLocationId: 'basin',
+      },
+      {
+        locationId: 'gauge-b',
+        locationName: 'Gauge B',
+        parentLocationId: 'basin',
+      },
+    ])
+    const open = ref(true)
+    Object.assign(window, { searchAgent: createAgent() })
+    onUnmounted(() => Reflect.deleteProperty(window, 'searchAgent'))
+
+    return () => [
+      h(SearchDialog, {
+        modelValue: open.value,
+        'onUpdate:modelValue': (value: boolean) => (open.value = value),
+      }),
+      h(
+        'output',
+        { 'data-testid': 'route' },
+        router.currentRoute.value.fullPath,
+      ),
+    ]
   },
 })
