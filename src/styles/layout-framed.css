@@ -87,6 +87,8 @@
   padding-inline-start: calc(
     var(--ui-control-px) + var(--ui-list-indent, 0px) - 0.5rem + 4px
   );
+  border-start-start-radius: var(--ui-sheet-radius);
+  border-end-start-radius: var(--ui-sheet-radius);
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
@@ -292,11 +294,6 @@
 .side-panel-rail > [aria-expanded='true'] {
   background-color: var(--ui-sheet);
   color: var(--ui-active-text);
-}
-
-.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active {
-  border-start-start-radius: var(--ui-sheet-radius);
-  border-end-start-radius: var(--ui-sheet-radius);
 }
 
 .side-panel-rail > [aria-expanded='true'] {
