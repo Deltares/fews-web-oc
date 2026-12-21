@@ -99,7 +99,9 @@ async function expectNode(page: Page, nodeId: string) {
 }
 
 function pinButton(page: Page) {
-  return page.getByLabel('Side panel').locator('button[aria-pressed]')
+  return page
+    .getByLabel('Side panel')
+    .getByRole('button', { name: /^(Pin|Unpin) panel$/ })
 }
 
 function closeButton(page: Page) {

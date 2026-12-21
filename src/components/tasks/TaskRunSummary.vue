@@ -1,89 +1,88 @@
 <template>
-  <v-card
-    border
-    flat
-    density="compact"
+  <UiCard
+    tag="article"
+    variant="outlined"
+    class="tw:cursor-pointer"
     @click="onExpansionPanelToggle"
-    :ripple="false"
   >
-    <v-card-text class="py-2 h-100 flex-grow-1">
-      <div class="d-flex w-100">
-        <div class="w-100">
-          <v-list-item-subtitle class="mb-1 d-flex justify-space-between">
-            <span>{{ timeZeroString }}</span>
-            <div class="d-flex gc-1">
-              <v-tooltip
-                v-if="isCurrentUsersTask"
-                :text="t('workflow.startedByMe')"
-              >
-                <template #activator="{ props }">
-                  <UiIcon name="mdi-account" size="1.5em" v-bind="props" />
-                </template>
-              </v-tooltip>
-              <v-tooltip
-                v-if="canBeFollowed"
-                :text="
-                  t(isFollowed ? 'workflow.following' : 'workflow.notFollowing')
-                "
-              >
-                <template #activator="{ props }">
-                  <v-icon
-                    v-bind="props"
-                    :icon="isFollowed ? 'mdi-bell' : 'mdi-bell-off'"
-                    @click.stop="toggleFollow"
-                  />
-                </template>
-              </v-tooltip>
-            </div>
-          </v-list-item-subtitle>
-          <div class="d-flex align-center ga-1 w-100">
-            <v-tooltip>
-              <template #activator="{ props }">
-                <v-icon
-                  class="me-1 flex-0-0"
-                  :icon="statusIcon"
-                  :color="statusColor"
-                  size="20"
-                  v-bind="props"
-                />
-              </template>
-              <span>{{ statusString }}</span>
-            </v-tooltip>
-            <div class="flex-1-1 overflow-hidden">
-              <div :class="{ 'text-wrap': expanded }">
-                {{ workflowTitle }}
-              </div>
-              <v-list-item-subtitle
-                v-if="whatIfTemplate"
-                :class="{ 'text-wrap': expanded, 'text-wrap-no': !expanded }"
-              >
-                {{ whatIfTemplate.name }}
-              </v-list-item-subtitle>
-              <v-list-item-subtitle v-if="task.description">
-                <SingleLineWithOverflowTooltip :text="task.description" />
-              </v-list-item-subtitle>
-            </div>
+    <div class="tw:p-2">
+      <div class="tw:flex tw:items-center tw:gap-1 tw:text-sm">
+        <span class="tw:me-auto">{{ timeZeroString }}</span>
+        <span v-if="isCurrentUsersTask" :title="t('workflow.startedByMe')">
+          <UiIcon
+            name="mdi-account"
+            size="1.5em"
+            :label="t('workflow.startedByMe')"
+          />
+        </span>
+        <UiIconButton
+          v-if="canBeFollowed"
+          :icon="isFollowed ? 'mdi-bell' : 'mdi-bell-off'"
+          :label="
+            t(isFollowed ? 'workflow.following' : 'workflow.notFollowing')
+          "
+          tooltip
+          :aria-pressed="isFollowed"
+          @click.stop="toggleFollow"
+        />
+        <UiIconButton
+          :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+          :label="workflowTitle"
+          :aria-expanded="expanded"
+          @click.stop="onExpansionPanelToggle"
+        />
+      </div>
+      <div class="tw:flex tw:items-center tw:gap-2">
+        <UiTooltip :text="statusString">
+          <template #activator="{ props: trigger }">
+            <span v-bind="trigger" :class="statusClass">
+              <UiIcon :name="statusIcon" size="20px" />
+            </span>
+          </template>
+        </UiTooltip>
+        <div
+          class="tw:min-w-0 tw:grow"
+          :class="expanded ? 'tw:wrap-anywhere' : 'tw:truncate'"
+        >
+          {{ workflowTitle }}
+          <div
+            v-if="whatIfTemplate"
+            class="tw:text-sm"
+            :class="{ 'tw:truncate': !expanded }"
+          >
+            {{ whatIfTemplate.name }}
+          </div>
+          <div
+            v-if="task.description"
+            class="tw:truncate tw:text-sm"
+            :title="task.description"
+          >
+            {{ task.description }}
           </div>
         </div>
       </div>
-      <DataTable v-if="expanded" class="mt-4" :tableData="tableData" />
-      <div v-if="expanded && task.whatIfScenario">
-        <v-divider class="my-2" />
+      <DataTable v-if="expanded" class="tw:mt-4" :tableData="tableData" />
+      <template v-if="expanded && task.whatIfScenario">
+        <hr class="tw:my-2 tw:border-border" />
         <WhatIfScenarioSummary
           :what-if-scenario="task.whatIfScenario"
           :num-columns="2"
         />
-      </div>
-    </v-card-text>
+      </template>
+    </div>
     <TaskRunProgress
       v-if="isRunning"
       :dispatch-timestamp="task.dispatchTimestamp"
       :expected-runtime-seconds="expectedRunTimeSeconds"
       color="info"
     />
-  </v-card>
+  </UiCard>
 </template>
+
 <script setup lang="ts">
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   convertTaskStatusToString,
@@ -105,7 +104,7 @@ import {
 } from '@/lib/date'
 import { useAvailableWhatIfTemplatesStore } from '@/stores/availableWhatIfTemplates'
 import WhatIfScenarioSummary from './WhatIfScenarioSummary.vue'
-import SingleLineWithOverflowTooltip from '../general/SingleLineWithOverflowTooltip.vue'
+
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -248,6 +247,18 @@ const statusString = computed<string>(() =>
 const statusColor = computed(() =>
   getColorForTaskStatus(props.task.status, props.task.isCurrent),
 )
+const statusClass = computed(
+  () =>
+    ({
+      info: 'tw:text-info',
+      primary: 'tw:text-primary',
+      error: 'tw:text-error',
+      success: 'tw:text-success',
+      'grey-lighten-2': 'tw:text-muted',
+      'light-green-lighten-3': 'tw:text-success/70',
+      default: 'tw:text-on-surface',
+    })[statusColor.value ?? 'default'],
+)
 const statusIcon = computed<string>(() =>
   getIconForTaskStatus(props.task.status, props.task.isCurrent),
 )
@@ -275,24 +286,3 @@ function toggleFollow(): void {
   }
 }
 </script>
-
-<style scoped>
-.selection-container {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-}
-
-.text-wrap {
-  white-space: normal;
-}
-
-.text-wrap-no {
-  white-space: nowrap;
-}
-
-.title {
-  font-size: 0.875rem;
-}
-</style>

@@ -1,129 +1,129 @@
 <template>
-  <div class="d-flex w-100 h-100 flex-column overflow-y-hidden">
-    <v-form
-      class="whatif-container w-100 d-flex flex-column overflow-y-auto gr-4 pa-4"
+  <div class="tw:flex tw:size-full tw:flex-col tw:overflow-y-hidden">
+    <form
+      class="tw:flex tw:w-full tw:max-w-200 tw:flex-col tw:overflow-y-auto tw:gap-4 tw:p-4"
       @submit.prevent
     >
       <div v-if="whatIfTemplates.length === 1">
         {{ whatIfTemplates[0].name }}
       </div>
-      <v-select
-        v-else
-        v-model="selectedWhatIfTemplate"
-        :items="whatIfTemplates"
-        :loading="availableWhatIfTemplatesStore.isLoading"
-        item-title="name"
-        label="Select what-if scenario template"
-        variant="solo-filled"
-        flat
-        density="compact"
-        hide-details
-        return-object
-        class="flex-0-0"
-      />
-
+      <div v-else class="tw:shrink-0">
+        <UiSelect
+          label="Select what-if scenario template"
+          :model-value="selectedWhatIfTemplate?.id ?? null"
+          :items="
+            whatIfTemplates.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))
+          "
+          @update:model-value="
+            selectedWhatIfTemplate = whatIfTemplates.find(
+              (item) => item.id === $event,
+            )
+          "
+        />
+        <UiProgressLinear
+          v-if="availableWhatIfTemplatesStore.isLoading"
+          label="Loading what-if templates"
+        />
+      </div>
       <WhatIfScenarioSelect
         v-if="!hideScenarioSelect"
         v-model="selectedWhatIfScenario"
         :whatIfTemplateId="selectedWhatIfTemplate?.id"
         :temporaryWhatIfScenarioName
       />
-
       <template v-if="doShowConfiguration">
-        <v-card flat border class="flex-0-0">
-          <div class="px-4 pt-2">{{ configurationTitle }}</div>
-          <v-card-text>
-            <div v-if="isBoundingBoxInForm" class="d-flex align-center">
-              <v-text-field
-                v-model="boundingBoxString"
-                readonly
-                variant="plain"
-                label="Bounding box"
-              />
-              <v-btn
-                icon="mdi-selection-drag"
-                variant="tonal"
-                density="comfortable"
-                aria-label="Draw bounding box on map"
-                :active="workflowsStore.isDrawingBoundingBox"
-                @click="
-                  workflowsStore.isDrawingBoundingBox =
-                    !workflowsStore.isDrawingBoundingBox
-                "
-              />
-            </div>
-            <div v-if="isCoordinateInForm" class="d-flex">
-              <v-text-field
-                v-model="coordinateString"
-                readonly
-                variant="plain"
-                density="compact"
-                label="Coordinate"
-              />
-              <v-btn
-                icon="mdi-map-marker-radius"
-                variant="tonal"
-                density="comfortable"
-                aria-label="Select coordinate on map"
-                :active="workflowsStore.isSelectingCoordinate"
-                @click="
-                  workflowsStore.isSelectingCoordinate =
-                    !workflowsStore.isSelectingCoordinate
-                "
-              />
-            </div>
-            <json-forms
-              :schema="jsonSchema"
-              :uischema="uiSchema"
-              :data="selectedProperties"
-              :renderers="uiRenderers"
-              :ajv="ajv"
-              validation-mode="NoValidation"
-              :config="uiJsonFormsConfig"
-              @change="onPropertiesChange"
-              :additional-errors="additionalErrors"
+        <UiCard tag="section" variant="outlined" class="tw:shrink-0 tw:p-4">
+          <div class="tw:mb-2">{{ configurationTitle }}</div>
+          <div v-if="isBoundingBoxInForm" class="tw:flex tw:items-end tw:gap-2">
+            <UiTextField
+              class="tw:grow tw:min-w-0"
+              :model-value="boundingBoxString"
+              readonly
+              label="Bounding box"
             />
-          </v-card-text>
-        </v-card>
-
+            <UiIconButton
+              icon="mdi-selection-drag"
+              variant="tonal"
+              label="Draw bounding box on map"
+              :active="workflowsStore.isDrawingBoundingBox"
+              :aria-pressed="workflowsStore.isDrawingBoundingBox"
+              @click="
+                workflowsStore.isDrawingBoundingBox =
+                  !workflowsStore.isDrawingBoundingBox
+              "
+            />
+          </div>
+          <div v-if="isCoordinateInForm" class="tw:flex tw:items-end tw:gap-2">
+            <UiTextField
+              class="tw:grow tw:min-w-0"
+              :model-value="coordinateString"
+              readonly
+              label="Coordinate"
+            />
+            <UiIconButton
+              icon="mdi-map-marker-radius"
+              variant="tonal"
+              label="Select coordinate on map"
+              :active="workflowsStore.isSelectingCoordinate"
+              :aria-pressed="workflowsStore.isSelectingCoordinate"
+              @click="
+                workflowsStore.isSelectingCoordinate =
+                  !workflowsStore.isSelectingCoordinate
+              "
+            />
+          </div>
+          <json-forms
+            :schema="jsonSchema"
+            :uischema="uiSchema"
+            :data="selectedProperties"
+            :renderers="uiRenderers"
+            :ajv="ajv"
+            validation-mode="NoValidation"
+            :config="uiJsonFormsConfig"
+            @change="onPropertiesChange"
+            :additional-errors="additionalErrors"
+          />
+        </UiCard>
         <WhatIfTimeZeroSelect
           v-model="timeZero"
           :workflowId="selectedWorkflow?.id"
           :hidden="hideTimeZeroSelect || hideT0Property"
         />
-
         <div v-if="!hideDescription">
-          <v-textarea
+          <UiTextarea
             v-model="description"
             label="Task run description"
-            density="compact"
-            variant="outlined"
-            hide-details
-            rows="2"
+            :rows="2"
           />
         </div>
       </template>
-      <div class="d-flex flex-column gc-4 gr-1">
-        <ExpectedWorkflowRuntime class="ps-0" :workflow="selectedWorkflow" />
-        <AvailableWorkflowServers
-          class="ps-0 mb-2"
-          :workflow="selectedWorkflow"
-        />
+      <div class="tw:flex tw:flex-col tw:gap-1">
+        <ExpectedWorkflowRuntime :workflow="selectedWorkflow" />
+        <AvailableWorkflowServers :workflow="selectedWorkflow" />
       </div>
-    </v-form>
-    <v-btn
-      variant="flat"
-      color="primary"
-      class="my-2 sticky-bottom mx-4"
+    </form>
+    <UiButton
+      variant="filled"
+      class="tw:my-2 tw:mx-4 tw:shrink-0"
       :disabled="!canSubmit"
       @click="submit"
       :loading="isPosting"
     >
       Submit
-    </v-btn>
+    </UiButton>
   </div>
 </template>
 <script setup lang="ts">
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiTextarea from '@/components/ui/field/UiTextarea.vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
 import WhatIfScenarioSelect from './WhatIfScenarioSelect.vue'
 import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
 
@@ -425,19 +425,3 @@ function showSuccessMessage(message: string) {
   showMessage(message, 'success')
 }
 </script>
-
-<style scoped>
-.whatif-container {
-  max-width: 800px;
-}
-
-.datetime-field :deep(.v-field) {
-  padding-right: 0;
-}
-
-.sticky-bottom {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-}
-</style>

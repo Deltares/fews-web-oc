@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="mb-2 text-medium-emphasis">What-if scenario configuration</div>
+    <div class="tw:mb-2 tw:text-muted">What-if scenario configuration</div>
     <DataTable :table-data="tableData" />
   </div>
 </template>

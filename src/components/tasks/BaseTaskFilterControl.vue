@@ -1,76 +1,57 @@
 <template>
-  <v-menu :close-on-content-click="false">
-    <template #activator="{ props, isActive }">
-      <v-chip
-        variant="tonal"
-        pilled
-        label
-        :color="isAllSelected ? undefined : 'primary'"
-        v-bind="props"
-        class="ms-2 px-2"
-      >
-        <template #prepend>
-          <v-btn
-            class="mr-1"
-            size="20"
-            variant="plain"
-            :icon="isAllSelected ? 'mdi-filter-plus' : 'mdi-filter-remove'"
-            @click="removeFilterIfEnabled"
+  <div class="tw:ms-2 tw:flex tw:items-center">
+    <UiIconButton
+      v-if="!isAllSelected"
+      icon="mdi-filter-remove"
+      :label="'Clear ' + label + ' filter'"
+      @click="selectAll"
+    />
+    <UiPopover :label="label">
+      <template #activator="{ props: trigger }">
+        <UiButton
+          v-bind="trigger"
+          variant="tonal"
+          :active="!isAllSelected"
+          :prepend-icon="isAllSelected ? 'mdi-filter-plus' : undefined"
+          append-icon="mdi-chevron-down"
+        >
+          {{ label }}
+        </UiButton>
+      </template>
+      <div class="tw:flex tw:max-h-100 tw:flex-col tw:gap-1 tw:overflow-y-auto">
+        <slot name="actions">
+          <UiCheckbox
+            label="Select All"
+            :model-value="isSomeSelected ? 'indeterminate' : isAllSelected"
+            @update:model-value="toggleSelectAll"
           />
-        </template>
-        {{ label }}
-        <v-spacer />
-        <SelectIcon :active="isActive" />
-      </v-chip>
-    </template>
-    <v-sheet max-height="400">
-      <slot name="actions">
-        <v-list-item title="Select All" @click="toggleSelectAll">
-          <template #prepend>
-            <v-list-item-action start>
-              <v-checkbox-btn
-                :indeterminate="isSomeSelected && !isAllSelected"
-                :model-value="isAllSelected"
-                density="compact"
-              />
-            </v-list-item-action>
-          </template>
-        </v-list-item>
-      </slot>
-      <v-divider />
-      <v-list
-        v-model:selected="selectedValues"
-        select-strategy="leaf"
-        density="compact"
-      >
-        <v-list-item
+        </slot>
+        <hr class="tw:border-border" />
+        <div
           v-for="item in sortedItems"
           :key="item.id"
-          :title="item.title"
-          :value="item.id"
-          :active="false"
+          class="tw:flex tw:items-center tw:gap-2"
         >
-          <template #prepend="{ isSelected, select }">
-            <v-list-item-action start>
-              <v-checkbox-btn
-                :model-value="isSelected"
-                @update:model-value="select"
-                density="compact"
-              />
-            </v-list-item-action>
-          </template>
-          <template v-if="item.isPreferred" #append>
-            <UiIcon name="mdi-star" size="1.5em" />
-          </template>
-        </v-list-item>
-      </v-list>
-    </v-sheet>
-  </v-menu>
+          <UiCheckbox
+            class="tw:grow"
+            :label="item.title"
+            :model-value="selectedValues.includes(item.value)"
+            @update:model-value="toggleValue(item.value)"
+          />
+          <UiIcon v-if="item.isPreferred" name="mdi-star" />
+        </div>
+      </div>
+    </UiPopover>
+  </div>
 </template>
+
 <script setup lang="ts" generic="T">
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
-import SelectIcon from '@/components/general/SelectIcon.vue'
 
 interface SelectItem {
   id: string
@@ -115,13 +96,10 @@ const isSomeSelected = computed<boolean>(
   () => selectedValues.value.length > 0 && !isAllSelected.value,
 )
 
-function removeFilterIfEnabled(event: MouseEvent): void {
-  // We don't need to do anything if we have no filter defined.
-  if (isAllSelected.value) return
-  // Otherwise, remove the filter and prevent propagation of the click event so
-  // we do not open the menu.
-  event.stopPropagation()
-  selectAll()
+function toggleValue(value: T) {
+  selectedValues.value = selectedValues.value.includes(value)
+    ? selectedValues.value.filter((entry) => entry !== value)
+    : [...selectedValues.value, value]
 }
 
 function selectAll(): void {
