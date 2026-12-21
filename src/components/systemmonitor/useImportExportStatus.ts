@@ -29,6 +29,7 @@ export function normalizeStatuses(
 
 export function useImportExportStatus(options: UseImportExportStatusOptions) {
   const statusItems = ref<ImportExportStatusItem[]>([])
+  const loaded = ref(false)
   let active = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -62,6 +63,7 @@ export function useImportExportStatus(options: UseImportExportStatusOptions) {
     } catch (error) {
       console.warn(error)
     } finally {
+      loaded.value = true
       if (active) {
         timer = setTimeout(loadStatuses, options.pollIntervalMs)
       }
@@ -76,6 +78,7 @@ export function useImportExportStatus(options: UseImportExportStatusOptions) {
 
   return {
     statusItems,
+    loaded,
     startPolling,
     stopPolling,
   }

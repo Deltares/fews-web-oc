@@ -1,0 +1,61 @@
+<template>
+  <SegmentedControl
+    :value="model"
+    :aria-label="label"
+    :disabled="disabled"
+    :orientation="orientation"
+    data-name="ui-segmented-control"
+    :class="segmentedControlClasses"
+    @value-change="onValueChange"
+  >
+    <SegmentedControlIndicator :class="segmentedIndicatorClasses" />
+    <SegmentedControlItem
+      v-for="item in items"
+      :key="item.value"
+      v-slot="{ state }"
+      :value="item.value"
+      :disabled="item.disabled"
+      :class="segmentedItemClasses"
+    >
+      <slot name="item" :item="item" :checked="state.checked">
+        {{ item.label }}
+        <span v-if="item.count !== undefined" :class="segmentedCountClasses">
+          {{ item.count }}
+        </span>
+      </slot>
+    </SegmentedControlItem>
+  </SegmentedControl>
+</template>
+
+<script setup lang="ts" generic="T extends string">
+// One choice from a few, all visible: a radio group with one tab stop, where
+// the arrow keys check the next item. Use UiChipGroup for several choices.
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from '@ui-sdk/vue/segmented-control'
+import {
+  segmentedControlClasses,
+  segmentedCountClasses,
+  segmentedIndicatorClasses,
+  segmentedItemClasses,
+} from './classes'
+import type { UiSegmentedItem } from './segmented'
+
+withDefaults(
+  defineProps<{
+    items: UiSegmentedItem<T>[]
+    label: string
+    disabled?: boolean
+    orientation?: 'horizontal' | 'vertical'
+  }>(),
+  { disabled: false, orientation: 'horizontal' },
+)
+
+const model = defineModel<T | null>({ default: null })
+
+function onValueChange(value: string | null): void {
+  model.value = value as T | null
+}
+</script>

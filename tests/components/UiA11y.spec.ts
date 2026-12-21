@@ -31,6 +31,7 @@ const matrices = [
   'menu/UiMenu',
   'popover/UiPopover',
   'progress/UiProgress',
+  'segmented/UiSegmentedControl',
   'select/UiSelect',
   'skeleton/UiSkeleton',
   'tabs/UiTabs',
@@ -375,6 +376,40 @@ test.describe('date pickers', () => {
     'ui/date-time/UiDateTime/PeriodPicker',
     async (component) => {
       await expect(component.getByTestId('period')).toBeAttached()
+    },
+  )
+})
+
+test.describe('UiSegmentedControl', () => {
+  test('one tab stop; arrow keys check the next enabled item', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/segmented/UiSegmentedControl/Segmented')
+    const view = component.getByRole('radiogroup', { name: 'View' })
+    const list = view.getByRole('radio', { name: 'List' })
+    const grid = view.getByRole('radio', { name: 'Grid' })
+    await page.keyboard.press('Tab')
+    await expect(list).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(grid).toBeFocused()
+    await expect(grid).toHaveAttribute('aria-checked', 'true')
+    await expect(component.getByTestId('view')).toHaveText('grid')
+    // Board is disabled, so the arrow key stays on Grid or wraps to List
+    await page.keyboard.press('ArrowRight')
+    await expect(view.getByRole('radio', { name: 'Board' })).not.toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(
+      component
+        .getByRole('radiogroup', { name: 'Status' })
+        .getByRole('radio', { checked: true }),
+    ).toBeFocused()
+  })
+
+  axeInEveryCombination(
+    'ui/segmented/UiSegmentedControl/Segmented',
+    async (component) => {
+      await expect(component.getByRole('radiogroup').first()).toBeVisible()
     },
   )
 })
