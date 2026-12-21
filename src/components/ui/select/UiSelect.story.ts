@@ -227,3 +227,23 @@ export const SearchableFilter = defineComponent({
       ])
   },
 })
+
+/** The preferred width in a row, and shrinking in a narrow container */
+export const Widths = defineComponent({
+  setup() {
+    const select = (label: string) =>
+      h(UiSelect, {
+        ariaLabel: label,
+        items: [{ value: 'a', label: 'A' }],
+        modelValue: 'a',
+      })
+    return () =>
+      h('div', [
+        h('div', { style: 'display: flex' }, [select('In a row')]),
+        h('div', { style: 'width: 100px' }, [select('Narrow')]),
+        h('div', { style: 'display: flex; width: 100px' }, [
+          select('In a narrow row'),
+        ]),
+      ])
+  },
+})

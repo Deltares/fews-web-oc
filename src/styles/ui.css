@@ -84,7 +84,6 @@
   --shadow-dialog: var(--ui-shadow-dialog);
   --radius-control: var(--ui-radius-control);
   --radius-container: var(--ui-radius-container);
-  --spacing-select: min(12rem, 100%);
 }
 
 @layer theme.base {

@@ -134,10 +134,6 @@ test('named members fit the layer panel and remain selectable', async ({
   const ensemble = page.getByRole('combobox', { name: 'Ensemble' })
   const member = page.getByRole('combobox', { name: 'Member' })
   const bounds = await row.boundingBox()
-  await expect(page.locator('[data-name="ui-select"]').first()).toHaveCSS(
-    'min-width',
-    /min\(.*100%.*\)/,
-  )
   const first = await ensemble.boundingBox()
   const second = await member.boundingBox()
   expect(first!.x + first!.width).toBeLessThanOrEqual(second!.x)

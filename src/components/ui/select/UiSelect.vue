@@ -20,7 +20,13 @@
       :name="name"
       @highlight="onHighlight"
     >
-      <div data-name="ui-select" class="tw:relative tw:flex tw:min-w-select">
+      <!-- The ::before gives the select its preferred width. A min-width would
+           overflow narrow containers, and one with a percentage has no effect
+           in a parent that is as wide as its content. -->
+      <div
+        data-name="ui-select"
+        class="tw:relative tw:grid tw:grid-cols-[minmax(0,1fr)] tw:before:h-0 tw:before:max-w-full tw:before:w-(--ui-select-width,12rem)"
+      >
         <SelectTrigger
           :class="triggerClasses"
           :aria-label="label ? undefined : ariaLabel"

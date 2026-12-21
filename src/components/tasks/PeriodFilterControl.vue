@@ -6,6 +6,7 @@
       activeOptions.map((option) => ({ value: option.id, label: option.title }))
     "
     :model-value="selectedOption?.id ?? null"
+    style="--ui-select-width: 8rem"
     @update:model-value="
       numSecondsBack =
         options.find((option) => option.id === $event)?.numSecondsBack ?? null

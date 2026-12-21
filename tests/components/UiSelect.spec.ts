@@ -26,6 +26,20 @@ test.describe('UiSelect', () => {
     await expect(component.getByTestId('value')).toHaveText('')
   })
 
+  test('has a preferred width and shrinks in narrow containers', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/select/UiSelect/Widths')
+    for (const [name, width] of [
+      ['In a row', 192],
+      ['Narrow', 100],
+      ['In a narrow row', 100],
+    ] as const) {
+      const trigger = component.getByRole('combobox', { name, exact: true })
+      await expect(trigger).toHaveCSS('width', `${width}px`)
+    }
+  })
+
   test('virtualizes large option lists', async ({ mount, page }) => {
     const component = await mount('ui/select/UiSelect/Virtualized')
     await component.getByRole('combobox', { name: 'Station' }).click()
