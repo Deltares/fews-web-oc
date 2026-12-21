@@ -1,12 +1,10 @@
 <template>
-  <v-list-item
-    border
-    :active="isSelected"
-    density="compact"
-    rounded
-    :ripple="false"
-    v-bind="selectable ? { onClick: () => onPanelClick() } : {}"
-    class="pa-0 overflow-hidden"
+  <component
+    :is="selectable ? 'button' : 'div'"
+    :type="selectable ? 'button' : undefined"
+    :aria-pressed="selectable ? isSelected : undefined"
+    v-bind="selectable ? { onClick: onPanelClick } : {}"
+    class="tw:w-full tw:text-start tw:rounded-control tw:border tw:border-solid tw:border-(--ui-border) tw:overflow-hidden tw:aria-pressed:bg-active"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
   >
@@ -18,19 +16,16 @@
         :time-is-relative="relativeFormat"
       >
         <template #append v-if="crossings.length > 1 && !isSelected">
-          <v-chip
-            size="small"
-            density="compact"
-            variant="flat"
-            :text="crossings.length"
-            color="#00BBF0"
-          />
+          <UiChip variant="filled" color="primary">{{
+            crossings.length
+          }}</UiChip>
         </template>
       </ThresholdsParameter>
     </template>
-  </v-list-item>
+  </component>
 </template>
 <script setup lang="ts">
+import UiChip from '@/components/ui/chip/UiChip.vue'
 import ThresholdsParameter from '@/components/thresholds/ThresholdsField.vue'
 import { NavigateRoute } from '@/lib/router/types'
 import { LevelThresholdCrossings } from '@deltares/fews-pi-requests'

@@ -1,10 +1,11 @@
 <template>
   <div class="loading-overlay" :style="style">
-    <v-skeleton-loader type="image" class="w-100 h-100" />
+    <UiSkeleton class="tw:h-full" type="image" height="100%" />
   </div>
 </template>
 
 <script setup lang="ts">
+import UiSkeleton from '@/components/ui/skeleton/UiSkeleton.vue'
 import { computed } from 'vue'
 
 interface Props {
@@ -32,11 +33,5 @@ const style = computed(() => ({
 .loading-overlay {
   width: 100%;
   height: 100%;
-}
-
-:deep(.v-skeleton-loader__image) {
-  height: 100%;
-  width: 100%;
-  border-radius: 4px;
 }
 </style>

@@ -317,9 +317,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       name: 'Insert row after selected row',
       exact: true,
     })
-    const tooltip = page.locator(
-      '.v-tooltip.v-overlay--active .v-overlay__content',
-    )
+    const tooltip = page.getByRole('tooltip')
     const rows = component.locator('tbody tr[data-row-id]')
 
     await expect(before).toBeDisabled()

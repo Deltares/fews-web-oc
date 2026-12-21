@@ -1,6 +1,6 @@
 <template>
   <div
-    class="chart-with-chips d-flex flex-column"
+    class="chart-with-chips tw:flex tw:flex-col"
     :class="{
       'vertical-profile': verticalProfile,
       maximized: maximized,
@@ -29,27 +29,15 @@
       :settings="settings.legend"
       @toggle-line="toggleLine"
     />
-    <v-tooltip
-      :text="maximized ? $t('common.restoreChart') : $t('common.maximizeChart')"
-    >
-      <template v-slot:activator="{ props }">
-        <v-btn
-          class="chart-maximize-btn"
-          icon
-          variant="plain"
-          v-bind="props"
-          :aria-label="
-            maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
-          "
-          @click="$emit('toggle-maximize')"
-        >
-          <UiIcon
-            :name="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
-            size="1.5em"
-          />
-        </v-btn>
-      </template>
-    </v-tooltip>
+    <UiIconButton
+      tooltip
+      class="chart-maximize-btn"
+      :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
+      :label="
+        maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
+      "
+      @click="$emit('toggle-maximize')"
+    />
     <div
       ref="chartContainer"
       class="chart-container"
@@ -62,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import {
   ref,
   watch,

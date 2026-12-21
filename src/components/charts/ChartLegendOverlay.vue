@@ -1,127 +1,58 @@
 <template>
   <div class="chart-controls-container">
-    <v-sheet
-      v-click-outside="onOutsideClick"
-      class="chart-controls position-relative semi-transparent"
+    <div
+      ref="controls"
+      class="chart-controls tw:relative semi-transparent tw:border tw:border-solid tw:border-(--ui-border)"
       :style="chartControlsStyle"
-      border
     >
       <div
         ref="chartLegendContainer"
         :style="chartLegendContainerStyle"
-        class="chart-legend-container w-100 overlay"
+        class="chart-legend-container tw:w-full overlay"
       >
-        <v-chip-group
+        <div
           ref="chartLegend"
-          class="chart-legend overlay"
+          class="chart-legend overlay tw:flex tw:flex-col tw:items-start"
           :class="{ 'require-expand': requiresExpand }"
-          multiple
-          direction="vertical"
-          :column="true"
-          selected-class=""
         >
-          <v-chip
+          <ChartLegendItem
             v-for="tag in tags"
             :key="tag.id"
-            label
-            :tile="true"
-            size="small"
-            role="button"
-            density="default"
-            class="ma-0"
-            variant="text"
-            @click="toggleLine(tag, $event)"
-            :disabled="!tag.interactive"
-          >
-            <div
-              v-if="tag.legendSvg"
-              class="legend-symbol me-2"
-              :class="{ hidden: tag.disabled }"
-              v-html="tag.legendSvg"
-            />
-
-            <span class="text-truncate">{{ tag.name }}</span>
-
-            <v-tooltip
-              v-if="tag.tooltip"
-              activator="parent"
-              location="top"
-              :text="tag.tooltip"
-            />
-          </v-chip>
-        </v-chip-group>
+            :tag="tag"
+            overlay
+            @toggle="toggleLine(tag, $event)"
+          />
+        </div>
       </div>
-      <v-btn
+      <UiIconButton
         v-show="requiresExpand"
         :icon="expandIcon"
-        size="x-small"
-        variant="plain"
-        class="position-absolute"
+        size="sm"
+        :label="expanded ? 'Collapse legend' : 'Expand legend'"
+        :aria-expanded="expanded"
+        class="tw:absolute!"
         :style="expandButtonStyle"
         @click="onToggleExpand()"
       />
-    </v-sheet>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ChartMargin } from '@/lib/charts/types/TimeSeriesChartProps'
+import ChartLegendItem from './ChartLegendItem.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { computed } from 'vue'
 import type { Tag } from '@/lib/charts/tags'
-import { useElementSize, useToggle } from '@vueuse/core'
-import { computed, useTemplateRef, watch } from 'vue'
-import type { ChartsSettings } from '@/lib/topology/componentSettings'
+import { useChartLegend, type ChartLegendProps } from './useChartLegend'
 
-interface Props {
-  tags: Tag[]
-  margin: ChartMargin
-  settings:
-    | ChartsSettings['timeSeriesChart']['legend']
-    | ChartsSettings['verticalProfileChart']['legend']
-}
-
-const props = defineProps<Props>()
+const props = defineProps<ChartLegendProps>()
 
 const emit = defineEmits<{
   toggleLine: [tag: Tag, event: MouseEvent | KeyboardEvent]
 }>()
 
-const numberOfLines = computed(() => {
-  const minLines =
-    props.settings.minNumberOfLines === 'All'
-      ? props.tags.length
-      : Math.min(
-          +props.settings.minNumberOfLines,
-          Math.max(props.tags.length, +props.settings.minNumberOfLines),
-        )
-  const maxLines =
-    props.settings.maxNumberOfLines === 'All'
-      ? Math.max(props.tags.length, minLines)
-      : Math.min(
-          +props.settings.maxNumberOfLines,
-          Math.max(props.tags.length, +props.settings.maxNumberOfLines),
-        )
-  return props.tags.length >= maxLines ? maxLines : minLines
-})
-
-const height = computed(() => {
-  const chipHeight = 26
-  return numberOfLines.value * chipHeight
-})
-
-const chartLegend = useTemplateRef('chartLegend')
-const chartLegendContainer = useTemplateRef('chartLegendContainer')
-const { height: legendHeight } = useElementSize(chartLegend)
-const requiresExpand = computed(
-  () => height.value && legendHeight.value > height.value,
-)
-
-watch(requiresExpand, () => {
-  if (!requiresExpand.value) {
-    toggleExpand(false)
-  }
-})
-
-const [expanded, toggleExpand] = useToggle(false)
+const { height, legendHeight, requiresExpand, expanded, onToggleExpand } =
+  useChartLegend(props, 26)
 
 function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
   tag.disabled = !tag.disabled
@@ -192,19 +123,6 @@ const chartLegendContainerStyle = computed(() => {
       : undefined,
   }
 })
-
-function onOutsideClick() {
-  if (expanded.value) {
-    onToggleExpand()
-  }
-}
-
-function onToggleExpand() {
-  toggleExpand()
-  if (chartLegendContainer.value) {
-    chartLegendContainer.value.scrollTop = 0
-  }
-}
 </script>
 
 <style scoped>
@@ -229,41 +147,10 @@ function onToggleExpand() {
 }
 
 .semi-transparent {
-  background-color: rgba(var(--v-theme-surface), 0.9);
+  background-color: color-mix(in srgb, var(--ui-surface) 90%, transparent);
 }
 
 .chart-legend-container.overlay {
   margin-left: 0;
-}
-
-.legend-symbol {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:deep(.v-chip--outlined) {
-  opacity: 0.5;
-}
-
-:deep(.v-slide-group--vertical) {
-  max-height: unset;
-}
-
-:deep(.v-chip__content) {
-  overflow: hidden;
-}
-
-:deep(.v-chip-group) {
-  padding: 0;
-}
-
-.overlay .hidden {
-  opacity: 0;
-}
-
-:deep(.v-chip.v-chip--disabled) {
-  opacity: 1 !important;
-  pointer-events: none;
 }
 </style>

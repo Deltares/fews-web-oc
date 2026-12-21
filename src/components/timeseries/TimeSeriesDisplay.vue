@@ -7,59 +7,70 @@
     :dynamicReport="null"
   >
     <template #toolbar-title>
-      <v-menu
+      <UiPopover
         v-if="displays && displays.length > 1"
-        v-model="isDisplayMenuOpen"
-        location="bottom"
-        z-index="10000"
-        max-height="400"
-        :close-on-content-click="false"
-        @after-enter="focusSelectedDisplay"
+        v-model:open="isDisplayMenuOpen"
+        label="Plot selection"
+        align="start"
+        :initial-focus="selectedDisplay"
       >
         <template #activator="{ props }">
-          <v-btn
+          <UiButton
             v-bind="props"
             variant="text"
             append-icon="mdi-chevron-down"
-            :text="displayConfig?.title"
-          />
-        </template>
-        <output
-          v-if="displayIndexBuffer || displaySearchBuffer"
-          class="plot-selection-input"
-          aria-label="Plot selection input"
-        >
-          {{ displayIndexBuffer || displaySearchBuffer }}
-        </output>
-        <v-list ref="displayList" v-model="selectedPlotId" density="compact">
-          <v-list-item
-            v-for="(display, index) in displays"
-            :key="display.plotId"
-            @click="selectedPlotId = display.plotId"
-            :active="selectedPlotId === display.plotId"
+            >{{ displayConfig?.title }}</UiButton
           >
-            <template #title>
-              <div class="d-flex align-center justify-space-between ga-3">
-                <HighlightMatch
-                  :value="display.id"
-                  :query="displaySearchBuffer"
-                />
-                <kbd>{{ index + 1 }}</kbd>
-              </div>
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+        </template>
+        <div
+          ref="displayList"
+          @keydown.capture="handlePlotSearch"
+          class="plot-selection-list"
+        >
+          <output
+            v-if="displayIndexBuffer || displaySearchBuffer"
+            class="plot-selection-input"
+            aria-label="Plot selection input"
+          >
+            {{ displayIndexBuffer || displaySearchBuffer }}
+          </output>
+          <div class="plot-selection-options">
+            <Listbox aria-label="Plots" v-model:value="selectedPlotId">
+              <ListboxItem
+                v-for="(display, index) in displays"
+                :key="display.plotId"
+                :value="display.plotId"
+                :class="menuItemClasses"
+                class="tw:aria-selected:bg-(--ui-hover)"
+              >
+                <div
+                  class="tw:flex tw:items-center tw:justify-between tw:gap-3"
+                >
+                  <HighlightMatch
+                    :value="display.id"
+                    :query="displaySearchBuffer"
+                  />
+                  <kbd>{{ index + 1 }}</kbd>
+                </div>
+              </ListboxItem>
+            </Listbox>
+          </div>
+        </div>
+      </UiPopover>
     </template>
   </TimeSeriesWindowComponent>
 </template>
 
 <script setup lang="ts">
+import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
+import { menuItemClasses } from '@/components/ui/menu/classes'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import type { NavigateRoute } from '@/lib/router'
-import type { VList } from 'vuetify/components'
+
 import { configManager } from '@/services/application-config'
 import { useDisplayConfig } from '@/services/useDisplayConfig/index.ts'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -89,7 +100,7 @@ const taskRunsStore = useTaskRunsStore()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
 const selectedPlotId = ref(props.plotId)
-const displayList = useTemplateRef<VList>('displayList')
+const displayList = useTemplateRef<HTMLElement>('displayList')
 const isDisplayMenuOpen = ref(false)
 const displaySearchBuffer = ref('')
 const displayIndexBuffer = ref('')
@@ -184,11 +195,13 @@ watch(displays, () => {
 
 watch(nodeId, resetSelectionInput)
 
+const selectedDisplay = () =>
+  displayList.value?.querySelector<HTMLElement>('[aria-selected="true"]') ??
+  null
 const focusSelectedDisplay = () => {
   if (!isDisplayMenuOpen.value) return
 
-  const list = displayList.value?.$el as HTMLElement | undefined
-  const selectedItem = list?.querySelector<HTMLElement>('.v-list-item--active')
+  const selectedItem = selectedDisplay()
   selectedItem?.focus({ preventScroll: true })
   selectedItem?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -293,6 +306,14 @@ const scheduleIndexSelection = () => {
   }, DISPLAY_BUFFER_RESET_MS)
 }
 
+// Plot numbers and substring search have their own buffering rules.
+function handlePlotSearch(event: KeyboardEvent) {
+  if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey)
+    return
+  event.stopPropagation()
+  onMenuKeydown(event)
+}
+
 const onMenuKeydown = (event: KeyboardEvent) => {
   if (!isDisplayMenuOpen.value) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -347,19 +368,29 @@ watch(isDisplayMenuOpen, (isOpen, _, onCleanup) => {
 </script>
 
 <style scoped>
+.plot-selection-list {
+  position: relative;
+  padding-top: 2rem;
+}
+
+.plot-selection-options {
+  max-height: min(400px, calc(var(--available-height, 100vh) - 4rem));
+  overflow-y: auto;
+}
+
 .plot-selection-input {
   display: block;
   position: absolute;
-  bottom: calc(100% + 4px);
+  top: 0;
   right: 0;
   z-index: 1;
   width: max-content;
   min-width: 3ch;
   max-width: min(12rem, 100%);
   padding: 2px 6px;
-  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid var(--ui-border);
   border-radius: 4px;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
   font: inherit;
   font-size: 14px;

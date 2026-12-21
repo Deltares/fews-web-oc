@@ -27,11 +27,13 @@ async function mockDisplays(
   )
 }
 
-const menu = (page: Page) => page.locator('.v-menu.v-overlay--active')
-const activeItem = (page: Page) => menu(page).locator('.v-list-item--active')
+const menu = (page: Page) =>
+  page.getByRole('dialog', { name: 'Plot selection' })
+const activeItem = (page: Page) =>
+  menu(page).getByRole('option', { selected: true })
 const displayItem = (page: Page, index: number) =>
   menu(page)
-    .locator('.v-list-item')
+    .getByRole('option')
     .nth(index - 1)
 
 for (const gesture of ['rectangle', 'wheel', 'pan']) {
@@ -313,7 +315,7 @@ test.describe('TimeSeriesDisplay selection menu', () => {
       )
     })
     await expect(input).toHaveCount(0)
-    const list = menu(page).locator('.v-list')
+    const list = menu(page).getByRole('listbox')
     const listBounds = await list.boundingBox()
     await freezeClock(page)
     await page.keyboard.type('12')
@@ -604,6 +606,24 @@ test.describe('TimeSeriesDisplay selection menu', () => {
     await expect(displayItem(page, 25)).toBeFocused()
     await expect(displayItem(page, 25)).toBeInViewport()
     await expect(menu(page)).toBeVisible()
+  })
+
+  test('arrow keys move focus and selection together', async ({
+    mount,
+    page,
+  }) => {
+    await mockDisplays(page, 3)
+    const component = await mount('timeseries/TimeSeriesDisplay/SelectionMenu')
+    await component
+      .getByRole('button', { name: 'Display 1', exact: true })
+      .click()
+    await expect(displayItem(page, 1)).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(displayItem(page, 2)).toBeFocused()
+    await expect(activeItem(page)).toContainText('Display 2')
+    await expect(component.getByTestId('route-plot-id')).toHaveValue('plot-2')
+    await page.keyboard.press('ArrowUp')
+    await expect(activeItem(page)).toContainText('Display 1')
   })
 
   test('clicking a plot changes selection and keeps the menu open', async ({

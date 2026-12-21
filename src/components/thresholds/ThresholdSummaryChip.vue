@@ -1,18 +1,17 @@
 <template>
   <UiIcon v-if="icon" :name="toResourceIcon(icon)" :size="12" />
-  <v-chip
+  <UiChip
     v-if="count"
-    size="small"
-    class="ms-1 px-2 threshold-count"
-    density="compact"
-    variant="flat"
+    class="tw:ms-1 tw:px-2 threshold-count"
+    variant="filled"
     :color
   >
     {{ count }}
-  </v-chip>
+  </UiChip>
 </template>
 
 <script lang="ts" setup>
+import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toResourceIcon } from '@/lib/icons'
 

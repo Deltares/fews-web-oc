@@ -13,16 +13,15 @@
     @close-export="emit('close-export')"
   >
     <template #empty>
-      <v-alert
+      <UiAlert
         v-if="error"
         type="error"
-        density="compact"
         variant="tonal"
-        class="ma-2 flex-0-0"
+        class="tw:m-2 tw:flex-none"
       >
         {{ t('reports.loadFailed') }}
-      </v-alert>
-      <div v-else-if="isReady || isMissingTime" class="text-center mt-2">
+      </UiAlert>
+      <div v-else-if="isReady || isMissingTime" class="tw:text-center tw:mt-2">
         {{ t('reports.noReportAvailable') }}
       </div>
     </template>
@@ -30,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import { computed } from 'vue'
 import DynamicReportWorkspace from '@/components/reports/DynamicReportWorkspace.vue'
 import {

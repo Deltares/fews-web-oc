@@ -5,25 +5,6 @@ import TimeSeriesDisplayActions from '@/components/timeseries/TimeSeriesDisplayA
 import { defaultChartSettings } from '@/lib/topology/componentSettings'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 
-vi.mock('vuetify/lib/components/VBtn/index.mjs', () => ({
-  VBtn: defineComponent({
-    props: { disabled: Boolean },
-    template: '<button :disabled="disabled"><slot /></button>',
-  }),
-}))
-vi.mock('vuetify/lib/components/VIcon/index.mjs', () => ({
-  VIcon: defineComponent({ template: '<i><slot /></i>' }),
-}))
-vi.mock('vuetify/lib/components/VMenu/index.mjs', () => ({
-  VMenu: defineComponent({ template: '<div><slot /></div>' }),
-}))
-vi.mock('vuetify/lib/components/VList/index.mjs', () => ({
-  VList: defineComponent({ template: '<div><slot /></div>' }),
-  VListItem: defineComponent({
-    props: { disabled: Boolean },
-    template: '<button :disabled="disabled"><slot /></button>',
-  }),
-}))
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
@@ -37,20 +18,23 @@ vi.mock('@/stores/userSettings', () => ({
   }),
 }))
 
+HTMLElement.prototype.scrollIntoView ??= vi.fn()
+
 describe('TimeSeriesDisplayActions', () => {
   let app: App | undefined
 
   afterEach(() => {
     app?.unmount()
     app = undefined
+    document.body.replaceChildren()
   })
 
-  it('does not serialize an invalid current time for a dynamic report', () => {
+  it('does not serialize an invalid current time for a dynamic report', async () => {
     const dynamicReport = {
       displayId: 'report',
       capabilities: { dimension: { name: 'time' } },
     } as DynamicReportPanelConfig
-    const container = document.createElement('div')
+    const container = document.body.appendChild(document.createElement('div'))
 
     app = createApp(TimeSeriesDisplayActions, {
       currentTime: new Date(Number.NaN),
@@ -59,6 +43,10 @@ describe('TimeSeriesDisplayActions', () => {
     })
 
     expect(() => app?.mount(container)).not.toThrow()
-    expect(container.querySelector('button:disabled')).not.toBeNull()
+    container.querySelector('button')!.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      document.querySelector('[role="menuitem"][aria-disabled="true"]'),
+    ).not.toBeNull()
   })
 })

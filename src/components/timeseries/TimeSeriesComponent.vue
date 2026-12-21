@@ -1,11 +1,9 @@
 <template>
-  <v-window v-model="tab" class="h-100 w-100" :touch="false">
-    <v-window-item
+  <UiWindow v-model="tab" class="tw:h-full tw:w-full" keep-mounted>
+    <UiWindowItem
       v-if="settings.timeSeriesChart.enabled"
-      :transition="false"
-      :reverse-transition="false"
       :value="DisplayType.TimeSeriesChart"
-      class="d-flex flex-column h-100 overflow-y-auto"
+      class="tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
     >
       <KeepAlive>
         <TimeSeriesChart
@@ -40,13 +38,11 @@
           </template>
         </TimeSeriesChart>
       </KeepAlive>
-    </v-window-item>
-    <v-window-item
+    </UiWindowItem>
+    <UiWindowItem
       v-if="settings.verticalProfileChart.enabled"
-      :transition="false"
-      :reverse-transition="false"
       :value="DisplayType.ElevationChart"
-      class="d-flex flex-row h-100 overflow-x-auto"
+      class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
     >
       <KeepAlive>
         <TimeSeriesChart
@@ -67,13 +63,11 @@
         >
         </TimeSeriesChart>
       </KeepAlive>
-    </v-window-item>
-    <v-window-item
+    </UiWindowItem>
+    <UiWindowItem
       v-if="settings.timeSeriesTable.enabled"
-      :transition="false"
-      :reverse-transition="false"
       :value="DisplayType.TimeSeriesTable"
-      class="d-flex flex-column h-100 overflow-y-hidden"
+      class="tw:flex tw:flex-col tw:h-full tw:overflow-y-hidden"
     >
       <TimeSeriesTable
         :config="ensembleTableConfig"
@@ -90,22 +84,18 @@
         @load-more-data="loadMoreTableSeries"
       >
       </TimeSeriesTable>
-    </v-window-item>
-    <v-window-item
+    </UiWindowItem>
+    <UiWindowItem
       v-if="settings.metaDataPanel.enabled"
-      :transition="false"
-      :reverse-transition="false"
       :value="DisplayType.Information"
-      class="h-100"
+      class="tw:h-full"
     >
-      <div v-html="informationContent" class="pa-4 h-100 w-100" />
-    </v-window-item>
-    <v-window-item
+      <div v-html="informationContent" class="tw:p-4 tw:h-full tw:w-full" />
+    </UiWindowItem>
+    <UiWindowItem
       v-if="settings.dynamicReportDisplay.enabled"
-      :transition="false"
-      :reverse-transition="false"
       :value="DisplayType.DynamicReport"
-      class="h-100"
+      class="tw:h-full"
     >
       <DynamicReportPanel
         v-if="dynamicReport"
@@ -118,25 +108,31 @@
         :toolbar-target="reportToolbarTarget"
         @close-export="emit('close-report-export')"
       />
-    </v-window-item>
-  </v-window>
-  <v-dialog v-model="confirmationDialog" persistent max-width="500">
-    <v-card prepend-icon="mdi-content-save" title="Unsaved Changes">
-      <v-card-text>
-        You have unsaved changes. Are you sure you want to leave?
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn varint="flat" @click="onConfirmationCancel"> Cancel </v-btn>
-        <v-btn color="error" variant="flat" @click="onConfirmationLeave">
-          Leave
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </UiWindowItem>
+  </UiWindow>
+  <UiDialog
+    v-model:open="confirmationDialog"
+    persistent
+    :closable="false"
+    :max-width="500"
+    title="Unsaved Changes"
+    description="You have unsaved changes. Are you sure you want to leave?"
+  >
+    <template #actions>
+      <UiButton variant="text" @click="onConfirmationCancel">Cancel</UiButton>
+      <UiButton
+        class="tw:bg-error! tw:text-on-error!"
+        @click="onConfirmationLeave"
+        >Leave</UiButton
+      >
+    </template>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
