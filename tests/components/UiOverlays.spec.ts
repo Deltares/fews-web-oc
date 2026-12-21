@@ -210,13 +210,14 @@ test.describe('UiDialog', () => {
     await component.getByRole('button', { name: 'Edit' }).click()
     const dialog = page.getByRole('dialog', { name: 'Edit location' })
     await expect(dialog).toBeVisible()
-    expect(await isInert()).toBe(true)
-    expect(await inAxTree()).toBe(false)
+    // The page is made inert after the dialog renders, so poll for it
+    await expect.poll(isInert).toBe(true)
+    await expect.poll(inAxTree).toBe(false)
 
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    expect(await isInert()).toBe(false)
-    expect(await inAxTree()).toBe(true)
+    await expect.poll(isInert).toBe(false)
+    await expect.poll(inAxTree).toBe(true)
     await cdp.detach()
   })
 
