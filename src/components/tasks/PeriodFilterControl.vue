@@ -1,33 +1,21 @@
 <template>
-  <v-menu>
-    <template #activator="{ props, isActive }">
-      <v-chip
-        variant="tonal"
-        pilled
-        label
-        v-bind="props"
-        class="me-2 px-2 period-filter-chip"
-      >
-        <template #default>
-          <span>{{ selectedOption?.title }}</span>
-          <v-spacer />
-          <SelectIcon :active="isActive" />
-        </template>
-      </v-chip>
-    </template>
-    <v-list density="compact">
-      <v-list-item
-        v-for="option in activeOptions"
-        :key="option.id"
-        :title="option.title"
-        :active="selectedOption?.id === option.id"
-        @click="numSecondsBack = option.numSecondsBack"
-      />
-    </v-list>
-  </v-menu>
+  <UiSelect
+    class="tw:me-2 tw:min-w-32"
+    aria-label="Period"
+    :items="
+      activeOptions.map((option) => ({ value: option.id, label: option.title }))
+    "
+    :model-value="selectedOption?.id ?? null"
+    @update:model-value="
+      numSecondsBack =
+        options.find((option) => option.id === $event)?.numSecondsBack ?? null
+    "
+  />
 </template>
+
 <script setup lang="ts">
-import SelectIcon from '@/components/general/SelectIcon.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+
 import type { RelativePeriod } from '@/lib/period'
 import { Duration, DurationLikeObject } from 'luxon'
 import { computed, ref, watchEffect } from 'vue'
@@ -134,13 +122,3 @@ watchEffect(() => {
   numSecondsBack.value = selectedOption.value?.numSecondsBack ?? null
 })
 </script>
-
-<style scoped>
-.period-filter-chip {
-  width: 105px;
-}
-
-.period-filter-chip :deep(.v-chip__content) {
-  width: 100%;
-}
-</style>

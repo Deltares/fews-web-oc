@@ -1,10 +1,11 @@
 <template>
-  <v-list-item prepend-icon="mdi-server" density="compact">
-    {{ t('workflow.numberOfAvailableServers') }}:
+  <div class="tw:flex tw:items-center tw:gap-2">
+    <UiIcon name="mdi-server" /> {{ t('workflow.numberOfAvailableServers') }}:
     {{ formattedNumAvailableServers }}
-  </v-list-item>
+  </div>
 </template>
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { WorkflowItem } from '@/lib/workflows'
 import { configManager } from '@/services/application-config'
 import { useFssInfo } from '@/services/useFssInfo'

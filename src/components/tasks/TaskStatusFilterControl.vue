@@ -6,26 +6,23 @@
     @update:model-value="updateSelectedCategories"
   >
     <template #actions>
-      <v-btn-toggle
-        v-model="selectedCategories"
-        multiple
-        density="compact"
-        variant="outlined"
-        class="ma-2"
-      >
-        <v-btn
+      <div class="tw:flex tw:flex-wrap tw:gap-1">
+        <UiButton
           v-for="category in getAllTaskStatusCategories()"
           :key="category"
-          :value="category"
-          @click="updateSelectedTaskStatus"
+          variant="outlined"
+          :active="selectedCategories.includes(category)"
+          :aria-pressed="selectedCategories.includes(category)"
+          @click="updateSelectedTaskStatus(category)"
         >
           {{ getTaskStatusCategoryName(category) }}
-        </v-btn>
-      </v-btn-toggle>
+        </UiButton>
+      </div>
     </template>
   </BaseTaskFilterControl>
 </template>
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { ref } from 'vue'
 
 import {
@@ -72,7 +69,10 @@ function updateSelectedCategories(newStatuses: TaskStatus[]): void {
   }
 }
 
-function updateSelectedTaskStatus(): void {
+function updateSelectedTaskStatus(category: TaskStatusCategory): void {
+  selectedCategories.value = selectedCategories.value.includes(category)
+    ? selectedCategories.value.filter((item) => item !== category)
+    : [...selectedCategories.value, category]
   if (selectedCategories.value.length === 0) {
     selectedTaskStatuses.value = Object.values(TaskStatus)
     return

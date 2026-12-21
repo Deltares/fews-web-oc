@@ -1,35 +1,27 @@
 <template>
-  <DateTimeTextField
-    v-if="!hidden"
-    v-model="timeZeroDate"
-    label="Time zero"
-    class="datetime-field"
-  >
+  <DateTimeTextField v-if="!hidden" v-model="timeZeroDate" label="Time zero">
     <template #append-inner>
-      <v-divider vertical />
-      <v-btn
-        variant="text"
-        icon
-        size="small"
+      <UiIconButton
+        icon="mdi-chevron-down"
+        label="Previous time zero"
+        size="sm"
+        :disabled="!previousTimeZero"
         @click="setTimeZero(previousTimeZero)"
-      >
-        <UiIcon name="mdi-chevron-down" size="1.5em" />
-      </v-btn>
-      <v-divider vertical />
-      <v-btn
-        variant="text"
-        icon
-        size="small"
+      />
+      <UiIconButton
+        icon="mdi-chevron-up"
+        label="Next time zero"
+        size="sm"
+        :disabled="!nextTimeZero"
         @click="setTimeZero(nextTimeZero)"
-      >
-        <UiIcon name="mdi-chevron-up" size="1.5em" />
-      </v-btn>
+      />
     </template>
   </DateTimeTextField>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+
 import DateTimeTextField from '@/components/general/DateTimeTextField.vue'
 import { configManager } from '@/services/application-config'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'

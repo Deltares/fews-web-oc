@@ -1,21 +1,25 @@
 <template>
-  <v-select
-    v-if="whatIfScenarios.length || isLoadingScenarios"
-    v-model="selected"
-    :items="whatIfScenarios"
-    :loading="isLoadingScenarios"
-    item-title="name"
-    label="Select what-if scenario"
-    variant="solo-filled"
-    flat
-    density="compact"
-    hide-details
-    return-object
-    class="flex-0-0"
-  />
+  <div v-if="whatIfScenarios.length || isLoadingScenarios" class="tw:shrink-0">
+    <UiSelect
+      label="Select what-if scenario"
+      :model-value="selected?.id ?? null"
+      :items="
+        whatIfScenarios.map((item) => ({ value: item.id, label: item.name }))
+      "
+      @update:model-value="
+        selected = whatIfScenarios.find((item) => item.id === $event)
+      "
+    />
+    <UiProgressLinear
+      v-if="isLoadingScenarios"
+      label="Loading what-if scenarios"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
+import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
 import { configManager } from '@/services/application-config'
 import { useWhatIfScenarios } from '@/services/useWhatIfScenarios'
 import { WhatIfScenarioDescriptor } from '@deltares/fews-pi-requests'

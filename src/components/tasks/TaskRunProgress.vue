@@ -1,26 +1,31 @@
 <template>
-  <v-tooltip location="bottom">
-    <template #activator="{ props: activatorProps }">
-      <v-progress-linear
-        v-bind="activatorProps"
-        v-model="progress"
-        :color="isOverTime ? 'warning' : color"
-        height="5"
-      />
+  <UiTooltip side="bottom" :text="details">
+    <template #activator="{ props: trigger }">
+      <div v-bind="trigger">
+        <UiProgressLinear
+          :value="isUnknownProgress ? null : progress"
+          :color="isOverTime ? 'warning' : color"
+          :height="5"
+          :label="details"
+        />
+      </div>
     </template>
-    {{ details }}
-  </v-tooltip>
+  </UiTooltip>
 </template>
+
 <script setup lang="ts">
+import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
 import { Duration } from 'luxon'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { UiProgressColor } from '@/components/ui/progress/progress'
 interface Props {
   dispatchTimestamp: number | null
   expectedRuntimeSeconds: number | null
-  color?: string
+  color?: UiProgressColor
   updateIntervalSeconds?: number
 }
 const props = withDefaults(defineProps<Props>(), {
