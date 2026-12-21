@@ -9,6 +9,17 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport)
+    // A ResizeObserver loop is reported to the window, not as a page error
+    // (#2508): scrolling while the dialog scales in caused one
+    await page.addInitScript(() => {
+      const errors: string[] = []
+      Object.assign(window, { resizeObserverErrors: errors })
+      window.addEventListener('error', (event) => {
+        if (event.message.includes('ResizeObserver loop')) {
+          errors.push(event.message)
+        }
+      })
+    })
     await mount('dialog/SearchDialog/ManyLocations')
 
     const list = page.locator('.search-dialog__virtual-scroll')
@@ -50,6 +61,14 @@ for (const viewport of [
     await expect(selected).toHaveAttribute('data-search-item-id', 'station-40')
     await expect(selected).toBeInViewport()
     await expect.poll(() => rows.count()).toBeLessThan(100)
+
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { resizeObserverErrors: string[] })
+            .resizeObserverErrors,
+      ),
+    ).toEqual([])
   })
 }
 
