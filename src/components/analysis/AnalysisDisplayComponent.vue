@@ -1,11 +1,11 @@
 <template>
-  <div class="d-flex h-100 w-100 overflow-hidden">
+  <div class="tw:flex tw:h-full tw:w-full tw:overflow-hidden">
     <UiNavigationDrawer
       v-model:open="drawer"
       label="Analysis selection"
       width="500"
     >
-      <div v-show="tab === 'data-selection'" class="h-100">
+      <div v-show="tab === 'data-selection'" class="tw:h-full">
         <AnalysisDataSelection
           :charts="selectedCollection.charts"
           :filters="config.filters"
@@ -16,7 +16,7 @@
           @addChart="addChart"
         />
       </div>
-      <div v-show="tab === 'analysis'" class="h-100">
+      <div v-show="tab === 'analysis'" class="tw:h-full">
         <AnalysisFunctions
           :charts="selectedCollection.charts"
           :series="series"
@@ -27,26 +27,27 @@
           @addChart="addChart"
         />
       </div>
-      <div v-show="tab === 'workflows'">
+      <div v-show="tab === 'workflows'" class="tw:h-full">
         <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
       </div>
     </UiNavigationDrawer>
-    <div class="flex-0-0">
-      <v-toolbar-items class="flex-column mt-2 border-e border-t border-b">
-        <v-btn
+    <div class="tw:flex-none">
+      <div class="tw:flex tw:flex-col tw:mt-2">
+        <UiIconButton
           v-for="tab in tabs"
           :key="tab.value"
           :icon="tab.icon"
           @click="toggleTab(tab.value)"
-          height="40"
           :active="isActive(tab.value)"
           :disabled="tab.disabled"
-          v-tooltip="tab.text"
+          :label="tab.text"
         />
-      </v-toolbar-items>
+      </div>
     </div>
-    <div class="d-flex flex-column flex-1-1 overflow-auto">
-      <v-card-title class="flex-0-0 d-flex ga-2 align-center">
+    <div class="tw:flex tw:flex-col tw:flex-1 tw:overflow-auto">
+      <UiCardTitle
+        class="tw:flex-none tw:flex tw:flex-wrap tw:gap-2 tw:items-center"
+      >
         <AnalysisCollection
           v-model:collections="collections"
           v-model:selectedCollectionName="selectedCollectionName"
@@ -57,8 +58,8 @@
           :startTime="startTime"
           :endTime="endTime"
         />
-      </v-card-title>
-      <div class="w-100 overflow-y-auto">
+      </UiCardTitle>
+      <div class="tw:w-full tw:overflow-y-auto">
         <AnalysisCollectionCharts
           v-if="selectedCollection.charts.length"
           v-model:collection="selectedCollection"
@@ -69,16 +70,19 @@
           :settings="settings"
           :startTime="startTime"
           :endTime="endTime"
-          class="flex-1-1"
+          class="tw:flex-1"
           @addChart="addChart"
         />
-        <v-card-text v-else> Select some data to display </v-card-text>
+        <UiCardText v-else> Select some data to display </UiCardText>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiCardTitle from '@/components/ui/card/UiCardTitle.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import AnalysisDataSelection from '@/components/analysis/AnalysisDataSelection.vue'
 import AnalysisCollectionCharts from './AnalysisCollectionCharts.vue'

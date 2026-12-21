@@ -1,88 +1,67 @@
 <template>
-  <v-menu :close-on-content-click="false">
-    <template #activator="{ props, isActive }">
-      <v-btn v-bind="props" :text="getDateRangeString()" class="date-range-btn">
-        <template #append>
-          <SelectIcon :active="isActive" />
-        </template>
-      </v-btn>
+  <UiPopover label="Date range" max-width="30rem" v-model:open="open">
+    <template #activator="{ props }">
+      <UiButton
+        v-bind="props"
+        :append-icon="open ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+      >
+        {{ getDateRangeString() }}
+      </UiButton>
     </template>
 
-    <v-card flat width="400">
-      <v-card-text>
-        <div class="d-flex ga-2">
-          <v-date-input
+    <div class="tw:w-[min(26rem,80vw)]">
+      <UiCardText>
+        <div class="tw:flex tw:gap-2">
+          <UiDateInput
             v-model="startPickerDate"
             label="Start Date"
-            variant="outlined"
-            hide-details
-            density="compact"
-            prepend-icon=""
-            min-width="120"
             :disabled="settings.liveUpdate.enabled"
           />
-          <v-date-input
+          <UiDateInput
             v-model="endPickerDate"
             label="End Date"
-            variant="outlined"
-            hide-details
-            density="compact"
-            prepend-icon=""
-            min-width="120"
             :disabled="settings.liveUpdate.enabled"
           />
         </div>
-        <v-switch
-          v-model="settings.liveUpdate.enabled"
-          label="Live Update"
-          hide-details
-          color="primary"
-        />
-        <div class="d-flex ga-2">
-          <v-number-input
-            v-model="settings.liveUpdate.daysBeforeNow"
+        <UiSwitch v-model="settings.liveUpdate.enabled" label="Live Update" />
+        <div class="tw:flex tw:gap-2">
+          <UiNumberField
+            :model-value="settings.liveUpdate.daysBeforeNow"
+            @update:model-value="
+              settings.liveUpdate.daysBeforeNow = $event ?? 0
+            "
             label="Days Before Now"
-            variant="outlined"
-            hide-details
-            density="compact"
-            type="number"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
-            @blur="
-              settings.liveUpdate.daysBeforeNow =
-                settings.liveUpdate.daysBeforeNow ?? 0
-            "
           />
-          <v-number-input
-            v-model="settings.liveUpdate.daysAfterNow"
+          <UiNumberField
+            :model-value="settings.liveUpdate.daysAfterNow"
+            @update:model-value="settings.liveUpdate.daysAfterNow = $event ?? 0"
             label="Days After Now"
-            variant="outlined"
-            hide-details
-            density="compact"
-            type="number"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
-            @blur="
-              settings.liveUpdate.daysAfterNow =
-                settings.liveUpdate.daysAfterNow ?? 0
-            "
           />
         </div>
-      </v-card-text>
-    </v-card>
-  </v-menu>
+      </UiCardText>
+    </div>
+  </UiPopover>
 </template>
 
 <script setup lang="ts">
+import UiSwitch from '@/components/ui/field/UiSwitch.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiNumberField from '@/components/ui/field/UiNumberField.vue'
+import UiDateInput from '@/components/ui/date-time/UiDateInput.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import {
-  fromWallClockDate,
+  fromDisplayDateTimeInputValue,
   getDisplayTimeZone,
-  toWallClockDate,
+  toDisplayDateTime,
 } from '@/lib/date/timeZone'
-import SelectIcon from '@/components/general/SelectIcon.vue'
 import type { CollectionSettings } from '@/lib/analysis'
 import { useI18n } from 'vue-i18n'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 interface Props {
   startTime: Date
@@ -93,21 +72,20 @@ const props = defineProps<Props>()
 
 const settings = defineModel<CollectionSettings>('settings', { required: true })
 
+const open = ref(false)
 const { locale } = useI18n()
 
-// The date inputs work in local time, so they get the dates in the display
-// time zone as local dates
-const startPickerDate = computed<Date>({
-  get: () => toWallClockDate(settings.value.startTime),
+const startPickerDate = computed<string | null>({
+  get: () => toDisplayDateTime(settings.value.startTime).toISODate(),
   set: (date) => {
-    if (date) settings.value.startTime = fromWallClockDate(date)
+    if (date) settings.value.startTime = fromDisplayDateTimeInputValue(date)
   },
 })
 
-const endPickerDate = computed<Date>({
-  get: () => toWallClockDate(settings.value.endTime),
+const endPickerDate = computed<string | null>({
+  get: () => toDisplayDateTime(settings.value.endTime).toISODate(),
   set: (date) => {
-    if (date) settings.value.endTime = fromWallClockDate(date)
+    if (date) settings.value.endTime = fromDisplayDateTimeInputValue(date)
   },
 })
 
@@ -124,9 +102,3 @@ function getDateRangeString() {
   return rangeFormatter.value.formatRange(props.startTime, props.endTime)
 }
 </script>
-
-<style scoped>
-.date-range-btn {
-  font-size: 1rem;
-}
-</style>

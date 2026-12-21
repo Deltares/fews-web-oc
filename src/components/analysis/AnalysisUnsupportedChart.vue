@@ -1,12 +1,16 @@
 <template>
   <AnalysisChartCard :chart="chart" v-bind="$attrs">
-    <v-card-text>
-      <v-alert class="mx-5"> Unsupported chart type: {{ chart.type }} </v-alert>
-    </v-card-text>
+    <UiCardText>
+      <UiAlert class="tw:mx-5">
+        Unsupported chart type: {{ chart.type }}
+      </UiAlert>
+    </UiCardText>
   </AnalysisChartCard>
 </template>
 
 <script setup lang="ts">
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import AnalysisChartCard from '@/components/analysis/AnalysisChartCard.vue'
 import { Chart } from '@/lib/analysis'
 

@@ -1,15 +1,11 @@
 <template>
   <AnalysisChartCard :chart="chart" v-bind="$attrs">
-    <div class="px-8 d-flex justify-center align-center">
-      <v-card
-        flat
-        class="product-container mb-4 d-flex justify-center overflow-y-auto"
-        max-height="400"
-        max-width="1000"
-        width="100%"
+    <div class="tw:px-8 tw:flex tw:justify-center tw:items-center">
+      <div
+        class="product-container tw:mb-4 tw:flex tw:justify-center tw:overflow-y-auto tw:max-h-[400px] tw:max-w-[1000px] tw:w-full"
       >
         <Product :product="chart.product" />
-      </v-card>
+      </div>
     </div>
   </AnalysisChartCard>
 </template>

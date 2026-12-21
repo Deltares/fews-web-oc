@@ -1,87 +1,88 @@
 <template>
-  <v-dialog v-model="editing" width="auto">
-    <v-card>
-      <v-card-title>
-        <EditableTitle
-          :model-value="chart.title"
-          @update:model-value="updateTitle"
+  <UiDialog v-model:open="editing" max-width="900px">
+    <template #title>
+      <EditableTitle
+        :model-value="chart.title"
+        @update:model-value="updateTitle"
+      />
+    </template>
+    <div
+      class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:py-1"
+      v-for="(item, index) in chart.subplot.items"
+      :key="'id' in item && typeof item.id === 'string' ? item.id : index"
+    >
+      <UiPopover label="Line color">
+        <template #activator="{ props }">
+          <UiIconButton
+            v-bind="props"
+            icon="mdi-chart-timeline-variant"
+            label="Line color"
+            :style="{ color: item.color }"
+          />
+        </template>
+        <UiColorPicker
+          class="tw:w-56"
+          label="Line color"
+          :model-value="item.color"
+          @update:model-value="updateItem(index, { color: $event })"
         />
-      </v-card-title>
-      <v-list class="pt-0">
-        <v-list-item v-for="(item, index) in chart.subplot.items" :key="index">
-          <template #prepend>
-            <v-menu :close-on-content-click="false">
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  icon="mdi-chart-timeline-variant"
-                  :color="item.color"
-                />
-              </template>
-              <v-card>
-                <v-color-picker
-                  :model-value="item.color"
-                  @update:model-value="updateItem(index, { color: $event })"
-                />
-              </v-card>
-            </v-menu>
-            <v-menu>
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  :icon="getIconForMarkerStyle(item.markerStyle ?? 'none')"
-                />
-              </template>
-
-              <v-card class="pa-2" width="200">
-                <v-row density="compact">
-                  <v-col
-                    v-for="style in markerStyles"
-                    :key="style.icon"
-                    cols="4"
-                    class="d-flex justify-center"
-                  >
-                    <v-btn
-                      :icon="style.icon"
-                      :active="(item.markerStyle ?? 'none') === style.value"
-                      @click="updateItem(index, { markerStyle: style.value })"
-                    />
-                  </v-col>
-                </v-row>
-              </v-card>
-            </v-menu>
-            <AnalysisLineStyleEdit
-              :item="item"
-              @update:item="updateItem(index, $event)"
-            />
-            <v-number-input
-              :model-value="item.lineWidth"
-              @update:model-value="updateItem(index, { lineWidth: $event })"
-              density="compact"
-              variant="outlined"
-              hide-details
-              type="number"
-              :min="0.1"
-              :max="10"
-              class="mx-2"
-              label="Width"
-              control-variant="stacked"
-            />
-          </template>
-          <div class="d-flex align-center ga-1">
-            <EditableTitle
-              v-if="item.legend !== undefined"
-              :model-value="item.legend"
-              @update:model-value="updateItem(index, { legend: $event })"
+      </UiPopover>
+      <UiPopover label="Marker style">
+        <template #activator="{ props }">
+          <UiIconButton
+            v-bind="props"
+            label="Marker style"
+            :icon="getIconForMarkerStyle(item.markerStyle ?? 'none')"
+          />
+        </template>
+        <template #default="{ close }">
+          <div class="tw:grid tw:grid-cols-3">
+            <UiIconButton
+              v-for="style in markerStyles"
+              :key="style.value"
+              :label="style.label"
+              :icon="style.icon"
+              :active="(item.markerStyle ?? 'none') === style.value"
+              :aria-pressed="(item.markerStyle ?? 'none') === style.value"
+              @click="
+                (updateItem(index, { markerStyle: style.value }), close())
+              "
             />
           </div>
-        </v-list-item>
-      </v-list>
-    </v-card>
-  </v-dialog>
+        </template>
+      </UiPopover>
+      <AnalysisLineStyleEdit
+        :item="item"
+        @update:item="updateItem(index, $event)"
+      />
+      <UiNumberField
+        :model-value="item.lineWidth"
+        @update:model-value="
+          updateItem(index, { lineWidth: $event ?? undefined })
+        "
+        :min="0.1"
+        :max="10"
+        class="tw:w-32"
+        :step="0.1"
+        label="Width"
+      />
+      <div>
+        <EditableTitle
+          v-if="item.legend !== undefined"
+          :model-value="item.legend"
+          @update:model-value="updateItem(index, { legend: $event })"
+        />
+      </div>
+    </div>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiNumberField from '@/components/ui/field/UiNumberField.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiColorPicker from '@/components/ui/field/UiColorPicker.vue'
 import EditableTitle from '@/components/general/EditableTitle.vue'
 import AnalysisLineStyleEdit from './AnalysisLineStyleEdit.vue'
 import { markerStyles } from '@/lib/charts/styles'

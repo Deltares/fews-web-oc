@@ -9,9 +9,13 @@
     @remove="emit('remove')"
   >
     <template #overlay v-if="errorState">
-      <v-alert :type="errorState.type" variant="flat" class="ma-8 border">
+      <UiAlert
+        :type="errorState.type"
+        variant="filled"
+        class="tw:m-8 tw:border"
+      >
         {{ errorState.message }}
-      </v-alert>
+      </UiAlert>
     </template>
   </AnalysisPlotChart>
 
@@ -24,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import AnalysisPlotChart from '@/components/analysis/AnalysisPlotChart.vue'
 import TimeSeriesFileDownloadComponent from '@/components/download/TimeSeriesFileDownloadComponent.vue'
 import type { CorrelationChart } from '@/lib/analysis'

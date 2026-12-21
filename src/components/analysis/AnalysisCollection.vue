@@ -1,80 +1,52 @@
 <template>
-  <v-select
-    v-model="selectedCollectionName"
-    :items="collections.map((c) => c.name)"
-    label="Collection"
-    item-title="name"
-    item-value="name"
-    variant="outlined"
-    hide-details
-    density="compact"
-    max-width="250"
-  >
-    <template #item="{ item, props }">
-      <v-list-item v-bind="props" :title="item">
-        <template #append>
-          <v-dialog max-width="400">
-            <template #activator="{ props }">
-              <v-btn v-bind="props" icon="mdi-delete" size="x-small" />
-            </template>
-            <template #default="{ isActive }">
-              <v-card
-                title="Delete Collection"
-                text="Are you sure you want to delete this collection?"
-              >
-                <v-card-actions>
-                  <v-spacer />
-                  <v-btn
-                    variant="flat"
-                    color="primary"
-                    @click="isActive.value = false"
-                    text="Cancel"
-                  />
-                  <v-btn
-                    text="Delete"
-                    @click="(deleteCollection(item), (isActive.value = false))"
-                  />
-                </v-card-actions>
-              </v-card>
-            </template>
-          </v-dialog>
-        </template>
-      </v-list-item>
+  <div class="tw:flex tw:items-center tw:gap-1">
+    <UiSelect
+      v-model="selectedCollectionName"
+      class="tw:w-52"
+      :items="collections.map(({ name }) => ({ value: name, label: name }))"
+      label="Collection"
+    />
+    <UiIconButton
+      icon="mdi-plus"
+      label="New Collection"
+      @click="dialog = true"
+    />
+    <UiIconButton
+      icon="mdi-delete"
+      label="Delete Collection"
+      :disabled="!selectedCollectionName"
+      @click="deleting = true"
+    />
+  </div>
+  <UiDialog v-model:open="deleting" title="Delete Collection" max-width="400px">
+    Are you sure you want to delete {{ selectedCollectionName }}?
+    <template #actions>
+      <UiButton @click="deleting = false">Cancel</UiButton>
+      <UiButton variant="tonal" @click="confirmDelete">Delete</UiButton>
     </template>
-
-    <template #append-item>
-      <v-divider class="mt-2" />
-      <v-list-item
-        title="New Collection"
-        @click="dialog = true"
-        prepend-icon="mdi-plus"
-      />
+  </UiDialog>
+  <UiDialog v-model:open="dialog" title="Add New Collection" max-width="400px">
+    <UiTextField
+      v-model="newCollectionName"
+      autofocus
+      label="Collection Name"
+      @keyup.enter="addCollection"
+    />
+    <template #actions>
+      <UiButton @click="dialog = false">Cancel</UiButton>
+      <UiButton :disabled="!canAddName" variant="tonal" @click="addCollection"
+        >Add
+      </UiButton>
     </template>
-  </v-select>
-
-  <v-dialog v-model="dialog" max-width="400px">
-    <v-card>
-      <v-card-title>Add New Collection</v-card-title>
-      <v-card-text>
-        <v-text-field
-          v-model="newCollectionName"
-          label="Collection Name"
-          autofocus
-          @keyup.enter="addCollection"
-        />
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn text @click="dialog = false">Cancel</v-btn>
-        <v-btn :disabled="!canAddName" variant="tonal" @click="addCollection">
-          Add
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { createCollection } from '@/lib/analysis/collection'
 import type { Collection } from '@/lib/analysis/types'
 import { DataAnalysisDisplayElement } from '@deltares/fews-pi-requests'
@@ -87,12 +59,13 @@ const props = defineProps<Props>()
 
 const collections = defineModel<Collection[]>('collections', { required: true })
 const selectedCollectionName = defineModel<string>('selectedCollectionName')
+const deleting = ref(false)
 const dialog = ref(false)
 const newCollectionName = ref('')
 
 const canAddName = computed(() => {
   const name = newCollectionName.value.trim()
-  return name && !collections.value.some((c) => c.name === name)
+  return !!name && !collections.value.some((c) => c.name === name)
 })
 
 function addCollection(): void {
@@ -106,7 +79,9 @@ function addCollection(): void {
   dialog.value = false
 }
 
-function deleteCollection(collectionName: string) {
+function confirmDelete() {
+  deleting.value = false
+  const collectionName = selectedCollectionName.value
   const index = collections.value.findIndex((c) => c.name === collectionName)
   if (index === -1) return
 
@@ -117,9 +92,9 @@ function deleteCollection(collectionName: string) {
   if (updatedCollections.length === 0) {
     const newCollection = createCollection('Default', props.config)
     updatedCollections.push(newCollection)
-    selectedCollectionName.value = newCollection.name
   }
 
   collections.value = updatedCollections
+  selectedCollectionName.value = updatedCollections[0].name
 }
 </script>

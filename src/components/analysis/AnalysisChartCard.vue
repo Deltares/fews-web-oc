@@ -1,51 +1,47 @@
 <template>
-  <v-card flat density="compact" color="transparent">
-    <v-card-title class="d-flex align-center">
+  <div>
+    <UiCardTitle class="tw:flex tw:items-center">
       <EditableTitle
         :model-value="chart.title"
-        class="ml-2"
+        class="tw:ml-2"
         @update:model-value="updateTitle"
       />
-      <v-spacer />
-      <v-menu location="bottom right">
-        <template #activator="{ props }">
-          <v-btn icon density="compact" v-bind="props">
-            <UiIcon name="mdi-dots-horizontal" size="1em" />
-          </v-btn>
-        </template>
-        <v-list density="compact">
-          <v-list-item
-            title="Edit"
-            prepend-icon="mdi-pencil"
-            density="compact"
-            @click="emit('edit')"
-          />
-          <v-list-item
-            title="Download"
-            prepend-icon="mdi-download"
-            density="compact"
-            @click="emit('download')"
-          />
-          <v-list-item
-            title="Save as Image"
-            prepend-icon="mdi-image"
-            density="compact"
-            @click="emit('saveAsImage')"
-          />
-          <v-list-item
-            title="Remove"
-            prepend-icon="mdi-delete"
-            density="compact"
-            @click="emit('remove')"
-          />
-        </v-list>
-      </v-menu>
-    </v-card-title>
+      <UiSpacer />
+      <UiMenu>
+        <UiMenuTrigger aria-label="Chart actions">
+          <UiIcon name="mdi-dots-horizontal" />
+        </UiMenuTrigger>
+        <UiMenuContent>
+          <UiMenuItem value="Edit" @select="emit('edit')">
+            <UiIcon name="mdi-pencil" />
+            Edit
+          </UiMenuItem>
+          <UiMenuItem value="Download" @select="emit('download')">
+            <UiIcon name="mdi-download" />
+            Download
+          </UiMenuItem>
+          <UiMenuItem value="Save as Image" @select="emit('saveAsImage')">
+            <UiIcon name="mdi-image" />
+            Save as Image
+          </UiMenuItem>
+          <UiMenuItem value="Remove" @select="emit('remove')">
+            <UiIcon name="mdi-delete" />
+            Remove
+          </UiMenuItem>
+        </UiMenuContent>
+      </UiMenu>
+    </UiCardTitle>
     <slot />
-  </v-card>
+  </div>
 </template>
 
 <script setup lang="ts">
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiMenuTrigger from '@/components/ui/menu/UiMenuTrigger.vue'
+import UiMenuItem from '@/components/ui/menu/UiMenuItem.vue'
+import UiMenuContent from '@/components/ui/menu/UiMenuContent.vue'
+import { UiMenu } from '@/components/ui/menu'
+import UiCardTitle from '@/components/ui/card/UiCardTitle.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import EditableTitle from '@/components/general/EditableTitle.vue'
 import type { Chart } from '@/lib/analysis'

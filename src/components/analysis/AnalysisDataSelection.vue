@@ -1,15 +1,12 @@
 <template>
-  <div class="his-selection-container h-100 pa-2">
-    <v-select
+  <div class="his-selection-container tw:h-full tw:p-2">
+    <UiSelect
       v-model="filterId"
-      :items="props.filters"
-      item-value="id"
-      item-title="name"
+      :items="
+        (props.filters ?? []).map((f) => ({ value: f.id, label: f.name }))
+      "
       label="Filter"
-      variant="outlined"
-      hide-details
-      density="compact"
-      max-width="250"
+      class="tw:max-w-[250px]"
     />
     <SelectCard
       v-model="selectedParameterIds"
@@ -46,20 +43,20 @@
         />
       </template>
       <template #append-title>
-        <v-menu :close-on-content-click="false">
-          <template #activator="{ props, isActive }">
-            <v-btn
+        <UiPopover label="Locations" max-width="28rem" v-model:open="showMap">
+          <template #activator="{ props }">
+            <UiButton
               prepend-icon="mdi-map"
-              :append-icon="isActive ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-              variant="plain"
-              density="compact"
+              :append-icon="showMap ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+              variant="text"
               :active="showMap"
-              text="Show map"
               v-bind="props"
-            />
+            >
+              Show map
+            </UiButton>
           </template>
 
-          <v-sheet width="400" height="300" class="overflow-hidden">
+          <div class="tw:w-[min(400px,80vw)] tw:h-[300px] tw:overflow-hidden">
             <AnalysisMap :boundingBox>
               <LocationsLayer
                 v-if="filterLocationGeoJson.features.length"
@@ -69,17 +66,18 @@
                 @click="onLocationClick"
               />
             </AnalysisMap>
-          </v-sheet>
-        </v-menu>
+          </div>
+        </UiPopover>
       </template>
     </SelectCard>
 
-    <div class="d-flex pt-2 align-center">
-      <v-btn
-        variant="plain"
+    <div class="tw:flex tw:pt-2 tw:items-center">
+      <UiIconButton
+        variant="text"
         @click="showDownloadDialog = true"
         :disabled="selectedFilters.length === 0"
         icon="mdi-download"
+        label="Download time series"
       />
       <TimeSeriesFileDownloadComponent
         v-model="showDownloadDialog"
@@ -87,7 +85,7 @@
         :startTime="startTime"
         :endTime="endTime"
       />
-      <v-spacer />
+      <UiSpacer />
       <AnalysisAddToButton
         :charts
         :filters="selectedFilters"
@@ -100,6 +98,11 @@
 </template>
 
 <script setup lang="ts">
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import type {
   BoundingBox,
   Filter,
