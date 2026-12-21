@@ -1,11 +1,12 @@
 <template>
   <UiButton
-    class="app-bar-thresholds"
+    :class="rail ? 'rail-thresholds' : 'app-bar-thresholds'"
+    :title="rail ? t('sidePanel.thresholds') : undefined"
     variant="text"
     size="sm"
     :aria-pressed="active"
     :active="active"
-    aria-label="Thresholds button"
+    :aria-label="rail ? t('sidePanel.thresholds') : 'Thresholds button'"
     :aria-description="
       warningCount ? t('thresholds.warningCount', warningCount) : undefined
     "
@@ -37,8 +38,9 @@
       </text>
     </svg>
     <UiIcon v-else name="mdi-alert" size="1.5em" />
+    <span v-if="rail" aria-hidden="true">{{ warningCount }}</span>
     <span
-      v-if="warningCount"
+      v-else-if="warningCount"
       class="app-bar-warning-count"
       aria-hidden="true"
       >{{ t('thresholds.warningCount', warningCount) }}</span
@@ -64,6 +66,7 @@ const warningCount = computed(() =>
 
 interface Props {
   active: boolean
+  rail?: boolean
 }
 defineProps<Props>()
 

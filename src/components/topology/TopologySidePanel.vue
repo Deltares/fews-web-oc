@@ -1,5 +1,5 @@
 <template>
-  <BtnGroup v-if="persistentSidePanels.length || !rail" class="tw:me-2">
+  <BtnGroup v-if="!rail" class="tw:me-2">
     <template #persistent v-if="persistentSidePanels.length">
       <component
         v-for="sidePanel in persistentSidePanels"
@@ -11,14 +11,14 @@
     </template>
 
     <UiIconButton
-      v-if="!rail && menuSidePanel !== null"
+      v-if="menuSidePanel !== null"
       :icon="menuSidePanel.icon"
       :label="getTitleForSidePanel(menuSidePanel.type)"
       :active="rootPanelType === menuSidePanel.type"
       size="sm"
       @click="toggleSidePanel(menuSidePanel.type)"
     />
-    <UiMenu v-if="!rail && menuSidePanels.length > 1">
+    <UiMenu v-if="menuSidePanels.length > 1">
       <UiMenuTrigger aria-label="More Sidepanel Options" class="tw:group"
         ><UiIcon
           name="mdi-chevron-down"
@@ -39,7 +39,17 @@
     >
   </BtnGroup>
 
-  <Teleport v-if="rail && menuSidePanels.length" :to="rail">
+  <Teleport v-if="rail" :to="rail">
+    <component
+      v-for="panel in persistentSidePanels"
+      :key="panel.type"
+      :is="panel.button"
+      rail
+      aria-controls="main-side-panel"
+      :aria-expanded="rootPanelType === panel.type"
+      :active="rootPanelType === panel.type"
+      @click="toggleSidePanel(panel.type)"
+    />
     <UiIconButton
       v-for="panel in menuSidePanels"
       :key="panel.type"
