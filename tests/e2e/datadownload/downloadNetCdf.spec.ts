@@ -13,10 +13,10 @@ async function enableDataDownloadTools(page: Page) {
   })
   // check() instead of click(): the FEWS config may already enable the tools.
   await toggle.check()
-  await page
-    .getByRole('dialog', { name: 'Settings' })
-    .getByRole('button', { name: 'Close' })
-    .click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('button', { name: 'Close' }).click()
+  // Wait for the close animation, so later getByRole('dialog') is unambiguous
+  await expect(settings).toBeHidden()
 }
 
 describeFromVersion('202502', 'Download NetCDF', () => {

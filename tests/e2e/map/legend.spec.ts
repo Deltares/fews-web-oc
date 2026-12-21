@@ -7,10 +7,10 @@ async function switchToSystemUnits(page: Page) {
   await page.getByRole('button', { name: 'All settings' }).click()
   await page.getByRole('combobox', { name: 'Unit System' }).click()
   await page.getByRole('option', { name: 'System', exact: true }).click()
-  await page
-    .getByRole('dialog', { name: 'Settings' })
-    .getByRole('button', { name: 'Close' })
-    .click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('button', { name: 'Close' }).click()
+  // Wait for the close animation, so later getByRole('dialog') is unambiguous
+  await expect(settings).toBeHidden()
 }
 
 function locateLegendSvg(page: Page) {
