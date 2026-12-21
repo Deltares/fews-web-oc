@@ -14,6 +14,7 @@
     </template>
     <span class="tree-menu__title">{{ item.name }}</span>
     <template #append>
+      <ThresholdCount :count="item.thresholdCount" />
       <UiIcon v-if="item.appendIcon" :name="item.appendIcon" size="1.5em" />
       <UiIcon
         :name="open ? 'mdi-chevron-up' : 'mdi-chevron-down'"
@@ -33,6 +34,7 @@
     </template>
     <span class="tree-menu__title">{{ item.name }}</span>
     <template #append>
+      <ThresholdCount :count="item.thresholdCount" />
       <UiIcon name="mdi-open-in-new" size="1em" />
     </template>
   </UiListItem>
@@ -50,6 +52,7 @@
     </template>
     <span class="tree-menu__title">{{ item.name }}</span>
     <template #append>
+      <ThresholdCount :count="item.thresholdCount" />
       <UiIcon v-if="item.appendIcon" :name="item.appendIcon" size="1em" />
     </template>
   </UiListItem>
@@ -60,6 +63,7 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import { UiListItem } from '@/components/ui/list'
 import { computed } from 'vue'
+import ThresholdCount from './ThresholdCount.vue'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'
 import type { ColumnItem } from './ColumnItem.js'
 

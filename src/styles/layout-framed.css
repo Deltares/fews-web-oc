@@ -145,3 +145,58 @@
     var(--ui-sheet) var(--tab-radius)
   );
 }
+
+.weboc-layout[data-layout='framed'] .weboc-pane {
+  --canvas-fill: var(--ui-sheet);
+}
+
+.weboc-layout[data-layout='framed'] .spatial-map-header {
+  flex: none;
+  position: relative;
+  z-index: 4;
+}
+
+.weboc-layout[data-layout='framed']
+  .spatial-map-header
+  .mapcomponent__controls-container {
+  position: static;
+  align-items: center;
+  min-height: calc(var(--ui-toolbar-height) - var(--ui-border-width));
+  max-width: 100%;
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.weboc-layout[data-layout='framed'] .spatial-map-header .map-control {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+}
+
+.weboc-layout[data-layout='framed'] .spatial-display__slider {
+  --slider-inset: 0px;
+  --datetime-slider-corner-radius: 0px;
+  background: var(--ui-sheet);
+  border-top: var(--ui-border-width) solid var(--ui-seam);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.weboc-layout[data-layout='framed'] .wb-charts line.current-time {
+  stroke: var(--ui-brand);
+}
+
+.wb-charts .forecast-period {
+  fill: none;
+  pointer-events: none;
+}
+
+.weboc-layout[data-layout='framed'] .wb-charts .forecast-period {
+  fill: var(--ui-brand);
+  fill-opacity: 0.06;
+}
+
+.weboc-layout[data-layout='framed'] .wb-charts .alert-lines line {
+  /* The chart library supplies the dash pattern inline. Keep severity colours. */
+  stroke-dasharray: 6 4 !important;
+}

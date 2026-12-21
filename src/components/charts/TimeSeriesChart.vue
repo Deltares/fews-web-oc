@@ -150,6 +150,23 @@ defineExpose({
 
 const { locale, t } = useI18n()
 
+// Follow the clock visitor's refresh and zoom cycle so the tint stays
+// aligned with the time marker, even when now is outside the viewport.
+class ForecastTime extends CurrentTime {
+  override redraw() {
+    super.redraw()
+    const { canvas, width, height, xScales } = this.axis
+    const x = Math.max(0, Math.min(width, xScales[0](new Date())))
+    const band = canvas.selectAll('rect.forecast-period').data([x])
+    band.enter().insert('rect', '.grid').attr('class', 'forecast-period')
+    canvas
+      .select('rect.forecast-period')
+      .attr('x', x)
+      .attr('width', width - x)
+      .attr('height', height)
+  }
+}
+
 function toV4WheelMode(mode: ChartWheelMode): WheelMode {
   switch (mode) {
     case 'y':
@@ -228,7 +245,7 @@ onMounted(() => {
   zoom.addEventListener('zoom', onZoom)
   zoom.addEventListener('reset-zoom', onResetZoom)
 
-  const currentTime = new CurrentTime({ x: { axisIndex: 0 } })
+  const currentTime = new ForecastTime({ x: { axisIndex: 0 } })
 
   thresholdLinesVisitor = new AlertLines([])
   attachAxisVisitors(mouseOver, currentTime)
