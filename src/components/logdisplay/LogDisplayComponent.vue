@@ -7,91 +7,56 @@
       label="Log filters"
       width="350"
     >
-      <v-list>
-        <template v-if="manualFilters.length && systemFilters.length">
-          <v-list-subheader>Types</v-list-subheader>
-          <v-list-item>
-            <v-select
-              v-if="manualFilters.length && systemFilters.length"
-              v-model="selectedLogTypes"
-              :items="logTypes"
-              variant="outlined"
-              hide-details
-              clearable
-              density="compact"
-              :item-title="toTitleCase"
-              :item-value="(item) => item"
-            />
-          </v-list-item>
-        </template>
-
-        <v-list-subheader>Levels</v-list-subheader>
-        <v-list-item>
-          <v-select
-            v-model="selectedLevels"
-            :items="logLevels"
-            variant="outlined"
-            chips
-            hide-details
-            multiple
-            density="compact"
-            :item-title="levelToTitle"
-            :item-value="(item) => item"
-          >
-            <template #chip="{ item }">
-              <v-chip
-                :color="levelToColor(item)"
-                label
-                :prepend-icon="levelToIcon(item)"
-              >
-                {{ levelToTitle(item) }}
-              </v-chip>
-            </template>
-          </v-select>
-        </v-list-item>
-        <v-list-subheader>Date</v-list-subheader>
-        <v-list-item>
-          <v-date-input
-            v-model="endDate"
-            variant="outlined"
-            hide-details
-            density="compact"
-            prepend-icon=""
-          />
-        </v-list-item>
-        <v-list-subheader>Days back</v-list-subheader>
-        <v-list-item>
-          <v-number-input
-            v-model.number="daysBack"
-            variant="outlined"
-            hide-details
-            density="compact"
-            validate-on="input"
-            :max="365"
-            :min="1"
-          />
-        </v-list-item>
-        <v-list-subheader>Limit</v-list-subheader>
-        <v-list-item>
-          <v-number-input
-            v-model.number="maxCount"
-            variant="outlined"
-            hide-details
-            density="compact"
-            validate-on="input"
-            :step="10000"
-            :min="1"
-          />
-        </v-list-item>
-      </v-list>
-      <v-footer>
-        <v-spacer />
-      </v-footer>
+      <div class="tw:grid tw:gap-3 tw:p-3">
+        <UiSelect
+          v-if="manualFilters.length && systemFilters.length"
+          label="Types"
+          v-model="selectedLogTypes"
+          :items="
+            logTypes.map((value) => ({ value, label: toTitleCase(value) }))
+          "
+          clearable
+        />
+        <UiSelect
+          label="Levels"
+          v-model="selectedLevels"
+          :items="
+            logLevels.map((value) => ({
+              value,
+              label: levelToTitle(value),
+              icon: levelToIcon(value),
+            }))
+          "
+          multiple
+          chips
+        />
+        <UiDatePicker
+          label="Date"
+          :model-value="
+            DateTime.fromJSDate(endDate, { zone: 'local' }).toISODate()
+          "
+          @update:model-value="
+            if (typeof $event === 'string')
+              endDate = DateTime.fromISO($event, { zone: 'local' }).toJSDate()
+          "
+        />
+        <UiNumberField
+          label="Days back"
+          v-model="daysBack"
+          :max="365"
+          :min="1"
+        />
+        <UiNumberField
+          label="Limit"
+          v-model="maxCount"
+          :step="10000"
+          :min="1"
+        />
+      </div>
     </UiNavigationDrawer>
     <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col">
-      <v-toolbar density="compact">
-        <v-btn
-          icon
+      <UiToolbar>
+        <UiButton
           @click="showFilters = !showFilters"
           :aria-label="showFilters ? 'Hide filters' : 'Show filters'"
         >
@@ -99,35 +64,35 @@
             :name="showFilters ? 'mdi-menu-open' : 'mdi-menu-close'"
             size="1.5em"
           />
-        </v-btn>
-        <v-spacer />
-        <v-btn @click="refreshLogs" :loading="isLoading" icon="mdi-refresh">
-        </v-btn>
-        <span class="mx-2">Total:</span>
+        </UiButton>
+        <UiSpacer />
+        <UiIconButton
+          icon="mdi-refresh"
+          @click="refreshLogs"
+          :loading="isLoading"
+          label="Refresh"
+        />
+        <span class="tw:mx-2">Total:</span>
         <span style="width: 4rem"> {{ logMessages.length }}</span>
-      </v-toolbar>
+      </UiToolbar>
       <div class="logs-container">
-        <div class="flex-0-0 d-flex justify-center py-2">
-          <div class="flex-0-0 d-flex flex-column ga-2 align-left">
+        <div class="tw:flex-none tw:flex tw:justify-center tw:py-2">
+          <div class="tw:flex-none tw:flex tw:flex-col tw:gap-2 tw:items-start">
             <NewLogMessage
               v-if="noteGroup"
               :noteGroup="noteGroup"
               @newNote="refreshLogs"
             />
-            <v-text-field
+            <UiTextField
               v-model="search"
               placeholder="Search"
-              prepend-inner-icon="mdi-magnify"
-              variant="outlined"
-              rounded
+              prepend-icon="mdi-magnify"
               clearable
-              hide-details
-              density="compact"
             />
           </div>
         </div>
-        <v-virtual-scroll
-          class="scroll-container h-100"
+        <UiVirtualList
+          class="scroll-container tw:h-full"
           :items="groupedByTaskRunId"
           :item-height="50"
           v-if="groupedByTaskRunId.length"
@@ -152,13 +117,23 @@
               @unacknowledge-log="unacknowledgeLog"
             />
           </template>
-        </v-virtual-scroll>
+        </UiVirtualList>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiNumberField from '@/components/ui/field/UiNumberField.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDatePicker from '@/components/ui/date-time/UiDatePicker.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { DateTime } from 'luxon'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, computed, watch } from 'vue'
@@ -174,7 +149,6 @@ import {
   toTitleCase,
   LogMessage,
   levelToTitle,
-  levelToColor,
   levelToIcon,
 } from '@/lib/log'
 import {
@@ -319,59 +293,18 @@ const {
 </script>
 
 <style scoped>
-.current-user-message {
-  border-radius: 12px 12px 0 12px;
-  text-align: left;
-}
-
-.other-message {
-  border-radius: 12px 12px 12px 0;
-  text-align: left;
-}
-
-.scroll-container {
-  overflow-y: auto;
-  width: 100%;
-  flex: 1 1 auto;
-  display: flex;
-  justify-content: center;
-}
-
 .logs-container {
-  height: calc(100% - 104px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
 }
-
+.scroll-container {
+  flex: 1;
+  min-height: 0;
+}
 .logs-container > * > * {
-  width: clamp(400px, calc(100% - 10px), 1100px);
-}
-
-.date-iterator-container > :not([class]) {
-  height: 100%;
-}
-
-:deep(.v-expansion-panel-text__wrapper) {
-  padding: 0px 0px 5px 0px;
-}
-
-.half-height {
-  max-height: 50vh;
-}
-
-.date-input-container {
-  max-width: 120px;
-  min-width: 50px;
-  flex: 1 1 auto;
-}
-
-:deep(.v-expansion-panel-title__overlay) {
-  background-color: transparent;
-}
-
-.spacer {
-  flex-grow: 0.5;
-}
-
-.logs-filter {
-  max-width: 200px;
+  width: min(100%, 1100px);
+  margin-inline: auto;
 }
 </style>

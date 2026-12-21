@@ -1,57 +1,81 @@
 <template>
-  <v-data-table
-    :headers="headers"
-    :items-per-page="100"
-    :items="statusItems"
-    fixed-header
-  >
-    <template v-slot:[`item.lastSuccessfulTime`]="{ item }">
-      <v-chip
-        size="small"
-        :color="item.lastSuccessfulTimeBackgroundColor"
-        variant="flat"
+  <UiTable :table="table" aria-label="Import and export status">
+    <template #cell-lastSuccessfulTime="{ row }">
+      <UiChip :color="row.lastSuccessfulTimeBackgroundColor" variant="filled">{{
+        row.lastSuccessfulTime
+      }}</UiChip>
+    </template>
+    <template #cell-filesFailedCount="{ row }">
+      <UiChip
+        :color="row.filesFailedCount ? 'error' : 'neutral'"
+        variant="filled"
+        >{{ row.filesFailedCount }}</UiChip
       >
-        {{ item.lastSuccessfulTime }}
-      </v-chip>
     </template>
-    <template v-slot:[`item.filesFailedCount`]="{ item }">
-      <v-chip
-        size="small"
-        :color="getColor(item.filesFailedCount)"
-        variant="flat"
-      >
-        {{ item.filesFailedCount }}
-      </v-chip>
+    <template #footer>
+      <UiSelect
+        aria-label="Rows per page"
+        :items="
+          [100, 200, 300].map((n) => ({ label: String(n), value: String(n) }))
+        "
+        :model-value="String(table.atoms.pagination.get().pageSize)"
+        @update:model-value="table.setPageSize(Number($event))"
+      />
+      <UiIconButton
+        label="Previous page"
+        icon="mdi-chevron-left"
+        :disabled="!table.getCanPreviousPage()"
+        @click="table.previousPage()"
+      />
+      {{ table.atoms.pagination.get().pageIndex + 1 }} /
+      {{ Math.max(1, table.getPageCount()) }}
+      <UiIconButton
+        label="Next page"
+        icon="mdi-chevron-right"
+        :disabled="!table.getCanNextPage()"
+        @click="table.nextPage()"
+      />
     </template>
-    <template #bottom>
-      <v-data-table-footer :items-per-page-options="[100, 200, 300]" />
-    </template>
-  </v-data-table>
+  </UiTable>
 </template>
-
 <script setup lang="ts">
+import UiTable from '@/components/ui/table/UiTable.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
 import { onMounted, onUnmounted } from 'vue'
-import type { ReadonlyDataTableHeader } from '@/lib/table/types/TableHeaders'
+import {
+  useTable,
+  createPaginatedRowModel,
+  rowPaginationFeature,
+  tableFeatures,
+} from '@tanstack/vue-table'
+import { sortableTableFeatures } from '@/components/ui/table/features'
 import { useImportExportStatus } from './useImportExportStatus'
-
-interface Props {
-  timeOut: number
-}
-const props = defineProps<Props>()
-
-const headers: ReadonlyDataTableHeader[] = [
-  { title: 'Type', key: 'statusType' },
-  { title: 'Source', key: 'dataFeed' },
-  { title: 'Directory', key: 'directory' },
-  { title: 'Last successful time', key: 'lastSuccessfulTime' },
-  { title: 'Last file', key: 'lastSuccessfulFile' },
-  { title: 'Files successful', key: 'filesSuccessfulCount' },
-  { title: 'Failed files', key: 'filesFailedCount' },
-]
+import type { ImportExportStatusItem } from './statusTypes'
+const props = defineProps<{ timeOut: number }>()
 const { statusItems, startPolling, stopPolling } = useImportExportStatus({
   pollIntervalMs: props.timeOut,
 })
-
+const features = tableFeatures({
+  ...sortableTableFeatures,
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+})
+const table = useTable<typeof features, ImportExportStatusItem>({
+  features,
+  data: statusItems,
+  initialState: { pagination: { pageIndex: 0, pageSize: 100 } },
+  columns: [
+    { header: 'Type', accessorKey: 'statusType' },
+    { header: 'Source', accessorKey: 'dataFeed' },
+    { header: 'Directory', accessorKey: 'directory' },
+    { header: 'Last successful time', accessorKey: 'lastSuccessfulTime' },
+    { header: 'Last file', accessorKey: 'lastSuccessfulFile' },
+    { header: 'Files successful', accessorKey: 'filesSuccessfulCount' },
+    { header: 'Failed files', accessorKey: 'filesFailedCount' },
+  ],
+})
 onUnmounted(() => {
   stopPolling()
 })
@@ -59,9 +83,4 @@ onUnmounted(() => {
 onMounted(async () => {
   await startPolling()
 })
-
-function getColor(failure: number): string {
-  if (failure == 0) return 'grey'
-  return 'red'
-}
 </script>

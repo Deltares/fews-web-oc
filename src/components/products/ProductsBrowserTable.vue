@@ -1,233 +1,181 @@
 <template>
-  <div class="products-browser position-relative h-100 d-flex flex-column">
-    <v-toolbar density="compact">
-      <v-text-field
+  <div class="products-browser tw:flex tw:h-full tw:flex-col">
+    <UiToolbar>
+      <UiTextField
         v-model="search"
-        variant="outlined"
-        density="compact"
-        rounded=""
         placeholder="Search"
-        hide-details
-        class="px-4"
-        append-inner-icon="mdi-magnify"
-      ></v-text-field>
-      <v-btn
-        :prepend-icon="
-          fileType ? 'mdi-filter-variant-remove' : 'mdi-filter-variant-plus'
-        "
+        aria-label="Search products"
+        class="tw:flex-1"
+        append-icon="mdi-magnify"
+      />
+      <UiSelect
+        v-model="fileType"
+        aria-label="Filter"
+        placeholder="Filter"
+        :items="[
+          { label: 'PDF', value: 'pdf' },
+          { label: 'Images', value: 'img' },
+          { label: 'HTML Documents', value: 'html' },
+        ]"
+        clearable
+      />
+      <UiSelect
+        v-model="groupByKey"
+        aria-label="Group by"
+        placeholder="Group by"
+        :items="filteredColumns.map((c) => ({ value: c.key, label: c.title }))"
+        clearable
+      />
+      <UiPopover label="View columns">
+        <template #activator="{ props }">
+          <UiIconButton
+            v-bind="props"
+            icon="mdi-dots-vertical"
+            label="View columns"
+          />
+        </template>
+        <UiCheckbox
+          v-for="column in availableColumns"
+          :key="column.key"
+          :label="column.title"
+          :model-value="selectedColumns.includes(column.key)"
+          @update:model-value="
+            selectedColumns = $event
+              ? [...selectedColumns, column.key]
+              : selectedColumns.filter((key) => key !== column.key)
+          "
+        />
+      </UiPopover>
+    </UiToolbar>
+    <UiProgressLinear v-if="loading" indeterminate />
+    <div class="tw:flex-1 tw:overflow-auto">
+      <table
+        class="tw:w-full tw:border-collapse tw:text-sm"
+        aria-label="Products"
       >
-        <v-menu activator="parent">
-          <v-list density="compact">
-            <v-list-subheader>Filter</v-list-subheader>
-            <v-item-group>
-              <v-list-item
-                prepend-icon="mdi-file-pdf-box"
-                @click="filterByType('pdf')"
-                :active="fileType === 'pdf'"
-              >
-                PDF
-                <template v-slot:append v-if="fileType === 'pdf'">
-                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
-                </template>
-              </v-list-item>
-              <v-list-item
-                prepend-icon="mdi-file-image"
-                @click="filterByType('img')"
-                :active="fileType === 'img'"
-              >
-                Images
-                <template v-slot:append v-if="fileType === 'img'">
-                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
-                </template>
-              </v-list-item>
-              <v-list-item
-                prepend-icon="mdi-file-document"
-                @click="filterByType('html')"
-                :active="fileType === 'html'"
-              >
-                HTML Documents
-                <template v-slot:append v-if="fileType === 'html'">
-                  <UiIcon name="mdi-check" size="1.5em" color="primary" />
-                </template>
-              </v-list-item>
-            </v-item-group>
-          </v-list>
-        </v-menu>
-      </v-btn>
-      <v-btn prepend-icon="mdi-sort">
-        <v-menu activator="parent" :close-on-content-click="false">
-          <v-list v-model:selected="groupByKey" density="compact">
-            <v-list-subheader>Group by</v-list-subheader>
-            <v-list-item
-              v-for="column in filteredColumns"
-              :value="column.key"
-              :key="column.key"
+        <thead
+          class="tw:sticky tw:top-0 tw:z-10 tw:bg-(--ui-table-header-bg) tw:text-(--ui-table-header-text)"
+        >
+          <tr>
+            <th
+              v-for="column in table.getAllLeafColumns()"
+              :key="column.id"
+              class="tw:text-start tw:p-2"
+              :aria-sort="
+                column.getIsSorted()
+                  ? column.getIsSorted() === 'desc'
+                    ? 'descending'
+                    : 'ascending'
+                  : undefined
+              "
             >
-              {{ column.title }}
-              <template v-slot:prepend="{ isSelected, select }">
-                <v-list-item-action start>
-                  <v-checkbox-btn
-                    :model-value="isSelected"
-                    @update:model-value="select"
-                    true-icon="mdi-check"
-                    false-icon=""
-                  ></v-checkbox-btn>
-                </v-list-item-action>
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-      </v-btn>
-    </v-toolbar>
-    <div class="d-flex flex-column flex-1-1 w-100">
-      <v-data-table
-        v-model="selectedRows"
-        :items="items"
-        :headers="headers"
-        :expanded="[]"
-        :items-per-page="-1"
-        item-value="key"
-        hover
-        :group-by="[groupBy]"
-        :search="search"
-        hide-default-footer
-        :row-props="
-          (data) => ({
-            class: selectedRows.includes(data.item.key)
-              ? 'selected-row'
-              : 'unselected-row',
-          })
-        "
-        class="d-flex flex-1-1"
-        density="compact"
-        :loading="loading"
-        fixed-header
-        height="400"
-        @click:row="onClick"
-      >
-        <template
-          v-slot:headers="{ columns, isSorted, getSortIcon, toggleSort }"
-        >
-          <tr>
-            <template v-for="(column, index) in columns" :key="index">
-              <th v-if="index === 0" scope="col"></th>
-              <th v-else-if="column.key === 'actions'" scope="col">
-                <v-btn icon size="small" variant="plain">
-                  <UiIcon name="mdi-dots-vertical" size="1.5em" />
-                  <v-menu
-                    activator="parent"
-                    :close-on-content-click="false"
-                    location="bottom end"
+              <button
+                v-if="column.id !== 'actions'"
+                type="button"
+                class="products-browser-sort-button"
+                @click="column.toggleSorting()"
+              >
+                {{ column.columnDef.header
+                }}<UiIcon
+                  v-if="column.getIsSorted()"
+                  :name="
+                    column.getIsSorted() === 'desc'
+                      ? 'mdi-arrow-down'
+                      : 'mdi-arrow-up'
+                  "
+                />
+              </button>
+              <span v-else class="tw:sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <slot name="prepend" :headers="[headers]" />
+          <tr v-if="!groups.length && !loading">
+            <td :colspan="headers.length">No rows</td>
+          </tr>
+          <template v-for="[name, rows] in groups" :key="name">
+            <tr v-if="groupBy.key">
+              <td :colspan="headers.length">
+                <UiButton
+                  :aria-expanded="expanded.has(name)"
+                  :prepend-icon="
+                    expanded.has(name)
+                      ? 'mdi-chevron-down'
+                      : 'mdi-chevron-right'
+                  "
+                  @click="
+                    expanded.has(name)
+                      ? expanded.delete(name)
+                      : expanded.add(name)
+                  "
+                  >{{ groupBy.name }} {{ name }} ({{ rows.length }})</UiButton
+                >
+              </td>
+            </tr>
+            <template v-if="!groupBy.key || expanded.has(name)">
+              <tr
+                v-for="item in rows"
+                :key="item.key"
+                :class="{ 'selected-row': selectedRows.includes(item.key) }"
+                class="tw:cursor-pointer tw:hover:bg-(--ui-table-hover-bg)"
+                tabindex="0"
+                @keydown.enter.self="onClick(item)"
+                @click="onClick(item)"
+              >
+                <td
+                  v-for="column in headers"
+                  :key="column.key"
+                  class="tw:p-2 tw:border-b tw:border-solid tw:border-(--ui-table-row-border)"
+                >
+                  <div
+                    v-if="column.key === 'actions'"
+                    class="tw:flex tw:justify-end tw:items-center"
                   >
-                    <v-list
-                      v-model:selected="selectedColumns"
-                      select-strategy="independent"
-                      density="compact"
-                    >
-                      <v-list-subheader>View columns</v-list-subheader>
-                      <v-list-item
-                        v-for="column in availableColumns"
-                        :key="column.key"
-                        :value="column.key"
-                      >
-                        {{ column.title }}
-                        <template v-slot:prepend="{ isSelected, select }">
-                          <v-list-item-action start>
-                            <v-checkbox-btn
-                              :model-value="isSelected"
-                              @update:modelValue="select"
-                            ></v-checkbox-btn>
-                          </v-list-item-action>
-                        </template>
-                      </v-list-item>
-                    </v-list>
-                  </v-menu>
-                </v-btn>
-              </th>
-              <th v-else scope="col">
-                <div class="d-flex align-center">
-                  <button
-                    type="button"
-                    class="products-browser-sort-button me-2"
-                    @click="toggleSort(column)"
-                    v-text="column.title"
-                  ></button>
-
-                  <v-icon
-                    v-if="isSorted(column)"
-                    :icon="getSortIcon(column)"
-                    color="medium-emphasis"
-                  ></v-icon>
-                </div>
-              </th>
+                    <UiIcon
+                      v-if="isLocalProduct(item)"
+                      name="mdi-cloud-sync-outline"
+                      title="Syncing product to server"
+                    />
+                    <UiIconButton
+                      v-if="item.attributes.name !== 'Create new'"
+                      icon="mdi-delete"
+                      label="Delete product"
+                      size="sm"
+                      @click.stop="onDeleteProduct(item)"
+                      :loading="isDeletingProduct[item.key]"
+                      :class="{ 'hover-opacity': !isDeletingProduct[item.key] }"
+                    />
+                    <UiIconButton
+                      v-else
+                      icon="mdi-plus"
+                      label="Create new product"
+                      @click.stop="onNewProduct(template ?? item)"
+                    />
+                  </div>
+                  <template v-else>{{ cell(item, column.key) }}</template>
+                </td>
+              </tr>
             </template>
-          </tr>
-        </template>
-        <template
-          v-slot:group-header="{ item, columns, toggleGroup, isGroupOpen }"
-        >
-          <tr>
-            <td :colspan="columns.length">
-              <v-list-item density="compact" class="px-0">
-                <v-list-item-subtitle>
-                  {{ groupBy.name }}
-                  <span> {{ item.value }} </span>
-                  <v-chip class="ms-4" size="small">{{
-                    item.items.length
-                  }}</v-chip>
-                </v-list-item-subtitle>
-                <template v-slot:prepend>
-                  <v-btn
-                    :icon="isGroupOpen(item) ? '$expand' : '$next'"
-                    color="medium-emphasis"
-                    density="comfortable"
-                    @click="toggleGroup(item)"
-                  ></v-btn>
-                </template>
-              </v-list-item>
-            </td>
-          </tr>
-        </template>
-        <template v-slot:item.actions="{ item }">
-          <div class="d-flex align-center justify-end">
-            <UiIcon
-              v-if="isLocalProduct(item)"
-              name="mdi-cloud-sync-outline"
-              size="1.5em"
-              class="text-medium-emphasis"
-              v-tooltip:top="'Syncing product to server'"
-            />
-            <v-btn
-              v-if="item.attributes.name !== 'Create new'"
-              icon="mdi-delete"
-              size="small"
-              variant="text"
-              @click.stop="onDeleteProduct(item)"
-              :loading="isDeletingProduct[item.key]"
-              aria-label="Delete product"
-              :class="{ 'hover-opacity': !isDeletingProduct[item.key] }"
-            ></v-btn>
-            <v-btn
-              v-else
-              icon="mdi-plus"
-              size="small"
-              variant="text"
-              @click="onNewProduct(template ?? item)"
-              :title="'Create new product'"
-            ></v-btn>
-          </div>
-        </template>
-        <template v-slot:body.prepend="props">
-          <slot name="prepend" v-bind="props"></slot>
-        </template>
-      </v-data-table>
+          </template>
+        </tbody>
+      </table>
     </div>
-    <div>
-      <slot name="footer"> </slot>
-    </div>
+    <slot name="footer" />
   </div>
 </template>
 <script setup lang="ts">
+import { useTable } from '@tanstack/vue-table'
+import { get } from 'lodash-es'
+import { sortableTableFeatures } from '@/components/ui/table/features'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
@@ -278,21 +226,15 @@ const router = useRouter()
 
 // Search and filtering state
 const search = ref('')
-const groupByKey = ref([''])
-const groupByOrder = ref<[boolean | 'asc' | 'desc']>(['asc'])
+const groupByKey = ref<string | null>(null)
 const selectedColumns = ref<string[]>([])
 const selectedRows = ref<string[]>([])
 const fileType = ref<string>('')
-// Function to filter products by type - toggle if already selected
-const filterByType = (type: string) => {
-  fileType.value = fileType.value === type ? '' : type
-}
 
 const groupBy = computed(() => {
   return {
-    key: groupByKey.value[0],
-    order: groupByOrder.value[0],
-    name: groupName(groupByKey.value[0]),
+    key: groupByKey.value ?? '',
+    name: groupName(groupByKey.value ?? ''),
   }
 })
 function groupName(key: string) {
@@ -345,9 +287,6 @@ const headers = computed(() => {
     {
       key: 'actions',
       title: '',
-      align: 'end',
-      sortable: false,
-      width: '0px',
     } as const,
   ]
 })
@@ -370,6 +309,51 @@ const items = computed(() => {
     })
   }
   return results
+})
+
+const expanded = ref(new Set<string>())
+watch(groupByKey, () => expanded.value.clear())
+function cell(item: ProductMetaDataType, key: string) {
+  return String(get(item, key) ?? '')
+}
+const collator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+})
+const matchingProducts = computed(() => {
+  const query = search.value.toLowerCase()
+  return items.value.filter(
+    (item) =>
+      !query ||
+      filteredColumns.value.some((column) =>
+        cell(item, column.key).toLowerCase().includes(query),
+      ),
+  )
+})
+// Render the rows here so group headings and the upload form can span all columns.
+const table = useTable<typeof sortableTableFeatures, ProductMetaDataType>({
+  features: sortableTableFeatures,
+  data: matchingProducts,
+  getRowId: (item) => item.key,
+  sortDescFirst: false,
+  columns: computed(() =>
+    headers.value.map((column) => ({
+      id: column.key,
+      header: column.title,
+      accessorFn: (item: ProductMetaDataType) => cell(item, column.key),
+      enableSorting: column.key !== 'actions',
+    })),
+  ),
+})
+const groups = computed(() => {
+  const grouped = new Map<string, ProductMetaDataType[]>()
+  for (const { original: item } of table.getRowModel().rows) {
+    const key = groupBy.value.key ? cell(item, groupBy.value.key) : ''
+    const group = grouped.get(key)
+    if (group) group.push(item)
+    else grouped.set(key, [item])
+  }
+  return [...grouped].sort(([a], [b]) => collator.compare(a, b))
 })
 
 const isDeletingProduct = ref<Record<string, boolean>>({})
@@ -397,17 +381,12 @@ async function onDeleteProduct(product: ProductMetaDataType) {
   }
 }
 
-function onClick(
-  _event: PointerEvent,
-  entry: {
-    item: ProductMetaDataType
-  },
-) {
-  selectedRows.value = [entry.item.key]
+function onClick(item: ProductMetaDataType) {
+  selectedRows.value = [item.key]
   router.push({
     name: 'TopologyDocumentDisplay',
     params: {
-      productKey: entry.item.key,
+      productKey: item.key,
     },
   })
 }
@@ -447,10 +426,6 @@ async function onNewProduct(item: ProductMetaDataType) {
 </script>
 
 <style scoped>
-.refresh-container {
-  height: 28px;
-}
-
 .products-browser-sort-button {
   padding: 0;
   border: 0;
@@ -461,11 +436,11 @@ async function onNewProduct(item: ProductMetaDataType) {
   cursor: pointer;
 }
 
-:deep(.selected-row) {
-  background-color: rgb(var(--v-theme-on-surface), var(--v-activated-opacity));
+.selected-row {
+  background-color: color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
 }
 
-:deep(.selected-row > td) {
+.selected-row > td {
   border-bottom: thin solid transparent;
 }
 
@@ -476,7 +451,7 @@ async function onNewProduct(item: ProductMetaDataType) {
     transition: opacity 0.2s ease-in-out;
   }
 
-  :deep(.v-data-table__tr:hover) .hover-opacity {
+  tr:hover .hover-opacity {
     opacity: 1;
   }
 }

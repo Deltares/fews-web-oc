@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-card
+    <UiCard
       :class="[
         isLogMessageByCurrentUser(props.log, props.userName)
           ? 'current-user-message'
@@ -8,59 +8,55 @@
         'log-message-card',
         `log-message-card--${acknowledgedLogToColor(log).toLowerCase()}`,
       ]"
-      border
-      flat
-      variant="flat"
+      variant="outlined"
       :style="{
         '--log-card-bg': logToUserColor(log, userName, 0.2),
       }"
-      density="compact"
-      width="95%"
+      class="tw:w-[95%]"
     >
       <template #title>
-        <div class="d-flex align-center ga-2">
-          <span class="text-label-large text-medium-emphasis">
+        <div class="tw:flex tw:items-center tw:gap-2">
+          <span class="tw:text-sm tw:text-(--ui-muted)">
             {{ logToUser(log, userName) }}
           </span>
-          <span class="text-label-large text-medium-emphasis">
+          <span class="tw:text-sm tw:text-(--ui-muted)">
             {{ toHumanReadableTime(log.entryTime) }}
           </span>
-          <v-menu
-            location="bottom"
-            :close-on-content-click="false"
-            v-if="!isEditing"
-          >
+          <UiPopover v-if="!isEditing">
             <template #activator="{ props }">
-              <v-btn density="compact" icon size="small" v-bind="props">
-                <UiIcon name="mdi-dots-horizontal" size="1em" />
-              </v-btn>
+              <UiIconButton
+                size="sm"
+                v-bind="props"
+                icon="mdi-dots-horizontal"
+                label="Log actions"
+              />
             </template>
-            <v-list density="compact">
-              <v-list-item
+            <UiList>
+              <UiListItem
                 v-if="log.topologyNodeId"
                 :to="logToRoute(log)"
                 prepend-icon="mdi-link-variant"
                 title="Go to node"
               />
-              <v-list-item
+              <UiListItem
                 v-if="!isEditing && !isAcknowledged"
                 prepend-icon="mdi-check"
                 title="Acknowledge message"
                 @click="emit('acknowledgeLog', log)"
               />
-              <v-list-item
+              <UiListItem
                 v-if="!isEditing && isAcknowledged"
                 prepend-icon="mdi-undo"
                 title="Remove acknowledgement"
                 @click="emit('unacknowledgeLog', log)"
               />
-              <v-list-item
+              <UiListItem
                 v-if="canEdit && !isEditing"
                 prepend-icon="mdi-pencil"
                 title="Edit message"
                 @click="toggleEditing"
               />
-              <v-list-item
+              <UiListItem
                 v-if="!isEditing && canEdit"
                 prepend-icon="mdi-delete"
                 title="Delete message"
@@ -74,26 +70,16 @@
                   (log, dis) => emit('disseminateLog', log, dis)
                 "
               />
-            </v-list>
-          </v-menu>
-          <template v-if="isAcknowledged">
-            <v-tooltip location="top">
-              <template #activator="{ props }">
-                <v-btn
-                  density="compact"
-                  icon
-                  size="small"
-                  v-if="!isEditing && isAcknowledged"
-                  title="Remove acknowledgement"
-                  @click="emit('unacknowledgeLog', log)"
-                  v-bind="props"
-                >
-                  <UiIcon name="mdi-check" size="1em" />
-                </v-btn>
-              </template>
-              <span>Remove acknowledgement</span>
-            </v-tooltip>
-          </template>
+            </UiList>
+          </UiPopover>
+          <UiIconButton
+            v-if="!isEditing && isAcknowledged"
+            size="sm"
+            label="Remove acknowledgement"
+            tooltip
+            icon="mdi-check"
+            @click="emit('unacknowledgeLog', log)"
+          />
         </div>
       </template>
       <NewLogMessage
@@ -107,7 +93,7 @@
         @save="saveEdit"
         @discard="toggleEditing"
       />
-      <v-card-text v-else>
+      <UiCardText v-else>
         <span class="message-text">
           <template v-for="(segment, index) in messageSegments" :key="index">
             <RouterLink
@@ -120,9 +106,9 @@
             <template v-else>{{ segment.text }}</template>
           </template>
         </span>
-        <v-spacer />
+        <UiSpacer />
         <slot name="actions"></slot>
-      </v-card-text>
+      </UiCardText>
       <template #append>
         <UiIcon
           v-if="log.level !== 'INFO' && !isEditing"
@@ -132,11 +118,18 @@
           :style="isAcknowledged ? { opacity: 0.38 } : undefined"
         />
       </template>
-    </v-card>
+    </UiCard>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiList from '@/components/ui/list/UiList.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { toHumanReadableTime } from '@/lib/date'
 import { ref, computed } from 'vue'
@@ -223,18 +216,18 @@ function acknowledgedLogToColor(log: LogMessage) {
   transition: border-color 0.15s ease;
   background-color: var(--log-card-bg);
   background-image: linear-gradient(
-    rgba(var(--v-theme-surface), 1),
-    rgba(var(--v-theme-surface), 0.6),
-    rgba(var(--v-theme-surface), 0.5)
+    color-mix(in srgb, var(--ui-surface) 100%, transparent),
+    color-mix(in srgb, var(--ui-surface) 60%, transparent),
+    color-mix(in srgb, var(--ui-surface) 50%, transparent)
   );
 }
 
 .log-message-card--warning {
-  border-color: rgb(var(--v-theme-warning));
+  border-color: var(--ui-warning);
 }
 
 .log-message-card--error {
-  border-color: rgb(var(--v-theme-error));
+  border-color: var(--ui-error);
 }
 
 .message-text {

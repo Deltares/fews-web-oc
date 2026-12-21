@@ -1,51 +1,57 @@
 <template>
-  <div class="d-flex align-center w-100">
-    <div v-if="!isSearchVisible" class="d-flex pa-2 ga-2 w-100 align-center">
-      <v-btn density="compact" icon @click="toggleSearch" class="ms-1">
-        <UiIcon name="mdi-magnify" size="1.5em" />
-      </v-btn>
+  <div class="tw:flex tw:items-center tw:w-full">
+    <div
+      v-if="!isSearchVisible"
+      class="tw:flex tw:p-2 tw:gap-2 tw:w-full tw:items-center"
+    >
+      <UiIconButton
+        @click="toggleSearch"
+        class="tw:ms-1"
+        icon="mdi-magnify"
+        label="Search"
+      />
       <LogTypeFilter
         v-if="manualFilters.length && systemFilters.length"
         v-model="selectedLogTypes"
       />
-      <v-spacer />
+      <UiSpacer />
       <PeriodFilterControl
         v-model="period"
         :type="onlyManualLogs ? 'onlyLong' : 'onlyShort'"
       />
     </div>
-    <v-text-field
+    <UiTextField
       v-else
       ref="searchField"
       v-model="search"
       placeholder="Search"
-      variant="outlined"
       clearable
-      single-line
-      hide-details
-      class="px-1 py-1"
-      density="compact"
+      class="tw:px-1 tw:py-1"
       @keydown.esc="toggleSearch"
     >
-      <template #prepend-inner>
-        <v-icon color="blue" @click="toggleSearch">mdi-magnify</v-icon>
+      <template #prefix>
+        <UiIconButton
+          icon="mdi-magnify"
+          label="Close search"
+          @click="toggleSearch"
+        />
       </template>
-    </v-text-field>
+    </UiTextField>
   </div>
-  <div class="position-relative d-flex flex-1-1 overflow-y-auto">
+  <div class="tw:relative tw:flex tw:flex-1 tw:overflow-y-auto">
     <div
-      class="log-level-filter-overlay d-flex w-100 justify-center py-2"
+      class="log-level-filter-overlay tw:flex tw:w-full tw:justify-center tw:py-2"
       :class="{ hidden: shouldHideFilter && !isSearchVisible }"
       @mouseenter="handleFilterMouseEnter"
       @mouseleave="scheduleHideFilter"
     >
-      <v-sheet>
+      <UiSheet>
         <LogLevelFilter v-model="selectedLevels" />
-      </v-sheet>
+      </UiSheet>
     </div>
-    <v-virtual-scroll
+    <UiVirtualList
       ref="virtualScroll"
-      class="w-100 px-1 pb-1"
+      class="tw:w-full tw:px-1 tw:pb-1"
       :items="groupedByTaskRunId"
       :item-height="50"
       @scroll="scheduleHideFilter"
@@ -67,37 +73,39 @@
           @unacknowledge-log="unacknowledgeLog"
         />
       </template>
-    </v-virtual-scroll>
+    </UiVirtualList>
   </div>
-  <div class="pa-2">
+  <div class="tw:p-2">
     <NewLogMessage
       v-if="noteGroup"
       :noteGroup="noteGroup"
       @newNote="refreshLogs"
     />
   </div>
-  <v-divider />
-  <v-footer class="d-flex flex-0-0">
-    <div class="refresh-container ms-3">
+  <UiDivider />
+  <UiFooter class="tw:flex tw:flex-none">
+    <div class="refresh-container tw:ms-3">
       Last updated: {{ lastUpdatedString }}
     </div>
-    <v-spacer />
-    <v-btn
-      density="compact"
-      variant="plain"
+    <UiSpacer />
+    <UiIconButton
       icon="mdi-refresh"
+      variant="text"
       :loading="isLoading"
       @click="refreshLogs()"
-    >
-      <template #loader>
-        <v-progress-circular size="20" indeterminate />
-      </template>
-    </v-btn>
-  </v-footer>
+      label="Refresh"
+    />
+  </UiFooter>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiSheet from '@/components/ui/card/UiSheet.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiFooter from '@/components/ui/layout/UiFooter.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, nextTick, ref } from 'vue'
 import LogItem from '@/components/logdisplay/LogItem.vue'

@@ -1,29 +1,29 @@
 <template>
-  <v-card
+  <UiCard
     v-if="store.isConfigured"
     variant="tonal"
-    class="d-flex align-center w-100"
+    class="tw:flex tw:items-center tw:w-full"
   >
-    <v-checkbox
+    <UiCheckbox
       v-model="store.hasAccepted"
       :label="t('download.disclaimer.acceptText')"
-      hide-details
-      density="compact"
-      class="flex-grow-1"
+      class="tw:grow"
     />
-
-    <v-btn
+    <UiIconButton
       icon="mdi-information-outline"
       variant="text"
-      size="small"
-      :aria-label="t('download.disclaimer.viewDisclaimer')"
+      size="sm"
+      :label="t('download.disclaimer.viewDisclaimer')"
       :title="t('download.disclaimer.viewDisclaimer')"
       @click="store.showDisclaimer()"
     />
-  </v-card>
+  </UiCard>
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
 import { useI18n } from 'vue-i18n'
 import { useDownloadDisclaimerStore } from '@/stores/downloadDisclaimer'
 

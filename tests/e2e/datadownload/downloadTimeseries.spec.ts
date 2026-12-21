@@ -31,10 +31,11 @@ cases.forEach(({ name, url }) => {
     test('Should download in CSV format', async ({ page }) => {
       await page.getByText('Download time series').click()
 
-      // Select JSON format instead of default CSV
-      await page.getByRole('button', { name: 'csv' }).click()
-      await page.getByRole('listitem').filter({ hasText: 'csv' }).click()
-      await expect(page.getByRole('button', { name: 'csv' })).toBeVisible()
+      // Select the requested file format
+      const fileType = page.getByRole('combobox', { name: 'File type' })
+      await fileType.click()
+      await page.getByRole('option', { name: 'csv', exact: true }).click()
+      await expect(fileType).toContainText('csv')
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
@@ -63,10 +64,11 @@ cases.forEach(({ name, url }) => {
     test('Should download in JSON format', async ({ page }) => {
       await page.getByText('Download time series').click()
 
-      // Select JSON format instead of default CSV
-      await page.getByRole('button', { name: 'csv' }).click()
-      await page.getByRole('listitem').filter({ hasText: 'json' }).click()
-      await expect(page.getByRole('button', { name: 'json' })).toBeVisible()
+      // Select the requested file format
+      const fileType = page.getByRole('combobox', { name: 'File type' })
+      await fileType.click()
+      await page.getByRole('option', { name: 'json', exact: true }).click()
+      await expect(fileType).toContainText('json')
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
@@ -124,9 +126,10 @@ cases.forEach(({ name, url }) => {
       await page.getByText('Download time series').click()
 
       // Select XML format instead of default CSV
-      await page.getByRole('button', { name: 'csv' }).click()
-      await page.getByRole('listitem').filter({ hasText: 'xml' }).click()
-      await expect(page.getByRole('button', { name: 'xml' })).toBeVisible()
+      const fileType = page.getByRole('combobox', { name: 'File type' })
+      await fileType.click()
+      await page.getByRole('option', { name: 'xml', exact: true }).click()
+      await expect(fileType).toContainText('xml')
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
