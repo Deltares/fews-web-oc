@@ -1,6 +1,6 @@
 <template>
   <UiBadge v-if="count && count > 0" inline color="info" :content="count">
-    <span role="status" class="tw:sr-only">{{ count }}</span>
+    <output class="tw:sr-only">{{ count }}</output>
   </UiBadge>
 </template>
 
