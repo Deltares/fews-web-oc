@@ -2,11 +2,12 @@ import { defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
 import { VBtn, VCard, VCardText, VChip, VTextField } from 'vuetify/components'
 import UiButton from '../button/UiButton.vue'
 import UiSelect from '../select/UiSelect.vue'
+import UiTableEditingStory from '../table/UiTableEditing.story.vue'
 import { UiMenu } from '../menu/index'
 import { items, menu, row } from '../storyParts'
 import { frame, type FrameProps } from '../storyFrame'
 import { useShape, type ShapeName } from '@/services/useShape'
-import { PRESET_NAMES, type PresetName } from '@/services/usePreset'
+import { PRESET_NAMES, PRESETS, type PresetName } from '@/services/usePreset'
 
 const shapes: ShapeName[] = ['square', 'rounded', 'pill']
 const densities = ['compact', 'comfortable', 'touch'] as const
@@ -66,6 +67,11 @@ export const Matrix = defineComponent({
             `${props.shape} · ${props.density} · ${props.theme}`,
           ),
           card('card', () => [controls(value)]),
+          h(UiTableEditingStory, {
+            theme: props.theme,
+            density: props.density,
+            style: 'padding: 0; min-height: 0; margin-top: 16px',
+          }),
         ]),
       )
     return () =>
@@ -196,14 +202,16 @@ export const Presets = defineComponent({
   },
   setup(props) {
     const value = ref<string | null>('discharge')
-    const cell = (preset: PresetName, theme: 'light' | 'dark') =>
-      h(
+    const cell = (preset: PresetName, theme: 'light' | 'dark') => {
+      const density =
+        preset === 'material' ? 'compact' : PRESETS[preset].density
+      return h(
         'section',
         {
           'data-testid': `preset-${preset}-${theme}`,
           'aria-label': `${preset}, ${theme}`,
         },
-        frame({ theme, shape: 'rounded', preset }, () => [
+        frame({ theme, density, shape: 'rounded', preset }, () => [
           h(
             'p',
             { style: 'margin: 0 0 8px; font: 12px monospace' },
@@ -220,8 +228,14 @@ export const Presets = defineComponent({
               h(VChip, { theme }, () => 'Chip'),
             ]),
           ]),
+          h(UiTableEditingStory, {
+            theme,
+            density,
+            style: 'padding: 0; min-height: 0; margin-top: 16px',
+          }),
         ]),
       )
+    }
     return () =>
       h(
         'div',

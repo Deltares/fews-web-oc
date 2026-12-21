@@ -335,6 +335,336 @@ test.describe('presets', () => {
   })
 })
 
+test.describe('table style compatibility', () => {
+  test('keeps table editing stable in every light and dark preset', async ({
+    mount,
+    page,
+  }, testInfo) => {
+    const component = await mount('ui/style/Style/Presets')
+    for (const preset of [
+      'material',
+      'tempo',
+      'material3',
+      'fluent',
+      'flat',
+      'high-contrast',
+    ]) {
+      for (const theme of ['light', 'dark']) {
+        const cell = component.getByTestId(`preset-${preset}-${theme}`)
+        const table = cell.getByRole('table', {
+          name: 'Station observations',
+        })
+        const panel = cell.locator('.ui-table-panel')
+        const expected = await panel.evaluate((element) => {
+          const reference = document.createElement('span')
+          reference.style.cssText =
+            'border-radius: var(--ui-radius-container); border: var(--ui-border-width) solid var(--ui-table-row-border); font-family: var(--font-family, inherit); background: var(--ui-table-header-bg); color: var(--ui-table-header-text); font-weight: var(--ui-table-header-weight)'
+          element.parentElement!.append(reference)
+          const style = getComputedStyle(reference)
+          const result = {
+            radius: style.borderRadius,
+            border: style.borderTopWidth,
+            rowBorder: style.borderBottomColor,
+            selectedRowBorder: '',
+            font: style.fontFamily,
+            headerBackground: style.backgroundColor,
+            headerText: style.color,
+            headerWeight: style.fontWeight,
+            hoverBackground: '',
+            selectedBackground: '',
+            editorBackground: '',
+            editorFocusBackground: '',
+          }
+          reference.style.background = 'var(--ui-table-hover-bg)'
+          result.hoverBackground = style.backgroundColor
+          reference.style.background = 'var(--ui-table-selected-bg)'
+          result.selectedBackground = style.backgroundColor
+          reference.style.borderColor = 'var(--ui-table-selected-row-border)'
+          result.selectedRowBorder = style.borderBottomColor
+          reference.style.background = 'var(--ui-table-editor-bg)'
+          result.editorBackground = style.backgroundColor
+          reference.style.background = 'var(--ui-table-editor-focus-bg)'
+          result.editorFocusBackground = style.backgroundColor
+          reference.remove()
+          return result
+        })
+        await expect(panel).toHaveCSS('border-radius', expected.radius)
+        await expect(panel).toHaveCSS('border-top-width', expected.border)
+        await expect(panel).toHaveCSS('font-family', expected.font)
+        const header = table.getByRole('columnheader', {
+          name: 'Station',
+          exact: true,
+        })
+        await expect(header).toHaveCSS(
+          'background-color',
+          expected.headerBackground,
+        )
+        await expect(header).toHaveCSS('color', expected.headerText)
+        await expect(header).toHaveCSS('font-weight', expected.headerWeight)
+        const alphen = table.getByRole('row', { name: /Alphen/ })
+        const delft = table.getByRole('row', { name: /Delft/ })
+        const alphenName = alphen.getByRole('cell', {
+          name: 'Alphen',
+          exact: true,
+        })
+        await alphenName.hover()
+        await expect(alphenName).toHaveCSS(
+          'background-color',
+          expected.hoverBackground,
+        )
+        await expect(alphenName).toHaveCSS(
+          'border-bottom-color',
+          expected.rowBorder,
+        )
+        await alphenName.click()
+        await delft
+          .getByRole('cell', { name: 'Delft', exact: true })
+          .click({ modifiers: ['Shift'] })
+        await expect(alphenName).toHaveCSS(
+          'background-color',
+          expected.selectedBackground,
+        )
+        for (const row of [alphen, delft]) {
+          const valueCell = row.getByRole('cell').nth(3)
+          await expect(valueCell).toHaveCSS(
+            'border-bottom-color',
+            expected.selectedRowBorder,
+          )
+          await expect(valueCell).toHaveCSS(
+            'border-bottom-width',
+            expected.border,
+          )
+        }
+        const rowHeight = (await alphenName.boundingBox())!.height
+        const densityHeight =
+          preset === 'material3' || preset === 'high-contrast' ? 40 : 32
+        expect(rowHeight).toBeGreaterThanOrEqual(densityHeight)
+        expect(rowHeight).toBeLessThan(densityHeight + 1)
+        const geometry = () =>
+          table.evaluate((element) =>
+            Array.from(element.querySelectorAll('th, td')).map((item) => {
+              const box = item.getBoundingClientRect()
+              return [box.width, box.height]
+            }),
+          )
+        const before = await geometry()
+        await cell
+          .getByRole('button', { name: 'Edit value for Alphen', exact: true })
+          .click()
+        const input = cell.getByRole('textbox', {
+          name: 'Alphen value',
+          exact: true,
+        })
+        await input.fill('invalid')
+        expect(await geometry()).toEqual(before)
+        await expect(input).toHaveAttribute('aria-invalid', 'true')
+        await expect(input).toHaveCSS('border-top-width', expected.border)
+        await expect(input).toHaveCSS(
+          'background-color',
+          expected.editorFocusBackground,
+        )
+        await expect(input).toHaveCSS(
+          'outline-style',
+          preset === 'high-contrast' ? 'solid' : 'none',
+        )
+        if (preset === 'high-contrast') {
+          await expect(input).toHaveCSS('outline-width', '3px')
+        }
+        await expect(input.locator('..').locator('..')).toHaveCSS(
+          'box-shadow',
+          'none',
+        )
+        await page.keyboard.press('ArrowDown')
+        await expect(
+          cell.getByRole('textbox', { name: 'Delft value', exact: true }),
+        ).toBeFocused()
+        await expect(input).toHaveCSS(
+          'background-color',
+          expected.editorBackground,
+        )
+        const bounds = await table.boundingBox()
+        const error = await cell.getByRole('status').boundingBox()
+        expect(error!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height)
+        await cell.screenshot({
+          path: testInfo.outputPath(`table-${preset}-${theme}.png`),
+        })
+        await cell.getByRole('button', { name: 'Discard', exact: true }).click()
+        await expect(input).toHaveCount(0)
+      }
+    }
+  })
+
+  test('centers checked and mixed marks across presets, shapes and border weights', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/style/Style/Presets')
+    for (const preset of [
+      'material',
+      'tempo',
+      'material3',
+      'fluent',
+      'flat',
+      'high-contrast',
+    ]) {
+      const cell = component.getByTestId(`preset-${preset}-light`)
+      const frame = cell.locator('[data-preset]')
+      const rowCheckbox = cell.getByRole('checkbox', {
+        name: 'Select row 1',
+        exact: true,
+      })
+      const headerCheckbox = cell.getByRole('checkbox', {
+        name: 'Select all rows',
+        exact: true,
+      })
+      await rowCheckbox.check()
+      await expect(headerCheckbox).toHaveJSProperty('indeterminate', true)
+      for (const shape of ['square', 'rounded', 'pill']) {
+        for (const border of ['hairline', 'normal', 'bold']) {
+          await frame.evaluate(
+            (element, options) => {
+              element.setAttribute('data-shape', options.shape)
+              element.setAttribute('data-border', options.border)
+            },
+            { shape, border },
+          )
+          for (const checkbox of [rowCheckbox, headerCheckbox]) {
+            const mark = await checkbox.evaluate((element) => {
+              const style = getComputedStyle(element)
+              const markStyle = getComputedStyle(element, '::after')
+              const width =
+                parseFloat(style.width) -
+                parseFloat(style.borderLeftWidth) -
+                parseFloat(style.borderRightWidth)
+              const height =
+                parseFloat(style.height) -
+                parseFloat(style.borderTopWidth) -
+                parseFloat(style.borderBottomWidth)
+              return {
+                x:
+                  parseFloat(markStyle.left) +
+                  parseFloat(markStyle.width) / 2 -
+                  width / 2,
+                y:
+                  parseFloat(markStyle.top) +
+                  parseFloat(markStyle.height) / 2 -
+                  height / 2,
+                mask: markStyle.maskImage,
+              }
+            })
+            expect(mark.x, `${preset}/${shape}/${border} horizontal`).toBe(0)
+            expect(mark.y, `${preset}/${shape}/${border} vertical`).toBe(0)
+            expect(mark.mask).not.toBe('none')
+          }
+        }
+      }
+    }
+    await page.emulateMedia({ forcedColors: 'active' })
+    const checked = component
+      .getByTestId('preset-material-light')
+      .getByRole('checkbox', { name: 'Select row 1', exact: true })
+    await expect(checked).toHaveCSS('forced-color-adjust', 'none')
+    await expect(checked).toBeChecked()
+    await page.emulateMedia({ forcedColors: 'none' })
+  })
+
+  test('keeps editing stable across the theme, density and shape matrix', async ({
+    mount,
+  }, testInfo) => {
+    const component = await mount('ui/style/Style/Matrix')
+    for (const theme of ['light', 'dark']) {
+      for (const [density, height, fontSize] of [
+        ['compact', 32, '14px'],
+        ['comfortable', 40, '14px'],
+        ['touch', 44, '16px'],
+      ] as const) {
+        for (const shape of ['square', 'rounded', 'pill']) {
+          const cell = component.getByTestId(
+            `cell-${theme}-${density}-${shape}`,
+          )
+          const table = cell.getByRole('table', {
+            name: 'Station observations',
+          })
+          await expect(cell.locator('.ui-table-panel')).toHaveCSS(
+            'border-radius',
+            shape === 'square' ? '0px' : '4px',
+          )
+          await expect(table).toHaveCSS('font-size', fontSize)
+          const before = await table.evaluate((element) => {
+            const origin = element.getBoundingClientRect()
+            return Array.from(element.querySelectorAll('th, td')).map(
+              (item) => {
+                const box = item.getBoundingClientRect()
+                return [box.y - origin.y, box.width, box.height]
+              },
+            )
+          })
+          await cell
+            .getByRole('button', { name: 'Edit value for Alphen', exact: true })
+            .click()
+          const input = cell.getByRole('textbox', {
+            name: 'Alphen value',
+            exact: true,
+          })
+          await expect(input).toHaveCSS('font-size', fontSize)
+          await input.fill('invalid')
+          expect(
+            await table.evaluate((element) => {
+              const origin = element.getBoundingClientRect()
+              return Array.from(element.querySelectorAll('th, td')).map(
+                (item) => {
+                  const box = item.getBoundingClientRect()
+                  return [box.y - origin.y, box.width, box.height]
+                },
+              )
+            }),
+          ).toEqual(before)
+          const valueCell = input.locator('..').locator('..')
+          expect(
+            (await valueCell.boundingBox())!.height,
+          ).toBeGreaterThanOrEqual(height)
+          await expect(valueCell).toHaveCSS('box-shadow', 'none')
+          await expect(input).toHaveCSS('border-top-width', '1px')
+          await expect(input).toHaveCSS('outline-style', 'none')
+          await expect(cell.getByRole('status')).toContainText(
+            'Enter a valid number',
+          )
+          if (shape === 'rounded' && density === 'comfortable') {
+            await cell.screenshot({
+              path: testInfo.outputPath(`table-matrix-${theme}.png`),
+            })
+          }
+        }
+      }
+    }
+  })
+
+  test('follows border weight with one editable input border', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/table/UiTableEditing/default')
+    await setHtml(page, 'data-border', 'bold')
+    await expect(component.locator('.ui-table-panel')).toHaveCSS(
+      'border-top-width',
+      '2px',
+    )
+    await component
+      .getByRole('button', { name: 'Edit values', exact: true })
+      .click()
+    const input = component.getByRole('textbox', {
+      name: 'Alphen value',
+      exact: true,
+    })
+    await expect(input).toHaveCSS('border-top-width', '2px')
+    await expect(input).toHaveCSS('box-shadow', 'none')
+    await expect(input).toHaveCSS('outline-style', 'none')
+    await expect(
+      component.getByRole('table').getByRole('columnheader').first(),
+    ).toHaveCSS('border-bottom-width', '2px')
+  })
+})
+
 // Visual check of our components and the Vuetify bridge for every shape in
 // both themes. The baselines are Linux screenshots, the platform CI runs on;
 // other platforms render fonts differently, so these tests only run on
