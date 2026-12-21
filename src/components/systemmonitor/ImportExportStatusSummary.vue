@@ -10,8 +10,11 @@
           <template #activator="{ props: trigger }">
             <span
               v-bind="trigger"
-              class="tw:flex-none"
-              :style="{ color: item.lastSuccessfulTimeBackgroundColor }"
+              class="status-icon tw:flex-none"
+              :class="{ 'status-icon--dark': isDark }"
+              :style="{
+                '--status-color': item.lastSuccessfulTimeBackgroundColor,
+              }"
             >
               <UiIcon
                 :name="statusIcon.icon"
@@ -312,6 +315,25 @@ function onTaskRunIdClick(taskRunId?: string): void {
 </script>
 
 <style scoped>
+.status-icon {
+  color: var(--status-color);
+}
+
+/*
+ * The backend colors are meant as backgrounds and often very light. Keep the
+ * hue, but limit the lightness for contrast with the card and raise the chroma
+ * so that the hue stays recognizable.
+ */
+@supports (color: oklch(from red l c h)) {
+  .status-icon {
+    color: oklch(from var(--status-color) min(l, 0.55) min(c * 3, 0.2) h);
+  }
+
+  .status-icon--dark {
+    color: oklch(from var(--status-color) max(l, 0.7) min(c * 3, 0.2) h);
+  }
+}
+
 .log-launch-button {
   min-width: 1.05rem;
   width: 1.05rem;

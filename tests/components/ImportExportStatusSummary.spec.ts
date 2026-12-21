@@ -110,24 +110,65 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
     )
   })
 
-  test('shows a status icon in the color provided by the backend', async ({
-    mount,
-  }) => {
-    const component = await mount(
-      'systemmonitor/ImportExportStatusSummary/StatusIcons',
-    )
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`shows readable status icons in the ${colorScheme} theme`, async ({
+      mount,
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme })
+      const component = await mount(
+        'systemmonitor/ImportExportStatusSummary/StatusIcons',
+      )
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      )
 
-    const expected = [
-      ['Successful', 'rgb(208, 233, 198)'],
-      ['Partly successful', 'rgb(242, 222, 222)'],
-      ['Failed', 'rgb(255, 0, 0)'],
-      ['Never successful', 'rgb(255, 255, 255)'],
-      ['Suspended', 'rgb(208, 233, 198)'],
-    ]
-    for (const [label, color] of expected) {
-      await expect(
-        component.getByRole('img', { name: label, exact: true }),
-      ).toHaveCSS('color', color)
-    }
-  })
+      // The story uses pale green, pale pink, red and white as backend colors
+      const labels = [
+        'Successful',
+        'Partly successful',
+        'Failed',
+        'Never successful',
+        'Suspended',
+      ]
+      for (const label of labels) {
+        const icon = component.getByRole('img', { name: label, exact: true })
+        await expect(icon).toBeVisible()
+        const { contrast, rgb } = await icon.evaluate(measureContrast)
+        // WCAG 1.4.11: 3:1 for graphical objects
+        expect(contrast, label).toBeGreaterThanOrEqual(3)
+
+        const [red, green] = rgb
+        if (label === 'Successful') expect(green).toBeGreaterThan(red)
+        if (label === 'Failed') expect(red).toBeGreaterThan(green)
+      }
+    })
+  }
 })
+
+/** Color of the element and its contrast with the card it is on. */
+function measureContrast(element: Element) {
+  const context = document.createElement('canvas').getContext('2d')!
+  const toRgb = (color: string) => {
+    context.fillStyle = color
+    context.fillRect(0, 0, 1, 1)
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+  }
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((value) => {
+      const channel = value / 255
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const card = element.closest('[data-name="ui-card"]')!
+  const rgb = toRgb(getComputedStyle(element).color)
+  const [dark, light] = [
+    luminance(rgb),
+    luminance(toRgb(getComputedStyle(card).backgroundColor)),
+  ].sort((a, b) => a - b)
+  return { contrast: (light + 0.05) / (dark + 0.05), rgb }
+}
