@@ -1,7 +1,29 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 const base = '/topology/early_warning/node'
 const chartRenderTimeout = 20000
+
+// The v5 chart does not identify the series of a mark in the DOM, so a legend
+// toggle is checked by the number of rendered marks of the toggled type.
+const lineMarks = '.chart-container svg [data-mark="line"]'
+const markerMarks = '.chart-container svg [data-mark="marker"]'
+const barMarks = '.chart-container svg [data-mark="bar-segment"]'
+
+/** The chart with the legend item */
+function chartWithLegendItem(page: Page, legendItem: Locator) {
+  return page.locator('.chart-v5').filter({ has: legendItem })
+}
+
+/** Number of marks that are rendered with a size, i.e. visible */
+function countVisible(chart: Locator, selector: string) {
+  return chart.locator(selector).evaluateAll(
+    (elements) =>
+      elements.filter((element) => {
+        const { width, height } = element.getBoundingClientRect()
+        return width > 0 && height > 0
+      }).length,
+  )
+}
 
 test.describe('Chart Legend Interaction', () => {
   test.describe.configure({ timeout: 30000 })
@@ -16,21 +38,24 @@ test.describe('Chart Legend Interaction', () => {
     test('should toggle visibility of a single line series via legend', async ({
       page,
     }) => {
-      const lineSeries = page.locator(
-        'g.charts > g:first-child > g:nth-child(3)',
-      )
-      await expect(lineSeries).toBeVisible({ timeout: chartRenderTimeout })
-
       const legendItem = page.getByRole('button', {
         name: 'Water level [1] Delft3D',
       })
+      const chart = chartWithLegendItem(page, legendItem)
+      await expect
+        .poll(() => countVisible(chart, lineMarks), {
+          timeout: chartRenderTimeout,
+        })
+        .toBeGreaterThan(0)
+      const lines = await countVisible(chart, lineMarks)
+
       await legendItem.click() // Toggle off
 
-      await expect(lineSeries).not.toBeVisible()
+      await expect.poll(() => countVisible(chart, lineMarks)).toBe(lines - 1)
 
       await legendItem.click() // Toggle back on
 
-      await expect(lineSeries).toBeVisible()
+      await expect.poll(() => countVisible(chart, lineMarks)).toBe(lines)
     })
   })
 
@@ -44,26 +69,27 @@ test.describe('Chart Legend Interaction', () => {
     test('should toggle visibility of a line with markers series via legend', async ({
       page,
     }) => {
-      const lineSeries = page.locator(
-        'g.charts > g:first-child > g:nth-child(1)',
-      )
-      const markers = page.locator('g.charts > g:first-child > g:nth-child(2)')
-
-      await expect(lineSeries).toBeVisible({ timeout: chartRenderTimeout })
-      await expect(markers).toBeVisible({ timeout: chartRenderTimeout })
-
       const legendItem = page.getByRole('button', {
         name: 'Water level (obs)',
       })
+      const chart = chartWithLegendItem(page, legendItem)
+      await expect
+        .poll(() => countVisible(chart, markerMarks), {
+          timeout: chartRenderTimeout,
+        })
+        .toBeGreaterThan(0)
+      const lines = await countVisible(chart, lineMarks)
+      const markers = await countVisible(chart, markerMarks)
+
       await legendItem.click() // Toggle off
 
-      await expect(lineSeries).not.toBeVisible()
-      await expect(markers).not.toBeVisible()
+      await expect.poll(() => countVisible(chart, lineMarks)).toBe(lines - 1)
+      await expect.poll(() => countVisible(chart, markerMarks)).toBe(0)
 
       await legendItem.click() // Toggle back on
 
-      await expect(lineSeries).toBeVisible()
-      await expect(markers).toBeVisible()
+      await expect.poll(() => countVisible(chart, lineMarks)).toBe(lines)
+      await expect.poll(() => countVisible(chart, markerMarks)).toBe(markers)
     })
   })
 
@@ -82,19 +108,24 @@ test.describe('Chart Legend Interaction', () => {
     test('should toggle visibility of a bar series via legend', async ({
       page,
     }) => {
-      const barSeries = page.locator('g.charts > g:first-child > g:first-child')
-      await expect(barSeries).toBeVisible({ timeout: chartRenderTimeout })
-
       const legendItem = page.getByRole('button', {
         name: 'Precipitation [1] Regional NWP',
       })
+      const chart = chartWithLegendItem(page, legendItem)
+      await expect
+        .poll(() => countVisible(chart, barMarks), {
+          timeout: chartRenderTimeout,
+        })
+        .toBeGreaterThan(0)
+      const bars = await countVisible(chart, barMarks)
+
       await legendItem.click() // Toggle off
 
-      await expect(barSeries).not.toBeVisible()
+      await expect.poll(() => countVisible(chart, barMarks)).toBe(0)
 
       await legendItem.click() // Toggle back on
 
-      await expect(barSeries).toBeVisible()
+      await expect.poll(() => countVisible(chart, barMarks)).toBe(bars)
     })
   })
 })
