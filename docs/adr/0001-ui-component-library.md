@@ -1104,8 +1104,9 @@ the ui library. Stories: `time-control/TimeControl` and
   user settings for the look; the branding config sets or locks their
   defaults (#2416). Border, elevation and button text stay branding-only,
   as decided in #2453.
-- **Tailwind sources.** Both folders are added to the `@source` list in
-  `ui.css`; classes used only there were not generated before.
+- **Tailwind sources.** `ui.css` scans all of `src`. It used to list the
+  migrated folders one by one, so classes used only in a folder that was not
+  listed were not generated.
 - `chipClasses` and `chipInteractiveClasses` moved from `UiChip` to
   `chip/chip.ts`, so buttons that look like a chip (the time zone and sync
   status) share them.

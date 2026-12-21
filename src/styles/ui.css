@@ -29,27 +29,10 @@
 /* The framed app layout (ui.layout) */
 @import './layout-framed.css';
 
-/* Automatic source detection is off (source(none)); only scan the new
-   component library and the feature folders migrated to it for classes */
-@source '../components/ui';
-/* General components and dialogs (#2432) */
-@source '../components/general';
-@source '../components/dialog';
-@source '../components/share';
-@source '../components/sidepanel';
-@source '../components/tasks';
-@source '../components/logdisplay';
-@source '../components/compare';
-@source '../components/topology';
-@source '../components/permissions';
-@source '../components/microfrontend';
-/* Custom map controls and their panels (#2430) */
-@source '../components/map';
-@source '../components/wms';
-@source '../components/spatialdisplay';
-/* Time control and user settings (#2439) */
-@source '../components/time-control';
-@source '../components/user-settings';
+/* Automatic source detection is off (source(none)), it would also scan files
+   outside src. Scan all of src: a tw: class in a folder that is not listed
+   has no effect, without any warning. */
+@source '..';
 
 /*
  * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and
