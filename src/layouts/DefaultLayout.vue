@@ -1,12 +1,12 @@
 <template>
-  <UiLayout full-height class="weboc-layout">
+  <UiLayout full-height class="weboc-layout" :data-layout="layout">
     <template #top>
       <UiToolbar
         tag="header"
         ref="appBar"
         color="transparent"
         :style="appBarStyle"
-        class="tw:relative"
+        class="tw:relative weboc-app-bar"
         :class="{ 'configurator-mode': configuratorMode.isEnabled }"
         data-test-id="app-bar"
         aria-label="Application header"
@@ -25,13 +25,19 @@
           :to="{ name: 'Default' }"
         />
         <UiButton
+          class="app-bar-search"
           prepend-icon="mdi-magnify"
           aria-label="Search"
           :title="`Search ${searchShortcutText}`"
           :aria-keyshortcuts="searchShortcutAria"
           @click="showSearchDialog = !showSearchDialog"
         >
-          <span v-if="!mobile">Search</span>
+          <span v-if="!mobile">{{
+            framed ? t('search.searchLocation') : 'Search'
+          }}</span>
+          <kbd v-if="framed && searchShortcutText" aria-hidden="true">{{
+            searchShortcutText
+          }}</kbd>
           <ShortcutBadge shortcut="global.search" />
         </UiButton>
         <div id="app-bar-content-start" />
@@ -62,13 +68,20 @@
             <span v-if="!rail">{{ item.title }}</span>
           </RouterLink>
         </div>
-        <div v-else-if="configStore.activeComponents.length > 1" class="tw:p-2">
-          <div v-if="!rail" class="tw:text-xs">{{ t('layout.switchTo') }}</div>
+        <div
+          v-else-if="configStore.activeComponents.length > 1"
+          class="tw:p-2"
+          :class="framed && 'weboc-drawer-header'"
+        >
+          <div v-if="!rail && !framed" class="tw:text-xs">
+            {{ t('layout.switchTo') }}
+          </div>
           <UiMenu>
             <UiMenuTrigger
-              variant="tonal"
+              :variant="framed ? 'text' : 'tonal'"
+              :title="framed ? t('layout.switchTo') : undefined"
               aria-label="Switch topology group"
-              class="tw:w-full"
+              :class="framed ? 'tw:font-medium' : 'tw:w-full'"
             >
               <UiIcon
                 :name="
@@ -90,13 +103,23 @@
             </UiMenuContent>
           </UiMenu>
         </div>
+        <!-- The framed layout always has a drawer header, in line with the
+             pane headers; with one component it names that component -->
+        <div
+          v-else-if="framed && currentItemTitle"
+          class="weboc-drawer-header tw:gap-(--ui-control-gap) tw:px-(--ui-control-px) tw:font-medium"
+        >
+          <UiIcon
+            :name="activeComponent?.icon ?? toCharacterIcon(currentItemTitle)"
+          />
+          <span v-if="!rail" class="tw:truncate">{{ currentItemTitle }}</span>
+        </div>
         <div
           id="web-oc-toolbar-target"
           class="tw:flex tw:p-2 tw:bg-(--ui-surface-light)"
         />
       </template>
       <template #append="{ rail }">
-        <UiDivider />
         <div class="tw:flex tw:items-center tw:justify-between tw:p-2">
           <div
             class="tw:flex tw:items-center tw:gap-1"
@@ -183,12 +206,12 @@
       <KeyboardShortcutsDialog v-model="showShortcutsOverview" />
       <ShortcutHintsStatus />
     </UiMain>
+    <div v-if="framed && lgAndUp" ref="sidePanelRail" class="side-panel-rail" />
   </UiLayout>
 </template>
 
 <script setup lang="ts">
 import UiButton from '@/components/ui/button/UiButton.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiLayout from '@/components/ui/layout/UiLayout.vue'
 import UiMain from '@/components/ui/layout/UiMain.vue'
@@ -207,6 +230,7 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
+  provide,
   watch,
 } from 'vue'
 import NavigationDrawer from './NavigationDrawer.vue'
@@ -242,7 +266,7 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { mobile, mdAndUp, canHover, coarsePointer } = useBreakpoints()
+const { mobile, mdAndUp, lgAndUp, canHover, coarsePointer } = useBreakpoints()
 
 const drawer = ref(!mobile.value)
 
@@ -280,6 +304,7 @@ watch(
 onUnmounted(() => sharedRequestTrackerScope?.stop())
 
 const showHash = ref(false)
+provide('sidePanelRail', useTemplateRef('sidePanelRail'))
 const appBar = useTemplateRef('appBar')
 // The app bar colour of the custom style sheet or the branding
 const { style: appBarStyle, update: updateAppBarStyles } =
@@ -339,6 +364,13 @@ const shouldRenderInfoMenu = computed(() => {
 
 // The rail only shows the labels on hover, so without hover (touch) the full
 // drawer is shown
+// The framed layout (layout-framed.css). Phones keep the classic layout:
+// the drawer is modal there and the frame would only cost room.
+const framed = computed(
+  () => settings.get('ui.layout')?.value === 'framed' && !mobile.value,
+)
+const layout = computed(() => (framed.value ? 'framed' : 'classic'))
+
 const useRail = computed(
   () =>
     settings.get('ui.sidebar-style')?.value === 'minimal' &&

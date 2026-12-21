@@ -1,6 +1,6 @@
 <template>
   <div class="tw:flex tw:flex-col tw:h-full tw:w-full" :class="{ fullscreen }">
-    <UiToolbar v-if="showToolBar" class="toolbar">
+    <UiToolbar v-if="showToolBar" class="toolbar weboc-pane-header">
       <slot name="toolbar">
         <span class="tw:px-2">{{ props.title }}</span>
       </slot>

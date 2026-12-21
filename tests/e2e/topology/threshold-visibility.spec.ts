@@ -9,9 +9,11 @@ test.describe('Topology Thresholds Overview Visibility', () => {
       `${base}/viewer_rivers_level_stations/viewer_rivers_level_stations_forecast/map/waterdepth_sfincs_inland/location/Umgeni_Mouth_level`,
     )
 
-    // Check that the ThresholdsControl button is visible in the app bar
-    const thresholdButton = page.getByRole('button', {
-      name: 'Thresholds button',
+    // Check that the ThresholdsControl button is visible in the side panel rail
+    const rail = page.locator('.side-panel-rail')
+    await expect(rail).toBeVisible()
+    const thresholdButton = rail.getByRole('button', {
+      name: 'Thresholds overview',
     })
     await expect(thresholdButton).toBeVisible()
   })
@@ -48,9 +50,11 @@ test.describe('Topology Thresholds Overview Visibility', () => {
       `${base}/viewer_rivers_level_stations/viewer_rivers_level_stations_forecast/map/waterdepth_sfincs_inland/location/Umgeni_Mouth_level`,
     )
 
-    // Check that the ThresholdsControl button is not visible in the app bar
-    const thresholdButton = page.getByRole('button', {
-      name: 'Thresholds button',
+    // Check that the ThresholdsControl button is not visible in the side panel rail
+    const rail = page.locator('.side-panel-rail')
+    await expect(rail).toBeVisible()
+    const thresholdButton = rail.getByRole('button', {
+      name: 'Thresholds overview',
     })
     await expect(thresholdButton).not.toBeVisible()
   })

@@ -160,6 +160,7 @@
     "years": "Jahre"
   },
   "thresholds": {
+    "warningCount": "{count} Warnung | {count} Warnungen",
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
     "count": "Anzahl",
     "countBy": {
@@ -305,6 +306,13 @@
             "full labels": "Vollständige Beschriftungen"
           }
         },
+        "layout": {
+          "label": "Layout",
+          "options": {
+            "classic": "Klassisch",
+            "framed": "Gerahmt"
+          }
+        },
         "singleKeyShortcuts": {
           "label": "Tastenkürzel mit einer Taste"
         },
@@ -416,14 +424,14 @@
   "sidePanel": {
     "back": "Zurück",
     "home": "Startseite",
-    "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
-    "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "documentFile": "Informationen",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Nicht-Aktuelle Daten",
+    "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
+    "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "pin": "Seitenleiste anheften",
     "runTask": "Aufgabe ausführen",
     "share": "Teilen",

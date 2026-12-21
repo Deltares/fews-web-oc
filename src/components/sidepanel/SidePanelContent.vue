@@ -41,6 +41,7 @@
                 v-bind="props"
                 @click="emit('update:pinned', !pinned)"
                 :active="pinned"
+                class="tw:aria-pressed:text-(--ui-brand)"
                 :label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
                 :aria-pressed="pinned"
                 size="sm"
@@ -49,6 +50,7 @@
             </template>
           </UiTooltip>
           <UiIconButton
+            v-if="!hasRail"
             @click="emit('close')"
             :label="t('common.close')"
             tooltip
@@ -74,6 +76,7 @@ import { useBreakpoints } from '@/services/useBreakpoints'
 interface Props {
   title: string
   canGoBack?: boolean
+  hasRail?: boolean
   pinned?: boolean
 }
 defineProps<Props>()

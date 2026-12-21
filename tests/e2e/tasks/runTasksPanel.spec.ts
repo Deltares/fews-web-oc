@@ -4,12 +4,10 @@ import { describeFromVersion } from '../utils/versionedTest'
 const base = '/topology/early_warning/node'
 
 async function openTasksPanel(page: Page) {
-  const moreOptionsBtn = page.getByRole('button', {
-    name: 'More Sidepanel Options',
-  })
-  await moreOptionsBtn.click()
-  const runTasksItem = page.getByRole('menuitem', { name: 'Run Tasks' })
-  await runTasksItem.click()
+  await page
+    .locator('.side-panel-rail')
+    .getByRole('button', { name: 'Run tasks', exact: true })
+    .click()
 }
 
 describeFromVersion('202402', 'Run Tasks Panel', () => {

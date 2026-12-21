@@ -1,5 +1,5 @@
 <template>
-  <BtnGroup class="tw:me-2">
+  <BtnGroup v-if="!rail" class="tw:me-2">
     <template #persistent v-if="persistentSidePanels.length">
       <component
         v-for="sidePanel in persistentSidePanels"
@@ -39,9 +39,34 @@
     >
   </BtnGroup>
 
+  <Teleport v-if="rail" :to="rail">
+    <component
+      v-for="panel in persistentSidePanels"
+      :key="panel.type"
+      :is="panel.button"
+      rail
+      aria-controls="main-side-panel"
+      :aria-expanded="rootPanelType === panel.type"
+      :active="rootPanelType === panel.type"
+      @click="toggleSidePanel(panel.type)"
+    />
+    <UiIconButton
+      v-for="panel in menuSidePanels"
+      :key="panel.type"
+      :icon="panel.railIcon ?? panel.icon"
+      :label="getTitleForSidePanel(panel.type)"
+      tooltip
+      aria-controls="main-side-panel"
+      :aria-expanded="rootPanelType === panel.type"
+      :active="rootPanelType === panel.type"
+      @click="toggleSidePanel(panel.type)"
+    />
+  </Teleport>
+
   <SidePanelContent
     v-if="activePanel !== null"
     :title="getTitleForSidePanel(activePanel.type)"
+    :has-rail="!!rail"
     :can-go-back="canGoBack"
     :pinned="isPinned"
     class="tw:h-full"
@@ -74,7 +99,15 @@ import type {
   TopologyNode,
 } from '@deltares/fews-pi-requests'
 import { useStorage } from '@vueuse/core'
-import { type Component, computed, onUnmounted, ref, watch } from 'vue'
+import {
+  type Component,
+  type Ref,
+  inject,
+  computed,
+  onUnmounted,
+  ref,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   isNavigationFailure,
@@ -127,6 +160,7 @@ interface Emits {
 }
 const emit = defineEmits<Emits>()
 
+const rail = inject<Readonly<Ref<HTMLElement | null>>>('sidePanelRail')
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()

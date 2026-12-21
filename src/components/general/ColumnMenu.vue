@@ -47,6 +47,7 @@
               </template>
               <span class="tw:truncate">{{ child.name }}</span>
               <template #append>
+                <ThresholdCount :count="child.thresholdCount" />
                 <UiIcon
                   name="mdi-chevron-right"
                   size="1.5em"
@@ -67,6 +68,7 @@
               </template>
               <span class="tw:truncate">{{ child.name }}</span>
               <template #append>
+                <ThresholdCount :count="child.thresholdCount" />
                 <UiIcon name="mdi-open-in-new" size="1em" />
               </template>
             </UiListItem>
@@ -82,6 +84,7 @@
               </template>
               <span class="tw:truncate">{{ child.name }}</span>
               <template #append>
+                <ThresholdCount :count="child.thresholdCount" />
                 <UiIcon
                   v-if="child.appendIcon"
                   :name="child.appendIcon"
@@ -103,6 +106,7 @@ import { UiList, UiListItem } from '@/components/ui/list'
 import { UiVirtualList } from '@/components/ui/virtual'
 import { computed, ref, watch } from 'vue'
 import type { ColumnItem } from './ColumnItem'
+import ThresholdCount from './ThresholdCount.vue'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'
 import { useMenuItemsStack } from '../../services/useMenuItemsStack'
 
