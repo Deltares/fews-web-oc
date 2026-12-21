@@ -78,8 +78,10 @@ async function openNode(page: Page, name: string) {
 }
 
 async function openNonCurrentDataPanel(page: Page) {
-  await page.getByRole('button', { name: 'More Sidepanel Options' }).click()
-  await page.getByRole('menuitem', { name: 'Non-current data' }).click()
+  await page
+    .locator('.side-panel-rail')
+    .getByRole('button', { name: 'Non-current data', exact: true })
+    .click()
 }
 
 async function expectPanel(page: Page, type: string) {
@@ -106,9 +108,8 @@ function pinButton(page: Page) {
 
 function closeButton(page: Page) {
   return page
-    .getByLabel('Side panel')
-    .getByRole('button')
-    .filter({ has: page.locator('.mdi-close') })
+    .locator('.side-panel-rail')
+    .getByRole('button', { expanded: true })
 }
 
 test.describe('Side panel from component settings', () => {
