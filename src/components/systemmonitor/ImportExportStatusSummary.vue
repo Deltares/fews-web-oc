@@ -10,7 +10,7 @@
           <template #activator="{ props: trigger }">
             <span
               v-bind="trigger"
-              class="status-icon tw:flex-none"
+              class="tw:flex-none"
               :style="{ color: item.lastSuccessfulTimeBackgroundColor }"
             >
               <UiIcon
@@ -312,13 +312,6 @@ function onTaskRunIdClick(taskRunId?: string): void {
 </script>
 
 <style scoped>
-/* The backend colors can be very light (even white), so outline the icon. */
-.status-icon {
-  filter: drop-shadow(
-    0 0 1px color-mix(in srgb, var(--ui-on-surface) 70%, transparent)
-  );
-}
-
 .log-launch-button {
   min-width: 1.05rem;
   width: 1.05rem;
