@@ -2,8 +2,6 @@ export type StatusSource = 'import' | 'export'
 
 export type StatusSourceFilter = 'both' | StatusSource
 
-export type StatusResultFilter = 'successful' | 'unsuccessful'
-
 export interface ImportExportStatusItem {
   mcId: string
   taskRunId?: string

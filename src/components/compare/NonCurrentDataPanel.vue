@@ -6,17 +6,20 @@
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="non-current-data__content">
-      <p v-if="sortedTasks.length === 0" class="tw:m-0 tw:p-4 tw:text-muted">
-        No tasks with data to visualize for this display.
+      <p
+        v-if="lastUpdatedTimestamp !== null && sortedTasks.length === 0"
+        class="tw:m-0 tw:p-4 tw:text-muted"
+      >
+        {{ t('workflow.noTasksToVisualize') }}
       </p>
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
         v-else
         height="100%"
-        aria-label="Forecasts"
+        :aria-label="t('workflow.forecasts')"
         :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
         :items="groupedTasks"
-        :item-height="75"
+        :item-height="48"
       >
         <template #default="{ item: task }">
           <UiButton
@@ -29,7 +32,13 @@
             "
             @click="toggleTaskSection(task.label)"
           >
-            {{ formatSectionLabel(task.label) }}
+            {{
+              t(
+                task.label === 'Current'
+                  ? 'workflow.currentDefaultView'
+                  : 'workflow.nonCurrent',
+              )
+            }}
           </UiButton>
           <div v-else class="tw:my-1 tw:mx-2">
             <ForecastSummary
@@ -48,7 +57,7 @@
     <PanelRefreshFooter
       :timestamp="lastUpdatedTimestamp"
       :loading="isLoading"
-      :label="$t('sidePanel.refreshForecasts')"
+      :label="t('sidePanel.refreshForecasts')"
       @refresh="refreshTaskRuns()"
     />
   </div>
@@ -58,6 +67,7 @@ import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { RelativePeriod } from '@/lib/period'
 import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
@@ -78,6 +88,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {})
+
+const { t } = useI18n()
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()
 const taskRunsStore = useTaskRunsStore()
@@ -120,13 +132,6 @@ watch(
   },
   { immediate: true },
 )
-
-function formatSectionLabel(label: string) {
-  if (label === 'Current') {
-    return 'Current (default view)'
-  }
-  return label
-}
 </script>
 
 <style scoped>

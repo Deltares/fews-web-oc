@@ -6,14 +6,22 @@
       <UiSegmentedControl
         v-if="isCombinedMode"
         v-model="selectedSource"
-        label="Source"
+        :label="t('importExportStatus.source')"
         :items="sourceFilterOptions"
       />
-      <UiSegmentedControl
-        v-model="selectedResult"
-        label="Status"
-        :items="resultFilterOptions"
-      />
+      <UiButton
+        class="tw:ms-auto"
+        :variant="failedOnly ? 'tonal' : 'text'"
+        :active="failedOnly"
+        :aria-pressed="failedOnly"
+        :prepend-icon="
+          failedOnly ? 'mdi-alert-circle' : 'mdi-alert-circle-outline'
+        "
+        @click="failedOnly = !failedOnly"
+      >
+        {{ t('importExportStatus.failedOnly') }}
+        <span :class="segmentedCountClasses">{{ failedCount }}</span>
+      </UiButton>
     </div>
     <UiVirtualList
       v-if="filteredStatusItems.length"
@@ -35,23 +43,22 @@
       v-else-if="loaded"
       class="tw:m-0 tw:px-4 tw:py-6 tw:text-center tw:text-(--ui-muted)"
     >
-      No {{ emptyDescription }}
+      {{ emptyMessage }}
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { segmentedCountClasses } from '@/components/ui/segmented/classes'
+import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   UiSegmentedControl,
   type UiSegmentedItem,
 } from '@/components/ui/segmented'
-import type {
-  ImportExportStatusItem,
-  StatusResultFilter,
-  StatusSource,
-} from './statusTypes'
+import type { ImportExportStatusItem, StatusSource } from './statusTypes'
 import ImportExportStatusSummary from './ImportExportStatusSummary.vue'
 import type { SidePanelRequest } from '@/lib/sidepanel'
 import { useImportExportStatus } from './useImportExportStatus'
@@ -69,74 +76,63 @@ interface Emits {
 }
 const emit = defineEmits<Emits>()
 
+const { t } = useI18n()
+
 const { statusItems, loaded, startPolling, stopPolling } =
   useImportExportStatus({
     pollIntervalMs: 10000,
   })
 const expandedItems = ref<Record<string, boolean>>({})
 const selectedSource = ref<StatusSource | 'all'>('all')
-const selectedResult = ref<StatusResultFilter | 'all'>('all')
+const failedOnly = ref(false)
 
 const isCombinedMode = computed(() => props.statusType === 'all')
 
-function resultOf(item: ImportExportStatusItem): StatusResultFilter {
-  return item.filesFailedCount > 0 ? 'unsuccessful' : 'successful'
-}
-
-function sourceMatches(item: ImportExportStatusItem): boolean {
-  const source = isCombinedMode.value ? selectedSource.value : props.statusType
-  return source === 'all' || item.statusType === source
-}
-
-function resultMatches(item: ImportExportStatusItem): boolean {
-  return (
-    selectedResult.value === 'all' || resultOf(item) === selectedResult.value
-  )
-}
-
-const sourceFilterOptions = computed<UiSegmentedItem<StatusSource | 'all'>[]>(
-  () => {
-    const items = statusItems.value.filter(resultMatches)
-    const count = (source: StatusSource) =>
-      items.filter((item) => item.statusType === source).length
-    return [
-      { value: 'all', label: 'All', count: items.length },
-      { value: 'import', label: 'Import', count: count('import') },
-      { value: 'export', label: 'Export', count: count('export') },
-    ]
-  },
+// The source of a single-source view is fixed
+const source = computed(() =>
+  isCombinedMode.value ? selectedSource.value : props.statusType,
 )
 
-const resultFilterOptions = computed<
-  UiSegmentedItem<StatusResultFilter | 'all'>[]
->(() => {
-  const items = statusItems.value.filter(sourceMatches)
-  const count = (result: StatusResultFilter) =>
-    items.filter((item) => resultOf(item) === result).length
-  return [
-    { value: 'all', label: 'All', count: items.length },
-    { value: 'successful', label: 'Successful', count: count('successful') },
-    {
-      value: 'unsuccessful',
-      label: 'Unsuccessful',
-      count: count('unsuccessful'),
-    },
-  ]
-})
+function hasFailed(item: ImportExportStatusItem): boolean {
+  return item.filesFailedCount > 0
+}
 
-const filteredStatusItems = computed<ImportExportStatusItem[]>(() =>
-  statusItems.value.filter(
-    (item) => sourceMatches(item) && resultMatches(item),
+function ofSource(
+  items: ImportExportStatusItem[],
+  source: StatusSource | 'all',
+): ImportExportStatusItem[] {
+  return source === 'all'
+    ? items
+    : items.filter((item) => item.statusType === source)
+}
+
+const resultItems = computed(() =>
+  failedOnly.value ? statusItems.value.filter(hasFailed) : statusItems.value,
+)
+
+const sourceFilterOptions = computed(() =>
+  (['all', 'import', 'export'] as const).map(
+    (value): UiSegmentedItem<StatusSource | 'all'> => ({
+      value,
+      label: t(value === 'all' ? 'common.all' : `importExportStatus.${value}`),
+      count: ofSource(resultItems.value, value).length,
+    }),
   ),
 )
 
-const emptyDescription = computed(() => {
-  const result =
-    selectedResult.value === 'all' ? '' : `${selectedResult.value} `
-  const source = isCombinedMode.value ? selectedSource.value : props.statusType
-  const kind = source === 'all' ? 'imports or exports' : `${source}s`
-  return `${result}${kind}`
-})
+const failedCount = computed(
+  () => ofSource(statusItems.value, source.value).filter(hasFailed).length,
+)
+
+const filteredStatusItems = computed(() =>
+  ofSource(resultItems.value, source.value),
+)
+
+const emptyMessage = computed(() =>
+  t(
+    `importExportStatus.${failedOnly.value ? 'noneFailed' : 'none'}.${source.value}`,
+  ),
+)
 
 onUnmounted(() => {
   stopPolling()

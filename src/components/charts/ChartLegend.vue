@@ -30,7 +30,7 @@
           v-show="requiresExpand"
           :icon="expandIcon"
           size="sm"
-          :label="expanded ? 'Collapse legend' : 'Expand legend'"
+          :label="t(expanded ? 'charts.collapseLegend' : 'charts.expandLegend')"
           :aria-expanded="expanded"
           class="tw:absolute!"
           :style="expandButtonStyle"
@@ -45,6 +45,7 @@
 import ChartLegendItem from './ChartLegendItem.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Tag } from '@/lib/charts/tags'
 import { useChartLegend, type ChartLegendProps } from './useChartLegend'
 
@@ -53,6 +54,8 @@ const props = defineProps<ChartLegendProps>()
 const emit = defineEmits<{
   toggleLine: [tag: Tag, event: MouseEvent | KeyboardEvent]
 }>()
+
+const { t } = useI18n()
 
 const { height, legendHeight, requiresExpand, expanded, onToggleExpand } =
   useChartLegend(props, 34)

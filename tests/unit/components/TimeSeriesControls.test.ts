@@ -4,6 +4,7 @@ import { createAgent } from '@ui-sdk/vue/agent'
 import { createApp, h, nextTick } from 'vue'
 import { expect, test, vi } from 'vitest'
 import ThresholdsButton from '@/components/thresholds/ThresholdsButton.vue'
+import en from '@/locales/en.json'
 import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
 
@@ -64,3 +65,61 @@ test.each([ChartLegend, ChartLegendOverlay])(
     }
   },
 )
+
+function mountOverlay(maxNumberOfLines: string) {
+  const app = createApp(ChartLegendOverlay, {
+    tags: ['Level', 'Reference', 'Forecast'].map((name) => ({
+      name,
+      id: name,
+      interactive: true,
+      disabled: name === 'Reference',
+    })),
+    margin: {},
+    settings: {
+      placement: 'upper right',
+      minNumberOfLines: maxNumberOfLines,
+      maxNumberOfLines,
+    },
+  })
+  app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
+  app.mount(document.body.appendChild(document.createElement('div')))
+  const lines = () => document.querySelectorAll('button[aria-pressed]').length
+  const button = (name: string) =>
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+  return { app, lines, button }
+}
+
+test('an overlay legend that does not fit opens from a button and keeps the focus', async () => {
+  const { app, lines, button } = mountOverlay('2')
+  try {
+    expect(lines()).toBe(0)
+    expect(button('Expand legend')?.textContent).toContain('2/3')
+    button('Expand legend')?.click()
+    await vi.waitFor(() => expect(lines()).toBe(3))
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(button('Collapse legend')),
+    )
+    button('Collapse legend')?.click()
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(button('Expand legend')),
+    )
+    expect(lines()).toBe(0)
+  } finally {
+    app.unmount()
+    document.body.replaceChildren()
+  }
+})
+
+test.each([
+  ['All', 3],
+  ['0', 0],
+])('an overlay legend with %s lines has no button', (max, expected) => {
+  const { app, lines, button } = mountOverlay(max)
+  try {
+    expect(lines()).toBe(expected)
+    expect(button('Expand legend')).toBeNull()
+  } finally {
+    app.unmount()
+    document.body.replaceChildren()
+  }
+})

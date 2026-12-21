@@ -456,7 +456,22 @@
     "unknownWorkflow": "Unknown workflow",
     "taskRunFinishedMessage": "Task run for workflow {name} started at {datetime} has {statusVerb}.",
     "following": "Showing notification upon task completion or failure",
-    "notFollowing": "Not showing notification upon task completion or failure"
+    "notFollowing": "Not showing notification upon task completion or failure",
+    "workflows": "Workflows",
+    "current": "Current",
+    "currentDefaultView": "Current (default view)",
+    "nonCurrent": "Non-current",
+    "forecasts": "Forecasts",
+    "noTasksToVisualize": "No tasks with data to visualize for this display.",
+    "visualizeInCharts": "Visualize in charts",
+    "taskDescription": "Task description",
+    "workflowDescription": "Workflow description",
+    "user": "User",
+    "noUser": "No user",
+    "taskRunId": "Task run ID",
+    "outputTimeSpan": "Output time span",
+    "taskDuration": "Task duration",
+    "expectedCompletionTime": "Expected completion time"
   },
   "taskDuration": {
     "noExpectedRuntime": "No expected runtime",
@@ -481,7 +496,8 @@
   },
   "periodFilter": {
     "all": "All",
-    "last": "Last {duration}"
+    "last": "Last {duration}",
+    "period": "Period"
   },
   "ensembles": {
     "ensemble": "Ensemble",
@@ -534,5 +550,54 @@
     "previousStep": "Previous",
     "nextStep": "Next",
     "step": "Step {index} of {count}"
+  },
+  "charts": {
+    "legend": "Legend",
+    "expandLegend": "Expand legend",
+    "collapseLegend": "Collapse legend"
+  },
+  "taskStatus": {
+    "status": "Status",
+    "invalid": "Invalid",
+    "pending": "Pending",
+    "terminated": "Terminated",
+    "running": "Running",
+    "failed": "Failed",
+    "completed": "Completed",
+    "completedFullySuccessful": "Completed fully successful",
+    "completedPartlySuccessful": "Completed partly successful",
+    "approved": "Approved",
+    "approvedPartlySuccessful": "Approved partly successful",
+    "amalgamated": "Amalgamated",
+    "partlyCompleted": "Partly completed"
+  },
+  "importExportStatus": {
+    "source": "Source",
+    "import": "Import",
+    "export": "Export",
+    "failedOnly": "Failed only",
+    "none": {
+      "all": "No imports or exports",
+      "import": "No imports",
+      "export": "No exports"
+    },
+    "noneFailed": {
+      "all": "No failed imports or exports",
+      "import": "No failed imports",
+      "export": "No failed exports"
+    },
+    "lastSuccessfulTime": "Last successful time",
+    "lastSuccessfulFile": "Last successful file",
+    "taskRunId": "Task run ID",
+    "workflowId": "Workflow ID",
+    "workflowName": "Workflow name",
+    "directory": "Directory",
+    "dataFeed": "Data feed",
+    "dataFeedName": "Data feed name",
+    "status": "Status",
+    "filesSuccessful": "Files successful",
+    "filesFailed": "Files failed",
+    "openLogs": "Open logs for task run",
+    "logsNotFound": "Logs not found"
   }
 }

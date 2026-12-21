@@ -23,7 +23,7 @@
         :aria-label="t('sidePanel.taskOverview')"
         :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
         :items="groupedTasks"
-        :item-height="62"
+        :item-height="42"
       >
         <template #default="{ item: task }">
           <UiButton
@@ -36,7 +36,13 @@
             "
             @click="toggleTaskSection(task.label)"
           >
-            {{ task.label }}
+            {{
+              t(
+                task.label === 'Current'
+                  ? 'workflow.current'
+                  : 'workflow.nonCurrent',
+              )
+            }}
           </UiButton>
           <div v-else class="tw:my-1 tw:mx-2">
             <TaskRunSummary

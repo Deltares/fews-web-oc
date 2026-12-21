@@ -55,5 +55,13 @@ export function useChartLegend(props: ChartLegendProps, chipHeight: number) {
       chartLegendContainer.value.scrollTop = 0
     }
   }
-  return { height, legendHeight, requiresExpand, expanded, onToggleExpand }
+  return {
+    controls,
+    numberOfLines,
+    height,
+    legendHeight,
+    requiresExpand,
+    expanded,
+    onToggleExpand,
+  }
 }

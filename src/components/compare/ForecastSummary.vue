@@ -1,46 +1,52 @@
 <template>
   <UiCard variant="outlined" @click="toggleTaskSelection">
-    <Collapsible v-model:open="expanded" class="tw:py-2 tw:px-1">
-      <div class="tw:flex tw:items-center tw:gap-1">
-        <div>
-          <UiCheckbox
-            :model-value="selected"
-            :style="{ '--ui-brand': taskRunColor }"
-            :disabled="task.isCurrent"
-            aria-label="Visualize in charts"
-            title="Visualize in charts"
-            @click.stop
-            @update:model-value="toggleTaskSelection"
-          />
-        </div>
-        <div
-          class="tw:min-w-0 tw:flex-1"
-          :class="expanded ? 'tw:whitespace-normal' : 'tw:truncate'"
+    <Collapsible v-model:open="expanded">
+      <div class="tw:flex tw:items-center tw:gap-2 tw:ps-1">
+        <UiCheckbox
+          :model-value="selected"
+          :style="{ '--ui-brand': taskRunColor }"
+          :disabled="task.isCurrent"
+          :aria-label="t('workflow.visualizeInCharts')"
+          :title="t('workflow.visualizeInCharts')"
+          @click.stop
+          @update:model-value="toggleTaskSelection"
+        />
+        <span
+          class="tw:flex-none tw:text-xs tw:text-muted tw:tabular-nums"
+          :title="`T0: ${timeZeroString}`"
         >
-          {{ workflowTitle }}
-          <div class="tw:text-sm tw:text-(--ui-muted)">
-            <div v-if="whatIfTemplate" :class="{ 'tw:truncate': !expanded }">
-              {{ whatIfTemplate.name }}
-            </div>
-            <SingleLineWithOverflowTooltip
-              v-if="task.description"
-              :text="task.description"
-            />
-            <div :class="{ 'tw:truncate': !expanded }">
-              {{ timeZeroString }}
-            </div>
+          {{ shortTimeZeroString }}
+        </span>
+        <div class="tw:min-w-0 tw:flex-1 tw:py-1 tw:text-sm">
+          <div
+            :class="{ 'tw:truncate': !expanded }"
+            :title="expanded ? undefined : workflowTitle"
+          >
+            {{ workflowTitle }}
           </div>
+          <div
+            v-if="whatIfTemplate"
+            class="tw:text-xs tw:text-muted"
+            :class="{ 'tw:truncate': !expanded }"
+          >
+            {{ whatIfTemplate.name }}
+          </div>
+          <SingleLineWithOverflowTooltip
+            v-if="task.description"
+            class="tw:text-xs tw:text-muted"
+            :text="task.description"
+          />
         </div>
         <UiTooltip v-if="isCurrentUsersTask" :text="t('workflow.startedByMe')">
           <template #activator="{ props }">
-            <UiIcon name="mdi-account" size="1.25em" v-bind="props" />
+            <UiIcon name="mdi-account" size="sm" v-bind="props" />
           </template>
         </UiTooltip>
         <CollapsibleTrigger>
           <template #render="{ props: triggerProps }">
             <UiIconButton
               v-bind="triggerProps"
-              size="sm"
+              class="tw:flex-none"
               :label="workflowTitle"
               :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
               @click.stop
@@ -49,14 +55,16 @@
         </CollapsibleTrigger>
       </div>
       <CollapsiblePanel>
-        <DataTable class="tw:mt-4" :tableData="tableData" />
-        <template v-if="task.whatIfScenario">
-          <UiDivider class="tw:my-2" />
-          <WhatIfScenarioSummary
-            :what-if-scenario="task.whatIfScenario"
-            :num-columns="2"
-          />
-        </template>
+        <div class="tw:p-2">
+          <DataTable :tableData="tableData" />
+          <template v-if="task.whatIfScenario">
+            <UiDivider class="tw:my-2" />
+            <WhatIfScenarioSummary
+              :what-if-scenario="task.whatIfScenario"
+              :num-columns="2"
+            />
+          </template>
+        </div>
       </CollapsiblePanel>
     </Collapsible>
     <ForecastRange
@@ -76,8 +84,7 @@ import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { TaskRun, TaskStatus } from '@/lib/taskruns'
-import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import type { TaskRun } from '@/lib/taskruns'
 import {
   Collapsible,
   CollapsiblePanel,
@@ -87,12 +94,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ForecastRange from './ForecastRange.vue'
 import DataTable from '@/components/general/DataTable.vue'
-import {
-  toDateAbsDifferenceString,
-  toDateRangeString,
-  toHumanReadableDateTime,
-} from '@/lib/date'
-import { useAvailableWhatIfTemplatesStore } from '@/stores/availableWhatIfTemplates'
+import { useTaskRunDetails } from '@/services/useTaskRunDetails'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import WhatIfScenarioSummary from '@/components/tasks/WhatIfScenarioSummary.vue'
@@ -100,8 +102,6 @@ import SingleLineWithOverflowTooltip from '../general/SingleLineWithOverflowTool
 
 const { t } = useI18n()
 
-const availableWorkflowsStore = useAvailableWorkflowsStore()
-const availableWhatIfTemplatesStore = useAvailableWhatIfTemplatesStore()
 const taskRunsStore = useTaskRunsStore()
 const taskRunColorsStore = useTaskRunColorsStore()
 
@@ -133,97 +133,13 @@ const selected = computed(
   () => taskRunsStore.taskRunIsSelected(task) || !!task.isCurrent,
 )
 
-const tableData = computed(() => [
-  {
-    columns: [{ header: 'Task Description', value: task.description }],
-  },
-  {
-    columns: [
-      { header: 'Workflow Description', value: workflow.value?.description },
-    ],
-  },
-  {
-    columns: [
-      { header: 'User', value: task.userId ?? 'No user' },
-      { header: 'Task run ID', value: task.taskRunId },
-    ],
-  },
-  {
-    columns: [{ header: 'T0', value: timeZeroString.value }],
-  },
-  {
-    columns: [
-      {
-        header: 'Output time span',
-        subHeader: outputTimeDifferenceString.value,
-        value: outputTimeString.value,
-      },
-    ],
-  },
-  {
-    columns: [
-      {
-        header: 'Task duration',
-        subHeader: taskDurationDifferenceString.value,
-        value: taskDurationString.value,
-      },
-    ],
-  },
-  {
-    columns: [
-      {
-        header: 'Expected completion time',
-        value: expectedCompletionTimeString.value,
-      },
-    ],
-  },
-])
-
-const workflow = computed(() => availableWorkflowsStore.byId(task.workflowId))
-
-const whatIfTemplate = computed(() =>
-  availableWhatIfTemplatesStore.byId(workflow.value?.whatIfTemplateId),
-)
-
-const expectedRunTimeSeconds = computed(
-  () => workflow.value?.expectedRuntimeSeconds ?? null,
-)
-
-const workflowTitle = computed(() => workflow.value?.name ?? 'Unknown workflow')
-
-const isRunning = computed<boolean>(() => task.status === TaskStatus.Running)
-
-const timeZeroString = computed<string>(() =>
-  toHumanReadableDateTime(task.timeZeroTimestamp),
-)
-
-const taskDurationString = computed(() =>
-  toDateRangeString(task.dispatchTimestamp, task.completionTimestamp),
-)
-
-const taskDurationDifferenceString = computed(() =>
-  toDateAbsDifferenceString(task.dispatchTimestamp, task.completionTimestamp),
-)
-
-const outputTimeString = computed(() =>
-  toDateRangeString(task.outputStartTimestamp, task.outputEndTimestamp),
-)
-
-const outputTimeDifferenceString = computed(() =>
-  toDateAbsDifferenceString(task.outputStartTimestamp, task.outputEndTimestamp),
-)
-
-const expectedCompletionTimeString = computed(() => {
-  if (!isRunning.value) return
-
-  const expectedRunTime = expectedRunTimeSeconds.value
-  if (expectedRunTime === null || task.dispatchTimestamp === null) {
-    return
-  }
-  const expectedCompletionTimestamp =
-    task.dispatchTimestamp + expectedRunTime * 1000
-  return toHumanReadableDateTime(expectedCompletionTimestamp)
-})
+const {
+  workflowTitle,
+  whatIfTemplate,
+  timeZeroString,
+  shortTimeZeroString,
+  tableData,
+} = useTaskRunDetails(() => task)
 
 function toggleTaskSelection() {
   if (task.isCurrent) return
