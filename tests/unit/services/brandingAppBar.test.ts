@@ -162,16 +162,25 @@ describe('isDarkBackground', () => {
     ['rgb(249, 225, 30)', false],
     ['rgba(11, 110, 79, 1)', true],
     ['rgb(255 255 255 / 80%)', false],
+    ['rgb(8 12 128)', true],
+    ['rgba(8, 12, 128, 60%)', true],
     ['#0b6e4f', true],
     ['#ffcc00', false],
   ])('%s is dark: %s', (color, dark) => {
     expect(isDarkBackground(color)).toBe(dark)
   })
 
-  it.each([undefined, '', 'rgba(0, 0, 0, 0)', 'transparent', 'none'])(
-    'is unknown for %j',
-    (color) => {
-      expect(isDarkBackground(color)).toBeUndefined()
-    },
-  )
+  it.each([
+    undefined,
+    '',
+    'rgba(0, 0, 0, 0)',
+    'rgba(0, 0, 0, 40%)',
+    'rgb(0, 0)',
+    'rgb(0, 0, 0, 1, 1)',
+    'rgb(10%, 0, 0)',
+    'transparent',
+    'none',
+  ])('is unknown for %j', (color) => {
+    expect(isDarkBackground(color)).toBeUndefined()
+  })
 })
