@@ -121,12 +121,14 @@
   "configurator": {
     "mode": "Configurator mode",
     "modeActive": "Configurator mode active",
+    "disabledSetting": "Disabled for normal users",
     "systemDetail": "System detail",
     "copy": "Copy to clipboard",
     "copied": "Copied",
     "copyFailed": "Failed to copy"
   },
   "auth": {
+    "accountMenu": "Account menu",
     "signOut": "Sign out"
   },
   "timeControl": {
@@ -181,7 +183,8 @@
     "drawBoundingBox": "Draw Bounding Box",
     "endTime": "End Time",
     "errors": {
-      "failed": "Download failed"
+      "failed": "Download failed",
+      "unsupportedFormat": "File format unsupported, please check FewsWebService version."
     },
     "failed": "Download failed",
     "fileFormat": "File format",

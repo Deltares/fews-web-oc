@@ -2,7 +2,7 @@
   <div
     data-name="user-settings-one-of-multiple"
     class="tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-h-(--ui-item-height) tw:px-(--ui-control-px) tw:py-1"
-    :class="{ 'tw:opacity-50': setting.disabled }"
+    :class="{ 'tw:opacity-50': isDisabled }"
   >
     <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
       <!-- In the dialog the select has its own label -->
@@ -13,7 +13,7 @@
         <UiToggleGroup
           v-model="value"
           mandatory
-          :disabled="setting.disabled"
+          :disabled="isDisabled"
           :aria-labelledby="labelId"
           class="tw:flex-wrap"
         >
@@ -47,10 +47,11 @@
         :items="selectItems"
         :label="inline ? settingLabel : undefined"
         :aria-label="settingLabel"
-        :disabled="setting.disabled"
+        :disabled="isDisabled"
         class="tw:w-full"
       />
     </div>
+    <ConfiguratorOnlySettingIndicator v-if="isConfiguratorOnly" />
     <slot name="append" />
   </div>
 </template>
@@ -61,6 +62,8 @@ import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
 import { listSubtitleClasses } from '@/components/ui/list/classes'
 import { UiSelect, type UiSelectItem } from '@/components/ui/select'
 import { UiTooltip } from '@/components/ui/tooltip'
+import ConfiguratorOnlySettingIndicator from './ConfiguratorOnlySettingIndicator.vue'
+import { useConfiguratorModeStore } from '@/stores/configuratorMode'
 import { type UserSettingsItemOneOf } from '@/stores/userSettings'
 import { useUserSettingTranslation } from '@/services/useUserSettingTranslation'
 import { computed, useId } from 'vue'
@@ -76,8 +79,15 @@ const modelValue = defineModel<string>({ required: true })
 
 const { label, optionTitle } = useUserSettingTranslation()
 const labelId = useId()
+const configuratorMode = useConfiguratorModeStore()
 
 const settingLabel = computed(() => label(props.setting))
+const isDisabled = computed(
+  () => props.setting.disabled && !configuratorMode.isEnabled,
+)
+const isConfiguratorOnly = computed(
+  () => props.setting.disabled && configuratorMode.isEnabled,
+)
 
 const options = computed(() =>
   props.setting.items.map((item) => ({

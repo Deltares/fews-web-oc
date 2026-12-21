@@ -1,3 +1,4 @@
+import { useUserSettingsStore } from '@/stores/userSettings'
 import {
   defineAsyncComponent,
   defineComponent,
@@ -54,9 +55,17 @@ export const SelectionMenu = defineComponent({
     plotId: { type: String, default: undefined },
     routePlotId: { type: String, default: undefined },
     showCharts: { type: Boolean, default: false },
+    engine: { type: String, default: undefined },
   },
   setup(props) {
     const settings = prepareSelectionMenu()
+    if (props.engine) {
+      const userSettings = useUserSettingsStore()
+      const setting = userSettings.get('charts.engine')
+      if (setting?.type === 'oneOfMultiple') {
+        userSettings.add({ ...setting, value: props.engine })
+      }
+    }
     settings.charts.timeSeriesChart.enabled = props.showCharts
     if (props.showCharts) {
       onMounted(() => loadLocale(i18n.global.locale.value))

@@ -732,10 +732,11 @@ watch(
 
 @media (prefers-reduced-motion: reduce) {
   .systemtime-status--running .systemtime-status__dot {
-    animation: none;
+    animation-name: none;
   }
 
   .systemtime-status__dot--pulse::after {
+    content: none;
     animation: none;
   }
 }

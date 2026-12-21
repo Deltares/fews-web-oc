@@ -161,9 +161,10 @@ watch(
 function buildReportHtml(): string {
   if (!editedHtml.value) return props.html
   const document = new DOMParser().parseFromString(props.html, 'text/html')
-  document.body.replaceChildren(
-    sanitizeDynamicReport(editedHtml.value).fragment,
-  )
+  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
+  if (sanitizedHtml) {
+    document.body.replaceChildren(sanitizedHtml.fragment)
+  }
   return document.documentElement.outerHTML
 }
 
@@ -193,9 +194,10 @@ watch(
 
 function startEditing() {
   const content = document.createElement('div')
-  content.appendChild(
-    sanitizeDynamicReport(editedHtml.value || props.html).fragment,
-  )
+  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
+  if (sanitizedHtml) {
+    content.appendChild(sanitizedHtml.fragment)
+  }
   content
     .querySelectorAll<HTMLElement>('[data-input-type]')
     .forEach((element) => {
@@ -213,7 +215,10 @@ function onDocumentUpdate(html: string) {
   editedHtml.value = html
   edits.value.clear()
   const content = document.createElement('div')
-  content.appendChild(sanitizeDynamicReport(html).fragment)
+  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
+  if (sanitizedHtml) {
+    content.appendChild(sanitizedHtml.fragment)
+  }
   content
     .querySelectorAll<HTMLElement>('[data-input-type]')
     .forEach((element) => {

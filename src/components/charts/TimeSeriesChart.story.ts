@@ -266,7 +266,11 @@ function createChartStory(
   withBrush = false,
 ) {
   return defineComponent({
-    setup() {
+    props: {
+      engine: { type: String, default: undefined },
+    },
+    setup(props) {
+      if (props.engine) useStoryChartEngine(props.engine)
       const start = new Date('2026-01-01T00:00:00Z')
       const end = new Date('2026-01-02T00:00:00Z')
       const domain = ref<[Date, Date]>([start, end])
@@ -333,6 +337,7 @@ export const ThreeCharts = createChartStory(3)
 export const FourCharts = createChartStory(4)
 export const FiveCharts = createChartStory(5)
 export const FourWeightedCharts = createChartStory(4, 861, [1, 2, 2, 1])
+export const ThreeCompactWeightedCharts = createChartStory(3, 195, [1, 1, 1])
 export const FourWeightedChartsWithBrush = createChartStory(
   4,
   861,
