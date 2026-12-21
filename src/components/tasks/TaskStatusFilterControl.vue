@@ -1,5 +1,5 @@
 <template>
-  <BaseTaskFilterControl
+  <UiFilterSelect
     v-model="selectedTaskStatuses"
     :items="taskStatusOptions"
     label="Status"
@@ -13,7 +13,7 @@ import {
   TaskStatus,
 } from '@/lib/taskruns'
 
-import BaseTaskFilterControl from '@/components/tasks/BaseTaskFilterControl.vue'
+import UiFilterSelect from '@/components/ui/select/UiFilterSelect.vue'
 
 const selectedTaskStatuses = defineModel<TaskStatus[]>({ required: true })
 

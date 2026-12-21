@@ -1,6 +1,6 @@
 <template>
-  <div class="tw:ms-2 tw:flex tw:items-center">
-    <SelectRoot multiple :value="selectedValues" @value-change="onValueChange">
+  <div class="tw:flex tw:items-center">
+    <SelectRoot multiple v-model:value="selectedValues">
       <SelectTrigger :aria-label="label" :class="buttonClasses('text')">
         {{ label }}
         <span
@@ -44,7 +44,7 @@
           aria-hidden="true"
           class="tw:h-px tw:shrink-0 tw:bg-(--ui-border)"
         />
-        <div class="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:p-1">
+        <div class="tw:min-h-0 tw:max-h-96 tw:flex-1 tw:overflow-y-auto tw:p-1">
           <SelectEmpty v-if="searchable" :class="selectEmptyClasses">
             {{ t('common.noMatchingOptions') }}
           </SelectEmpty>
@@ -133,7 +133,7 @@ import {
 } from '@/components/ui/select/classes'
 
 const panelClasses = [
-  'tw:flex tw:flex-col tw:w-72 tw:max-h-[min(27rem,var(--available-height))] tw:overflow-hidden',
+  'tw:flex tw:flex-col tw:w-72 tw:max-w-(--available-width) tw:max-h-(--available-height) tw:overflow-hidden',
   'tw:rounded-(--ui-radius-container) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   'tw:bg-(--ui-surface-raised) tw:text-(--ui-on-surface) tw:shadow-(--ui-shadow)',
   'tw:text-(length:--ui-font-size) tw:outline-none',
@@ -186,7 +186,7 @@ const sections = computed<Section[]>(() => {
       last.items.push(item)
     } else {
       result.push({
-        key: item.group ?? item.id,
+        key: item.id,
         group: item.group,
         items: [item],
       })
@@ -212,9 +212,5 @@ function checkboxIcon(state: {
   return state.selected || state.checked
     ? { name: 'mdi-checkbox-marked', class: 'tw:text-(--ui-brand)' }
     : { name: 'mdi-checkbox-blank-outline' }
-}
-
-function onValueChange(value: T[]): void {
-  selectedValues.value = value
 }
 </script>

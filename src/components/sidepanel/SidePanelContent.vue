@@ -3,7 +3,7 @@
     <aside
       v-bind="$attrs"
       class="tw:flex tw:flex-col tw:h-full tw:min-w-0 tw:overflow-hidden tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)"
-      :style="mdAndDown ? 'width: 100vw;' : 'width: 450px;'"
+      :style="{ width: mdAndDown ? '100vw' : cssLength(width) }"
       :aria-label="title"
     >
       <UiToolbar border class="weboc-pane-header">
@@ -68,18 +68,20 @@
 <script setup lang="ts">
 import { UiTooltip } from '@/components/ui/tooltip'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { cssLength } from '@/components/ui/layout/length'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 
 interface Props {
+  width?: number | string
   title: string
   canGoBack?: boolean
   hasRail?: boolean
   pinned?: boolean
 }
-defineProps<Props>()
+withDefaults(defineProps<Props>(), { width: 450 })
 
 interface Emits {
   close: []
@@ -89,7 +91,7 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
-// Full width below 1024px: next to the 320px main drawer a 450px panel
-// would leave too little room for the view
+// Full width below 1024px: next to the 320px main drawer a side panel would
+// leave too little room for the view
 const { mdAndDown } = useBreakpoints()
 </script>

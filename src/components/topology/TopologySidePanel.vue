@@ -66,6 +66,7 @@
   <SidePanelContent
     v-if="activePanel !== null"
     :title="getTitleForSidePanel(activePanel.type)"
+    :width="findSidePanel(activePanel.type)?.width"
     :has-rail="!!rail"
     :can-go-back="canGoBack"
     :pinned="isPinned"

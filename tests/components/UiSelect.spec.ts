@@ -110,3 +110,22 @@ test.describe('UiAutocomplete', () => {
     expect(height).toBeGreaterThanOrEqual(44)
   })
 })
+
+test('searchable filter keeps earlier choices and returns focus on Escape', async ({
+  mount,
+  page,
+}) => {
+  await mount('ui/select/UiSelect/SearchableFilter')
+  const trigger = page.getByRole('combobox', { name: 'Parameters' })
+  await trigger.click()
+  const options = page.getByRole('option')
+  await expect(options.nth(1)).toHaveText('Wind speed')
+  await options.nth(1).click()
+  const search = page.getByPlaceholder('Filter options…')
+  await search.fill('water')
+  await expect(page.getByRole('option', { name: 'Wind speed' })).toBeHidden()
+  await page.getByRole('option', { name: 'Water level' }).click()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(page.locator('output')).toHaveText('wind, waterlevel')
+})

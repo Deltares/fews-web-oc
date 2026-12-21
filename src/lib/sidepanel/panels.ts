@@ -19,6 +19,8 @@ interface SidePanelDefinition {
   /** Icon used for the default toolbar button and the side panel menu. */
   icon: string
   railIcon?: string
+  /** Width in pixels on desktop, 450 by default. */
+  width?: number
   /** Component rendered as the contents of the side panel. */
   component: Component
   /**
@@ -60,6 +62,7 @@ const sidePanelDefinitions = [
   },
   {
     type: 'nonCurrentData',
+    width: 400,
     icon: 'mdi-chart-box-multiple',
     railIcon: 'mdi-chart-box-multiple-outline',
     component: NonCurrentDataSidePanel,
@@ -72,6 +75,7 @@ const sidePanelDefinitions = [
   },
   {
     type: 'logDisplay',
+    width: 400,
     icon: 'mdi-message-text-clock',
     railIcon: 'mdi-message-text-clock-outline',
     component: LogSidePanel,
@@ -83,12 +87,14 @@ const sidePanelDefinitions = [
   },
   {
     type: 'share',
+    width: 360,
     icon: 'mdi-share-variant',
     railIcon: 'mdi-share-variant-outline',
     component: ShareSidePanel,
   },
   {
     type: 'thresholds',
+    width: 400,
     icon: 'mdi-alert',
     component: ThresholdsSidePanel,
     button: ThresholdsButton,

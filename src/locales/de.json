@@ -421,6 +421,9 @@
     "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
+    "lastUpdated": "Zuletzt aktualisiert: {time}",
+    "refresh": "Aktualisieren",
+    "refreshForecasts": "Vorhersagen aktualisieren",
     "back": "Zurück",
     "home": "Startseite",
     "documentFile": "Informationen",

@@ -36,6 +36,11 @@
 @source '../components/general';
 @source '../components/dialog';
 @source '../components/share';
+@source '../components/sidepanel';
+@source '../components/tasks';
+@source '../components/logdisplay';
+@source '../components/compare';
+@source '../components/topology';
 @source '../components/permissions';
 @source '../components/microfrontend';
 /* Custom map controls and their panels (#2430) */

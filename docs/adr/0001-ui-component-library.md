@@ -298,7 +298,7 @@ beta stalls (see risks).
 - **Wide panels keep a wider rule.** The main drawer (320px) is permanent
   from 768px, so panels next to it are checked together with it: the
   products drawer (650px, ProductView) is an overlay below 1280px
-  (`lgAndDown`, passed as `:mobile`); the side panel (450px) is full width
+  (`lgAndDown`, passed as `:mobile`); the side panel (450px, or the `width` in `panels.ts`) is full width
   and the log filters drawer (350px) an overlay, closed at start, below
   1024px (`mdAndDown`). Otherwise they would leave no room for the product,
   map or log at 768–1100px. A new panel beside the main drawer needs the

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="#sidepanel-prepend-teleport-target" defer>
+  <Teleport v-if="url !== null" to="#sidepanel-prepend-teleport-target" defer>
     <UiIconButton
       icon="mdi-home"
       :label="$t('sidePanel.home')"

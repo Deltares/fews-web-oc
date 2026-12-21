@@ -1,6 +1,5 @@
 <template>
   <UiIconButton
-    class="tw:ms-2"
     variant="tonal"
     :label="tooltipText"
     tooltip

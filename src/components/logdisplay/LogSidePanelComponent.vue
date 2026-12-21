@@ -15,7 +15,6 @@
         v-if="manualFilters.length && systemFilters.length"
         v-model="selectedLogTypes"
       />
-      <UiSpacer />
       <PeriodFilterControl
         v-model="period"
         :type="onlyManualLogs ? 'onlyLong' : 'onlyShort'"
@@ -80,33 +79,19 @@
   <div v-if="noteGroup" class="tw:p-2">
     <NewLogMessage :noteGroup="noteGroup" @newNote="refreshLogs" />
   </div>
-  <UiDivider />
-  <UiFooter>
-    <div class="tw:truncate tw:text-muted">
-      Last updated: {{ lastUpdatedString }}
-    </div>
-    <UiSpacer />
-    <UiIconButton
-      icon="mdi-refresh"
-      variant="text"
-      :loading="isLoading"
-      @click="refreshLogs()"
-      size="sm"
-      tooltip
-      label="Refresh"
-    />
-  </UiFooter>
+  <PanelRefreshFooter
+    :timestamp="lastUpdatedTimestamp"
+    :loading="isLoading"
+    @refresh="refreshLogs()"
+  />
 </template>
 
 <script setup lang="ts">
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
-import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSheet from '@/components/ui/card/UiSheet.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import UiFooter from '@/components/ui/layout/UiFooter.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
+import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import { computed, nextTick, ref } from 'vue'
 import LogItem from '@/components/logdisplay/LogItem.vue'
 import LogLevelFilter from '@/components/logdisplay/LogLevelFilter.vue'
@@ -278,12 +263,6 @@ function handleFilterMouseEnter() {
     clearTimeout(hideTimeout)
   }
 }
-
-const lastUpdatedString = computed<string>(() => {
-  const lastUpdated = lastUpdatedTimestamp.value
-  if (lastUpdated === null) return '—'
-  return toDisplayLocaleString(lastUpdated)
-})
 </script>
 
 <style scoped>

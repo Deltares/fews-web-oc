@@ -6,7 +6,6 @@
       <WorkflowFilterControl v-model="selectedWorkflowIds" />
       <TaskStatusFilterControl v-model="selectedTaskStatuses" />
       <CurrentUserFilterControl v-model="showCurrentUserOnly" />
-      <UiSpacer />
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="task-content" :aria-busy="isLoading">
@@ -53,33 +52,19 @@
         </template>
       </UiVirtualList>
     </div>
-    <UiDivider />
-    <UiFooter>
-      <div class="tw:truncate tw:text-muted">
-        Last updated: {{ lastUpdatedString }}
-      </div>
-      <UiSpacer />
-      <UiIconButton
-        size="sm"
-        tooltip
-        icon="mdi-refresh"
-        label="Refresh"
-        :loading="isLoading"
-        @click="refreshTaskRuns()"
-      />
-    </UiFooter>
+    <PanelRefreshFooter
+      :timestamp="lastUpdatedTimestamp"
+      :loading="isLoading"
+      @refresh="refreshTaskRuns()"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
-import UiFooter from '@/components/ui/layout/UiFooter.vue'
-import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -170,18 +155,12 @@ const hasLoadedAtLeastOnce = computed<boolean>(
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
-
-const lastUpdatedString = computed<string>(() => {
-  const lastUpdated = lastUpdatedTimestamp.value
-  if (lastUpdated === null) return '—'
-  return toDisplayLocaleString(lastUpdated)
-})
 </script>
 
 <style scoped>
 .task-runs-panel {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }

@@ -3,7 +3,6 @@
     <div
       class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
     >
-      <div class="tw:grow" />
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="non-current-data__content">
@@ -46,31 +45,18 @@
         </template>
       </UiVirtualList>
     </div>
-    <UiDivider />
-    <UiFooter>
-      <div class="tw:truncate tw:text-muted">
-        Last updated: {{ lastUpdatedString }}
-      </div>
-      <div class="tw:grow" />
-      <UiIconButton
-        size="sm"
-        label="Refresh forecasts"
-        tooltip
-        variant="text"
-        icon="mdi-refresh"
-        :loading="isLoading"
-        @click="refreshTaskRuns()"
-      />
-    </UiFooter>
+    <PanelRefreshFooter
+      :timestamp="lastUpdatedTimestamp"
+      :loading="isLoading"
+      :label="$t('sidePanel.refreshForecasts')"
+      @refresh="refreshTaskRuns()"
+    />
   </div>
 </template>
 <script setup lang="ts">
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
-import UiFooter from '@/components/ui/layout/UiFooter.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, ref, watch } from 'vue'
 
 import { RelativePeriod } from '@/lib/period'
@@ -141,18 +127,12 @@ function formatSectionLabel(label: string) {
   }
   return label
 }
-
-const lastUpdatedString = computed<string>(() => {
-  const lastUpdated = lastUpdatedTimestamp.value
-  if (lastUpdated === null) return '—'
-  return toDisplayLocaleString(lastUpdated)
-})
 </script>
 
 <style scoped>
 .non-current-data__panel {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }
