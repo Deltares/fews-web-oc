@@ -35,10 +35,7 @@
           :model-value="
             DateTime.fromJSDate(endDate, { zone: 'local' }).toISODate()
           "
-          @update:model-value="
-            if (typeof $event === 'string')
-              endDate = DateTime.fromISO($event, { zone: 'local' }).toJSDate()
-          "
+          @update:model-value="updateEndDate"
         />
         <UiNumberField
           label="Days back"
@@ -193,6 +190,13 @@ const DAY_IN_MS = 1000 * 60 * 60 * 24
 // The date input works in local time, so it gets the date and time in the
 // display time zone as local date
 const endDate = ref<Date>(toWallClockDate(new Date()))
+
+function updateEndDate(value: unknown) {
+  if (typeof value === 'string') {
+    endDate.value = DateTime.fromISO(value, { zone: 'local' }).toJSDate()
+  }
+}
+
 const startDate = computed(
   () =>
     new Date(

@@ -2,7 +2,7 @@
   <tr>
     <td colspan="100" class="tw:py-2">
       <UiForm
-        @submit="if ($event.valid) onSave()"
+        @submit="$event.valid && onSave()"
         class="tw:flex tw:flex-col tw:gap-4"
       >
         <template v-if="type === 'upload'">

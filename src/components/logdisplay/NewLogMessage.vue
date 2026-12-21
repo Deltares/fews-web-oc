@@ -29,10 +29,7 @@
             <UiListItem
               v-for="level in manualLogLevels"
               :key="level"
-              @click="
-                newLogLevel = level
-                close()
-              "
+              @click="selectLevel(level, close)"
             >
               <div>{{ levelToTitle(level) }}</div>
             </UiListItem>
@@ -175,6 +172,12 @@ const maxChars = computed(
 
 const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
+
+function selectLevel(level: ManualLogLevel, close: () => void) {
+  newLogLevel.value = level
+  close()
+}
+
 const postErrorMessage = ref<string>()
 const isPosting = ref(false)
 const isUiExpanded = ref(false)
