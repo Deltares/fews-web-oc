@@ -1,14 +1,14 @@
 <template>
   <div class="forecast-range">
-    <div class="forecast-range__track v-progress-linear__background"></div>
+    <div class="forecast-range__track tw:bg-(--ui-border)"></div>
     <div
       v-if="startForecastTime"
-      class="forecast-range__indicator bg-secondary"
+      class="forecast-range__indicator tw:bg-secondary"
       :style="hindcastStyle"
     ></div>
     <div
       v-if="endForecastTime"
-      class="forecast-range__indicator bg-primary"
+      class="forecast-range__indicator tw:bg-primary"
       :style="forecastStyle"
     ></div>
     <div class="forecast-range__now" :style="nowStyle"></div>

@@ -191,7 +191,7 @@
           :values="maxValuesTimeSeries"
           :colour-scale="currentColourScale ?? null"
           height="6px"
-          class="mb-1"
+          class="tw:mb-1"
           style="margin-top: -7px"
         />
       </template>
@@ -797,7 +797,7 @@ function onCoordinateMoved(lat: number, lng: number): void {
   right: var(--slider-inset);
   z-index: 1000;
   backdrop-filter: blur(5px);
-  background-color: rgba(var(--v-theme-surface), 0.8);
+  background-color: color-mix(in srgb, var(--ui-surface) 80%, transparent);
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
 }
 
@@ -824,10 +824,6 @@ function onCoordinateMoved(lat: number, lng: number): void {
   position: absolute;
   max-width: calc(100% - var(--ui-control-height) - 12px);
   z-index: 3;
-}
-
-.mapcomponent__controls-container :deep(.v-slide-group__content) {
-  padding: 0 8px;
 }
 </style>
 

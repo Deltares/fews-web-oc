@@ -1,5 +1,5 @@
 <template>
-  <div class="datetime-slider__snapshot-strip mb-1" style="margin-top: -7px">
+  <div class="datetime-slider__snapshot-strip tw:mb-1" style="margin-top: -7px">
     <div class="datetime-slider__snapshot-times-wrapper">
       <div class="datetime-slider__snapshot-center-line"></div>
       <div
@@ -99,19 +99,19 @@
         ></div>
       </div>
     </div>
-    <v-btn
+    <UiIconButton
       class="datetime-slider__snapshot-close"
-      size="x-small"
+      size="sm"
       variant="text"
-      density="compact"
       icon="mdi-close"
-      aria-label="Close snapshots"
+      label="Close snapshots"
       @click.stop="emit('close')"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import type { LngLatBounds } from 'maplibre-gl'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -939,7 +939,7 @@ onUnmounted(() => {
   bottom: 0;
   width: 2px;
   transform: translateX(-50%);
-  background-color: rgba(var(--v-theme-secondary), 0.9);
+  background-color: color-mix(in srgb, var(--ui-secondary) 90%, transparent);
   pointer-events: none;
   z-index: 2;
 }
@@ -951,16 +951,16 @@ onUnmounted(() => {
   height: 60px;
   border-radius: 6px;
   overflow: hidden;
-  background-color: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.18);
+  background-color: color-mix(in srgb, var(--ui-surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-contrast) 18%, transparent);
 }
 
 .datetime-slider__snapshot-frame--empty {
-  border-color: rgba(var(--v-theme-on-surface), 0.3);
+  border-color: color-mix(in srgb, var(--ui-contrast) 30%, transparent);
 }
 
 .datetime-slider__snapshot-frame--selected {
-  border-color: rgba(var(--v-theme-secondary), 0.9);
+  border-color: color-mix(in srgb, var(--ui-secondary) 90%, transparent);
 }
 
 .datetime-slider__snapshot-select-button {
@@ -978,7 +978,7 @@ onUnmounted(() => {
 
 .datetime-slider__snapshot-select-button:focus-visible {
   z-index: 1;
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: 2px solid var(--ui-primary);
   outline-offset: -3px;
 }
 
@@ -996,10 +996,10 @@ onUnmounted(() => {
   opacity: 0.4;
   background: repeating-linear-gradient(
     45deg,
-    rgba(var(--v-theme-on-surface), 0.3),
-    rgba(var(--v-theme-on-surface), 0.3) 8px,
-    rgba(var(--v-theme-surface), 0.15) 8px,
-    rgba(var(--v-theme-surface), 0.15) 16px
+    color-mix(in srgb, var(--ui-contrast) 30%, transparent),
+    color-mix(in srgb, var(--ui-contrast) 30%, transparent) 8px,
+    color-mix(in srgb, var(--ui-surface) 15%, transparent) 8px,
+    color-mix(in srgb, var(--ui-surface) 15%, transparent) 16px
   );
 }
 
@@ -1010,8 +1010,8 @@ onUnmounted(() => {
   padding: 1px 5px;
   border-radius: 999px;
   font-size: 10px;
-  color: rgba(var(--v-theme-on-surface), 0.92);
-  background-color: rgba(var(--v-theme-surface), 0.75);
+  color: color-mix(in srgb, var(--ui-contrast) 92%, transparent);
+  background-color: color-mix(in srgb, var(--ui-surface) 75%, transparent);
 }
 
 .datetime-slider__snapshot-label--day-transition {

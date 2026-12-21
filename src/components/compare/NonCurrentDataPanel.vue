@@ -1,31 +1,33 @@
 <template>
-  <div class="non-current-data__panel h-100">
-    <div class="d-flex pa-2 ga-2 align-center">
-      <v-spacer />
+  <div class="non-current-data__panel">
+    <div class="tw:flex tw:p-2 tw:gap-2 tw:items-center">
+      <div class="tw:grow" />
       <PeriodFilterControl v-model="period" />
     </div>
     <div class="non-current-data__content">
-      <v-list-item v-if="sortedTasks.length === 0">
+      <p v-if="sortedTasks.length === 0">
         No tasks with data to visualize for this display.
-      </v-list-item>
+      </p>
       <!-- Important to have item-height as it greatly improves performance -->
-      <v-virtual-scroll
+      <UiVirtualList
         v-else
-        class="overflow-y-auto h-100"
+        height="100%"
+        aria-label="Forecasts"
+        :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
         :items="groupedTasks"
         :item-height="75"
       >
         <template #default="{ item: task }">
-          <v-btn
+          <UiButton
             v-if="!isTaskRun(task)"
-            class="mx-2 px-1"
-            variant="plain"
+            class="tw:mx-2 tw:px-1 tw:self-start"
+            variant="text"
             :append-icon="getTaskSectionIcon(task.label)"
             @click="toggleTaskSection(task.label)"
           >
             {{ formatSectionLabel(task.label) }}
-          </v-btn>
-          <div v-else class="my-1 mx-2">
+          </UiButton>
+          <div v-else class="tw:my-1 tw:mx-2">
             <ForecastSummary
               :task="task"
               :canVisualize="true"
@@ -37,29 +39,28 @@
             />
           </div>
         </template>
-      </v-virtual-scroll>
+      </UiVirtualList>
     </div>
-    <v-divider />
-    <v-footer>
-      <div class="refresh-container ms-3">
-        Last updated: {{ lastUpdatedString }}
-      </div>
-      <v-spacer />
-      <v-btn
-        density="compact"
-        variant="plain"
+    <UiDivider />
+    <footer class="tw:flex tw:items-center tw:p-2">
+      <div class="tw:ms-3">Last updated: {{ lastUpdatedString }}</div>
+      <div class="tw:grow" />
+      <UiIconButton
+        size="sm"
+        label="Refresh forecasts"
+        variant="text"
         icon="mdi-refresh"
         :loading="isLoading"
         @click="refreshTaskRuns()"
-      >
-        <template #loader>
-          <v-progress-circular size="20" indeterminate />
-        </template>
-      </v-btn>
-    </v-footer>
+      />
+    </footer>
   </div>
 </template>
 <script setup lang="ts">
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, ref, watch } from 'vue'
 
@@ -180,10 +181,6 @@ const lastUpdatedString = computed<string>(() => {
 </script>
 
 <style scoped>
-.refresh-container {
-  height: 28px;
-}
-
 .non-current-data__panel {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
