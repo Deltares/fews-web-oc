@@ -66,3 +66,21 @@ test('layer controls operate independently of the drag handle', async ({
   await expect(slider).toHaveValue('0.9')
   await expect(panel.locator('output')).toHaveText('grid,Roads,Water')
 })
+
+test('a drag held near the edge scrolls the list', async ({ mount, page }) => {
+  const panel = await mount('wms/panel/OverlayPanel/ScrollingLayers')
+  const scroller = panel.getByTestId('scroller')
+  const frame = (await scroller.boundingBox())!
+  const box = (await panel
+    .getByRole('button', { name: 'Reorder Layer 12' })
+    .boundingBox())!
+  const x = box.x + box.width / 2
+  await page.mouse.move(x, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, frame.y + frame.height - 4, { steps: 10 })
+  await expect
+    .poll(() => scroller.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  await page.mouse.up()
+  await expect(panel.locator('output')).not.toHaveText(/Layer 12$/)
+})

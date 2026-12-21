@@ -17,7 +17,6 @@
           :value="keyOf(element)"
           class="drag-handle"
           :class="focusRingClasses()"
-          data-drawer-no-drag
           :aria-label="t('wms.reorder', { layer: getTitle(element) })"
           :aria-description="t('wms.reorderHelp')"
         >
@@ -140,11 +139,12 @@ function getTitle(overlay: Overlay): string {
   gap: var(--ui-control-gap);
   min-height: var(--ui-item-height);
   padding: 4px var(--ui-control-px) 4px 0;
+  /* Solid, so the dragged copy keeps the map theme's surface outside it */
+  background-color: var(--ui-surface-raised);
 }
 
 .drag-handle {
   flex-shrink: 0;
-  touch-action: none;
   min-width: var(--ui-item-height);
   min-height: var(--ui-item-height);
   cursor: grab;
@@ -163,11 +163,14 @@ function getTitle(overlay: Overlay): string {
 }
 
 .overlay-panel__item[data-dragging] {
-  position: relative;
-  z-index: 1;
-  translate: var(--drag-x, 0) var(--drag-y, 0);
   opacity: 0.5;
-  background: var(--ui-active);
+  background-image: linear-gradient(var(--ui-active), var(--ui-active));
+}
+
+.overlay-panel__item[data-drag-preview] {
+  opacity: 1;
+  background-image: none;
+  box-shadow: var(--ui-shadow);
 }
 
 .overlay-panel__data-layer-icon {

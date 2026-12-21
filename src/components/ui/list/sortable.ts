@@ -24,6 +24,8 @@ const sortable = definePrimitive({
         key: 'value',
         draft: 'moving',
         set: (value, details) => change('value', value, details),
+        preview: true,
+        createAutoScroll: { edge: 40, speed: 12 },
       }),
     }
   },
@@ -40,10 +42,7 @@ const sortable = definePrimitive({
     }),
     handle: slot<{ value: string }>({
       props: { value: 'string' },
-      attrs: (state, { api, key }) => ({
-        type: 'button',
-        'aria-pressed': String(api.reorder.moving(state, key)),
-      }),
+      attrs: () => ({ type: 'button', style: 'touch-action:none' }),
       on: {
         keydown: (event, { api, key }) => api.reorder.keydown(event, key),
         pointerdown: (event, { api, key }) =>
