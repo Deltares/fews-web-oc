@@ -600,7 +600,7 @@ function getPlotContainerStyle(): CSSProperties {
       : 'column',
     flexBasis: `${plotContainerBasis}px`,
     flexGrow: plotWeight.value,
-    minHeight: `${plotContainerBasis}px`,
+    minHeight: `${plotContainerBasis + Math.max(plotWeight.value, 80)}px`,
     flexShrink: 0,
   }
 }
