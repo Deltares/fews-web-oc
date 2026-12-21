@@ -1,47 +1,62 @@
 <template>
-  <div class="chart-controls-container">
+  <div v-if="numberOfLines > 0 && tags.length" class="chart-controls-container">
     <div
       ref="controls"
       class="chart-controls tw:relative semi-transparent tw:border tw:border-solid tw:border-(--ui-border)"
       :style="chartControlsStyle"
     >
-      <div
-        ref="chartLegendContainer"
-        :style="chartLegendContainerStyle"
-        class="chart-legend-container tw:w-full overlay"
-      >
-        <div
-          ref="chartLegend"
-          class="chart-legend overlay tw:flex tw:flex-col tw:items-start"
-          :class="{ 'require-expand': requiresExpand }"
-        >
-          <ChartLegendItem
-            v-for="tag in tags"
-            :key="tag.id"
-            :tag="tag"
-            overlay
-            @toggle="toggleLine(tag, $event)"
-          />
-        </div>
-      </div>
-      <UiIconButton
-        v-show="requiresExpand"
-        :icon="expandIcon"
+      <UiButton
+        v-if="collapsible && !expanded"
         size="sm"
-        :label="expanded ? 'Collapse legend' : 'Expand legend'"
-        :aria-expanded="expanded"
-        class="tw:absolute!"
-        :style="expandButtonStyle"
-        @click="onToggleExpand()"
-      />
+        prepend-icon="mdi-format-list-bulleted"
+        :aria-label="t('charts.expandLegend')"
+        aria-expanded="false"
+        @click="toggle"
+      >
+        {{ t('charts.legend') }}
+        <span class="tw:text-muted tw:tabular-nums">{{ countLabel }}</span>
+      </UiButton>
+      <template v-else>
+        <div
+          ref="chartLegendContainer"
+          class="tw:w-full tw:overflow-auto"
+          :class="{ 'tw:pe-7': collapsible }"
+        >
+          <div ref="chartLegend" class="tw:flex tw:flex-col tw:items-start">
+            <ChartLegendItem
+              v-for="tag in tags"
+              :key="tag.id"
+              :tag="tag"
+              overlay
+              @toggle="toggleLine(tag, $event)"
+            />
+          </div>
+        </div>
+        <UiIconButton
+          v-if="collapsible"
+          icon="mdi-close"
+          size="sm"
+          :label="t('charts.collapseLegend')"
+          aria-expanded="true"
+          class="tw:absolute! tw:end-0 tw:top-0"
+          @click="toggle"
+        />
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+/**
+ * A legend on top of the plot. When it has more entries than the configured
+ * number of lines it starts as a button, so it does not cover the data to show
+ * only some of the entries.
+ */
 import ChartLegendItem from './ChartLegendItem.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import { computed } from 'vue'
+import { computed, nextTick, type CSSProperties } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Tag } from '@/lib/charts/tags'
 import { useChartLegend, type ChartLegendProps } from './useChartLegend'
 
@@ -51,76 +66,48 @@ const emit = defineEmits<{
   toggleLine: [tag: Tag, event: MouseEvent | KeyboardEvent]
 }>()
 
-const { height, legendHeight, requiresExpand, expanded, onToggleExpand } =
-  useChartLegend(props, 26)
+const { t } = useI18n()
+const { controls, numberOfLines, expanded, onToggleExpand } = useChartLegend(
+  props,
+  26,
+)
+
+const collapsible = computed(() => props.tags.length > numberOfLines.value)
+
+const countLabel = computed(() => {
+  const total = props.tags.length
+  const visible = props.tags.filter((tag) => !tag.disabled).length
+  return visible === total ? `${total}` : `${visible}/${total}`
+})
+
+async function toggle() {
+  onToggleExpand()
+  // The pressed button is replaced by the other one, keep the focus
+  await nextTick()
+  controls.value
+    ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    ?.focus()
+}
 
 function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
   tag.disabled = !tag.disabled
   emit('toggleLine', tag, event)
 }
 
-const chipMargin = 8
-const chartControlsStyle = computed(() => {
+const offset = 8
+const chartControlsStyle = computed<CSSProperties>(() => {
   const { left = 0, right = 0, top = 0, bottom = 0 } = props.margin
-  const offset = chipMargin
-
-  const maxHeight =
-    expanded.value || !requiresExpand.value
-      ? `min(${legendHeight.value + 2}px, calc(100% - ${top + bottom}px))`
-      : `${height.value + 2}px`
-
-  const marginRight = right ? `${right + offset}px` : undefined
-  const marginLeft = left ? `${left + offset}px` : undefined
-  const marginTop = `${top + offset}px`
-  const marginBottom = `${bottom + offset}px`
-
-  const justifySelf = props.settings.placement.includes('right')
-    ? 'flex-end'
-    : 'flex-start'
-
-  const alignSelf = props.settings.placement.includes('lower')
-    ? 'flex-end'
-    : 'flex-start'
+  const { placement } = props.settings
 
   return {
-    height: expanded.value ? maxHeight : undefined,
-    marginRight,
-    marginLeft,
-    marginTop,
-    marginBottom,
-    width: 'min-content',
-    alignSelf,
-    justifySelf,
-  }
-})
-
-const expandButtonStyle = computed(() => {
-  return {
-    bottom: '0px',
-    right: '0px',
-    height: '26px',
-    width: '26px',
-  }
-})
-
-const expandIcon = computed(() => {
-  const isLower =
-    props.settings.placement.includes('lower') ||
-    props.settings.placement.includes('under')
-  if (isLower) {
-    return expanded.value ? 'mdi-chevron-down' : 'mdi-chevron-up'
-  } else {
-    return expanded.value ? 'mdi-chevron-up' : 'mdi-chevron-down'
-  }
-})
-
-const chartLegendContainerStyle = computed(() => {
-  return {
-    height: expanded.value ? '100%' : `${height.value}px`,
-    overflow: expanded.value ? 'auto' : 'hidden',
-    marginBottom: props.settings.placement.includes('under')
-      ? '2px'
-      : undefined,
+    maxHeight: `calc(100% - ${top + bottom + 2 * offset}px)`,
+    marginRight: right ? `${right + offset}px` : undefined,
+    marginLeft: left ? `${left + offset}px` : undefined,
+    marginTop: `${top + offset}px`,
+    marginBottom: `${bottom + offset}px`,
+    width: 'max-content',
+    justifySelf: placement.includes('right') ? 'flex-end' : 'flex-start',
+    alignSelf: placement.includes('lower') ? 'flex-end' : 'flex-start',
   }
 })
 </script>
@@ -140,17 +127,10 @@ const chartLegendContainerStyle = computed(() => {
   pointer-events: auto;
   overflow: hidden;
   z-index: 10;
-}
-
-.chart-legend.overlay.require-expand {
-  padding-right: 26px;
+  border-radius: var(--ui-radius-control);
 }
 
 .semi-transparent {
   background-color: color-mix(in srgb, var(--ui-surface) 90%, transparent);
-}
-
-.chart-legend-container.overlay {
-  margin-left: 0;
 }
 </style>

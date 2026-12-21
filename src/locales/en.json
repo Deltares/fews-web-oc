@@ -534,5 +534,10 @@
     "previousStep": "Previous",
     "nextStep": "Next",
     "step": "Step {index} of {count}"
+  },
+  "charts": {
+    "legend": "Legend",
+    "expandLegend": "Expand legend",
+    "collapseLegend": "Collapse legend"
   }
 }
