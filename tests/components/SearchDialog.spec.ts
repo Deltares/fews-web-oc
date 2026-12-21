@@ -18,9 +18,10 @@ for (const viewport of [
     await expect
       .poll(() => list.evaluate((element) => element.clientHeight))
       .toBeLessThan(viewport.height)
+    // 20,000 rows of 40px (compact)
     await expect
       .poll(() => list.evaluate((element) => element.scrollHeight))
-      .toBeGreaterThan(900_000)
+      .toBeGreaterThan(790_000)
 
     await list.evaluate((element) => {
       element.scrollTop = element.scrollHeight

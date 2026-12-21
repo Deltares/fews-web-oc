@@ -64,12 +64,18 @@
       <UiDivider decorative />
 
       <div class="search-dialog__results">
+        <!-- Measures --search-dialog-row-height, for the virtual list -->
+        <div
+          ref="rowHeightProbe"
+          class="search-dialog__row-height-probe"
+          aria-hidden="true"
+        />
         <div class="search-dialog__scroll-container">
           <UiVirtualList
             ref="virtualScroll"
             :items="visibleRows"
             :item-key="rowKey"
-            :item-height="48"
+            :item-height="rowHeight"
             :list="false"
             class="search-dialog__virtual-scroll"
           >
@@ -308,7 +314,7 @@
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { refDebounced } from '@vueuse/core'
+import { refDebounced, useElementSize } from '@vueuse/core'
 import { useSearchContext } from '@/stores/searchContext'
 import type { SearchItem } from '@/stores/searchContext'
 import { matchSearchTree } from '@/lib/search/tree'
@@ -351,6 +357,17 @@ const virtualScroll = useTemplateRef<{
 }>('virtualScroll')
 
 const { t } = useI18n()
+
+// The rows are --search-dialog-row-height high, which follows the density.
+// The virtual list gets the rendered height, also after a density change.
+const DEFAULT_ROW_HEIGHT = 48
+const rowHeightProbe = useTemplateRef<HTMLElement>('rowHeightProbe')
+const { height: probeHeight } = useElementSize(rowHeightProbe, undefined, {
+  box: 'border-box',
+})
+const rowHeight = computed(() =>
+  probeHeight.value > 0 ? probeHeight.value : DEFAULT_ROW_HEIGHT,
+)
 
 // Fullscreen on phones, else 900px wide and 60% of the window high
 const contentStyle = computed(() =>
@@ -988,11 +1005,19 @@ watch(modelValue, async (value) => {
 </script>
 
 <style scoped>
+.search-dialog {
+  /* Room for two lines (a title and a route) in every density: 40px compact,
+     48px comfortable, 56px touch */
+  --search-dialog-row-height: calc(var(--ui-item-height) + 0.75rem);
+}
+
+/* As high as a control: 32px compact, 40px comfortable, 44px touch */
 .search-dialog__input {
   box-sizing: border-box;
   flex: 1 1 auto;
-  min-height: 40px;
-  padding: 8px 16px;
+  min-width: 0;
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-control-px);
   border: 0;
   outline: none;
   color: inherit;
@@ -1026,10 +1051,19 @@ watch(modelValue, async (value) => {
 }
 
 .search-dialog__results {
+  position: relative;
   min-height: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+.search-dialog__row-height-probe {
+  position: absolute;
+  width: 0;
+  height: var(--search-dialog-row-height);
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .search-dialog__scroll-container {
@@ -1048,7 +1082,7 @@ watch(modelValue, async (value) => {
 
 .search-dialog__row {
   box-sizing: border-box;
-  min-height: 48px;
+  min-height: var(--search-dialog-row-height);
   width: 100%;
   padding-inline: 8px;
   cursor: pointer;
@@ -1061,7 +1095,7 @@ watch(modelValue, async (value) => {
 .search-dialog__row-content {
   display: flex;
   align-items: center;
-  min-height: 48px;
+  min-height: var(--search-dialog-row-height);
   width: 100%;
 }
 

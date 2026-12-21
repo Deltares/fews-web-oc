@@ -132,12 +132,25 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     { flush: 'post' },
   )
 
+  // The virtualizer only notifies when the rows in view change, not when
+  // just the total size does: e.g. a new estimate (a density change) when the
+  // rows in view were already measured at that height. Read the size again.
+  function syncSize() {
+    size.value = virtualizer.size()
+  }
+
   watch(
     [options.count, options.deps ?? (() => undefined)],
-    () => virtualizer.refresh(),
+    () => {
+      virtualizer.refresh()
+      syncSize()
+    },
     { flush: 'post' },
   )
-  watch(options.estimate, () => virtualizer.reset())
+  watch(options.estimate, () => {
+    virtualizer.reset()
+    syncSize()
+  })
 
   // Rows are measured once per element and index. Vue unsets a row's ref when
   // the row unmounts, also when the rows render in a child's slot and this
@@ -203,6 +216,9 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     size,
     measure,
     scrollToIndex,
-    refresh: () => virtualizer.refresh(),
+    refresh: () => {
+      virtualizer.refresh()
+      syncSize()
+    },
   }
 }
