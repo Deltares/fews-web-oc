@@ -1,21 +1,22 @@
 <template>
-  <v-btn-toggle v-model="selected" variant="tonal" density="compact" multiple>
-    <v-btn
+  <UiToggleGroup v-model="selected" aria-label="Log levels" multiple>
+    <UiToggle
       v-for="item in logLevelsItems"
       :key="item.id"
       :value="item.value"
-      density="compact"
-      :color="item.color"
-      :prepend-icon="item.icon"
-      class="text-label-large"
-      size="small"
+      :style="{ color: `var(--ui-${item.color})` }"
+      :icon="item.icon"
+      class="tw:text-sm"
+      size="sm"
     >
       {{ item.title }}
-    </v-btn>
-  </v-btn-toggle>
+    </UiToggle>
+  </UiToggleGroup>
 </template>
 
 <script setup lang="ts">
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
 import { computed } from 'vue'
 import { levelToIcon, levelToColor, levelToTitle, logLevels } from '@/lib/log'
 

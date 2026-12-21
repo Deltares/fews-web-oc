@@ -5,8 +5,7 @@
       :entryTime="log.entryTime"
       :taskRun="taskRun"
       :logs="logs"
-      class="mt-2"
-      :ripple="false"
+      class="tw:mt-2"
     >
       <template #expansion="{ expanded, logs: slotLogs, taskRun: slotTaskRun }">
         <LogDetails
@@ -26,7 +25,7 @@
   </template>
   <LogMessageItem
     v-if="log.type === 'manual' && noteGroup"
-    class="mt-2"
+    class="tw:mt-2"
     :noteGroup="noteGroup"
     :log="log"
     :userName="userName"

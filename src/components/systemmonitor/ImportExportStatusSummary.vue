@@ -1,38 +1,29 @@
 <template>
-  <v-card
-    @click="onExpansionPanelToggle"
-    :ripple="false"
-    :border="true"
-    flat
-    density="compact"
-  >
+  <UiCard variant="outlined" @click="onExpansionPanelToggle">
     <!-- Row 1: Date + Source + Error count (summary) -->
-    <div class="d-flex w-100 justify-space-between align-left">
-      <v-list-item class="px-2 date-time-item">
-        <v-list-item-subtitle v-if="expanded">
-          Last successful time
-        </v-list-item-subtitle>
-        <v-chip
+    <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
+      <UiListItem class="tw:px-2 date-time-item">
+        <small v-if="expanded"> Last successful time </small>
+        <UiChip
           :color="item.lastSuccessfulTimeBackgroundColor"
-          :variant="isDark ? 'tonal' : 'flat'"
-          size="small"
+          :variant="isDark ? 'tonal' : 'filled'"
         >
           {{
             item.lastSuccessfulTime
               ? toHumanReadableDateTime(item.lastSuccessfulTime)
               : '-'
           }}
-        </v-chip>
-      </v-list-item>
-      <v-list-item class="flex-grow-1 align-self-left ps-2">
-        <v-list-item-subtitle>
+        </UiChip>
+      </UiListItem>
+      <UiListItem class="tw:grow tw:self-start tw:ps-2">
+        <small>
           Source
-          <v-chip size="x-small" class="ms-1" variant="tonal">
+          <UiChip class="tw:ms-1" variant="tonal">
             {{ item.statusType }}
-          </v-chip>
-        </v-list-item-subtitle>
+          </UiChip>
+        </small>
         <span
-          class="text-body-2 text-truncate"
+          class="tw:text-sm tw:truncate"
           :class="[
             item.filesFailedCount > 0 && !expanded
               ? 'datafeed-label'
@@ -43,141 +34,131 @@
         </span>
         <template v-slot:append>
           <transition name="fade-slide">
-            <v-chip
+            <UiChip
               v-show="!expanded && item.filesFailedCount > 0"
-              :color="item.filesFailedCount ? 'error' : 'surface-variant'"
-              size="small"
-              :variant="isDark ? 'tonal' : 'flat'"
+              :color="item.filesFailedCount ? 'error' : 'neutral'"
+              size="sm"
+              :variant="isDark ? 'tonal' : 'filled'"
             >
               {{ item.filesFailedCount }}
-            </v-chip>
+            </UiChip>
           </transition>
         </template>
-      </v-list-item>
+      </UiListItem>
     </div>
-    <v-expand-transition>
+    <Transition>
       <div v-if="expanded">
-        <v-list-item v-if="hasText(item.taskRunId)">
-          <v-list-item-subtitle>Task run ID</v-list-item-subtitle>
-          <div class="d-flex align-center ga-2">
-            <span class="text-body-2">{{ item.taskRunId }}</span>
-            <v-tooltip
-              location="top"
-              text="Open logs for task run"
-              :disabled="showLogsNotFoundTooltip"
+        <UiListItem v-if="hasText(item.taskRunId)">
+          <small>Task run ID</small>
+          <div class="tw:flex tw:items-center tw:gap-2">
+            <span class="tw:text-sm">{{ item.taskRunId }}</span>
+            <UiTooltip
+              :text="
+                showLogsNotFoundTooltip
+                  ? 'Logs not found'
+                  : 'Open logs for task run'
+              "
+              side="top"
+              :open="showLogsNotFoundTooltip || hovered"
+              @update:open="hovered = $event"
             >
-              <template #activator="{ props: hoverProps }">
-                <v-tooltip
-                  v-model="showLogsNotFoundTooltip"
-                  location="top"
-                  text="Logs not found"
-                  :open-on-hover="false"
-                  :open-on-focus="false"
-                  :open-on-click="false"
-                >
-                  <template #activator="{ props: errorProps }">
-                    <v-btn
-                      v-if="canOpenLogsPanel"
-                      v-bind="mergeProps(hoverProps, errorProps)"
-                      class="log-launch-button"
-                      icon="mdi-message-text-clock"
-                      variant="text"
-                      density="compact"
-                      aria-label="Open logs for task run"
-                      @click.stop="onTaskRunIdClick(item.taskRunId)"
-                    />
-                  </template>
-                </v-tooltip>
+              <template #activator="{ props }">
+                <UiIconButton
+                  icon="mdi-message-text-clock"
+                  v-if="canOpenLogsPanel"
+                  v-bind="props"
+                  class="log-launch-button"
+                  variant="text"
+                  label="Open logs for task run"
+                  @click.stop="onTaskRunIdClick(item.taskRunId)"
+                />
               </template>
-            </v-tooltip>
+            </UiTooltip>
           </div>
-        </v-list-item>
-
-        <v-list-item v-if="hasText(item.workflowId)">
-          <v-list-item-subtitle>Workflow ID</v-list-item-subtitle>
-          <span class="text-body-2">{{ item.workflowId }}</span>
-        </v-list-item>
-
-        <v-list-item v-if="hasText(item.workflowName)">
-          <v-list-item-subtitle>Workflow name</v-list-item-subtitle>
-          <span class="text-body-2">{{ item.workflowName }}</span>
-        </v-list-item>
-
-        <v-list-item>
-          <v-list-item-subtitle>Directory</v-list-item-subtitle>
-          <span class="text-body-2">{{ item.directory }}</span>
-        </v-list-item>
-
-        <v-list-item v-if="feedMeta.visible">
-          <v-list-item-subtitle>{{ feedMeta.label }}</v-list-item-subtitle>
-          <div class="d-flex align-center ga-1">
-            <span class="text-body-2">{{ feedMeta.value }}</span>
-            <v-tooltip
+        </UiListItem>
+        <UiListItem v-if="hasText(item.workflowId)">
+          <small>Workflow ID</small>
+          <span class="tw:text-sm">{{ item.workflowId }}</span>
+        </UiListItem>
+        <UiListItem v-if="hasText(item.workflowName)">
+          <small>Workflow name</small>
+          <span class="tw:text-sm">{{ item.workflowName }}</span>
+        </UiListItem>
+        <UiListItem>
+          <small>Directory</small>
+          <span class="tw:text-sm">{{ item.directory }}</span>
+        </UiListItem>
+        <UiListItem v-if="feedMeta.visible">
+          <small>{{ feedMeta.label }}</small>
+          <div class="tw:flex tw:items-center tw:gap-1">
+            <span class="tw:text-sm">{{ feedMeta.value }}</span>
+            <UiTooltip
               v-if="feedMeta.showTooltip"
-              location="top"
+              side="top"
               :text="item.dataFeedDescription"
             >
               <template #activator="{ props }">
-                <v-icon
+                <UiIcon
                   v-bind="props"
                   size="16"
-                  icon="mdi-information-outline"
+                  name="mdi-information-outline"
                   color="primary"
                   @click.stop
                 />
               </template>
-            </v-tooltip>
+            </UiTooltip>
           </div>
-        </v-list-item>
-
-        <v-list-item>
-          <v-list-item-subtitle>Last Successful File</v-list-item-subtitle>
-          <span class="text-body-2">{{ item.lastSuccessfulFile }}</span>
-        </v-list-item>
-
-        <v-list-item v-if="hasText(item.status)">
-          <v-list-item-subtitle>Status</v-list-item-subtitle>
-          <span class="text-body-2">{{ item.status }}</span>
-        </v-list-item>
-
-        <div class="d-flex w-100 justify-space-between align-left">
-          <v-list-item class="flex-grow-1">
-            <v-list-item-subtitle>Files successful</v-list-item-subtitle>
+        </UiListItem>
+        <UiListItem>
+          <small>Last Successful File</small>
+          <span class="tw:text-sm">{{ item.lastSuccessfulFile }}</span>
+        </UiListItem>
+        <UiListItem v-if="hasText(item.status)">
+          <small>Status</small>
+          <span class="tw:text-sm">{{ item.status }}</span>
+        </UiListItem>
+        <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
+          <UiListItem class="tw:grow">
+            <small>Files successful</small>
             <template v-slot:append>
               <transition name="fade-slide">
-                <v-chip
+                <UiChip
                   v-if="expanded"
-                  size="small"
-                  color="surface-variant"
-                  :variant="isDark ? 'tonal' : 'flat'"
+                  color="neutral"
+                  :variant="isDark ? 'tonal' : 'filled'"
                 >
                   {{ item.filesSuccessfulCount }}
-                </v-chip>
+                </UiChip>
               </transition>
             </template>
-          </v-list-item>
-          <v-list-item class="flex-grow-1">
-            <v-list-item-subtitle>Files failed</v-list-item-subtitle>
+          </UiListItem>
+          <UiListItem class="tw:grow">
+            <small>Files failed</small>
             <template v-slot:append>
               <transition name="fade-slide">
-                <v-chip
+                <UiChip
                   v-if="expanded"
-                  :color="item.filesFailedCount ? 'error' : 'surface-variant'"
-                  size="small"
-                  :variant="isDark ? 'tonal' : 'flat'"
+                  :color="item.filesFailedCount ? 'error' : 'neutral'"
+                  :variant="isDark ? 'tonal' : 'filled'"
                 >
                   {{ item.filesFailedCount }}
-                </v-chip>
+                </UiChip>
               </transition>
             </template>
-          </v-list-item>
+          </UiListItem>
         </div>
       </div>
-    </v-expand-transition>
-  </v-card>
+    </Transition>
+  </UiCard>
 </template>
 <script setup lang="ts">
-import { computed, mergeProps, onUnmounted, ref } from 'vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
+import { computed, onUnmounted, ref } from 'vue'
 import type { ImportExportStatusItem } from './statusTypes'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { canOpenTaskRunLogs } from '@/lib/log/utils'
@@ -207,6 +188,7 @@ const logDisplayId = computed(
   () => configStore.general.sidePanel?.logDisplay?.logDisplayId,
 )
 const { logDisplay } = useLogDisplay(logDisplayId)
+const hovered = ref(false)
 const showLogsNotFoundTooltip = ref<boolean>(false)
 let hideTooltipTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -318,10 +300,6 @@ function onTaskRunIdClick(taskRunId?: string): void {
   min-width: 1.05rem;
   width: 1.05rem;
   height: 1.05rem;
-}
-
-.log-launch-button :deep(.v-btn__content) {
-  font-size: 0.7rem;
 }
 
 /* Smooth slide + fade for chip transitions */

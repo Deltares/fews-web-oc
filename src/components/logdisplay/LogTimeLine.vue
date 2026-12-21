@@ -1,44 +1,33 @@
 <template>
-  <v-timeline
-    side="end"
-    density="compact"
-    truncate-line="end"
-    class="ps-4 pe-2"
-  >
-    <v-timeline-item v-for="log in logs" :key="log.id" size="0">
-      <template #icon>
+  <UiTimeline class="tw:ps-4 tw:pe-2">
+    <UiTimelineItem v-for="log in logs" :key="log.id">
+      <template #marker>
         <UiIcon
           :name="levelToIcon(log.level)"
           size="1.25em"
           :color="levelToColor(log.level)"
         />
       </template>
-      <div class="d-flex flex-column log_item__content">
-        <div class="text-body-medium">{{ log.text }}</div>
-        <div class="d-flex align-center ga-1">
-          <span class="text-label-large text-medium-emphasis">{{
+      <div class="tw:flex tw:flex-col log_item__content">
+        <div class="tw:text-sm">{{ log.text }}</div>
+        <div class="tw:flex tw:items-center tw:gap-1">
+          <span class="tw:text-sm tw:text-(--ui-muted)">{{
             toHumanReadableDateTime(log.entryTime)
           }}</span>
-          <v-menu
-            v-if="log.topologyNodeId || systemDisseminations.length"
-            location="bottom right"
-            max-width="300"
-            :close-on-content-click="false"
-          >
+          <UiPopover v-if="log.topologyNodeId || systemDisseminations.length">
             <template #activator="{ props: activatorProps }">
-              <v-btn
+              <UiIconButton
                 v-bind="activatorProps"
-                icon
-                density="compact"
-                size="small"
-              >
-                <UiIcon name="mdi-dots-horizontal" size="1em" />
-              </v-btn>
+                size="sm"
+                icon="mdi-dots-horizontal"
+                label="Log actions"
+              />
             </template>
-            <v-list density="compact">
-              <v-list-item
+            <UiList>
+              <UiListItem
                 v-if="log.topologyNodeId"
                 :to="logToRoute(log)"
+                title="Go to node"
                 prepend-icon="mdi-link-variant"
               />
               <LogDisseminations
@@ -49,15 +38,21 @@
                   (log, dis) => emit('disseminateLog', log, dis)
                 "
               />
-            </v-list>
-          </v-menu>
+            </UiList>
+          </UiPopover>
         </div>
       </div>
-    </v-timeline-item>
-  </v-timeline>
+    </UiTimelineItem>
+  </UiTimeline>
 </template>
 
 <script setup lang="ts">
+import UiTimelineItem from '@/components/ui/timeline/UiTimelineItem.vue'
+import UiTimeline from '@/components/ui/timeline/UiTimeline.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiList from '@/components/ui/list/UiList.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type {
   ForecasterNoteGroup,

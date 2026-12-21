@@ -50,7 +50,7 @@ const formattedDate = computed(() => {
 
 .date-separator__text {
   font-size: 0.85rem;
-  color: rgba(var(--v-theme-on-surface), 0.7);
+  color: var(--ui-muted);
   padding: 0 8px;
   white-space: nowrap;
 }
@@ -58,6 +58,6 @@ const formattedDate = computed(() => {
 .date-separator__line {
   flex: 1;
   height: 1px;
-  background-color: rgba(var(--v-theme-on-surface), 0.1);
+  background-color: var(--ui-border);
 }
 </style>

@@ -1,49 +1,51 @@
 <template>
   <template v-for="dissemination in disseminations" :key="dissemination.id">
-    <v-dialog width="auto">
+    <UiDialog
+      :open="activeId === dissemination.id"
+      @update:open="activeId = $event ? dissemination.id : undefined"
+      :title="dissemination.description"
+    >
       <template #activator="{ props }">
-        <v-list-item
+        <UiListItem
           v-bind="props"
           :prepend-icon="dissemination.iconId"
           :title="dissemination.description"
           :disabled="isDisseminationDisabled(dissemination)"
         >
           <template v-if="isDisseminationLoading(dissemination)" #prepend>
-            <div class="v-icon v-icon--size-default">
-              <v-progress-circular indeterminate width="2" />
+            <div class="tw:inline-flex">
+              <UiProgressCircular indeterminate :width="2" />
             </div>
           </template>
-        </v-list-item>
+        </UiListItem>
       </template>
-      <template #default="{ isActive }">
-        <v-card
-          :prepend-icon="dissemination.iconId"
-          :title="dissemination.description"
+      <UiCardText> Are you sure you want to disseminate this log? </UiCardText>
+      <UiCardActions>
+        <UiButton @click="activeId = undefined">Cancel</UiButton>
+        <UiButton
+          @click="
+            () => {
+              emit('disseminateLog', log, dissemination)
+              activeId = undefined
+            }
+          "
         >
-          <v-card-text>
-            Are you sure you want to disseminate this log?
-          </v-card-text>
-          <v-card-actions>
-            <v-btn text @click="isActive.value = false">Cancel</v-btn>
-            <v-btn
-              color="primary"
-              @click="
-                () => {
-                  emit('disseminateLog', log, dissemination)
-                  isActive.value = false
-                }
-              "
-            >
-              Confirm
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </template>
-    </v-dialog>
+          Confirm
+        </UiButton>
+      </UiCardActions>
+    </UiDialog>
   </template>
 </template>
 
 <script setup lang="ts">
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiCardActions from '@/components/ui/card/UiCardActions.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { ref } from 'vue'
+
 import {
   getLogDisseminationKey,
   type LogActionEmit,
@@ -59,6 +61,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const activeId = ref<string>()
 
 const emit = defineEmits<LogActionEmit>()
 

@@ -1,151 +1,97 @@
 <template>
-  <v-container>
-    <v-card title="Make a selection to download data" flat>
-      <v-form v-model="selectionIsValid">
-        <v-row class="ma-1">
-          <v-col v-for="(item, index) in attributes" :key="item.id">
-            <v-autocomplete
-              v-model="selectedAttributes[index]"
-              :items="selectableAttributes[index]"
-              :label="item.name"
-              multiple
-              density="compact"
-              variant="outlined"
-              clearable
-              chips
-              closable-chips
-              prepend-icon="mdi-filter"
-              @update:modelValue="updateLocations"
-            />
-          </v-col>
-        </v-row>
-        <v-row class="ma-1">
-          <v-col>
-            <v-autocomplete
-              v-model="selectedParameterQualifiers"
-              :items="parameterQualifiers"
-              :item-title="(item) => getParameterQualifierName(item)"
-              label="Parameters"
-              multiple
-              return-object
-              density="compact"
-              variant="outlined"
-              clearable
-              prepend-icon="mdi-scale"
-              :rules="[rules.noEmptySelection]"
-            >
-              <template v-slot:selection="{ internalItem, index }">
-                <span v-if="index < 4">{{ internalItem.title }}</span>
-                <span v-else-if="index === 4"
-                  >... ({{ selectedParameterQualifiers.length }} selected)</span
-                >
-              </template>
-              <template v-slot:append-inner>
-                <v-chip>{{ parameterQualifiers.length }}</v-chip>
-              </template>
-            </v-autocomplete>
-          </v-col>
-        </v-row>
-        <v-row class="ma-1">
-          <v-col>
-            <v-autocomplete
-              v-model="selectedLocations"
-              :items="locations"
-              :item-title="(item) => getLocationName(item)"
-              label="Locations"
-              multiple
-              return-object
-              density="compact"
-              variant="outlined"
-              clearable
-              prepend-icon="mdi-map-marker-multiple"
-              :rules="[rules.noEmptySelection]"
-            >
-              <template v-slot:selection="{ internalItem, index }">
-                <span v-if="index < 3">{{ internalItem.title }}</span>
-                <span v-else-if="index === 3"
-                  >... ({{ selectedLocations.length }} selected)</span
-                >
-              </template>
-              <template v-slot:append-inner>
-                <v-chip>{{ locations.length }}</v-chip>
-              </template>
-            </v-autocomplete>
-          </v-col>
-        </v-row>
-        <v-row class="ma-1">
-          <v-col>
-            <v-text-field
-              v-model="startDateString"
-              label="Start date"
-              density="compact"
-              :rules="[
-                rules.required,
-                rules.date,
-                rules.startDateBeforeEndDate,
-              ]"
-              variant="outlined"
-              :key="endDateString"
-            >
-              <template v-slot:prepend>
-                <v-menu offset-y :close-on-content-click="false">
-                  <template v-slot:activator="{ props }">
-                    <v-icon v-bind="props">mdi-calendar-start</v-icon>
-                  </template>
-                  <v-date-picker
-                    v-model="startPickerDate"
-                    no-title
-                    hide-actions
-                  >
-                    <template #header></template>
-                  </v-date-picker>
-                </v-menu>
-              </template>
-            </v-text-field>
-          </v-col>
-          <v-col>
-            <v-text-field
-              v-model="endDateString"
-              label="End date"
-              density="compact"
-              :rules="[rules.required, rules.date, rules.endDateAfterStartDate]"
-              variant="outlined"
-              :key="startDateString"
-            >
-              <template v-slot:prepend>
-                <v-menu offset-y :close-on-content-click="false">
-                  <template v-slot:activator="{ props }">
-                    <v-icon v-bind="props">mdi-calendar-end</v-icon>
-                  </template>
-                  <v-date-picker v-model="endPickerDate" no-title hide-actions>
-                    <template #header></template>
-                  </v-date-picker>
-                </v-menu>
-              </template>
-            </v-text-field>
-          </v-col>
-        </v-row>
-      </v-form>
-      <v-card-actions>
-        <v-checkbox
+  <div class="tw:mx-auto tw:max-w-5xl tw:p-4">
+    <UiCard title="Make a selection to download data" variant="flat">
+      <UiForm v-model="selectionIsValid" class="tw:grid tw:gap-3 tw:p-3">
+        <div class="tw:flex tw:flex-wrap tw:gap-2">
+          <UiAutocomplete
+            v-for="(item, index) in attributes"
+            :key="item.id"
+            class="tw:flex-1"
+            v-model="selectedAttributes[index]"
+            :items="
+              (selectableAttributes[index] ?? []).map((value) => ({
+                value,
+                label: value,
+              }))
+            "
+            :label="item.name"
+            multiple
+            clearable
+            prepend-icon="mdi-filter"
+            @update:model-value="updateLocations"
+          />
+        </div>
+        <UiSelect
+          searchable
+          v-model="parameterKeys"
+          :items="parameterOptions"
+          label="Parameters"
+          :hint="
+            parameterKeys.length + ' selected of ' + parameterOptions.length
+          "
+          multiple
+          virtualized
+          clearable
+          prepend-icon="mdi-scale"
+          :rules="[rules.noEmptySelection]"
+        />
+        <UiSelect
+          searchable
+          v-model="locationKeys"
+          :items="locationOptions"
+          label="Locations"
+          :hint="locationKeys.length + ' selected of ' + locationOptions.length"
+          multiple
+          virtualized
+          clearable
+          prepend-icon="mdi-map-marker-multiple"
+          :rules="[rules.noEmptySelection]"
+        />
+        <div class="tw:flex tw:flex-wrap tw:gap-3">
+          <UiDateTimePicker
+            class="tw:flex-1"
+            v-model="startDate"
+            label="Start date"
+            required
+            :errors="!startDate ? ['Required'] : []"
+          />
+          <UiDateTimePicker
+            class="tw:flex-1"
+            v-model="endDate"
+            label="End date"
+            required
+            :errors="
+              !endDate
+                ? ['Required']
+                : invalidRange
+                  ? ['End date should be after start date']
+                  : []
+            "
+          />
+        </div>
+      </UiForm>
+      <UiCardActions>
+        <UiCheckbox
           v-model="onlyDownloadMetaData"
           label="Only download meta-data"
-          hide-details
-          density="compact"
-          class="mb-2"
         />
-        <v-spacer />
-        <v-btn
-          variant="flat"
+        <UiSpacer />
+        <UiButton
+          variant="filled"
           prepend-icon="mdi-download"
-          color="primary"
           @click="downloadData"
-          :disabled="!selectionIsValid"
+          :disabled="
+            !selectionIsValid ||
+            !startDate ||
+            !endDate ||
+            invalidRange ||
+            !locationKeys.length ||
+            !parameterKeys.length
+          "
+          >Download</UiButton
         >
-          Download
-        </v-btn>
-      </v-card-actions>
-    </v-card>
+      </UiCardActions>
+    </UiCard>
     <TimeSeriesFileDownloadComponent
       v-model="showDownloadDialog"
       :options="options"
@@ -153,11 +99,19 @@
       :endTime="downloadEndTime"
       :filter="timeSeriesFilter"
     />
-  </v-container>
+  </div>
 </template>
-
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import UiDateTimePicker from '@/components/ui/date-time/UiDateTimePicker.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiForm from '@/components/ui/field/UiForm.vue'
+import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
+import UiCardActions from '@/components/ui/card/UiCardActions.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   DocumentFormat,
   Location,
@@ -170,8 +124,7 @@ import {
   TopologyActionFilter,
   TopologyNode,
 } from '@deltares/fews-pi-requests'
-import { DateTime, type DateTimeMaybeValid } from 'luxon'
-import { getDisplayTimeZone, toWallClockDate } from '@/lib/date/timeZone'
+import { DateTime } from 'luxon'
 import { configManager } from '@/services/application-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest.ts'
 import TimeSeriesFileDownloadComponent from '@/components/download/TimeSeriesFileDownloadComponent.vue'
@@ -228,38 +181,51 @@ const errors = ref<string[]>([])
 
 const selectedAttributes = ref<string[][]>([])
 
-const DATE_FMT = 'yyyy-MM-dd HH:mm'
-
-const startDate = ref<Date>(getStartDateValue())
-const startDateString = ref<string>(
-  DateTime.fromJSDate(startDate.value).toFormat(DATE_FMT),
+const startDate = ref<Date | null>(getStartDateValue())
+const endDate = ref<Date | null>(getEndDateValue())
+const invalidRange = computed(
+  () =>
+    !!startDate.value && !!endDate.value && startDate.value >= endDate.value,
 )
-
-const endDate = ref<Date>(getEndDateValue())
-const endDateString = ref<string>(
-  DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT),
-)
-
 const parameterQualifiersHeaders: ParameterQualifiersHeader[] = []
 
+function selection<T>(
+  items: () => T[],
+  selected: { value: T[] },
+  label: (item: T) => string,
+) {
+  const options = computed(() =>
+    items().map((item, i) => ({ label: label(item), value: String(i) })),
+  )
+  const keys = computed({
+    get() {
+      const chosen = new Set(selected.value)
+      return options.value
+        .filter(({ value }) => chosen.has(items()[Number(value)]))
+        .map(({ value }) => value)
+    },
+    set(values: string[]) {
+      selected.value = values.map((value) => items()[Number(value)])
+    },
+  })
+  return { keys, options }
+}
+const { keys: parameterKeys, options: parameterOptions } = selection(
+  () => parameterQualifiers.value,
+  selectedParameterQualifiers,
+  getParameterQualifierName,
+)
+const { keys: locationKeys, options: locationOptions } = selection(
+  () => locations.value,
+  selectedLocations,
+  getLocationName,
+)
+
 const rules = {
-  noEmptySelection: (value: any[]) => {
+  noEmptySelection: (value: string | string[] | null) => {
     return (
-      (value !== undefined && value.length > 0) || 'Select one or more items'
+      (Array.isArray(value) && value.length > 0) || 'Select one or more items'
     )
-  },
-  required: (value: string) => (value !== undefined && !!value) || 'Required',
-  date: (value: string) => {
-    const date = DateTime.fromFormat(value || '', DATE_FMT)
-    return !Number.isNaN(date.valueOf()) || 'Invalid date'
-  },
-  startDateBeforeEndDate: (value: string) => {
-    const startDate = DateTime.fromFormat(value || '', DATE_FMT).toJSDate()
-    return startDate < endDate.value || 'Start date should be before end date'
-  },
-  endDateAfterStartDate: (value: string) => {
-    const endDate = DateTime.fromFormat(value || '', DATE_FMT).toJSDate()
-    return endDate > startDate.value || 'End date should be after start date'
   },
 }
 
@@ -297,64 +263,6 @@ async function loadTimeSeriesHeaders() {
   })
   parameterQualifiers.value = uniqWith(parameterQualifiersHeaders, isEqual)
   selectedParameterQualifiers.value = parameterQualifiers.value
-}
-
-watch(startDateString, (newValue) => {
-  let newDateTime: DateTimeMaybeValid = DateTime.fromFormat(newValue, DATE_FMT)
-  if (!newDateTime.isValid) {
-    return
-  }
-  startDate.value = newDateTime.toJSDate()
-})
-
-watch(endDateString, (newValue) => {
-  let newDateTime: DateTimeMaybeValid = DateTime.fromFormat(newValue, DATE_FMT)
-  if (!newDateTime.isValid) {
-    return
-  }
-  endDate.value = newDateTime.toJSDate()
-})
-
-watch(startDate, (newValue) => {
-  startDateString.value = DateTime.fromJSDate(newValue).toFormat(DATE_FMT)
-})
-
-watch(endDate, (newValue) => {
-  endDateString.value = DateTime.fromJSDate(newValue).toFormat(DATE_FMT)
-})
-
-// Show the selected dates in the new display time zone on a change
-watch(getDisplayTimeZone, () => {
-  startDateString.value = DateTime.fromJSDate(startDate.value).toFormat(
-    DATE_FMT,
-  )
-  endDateString.value = DateTime.fromJSDate(endDate.value).toFormat(DATE_FMT)
-})
-
-// The date pickers work in local time, so they get the date in the display
-// time zone as local date. Picking a day keeps the time of day.
-const startPickerDate = computed<Date>({
-  get: () => toWallClockDate(startDate.value),
-  set: (picked) => {
-    startDate.value = withPickedDay(startDate.value, picked)
-  },
-})
-
-const endPickerDate = computed<Date>({
-  get: () => toWallClockDate(endDate.value),
-  set: (picked) => {
-    endDate.value = withPickedDay(endDate.value, picked)
-  },
-})
-
-function withPickedDay(date: Date, picked: Date): Date {
-  return DateTime.fromJSDate(date)
-    .set({
-      year: picked.getFullYear(),
-      month: picked.getMonth() + 1,
-      day: picked.getDate(),
-    })
-    .toJSDate()
 }
 
 function updateLocations() {
@@ -396,15 +304,7 @@ function getEndDateValue() {
 }
 
 function downloadData() {
-  let startTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
-    startDateString.value,
-    DATE_FMT,
-  )
-  let endTimeRequest: DateTimeMaybeValid = DateTime.fromFormat(
-    endDateString.value,
-    DATE_FMT,
-  )
-
+  if (!startDate.value || !endDate.value || invalidRange.value) return
   const selectedParameterIds = selectedParameterQualifiers.value
     .map((parameterQualifier) => parameterQualifier.parameterId)
     .filter((parameterId) => parameterId !== undefined)
@@ -433,8 +333,8 @@ function downloadData() {
     return
   }
 
-  downloadStartTime.value = startTimeRequest.toJSDate()
-  downloadEndTime.value = endTimeRequest.toJSDate()
+  downloadStartTime.value = startDate.value
+  downloadEndTime.value = endDate.value
 
   showDownloadDialog.value = true
 }

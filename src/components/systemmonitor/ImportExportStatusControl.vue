@@ -1,6 +1,6 @@
 <template>
-  <div class="status-panel h-100 d-flex flex-column">
-    <div class="d-flex pt-3 pb-2 align-center flex-shrink-0">
+  <div class="status-panel tw:h-full tw:flex tw:flex-col">
+    <div class="tw:flex tw:pt-3 tw:pb-2 tw:items-center tw:shrink-0">
       <BaseTaskFilterControl
         v-if="isCombinedMode"
         v-model="selectedSources"
@@ -13,15 +13,14 @@
         label="Status"
       />
     </div>
-
-    <v-virtual-scroll
+    <UiVirtualList
       v-if="filteredStatusItems.length"
-      class="overflow-y-auto flex-grow-1"
+      class="tw:overflow-y-auto tw:grow"
       :items="filteredStatusItems"
       :item-height="62"
     >
       <template #default="{ item }">
-        <div class="my-1 mx-2">
+        <div class="tw:my-1 tw:mx-2">
           <ImportExportStatusSummary
             :item="item"
             v-model:expanded="expandedItems[item.dataFeed]"
@@ -29,11 +28,12 @@
           />
         </div>
       </template>
-    </v-virtual-scroll>
+    </UiVirtualList>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import BaseTaskFilterControl from '@/components/tasks/BaseTaskFilterControl.vue'
 import type {

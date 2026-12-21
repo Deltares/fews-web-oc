@@ -1,66 +1,66 @@
 <template>
-  <v-card border flat density="compact">
-    <div class="pa-0 h-100 log-item">
-      <v-card
-        flat
-        class="d-flex align-center px-2 ga-2 w-100"
+  <UiCard variant="outlined">
+    <div class="tw:p-0 tw:h-full log-item">
+      <UiCard
+        class="tw:flex tw:items-center tw:px-2 tw:gap-2 tw:w-full"
         @click="onExpansionPanelToggle"
         @dblclick.prevent
       >
-        <v-tooltip>
+        <UiTooltip>
           <template #activator="{ props }">
-            <v-icon
-              class="me-2 flex-0-0"
-              :icon="getIconForStatus(taskRun?.status)"
+            <UiIcon
+              class="tw:me-2 tw:flex-none"
+              :name="getIconForStatus(taskRun?.status)"
               :color="getColorForStatus(taskRun?.status)"
               size="20"
               v-bind="props"
             />
           </template>
           <span>{{ getStringForStatus(taskRun?.status) }}</span>
-        </v-tooltip>
+        </UiTooltip>
         <div
-          class="py-2 w-100 user-select-text cursor-pointer"
+          class="tw:py-2 tw:w-full tw:select-text tw:cursor-pointer"
           style="max-width: calc(100% - 40px)"
         >
-          <div class="d-flex align-center ga-2">
-            <v-list-item-title class="text-truncate">
+          <div class="tw:flex tw:items-center tw:gap-2">
+            <div class="tw:truncate">
               {{ title }}
-            </v-list-item-title>
-            <v-card-subtitle class="pa-0 wide-only">{{
+            </div>
+            <UiCardSubtitle class="tw:p-0 wide-only">{{
               toHumanReadableDateTime(entryTime)
-            }}</v-card-subtitle>
+            }}</UiCardSubtitle>
           </div>
-          <div class="d-flex align-center ga-2 flex-wrap">
-            <div class="d-flex flex-column ga-1">
-              <v-card-subtitle class="pa-0 narrow-only">{{
+          <div class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap">
+            <div class="tw:flex tw:flex-col tw:gap-1">
+              <UiCardSubtitle class="tw:p-0 narrow-only">{{
                 toHumanReadableDateTime(entryTime)
-              }}</v-card-subtitle>
-              <v-card-subtitle class="pa-0">
+              }}</UiCardSubtitle>
+              <UiCardSubtitle class="tw:p-0">
                 T0: {{ toHumanReadableDateTime(taskRun?.timeZeroTimestamp) }}
-              </v-card-subtitle>
+              </UiCardSubtitle>
             </div>
             <div
-              class="d-flex align-center ga-2 flex-wrap ms-auto log-item__chips-wrap"
+              class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap tw:ms-auto log-item__chips-wrap"
             >
               <template
                 v-for="level in manualLogLevels.toReversed()"
                 :key="level"
               >
-                <v-chip
+                <UiChip
                   v-if="levelCount[logLevelToPiLogLevel(level)]"
                   :prepend-icon="levelToIcon(level)"
-                  :text="levelCount[logLevelToPiLogLevel(level)].toString()"
                   :color="levelToColor(level)"
-                  label
-                  density="compact"
-                  class="ms-0"
-                />
+                  square
+                  class="tw:ms-0"
+                  >{{
+                    levelCount[logLevelToPiLogLevel(level)].toString()
+                  }}</UiChip
+                >
               </template>
             </div>
           </div>
         </div>
-      </v-card>
+      </UiCard>
       <slot
         name="expansion"
         :expanded="expanded"
@@ -69,15 +69,20 @@
       >
         <DataTable
           v-if="expanded && taskRun"
-          class="mt-4 wide-only"
+          class="tw:mt-4 wide-only"
           :tableData="tableData"
         />
       </slot>
     </div>
-  </v-card>
+  </UiCard>
 </template>
 
 <script setup lang="ts">
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
 import DataTable from '@/components/general/DataTable.vue'
 import {
   type LogMessage,
@@ -190,9 +195,11 @@ function getStringForStatus(status: string | undefined) {
 }
 
 function getColorForStatus(status: string | undefined) {
-  return status && isTaskStatus(status)
-    ? getColorForTaskStatus(status)
-    : 'yellow-darken-1'
+  if (!status || !isTaskStatus(status)) return 'warning'
+  const color = getColorForTaskStatus(status)
+  if (color === 'grey-lighten-2') return 'muted'
+  if (color === 'light-green-lighten-3') return 'success'
+  return color
 }
 
 function onExpansionPanelToggle(event: MouseEvent) {

@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-row h-100 w-100">
+  <div class="tw:flex tw:flex-row tw:h-full tw:w-full">
     <!--
       An overlay below 1280px: next to the 320px main drawer a 650px drawer
       would leave no room for the product
@@ -14,23 +14,24 @@
         v-if="tableConfig"
         :products="filteredProducts"
         :config="tableConfig"
-        class="w-100 h-100"
+        class="tw:w-full tw:h-full"
         :productKey="productKey"
         :loading="isLoading"
         @refresh="refresh()"
       >
         <template #footer>
-          <v-divider />
-          <v-list-item density="compact">
+          <UiDivider />
+          <UiListItem>
             Last updated: {{ toHumanReadableDateTime(lastUpdated) }}
             <template #append>
-              <v-btn
+              <UiIconButton
                 icon="mdi-refresh"
                 :loading="isLoading"
                 @click="refresh()"
+                label="Refresh"
               />
             </template>
-          </v-list-item>
+          </UiListItem>
         </template>
         <template #prepend="{ headers }">
           <UploadProductForm
@@ -41,21 +42,19 @@
             :author="userName"
             :viewPeriod="viewPeriod"
             :compose="compose"
-            class="no-hover"
             @saved="refresh()"
             @close="showUploadProductForm = false"
           />
-
-          <tr v-else-if="canUpload || canCreateNew" class="no-hover">
-            <td :colspan="headers[0].length + 3" class="ps-4 py-2">
-              <v-btn
+          <tr v-else-if="canUpload || canCreateNew">
+            <td :colspan="headers[0].length" class="tw:ps-4 tw:py-2">
+              <UiButton
                 prepend-icon="mdi-plus"
-                size="small"
+                size="sm"
                 variant="tonal"
                 @click="showUploadProductForm = true"
               >
                 {{ canUpload ? 'Upload' : 'New' }}
-              </v-btn>
+              </UiButton>
             </td>
           </tr>
         </template>
@@ -69,73 +68,77 @@
         @close="onClose"
       />
       <template v-else>
-        <v-toolbar density="compact" absolute>
-          <v-btn
+        <UiToolbar>
+          <UiIconButton
             :icon="drawer ? 'mdi-menu-open' : 'mdi-menu-close'"
-            aria-label="Toggle products"
+            label="Toggle products"
             @click="drawer = !drawer"
-          ></v-btn>
+          />
           <template v-if="viewMode === 'html' && editPermissions">
-            <v-btn
-              color="primary"
+            <UiButton
               prepend-icon="mdi-pencil"
-              variant="flat"
+              variant="filled"
               :disabled="!selectedProduct"
               @click="isEditing = !isEditing"
             >
               edit
-            </v-btn>
-            <v-menu location="bottom left">
+            </UiButton>
+            <UiPopover label="Product actions">
               <template #activator="{ props }">
-                <v-btn
-                  icon
-                  size="small"
+                <UiIconButton
+                  size="sm"
                   v-bind="props"
                   :loading="actionIsActive"
-                >
-                  <UiIcon name="mdi-dots-horizontal" size="1.25em" />
-                </v-btn>
-              </template>
-              <v-list density="compact">
-                <v-list-item
-                  v-if="viewMode === 'html' && selectedProduct"
-                  prepend-icon="mdi-email"
-                  title="Open in Email Client..."
-                  @click="
-                    openEmailClient(
-                      `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
-                      htmlContent,
-                    )
-                  "
+                  icon="mdi-dots-horizontal"
+                  label="Product actions"
                 />
-                <v-list-item
-                  v-for="action in logDisplay?.logDissemination
-                    ?.disseminationActions"
-                  :key="action.id"
-                  :prepend-icon="action.iconId"
-                  :title="action.description"
-                  @click="runDisseminateAction(htmlContent, action)"
-                >
-                </v-list-item>
-              </v-list>
-            </v-menu>
+              </template>
+              <template #default="{ close }">
+                <UiList @click="close">
+                  <UiListItem
+                    v-if="viewMode === 'html' && selectedProduct"
+                    prepend-icon="mdi-email"
+                    title="Open in Email Client..."
+                    @click="
+                      openEmailClient(
+                        `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
+                        htmlContent,
+                      )
+                    "
+                  />
+                  <UiListItem
+                    v-for="action in logDisplay?.logDissemination
+                      ?.disseminationActions"
+                    :key="action.id"
+                    :prepend-icon="action.iconId"
+                    :title="action.description"
+                    @click="runDisseminateAction(htmlContent, action)"
+                  >
+                  </UiListItem>
+                </UiList>
+              </template>
+            </UiPopover>
           </template>
-          <v-spacer />
-          <v-toolbar-items>
-            <v-btn
+          <UiSpacer />
+          <UiToolbarItems label="Product downloads">
+            <UiIconButton
               icon="mdi-download"
               :disabled="!selectedProduct"
               @click="downloadProduct()"
+              label="Download"
             />
-          </v-toolbar-items>
-        </v-toolbar>
+          </UiToolbarItems>
+        </UiToolbar>
         <iframe
           v-if="viewMode === 'iframe' || viewMode === 'pdf'"
           :src="src"
           title="Document Viewer"
           class="pdf-iframe"
         ></iframe>
-        <div v-else class="products-browser-view__canvas overflow-y-auto w-100">
+        <div
+          v-else
+          class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
+        >
           <img
             v-if="viewMode === 'img'"
             :src="src"
@@ -153,8 +156,16 @@
 </template>
 
 <script setup lang="ts">
+import UiToolbarItems from '@/components/ui/toolbar/UiToolbarItems.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiList from '@/components/ui/list/UiList.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import ProductsBrowserTable, {
   type ProductBrowserTableConfig,
@@ -491,10 +502,5 @@ img {
   box-sizing: border-box;
   background-color: white;
   box-shadow: 0 0.5mm 2mm rgba(0, 0, 0, 0.3);
-}
-
-.no-hover {
-  --v-hover-opacity: 0 !important;
-  background-color: transparent !important;
 }
 </style>

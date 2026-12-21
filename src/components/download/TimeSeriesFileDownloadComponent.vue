@@ -1,60 +1,50 @@
 <template>
-  <v-dialog v-model="showDialog" max-width="400">
-    <v-card :title="t('download.downloadTimeSeries')">
-      <v-card-text class="pb-0">
-        <v-text-field
-          v-model="fileNameInput"
-          :label="t('download.fileName')"
-          variant="underlined"
-          density="compact"
-          hide-details
-        >
-          <template #append>
-            <v-menu>
-              <template v-slot:activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  size="small"
-                  variant="tonal"
-                  :text="fileType.title"
-                  append-icon="mdi-chevron-down"
-                />
-              </template>
-              <v-list>
-                <v-list-item
-                  v-for="ft in fileTypes"
-                  :key="ft.title"
-                  density="compact"
-                  :disabled="ft.disabled"
-                  :title="ft.title"
-                  :active="selectedFileType === ft.title"
-                  @click="selectedFileType = ft.title"
-                />
-              </v-list>
-            </v-menu>
-          </template>
-        </v-text-field>
-      </v-card-text>
-      <v-card-item>
-        <DownloadDisclaimerAcceptance />
-      </v-card-item>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn @click="() => cancelDialog()">{{ t('common.cancel') }}</v-btn>
-        <v-btn
-          variant="flat"
-          color="primary"
-          :disabled="!canDownload"
-          @click="() => downloadFile(fileType.format)"
-        >
-          Download
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  <UiDialog
+    v-model:open="showDialog"
+    :title="t('download.downloadTimeSeries')"
+    :max-width="400"
+  >
+    <UiCardText class="tw:pb-0">
+      <UiTextField v-model="fileNameInput" :label="t('download.fileName')" />
+      <UiSelect
+        label="File type"
+        v-model="selectedFileType"
+        :items="
+          fileTypes.map((ft) => ({
+            value: ft.title,
+            label: ft.title,
+            disabled: ft.disabled,
+          }))
+        "
+      />
+    </UiCardText>
+    <div>
+      <DownloadDisclaimerAcceptance />
+    </div>
+    <UiCardActions>
+      <UiSpacer />
+      <UiButton @click="() => cancelDialog()">{{
+        t('common.cancel')
+      }}</UiButton>
+      <UiButton
+        variant="filled"
+        :disabled="!canDownload"
+        @click="() => downloadFile(fileType.format)"
+      >
+        Download
+      </UiButton>
+    </UiCardActions>
+  </UiDialog>
 </template>
 
 <script lang="ts" setup>
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiCardActions from '@/components/ui/card/UiCardActions.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   CorrelationFilter,
   DocumentFormat,

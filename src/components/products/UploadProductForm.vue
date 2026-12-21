@@ -1,77 +1,68 @@
 <template>
   <tr>
-    <td colspan="100%" class="py-2">
-      <v-form
-        ref="formRef"
-        @submit.prevent="onSubmit"
-        class="d-flex flex-column ga-4"
+    <td colspan="100" class="tw:py-2">
+      <UiForm
+        @submit="$event.valid && onSave()"
+        class="tw:flex tw:flex-col tw:gap-4"
       >
         <template v-if="type === 'upload'">
-          <v-file-input
-            v-model="file"
+          <UiFileInput
+            :model-value="file ? [file] : []"
+            @update:model-value="file = $event[0]"
             label="Upload file"
-            hide-details="auto"
-            variant="plain"
-            density="compact"
             validate-on="submit"
-            :rules="[(v) => !!v || 'File is required']"
+            :rules="[(v) => v.length > 0 || 'File is required']"
             accept=".html,.pdf,.png,.jpg,.jpeg,.gif"
-            class="cursor-pointer"
+            class="tw:cursor-pointer"
           />
-          <v-text-field
+          <UiTextField
             v-model="name"
             label="Product Name"
-            variant="outlined"
             :rules="[(v) => !!v || 'Product name is required']"
-            hide-details="auto"
-            density="compact"
           />
-          <v-text-field
+          <UiTextField
             v-model="author"
             label="Author"
-            variant="outlined"
             :rules="[(v) => !!v || 'Author name is required']"
-            hide-details="auto"
-            density="compact"
           />
         </template>
-
-        <v-select
+        <UiSelect
           v-if="type === 'new'"
-          v-model="selectedCompose"
-          :items="compose"
-          :item-title="(item) => item.template.name"
+          v-model="templateIndex"
+          :items="
+            (compose ?? []).map(({ template }, index) => ({
+              value: String(index),
+              label: template.name ?? String(index + 1),
+            }))
+          "
           label="Select Template"
-          variant="outlined"
-          return-object
           :rules="[(v) => !!v || 'Template is required']"
-          hide-details="auto"
-          density="compact"
         />
-
-        <div class="d-flex ga-2">
-          <v-spacer />
-          <v-btn
-            variant="flat"
-            size="small"
-            @click="emit('close')"
-            text="Cancel"
-          />
-          <v-btn
-            variant="flat"
-            color="primary"
-            size="small"
+        <div class="tw:flex tw:gap-2">
+          <UiSpacer />
+          <UiButton variant="filled" size="sm" @click="emit('close')"
+            >Cancel</UiButton
+          >
+          <UiButton
+            variant="filled"
+            size="sm"
             :loading="isSaving"
             type="submit"
-            :text="type === 'upload' ? 'Upload' : 'Create'"
-          />
+            >{{ type === 'upload' ? 'Upload' : 'Create' }}</UiButton
+          >
         </div>
-      </v-form>
+      </UiForm>
     </td>
   </tr>
 </template>
 
 <script setup lang="ts">
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiForm from '@/components/ui/field/UiForm.vue'
+import UiFileInput from '@/components/ui/field/UiFileInput.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import type { ArchiveProduct, DocumentCompose } from '@/lib/products'
 import {
   fetchLatestArchiveProduct,
@@ -83,7 +74,7 @@ import { IntervalItem } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
 import { hashObject } from '@/services/useProducts'
 import { DateTime } from 'luxon'
-import { ref, useTemplateRef, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 interface Props {
   type: 'new' | 'upload'
@@ -107,27 +98,14 @@ const file = ref<File>()
 
 const name = ref(props.name ?? '')
 const author = ref(props.author ?? '')
-const selectedCompose = ref(props.compose?.[0])
+const templateIndex = ref(props.compose?.length ? '0' : null)
 const isSaving = ref(false)
-const formRef = useTemplateRef('formRef')
 
 watch(file, (newFile) => {
   if (newFile && !name.value) {
     name.value = newFile.name.replace(/\.[^/.]+$/, '')
   }
 })
-
-async function onSubmit() {
-  if (!formRef.value) {
-    console.error('Form reference is not available')
-    return
-  }
-
-  const { valid } = await formRef.value.validate()
-  if (valid) {
-    await onSave()
-  }
-}
 
 async function onSave() {
   isSaving.value = true
@@ -143,7 +121,10 @@ async function onSave() {
         )
         break
       case 'new': {
-        const compose = selectedCompose.value
+        const compose =
+          templateIndex.value === null
+            ? undefined
+            : props.compose?.[Number(templateIndex.value)]
         await createNewProduct(
           compose?.archiveProduct.name ?? '',
           author.value,

@@ -1,25 +1,27 @@
 <template>
-  <v-card
-    border
-    flat
-    density="compact"
-    :ripple="false"
+  <RouterLink
     :to="routeForProduct(product)"
+    class="tw:block tw:no-underline tw:text-inherit"
   >
-    <v-card-text class="py-2 h-100" to="">
-      <v-list-item-title>
-        {{ product.attributes.author ?? 'Unknown' }}
-      </v-list-item-title>
-      <v-card-subtitle class="align-self-end">
-        {{ product.attributes.name ?? product.key }}
-      </v-card-subtitle>
-      <v-list-item-subtitle class="mb-1">
-        {{ product.timeZero }}
-      </v-list-item-subtitle>
-    </v-card-text>
-  </v-card>
+    <UiCard variant="outlined">
+      <UiCardText class="tw:py-2 tw:h-full">
+        <div>
+          {{ product.attributes.author ?? 'Unknown' }}
+        </div>
+        <UiCardSubtitle class="tw:self-end">
+          {{ product.attributes.name ?? product.key }}
+        </UiCardSubtitle>
+        <small class="tw:mb-1">
+          {{ product.timeZero }}
+        </small>
+      </UiCardText>
+    </UiCard></RouterLink
+  >
 </template>
 <script setup lang="ts">
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
 interface Props {

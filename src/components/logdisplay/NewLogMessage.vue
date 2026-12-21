@@ -1,67 +1,68 @@
 <template>
-  <v-card
-    flat
-    border
-    class="w-100"
+  <UiCard
+    variant="outlined"
+    class="tw:w-full"
     :class="[
       'new-log-card',
       { 'new-log-card--inline': props.inline },
       `new-log-card--${levelToColor(newLogLevel)}`,
     ]"
-    density="compact"
     @mouseup="handleClick"
     @focusin="handleFocusIn"
   >
-    <v-card-actions v-if="showExpandedUi" class="pt-0">
-      <v-menu
-        v-if="props.noteGroup || props.mode === 'edit'"
-        location="bottom start"
-      >
+    <UiCardActions v-if="showExpandedUi" class="tw:pt-0">
+      <UiPopover v-if="props.noteGroup || props.mode === 'edit'">
         <template #activator="{ props: menuProps }">
-          <v-btn
+          <UiButton
             v-bind="menuProps"
             variant="tonal"
-            size="small"
+            size="sm"
             :prepend-icon="levelToIcon(newLogLevel)"
             append-icon="mdi-menu-down"
-            :color="levelToColor(newLogLevel)"
-            class="text-label-large"
+            class="tw:text-sm"
           >
             {{ levelToTitle(newLogLevel) }}
-          </v-btn>
+          </UiButton>
         </template>
-        <v-list density="compact">
-          <v-list-item
-            v-for="level in manualLogLevels"
-            :key="level"
-            @click="newLogLevel = level"
-          >
-            <v-list-item-title>{{ levelToTitle(level) }}</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-      <v-tooltip :text="routeButtonTooltip">
+        <template #default="{ close }">
+          <UiList>
+            <UiListItem
+              v-for="level in manualLogLevels"
+              :key="level"
+              @click="selectLevel(level, close)"
+            >
+              <div>{{ levelToTitle(level) }}</div>
+            </UiListItem>
+          </UiList>
+        </template>
+      </UiPopover>
+      <UiTooltip :text="routeButtonTooltip">
         <template #activator="{ props: tooltipProps }">
-          <v-btn
+          <UiButton
             v-bind="tooltipProps"
-            size="x-small"
-            icon
+            :aria-label="routeButtonTooltip"
+            size="sm"
             :disabled="isPosting"
             @click="toggleCurrentRoute"
-            ><UiIcon :name="routeButtonIcon" size="1.25em" />
-          </v-btn>
+          >
+            <UiIcon :name="routeButtonIcon" size="1.25em" />
+          </UiButton>
         </template>
-      </v-tooltip>
-      <v-spacer />
-      <v-btn
+      </UiTooltip>
+      <UiSpacer />
+      <UiIconButton
         icon="mdi-close"
-        size="x-small"
+        size="sm"
         :disabled="isPosting"
         @click="discard"
+        label="Close"
       />
-    </v-card-actions>
-    <div class="d-flex" :class="showExpandedUi ? 'flex-column' : 'flex-row'">
-      <v-textarea
+    </UiCardActions>
+    <div
+      class="tw:flex"
+      :class="showExpandedUi ? 'tw:flex-col' : 'tw:flex-row'"
+    >
+      <UiTextarea
         v-model="text"
         :placeholder="
           props.mode === 'edit'
@@ -70,51 +71,52 @@
               'Enter log message...')
         "
         :rows="1"
-        :max-rows="Math.max(maxLines, 5)"
-        :max-length="maxLines * maxChars"
-        :error="isError"
-        :error-messages="errorMessage"
-        density="compact"
-        auto-grow
-        no-resize
-        hide-details="auto"
-        variant="plain"
+        :maxlength="maxLines * maxChars"
+        :errors="isError ? [errorMessage] : []"
+        auto-resize
+        :style="{ 'max-height': Math.max(maxLines, 5) + 'lh' }"
         class="message-textarea"
         :class="showExpandedUi ? 'expanded' : 'collapsed'"
-        @input="validateInput"
+        @update:model-value="validateInput"
       />
-      <v-alert
+      <UiAlert
         v-if="postErrorMessage"
         type="error"
-        density="compact"
         :title="postErrorMessage"
-        class="mt-1 mb-1"
+        class="tw:mt-1 tw:mb-1"
       />
-      <div class="d-flex align-center ma-2">
-        <span
-          v-if="showExpandedUi"
-          class="text-medium-emphasis text-label-medium"
-        >
+      <div class="tw:flex tw:items-center tw:m-2">
+        <span v-if="showExpandedUi" class="tw:text-(--ui-muted) tw:text-xs">
           {{ lineCount }}/{{ maxLines }} lines, {{ charCount }}/{{ maxChars }}
           characters per line
         </span>
-        <v-spacer />
-        <v-btn
-          variant="flat"
-          size="small"
-          :color="levelToColor(newLogLevel)"
+        <UiSpacer />
+        <UiButton
+          variant="filled"
+          size="sm"
           :disabled="!text.trim() || isError || isPosting"
           :loading="isPosting"
           @click="saveMessage"
         >
           {{ saveButtonLabel }}
-        </v-btn>
+        </UiButton>
       </div>
     </div>
-  </v-card>
+  </UiCard>
 </template>
 
 <script setup lang="ts">
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiTextarea from '@/components/ui/field/UiTextarea.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiList from '@/components/ui/list/UiList.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiCardActions from '@/components/ui/card/UiCardActions.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   createRouteToken,
@@ -170,6 +172,12 @@ const maxChars = computed(
 
 const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
+
+function selectLevel(level: ManualLogLevel, close: () => void) {
+  newLogLevel.value = level
+  close()
+}
+
 const postErrorMessage = ref<string>()
 const isPosting = ref(false)
 const isUiExpanded = ref(false)
@@ -328,37 +336,22 @@ async function postNewLogMessage(
 }
 
 .new-log-card:not(.new-log-card--inline).new-log-card--info:focus-within {
-  border-color: rgb(var(--v-theme-info));
-  box-shadow: 0 0 0 1px rgb(var(--v-theme-info));
+  border-color: var(--ui-info);
+  box-shadow: 0 0 0 1px var(--ui-info);
 }
 
 .new-log-card:not(.new-log-card--inline).new-log-card--warning:focus-within {
-  border-color: rgb(var(--v-theme-warning));
-  box-shadow: 0 0 0 1px rgb(var(--v-theme-warning));
+  border-color: var(--ui-warning);
+  box-shadow: 0 0 0 1px var(--ui-warning);
 }
 
 .new-log-card:not(.new-log-card--inline).new-log-card--error:focus-within {
-  border-color: rgb(var(--v-theme-error));
-  box-shadow: 0 0 0 1px rgb(var(--v-theme-error));
+  border-color: var(--ui-error);
+  box-shadow: 0 0 0 1px var(--ui-error);
 }
 
-:deep(.message-textarea.collapsed .v-field__input) {
-  padding: 8px;
-}
-
-:deep(.message-textarea.expanded .v-field__input) {
-  padding: 0px 8px;
-}
-
-:deep(.message-textarea .v-field),
-:deep(.message-textarea .v-field__input),
-:deep(.message-textarea textarea) {
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
-}
-
-/* Remove native browser focus ring on the <textarea> element */
-:deep(.message-textarea textarea:focus) {
-  outline: none !important;
+.message-textarea {
+  flex: 1;
+  overflow: auto;
 }
 </style>

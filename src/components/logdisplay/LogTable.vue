@@ -4,7 +4,7 @@
       <UiIcon
         :name="logToIcon(row)"
         size="1.5em"
-        class="ms-2"
+        class="tw:ms-2"
         :color="logToColor(row)"
       />
     </template>
@@ -12,20 +12,19 @@
       {{ toHumanReadableDateTime(row.entryTime) }}
     </template>
     <template #cell-actions="{ row }">
-      <v-menu
-        location="bottom right"
-        max-width="300"
-        :close-on-content-click="false"
-      >
+      <UiPopover>
         <template #activator="{ props }">
-          <v-btn v-bind="props" icon aria-label="Log actions">
-            <UiIcon name="mdi-dots-horizontal" size="1.25em" />
-          </v-btn>
+          <UiIconButton
+            v-bind="props"
+            label="Log actions"
+            icon="mdi-dots-horizontal"
+          />
         </template>
-        <v-list density="compact">
-          <v-list-item
+        <UiList>
+          <UiListItem
             v-if="row.topologyNodeId"
             :to="logToRoute(row)"
+            title="Go to node"
             prepend-icon="mdi-link-variant"
           />
           <LogDisseminations
@@ -34,13 +33,17 @@
             :disseminationStatus="props.disseminationStatus"
             @disseminate-log="(log, dis) => emit('disseminateLog', log, dis)"
           />
-        </v-list>
-      </v-menu>
+        </UiList>
+      </UiPopover>
     </template>
   </UiTable>
 </template>
 
 <script setup lang="ts">
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiListItem from '@/components/ui/list/UiListItem.vue'
+import UiList from '@/components/ui/list/UiList.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { useTable, type ColumnDef } from '@tanstack/vue-table'

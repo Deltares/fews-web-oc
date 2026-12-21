@@ -1,6 +1,9 @@
 <template>
-  <div v-if="isLoading" class="h-100 w-100 d-flex justify-center align-center">
-    <v-progress-circular indeterminate color="primary" />
+  <div
+    v-if="isLoading"
+    class="tw:h-full tw:w-full tw:flex tw:justify-center tw:items-center"
+  >
+    <UiProgressCircular indeterminate color="primary" />
   </div>
   <template v-else>
     <img
@@ -15,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { configManager } from '@/services/application-config'
 import { ProductMetaDataType } from '@/services/useProducts/types'
 import { computed, ref, watch } from 'vue'
