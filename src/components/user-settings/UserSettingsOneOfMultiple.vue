@@ -5,10 +5,11 @@
     :class="{ 'tw:opacity-50': setting.disabled }"
   >
     <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
+      <!-- In the dialog the select has its own label -->
+      <span v-if="!inline" :id="labelId" :class="listSubtitleClasses">
+        {{ settingLabel }}
+      </span>
       <template v-if="isToggle">
-        <span :id="labelId" :class="listSubtitleClasses">
-          {{ settingLabel }}
-        </span>
         <UiToggleGroup
           v-model="value"
           mandatory
@@ -47,7 +48,6 @@
         :label="inline ? settingLabel : undefined"
         :aria-label="settingLabel"
         :disabled="setting.disabled"
-        :prepend-icon="selectedOption?.icon"
         class="tw:w-full"
       />
     </div>
@@ -92,15 +92,11 @@ const isToggle = computed(() => !props.inline && props.setting.items.length < 4)
 const selectItems = computed<UiSelectItem[]>(() =>
   options.value.map((item) => ({
     value: item.value,
-    label: item.abbreviation
-      ? `${item.abbreviation} · ${item.title}`
-      : item.title,
+    label: item.title,
     disabled: item.disabled,
+    icon: item.icon,
+    badge: item.icon ? undefined : item.abbreviation,
   })),
-)
-
-const selectedOption = computed(() =>
-  options.value.find((item) => item.value === modelValue.value),
 )
 
 // Both controls also emit null or arrays, which a setting cannot hold

@@ -596,8 +596,8 @@ const runningDotStyle = computed(() => ({
   animationDuration: `${CLOCK_TICK_MS}ms`,
 }))
 
-// Apply the custom period in the display time zone. A single picked day is a
-// period of one day, until a second day is picked.
+// Apply the custom period in the display time zone. The picker only reports
+// a complete range, after the second press; see ADR 0001 (#2439).
 watchEffect(() => {
   if (!isCustomInterval.value) return
   const [firstDay, lastDay] = pickerDays.value ?? []

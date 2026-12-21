@@ -1080,10 +1080,15 @@ the ui library. Stories: `time-control/TimeControl` and
   time control is a fullscreen `UiDialog`. `UiPopover` got a `maxWidth`
   prop (`--ui-popover-max-width`, default 24rem) for the 35rem time control.
 - **Period picker.** `PeriodRangePicker` and `PeriodRangeGrid` are replaced
-  by `UiPeriodPicker` (#2424), with ISO dates in the display time zone. A
-  month or year range is applied after its second press (one press on the
-  same cell twice is a single period); before, the first press applied a
-  single month or year at once.
+  by `UiPeriodPicker` (#2424), with ISO dates in the display time zone. In
+  all three units (days, months and years) a custom period is applied after
+  the second press: `UiCalendar` in range mode and the period grid only
+  emit a complete range. Pressing the same cell twice gives a single day,
+  month or year. Before, the first press applied that single day, month or
+  year at once and a second press extended it. Restoring that is open: it
+  needs `UiPeriodPicker` to report the pending start (for example a
+  `pending` event), which `onPickerUpdate` in `TimeControlMenu` would apply
+  as a period of one unit.
 - **Time zone and sync status.** The time zone is a menu of radio items
   (`MenuRadioGroup`), closed on a pick. The sync status is a button with a
   `toggleable` tooltip, so its explanation is also reachable on touch.

@@ -57,6 +57,21 @@ const density: UserSettingsItemOneOf = {
   ],
 }
 
+const locale: UserSettingsItemOneOf = {
+  id: 'story.locale',
+  type: 'oneOfMultiple',
+  label: 'Language',
+  value: 'en',
+  favorite: true,
+  group: 'UI',
+  items: [
+    { value: 'en', title: 'English', abbreviation: 'EN' },
+    { value: 'de', title: 'German', abbreviation: 'DE' },
+    { value: 'nl', title: 'Dutch', abbreviation: 'NL' },
+    { value: 'fr', title: 'French', abbreviation: 'FR' },
+  ],
+}
+
 const names: UserSettingsItemBoolean = {
   id: 'story.names',
   type: 'boolean',
@@ -131,6 +146,37 @@ export const Rows = defineComponent({
   },
 })
 
+/** Settings with four or more options in the quick settings: a labelled select */
+export const QuickSelect = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const densityValue = ref(density.value)
+    const localeValue = ref(locale.value)
+    return () =>
+      frame(props as FrameProps, () => [
+        h('div', { style: 'max-width: 288px' }, [
+          h(UserSettingsOneOfMultiple, {
+            setting: density,
+            modelValue: densityValue.value,
+            'onUpdate:modelValue': (value: string) =>
+              (densityValue.value = value),
+          }),
+          h(UserSettingsOneOfMultiple, {
+            setting: locale,
+            modelValue: localeValue.value,
+            'onUpdate:modelValue': (value: string) =>
+              (localeValue.value = value),
+          }),
+        ]),
+        h(
+          'output',
+          { 'data-testid': 'values' },
+          [densityValue.value, localeValue.value].join(','),
+        ),
+      ])
+  },
+})
+
 /** All settings, grouped, as in the settings dialog */
 export const Settings = defineComponent({
   props: frameProps,
@@ -154,4 +200,4 @@ export const Menu = defineComponent({
   },
 })
 
-export const Matrix = matrixOf(Rows, Menu)
+export const Matrix = matrixOf(Rows, QuickSelect, Menu)

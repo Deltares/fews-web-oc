@@ -86,7 +86,6 @@
   "timeControl": {
     "browserTime": "Browser Zeit",
     "browserTimeZone": "Zeitzone des Browsers",
-    "close": "Schließen",
     "days": "Tage",
     "defaultPeriod": "Je Display festgelegt",
     "followCurrentTime": "Aktuelle Zeit verfolgen",
