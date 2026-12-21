@@ -1,25 +1,20 @@
 <template>
-  <v-btn
-    v-if="displayActionItems.length"
-    size="small"
-    icon
-    name="Time series actions"
-  >
-    <UiIcon name="mdi-dots-horizontal" size="1.25em" />
-    <v-menu activator="parent" density="compact">
-      <v-list>
-        <v-list-item
-          v-for="item in displayActionItems"
-          :key="item.label"
-          @click="item.action"
-          :prepend-icon="item.icon"
-          :disabled="item.disabled"
-        >
-          {{ item.label }}
-        </v-list-item>
-      </v-list>
-    </v-menu>
-  </v-btn>
+  <UiMenu v-if="displayActionItems.length">
+    <UiMenuTrigger aria-label="Time series actions">
+      <UiIcon name="mdi-dots-horizontal" size="1.25em" />
+    </UiMenuTrigger>
+    <UiMenuContent>
+      <UiMenuItem
+        v-for="item in displayActionItems"
+        :key="item.label"
+        @select="item.action"
+        :value="item.label"
+        :disabled="item.disabled"
+      >
+        <UiIcon :name="item.icon" />{{ item.label }}
+      </UiMenuItem>
+    </UiMenuContent>
+  </UiMenu>
   <TimeSeriesFileDownloadComponent
     v-model="showDownloadDialog"
     :config="displayConfig"
@@ -29,6 +24,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  UiMenu,
+  UiMenuContent,
+  UiMenuItem,
+  UiMenuTrigger,
+} from '@/components/ui/menu'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

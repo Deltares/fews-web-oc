@@ -1,6 +1,6 @@
 <template>
   <div
-    class="chart-v5 d-flex flex-column"
+    class="chart-v5 tw:flex tw:flex-col"
     :class="{
       'vertical-profile': verticalProfile,
       maximized,
@@ -28,27 +28,15 @@
       :settings="settings.legend"
       @toggle-line="toggleLine"
     />
-    <v-tooltip
-      :text="maximized ? $t('common.restoreChart') : $t('common.maximizeChart')"
-    >
-      <template #activator="{ props: tooltipProps }">
-        <v-btn
-          class="chart-maximize-btn"
-          icon
-          variant="plain"
-          v-bind="tooltipProps"
-          :aria-label="
-            maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
-          "
-          @click="emit('toggle-maximize')"
-        >
-          <UiIcon
-            :name="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
-            size="1.5em"
-          />
-        </v-btn>
-      </template>
-    </v-tooltip>
+    <UiIconButton
+      tooltip
+      class="chart-maximize-btn"
+      :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
+      :label="
+        maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
+      "
+      @click="emit('toggle-maximize')"
+    />
     <div
       ref="chartContainer"
       class="chart-container"
@@ -61,9 +49,9 @@
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, useTemplateRef, watch, type CSSProperties } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'

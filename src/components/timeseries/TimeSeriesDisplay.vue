@@ -7,22 +7,20 @@
     :dynamicReport="null"
   >
     <template #toolbar-title>
-      <v-menu
+      <UiPopover
         v-if="displays && displays.length > 1"
-        v-model="isDisplayMenuOpen"
-        location="bottom"
-        z-index="10000"
-        max-height="400"
-        :close-on-content-click="false"
-        @after-enter="focusSelectedDisplay"
+        v-model:open="isDisplayMenuOpen"
+        label="Plot selection"
+        align="start"
+        :initial-focus="selectedDisplay"
       >
         <template #activator="{ props }">
-          <v-btn
+          <UiButton
             v-bind="props"
             variant="text"
             append-icon="mdi-chevron-down"
-            :text="displayConfig?.title"
-          />
+            >{{ displayConfig?.title }}</UiButton
+          >
         </template>
         <output
           v-if="displayIndexBuffer || displaySearchBuffer"
@@ -31,35 +29,40 @@
         >
           {{ displayIndexBuffer || displaySearchBuffer }}
         </output>
-        <v-list ref="displayList" v-model="selectedPlotId" density="compact">
-          <v-list-item
+        <div
+          ref="displayList"
+          class="tw:flex tw:flex-col tw:max-h-[400px] tw:overflow-y-auto"
+        >
+          <UiButton
             v-for="(display, index) in displays"
             :key="display.plotId"
             @click="selectedPlotId = display.plotId"
+            variant="text"
+            :aria-pressed="selectedPlotId === display.plotId"
             :active="selectedPlotId === display.plotId"
           >
-            <template #title>
-              <div class="d-flex align-center justify-space-between ga-3">
-                <HighlightMatch
-                  :value="display.id"
-                  :query="displaySearchBuffer"
-                />
-                <kbd>{{ index + 1 }}</kbd>
-              </div>
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+            <div class="tw:flex tw:items-center tw:justify-between tw:gap-3">
+              <HighlightMatch
+                :value="display.id"
+                :query="displaySearchBuffer"
+              />
+              <kbd>{{ index + 1 }}</kbd>
+            </div>
+          </UiButton>
+        </div>
+      </UiPopover>
     </template>
   </TimeSeriesWindowComponent>
 </template>
 
 <script setup lang="ts">
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import type { NavigateRoute } from '@/lib/router'
-import type { VList } from 'vuetify/components'
+
 import { configManager } from '@/services/application-config'
 import { useDisplayConfig } from '@/services/useDisplayConfig/index.ts'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -89,7 +92,7 @@ const taskRunsStore = useTaskRunsStore()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
 const selectedPlotId = ref(props.plotId)
-const displayList = useTemplateRef<VList>('displayList')
+const displayList = useTemplateRef<HTMLElement>('displayList')
 const isDisplayMenuOpen = ref(false)
 const displaySearchBuffer = ref('')
 const displayIndexBuffer = ref('')
@@ -184,11 +187,12 @@ watch(displays, () => {
 
 watch(nodeId, resetSelectionInput)
 
+const selectedDisplay = () =>
+  displayList.value?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? null
 const focusSelectedDisplay = () => {
   if (!isDisplayMenuOpen.value) return
 
-  const list = displayList.value?.$el as HTMLElement | undefined
-  const selectedItem = list?.querySelector<HTMLElement>('.v-list-item--active')
+  const selectedItem = selectedDisplay()
   selectedItem?.focus({ preventScroll: true })
   selectedItem?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -357,9 +361,9 @@ watch(isDisplayMenuOpen, (isOpen, _, onCleanup) => {
   min-width: 3ch;
   max-width: min(12rem, 100%);
   padding: 2px 6px;
-  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid var(--ui-border);
   border-radius: 4px;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
   font: inherit;
   font-size: 14px;

@@ -1,9 +1,11 @@
 <template>
   <Teleport to="#main" :disabled="!reportExportMode">
     <div
-      class="d-flex flex-column"
+      class="tw:flex tw:flex-col"
       :class="
-        reportExportMode ? 'report-export-main bg-surface' : 'h-100 w-100'
+        reportExportMode
+          ? 'report-export-main tw:bg-surface'
+          : 'tw:h-full tw:w-full'
       "
     >
       <WindowComponent
@@ -13,27 +15,23 @@
           <div
             v-if="reportExportMode"
             ref="reportToolbarTarget"
-            class="d-flex w-100"
+            class="tw:flex tw:w-full"
           />
           <template v-else>
-            <v-toolbar-items
-              class="flex-0-0"
-              v-model="displayType"
-              mandatory
-              size="small"
-            >
+            <div class="tw:flex tw:flex-none">
               <template v-if="displayTypeItems.length > 1">
-                <v-btn
+                <UiButton
                   v-for="item in displayTypeItems"
                   :key="item.value"
                   :value="item.value"
                   :aria-label="item.label"
-                  :text="item.label"
+                  :title="item.label"
+                  :aria-pressed="displayType === item.value"
                   :active="displayType === item.value"
                   :disabled="item.disabled"
                   variant="text"
-                  min-width="48"
-                  class="pa-0"
+                  size="sm"
+                  class="tw:min-w-12 tw:p-0!"
                   @click="onDisplayTypeClick(item.value)"
                 >
                   <UiIcon
@@ -41,14 +39,14 @@
                     size="calc(1.5em * 6 / 7)"
                     :style="item.iconStyle"
                   />
-                </v-btn>
+                </UiButton>
               </template>
-            </v-toolbar-items>
+            </div>
 
             <slot name="toolbar-title">
-              <span class="ml-5">{{ displayConfig?.title }}</span>
+              <span class="tw:ms-5">{{ displayConfig?.title }}</span>
             </slot>
-            <v-spacer />
+            <div class="tw:grow" />
           </template>
         </template>
         <template v-if="!reportExportMode" v-slot:toolbar-append>
@@ -87,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, StyleValue, watch, watchEffect } from 'vue'
 import WindowComponent from '@/components/general/WindowComponent.vue'
@@ -267,14 +266,8 @@ watchEffect(() => {
 
 <style scoped>
 .report-export-main {
-  position: fixed;
-  top: var(--v-layout-top, 0px);
-  right: var(--v-layout-right, 0px);
-  bottom: var(--v-layout-bottom, 0px);
-  left: var(--v-layout-left, 0px);
-  width: auto;
-  height: auto;
-  /* Above map controls (1000), below Vuetify overlays (2000). */
+  position: absolute;
+  inset: 0;
   z-index: 1001;
 }
 

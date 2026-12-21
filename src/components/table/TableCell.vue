@@ -4,14 +4,16 @@
     <span class="value">
       {{ tableSeriesDatum.y }}
     </span>
-    <span
+    <UiIcon
+      name="mdi-comment-outline"
       v-if="tableSeriesDatum.comment"
-      class="comment-icon mdi mdi-comment-outline"
-    ></span>
+      class="comment-icon"
+    />
   </span>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { TableData, TableSeriesData } from '@/lib/table/tableData'
 import { computed, inject } from 'vue'
 import { resolveCSSVariable } from '@/lib/utils/resolveCSSVariable'

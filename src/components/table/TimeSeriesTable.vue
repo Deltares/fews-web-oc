@@ -4,9 +4,11 @@
     class="table-container"
     @keydown.esc="deselectEditRows"
   >
-    <v-tooltip v-model="tooltip" :activator="activator" :key="activator">
-      <TableTooltip v-bind="tooltipItem">/</TableTooltip>
-    </v-tooltip>
+    <Tooltip v-if="activator" v-model:open="tooltip">
+      <TooltipContent :anchor="activator" :class="tooltipClasses">
+        <TableTooltip v-bind="tooltipItem" />
+      </TooltipContent>
+    </Tooltip>
     <div v-if="dateError" role="alert">{{ dateError }}</div>
     <UiTable
       ref="virtualTable"
@@ -64,7 +66,7 @@
             :disabled="isWaitingForTableUpdate"
             @click="editAllTimeSeries"
           >
-            <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+            <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
             Edit data
           </UiButton>
         </div>
@@ -73,42 +75,40 @@
         v-if="isEditing && nonEquidistantSeries.length"
         #header-actions-date
       >
-        <v-tooltip
+        <UiTooltip
           :text="rowAdditionDisabledReason || 'Insert row before selected row'"
-          location="bottom"
+          side="bottom"
         >
           <template #activator="{ props: tooltipProps }">
             <span v-bind="tooltipProps">
-              <v-btn
+              <UiIconButton
                 icon="mdi-table-row-plus-before"
-                aria-label="Insert row before selected row"
+                label="Insert row before selected row"
                 @click="addRowToTimeSeries(selected, 'before')"
-                color="primary"
                 variant="text"
-                density="compact"
+                size="sm"
                 :disabled="rowAdditionDisabled"
               />
             </span>
           </template>
-        </v-tooltip>
-        <v-tooltip
+        </UiTooltip>
+        <UiTooltip
           :text="rowAdditionDisabledReason || 'Insert row after selected row'"
-          location="bottom"
+          side="bottom"
         >
           <template #activator="{ props: tooltipProps }">
             <span v-bind="tooltipProps">
-              <v-btn
+              <UiIconButton
                 icon="mdi-table-row-plus-after"
-                aria-label="Insert row after selected row"
+                label="Insert row after selected row"
                 @click="addRowToTimeSeries(selected, 'after')"
-                color="primary"
                 variant="text"
-                density="compact"
+                size="sm"
                 :disabled="rowAdditionDisabled"
               />
             </span>
           </template>
-        </v-tooltip>
+        </UiTooltip>
       </template>
       <template
         v-for="column in editableHeaders"
@@ -130,7 +130,7 @@
             @click="toggleEditTimeSeries(column.key)"
             :aria-label="`Edit ${column.title}`"
           >
-            <i class="mdi mdi-pencil-outline" aria-hidden="true" />
+            <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
             Edit
           </UiButton>
         </template>
@@ -187,7 +187,7 @@
           :id="id"
           :item="row"
           @mouseenter="(event: MouseEvent) => showTooltip(event, row[id])"
-          @mouseleave="(event: MouseEvent) => hideTooltip(event)"
+          @mouseleave="hideTooltip"
         />
       </template>
       <template #footer>
@@ -204,11 +204,7 @@
               data-testid="table-status-date-range"
               aria-label="Loaded date range"
             >
-              <v-chip
-                class="table-status-bar__date-chip"
-                height="24"
-                variant="tonal"
-              >
+              <UiChip class="table-status-bar__date-chip" variant="tonal">
                 <button
                   type="button"
                   class="table-status-bar__date-chip-action"
@@ -237,7 +233,7 @@
                   </time>
                   <UiIcon name="mdi-page-last" size="15px" />
                 </button>
-              </v-chip>
+              </UiChip>
             </span>
           </div>
           <output
@@ -290,10 +286,10 @@
         </div>
       </template>
     </UiTable>
-    <v-tooltip
+    <UiTooltip
       v-if="props.selectedDate && !isSelectedDateVisible"
       text="Back to selected date"
-      :location="selectedDateDirection === 'up' ? 'bottom' : 'top'"
+      :side="selectedDateDirection === 'up' ? 'bottom' : 'top'"
     >
       <template #activator="{ props: tooltipProps }">
         <UiButton
@@ -317,11 +313,16 @@
           />
         </UiButton>
       </template>
-    </v-tooltip>
+    </UiTooltip>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { Tooltip, TooltipContent } from '@ui-sdk/vue/tooltip'
+import { tooltipClasses } from '@/components/ui/tooltip/classes'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
@@ -423,7 +424,7 @@ const readOnlyMode = ref<boolean>(configStore.general.readonlyMode ?? false)
 const seriesIds = ref<string[]>([])
 const tooltip = ref<boolean>(false)
 const tooltipItem = ref<any>({})
-const activator = ref<string>('')
+const activator = ref<HTMLElement>()
 const selected = ref<TableData>()
 const selectedRowDates = ref<Set<number>>(new Set())
 const selectionAnchorDate = ref<number>()
@@ -822,11 +823,7 @@ onUnmounted(() => {
 
 const showTooltip = (event: MouseEvent, item: any) => {
   if (!item.tooltip) return
-  const id = 'tooltip' + Math.random().toString(16).slice(2) // NOSONAR(S2245) non-cryptographic PRNG
-  const element = event.target as HTMLElement
-  if (!element) return
-  element.id = id
-  activator.value = `#${id}`
+  activator.value = event.currentTarget as HTMLElement
   tooltip.value = true
   tooltipItem.value = {
     flag: item.flag,
@@ -838,11 +835,8 @@ const showTooltip = (event: MouseEvent, item: any) => {
   }
 }
 
-const hideTooltip = (event: MouseEvent) => {
-  const element = event.target as HTMLElement
-  if (!element) return
-  element.id = ''
-  activator.value = ''
+const hideTooltip = () => {
+  activator.value = undefined
   tooltip.value = false
 }
 

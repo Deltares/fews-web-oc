@@ -1,25 +1,27 @@
 <template>
-  <div class="d-flex">
-    <div class="threshold_field__border flex-0-0 vh-100" />
-    <div class="threshold_field__container d-flex flex-row mt-1 mb-2">
-      <div class="threshold_field__location_parameter ms-2 d-flex flex-column">
-        <span class="text-truncate">
+  <div class="tw:flex">
+    <div class="threshold_field__border tw:flex-none" />
+    <div class="threshold_field__container tw:flex tw:flex-row tw:mt-1 tw:mb-2">
+      <div
+        class="threshold_field__location_parameter tw:ms-2 tw:flex tw:flex-col"
+      >
+        <span class="tw:truncate">
           {{ maxLocationName }}
         </span>
-        <v-list-item-subtitle>
+        <span class="tw:text-sm tw:opacity-75 tw:truncate">
           {{ parameterName }}
-        </v-list-item-subtitle>
+        </span>
       </div>
-      <div class="flex-column ms-2">
-        <span class="d-inline"> <slot name="append"></slot> </span>
+      <div class="tw:flex-col tw:ms-2">
+        <span class="tw:inline"> <slot name="append"></slot> </span>
       </div>
       <div
-        class="threshold_field__value_date ms-2 me-2 d-flex flex-column align-end"
+        class="threshold_field__value_date tw:ms-2 tw:me-2 tw:flex tw:flex-col tw:items-end"
       >
         <span> {{ crossing.maxValue }}&thinsp;{{ parameterUnit }} </span>
-        <v-list-item-subtitle>
+        <span class="tw:text-sm tw:opacity-75 tw:truncate">
           {{ timeToMaxString }}
-        </v-list-item-subtitle>
+        </span>
       </div>
     </div>
   </div>

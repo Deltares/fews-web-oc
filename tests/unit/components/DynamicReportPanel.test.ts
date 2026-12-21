@@ -229,31 +229,6 @@ vi.mock('vuetify/lib/components/VAlert/index.mjs', () => ({
   }),
 }))
 
-vi.mock('vuetify/lib/components/VMenu/index.mjs', () => ({
-  VMenu: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', [slots.activator?.({ props: {} }), slots.default?.()]),
-  }),
-}))
-
-vi.mock('vuetify/lib/components/VList/index.mjs', () => ({
-  VList: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  }),
-  VListItem: defineComponent({
-    props: ['title'],
-    setup:
-      (props, { attrs, slots }) =>
-      () =>
-        h('button', attrs, props.title ?? slots.default?.()),
-  }),
-}))
-
 vi.mock('vuetify/components/VAlert', () => ({
   VAlert: {
     render(this: { $slots: { default?: () => any } }) {
@@ -274,6 +249,8 @@ function config(dimensionName?: string): DynamicReportPanelConfig {
     capabilities: dimensionName ? { dimension: { name: dimensionName } } : {},
   } as DynamicReportPanelConfig
 }
+
+HTMLElement.prototype.scrollIntoView ??= vi.fn()
 
 describe('DynamicReportPanel', () => {
   let app: App | undefined
@@ -486,13 +463,28 @@ describe('DynamicReportPanel', () => {
       app.mount(container)
       await flushPromises()
       expect(
-        container.querySelector('.window-toolbar [name="Time series actions"]'),
+        container.querySelector(
+          '.window-toolbar [aria-label="Time series actions"]',
+        ),
       ).not.toBeNull()
       expect(container.textContent).not.toContain(
         messages.dynamicReport.editReport,
       )
 
-      await click(messages.dynamicReport.exportReport + '...')
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="Time series actions"]')!
+        .click()
+      await flushPromises()
+      const action = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find(
+        (item) =>
+          item.textContent?.trim() ===
+          messages.dynamicReport.exportReport + '...',
+      )
+      expect(action).toBeDefined()
+      action!.click()
+      await flushPromises()
       const exportArea = container.querySelector('.report-export-main')!
       expect(exportArea).not.toBeNull()
       expect(exportArea.parentElement).toBe(container)
@@ -503,7 +495,9 @@ describe('DynamicReportPanel', () => {
       expect(toolbar.textContent).not.toContain(
         messages.dynamicReport.exportReport,
       )
-      expect(toolbar.querySelector('[name="Time series actions"]')).toBeNull()
+      expect(
+        toolbar.querySelector('[aria-label="Time series actions"]'),
+      ).toBeNull()
       expect(
         container.querySelector('.window-content')?.textContent,
       ).not.toContain(messages.dynamicReport.editReport)
@@ -516,7 +510,9 @@ describe('DynamicReportPanel', () => {
       await flushPromises()
       expect(container.querySelector('.report-export-main')).toBeNull()
       expect(
-        container.querySelector('.window-toolbar [name="Time series actions"]'),
+        container.querySelector(
+          '.window-toolbar [aria-label="Time series actions"]',
+        ),
       ).not.toBeNull()
       expect(container.textContent).not.toContain(
         messages.dynamicReport.editReport,
