@@ -47,7 +47,7 @@ function layoutSize(
   fallback: number,
 ): number {
   const style = getComputedStyle(el)
-  const size = parseFloat(style[axis])
+  const size = Number.parseFloat(style[axis])
   // `auto`: the element has no box of its own, like an inline one
   if (Number.isNaN(size)) return fallback
   if (style.boxSizing === 'border-box') return size
@@ -65,7 +65,10 @@ function layoutSize(
           style.borderLeftWidth,
           style.borderRightWidth,
         ]
-  return edges.reduce((total, edge) => total + (parseFloat(edge) || 0), size)
+  return edges.reduce(
+    (total, edge) => total + (Number.parseFloat(edge) || 0),
+    size,
+  )
 }
 
 /**
