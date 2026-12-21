@@ -357,10 +357,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(rows).toHaveCount(4)
   })
 
-  test('saves an inserted row with its edited date and value', async ({
-    mount,
-  }) => {
-    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+  async function insertRow(component: Locator) {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
@@ -376,10 +373,19 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       })
       .click()
     const date = component.getByLabel('Date for new row')
-    await date.fill('2025-01-01T00:01:30')
-    await date.press('Tab')
+    const minute = (await date.inputValue()).slice(0, 16)
+    return { header, date, minute }
+  }
+
+  test('saves an inserted row with its edited date and value', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const { header, date, minute } = await insertRow(component)
+    await date.fill(minute + ':45')
+    await date.blur()
     const row = component.locator(
-      'tbody tr[data-row-id="2025-01-01T00:01:30.000Z"]',
+      'tbody tr[data-row-id="2025-01-01T00:01:45.000Z"]',
     )
     await row.getByPlaceholder('value').fill('123')
     await header.getByRole('button', { name: 'Save', exact: true }).click()
@@ -388,11 +394,50 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       'benchmark-series-0': [
         expect.objectContaining({
           date: '2025-01-01',
-          time: '00:01:30',
+          time: '00:01:45',
           value: '123',
         }),
       ],
     })
+  })
+
+  test('keeps staged edits when changing the date after entering a value', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const { header, date, minute } = await insertRow(component)
+    await component
+      .locator('tr:has(input[type=datetime-local])')
+      .getByPlaceholder('value')
+      .fill('123')
+    await date.fill(minute + ':45')
+    await date.blur()
+    await header.getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = await component.getByTestId('saved-data').textContent()
+    expect(JSON.parse(saved ?? '{}')['benchmark-series-0']).toEqual([
+      expect.objectContaining({ time: '00:01:45', value: '123' }),
+    ])
+  })
+
+  test('keeps native date navigation and rejects duplicate timestamps', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const { date, minute } = await insertRow(component)
+    const previous = await date.inputValue()
+    await date.focus()
+    await date.press('ArrowUp')
+    await expect(date).toBeFocused()
+    await expect(date).not.toHaveValue(previous)
+    await date.press('ArrowDown')
+    await expect(date).toBeFocused()
+    await date.fill(minute)
+    await date.blur()
+    await expect(component.getByRole('alert')).toContainText('already exists')
+    await expect(date).toHaveValue(previous)
+    await expect(
+      component.locator('tr[data-row-id="2025-01-01T00:01:00.000Z"]'),
+    ).toHaveCount(1)
   })
 
   test('shows loaded rows and date range in the status bar', async ({
@@ -1320,9 +1365,12 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(secondColumnEditors).toHaveCount(0)
     await secondHeader.getByRole('button').click()
 
-    await expect
-      .poll(() => secondColumnEditors.count())
-      .toBe(await rows.count())
+    await expect(secondColumnEditors.first()).toBeVisible()
+    await expect(
+      rows.locator(
+        'td[data-column-id="benchmark-series-1"]:not(:has([data-edit-field="y"]))',
+      ),
+    ).toHaveCount(0)
     await expect(
       component.locator(
         'tbody tr[data-row-id] td[data-column-id="benchmark-series-0"] [data-edit-field="y"]',
@@ -1421,7 +1469,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const selectedRow = component.locator('tbody tr[aria-selected="true"]')
       const returnButton = component.getByTestId('return-to-selected-date')
       const scrollContainer = component.locator('.ui-table__viewport')
-      await expect(selectedRow.locator('td').first()).toContainText('2:30')
+      await expect(selectedRow).toHaveAttribute(
+        'data-row-id',
+        '2025-01-01T02:30:00.000Z',
+      )
+      const selectedDateText = await selectedRow
+        .locator('.table-date-value')
+        .innerText()
       await expect(selectedRow).toBeInViewport()
       await expect(returnButton).toHaveCount(0)
       await expect(component.getByTestId('table-status')).not.toContainText(
@@ -1437,7 +1491,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
           element.dispatchEvent(new Event('scroll'))
         }, direction)
         await expect(returnButton).toBeVisible()
-        await expect(returnButton).toContainText('2:30')
+        await expect(returnButton).toContainText(selectedDateText)
         await expect(returnButton.locator('time')).toHaveAttribute(
           'datetime',
           '2025-01-01T02:30:00.000Z',

@@ -7,6 +7,7 @@
     <v-tooltip v-model="tooltip" :activator="activator" :key="activator">
       <TableTooltip v-bind="tooltipItem">/</TableTooltip>
     </v-tooltip>
+    <div v-if="dateError" role="alert">{{ dateError }}</div>
     <UiTable
       ref="virtualTable"
       class="table-view"
@@ -148,8 +149,11 @@
       <template #cell-date="{ row }">
         <input
           v-if="isEditing && row.isNewRow"
-          :value="toISOString(row.date)"
-          @change="updateNewRowDate(row, $event)"
+          :defaultValue="toISOString(row.date)"
+          @blur="updateNewRowDate(row, $event)"
+          @keydown.up.stop
+          @keydown.down.stop
+          step="1"
           class="ui-table__input"
           aria-label="Date for new row"
           type="datetime-local"
@@ -295,7 +299,7 @@
         <UiButton
           v-bind="tooltipProps"
           variant="outlined"
-          class="table-date-return tw:*:first:min-w-0 tw:*:first:flex-1"
+          class="table-date-return"
           :class="`table-date-return--${selectedDateDirection}`"
           :style="selectedDateButtonStyle"
           data-testid="return-to-selected-date"
@@ -843,6 +847,7 @@ const hideTooltip = (event: MouseEvent) => {
 }
 
 function stopEdit() {
+  dateError.value = ''
   isEditing.value = false
   editedSeriesIds.value = []
   newTableData.value = []
@@ -1032,11 +1037,41 @@ function isSeriesCellSelected(item: TableData, columnId: string) {
   )
 }
 
+const dateError = ref('')
+
 function updateNewRowDate(item: TableData, event: Event) {
   const input = event.target
   if (!(input instanceof HTMLInputElement)) return
-  if (!input.reportValidity()) return
-  item.date = fromDisplayDateTimeInputValue(input.value)
+  dateError.value = ''
+  const date = fromDisplayDateTimeInputValue(input.value)
+  const previous = item.date.getTime()
+  const next = date.getTime()
+  if (previous === next) return
+  if (!input.validity.valid || !Number.isFinite(next)) {
+    dateError.value =
+      'Enter a valid date and time. The previous date was restored.'
+  } else if (tableData.value.some((row) => row.date.getTime() === next)) {
+    dateError.value =
+      'A row already exists at that time. The previous date was restored.'
+  }
+  if (dateError.value) {
+    input.value = toISOString(item.date)
+    return
+  }
+
+  const staged = newTableData.value.find(
+    (row) => row.date.getTime() === previous,
+  )
+  if (staged) staged.date = date
+  item.date = date
+  if (selectedRowDates.value.has(previous)) {
+    selectedRowDates.value = new Set(
+      [...selectedRowDates.value].map((time) =>
+        time === previous ? next : time,
+      ),
+    )
+  }
+  if (selectionAnchorDate.value === previous) selectionAnchorDate.value = next
   tableData.value = [...tableData.value]
 }
 
@@ -1772,6 +1807,11 @@ function handleTableScroll() {
   position: absolute;
   z-index: 5;
   background: var(--ui-surface);
+}
+
+.table-date-return > :deep(span:first-child) {
+  flex: 1;
+  min-width: 0;
 }
 
 .table-date-return time {
