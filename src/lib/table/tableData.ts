@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesData, TimeSeriesData } from '../timeseries/types/SeriesData'
@@ -29,15 +30,9 @@ export interface TableDataPage {
   seriesDataLengths: Map<string, number>
 }
 
-export const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric',
-  hour12: false,
-})
+export const dateFormatter = {
+  format: (value: Date | number) => formatDisplayDate(value, 'dateTimeSeconds'),
+}
 
 /**
  *

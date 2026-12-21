@@ -1,4 +1,5 @@
 import { defineComponent, h, ref } from 'vue'
+import { displayDateFormats } from '@/lib/date/formats'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'
@@ -93,16 +94,7 @@ function createBenchmarkStory(
   return defineComponent({
     setup() {
       const { locale, mergeDateTimeFormat } = useI18n({ useScope: 'global' })
-      mergeDateTimeFormat(locale.value, {
-        timeSeriesTable__date: {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: 'numeric',
-          timeZone: 'UTC',
-        },
-      })
+      mergeDateTimeFormat(locale.value, displayDateFormats)
       const fewsPropertiesStore = useFewsPropertiesStore()
       fewsPropertiesStore.flags = [
         {

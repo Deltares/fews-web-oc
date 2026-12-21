@@ -1,3 +1,5 @@
+import { getAxisTimeZone } from '@/lib/charts/timeZone'
+import { i18n } from '@/plugins/i18n'
 import {
   alignGroup,
   effect,
@@ -11,8 +13,8 @@ import type { ChartAxis } from '@/lib/charts/types/ChartAxis'
 import { isSameTimeRange } from '@/lib/charts/zoom'
 
 export function createV5ChartGroup(): V5ChartGroup {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const locale = Intl.DateTimeFormat().resolvedOptions().locale
+  const timeZone = getAxisTimeZone()
+  const locale = i18n.global.locale.value
 
   return {
     timeScale: timeScale({ defaultDomain: [0, 1], locale, timeZone }),

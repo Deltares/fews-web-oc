@@ -11,7 +11,7 @@ import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import {
   getAxisOptions,
   getAxisTimeZone,
-  setAxisTimeZone,
+  setAxisDateFormat,
 } from '@/lib/charts/v4/axisOptions'
 import type { ChartMargin } from '@/lib/charts/types/TimeSeriesChartProps'
 import {
@@ -87,8 +87,8 @@ watch(domain, (newDomain) => {
   if (newDomain) brushHandler.setBrushDomain({ x: newDomain })
 })
 
-watch(getAxisTimeZone, (timeZone) => {
-  if (axis) setAxisTimeZone(axis, timeZone)
+watch([locale, getAxisTimeZone], ([locale, timeZone]) => {
+  if (axis) setAxisDateFormat(axis, locale, timeZone)
 })
 
 // Keep margin in sync with main chart

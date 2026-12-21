@@ -10,12 +10,14 @@
 import { computed } from 'vue'
 import { DateTime } from 'luxon'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 
 interface Props {
   /** A day in the display time zone, as yyyy-MM-dd. */
   date: string
 }
 
+const { d } = useDisplayDateFormat()
 const props = defineProps<Props>()
 
 const formattedDate = computed(() => {
@@ -29,10 +31,9 @@ const formattedDate = computed(() => {
     return 'Yesterday'
   }
 
-  // For other dates, return a formatted date
-  return DateTime.fromISO(props.date, { zone: 'UTC' }).toLocaleString(
-    { day: '2-digit', month: 'short', year: 'numeric' },
-    { locale: 'en-GB' },
+  return d(
+    DateTime.fromISO(props.date, { zone: today.zone }).toMillis(),
+    'mediumDate',
   )
 })
 </script>

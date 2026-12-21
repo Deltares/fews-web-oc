@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { i18n } from '@/plugins/i18n'
+import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { handleCache } from '@deltares/fews-web-oc-charts'
 import { defaultChartSettings } from '@/lib/topology/componentSettings'
 import { getV5PlotMargins, toPlotConfig } from './toPlotConfig'
@@ -171,6 +173,36 @@ describe('getV5PlotMargins', () => {
   })
 
   describe('brush axes', () => {
+    afterEach(() => {
+      setDisplayTimeZone('system')
+      i18n.global.locale.value = 'en-GB'
+    })
+
+    it('uses the app locale and display zone for shared scales and time ticks', () => {
+      i18n.global.locale.value = 'de'
+      setDisplayTimeZone('Europe/Berlin')
+      const group = createV5ChartGroup()
+      const config = toPlotConfig(
+        { id: 'test', title: 'Test', series: [] },
+        {},
+        defaultChartSettings.timeSeriesChart,
+        { isBrush: true },
+      )
+      const axis = config.axes![0].options.get().resolved
+      for (const options of [
+        axis,
+        group.timeScale.options.get().resolved,
+        group.brushTimeScale.options.get().resolved,
+        config.scales!.x!.options.get().resolved,
+      ]) {
+        expect(options).toMatchObject({
+          locale: 'de',
+          timeZone: 'Europe/Berlin',
+        })
+      }
+      expect(axis.format?.(Date.parse('2026-01-02T23:00:00Z'))).toBe('3. Jan.')
+    })
+
     it('shows only the x-axis with ticks and labels, without a grid', () => {
       const config = toPlotConfig(
         { id: 'test', title: 'Test', series: [] },
@@ -188,7 +220,9 @@ describe('getV5PlotMargins', () => {
         grid: false,
         locale: 'nl',
       })
-      expect(config.axes?.[0].options.get().resolved.format).toBeUndefined()
+      expect(config.axes?.[0].options.get().resolved.format).toBeTypeOf(
+        'function',
+      )
     })
 
     it('preserves the configured x-axis labels and position', () => {

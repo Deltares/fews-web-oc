@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { CartesianAxes } from '@deltares/fews-web-oc-charts'
-import { getAxisOptions, getAxisTimeZone, setAxisTimeZone } from './axisOptions'
+import {
+  getAxisOptions,
+  getAxisTimeZone,
+  setAxisDateFormat,
+} from './axisOptions'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
@@ -40,7 +44,7 @@ describe('getAxisOptions', () => {
   })
 })
 
-describe('setAxisTimeZone', () => {
+describe('setAxisDateFormat', () => {
   test('updates the options of the axes and x-axis handles and redraws', () => {
     const axis = {
       options: { x: [{ timeZone: 'UTC' }], y: [{}] },
@@ -51,8 +55,9 @@ describe('setAxisTimeZone', () => {
       redraw: vi.fn(),
     }
 
-    setAxisTimeZone(axis as unknown as CartesianAxes, 'Asia/Tokyo')
+    setAxisDateFormat(axis as unknown as CartesianAxes, 'de', 'Asia/Tokyo')
 
+    expect(axis.axisHandles.x0.options).toMatchObject({ locale: 'de' })
     expect(axis.options.x[0].timeZone).toBe('Asia/Tokyo')
     expect(axis.axisHandles.x0.options.timeZone).toBe('Asia/Tokyo')
     expect(axis.axisHandles.y0.options).toEqual({})

@@ -1,4 +1,5 @@
 import { DateTime, Settings } from 'luxon'
+import { i18n } from '@/plugins/i18n'
 import { shallowRef } from 'vue'
 
 /** Value of the `ui.timeZone` user setting for the browser's time zone. */
@@ -56,14 +57,14 @@ export function setDisplayTimeZone(setting: string): void {
 }
 
 /**
- * Formats `date` like `Date.toLocaleString` with the browser locale, in the
+ * Formats `date` like `Date.toLocaleString` with the app locale, in the
  * display time zone.
  */
 export function toDisplayLocaleString(
   date: Date | number,
   options: Intl.DateTimeFormatOptions = {},
 ): string {
-  return new Date(date).toLocaleString(undefined, {
+  return new Date(date).toLocaleString(i18n.global.locale.value, {
     ...options,
     timeZone: getDisplayTimeZone(),
   })

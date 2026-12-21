@@ -358,7 +358,7 @@ const systemTimeLabel = computed(() => {
     return '--:--'
   }
 
-  return d(store.systemTime, 'timeControl__mobile')
+  return d(store.systemTime, 'time')
 })
 
 // The short name of the display time zone, e.g. CET, not on mobile
@@ -377,8 +377,8 @@ const otherTimeZoneTooltip = computed(() => {
 const systemTimeDetails = computed(() => {
   const dateTime = toDisplayDateTime(store.systemTime).setLocale(locale.value)
   return {
-    date: dateTime.toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY),
-    time: dateTime.toLocaleString(DateTime.TIME_WITH_SECONDS),
+    date: d(store.systemTime, 'weekdayDate'),
+    time: d(store.systemTime, 'timeSeconds'),
     timeZone: dateTime.offsetNameShort ?? '',
   }
 })
@@ -517,9 +517,7 @@ const browserTimeZoneDetails = computed(() => {
 
 const lastSyncedLabel = computed(() => {
   if (!store.lastSyncedAt) return undefined
-  return toDisplayDateTime(store.lastSyncedAt)
-    .setLocale(locale.value)
-    .toLocaleString(DateTime.TIME_WITH_SECONDS)
+  return d(store.lastSyncedAt, 'timeSeconds')
 })
 
 // Shown in the tooltip of the sync icon

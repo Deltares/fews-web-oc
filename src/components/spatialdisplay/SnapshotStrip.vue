@@ -124,7 +124,9 @@ import { clamp } from '@/lib/utils/math'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { toMercator } from '@turf/projection'
 import { point } from '@turf/helpers'
-import { toDisplayDateTime, toDisplayLocaleString } from '@/lib/date/timeZone'
+import { useI18n } from 'vue-i18n'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
+import { toDisplayDateTime } from '@/lib/date/timeZone'
 import { configManager } from '@/services/application-config'
 import { convertBoundingBoxToLngLatBounds } from '@/services/useWms'
 import { getFilterFromLayerOptions } from '@/lib/map'
@@ -408,9 +410,11 @@ const maxSelectableLayerStep = computed(() => {
   )
 })
 
-// Luxon formats in the display time zone, with English names like d3
+const { locale } = useI18n()
+const { d } = useDisplayDateFormat()
+
 function formatInDisplayTimeZone(time: Date, format: string): string {
-  return toDisplayDateTime(time).toFormat(format, { locale: 'en-US' })
+  return toDisplayDateTime(time).toFormat(format, { locale: locale.value })
 }
 
 function formatSnapshotDay(time: Date): string {
@@ -418,7 +422,7 @@ function formatSnapshotDay(time: Date): string {
 }
 
 function formatSnapshotTime(time: Date): string {
-  return toDisplayLocaleString(time, { hour: '2-digit', minute: '2-digit' })
+  return d(time, 'time')
 }
 
 const snapshotChipFormats: Record<DateBoundaryUnit, string> = {

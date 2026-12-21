@@ -160,7 +160,7 @@
           required
         />
         <span v-else class="table-date-value">{{
-          d(row.date, 'timeSeriesTable__date')
+          d(row.date, 'tableDateTime')
         }}</span>
       </template>
       <template v-for="id in seriesIds" :key="id" #[`cell-${id}`]="{ row }">
@@ -218,7 +218,7 @@
                 >
                   <UiIcon name="mdi-page-first" size="15px" />
                   <time :datetime="loadedDateRange.start.toISOString()">
-                    {{ d(loadedDateRange.start, 'timeSeriesTable__date') }}
+                    {{ d(loadedDateRange.start, 'tableDateTime') }}
                   </time>
                 </button>
                 <span
@@ -233,7 +233,7 @@
                   @click="scrollToLoadedBoundary('last')"
                 >
                   <time :datetime="loadedDateRange.end.toISOString()">
-                    {{ d(loadedDateRange.end, 'timeSeriesTable__date') }}
+                    {{ d(loadedDateRange.end, 'tableDateTime') }}
                   </time>
                   <UiIcon name="mdi-page-last" size="15px" />
                 </button>
@@ -307,7 +307,7 @@
           @click="selectDateRow(true)"
         >
           <time :datetime="props.selectedDate.toISOString()">
-            {{ d(props.selectedDate, 'timeSeriesTable__date') }}
+            {{ d(props.selectedDate, 'tableDateTime') }}
           </time>
           <UiIcon
             :name="
