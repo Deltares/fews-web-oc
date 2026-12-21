@@ -82,14 +82,18 @@ async function openNonCurrentDataPanel(page: Page) {
   await page.getByRole('menuitem', { name: 'Non-current data' }).click()
 }
 
+function sidePanel(page: Page) {
+  return page.locator('#main-side-panel').getByRole('complementary')
+}
+
 async function expectPanel(page: Page, type: string) {
   await expect(page).toHaveURL(new RegExp(`[?&]sidePanel=${type}(&|$)`))
-  await expect(page.getByLabel('Side panel')).toBeVisible()
+  await expect(sidePanel(page)).toBeVisible()
 }
 
 async function expectNoPanel(page: Page, nodeId: string) {
   await expect(page).toHaveURL(new RegExp(`/node/${nodeId}/reports$`))
-  await expect(page.getByLabel('Side panel')).toHaveCount(0)
+  await expect(sidePanel(page)).toHaveCount(0)
 }
 
 /** Waits until the node is opened and its settings have been applied. */
@@ -99,16 +103,11 @@ async function expectNode(page: Page, nodeId: string) {
 }
 
 function pinButton(page: Page) {
-  return page
-    .getByLabel('Side panel')
-    .getByRole('button', { name: /^(Pin|Unpin) panel$/ })
+  return sidePanel(page).getByRole('button', { name: /^(Pin|Unpin) panel$/ })
 }
 
 function closeButton(page: Page) {
-  return page
-    .getByLabel('Side panel')
-    .getByRole('button')
-    .filter({ has: page.locator('.mdi-close') })
+  return sidePanel(page).getByRole('button', { name: 'Close', exact: true })
 }
 
 test.describe('Side panel from component settings', () => {
