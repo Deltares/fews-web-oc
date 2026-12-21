@@ -1,12 +1,7 @@
 <template>
-  <UiBadge
-    v-if="count && count > 0"
-    inline
-    color="info"
-    :content="count"
-    :label="String(count)"
-    role="status"
-  />
+  <UiBadge v-if="count && count > 0" inline color="info" :content="count">
+    <span role="status" class="tw:sr-only">{{ count }}</span>
+  </UiBadge>
 </template>
 
 <script setup lang="ts">
