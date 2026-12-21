@@ -44,69 +44,19 @@
 <script setup lang="ts">
 import ChartLegendItem from './ChartLegendItem.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import type { ChartMargin } from '@/lib/charts/types/TimeSeriesChartProps'
+import { computed } from 'vue'
 import type { Tag } from '@/lib/charts/tags'
-import { onClickOutside, useElementSize, useToggle } from '@vueuse/core'
-import { computed, useTemplateRef, watch } from 'vue'
-import type { ChartsSettings } from '@/lib/topology/componentSettings'
+import { useChartLegend, type ChartLegendProps } from './useChartLegend'
 
-interface Props {
-  tags: Tag[]
-  margin: ChartMargin
-  settings:
-    | ChartsSettings['timeSeriesChart']['legend']
-    | ChartsSettings['verticalProfileChart']['legend']
-}
-
-const props = defineProps<Props>()
+const props = defineProps<ChartLegendProps>()
 
 const emit = defineEmits<{
   toggleLine: [tag: Tag, event: MouseEvent | KeyboardEvent]
 }>()
 
-const numberOfLines = computed(() => {
-  const minLines =
-    props.settings.minNumberOfLines === 'All'
-      ? props.tags.length
-      : Math.min(
-          +props.settings.minNumberOfLines,
-          Math.max(props.tags.length, +props.settings.minNumberOfLines),
-        )
-  const maxLines =
-    props.settings.maxNumberOfLines === 'All'
-      ? Math.max(props.tags.length, minLines)
-      : Math.min(
-          +props.settings.maxNumberOfLines,
-          Math.max(props.tags.length, +props.settings.maxNumberOfLines),
-        )
-  return props.tags.length >= maxLines ? maxLines : minLines
-})
-
-const height = computed(() => {
-  const chipHeight = 34
-  return numberOfLines.value * chipHeight
-})
-
-const heightStyle = computed(() => {
-  return `${height.value}px`
-})
-
-const controls = useTemplateRef('controls')
-onClickOutside(controls, onOutsideClick)
-const chartLegend = useTemplateRef('chartLegend')
-const chartLegendContainer = useTemplateRef('chartLegendContainer')
-const { height: legendHeight } = useElementSize(chartLegend)
-const requiresExpand = computed(
-  () => height.value && legendHeight.value > height.value,
-)
-
-watch(requiresExpand, () => {
-  if (!requiresExpand.value) {
-    toggleExpand(false)
-  }
-})
-
-const [expanded, toggleExpand] = useToggle(false)
+const { height, legendHeight, requiresExpand, expanded, onToggleExpand } =
+  useChartLegend(props, 34)
+const heightStyle = computed(() => `${height.value}px`)
 
 function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
   tag.disabled = !tag.disabled
@@ -170,19 +120,6 @@ const chartLegendContainerStyle = computed(() => {
       : undefined,
   }
 })
-
-function onOutsideClick() {
-  if (expanded.value) {
-    onToggleExpand()
-  }
-}
-
-function onToggleExpand() {
-  toggleExpand()
-  if (chartLegendContainer.value) {
-    chartLegendContainer.value.scrollTop = 0
-  }
-}
 </script>
 
 <style scoped>
