@@ -134,10 +134,7 @@ async function scrollToActive() {
 
 /* The collapsed rail is too narrow for a scrollbar; hide it but keep the
    tree scrollable with the mouse wheel. */
-:global(
-  .v-navigation-drawer--rail:not(.v-navigation-drawer--is-hovering)
-    .weboc-treemenu
-) {
+:global([data-rail]:not([data-expanded]) .weboc-treemenu) {
   scrollbar-width: none;
 }
 </style>

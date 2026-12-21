@@ -1,13 +1,17 @@
 <template>
-  <v-btn :to="to" class="weboc-app-bar-brand" data-testid="app-bar-brand">
-    <img height="36px" :src="logoSrc" :alt="logoAlt" />
+  <RouterLink
+    :to="to"
+    class="weboc-app-bar-brand tw:text-inherit tw:no-underline tw:flex tw:items-center tw:shrink-0"
+    data-testid="app-bar-brand"
+  >
+    <img height="36" :src="logoSrc" :alt="logoAlt" />
     <span
       v-if="showAppNameInAppBar"
-      class="weboc-app-bar-brand__name ms-2"
+      class="weboc-app-bar-brand__name tw:ms-2"
       data-testid="app-bar-name"
       >{{ appName }}</span
     >
-  </v-btn>
+  </RouterLink>
 </template>
 
 <script setup lang="ts">

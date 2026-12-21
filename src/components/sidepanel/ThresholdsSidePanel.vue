@@ -1,40 +1,30 @@
 <template>
-  <v-list-item v-if="warningLevelsStore.warningLevels.length > 0">
-    <v-list-item-title>
-      {{ t('thresholds.warningSeverityLevels') }}
-    </v-list-item-title>
-    <template #append>
-      <v-menu v-if="hasMultipleCrossingsAtLocation">
-        <template #activator="{ props, isActive }">
-          <v-chip variant="tonal" pilled v-bind="props" class="mt-2 ms-2">
-            <template #default>
-              <span
-                >{{ t('thresholds.count') }}:
-                {{ t(`thresholds.countBy.${countType}`) }}</span
-              >
-              <v-spacer />
-              <SelectIcon :active="isActive" />
-            </template>
-          </v-chip>
-        </template>
-        <v-list density="compact">
-          <v-list-item
-            v-for="type in countTypes"
-            :key="type"
-            :title="t(`thresholds.countBy.${type}`)"
-            :active="countType === type"
-            @click="countType = type"
-          />
-        </v-list>
-      </v-menu>
-    </template>
-  </v-list-item>
-  <v-chip-group
-    class="px-2 py-2 d-flex flex-wrap flex-0-0"
+  <div
+    v-if="warningLevelsStore.warningLevels.length"
+    class="tw:flex tw:items-center tw:justify-between tw:p-2"
+  >
+    {{ t('thresholds.warningSeverityLevels') }}
+    <UiMenu v-if="hasMultipleCrossingsAtLocation">
+      <UiMenuTrigger variant="tonal"
+        >{{ t('thresholds.count') }}: {{ t(`thresholds.countBy.${countType}`)
+        }}<UiIcon name="mdi-chevron-down" />
+      </UiMenuTrigger>
+      <UiMenuContent>
+        <UiMenuItem
+          v-for="type in countTypes"
+          :key="type"
+          @select="countType = type"
+          >{{ t(`thresholds.countBy.${type}`)
+          }}<UiIcon v-if="type === countType" name="mdi-check" />
+        </UiMenuItem>
+      </UiMenuContent>
+    </UiMenu>
+  </div>
+  <UiChipGroup
+    class="tw:px-2 tw:py-2 tw:flex tw:flex-wrap tw:flex-none"
     v-model="warningLevelsStore.selectedWarningLevelIds"
     multiple
     column
-    selected-class="v-chip--variant-tonal"
   >
     <template
       v-for="(level, index) in warningLevelsStore.warningLevels"
@@ -42,52 +32,41 @@
     >
       <div
         v-if="showSeverityZeroSeparator(index)"
-        class="my-1 severity-zero-separator v-chip"
+        class="tw:my-1 severity-zero-separator tw:h-6"
         aria-hidden="true"
       ></div>
-      <v-chip
-        :value="level.id"
-        :text="level.name"
-        label
-        variant="text"
-        class="pe-0 ps-2"
-        border
-      >
-        <template #prepend>
-          <v-img width="20" height="20" :src="level.icon" class="me-1" />
-        </template>
-        <template #append>
-          <v-chip
-            :text="
-              countType === 'Locations' ? level.locationCount : level.count
-            "
-            density="compact"
-            variant="flat"
-            class="ms-2 pa-1 pointer-events-none"
-            size="small"
-          />
-        </template>
-      </v-chip>
+      <UiChip :value="level.id" square>
+        <img
+          v-if="level.icon"
+          width="20"
+          height="20"
+          :src="level.icon"
+          alt=""
+        />{{ level.name }}
+        <span class="tw:ms-2">{{
+          countType === 'Locations' ? level.locationCount : level.count
+        }}</span>
+      </UiChip>
     </template>
-  </v-chip-group>
-  <v-list-item>
-    <v-list-item-title>
+  </UiChipGroup>
+  <div>
+    <span>
       {{
         warningLevelsStore.warningLevels.length === 0
           ? t('thresholds.noThresholdCrossing')
           : t('thresholds.activeThresholdCrossings')
       }}
-    </v-list-item-title>
-  </v-list-item>
+    </span>
+  </div>
   <!-- Important to have item-height as it greatly improves performance -->
-  <v-virtual-scroll
+  <UiVirtualList
     ref="virtualScroll"
-    class="scroll-container flex-1-1"
+    class="scroll-container tw:flex-1"
     :items="groupedCrossings"
     :item-height="52"
   >
     <template #default="{ item: crossingsGroup }">
-      <div class="my-1 mx-2">
+      <div class="tw:my-1 tw:mx-2">
         <ThresholdSummary
           :crossings="crossingsGroup"
           :isSelected="crossingsGroup[0].locationId === locationIds"
@@ -96,10 +75,21 @@
         />
       </div>
     </template>
-  </v-virtual-scroll>
+  </UiVirtualList>
 </template>
 
 <script setup lang="ts">
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiChipGroup from '@/components/ui/chip/UiChipGroup.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import {
+  UiMenu,
+  UiMenuTrigger,
+  UiMenuContent,
+  UiMenuItem,
+} from '@/components/ui/menu'
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+
 import type {
   LevelThresholdCrossings,
   TopologyNode,
@@ -112,7 +102,6 @@ import { nodeHasMap } from '@/lib/topology/nodes'
 
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
-import SelectIcon from '@/components/general/SelectIcon.vue'
 import ThresholdSummary from '@/components/thresholds/ThresholdSummary.vue'
 
 const { t } = useI18n()
@@ -187,6 +176,6 @@ function showSeverityZeroSeparator(index: number): boolean {
 
 <style scoped>
 .severity-zero-separator {
-  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.2);
+  border-left: 1px solid var(--ui-border);
 }
 </style>

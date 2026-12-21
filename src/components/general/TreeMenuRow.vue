@@ -109,15 +109,11 @@ const indent = computed(() => ({
 }
 
 /* The collapsed rail only shows the icons */
-.v-navigation-drawer--rail:not(.v-navigation-drawer--is-hovering)
-  .weboc-treemenu
-  .tree-menu__row {
+[data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__row {
   --ui-list-indent: 0px;
 }
 
-.v-navigation-drawer--rail:not(.v-navigation-drawer--is-hovering)
-  .weboc-treemenu
-  .tree-menu__title {
+[data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__title {
   display: none;
 }
 </style>

@@ -6,7 +6,8 @@ import {
   watchEffect,
   type PropType,
 } from 'vue'
-import { VAppBar, VBtn, VLayout, VMain } from 'vuetify/components'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import { VBtn } from 'vuetify/components'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { row } from '@/components/ui/storyParts'
 import AppBarBrand from './AppBarBrand.vue'
@@ -127,21 +128,21 @@ export const AppBar = defineComponent({
     useStoryStyleSheet(props.styleSheetBar)
     useStoryBranding(props)
     const appBar = ref()
-    const { color, style } = useAppBarStyle(appBar)
+    const { style } = useAppBarStyle(appBar)
     return () =>
-      h(VLayout, { style: 'height: 220px' }, () => [
+      h('div', { style: 'height: 220px' }, [
         h(
-          VAppBar,
+          UiToolbar,
           {
             ref: appBar,
-            density: 'compact',
-            color: color.value,
+            tag: 'header',
+            color: 'transparent',
             style: style.value,
             'data-testid': 'app-bar',
           },
           { prepend: () => h(AppBarBrand, { to: '/' }) },
         ),
-        h(VMain, { class: 'tw:bg-background' }, () =>
+        h('main', { class: 'tw:bg-background' }, [
           h('div', { style: `${row}; padding: 16px` }, [
             h(UiButton, { variant: 'filled' }, () => 'Save'),
             h(UiButton, { variant: 'outlined' }, () => 'Cancel'),
@@ -160,7 +161,7 @@ export const AppBar = defineComponent({
               () => 'Secondary',
             ),
           ]),
-        ),
+        ]),
       ])
   },
 })

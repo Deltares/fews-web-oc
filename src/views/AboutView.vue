@@ -1,74 +1,72 @@
 <template>
   <div>
-    <v-card class="home-card">
-      <v-card-title class="d-flex align-center">
+    <UiCard class="home-card">
+      <UiCardTitle class="tw:flex tw:items-center">
         {{ branding.appName ?? configStore.general.title ?? DEFAULT_APP_NAME }}
-      </v-card-title>
-      <v-card-text class="pa-0">
-        <v-alert
+      </UiCardTitle>
+      <UiCardText class="tw:p-0">
+        <UiAlert
           v-if="configStore.activeComponents.length === 0"
           type="error"
           variant="tonal"
-          class="ma-4"
+          class="tw:m-4"
         >
           Unfortunately, you do not have access
           <UiIcon name="mdi-emoticon-sad-outline" size="1.5em" />
-        </v-alert>
+        </UiAlert>
 
         <!-- WebOC -->
-        <div class="px-4 py-3">
-          <div class="d-flex align-center">
-            <UiIcon name="mdi-application-outline" size="1.5em" class="mr-3" />
-            <span class="text-body-1"> FEWS WebOC </span>
-            <v-spacer />
-            <div class="d-flex flex-wrap justify-end ga-2">
-              <v-chip size="small" prepend-icon="mdi-tag-outline">
+        <div class="tw:px-4 tw:py-3">
+          <div class="tw:flex tw:items-center">
+            <UiIcon
+              name="mdi-application-outline"
+              size="1.5em"
+              class="tw:mr-3"
+            />
+            <span class="tw:text-base"> FEWS WebOC </span>
+            <UiSpacer />
+            <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+              <UiChip prepend-icon="mdi-tag-outline">
                 {{ version }}
-              </v-chip>
+              </UiChip>
 
-              <v-chip
-                v-if="commitHash !== ''"
-                size="small"
-                prepend-icon="mdi-source-commit"
-              >
+              <UiChip v-if="commitHash !== ''" prepend-icon="mdi-source-commit">
                 {{ commitHash }}
-              </v-chip>
+              </UiChip>
 
-              <v-chip
+              <UiChip
                 v-if="commitHash !== ''"
-                size="small"
                 prepend-icon="mdi-package-variant-closed"
               >
                 {{ buildDate }}
-              </v-chip>
+              </UiChip>
             </div>
           </div>
         </div>
-        <v-divider />
+        <UiDivider />
         <!-- Web Service -->
-        <div class="px-4 py-3">
-          <div class="d-flex align-center">
-            <UiIcon name="mdi-server-outline" size="1.5em" class="mr-3" />
-            <span class="text-body-1"> FEWS Web Services </span>
-            <v-spacer />
-            <div class="d-flex flex-wrap justify-end ga-2">
-              <v-chip size="small" prepend-icon="mdi-tag-outline">
+        <div class="tw:px-4 tw:py-3">
+          <div class="tw:flex tw:items-center">
+            <UiIcon name="mdi-server-outline" size="1.5em" class="tw:mr-3" />
+            <span class="tw:text-base"> FEWS Web Services </span>
+            <UiSpacer />
+            <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+              <UiChip prepend-icon="mdi-tag-outline">
                 {{ webServiceVersion.implementation }}
-              </v-chip>
-              <v-chip size="small" prepend-icon="mdi-package-variant-closed">
+              </UiChip>
+              <UiChip prepend-icon="mdi-package-variant-closed">
                 #{{ webServiceVersion.buildNumber }}
-              </v-chip>
-              <v-chip
+              </UiChip>
+              <UiChip
                 v-if="webServiceVersion.buildType === 'development'"
-                size="small"
                 prepend-icon="mdi-source-branch"
               >
                 development
-              </v-chip>
+              </UiChip>
             </div>
           </div>
           <ConfiguratorOnly>
-            <div class="text-body-1 ml-8 mt-2">
+            <div class="tw:text-base tw:ml-8 tw:mt-2">
               <a :href="webServiceUrl" target="_blank">
                 {{ webServiceUrl }}
               </a>
@@ -78,19 +76,19 @@
         <!-- Excluded permissions remain in effect outside configurator mode, so
            the control stays visible until they are reset. -->
         <template v-if="configuratorMode.isEnabled || hasExcludedPermissions">
-          <v-divider />
+          <UiDivider />
           <ExcludedPermissionsControl />
         </template>
         <ConfiguratorOnly>
           <MicroFrontendOverview />
         </ConfiguratorOnly>
-      </v-card-text>
-    </v-card>
-    <div class="qr-code-section d-flex align-center ga-4 py-4">
-      <QrCode :value="webOcUrl" :size="128" class="flex-shrink-0" />
+      </UiCardText>
+    </UiCard>
+    <div class="qr-code-section tw:flex tw:items-center tw:gap-4 tw:py-4">
+      <QrCode :value="webOcUrl" :size="128" class="tw:shrink-0" />
       <div>
-        <div class="text-body-1">{{ t('about.qrCodeTitle') }}</div>
-        <div class="text-body-2 text-medium-emphasis">
+        <div class="tw:text-base">{{ t('about.qrCodeTitle') }}</div>
+        <div class="tw:text-sm tw:text-muted">
           {{ t('about.qrCodeDescription', { url: webOcUrl }) }}
         </div>
       </div>
@@ -99,6 +97,14 @@
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
+import UiCard from '@/components/ui/card/UiCard.vue'
+import UiCardText from '@/components/ui/card/UiCardText.vue'
+import UiCardTitle from '@/components/ui/card/UiCardTitle.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

@@ -1,5 +1,5 @@
 <template>
-  <span v-if="isLoading" class="text-center"></span>
+  <span v-if="isLoading" class="tw:text-center"></span>
   <ProductsBrowserView
     v-else-if="isDocumentBrowser(config)"
     :config="config"
@@ -8,11 +8,11 @@
   <ProductReportView v-else-if="isReportDisplay(config)" :config="config" />
   <ProductsComposeView
     v-else-if="isComposeDisplay(config)"
-    class="overflow-auto"
+    class="tw:overflow-auto"
     :config="config"
     :productKey="productKey"
   />
-  <span v-else-if="config" class="text-center">
+  <span v-else-if="config" class="tw:text-center">
     Document display is not supported in this view mode.
   </span>
 </template>

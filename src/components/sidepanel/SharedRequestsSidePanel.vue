@@ -1,16 +1,16 @@
 <template>
-  <div class="d-flex h-100 flex-column overflow-hidden">
-    <div class="d-flex align-center ga-2 pa-2">
-      <v-chip size="small" variant="tonal" color="primary">
+  <div class="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
+    <div class="tw:flex tw:items-center tw:gap-2 tw:p-2">
+      <UiChip variant="tonal" color="primary">
         {{ activeCount }} in flight
-      </v-chip>
-      <span class="text-caption text-medium-emphasis">
+      </UiChip>
+      <span class="tw:text-xs tw:text-muted">
         {{ history.length }} / 100 recent
       </span>
-      <v-spacer />
-      <v-btn
-        icon="mdi-delete-sweep-outline"
-        size="small"
+      <UiSpacer />
+      <UiButton
+        prepend-icon="mdi-delete-sweep-outline"
+        size="sm"
         variant="text"
         aria-label="Clear ended requests"
         title="Clear ended requests"
@@ -18,11 +18,11 @@
         @click="clearEndedSharedRequestHistory"
       />
     </div>
-    <v-divider />
+    <UiDivider />
     <section class="request-history-chart-section">
-      <div class="d-flex align-center justify-space-between px-3 pt-2">
-        <span class="text-caption font-weight-medium">Request history</span>
-        <span class="text-caption text-medium-emphasis">
+      <div class="tw:flex tw:items-center tw:justify-between tw:px-3 tw:pt-2">
+        <span class="tw:text-xs tw:font-medium">Request history</span>
+        <span class="tw:text-xs tw:text-muted">
           Data size: 1 unit/request (placeholder)
         </span>
       </div>
@@ -35,50 +35,39 @@
           role="img"
           aria-label="Request history over time. Each request is shown as one placeholder unit."
         />
-        <p v-else class="text-caption text-medium-emphasis ma-0 px-3 py-2">
+        <p v-else class="tw:text-xs tw:text-muted tw:m-0 tw:px-3 tw:py-2">
           No request history to chart.
         </p>
       </div>
     </section>
-    <v-divider />
-    <div class="flex-1-1 overflow-y-auto">
-      <v-expansion-panels v-if="history.length" multiple variant="accordion">
-        <v-expansion-panel v-for="entry in history" :key="entry.id">
-          <v-expansion-panel-title class="shared-request-title">
+    <UiDivider />
+    <div class="tw:flex-1 tw:overflow-y-auto">
+      <UiExpansionPanels v-if="history.length" multiple>
+        <UiExpansionPanel
+          v-for="entry in history"
+          :key="entry.id"
+          :value="String(entry.id)"
+        >
+          <template #title>
             <div class="shared-request-title__content">
-              <div class="d-flex align-center ga-1 min-width-0">
-                <v-chip
-                  density="compact"
-                  color="primary"
-                  label
-                  class="flex-shrink-0"
-                >
+              <div class="tw:flex tw:items-center tw:gap-1 tw:min-w-0">
+                <UiChip color="primary" square class="tw:shrink-0">
                   FEWS PI
-                </v-chip>
-                <v-chip
-                  label
-                  density="compact"
-                  class="text-truncate min-width-0"
-                >
+                </UiChip>
+                <UiChip square class="tw:truncate tw:min-w-0">
                   {{ getUrlMetadata(entry.key).path }}
-                </v-chip>
-                <v-chip
-                  density="compact"
-                  label
-                  class="flex-shrink-0"
+                </UiChip>
+                <UiChip
+                  square
+                  class="tw:shrink-0"
                   :aria-label="`${getUrlMetadata(entry.key).query.length} query parameters`"
                 >
-                  <v-icon size="small" start icon="mdi-filter-variant" />
-                  <v-badge
-                    v-if="getUrlMetadata(entry.key).query.length"
-                    :content="getUrlMetadata(entry.key).query.length"
-                    color="primary"
-                    inline
-                  />
-                </v-chip>
+                  <UiIcon size="sm" name="mdi-filter-variant" />
+                  {{ getUrlMetadata(entry.key).query.length || '' }}
+                </UiChip>
               </div>
               <div
-                class="shared-request-title__status text-caption text-medium-emphasis"
+                class="shared-request-title__status tw:text-xs tw:text-muted"
               >
                 <span>{{
                   entry.state === 'in-flight' ? 'In flight' : 'Ended'
@@ -90,92 +79,99 @@
                 </span>
               </div>
             </div>
-          </v-expansion-panel-title>
-          <v-expansion-panel-text>
-            <section class="shared-request-section">
-              <h3 class="shared-request-section__title">Request</h3>
-              <table class="shared-request-table text-label-small">
-                <tbody>
-                  <tr>
-                    <th>Method</th>
-                    <td>Not exposed by the shared request registry</td>
-                  </tr>
-                  <tr>
-                    <th>Endpoint</th>
-                    <td>{{ getUrlMetadata(entry.key).path }}</td>
-                  </tr>
-                  <tr>
-                    <th>Started</th>
-                    <td>{{ formatTimestamp(entry.startedAt) }}</td>
-                  </tr>
-                  <tr>
-                    <th>Subscribers</th>
-                    <td>
-                      {{ entry.subscriberCount }} active /
-                      {{ entry.peakSubscriberCount }} peak
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <table
-                v-if="getUrlMetadata(entry.key).query.length"
-                class="shared-request-table shared-request-query-table text-label-small"
-              >
-                <thead>
-                  <tr>
-                    <th>Query parameter</th>
-                    <th>Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(param, index) in getUrlMetadata(entry.key).query"
-                    :key="`${entry.id}-${param.name}-${index}`"
-                  >
-                    <td class="shared-request-query-name">{{ param.name }}</td>
-                    <td class="shared-request-query-value">
-                      {{ param.value }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <section class="shared-request-section">
-              <h3 class="shared-request-section__title">Response</h3>
-              <table class="shared-request-table text-label-small">
-                <tbody>
-                  <tr>
-                    <th>Lifecycle</th>
-                    <td>
-                      {{ entry.state === 'in-flight' ? 'In flight' : 'Ended' }}
-                    </td>
-                  </tr>
-                  <tr v-if="entry.endedAt !== undefined">
-                    <th>Ended</th>
-                    <td>{{ formatTimestamp(entry.endedAt) }}</td>
-                  </tr>
-                  <tr>
-                    <th>Duration</th>
-                    <td>{{ getDuration(entry) }}</td>
-                  </tr>
-                  <tr>
-                    <th>Outcome / fields</th>
-                    <td>Not retained by the shared request registry</td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-          </v-expansion-panel-text>
-        </v-expansion-panel>
-      </v-expansion-panels>
-      <v-list-item v-else class="text-medium-emphasis">
+          </template>
+
+          <section class="shared-request-section">
+            <h3 class="shared-request-section__title">Request</h3>
+            <table class="shared-request-table tw:text-xs">
+              <tbody>
+                <tr>
+                  <th>Method</th>
+                  <td>Not exposed by the shared request registry</td>
+                </tr>
+                <tr>
+                  <th>Endpoint</th>
+                  <td>{{ getUrlMetadata(entry.key).path }}</td>
+                </tr>
+                <tr>
+                  <th>Started</th>
+                  <td>{{ formatTimestamp(entry.startedAt) }}</td>
+                </tr>
+                <tr>
+                  <th>Subscribers</th>
+                  <td>
+                    {{ entry.subscriberCount }} active /
+                    {{ entry.peakSubscriberCount }} peak
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <table
+              v-if="getUrlMetadata(entry.key).query.length"
+              class="shared-request-table shared-request-query-table tw:text-xs"
+            >
+              <thead>
+                <tr>
+                  <th>Query parameter</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(param, index) in getUrlMetadata(entry.key).query"
+                  :key="`${entry.id}-${param.name}-${index}`"
+                >
+                  <td class="shared-request-query-name">{{ param.name }}</td>
+                  <td class="shared-request-query-value">
+                    {{ param.value }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="shared-request-section">
+            <h3 class="shared-request-section__title">Response</h3>
+            <table class="shared-request-table tw:text-xs">
+              <tbody>
+                <tr>
+                  <th>Lifecycle</th>
+                  <td>
+                    {{ entry.state === 'in-flight' ? 'In flight' : 'Ended' }}
+                  </td>
+                </tr>
+                <tr v-if="entry.endedAt !== undefined">
+                  <th>Ended</th>
+                  <td>{{ formatTimestamp(entry.endedAt) }}</td>
+                </tr>
+                <tr>
+                  <th>Duration</th>
+                  <td>{{ getDuration(entry) }}</td>
+                </tr>
+                <tr>
+                  <th>Outcome / fields</th>
+                  <td>Not retained by the shared request registry</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </UiExpansionPanel>
+      </UiExpansionPanels>
+      <div v-else class="tw:text-muted">
         No shared requests have been observed in this session.
-      </v-list-item>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiExpansionPanel from '@/components/ui/expansion/UiExpansionPanel.vue'
+import UiExpansionPanels from '@/components/ui/expansion/UiExpansionPanels.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+
 import {
   getDisplayTimeZone,
   toDisplayDateTime,
@@ -367,33 +363,33 @@ function drawRequestHistoryChart(): void {
   display: block;
   width: 100%;
   height: 136px;
-  color: rgb(var(--v-theme-on-surface));
+  color: var(--ui-on-surface);
 }
 
 .request-history-grid :deep(.domain),
 .request-history-grid :deep(.tick line) {
-  stroke: rgba(var(--v-border-color), var(--v-border-opacity));
+  stroke: var(--ui-border);
 }
 
 .request-history-x-axis :deep(.domain),
 .request-history-x-axis :deep(.tick line) {
-  stroke: rgba(var(--v-border-color), var(--v-border-opacity));
+  stroke: var(--ui-border);
 }
 
 .request-history-chart :deep(text) {
-  fill: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  fill: var(--ui-muted);
   font-size: 9px;
 }
 
 .request-history-line {
   fill: none;
-  stroke: rgb(var(--v-theme-primary));
+  stroke: var(--ui-primary);
   stroke-width: 1.5;
 }
 
 .request-history-point {
-  fill: rgb(var(--v-theme-primary));
-  stroke: rgb(var(--v-theme-surface));
+  fill: var(--ui-primary);
+  stroke: var(--ui-surface);
   stroke-width: 1;
 }
 
@@ -437,12 +433,12 @@ function drawRequestHistoryChart(): void {
   padding: 2px 8px;
   text-align: left;
   vertical-align: top;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid var(--ui-border);
 }
 
 .shared-request-table th {
   width: 104px;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: var(--ui-muted);
   font-weight: 400;
 }
 
@@ -459,7 +455,7 @@ function drawRequestHistoryChart(): void {
 }
 
 .shared-request-query-name {
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: var(--ui-muted);
   white-space: nowrap;
 }
 

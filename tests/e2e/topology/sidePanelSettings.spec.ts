@@ -232,3 +232,27 @@ test.describe('Side panel from component settings', () => {
     await expectPanel(page, 'runTask')
   })
 })
+
+test('mobile navigation keeps its sidebar across dismissal and resizing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockBackend(page)
+  await page.goto(`${base}/none`)
+  const toggle = page.getByRole('button', { name: 'Toggle navigation' })
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  const sidebar = navigation.locator('#web-oc-sidebar-target')
+  await expect(sidebar).not.toBeEmpty()
+  await page.keyboard.press('Escape')
+  await expect(navigation).toBeHidden()
+  await toggle.click()
+  await expect(sidebar).not.toBeEmpty()
+  await navigation.getByRole('link', { name: 'Other', exact: true }).click()
+  await expectPanel(page, 'taskOverview')
+  await expect(navigation).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(navigation).toBeVisible()
+  await expect(sidebar).not.toBeEmpty()
+})

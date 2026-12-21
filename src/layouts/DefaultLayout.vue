@@ -1,199 +1,174 @@
 <template>
-  <v-layout class="weboc-layout">
-    <v-app-bar
-      ref="appBar"
-      :color="appBarColor"
-      :style="appBarStyle"
-      :class="{ 'configurator-mode': configuratorMode.isEnabled }"
-      density="compact"
-      data-test-id="app-bar"
-      role="banner"
-      aria-label="Application header"
-    >
-      <span v-if="configuratorMode.isEnabled" class="d-sr-only">
-        {{ t('configurator.modeActive') }}
-      </span>
-      <template #prepend>
-        <v-app-bar-nav-icon @click.stop="drawer = !drawer"></v-app-bar-nav-icon>
+  <UiLayout full-height class="weboc-layout">
+    <template #top>
+      <UiToolbar
+        tag="header"
+        ref="appBar"
+        color="transparent"
+        :style="appBarStyle"
+        class="tw:relative"
+        :class="{ 'configurator-mode': configuratorMode.isEnabled }"
+        data-test-id="app-bar"
+        aria-label="Application header"
+      >
+        <span v-if="configuratorMode.isEnabled" class="tw:sr-only">{{
+          t('configurator.modeActive')
+        }}</span>
+        <UiIconButton
+          icon="mdi-menu"
+          label="Toggle navigation"
+          :aria-expanded="drawer"
+          @click="drawer = !drawer"
+        />
         <AppBarBrand
           v-if="!isInstalledPWA && mdAndUp"
           :to="{ name: 'Default' }"
         />
-        <v-tooltip location="bottom">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              prepend-icon="mdi-magnify"
-              :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
-              variant="plain"
-              @click="showSearchDialog = !showSearchDialog"
-            >
-              <template v-if="!mobile">Search</template>
-            </v-btn>
-          </template>
-          Search
-          <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
-          >+<kbd>K</kbd>
-        </v-tooltip>
-
-        <div id="app-bar-content-start" />
-      </template>
-      <div class="align-items-center" id="app-bar-content-center"></div>
-      <template #append>
-        <div id="app-bar-content-end" />
-        <TimeControlMenu />
-        <UserSettingsMenu />
-        <LoginComponent v-if="configManager.authenticationIsEnabled" />
-      </template>
-    </v-app-bar>
-
-    <v-navigation-drawer
-      v-model="drawer"
-      :location="isRtl ? 'right' : 'left'"
-      :mobile="mobile"
-      width="320"
-      class="view-sidebar"
-      expand-on-hover
-      :rail="useRail"
-      onmouseover=""
-      role="navigation"
-      aria-label="Main navigation"
-    >
-      <template v-slot:prepend>
-        <v-list density="compact" v-if="shouldRenderInfoMenu">
-          <v-list-item
-            v-for="(item, i) in configStore.activeComponents"
-            :key="i"
-            :value="item"
-            :to="item.to"
-          >
-            <template v-slot:prepend>
-              <UiIcon :name="item.icon" size="1.5em" />
-            </template>
-            <v-list-item-title v-text="item.title"></v-list-item-title>
-          </v-list-item>
-        </v-list>
-        <v-list
-          v-else-if="configStore.activeComponents.length > 1"
-          density="compact"
+        <UiButton
+          prepend-icon="mdi-magnify"
+          aria-label="Search"
+          :title="isMac ? 'Search ⌘+K' : 'Search Ctrl+K'"
+          :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
+          @click="showSearchDialog = !showSearchDialog"
         >
-          <v-list-subheader>{{ $t('layout.switchTo') }}</v-list-subheader>
-          <v-menu origin="bottom" width="320">
-            <template #activator="{ props }">
-              <v-list-item
-                role="button"
-                aria-label="Switch topology group"
-                v-bind="props"
-                :title="currentItemTitle"
-                class="ma-2 mb-1 px-2"
-                :prepend-icon="
+          <span v-if="!mobile">Search</span>
+        </UiButton>
+        <div id="app-bar-content-start" />
+        <div
+          class="tw:flex tw:items-center tw:min-w-0"
+          id="app-bar-content-center"
+        />
+        <template #append>
+          <div id="app-bar-content-end" />
+          <TimeControlMenu />
+          <UserSettingsMenu />
+          <LoginComponent v-if="configManager.authenticationIsEnabled" />
+        </template>
+      </UiToolbar>
+    </template>
+    <NavigationDrawer v-model="drawer" :rail="useRail">
+      <template #prepend="{ rail }">
+        <div v-if="shouldRenderInfoMenu">
+          <RouterLink
+            v-for="item in configStore.activeComponents"
+            :key="item.title"
+            :to="item.to"
+            :aria-label="item.title"
+            class="tw:flex tw:items-center tw:gap-3 tw:text-inherit tw:no-underline tw:px-4 tw:py-2 tw:hover:bg-(--ui-surface-light)"
+            active-class="tw:bg-(--ui-surface-light)"
+          >
+            <UiIcon :name="item.icon" size="1.5em" />
+            <span v-if="!rail">{{ item.title }}</span>
+          </RouterLink>
+        </div>
+        <div v-else-if="configStore.activeComponents.length > 1" class="tw:p-2">
+          <div v-if="!rail" class="tw:text-xs">{{ t('layout.switchTo') }}</div>
+          <UiMenu>
+            <UiMenuTrigger
+              variant="tonal"
+              aria-label="Switch topology group"
+              class="tw:w-full"
+            >
+              <UiIcon
+                :name="
                   activeComponent?.icon ?? toCharacterIcon(currentItemTitle)
                 "
-                append-icon="mdi-chevron-right"
-                rounded
-                variant="tonal"
               />
-            </template>
-            <v-list density="compact">
-              <v-list-item
-                v-for="(item, i) in configStore.activeComponents"
-                :key="i"
-                :value="item"
-                :to="item.to"
-              >
-                <template v-slot:prepend>
-                  <UiIcon :name="item.icon" size="1.5em" />
-                </template>
-                <v-list-item-title v-text="item.title"></v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-menu>
-        </v-list>
-        <div
-          class="d-flex pa-2 bg-surface-light"
-          id="web-oc-toolbar-target"
-        ></div>
-      </template>
-      <div
-        id="web-oc-sidebar-target"
-        class="d-flex flex-column flex-1-1 h-100"
-      ></div>
-      <template v-slot:append>
-        <v-divider></v-divider>
-        <v-list-item>
-          <template #prepend>
-            <v-menu
-              location="top"
-              activator="parent"
-              :transition="false"
-              :close-on-content-click="true"
-              width="320"
-            >
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  size="24"
-                  class="me-4"
-                  icon="mdi-help-circle-outline"
-                />
+              <template v-if="!rail"
+                >{{ currentItemTitle }}<UiIcon name="mdi-chevron-right" />
               </template>
-              <v-list density="compact">
-                <template v-if="helpMenu">
-                  <v-list-item
-                    v-for="item in helpMenu.url"
-                    :key="item.name"
-                    :href="item.url"
-                    target="_blank"
-                    append-icon="mdi-open-in-new"
-                    >{{ item.name }}</v-list-item
-                  >
-                </template>
-                <template v-if="helpMenu">
-                  <v-list-item
-                    v-for="item in helpMenu.path"
-                    :key="item.name"
-                    :to="{ name: 'HtmlDisplay', params: { path: item.path } }"
-                    href="#"
-                    >{{ item.name }}</v-list-item
-                  >
-                </template>
-                <v-list-item :to="{ name: 'About' }">{{
-                  $t('layout.about')
-                }}</v-list-item>
-              </v-list>
-            </v-menu>
-          </template>
-          <template #append>
-            <v-btn
-              class="text-lowercase"
-              size="small"
-              :readonly="!configuratorMode.isEnabled"
-              @click="showHash = !showHash"
-              :prepend-icon="
-                showCommitHash ? 'mdi-source-commit' : 'mdi-tag-outline'
-              "
-              >{{ versionString }}</v-btn
-            >
-          </template>
-        </v-list-item>
+            </UiMenuTrigger>
+            <UiMenuContent>
+              <UiMenuItem
+                v-for="item in configStore.activeComponents"
+                :key="item.title"
+                @select="$router.push(item.to)"
+              >
+                <UiIcon :name="item.icon" />{{ item.title }}</UiMenuItem
+              >
+            </UiMenuContent>
+          </UiMenu>
+        </div>
+        <div
+          id="web-oc-toolbar-target"
+          class="tw:flex tw:p-2 tw:bg-(--ui-surface-light)"
+        />
       </template>
-    </v-navigation-drawer>
-    <v-main id="main">
-      <v-sheet class="w-100 h-100 d-flex flex-row">
-        <div class="flex-1-1 overflow-hidden">
+      <template #append="{ rail }">
+        <UiDivider />
+        <div class="tw:flex tw:items-center tw:justify-between tw:p-2">
+          <UiMenu>
+            <UiMenuTrigger aria-label="Help">
+              <UiIcon name="mdi-help-circle-outline" />
+            </UiMenuTrigger>
+            <UiMenuContent side="top">
+              <UiMenuItem
+                v-for="item in helpMenu?.url"
+                :key="item.name"
+                @select="item.url && openHelp(item.url)"
+                >{{ item.name }}<UiIcon name="mdi-open-in-new" />
+              </UiMenuItem>
+              <UiMenuItem
+                v-for="item in helpMenu?.path"
+                :key="item.name"
+                @select="
+                  $router.push({
+                    name: 'HtmlDisplay',
+                    params: { path: item.path },
+                  })
+                "
+                >{{ item.name }}</UiMenuItem
+              >
+              <UiMenuItem @select="$router.push({ name: 'About' })">{{
+                t('layout.about')
+              }}</UiMenuItem>
+            </UiMenuContent>
+          </UiMenu>
+          <UiButton
+            v-if="!rail && configuratorMode.isEnabled"
+            size="sm"
+            :prepend-icon="
+              showCommitHash ? 'mdi-source-commit' : 'mdi-tag-outline'
+            "
+            @click="showHash = !showHash"
+            >{{ versionString }}</UiButton
+          >
+          <span v-else-if="!rail" class="tw:text-xs">{{ versionString }}</span>
+        </div>
+      </template>
+    </NavigationDrawer>
+    <UiMain id="main">
+      <div class="tw:flex tw:h-full tw:min-h-0">
+        <div class="tw:flex-1 tw:overflow-hidden">
           <Suspense>
             <router-view />
           </Suspense>
         </div>
-        <div class="border-s h-100" id="main-side-panel" />
-      </v-sheet>
+        <div
+          class="tw:h-full tw:border-s tw:border-(--ui-border)"
+          id="main-side-panel"
+        />
+      </div>
       <StartupDialog />
       <SearchDialog v-model="showSearchDialog" />
-    </v-main>
-  </v-layout>
+    </UiMain>
+  </UiLayout>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiLayout from '@/components/ui/layout/UiLayout.vue'
+import UiMain from '@/components/ui/layout/UiMain.vue'
+import {
+  UiMenu,
+  UiMenuTrigger,
+  UiMenuContent,
+  UiMenuItem,
+} from '@/components/ui/menu'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
@@ -204,7 +179,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRtl } from 'vuetify'
+import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '../stores/config.ts'
@@ -232,10 +207,20 @@ const { t } = useI18n()
 
 const { mobile, mdAndUp, canHover } = useBreakpoints()
 
-const drawer = ref(true)
+const drawer = ref(!mobile.value)
+
+function openHelp(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
 const showSearchDialog = ref(false)
-const { isRtl } = useRtl()
+
 const route = useRoute()
+watch(
+  () => route.fullPath,
+  () => {
+    if (mobile.value) drawer.value = false
+  },
+)
 
 const isInstalledPWA = globalThis.matchMedia(
   '(display-mode: standalone)',
@@ -260,11 +245,8 @@ onUnmounted(() => sharedRequestTrackerScope?.stop())
 const showHash = ref(false)
 const appBar = useTemplateRef('appBar')
 // The app bar colour of the custom style sheet or the branding
-const {
-  color: appBarColor,
-  style: appBarStyle,
-  update: updateAppBarStyles,
-} = useAppBarStyle(appBar)
+const { style: appBarStyle, update: updateAppBarStyles } =
+  useAppBarStyle(appBar)
 
 const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
 
@@ -327,7 +309,7 @@ const useRail = computed(
    semi-transparent so the configured app bar colour and image remain visible.
    The stripes use the text colour of the app bar so they contrast with any
    configured background colour. */
-.v-app-bar.configurator-mode::before {
+.configurator-mode::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -356,24 +338,5 @@ body {
 
 #web-oc-toolbar-target:empty {
   display: none !important;
-}
-
-.v-navigation-drawer--rail:not(.v-navigation-drawer--is-hovering)
-  .v-navigation-drawer__content {
-  overflow-y: hidden;
-}
-
-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 5px;
-  margin-right: 3px;
-  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
-  border-radius: 4px;
-  font-size: 11px;
-  vertical-align: 0.15em;
 }
 </style>

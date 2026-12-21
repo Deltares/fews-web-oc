@@ -1,16 +1,19 @@
 <template>
-  <v-layout class="weboc-layout">
-    <v-main id="main">
-      <v-sheet class="w-100 h-100">
+  <UiLayout class="weboc-layout">
+    <UiMain id="main">
+      <div class="tw:h-full">
         <Suspense>
           <router-view :hasAppBar="false" :hasSideBar="false" />
         </Suspense>
-      </v-sheet>
-    </v-main>
-  </v-layout>
+      </div>
+    </UiMain>
+  </UiLayout>
 </template>
 
 <script setup lang="ts">
+import UiLayout from '@/components/ui/layout/UiLayout.vue'
+import UiMain from '@/components/ui/layout/UiMain.vue'
+
 import { useCustomStyleSheet } from '@/services/useCustomStyleSheet'
 
 useCustomStyleSheet()

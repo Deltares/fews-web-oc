@@ -1,80 +1,73 @@
 <template>
-  <div class="d-flex flex-column h-100 w-100">
+  <div class="tw:flex tw:flex-col tw:h-full tw:w-full">
     <EditReport v-if="isEditing" v-model="htmlContent" @save="onSave" />
-    <div v-if="!isEditing" class="flex-1-1 h-100 flex-column position-relative">
-      <v-toolbar density="compact" absolute>
-        <v-btn
+    <div
+      v-if="!isEditing"
+      class="tw:flex tw:flex-1 tw:min-h-0 tw:flex-col tw:relative"
+    >
+      <UiToolbar>
+        <UiButton
           v-if="viewMode === 'html' && editorEnabled"
-          color="primary"
           prepend-icon="mdi-pencil"
-          variant="flat"
+          variant="filled"
           @click="isEditing = !isEditing"
-          >edit</v-btn
+          >edit</UiButton
         >
-        <v-menu location="bottom left">
-          <template #activator="{ props }">
-            <v-btn icon size="small" v-bind="props" :loading="actionIsActive">
-              <UiIcon name="mdi-dots-horizontal" size="1.25em" />
-            </v-btn>
-          </template>
-          <v-list density="compact">
-            <v-list-item
+        <UiMenu>
+          <UiMenuTrigger aria-label="Report actions" :disabled="actionIsActive">
+            <UiIcon name="mdi-dots-horizontal" />
+          </UiMenuTrigger>
+          <UiMenuContent>
+            <UiMenuItem
               v-if="viewMode === 'html'"
-              prepend-icon="mdi-email"
-              title="Open in Email Client..."
-              @click="
+              @select="
                 openEmailClient(
                   `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
                   htmlContent,
                 )
               "
-            />
-            <v-list-item
+            >
+              <UiIcon name="mdi-email" />Open in Email Client...</UiMenuItem
+            >
+            <UiMenuItem
               v-for="action in logDisplay?.logDissemination
                 ?.disseminationActions"
-              :prepend-icon="action.iconId"
-              :title="action.description"
               :key="action.id"
-              @click="runDisseminateAction(htmlContent, action)"
+              @select="runDisseminateAction(htmlContent, action)"
             >
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-spacer />
-        <v-toolbar-items>
-          <v-btn
-            append-icon="mdi-chevron-down"
-            variant="text"
-            class="text-start"
-          >
-            <v-list-item
-              class="ps-0 pe-2"
-              :title="selectedProduct?.timeZero"
-              :subtitle="`Version ${selectedProduct?.version}`"
+              <UiIcon v-if="action.iconId" :name="action.iconId" />{{
+                action.description
+              }}</UiMenuItem
             >
-            </v-list-item>
-            <v-menu activator="parent">
-              <v-list density="compact">
-                <v-list-item
-                  v-for="(item, index) in filteredProducts"
-                  :key="item.key"
-                  :title="item.timeZero"
-                  :subtitle="`Version ${item.version}`"
-                  @click="selected = index"
-                >
-                </v-list-item>
-              </v-list>
-            </v-menu>
-          </v-btn>
-        </v-toolbar-items>
-      </v-toolbar>
+          </UiMenuContent>
+        </UiMenu>
+        <UiSpacer />
+        <UiMenu>
+          <UiMenuTrigger
+            >{{ selectedProduct?.timeZero }} · Version
+            {{ selectedProduct?.version }}<UiIcon name="mdi-chevron-down" />
+          </UiMenuTrigger>
+          <UiMenuContent>
+            <UiMenuItem
+              v-for="(item, index) in filteredProducts"
+              :key="item.key"
+              @select="selected = index"
+              >{{ item.timeZero }} · Version {{ item.version }}</UiMenuItem
+            >
+          </UiMenuContent>
+        </UiMenu>
+      </UiToolbar>
       <iframe
         v-if="viewMode === 'iframe'"
         :src="src"
         title="Document Viewer"
         class="pdf-iframe"
-      ></iframe>
-      <div v-else class="products-browser-view__canvas overflow-y-auto w-100">
+      >
+      </iframe>
+      <div
+        v-else
+        class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
+      >
         <img
           v-if="viewMode === 'img'"
           :src="src"
@@ -84,13 +77,24 @@
           v-else-if="viewMode === 'html'"
           :src="src"
           class="products-browser-view__item"
-        ></ReactiveIframe>
+        >
+        </ReactiveIframe>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import {
+  UiMenu,
+  UiMenuTrigger,
+  UiMenuContent,
+  UiMenuItem,
+} from '@/components/ui/menu'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { getProductURL } from '@/components/products/productTools'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
@@ -278,9 +282,8 @@ async function runDisseminateAction(
 
 <style scoped>
 .products-browser-view__canvas {
-  position: absolute;
-  top: 48px;
-  bottom: 0;
+  flex: 1;
+  min-height: 0;
   background-color: #e0e0e0;
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="#web-oc-sidebar-target">
+  <Teleport defer to="#web-oc-sidebar-target">
     <ColumnMenu v-model:active="active" :items="items" v-model:open="open">
     </ColumnMenu>
   </Teleport>

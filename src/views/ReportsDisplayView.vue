@@ -1,79 +1,81 @@
 <template>
-  <div class="d-flex position-relative flex-column h-100 w-100">
-    <v-toolbar v-if="showToolbar" density="compact">
+  <div class="tw:flex tw:relative tw:flex-col tw:h-full tw:w-full">
+    <UiToolbar v-if="showToolbar">
       <template v-if="settings.report.reportName">
-        <div v-if="!reports?.length" class="ml-5">No reports available</div>
-        <div v-else-if="reports?.length === 1" class="ml-5">
+        <div v-if="!reports?.length" class="tw:ml-5">No reports available</div>
+        <div v-else-if="reports?.length === 1" class="tw:ml-5">
           {{ reportToTitle(reports[0]) }}
         </div>
-        <v-select
+        <UiSelect
           v-else
-          v-model="selectedReport"
-          :items="reports"
-          return-object
-          :item-title="(item) => reportToTitle(item)"
-          :item-value="(item) => item.moduleInstanceId"
-          hide-details
           label="Report"
-          class="px-2"
-          menu-icon="mdi-chevron-down"
-          variant="solo-filled"
-          density="compact"
-        />
-      </template>
-      <v-spacer />
+          :model-value="selectedReport?.moduleInstanceId"
+          :items="
+            reports.map((item) => ({
+              value: item.moduleInstanceId,
+              label: reportToTitle(item),
+            }))
+          "
+          @update:model-value="
+            (value) =>
+              (selectedReport = reports?.find(
+                (item) => item.moduleInstanceId === value,
+              ))
+          "
+      /></template>
+      <UiSpacer />
       <template v-if="settings.report.analysisTimes">
         <template
           v-if="!settings.report.nonCurrentReports && selectedReportItem"
         >
-          <div class="d-flex flex-column mr-3">
-            <v-list-item-subtitle> Analysis time </v-list-item-subtitle>
+          <div class="tw:flex tw:flex-col tw:mr-3">
+            <small> Analysis time </small>
             <div>{{ reportItemToTitle(selectedReportItem) }}</div>
           </div>
         </template>
-        <v-select
-          v-else-if="reportItems.length > 0"
-          v-model="selectedReportItem"
-          :items="reportItems"
-          return-object
-          :item-title="(item) => reportItemToTitle(item)"
-          :item-value="(item) => reportItemToId(item)"
-          :item-props="
-            (item) => ({ subtitle: item.isCurrent ? 'Current' : undefined })
-          "
-          hide-details
+        <UiSelect
+          v-else-if="reportItems.length"
           label="Analysis time"
-          class="pe-2 flex-0-0"
-          menu-icon="mdi-chevron-down"
-          variant="solo-filled"
-          density="compact"
-        />
-      </template>
-      <v-btn
+          :model-value="
+            selectedReportItem ? reportItemToId(selectedReportItem) : null
+          "
+          :items="
+            reportItems.map((item) => ({
+              value: reportItemToId(item),
+              label:
+                reportItemToTitle(item) + (item.isCurrent ? ' (Current)' : ''),
+            }))
+          "
+          @update:model-value="
+            (value) =>
+              (selectedReportItem = reportItems.find(
+                (item) => reportItemToId(item) === value,
+              ))
+          "
+      /></template>
+      <UiIconButton
         v-if="selectedReportItem && settings.report.downloadReport"
-        icon
+        icon="mdi-download"
+        label="Download Report"
         @click="downloadFile"
-        aria-label="Download Report"
-      >
-        <UiIcon name="mdi-download" size="1.5em" />
-        <v-tooltip activator="parent" location="bottom"
-          >Download Report</v-tooltip
-        >
-      </v-btn>
-    </v-toolbar>
+    /></UiToolbar>
     <div
-      class="report-display-view__canvas position-absolute w-100 overflow-y-auto"
+      class="report-display-view__canvas tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-y-auto"
     >
       <ReactiveIframe
         :src="src"
-        class="report-display-view__item w-100"
+        class="report-display-view__item tw:w-full"
       ></ReactiveIframe>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+
 import { useReports } from '@/services/useReports'
 import {
   type ReportItem,
@@ -185,11 +187,6 @@ async function downloadFile() {
 </script>
 
 <style scoped>
-.report-display-view__canvas {
-  top: 48px;
-  bottom: 0;
-}
-
 .report-display-view__item {
   background-color: white;
 }

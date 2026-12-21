@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="#web-oc-sidebar-target">
+  <Teleport defer to="#web-oc-sidebar-target">
     <HierarchicalMenu
       v-model:active="active"
       v-model:open="open"

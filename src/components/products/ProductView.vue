@@ -4,7 +4,12 @@
       An overlay below 1280px: next to the 320px main drawer a 650px drawer
       would leave no room for the product
     -->
-    <v-navigation-drawer v-model="drawer" :width="650" :mobile="lgAndDown">
+    <UiNavigationDrawer
+      v-model:open="drawer"
+      :width="650"
+      :temporary="lgAndDown"
+      label="Products"
+    >
       <ProductsBrowserTable
         v-if="tableConfig"
         :products="filteredProducts"
@@ -55,8 +60,8 @@
           </tr>
         </template>
       </ProductsBrowserTable>
-    </v-navigation-drawer>
-    <div class="flex-1-1 h-100 w-100 flex-column position-relative">
+    </UiNavigationDrawer>
+    <div class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative">
       <EditReport
         v-if="isEditing"
         v-model="htmlContent"
@@ -67,6 +72,7 @@
         <v-toolbar density="compact" absolute>
           <v-btn
             :icon="drawer ? 'mdi-menu-open' : 'mdi-menu-close'"
+            aria-label="Toggle products"
             @click="drawer = !drawer"
           ></v-btn>
           <template v-if="viewMode === 'html' && editPermissions">
@@ -147,6 +153,7 @@
 </template>
 
 <script setup lang="ts">
+import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import ProductsBrowserTable, {
@@ -223,7 +230,7 @@ const router = useRouter()
 const viewPeriod = ref<IntervalItem>({})
 const htmlContent = ref('')
 const isEditing = ref(false)
-const drawer = ref(true)
+const drawer = ref(!lgAndDown.value)
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const actionIsActive = ref(false) // Flag to indicate if a dissemination action is active
