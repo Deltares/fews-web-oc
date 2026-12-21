@@ -19,17 +19,4 @@ defineProps<Props>()
   align-items: center;
   gap: 2px;
 }
-
-/* Same style as the keyboard hints of the table and search dialog */
-.keyboard-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 5px;
-  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
-  border-radius: 4px;
-  font-size: 11px;
-}
 </style>
