@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-column h-100 w-100">
+  <div class="tw:flex tw:flex-col tw:h-full tw:w-full">
     <DynamicReportWorkspace
       :html="reportHtml"
       :display-id="topologyNode?.dynamicReportDisplay?.id"
@@ -11,42 +11,37 @@
       :show-export="
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
-      class="flex-1-1"
+      class="tw:flex-1"
     >
       <template
         v-if="locations.length || settings.report.downloadReport"
         #toolbar-start
       >
-        <v-autocomplete
+        <UiAutocomplete
           v-if="locations.length > 1"
-          v-model="selectedLocation"
-          :items="locations"
-          item-title="name"
-          item-value="id"
-          return-object
-          :filter-keys="['title', 'value']"
-          :custom-filter="filterLocation"
           :aria-label="t('search.searchForLocations')"
-          density="compact"
-          variant="plain"
-          hide-details
-          menu-icon="mdi-chevron-down"
-          min-width="200"
-          width="max-content"
-          max-width="100%"
-          class="location-select ms-1 flex-grow-0"
-          :menu-props="{ width: 360 }"
-          :list-props="{ density: 'compact' }"
-        />
-        <span v-else-if="locations.length" class="mx-5">{{
+          class="tw:min-w-[200px] tw:max-w-full"
+          :model-value="selectedLocation?.id"
+          :items="
+            locations.map((loc) => ({
+              value: loc.id,
+              label: loc.name,
+              keywords: [loc.id],
+            }))
+          "
+          @update:model-value="
+            (value) =>
+              (selectedLocation = locations.find((loc) => loc.id === value))
+          "
+        /><span v-else-if="locations.length" class="tw:mx-5">{{
           selectedLocation?.name
         }}</span>
       </template>
       <template #empty>
-        <span v-if="error" class="mx-auto mt-2">{{
+        <span v-if="error" class="tw:mx-auto tw:mt-2">{{
           t('reports.loadFailed')
         }}</span>
-        <span v-else-if="isReady" class="mx-auto mt-2">{{
+        <span v-else-if="isReady" class="tw:mx-auto tw:mt-2">{{
           t('reports.noReportAvailable')
         }}</span>
       </template>
@@ -62,7 +57,7 @@
           :values="maxValuesTimeSeries ?? []"
           :colour-scale="null"
           height="6px"
-          class="mb-1"
+          class="tw:mb-1"
           style="margin-top: -7px"
         />
       </template>
@@ -71,6 +66,8 @@
 </template>
 
 <script setup lang="ts">
+import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
+
 import {
   type DynamicReportDisplayCapabilitiesResponse,
   type TopologyNode,
@@ -133,10 +130,6 @@ const locations = computed(() => {
   return capabilities.value?.selectableLocations ?? []
 })
 
-function filterLocation(value: string, query: string) {
-  return value.toLowerCase().includes(query.trim().toLowerCase())
-}
-
 const times = computed(() => {
   if (!dateTimeSliderEnabled.value) return []
   const dimension = capabilities.value?.dimension
@@ -156,29 +149,3 @@ watch(locations, (newLocations) => {
 
 const { mobile } = useBreakpoints()
 </script>
-
-<style scoped>
-.location-select :deep(.v-field) {
-  border-radius: 4px;
-  padding-inline: 8px;
-}
-
-.location-select :deep(.v-field:hover),
-.location-select :deep(.v-field--focused) {
-  background: rgba(var(--v-theme-on-surface), var(--v-hover-opacity));
-}
-
-.location-select :deep(.v-field__input) {
-  min-height: 36px;
-  padding-block: 0;
-}
-
-.location-select :deep(.v-autocomplete__selection) {
-  max-width: 100%;
-}
-
-.location-select :deep(.v-field__append-inner) {
-  align-items: center;
-  padding-top: 0;
-}
-</style>

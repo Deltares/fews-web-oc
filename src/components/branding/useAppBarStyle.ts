@@ -8,6 +8,7 @@ import {
   type Ref,
   type StyleValue,
 } from 'vue'
+import { isDarkBackground } from '@/services/useBranding/appBar'
 import { useTheme } from '@/services/useTheme'
 import {
   APP_BAR_TEXT_VARIABLE,
@@ -16,7 +17,7 @@ import {
 } from '@/services/useBranding'
 
 /**
- * The colour and style of the `v-app-bar`, from the CSS variables of the
+ * The colour and style of the app bar, from the CSS variables of the
  * custom style sheet and the branding (#2459): `--weboc-app-bar-bg-color`,
  * `--weboc-app-bar-bg-image` and `--weboc-app-bar-color` (the text, only set
  * by the branding). Also sets `<meta name="theme-color">` and tells the
@@ -49,17 +50,23 @@ export function useAppBarStyle(
 
     const text = variables.getPropertyValue(APP_BAR_TEXT_VARIABLE).trim()
     style.value = {
+      backgroundColor: color.value,
       backgroundImage: 'var(--weboc-app-bar-bg-image)',
       backgroundSize: 'cover',
-      // Without branding Vuetify picks the text colour from `color`
-      ...(text ? { color: text } : {}),
+
+      '--ui-button-text-text': 'currentColor',
+      color: text || undefined,
     }
-    // The colours as shown, once Vuetify has rendered the new `color`
+
     nextTick(() => {
       const bar = element()
       if (!bar) return setAppBarColors()
       const shown = getComputedStyle(bar)
-      setAppBarColors({ background: shown.backgroundColor, text: shown.color })
+      const background = shown.backgroundColor
+      const dark = isDarkBackground(background)
+      if (!text && dark !== undefined)
+        bar.style.color = dark ? 'white' : 'black'
+      setAppBarColors({ background, text: getComputedStyle(bar).color })
     })
   }
 

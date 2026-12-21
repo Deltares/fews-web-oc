@@ -1,5 +1,5 @@
 <template>
-  <HtmlDisplay class="pt-4 px-4" :url="url" />
+  <HtmlDisplay class="tw:pt-4 tw:px-4" :url="url" />
 </template>
 
 <script setup lang="ts">

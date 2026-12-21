@@ -1,25 +1,24 @@
 <template>
-  <div>
-    <v-btn v-if="requiresLogin" @click="login" variant="text"> Sign in</v-btn>
-    <div v-else>
-      <v-menu location="bottom" width="200">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" icon>
-            {{ initials }}
-          </v-btn>
-        </template>
-        <v-list density="compact">
-          <v-list-item>{{ name }}</v-list-item>
-          <v-list-item @click="logout">
-            <v-list-item-title>{{ t('auth.signOut') }}</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-    </div>
-  </div>
+  <UiButton v-if="requiresLogin" @click="login">Sign in</UiButton>
+  <UiMenu v-else>
+    <UiMenuTrigger :aria-label="name || 'Account'">{{
+      initials || 'Account'
+    }}</UiMenuTrigger>
+    <UiMenuContent>
+      <div class="tw:p-2">{{ name }}</div>
+      <UiMenuItem @select="logout">{{ t('auth.signOut') }}</UiMenuItem>
+    </UiMenuContent>
+  </UiMenu>
 </template>
-
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import {
+  UiMenu,
+  UiMenuTrigger,
+  UiMenuContent,
+  UiMenuItem,
+} from '@/components/ui/menu'
+
 import { onMounted, ref, watch } from 'vue'
 import { authenticationManager } from '../../services/authentication/AuthenticationManager.js'
 import { useRoute } from 'vue-router'
@@ -94,9 +93,3 @@ function logout(): void {
   authenticationManager.userManager.signoutRedirect({ state: '/login' })
 }
 </script>
-
-<style>
-.navbar-logo {
-  height: 100%;
-}
-</style>

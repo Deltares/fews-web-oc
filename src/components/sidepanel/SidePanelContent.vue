@@ -1,42 +1,42 @@
 <template>
   <Teleport to="#main-side-panel" defer>
     <div
-      class="d-flex flex-column h-100"
+      v-bind="$attrs"
+      class="tw:flex tw:flex-col tw:h-full"
       :style="mdAndDown ? 'width: 100vw;' : 'width: 450px;'"
       aria-label="Side panel"
     >
-      <v-toolbar density="compact">
-        <v-btn
+      <UiToolbar>
+        <UiButton
           v-if="canGoBack"
           @click="emit('back')"
-          size="small"
-          class="ms-1"
+          size="sm"
+          class="tw:ms-1"
           aria-label="Back"
-          icon="mdi-arrow-left"
+          prepend-icon="mdi-arrow-left"
         />
         <div id="sidepanel-prepend-teleport-target"></div>
-        <span class="w-100" :class="canGoBack ? 'ps-2' : 'ps-4'">
+        <span class="tw:w-full" :class="canGoBack ? 'tw:ps-2' : 'tw:ps-4'">
           {{ title }}
         </span>
         <template #append>
-          <v-btn
+          <UiButton
             @click="emit('update:pinned', !pinned)"
             :active="pinned"
             :aria-label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
             :aria-pressed="pinned"
-            icon
-            size="small"
+            size="sm"
           >
             <UiIcon
               :name="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
               size="1.25em"
             />
-          </v-btn>
-          <v-btn @click="emit('close')" icon size="small">
+          </UiButton>
+          <UiButton @click="emit('close')" aria-label="Close" size="sm">
             <UiIcon name="mdi-close" size="1.25em" />
-          </v-btn>
+          </UiButton>
         </template>
-      </v-toolbar>
+      </UiToolbar>
 
       <!-- Main slot -->
       <slot></slot>
@@ -45,6 +45,9 @@
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -68,9 +71,3 @@ const { t } = useI18n()
 // would leave too little room for the view
 const { mdAndDown } = useBreakpoints()
 </script>
-
-<style scoped>
-:deep(.v-window__container) {
-  height: 100%;
-}
-</style>

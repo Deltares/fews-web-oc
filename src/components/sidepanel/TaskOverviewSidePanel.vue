@@ -1,35 +1,35 @@
 <template>
-  <div class="task-runs-panel h-100">
-    <div class="d-flex pt-3 pb-2 align-center">
+  <div class="task-runs-panel tw:h-full">
+    <div class="tw:flex tw:pt-3 tw:pb-2 tw:items-center">
       <WorkflowFilterControl v-model="selectedWorkflowIds" />
       <TaskStatusFilterControl v-model="selectedTaskStatuses" />
       <CurrentUserFilterControl v-model="showCurrentUserOnly" />
-      <v-spacer />
+      <UiSpacer />
       <PeriodFilterControl v-model="period" />
     </div>
     <div v-if="hasLoadedAtLeastOnce" class="task-content">
-      <v-list-item v-if="sortedTasks.length === 0">
+      <div v-if="sortedTasks.length === 0">
         {{ t('workflow.noTasksAvailable') }}
-      </v-list-item>
+      </div>
 
       <!-- Important to have item-height as it greatly improves performance -->
-      <v-virtual-scroll
+      <UiVirtualList
         v-else
-        class="overflow-y-auto h-100"
+        class="tw:overflow-y-auto tw:h-full"
         :items="groupedTasks"
         :item-height="62"
       >
         <template #default="{ item: task }">
-          <v-btn
+          <UiButton
             v-if="!isTaskRun(task)"
-            class="mx-2 px-1"
-            variant="plain"
+            class="tw:mx-2 tw:px-1"
+            variant="text"
             :append-icon="getTaskSectionIcon(task.label)"
             @click="toggleTaskSection(task.label)"
           >
             {{ task.label }}
-          </v-btn>
-          <div v-else class="my-1 mx-2">
+          </UiButton>
+          <div v-else class="tw:my-1 tw:mx-2">
             <TaskRunSummary
               :task="task"
               :key="task.taskRunId"
@@ -41,30 +41,33 @@
             />
           </div>
         </template>
-      </v-virtual-scroll>
+      </UiVirtualList>
     </div>
-    <v-divider />
-    <v-footer>
-      <div class="refresh-container ms-3">
+    <UiDivider />
+    <UiFooter>
+      <div class="refresh-container tw:ms-3">
         Last updated: {{ lastUpdatedString }}
       </div>
-      <v-spacer />
-      <v-btn
-        density="compact"
-        variant="plain"
-        icon="mdi-refresh"
+      <UiSpacer />
+      <UiButton
+        variant="text"
+        prepend-icon="mdi-refresh"
+        aria-label="Refresh"
         :loading="isLoading"
         @click="refreshTaskRuns()"
       >
-        <template #loader>
-          <v-progress-circular size="20" indeterminate />
-        </template>
-      </v-btn>
-    </v-footer>
+      </UiButton>
+    </UiFooter>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import UiFooter from '@/components/ui/layout/UiFooter.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+
 import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { computed, ref, watch } from 'vue'

@@ -2,7 +2,7 @@
   <Suspense>
     <template #default>
       <component
-        style="height: 100%"
+        class="tw:h-full"
         :is="layoutComponent"
         :key="permissionsStore.excludedPermissionsKey"
       ></component>
@@ -151,16 +151,3 @@ watchEffect(() => {
   )
 })
 </script>
-
-<style>
-.v-table--fixed-header > .v-table__wrapper > table > thead > tr > th {
-  border-bottom: 0 !important;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-
-.pointer-events-none {
-  pointer-events: none;
-}
-</style>

@@ -5,13 +5,9 @@ test.describe('Login view is customized', () => {
     await page.goto('/login')
     const loginButton = page.getByRole('button', { name: 'Login Button Text' })
     await expect(loginButton).toBeVisible()
-    await expect(loginButton).toHaveClass(/purple/)
-    await expect(
-      loginButton.locator('.v-btn__prepend .mdi-virus'),
-    ).toBeVisible()
-    await expect(
-      loginButton.locator('.v-btn__append .mdi-account'),
-    ).toBeVisible()
+    await expect(loginButton).toHaveCSS('background-color', 'rgb(128, 0, 128)')
+    await expect(loginButton.locator('.mdi-virus')).toBeVisible()
+    await expect(loginButton.locator('.mdi-account')).toBeVisible()
   })
 
   test('has the correct app title', async ({ page }) => {

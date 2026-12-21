@@ -80,12 +80,7 @@ export function setAppBarColors(
   appBarColors.value = colors
 }
 
-/**
- * Whether the app bar is dark. Its text colour decides: without branding
- * `appBar`, Vuetify picks white or black text with its own (APCA) rule, which
- * differs from WCAG for mid colours, and the logo has to match the icons and
- * text next to it. Falls back to the background, then undefined.
- */
+// Match the logo to the displayed text, falling back to the background.
 function isAppBarDark(): boolean | undefined {
   const { background, text } = appBarColors.value
   const darkText = isDarkBackground(text)

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hasVisibleStatus" class="d-flex flex-column h-100 w-100">
+  <div v-if="hasVisibleStatus" class="tw:flex tw:flex-col tw:h-full tw:w-full">
     <ImportExportStatusControl
       :status-type="effectiveStatusType"
       @open-side-panel="emit('openSidePanel', $event)"
