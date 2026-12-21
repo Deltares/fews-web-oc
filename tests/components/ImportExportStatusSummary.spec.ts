@@ -103,9 +103,31 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
       cardBox.x + cardBox.width,
     )
 
-    // The story sets a pale colour, as the FEWS configuration can
-    const chip = component.getByTitle('Last successful time')
-    await expect(chip).toHaveCSS('background-color', 'rgb(204, 255, 153)')
-    await expect(chip).toHaveCSS('color', 'oklch(0 0 0)')
+    const date = component.getByTitle('Last successful time')
+    await expect(date).toBeVisible()
+    expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+  })
+
+  test('shows a status icon in the color provided by the backend', async ({
+    mount,
+  }) => {
+    const component = await mount(
+      'systemmonitor/ImportExportStatusSummary/StatusIcons',
+    )
+
+    const expected = [
+      ['Successful', 'rgb(208, 233, 198)'],
+      ['Partly successful', 'rgb(242, 222, 222)'],
+      ['Failed', 'rgb(255, 0, 0)'],
+      ['Never successful', 'rgb(255, 255, 255)'],
+      ['Suspended', 'rgb(208, 233, 198)'],
+    ]
+    for (const [label, color] of expected) {
+      await expect(
+        component.getByRole('img', { name: label, exact: true }),
+      ).toHaveCSS('color', color)
+    }
   })
 })

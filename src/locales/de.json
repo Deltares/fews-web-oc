@@ -586,6 +586,13 @@
       "import": "Keine fehlgeschlagenen Importe",
       "export": "Keine fehlgeschlagenen Exporte"
     },
+    "result": {
+      "successful": "Erfolgreich",
+      "partlySuccessful": "Teilweise erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "neverSuccessful": "Noch nie erfolgreich",
+      "suspended": "Ausgesetzt"
+    },
     "lastSuccessfulTime": "Letzter erfolgreicher Zeitpunkt",
     "lastSuccessfulFile": "Letzte erfolgreiche Datei",
     "taskRunId": "Tasklauf-ID",

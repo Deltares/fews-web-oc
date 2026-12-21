@@ -197,3 +197,36 @@ export const Collapsed = defineComponent(() => {
       },
     })
 })
+
+export const StatusIcons = defineComponent(() => {
+  const items: Partial<ImportExportStatusItem>[] = [
+    { filesFailedCount: 0, lastSuccessfulTimeBackgroundColor: '#d0e9c6' },
+    { filesFailedCount: 2, lastSuccessfulTimeBackgroundColor: '#f2dede' },
+    {
+      filesFailedCount: 2,
+      filesSuccessfulCount: 0,
+      lastSuccessfulTimeBackgroundColor: '#ff0000',
+    },
+    {
+      filesFailedCount: 0,
+      filesSuccessfulCount: 0,
+      lastSuccessfulTime: undefined,
+      lastSuccessfulTimeBackgroundColor: '#ffffff',
+    },
+    { suspended: true, lastSuccessfulTimeBackgroundColor: '#d0e9c6' },
+  ]
+
+  configureLogPanel(false, 'disabled')
+
+  return () =>
+    h(
+      'div',
+      { style: { width: '400px' } },
+      items.map((item) =>
+        h(ImportExportStatusSummary, {
+          class: 'ma-2',
+          item: { ...baseItem, ...item },
+        }),
+      ),
+    )
+})

@@ -6,14 +6,27 @@
   >
     <Collapsible v-model:open="expanded">
       <div class="tw:flex tw:items-center tw:gap-2 tw:ps-2">
-        <UiChip
-          class="tw:tabular-nums"
-          :color="item.lastSuccessfulTimeBackgroundColor"
-          :variant="isDark ? 'tonal' : 'filled'"
-          :title="t('importExportStatus.lastSuccessfulTime')"
+        <UiTooltip :text="statusLabel">
+          <template #activator="{ props: trigger }">
+            <span
+              v-bind="trigger"
+              class="status-icon tw:flex-none"
+              :style="{ color: item.lastSuccessfulTimeBackgroundColor }"
+            >
+              <UiIcon
+                :name="statusIcon.icon"
+                size="20px"
+                :label="statusLabel"
+              />
+            </span>
+          </template>
+        </UiTooltip>
+        <span
+          class="tw:flex-none tw:text-xs tw:text-muted tw:tabular-nums"
+          :title="`${t('importExportStatus.lastSuccessfulTime')}: ${lastSuccessfulTime}`"
         >
-          {{ lastSuccessfulTime }}
-        </UiChip>
+          {{ shortLastSuccessfulTime }}
+        </span>
         <span
           class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm"
           :title="item.dataFeed"
@@ -159,7 +172,8 @@ import {
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ImportExportStatusItem } from './statusTypes'
-import { toHumanReadableDateTime } from '@/lib/date'
+import { getStatusIcon } from './statusIcon'
+import { toHumanReadableDateTime, toShortHumanReadableDate } from '@/lib/date'
 import { canOpenTaskRunLogs } from '@/lib/log/utils'
 import { useDark } from '@/services/useDark'
 import { useConfigStore } from '@/stores/config'
@@ -183,6 +197,10 @@ const expanded = defineModel<boolean>('expanded', {
 
 const { t } = useI18n()
 const isDark = useDark()
+const statusIcon = computed(() => getStatusIcon(item))
+const statusLabel = computed(() =>
+  t(`importExportStatus.result.${statusIcon.value.result}`),
+)
 const configStore = useConfigStore()
 const logDisplayId = computed(
   () => configStore.general.sidePanel?.logDisplay?.logDisplayId,
@@ -217,6 +235,12 @@ function onExpansionPanelToggle() {
 const lastSuccessfulTime = computed(() =>
   item.lastSuccessfulTime
     ? toHumanReadableDateTime(item.lastSuccessfulTime)
+    : '-',
+)
+
+const shortLastSuccessfulTime = computed(() =>
+  item.lastSuccessfulTime
+    ? toShortHumanReadableDate(item.lastSuccessfulTime)
     : '-',
 )
 
@@ -288,6 +312,13 @@ function onTaskRunIdClick(taskRunId?: string): void {
 </script>
 
 <style scoped>
+/* The backend colors can be very light (even white), so outline the icon. */
+.status-icon {
+  filter: drop-shadow(
+    0 0 1px color-mix(in srgb, var(--ui-on-surface) 70%, transparent)
+  );
+}
+
 .log-launch-button {
   min-width: 1.05rem;
   width: 1.05rem;
