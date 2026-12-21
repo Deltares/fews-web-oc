@@ -299,3 +299,35 @@
     }
   }
 }
+
+/* The rail sits outside the sheet. Its active button joins the open panel. */
+.weboc-layout[data-layout='framed']
+  [data-name='ui-main']:has(+ .side-panel-rail:not(:empty)) {
+  margin-inline-end: 0;
+}
+
+.side-panel-rail:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 4px;
+  padding-block: 4px var(--ui-frame-inset);
+  padding-inline-end: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.side-panel-rail > [data-name='ui-icon-button'] {
+  flex: none;
+  width: max(36px, var(--ui-control-height));
+  height: max(36px, var(--ui-control-height));
+  color: var(--ui-muted);
+}
+
+.side-panel-rail > [aria-expanded='true'] {
+  background-color: var(--ui-sheet);
+  color: var(--ui-active-text);
+  border-radius: var(--ui-sheet-radius);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}

@@ -18,6 +18,7 @@ interface SidePanelDefinition {
   type: string
   /** Icon used for the default toolbar button and the side panel menu. */
   icon: string
+  railIcon?: string
   /** Component rendered as the contents of the side panel. */
   component: Component
   /**
@@ -42,31 +43,37 @@ const sidePanelDefinitions = [
   {
     type: 'taskOverview',
     icon: 'mdi-clipboard-text-clock',
+    railIcon: 'mdi-clipboard-text-clock-outline',
     component: TaskOverviewSidePanel,
   },
   {
     type: 'importStatus',
     icon: 'mdi-database-import',
+    railIcon: 'mdi-database-import-outline',
     component: ImportExportStatusSidePanel,
   },
   {
     type: 'exportStatus',
     icon: 'mdi-database-export',
+    railIcon: 'mdi-database-export-outline',
     component: ImportExportStatusSidePanel,
   },
   {
     type: 'nonCurrentData',
     icon: 'mdi-chart-box-multiple',
+    railIcon: 'mdi-chart-box-multiple-outline',
     component: NonCurrentDataSidePanel,
   },
   {
     type: 'runTask',
     icon: 'mdi-cog-play',
+    railIcon: 'mdi-cog-play-outline',
     component: RunTasksSidePanel,
   },
   {
     type: 'logDisplay',
     icon: 'mdi-message-text-clock',
+    railIcon: 'mdi-message-text-clock-outline',
     component: LogSidePanel,
   },
   {
@@ -77,6 +84,7 @@ const sidePanelDefinitions = [
   {
     type: 'share',
     icon: 'mdi-share-variant',
+    railIcon: 'mdi-share-variant-outline',
     component: ShareSidePanel,
   },
   {

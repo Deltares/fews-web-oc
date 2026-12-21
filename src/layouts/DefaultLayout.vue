@@ -206,6 +206,7 @@
       <KeyboardShortcutsDialog v-model="showShortcutsOverview" />
       <ShortcutHintsStatus />
     </UiMain>
+    <div v-if="framed && lgAndUp" ref="sidePanelRail" class="side-panel-rail" />
   </UiLayout>
 </template>
 
@@ -229,6 +230,7 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
+  provide,
   watch,
 } from 'vue'
 import NavigationDrawer from './NavigationDrawer.vue'
@@ -264,7 +266,7 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { mobile, mdAndUp, canHover, coarsePointer } = useBreakpoints()
+const { mobile, mdAndUp, lgAndUp, canHover, coarsePointer } = useBreakpoints()
 
 const drawer = ref(!mobile.value)
 
@@ -302,6 +304,7 @@ watch(
 onUnmounted(() => sharedRequestTrackerScope?.stop())
 
 const showHash = ref(false)
+provide('sidePanelRail', useTemplateRef('sidePanelRail'))
 const appBar = useTemplateRef('appBar')
 // The app bar colour of the custom style sheet or the branding
 const { style: appBarStyle, update: updateAppBarStyles } =

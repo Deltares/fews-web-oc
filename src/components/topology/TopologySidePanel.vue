@@ -1,5 +1,5 @@
 <template>
-  <BtnGroup class="tw:me-2">
+  <BtnGroup v-if="persistentSidePanels.length || !rail" class="tw:me-2">
     <template #persistent v-if="persistentSidePanels.length">
       <component
         v-for="sidePanel in persistentSidePanels"
@@ -11,14 +11,14 @@
     </template>
 
     <UiIconButton
-      v-if="menuSidePanel !== null"
+      v-if="!rail && menuSidePanel !== null"
       :icon="menuSidePanel.icon"
       :label="getTitleForSidePanel(menuSidePanel.type)"
       :active="rootPanelType === menuSidePanel.type"
       size="sm"
       @click="toggleSidePanel(menuSidePanel.type)"
     />
-    <UiMenu v-if="menuSidePanels.length > 1">
+    <UiMenu v-if="!rail && menuSidePanels.length > 1">
       <UiMenuTrigger aria-label="More Sidepanel Options" class="tw:group"
         ><UiIcon
           name="mdi-chevron-down"
@@ -38,6 +38,20 @@
       </UiMenuContent></UiMenu
     >
   </BtnGroup>
+
+  <Teleport v-if="rail && menuSidePanels.length" :to="rail">
+    <UiIconButton
+      v-for="panel in menuSidePanels"
+      :key="panel.type"
+      :icon="panel.railIcon ?? panel.icon"
+      :label="getTitleForSidePanel(panel.type)"
+      tooltip
+      aria-controls="main-side-panel"
+      :aria-expanded="rootPanelType === panel.type"
+      :active="rootPanelType === panel.type"
+      @click="toggleSidePanel(panel.type)"
+    />
+  </Teleport>
 
   <SidePanelContent
     v-if="activePanel !== null"
@@ -74,7 +88,15 @@ import type {
   TopologyNode,
 } from '@deltares/fews-pi-requests'
 import { useStorage } from '@vueuse/core'
-import { type Component, computed, onUnmounted, ref, watch } from 'vue'
+import {
+  type Component,
+  type Ref,
+  inject,
+  computed,
+  onUnmounted,
+  ref,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   isNavigationFailure,
@@ -127,6 +149,7 @@ interface Emits {
 }
 const emit = defineEmits<Emits>()
 
+const rail = inject<Readonly<Ref<HTMLElement | null>>>('sidePanelRail')
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
