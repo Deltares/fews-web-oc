@@ -504,8 +504,7 @@
     "member": "Member",
     "hoverSummary": "{value}{unit} · member {member} · min–max {minimum}–{maximum}",
     "membersRange": "Members {range}",
-    "previousNextMember": "previous/next member",
-    "previousNextRow": "previous/next row"
+    "previousNextMember": "previous/next member"
   },
   "dynamicReport": {
     "valueInputLabel": "Value at {time}",

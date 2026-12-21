@@ -1,8 +1,5 @@
 <template>
   <div class="control-chip--container">
-    <div class="control-chip__extension-slot">
-      <slot name="extension"></slot>
-    </div>
     <fieldset class="map-control control-chip" v-bind="$attrs">
       <slot></slot>
     </fieldset>
@@ -33,20 +30,5 @@ defineOptions({ inheritAttrs: false })
   min-height: var(--ui-control-height);
   max-width: 100%;
   font-size: var(--ui-font-size);
-}
-
-/* Room for the extension below the chip, so controls that wrap to the next
-   row do not cover it, e.g. on a phone */
-.control-chip--container:has(.control-chip__extension-slot button) {
-  padding-bottom: calc(var(--ui-control-height) + 4px);
-}
-
-.control-chip__extension-slot {
-  top: calc(var(--ui-control-height) + 4px);
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: start;
 }
 </style>
