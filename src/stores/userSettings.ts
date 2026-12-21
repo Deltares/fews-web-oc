@@ -125,7 +125,7 @@ export const useUserSettingsStore = defineStore(
 
     const route = useRoute()
     const chartEngine = computed<ChartEngine>(() =>
-      get('charts.engine')?.value === 'v5' ? 'v5' : 'v4',
+      get('charts.engine')?.value === 'v4' ? 'v4' : 'v5',
     )
     const chartColorContrast = computed<ColorContrast>(() =>
       get('charts.colorContrast')?.value === 'none' ? 'none' : 'auto',
