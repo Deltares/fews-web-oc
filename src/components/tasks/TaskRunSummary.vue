@@ -5,7 +5,7 @@
     class="tw:cursor-pointer"
     @click="onExpansionPanelToggle"
   >
-    <div class="tw:p-2">
+    <Collapsible v-model:open="expanded" class="tw:p-2">
       <div class="tw:flex tw:items-center tw:gap-1 tw:text-sm">
         <span class="tw:me-auto">{{ timeZeroString }}</span>
         <span v-if="isCurrentUsersTask" :title="t('workflow.startedByMe')">
@@ -25,12 +25,16 @@
           :aria-pressed="isFollowed"
           @click.stop="toggleFollow"
         />
-        <UiIconButton
-          :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-          :label="workflowTitle"
-          :aria-expanded="expanded"
-          @click.stop="onExpansionPanelToggle"
-        />
+        <CollapsibleTrigger>
+          <template #render="{ props: triggerProps }">
+            <UiIconButton
+              v-bind="triggerProps"
+              :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              :label="workflowTitle"
+              @click.stop
+            />
+          </template>
+        </CollapsibleTrigger>
       </div>
       <div class="tw:flex tw:items-center tw:gap-2">
         <UiTooltip :text="statusString">
@@ -61,15 +65,17 @@
           </div>
         </div>
       </div>
-      <DataTable v-if="expanded" class="tw:mt-4" :tableData="tableData" />
-      <template v-if="expanded && task.whatIfScenario">
-        <hr class="tw:my-2 tw:border-border" />
-        <WhatIfScenarioSummary
-          :what-if-scenario="task.whatIfScenario"
-          :num-columns="2"
-        />
-      </template>
-    </div>
+      <CollapsiblePanel>
+        <DataTable class="tw:mt-4" :tableData="tableData" />
+        <template v-if="task.whatIfScenario">
+          <hr class="tw:my-2 tw:border-border" />
+          <WhatIfScenarioSummary
+            :what-if-scenario="task.whatIfScenario"
+            :num-columns="2"
+          />
+        </template>
+      </CollapsiblePanel>
+    </Collapsible>
     <TaskRunProgress
       v-if="isRunning"
       :dispatch-timestamp="task.dispatchTimestamp"
@@ -94,6 +100,11 @@ import {
   TaskStatusCategory,
 } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/vue/collapsible'
 import { computed } from 'vue'
 import TaskRunProgress from './TaskRunProgress.vue'
 import DataTable from '@/components/general/DataTable.vue'

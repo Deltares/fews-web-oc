@@ -239,6 +239,39 @@
     "group": "UI"
   },
   {
+    "id": "ui.layout",
+    "type": "oneOfMultiple",
+    "label": "Layout",
+    "value": "framed",
+    "items": [
+      {
+        "value": "classic",
+        "title": "Classic",
+        "icon": "mdi-view-split-vertical"
+      },
+      {
+        "value": "framed",
+        "title": "Framed",
+        "icon": "mdi-page-layout-sidebar-left"
+      }
+    ],
+    "group": "UI"
+  },
+  {
+    "id": "ui.singleKeyShortcuts",
+    "type": "boolean",
+    "label": "Single key shortcuts",
+    "value": true,
+    "group": "UI"
+  },
+  {
+    "id": "ui.showShortcutsButton",
+    "type": "boolean",
+    "label": "Show keyboard shortcuts button",
+    "value": true,
+    "group": "UI"
+  },
+  {
     "id": "ui.map.theme",
     "type": "oneOfMultiple",
     "label": "Basemap",

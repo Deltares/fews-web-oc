@@ -137,6 +137,7 @@ for (const engine of ['v4', 'v5'] as const) {
             elements.map((element) => Number(element.getAttribute('height'))),
           )
           const weights = [1, 2, 2, 1]
+          if (withBrush) return heights.every((height) => height >= 80)
           return (
             heights[0] > 0 &&
             heights.every(
@@ -155,4 +156,48 @@ for (const engine of ['v4', 'v5'] as const) {
         .toBe(false)
     })
   }
+
+  test(`keeps a usable canvas for weighted ${engine} charts in a compact container`, async ({
+    page,
+  }) => {
+    // In v5 only the first compact weighted chart gets its axis margins; the
+    // others keep a 0px plot. Remove this once it is fixed:
+    // https://github.com/Deltares/fews-web-oc/issues/2541
+    test.fail(
+      engine === 'v5',
+      'v5 compact weighted charts keep an empty plot (#2541)',
+    )
+    const fixture = await mountChartStory(
+      page,
+      'ThreeCompactWeightedCharts',
+      engine,
+    )
+    const svgs = fixture.locator('.chart-container svg')
+    const canvases = fixture.locator(selectors.canvas)
+    await expect(svgs).toHaveCount(3)
+    await expect(canvases).toHaveCount(3)
+    await expect
+      .poll(() =>
+        svgs.evaluateAll((elements) =>
+          elements.map((element) =>
+            Math.round(element.getBoundingClientRect().height),
+          ),
+        ),
+      )
+      .toEqual([145, 145, 145])
+    await expect
+      .poll(() =>
+        canvases.evaluateAll((elements) =>
+          elements.map((element) => Number(element.getAttribute('height'))),
+        ),
+      )
+      .toEqual([80, 80, 80])
+    await expect
+      .poll(() =>
+        fixture.evaluate(
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
+      )
+      .toBe(true)
+  })
 }

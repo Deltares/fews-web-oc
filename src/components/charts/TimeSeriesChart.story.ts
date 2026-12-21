@@ -337,6 +337,7 @@ export const ThreeCharts = createChartStory(3)
 export const FourCharts = createChartStory(4)
 export const FiveCharts = createChartStory(5)
 export const FourWeightedCharts = createChartStory(4, 861, [1, 2, 2, 1])
+export const ThreeCompactWeightedCharts = createChartStory(3, 195, [1, 1, 1])
 export const FourWeightedChartsWithBrush = createChartStory(
   4,
   861,

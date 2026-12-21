@@ -1,4 +1,5 @@
 import { DocumentFormat } from '@deltares/fews-pi-requests'
+import { i18n } from '@/plugins/i18n'
 
 export function filterToParams(filter: Record<string, any>): string {
   const filterArgs = Object.entries(filter).flatMap(([key, value]) => {
@@ -29,6 +30,7 @@ export function getExtension(documentFormat: DocumentFormat): string {
       return ''
   }
 }
+
 export async function downloadFileAttachment(
   url: string,
   fileName: string,
@@ -99,7 +101,10 @@ async function downloadFileWithFetch(
     const blob = await response.blob()
     clickDownloadBlob(blob, fileName)
   } else {
-    const message = await response.text()
+    let message = await response.text()
+    if (response.status === 400) {
+      message = i18n.global.t('download.errors.unsupportedFormat')
+    }
     throw new Error(message)
   }
 }

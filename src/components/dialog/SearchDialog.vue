@@ -4,154 +4,152 @@
     <DialogContent
       :class="dialogContentClasses(mobile)"
       :style="contentStyle"
-      :initial-focus="() => searchInput"
+      :initial-focus="searchInputElement"
       :data-fullscreen="mobile ? '' : undefined"
       data-name="ui-dialog"
       class="search-dialog"
-      @keydown="onKeydown"
     >
       <DialogTitle class="tw:sr-only">Search</DialogTitle>
-      <UiToolbar class="tw:pe-2">
-        <input
-          ref="searchInput"
-          v-model="searchContext.search"
-          type="text"
-          :placeholder="searchPlaceholder"
-          aria-label="Search"
-          class="search-dialog__input tw:ms-2"
-          @keydown.enter.stop.prevent="selectSelectedItem"
-        />
-        <UiIconButton
-          icon="mdi-close"
-          :label="t('common.close')"
-          @click="modelValue = false"
-        />
-      </UiToolbar>
-      <div class="search-dialog__mode-hint">
-        <template v-if="searchMode === 'location'">
-          <span class="search-dialog__mode-hint-current">
-            <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
-            Searching locations
-          </span>
-          <span
-            >Remove {{ LOCATION_SEARCH_SHORTCUT }} to search for anything</span
+      <Command
+        v-model:query="searchContext.search"
+        v-model:value="highlightedId"
+        :items="commandItems"
+        :filter="false"
+        :controller="command"
+        class="search-dialog__command"
+        @value-change="onHighlightChange"
+        @action="onAction"
+      >
+        <UiToolbar class="tw:pe-2">
+          <CommandInput
+            ref="searchInput"
+            :placeholder="searchPlaceholder"
+            aria-label="Search locations and routes"
+            class="search-dialog__input tw:ms-2"
+            @keydown="onInputKeydown"
+          />
+          <UiIconButton
+            icon="mdi-close"
+            :label="t('common.close')"
+            @click="modelValue = false"
+          />
+        </UiToolbar>
+        <div class="search-dialog__mode-hint">
+          <span :class="{ 'search-dialog__mode-hint-current': searchMode }">{{
+            searchMode === 'location'
+              ? 'Searching locations'
+              : searchMode === 'route'
+                ? 'Searching routes'
+                : 'Search all groups'
+          }}</span>
+
+          <UiToggleGroup
+            :model-value="searchMode ?? null"
+            variant="text"
+            size="sm"
+            aria-label="Search mode"
+            @update:model-value="onSearchModeChange"
           >
-        </template>
+            <UiToggle value="location" aria-label="Search only locations">
+              <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
+              Locations
+            </UiToggle>
+            <UiToggle value="route" aria-label="Search only routes">
+              <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
+              Routes
+            </UiToggle>
+          </UiToggleGroup>
 
-        <template v-else-if="searchMode === 'route'">
-          <span class="search-dialog__mode-hint-current">
-            <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
-            Searching routes
+          <span v-if="searchMode">
+            Remove
+            {{
+              searchMode === 'location'
+                ? LOCATION_SEARCH_SHORTCUT
+                : ROUTE_SEARCH_SHORTCUT
+            }}
+            to search for anything
           </span>
-          <span>Remove {{ ROUTE_SEARCH_SHORTCUT }} to search for anything</span>
-        </template>
+        </div>
 
-        <template v-else>
-          <span>Search all groups</span>
+        <UiDivider decorative />
 
-          <span>
-            <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
-            Locations
-          </span>
-
-          <span>
-            <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
-            Routes
-          </span>
-        </template>
-      </div>
-
-      <UiDivider decorative />
-
-      <div class="search-dialog__results">
-        <!-- Measures --search-dialog-row-height, for the virtual list -->
-        <div
-          ref="rowHeightProbe"
-          class="search-dialog__row-height-probe"
-          aria-hidden="true"
-        />
-        <div class="search-dialog__scroll-container">
-          <UiVirtualList
-            ref="virtualScroll"
-            :items="visibleRows"
-            :item-key="rowKey"
-            :item-height="rowHeight"
-            :list="false"
-            class="search-dialog__virtual-scroll"
-          >
-            <template #default="{ item: row, index }">
-              <!-- GROUP ROW -->
-              <div
-                v-if="row.kind === 'group'"
-                :key="row.id"
-                class="search-dialog__row search-dialog__group-row"
-                :data-search-row-index="index"
-              >
-                <div class="search-dialog__row-content">
-                  <UiIcon
-                    :name="
-                      row.id === 'topology'
-                        ? 'mdi-directions'
-                        : 'mdi-map-marker'
-                    "
-                    :size="16"
-                  />
-
-                  <span class="search-dialog__group-title">
-                    {{ row.label }}
-                  </span>
-                </div>
-              </div>
-
-              <!-- TREE ROW -->
-              <!-- //NOSONAR -->
-              <div
-                :key="row.item.id"
-                v-else
-                class="search-dialog__row"
-                :class="{
-                  'search-dialog__row--selected': isSelected(row.item),
-                }"
-                :style="{ '--tree-depth': row.depth }"
-                :data-search-item-id="row.item.id"
-                :data-search-row-index="index"
-              >
-                <div class="search-dialog__row-content">
-                  <!-- indentation -->
-                  <div class="search-dialog__indent" aria-hidden="true" />
-
-                  <!-- expand/collapse -->
-                  <button
-                    v-if="row.item.children?.length"
-                    type="button"
-                    class="search-dialog__expand-button"
-                    :aria-label="
-                      isTreeItemExpanded(row.item) ? 'Collapse' : 'Expand'
-                    "
-                    tabindex="-1"
-                    @mousedown.prevent
-                    @click.stop="onToggleTreeItemClick(row.item)"
-                  >
+        <div class="search-dialog__results">
+          <!-- Measures --search-dialog-row-height, for the virtual list -->
+          <div
+            ref="rowHeightProbe"
+            class="search-dialog__row-height-probe"
+            aria-hidden="true"
+          />
+          <CommandList class="search-dialog__scroll-container">
+            <UiVirtualList
+              ref="virtualScroll"
+              :items="visibleRows"
+              :item-key="rowKey"
+              :item-height="rowHeight"
+              :list="false"
+              class="search-dialog__virtual-scroll"
+            >
+              <template #default="{ item: row, index }">
+                <div
+                  v-if="row.kind === 'group'"
+                  :key="row.id"
+                  role="presentation"
+                  class="search-dialog__row search-dialog__group-row"
+                  :data-search-row-index="index"
+                >
+                  <div class="search-dialog__row-content">
                     <UiIcon
                       :name="
-                        isTreeItemExpanded(row.item)
-                          ? 'mdi-chevron-down'
-                          : 'mdi-chevron-right'
+                        row.id === 'topology'
+                          ? 'mdi-directions'
+                          : 'mdi-map-marker'
                       "
-                      :size="18"
+                      :size="16"
                     />
-                  </button>
 
-                  <span v-else class="search-dialog__expand-placeholder" />
+                    <span class="search-dialog__group-title">
+                      {{ row.label }}
+                    </span>
+                  </div>
+                </div>
 
-                  <button
-                    type="button"
-                    class="search-dialog__select-button"
-                    tabindex="-1"
-                    @mousedown.prevent
-                    @click.stop="selectTreeItem(row.item)"
-                  >
-                    <!-- icon -->
+                <!-- //NOSONAR -->
+                <CommandItem
+                  v-else
+                  :key="row.item.id"
+                  v-slot="{ state }"
+                  :value="row.item.id"
+                  :label="row.item.label"
+                  :index="row.index"
+                  class="search-dialog__row"
+                  :style="{ '--tree-depth': row.depth }"
+                  :data-search-item-id="row.item.id"
+                  :data-search-row-index="index"
+                  @select="(event: Event) => onItemSelect(event, row.item)"
+                >
+                  <div class="search-dialog__row-content">
+                    <div class="search-dialog__indent" aria-hidden="true" />
+
+                    <!-- An option can't hold a button: the arrow keys expand
+                         and collapse from the keyboard, onItemSelect handles
+                         a click -->
+                    <span
+                      v-if="row.item.children?.length"
+                      class="search-dialog__expand-button"
+                      aria-hidden="true"
+                    >
+                      <UiIcon
+                        :name="
+                          isTreeItemExpanded(row.item)
+                            ? 'mdi-chevron-down'
+                            : 'mdi-chevron-right'
+                        "
+                        :size="18"
+                      />
+                    </span>
+
+                    <span v-else class="search-dialog__expand-placeholder" />
+
                     <span class="search-dialog__icon">
                       <UiIcon
                         v-if="row.item.type === 'topology'"
@@ -186,16 +184,8 @@
                       </svg>
                     </span>
 
-                    <!-- title/details -->
                     <span class="search-dialog__content">
-                      <span
-                        class="search-dialog__title"
-                        :class="{
-                          'search-dialog__title--selected': isSelected(
-                            row.item,
-                          ),
-                        }"
-                      >
+                      <span class="search-dialog__title">
                         <HighlightMatch
                           :value="row.item.label"
                           :query="searchQuery"
@@ -214,7 +204,6 @@
                           />
                         </span>
                       </span>
-                      <!-- route path -->
                       <span
                         v-if="
                           row.item.type === 'topology' &&
@@ -222,7 +211,7 @@
                         "
                         class="search-dialog__route-path"
                       >
-                        <span v-if="isSelected(row.item)">
+                        <span v-if="state.highlighted">
                           <kbd>Enter</kbd>
                           Open
                         </span>
@@ -230,18 +219,15 @@
                         {{ routeForItem(row.item).fullPath }}
                       </span>
 
-                      <!-- selected item hint -->
                       <span
-                        v-if="isSelected(row.item)"
+                        v-if="state.highlighted"
                         class="search-dialog__item-hint"
                       >
                         <template v-if="row.item.children?.length">
                           <span v-if="isTreeItemExpanded(row.item)">
                             <kbd>←</kbd> Collapse
                           </span>
-                          <span v-if="!isTreeItemExpanded(row.item)">
-                            <kbd>→</kbd> Expand
-                          </span>
+                          <span v-else> <kbd>→</kbd> Expand </span>
                         </template>
                         <template v-if="row.item.type === 'location'">
                           <span>
@@ -268,22 +254,18 @@
                         </template>
                       </span>
                     </span>
-                  </button>
-                </div>
-              </div>
-            </template>
-          </UiVirtualList>
+                  </div>
+                </CommandItem>
+              </template>
+            </UiVirtualList>
+          </CommandList>
         </div>
-      </div>
 
-      <div
-        v-if="!searchResults.length"
-        class="tw:p-8 tw:text-center tw:text-(--ui-muted)"
-      >
-        <UiIcon name="mdi-magnify-close" :size="40" class="tw:mb-2" />
-
-        <div>No results found</div>
-      </div>
+        <CommandEmpty class="tw:p-8 tw:text-center tw:text-(--ui-muted)">
+          <UiIcon name="mdi-magnify-close" :size="40" class="tw:mb-2" />
+          <div>No results found</div>
+        </CommandEmpty>
+      </Command>
 
       <UiDivider decorative />
 
@@ -303,7 +285,7 @@
         </span>
         <span>
           <kbd>Esc</kbd>
-          Close
+          Clear, then close
         </span>
       </div>
     </DialogContent>
@@ -318,6 +300,7 @@ import { refDebounced, useElementSize } from '@vueuse/core'
 import { useSearchContext } from '@/stores/searchContext'
 import type { SearchItem } from '@/stores/searchContext'
 import { matchSearchTree } from '@/lib/search/tree'
+import { useDefinedShortcut } from '@/services/useShortcut'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -328,7 +311,20 @@ import {
   DialogContent,
   DialogTitle,
 } from '@ui-sdk/vue/dialog'
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  createCommandController,
+  type CommandActionDetails,
+  type CommandValueChangeDetails,
+} from '@ui-sdk/vue/command'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import type { ToggleValue } from '@/components/ui/button/toggle'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { UiVirtualList } from '@/components/ui/virtual'
@@ -347,9 +343,9 @@ const route = useRoute()
 
 const { mobile } = useBreakpoints()
 const searchContext = useSearchContext()
-const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+const command = createCommandController()
+const searchInput = useTemplateRef<{ $el: HTMLInputElement }>('searchInput')
 const virtualScroll = useTemplateRef<{
-  $el: HTMLElement
   scrollToIndex: (
     index: number,
     options?: { align?: 'start' | 'end' | 'auto' },
@@ -357,6 +353,16 @@ const virtualScroll = useTemplateRef<{
 }>('virtualScroll')
 
 const { t } = useI18n()
+
+function searchInputElement(): HTMLInputElement | null {
+  return searchInput.value?.$el ?? null
+}
+
+// Mod+K toggles the search, but the page shortcut that opens it pauses while
+// this modal is open. This one belongs to the dialog and closes it.
+useDefinedShortcut('search.close', () => (modelValue.value = false), {
+  layer: searchInputElement,
+})
 
 // The rows are --search-dialog-row-height high, which follows the density.
 // The virtual list gets the rendered height, also after a density change.
@@ -379,7 +385,7 @@ const ROUTE_SEARCH_SHORTCUT = '#' as const
 
 type SearchMode = 'location' | 'route'
 
-const selectedIndex = ref(0)
+const highlightedId = ref<string | null>(null)
 
 const searchMode = computed<SearchMode | undefined>(() => {
   const firstCharacter = searchContext.search.charAt(0)
@@ -391,6 +397,21 @@ const searchMode = computed<SearchMode | undefined>(() => {
   }
   return undefined
 })
+
+const searchModePrefixes: Record<SearchMode, string> = {
+  location: LOCATION_SEARCH_SHORTCUT,
+  route: ROUTE_SEARCH_SHORTCUT,
+}
+
+// Swaps the prefix in front of the search text, then returns to the field
+function onSearchModeChange(value: ToggleValue): void {
+  const mode = value === 'location' || value === 'route' ? value : undefined
+  const text = searchMode.value
+    ? searchContext.search.slice(1)
+    : searchContext.search
+  searchContext.search = mode ? `${searchModePrefixes[mode]}${text}` : text
+  command.focus()
+}
 
 const searchPlaceholder = computed(() => {
   switch (searchMode.value) {
@@ -438,6 +459,7 @@ interface TreeRow {
   kind: 'item'
   item: SearchItem
   depth: number
+  index: number
 }
 
 type VisibleRow = GroupRow | TreeRow
@@ -446,14 +468,9 @@ function rowKey(row: VisibleRow): string {
   return row.kind === 'group' ? `group:${row.id}` : `item:${row.item.id}`
 }
 
-/**
- * The actual virtualized dataset.
- *
- * This is the most important optimization:
- *
- * The virtual list receives individual rows rather than
- * two root treeviews.
- */
+// The tree flattened to the expanded rows, for the virtual list. Command
+// gets the same items, without the group rows, so its keyboard navigation
+// reaches rows that aren't rendered.
 const visibleRows = computed<VisibleRow[]>(() => {
   const rows: VisibleRow[] = []
   const query = normalizedSearchQuery.value
@@ -465,25 +482,11 @@ const visibleRows = computed<VisibleRow[]>(() => {
   )
   appendGroup(rows, 'topology', 'Routes', topologyRoots, query)
   appendGroup(rows, 'location', 'Locations', locationRoots, query)
-  return rows
-})
-
-const selectedVirtualIndex = computed(() => {
-  let searchIndex = 0
-
-  for (let i = 0; i < visibleRows.value.length; i++) {
-    const row = visibleRows.value[i]
-
-    if (row.kind !== 'item') continue
-
-    if (searchIndex === selectedIndex.value) {
-      return i
-    }
-
-    searchIndex++
+  let index = 0
+  for (const row of rows) {
+    if (row.kind === 'item') row.index = index++
   }
-
-  return -1
+  return rows
 })
 
 function appendGroup(
@@ -526,6 +529,7 @@ function appendVisibleItem(
     kind: 'item',
     item,
     depth,
+    index: -1,
   })
 
   if (!item.children?.length) {
@@ -544,25 +548,30 @@ function appendVisibleItem(
   }
 }
 
-/**
- * Logical search results used for keyboard navigation.
- *
- * Groups are deliberately excluded.
- */
+const treeRows = computed(() =>
+  visibleRows.value.filter((row): row is TreeRow => row.kind === 'item'),
+)
+
 const searchResults = computed<SearchItem[]>(() =>
-  visibleRows.value
-    .filter((row): row is TreeRow => row.kind === 'item')
-    .map((row) => row.item),
+  treeRows.value.map((row) => row.item),
+)
+
+const commandItems = computed(() =>
+  searchResults.value.map((item) => ({ value: item.id, label: item.label })),
+)
+
+const itemsById = computed(
+  () => new Map(searchResults.value.map((item) => [item.id, item])),
+)
+
+const highlightedItem = computed(() =>
+  highlightedId.value ? itemsById.value.get(highlightedId.value) : undefined,
 )
 
 const openedTreeIds = ref<Set<string>>(new Set())
 
 function getDefaultOpenedIds(): Set<string> {
   return new Set(treeMatches.value.defaultOpenedIds)
-}
-
-function isSelected(item: SearchItem): boolean {
-  return searchResults.value[selectedIndex.value]?.id === item.id
 }
 
 function isTreeItemExpanded(item: SearchItem): boolean {
@@ -579,26 +588,6 @@ function toggleTreeItem(item: SearchItem): void {
   }
 
   openedTreeIds.value = next
-}
-
-// Keep keyboard focus in the search input and the keyboard selection in sync
-// with the clicked row, so shortcuts like Enter keep working after a click.
-function setSelectedItem(item: SearchItem): void {
-  const index = searchResults.value.findIndex((result) => result.id === item.id)
-  if (index >= 0) {
-    selectedIndex.value = index
-  }
-  searchInput.value?.focus()
-}
-
-function onToggleTreeItemClick(item: SearchItem): void {
-  setSelectedItem(item)
-  toggleTreeItem(item)
-}
-
-function selectTreeItem(item: SearchItem): void {
-  setSelectedItem(item)
-  selectItem(item)
 }
 
 function showLocationId(item: SearchItem): boolean {
@@ -735,54 +724,8 @@ const routeFactories: Record<
     }),
 }
 
-function routeForItem(item: SearchItem, addLocation = false) {
-  if (item.type === 'location') {
-    return routeForLocation(item, addLocation)
-  }
-
+function routeForItem(item: SearchItem) {
   return routeFactories[item.type](item.params)
-}
-
-function routeForLocation(item: SearchItem, addLocation: boolean) {
-  const locationId = String(item.params.locationId)
-  const currentLocationIds = getCurrentLocationIds()
-
-  if (route.params.topologyId !== undefined) {
-    const locationIds =
-      addLocation || !currentLocationIds.includes(locationId)
-        ? [...new Set([...currentLocationIds, locationId])]
-        : currentLocationIds.filter((id) => id !== locationId)
-
-    return router.resolve({
-      name:
-        locationIds.length > 0
-          ? 'TopologySpatialDisplayWithLocation'
-          : 'TopologySpatialDisplay',
-      params: {
-        topologyId: route.params.topologyId,
-        nodeId: route.params.nodeId,
-        layerName: route.params.layerName,
-        ...(locationIds.length > 0
-          ? {
-              locationIds: locationIds.join(','),
-            }
-          : {}),
-      },
-      query: route.query,
-    })
-  }
-
-  if (route.params.locationId === locationId && !addLocation) {
-    return router.resolve({
-      name: 'SpatialDisplay',
-      params: {
-        layerName: route.params.layerName,
-      },
-      query: route.query,
-    })
-  }
-
-  return routeFactories.location(item.params)
 }
 
 function routeForLocationIds(locationIds: string[]) {
@@ -822,36 +765,10 @@ function routeForLocationIds(locationIds: string[]) {
       })
 }
 
-function selectItem(item: SearchItem, addLocation = false) {
-  router.push(routeForItem(item, addLocation))
-  if (mobile.value) {
-    close()
-  }
-}
-
-function selectSelectedItem(event?: KeyboardEvent): void {
-  const item = searchResults.value[selectedIndex.value]
-  if (!item) return
-
-  if (item.type === 'location') {
-    selectSelectedLocation(event)
-    return
-  }
-  if (!item.children?.length) {
-    selectItem(item)
-  }
-}
-
-function selectSelectedLocation(event?: KeyboardEvent): void {
-  const item = searchResults.value[selectedIndex.value]
-  if (!item || item.type !== 'location') {
-    return
-  }
-
+function selectLocation(item: SearchItem, addLocation: boolean): void {
   const locationIds = collectLocationIds(item)
   const currentLocationIds = getCurrentLocationIds()
   const current = new Set(currentLocationIds)
-  const addLocation = event?.shiftKey === true
 
   let nextLocationIds: string[]
 
@@ -869,138 +786,86 @@ function selectSelectedLocation(event?: KeyboardEvent): void {
   router.push(routeForLocationIds(nextLocationIds))
 }
 
-function expandSelectedItem(): void {
-  const item = searchResults.value[selectedIndex.value]
+// Enter and a click run the same action; Shift adds or removes a location
+function onAction(value: string, { event }: CommandActionDetails): void {
+  const item = itemsById.value.get(value)
+  if (!item) return
 
-  if (!item?.children?.length) {
+  if (item.type === 'location') {
+    const shiftKey =
+      event instanceof MouseEvent || event instanceof KeyboardEvent
+        ? event.shiftKey
+        : false
+    selectLocation(item, shiftKey)
+  } else if (item.children?.length) {
+    toggleTreeItem(item)
     return
+  } else {
+    router.push(routeForItem(item))
   }
-  toggleTreeItem(item)
+
+  if (mobile.value) {
+    close()
+  }
+}
+
+function onItemSelect(event: Event, item: SearchItem): void {
+  if (
+    event.target instanceof Element &&
+    event.target.closest('.search-dialog__expand-button')
+  ) {
+    event.preventDefault()
+    toggleTreeItem(item)
+  }
 }
 
 function close(): void {
   modelValue.value = false
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (!modelValue.value) return
-
-  const items = searchResults.value
-
-  switch (event.key) {
-    case 'ArrowDown':
-      event.preventDefault()
-
-      if (items.length) {
-        selectedIndex.value = (selectedIndex.value + 1) % items.length
-
-        scrollSelectedItemIntoView()
-      }
-
-      break
-
-    case 'ArrowUp':
-      event.preventDefault()
-
-      if (selectedIndex.value > 0) {
-        selectedIndex.value--
-        scrollSelectedItemIntoView()
-      }
-
-      break
-
-    case 'ArrowLeft':
-    case 'ArrowRight':
-      event.preventDefault()
-
-      toggleSelectedTreeItem(event.key, items)
-
-      break
-    case 'Spacebar':
-      event.preventDefault()
-      expandSelectedItem()
-      break
-
-    case 'Enter':
-      event.preventDefault()
-      selectSelectedItem(event)
-      break
-
-    case 'Escape':
-      event.preventDefault()
-      close()
-      break
-  }
-}
-
-function toggleSelectedTreeItem(key: string, items: SearchItem[]): void {
-  const item = items[selectedIndex.value]
-
+// The arrow keys move the caret, unless they expand or collapse the
+// highlighted item
+function onInputKeydown(event: KeyboardEvent): void {
+  const item = highlightedItem.value
   if (!item?.children?.length) return
 
-  const expanded = openedTreeIds.value.has(item.id)
-
-  if (key === 'ArrowRight' && !expanded) {
-    toggleTreeItem(item)
-    return
-  }
-
-  if (key === 'ArrowLeft' && expanded) {
+  const expanded = isTreeItemExpanded(item)
+  if (
+    (event.key === 'ArrowRight' && !expanded) ||
+    (event.key === 'ArrowLeft' && expanded)
+  ) {
+    event.preventDefault()
     toggleTreeItem(item)
   }
 }
 
-function scrollSelectedItemIntoView(): void {
-  const virtual = virtualScroll.value
-  if (!virtual) return
+function onHighlightChange(
+  _value: string | null,
+  { index, reason }: CommandValueChangeDetails,
+): void {
+  if (reason === 'item-hover' || index < 0) return
 
-  const virtualIndex = selectedVirtualIndex.value
-  if (virtualIndex < 0) return
-
-  const container: HTMLElement = virtual.$el
-  const row = container.querySelector<HTMLElement>(
-    `[data-search-row-index="${virtualIndex}"]`,
-  )
-  if (!row) {
-    virtual.scrollToIndex(virtualIndex)
-    return
-  }
-
-  const viewport = container.getBoundingClientRect()
-  const bounds = row.getBoundingClientRect()
-  if (bounds.top < viewport.top) {
-    virtual.scrollToIndex(virtualIndex, { align: 'start' })
-  } else if (bounds.bottom > viewport.bottom) {
-    virtual.scrollToIndex(virtualIndex, { align: 'end' })
-  }
+  const row = treeRows.value[index]
+  if (!row) return
+  virtualScroll.value?.scrollToIndex(visibleRows.value.indexOf(row), {
+    align: 'auto',
+  })
 }
 
 watch(
-  searchQuery,
+  [searchQuery, searchMode],
   () => {
-    selectedIndex.value = 0
     openedTreeIds.value = getDefaultOpenedIds()
+    highlightedId.value = searchResults.value[0]?.id ?? null
   },
   { immediate: true },
-)
-
-watch(
-  () => searchResults.value.length,
-  (length) => {
-    if (!length) {
-      selectedIndex.value = 0
-      return
-    }
-
-    selectedIndex.value = Math.min(selectedIndex.value, length - 1)
-  },
 )
 
 watch(modelValue, async (value) => {
   if (!value) return
 
   await nextTick()
-  searchInput.value?.focus()
+  command.focus()
 })
 </script>
 
@@ -1012,6 +877,13 @@ watch(modelValue, async (value) => {
 }
 
 /* As high as a control: 32px compact, 40px comfortable, 44px touch */
+.search-dialog__command {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .search-dialog__input {
   box-sizing: border-box;
   flex: 1 1 auto;
@@ -1088,7 +960,7 @@ watch(modelValue, async (value) => {
   cursor: pointer;
 }
 
-.search-dialog__row--selected {
+.search-dialog__row[data-highlighted] {
   background-color: var(--ui-active);
 }
 
@@ -1131,21 +1003,6 @@ watch(modelValue, async (value) => {
   width: 24px;
 }
 
-.search-dialog__select-button {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  min-width: 0;
-  flex: 1;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
 .search-dialog__icon {
   display: flex;
   align-items: center;
@@ -1169,7 +1026,7 @@ watch(modelValue, async (value) => {
   white-space: nowrap;
 }
 
-.search-dialog__title--selected {
+.search-dialog__row[data-highlighted] .search-dialog__title {
   font-weight: 500;
 }
 

@@ -36,6 +36,7 @@
     "selectedFiles": "Ausgewählte Dateien",
     "filesSelected": "{count} Dateien ausgewählt",
     "removeFile": "{name} entfernen",
+    "filterBy": "Filtern nach {label}",
     "filterOptions": "Optionen filtern…",
     "noMatchingOptions": "Keine passenden Optionen",
     "toggleOptions": "Optionen ein-/ausblenden",
@@ -68,6 +69,51 @@
     "about": "Über",
     "switchTo": "Wechseln zu"
   },
+  "shortcuts": {
+    "title": "Tastenkombinationen",
+    "offInSettings": "in den Einstellungen ausgeschaltet",
+    "showOnPage": "Auf der Seite anzeigen",
+    "hintsShown": "Tastenkombinationen werden auf der Seite angezeigt. Eine Taste drücken oder klicken, um sie auszublenden.",
+    "groups": {
+      "global": "Überall",
+      "spatialDisplay": "Kartenansicht",
+      "search": "Suchdialog",
+      "table": "Zeitreihentabelle, beim Bearbeiten",
+      "displays": "Anzeigemenü"
+    },
+    "global": {
+      "search": "Suchen",
+      "showShortcuts": "Tastenkombinationen anzeigen"
+    },
+    "spatialDisplay": {
+      "aggregation": "Zu den Aggregationen, dann mit ← → eine auswählen",
+      "ensemble": "Zu den Ensemblemitgliedern, dann mit den Pfeiltasten eines auswählen",
+      "focusMap": "Von den Aggregationen oder Ensemblemitgliedern zurück zur Karte"
+    },
+    "search": {
+      "close": "Suche schließen",
+      "navigate": "Durch die Ergebnisse bewegen",
+      "collapse": "Gruppe ein- oder ausklappen",
+      "open": "Route öffnen oder Ort auswählen",
+      "addLocation": "Ort hinzufügen oder entfernen",
+      "locations": "Nur Orte suchen (als erstes Zeichen)",
+      "routes": "Nur Routen suchen (als erstes Zeichen)",
+      "clear": "Suche leeren, dann schließen"
+    },
+    "table": {
+      "moveFields": "Zum nächsten Feld wechseln",
+      "selectCells": "Zellen auswählen",
+      "extendSelection": "Zeilenauswahl erweitern oder anpassen",
+      "saveColumn": "Spalte speichern",
+      "deselectRows": "Zeilenauswahl aufheben"
+    },
+    "displays": {
+      "byNumber": "Anzeige über ihre Nummer wählen oder ihren Namen tippen"
+    },
+    "with": {
+      "clickOrDrag": "Klicken oder Ziehen"
+    }
+  },
   "about": {
     "qrCodeTitle": "Web OC auf einem anderen Gerät öffnen",
     "qrCodeDescription": "Scannen Sie diesen QR-Code mit der Kamera Ihres Smartphones oder Tablets, um {url} im Browser zu öffnen. Es wird die Startseite geöffnet, nicht die aktuelle Ansicht; verwenden Sie Teilen, um eine bestimmte Ansicht zu senden. Möglicherweise müssen Sie sich auf dem Gerät anmelden."
@@ -75,12 +121,14 @@
   "configurator": {
     "mode": "Konfiguratormodus",
     "modeActive": "Konfiguratormodus aktiv",
+    "disabledSetting": "Für normale Benutzer deaktiviert",
     "systemDetail": "Systemdetail",
     "copy": "In die Zwischenablage kopieren",
     "copied": "Kopiert",
     "copyFailed": "Kopieren fehlgeschlagen"
   },
   "auth": {
+    "accountMenu": "Kontomenü",
     "signOut": "Abmelden"
   },
   "timeControl": {
@@ -114,6 +162,7 @@
     "years": "Jahre"
   },
   "thresholds": {
+    "warningCount": "{count} Warnung | {count} Warnungen",
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
     "count": "Anzahl",
     "countBy": {
@@ -135,7 +184,8 @@
     "drawBoundingBox": "Begrenzungsrahmen zeichnen",
     "endTime": "Endzeit",
     "errors": {
-      "failed": "Download fehlgeschlagen"
+      "failed": "Download fehlgeschlagen",
+      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version."
     },
     "fileFormat": "Dateiformat",
     "fileName": "Dateiname",
@@ -259,6 +309,19 @@
             "full labels": "Vollständige Beschriftungen"
           }
         },
+        "layout": {
+          "label": "Layout",
+          "options": {
+            "classic": "Klassisch",
+            "framed": "Gerahmt"
+          }
+        },
+        "singleKeyShortcuts": {
+          "label": "Tastenkürzel mit einer Taste"
+        },
+        "showShortcutsButton": {
+          "label": "Schaltfläche für Tastenkombinationen anzeigen"
+        },
         "map": {
           "theme": {
             "label": "Basiskarte",
@@ -368,6 +431,8 @@
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Nicht-Aktuelle Daten",
+    "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
+    "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "pin": "Seitenleiste anheften",
     "runTask": "Aufgabe ausführen",
     "share": "Teilen",

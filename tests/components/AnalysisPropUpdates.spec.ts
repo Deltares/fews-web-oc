@@ -11,8 +11,14 @@ test.describe('analysis components update nested props immutably', () => {
       .press('ArrowDown')
 
     await page.getByRole('option', { name: 'Second' }).click()
-    await component.getByRole('button', { name: 'Delete Collection' }).click()
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    const deleteButton = component.getByRole('button', {
+      name: 'Delete Collection Second',
+    })
+    await expect(deleteButton).toBeVisible()
+    await deleteButton.click()
+    const confirm = page.getByRole('button', { name: 'Delete', exact: true })
+    await expect(confirm).toHaveCSS('background-color', 'rgb(176, 0, 32)')
+    await confirm.click()
 
     await expect(component.getByTestId('prop-value')).toHaveText('First')
   })

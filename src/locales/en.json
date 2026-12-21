@@ -36,6 +36,7 @@
     "selectedFiles": "Selected files",
     "filesSelected": "{count} files selected",
     "removeFile": "Remove {name}",
+    "filterBy": "Filter by {label}",
     "filterOptions": "Filter options…",
     "noMatchingOptions": "No matching options",
     "toggleOptions": "Toggle options",
@@ -68,6 +69,51 @@
     "about": "About",
     "switchTo": "Switch to"
   },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "offInSettings": "turned off in the settings",
+    "showOnPage": "Show on page",
+    "hintsShown": "Shortcuts are shown on the page. Press a key or click to hide them.",
+    "groups": {
+      "global": "Anywhere",
+      "spatialDisplay": "Spatial display",
+      "search": "Search dialog",
+      "table": "Time series table, while editing",
+      "displays": "Display menu"
+    },
+    "global": {
+      "search": "Search",
+      "showShortcuts": "Show keyboard shortcuts"
+    },
+    "spatialDisplay": {
+      "aggregation": "Go to the aggregations, then ← → to select one",
+      "ensemble": "Go to the ensemble members, then the arrow keys to select one",
+      "focusMap": "Back to the map from the aggregations or ensemble members"
+    },
+    "search": {
+      "close": "Close search",
+      "navigate": "Move through the results",
+      "collapse": "Collapse or expand a group",
+      "open": "Open a route or select a location",
+      "addLocation": "Add or remove a location",
+      "locations": "Search only locations (type first)",
+      "routes": "Search only routes (type first)",
+      "clear": "Clear the search, then close"
+    },
+    "table": {
+      "moveFields": "Move to the next field",
+      "selectCells": "Select cells",
+      "extendSelection": "Extend or adjust the row selection",
+      "saveColumn": "Save the column",
+      "deselectRows": "Deselect rows"
+    },
+    "displays": {
+      "byNumber": "Pick a display by its number, or type its name"
+    },
+    "with": {
+      "clickOrDrag": "click or drag"
+    }
+  },
   "about": {
     "qrCodeTitle": "Open Web OC on another device",
     "qrCodeDescription": "Scan this QR code with the camera of your phone or tablet to open {url} in its browser. It opens the start page, not the current view; use Share to send a specific view. You may need to sign in on that device."
@@ -75,12 +121,14 @@
   "configurator": {
     "mode": "Configurator mode",
     "modeActive": "Configurator mode active",
+    "disabledSetting": "Disabled for normal users",
     "systemDetail": "System detail",
     "copy": "Copy to clipboard",
     "copied": "Copied",
     "copyFailed": "Failed to copy"
   },
   "auth": {
+    "accountMenu": "Account menu",
     "signOut": "Sign out"
   },
   "timeControl": {
@@ -114,6 +162,7 @@
     "years": "Years"
   },
   "thresholds": {
+    "warningCount": "{count} warning | {count} warnings",
     "count": "Count",
     "countBy": {
       "Locations": "Locations",
@@ -134,7 +183,8 @@
     "drawBoundingBox": "Draw Bounding Box",
     "endTime": "End Time",
     "errors": {
-      "failed": "Download failed"
+      "failed": "Download failed",
+      "unsupportedFormat": "File format unsupported, please check FewsWebService version."
     },
     "failed": "Download failed",
     "fileFormat": "File format",
@@ -259,6 +309,19 @@
             "full labels": "Full labels"
           }
         },
+        "layout": {
+          "label": "Layout",
+          "options": {
+            "classic": "Classic",
+            "framed": "Framed"
+          }
+        },
+        "singleKeyShortcuts": {
+          "label": "Single key shortcuts"
+        },
+        "showShortcutsButton": {
+          "label": "Show keyboard shortcuts button"
+        },
         "map": {
           "theme": {
             "label": "Basemap",
@@ -368,6 +431,8 @@
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Non-current data",
+    "pinHint": "Keep panel open when changing nodes",
+    "unpinHint": "Use the panel configured for each node",
     "pin": "Pin panel",
     "runTask": "Run tasks",
     "share": "Share",

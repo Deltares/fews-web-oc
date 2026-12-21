@@ -251,7 +251,7 @@
                   }}
                 </span>
                 <span v-if="selectedRowDates.size === 0">
-                  <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
+                  <kbd>{{ modKey }}</kbd
                   >+click / drag: select cells
                 </span>
                 <span v-if="selectedRowDates.size > 0">
@@ -271,7 +271,7 @@
                     canSaveTimeSeries(focusedEditField.seriesId)
                   "
                 >
-                  <kbd>{{ isMac ? '⌘' : 'Ctrl' }}</kbd
+                  <kbd>{{ modKey }}</kbd
                   >+<kbd>Enter</kbd>: save column
                 </span>
               </span>
@@ -384,6 +384,7 @@ import { findDateIndex } from '@/lib/utils/dates'
 import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
+import { useShortcutHint } from '@ui-sdk/vue/shortcuts'
 
 interface Props {
   config: ChartConfig
@@ -400,7 +401,8 @@ const props = withDefaults(defineProps<Props>(), {
   isLoadingMore: false,
   allowLoadMore: false,
 })
-const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+// ⌘ on Apple platforms, Ctrl elsewhere
+const { text: modKey } = useShortcutHint('mod')
 
 const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 
@@ -1845,16 +1847,7 @@ function handleTableScroll() {
 }
 
 .table-status-bar__keyboard-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 5px;
   margin-right: 3px;
-  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
-  border-radius: 4px;
-  font-size: 11px;
   vertical-align: 0.15em;
 }
 

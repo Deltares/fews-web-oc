@@ -181,3 +181,18 @@ export const OptionalFieldsMissing = defineComponent(() => {
       },
     })
 })
+
+export const Collapsed = defineComponent(() => {
+  const expanded = ref(false)
+
+  configureLogPanel(true, 'system')
+
+  return () =>
+    h(ImportExportStatusSummary, {
+      item: baseItem,
+      expanded: expanded.value,
+      'onUpdate:expanded': (value: boolean) => {
+        expanded.value = value
+      },
+    })
+})

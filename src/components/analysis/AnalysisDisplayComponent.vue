@@ -39,8 +39,10 @@
           :icon="tab.icon"
           @click="toggleTab(tab.value)"
           :active="isActive(tab.value)"
+          :aria-pressed="isActive(tab.value)"
           :disabled="tab.disabled"
           :label="tab.text"
+          tooltip
         />
       </div>
     </div>

@@ -1,7 +1,7 @@
 <template>
   <div class="container" ref="container">
     <div
-      class="child-container map-container tw:flex-col tw:flex"
+      class="child-container map-container weboc-pane tw:flex-col tw:flex"
       :class="{ 'force-hide': maximized, 'has-chart': showChartPanel }"
     >
       <SpatialDisplayComponent
@@ -13,7 +13,8 @@
         :group-id="groupId"
         v-model:task-run-id="taskRunId"
         :locations="filteredLocations"
-        :geojson="filteredGeojson"
+        :geojson="thresholdGeojson"
+        :location-threshold-filter="locationThresholdFilter"
         @changeLocationIds="onLocationsChange"
         @changeLayer="onLayerChange"
         :layer-capabilities="layerCapabilities"
@@ -29,7 +30,10 @@
         <template #map><slot name="map" /></template>
       </SpatialDisplayComponent>
     </div>
-    <div v-if="showChartPanel" class="child-container tw:flex-col tw:flex">
+    <div
+      v-if="showChartPanel"
+      class="child-container weboc-pane tw:flex-col tw:flex"
+    >
       <SpatialTimeSeriesDisplay
         :layerName="layerName"
         :locationIds="locationIds"
@@ -81,7 +85,7 @@ import type { EnsembleSelection } from '@/lib/ensemble'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import {
-  filterFeaturesByThresholds,
+  applyThresholdCrossingsToFeatures,
   filterLocationsByThresholds,
 } from '@/lib/thresholds/utils'
 import { roundCoordinateToString } from '@/lib/coordinates'
@@ -266,16 +270,26 @@ const filteredLocations = computed(() => {
     selectedCrossings.value,
   )
 })
-const filteredGeojson = computed(() => {
+const thresholdGeojson = computed(() => {
   if (warningLevelsStore.selectedWarningLevelIds.length === 0) {
     return geojson.value
   }
   return {
     ...geojson.value,
-    features: filterFeaturesByThresholds(
+    features: applyThresholdCrossingsToFeatures(
       geojson.value.features,
-      selectedSeverities.value,
       selectedCrossings.value,
+    ),
+  }
+})
+const locationThresholdFilter = computed(() => {
+  if (warningLevelsStore.selectedWarningLevelIds.length === 0) {
+    return undefined
+  }
+  return {
+    severities: selectedSeverities.value,
+    crossingLocationIds: selectedCrossings.value.map(
+      (crossing) => crossing.locationId,
     ),
   }
 })

@@ -28,3 +28,34 @@ const Example = defineComponent({
   },
 })
 export const Layers = () => h(Example)
+
+const Scrolling = defineComponent({
+  setup() {
+    const layers = ref<Overlay[]>(
+      Array.from({ length: 12 }, (_, i) => ({
+        type: 'overLay',
+        id: `Layer ${i + 1}`,
+        visible: true,
+        opacity: 1,
+      })),
+    )
+    return () =>
+      h('div', [
+        h(
+          'div',
+          {
+            'data-testid': 'scroller',
+            style: 'width:320px;height:200px;overflow:auto',
+          },
+          h(OverlayPanel, {
+            layer: undefined,
+            capabilities: undefined,
+            overlays: layers.value,
+            'onUpdate:overlays': (value: Overlay[]) => (layers.value = value),
+          }),
+        ),
+        h('output', layers.value.map((layer) => layer.id).join(',')),
+      ])
+  },
+})
+export const ScrollingLayers = () => h(Scrolling)
