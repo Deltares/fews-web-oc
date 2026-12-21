@@ -1,5 +1,5 @@
 <template>
-  <div class="dynamic-report-root overflow-y-auto">
+  <div class="dynamic-report-root tw:overflow-y-auto">
     <!-- Content is managed outside of Vue, Vue nodes are teleported into it -->
     <div ref="host" />
     <Teleport v-if="editor && editorTarget" :to="editorTarget">

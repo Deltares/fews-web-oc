@@ -1,52 +1,34 @@
 <template>
-  <v-btn-group>
-    <v-tooltip bottom>
-      <template #activator="{ props }">
-        <v-btn
-          v-bind="props"
-          variant="plain"
-          size="small"
-          @click="addRow(false)"
-          :disabled="disableTableItems"
-        >
-          <UiIcon name="mdi-table-row-plus-before" size="calc(1.5em * 6 / 7)" />
-        </v-btn>
-      </template>
-      <span>Insert row</span>
-    </v-tooltip>
-    <v-tooltip bottom>
-      <template #activator="{ props }">
-        <v-btn
-          v-bind="props"
-          size="small"
-          variant="plain"
-          @click="addRow(true)"
-          :disabled="disableTableItems"
-        >
-          <UiIcon name="mdi-table-row-plus-after" size="calc(1.5em * 6 / 7)" />
-        </v-btn>
-      </template>
-      <span>Add row</span>
-    </v-tooltip>
-    <v-tooltip bottom>
-      <template #activator="{ props }">
-        <v-btn
-          v-bind="props"
-          size="small"
-          variant="plain"
-          @click="deleteRow()"
-          :disabled="disableTableItems"
-        >
-          <UiIcon name="mdi-table-row-remove" size="calc(1.5em * 6 / 7)" />
-        </v-btn>
-      </template>
-      <span>Remove row</span>
-    </v-tooltip>
-  </v-btn-group>
+  <span class="tw:inline-flex tw:items-center">
+    <UiIconButton
+      tooltip
+      size="sm"
+      label="Insert row"
+      @click="addRow(false)"
+      :disabled="disableTableItems"
+      icon="mdi-table-row-plus-before"
+    />
+    <UiIconButton
+      tooltip
+      size="sm"
+      label="Add row"
+      @click="addRow(true)"
+      :disabled="disableTableItems"
+      icon="mdi-table-row-plus-after"
+    />
+    <UiIconButton
+      tooltip
+      size="sm"
+      label="Remove row"
+      @click="deleteRow()"
+      :disabled="disableTableItems"
+      icon="mdi-table-row-remove"
+    />
+  </span>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed } from 'vue'
 import { Editor } from '@tiptap/vue-3'
 
@@ -96,9 +78,3 @@ const disableTableItems = computed(() => {
   return !props.editor.can().deleteTable()
 })
 </script>
-
-<style scoped>
-.align-right {
-  float: right;
-}
-</style>

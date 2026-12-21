@@ -1,10 +1,10 @@
 <template>
-  <div class="ssd-container h-100" ref="ssdContainer">
+  <div class="ssd-container tw:h-full" ref="ssdContainer">
     <LoadingSpinner v-if="isLoading" />
     <div :style="ssdSpacerStyle">
       <schematic-status-display
         v-if="src"
-        class="ssd w-100"
+        class="ssd tw:w-full"
         :style="svgContainerStyle"
         :src="src"
         ref="svgContainer"

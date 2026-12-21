@@ -13,30 +13,34 @@
   />
   <div
     v-if="editor"
-    class="d-flex align-center justify-space-between px-2 border-bottom bg-surface-light"
+    class="tw:flex tw:items-center tw:justify-between tw:px-2 tw:border-b tw:border-solid tw:border-(--ui-border) tw:bg-(--ui-surface-light)"
   >
     <TableMenu :editor="editor" ref="EditMenu" />
-    <v-spacer />
-    <v-btn
-      variant="flat"
+    <div class="tw:flex-1" />
+    <UiButton
       @click="onSave"
-      color="primary"
-      class="mr-1"
+      variant="filled"
+      class="tw:mr-1"
       :disabled="!hasChanges"
     >
       Save
-    </v-btn>
-    <v-btn size="small" icon @click="onClose">
-      <UiIcon name="mdi-close" size="1.25em" />
-    </v-btn>
+    </UiButton>
+    <UiIconButton
+      icon="mdi-close"
+      :label="t('common.close')"
+      size="sm"
+      @click="onClose"
+    />
   </div>
-  <v-sheet theme="light" class="flex-1-1 position-relative">
+  <UiThemeProvider with-background theme="light" class="tw:flex-1 tw:relative">
     <editor-content :editor="editor" />
-  </v-sheet>
+  </UiThemeProvider>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { extensions } from '@/components/reports/tiptap/extensions'

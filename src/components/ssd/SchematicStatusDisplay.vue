@@ -16,7 +16,10 @@
         :hide-speed-controls="mobile"
       />
     </div>
-    <div v-if="objectId" class="child-container border-s">
+    <div
+      v-if="objectId"
+      class="child-container tw:border-s tw:border-solid tw:border-(--ui-border)"
+    >
       <SSDTimeSeriesDisplay
         :groupId="groupId"
         :panelId="panelId"
@@ -24,15 +27,17 @@
         @close="closeTimeSeriesDisplay"
       >
         <template #toolbar-append>
-          <v-btn
+          <UiIconButton
             v-if="!mobile"
-            size="small"
+            size="sm"
+            :label="maximized ? 'Restore' : 'Maximize'"
             :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
             @click="maximized = !maximized"
           />
-          <v-btn
-            size="small"
+          <UiIconButton
+            size="sm"
             icon="mdi-close"
+            label="Close"
             @click="closeTimeSeriesDisplay"
           />
         </template>
@@ -42,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type {
   SsdActionResult,
   SsdActionRequest,

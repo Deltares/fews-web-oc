@@ -1,7 +1,7 @@
 <template>
   <component
     v-if="componentItem"
-    class="overflow-auto flex-1-1"
+    class="tw:overflow-auto tw:flex-1"
     :is="componentItem.component"
     v-bind="componentItem.componentProps"
     :topologyNode="componentItem.topologyNode"

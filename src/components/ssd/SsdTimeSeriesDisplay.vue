@@ -1,22 +1,19 @@
 <template>
   <WindowComponent>
     <template v-slot:toolbar>
-      <v-toolbar-items mandatory>
-        <v-btn
+      <UiToolbarItems label="Display type">
+        <UiToolbarButton
           v-for="item in displayTypeItems"
           :key="item.value"
-          :value="item.value"
-          :aria-label="item.label"
-          :text="item.label"
+          :label="item.label"
+          :icon="item.icon"
           :active="displayType === item.value"
-          size="small"
+          size="sm"
           @click="displayType = item.value"
-        >
-          <UiIcon :name="item.icon" size="calc(1.5em * 6 / 7)" />
-        </v-btn>
-      </v-toolbar-items>
-      <span class="mx-5">{{ displayConfig?.title }}</span>
-      <v-spacer />
+        />
+      </UiToolbarItems>
+      <span class="tw:mx-5">{{ displayConfig?.title }}</span>
+      <div class="tw:flex-1" />
     </template>
     <template v-slot:toolbar-append>
       <slot name="toolbar-append" />
@@ -27,7 +24,8 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiToolbarItems from '@/components/ui/toolbar/UiToolbarItems.vue'
+import UiToolbarButton from '@/components/ui/toolbar/UiToolbarButton.vue'
 import { computed, ref, watch } from 'vue'
 import { configManager } from '@/services/application-config'
 import { useSsdPi, UseSsdPiOptions } from '@/services/useSsdPi/index.ts'
