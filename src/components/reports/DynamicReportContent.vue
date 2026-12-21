@@ -1,5 +1,9 @@
 <template>
-  <div class="dynamic-report-root tw:overflow-y-auto">
+  <div
+    class="dynamic-report-root tw:overflow-y-auto"
+    @click="onClick"
+    @keydown="onKeydown"
+  >
     <!-- Content is managed outside of Vue, Vue nodes are teleported into it -->
     <div ref="host" />
     <Teleport v-if="editor && editorTarget" :to="editorTarget">
@@ -37,6 +41,13 @@ import { dynamicReportExtensions } from './dynamic/dynamicReportExtensions'
 import { findReportCaretPosition } from './dynamic/reportCaret'
 import { InlineReportImageStorage } from '@/lib/dynamic-report/imageStorage'
 import { checkScreenshotLimits } from '@/lib/dynamic-report/screenshotLimits'
+import {
+  DYNAMIC_REPORT_LINK_SELECTOR,
+  classifyHref,
+  isPlainClick,
+  resolveLinkNode,
+} from '@/lib/dynamic-report/links'
+import { useRoute, useRouter } from 'vue-router'
 
 interface Props {
   html: string
@@ -55,7 +66,100 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   update: [html: string]
+  openTimeSeries: [timeSeriesIndex: string]
 }>()
+
+const router = useRouter()
+const route = useRoute()
+
+function markLinks(container: HTMLElement) {
+  container
+    .querySelectorAll<HTMLElement>('[data-input-type="link"]')
+    .forEach((element) => {
+      element.style.cursor = 'pointer'
+      if (!element.hasAttribute('href') && !element.hasAttribute('tabindex')) {
+        element.setAttribute('role', 'link')
+        element.setAttribute('tabindex', '0')
+      }
+    })
+  container.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((anchor) => {
+    const result = classifyHref(
+      anchor.getAttribute('href') ?? '',
+      window.location.origin,
+    )
+    if (result.kind === 'external') {
+      anchor.target = '_blank'
+      anchor.rel = 'noopener noreferrer'
+    }
+  })
+}
+
+function findLink(event: Event) {
+  const path = event.composedPath()
+  return path.find(
+    (target): target is HTMLElement =>
+      target instanceof HTMLElement &&
+      target.matches(DYNAMIC_REPORT_LINK_SELECTOR),
+  )
+}
+
+function activateLink(event: MouseEvent) {
+  const element = findLink(event)
+  if (!element) return
+
+  if (element.dataset.inputType === 'link') {
+    const action = resolveLinkNode(element.dataset, {
+      topologyId: route?.params.topologyId as string | undefined,
+      nodeId: [route?.params.nodeId].flat()[0],
+    })
+    if (!action) return
+    event.preventDefault()
+    if (action.kind === 'timeseries')
+      emit('openTimeSeries', action.timeSeriesIndex)
+    else router?.push(action.to)
+    return
+  }
+
+  const result = classifyHref(
+    element.getAttribute('href') ?? '',
+    window.location.origin,
+  )
+  if (
+    result.kind === 'internal' &&
+    element.getAttribute('target') !== '_blank'
+  ) {
+    event.preventDefault()
+    const base = router?.options.history.base ?? ''
+    router?.push(
+      base && result.path.startsWith(base)
+        ? result.path.slice(base.length) || '/'
+        : result.path,
+    )
+  }
+}
+
+function onClick(event: MouseEvent) {
+  if (props.editable || !isPlainClick(event)) return
+  activateLink(event)
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (
+    props.editable ||
+    event.defaultPrevented ||
+    (event.key !== 'Enter' && event.key !== ' ') ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return
+
+  const element = findLink(event)
+  if (!element) return
+  event.preventDefault()
+  element.click()
+}
 
 defineSlots<{
   node(props: { node: DynamicReportNode }): unknown
@@ -240,6 +344,7 @@ watch(
       if (caret !== undefined) nextEditor.commands.focus(caret)
     } else {
       container.replaceChildren(fragment)
+      markLinks(container)
       nodes.value = findDynamicReportNodes(container)
     }
   },
@@ -249,6 +354,7 @@ watch(
 
 <style scoped>
 .dynamic-report-root {
+  min-height: 0;
   padding: 8px;
   /* Keep the report inside its box: fixed positioned report content is
      positioned and clipped relative to the root, so it cannot cover the

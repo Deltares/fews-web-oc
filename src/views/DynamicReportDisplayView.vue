@@ -11,7 +11,7 @@
       :show-export="
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
-      class="tw:flex-1"
+      class="tw:flex-1 tw:min-h-0"
     >
       <template
         v-if="locations.length || settings.report.downloadReport"
@@ -51,6 +51,7 @@
       v-model:selectedDate="selectedDateOfSlider"
       :dates="times"
       :hide-speed-controls="mobile"
+      class="tw:shrink-0"
     >
       <template #below-track>
         <DateTimeSliderValues
