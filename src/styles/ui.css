@@ -26,6 +26,8 @@
 /* Vuetify components follow the shape, border and elevation tokens */
 @import './ui-vuetify.css';
 @import '../components/ui/table/fields.css';
+/* The framed app layout (ui.layout) */
+@import './layout-framed.css';
 
 /* Automatic source detection is off (source(none)); only scan the new
    component library and the feature folders migrated to it for classes */
@@ -151,6 +153,15 @@
       var(--ui-contrast) 6.7%,
       var(--ui-surface)
     );
+    /*
+     * The framed layout (ui.layout): the app bar and navigation are the
+     * frame, a cool tint of the surface; the panes sit on the sheet.
+     */
+    --ui-frame: color-mix(
+      in srgb,
+      var(--ui-brand) 5%,
+      color-mix(in srgb, var(--ui-contrast) 7%, var(--ui-surface))
+    );
   }
 
   .v-theme--dark,
@@ -190,6 +201,8 @@
       var(--ui-contrast) 15%,
       var(--ui-surface)
     );
+    /* In dark the frame recedes below the sheet */
+    --ui-frame: color-mix(in srgb, var(--ui-brand) 4%, var(--ui-background));
   }
 
   /* Derived tokens, the same for both themes */
@@ -207,6 +220,13 @@
       var(--ui-contrast)
     );
     --ui-ring: var(--ui-brand);
+    /* The framed layout: the sheet the panes share, and the seams in it */
+    --ui-frame-text: var(--ui-on-surface);
+    --ui-sheet: var(--ui-surface);
+    --ui-seam: var(--ui-border);
+    --ui-frame-inset: 0.375rem; /* 6px */
+    /* 10px for the 4px default, 0 when square, at most 16px */
+    --ui-sheet-radius: min(calc(var(--ui-radius-container) * 2.5), 1rem);
     /*
      * The look of each button variant. Which variant a button has stays the
      * choice of the screen (it shows how important the action is); brands

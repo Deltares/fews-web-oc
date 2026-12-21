@@ -239,6 +239,25 @@
     "group": "UI"
   },
   {
+    "id": "ui.layout",
+    "type": "oneOfMultiple",
+    "label": "Layout",
+    "value": "framed",
+    "items": [
+      {
+        "value": "classic",
+        "title": "Classic",
+        "icon": "mdi-view-split-vertical"
+      },
+      {
+        "value": "framed",
+        "title": "Framed",
+        "icon": "mdi-page-layout-sidebar-left"
+      }
+    ],
+    "group": "UI"
+  },
+  {
     "id": "ui.singleKeyShortcuts",
     "type": "boolean",
     "label": "Single key shortcuts",

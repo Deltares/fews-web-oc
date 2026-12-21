@@ -6,7 +6,7 @@
       :style="mdAndDown ? 'width: 100vw;' : 'width: 450px;'"
       aria-label="Side panel"
     >
-      <UiToolbar>
+      <UiToolbar class="weboc-pane-header">
         <UiButton
           v-if="canGoBack"
           @click="emit('back')"

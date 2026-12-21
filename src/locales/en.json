@@ -298,6 +298,13 @@
             "full labels": "Full labels"
           }
         },
+        "layout": {
+          "label": "Layout",
+          "options": {
+            "classic": "Classic",
+            "framed": "Framed"
+          }
+        },
         "singleKeyShortcuts": {
           "label": "Single key shortcuts"
         },

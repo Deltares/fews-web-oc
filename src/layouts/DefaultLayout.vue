@@ -1,5 +1,5 @@
 <template>
-  <UiLayout full-height class="weboc-layout">
+  <UiLayout full-height class="weboc-layout" :data-layout="layout">
     <template #top>
       <UiToolbar
         tag="header"
@@ -62,13 +62,20 @@
             <span v-if="!rail">{{ item.title }}</span>
           </RouterLink>
         </div>
-        <div v-else-if="configStore.activeComponents.length > 1" class="tw:p-2">
-          <div v-if="!rail" class="tw:text-xs">{{ t('layout.switchTo') }}</div>
+        <div
+          v-else-if="configStore.activeComponents.length > 1"
+          class="tw:p-2"
+          :class="framed && 'weboc-drawer-header'"
+        >
+          <div v-if="!rail && !framed" class="tw:text-xs">
+            {{ t('layout.switchTo') }}
+          </div>
           <UiMenu>
             <UiMenuTrigger
-              variant="tonal"
+              :variant="framed ? 'text' : 'tonal'"
+              :title="framed ? t('layout.switchTo') : undefined"
               aria-label="Switch topology group"
-              class="tw:w-full"
+              :class="framed ? 'tw:font-medium' : 'tw:w-full'"
             >
               <UiIcon
                 :name="
@@ -90,13 +97,23 @@
             </UiMenuContent>
           </UiMenu>
         </div>
+        <!-- The framed layout always has a drawer header, in line with the
+             pane headers; with one component it names that component -->
+        <div
+          v-else-if="framed && currentItemTitle"
+          class="weboc-drawer-header tw:gap-(--ui-control-gap) tw:px-(--ui-control-px) tw:font-medium"
+        >
+          <UiIcon
+            :name="activeComponent?.icon ?? toCharacterIcon(currentItemTitle)"
+          />
+          <span v-if="!rail" class="tw:truncate">{{ currentItemTitle }}</span>
+        </div>
         <div
           id="web-oc-toolbar-target"
           class="tw:flex tw:p-2 tw:bg-(--ui-surface-light)"
         />
       </template>
       <template #append="{ rail }">
-        <UiDivider />
         <div class="tw:flex tw:items-center tw:justify-between tw:p-2">
           <div
             class="tw:flex tw:items-center tw:gap-1"
@@ -188,7 +205,6 @@
 
 <script setup lang="ts">
 import UiButton from '@/components/ui/button/UiButton.vue'
-import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiLayout from '@/components/ui/layout/UiLayout.vue'
 import UiMain from '@/components/ui/layout/UiMain.vue'
@@ -339,6 +355,13 @@ const shouldRenderInfoMenu = computed(() => {
 
 // The rail only shows the labels on hover, so without hover (touch) the full
 // drawer is shown
+// The framed layout (layout-framed.css). Phones keep the classic layout:
+// the drawer is modal there and the frame would only cost room.
+const framed = computed(
+  () => settings.get('ui.layout')?.value === 'framed' && !mobile.value,
+)
+const layout = computed(() => (framed.value ? 'framed' : 'classic'))
+
 const useRail = computed(
   () =>
     settings.get('ui.sidebar-style')?.value === 'minimal' &&

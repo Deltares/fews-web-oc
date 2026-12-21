@@ -1,0 +1,147 @@
+/*
+ * The framed app layout (ui.layout = framed). DefaultLayout puts
+ * data-layout="framed" on the layout, except on phones.
+ *
+ * - The frame: the app bar and the navigation drawer share one tone,
+ *   --ui-frame. A branded app bar keeps its own colour.
+ * - The sheet: the main content is one surface, --ui-sheet, inset
+ *   --ui-frame-inset into the frame. The panes in it (map, time series,
+ *   side panels) meet at hairline seams, --ui-seam, and have pane headers
+ *   (.weboc-pane-header) of --ui-toolbar-height, like the drawer header.
+ * - The active topology node is a tab of the sheet: it takes the sheet
+ *   colour and joins the sheet with concave corners.
+ *
+ * Unlayered, so these rules win over the component utilities; all are
+ * scoped to the framed layout.
+ */
+
+.weboc-layout[data-layout='framed'] {
+  background-color: var(--ui-frame);
+  color: var(--ui-frame-text);
+}
+
+/* The drawer is part of the frame: no surface and no border of its own */
+.weboc-layout[data-layout='framed']
+  [data-name='ui-navigation-drawer']:not([data-temporary])
+  > * {
+  background-color: var(--ui-frame);
+  border-inline-end-width: 0;
+}
+
+.weboc-layout[data-layout='framed'] [data-name='ui-main'] {
+  margin-block-end: var(--ui-frame-inset);
+  margin-inline-end: var(--ui-frame-inset);
+  border-radius: var(--ui-sheet-radius);
+  background-color: var(--ui-sheet);
+  overflow: hidden;
+}
+
+/* With the drawer closed the sheet is inset on all three sides */
+.weboc-layout[data-layout='framed']
+  [data-name='ui-navigation-drawer'][data-closed]
+  ~ [data-name='ui-main'] {
+  margin-inline-start: var(--ui-frame-inset);
+}
+
+/* The drawer header lines up with the pane headers in the sheet */
+.weboc-layout[data-layout='framed'] .weboc-drawer-header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--ui-toolbar-height);
+  padding-block: 0;
+}
+
+.weboc-layout[data-layout='framed'] #web-oc-toolbar-target {
+  background-color: transparent;
+}
+
+/* Pane headers are part of their pane: the sheet, with a seam below */
+.weboc-layout[data-layout='framed'] .weboc-pane-header {
+  background-color: var(--ui-sheet);
+  border-block-end: var(--ui-border-width) solid var(--ui-seam);
+}
+
+.weboc-layout[data-layout='framed'] .weboc-pane + .weboc-pane,
+.weboc-layout[data-layout='framed'] #main-side-panel {
+  border-inline-start: var(--ui-border-width) solid var(--ui-seam);
+}
+
+.weboc-layout[data-layout='framed'] #main-side-panel:empty {
+  border-inline-start-width: 0;
+}
+
+/* A thin scrollbar keeps the active tab close to the sheet */
+.weboc-layout[data-layout='framed'] .weboc-treemenu {
+  scrollbar-width: thin;
+}
+
+.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active {
+  --tab-radius: var(--ui-sheet-radius);
+  overflow: visible;
+  background-color: var(--ui-sheet);
+  color: var(--ui-active-text);
+  font-weight: 500;
+  /* A tab: inset from the start, rounded there, square where it joins.
+     The padding keeps the icon and title where they are in other rows,
+     which have a 2px margin and a 2px guide line instead. */
+  width: calc(100% - 0.5rem);
+  margin-inline-start: 0.5rem;
+  border-inline-start-width: 0;
+  padding-inline-start: calc(
+    var(--ui-control-px) + var(--ui-list-indent, 0px) - 0.5rem + 4px
+  );
+  border-start-start-radius: var(--tab-radius);
+  border-end-start-radius: var(--tab-radius);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active::before,
+.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0;
+  width: var(--tab-radius);
+  height: var(--tab-radius);
+  pointer-events: none;
+}
+
+.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active::before {
+  bottom: 100%;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(var(--tab-radius) - 0.5px),
+    var(--ui-sheet) var(--tab-radius)
+  );
+}
+
+.weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active::after {
+  top: 100%;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--tab-radius) - 0.5px),
+    var(--ui-sheet) var(--tab-radius)
+  );
+}
+
+/* Right to left the tab joins the sheet on the left */
+.weboc-layout[data-layout='framed']
+  .weboc-treemenu
+  .tree-menu--active:dir(rtl)::before {
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--tab-radius) - 0.5px),
+    var(--ui-sheet) var(--tab-radius)
+  );
+}
+
+.weboc-layout[data-layout='framed']
+  .weboc-treemenu
+  .tree-menu--active:dir(rtl)::after {
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--tab-radius) - 0.5px),
+    var(--ui-sheet) var(--tab-radius)
+  );
+}
