@@ -121,8 +121,7 @@ function updateUserSettingBaseMaps(config: MapLayerConfig) {
 
 // The theme is applied to <html> and Vuetify by syncTheme in main.ts
 useThemeFromUserSettings()
-// The density is applied to <html> by syncDensity in main.ts. ui.scale below
-// zooms the whole page on top of it, see docs/adr/0001-ui-component-library.md
+// The density is applied to <html> by syncDensity in main.ts
 useDensityFromUserSettings()
 // The shape is applied to <html> by syncShape in main.ts
 useShapeFromUserSettings()
@@ -151,21 +150,6 @@ watchEffect(() => {
     typeof timeZoneSetting === 'string' ? timeZoneSetting : SYSTEM_TIME_ZONE,
   )
 })
-
-watchEffect(() => {
-  const setting = userSettingsStore.get('ui.scale')
-  const uiScale =
-    setting?.type === 'oneOfMultiple' &&
-    typeof setting.value === 'string' &&
-    setting.items.some((item) => item.value === setting.value)
-      ? setting.value
-      : '1'
-  applyUiScale(uiScale)
-})
-
-function applyUiScale(value: string): void {
-  document.body.style.zoom = value
-}
 </script>
 
 <style>

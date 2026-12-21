@@ -7,9 +7,6 @@ import de from '@/locales/de.json'
 
 const defaultUserSettings = DefaultUserSettings as UserSettingsItem[]
 
-// Numeric option values are formatted rather than translated.
-const untranslatedOptions = new Set(['ui.scale'])
-
 describe.each([
   ['en', en],
   ['de', de],
@@ -26,8 +23,7 @@ describe.each([
       const key = `userSettings.items.${id}`
       expect(te(`${key}.label`), `${key}.label`).toBe(true)
 
-      if (setting.type !== 'oneOfMultiple' || untranslatedOptions.has(id))
-        return
+      if (setting.type !== 'oneOfMultiple') return
       for (const option of setting.items) {
         const optionKey = `${key}.options.${option.value}`
         expect(te(optionKey), optionKey).toBe(true)

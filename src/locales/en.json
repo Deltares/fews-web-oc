@@ -255,9 +255,6 @@
             "full labels": "Full labels"
           }
         },
-        "scale": {
-          "label": "UI scale"
-        },
         "map": {
           "theme": {
             "label": "Basemap",
