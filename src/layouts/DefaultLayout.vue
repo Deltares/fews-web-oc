@@ -401,7 +401,7 @@ const useRail = computed(
 html,
 body {
   margin: 0px;
-  overflow-y: auto !important;
+  overflow-y: auto;
   height: 100%;
 }
 
@@ -412,6 +412,6 @@ body {
 }
 
 #web-oc-toolbar-target:empty {
-  display: none !important;
+  display: none;
 }
 </style>

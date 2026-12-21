@@ -38,7 +38,7 @@ export interface SanitizedDynamicReport {
 export function sanitizeDynamicReport(
   html: string,
   { includePrintStyles = false }: { includePrintStyles?: boolean } = {},
-): SanitizedDynamicReport {
+): SanitizedDynamicReport | undefined {
   // The styles and the styling option are read from an inert document, which
   // does not load style sheets or run scripts. DOMPurify never returns
   // <style> and <link> elements, so they cannot end up in the WebOC.
@@ -47,6 +47,10 @@ export function sanitizeDynamicReport(
     FORBID_TAGS: ['style', 'link'],
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!fragment) {
+    return
+  }
+
   fragment
     .querySelectorAll<HTMLImageElement>('img[data-report-screenshot="true"]')
     .forEach((image) => {

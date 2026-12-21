@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { loadEnv, type Plugin, type PluginOption } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
+import { configDefaults } from 'vitest/config'
 import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -124,6 +125,7 @@ export function createWebOCConfig(
     },
     server: {
       port: 5173,
+      watch: { ignored: ['**/.worktrees/**'] },
       proxy: {
         '/FewsWebServices/': {
           target: env.DEV_SERVER_PROXY_FEWS_PI,
@@ -228,6 +230,7 @@ export function createWebOCConfig(
     },
     test: {
       include: ['**/*.test.?(c|m)[jt]s?(x)'],
+      exclude: [...configDefaults.exclude, '**/.worktrees/**'],
     },
   }
 }

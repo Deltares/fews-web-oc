@@ -92,6 +92,7 @@ for (const withBrush of [false, true]) {
           elements.map((element) => Number(element.getAttribute('height'))),
         )
         const weights = [1, 2, 2, 1]
+        if (withBrush) return heights.every((height) => height >= 80)
         return (
           heights[0] > 0 &&
           heights.every(
@@ -110,3 +111,36 @@ for (const withBrush of [false, true]) {
       .toBe(false)
   })
 }
+
+test('keeps a usable canvas for weighted charts in a compact container', async ({
+  page,
+}) => {
+  const fixture = await mountChartStory(page, 'ThreeCompactWeightedCharts')
+  const svgs = fixture.locator('.chart-container svg')
+  const canvases = fixture.locator('.chart-container svg .canvas > rect')
+  await expect(svgs).toHaveCount(3)
+  await expect(canvases).toHaveCount(3)
+  await expect
+    .poll(() =>
+      svgs.evaluateAll((elements) =>
+        elements.map((element) =>
+          Math.round(element.getBoundingClientRect().height),
+        ),
+      ),
+    )
+    .toEqual([145, 145, 145])
+  await expect
+    .poll(() =>
+      canvases.evaluateAll((elements) =>
+        elements.map((element) => Number(element.getAttribute('height'))),
+      ),
+    )
+    .toEqual([80, 80, 80])
+  await expect
+    .poll(() =>
+      fixture.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true)
+})

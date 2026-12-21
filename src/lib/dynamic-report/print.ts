@@ -13,17 +13,18 @@ export async function printDynamicReport(
     if (!hasStyleSheetConstructor(tab)) {
       throw new Error('The browser does not support report print styles')
     }
+    if (tab.closed) throw new Error('The report print tab was closed')
     const report = sanitizeDynamicReport(html, { includePrintStyles: true })
+    if (!report) return
     // Construct sheets in the print document, retaining each resource's URL base.
     const sheets = await createDynamicReportStyleSheets(
       report.styles,
       tab.CSSStyleSheet,
       false,
     )
-    if (sheets.length !== report.styles.length) {
+    if (sheets.length !== report?.styles.length) {
       throw new Error('Could not load all report styles for printing')
     }
-    if (tab.closed) throw new Error('The report print tab was closed')
     const target = tab.document
     target.title =
       new DOMParser().parseFromString(html, 'text/html').title || title

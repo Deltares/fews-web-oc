@@ -121,12 +121,14 @@
   "configurator": {
     "mode": "Konfiguratormodus",
     "modeActive": "Konfiguratormodus aktiv",
+    "disabledSetting": "Für normale Benutzer deaktiviert",
     "systemDetail": "Systemdetail",
     "copy": "In die Zwischenablage kopieren",
     "copied": "Kopiert",
     "copyFailed": "Kopieren fehlgeschlagen"
   },
   "auth": {
+    "accountMenu": "Kontomenü",
     "signOut": "Abmelden"
   },
   "timeControl": {
@@ -182,7 +184,8 @@
     "drawBoundingBox": "Begrenzungsrahmen zeichnen",
     "endTime": "Endzeit",
     "errors": {
-      "failed": "Download fehlgeschlagen"
+      "failed": "Download fehlgeschlagen",
+      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version."
     },
     "fileFormat": "Dateiformat",
     "fileName": "Dateiname",
