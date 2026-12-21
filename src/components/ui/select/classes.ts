@@ -60,3 +60,7 @@ export const selectEmptyClasses =
 export const selectContentClasses = `${popupClasses} tw:min-w-(--anchor-width)`
 
 export const selectItemClasses = `${menuItemClasses} tw:data-selected:font-semibold`
+
+/** An item's icon or short badge, as wide as an icon */
+export const selectItemIconClasses =
+  'tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center tw:min-w-(--ui-icon-size) tw:text-[0.75em] tw:font-medium tw:text-(--ui-muted)'

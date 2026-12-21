@@ -1,46 +1,56 @@
 <template>
-  <v-list class="interval-list" density="compact" prepend-gap="12">
-    <v-list-subheader>{{ $t('timeControl.period') }}</v-list-subheader>
-    <v-list-item
-      density="compact"
-      :lines="false"
-      :active="0 === selectedIndex"
-      :title="$t('common.default')"
-      :subtitle="getSubtitle(0)"
-      prepend-icon="mdi-clock-outline"
-      @click="onSelectInterval(0)"
-    />
-    <v-list-item
-      density="compact"
-      :lines="false"
-      :active="1 === selectedIndex"
-      :title="$t('common.custom')"
-      :subtitle="getSubtitle(1)"
-      prepend-icon="mdi-calendar-range"
-      @click="onSelectInterval(1)"
-    />
+  <UiList
+    nav
+    :aria-label="$t('timeControl.period')"
+    class="tw:max-h-100 tw:overflow-y-auto tw:p-1"
+    data-name="interval-selector"
+  >
+    <UiListSubheader :title="$t('timeControl.period')" />
+    <UiListItem
+      v-for="entry in fixedEntries"
+      :key="entry.index"
+      :active="entry.index === selectedIndex"
+      :prepend-icon="entry.icon"
+      @click="onSelectInterval(entry.index)"
+    >
+      <span :class="listTitleClasses">{{ entry.title }}</span>
+      <template #subtitle>
+        <span v-if="getSubtitle(entry.index)" :class="subtitleClasses">
+          {{ getSubtitle(entry.index) }}
+        </span>
+      </template>
+    </UiListItem>
     <template v-if="props.items.length">
-      <v-divider></v-divider>
-      <v-list-subheader>{{ $t('timeControl.periodPresets') }}</v-list-subheader>
-      <v-list-item
+      <li aria-hidden="true" :class="listSeparatorClasses" />
+      <UiListSubheader :title="$t('timeControl.periodPresets')" />
+      <UiListItem
         v-for="(item, index) in props.items"
         :key="index"
-        density="compact"
-        :lines="false"
-        :active="index === selectedIndex - 2"
-        :title="item.label"
-        :subtitle="getSubtitle(index + 2)"
+        :active="index + 2 === selectedIndex"
         prepend-icon="mdi-update"
         @click="onSelectInterval(index + 2)"
-      />
+      >
+        <span :class="listTitleClasses">{{ item.label }}</span>
+        <template #subtitle>
+          <span v-if="getSubtitle(index + 2)" :class="subtitleClasses">
+            {{ getSubtitle(index + 2) }}
+          </span>
+        </template>
+      </UiListItem>
     </template>
-  </v-list>
+  </UiList>
 </template>
 
 <script setup lang="ts">
 import type { LabeledIntervalItem, Interval } from '@/lib/TimeControl/interval'
+import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
+import {
+  listSeparatorClasses,
+  listTitleClasses,
+} from '@/components/ui/list/classes'
 import { isEqual } from 'lodash-es'
-import { onBeforeMount, ref, watch } from 'vue'
+import { computed, onBeforeMount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   items?: LabeledIntervalItem[]
@@ -62,6 +72,15 @@ const emit = defineEmits<{
   select: [interval: Interval]
 }>()
 const selectedIndex = ref(0)
+const { t } = useI18n()
+
+const fixedEntries = computed(() => [
+  { index: 0, title: t('common.default'), icon: 'mdi-clock-outline' },
+  { index: 1, title: t('common.custom'), icon: 'mdi-calendar-range' },
+])
+
+// The whole period of the selected item, not truncated
+const subtitleClasses = 'tw:text-[0.875em] tw:text-(--ui-muted)'
 
 onBeforeMount(() => {
   updateIndex(interval.value)
@@ -96,17 +115,3 @@ function updateIndex(newValue: Interval) {
 
 watch(interval, (newValue) => updateIndex(newValue))
 </script>
-
-<style scoped>
-.interval-list {
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-/* Show the whole period of the selected item */
-.interval-list :deep(.v-list-item-subtitle) {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  white-space: normal;
-}
-</style>

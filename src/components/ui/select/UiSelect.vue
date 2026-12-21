@@ -33,6 +33,10 @@
             color="muted"
             class="tw:shrink-0"
           />
+          <SelectValueIcon
+            v-else-if="hasItemIcons"
+            class="tw:flex tw:shrink-0"
+          />
           <SelectValue
             v-if="multiple && chips"
             v-slot="{ state }"
@@ -104,6 +108,13 @@
                 :class="itemClasses"
                 :style="style"
               >
+                <SelectItemIcon
+                  v-if="item.icon || item.badge"
+                  :class="selectItemIconClasses"
+                >
+                  <UiIcon v-if="item.icon" :name="item.icon" size="sm" />
+                  <template v-else>{{ item.badge }}</template>
+                </SelectItemIcon>
                 <SelectItemText class="tw:flex-1 tw:truncate">
                   {{ item.label }}
                 </SelectItemText>
@@ -123,6 +134,13 @@
             :disabled="item.disabled"
             :class="itemClasses"
           >
+            <SelectItemIcon
+              v-if="item.icon || item.badge"
+              :class="selectItemIconClasses"
+            >
+              <UiIcon v-if="item.icon" :name="item.icon" size="sm" />
+              <template v-else>{{ item.badge }}</template>
+            </SelectItemIcon>
             <SelectItemText class="tw:flex-1">{{ item.label }}</SelectItemText>
             <SelectItemIndicator class="tw:text-(--ui-brand)">
               <UiIcon name="mdi-check" size="sm" />
@@ -150,11 +168,13 @@ import {
   SelectEmpty,
   SelectInput,
   SelectItem,
+  SelectItemIcon,
   SelectItemIndicator,
   SelectItemText,
   SelectList,
   SelectTrigger,
   SelectValue,
+  SelectValueIcon,
 } from '@ui-sdk/vue/select'
 import type { UiFieldDensity } from '../field/classes'
 import UiField from '../field/UiField.vue'
@@ -170,6 +190,7 @@ import {
   selectContentClasses as contentClasses,
   selectEmptyClasses,
   selectItemClasses as itemClasses,
+  selectItemIconClasses,
   selectSearchInputClasses as searchInputClasses,
   selectClearClasses,
   selectClearSpacerClasses,
@@ -181,6 +202,10 @@ export interface UiSelectItem {
   value: string
   label: string
   disabled?: boolean
+  /** An mdi icon before the label, also shown in the trigger when selected */
+  icon?: string
+  /** Short text in place of an icon, e.g. a language code */
+  badge?: string
 }
 
 export type UiSelectValue = string | string[] | null
@@ -257,6 +282,9 @@ const rootClass = computed(() => attrs.class)
 const rootStyle = computed(() => attrs.style as StyleValue)
 
 const hasClear = computed(() => props.clearable || !!props.clearLabel)
+const hasItemIcons = computed(() =>
+  props.items.some((item) => item.icon || item.badge),
+)
 const virtualList = ref<InstanceType<typeof VirtualOptionList> | null>(null)
 
 function onHighlight(_value: unknown, details: { index: number }) {

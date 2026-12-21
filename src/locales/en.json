@@ -86,7 +86,6 @@
   "timeControl": {
     "browserTime": "Browser time",
     "browserTimeZone": "Browser time zone",
-    "close": "Close",
     "days": "Days",
     "defaultPeriod": "Set per display",
     "followCurrentTime": "Follow current time",

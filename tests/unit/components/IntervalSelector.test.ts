@@ -1,25 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type App, createApp, h, reactive } from 'vue'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { type App, createApp, h, nextTick, reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import IntervalSelector from '@/components/time-control/IntervalSelector.vue'
 import type { Interval } from '@/lib/TimeControl/interval'
 import en from '@/locales/en.json'
-
-vi.mock('vuetify/lib/components/VList/index.js', () => ({
-  VList: { template: '<div><slot /></div>' },
-  VListSubheader: { template: '<div><slot /></div>' },
-  VListItem: {
-    props: ['title'],
-    emits: ['click'],
-    template:
-      '<button class="v-list-item" @click="$emit(\'click\')">{{ title }}</button>',
-  },
-}))
-
-vi.mock('vuetify/lib/components/VDivider/index.js', () => ({
-  VDivider: { template: '<hr />' },
-}))
 
 const preset = {
   label: 'Last day',
@@ -52,10 +37,11 @@ describe('IntervalSelector', () => {
   }
 
   function click(title: string) {
-    const item = Array.from(container.querySelectorAll('.v-list-item')).find(
-      (element) => element.textContent === title,
+    const item = Array.from(container.querySelectorAll('button')).find(
+      (element) => element.textContent?.trim() === title,
     )
-    item?.dispatchEvent(new MouseEvent('click'))
+    if (!item) throw new Error(`No item ${title}`)
+    item.click()
   }
 
   beforeEach(() => {
@@ -80,5 +66,12 @@ describe('IntervalSelector', () => {
     click(en.common.default)
     click(en.common.default)
     expect(state.selected).toEqual([preset, 'default', 'default'])
+  })
+
+  it('marks the selected interval as current', async () => {
+    mountSelector(preset)
+    await nextTick()
+    const current = container.querySelector('[aria-current="true"]')
+    expect(current?.textContent?.trim()).toBe('Last day')
   })
 })

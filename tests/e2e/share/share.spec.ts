@@ -45,15 +45,13 @@ describeFromVersion('202402', 'Share', () => {
     await page.getByText('Datum', { exact: true }).click()
 
     await page
-      .getByRole('checkbox', { name: 'Absolute vertical datum' })
+      .getByRole('switch', { name: 'Absolute vertical datum' })
       .uncheck()
 
     clipboardContent = await copyToClipboard(page)
     expect(clipboardContent).toContain(`datum.verticalDatum=false`)
 
-    await page
-      .getByRole('checkbox', { name: 'Absolute vertical datum' })
-      .check()
+    await page.getByRole('switch', { name: 'Absolute vertical datum' }).check()
 
     clipboardContent = await copyToClipboard(page)
     expect(clipboardContent).toContain(`datum.verticalDatum=true`)

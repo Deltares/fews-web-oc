@@ -17,4 +17,4 @@ const sheetClasses = [
   'tw:data-[presentation=sheet]:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
 ].join(' ')
 
-export const popoverClasses = `${popupClasses} tw:p-3 tw:max-w-[min(24rem,calc(100vw-1rem))] ${popoverMotionClasses} ${sheetClasses}`
+export const popoverClasses = `${popupClasses} tw:p-3 tw:max-w-[min(var(--ui-popover-max-width,24rem),calc(100vw-1rem))] ${popoverMotionClasses} ${sheetClasses}`
