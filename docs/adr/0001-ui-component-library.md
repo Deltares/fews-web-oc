@@ -77,9 +77,8 @@ table/grid and a generic virtual list; for those core has behaviors
    including the table.
 2. **ui-sdk.dev + targeted complements (recommended).** ui-sdk.dev for all
    interactive primitives; TanStack Table (`@tanstack/vue-table`, MIT, 9.3.1)
-   for table state (sorting, filtering, column sizing/visibility); TanStack
-   Virtual (`@tanstack/vue-virtual`, MIT, 3.13.x) if `createVirtualizer` falls
-   short for very large tables (variable heights, two-axis virtualisation).
+   for table state (sorting, filtering, column sizing and visibility). The
+   shared ui-sdk `useVirtualizer` handles row virtualisation in lists and tables.
 3. **Reka UI** (`reka-ui`, MIT, 2.12.0, Vue-only, stable, successor to Radix
    Vue) as the base instead of ui-sdk.dev. Mature and widely used, but it is
    another API family, has no mobile/viewport helpers or grid behaviors on the
@@ -95,8 +94,8 @@ in a dialog), and that is where a11y bugs come from.
 
 Adopt **option 2**: `@ui-sdk/vue` + `@ui-sdk/core` as the behavior layer for
 our own component library in `src/components/ui`, styled with Tailwind CSS v4
-and design tokens in CSS variables; TanStack Table for table state, TanStack
-Virtual only where `createVirtualizer` is not enough. Pin exact ui-sdk
+and design tokens in CSS variables; TanStack Table for table state and
+ui-sdk `createVirtualizer` for row virtualisation. Pin exact ui-sdk
 versions while it is in beta. Re-evaluate at GA, or switch to Reka UI if the
 beta stalls (see risks).
 

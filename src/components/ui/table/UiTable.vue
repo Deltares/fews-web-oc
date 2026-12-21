@@ -4,7 +4,7 @@
       <slot name="toolbar" />
     </div>
     <div
-      ref="scrollElement"
+      :ref="virtualizer.bindScroller"
       class="ui-table__viewport tw:w-full tw:overflow-auto"
       :class="{
         'ui-table__viewport--virtualized': virtualized && height === undefined,
@@ -141,77 +141,77 @@
             </td>
           </tr>
           <template v-else>
-            <tr v-if="topPadding > 0" aria-hidden="true">
-              <td
-                :colspan="columnCount"
-                class="ui-table__spacer"
-                :style="{ height: `${topPadding}px` }"
-              />
-            </tr>
-            <tr
-              v-for="{ row, index } in renderedRows"
-              :key="row.id"
-              :ref="measureRow"
-              :data-index="index"
-              :data-row-id="row.id"
-              :style="{ scrollMarginTop: `${headerHeight}px` }"
-              class="ui-table__row"
-              :class="{
-                'ui-table__row--selected': selection(row).getIsSelected?.(),
-                'ui-table__row--selectable': canSelect(row),
-              }"
-              :aria-selected="isRowSelected(row)"
-              tabindex="-1"
-              @mousedown="emit('rowMousedown', row.original, $event)"
-              @click="onRowClick(row, $event)"
-              @focusin="onRowFocus(row, $event)"
-            >
-              <td
-                v-if="selectable"
-                class="ui-table__selection ui-table__cell"
-                data-column-index="0"
-                :tabindex="!canSelect(row) && isActiveCell(row, 0) ? 0 : -1"
-              >
-                <input
-                  type="checkbox"
-                  class="ui-table__checkbox"
-                  :aria-label="`Select row ${index + 1}`"
-                  :checked="selection(row).getIsSelected?.()"
-                  :disabled="!canSelect(row)"
-                  :tabindex="isActiveCell(row, 0) ? 0 : -1"
-                  @click.stop="onCheckboxClick(row, $event)"
+            <template v-for="{ row, index, gap } in renderedRows" :key="row.id">
+              <tr v-if="gap > 0" aria-hidden="true">
+                <td
+                  :colspan="columnCount"
+                  class="ui-table__spacer"
+                  :style="{ height: `${gap}px` }"
                 />
-              </td>
-              <td
-                v-for="(cell, cellIndex) in visibleCells(row)"
-                :key="cell.id"
-                :data-column-index="cellIndex + (selectable ? 1 : 0)"
-                :data-column-id="cell.column.id"
-                :tabindex="
-                  isActiveCell(row, cellIndex + (selectable ? 1 : 0)) ? 0 : -1
-                "
+              </tr>
+              <tr
+                :ref="measureRow"
+                :data-index="index"
+                :data-row-id="row.id"
+                :style="{ scrollMarginTop: `${headerHeight}px` }"
+                class="ui-table__row"
                 :class="{
-                  'ui-table__sticky-cell':
-                    stickyFirstColumn && firstColumnId === cell.column.id,
-                  'ui-table__cell--numeric': isNumeric(cell.column.id),
-                  'ui-table__cell--selected': cellSelected?.(
-                    row.original,
-                    cell.column.id,
-                  ),
+                  'ui-table__row--selected': selection(row).getIsSelected?.(),
+                  'ui-table__row--selectable': canSelect(row),
                 }"
-                class="ui-table__cell tw:px-3 tw:text-on-surface"
+                :aria-selected="isRowSelected(row)"
+                tabindex="-1"
+                @mousedown="emit('rowMousedown', row.original, $event)"
+                @click="onRowClick(row, $event)"
+                @focusin="onRowFocus(row, $event)"
               >
-                <slot
-                  :name="`cell-${cell.column.id}`"
-                  :cell="cell"
-                  :row="row.original"
-                  :table-row="row"
-                  :value="cell.getValue()"
+                <td
+                  v-if="selectable"
+                  class="ui-table__selection ui-table__cell"
+                  data-column-index="0"
+                  :tabindex="!canSelect(row) && isActiveCell(row, 0) ? 0 : -1"
                 >
-                  <FlexRender :cell="cell" />
-                </slot>
-              </td>
-            </tr>
+                  <input
+                    type="checkbox"
+                    class="ui-table__checkbox"
+                    :aria-label="`Select row ${index + 1}`"
+                    :checked="selection(row).getIsSelected?.()"
+                    :disabled="!canSelect(row)"
+                    :tabindex="isActiveCell(row, 0) ? 0 : -1"
+                    @click.stop="onCheckboxClick(row, $event)"
+                  />
+                </td>
+                <td
+                  v-for="(cell, cellIndex) in visibleCells(row)"
+                  :key="cell.id"
+                  :data-column-index="cellIndex + (selectable ? 1 : 0)"
+                  :data-column-id="cell.column.id"
+                  :tabindex="
+                    isActiveCell(row, cellIndex + (selectable ? 1 : 0)) ? 0 : -1
+                  "
+                  :class="{
+                    'ui-table__sticky-cell':
+                      stickyFirstColumn && firstColumnId === cell.column.id,
+                    'ui-table__cell--numeric': isNumeric(cell.column.id),
+                    'ui-table__cell--selected': cellSelected?.(
+                      row.original,
+                      cell.column.id,
+                    ),
+                  }"
+                  class="ui-table__cell tw:px-3 tw:text-on-surface"
+                >
+                  <slot
+                    :name="`cell-${cell.column.id}`"
+                    :cell="cell"
+                    :row="row.original"
+                    :table-row="row"
+                    :value="cell.getValue()"
+                  >
+                    <FlexRender :cell="cell" />
+                  </slot>
+                </td>
+              </tr>
+            </template>
             <tr v-if="bottomPadding > 0" aria-hidden="true">
               <td
                 :colspan="columnCount"
@@ -277,7 +277,7 @@ import type {
   TableFeatures,
 } from '@tanstack/vue-table'
 import { FlexRender } from '@tanstack/vue-table'
-import { useVirtualizer } from '@tanstack/vue-virtual'
+import { useVirtualizer } from '../virtual/useVirtualizer'
 import type { UiTableColumnMeta } from './types'
 
 interface Props {
@@ -311,7 +311,6 @@ watchEffect(() => {
   }
 })
 
-const scrollElement = ref<HTMLDivElement | null>(null)
 const tableHeader = ref<HTMLTableSectionElement | null>(null)
 const measuredRowHeight = ref(32)
 const rowHeight = computed(() => props.rowHeight ?? measuredRowHeight.value)
@@ -391,29 +390,25 @@ function isRowSelected(row: Row<TFeatures, TData>) {
     false
   )
 }
-const virtualizer = useVirtualizer(
-  computed(() => ({
-    enabled: props.virtualized,
-    getScrollElement: () => scrollElement.value,
-    count: rows.value.length,
-    estimateSize: () => rowHeight.value,
-    getItemKey: (index: number) => rows.value[index].id,
-    scrollMargin: headerHeight.value,
-    scrollPaddingStart: headerHeight.value,
-    useAnimationFrameWithResizeObserver: true,
-    overscan: 8,
-  })),
-)
-
-const virtualRows = computed(() => virtualizer.value.getVirtualItems())
-const renderedRows = computed(() =>
-  props.virtualized
-    ? virtualRows.value.map((virtualRow) => ({
-        row: rows.value[virtualRow.index],
-        index: virtualRow.index,
-      }))
-    : rows.value.map((row, index) => ({ row, index })),
-)
+const virtualizer = useVirtualizer({
+  count: () => (props.virtualized ? rows.value.length : 0),
+  estimate: () => rowHeight.value,
+  key: (index) => rows.value[index]?.id ?? String(index),
+  deps: rows,
+  overscan: 8,
+})
+const { scroller: scrollElement, rows: virtualRows } = virtualizer
+const renderedRows = computed(() => {
+  if (!props.virtualized)
+    return rows.value.map((row, index) => ({ row, index, gap: 0 }))
+  // A focused row can stay mounted outside the visible range. Preserve the gap between ranges.
+  let end = 0
+  return virtualRows.value.map(({ start, size, index }) => {
+    const gap = start - end
+    end = start + size
+    return { row: rows.value[index], index, gap }
+  })
+})
 const tabStop = computed(() => {
   const active = activeCell.value
   const target =
@@ -426,17 +421,10 @@ const tabStop = computed(() => {
       }
     : undefined
 })
-const topPadding = computed(() =>
-  props.virtualized
-    ? Math.max(0, (virtualRows.value[0]?.start ?? 0) - headerHeight.value)
-    : 0,
-)
 const bottomPadding = computed(() => {
   if (!props.virtualized) return 0
   const lastRow = virtualRows.value.at(-1)
-  return lastRow
-    ? virtualizer.value.getTotalSize() - (lastRow.end - headerHeight.value)
-    : 0
+  return lastRow ? virtualizer.size.value - lastRow.start - lastRow.size : 0
 })
 const viewportStyle = computed(() => ({
   height: typeof props.height === 'number' ? `${props.height}px` : props.height,
@@ -616,7 +604,7 @@ function focusCell(rowIndex: number, columnIndex: number, control = true) {
   if (!row) return
   pendingFocus.value = { rowId: row.id, columnIndex, control }
   if (props.virtualized) {
-    virtualizer.value.scrollToIndex(rowIndex, { align: 'auto' })
+    virtualizer.scrollToIndex(rowIndex, { align: 'auto' })
   } else {
     scrollElement.value
       ?.querySelector(`tr[data-index="${rowIndex}"]`)
@@ -759,13 +747,13 @@ function onTableKeydown(event: KeyboardEvent) {
 
 function measureRow(element: Element | ComponentPublicInstance | null) {
   if (props.virtualized && element instanceof HTMLTableRowElement) {
-    // Measure after both virtual spacers update to avoid clamping scroll mid-patch.
+    // Measure after virtual spacers update to avoid clamping scroll mid-patch.
     nextTick(() => {
       if (!element.isConnected) return
       if (element.dataset.index === '0') {
         measuredRowHeight.value = element.getBoundingClientRect().height
       }
-      virtualizer.value.measureElement(element)
+      virtualizer.measure(Number(element.dataset.index))(element)
     })
   }
 }
@@ -775,7 +763,7 @@ function scrollToIndex(
   align: 'auto' | 'center' | 'end' | 'start' = 'auto',
 ) {
   if (props.virtualized) {
-    virtualizer.value.scrollToIndex(index, { align })
+    virtualizer.scrollToIndex(index, { align })
   } else {
     scrollElement.value
       ?.querySelector(`[data-index="${index}"]`)

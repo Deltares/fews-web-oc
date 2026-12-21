@@ -661,6 +661,35 @@ test.describe('UiTable', () => {
     })
   })
 
+  test('keeps focus and row positions when scrolling away from a focused row', async ({
+    mount,
+  }) => {
+    const component = await mount('ui/table/UiTable/VirtualizedSelection')
+    const viewport = component.locator('.ui-table__viewport')
+    const first = component.locator(
+      'tr[data-index="0"] td[data-column-id="value"]',
+    )
+    await first.focus()
+    const height = await viewport.evaluate((el) => el.scrollHeight)
+    await viewport.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect
+      .poll(() =>
+        viewport.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return document
+            .elementFromPoint(box.left + 50, box.bottom - 12)
+            ?.closest('tr[data-index]')
+            ?.getAttribute('data-index')
+        }),
+      )
+      .toBeTruthy()
+    await expect(first).toBeFocused()
+    await expect(first).not.toBeInViewport()
+    expect(await viewport.evaluate((el) => el.scrollHeight)).toBe(height)
+  })
+
   test('renders only the visible rows when virtualized', async ({ mount }) => {
     const component = await mount('ui/table/UiTable/Virtualized')
     const rows = component
