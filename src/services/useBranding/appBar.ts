@@ -140,6 +140,28 @@ export function appBarCss(
 }
 
 /**
+ * The channels and alpha (0–1) of `rgb(…)` or `rgba(…)`, with commas or
+ * spaces and an optional `/ alpha` or percentage alpha
+ */
+function parseRgba(
+  color: string,
+): { channels: number[]; alpha: number } | undefined {
+  const inner = /^rgba?\(([^()]*)\)$/i.exec(color)?.[1]
+  if (inner === undefined) return undefined
+  const parts = inner.trim().split(/\s*[\s,/]\s*/)
+  if (parts.length !== 3 && parts.length !== 4) return undefined
+  if (!parts.every((part) => /^[\d.]+%?$/.test(part))) return undefined
+  const channels = parts.slice(0, 3)
+  if (channels.some((part) => part.endsWith('%'))) return undefined
+  const alphaPart = parts[3] ?? '1'
+  const alphaScale = alphaPart.endsWith('%') ? 100 : 1
+  return {
+    channels: channels.map(Number),
+    alpha: Number.parseFloat(alphaPart) / alphaScale,
+  }
+}
+
+/**
  * Whether a CSS colour, as `getComputedStyle` gives it (`rgb(…)` or
  * `rgba(…)`), is a dark background: one that gets white text. Undefined for
  * a transparent or unknown colour.
@@ -153,23 +175,10 @@ export function isDarkBackground(
   if (isHexColor(trimmed)) {
     hex = trimmed
   } else {
-    const match =
-      /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)$/i.exec(
-        trimmed,
-      )
-    if (!match) return undefined
-    const alpha =
-      match[4] === undefined
-        ? 1
-        : Number(match[4]) / (match[5] === '%' ? 100 : 1)
-    if (alpha < 0.5) return undefined
-    hex = `#${match
-      .slice(1, 4)
-      .map((c) =>
-        Math.min(255, Math.round(Number(c)))
-          .toString(16)
-          .padStart(2, '0'),
-      )
+    const rgba = parseRgba(trimmed)
+    if (!rgba || rgba.alpha < 0.5) return undefined
+    hex = `#${rgba.channels
+      .map((c) => Math.min(255, Math.round(c)).toString(16).padStart(2, '0'))
       .join('')}`
   }
   return onColor(hex) === WHITE

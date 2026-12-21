@@ -26,13 +26,13 @@ export interface ThemedImage {
   dark: string
 }
 
-/** A hex colour, or `"primary"` for the generated brand colour */
-export type AppBarColorValue = string
-
-/** The app bar colour per theme; without `dark` the light one is used */
+/**
+ * The app bar colour per theme; without `dark` the light one is used. Each is
+ * a hex colour, or `"primary"` for the generated brand colour.
+ */
 export interface AppBarColor {
-  light: AppBarColorValue
-  dark?: AppBarColorValue
+  light: string
+  dark?: string
 }
 
 /** The app bar (#2459), applied as `--weboc-app-bar-bg-color` and co. */
@@ -170,7 +170,7 @@ function object(properties: Record<string, Parser>): Parser {
   }
 }
 
-export function isAppBarColor(value: unknown): value is AppBarColorValue {
+export function isAppBarColor(value: unknown): value is string {
   return value === 'primary' || isHexColor(value)
 }
 
