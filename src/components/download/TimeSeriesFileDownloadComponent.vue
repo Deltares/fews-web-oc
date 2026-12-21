@@ -2,7 +2,7 @@
   <UiDialog
     v-model:open="showDialog"
     :title="t('download.downloadTimeSeries')"
-    max-width="400"
+    :max-width="400"
   >
     <UiCardText class="tw:pb-0">
       <UiTextField v-model="fileNameInput" :label="t('download.fileName')" />
