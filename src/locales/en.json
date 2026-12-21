@@ -421,6 +421,8 @@
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Non-current data",
+    "pinHint": "Keep panel open when changing nodes",
+    "unpinHint": "Use the panel configured for each node",
     "pin": "Pin panel",
     "runTask": "Run tasks",
     "share": "Share",

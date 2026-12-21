@@ -20,19 +20,34 @@
           {{ title }}
         </span>
         <template #append>
+          <UiTooltip
+            type="description"
+            side="bottom"
+            :text="pinned ? t('sidePanel.unpinHint') : t('sidePanel.pinHint')"
+          >
+            <template #activator="{ props }">
+              <UiButton
+                v-bind="props"
+                @click="emit('update:pinned', !pinned)"
+                :active="pinned"
+                :aria-label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
+                :aria-pressed="pinned"
+                size="sm"
+              >
+                <UiIcon
+                  :style="{ color: pinned ? 'var(--ui-brand)' : undefined }"
+                  :name="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+                  size="1.25em"
+                />
+              </UiButton>
+            </template>
+          </UiTooltip>
           <UiButton
-            @click="emit('update:pinned', !pinned)"
-            :active="pinned"
-            :aria-label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
-            :aria-pressed="pinned"
+            v-if="mdAndDown"
+            @click="emit('close')"
+            aria-label="Close"
             size="sm"
           >
-            <UiIcon
-              :name="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
-              size="1.25em"
-            />
-          </UiButton>
-          <UiButton @click="emit('close')" aria-label="Close" size="sm">
             <UiIcon name="mdi-close" size="1.25em" />
           </UiButton>
         </template>
@@ -45,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { UiTooltip } from '@/components/ui/tooltip'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 

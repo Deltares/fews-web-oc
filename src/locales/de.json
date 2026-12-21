@@ -421,6 +421,8 @@
     "exportStatus": "Export status",
     "logDisplay": "Logs",
     "nonCurrentData": "Nicht-Aktuelle Daten",
+    "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
+    "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "pin": "Seitenleiste anheften",
     "runTask": "Aufgabe ausführen",
     "share": "Teilen",
