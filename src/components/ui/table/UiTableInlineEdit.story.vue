@@ -72,12 +72,15 @@
           :class="{ 'inline-edit__display--changed': isChanged(row, 'value') }"
           @dblclick="handle.api.edit.dblclick($event, cellId(row.id, 'value'))"
         >
-          <span
+          <svg
             v-if="isChanged(row, 'value')"
             class="inline-edit__changed"
+            viewBox="0 0 6 6"
             role="img"
             aria-label="Unsaved change"
-          />
+          >
+            <circle cx="3" cy="3" r="3" />
+          </svg>
           {{ formatValue(current(row).value) }}
         </span>
       </template>
@@ -216,11 +219,8 @@ const handle = usePrimitive(cellEdit, () => ({
   value: (id) => {
     const { row, field } = parseCellId(id)
     const point = draft.value[row]
-    return field === 'value'
-      ? point.value === null
-        ? ''
-        : String(point.value)
-      : point.comment
+    if (field !== 'value') return point.comment
+    return point.value === null ? '' : String(point.value)
   },
   validate: (id, text) =>
     parseCellId(id).field === 'value' && parseValue(text) === undefined
@@ -361,13 +361,13 @@ async function stopEditing(message: string) {
 }
 
 function discard() {
-  stopEditing('Draft discarded. Saved values are unchanged.')
+  void stopEditing('Draft discarded. Saved values are unchanged.')
 }
 
 function save() {
   const count = changedCount.value
   data.value = data.value.map((row) => ({ ...draft.value[row.id] }))
-  stopEditing(`${count} ${count === 1 ? 'row' : 'rows'} saved.`)
+  void stopEditing(`${count} ${count === 1 ? 'row' : 'rows'} saved.`)
 }
 </script>
 
@@ -415,8 +415,7 @@ function save() {
   vertical-align: middle;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
-  background: var(--ui-primary);
+  fill: var(--ui-primary);
 }
 
 .inline-edit__status {
