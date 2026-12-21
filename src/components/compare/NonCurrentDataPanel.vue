@@ -24,11 +24,9 @@
             v-if="!isTaskRun(task)"
             class="tw:mx-2 tw:px-1 tw:self-start"
             variant="text"
-            :aria-expanded="isSectionExpanded(task.label)"
+            :aria-expanded="task.expanded"
             :append-icon="
-              isSectionExpanded(task.label)
-                ? 'mdi-chevron-down'
-                : 'mdi-chevron-right'
+              task.expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'
             "
             @click="toggleTaskSection(task.label)"
           >
@@ -76,6 +74,7 @@ import { toDisplayLocaleString } from '@/lib/date/timeZone'
 import { computed, ref, watch } from 'vue'
 
 import { RelativePeriod } from '@/lib/period'
+import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
 import { sortTasks, isTaskRun } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
@@ -125,12 +124,8 @@ const {
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 
-const showCurrent = ref(true)
-const showNonCurrent = ref(true)
-
-const currentTasks = computed(() =>
-  sortedTasks.value.filter((task) => task.isCurrent),
-)
+const { currentTasks, groupedTasks, toggleTaskSection } =
+  useTaskSections(sortedTasks)
 
 watch(
   currentTasks,
@@ -139,38 +134,6 @@ watch(
   },
   { immediate: true },
 )
-
-const groupedTasks = computed(() => {
-  const nonCurrentTasks = sortedTasks.value.filter((task) => !task.isCurrent)
-
-  const result = []
-  if (currentTasks.value.length) {
-    result.push({ isHeader: true, label: 'Current' })
-    if (showCurrent.value) {
-      result.push(...currentTasks.value)
-    }
-  }
-  if (nonCurrentTasks.length) {
-    result.push({ isHeader: true, label: 'Non Current' })
-    if (showNonCurrent.value) {
-      result.push(...nonCurrentTasks)
-    }
-  }
-
-  return result
-})
-
-function toggleTaskSection(label: string) {
-  if (label === 'Current') {
-    showCurrent.value = !showCurrent.value
-  } else if (label === 'Non Current') {
-    showNonCurrent.value = !showNonCurrent.value
-  }
-}
-
-function isSectionExpanded(label: string) {
-  return label === 'Current' ? showCurrent.value : showNonCurrent.value
-}
 
 function formatSectionLabel(label: string) {
   if (label === 'Current') {

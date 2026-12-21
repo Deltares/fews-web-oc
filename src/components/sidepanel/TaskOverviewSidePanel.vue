@@ -31,11 +31,9 @@
             v-if="!isTaskRun(task)"
             class="tw:mx-2 tw:px-1"
             variant="text"
-            :aria-expanded="isSectionExpanded(task.label)"
+            :aria-expanded="task.expanded"
             :append-icon="
-              isSectionExpanded(task.label)
-                ? 'mdi-chevron-down'
-                : 'mdi-chevron-right'
+              task.expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'
             "
             @click="toggleTaskSection(task.label)"
           >
@@ -87,6 +85,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { RelativePeriod } from '@/lib/period'
+import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
 import { sortTasks, isTaskRun, TaskStatus } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
@@ -170,41 +169,7 @@ const hasLoadedAtLeastOnce = computed<boolean>(
 )
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
-const showCurrent = ref(true)
-const showNonCurrent = ref(true)
-
-const groupedTasks = computed(() => {
-  const currentTasks = sortedTasks.value.filter((task) => task.isCurrent)
-  const nonCurrentTasks = sortedTasks.value.filter((task) => !task.isCurrent)
-
-  const result = []
-  if (currentTasks.length) {
-    result.push({ isHeader: true, label: 'Current' })
-    if (showCurrent.value) {
-      result.push(...currentTasks)
-    }
-  }
-  if (nonCurrentTasks.length) {
-    result.push({ isHeader: true, label: 'Non Current' })
-    if (showNonCurrent.value) {
-      result.push(...nonCurrentTasks)
-    }
-  }
-
-  return result
-})
-
-function toggleTaskSection(label: string) {
-  if (label === 'Current') {
-    showCurrent.value = !showCurrent.value
-  } else if (label === 'Non Current') {
-    showNonCurrent.value = !showNonCurrent.value
-  }
-}
-
-function isSectionExpanded(label: string) {
-  return label === 'Current' ? showCurrent.value : showNonCurrent.value
-}
+const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
 
 const lastUpdatedString = computed<string>(() => {
   const lastUpdated = lastUpdatedTimestamp.value
