@@ -13,7 +13,7 @@
     />
     <UiIconButton
       icon="mdi-delete"
-      label="Delete Collection"
+      :label="deleteLabel"
       :disabled="!selectedCollectionName"
       @click="deleting = true"
     />
@@ -22,7 +22,12 @@
     Are you sure you want to delete {{ selectedCollectionName }}?
     <template #actions>
       <UiButton @click="deleting = false">Cancel</UiButton>
-      <UiButton variant="tonal" @click="confirmDelete">Delete</UiButton>
+      <UiButton
+        variant="filled"
+        :style="destructiveButtonStyle"
+        @click="confirmDelete"
+        >Delete</UiButton
+      >
     </template>
   </UiDialog>
   <UiDialog v-model:open="dialog" title="Add New Collection" max-width="400px">
@@ -62,6 +67,18 @@ const selectedCollectionName = defineModel<string>('selectedCollectionName')
 const deleting = ref(false)
 const dialog = ref(false)
 const newCollectionName = ref('')
+
+const deleteLabel = computed(() =>
+  selectedCollectionName.value
+    ? `Delete Collection ${selectedCollectionName.value}`
+    : 'Delete Collection',
+)
+
+// Destructive confirmation: the filled variant in the error colors.
+const destructiveButtonStyle = {
+  '--ui-button-filled-bg': 'var(--ui-error)',
+  '--ui-button-filled-text': 'var(--ui-on-error)',
+}
 
 const canAddName = computed(() => {
   const name = newCollectionName.value.trim()
