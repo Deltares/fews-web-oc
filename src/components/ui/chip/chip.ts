@@ -14,7 +14,8 @@ const tokenColors: ReadonlySet<string> = new Set([
   'info',
 ])
 
-// A colour that isn't a token gets white text: pick a dark enough one.
+// A colour that isn't a token, e.g. from the FEWS configuration, gets black or
+// white text, whichever has the most contrast with it.
 export function chipColorStyle(color: UiTokenColor | (string & {})) {
   if (color === 'neutral') {
     return {
@@ -28,7 +29,10 @@ export function chipColorStyle(color: UiTokenColor | (string & {})) {
       '--ui-chip-on-color': `var(--ui-on-${color})`,
     }
   }
-  return { '--ui-chip-color': color, '--ui-chip-on-color': '#ffffff' }
+  return {
+    '--ui-chip-color': color,
+    '--ui-chip-on-color': `oklch(from ${color} clamp(0, (0.57 - l) * 1000, 1) 0 0)`,
+  }
 }
 
 export type UiChipVariant = 'tonal' | 'filled' | 'outlined' | 'text'

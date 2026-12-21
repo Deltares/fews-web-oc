@@ -277,6 +277,8 @@ async function onWheel(event: WheelEvent): Promise<void> {
   width: max-content;
   max-width: none;
   height: auto;
+  /* Opaque, the labels of the map below would mix with the numbers */
+  background: var(--ui-surface-raised);
 }
 
 .button-container > * {

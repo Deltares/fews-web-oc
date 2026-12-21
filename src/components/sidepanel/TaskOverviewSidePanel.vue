@@ -1,7 +1,7 @@
 <template>
   <div class="task-runs-panel tw:h-full">
     <div
-      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-1 tw:p-2"
     >
       <WorkflowFilterControl v-model="selectedWorkflowIds" />
       <TaskStatusFilterControl v-model="selectedTaskStatuses" />
@@ -28,7 +28,7 @@
         <template #default="{ item: task }">
           <UiButton
             v-if="!isTaskRun(task)"
-            class="tw:mx-2 tw:px-1"
+            class="tw:mx-2 tw:px-1 tw:self-start"
             variant="text"
             :aria-expanded="task.expanded"
             :append-icon="

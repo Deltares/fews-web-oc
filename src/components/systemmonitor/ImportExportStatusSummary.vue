@@ -5,56 +5,37 @@
     @click="onExpansionPanelToggle"
   >
     <Collapsible v-model:open="expanded">
-      <!-- Row 1: Date + Source + Error count (summary) -->
-      <div class="tw:flex tw:w-full tw:justify-between tw:items-start">
-        <UiListItem class="tw:px-2 date-time-item">
-          <small v-if="expanded"> Last successful time </small>
-          <UiChip
-            :color="item.lastSuccessfulTimeBackgroundColor"
-            :variant="isDark ? 'tonal' : 'filled'"
-          >
-            {{
-              item.lastSuccessfulTime
-                ? toHumanReadableDateTime(item.lastSuccessfulTime)
-                : '-'
-            }}
-          </UiChip>
-        </UiListItem>
-        <UiListItem class="tw:grow tw:self-start tw:ps-2">
-          <small>
-            Source
-            <UiChip class="tw:ms-1" variant="tonal">
-              {{ item.statusType }}
-            </UiChip>
-          </small>
-          <span
-            class="tw:text-sm tw:truncate"
-            :class="[
-              item.filesFailedCount > 0 && !expanded
-                ? 'datafeed-label'
-                : 'datafeed-label long',
-            ]"
-          >
-            {{ item.dataFeed }}
-          </span>
-          <template v-slot:append>
-            <transition name="fade-slide">
-              <UiChip
-                v-show="!expanded && item.filesFailedCount > 0"
-                :color="item.filesFailedCount ? 'error' : 'neutral'"
-                size="sm"
-                :variant="isDark ? 'tonal' : 'filled'"
-              >
-                {{ item.filesFailedCount }}
-              </UiChip>
-            </transition>
-          </template>
-        </UiListItem>
+      <div class="tw:flex tw:items-center tw:gap-2 tw:ps-2">
+        <UiChip
+          class="tw:tabular-nums"
+          :color="item.lastSuccessfulTimeBackgroundColor"
+          :variant="isDark ? 'tonal' : 'filled'"
+          title="Last successful time"
+        >
+          {{ lastSuccessfulTime }}
+        </UiChip>
+        <span
+          class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm"
+          :title="item.dataFeed"
+        >
+          {{ item.dataFeed }}
+        </span>
+        <UiChip
+          v-if="item.filesFailedCount > 0"
+          color="error"
+          :variant="isDark ? 'tonal' : 'filled'"
+          title="Files failed"
+        >
+          {{ item.filesFailedCount }}
+        </UiChip>
+        <span class="tw:shrink-0 tw:text-xs tw:text-muted">
+          {{ item.statusType }}
+        </span>
         <CollapsibleTrigger>
           <template #render="{ props: triggerProps }">
             <UiIconButton
               v-bind="triggerProps"
-              class="tw:self-center tw:shrink-0 tw:me-1"
+              class="tw:shrink-0"
               :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
               :label="feedLabel"
               @click.stop
@@ -63,6 +44,10 @@
         </CollapsibleTrigger>
       </div>
       <CollapsiblePanel>
+        <UiListItem>
+          <small>Last successful time</small>
+          <span class="tw:text-sm">{{ lastSuccessfulTime }}</span>
+        </UiListItem>
         <UiListItem v-if="hasText(item.taskRunId)">
           <small>Task run ID</small>
           <div class="tw:flex tw:items-center tw:gap-2">
@@ -101,7 +86,7 @@
         </UiListItem>
         <UiListItem>
           <small>Directory</small>
-          <span class="tw:text-sm">{{ item.directory }}</span>
+          <span class="tw:text-sm tw:wrap-anywhere">{{ item.directory }}</span>
         </UiListItem>
         <UiListItem v-if="feedMeta.visible">
           <small>{{ feedMeta.label }}</small>
@@ -126,7 +111,9 @@
         </UiListItem>
         <UiListItem>
           <small>Last Successful File</small>
-          <span class="tw:text-sm">{{ item.lastSuccessfulFile }}</span>
+          <span class="tw:text-sm tw:wrap-anywhere">{{
+            item.lastSuccessfulFile
+          }}</span>
         </UiListItem>
         <UiListItem v-if="hasText(item.status)">
           <small>Status</small>
@@ -136,29 +123,20 @@
           <UiListItem class="tw:grow">
             <small>Files successful</small>
             <template v-slot:append>
-              <transition name="fade-slide">
-                <UiChip
-                  v-if="expanded"
-                  color="neutral"
-                  :variant="isDark ? 'tonal' : 'filled'"
-                >
-                  {{ item.filesSuccessfulCount }}
-                </UiChip>
-              </transition>
+              <UiChip>
+                {{ item.filesSuccessfulCount }}
+              </UiChip>
             </template>
           </UiListItem>
           <UiListItem class="tw:grow">
             <small>Files failed</small>
             <template v-slot:append>
-              <transition name="fade-slide">
-                <UiChip
-                  v-if="expanded"
-                  :color="item.filesFailedCount ? 'error' : 'neutral'"
-                  :variant="isDark ? 'tonal' : 'filled'"
-                >
-                  {{ item.filesFailedCount }}
-                </UiChip>
-              </transition>
+              <UiChip
+                :color="item.filesFailedCount ? 'error' : 'neutral'"
+                :variant="isDark || !item.filesFailedCount ? 'tonal' : 'filled'"
+              >
+                {{ item.filesFailedCount }}
+              </UiChip>
             </template>
           </UiListItem>
         </div>
@@ -234,6 +212,12 @@ function onExpansionPanelToggle() {
   }
 }
 
+const lastSuccessfulTime = computed(() =>
+  item.lastSuccessfulTime
+    ? toHumanReadableDateTime(item.lastSuccessfulTime)
+    : '-',
+)
+
 const feedLabel = computed(() => item.dataFeedName?.trim() || item.dataFeed)
 
 function hasText(value?: string): boolean {
@@ -302,45 +286,9 @@ function onTaskRunIdClick(taskRunId?: string): void {
 </script>
 
 <style scoped>
-.date-time-item {
-  min-width: 155px;
-}
-
-.datafeed-label {
-  display: inline-block;
-  width: 200px;
-  transition: width 0.1s ease;
-  transition-delay: 0s;
-}
-
-.datafeed-label.long {
-  width: 240px;
-  transition-delay: 0.3s;
-}
-
 .log-launch-button {
   min-width: 1.05rem;
   width: 1.05rem;
   height: 1.05rem;
-}
-
-/* Smooth slide + fade for chip transitions */
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.fade-slide-leave-active {
-  transition-delay: 0s;
-}
-
-.fade-slide-enter-active {
-  transition-delay: 0.1s;
-}
-
-.fade-slide-enter-from,
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(136px);
 }
 </style>

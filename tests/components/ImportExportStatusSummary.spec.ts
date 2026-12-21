@@ -87,4 +87,25 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
     await component.getByText('Directory').click()
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
+
+  test('keeps the row inside its card and the date readable', async ({
+    mount,
+  }) => {
+    const component = await mount(
+      'systemmonitor/ImportExportStatusSummary/Collapsed',
+    )
+    const card = component.locator('[data-name="ui-card"]')
+    await card.evaluate((element) => (element.style.width = '340px'))
+    const cardBox = (await card.boundingBox())!
+    const button = component.getByRole('button', { name: 'Feed Name 1' })
+    const buttonBox = (await button.boundingBox())!
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(
+      cardBox.x + cardBox.width,
+    )
+
+    // The story sets a pale colour, as the FEWS configuration can
+    const chip = component.getByTitle('Last successful time')
+    await expect(chip).toHaveCSS('background-color', 'rgb(204, 255, 153)')
+    await expect(chip).toHaveCSS('color', 'oklch(0 0 0)')
+  })
 })

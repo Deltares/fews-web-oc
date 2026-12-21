@@ -27,12 +27,12 @@
             {{ t('common.filterBy', { label }) }}
           </div>
           <div v-if="searchable" class="tw:relative">
-            <UiIcon
-              name="mdi-magnify"
-              size="sm"
-              color="muted"
-              class="tw:pointer-events-none tw:absolute tw:start-2 tw:top-1/2 tw:-translate-y-1/2"
-            />
+            <!-- UiIcon is positioned relative itself, so position a wrapper -->
+            <span
+              class="tw:pointer-events-none tw:absolute tw:inset-y-0 tw:start-2 tw:flex tw:items-center"
+            >
+              <UiIcon name="mdi-magnify" size="sm" color="muted" />
+            </span>
             <SelectInput
               :placeholder="t('common.filterOptions')"
               :aria-label="t('common.filterOptions')"

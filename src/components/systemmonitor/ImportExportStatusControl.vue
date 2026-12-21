@@ -19,7 +19,7 @@
       v-if="filteredStatusItems.length"
       class="tw:overflow-y-auto tw:grow"
       :items="filteredStatusItems"
-      :item-height="62"
+      :item-height="42"
     >
       <template #default="{ item }">
         <div class="tw:my-1 tw:mx-2">
