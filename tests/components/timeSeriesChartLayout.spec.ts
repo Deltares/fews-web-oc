@@ -100,10 +100,11 @@ for (const engine of ['v4', 'v5'] as const) {
     }) => {
       // The v5 minimum chart height (axes, brush and an 80px plot) does not
       // fit four charts with brushes in 861px, so they overflow and lose
-      // their weights.
+      // their weights. Remove this once it is fixed:
+      // https://github.com/Deltares/fews-web-oc/issues/2541
       test.fail(
         engine === 'v5' && withBrush,
-        'v5 charts with brushes overflow the container',
+        'v5 charts with brushes overflow the container (#2541)',
       )
       const fixture = await mountChartStory(
         page,
