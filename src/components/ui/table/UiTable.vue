@@ -142,7 +142,7 @@
           </tr>
           <template v-else>
             <template v-for="{ row, index, gap } in renderedRows" :key="row.id">
-              <tr v-if="gap > 0" aria-hidden="true">
+              <tr v-if="gap > 0" inert>
                 <td
                   :colspan="columnCount"
                   class="ui-table__spacer"
@@ -212,7 +212,7 @@
                 </td>
               </tr>
             </template>
-            <tr v-if="bottomPadding > 0" aria-hidden="true">
+            <tr v-if="bottomPadding > 0" inert>
               <td
                 :colspan="columnCount"
                 class="ui-table__spacer"
