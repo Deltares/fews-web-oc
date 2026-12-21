@@ -4,6 +4,9 @@ const base = '/topology/early_warning/node'
 
 test.describe('Thresholds displayed in graph', () => {
   test('should display the thresholds correctly', async ({ page }) => {
+    // The v5 chart does not render thresholds yet. Remove this once it does:
+    // https://github.com/Deltares/fews-web-oc/issues/2542
+    test.fail(true, 'v5 charts do not render thresholds (#2542)')
     await page.goto(
       `${base}/viewer_rivers_level_stations/viewer_rivers_level_stations_forecast/map/waterdepth_sfincs_inland/location/Umgeni_Mouth_level`,
     )

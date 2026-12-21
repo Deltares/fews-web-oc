@@ -266,7 +266,11 @@ function createChartStory(
   withBrush = false,
 ) {
   return defineComponent({
-    setup() {
+    props: {
+      engine: { type: String, default: undefined },
+    },
+    setup(props) {
+      if (props.engine) useStoryChartEngine(props.engine)
       const start = new Date('2026-01-01T00:00:00Z')
       const end = new Date('2026-01-02T00:00:00Z')
       const domain = ref<[Date, Date]>([start, end])

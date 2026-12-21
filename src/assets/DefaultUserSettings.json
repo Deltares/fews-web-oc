@@ -348,7 +348,7 @@
     "id": "charts.engine",
     "type": "oneOfMultiple",
     "label": "Chart engine",
-    "value": "v4",
+    "value": "v5",
     "disabled": true,
     "items": [
       {

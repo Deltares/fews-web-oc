@@ -11,7 +11,7 @@ test.describe('Maximize individual chart', () => {
   test('should maximize a single chart and hide the others', async ({
     page,
   }) => {
-    const charts = page.locator('.chart-with-chips')
+    const charts = page.locator('.chart-v5')
     await expect(charts.first()).toBeVisible()
 
     // There should be multiple charts rendered
@@ -39,7 +39,7 @@ test.describe('Maximize individual chart', () => {
   })
 
   test('should restore all charts after clicking restore', async ({ page }) => {
-    const charts = page.locator('.chart-with-chips')
+    const charts = page.locator('.chart-v5')
     await expect(charts.first()).toBeVisible()
     const chartCount = await charts.count()
 
