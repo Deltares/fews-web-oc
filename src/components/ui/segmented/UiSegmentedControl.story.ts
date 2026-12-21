@@ -6,6 +6,7 @@ export const Segmented = defineComponent({
   props: frameProps,
   setup(props) {
     const view = ref<string | null>('list')
+    const panel = ref<string | null>('chart')
     const status = ref<string | null>('all')
     return () =>
       frame(props as FrameProps, () => [
@@ -32,6 +33,22 @@ export const Segmented = defineComponent({
             'onUpdate:modelValue': (v: string | null) => (status.value = v),
           }),
           h('output', { 'data-testid': 'status' }, status.value ?? ''),
+          h(UiSegmentedControl, {
+            label: 'Panel',
+            items: [
+              { value: 'chart', label: 'Chart', icon: 'mdi-chart-line' },
+              { value: 'table', label: 'Table', icon: 'mdi-table' },
+              {
+                value: 'information',
+                label: 'Information',
+                icon: 'mdi-information-outline',
+                disabled: true,
+              },
+            ],
+            modelValue: panel.value,
+            'onUpdate:modelValue': (v: string | null) => (panel.value = v),
+          }),
+          h('output', { 'data-testid': 'panel' }, panel.value ?? ''),
           h(UiSegmentedControl, {
             label: 'Disabled',
             disabled: true,

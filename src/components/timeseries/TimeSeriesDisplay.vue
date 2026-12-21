@@ -19,8 +19,11 @@
             v-bind="props"
             variant="text"
             append-icon="mdi-chevron-down"
-            >{{ displayConfig?.title }}</UiButton
+            class="tw:min-w-0 tw:[&>span]:min-w-0"
+            :title="displayConfig?.title"
           >
+            <span class="tw:truncate">{{ displayConfig?.title }}</span>
+          </UiButton>
         </template>
         <div
           ref="displayList"
