@@ -8,9 +8,9 @@
   height: 30px;
   min-height: 30px;
   padding: 0px 1px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid var(--ui-border);
   border-radius: 4px;
-  background-color: rgb(var(--v-theme-surface));
+  background-color: var(--ui-surface);
   color: currentColor;
   font: inherit;
   line-height: 26px;
@@ -21,11 +21,11 @@
 }
 
 .time-series-value-input:hover:not(:focus-visible) {
-  border-color: rgba(var(--v-theme-on-surface), 0.6);
+  border-color: var(--ui-muted);
 }
 
 .time-series-value-input:focus-visible {
   border-color: transparent;
-  outline: 1px solid rgb(var(--v-theme-primary));
+  outline: 1px solid var(--ui-ring);
   outline-offset: -1px;
 }

@@ -8,9 +8,7 @@ async function openTasksPanel(page: Page) {
     name: 'More Sidepanel Options',
   })
   await moreOptionsBtn.click()
-  const runTasksItem = page
-    .getByRole('listitem')
-    .filter({ hasText: 'Run Tasks' })
+  const runTasksItem = page.getByRole('menuitem', { name: 'Run Tasks' })
   await runTasksItem.click()
 }
 

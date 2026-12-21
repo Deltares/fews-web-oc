@@ -1,5 +1,5 @@
 <template>
-  <BtnGroup class="me-2">
+  <BtnGroup class="tw:me-2">
     <template #persistent v-if="persistentSidePanels.length">
       <component
         v-for="sidePanel in persistentSidePanels"
@@ -10,42 +10,33 @@
       />
     </template>
 
-    <v-btn
+    <UiIconButton
       v-if="menuSidePanel !== null"
+      :icon="menuSidePanel.icon"
+      :label="getTitleForSidePanel(menuSidePanel.type)"
       :active="rootPanelType === menuSidePanel.type"
-      size="small"
-      icon
+      size="sm"
       @click="toggleSidePanel(menuSidePanel.type)"
-    >
-      <UiIcon :name="menuSidePanel.icon" size="1.5em" />
-    </v-btn>
-
-    <v-menu v-if="menuSidePanels.length > 1" location="bottom right">
-      <template #activator="{ isActive, props }">
-        <v-btn
-          icon
-          v-bind="props"
-          aria-label="More Sidepanel Options"
-          size="small"
-        >
-          <UiIcon
-            :name="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-            size="1.5em"
-          />
-        </v-btn>
-      </template>
-
-      <v-list>
-        <v-list-item
+    />
+    <UiMenu v-if="menuSidePanels.length > 1">
+      <UiMenuTrigger aria-label="More Sidepanel Options" class="tw:group"
+        ><UiIcon
+          name="mdi-chevron-down"
+          class="tw:group-aria-expanded:rotate-180"
+      /></UiMenuTrigger>
+      <UiMenuContent align="end">
+        <UiMenuItem
           v-for="sidePanel in menuSidePanels"
           :key="sidePanel.type"
-          :prepend-icon="sidePanel.icon"
-          :title="getTitleForSidePanel(sidePanel.type)"
-          :active="rootPanelType === sidePanel.type"
-          @click="openSidePanel(sidePanel.type)"
-        />
-      </v-list>
-    </v-menu>
+          :aria-current="rootPanelType === sidePanel.type"
+          class="tw:aria-current:text-(--ui-brand)"
+          @select="openSidePanel(sidePanel.type)"
+          ><UiIcon :name="sidePanel.icon" />{{
+            getTitleForSidePanel(sidePanel.type)
+          }}</UiMenuItem
+        >
+      </UiMenuContent></UiMenu
+    >
   </BtnGroup>
 
   <SidePanelContent
@@ -53,7 +44,7 @@
     :title="getTitleForSidePanel(activePanel.type)"
     :can-go-back="canGoBack"
     :pinned="isPinned"
-    class="h-100"
+    class="tw:h-full"
     @update:pinned="storedPinned = $event"
     @back="popPanel()"
     @close="closePanels()"
@@ -62,7 +53,7 @@
       v-for="(panel, index) in panelStack"
       v-show="index === panelStack.length - 1"
       :key="`${index}-${panel.type}`"
-      class="d-flex flex-column flex-1-1 overflow-hidden"
+      class="tw:flex tw:flex-col tw:flex-1 tw:overflow-hidden"
     >
       <component
         :is="getComponentForSidePanel(panel.type)"
@@ -76,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type {
   SidePanelSettings,
@@ -108,6 +100,12 @@ import {
   type OpenSidePanel,
 } from '@/services/useSidePanelStack'
 
+import {
+  UiMenu,
+  UiMenuTrigger,
+  UiMenuContent,
+  UiMenuItem,
+} from '@/components/ui/menu'
 import BtnGroup from '@/components/general/BtnGroup.vue'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'
 

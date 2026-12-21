@@ -1,104 +1,89 @@
 <template>
-  <v-dialog
-    v-model="open"
+  <UiDialog
+    v-model:open="open"
     :fullscreen="mobile"
-    :max-width="mobile ? undefined : 1200"
-    :height="mobile ? undefined : 'calc(100dvh - 48px)'"
-    role="dialog"
-  >
-    <v-card class="capture-card">
-      <v-card-title>{{ t('dynamicReport.screenshotTitle') }}</v-card-title>
-      <v-card-text class="capture-content">
-        <p class="mb-3">{{ t('dynamicReport.screenshotInstructions') }}</p>
-        <v-autocomplete
-          v-model="selectedNodeId"
-          :items="nodes"
-          item-title="name"
-          item-value="id"
-          :label="t('dynamicReport.selectNode')"
-          density="compact"
-          variant="solo-filled"
-          flat
-          hide-details
+    :max-width="1200"
+    :title="t('dynamicReport.screenshotTitle')"
+    ><div class="capture-content">
+      <p class="tw:mb-3">{{ t('dynamicReport.screenshotInstructions') }}</p>
+      <UiAutocomplete
+        v-model="selectedNodeId"
+        :items="nodeItems"
+        :label="t('dynamicReport.selectNode')"
+      />
+      <div class="tw:flex tw:gap-2 tw:mt-2">
+        <UiSelect
+          :model-value="String(aspectRatio)"
+          @update:model-value="
+            (value) => {
+              if (value) aspectRatio = Number(value)
+            }
+          "
+          :items="aspectRatioPresets"
+          :label="t('dynamicReport.screenshotAspectRatio')"
+          :disabled="busy"
         />
-        <div class="d-flex ga-2 mt-2">
-          <v-select
-            v-model="aspectRatio"
-            :items="aspectRatioPresets"
-            :label="t('dynamicReport.screenshotAspectRatio')"
-            :disabled="busy"
-            density="compact"
-            variant="solo-filled"
-            flat
-            hide-details
-          />
-          <v-select
-            v-model="screenshotWidth"
-            :items="sizePresets"
-            :label="t('dynamicReport.screenshotSize')"
-            :disabled="busy"
-            density="compact"
-            variant="solo-filled"
-            flat
-            hide-details
-          />
-        </div>
-        <v-alert
-          v-if="error"
-          type="error"
-          density="compact"
-          variant="tonal"
-          class="mt-2"
-          >{{ error }}</v-alert
+        <UiSelect
+          :model-value="String(screenshotWidth)"
+          @update:model-value="
+            (value) => {
+              if (value) screenshotWidth = Number(value)
+            }
+          "
+          :items="sizePresets"
+          :label="t('dynamicReport.screenshotSize')"
+          :disabled="busy"
+        />
+      </div>
+      <UiAlert v-if="error" type="error" class="tw:mt-2">{{ error }}</UiAlert>
+      <div ref="previewArea" class="preview-area tw:mt-2">
+        <div
+          v-if="selectedNode && layerName !== undefined"
+          ref="preview"
+          class="preview preview-fixed-ratio"
+          :style="{
+            aspectRatio,
+            '--preview-aspect-ratio': aspectRatio,
+            '--preview-max-height': `${previewAreaHeight}px`,
+          }"
         >
-        <div ref="previewArea" class="preview-area mt-2">
-          <div
-            v-if="selectedNode && layerName !== undefined"
-            ref="preview"
-            class="preview preview-fixed-ratio"
-            :style="{
-              aspectRatio,
-              '--preview-aspect-ratio': aspectRatio,
-              '--preview-max-height': `${previewAreaHeight}px`,
-            }"
+          <SpatialDisplay
+            ref="spatialDisplay"
+            :key="selectedNode.id"
+            :topology-node="selectedNode"
+            :layer-name="layerName"
+            :settings="settings"
+            independent-context
+            @navigate="onNavigate"
           >
-            <SpatialDisplay
-              ref="spatialDisplay"
-              :key="selectedNode.id"
-              :topology-node="selectedNode"
-              :layer-name="layerName"
-              :settings="settings"
-              independent-context
-              @navigate="onNavigate"
-            >
-              <template #map>
-                <MapCaptureTarget @change="map = $event" />
-              </template>
-            </SpatialDisplay>
-          </div>
+            <template #map>
+              <MapCaptureTarget @change="map = $event" />
+            </template>
+          </SpatialDisplay>
         </div>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn density="compact" variant="tonal" @click="open = false">{{
-          t('common.cancel')
-        }}</v-btn>
-        <v-btn
-          color="primary"
-          density="compact"
-          variant="tonal"
-          prepend-icon="mdi-camera"
-          :disabled="!map || busy"
-          :loading="busy"
-          @click="capture"
-          >{{ t('dynamicReport.addScreenshot') }}</v-btn
-        >
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      </div>
+    </div>
+    <template #actions>
+      <div class="tw:flex-1" />
+      <UiButton @click="open = false">{{ t('common.cancel') }}</UiButton>
+      <UiButton
+        variant="filled"
+        prepend-icon="mdi-camera"
+        :disabled="!map || busy"
+        :loading="busy"
+        @click="capture"
+        >{{ t('dynamicReport.addScreenshot') }}</UiButton
+      >
+    </template></UiDialog
+  >
 </template>
 
 <script setup lang="ts">
+import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
@@ -139,10 +124,10 @@ const error = ref('')
 const screenshotWidth = ref(1920)
 const aspectRatio = ref(16 / 9)
 const aspectRatioPresets = computed(() => [
-  { title: '16:9', value: 16 / 9 },
-  { title: '4:3', value: 4 / 3 },
-  { title: '1:1', value: 1 },
-  { title: '3:4', value: 3 / 4 },
+  { label: '16:9', value: String(16 / 9) },
+  { label: '4:3', value: String(4 / 3) },
+  { label: '1:1', value: String(1) },
+  { label: '3:4', value: String(3 / 4) },
 ])
 const sizePresets = computed(() => {
   const ratio = aspectRatio.value
@@ -151,10 +136,10 @@ const sizePresets = computed(() => {
     { key: 'screenshotSizeMedium', width: 1280 },
     { key: 'screenshotSizeLarge', width: 1920 },
   ].map(({ key, width }) => ({
-    title: t(`dynamicReport.${key}`, {
+    label: t(`dynamicReport.${key}`, {
       size: `${width} × ${Math.round(width / ratio)}`,
     }),
-    value: width,
+    value: String(width),
   }))
 })
 
@@ -169,6 +154,9 @@ const nodes = computed(() => {
   collect(store.nodes)
   return result
 })
+const nodeItems = computed(() =>
+  nodes.value.map((node) => ({ label: node.name ?? node.id, value: node.id })),
+)
 const selectedNode = computed(() =>
   nodes.value.find((node) => node.id === selectedNodeId.value),
 )
@@ -265,10 +253,8 @@ async function capture() {
 </script>
 
 <style scoped>
-.capture-card {
-  height: 100%;
-}
 .capture-content {
+  height: calc(100dvh - 11rem);
   display: flex;
   flex-direction: column;
   min-height: 0;

@@ -19,7 +19,7 @@ describeFromVersion('202402', 'Share', () => {
 
     // Open share panel
     await page.getByRole('button', { name: 'More Sidepanel Options' }).click()
-    await page.getByRole('listitem').filter({ hasText: 'Share' }).click()
+    await page.getByRole('menuitem', { name: 'Share', exact: true }).click()
   })
 
   test('should copy embed url', async ({ page }) => {

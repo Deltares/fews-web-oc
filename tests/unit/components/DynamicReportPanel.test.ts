@@ -158,19 +158,25 @@ vi.mock('@/components/reports/dynamic/NodeScreenshotDialog.vue', () => ({
   }),
 }))
 
-vi.mock('vuetify/lib/components/VDefaultsProvider/index.mjs', () => ({
-  VDefaultsProvider: defineComponent({
-    props: ['defaults'],
+vi.mock('@/components/ui/tooltip/UiTooltip.vue', () => ({
+  default: defineComponent({
+    props: ['text'],
     setup:
       (props, { slots }) =>
       () =>
         h(
           'div',
-          {
-            'data-button-density': props.defaults.VBtn.density,
-          },
-          slots.default?.(),
+          { class: 'report-info-tooltip', 'data-tooltip': props.text },
+          slots.activator?.({ props: {} }),
         ),
+  }),
+}))
+vi.mock('@/components/ui/button/UiButton.vue', () => ({
+  default: defineComponent({
+    setup:
+      (_props, { slots, attrs }) =>
+      () =>
+        h('button', attrs, slots.default?.()),
   }),
 }))
 
@@ -364,9 +370,6 @@ describe('DynamicReportPanel', () => {
     )!
     expect(formattingToolbar.querySelector('.formatting-menu')).not.toBeNull()
     expect(
-      formattingToolbar.querySelector('[data-button-density="compact"]'),
-    ).not.toBeNull()
-    expect(
       formattingToolbar.closest('.dynamic-report-editor-area'),
     ).not.toBeNull()
 
@@ -388,7 +391,7 @@ describe('DynamicReportPanel', () => {
       expect(firstButton().textContent?.trim()).toBe(
         messages.dynamicReport.editReport,
       )
-      expect(firstButton().getAttribute('color')).toBe('primary')
+      expect(firstButton().getAttribute('variant')).toBe('filled')
       expect(container.textContent).not.toContain(
         messages.dynamicReport.exportReport,
       )
@@ -414,7 +417,7 @@ describe('DynamicReportPanel', () => {
       expect(firstButton().textContent?.trim()).toBe(
         messages.dynamicReport.applyEditsReport,
       )
-      expect(firstButton().getAttribute('color')).toBe('primary')
+      expect(firstButton().getAttribute('variant')).toBe('filled')
       await click(messages.dynamicReport.applyEditsReport)
       expect(firstButton().textContent?.trim()).toBe(
         messages.dynamicReport.editReport,

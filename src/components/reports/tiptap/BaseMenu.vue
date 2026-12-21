@@ -1,208 +1,138 @@
 <template>
-  <span>
-    <v-btn-group class="mr-5">
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            :disabled="disableUndo"
-            @click="editor.chain().undo().run()"
-          >
-            <UiIcon name="mdi-undo-variant" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Undo</span>
-      </v-tooltip>
+  <span class="tw:inline-flex tw:flex-wrap tw:gap-5">
+    <span class="tw:inline-flex tw:items-center">
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Undo"
+        :disabled="disableUndo"
+        @click="editor.chain().undo().run()"
+        icon="mdi-undo-variant"
+      />
 
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            :disabled="disableRedo"
-            @click="editor.chain().redo().run()"
-          >
-            <UiIcon name="mdi-redo-variant" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Redo</span>
-      </v-tooltip>
-    </v-btn-group>
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Redo"
+        :disabled="disableRedo"
+        @click="editor.chain().redo().run()"
+        icon="mdi-redo-variant"
+      />
+    </span>
 
-    <v-btn-toggle :value="textFormat" multiple class="mr-5">
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            variant="plain"
-            v-bind="props"
-            size="small"
-            value="bold"
-            @click="editor.chain().focus().toggleBold().run()"
-            :active="editor.isActive('bold')"
-          >
-            <UiIcon name="mdi-format-bold" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Bold</span>
-      </v-tooltip>
+    <span class="tw:inline-flex tw:items-center">
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Bold"
+        @click="editor.chain().focus().toggleBold().run()"
+        :active="editor.isActive('bold')"
+        icon="mdi-format-bold"
+      />
 
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="italic"
-            @click="editor.chain().focus().toggleItalic().run()"
-            :active="editor.isActive('italic')"
-          >
-            <UiIcon name="mdi-format-italic" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Cursive</span>
-      </v-tooltip>
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Cursive"
+        @click="editor.chain().focus().toggleItalic().run()"
+        :active="editor.isActive('italic')"
+        icon="mdi-format-italic"
+      />
 
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="underline"
-            :active="editor.isActive('underline')"
-            @click="editor.chain().focus().toggleUnderline().run()"
-          >
-            <UiIcon name="mdi-format-underline" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Underline</span>
-      </v-tooltip>
-    </v-btn-toggle>
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Underline"
+        :active="editor.isActive('underline')"
+        @click="editor.chain().focus().toggleUnderline().run()"
+        icon="mdi-format-underline"
+      />
+    </span>
 
-    <v-btn-toggle class="mr-5">
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
+    <span class="tw:inline-flex tw:items-center">
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Mark"
+        @click="editor.chain().focus().toggleHighlight().run()"
+        :active="editor.isActive('highlight')"
+        :icon="
+          editor.isActive('highlight')
+            ? 'mdi-format-color-marker-cancel'
+            : 'mdi-format-color-highlight'
+        "
+      />
+      <UiPopover label="Text color">
+        <template #activator="{ props }"
+          ><UiIconButton
+            tooltip
             v-bind="props"
-            variant="plain"
-            size="small"
-            value="highlight"
-            @click="editor.chain().focus().toggleHighlight().run()"
-          >
-            <UiIcon
-              :name="
-                editor.isActive('highlight')
-                  ? 'mdi-format-color-marker-cancel'
-                  : 'mdi-format-color-highlight'
-              "
-              size="calc(1.5em * 6 / 7)"
-            />
-          </v-btn>
-        </template>
-        <span>Mark</span>
-      </v-tooltip>
-      <v-menu offset-y>
-        <template #activator="{ props }">
-          <v-tooltip bottom>
-            <template #activator="{ props: tooltipProps }">
-              <v-btn
-                variant="plain"
-                size="small"
-                v-bind="{ ...props, ...tooltipProps }"
-              >
-                <UiIcon
-                  name="mdi-format-color-text"
-                  size="calc(1.5em * 6 / 7)"
-                />
-                <UiIcon name="mdi-chevron-down" size="calc(1.5em * 6 / 7)" />
-              </v-btn>
-            </template>
-            <span>Text color</span>
-          </v-tooltip>
-        </template>
-        <v-color-picker
-          v-model="editor.getAttributes('textStyle').color"
-          @update:modelValue="editor.chain().focus().setColor($event).run()"
-          variant="flat"
-          hide-inputs
-          hide-sliders
-          hide-canvas
-          :swatches="swatches"
-          swatches-max-height="400"
-          show-swatches
-        ></v-color-picker>
-      </v-menu>
-    </v-btn-toggle>
+            icon="mdi-format-color-text"
+            label="Text color"
+            size="sm"
+        /></template>
+        <template #default="{ close }">
+          <div class="tw:grid tw:grid-cols-10 tw:gap-1">
+            <div
+              v-for="(column, index) in swatches"
+              :key="index"
+              class="tw:flex tw:flex-col tw:gap-1"
+            >
+              <button
+                v-for="color in column"
+                :key="color"
+                type="button"
+                class="tw:size-6 tw:cursor-pointer tw:border tw:border-solid tw:border-(--ui-border)"
+                :style="{ backgroundColor: color }"
+                :aria-label="color"
+                :aria-pressed="editor.isActive('textStyle', { color })"
+                @click="setColor(color, close)"
+              />
+            </div>
+          </div> </template
+      ></UiPopover>
+    </span>
 
-    <v-btn-toggle :value="textAlign" class="mr-5">
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="left"
-            @click="editor.chain().focus().setTextAlign('left').run()"
-          >
-            <UiIcon name="mdi-format-align-left" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Align left</span>
-      </v-tooltip>
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="center"
-            @click="editor.chain().focus().setTextAlign('center').run()"
-          >
-            <UiIcon name="mdi-format-align-center" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Center</span>
-      </v-tooltip>
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="right"
-            @click="editor.chain().focus().setTextAlign('right').run()"
-          >
-            <UiIcon name="mdi-format-align-right" size="calc(1.5em * 6 / 7)" />
-          </v-btn>
-        </template>
-        <span>Align right</span>
-      </v-tooltip>
-      <v-tooltip bottom>
-        <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            variant="plain"
-            size="small"
-            value="justify"
-            @click="editor.chain().focus().setTextAlign('justify').run()"
-          >
-            <UiIcon
-              name="mdi-format-align-justify"
-              size="calc(1.5em * 6 / 7)"
-            />
-          </v-btn>
-        </template>
-        <span>Justify</span>
-      </v-tooltip>
-    </v-btn-toggle>
+    <span class="tw:inline-flex tw:items-center">
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Align left"
+        @click="editor.chain().focus().setTextAlign('left').run()"
+        :active="textAlign === 'left'"
+        icon="mdi-format-align-left"
+      />
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Center"
+        @click="editor.chain().focus().setTextAlign('center').run()"
+        :active="textAlign === 'center'"
+        icon="mdi-format-align-center"
+      />
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Align right"
+        @click="editor.chain().focus().setTextAlign('right').run()"
+        :active="textAlign === 'right'"
+        icon="mdi-format-align-right"
+      />
+      <UiIconButton
+        tooltip
+        size="sm"
+        label="Justify"
+        @click="editor.chain().focus().setTextAlign('justify').run()"
+        :active="textAlign === 'justify'"
+        icon="mdi-format-align-justify"
+      />
+    </span>
   </span>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed } from 'vue'
 import { Editor } from '@tiptap/vue-3'
 
@@ -211,6 +141,11 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+function setColor(color: string, close: () => void) {
+  props.editor.chain().focus().setColor(color).run()
+  close()
+}
 
 const swatches = [
   ['#000000', '#7F7F7F', '#FFFFFF'],
@@ -235,12 +170,6 @@ const swatches = [
   ['#8ECAE7', '#DDEFF8', '#EEF7FB'],
 ]
 
-const textFormat = computed(() =>
-  ['bold', 'italic', 'underline', 'highlight'].filter((format) =>
-    props.editor.isActive(format),
-  ),
-)
-
 const textAlign = computed(() => {
   const active = ['left', 'center', 'right', 'justify'].find((format) =>
     props.editor.isActive({ textAlign: format }),
@@ -251,9 +180,3 @@ const textAlign = computed(() => {
 const disableUndo = computed(() => !props.editor.can().undo())
 const disableRedo = computed(() => !props.editor.can().redo())
 </script>
-
-<style scoped>
-.align-right {
-  float: right;
-}
-</style>

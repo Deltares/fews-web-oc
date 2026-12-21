@@ -78,50 +78,27 @@ vi.mock('@/components/map/MapCaptureTarget.vue', () => ({
     },
   }),
 }))
-vi.mock('vuetify/lib/components/VDialog/index.mjs', () => ({
-  VDialog: defineComponent({
+vi.mock('@/components/ui/dialog/UiDialog.vue', () => ({
+  default: defineComponent({
     setup:
       (_props, { slots, attrs }) =>
       () =>
-        h('div', { ...attrs, class: 'capture-dialog' }, slots.default?.()),
+        h('div', { ...attrs, class: 'capture-dialog' }, [
+          slots.default?.(),
+          slots.actions?.(),
+        ]),
   }),
 }))
-vi.mock('vuetify/lib/components/VCard/index.mjs', () => ({
-  VCard: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  }),
-  VCardTitle: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  }),
-  VCardText: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  }),
-  VCardActions: defineComponent({
-    setup:
-      (_props, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  }),
-}))
-vi.mock('vuetify/lib/components/VBtn/index.mjs', () => ({
-  VBtn: defineComponent({
+vi.mock('@/components/ui/button/UiButton.vue', () => ({
+  default: defineComponent({
     setup:
       (_props, { slots, attrs }) =>
       () =>
         h('button', attrs, slots.default?.()),
   }),
 }))
-vi.mock('vuetify/lib/components/VAutocomplete/index.mjs', () => ({
-  VAutocomplete: defineComponent({
+vi.mock('@/components/ui/select/UiAutocomplete.vue', () => ({
+  default: defineComponent({
     props: ['items', 'modelValue'],
     emits: ['update:modelValue'],
     setup(props, { emit, attrs }) {
@@ -137,15 +114,15 @@ vi.mock('vuetify/lib/components/VAutocomplete/index.mjs', () => ({
                 (event.target as HTMLSelectElement).value,
               ),
           },
-          props.items.map((item: { id: string; name: string }) =>
-            h('option', { value: item.id }, item.name),
+          props.items.map((item: { value: string; label: string }) =>
+            h('option', { value: item.value }, item.label),
           ),
         )
     },
   }),
 }))
-vi.mock('vuetify/lib/components/VSelect/index.mjs', () => ({
-  VSelect: defineComponent({
+vi.mock('@/components/ui/select/UiSelect.vue', () => ({
+  default: defineComponent({
     props: ['items', 'modelValue', 'disabled', 'label'],
     emits: ['update:modelValue'],
     setup(props, { emit, attrs }) {
@@ -160,28 +137,24 @@ vi.mock('vuetify/lib/components/VSelect/index.mjs', () => ({
             onChange: (event: Event) =>
               emit(
                 'update:modelValue',
-                Number((event.target as HTMLSelectElement).value),
+                (event.target as HTMLSelectElement).value,
               ),
           },
-          props.items.map((item: { title: string; value: number }) =>
-            h('option', { value: item.value }, item.title),
+          props.items.map((item: { label: string; value: string }) =>
+            h('option', { value: item.value }, item.label),
           ),
         )
     },
   }),
 }))
-vi.mock('vuetify/lib/components/VAlert/index.mjs', () => ({
-  VAlert: defineComponent({
+vi.mock('@/components/ui/alert/UiAlert.vue', () => ({
+  default: defineComponent({
     setup:
       (_props, { slots }) =>
       () =>
         h('div', slots.default?.()),
   }),
 }))
-vi.mock('vuetify/lib/components/VGrid/index.mjs', () => ({
-  VSpacer: defineComponent({ setup: () => () => h('div') }),
-}))
-
 afterEach(() => {
   mobile.value = false
   vi.clearAllMocks()
@@ -244,25 +217,22 @@ function mountDialog() {
 }
 
 describe('node screenshot dialog', () => {
-  it('uses the full mobile viewport and expands desktop dialog height', async () => {
+  it('uses the full mobile viewport and limits desktop width', async () => {
     const { app, host, addButton } = mountDialog()
     try {
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
       const dialog = host.querySelector('.capture-dialog')!
-      expect(dialog.getAttribute('height')).toBe('calc(100dvh - 48px)')
       expect(dialog.getAttribute('max-width')).toBe('1200')
       mobile.value = true
       await nextTick()
       expect(dialog.getAttribute('fullscreen')).toBe('true')
-      expect(dialog.hasAttribute('height')).toBe(false)
-      expect(dialog.hasAttribute('max-width')).toBe(false)
     } finally {
       app.unmount()
     }
   })
 
   it.each([16 / 9, 4 / 3, 1, 3 / 4])(
-    'resizes the map preview for aspect ratio %s with compact tonal controls',
+    'resizes the map preview for aspect ratio %s and updates screenshot dimensions',
     async (ratio) => {
       const { app, host, addButton } = mountDialog()
       try {
@@ -306,17 +276,7 @@ describe('node screenshot dialog', () => {
             `Large (1920 × ${Math.round(1920 / ratio)} px)`,
           ])
         }
-        for (const field of host.querySelectorAll('select')) {
-          expect(field.getAttribute('density')).toBe('compact')
-          expect(field.getAttribute('variant')).toBe('solo-filled')
-          expect(field.hasAttribute('flat')).toBe(true)
-        }
-        for (const button of Array.from(host.querySelectorAll('button')).filter(
-          (button) => ['Add', 'Cancel'].includes(button.textContent ?? ''),
-        )) {
-          expect(button.getAttribute('density')).toBe('compact')
-          expect(button.getAttribute('variant')).toBe('tonal')
-        }
+        expect(addButton().getAttribute('variant')).toBe('filled')
       } finally {
         app.unmount()
       }

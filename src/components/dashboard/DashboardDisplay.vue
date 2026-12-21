@@ -1,6 +1,6 @@
 <template>
-  <div v-if="hasLoadedCss" class="display-container pa-1 ga-1">
-    <div class="dashboard-container flex-1-1 ga-1">
+  <div v-if="hasLoadedCss" class="display-container tw:p-1 tw:gap-1">
+    <div class="dashboard-container tw:flex-1 tw:gap-1">
       <DashboardGroup
         v-for="(group, index) in groups"
         :key="index"
@@ -9,22 +9,22 @@
         @navigate="emit('navigate', $event)"
       />
     </div>
-    <v-card
+    <UiCard
       v-if="sliderEnabled && combinedDates.length > 0"
-      class="flex-0-0 overflow-visible"
-      flat
-      :rounded="false"
+      class="tw:flex-none tw:overflow-visible! tw:rounded-none!"
+      variant="flat"
     >
       <DateTimeSlider
         v-model:selectedDate="selectedDate"
         :dates="combinedDates"
         :hide-speed-controls="mobile"
       />
-    </v-card>
+    </UiCard>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiCard from '@/components/ui/card/UiCard.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
 import { computed, ref } from 'vue'
 import { getResourcesStaticUrl } from '@/lib/fews-config'

@@ -1,28 +1,32 @@
 <template>
-  <v-dialog v-model="modelValue" :persistent="persistent" max-width="420">
-    <v-card class="pa-2">
-      <v-card-title class="text-h6 font-weight-medium">
-        {{ title ? title : t('common.confirmAction') }}
-      </v-card-title>
+  <UiDialog
+    v-model:open="modelValue"
+    :persistent="persistent"
+    :closable="false"
+    :max-width="420"
+    ><template #title>
+      {{ title ? title : t('common.confirmAction') }}
+    </template>
 
-      <v-card-text class="text-body-1">
-        {{ message ? message : t('common.areYouSure') }}
-      </v-card-text>
+    <p>
+      {{ message ? message : t('common.areYouSure') }}
+    </p>
 
-      <v-card-actions class="justify-end">
-        <v-btn color="primary" variant="flat" @click="onConfirm">
-          {{ confirmText ? confirmText : t('common.leave') }}
-        </v-btn>
+    <template #actions>
+      <UiButton variant="filled" @click="onConfirm">
+        {{ confirmText ? confirmText : t('common.leave') }}
+      </UiButton>
 
-        <v-btn variant="text" @click="onCancel">
-          {{ cancelText ? cancelText : t('common.cancel') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      <UiButton variant="text" @click="onCancel">
+        {{ cancelText ? cancelText : t('common.cancel') }}
+      </UiButton>
+    </template></UiDialog
+  >
 </template>
 
 <script setup lang="ts">
+import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 

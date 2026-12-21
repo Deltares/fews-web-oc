@@ -1,14 +1,12 @@
 <template>
-  <div class="d-flex flex-column h-100 w-100">
+  <div class="tw:flex tw:flex-col tw:h-full tw:w-full">
     <Teleport :to="toolbarTarget ?? 'body'" :disabled="!toolbarTarget">
-      <v-toolbar
+      <UiToolbar
         v-if="showToolbar && (html || $slots['toolbar-start'] || toolbarTarget)"
-        density="compact"
       >
-        <v-btn
+        <UiButton
           v-if="html"
-          color="primary"
-          variant="flat"
+          variant="filled"
           :disabled="!canEdit"
           @click="editing ? (editing = false) : startEditing()"
         >
@@ -19,71 +17,62 @@
                 : 'dynamicReport.editReport',
             )
           }}
-        </v-btn>
+        </UiButton>
         <slot name="toolbar-start" />
-        <v-tooltip
+        <UiTooltip
           v-if="html"
           :text="t('dynamicReport.unsavedReport')"
-          location="bottom"
-          max-width="400"
-        >
-          <template #activator="{ props: tooltipProps }">
-            <v-btn
+          toggleable
+          ><template #activator="{ props: tooltipProps }"
+            ><UiIconButton
               v-bind="tooltipProps"
               icon="mdi-information-outline"
-              variant="text"
-              :aria-label="t('dynamicReport.unsavedReport')"
-            />
-          </template>
-        </v-tooltip>
-        <v-spacer />
+              :tooltip="false"
+              :label="t('dynamicReport.unsavedReport')" /></template
+        ></UiTooltip>
+        <div class="tw:flex-1" />
         <template v-if="editing">
-          <v-btn prepend-icon="mdi-camera" @click="showScreenshotDialog = true">
+          <UiButton
+            prepend-icon="mdi-camera"
+            @click="showScreenshotDialog = true"
+          >
             {{ t('dynamicReport.addScreenshot') }}
-          </v-btn>
+          </UiButton>
         </template>
         <template v-if="showExport && html">
-          <v-btn
+          <UiButton
             :disabled="!canEdit"
             prepend-icon="mdi-file-code-outline"
             @click="saveAsHtml"
           >
             {{ t('dynamicReport.saveHtml') }}
-          </v-btn>
-          <v-btn
+          </UiButton>
+          <UiButton
             :disabled="!canEdit"
             prepend-icon="mdi-printer"
             @click="saveAsPdf"
           >
             {{ t('dynamicReport.savePdf') }}
-          </v-btn>
+          </UiButton>
         </template>
         <slot name="toolbar-end" />
-        <v-btn
+        <UiIconButton
           v-if="toolbarTarget"
           icon="mdi-close"
-          :aria-label="t('dynamicReport.closeExport')"
+          :label="t('dynamicReport.closeExport')"
           @click="emit('close-export')"
         />
-      </v-toolbar>
+      </UiToolbar>
     </Teleport>
     <div
       v-if="html"
-      class="dynamic-report-editor-area d-flex flex-column flex-1-1"
+      class="dynamic-report-editor-area tw:flex tw:flex-col tw:flex-1"
     >
       <div
         v-if="editing && reportContent?.editor"
-        class="dynamic-report-formatting-toolbar bg-surface elevation-4 rounded pa-1"
+        class="dynamic-report-formatting-toolbar tw:bg-(--ui-surface) tw:shadow-(--ui-shadow-raised) tw:rounded tw:p-1"
       >
-        <v-defaults-provider
-          :defaults="{
-            VBtn: { density: 'compact' },
-            VBtnGroup: { density: 'compact' },
-            VBtnToggle: { density: 'compact' },
-          }"
-        >
-          <BaseMenu :editor="reportContent.editor" />
-        </v-defaults-provider>
+        <BaseMenu :editor="reportContent.editor" />
       </div>
       <DynamicReportContent
         v-if="html"
@@ -93,7 +82,7 @@
         :initial-editor-html="editedHtml || undefined"
         :editable="editing"
         :node-css="timeSeriesValueInputCss"
-        class="flex-1-1"
+        class="tw:flex-1"
         :class="{ 'dynamic-report-with-formatting': editing }"
         @update="onDocumentUpdate"
       >
@@ -102,8 +91,8 @@
         </template>
       </DynamicReportContent>
     </div>
-    <v-alert v-if="screenshotError" type="error">{{ screenshotError }}</v-alert>
-    <v-alert v-if="printError" type="error">{{ printError }}</v-alert>
+    <UiAlert v-if="screenshotError" type="error">{{ screenshotError }}</UiAlert>
+    <UiAlert v-if="printError" type="error">{{ printError }}</UiAlert>
     <slot v-if="!html" name="empty" />
     <NodeScreenshotDialog
       v-if="editing"
@@ -116,6 +105,11 @@
 </template>
 
 <script setup lang="ts">
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'

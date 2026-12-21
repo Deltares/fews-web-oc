@@ -1,13 +1,10 @@
 <template>
-  <v-card
+  <UiCard
     v-for="(element, index) in group.elements"
     :key="index"
     :style="{ gridArea: element.gridTemplateArea }"
-    class="d-flex flex-column"
-    density="compact"
-    flat
-    rounded
-    border
+    class="tw:flex tw:flex-col"
+    variant="outlined"
   >
     <DashboardItem
       v-if="element.items"
@@ -18,10 +15,11 @@
       @dashboardAction="onDashboardAction"
       @navigate="emit('navigate', $event)"
     />
-  </v-card>
+  </UiCard>
 </template>
 
 <script setup lang="ts">
+import UiCard from '@/components/ui/card/UiCard.vue'
 import DashboardItem from '@/components/dashboard/DashboardItem.vue'
 import type {
   WebOCDashboardItem,
