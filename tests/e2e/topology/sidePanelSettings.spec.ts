@@ -79,10 +79,7 @@ async function openNode(page: Page, name: string) {
 
 async function openNonCurrentDataPanel(page: Page) {
   await page.getByRole('button', { name: 'More Sidepanel Options' }).click()
-  await page
-    .locator('.v-list-item')
-    .filter({ has: page.locator('.mdi-chart-box-multiple') })
-    .click()
+  await page.getByRole('menuitem', { name: 'Non-current data' }).click()
 }
 
 async function expectPanel(page: Page, type: string) {
