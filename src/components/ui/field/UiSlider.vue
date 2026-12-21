@@ -34,8 +34,10 @@
         />
       </div>
       <SliderControl :class="sliderControlClasses(orientation)">
-        <SliderTrack :class="sliderTrackClasses(orientation)">
-          <SliderIndicator :class="sliderIndicatorClasses(orientation)" />
+        <SliderTrack :class="[sliderTrackClasses(orientation), trackClass]">
+          <SliderIndicator
+            :class="[sliderIndicatorClasses(orientation), indicatorClass]"
+          />
           <SliderThumb
             v-for="thumb in thumbs"
             :key="thumb.index"
@@ -119,6 +121,10 @@ const props = withDefaults(
     showValue?: boolean
     /** The accessible name of each thumb, for a range */
     thumbLabels?: string[]
+    /** Extra classes for the track, e.g. a gradient that shows the scale */
+    trackClass?: string
+    /** Extra classes for the filled part of the track */
+    indicatorClass?: string
   }>(),
   {
     label: undefined,
@@ -136,6 +142,8 @@ const props = withDefaults(
     format: undefined,
     showValue: false,
     thumbLabels: undefined,
+    trackClass: undefined,
+    indicatorClass: undefined,
   },
 )
 

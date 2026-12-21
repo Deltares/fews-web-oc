@@ -22,10 +22,12 @@
         >
           <UiIcon name="mdi-drag-vertical" />
         </SortableHandle>
-        <div v-if="element.type !== 'gridLayer'" class="overlay-panel__content">
+        <template v-if="element.type !== 'gridLayer'">
           <UiCheckbox
             :model-value="element.visible"
             :label="getTitle(element)"
+            :title="getTitle(element)"
+            class="overlay-panel__checkbox"
             @update:model-value="element.visible = $event === true"
           />
           <UiSlider
@@ -34,16 +36,22 @@
             :max="1"
             :step="0.1"
             :aria-label="t('wms.opacityOf', { layer: getTitle(element) })"
+            :title="`${Math.round(element.opacity * 100)}%`"
+            track-class="overlay-panel__opacity-track"
+            indicator-class="overlay-panel__opacity-indicator"
             class="overlay-panel__slider"
             @update:model-value="setOpacity(element, $event)"
           />
-        </div>
+        </template>
         <template v-else>
           <UiIcon
             name="mdi-layers"
             class="overlay-panel__data-layer-icon tw:text-(--ui-disabled)"
           />
-          <span class="overlay-panel__data-layer-title">
+          <span
+            class="overlay-panel__data-layer-title"
+            :title="getTitle(element)"
+          >
             {{ getTitle(element) }}
           </span>
         </template></SortableItem
@@ -133,33 +141,70 @@ function getTitle(overlay: Overlay): string {
 </script>
 
 <style scoped>
+/* Every row is one line of the same height: handle, visibility, title, opacity */
 .overlay-panel__item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--ui-control-gap);
-  min-height: var(--ui-item-height);
-  padding: 4px var(--ui-control-px) 4px 0;
+  height: var(--ui-item-height);
+  padding-inline-end: var(--ui-control-px);
   /* Solid, so the dragged copy keeps the map theme's surface outside it */
   background-color: var(--ui-surface-raised);
 }
 
 .drag-handle {
+  display: inline-flex;
   flex-shrink: 0;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
   min-width: var(--ui-item-height);
-  min-height: var(--ui-item-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
   cursor: grab;
 }
 
-.overlay-panel__content {
-  display: flex;
+.overlay-panel__checkbox {
   flex: 1 1 0;
   min-width: 0;
-  flex-direction: column;
-  gap: 4px;
+}
+
+.overlay-panel__checkbox :deep(label) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.overlay-panel__checkbox :deep(div:has(> label)) {
+  min-width: 0;
+}
+
+.overlay-panel__checkbox > :deep(div) {
+  align-items: center;
 }
 
 .overlay-panel__slider {
-  padding-inline-start: calc(var(--ui-icon-size) + var(--ui-control-gap));
+  flex: 0 0 5rem;
+}
+
+/*
+ * The track shows the opacity scale itself: from see-through (a checkerboard)
+ * to the solid layer colour, so the thumb's position reads as how opaque the
+ * layer is drawn.
+ */
+.overlay-panel__slider :deep(.overlay-panel__opacity-track) {
+  height: 0.5rem;
+  background:
+    linear-gradient(to right, transparent, var(--ui-brand)),
+    repeating-conic-gradient(var(--ui-border) 0 25%, transparent 0 50%) 0 0 /
+      0.5rem 0.5rem;
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+}
+
+.overlay-panel__slider :deep(.overlay-panel__opacity-indicator) {
+  background: transparent;
 }
 
 .overlay-panel__item[data-dragging] {
@@ -175,12 +220,15 @@ function getTitle(overlay: Overlay): string {
 
 .overlay-panel__data-layer-icon {
   flex-shrink: 0;
-  margin-block: calc((var(--ui-item-height) - 8px - var(--ui-icon-size)) / 2);
 }
 
 .overlay-panel__data-layer-title {
-  align-self: center;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--ui-font-size);
   color: var(--ui-disabled);
-  text-decoration-style: dashed;
 }
 </style>
