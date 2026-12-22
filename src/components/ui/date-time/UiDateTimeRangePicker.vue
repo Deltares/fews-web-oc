@@ -205,7 +205,8 @@
  * is `[start, end]` as `Date`s, shown and typed in the display time zone and
  * the app locale. The popup has a range calendar, a time input for each end
  * and presets. The value only changes once both ends are valid and the start
- * is not after the end. On touch it renders two native inputs instead, unless
+ * is not after the end; until then the field has an error, so the form is not
+ * valid. On touch it renders two native inputs instead, unless
  * `nativeOnTouch` is false.
  */
 import { computed, ref, watch } from 'vue'
@@ -537,6 +538,19 @@ function clear() {
   commitRange(null)
 }
 
+// The value keeps the last valid range, so say that what is shown is not it
+const draftErrors = computed(() => {
+  const start = startIsoDateTime.value
+  const end = endIsoDateTime.value
+  if (!start && !end) return []
+  if (!start || !end) return [t('common.incompleteRange')]
+  const startDate = fromIsoDateTime(start, resolvedTimeZone.value)
+  const endDate = fromIsoDateTime(end, resolvedTimeZone.value)
+  return startDate && endDate && startDate.getTime() > endDate.getTime()
+    ? [t('common.endBeforeStart')]
+    : []
+})
+
 const { primaryHint, extraHints } = useDateTimeHints(
   () => props.hint,
   () => props.hints,
@@ -551,7 +565,7 @@ const {
 } = useFieldValidation({
   value: () => model.value,
   rules: () => props.rules,
-  externalErrors: () => props.errors,
+  externalErrors: () => [...props.errors, ...draftErrors.value],
   validateOn: () => props.validateOn,
   onReset: () => {
     clear()

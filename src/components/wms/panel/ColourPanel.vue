@@ -9,7 +9,7 @@
       :item="currentScale"
       class="colour-panel__item"
     />
-    <UiMenu v-else @action="selectScale">
+    <UiMenu v-else>
       <UiMenuTrigger
         class="colour-panel__trigger"
         :aria-label="`${t('wms.colourScale')}: ${currentScale.title}`"
@@ -21,20 +21,19 @@
         </ColourItem>
       </UiMenuTrigger>
       <UiMenuContent>
-        <UiMenuItem
-          v-for="item in currentScales"
-          :key="item.id"
-          :value="item.id"
+        <UiMenuRadioGroup
+          :value="currentScale.id"
+          @value-change="(id) => selectScale(String(id))"
         >
-          <ColourItem :item="item" class="tw:flex-1">
-            <template #append>
-              <UiIcon
-                name="mdi-check"
-                :class="{ 'tw:invisible': item.id !== currentScale?.id }"
-              />
-            </template>
-          </ColourItem>
-        </UiMenuItem>
+          <UiMenuRadioItem
+            v-for="item in currentScales"
+            :key="item.id"
+            :value="item.id"
+            :label="item.title"
+          >
+            <ColourItem :item="item" class="tw:flex-1" />
+          </UiMenuRadioItem>
+        </UiMenuRadioGroup>
       </UiMenuContent>
     </UiMenu>
     <div
@@ -82,7 +81,8 @@ import UiTextField from '@/components/ui/field/UiTextField.vue'
 import {
   UiMenu,
   UiMenuContent,
-  UiMenuItem,
+  UiMenuRadioGroup,
+  UiMenuRadioItem,
   UiMenuTrigger,
 } from '@/components/ui/menu'
 import { useColourScalesStore, type ColourScale } from '@/stores/colourScales'

@@ -83,41 +83,41 @@
             >
               edit
             </UiButton>
-            <UiPopover label="Product actions">
-              <template #activator="{ props }">
-                <UiIconButton
-                  size="sm"
-                  v-bind="props"
-                  :loading="actionIsActive"
-                  icon="mdi-dots-horizontal"
-                  label="Product actions"
-                />
-              </template>
-              <template #default="{ close }">
-                <UiList @click="close">
-                  <UiListItem
-                    v-if="viewMode === 'html' && selectedProduct"
-                    prepend-icon="mdi-email"
-                    title="Open in Email Client..."
-                    @click="
-                      openEmailClient(
-                        `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
-                        htmlContent,
-                      )
-                    "
+            <UiMenu>
+              <MenuTrigger>
+                <template #render="{ props: triggerProps }">
+                  <UiIconButton
+                    size="sm"
+                    v-bind="triggerProps"
+                    :loading="actionIsActive"
+                    icon="mdi-dots-horizontal"
+                    label="Product actions"
                   />
-                  <UiListItem
-                    v-for="action in logDisplay?.logDissemination
-                      ?.disseminationActions"
-                    :key="action.id"
-                    :prepend-icon="action.iconId"
-                    :title="action.description"
-                    @click="runDisseminateAction(htmlContent, action)"
-                  >
-                  </UiListItem>
-                </UiList>
-              </template>
-            </UiPopover>
+                </template>
+              </MenuTrigger>
+              <UiMenuContent>
+                <UiMenuItem
+                  v-if="selectedProduct"
+                  @select="
+                    openEmailClient(
+                      `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
+                      htmlContent,
+                    )
+                  "
+                >
+                  <UiIcon name="mdi-email" />Open in Email Client...
+                </UiMenuItem>
+                <UiMenuItem
+                  v-for="action in logDisplay?.logDissemination
+                    ?.disseminationActions"
+                  :key="action.id"
+                  @select="runDisseminateAction(htmlContent, action)"
+                >
+                  <UiIcon v-if="action.iconId" :name="action.iconId" />
+                  {{ action.description }}
+                </UiMenuItem>
+              </UiMenuContent>
+            </UiMenu>
           </template>
           <UiSpacer />
           <UiToolbarItems label="Product downloads">
@@ -159,9 +159,10 @@
 import UiToolbarItems from '@/components/ui/toolbar/UiToolbarItems.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
-import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import { MenuTrigger } from '@ui-sdk/vue/menu'
+import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiListItem from '@/components/ui/list/UiListItem.vue'
-import UiList from '@/components/ui/list/UiList.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'

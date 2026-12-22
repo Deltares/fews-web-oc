@@ -28,6 +28,8 @@
     "clearSelection": "Auswahl aufheben",
     "delete": "Löschen",
     "decrease": "Verringern",
+    "incompleteRange": "Beginn und Ende eingeben",
+    "endBeforeStart": "Das Ende muss nach dem Beginn liegen",
     "increase": "Erhöhen",
     "colorValue": "Farbwert",
     "colorPresets": "Farbvorgaben",
@@ -176,6 +178,7 @@
     "warningSeverityLevels": "Warnstufen"
   },
   "download": {
+    "period": "Zeitraum",
     "areaSelected": "Bereich ausgewählt",
     "boundingBox": "Begrenzungsrahmen",
     "dataType": "Datentyp",
@@ -452,8 +455,7 @@
     "noTasksAvailable": "Keine Aufgaben verfügbar",
     "noTasksConfiguredForNode": "Keine Aufgaben konfiguriert.",
     "numberOfAvailableServers": "Anzahl verfügbarer Server",
-    "showingCurrentUsersTaskOnly": "Zeigt nur Aufgaben des aktuellen Benutzers",
-    "showingAllUsersTasks": "Zeigt Aufgaben aller Benutzer",
+    "myTasks": "Meine Aufgaben",
     "startedByMe": "Von mir gestartet",
     "unknownWorkflow": "Unbekannter Workflow",
     "taskRunFinishedMessage": "Die Aufgabenausführung für Workflow {name}, gestartet am {datetime}, ist {statusVerb}.",
@@ -480,7 +482,12 @@
     "expectedTimeRemaining": "Verbleibende erwartete Zeit",
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
   },
+  "timeSeries": {
+    "searchPlots": "Diagramme suchen"
+  },
   "share": {
+    "shareAs": "Teilen als",
+    "view": "Ansicht",
     "applySettings": "Einstellungen anwenden",
     "copyLink": "Link kopieren",
     "iframe": "Iframe",

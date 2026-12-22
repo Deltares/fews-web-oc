@@ -10,13 +10,11 @@
         }}<UiIcon name="mdi-chevron-down" />
       </UiMenuTrigger>
       <UiMenuContent>
-        <UiMenuItem
-          v-for="type in countTypes"
-          :key="type"
-          @select="countType = type"
-          >{{ t(`thresholds.countBy.${type}`)
-          }}<UiIcon v-if="type === countType" name="mdi-check" />
-        </UiMenuItem>
+        <UiMenuRadioGroup v-model:value="countType">
+          <UiMenuRadioItem v-for="type in countTypes" :key="type" :value="type">
+            {{ t(`thresholds.countBy.${type}`) }}
+          </UiMenuRadioItem>
+        </UiMenuRadioGroup>
       </UiMenuContent>
     </UiMenu>
   </div>
@@ -89,7 +87,8 @@ import {
   UiMenu,
   UiMenuTrigger,
   UiMenuContent,
-  UiMenuItem,
+  UiMenuRadioGroup,
+  UiMenuRadioItem,
 } from '@/components/ui/menu'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 

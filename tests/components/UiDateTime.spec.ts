@@ -205,6 +205,33 @@ test.describe('UiDateTimeRangePicker', () => {
     await expect(component.getByTestId('dt-range')).toHaveText('')
   })
 
+  test('says when the shown range is not valid and keeps the last one', async ({
+    mount,
+  }) => {
+    const component = await mount(
+      'ui/date-time/UiDateTime/DateTimeRangePicker',
+      { density: 'touch' },
+    )
+    const range = component.getByTestId('dt-range')
+    const initial = await range.innerText()
+    const end = component.locator('input[type="datetime-local"]').nth(1)
+
+    await end.fill('2026-10-13T06:00')
+    await expect(
+      component.getByText('The end must be after the start'),
+    ).toBeVisible()
+    await expect(range).toHaveText(initial)
+
+    await end.fill('')
+    await expect(component.getByText('Enter a start and an end')).toBeVisible()
+
+    await end.fill('2026-10-15T06:00')
+    await expect(range).toHaveText(
+      '2026-10-14T06:00:00.000Z..2026-10-15T06:00:00.000Z',
+    )
+    await expect(component.getByText('Enter a start and an end')).toHaveCount(0)
+  })
+
   test('renders native datetime-local inputs in touch density', async ({
     mount,
   }) => {

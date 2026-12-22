@@ -27,9 +27,17 @@
         </template>
         <div
           ref="displayList"
-          @keydown.capture="handlePlotSearch"
-          class="plot-selection-list"
+          class="plot-selection-list tw:flex tw:flex-col tw:gap-1"
         >
+          <UiTextField
+            v-model="displayFilter"
+            :aria-label="t('timeSeries.searchPlots')"
+            :placeholder="t('timeSeries.searchPlots')"
+            prepend-icon="mdi-magnify"
+            clearable
+            @keydown.enter.prevent="selectFirstMatch"
+            @keydown.down.prevent="focusFirstMatch"
+          />
           <output
             v-if="displayIndexBuffer || displaySearchBuffer"
             class="plot-selection-input"
@@ -37,26 +45,35 @@
           >
             {{ displayIndexBuffer || displaySearchBuffer }}
           </output>
-          <div class="plot-selection-options">
+          <div
+            class="plot-selection-options"
+            @keydown.capture="handlePlotSearch"
+          >
             <Listbox aria-label="Plots" v-model:value="selectedPlotId">
               <ListboxItem
-                v-for="(display, index) in displays"
+                v-for="{ display, number } in filteredDisplays"
                 :key="display.plotId"
                 :value="display.plotId"
                 :class="menuItemClasses"
                 class="tw:aria-selected:bg-(--ui-hover)"
               >
                 <div
-                  class="tw:flex tw:items-center tw:justify-between tw:gap-3"
+                  class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-3"
                 >
                   <HighlightMatch
                     :value="display.id"
-                    :query="displaySearchBuffer"
+                    :query="displayFilter || displaySearchBuffer"
                   />
-                  <kbd>{{ index + 1 }}</kbd>
+                  <kbd>{{ number }}</kbd>
                 </div>
               </ListboxItem>
             </Listbox>
+            <div
+              v-if="!filteredDisplays.length"
+              class="tw:p-2 tw:text-(--ui-muted)"
+            >
+              {{ t('common.noMatchingOptions') }}
+            </div>
           </div>
         </div>
       </UiPopover>
@@ -67,11 +84,13 @@
 <script setup lang="ts">
 import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
 import { menuItemClasses } from '@/components/ui/menu/classes'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import { ref, watch, computed, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router'
 
 import { configManager } from '@/services/application-config'
@@ -97,6 +116,7 @@ const emit = defineEmits<{
   navigate: [to: NavigateRoute]
 }>()
 
+const { t } = useI18n()
 const userSettings = useUserSettingsStore()
 const taskRunsStore = useTaskRunsStore()
 
@@ -140,6 +160,30 @@ const { displays, displayConfig, scalar1DDisplayConfig } = useDisplayConfig(
   selectedPlotId,
   () => taskRunsStore.selectedTaskRunIds,
 )
+
+// The number selects the plot from the keyboard, so it does not change with
+// the filter
+const displayFilter = ref('')
+const filteredDisplays = computed(() => {
+  const query = displayFilter.value.trim().toLowerCase()
+  return (displays.value ?? [])
+    .map((display, index) => ({ display, number: index + 1 }))
+    .filter(({ display }) => display.id.toLowerCase().includes(query))
+})
+
+function selectFirstMatch() {
+  const match = filteredDisplays.value[0]
+  if (!match || !displayFilter.value.trim()) return
+  selectedPlotId.value = match.display.plotId
+  isDisplayMenuOpen.value = false
+}
+
+function focusFirstMatch() {
+  const option =
+    selectedDisplay() ??
+    displayList.value?.querySelector<HTMLElement>('[role="option"]')
+  option?.focus()
+}
 
 const currentNodeDisplays = computed(() =>
   displays.value?.every((display) => display.nodeId === nodeId.value)
@@ -268,6 +312,7 @@ function resetSelectionInput() {
   clearSearchTimers()
   displaySearchBuffer.value = ''
   displayIndexBuffer.value = ''
+  displayFilter.value = ''
 }
 
 const scheduleSearch = () => {
@@ -314,6 +359,8 @@ function handlePlotSearch(event: KeyboardEvent) {
   if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey)
     return
   event.stopPropagation()
+  // Typing in the list goes through all plots
+  displayFilter.value = ''
   onMenuKeydown(event)
 }
 
@@ -373,7 +420,6 @@ watch(isDisplayMenuOpen, (isOpen, _, onCleanup) => {
 <style scoped>
 .plot-selection-list {
   position: relative;
-  padding-top: 2rem;
 }
 
 .plot-selection-options {

@@ -2,31 +2,35 @@
   <InformationPanelRow icon="mdi-clock-end">
     <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-(--ui-control-gap)">
       <UiSwitch v-model="active" :label="t('wms.accumulation')" />
-      <UiToggleGroup
+      <UiSegmentedControl
         v-if="active"
-        v-model="toggleValue"
-        mandatory
-        size="sm"
-        class="tw:flex-wrap"
-        :aria-label="t('wms.accumulation')"
+        v-model="modelValue"
+        :items="segments"
+        :label="t('wms.accumulation')"
+        class="tw:flex-wrap tw:[--ui-control-px-sm:0.375rem]"
       >
-        <UiTooltip v-for="item in items" :key="item.id" side="top">
-          <template #activator="{ props: tooltipProps }">
-            <UiToggle
-              v-bind="tooltipProps"
-              :value="item.id"
-              :icon="item.icon"
-              :label="item.id"
-            >
-              <template v-if="item.shortLabel" #default>
-                {{ item.shortLabel }}
-              </template>
-            </UiToggle>
-          </template>
-          <strong>{{ item.type }} {{ item.id }}</strong>
-          <div>{{ toDateRangeString(item.startDate, item.endDate) }}</div>
-        </UiTooltip>
-      </UiToggleGroup>
+        <template #item="{ item: { aggregation } }">
+          <UiTooltip side="top">
+            <template #activator="{ props: tooltipProps }">
+              <span v-bind="tooltipProps">
+                <template v-if="aggregation.shortLabel || !aggregation.icon">
+                  {{ aggregation.shortLabel || aggregation.id }}
+                </template>
+                <template v-else>
+                  <UiIcon :name="aggregation.icon" size="sm" />
+                  <span class="tw:sr-only">{{ aggregation.id }}</span>
+                </template>
+              </span>
+            </template>
+            <strong>{{ aggregation.type }} {{ aggregation.id }}</strong>
+            <div>
+              {{
+                toDateRangeString(aggregation.startDate, aggregation.endDate)
+              }}
+            </div>
+          </UiTooltip>
+        </template>
+      </UiSegmentedControl>
     </div>
     <span v-if="active" :class="listSubtitleClasses" class="tw:pt-1">
       {{
@@ -42,8 +46,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import UiToggle from '@/components/ui/button/UiToggle.vue'
-import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { UiSegmentedControl } from '@/components/ui/segmented'
 import UiSwitch from '@/components/ui/field/UiSwitch.vue'
 import { listSubtitleClasses } from '@/components/ui/list/classes'
 import { UiTooltip } from '@/components/ui/tooltip'
@@ -61,13 +65,13 @@ const active = defineModel<boolean>('active', { required: true })
 
 const { t } = useI18n()
 
-// Mandatory: one aggregation is always selected
-const toggleValue = computed({
-  get: () => modelValue.value,
-  set: (value: string | string[] | null) => {
-    if (typeof value === 'string') modelValue.value = value
-  },
-})
+const segments = computed(() =>
+  items.map((aggregation) => ({
+    value: aggregation.id,
+    label: aggregation.id,
+    aggregation,
+  })),
+)
 
 const selectedAggregation = computed(() => {
   return items.find((item) => item.id === modelValue.value)

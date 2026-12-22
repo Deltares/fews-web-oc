@@ -62,17 +62,13 @@
         </div>
       </div>
 
-      <UiTextField
-        v-model="startTimeInput"
-        :label="t('download.startTime')"
-        type="datetime-local"
-      />
-
-      <UiTextField
-        v-model="endTimeInput"
-        :label="t('download.endTime')"
-        type="datetime-local"
-      />
+      <!-- A form, to know whether the entered range is valid -->
+      <UiForm v-model="isRangeValid">
+        <UiDateTimeRangePicker
+          v-model="dateRange"
+          :label="t('download.period')"
+        />
+      </UiForm>
 
       <div class="tw:flex">
         <CopyUrlLink :url="url" :disabled="!canDownload" />
@@ -102,16 +98,12 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { configManager } from '@/services/application-config'
 import { downloadFileAttachment } from '@/lib/download/downloadFiles'
-import {
-  fromDisplayDateTimeInputValue,
-  getDisplayTimeZone,
-  SYSTEM_TIME_ZONE,
-  toDisplayDateTimeInputValue,
-} from '@/lib/date/timeZone'
 import CopyUrlLink from '@/components/share/CopyUrlLink.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { UiDialog } from '@/components/ui/dialog'
+import UiDateTimeRangePicker from '@/components/ui/date-time/UiDateTimeRangePicker.vue'
+import UiForm from '@/components/ui/field/UiForm.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import {
   UiSelect,
@@ -142,8 +134,8 @@ const { t } = useI18n()
 const bbox = ref<BoundingBox | null>(null)
 const downloadType = ref<DownloadType>('fullGrid')
 const fileFormat = ref<NetCdfFormat>('netcdf4')
-const startTimeInput = ref('')
-const endTimeInput = ref('')
+const dateRange = ref<[Date, Date] | null>(null)
+const isRangeValid = ref<boolean | null>(null)
 const isDownloading = ref(false)
 const downloadDisclaimerStore = useDownloadDisclaimerStore()
 const alertStore = useAlertsStore()
@@ -223,48 +215,21 @@ watch(bbox, (newBbox) => {
 
 watch(
   () => [props.defaultStartTime, props.defaultEndTime],
-  () => {
-    if (props.defaultStartTime && props.defaultStartTime !== null) {
-      const date = new Date(props.defaultStartTime)
-      if (!Number.isNaN(date.getTime())) {
-        startTimeInput.value = toDisplayDateTimeInputValue(date)
-      }
-    }
-    if (props.defaultEndTime && props.defaultEndTime !== null) {
-      const date = new Date(props.defaultEndTime)
-      if (!Number.isNaN(date.getTime())) {
-        endTimeInput.value = toDisplayDateTimeInputValue(date)
-      }
-    }
+  ([startTime, endTime]) => {
+    if (!startTime || !endTime) return
+    const start = new Date(startTime)
+    const end = new Date(endTime)
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return
+    dateRange.value = [start, end]
   },
   { immediate: true },
 )
 
-// Keep the entered times on a change of the display time zone
-watch(getDisplayTimeZone, (_, oldTimeZone) => {
-  startTimeInput.value = convertInputValue(startTimeInput.value, oldTimeZone)
-  endTimeInput.value = convertInputValue(endTimeInput.value, oldTimeZone)
-})
-
-function convertInputValue(
-  value: string,
-  oldTimeZone: string | undefined,
-): string {
-  const date = fromDisplayDateTimeInputValue(
-    value,
-    oldTimeZone ?? SYSTEM_TIME_ZONE,
-  )
-  if (Number.isNaN(date.getTime())) return value
-  return toDisplayDateTimeInputValue(date)
-}
-
 const canDownload = computed(() => {
-  const startTime = fromDisplayDateTimeInputValue(startTimeInput.value)
-  const endTime = fromDisplayDateTimeInputValue(endTimeInput.value)
   const basicRequirements =
     !!props.layerName &&
-    !Number.isNaN(startTime.getTime()) &&
-    !Number.isNaN(endTime.getTime()) &&
+    !!dateRange.value &&
+    isRangeValid.value !== false &&
     !isDownloading.value &&
     (!downloadDisclaimerStore.isConfigured ||
       downloadDisclaimerStore.hasAccepted)
@@ -303,17 +268,12 @@ interface NetCdfFilter extends Omit<TimeSeriesGridFilter, 'documentFormat'> {
 }
 
 const url = computed(() => {
-  const startDate = fromDisplayDateTimeInputValue(startTimeInput.value)
-  const endDate = fromDisplayDateTimeInputValue(endTimeInput.value)
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-    return ''
-  }
+  if (!dateRange.value || isRangeValid.value === false) return ''
 
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
   const piProvider = new PiWebserviceProvider(baseUrl)
 
-  const startTime = startDate.toISOString()
-  const endTime = endDate.toISOString()
+  const [startTime, endTime] = dateRange.value.map((date) => date.toISOString())
 
   // Build the filter for the grid timeseries request
   const filter: NetCdfFilter = {
@@ -341,19 +301,16 @@ const url = computed(() => {
 })
 
 async function download() {
-  if (!url.value || !canDownload.value) return
+  if (!url.value || !canDownload.value || !dateRange.value) return
 
   isDownloading.value = true
 
   try {
     const headers = await getRequestHeaders()
 
-    const startTime = fromDisplayDateTimeInputValue(
-      startTimeInput.value,
-    ).toISOString()
-    const endTime = fromDisplayDateTimeInputValue(
-      endTimeInput.value,
-    ).toISOString()
+    const [startTime, endTime] = dateRange.value.map((date) =>
+      date.toISOString(),
+    )
 
     await downloadFileAttachment(
       url.value,
