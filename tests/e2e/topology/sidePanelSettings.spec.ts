@@ -274,6 +274,8 @@ test('mobile navigation keeps its sidebar across dismissal and resizing', async 
   await page.setViewportSize({ width: 390, height: 844 })
   await mockBackend(page)
   await page.goto(`${base}/none`)
+  // The redirect to the reports of the node closes the navigation
+  await expectNode(page, 'none')
   const toggle = page.getByRole('button', { name: 'Toggle navigation' })
   const navigation = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
