@@ -10,7 +10,7 @@ import { fieldClearBaseClasses } from '../field/classes'
 export const selectTriggerClasses = [
   'tw:inline-flex tw:flex-1 tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0',
   'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px) tw:py-1',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
   focusRingClasses(),
@@ -47,7 +47,7 @@ export const selectChipRemoveClasses = [
 
 export const selectSearchInputClasses = [
   'tw:w-full tw:h-(--ui-control-height-sm) tw:px-(--ui-control-px-sm)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:placeholder:text-(--ui-muted)',
   focusRingClasses(),

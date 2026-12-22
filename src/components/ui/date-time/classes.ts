@@ -26,7 +26,7 @@ export const calendarNavButtonClasses = [
 
 export const calendarSelectClasses = [
   'tw:h-(--ui-control-height-sm) tw:px-1.5 tw:rounded-(--ui-radius-control)',
-  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:cursor-pointer tw:disabled:opacity-40 tw:disabled:cursor-not-allowed',
   focusRingClasses(),
@@ -78,7 +78,7 @@ export const segmentClasses = [
 
 export const datePickerPresetClasses = [
   'tw:inline-flex tw:items-center tw:justify-center tw:px-2 tw:h-(--ui-control-height-sm)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-transparent tw:text-(length:--ui-font-size) tw:text-(--ui-on-surface)',
   'tw:cursor-pointer tw:hover:not-data-disabled:bg-(--ui-hover)',
   'tw:data-selected:bg-(--ui-brand) tw:data-selected:text-(--ui-on-primary) tw:data-selected:border-(--ui-brand)',
@@ -108,7 +108,7 @@ export const popupTimeLabelClasses =
 /** The box around a time input in a calendar popup */
 export const popupTimeBoxClasses = [
   'tw:inline-flex tw:items-center tw:h-(--ui-control-height-sm) tw:px-2',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:bg-(--ui-surface)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border) tw:bg-(--ui-surface)',
 ].join(' ')
 
 export const rangeSeparatorClasses = 'tw:text-(--ui-muted) tw:shrink-0'

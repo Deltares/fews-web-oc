@@ -45,7 +45,7 @@ const hover =
 
 const variants: Record<UiButtonVariant, string> = {
   filled:
-    'tw:border-transparent tw:bg-(--ui-button-filled-bg) tw:text-(--ui-button-filled-text) tw:hover:not-data-disabled:brightness-110',
+    'tw:border-transparent tw:bg-(--ui-button-filled-bg) tw:text-(--ui-button-filled-text) tw:hover:not-data-disabled:bg-(--ui-button-filled-hover-bg) tw:hover:not-data-disabled:brightness-(--ui-button-filled-hover-brightness)',
   tonal:
     'tw:border-transparent tw:bg-(--ui-button-tonal-bg) tw:text-(--ui-button-tonal-text) tw:hover:not-data-disabled:brightness-95 tw:dark:hover:not-data-disabled:brightness-125',
   outlined: `tw:bg-transparent tw:text-(--ui-button-outlined-text) tw:border-(--ui-button-outlined-border) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active) tw:data-active:text-(--ui-active-text)`,

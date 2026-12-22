@@ -7,9 +7,9 @@ export type UiCardVariant = 'elevated' | 'outlined' | 'flat' | 'tonal'
 export type UiSheetColor = 'surface' | 'surface-light' | 'background'
 
 const surfaces: Record<UiCardVariant, string> = {
-  elevated: 'tw:bg-(--ui-surface) tw:shadow-(--ui-shadow-raised)',
+  elevated: 'tw:bg-(--ui-card-bg) tw:shadow-(--ui-shadow-card)',
   outlined:
-    'tw:bg-(--ui-surface) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+    'tw:bg-(--ui-card-bg) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   flat: 'tw:bg-(--ui-surface)',
   tonal: 'tw:bg-(--ui-surface-light)',
 }
@@ -21,7 +21,7 @@ const colors: Record<UiSheetColor, string> = {
 }
 
 const sheetVariants: Record<Exclude<UiCardVariant, 'tonal'>, string> = {
-  elevated: 'tw:shadow-(--ui-shadow-raised)',
+  elevated: 'tw:shadow-(--ui-shadow-card)',
   outlined:
     'tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
   flat: '',

@@ -7,7 +7,7 @@ import { focusRingClasses } from '../button/variants'
  */
 export const listClasses = 'tw:m-0 tw:flex tw:flex-col tw:p-0 tw:list-none'
 
-const rowRadius = 'tw:rounded-[max(0px,calc(var(--ui-radius-container)-2px))]'
+const rowRadius = 'tw:rounded-(--ui-radius-item)'
 
 export const listRowClasses = [
   'tw:relative tw:box-border tw:flex tw:w-full tw:items-center tw:gap-(--ui-control-gap)',
