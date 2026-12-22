@@ -202,7 +202,6 @@
       v-model:doFollowNow="doFollowNow"
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
-      :hide-speed-controls="mobile"
       :isLoading="isLoading"
       :auto-play="settings.wmsLayer.autoPlay"
     >

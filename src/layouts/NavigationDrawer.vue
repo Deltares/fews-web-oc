@@ -3,11 +3,11 @@
     v-model:open="drawer"
     tag="nav"
     label="Main navigation"
-    :temporary="mobile"
+    :temporary="mode === 'hidden'"
     :width="320"
     rail-width="var(--ui-rail-width)"
     expand-on-hover
-    :rail="rail"
+    :rail="mode === 'rail'"
   >
     <template #prepend="state"><slot name="prepend" v-bind="state" /></template>
     <div ref="sidebarHost" class="tw:h-full" />
@@ -23,9 +23,8 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
-import { useBreakpoints } from '@/services/useBreakpoints'
-defineProps<{ rail?: boolean }>()
+import type { NavigationMode } from './navigationMode'
+defineProps<{ mode: NavigationMode }>()
 const drawer = defineModel<boolean>({ required: true })
-const { mobile } = useBreakpoints()
 const sidebarHost = useTemplateRef('sidebarHost')
 </script>

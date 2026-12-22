@@ -1,5 +1,5 @@
 <template>
-  <TimeSeriesSplit :open="!!locationIds" :expanded="mobile">
+  <TimeSeriesSplit :open="!!locationIds">
     <div class="child-container">
       <div
         class="tw:w-full tw:flex tw:flex-1 tw:overflow-x-auto tw:overflow-y-auto"
@@ -28,7 +28,7 @@
         :dates="combinedDates"
       />
     </div>
-    <template #time-series>
+    <template #time-series="{ windowActions }">
       <div v-if="locationIds" class="child-container">
         <SpatialTimeSeriesDisplay
           :current-time="selectedDateOfSlider"
@@ -37,11 +37,9 @@
           :topologyNode="topologyNode"
         >
           <template #toolbar-append>
-            <UiButton
-              size="sm"
-              prepend-icon="mdi-close"
-              aria-label="Close"
-              @click="closeTimeSeriesDisplay"
+            <TimeSeriesWindowActions
+              v-bind="windowActions"
+              @close="closeTimeSeriesDisplay"
             />
           </template>
         </SpatialTimeSeriesDisplay>
@@ -52,10 +50,10 @@
 
 <script setup lang="ts">
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
-import UiButton from '@/components/ui/button/UiButton.vue'
 
 import { defineAsyncComponent, ref, shallowRef, watchEffect } from 'vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
+import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { type TopologyNode } from '@deltares/fews-pi-requests'
@@ -66,7 +64,6 @@ import {
   type ComponentSettings,
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
-import { useBreakpoints } from '@/services/useBreakpoints'
 import { useMicroFrontEnd } from '@/composables/useMicroFrontEnd'
 
 const SpatialTimeSeriesDisplay = defineAsyncComponent(
@@ -90,8 +87,6 @@ const {
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
-
-const { mobile } = useBreakpoints()
 
 const loaded = ref(false)
 const PluginComponent = shallowRef<any>(null)

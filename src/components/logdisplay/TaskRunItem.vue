@@ -1,6 +1,6 @@
 <template>
   <UiCard variant="outlined">
-    <Collapsible v-model:open="expanded" class="tw:p-0 tw:h-full log-item">
+    <Collapsible v-model:open="expanded" class="tw:p-0 tw:h-full">
       <UiCard
         class="tw:flex-row tw:items-center tw:px-2 tw:gap-2 tw:w-full"
         @click="onExpansionPanelToggle"
@@ -21,17 +21,10 @@
         <div
           class="tw:py-2 tw:min-w-0 tw:flex-1 tw:select-text tw:cursor-pointer"
         >
-          <div class="tw:flex tw:items-center tw:gap-2">
-            <div class="tw:truncate">
-              {{ title }}
-            </div>
-            <UiCardSubtitle class="tw:p-0 wide-only">{{
-              toHumanReadableDateTime(entryTime)
-            }}</UiCardSubtitle>
-          </div>
+          <div class="tw:truncate" :title="title">{{ title }}</div>
           <div class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap">
-            <div class="tw:flex tw:flex-col tw:gap-1">
-              <UiCardSubtitle class="tw:p-0 narrow-only">{{
+            <div class="tw:flex tw:flex-wrap tw:gap-x-4">
+              <UiCardSubtitle class="tw:p-0">{{
                 toHumanReadableDateTime(entryTime)
               }}</UiCardSubtitle>
               <UiCardSubtitle class="tw:p-0">
@@ -80,7 +73,7 @@
         >
           <DataTable
             v-if="taskRun"
-            class="tw:mt-4 wide-only"
+            class="tw:mt-4 tw:overflow-x-auto"
             :tableData="tableData"
           />
         </slot>
@@ -231,23 +224,3 @@ function onExpansionPanelToggle(event: MouseEvent) {
   expanded.value = !expanded.value
 }
 </script>
-
-<style scoped>
-.log-item {
-  container-type: inline-size;
-}
-
-.narrow-only {
-  display: none;
-}
-
-@container (max-width: 600px) {
-  .wide-only {
-    display: none;
-  }
-
-  .narrow-only {
-    display: inherit;
-  }
-}
-</style>

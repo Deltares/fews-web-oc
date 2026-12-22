@@ -50,7 +50,6 @@
       v-if="dateTimeSliderEnabled && times?.length"
       v-model:selectedDate="selectedDateOfSlider"
       :dates="times"
-      :hide-speed-controls="mobile"
     >
       <template #below-track>
         <DateTimeSliderValues
@@ -83,7 +82,6 @@ import DynamicReportWorkspace from '@/components/reports/DynamicReportWorkspace.
 import { useDynamicReport } from '@/services/useDynamicReport'
 import DateTimeSliderValues from '@/components/general/DateTimeSliderValues.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
-import { useBreakpoints } from '@/services/useBreakpoints'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { toDateArray } from '@/lib/date'
 import { useSelectedDate } from '@/services/useSelectedDate'
@@ -146,6 +144,4 @@ watch(locations, (newLocations) => {
     selectedLocation.value = newLocations[0]
   }
 })
-
-const { mobile } = useBreakpoints()
 </script>

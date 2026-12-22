@@ -76,7 +76,7 @@
         </template>
       </UiToolbar>
     </template>
-    <NavigationDrawer v-model="drawer" :rail="useRail">
+    <NavigationDrawer v-model="drawer" :mode="navigation">
       <template #prepend="{ rail }">
         <!-- In the colours of the app bar, which the logo is made for -->
         <div
@@ -275,6 +275,7 @@ import {
 } from 'vue'
 import AppBarMenu from './AppBarMenu.vue'
 import { appBarMenuItemsKey, type AppBarMenuItem } from './appBarMenu'
+import { navigationMode } from './navigationMode'
 import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { StorageSerializers, useStorage } from '@vueuse/core'
@@ -313,10 +314,16 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { xs, mobile, lgAndUp, mdAndDown, canHover, coarsePointer } =
+const { width, xs, mobile, lgAndUp, mdAndDown, canHover, coarsePointer } =
   useBreakpoints()
 
-const drawer = ref(!mobile.value)
+const navigation = computed(() =>
+  navigationMode(width.value, {
+    canHover: canHover.value,
+    minimal: settings.get('ui.sidebar-style')?.value === 'minimal',
+  }),
+)
+const drawer = ref(navigation.value !== 'hidden')
 
 function openHelp(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer')
@@ -332,7 +339,7 @@ const route = useRoute()
 watch(
   () => route.fullPath,
   () => {
-    if (mobile.value) drawer.value = false
+    if (navigation.value === 'hidden') drawer.value = false
   },
 )
 
@@ -425,21 +432,12 @@ const shouldRenderInfoMenu = computed(() => {
   return !currentRoute.meta?.sidebar
 })
 
-// The rail only shows the labels on hover, so without hover (touch) the full
-// drawer is shown
 // The framed layout (layout-framed.css). Phones keep the classic layout:
 // the drawer is modal there and the frame would only cost room.
 const framed = computed(
   () => settings.get('ui.layout')?.value === 'framed' && !mobile.value,
 )
 const layout = computed(() => (framed.value ? 'framed' : 'classic'))
-
-const useRail = computed(
-  () =>
-    settings.get('ui.sidebar-style')?.value === 'minimal' &&
-    !mobile.value &&
-    canHover.value,
-)
 </script>
 
 <style>

@@ -35,13 +35,12 @@ export const WideDark = () =>
 
 // Floating panel as in the spatial display, with the thumb at the start so it
 // sits in the rounded corner
-const floating = (width: number, cornerRadius: number, phone: boolean) => () =>
+const floating = (width: number, cornerRadius: number) => () =>
   h('div', { style: `padding: 120px 5px 5px; width: ${width}px` }, [
     h(DateTimeSlider, {
       dates,
       selectedDate: dates[0],
       doFollowNow: false,
-      hideSpeedControls: phone,
       'data-testid': 'floating-panel',
       style: {
         '--datetime-slider-corner-radius': `${cornerRadius}px`,
@@ -52,7 +51,7 @@ const floating = (width: number, cornerRadius: number, phone: boolean) => () =>
     }),
   ])
 
-export const FloatingDesktop = floating(1000, 15, false)
+export const FloatingDesktop = floating(1000, 15)
 
 // Full width panel at the bottom of a phone screen, with the content inset to
 // clear the rounded screen corners
@@ -62,7 +61,6 @@ export const Phone = () =>
       dates,
       selectedDate: dates[0],
       doFollowNow: false,
-      hideSpeedControls: true,
       'data-testid': 'floating-panel',
       style: {
         '--datetime-slider-safe-corner-radius': '55px',
