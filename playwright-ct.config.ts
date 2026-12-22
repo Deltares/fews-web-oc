@@ -7,7 +7,18 @@ const galleryUrl = `http://localhost:${CT_SERVER_PORT}/playwright/gallery/index.
 
 export default defineConfig({
   testDir: './tests/components',
-  testMatch: '*.spec.ts',
+  testMatch: '**/*.spec.ts',
+  // The default path without the project name, so a screenshot does not depend
+  // on the project its test is in
+  snapshotPathTemplate:
+    '{testDir}/{testFilePath}-snapshots/{arg}{-platform}{ext}',
+  projects: [
+    // The ui library, src/components/ui. In CI these tests only run for pull
+    // requests that change it, see .github/workflows/playwright.yml
+    { name: 'ui', testMatch: 'ui/**/*.spec.ts' },
+    // All other components and views
+    { name: 'app', testIgnore: 'ui/**' },
+  ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

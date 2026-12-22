@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
-import { expectNoViolations } from './axe'
+import { expectNoViolations } from '../axe'
 
 const story = 'ui/table/UiTableInlineEdit/default'
 

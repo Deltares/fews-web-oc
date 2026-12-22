@@ -9,7 +9,63 @@ permissions:
   contents: read
 
 jobs:
+  # The tests of the ui library only run for a pull request that changes it.
+  # After a merge they always run, in case the paths below miss a dependency.
+  projects:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.select.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit of the pull request and its parents
+          fetch-depth: 2
+      - name: Select the Playwright projects to run
+        id: select
+        run: |
+          # The ui library, its tests, and what these use outside of it
+          paths=(
+            src/components/ui
+            src/lib/date
+            src/lib/icons
+            src/lib/whatif
+            src/plugins/i18n.ts
+            src/plugins/ui.ts
+            src/plugins/vuetify.ts
+            src/plugins/vuetifyLocale.ts
+            src/services/useBranding
+            src/services/useBreakpoints
+            src/services/useDensity
+            src/services/usePreset
+            src/services/useShape
+            src/services/useTheme
+            src/styles
+            tests/components/ui
+            tests/components/axe.ts
+            playwright
+            playwright-ct.config.ts
+            vite.config-ct.ts
+            package-lock.json
+            patches
+            .github/workflows/playwright.yml
+          )
+          projects='["app","ui"]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD -- "${paths[@]}")
+            if [ -z "$changed" ]; then
+              projects='["app"]'
+            fi
+            printf 'Changed files of the ui library:\n%s\n' "${changed:-none}"
+          fi
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: projects
+    name: test (${{ matrix.project }})
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.projects.outputs.projects) }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
@@ -33,10 +89,10 @@ jobs:
       - name: Install Playwright dependencies
         run: npm run playwright:install-deps
       - name: Run Playwright component tests
-        run: npm run test:component
+        run: npm run test:component:${{ matrix.project }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 30

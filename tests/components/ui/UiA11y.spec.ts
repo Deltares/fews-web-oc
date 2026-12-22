@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { analyze, expectNoViolations, formatViolations } from './axe'
+import { analyze, expectNoViolations, formatViolations } from '../axe'
 
 // Keyboard and accessibility (axe) tests of the ui library (#2427). Pointer,
 // layout and density behaviour is tested in the other Ui*.spec.ts files.

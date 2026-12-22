@@ -156,14 +156,14 @@ beta stalls (see risks).
   - Recommendation: styled parts as the base, plus opinionated components for
     the high-volume cases (`UiSelect`, `UiButton`, `UiTooltip`).
 - Stories: `src/components/ui/**/*.story.ts`; tests:
-  `tests/components/UiPrototypes.spec.ts` (12 tests: keyboard, pointer,
+  `tests/components/ui/UiPrototypes.spec.ts` (12 tests: keyboard, pointer,
   nested menu, typeahead, pending button, disabled, both themes, both
   densities, and the `pointer: coarse` media query);
-  `tests/components/Theme.spec.ts` (a Vuetify and a ui component switch
+  `tests/components/ui/Theme.spec.ts` (a Vuetify and a ui component switch
   together, OS preference, nested light/dark subtrees),
-  `tests/components/Density.spec.ts` (sizes per density, `<html
+  `tests/components/ui/Density.spec.ts` (sizes per density, `<html
   data-density>`, `auto` with an emulated touch screen),
-  `tests/components/Style.spec.ts` (shape, border weight, elevation,
+  `tests/components/ui/Style.spec.ts` (shape, border weight, elevation,
   button text and focus ring, for ours and Vuetify components, plus
   screenshots of every shape in both themes; the baselines are Linux
   screenshots made in the Playwright image with
@@ -172,7 +172,7 @@ beta stalls (see risks).
   `tests/unit/services/useTheme.test.ts`, `useDensity.test.ts`,
   `useShape.test.ts` and `useBreakpoints.test.ts`.
 - Every component has a `Matrix` story (`matrixOf` in `storyFrame.ts`): light
-  and dark × compact and touch. `tests/components/UiA11y.spec.ts` checks
+  and dark × compact and touch. `tests/components/ui/UiA11y.spec.ts` checks
   them, and the open states of the interactive components, with axe and the
   keyboard (#2427). Usage guidelines: [`docs/ui-components.md`](../ui-components.md).
 
@@ -207,7 +207,8 @@ beta stalls (see risks).
   sizes until they are migrated, and existing `density="compact"` props stay.
 - **Sizes that follow the density (#2503).** Components outside
   `src/components/ui` size from the same tokens instead of fixed pixels;
-  measured per density in `tests/components/Density.spec.ts`:
+  measured per density in `tests/components/Density.spec.ts` and, for the
+  list, tree and menu rows, `tests/components/ui/Density.spec.ts`:
 
   | Element                                   | Token                                         | Compact | Comfortable | Touch |
   | ----------------------------------------- | --------------------------------------------- | ------: | ----------: | ----: |
@@ -624,7 +625,7 @@ theme maps its dark palette to the same roles).
   fall back to the system font; `prefers-contrast: more` does not choose
   `high-contrast` yet.
 - Tests: `tests/unit/services/usePreset.test.ts` and the `presets` tests in
-  `tests/components/Style.spec.ts`.
+  `tests/components/ui/Style.spec.ts`.
 
 ### Icons (#2418)
 
@@ -707,7 +708,7 @@ theme maps its dark palette to the same roles).
   boxes, which is what `block` would do as well.
 - Tests: `tests/unit/lib/icons.test.ts` (name parsing, sizes),
   `tests/unit/components/UiIcon.test.ts` (glyph class, resource URL,
-  ARIA, colour), `tests/components/UiIcon.spec.ts` (the `ui/icon/UiIcon`
+  ARIA, colour), `tests/components/ui/UiIcon.spec.ts` (the `ui/icon/UiIcon`
   stories: webfont glyph, resource image, sizes per density, decorative vs
   labelled, `currentColor` in both themes).
 
@@ -750,7 +751,7 @@ Our replacements for the most used presentational Vuetify parts, in
 only, so they work in both themes, every density and every shape. Stories:
 `button/UiButton`, `chip/UiChip`, `badge/UiBadge`, `divider/UiDivider`,
 `progress/UiProgress`, `skeleton/UiSkeleton`, `alert/UiAlert`. Tests:
-`tests/components/UiPrimitives.spec.ts`,
+`tests/components/ui/UiPrimitives.spec.ts`,
 `tests/unit/components/UiPrimitives.test.ts`. Migrating the call sites is
 not part of this; that happens per feature (#2411).
 
@@ -824,7 +825,7 @@ top layer (`popover`/`<dialog>`), so no `z-index` or teleport is needed and
 the theme tokens of the page still apply. Stories: `menu/UiMenu`
 (`NestedData`), `tooltip/UiTooltip`, `dialog/UiDialog`,
 `popover/UiPopover`, `toast/UiToast`. Tests:
-`tests/components/UiOverlays.spec.ts`,
+`tests/components/ui/UiOverlays.spec.ts`,
 `tests/unit/components/UiOverlays.test.ts`. Migrating the call sites is not
 part of this; that happens per feature (#2411), as for #2420.
 
@@ -889,7 +890,7 @@ part of this; that happens per feature (#2411), as for #2420.
 Lists, a tree, virtual scrolling and a timeline in
 `src/components/ui/{list,tree,virtual,timeline}`. Stories: `list/UiList`,
 `tree/UiTree`, `virtual/UiVirtualList`, `timeline/UiTimeline`. Tests:
-`tests/components/UiLists.spec.ts`, `tests/unit/components/UiLists.test.ts`.
+`tests/components/ui/UiLists.spec.ts`, `tests/unit/components/UiLists.test.ts`.
 Call sites move per feature (#2411), as for #2420 and #2421.
 
 The three `UiList` variants (open risk 3):
@@ -940,7 +941,7 @@ App shell, drawer, toolbar, tabs, expansion panels, card, sheet and a theme
 provider in `src/components/ui/{layout,drawer,toolbar,tabs,expansion,card,theme}`.
 Stories: `layout/UiLayout`, `drawer/UiNavigationDrawer`, `toolbar/UiToolbar`,
 `tabs/UiTabs`, `expansion/UiExpansionPanels`, `card/UiCard`,
-`theme/UiThemeProvider`. Tests: `tests/components/UiLayout.spec.ts`,
+`theme/UiThemeProvider`. Tests: `tests/components/ui/UiLayout.spec.ts`,
 `tests/unit/components/UiLayout.test.ts`. Call sites move per feature
 (#2431 and later), as for #2420–#2422. New tokens in `ui.css`:
 `--ui-surface-light` (`tw:bg-surface-light`, the app bar and tonal cards)
@@ -1016,7 +1017,7 @@ and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
 Form controls, shared field wrapper and validation in
 `src/components/ui/{field,select}`. Stories: `field/UiTextField`,
 `field/UiFormControls`, `select/UiSelect`. Tests:
-`tests/components/UiField.spec.ts`, `tests/components/UiSelect.spec.ts`,
+`tests/components/ui/UiField.spec.ts`, `tests/components/ui/UiSelect.spec.ts`,
 `tests/unit/components/UiField.test.ts`,
 `tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
 (#2411), as for #2420, #2421 and #2422.
@@ -1059,7 +1060,7 @@ Form controls, shared field wrapper and validation in
 Date, time, date-time and period/range controls in
 `src/components/ui/date-time`. Stories: `date-time/UiDateTime` (`Inputs`,
 `Pickers`, `DateTimePicker`, `DateTimeRangePicker`, `PeriodPicker`).
-Tests: `tests/components/UiDateTime.spec.ts`,
+Tests: `tests/components/ui/UiDateTime.spec.ts`,
 `tests/unit/components/UiDateTime.test.ts`,
 `tests/unit/components/UiFieldLocale.test.ts`. Call sites move per feature
 (#2411).
@@ -1139,7 +1140,7 @@ The What-if form (`WhatIfDisplay.vue`) renders `<json-forms>` with our own
 renderer set in `src/components/ui/jsonforms` instead of
 `@jsonforms/vue-vuetify`, which is removed. `@jsonforms/core` and
 `@jsonforms/vue` stay. Story: `jsonforms/JsonForms` (`Nested`, `WhatIf`,
-`Arrays`). Tests: `tests/components/JsonForms.spec.ts`,
+`Arrays`). Tests: `tests/components/ui/JsonForms.spec.ts`,
 `tests/unit/components/JsonFormsRenderers.test.ts`,
 `src/lib/whatif/dateTime.test.ts`, `src/lib/whatif/utils.test.ts`.
 
