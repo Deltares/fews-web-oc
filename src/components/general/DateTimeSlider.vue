@@ -73,7 +73,7 @@
       </div>
       <UiSpacer />
       <div class="play-controls">
-        <UiMenu v-if="!hideSpeedControls">
+        <UiMenu v-if="showSpeedControls">
           <UiTooltip :text="t('timeControl.playbackSpeed')" side="top">
             <template #activator="{ props: tooltipProps }">
               <MenuTrigger v-bind="tooltipProps">
@@ -155,7 +155,7 @@ import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import { toMultiScaleDateLabel } from '@/lib/date'
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { findDateIndex } from '@/lib/utils/dates'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -168,7 +168,6 @@ interface Properties {
   isLoading?: boolean
   playInterval?: number
   followNowInterval?: number
-  hideSpeedControls?: boolean
   autoPlay?: boolean
 }
 
@@ -176,7 +175,6 @@ const props = withDefaults(defineProps<Properties>(), {
   isLoading: false,
   playInterval: 1000,
   followNowInterval: 60000,
-  hideSpeedControls: false,
   autoPlay: false,
 })
 const emit = defineEmits(['update:selectedDate'])
@@ -211,6 +209,19 @@ const TOUCH_TICK_LABEL_HIDE_DELAY_MS = 1000
 const MIN_MARK_LABEL_SPACING_PX = 100
 
 const { width: sliderWidth } = useElementSize(sliderContainer)
+// The date and the time come first: in a slider too narrow for all controls,
+// with buttons for touch, only the playback speed gives way
+const MIN_WIDTH_WITH_SPEED_PX = 400
+const showSpeedControls = computed(
+  () => sliderWidth.value >= MIN_WIDTH_WITH_SPEED_PX,
+)
+
+// Seconds only take room, unless the dates need them
+const dateFormat = computed(() =>
+  props.dates.some((date) => date.getTime() % 60_000 !== 0)
+    ? 'dateTimeSeconds'
+    : 'dateTime',
+)
 // Show the thumb label while the slider is operated with the keyboard
 const isKeyboardActive = ref(false)
 // The tick nearest to the finger on a touch screen, its label is shown
@@ -320,7 +331,8 @@ function onSliderInput(index: number | number[]): void {
 
 // Screen readers announce the date instead of its index
 function formatIndex(index: number): string {
-  return props.dates[index] ? toDisplayLocaleString(props.dates[index]) : ''
+  const date = props.dates[index]
+  return date ? formatDisplayDate(date, dateFormat.value) : ''
 }
 
 function tickPosition(index: number): string {

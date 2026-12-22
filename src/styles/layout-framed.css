@@ -36,11 +36,15 @@
   overflow: hidden;
 }
 
-/* With the drawer closed the sheet is inset on all three sides */
-.weboc-layout[data-layout='framed']
-  [data-name='ui-navigation-drawer'][data-closed]
-  ~ [data-name='ui-main'] {
+/* Without a drawer next to it the sheet is inset on all three sides */
+.weboc-layout[data-layout='framed'] [data-name='ui-main'] {
   margin-inline-start: var(--ui-frame-inset);
+}
+
+.weboc-layout[data-layout='framed']
+  [data-name='ui-navigation-drawer']:not([data-closed], [data-temporary])
+  ~ [data-name='ui-main'] {
+  margin-inline-start: 0;
 }
 
 /* The drawer header lines up with the pane headers in the sheet */

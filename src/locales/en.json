@@ -491,7 +491,10 @@
     "overranExpectedTimeBy": "Overran expected time by"
   },
   "timeSeries": {
+    "close": "Close time series",
+    "maximize": "Maximize time series",
     "resize": "Resize time series",
+    "restore": "Restore time series",
     "searchPlots": "Search plots"
   },
   "share": {
