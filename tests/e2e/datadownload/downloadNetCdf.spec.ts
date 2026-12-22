@@ -47,14 +47,20 @@ describeFromVersion('202502', 'Download NetCDF', () => {
     const downloadButton = page.getByTitle('Download data')
     await downloadButton.click()
 
-    const startTime = page.getByLabel('Start Time')
-    const endTime = page.getByLabel('End Time')
-    await expect(startTime).toBeVisible()
-    await expect(endTime).toBeVisible()
+    const dialog = page.getByRole('dialog')
+    for (const name of ['Start date and time', 'End date and time']) {
+      const segments = dialog
+        .getByRole('group', { name })
+        .getByRole('spinbutton')
+      // Day, month, year, hour and minute
+      await expect(segments.nth(4)).toBeVisible()
 
-    // Times should be pre-filled from layer capabilities
-    await expect(startTime).not.toHaveValue('')
-    await expect(endTime).not.toHaveValue('')
+      // Times should be pre-filled from layer capabilities: a segment has a
+      // value only when it is filled in
+      for (const segment of await segments.all()) {
+        await expect(segment).toHaveAttribute('aria-valuenow', /\d/)
+      }
+    }
   })
 
   test('should download a full grid NetCDF file as a zip containing .nc files', async ({
