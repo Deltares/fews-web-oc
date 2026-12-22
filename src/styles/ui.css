@@ -203,6 +203,12 @@
       var(--ui-contrast)
     );
     --ui-ring: var(--ui-brand);
+    /* The outline of inputs, selects and checkboxes, and the slider track */
+    --ui-control-border: var(--ui-border);
+    /* Menus, selects and popovers */
+    --ui-popup-border: var(--ui-border);
+    --ui-switch-bg: var(--ui-surface);
+    --ui-switch-thumb: var(--ui-muted);
     /* The framed layout: the sheet the panes share, and the seams in it */
     --ui-frame-text: var(--ui-on-surface);
     --ui-sheet: var(--ui-surface);
@@ -217,6 +223,8 @@
      */
     --ui-button-filled-bg: var(--ui-brand);
     --ui-button-filled-text: var(--ui-brand-contrast);
+    --ui-button-filled-hover-bg: var(--ui-button-filled-bg);
+    --ui-button-filled-hover-brightness: 110%;
     --ui-button-outlined-text: var(--ui-brand);
     --ui-button-outlined-border: var(--ui-border);
     --ui-button-text-text: var(--ui-on-surface);
@@ -246,8 +254,14 @@
     );
     --ui-table-selected-indicator: var(--ui-primary);
     --ui-table-editor-bg: var(--ui-surface);
-    --ui-table-editor-border: var(--ui-border);
+    --ui-table-editor-border: var(--ui-control-border);
     --ui-table-editor-focus-bg: var(--ui-surface);
+    /* Segmented controls: a tinted track with a raised checked item */
+    --ui-segmented-bg: color-mix(in srgb, var(--ui-contrast) 6%, transparent);
+    --ui-segmented-shadow: none;
+    --ui-segmented-checked-bg: var(--ui-surface-raised);
+    --ui-segmented-checked-shadow:
+      inset 0 0 0 1px var(--ui-border), var(--ui-shadow-raised);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
     --ui-shadow-raised:
       0 1px 2px 0 var(--ui-shadow-color), 0 1px 3px 1px var(--ui-shadow-ambient);
@@ -256,8 +270,20 @@
     --ui-shadow-dialog:
       0 4px 4px 0 var(--ui-shadow-color),
       0 8px 12px 6px var(--ui-shadow-ambient);
+    --ui-card-bg: var(--ui-surface);
+    /* Elevated cards; a preset with flat cards draws a border here */
+    --ui-shadow-card: var(--ui-shadow-raised);
     /* Behind modal dialogs, Vuetify's overlay scrim */
     --ui-scrim: rgb(0 0 0 / 0.32);
+  }
+
+  .v-theme--dark,
+  [data-theme='dark'] {
+    --ui-segmented-checked-bg: color-mix(
+      in srgb,
+      var(--ui-contrast) 14%,
+      var(--ui-surface-raised)
+    );
   }
 
   /*
@@ -365,6 +391,7 @@
    *
    * - controls: buttons, inputs, selects, chips
    * - containers: menus, dialogs, cards
+   * - items: rows in menus and lists, 2px less than their container
    * - square: no rounded corners; pill: fully round controls, containers
    *   stay rounded
    *
@@ -378,13 +405,18 @@
   [data-shape='rounded'] {
     --ui-radius-control: var(--ui-preset-radius-control, 0.25rem);
     --ui-radius-container: var(--ui-preset-radius-container, 0.25rem);
-    --ui-radius-chip: 9999px;
-    --ui-radius-icon-button: 9999px;
+    --ui-radius-item: var(
+      --ui-preset-radius-item,
+      max(0px, calc(var(--ui-radius-container) - 2px))
+    );
+    --ui-radius-chip: var(--ui-preset-radius-chip, 9999px);
+    --ui-radius-icon-button: var(--ui-preset-radius-icon-button, 9999px);
   }
 
   [data-shape='square'] {
     --ui-radius-control: 0px;
     --ui-radius-container: 0px;
+    --ui-radius-item: 0px;
     --ui-radius-chip: 0px;
     --ui-radius-icon-button: 0px;
   }
@@ -392,6 +424,10 @@
   [data-shape='pill'] {
     --ui-radius-control: 9999px;
     --ui-radius-container: var(--ui-preset-radius-container, 0.25rem);
+    --ui-radius-item: var(
+      --ui-preset-radius-item,
+      max(0px, calc(var(--ui-radius-container) - 2px))
+    );
     --ui-radius-chip: 9999px;
     --ui-radius-icon-button: 9999px;
   }
@@ -409,6 +445,8 @@
     --ui-ring-width: 2px;
     --ui-ring-offset: 2px;
     --ui-table-header-weight: 500;
+    /* Space around the checked item of a segmented control */
+    --ui-segmented-inset: 2px;
     --ui-table-focus-outline-style: none;
   }
 }

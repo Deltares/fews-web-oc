@@ -268,7 +268,7 @@ test.describe('presets', () => {
     await expect(tempo.getByTestId('card')).toHaveCSS('border-radius', '8px')
     await expect(tempo.locator('.v-btn')).toHaveCSS(
       'background-color',
-      'rgb(3, 105, 161)',
+      'rgb(0, 105, 168)',
     )
     await expect(tempo.locator('.v-btn')).toHaveCSS('border-radius', '6px')
 
@@ -311,6 +311,46 @@ test.describe('presets', () => {
     await expect(
       cell('preset-material-light').getByRole('button', { name: 'Save' }),
     ).toHaveCSS('border-radius', '4px')
+  })
+
+  test('tempo has the borders, radii and states of the Tempo app', async ({
+    mount,
+    page,
+  }) => {
+    await mount('ui/style/Style/Presets', { presets: ['tempo'] })
+    const cell = page.getByTestId('preset-tempo-light')
+
+    // Controls have a stronger border than containers
+    await expect(cell.getByRole('button', { name: 'Cancel' })).toHaveCSS(
+      'border-top-color',
+      'rgb(212, 212, 212)',
+    )
+    await expect(cell.getByRole('combobox')).toHaveCSS(
+      'border-top-color',
+      'rgb(212, 212, 212)',
+    )
+    await expect(cell.getByTestId('card')).toHaveCSS(
+      'border-top-color',
+      'rgb(229, 229, 229)',
+    )
+
+    const save = cell.getByRole('button', { name: 'Save' })
+    await save.hover()
+    await expect(save).toHaveCSS('background-color', 'rgb(64, 64, 64)')
+
+    // Menus are teleported to <body>, so they follow the preset on <html>
+    await page.evaluate(() => {
+      document.documentElement.dataset.preset = 'tempo'
+    })
+    await cell.getByRole('button', { name: 'Actions' }).click()
+    await expect(page.getByRole('menu')).toHaveCSS('border-radius', '8px')
+    await expect(page.getByRole('menuitem').first()).toHaveCSS(
+      'border-radius',
+      '4px',
+    )
+    await page.evaluate(() => {
+      document.documentElement.dataset.preset = 'material'
+    })
   })
 
   test('lose to the brand colours', async ({ mount, page }) => {

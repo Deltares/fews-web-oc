@@ -8,7 +8,7 @@
   height: 30px;
   min-height: 30px;
   padding: 0px 1px;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-control-border);
   border-radius: 4px;
   background-color: var(--ui-surface);
   color: currentColor;

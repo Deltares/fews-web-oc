@@ -115,7 +115,7 @@ defineExpose({
   align-items: stretch;
   box-sizing: border-box;
   height: var(--number-stepper-field-height);
-  border: var(--ui-border-width) solid var(--ui-border);
+  border: var(--ui-border-width) solid var(--ui-control-border);
   border-radius: var(--ui-radius-control);
   background-color: var(--ui-surface);
   color: var(--ui-on-surface);
