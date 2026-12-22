@@ -142,7 +142,7 @@
                       icon="mdi-delete"
                       label="Delete product"
                       size="sm"
-                      @click.stop="onDeleteProduct(item)"
+                      @click.stop="askDeleteProduct(item)"
                       :loading="isDeletingProduct[item.key]"
                       :class="{ 'hover-opacity': !isDeletingProduct[item.key] }"
                     />
@@ -162,12 +162,22 @@
       </table>
     </div>
     <slot name="footer" />
+    <DeleteDialog
+      v-model:open="isDeleteDialogOpen"
+      :title="t('products.deleteProduct')"
+      @confirm="productToDelete && onDeleteProduct(productToDelete)"
+    >
+      <span class="tw:wrap-anywhere">{{
+        t('products.deleteConfirmation', { name: productToDeleteName })
+      }}</span>
+    </DeleteDialog>
   </div>
 </template>
 <script setup lang="ts">
 import { useTable } from '@tanstack/vue-table'
 import { get } from 'lodash-es'
 import { sortableTableFeatures } from '@/components/ui/table/features'
+import DeleteDialog from '@/components/general/DeleteDialog.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
@@ -180,6 +190,7 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch, watchEffect } from 'vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { deleteProduct, postProduct } from '@/lib/products/requests'
 import { configManager } from '@/services/application-config'
@@ -223,6 +234,7 @@ const props = defineProps<Props>()
 const emit = defineEmits(['refresh'])
 
 const router = useRouter()
+const { t } = useI18n()
 
 // Search and filtering state
 const search = ref('')
@@ -357,6 +369,20 @@ const groups = computed(() => {
 })
 
 const isDeletingProduct = ref<Record<string, boolean>>({})
+
+const isDeleteDialogOpen = ref(false)
+const productToDelete = ref<ProductMetaDataType>()
+const productToDeleteName = computed(
+  () =>
+    productToDelete.value?.attributes.name ||
+    productToDelete.value?.relativePathProducts[0]?.split('/').pop() ||
+    '',
+)
+
+function askDeleteProduct(product: ProductMetaDataType) {
+  productToDelete.value = product
+  isDeleteDialogOpen.value = true
+}
 
 async function onDeleteProduct(product: ProductMetaDataType) {
   isDeletingProduct.value[product.key] = true

@@ -14,6 +14,8 @@
       :target="tab.target"
       :to="tab.to"
       :icon="tab.icon"
+      :aria-label="tab.title"
+      :title="tab.title"
       ><UiIcon :name="tab.icon" size="1.75em"
     /></v-btn>
   </div>
