@@ -14,7 +14,7 @@
       <table
         class="ui-table tw:w-full tw:text-left"
         :class="{ 'ui-table--selectable': selectable }"
-        :aria-label="ariaLabel"
+        :aria-label="ariaLabel ?? t('ui.table.label')"
         :aria-busy="loading"
         @keydown="onTableKeydown"
       >
@@ -38,7 +38,7 @@
                 <input
                   type="checkbox"
                   class="ui-table__checkbox"
-                  aria-label="Select all rows"
+                  :aria-label="t('ui.table.selectAllRows')"
                   :checked="tableSelection.getIsAllRowsSelected?.()"
                   :indeterminate="
                     !tableSelection.getIsAllRowsSelected?.() &&
@@ -137,7 +137,7 @@
               :colspan="columnCount"
               class="tw:px-3 tw:py-4 tw:text-center tw:text-muted"
             >
-              <slot name="empty">No rows</slot>
+              <slot name="empty">{{ t('ui.table.empty') }}</slot>
             </td>
           </tr>
           <template v-else>
@@ -174,7 +174,7 @@
                   <input
                     type="checkbox"
                     class="ui-table__checkbox"
-                    :aria-label="`Select row ${index + 1}`"
+                    :aria-label="t('ui.table.selectRow', { row: index + 1 })"
                     :checked="selection(row).getIsSelected?.()"
                     :disabled="!canSelect(row)"
                     :tabindex="isActiveCell(row, 0) ? 0 : -1"
@@ -226,14 +226,17 @@
     <div v-if="selectable || $slots.footer" class="ui-table-panel__footer">
       <slot name="footer">
         <span aria-live="polite">
-          <strong v-if="selectedCount">{{ selectedCount }} selected</strong>
-          <template v-else>{{ rows.length }} rows</template>
+          <strong v-if="selectedCount">{{
+            t('ui.table.selected', { count: selectedCount })
+          }}</strong>
+          <template v-else>{{
+            t('ui.table.rows', { count: rows.length })
+          }}</template>
         </span>
         <span class="ui-table-panel__hint">
-          <template v-if="selectedCount"
-            >Shift-click or Shift+Arrow to select a range</template
-          >
-          <template v-else>Arrow keys move / Space selects</template>
+          {{
+            selectedCount ? t('ui.table.rangeHint') : t('ui.table.selectHint')
+          }}
         </span>
         <button
           v-if="selectedCount"
@@ -241,7 +244,7 @@
           class="ui-table-panel__clear"
           @click="clearSelection(true)"
         >
-          Clear selection
+          {{ t('common.clearSelection') }}
         </button>
       </slot>
     </div>
@@ -277,27 +280,29 @@ import type {
   TableFeatures,
 } from '@tanstack/vue-table'
 import { FlexRender } from '@tanstack/vue-table'
+import { useUiI18n } from '../config'
 import { useVirtualizer } from '../virtual/useVirtualizer'
 import type { UiTableColumnMeta } from './types'
 
-interface Props {
-  table: Table<TFeatures, TData>
-  virtualized?: boolean
-  rowHeight?: number
-  height?: string | number
-  stickyFirstColumn?: boolean
-  selectable?: boolean
-  ariaLabel?: string
-  loading?: boolean
-  cellSelected?: (row: TData, columnId: string) => boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  virtualized: false,
-  stickyFirstColumn: false,
-  selectable: false,
-  ariaLabel: 'Data table',
-})
+const props = withDefaults(
+  defineProps<{
+    table: Table<TFeatures, TData>
+    virtualized?: boolean
+    rowHeight?: number
+    height?: string | number
+    stickyFirstColumn?: boolean
+    selectable?: boolean
+    ariaLabel?: string
+    loading?: boolean
+    cellSelected?: (row: TData, columnId: string) => boolean
+  }>(),
+  {
+    virtualized: false,
+    stickyFirstColumn: false,
+    selectable: false,
+    ariaLabel: undefined,
+  },
+)
 
 const emit = defineEmits<{
   rowClick: [row: TData, event: MouseEvent]
@@ -310,6 +315,8 @@ watchEffect(() => {
     throw new Error('UiTable selectable requires TanStack rowSelectionFeature')
   }
 })
+
+const { t } = useUiI18n()
 
 const tableHeader = ref<HTMLTableSectionElement | null>(null)
 const measuredRowHeight = ref(32)

@@ -75,7 +75,7 @@
  * and the buttons, and keeps the value between `min` and `max`.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import {
   NumberInput,
   NumberInputControl,
@@ -157,7 +157,7 @@ const props = withDefaults(
 
 const model = defineModel<number | null>({ default: null })
 
-const { t, locale: appLocale } = useI18n()
+const { t, locale: appLocale } = useUiI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)

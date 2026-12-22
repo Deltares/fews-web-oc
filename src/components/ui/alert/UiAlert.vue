@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import UiIcon from '../icon/UiIcon.vue'
 import UiIconButton from '../button/UiIconButton.vue'
 
@@ -71,7 +71,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ close: [] }>()
 const model = defineModel<boolean>({ default: true })
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const icons: Record<UiAlertType, string> = {
   info: 'mdi-information',

@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
+import { getUiTimeZone } from '../config'
 import type { UiFieldDensity } from '../field/classes'
 
 export type DateTimeGranularity = 'hour' | 'minute' | 'second'
@@ -17,8 +17,11 @@ const dateTimeFormats: Record<DateTimeGranularity, string> = {
 }
 export type NativeOnTouch = 'auto' | boolean
 
+/** Luxon's name for the time zone of the browser */
+const SYSTEM_TIME_ZONE = 'system'
+
 function resolveZone(timeZone?: string): string {
-  return timeZone ?? getDisplayTimeZone() ?? SYSTEM_TIME_ZONE
+  return timeZone ?? getUiTimeZone() ?? SYSTEM_TIME_ZONE
 }
 
 function toZonedDateTime(date: Date, timeZone?: string): DateTime {
@@ -116,7 +119,7 @@ export function getTimeZoneShortName(
   timeZone?: string,
   locale?: string,
 ): string {
-  const zone = timeZone ?? getDisplayTimeZone()
+  const zone = timeZone ?? getUiTimeZone()
   const target = isValidDate(date) ? date : new Date()
   try {
     const parts = new Intl.DateTimeFormat(locale, {

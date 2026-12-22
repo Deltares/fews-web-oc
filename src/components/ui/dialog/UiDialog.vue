@@ -69,7 +69,7 @@
  * the content with `<UiDialogClose>` or v-model.
  */
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import {
   Dialog,
   DialogBackdrop,
@@ -115,7 +115,7 @@ const emit = defineEmits<{ closed: [] }>()
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const { width, height, coarsePointer } = useBreakpoints()
 
 const fullscreen = computed(() =>

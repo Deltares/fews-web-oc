@@ -3,9 +3,16 @@
     ref="tableContainer"
     class="table-container"
     @keydown.esc="deselectEditRows"
+    @touchstart.passive="onTouchstart"
+    @focusin="onFocusin"
+    @focusout="hideTooltip('keyboard')"
   >
     <Tooltip v-if="activator" v-model:open="tooltip">
-      <TooltipContent :anchor="activator" :class="tooltipClasses">
+      <TooltipContent
+        :id="tooltipId"
+        :anchor="activator"
+        :class="tooltipClasses"
+      >
         <TableTooltip v-bind="tooltipItem" />
       </TooltipContent>
     </Tooltip>
@@ -186,8 +193,10 @@
           v-show="!(isEditing && canEditItem(row, id))"
           :id="id"
           :item="row"
-          @mouseenter="(event: MouseEvent) => showTooltip(event, row[id])"
-          @mouseleave="hideTooltip"
+          @pointerenter="
+            (event: PointerEvent) => onPointerenter(event, row[id])
+          "
+          @pointerleave="onPointerleave"
         />
       </template>
       <template #footer>
@@ -323,6 +332,7 @@ import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { Tooltip, TooltipContent } from '@ui-sdk/vue/tooltip'
 import { tooltipClasses } from '@/components/ui/tooltip/classes'
+import { createLongPress } from '@/components/ui/tooltip/longPress'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   computed,
@@ -333,6 +343,7 @@ import {
   provide,
   ref,
   shallowRef,
+  useId,
   watch,
 } from 'vue'
 import { useTheme } from '@/services/useTheme'
@@ -427,6 +438,9 @@ const seriesIds = ref<string[]>([])
 const tooltip = ref<boolean>(false)
 const tooltipItem = ref<any>({})
 const activator = ref<HTMLElement>()
+const tooltipId = useId()
+type TooltipSource = 'mouse' | 'touch' | 'keyboard'
+let tooltipSource: TooltipSource | undefined
 const selected = ref<TableData>()
 const selectedRowDates = ref<Set<number>>(new Set())
 const selectionAnchorDate = ref<number>()
@@ -817,29 +831,96 @@ watch(
 onUnmounted(() => {
   tableScrollElement.value?.removeEventListener('scroll', handleTableScroll)
   selectedDateResizeObserver?.disconnect()
+  longPress.stop()
   stopDragSelection()
   if (selectedDateVisibilityFrame !== undefined) {
     cancelAnimationFrame(selectedDateVisibilityFrame)
   }
 })
 
-const showTooltip = (event: MouseEvent, item: any) => {
+function showTooltip(
+  element: HTMLElement,
+  item: Partial<TableSeriesData>,
+  source: TooltipSource,
+) {
   if (!item.tooltip) return
-  activator.value = event.currentTarget as HTMLElement
+  hideTooltip()
+  activator.value = element
+  tooltipSource = source
   tooltip.value = true
   tooltipItem.value = {
     flag: item.flag,
-    flagName: store.getFlagName(item.flag),
+    flagName: store.getFlagName(item.flag ?? ''),
     flagSource: store.getFlagSourceName(item.flagSource),
     flagColor: item.flagColor,
     user: item.user,
     comment: item.comment,
   }
+  if (source === 'keyboard') element.setAttribute('aria-describedby', tooltipId)
 }
 
-const hideTooltip = () => {
+/** With a source, only hides a tooltip opened that way */
+function hideTooltip(source?: TooltipSource) {
+  if (source && source !== tooltipSource) return
+  activator.value?.removeAttribute('aria-describedby')
   activator.value = undefined
+  tooltipSource = undefined
   tooltip.value = false
+}
+
+// A tap also sends emulated mouse events, so mouseenter would open the tooltip
+// on every tap; pointer events tell a finger from a mouse.
+function onPointerenter(event: PointerEvent, item: TableData[string]) {
+  if (event.pointerType === 'touch' || item instanceof Date) return
+  showTooltip(event.currentTarget as HTMLElement, item, 'mouse')
+}
+
+function onPointerleave(event: PointerEvent) {
+  if (event.pointerType !== 'touch') hideTooltip('mouse')
+}
+
+function getTooltipCell(target: EventTarget | null) {
+  if (!(target instanceof Element)) return
+  const element = target.closest<HTMLElement>('td[data-column-id]')
+  const seriesId = element?.dataset.columnId
+  const rowId = element?.closest('tr')?.dataset.rowId
+  if (!element || !seriesId || !rowId) return
+
+  const time = new Date(rowId).getTime()
+  const row = tableData.value.find((row) => row.date.getTime() === time)
+  const item = row?.[seriesId]
+  if (!row || !item || item instanceof Date || !item.tooltip) return
+  if (isEditing.value && canEditItem(row, seriesId)) return
+  return { element, item }
+}
+
+let pressedCell: ReturnType<typeof getTooltipCell>
+const longPress = createLongPress({
+  open: () => {
+    if (pressedCell) {
+      showTooltip(pressedCell.element, pressedCell.item, 'touch')
+    }
+  },
+  close: () => hideTooltip('touch'),
+  isOpen: () => tooltip.value && tooltipSource === 'touch',
+})
+
+function onTouchstart(event: TouchEvent) {
+  // A second finger must not replace the cell of the hold it cancels
+  if (event.touches.length > 1) return
+  pressedCell = getTooltipCell(event.target)
+  if (pressedCell) longPress.props.onTouchstart(event)
+}
+
+// The table keeps one tab stop and the arrow keys move focus between cells
+function onFocusin(event: FocusEvent) {
+  const cell = getTooltipCell(event.target)
+  if (
+    cell?.element === event.target &&
+    cell.element.matches(':focus-visible')
+  ) {
+    showTooltip(cell.element, cell.item, 'keyboard')
+  }
 }
 
 function stopEdit() {
@@ -1674,6 +1755,7 @@ function updateSelectedDateButtonPosition(
 }
 
 function handleTableScroll() {
+  hideTooltip('touch')
   updateSelectedDateVisibility()
   const element = tableScrollElement.value
   if (

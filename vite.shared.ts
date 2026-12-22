@@ -101,6 +101,12 @@ export function mdiFontPreload(): Plugin {
 export const federatedModuleFederationAdapter =
   './src/lib/moduleFederation/index.ts'
 
+/** The public entry of @deltares/fews-web-oc-ui: source, not its build */
+export const uiPackageEntry = resolve(
+  import.meta.dirname,
+  'packages/ui/src/index.ts',
+)
+
 // https://vitejs.dev/config/
 export function createWebOCConfig(
   mode: string,
@@ -190,6 +196,8 @@ export function createWebOCConfig(
           moduleFederationAdapter,
         ),
         '@': resolve(import.meta.dirname, './src'),
+        // The WebOC is the source of the package, see packages/ui
+        '@deltares/fews-web-oc-ui': uiPackageEntry,
         'vuetify/labs/VNumberInput': resolve(
           import.meta.dirname,
           'node_modules/vuetify/lib/components/VNumberInput/index.js',

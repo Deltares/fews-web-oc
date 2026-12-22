@@ -18,6 +18,7 @@
     "experimentalDecorators": true,
     "paths": {
       "@weboc/module-federation": ["./src/lib/moduleFederation/index.ts"],
+      "@deltares/fews-web-oc-ui": ["./packages/ui/src/index.ts"],
       "@/*": ["./src/*"]
     }
   },

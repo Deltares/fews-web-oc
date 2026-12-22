@@ -38,7 +38,7 @@
  * grows it with its text; `clearable` adds a clear button while it has text.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import { Textarea as FieldTextarea } from '@ui-sdk/vue/textarea'
 import UiIcon from '../icon/UiIcon.vue'
 import {
@@ -92,7 +92,7 @@ const props = withDefaults(
 
 const model = defineModel<string>({ default: '' })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const showClear = computed(
   () =>

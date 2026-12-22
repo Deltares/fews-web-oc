@@ -1,0 +1,35 @@
+/*
+ * The styles of the WebOC for the ui-sdk.dev + Tailwind CSS components:
+ * ui.css, which the WebOC shares with @deltares/fews-web-oc-ui, and what only
+ * the WebOC needs.
+ */
+@import './ui.css';
+/* Vuetify components follow the shape, border and elevation tokens */
+@import './ui-vuetify.css';
+/* The framed app layout (ui.layout) */
+@import './layout-framed.css';
+
+/* Automatic source detection is off (source(none) in ui.css), it would also
+   scan files outside src. Scan all of src: a tw: class in a folder that is
+   not listed has no effect, without any warning. */
+@source '..';
+
+@layer base {
+  /* A key in a keyboard hint. Without Tailwind's preflight the browser
+     only makes <kbd> monospace. */
+  kbd {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    border: var(--ui-border-width, 1px) solid
+      color-mix(in srgb, currentColor 60%, transparent);
+    border-radius: var(--ui-radius-control, 4px);
+    font-size: 11px;
+    font-style: normal;
+    line-height: 1;
+  }
+}
