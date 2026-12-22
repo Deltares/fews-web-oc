@@ -4,7 +4,7 @@ This document describes how to configure and use Micro Frontends (MFEs) in the F
 
 A demonstration Micro Frontend is available at:
 
-https://deltares.github.io/fews-web-oc-components/micro-frontends/mf-manifest.json
+https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/mf-manifest.json
 
 > **Disclaimer**
 >
@@ -23,6 +23,12 @@ VITE_FEWS_WEBOC_MF_MANIFEST_URL
 ```
 
 At startup, Web OC retrieves the manifest and loads the configured remote modules.
+
+---
+
+# User Interface
+
+Build the user interface of a Micro Frontend with `@deltares/fews-web-oc-ui`, not with Vuetify. See [Build the user interface](../micro_frontends/README.md#build-the-user-interface).
 
 ---
 
@@ -67,7 +73,7 @@ The FEWS Web OC development server serves a local proxy endpoint:
 which points to:
 
 ```text
-https://deltares.github.io/fews-web-oc-components/micro-frontends/mf-manifest.json
+https://deltares.github.io/fews-web-oc-components/micro-frontend-demos/mf-manifest.json
 ```
 
 ## Start FEWS Web OC
@@ -177,9 +183,11 @@ The FEWS Web OC application will retrieve the Micro Frontend manifest from the c
 
 ```json
 {
-  "VITE_FEWS_WEBOC_MF_MANIFEST_URL": "https://deltares.github.io/fews-web-oc-components/micro-frontends/mf-manifest.json"
+  "VITE_FEWS_WEBOC_MF_MANIFEST_URL": "/mf-manifest-github.json"
 }
 ```
+
+This file comes with Web OC and registers the demo manifest as the remote `test-micro-frontend`. Do not set the setting to the demo manifest itself: that describes one remote, not the `remotes` array that Web OC reads. With another deployment base path, put it in front, for example `/weboc/mf-manifest-github.json`.
 
 ---
 

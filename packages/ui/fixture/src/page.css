@@ -1,0 +1,11 @@
+/* What an app does itself: the package has no styles for the page */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--ui-background);
+  color: var(--ui-on-surface);
+  font-family: sans-serif;
+}

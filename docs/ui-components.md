@@ -39,6 +39,19 @@ way is in [ADR 0001](adr/0001-ui-component-library.md).
   buttons, steppers) get a 44px target from `touchTargetClasses()`; keep it
   when you write a new one.
 
+## Micro frontends
+
+Most components are also in the package `@deltares/fews-web-oc-ui` for micro
+frontends ([packages/ui](../packages/ui/README.md)).
+
+- **Do not import app code** (stores, router, `vue-i18n`, Vuetify, services
+  that know FEWS) in these components. Use `useUiI18n()` from
+  `ui/config` for texts, and add new texts to `ui/config/messages.ts` in
+  English and German. What the WebOC must provide goes into `configureUi`.
+- **Export a new component** with one line in `packages/ui/src/index.ts`.
+- Exported components, their props and the tokens in the README of the
+  package are public: micro frontends depend on them.
+
 ## Stories
 
 Stories live next to the component as `*.story.ts` and are shown in the

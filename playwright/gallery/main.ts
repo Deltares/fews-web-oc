@@ -1,16 +1,20 @@
 import { createApp, h, shallowRef, type App, type Component } from 'vue'
+// Like the WebOC, see src/main.ts
+import '../../src/styles/layers.css'
 import vuetify from '../../src/plugins/vuetify'
-import '../../src/styles/ui.css'
+import '../../src/styles/weboc.css'
 import { syncTheme } from '../../src/services/useTheme'
 import { syncDensity } from '../../src/services/useDensity'
 import { syncShape } from '../../src/services/useShape'
 import { syncPreset } from '../../src/services/usePreset'
 import { syncBranding } from '../../src/services/useBranding'
 import { i18n, setI18nLanguage } from '../../src/plugins/i18n'
+import { setupUi } from '../../src/plugins/ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const pinia = createPinia()
+setupUi()
 // Like the WebOC: one theme for <html> and the Vuetify components
 syncTheme([vuetify.theme])
 syncDensity()

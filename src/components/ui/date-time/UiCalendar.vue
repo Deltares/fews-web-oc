@@ -71,7 +71,7 @@
  * Page Up and Page Down a month, Home and End to the start and end of a week.
  */
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type {
   CalendarMode,
   CalendarValue,
@@ -171,7 +171,7 @@ const props = withDefaults(
 const model = defineModel<CalendarValue>({ default: null })
 const month = defineModel<ISOMonth | undefined>('month', { default: undefined })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const resolvedLocale = useAppLocale(() => props.locale)
 const { resolvedTimeZone, resolvedToday } = useToday(
   () => props.timeZone,

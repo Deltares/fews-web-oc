@@ -6,7 +6,7 @@
     :style="indentStyle"
   >
     <component
-      :is="to ? RouterLink : NoLink"
+      :is="to && RouterLink ? RouterLink : NoLink"
       v-slot="link"
       :to="to"
       :replace="replace"
@@ -15,7 +15,7 @@
       <component
         :is="tag"
         v-bind="forwardedAttrs"
-        :href="disabled ? undefined : (link?.href ?? href)"
+        :href="disabled ? undefined : (link?.href ?? href ?? plainHref)"
         :type="tag === 'button' ? 'button' : undefined"
         :disabled="tag === 'button' && disabled ? true : undefined"
         :aria-disabled="disabled ? 'true' : undefined"
@@ -65,8 +65,8 @@ import {
   type FunctionalComponent,
   type StyleValue,
 } from 'vue'
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import UiIcon from '../icon/UiIcon.vue'
+import { useRouterLink, type UiRouteLocation } from '../router'
 import {
   listActionClasses,
   listIndent,
@@ -86,7 +86,7 @@ const props = withDefaults(
     prependIcon?: string
     appendIcon?: string
     /** A router location: the item is a link */
-    to?: RouteLocationRaw
+    to?: UiRouteLocation
     /** Replace the history entry instead of pushing one */
     replace?: boolean
     /** Active on the exact route only, not on its children */
@@ -121,6 +121,12 @@ type LinkSlot = {
 // Stands in for RouterLink without `to`: renders the row as is
 const NoLink: FunctionalComponent = (_, { slots }) => slots.default?.(null)
 NoLink.inheritAttrs = false
+
+const RouterLink = useRouterLink()
+// Without a router, a path still works as a plain link
+const plainHref = computed(() =>
+  typeof props.to === 'string' ? props.to : props.to?.path,
+)
 
 const attrs = useAttrs()
 const level = useListLevel()

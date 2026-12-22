@@ -1,8 +1,10 @@
+// First, so its layer order comes before that of all other styles
+import './styles/layers.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 import vuetify from './plugins/vuetify.js'
 // After Vuetify, so the ui-sdk.dev + Tailwind layers come after its layers
-import './styles/ui.css'
+import './styles/weboc.css'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
@@ -12,6 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './assets/maplibre-override.css'
 import { runAppBootstrap } from './lib/startup/bootstrap.js'
+import { setupUi } from './plugins/ui'
 import { syncTheme } from './services/useTheme'
 import { syncDensity } from './services/useDensity'
 import { syncShape } from './services/useShape'
@@ -32,6 +35,8 @@ app.config.compilerOptions.isCustomElement = (tag) =>
   tag === 'schematic-status-display'
 
 app.use(pinia)
+// Locale, texts, time zone and density for src/components/ui
+setupUi()
 app.use(vuetify)
 // One theme for <html> (our tokens) and the Vuetify components
 syncTheme([vuetify.theme])

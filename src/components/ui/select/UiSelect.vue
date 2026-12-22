@@ -166,7 +166,7 @@
  * lists. Validates like the other fields, also inside a UiForm.
  */
 import { computed, ref, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import {
   Select as SelectRoot,
   SelectClear,
@@ -281,7 +281,7 @@ const props = withDefaults(
 
 const model = defineModel<UiSelectValue>({ default: null })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)

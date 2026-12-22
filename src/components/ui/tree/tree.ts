@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref, Slots } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
+import type { UiRouteLocation } from '../router'
 import { listRowClasses } from '../list/classes'
 
 /** An item of a UiTree, as data */
@@ -12,7 +12,7 @@ export interface UiTreeItem {
   children?: UiTreeItem[]
   disabled?: boolean
   /** A router location: the item is a link */
-  to?: RouteLocationRaw
+  to?: UiRouteLocation
   /** A plain link, outside the router */
   href?: string
 }

@@ -1,0 +1,10 @@
+{
+  "name": "fews-web-oc-ui-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "type-check": "vue-tsc -p tsconfig.json && tsc -p tsconfig.nodenext.json",
+    "build": "vite build",
+    "build:remote": "vite build --mode remote"
+  }
+}

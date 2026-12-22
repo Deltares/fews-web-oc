@@ -90,7 +90,7 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CalendarValue, ISOMonth } from '@ui-sdk/core/calendar'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import UiIcon from '../icon/UiIcon.vue'
 import UiCalendar from './UiCalendar.vue'
 import {
@@ -142,7 +142,7 @@ const props = withDefaults(
 
 const model = defineModel<[string, string] | null>({ default: null })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 const resolvedLocale = useAppLocale(() => props.locale)
 const { resolvedTimeZone, resolvedToday: resolvedNow } = useToday(
   () => props.timeZone,

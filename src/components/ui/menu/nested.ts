@@ -1,4 +1,4 @@
-import type { RouteLocationRaw } from 'vue-router'
+import type { UiRouteLocation } from '../router'
 
 /**
  * An entry of a nested menu: an action, a link (`href`, or a router `to`), or
@@ -9,7 +9,7 @@ export interface UiMenuNode {
   id: string
   name: string
   children?: UiMenuNode[]
-  to?: RouteLocationRaw
+  to?: UiRouteLocation
   href?: string
   target?: string
   icon?: string

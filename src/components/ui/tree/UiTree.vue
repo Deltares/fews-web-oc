@@ -48,7 +48,6 @@ import {
   watch,
   type StyleValue,
 } from 'vue'
-import { useRouter } from 'vue-router'
 import { Tree, visibleTreeRows } from '@ui-sdk/vue/tree'
 import UiTreeNode, { type UiTreeItemState } from './UiTreeNode'
 import {
@@ -61,6 +60,7 @@ import {
 } from './tree'
 import { cssLength, rowStyle, useVirtualizer } from '../virtual/useVirtualizer'
 import { selectionValue } from '../list/listbox'
+import { useUiRouter, type UiRouteLocation } from '../router'
 
 defineOptions({ inheritAttrs: false })
 
@@ -142,10 +142,17 @@ defineSlots<{
   append?(props: { item: UiTreeItem; state: UiTreeItemState }): unknown
 }>()
 
-const router = useRouter()
+const router = useUiRouter()
+
+/** Without a router, a path still works as a plain link */
+function plainHref(to: UiRouteLocation): string | undefined {
+  return typeof to === 'string' ? to : to.path
+}
 
 function hrefOf(item: UiTreeItem): string | undefined {
-  if (item.to !== undefined) return router.resolve(item.to).href
+  if (item.to !== undefined) {
+    return router ? router.resolve(item.to).href : plainHref(item.to)
+  }
   return item.href
 }
 
@@ -160,13 +167,14 @@ function onAction(actionValue: string, { event }: { event?: Event }) {
   if (!item) return
   emit('action', actionValue, item)
   if (item.disabled || opensElsewhere(event)) return
-  if (item.to !== undefined) {
+  if (item.to !== undefined && router) {
     event?.preventDefault()
     void router.push(item.to)
-  } else if (item.href && !(event instanceof MouseEvent)) {
-    // Enter on the item: a click on the link navigates by itself
-    window.location.assign(item.href)
+    return
   }
+  // Enter on the item: a click on the link navigates by itself
+  const href = hrefOf(item)
+  if (href && !(event instanceof MouseEvent)) window.location.assign(href)
 }
 
 const treeProps = computed(() => ({

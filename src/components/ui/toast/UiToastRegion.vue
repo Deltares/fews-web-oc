@@ -64,7 +64,7 @@
  * moves focus to the newest one and back, Escape or a swipe dismisses one.
  * Place it once, near the root of the app.
  */
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import {
   Toast,
   ToastAction,
@@ -98,5 +98,5 @@ withDefaults(
   },
 )
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 </script>

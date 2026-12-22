@@ -41,3 +41,8 @@ dist-standalone
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Copied from the repository when the package is packed
+/packages/ui/LICENSE
+/packages/ui/test-results/
+*.tgz

@@ -30,7 +30,7 @@
  */
 import { computed } from 'vue'
 import { parseIconName } from '@/lib/icons'
-import { getResourcesIconsUrl } from '@/lib/fews-config'
+import { getResourceIconUrl } from '../config'
 import {
   iconBaseClasses,
   iconColorClasses,
@@ -61,7 +61,7 @@ const glyphClass = computed(() =>
 const src = computed(() => {
   if (icon.value.type !== 'resource') return undefined
   try {
-    return getResourcesIconsUrl(icon.value.resource)
+    return getResourceIconUrl(icon.value.resource)
   } catch {
     // No webservices URL configured (yet): an empty box, like unknown names
     return undefined

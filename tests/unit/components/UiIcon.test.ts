@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp, h, type App } from 'vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { setupUi } from '@/plugins/ui'
 import { configManager } from '@/services/application-config'
 
 const webservices = 'https://example.com/FewsWebServices'
@@ -11,6 +12,7 @@ describe('UiIcon', () => {
   let container: HTMLDivElement
 
   beforeEach(() => {
+    setupUi()
     configManager.update({ VITE_FEWS_WEBSERVICES_URL: webservices })
     container = document.createElement('div')
     document.body.appendChild(container)

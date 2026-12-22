@@ -87,7 +87,7 @@
  * `reject`.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import type { FileInputOptions, FileRejection } from '@ui-sdk/core/file-input'
 import {
   FileInput,
@@ -170,7 +170,7 @@ const emit = defineEmits<{
 
 const model = defineModel<File[]>({ default: () => [] })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)

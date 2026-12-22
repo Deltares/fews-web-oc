@@ -1,0 +1,49 @@
+name: Publish UI package
+
+# Publishes @deltares/fews-web-oc-ui to npm. Only runs when started by hand
+# from the Actions tab, and is a dry run unless `publish` is ticked. See
+# "Publishing" in packages/ui/README.md for the setup on npm.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish to npm (otherwise a dry run)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-package-publish
+
+jobs:
+  publish:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment in the repository settings
+    environment: npm
+    permissions:
+      contents: read
+      # Trusted publishing: npm accepts the identity of this workflow, so
+      # there is no npm token
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci --ignore-scripts
+      - run: npm run patch-package
+      # .npmrc turns scripts off, also prepack: build explicitly
+      - name: Build the package
+        run: npm run build:ui
+      - name: Install the packed package in the fixture and build it
+        run: npm run test:install -w @deltares/fews-web-oc-ui
+      - name: Publish (dry run)
+        if: ${{ !inputs.publish }}
+        run: npm publish -w @deltares/fews-web-oc-ui --dry-run
+      - name: Publish
+        if: ${{ inputs.publish }}
+        run: npm publish -w @deltares/fews-web-oc-ui --provenance

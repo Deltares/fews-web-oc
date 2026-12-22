@@ -1,6 +1,10 @@
 /*
  * Styles for the ui-sdk.dev + Tailwind CSS components in src/components/ui.
  *
+ * Also the source of the style sheet of @deltares/fews-web-oc-ui
+ * (packages/ui): what only the WebOC needs, and which files are scanned for
+ * classes, is in weboc.css.
+ *
  * Coexistence with Vuetify (spike #2413):
  * - Vuetify 4 puts all of its CSS in the vuetify-* cascade layers.
  * - Tailwind's preflight (the `base` layer) is NOT imported, so screens that
@@ -23,16 +27,7 @@
 @layer base;
 /* Tailwind v4 import options, which Sonar's CSS parser does not know */
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none); /* NOSONAR(S8777) */
-/* Vuetify components follow the shape, border and elevation tokens */
-@import './ui-vuetify.css';
 @import '../components/ui/table/fields.css';
-/* The framed app layout (ui.layout) */
-@import './layout-framed.css';
-
-/* Automatic source detection is off (source(none)), it would also scan files
-   outside src. Scan all of src: a tw: class in a folder that is not listed
-   has no effect, without any warning. */
-@source '..';
 
 /*
  * Theme. src/services/useTheme sets data-theme="light|dark" on <html> and
@@ -468,26 +463,6 @@
     --ui-shadow-raised: none;
     --ui-shadow: none;
     --ui-shadow-dialog: none;
-  }
-}
-
-@layer base {
-  /* A key in a keyboard hint. Without Tailwind's preflight the browser
-     only makes <kbd> monospace. */
-  kbd {
-    display: inline-flex;
-    box-sizing: border-box;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 5px;
-    border: var(--ui-border-width, 1px) solid
-      color-mix(in srgb, currentColor 60%, transparent);
-    border-radius: var(--ui-radius-control, 4px);
-    font-size: 11px;
-    font-style: normal;
-    line-height: 1;
   }
 }
 

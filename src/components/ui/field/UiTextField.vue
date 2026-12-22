@@ -53,7 +53,7 @@
  * frame the input; `clearable` adds a clear button.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useUiI18n } from '../config'
 import { Input as FieldInput, InputClear, InputGroup } from '@ui-sdk/vue/input'
 import UiIcon from '../icon/UiIcon.vue'
 import {
@@ -107,7 +107,7 @@ const props = withDefaults(
 
 const model = defineModel<string>({ default: '' })
 
-const { t } = useI18n()
+const { t } = useUiI18n()
 
 const attrs = useAttrs()
 const rootClass = computed(() => attrs.class)
