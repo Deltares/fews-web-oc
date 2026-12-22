@@ -5,6 +5,7 @@
     label="Main navigation"
     :temporary="mobile"
     :width="320"
+    rail-width="var(--ui-rail-width)"
     expand-on-hover
     :rail="rail"
   >

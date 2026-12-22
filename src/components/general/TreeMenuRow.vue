@@ -112,9 +112,27 @@ const indent = computed(() => ({
   border-end-start-radius: 0;
 }
 
+/* In a rail the icons are in line with those of the other rail buttons. The
+   offset also applies while expanded, so they stay in place. */
+[data-rail] .weboc-treemenu .tree-menu__row {
+  --tree-menu-rail-offset: calc(
+    var(--ui-rail-icon-center) - 0.75em - var(--ui-control-px)
+  );
+  --ui-list-indent: calc(
+    var(--tree-menu-indent, 0px) + var(--tree-menu-rail-offset)
+  );
+}
+
+/* Minus the margin and the guide line */
+[data-rail] .weboc-treemenu .tree-menu--list-item {
+  --tree-menu-rail-offset: calc(
+    var(--ui-rail-icon-center) - 0.75em - var(--ui-control-px) - 4px
+  );
+}
+
 /* The collapsed rail only shows the icons */
 [data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__row {
-  --ui-list-indent: 0px;
+  --ui-list-indent: var(--tree-menu-rail-offset);
 }
 
 [data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__title {

@@ -218,15 +218,15 @@
   flex: none;
   gap: 4px;
   padding-block: 4px var(--ui-frame-inset);
-  padding-inline-end: 4px;
+  padding-inline-end: var(--ui-rail-inset);
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 .side-panel-rail > button {
   flex: none;
-  width: max(36px, var(--ui-control-height));
-  height: max(36px, var(--ui-control-height));
+  width: var(--ui-rail-button-size);
+  height: var(--ui-rail-button-size);
   color: var(--ui-muted);
 }
 
