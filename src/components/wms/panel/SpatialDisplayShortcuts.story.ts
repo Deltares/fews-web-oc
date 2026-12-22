@@ -1,3 +1,4 @@
+import '@/assets/maplibre-override.css'
 import { createAgent } from '@ui-sdk/vue/agent'
 import { defineComponent, h, ref, useTemplateRef } from 'vue'
 import type { Ensemble } from '@deltares/fews-wms-requests'
@@ -7,16 +8,19 @@ import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDispla
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { setupShortcutStory } from '@/components/shortcuts/storySetup'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import ControlChip from '@/components/wms/ControlChip.vue'
 import AggregationPanel from './AggregationPanel.vue'
-import AggregationExtension from './AggregationExtension.vue'
+import AggregationSelect from './AggregationSelect.vue'
 import EnsemblesPanel from './EnsemblesPanel.vue'
-import EnsemblesExtension from './EnsemblesExtension.vue'
+import EnsembleMemberPicker from './EnsembleMemberPicker.vue'
 
 const aggregations: AggregationItem[] = ['1h', '3h', '6h'].map((id) => ({
   id,
   type: 'Sum',
   label: id,
   shortLabel: id,
+  startDate: new Date('2026-01-01T00:00:00Z'),
+  endDate: new Date('2026-01-01T06:00:00Z'),
 }))
 
 const ensembles: Ensemble[] = [
@@ -27,8 +31,9 @@ const ensembles: Ensemble[] = [
 ]
 
 /**
- * The aggregation and ensemble extensions with the spatial display shortcuts:
- * A, E and Escape. The selections are shown below them.
+ * The aggregation select and ensemble member picker in a map control chip,
+ * with the spatial display shortcuts: A, E and Escape. The selections are
+ * shown below them.
  * `singleKeyShortcuts` sets the user setting of that name.
  */
 export const Default = defineComponent({
@@ -47,9 +52,9 @@ export const Default = defineComponent({
     })
 
     useSpatialDisplayShortcuts({
-      aggregation: useTemplateRef('aggregationExtension'),
-      ensemble: useTemplateRef('ensemblesExtension'),
-      extensions: useTemplateRef<HTMLElement>('extensions'),
+      aggregation: useTemplateRef('aggregationSelect'),
+      ensemble: useTemplateRef('ensembleMemberPicker'),
+      layerSelects: useTemplateRef<HTMLElement>('layerSelects'),
     })
 
     return () =>
@@ -62,26 +67,21 @@ export const Default = defineComponent({
         },
         [
           h(UiButton, null, () => 'Focus target'),
-          h(
-            'div',
-            {
-              ref: 'extensions',
-              style: 'display: flex; gap: 4px; margin-top: 16px',
-            },
-            [
+          h(ControlChip, null, () =>
+            h('div', { ref: 'layerSelects', style: 'display: flex' }, [
               h('span', { style: 'display: inline-flex' }, [
-                h(AggregationExtension, {
-                  ref: 'aggregationExtension',
+                h(AggregationSelect, {
+                  ref: 'aggregationSelect',
                   aggregations,
-                  selectedAggregationLabel: aggregation.value,
-                  'onUpdate:selectedAggregationLabel': (value: string | null) =>
+                  modelValue: aggregation.value,
+                  'onUpdate:modelValue': (value: string | null) =>
                     (aggregation.value = value),
                 }),
                 h(ShortcutBadge, { shortcut: 'spatialDisplay.aggregation' }),
               ]),
               h('span', { style: 'display: inline-flex' }, [
-                h(EnsemblesExtension, {
-                  ref: 'ensemblesExtension',
+                h(EnsembleMemberPicker, {
+                  ref: 'ensembleMemberPicker',
                   ensembles,
                   modelValue: ensemble.value,
                   'onUpdate:modelValue': (value: EnsembleSelection | null) =>
@@ -89,7 +89,7 @@ export const Default = defineComponent({
                 }),
                 h(ShortcutBadge, { shortcut: 'spatialDisplay.ensemble' }),
               ]),
-            ],
+            ]),
           ),
           h(
             'p',

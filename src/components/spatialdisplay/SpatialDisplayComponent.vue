@@ -135,29 +135,30 @@
                 v-model:layer-kind="layerKind"
               />
             </template>
-            <template #extension>
-              <div ref="extensions" class="tw:flex tw:items-start tw:gap-1">
-                <span
-                  v-if="doShowAggregated && aggregations.length > 0"
-                  class="tw:inline-flex"
-                >
-                  <AggregationExtension
-                    ref="aggregationExtension"
-                    :aggregations="aggregations"
-                    v-model:selected-aggregation-label="
-                      selectedAggregationLabel
-                    "
-                  />
-                  <ShortcutBadge shortcut="spatialDisplay.aggregation" />
-                </span>
-                <span v-if="canSelectEnsemble" class="tw:inline-flex">
-                  <EnsemblesExtension
-                    ref="ensemblesExtension"
-                    v-model="ensembleSelection"
-                    :ensembles="ensembles"
-                  />
-                  <ShortcutBadge shortcut="spatialDisplay.ensemble" />
-                </span>
+            <template #chip-append>
+              <div ref="layerSelects" class="tw:flex tw:shrink-0">
+                <template v-if="doShowAggregated && aggregations.length > 0">
+                  <UiDivider vertical />
+                  <span class="tw:inline-flex">
+                    <AggregationSelect
+                      ref="aggregationSelect"
+                      v-model="selectedAggregationLabel"
+                      :aggregations="aggregations"
+                    />
+                    <ShortcutBadge shortcut="spatialDisplay.aggregation" />
+                  </span>
+                </template>
+                <template v-if="canSelectEnsemble">
+                  <UiDivider vertical />
+                  <span class="tw:inline-flex">
+                    <EnsembleMemberPicker
+                      ref="ensembleMemberPicker"
+                      v-model="ensembleSelection"
+                      :ensembles="ensembles"
+                    />
+                    <ShortcutBadge shortcut="spatialDisplay.ensemble" />
+                  </span>
+                </template>
               </div>
             </template>
           </InformationPanel>
@@ -258,8 +259,8 @@ import InformationPanel from '@/components/wms/panel/InformationPanel.vue'
 import OverlayInformationPanel from '@/components/wms/panel/OverlayInformationPanel.vue'
 import AggregationPanel from '@/components/wms/panel/AggregationPanel.vue'
 import EnsemblesPanel from '@/components/wms/panel/EnsemblesPanel.vue'
-import AggregationExtension from '@/components/wms/panel/AggregationExtension.vue'
-import EnsemblesExtension from '@/components/wms/panel/EnsemblesExtension.vue'
+import AggregationSelect from '@/components/wms/panel/AggregationSelect.vue'
+import EnsembleMemberPicker from '@/components/wms/panel/EnsembleMemberPicker.vue'
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
@@ -442,9 +443,9 @@ const { doShowAggregated, selectedAggregationLabel, aggregations } =
 watch([doShowAggregated, selectedAggregationLabel], () => setLayerOptions())
 
 useSpatialDisplayShortcuts({
-  aggregation: useTemplateRef('aggregationExtension'),
-  ensemble: useTemplateRef('ensemblesExtension'),
-  extensions: useTemplateRef<HTMLElement>('extensions'),
+  aggregation: useTemplateRef('aggregationSelect'),
+  ensemble: useTemplateRef('ensembleMemberPicker'),
+  layerSelects: useTemplateRef<HTMLElement>('layerSelects'),
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()

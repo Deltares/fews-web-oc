@@ -6,23 +6,23 @@ interface Focusable {
 }
 
 interface SpatialDisplayShortcutTargets {
-  /** The aggregation extension, while it is shown */
+  /** The aggregation select, while it is shown */
   aggregation: Readonly<Ref<Focusable | null>>
-  /** The ensemble extension, while it is shown */
+  /** The ensemble member picker, while it is shown */
   ensemble: Readonly<Ref<Focusable | null>>
-  /** The element around the extensions */
-  extensions: Readonly<Ref<HTMLElement | null>>
+  /** The element around both */
+  layerSelects: Readonly<Ref<HTMLElement | null>>
 }
 
 /**
  * The spatial display shortcuts: A and E move focus to the aggregation and
- * ensemble extensions, whose arrow keys then select an item, and Escape moves
- * focus from an extension back to the map.
+ * ensemble member selects, whose arrow keys then select an item, and Escape
+ * moves focus from them back to the map.
  */
 export function useSpatialDisplayShortcuts({
   aggregation,
   ensemble,
-  extensions,
+  layerSelects,
 }: SpatialDisplayShortcutTargets): void {
   useDefinedShortcut(
     'spatialDisplay.aggregation',
@@ -34,11 +34,11 @@ export function useSpatialDisplayShortcuts({
   })
   useDefinedShortcut('spatialDisplay.focusMap', () => focusMap(), {
     when: () =>
-      extensions.value?.contains(document.activeElement ?? null) ?? false,
+      layerSelects.value?.contains(document.activeElement ?? null) ?? false,
   })
 
   function focusMap(): void {
-    const canvas = nearestMapCanvas(extensions.value)
+    const canvas = nearestMapCanvas(layerSelects.value)
     if (canvas) {
       canvas.focus()
     } else if (document.activeElement instanceof HTMLElement) {
@@ -48,7 +48,7 @@ export function useSpatialDisplayShortcuts({
 }
 
 /**
- * The map canvas closest to an element: the extensions are not inside the
+ * The map canvas closest to an element: the selects are not inside the
  * map container, so look in each ancestor in turn.
  */
 function nearestMapCanvas(element: HTMLElement | null): HTMLElement | null {
