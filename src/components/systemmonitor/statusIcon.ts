@@ -6,6 +6,8 @@ export type StatusResult =
 export interface StatusIcon {
   icon: string
   result: StatusResult
+  /** Color of the result, a theme token */
+  color: string
 }
 
 /**
@@ -22,15 +24,35 @@ export function getStatusIcon(
   >,
 ): StatusIcon {
   if (item.suspended) {
-    return { icon: 'mdi-pause-circle', result: 'suspended' }
+    return {
+      icon: 'mdi-pause-circle',
+      result: 'suspended',
+      color: 'var(--ui-muted)',
+    }
   }
   if (item.filesFailedCount > 0) {
     return item.filesSuccessfulCount > 0
-      ? { icon: 'mdi-progress-check', result: 'partlySuccessful' }
-      : { icon: 'mdi-alert-circle-outline', result: 'failed' }
+      ? {
+          icon: 'mdi-progress-check',
+          result: 'partlySuccessful',
+          color: 'var(--ui-warning)',
+        }
+      : {
+          icon: 'mdi-alert-circle-outline',
+          result: 'failed',
+          color: 'var(--ui-error)',
+        }
   }
   if (!item.lastSuccessfulTime) {
-    return { icon: 'mdi-help-circle-outline', result: 'neverSuccessful' }
+    return {
+      icon: 'mdi-help-circle-outline',
+      result: 'neverSuccessful',
+      color: 'var(--ui-muted)',
+    }
   }
-  return { icon: 'mdi-check-circle', result: 'successful' }
+  return {
+    icon: 'mdi-check-circle',
+    result: 'successful',
+    color: 'var(--ui-success)',
+  }
 }

@@ -7,7 +7,6 @@
       <UiIconButton
         @click="toggleSearch"
         size="sm"
-        tooltip
         icon="mdi-magnify"
         label="Search"
       />

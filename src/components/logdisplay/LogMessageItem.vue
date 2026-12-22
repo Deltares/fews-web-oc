@@ -22,7 +22,7 @@
           <span class="tw:text-sm tw:text-(--ui-muted)">
             {{ toHumanReadableTime(log.entryTime) }}
           </span>
-          <UiPopover v-if="!isEditing">
+          <UiPopover v-if="!isEditing" v-model:open="isMenuOpen">
             <template #activator="{ props }">
               <UiIconButton
                 size="sm"
@@ -60,7 +60,7 @@
                 v-if="!isEditing && canEdit"
                 prepend-icon="mdi-delete"
                 title="Delete message"
-                @click="emit('deleteLog', log)"
+                @click="askDelete"
               />
               <LogDisseminations
                 :log="log"
@@ -76,7 +76,6 @@
             v-if="!isEditing && isAcknowledged"
             size="sm"
             label="Remove acknowledgement"
-            tooltip
             icon="mdi-check"
             @click="emit('unacknowledgeLog', log)"
           />
@@ -119,6 +118,16 @@
         />
       </template>
     </UiCard>
+    <DeleteDialog
+      v-model:open="isDeleteDialogOpen"
+      :title="t('logDisplay.deleteMessage')"
+      @confirm="emit('deleteLog', log)"
+    >
+      {{ t('logDisplay.deleteConfirmation') }}
+      <p class="message-text tw:mb-0 tw:line-clamp-3 tw:text-(--ui-muted)">
+        {{ log.text }}
+      </p>
+    </DeleteDialog>
   </div>
 </template>
 
@@ -131,8 +140,10 @@ import UiCardText from '@/components/ui/card/UiCardText.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import DeleteDialog from '@/components/general/DeleteDialog.vue'
 import { toHumanReadableTime } from '@/lib/date'
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   isLogMessageByCurrentUser,
   logToIcon,
@@ -164,6 +175,16 @@ interface Props {
 
 const props = defineProps<Props>()
 const emit = defineEmits<LogActionEmit>()
+
+const { t } = useI18n()
+
+const isMenuOpen = ref(false)
+const isDeleteDialogOpen = ref(false)
+
+function askDelete() {
+  isMenuOpen.value = false
+  isDeleteDialogOpen.value = true
+}
 
 const isEditing = ref(false)
 const editedLogLevel = ref<ManualLogLevel>('INFO')

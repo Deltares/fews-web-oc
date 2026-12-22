@@ -1,5 +1,5 @@
 <template>
-  <BtnGroup v-if="!rail" class="tw:me-2">
+  <BtnGroup v-if="!rail" :class="{ 'tw:me-2': !xs }">
     <template #persistent v-if="persistentSidePanels.length">
       <component
         v-for="sidePanel in persistentSidePanels"
@@ -11,7 +11,7 @@
     </template>
 
     <UiIconButton
-      v-if="menuSidePanel !== null"
+      v-if="menuSidePanel !== null && !foldMenuSidePanels"
       :icon="menuSidePanel.icon"
       :label="getTitleForSidePanel(menuSidePanel.type)"
       :active="rootPanelType === menuSidePanel.type"
@@ -19,8 +19,17 @@
       @click="toggleSidePanel(menuSidePanel.type)"
     />
     <UiMenu v-if="menuSidePanels.length > 1">
-      <UiMenuTrigger aria-label="More Sidepanel Options" class="tw:group"
-        ><UiIcon
+      <UiMenuTrigger
+        :aria-label="t('sidePanel.more')"
+        :icon="foldMenuSidePanels"
+        :data-active="
+          foldMenuSidePanels && rootPanelType === menuSidePanel?.type
+            ? ''
+            : undefined
+        "
+        class="tw:group"
+        ><UiIcon v-if="foldMenuSidePanels" name="mdi-dots-vertical" /><UiIcon
+          v-else
           name="mdi-chevron-down"
           class="tw:group-aria-expanded:rotate-180"
       /></UiMenuTrigger>
@@ -55,7 +64,6 @@
       :key="panel.type"
       :icon="panel.railIcon ?? panel.icon"
       :label="getTitleForSidePanel(panel.type)"
-      tooltip
       aria-controls="main-side-panel"
       :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"
@@ -127,6 +135,7 @@ import {
 
 import { useConfigStore } from '@/stores/config'
 import { useConfiguratorModeStore } from '@/stores/configuratorMode'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { useConfiguredSidePanel } from '@/services/useConfiguredSidePanel'
 import { useLogDisplay } from '@/services/useLogDisplay'
 import {
@@ -181,6 +190,12 @@ const persistentSidePanels = computed<SidePanel[]>(() =>
 )
 const menuSidePanels = computed<SidePanel[]>(() =>
   enabledSidePanels.value.filter((sidePanel) => !sidePanel.persistent),
+)
+
+// Phones have no room for a button next to the menu.
+const { xs } = useBreakpoints()
+const foldMenuSidePanels = computed(
+  () => xs.value && menuSidePanels.value.length > 1,
 )
 
 const {

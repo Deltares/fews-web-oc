@@ -19,6 +19,7 @@ export const Tooltips = defineComponent({
             {
               activator: ({ props: activator }: { props: object }) =>
                 h(UiIconButton, {
+                  tooltip: false,
                   ...activator,
                   icon: 'mdi-refresh',
                   label: 'Refresh',
@@ -48,6 +49,7 @@ export const Tooltips = defineComponent({
             {
               activator: ({ props: activator }: { props: object }) =>
                 h(UiIconButton, {
+                  tooltip: false,
                   ...activator,
                   icon: 'mdi-information-outline',
                   label: 'About this forecast',

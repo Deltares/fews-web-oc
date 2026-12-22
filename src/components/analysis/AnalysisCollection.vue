@@ -1,5 +1,5 @@
 <template>
-  <div class="tw:flex tw:items-center tw:gap-1">
+  <div class="tw:flex tw:items-end tw:gap-1">
     <UiSelect
       v-model="selectedCollectionName"
       class="tw:w-52"
@@ -18,18 +18,13 @@
       @click="deleting = true"
     />
   </div>
-  <UiDialog v-model:open="deleting" title="Delete Collection" max-width="400px">
+  <DeleteDialog
+    v-model:open="deleting"
+    title="Delete Collection"
+    @confirm="confirmDelete"
+  >
     Are you sure you want to delete {{ selectedCollectionName }}?
-    <template #actions>
-      <UiButton @click="deleting = false">Cancel</UiButton>
-      <UiButton
-        variant="filled"
-        :style="destructiveButtonStyle"
-        @click="confirmDelete"
-        >Delete</UiButton
-      >
-    </template>
-  </UiDialog>
+  </DeleteDialog>
   <UiDialog v-model:open="dialog" title="Add New Collection" max-width="400px">
     <UiTextField
       v-model="newCollectionName"
@@ -47,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import DeleteDialog from '@/components/general/DeleteDialog.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -74,12 +70,6 @@ const deleteLabel = computed(() =>
     : 'Delete Collection',
 )
 
-// Destructive confirmation: the filled variant in the error colors.
-const destructiveButtonStyle = {
-  '--ui-button-filled-bg': 'var(--ui-error)',
-  '--ui-button-filled-text': 'var(--ui-on-error)',
-}
-
 const canAddName = computed(() => {
   const name = newCollectionName.value.trim()
   return !!name && !collections.value.some((c) => c.name === name)
@@ -97,7 +87,6 @@ function addCollection(): void {
 }
 
 function confirmDelete() {
-  deleting.value = false
   const collectionName = selectedCollectionName.value
   const index = collections.value.findIndex((c) => c.name === collectionName)
   if (index === -1) return

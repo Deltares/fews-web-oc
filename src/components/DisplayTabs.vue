@@ -11,6 +11,7 @@
         :href="href"
         :target="tab.target"
         :aria-label="tab.title"
+        :title="tab.title"
         :aria-current="isActive ? 'page' : undefined"
         :data-active="isActive ? '' : undefined"
         :class="buttonClasses('text', { icon: true })"

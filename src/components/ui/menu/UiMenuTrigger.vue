@@ -1,5 +1,5 @@
 <template>
-  <MenuTrigger :class="buttonClasses(variant)">
+  <MenuTrigger :class="buttonClasses(variant, { icon })">
     <slot />
   </MenuTrigger>
 </template>
@@ -8,7 +8,15 @@
 import { MenuTrigger } from '@ui-sdk/vue/menu'
 import { buttonClasses, type UiButtonVariant } from '../button/variants'
 
-withDefaults(defineProps<{ variant?: UiButtonVariant }>(), {
-  variant: 'text',
-})
+withDefaults(
+  defineProps<{
+    variant?: UiButtonVariant
+    /** Square, for only an icon; give it an aria-label */
+    icon?: boolean
+  }>(),
+  {
+    variant: 'text',
+    icon: false,
+  },
+)
 </script>

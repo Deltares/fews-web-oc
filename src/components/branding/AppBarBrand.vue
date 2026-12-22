@@ -1,10 +1,15 @@
 <template>
   <RouterLink
     :to="to"
-    class="weboc-app-bar-brand tw:text-inherit tw:no-underline tw:flex tw:items-center tw:shrink-0"
+    class="weboc-app-bar-brand tw:text-inherit tw:no-underline tw:flex tw:items-center tw:min-w-0"
     data-testid="app-bar-brand"
   >
-    <img height="36" :src="logoSrc" :alt="logoAlt" />
+    <img
+      height="36"
+      class="tw:min-w-0 tw:object-contain tw:object-left"
+      :src="logoSrc"
+      :alt="logoAlt"
+    />
     <span
       v-if="showAppNameInAppBar"
       class="weboc-app-bar-brand__name tw:ms-2"
@@ -37,6 +42,11 @@ const logoAlt = computed(() =>
 </script>
 
 <style scoped>
+/* A wide logo gives way before the controls next to it do */
+.weboc-app-bar-brand {
+  flex-shrink: 1000;
+}
+
 .weboc-app-bar-brand__name {
   font-size: 1.125rem;
   font-weight: 500;

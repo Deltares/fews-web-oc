@@ -2,7 +2,7 @@
   <UiCard variant="outlined">
     <Collapsible v-model:open="expanded" class="tw:p-0 tw:h-full log-item">
       <UiCard
-        class="tw:flex tw:items-center tw:px-2 tw:gap-2 tw:w-full"
+        class="tw:flex-row tw:items-center tw:px-2 tw:gap-2 tw:w-full"
         @click="onExpansionPanelToggle"
         @dblclick.prevent
       >

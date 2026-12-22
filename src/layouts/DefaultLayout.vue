@@ -24,7 +24,14 @@
           v-if="!isInstalledPWA && mdAndUp"
           :to="{ name: 'Default' }"
         />
+        <UiIconButton
+          v-if="mobile"
+          icon="mdi-magnify"
+          label="Search"
+          @click="showSearchDialog = !showSearchDialog"
+        />
         <UiButton
+          v-else
           class="app-bar-search"
           prepend-icon="mdi-magnify"
           aria-label="Search"
@@ -32,19 +39,23 @@
           :aria-keyshortcuts="searchShortcutAria"
           @click="showSearchDialog = !showSearchDialog"
         >
-          <span v-if="!mobile">{{
-            framed ? t('search.searchLocation') : 'Search'
-          }}</span>
+          <span>{{ framed ? t('search.searchLocation') : 'Search' }}</span>
           <kbd v-if="framed && searchShortcutText" aria-hidden="true">{{
             searchShortcutText
           }}</kbd>
           <ShortcutBadge shortcut="global.search" />
         </UiButton>
-        <div id="app-bar-content-start" />
-        <div
-          class="tw:flex tw:items-center tw:min-w-0"
-          id="app-bar-content-center"
-        />
+        <!-- On phones these controls get their own row, see the style -->
+        <div class="app-bar-node-controls">
+          <div
+            id="app-bar-content-start"
+            class="tw:flex tw:items-center tw:min-w-0"
+          />
+          <div
+            id="app-bar-content-center"
+            class="tw:flex tw:items-center tw:shrink-0"
+          />
+        </div>
         <template #append>
           <div id="app-bar-content-end" />
           <TimeControlMenu />
@@ -396,6 +407,34 @@ const useRail = computed(
     color-mix(in srgb, currentColor 5%, transparent) 12.73px,
     color-mix(in srgb, currentColor 5%, transparent) 25.46px
   );
+}
+
+.app-bar-node-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  min-width: 0;
+}
+
+/* Below Tailwind's sm breakpoint, as the xs of useBreakpoints, the bar has no
+   room for the controls of the node: they go on a second row, if there are
+   any. */
+@media (width < 40rem) {
+  .weboc-app-bar {
+    flex-wrap: wrap;
+    column-gap: 1px;
+  }
+
+  .app-bar-node-controls {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+    padding-block-end: 4px;
+  }
+
+  .app-bar-node-controls:not(:has(a, button)) {
+    display: none;
+  }
 }
 
 html,

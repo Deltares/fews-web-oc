@@ -1,5 +1,6 @@
 import { defineComponent, h } from 'vue'
 import ProductsBrowserTable from './ProductsBrowserTable.vue'
+import { configManager } from '@/services/application-config'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
 const products: ProductMetaDataType[] = ['Summary.pdf', 'Forecast.png'].map(
@@ -16,8 +17,11 @@ const products: ProductMetaDataType[] = ['Summary.pdf', 'Forecast.png'].map(
   }),
 )
 
-export const Reports = defineComponent(
-  () => () =>
+export const Reports = defineComponent(() => {
+  configManager.update({
+    VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews/`,
+  })
+  return () =>
     h(ProductsBrowserTable, {
       products,
       config: {
@@ -28,5 +32,5 @@ export const Reports = defineComponent(
           { attribute: 'author', title: 'Author' },
         ],
       },
-    }),
-)
+    })
+})

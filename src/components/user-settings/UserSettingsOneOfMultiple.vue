@@ -1,7 +1,7 @@
 <template>
   <div
     data-name="user-settings-one-of-multiple"
-    class="tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-h-(--ui-item-height) tw:px-(--ui-control-px) tw:py-1"
+    class="tw:flex tw:items-end tw:gap-(--ui-control-gap) tw:min-h-(--ui-item-height) tw:px-(--ui-control-px) tw:py-1"
     :class="{ 'tw:opacity-50': isDisabled }"
   >
     <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
@@ -51,7 +51,12 @@
         class="tw:w-full"
       />
     </div>
-    <ConfiguratorOnlySettingIndicator v-if="isConfiguratorOnly" />
+    <div
+      v-if="isConfiguratorOnly"
+      class="tw:flex tw:h-(--ui-control-height) tw:shrink-0 tw:items-center"
+    >
+      <ConfiguratorOnlySettingIndicator />
+    </div>
     <slot name="append" />
   </div>
 </template>

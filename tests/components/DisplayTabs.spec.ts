@@ -11,6 +11,7 @@ test.describe('display tabs', () => {
     await expect(tabs.getByRole('link')).toHaveCount(3)
     const map = tabs.getByRole('link', { name: 'Map' })
     const charts = tabs.getByRole('link', { name: 'Charts' })
+    await expect(map).toHaveAttribute('title', 'Map')
     await expect(map).toHaveAttribute(
       'href',
       '/topology/warning/node/rainfall/map/rain',
@@ -24,6 +25,21 @@ test.describe('display tabs', () => {
     )
     await expect(charts).toHaveAttribute('aria-current', 'page')
     await expect(map).not.toHaveAttribute('aria-current')
+  })
+
+  test('have no background in the framed app bar', async ({ mount }) => {
+    const component = await mount('DisplayTabs/Default')
+    const tabs = component.getByRole('navigation')
+    const transparent = 'rgba(0, 0, 0, 0)'
+    await expect(tabs).not.toHaveCSS('background-color', transparent)
+
+    await tabs.evaluate((nav) => {
+      nav.parentElement!.classList.add('weboc-app-bar')
+      const layout = document.body
+      layout.classList.add('weboc-layout')
+      layout.dataset.layout = 'framed'
+    })
+    await expect(tabs).toHaveCSS('background-color', transparent)
   })
 
   test('follow the link with the keyboard', async ({ mount }) => {

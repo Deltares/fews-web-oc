@@ -7,7 +7,7 @@
       />
     </template>
     <div
-      class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:py-1"
+      class="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:py-1"
       v-for="(item, index) in chart.subplot.items"
       :key="'id' in item && typeof item.id === 'string' ? item.id : index"
     >
@@ -66,7 +66,7 @@
         :step="0.1"
         label="Width"
       />
-      <div>
+      <div class="tw:flex tw:min-h-(--ui-control-height) tw:items-center">
         <EditableTitle
           v-if="item.legend !== undefined"
           :model-value="item.legend"

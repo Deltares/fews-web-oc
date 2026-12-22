@@ -30,7 +30,6 @@
       @toggle-line="toggleLine"
     />
     <UiIconButton
-      tooltip
       class="chart-maximize-btn"
       :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
       :label="

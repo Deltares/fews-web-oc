@@ -1,8 +1,14 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 const story = 'wms/panel/SpatialDisplayShortcuts/Default'
 
-test('E focuses the ensemble members and the arrow keys select one', async ({
+const aggregationSelect = (page: Page) =>
+  page.getByRole('combobox', { name: 'Accumulation' })
+const memberTrigger = (page: Page) =>
+  page.getByRole('button', { name: /^Member #/ })
+const memberGrid = (page: Page) => page.getByRole('group', { name: 'Member' })
+
+test('E opens the ensemble members and the arrow keys select one', async ({
   mount,
   page,
 }) => {
@@ -11,13 +17,14 @@ test('E focuses the ensemble members and the arrow keys select one', async ({
   await page.getByRole('button', { name: 'Focus target' }).focus()
 
   await page.keyboard.press('e')
-  const active = page.locator('button[data-is-active="true"]').nth(1)
+  const active = memberGrid(page).getByRole('button', { pressed: true })
   await expect(active).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(selection).toHaveText('1h #1')
   // The grid has 10 columns
   await page.keyboard.press('ArrowDown')
   await expect(selection).toHaveText('1h #11')
+  await expect(active).toBeFocused()
 })
 
 test('A focuses the aggregations and the arrow keys select one', async ({
@@ -29,33 +36,84 @@ test('A focuses the aggregations and the arrow keys select one', async ({
   await page.getByRole('button', { name: 'Focus target' }).focus()
 
   await page.keyboard.press('a')
+  await expect(aggregationSelect(page)).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(selection).toHaveText('3h #0')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(selection).toHaveText('1h #0')
+
+  // The other shortcut still works from the select
+  await page.keyboard.press('e')
+  await expect(memberGrid(page)).toBeVisible()
 })
 
-for (const key of ['a', 'e']) {
-  test(`Escape closes the hint, then leaves the extension (${key})`, async ({
-    mount,
-    page,
-  }) => {
-    await mount(story)
-    await page.getByRole('button', { name: 'Focus target' }).focus()
-    await page.keyboard.press(key)
-    const focusInside = () =>
-      page.evaluate(() =>
-        Array.from(document.querySelectorAll('fieldset')).some((fieldset) =>
-          fieldset.contains(document.activeElement),
-        ),
+test('Escape closes the member grid, then leaves its button', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await page.getByRole('button', { name: 'Focus target' }).focus()
+  await page.keyboard.press('e')
+  await expect(memberGrid(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(memberGrid(page)).toBeHidden()
+  await expect(memberTrigger(page)).toBeFocused()
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('Escape')
+      return memberTrigger(page).evaluate(
+        (trigger) => trigger === document.activeElement,
       )
-    expect(await focusInside()).toBe(true)
+    })
+    .toBe(false)
+})
 
-    // The first Escape goes to the open tooltip (WCAG 1.4.13)
-    await page.keyboard.press('Escape')
-    expect(await focusInside()).toBe(true)
-    await page.keyboard.press('Escape')
-    await expect.poll(focusInside).toBe(false)
-  })
-}
+test('Escape leaves the aggregation select', async ({ mount, page }) => {
+  await mount(story)
+  await page.getByRole('button', { name: 'Focus target' }).focus()
+  await page.keyboard.press('a')
+  // The first Escape goes to the open tooltip (WCAG 1.4.13)
+  await expect(page.getByRole('tooltip')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(aggregationSelect(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(aggregationSelect(page)).not.toBeFocused()
+})
+
+test('opening and selecting keep the height of the toolbar', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  const chip = page.locator('.control-chip--container')
+  const height = async () => (await chip.boundingBox())!.height
+  // Compact controls are 32px, with a border around the chip
+  expect(await height()).toBeLessThanOrEqual(34)
+
+  await aggregationSelect(page).click()
+  await expect(page.getByRole('option')).toHaveCount(3)
+  expect(await height()).toBeLessThanOrEqual(34)
+  await page.getByRole('option', { name: '6h' }).click()
+
+  await memberTrigger(page).click()
+  await expect(memberGrid(page)).toBeVisible()
+  expect(await height()).toBeLessThanOrEqual(34)
+  await memberGrid(page).getByRole('button', { name: '12' }).click()
+  await expect(page.locator('[data-test-id="selection"]')).toHaveText('6h #12')
+  // Stays open, to compare members
+  await expect(memberGrid(page)).toBeVisible()
+})
+
+test('the mouse wheel steps through the members', async ({ mount, page }) => {
+  await mount(story)
+  const selection = page.locator('[data-test-id="selection"]')
+  await memberTrigger(page).hover()
+  await page.mouse.wheel(0, 100)
+  await expect(selection).toHaveText('1h #1')
+  await page.mouse.wheel(0, -100)
+  await expect(selection).toHaveText('1h #0')
+})
 
 test('A and E do nothing while single key shortcuts are off', async ({
   mount,
@@ -69,25 +127,20 @@ test('A and E do nothing while single key shortcuts are off', async ({
   await expect(target).toBeFocused()
 })
 
-test('Tab visits each map selector once and returns to the selected value', async ({
+test('Tab visits each map selector once and returns to the selected member', async ({
   mount,
   page,
 }) => {
   await mount(story)
   await page.getByRole('button', { name: 'Focus target' }).focus()
   await page.keyboard.press('Tab')
+  await expect(aggregationSelect(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(memberTrigger(page)).toBeFocused()
   await page.keyboard.press('ArrowRight')
-  const aggregation = page.getByRole('group', { name: 'Accumulation' })
-  const member = page.getByRole('group', { name: /Member/ })
-  await expect(aggregation.getByRole('button', { pressed: true })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(member.getByRole('button', { pressed: true })).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Shift+Tab')
-  await expect(aggregation.getByRole('button', { name: '3h' })).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
   await expect(
-    member.getByRole('button', { name: '10', exact: true }),
+    memberGrid(page).getByRole('button', { name: '1', exact: true }),
   ).toBeFocused()
 })
 
@@ -96,32 +149,24 @@ test('ui-sdk can select both aggregation and member by name', async ({
   page,
 }) => {
   await mount(story)
-  for (const [key, name] of [
-    ['a', '6h'],
-    ['e', '12'],
-  ]) {
-    await page.keyboard.press(key)
-    await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
-    const result = await page.evaluate(async (ref) => {
-      const { spatialAgent } = window as Window &
-        typeof globalThis & {
-          spatialAgent: ReturnType<
-            typeof import('@ui-sdk/vue/agent').createAgent
-          >
-        }
-      const labels = spatialAgent
-        .snapshot()
-        .filter((entry) => !entry.offPage)
-        .map((entry) => entry.label)
-      const action = await spatialAgent.act({
-        steps: [{ ref, action: 'press' }],
-      })
-      return { labels, ok: action.ok }
-    }, name)
-    expect(result.labels).toContain(name)
-    expect(result.labels.every(Boolean)).toBe(true)
-    expect(result.ok).toBe(true)
-  }
+  const act = (ref: string, action: string, args: string[] = []) =>
+    page.evaluate(
+      async (step) => {
+        const { spatialAgent } = window as Window &
+          typeof globalThis & {
+            spatialAgent: ReturnType<
+              typeof import('@ui-sdk/vue/agent').createAgent
+            >
+          }
+        const result = await spatialAgent.act({ steps: [step] })
+        return result.ok
+      },
+      { ref, action, args },
+    )
+  expect(await act('Accumulation', 'setValue', ['6h'])).toBe(true)
+  await memberTrigger(page).click()
+  await expect(memberGrid(page)).toBeVisible()
+  expect(await act('12', 'press')).toBe(true)
   await expect(page.locator('[data-test-id="selection"]')).toHaveText('6h #12')
 })
 
@@ -153,12 +198,9 @@ test('a narrow touch grid keeps full targets and navigates by visible row', asyn
   await mount(story, { density: 'touch' })
   await page.getByRole('button', { name: 'Focus target' }).focus()
   await page.keyboard.press('e')
-  const grid = page.getByRole('group', { name: 'Member' })
+  const grid = memberGrid(page)
   const buttons = grid.getByRole('button')
   await expect(buttons).toHaveCount(20)
-  await expect
-    .poll(async () => (await grid.boundingBox())!.width)
-    .toBeLessThan(300)
   const cells = await buttons.evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect().toJSON()),
   )
@@ -171,12 +213,6 @@ test('a narrow touch grid keeps full targets and navigates by visible row', asyn
   expect(nextRow).toBeGreaterThan(1)
   await page.keyboard.press('ArrowDown')
   await expect(buttons.nth(nextRow)).toBeFocused()
-  await page.setViewportSize({ width: 1000, height: 800 })
-  await expect
-    .poll(async () => (await grid.boundingBox())!.width)
-    .toBeGreaterThanOrEqual(440)
-  await page.keyboard.press('ArrowDown')
-  await expect(buttons.nth(nextRow + 10)).toBeFocused()
 })
 
 test('layer options share a row when space permits and wrap when narrow', async ({

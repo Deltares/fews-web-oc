@@ -26,6 +26,7 @@
     "notifications": "Notifications",
     "clear": "Clear",
     "clearSelection": "Clear selection",
+    "delete": "Delete",
     "decrease": "Decrease",
     "increase": "Increase",
     "colorValue": "Color value",
@@ -425,6 +426,7 @@
     "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
+    "more": "More side panels",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
     "refreshForecasts": "Refresh forecasts",
@@ -489,7 +491,13 @@
     "map": "Map",
     "chart": "Chart"
   },
+  "products": {
+    "deleteProduct": "Delete product",
+    "deleteConfirmation": "Delete “{name}”?"
+  },
   "logDisplay": {
+    "deleteMessage": "Delete message",
+    "deleteConfirmation": "Delete this message?",
     "manual": {
       "anonymousUser": "Anonymous User"
     },
@@ -505,8 +513,7 @@
     "member": "Member",
     "hoverSummary": "{value}{unit} · member {member} · min–max {minimum}–{maximum}",
     "membersRange": "Members {range}",
-    "previousNextMember": "previous/next member",
-    "previousNextRow": "previous/next row"
+    "previousNextMember": "previous/next member"
   },
   "dynamicReport": {
     "valueInputLabel": "Value at {time}",

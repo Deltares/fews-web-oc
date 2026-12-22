@@ -34,6 +34,7 @@
           <UiTooltip :text="t('download.selectBoundingBox')" side="top">
             <template #activator="{ props: tooltipProps }">
               <UiIconButton
+                :tooltip="false"
                 v-bind="tooltipProps"
                 icon="mdi-selection-drag"
                 variant="tonal"

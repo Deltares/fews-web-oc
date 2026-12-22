@@ -875,7 +875,8 @@ part of this; that happens per feature (#2411), as for #2420.
   optional action and cancel button. Types are coloured like a filled
   `UiAlert`. The `Alerts` store and `Alerts.vue` stay until the call sites
   move (#2411).
-- `UiIconButton`'s `tooltip` prop is still a `title`; wrapping it in
+- `UiIconButton`'s `tooltip` prop (on by default, turn it off inside a
+  `UiTooltip`) is still a `title`; wrapping it in
   `UiTooltip` is left to the migration, with the checkbox/radio menu items.
 - **Display tabs** (`DisplayTabs`) are links in a `<nav>`, not a `tablist`:
   each one is a `RouterLink` with `buttonClasses`, named by the title of its

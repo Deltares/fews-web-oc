@@ -2,7 +2,7 @@
   <UiCard
     v-if="store.isConfigured"
     variant="tonal"
-    class="tw:flex tw:items-center tw:w-full"
+    class="tw:flex-row tw:items-center tw:w-full"
   >
     <UiCheckbox
       v-model="store.hasAccepted"
@@ -14,7 +14,6 @@
       variant="text"
       size="sm"
       :label="t('download.disclaimer.viewDisclaimer')"
-      :title="t('download.disclaimer.viewDisclaimer')"
       @click="store.showDisclaimer()"
     />
   </UiCard>

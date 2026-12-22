@@ -15,7 +15,7 @@ way is in [ADR 0001](adr/0001-ui-component-library.md).
   `UiMenuContent`, …) only when you need another composition.
 - **Every control has a name.** Give fields a `label` (or `aria-label` when
   there is no room for one), icon-only buttons a `label` (`UiIconButton`
-  requires it), trees, tab lists and toolbars an `aria-label`. Do not rely on
+  requires it and also shows it as a tooltip), trees, tab lists and toolbars an `aria-label`. Do not rely on
   a placeholder or an icon.
 - **Colour is never the only signal.** A pressed chip shows a check mark, an
   invalid field an error text, the current tree item is bold.

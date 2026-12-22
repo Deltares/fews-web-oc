@@ -114,10 +114,7 @@
   gap: 4px;
 }
 
-/* An expanded grid opens over the map, so it keeps the look of a panel */
-.weboc-layout[data-layout='framed']
-  .spatial-map-header
-  .map-control:not(.button-container--grid) {
+.weboc-layout[data-layout='framed'] .spatial-map-header .map-control {
   background: transparent;
   box-shadow: none;
   border: none;
@@ -197,6 +194,10 @@
 
   & .icon-group__underlay {
     display: none;
+  }
+
+  & .display-tabs {
+    background-color: transparent;
   }
 
   & .time-control-btn {

@@ -2,7 +2,6 @@
   <UiIconButton
     variant="tonal"
     :label="tooltipText"
-    tooltip
     :icon="icon"
     :active="showCurrentUserOnly"
     :aria-pressed="showCurrentUserOnly"

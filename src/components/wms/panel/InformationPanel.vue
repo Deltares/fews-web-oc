@@ -66,10 +66,6 @@
       <slot name="chip-append-inner"></slot>
       <slot name="chip-append" />
     </template>
-
-    <template #extension v-if="showLayer">
-      <slot name="extension" />
-    </template>
   </ControlChip>
 </template>
 
