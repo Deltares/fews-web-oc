@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { expectNoViolations } from './axe'
 
 // Time control and user settings migrated to the ui library (#2439)
@@ -41,6 +41,16 @@ test.describe('IntervalSelector', () => {
   })
 })
 
+/** Right under the activator, with the ends aligned */
+async function expectBelow(popover: Locator, activator: Locator) {
+  await expect(async () => {
+    const button = (await activator.boundingBox())!
+    const box = (await popover.boundingBox())!
+    expect(box.y - (button.y + button.height)).toBeCloseTo(4, 0)
+    expect(box.x + box.width).toBeCloseTo(button.x + button.width, 0)
+  }).toPass({ timeout: 5000 })
+}
+
 test.describe('TimeControlMenu', () => {
   test('opens a popover with the period, the picker and the time zone', async ({
     mount,
@@ -53,6 +63,7 @@ test.describe('TimeControlMenu', () => {
     const popover = page.getByRole('dialog', { name: 'Time control' })
     await expect(popover).toBeVisible()
     await expect(popover.getByRole('list', { name: 'Period' })).toBeVisible()
+    await expectBelow(popover, activator)
 
     // Months: a first and a second press pick a custom period
     await popover.getByRole('radio', { name: 'Months' }).click()
