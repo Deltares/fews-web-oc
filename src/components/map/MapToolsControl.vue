@@ -41,6 +41,8 @@ const features = useStorage<GeoJSONStoreFeatures[]>(
 )
 
 let measureControl: MaplibreMeasureControl | null = null
+// The tools moved in or out of the toolbar before TerraDraw was started
+let isExpandedUpdatePending = false
 
 /**
  * Adds the measure control and restores the stored features.
@@ -71,6 +73,7 @@ const addControl = (mode?: string, open = !props.docked) => {
     polygonLayerSpec: getPolygonLayerSpec(isDark.value),
   })
   measureControl = control
+  isExpandedUpdatePending = false
   map.addControl(control, 'top-right')
 
   const terraDrawInstance = control.getTerraDrawInstance()
@@ -92,6 +95,7 @@ const addControl = (mode?: string, open = !props.docked) => {
     // The control only starts TerraDraw on the map 'load' event when the style
     // is not loaded yet, which does not fire again after a base map change.
     terraDrawInstance.start()
+    if (isExpandedUpdatePending) updateExpanded(mode)
     try {
       if (features.value.length > 0) {
         terraDrawInstance.addFeatures(features.value)
@@ -120,6 +124,17 @@ const addControl = (mode?: string, open = !props.docked) => {
 
 function getActiveMode() {
   return measureControl?.getTerraDrawInstance()?.getMode()
+}
+
+/** Expands the tools on the map and collapses them in the toolbar. */
+function updateExpanded(mode = getActiveMode()) {
+  if (!measureControl) return
+  // Collapsing starts TerraDraw, which throws while the style is loading.
+  // Wait until addControl has started it on the idle map.
+  isExpandedUpdatePending = !measureControl.getTerraDrawInstance()?.enabled
+  if (isExpandedUpdatePending) return
+  // Moving into the toolbar must not end a measurement that is being drawn
+  measureControl.isExpanded = !props.docked || DRAW_MODES.includes(mode ?? '')
 }
 
 const removeControl = () => {
@@ -153,12 +168,7 @@ let expandedBeforeRebuild: boolean | undefined
 
 watch(
   () => props.docked,
-  (docked) => {
-    if (!measureControl) return
-    // Moving into the toolbar must not end a measurement that is being drawn
-    measureControl.isExpanded =
-      !docked || DRAW_MODES.includes(getActiveMode() ?? '')
-  },
+  () => updateExpanded(),
   // After the element has moved
   { flush: 'post' },
 )
@@ -188,7 +198,10 @@ watch(
   () => {
     if (!measureControl) return
     modeBeforeRebuild = getActiveMode()
-    expandedBeforeRebuild = measureControl.isExpanded
+    // Without a value the new control follows whether the tools are docked
+    expandedBeforeRebuild = isExpandedUpdatePending
+      ? undefined
+      : measureControl.isExpanded
     removeControl()
     rebuildControlWhenIdle()
   },
