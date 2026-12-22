@@ -562,7 +562,7 @@ documented in `docs/public/app_configuration`.
 A preset is a named set of token values, so the WebOC can look like another
 design system without changing a component: `material` (the defaults of
 `ui.css`, Material Design 2), `tempo` (the RemarkableEarth Tempo app,
-ui-sdk.dev + Tailwind in the shadcn/ui style), `material3`, `fluent`, `flat`,
+ui-sdk.dev + Tailwind CSS 4), `material3`, `fluent`, `flat`,
 `high-contrast` and `rijkshuisstijl` (values from
 `@rijkshuisstijl-community/design-tokens` 18, theme lintblauw; the dark
 theme maps its dark palette to the same roles).
@@ -591,6 +591,17 @@ theme maps its dark palette to the same roles).
   containers of `pill`) use; `square` and `pill` still apply. These
   variables resolve where `data-shape` is, so a preset on a subtree needs a
   `data-shape` on the same element.
+  `--ui-preset-radius-item` (menu and list rows),
+  `--ui-preset-radius-chip` and `--ui-preset-radius-icon-button` are
+  optional.
+- **Component tokens**: some design systems differ in more than colour, so
+  `--ui-control-border` (inputs, selects, checkboxes; default the container
+  border), `--ui-popup-border`, `--ui-card-bg`, `--ui-shadow-card`, `--ui-switch-*`,
+  `--ui-segmented-*` and `--ui-button-filled-hover-*` can be set by a preset.
+  Their defaults are the look of `material`.
+- **Tempo** follows the source of the Tempo app (`web/src/assets/main.css` and
+  `web/src/components/ui`), with the Tailwind 4 palette in hex. Only `error`
+  and `success` in light are a shade darker, for 4.5:1 text on white.
 - **Vuetify**: the preset colours (hex) also set Vuetify's `--v-theme-*`
   triplets per theme, and the bridge in `ui-vuetify.css` applies the
   radii and border widths for every preset but `material`. The brand

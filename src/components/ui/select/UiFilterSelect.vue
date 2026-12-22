@@ -135,7 +135,7 @@ import type { UiFilterSelectItem } from './filterSelect'
 
 const panelClasses = [
   'tw:flex tw:flex-col tw:w-72 tw:max-w-(--available-width) tw:max-h-(--available-height) tw:overflow-hidden',
-  'tw:rounded-(--ui-radius-container) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-container) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-popup-border)',
   'tw:bg-(--ui-surface-raised) tw:text-(--ui-on-surface) tw:shadow-(--ui-shadow)',
   'tw:text-(length:--ui-font-size) tw:outline-none',
 ].join(' ')

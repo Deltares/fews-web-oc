@@ -55,10 +55,40 @@ function shadows(
 
 const NO_SHADOWS = shadows('none', 'none', 'none')
 
+/** The floating shadows are the same in light and dark, as in Tempo */
+const TEMPO_ELEVATION = {
+  ...shadows(
+    '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+    '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
+    '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
+  ),
+  // Cards in the page are flat, with only a border
+  'card-bg': 'var(--ui-surface-raised)',
+  'shadow-card': '0 0 0 var(--ui-border-width) var(--ui-border)',
+}
+
+/** Tempo's Segmented: one border, the checked item a flat grey fill */
+const TEMPO_SEGMENTED = {
+  'segmented-bg': 'transparent',
+  'segmented-shadow':
+    'inset 0 0 0 var(--ui-border-width) var(--ui-control-border)',
+  'segmented-checked-bg': 'var(--ui-active)',
+  'segmented-checked-shadow': 'none',
+}
+
 /**
- * Tempo (RemarkableEarth): ui-sdk.dev + Tailwind CSS in the shadcn/ui style.
- * Neutral greys, a sky-blue accent, a near-black "filled" button that is
- * inverted in dark, 6px controls, 8px containers and Tailwind's shadows.
+ * Tempo (RemarkableEarth): unstyled ui-sdk.dev components with Tailwind CSS 4
+ * classes. Values are those of its `--tempo-*` tokens and components/ui, with
+ * the oklch palette of Tailwind 4 in hex. Neutral greys, a near-black "filled"
+ * button that is inverted in dark, sky blue only for focus and "on" states,
+ * 6px controls, 8px containers, 4px items and badges, flat bordered cards.
+ *
+ * Containers have a lighter border than controls. Page, panel and raised
+ * surfaces of Tempo are `surface`, `surface-light` and `surface-raised`.
+ *
+ * Different from Tempo for contrast: `error` is red-600 in light and `success`
+ * emerald-700, as they are text colours here (Tempo's red-500 and emerald-500
+ * are below 4.5:1 on white).
  */
 const tempo: PresetDefinition = {
   density: 'compact',
@@ -66,80 +96,106 @@ const tempo: PresetDefinition = {
   tokens: {
     'preset-radius-control': '0.375rem',
     'preset-radius-container': '0.5rem',
+    'preset-radius-item': '0.25rem',
+    'preset-radius-chip': '0.25rem',
+    'preset-radius-icon-button': '0.375rem',
+    'table-header-weight': '400',
+    'segmented-inset': 'var(--ui-border-width)',
   },
   light: {
-    brand: '#0369a1',
+    brand: '#0069a8',
     'brand-contrast': '#ffffff',
     background: '#ffffff',
     surface: '#ffffff',
     'surface-raised': '#ffffff',
+    'surface-light': '#fafafa',
+    frame: '#f5f5f5',
     contrast: '#171717',
     'on-surface': '#171717',
     muted: '#737373',
-    disabled: '#a3a3a3',
-    border: '#d4d4d4',
+    disabled: '#a1a1a1',
+    border: '#e5e5e5',
+    'control-border': '#d4d4d4',
     hover: '#f5f5f5',
     active: '#e5e5e5',
-    'table-header-bg': 'var(--ui-hover)',
+    'active-text': 'var(--ui-on-surface)',
+    ring: '#0084d1',
+    scrim: 'rgb(0 0 0 / 0.4)',
+    'surface-variant': '#171717',
+    'on-surface-variant': '#ffffff',
+    'switch-bg': 'var(--ui-control-border)',
+    'switch-thumb': '#ffffff',
+    'table-header-bg': 'var(--ui-surface)',
     'table-hover-bg': 'var(--ui-hover)',
     'table-selected-bg': 'var(--ui-active)',
     'table-selected-indicator': 'var(--ui-on-surface)',
     'table-editor-focus-bg': 'var(--ui-hover)',
-    secondary: '#0f766e',
+    secondary: '#00786f',
     'on-secondary': '#ffffff',
-    error: '#dc2626',
+    error: '#e7000b',
     'on-error': '#ffffff',
-    warning: '#f59e0b',
+    warning: '#fe9a00',
     'on-warning': '#171717',
-    success: '#047857',
+    success: '#007a55',
     'on-success': '#ffffff',
-    info: '#0369a1',
+    info: '#0069a8',
     'on-info': '#ffffff',
     'button-filled-bg': '#171717',
     'button-filled-text': '#ffffff',
+    'button-filled-hover-bg': '#404040',
+    'button-filled-hover-brightness': '100%',
     'button-outlined-text': '#171717',
-    ...shadows(
-      '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-      '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-      '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
-    ),
+    'button-outlined-border': 'var(--ui-control-border)',
+    ...TEMPO_SEGMENTED,
+    ...TEMPO_ELEVATION,
   },
   dark: {
-    brand: '#38bdf8',
+    brand: '#00bcff',
     'brand-contrast': '#0a0a0a',
     background: '#0a0a0a',
-    surface: '#171717',
+    surface: '#0a0a0a',
     'surface-raised': '#171717',
+    'surface-light': '#171717',
+    frame: '#171717',
     contrast: '#f5f5f5',
     'on-surface': '#f5f5f5',
-    muted: '#a3a3a3',
+    muted: '#a1a1a1',
     disabled: '#525252',
-    border: '#404040',
+    border: '#262626',
+    'control-border': '#404040',
+    'popup-border': '#404040',
     hover: '#262626',
     active: '#404040',
-    'table-header-bg': 'var(--ui-hover)',
+    'active-text': 'var(--ui-on-surface)',
+    ring: '#0084d1',
+    scrim: 'rgb(0 0 0 / 0.4)',
+    'surface-variant': '#f5f5f5',
+    'on-surface-variant': '#171717',
+    'switch-bg': 'var(--ui-control-border)',
+    'switch-thumb': '#ffffff',
+    'table-header-bg': 'var(--ui-surface)',
     'table-hover-bg': 'var(--ui-hover)',
     'table-selected-bg': 'var(--ui-active)',
     'table-selected-indicator': 'var(--ui-on-surface)',
     'table-editor-focus-bg': 'var(--ui-hover)',
-    secondary: '#2dd4bf',
+    secondary: '#00d5be',
     'on-secondary': '#0a0a0a',
-    error: '#f87171',
+    error: '#fb2c36',
     'on-error': '#0a0a0a',
-    warning: '#fbbf24',
+    warning: '#fe9a00',
     'on-warning': '#0a0a0a',
-    success: '#34d399',
+    success: '#00bc7d',
     'on-success': '#0a0a0a',
-    info: '#38bdf8',
+    info: '#00bcff',
     'on-info': '#0a0a0a',
     'button-filled-bg': '#f5f5f5',
     'button-filled-text': '#171717',
+    'button-filled-hover-bg': '#e5e5e5',
+    'button-filled-hover-brightness': '100%',
     'button-outlined-text': '#f5f5f5',
-    ...shadows(
-      '0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4)',
-      '0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4)',
-      '0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.4)',
-    ),
+    'button-outlined-border': 'var(--ui-control-border)',
+    ...TEMPO_SEGMENTED,
+    ...TEMPO_ELEVATION,
   },
 }
 

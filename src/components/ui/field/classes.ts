@@ -16,7 +16,7 @@ export const fieldErrorClasses =
 export const fieldControlBoxClasses = [
   'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0 tw:w-full',
   'tw:min-h-(--ui-control-height) tw:px-(--ui-control-px)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:has-[input:focus-visible]:outline-solid tw:has-[input:focus-visible]:outline-(length:--ui-ring-width) tw:has-[input:focus-visible]:outline-offset-(--ui-ring-offset) tw:has-[input:focus-visible]:outline-(--ui-ring)',
   'tw:has-[input[aria-invalid=true]]:border-(--ui-error) tw:in-data-invalid:border-(--ui-error)',
@@ -55,7 +55,7 @@ export const fieldInlineLabelClasses =
 
 export const textareaClasses = [
   'tw:block tw:w-full tw:min-w-0 tw:min-h-11 tw:px-(--ui-control-px) tw:py-2',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size) tw:font-sans',
   'tw:placeholder:text-(--ui-muted) tw:resize-y',
   'tw:disabled:opacity-50 tw:disabled:cursor-not-allowed',
@@ -67,7 +67,7 @@ export const textareaClearClasses = `tw:absolute tw:end-2 tw:top-2 ${fieldClearB
 
 export const checkboxClasses = [
   'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center tw:size-5 tw:p-0',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:cursor-pointer tw:transition-colors',
   'tw:data-checked:border-(--ui-brand) tw:data-checked:bg-(--ui-brand)',
   'tw:data-indeterminate:border-(--ui-brand) tw:data-indeterminate:bg-(--ui-brand)',
@@ -79,8 +79,8 @@ export const checkboxClasses = [
 
 export const switchClasses = [
   'tw:relative tw:inline-flex tw:shrink-0 tw:items-center tw:h-6 tw:w-10 tw:p-0.5',
-  'tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
-  'tw:bg-(--ui-surface) tw:cursor-pointer tw:transition-colors',
+  'tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
+  'tw:bg-(--ui-switch-bg) tw:cursor-pointer tw:transition-colors',
   'tw:data-checked:border-(--ui-brand) tw:data-checked:bg-(--ui-brand)',
   'tw:aria-invalid:border-(--ui-error)',
   'tw:data-disabled:opacity-50 tw:data-disabled:cursor-not-allowed',
@@ -89,7 +89,7 @@ export const switchClasses = [
 ].join(' ')
 
 export const switchThumbClasses = [
-  'tw:block tw:size-4 tw:rounded-full tw:bg-(--ui-muted) tw:transition-transform',
+  'tw:block tw:size-4 tw:rounded-full tw:bg-(--ui-switch-thumb) tw:transition-transform',
   'tw:data-checked:translate-x-4 tw:data-checked:bg-(--ui-brand-contrast)',
   'tw:motion-reduce:transition-none',
 ].join(' ')
@@ -104,8 +104,8 @@ export function sliderControlClasses(orientation: UiSliderOrientation) {
 
 export function sliderTrackClasses(orientation: UiSliderOrientation) {
   return orientation === 'vertical'
-    ? 'tw:relative tw:h-full tw:w-1 tw:rounded-full tw:bg-(--ui-border)'
-    : 'tw:relative tw:h-1 tw:w-full tw:rounded-full tw:bg-(--ui-border)'
+    ? 'tw:relative tw:h-full tw:w-1 tw:rounded-full tw:bg-(--ui-control-border)'
+    : 'tw:relative tw:h-1 tw:w-full tw:rounded-full tw:bg-(--ui-control-border)'
 }
 
 export function sliderIndicatorClasses(orientation: UiSliderOrientation) {
@@ -124,7 +124,7 @@ export const sliderThumbClasses = [
 
 export const fileDropzoneClasses = [
   'tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:p-4',
-  'tw:rounded-(--ui-radius-container) tw:border-dashed tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-container) tw:border-dashed tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface)',
   'tw:data-drag-over:border-(--ui-brand) tw:data-drag-over:bg-(--ui-active)',
   'tw:data-drag-reject:border-(--ui-error)',
@@ -133,12 +133,12 @@ export const fileDropzoneClasses = [
 
 export const fileItemClasses = [
   'tw:flex tw:items-center tw:gap-(--ui-control-gap) tw:min-w-0 tw:w-full tw:min-h-(--ui-control-height-sm) tw:px-(--ui-control-px)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface)',
 ].join(' ')
 
 export const colorAreaClasses =
-  'tw:relative tw:h-36 tw:w-full tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-crosshair tw:touch-none'
+  'tw:relative tw:h-36 tw:w-full tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border) tw:cursor-crosshair tw:touch-none'
 
 export const colorAreaThumbClasses = [
   'tw:size-4 tw:-translate-1/2 tw:rounded-full',
@@ -148,7 +148,7 @@ export const colorAreaThumbClasses = [
 ].join(' ')
 
 export const colorSliderClasses =
-  'tw:relative tw:h-3 tw:w-full tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-pointer tw:touch-none'
+  'tw:relative tw:h-3 tw:w-full tw:rounded-full tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border) tw:cursor-pointer tw:touch-none'
 
 export const colorSliderThumbClasses = [
   'tw:top-1/2 tw:size-4 tw:-translate-1/2 tw:rounded-full',
@@ -158,18 +158,18 @@ export const colorSliderThumbClasses = [
 ].join(' ')
 
 export const colorSwatchClasses =
-  'tw:size-(--ui-control-height-sm) tw:shrink-0 tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)'
+  'tw:size-(--ui-control-height-sm) tw:shrink-0 tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)'
 
 export const colorInputClasses = [
   'tw:min-w-0 tw:flex-1 tw:h-(--ui-control-height) tw:px-(--ui-control-px)',
-  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border)',
+  'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size) tw:font-mono',
   focusRingClasses(),
 ].join(' ')
 
 export const colorSwatchItemClasses = [
   'tw:relative tw:size-6 tw:rounded-(--ui-radius-control) tw:p-0',
-  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-border) tw:cursor-pointer',
+  'tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border) tw:cursor-pointer',
   'tw:data-selected:outline-solid tw:data-selected:outline-(length:--ui-ring-width) tw:data-selected:outline-offset-1 tw:data-selected:outline-(--ui-ring)',
   focusRingClasses(),
   touchTargetClasses(),
