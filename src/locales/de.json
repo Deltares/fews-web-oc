@@ -411,6 +411,8 @@
   },
   "wms": {
     "layers": "Layer",
+    "mapTools": "Kartenwerkzeuge",
+    "measure": "Messen",
     "measureRestoreFailed": "Die Messungen konnten nicht wiederhergestellt werden und wurden entfernt.",
     "reorder": "{layer} verschieben",
     "reorderHelp": "Leertaste zum Aufnehmen oder Ablegen, Pfeiltasten zum Verschieben, Escape zum Abbrechen.",

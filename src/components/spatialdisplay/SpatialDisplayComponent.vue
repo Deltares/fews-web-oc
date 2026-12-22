@@ -9,6 +9,7 @@
     :map-style="mapStyle"
     :layer-name="layerName"
     :layer-capabilities="layerCapabilities"
+    :show-attribution="!framed"
   >
     <slot name="map" />
     <AnimatedRasterLayer
@@ -71,7 +72,12 @@
       :key="overlay.id"
       :overlay="overlay"
     />
-    <MapToolsControl />
+    <MapToolsControl :docked="toolsDocked" />
+    <MapToolbarTools
+      v-if="mapHeader"
+      v-model:docked="toolsDocked"
+      :target="mapHeader"
+    />
     <!-- Keep the map injection context when docking controls above the map. -->
     <Teleport :to="mapHeader" :disabled="!mapHeader">
       <component
@@ -269,6 +275,7 @@ import ElevationSlider from '@/components/wms/ElevationSlider.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import BoundingBoxControl from '@/components/map/BoundingBoxControl.vue'
 import MapToolsControl from '@/components/map/MapToolsControl.vue'
+import MapToolbarTools from '@/components/map/MapToolbarTools.vue'
 import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
@@ -462,6 +469,7 @@ const isLoading = ref(false)
 const legendLayerStyles = ref<Style[]>()
 const userSettings = useUserSettingsStore()
 const mapHeader = ref<HTMLElement>()
+const toolsDocked = ref(false)
 const framed = computed(
   () => !mobile.value && userSettings.get('ui.layout')?.value === 'framed',
 )

@@ -411,6 +411,8 @@
   },
   "wms": {
     "layers": "Layers",
+    "mapTools": "Map tools",
+    "measure": "Measure",
     "measureRestoreFailed": "The measured features could not be restored and have been removed.",
     "reorder": "Reorder {layer}",
     "reorderHelp": "Press Space to pick up or drop, arrow keys to move, Escape to cancel.",
