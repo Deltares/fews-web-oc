@@ -29,3 +29,23 @@ test('shows the task run status, title and button on one row', async ({
     row.getByRole('button').last(),
   )
 })
+
+test('fits a task run of the log on two lines in a narrow panel', async ({
+  mount,
+}) => {
+  const component = await mount('logdisplay/TaskRunItem/Narrow')
+  const times = component.getByTitle('T0: ')
+  await expect(times).toHaveCount(2)
+  // The day of T0 is only shown when it differs from that of the entry
+  await expect(times.first()).not.toContainText('Jan')
+  await expect(times.last()).toContainText('13 Jan')
+  for (const time of await times.all()) {
+    expect(await time.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+  }
+  await expectSameRow(
+    times.first(),
+    component.getByRole('img', { name: 'Error' }).first(),
+  )
+})

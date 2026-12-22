@@ -198,54 +198,23 @@ export const Collapsed = defineComponent(() => {
     })
 })
 
-/** The last run and the age of the last success do not always agree. */
-export const ResultAndAge = defineComponent(() => {
-  configureLogPanel(false, 'disabled')
+/** Counts, ages and a suspended feed, in a narrow panel. */
+export const Rows = defineComponent(() => {
   const items: Partial<ImportExportStatusItem>[] = [
-    // Went well, but long ago
     { filesFailedCount: 0, lastSuccessfulTimeBackgroundColor: '#ff0000' },
-    // Failed, shortly after a success
-    { filesSuccessfulCount: 0, lastSuccessfulTimeBackgroundColor: '#d0f5a9' },
+    { filesFailedCount: 3, lastSuccessfulTimeBackgroundColor: '#d0f5a9' },
+    { filesFailedCount: 128, filesSuccessfulCount: 0 },
+    { filesFailedCount: 0, suspended: true },
   ]
+
+  configureLogPanel(false, 'disabled')
+
   return () =>
     h(
       'div',
-      { style: { width: '400px' } },
+      { style: { width: '320px', display: 'grid', gap: '8px' } },
       items.map((item) =>
         h(ImportExportStatusSummary, { item: { ...baseItem, ...item } }),
-      ),
-    )
-})
-
-export const StatusIcons = defineComponent(() => {
-  const items: Partial<ImportExportStatusItem>[] = [
-    { filesFailedCount: 0, lastSuccessfulTimeBackgroundColor: '#d0e9c6' },
-    { filesFailedCount: 2, lastSuccessfulTimeBackgroundColor: '#f2dede' },
-    {
-      filesFailedCount: 2,
-      filesSuccessfulCount: 0,
-      lastSuccessfulTimeBackgroundColor: '#ff0000',
-    },
-    {
-      filesFailedCount: 0,
-      filesSuccessfulCount: 0,
-      lastSuccessfulTime: undefined,
-      lastSuccessfulTimeBackgroundColor: '#ffffff',
-    },
-    { suspended: true, lastSuccessfulTimeBackgroundColor: '#d0e9c6' },
-  ]
-
-  configureLogPanel(false, 'disabled')
-
-  return () =>
-    h(
-      'div',
-      { style: { width: '400px' } },
-      items.map((item) =>
-        h(ImportExportStatusSummary, {
-          class: 'ma-2',
-          item: { ...baseItem, ...item },
-        }),
       ),
     )
 })

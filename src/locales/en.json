@@ -620,13 +620,7 @@
       "import": "No failed imports",
       "export": "No failed exports"
     },
-    "result": {
-      "successful": "Successful",
-      "partlySuccessful": "Partly successful",
-      "failed": "Failed",
-      "neverSuccessful": "Never successful",
-      "suspended": "Suspended"
-    },
+    "suspended": "Suspended",
     "lastSuccessfulTime": "Last successful time",
     "lastSuccessfulFile": "Last successful file",
     "taskRunId": "Task run ID",

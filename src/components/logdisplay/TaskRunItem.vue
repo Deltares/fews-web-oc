@@ -9,7 +9,7 @@
         <UiTooltip>
           <template #activator="{ props }">
             <UiIcon
-              class="tw:me-2 tw:flex-none"
+              class="tw:flex-none"
               :name="getIconForStatus(taskRun?.status)"
               :color="getColorForStatus(taskRun?.status)"
               size="20"
@@ -19,37 +19,45 @@
           <span>{{ getStringForStatus(taskRun?.status) }}</span>
         </UiTooltip>
         <div
-          class="tw:py-2 tw:min-w-0 tw:flex-1 tw:select-text tw:cursor-pointer"
+          class="tw:@container tw:py-1 tw:min-w-0 tw:flex-1 tw:select-text tw:cursor-pointer"
         >
           <div class="tw:truncate" :title="title">{{ title }}</div>
-          <div class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap">
-            <div class="tw:flex tw:flex-wrap tw:gap-x-4">
-              <UiCardSubtitle class="tw:p-0">{{
-                toHumanReadableDateTime(entryTime)
-              }}</UiCardSubtitle>
-              <UiCardSubtitle class="tw:p-0">
-                T0: {{ toHumanReadableDateTime(taskRun?.timeZeroTimestamp) }}
-              </UiCardSubtitle>
-            </div>
-            <div
-              class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap tw:ms-auto log-item__chips-wrap"
+          <div
+            class="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-muted tw:tabular-nums"
+          >
+            <!-- The day is in the date separator above the item -->
+            <span class="tw:flex-none" :title="fullEntryTime">
+              <span class="tw:@md:hidden">{{
+                toHumanReadableTime(entryTime)
+              }}</span>
+              <span class="tw:hidden tw:@md:inline">{{ fullEntryTime }}</span>
+            </span>
+            <span class="tw:truncate" :title="`T0: ${fullTimeZero}`">
+              T0
+              <span class="tw:@md:hidden">{{ shortTimeZero }}</span>
+              <span class="tw:hidden tw:@md:inline">{{ fullTimeZero }}</span>
+            </span>
+            <span
+              class="tw:ms-auto tw:flex tw:flex-none tw:items-center tw:gap-2 tw:text-on-surface"
             >
               <template
                 v-for="level in manualLogLevels.toReversed()"
                 :key="level"
               >
-                <UiChip
+                <span
                   v-if="levelCount[logLevelToPiLogLevel(level)]"
-                  :prepend-icon="levelToIcon(level)"
-                  :color="levelToColor(level)"
-                  square
-                  class="tw:ms-0"
-                  >{{
-                    levelCount[logLevelToPiLogLevel(level)].toString()
-                  }}</UiChip
+                  class="tw:inline-flex tw:items-center tw:gap-0.5"
                 >
+                  <UiIcon
+                    :name="levelToIcon(level)"
+                    :color="levelToColor(level)"
+                    :label="levelToTitle(logLevelToPiLogLevel(level))"
+                    :size="14"
+                  />
+                  {{ levelCount[logLevelToPiLogLevel(level)] }}
+                </span>
               </template>
-            </div>
+            </span>
           </div>
         </div>
         <CollapsibleTrigger>
@@ -85,8 +93,6 @@
 <script setup lang="ts">
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import UiChip from '@/components/ui/chip/UiChip.vue'
-import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import {
@@ -99,6 +105,7 @@ import {
   type LogMessage,
   levelToIcon,
   levelToColor,
+  levelToTitle,
   logLevelToPiLogLevel,
   manualLogLevels,
 } from '@/lib/log'
@@ -107,7 +114,10 @@ import {
   toDateAbsDifferenceString,
   toDateRangeString,
   toHumanReadableDateTime,
+  toHumanReadableTime,
+  toShortHumanReadableDate,
 } from '@/lib/date'
+import { toDisplayDateTime } from '@/lib/date/timeZone'
 import {
   convertTaskStatusToString,
   getColorForTaskStatus,
@@ -126,6 +136,25 @@ interface Props {
 const props = defineProps<Props>()
 
 const expanded = ref(false)
+
+const fullEntryTime = computed(() => toHumanReadableDateTime(props.entryTime))
+const fullTimeZero = computed(() =>
+  toHumanReadableDateTime(props.taskRun?.timeZeroTimestamp),
+)
+// Only with its day when that is not the day of the entry
+const shortTimeZero = computed(() => {
+  const timeZero = props.taskRun?.timeZeroTimestamp
+  const isSameDay =
+    timeZero != null &&
+    props.entryTime !== undefined &&
+    toDisplayDateTime(new Date(timeZero)).hasSame(
+      toDisplayDateTime(new Date(props.entryTime)),
+      'day',
+    )
+  return isSameDay
+    ? toHumanReadableTime(timeZero)
+    : toShortHumanReadableDate(timeZero)
+})
 
 const levelCount = computed(() =>
   props.logs.reduce(
