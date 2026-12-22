@@ -22,56 +22,32 @@
           <span class="tw:text-sm tw:text-(--ui-muted)">
             {{ toHumanReadableTime(log.entryTime) }}
           </span>
-          <UiPopover v-if="!isEditing" v-model:open="isMenuOpen">
-            <template #activator="{ props }">
-              <UiIconButton
-                size="sm"
-                v-bind="props"
-                icon="mdi-dots-horizontal"
-                label="Log actions"
-              />
+          <LogActionsMenu
+            v-if="!isEditing"
+            :log="log"
+            size="sm"
+            :disseminations="logToActions(log, disseminations)"
+            :dissemination-status="disseminationStatus"
+            @disseminate-log="(log, dis) => emit('disseminateLog', log, dis)"
+          >
+            <UiMenuItem
+              v-if="!isAcknowledged"
+              @select="emit('acknowledgeLog', log)"
+            >
+              <UiIcon name="mdi-check" />Acknowledge message
+            </UiMenuItem>
+            <UiMenuItem v-else @select="emit('unacknowledgeLog', log)">
+              <UiIcon name="mdi-undo" />Remove acknowledgement
+            </UiMenuItem>
+            <template v-if="canEdit">
+              <UiMenuItem @select="toggleEditing">
+                <UiIcon name="mdi-pencil" />Edit message
+              </UiMenuItem>
+              <UiMenuItem @select="isDeleteDialogOpen = true">
+                <UiIcon name="mdi-delete" />Delete message
+              </UiMenuItem>
             </template>
-            <UiList>
-              <UiListItem
-                v-if="log.topologyNodeId"
-                :to="logToRoute(log)"
-                prepend-icon="mdi-link-variant"
-                title="Go to node"
-              />
-              <UiListItem
-                v-if="!isEditing && !isAcknowledged"
-                prepend-icon="mdi-check"
-                title="Acknowledge message"
-                @click="emit('acknowledgeLog', log)"
-              />
-              <UiListItem
-                v-if="!isEditing && isAcknowledged"
-                prepend-icon="mdi-undo"
-                title="Remove acknowledgement"
-                @click="emit('unacknowledgeLog', log)"
-              />
-              <UiListItem
-                v-if="canEdit && !isEditing"
-                prepend-icon="mdi-pencil"
-                title="Edit message"
-                @click="toggleEditing"
-              />
-              <UiListItem
-                v-if="!isEditing && canEdit"
-                prepend-icon="mdi-delete"
-                title="Delete message"
-                @click="askDelete"
-              />
-              <LogDisseminations
-                :log="log"
-                :disseminations="logToActions(log, disseminations)"
-                :disseminationStatus="props.disseminationStatus"
-                @disseminate-log="
-                  (log, dis) => emit('disseminateLog', log, dis)
-                "
-              />
-            </UiList>
-          </UiPopover>
+          </LogActionsMenu>
           <UiIconButton
             v-if="!isEditing && isAcknowledged"
             size="sm"
@@ -132,10 +108,8 @@
 </template>
 
 <script setup lang="ts">
+import { UiMenuItem } from '@/components/ui/menu'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
-import UiPopover from '@/components/ui/popover/UiPopover.vue'
-import UiListItem from '@/components/ui/list/UiListItem.vue'
-import UiList from '@/components/ui/list/UiList.vue'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -150,7 +124,6 @@ import {
   logToUser,
   logToUserColor,
   logToColor,
-  logToRoute,
   logToActions,
   parseLogTextSegments,
   type LogMessage,
@@ -162,7 +135,7 @@ import type {
   ForecasterNoteGroup,
   LogDisplayDisseminationAction,
 } from '@deltares/fews-pi-requests'
-import LogDisseminations from '@/components/logdisplay/LogDisseminations.vue'
+import LogActionsMenu from '@/components/logdisplay/LogActionsMenu.vue'
 import NewLogMessage from '@/components/logdisplay/NewLogMessage.vue'
 
 interface Props {
@@ -178,13 +151,7 @@ const emit = defineEmits<LogActionEmit>()
 
 const { t } = useI18n()
 
-const isMenuOpen = ref(false)
 const isDeleteDialogOpen = ref(false)
-
-function askDelete() {
-  isMenuOpen.value = false
-  isDeleteDialogOpen.value = true
-}
 
 const isEditing = ref(false)
 const editedLogLevel = ref<ManualLogLevel>('INFO')

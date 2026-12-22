@@ -11,31 +11,14 @@
     @focusin="handleFocusIn"
   >
     <UiCardActions v-if="showExpandedUi" class="tw:pt-0">
-      <UiPopover v-if="props.noteGroup || props.mode === 'edit'">
-        <template #activator="{ props: menuProps }">
-          <UiButton
-            v-bind="menuProps"
-            variant="tonal"
-            size="sm"
-            :prepend-icon="levelToIcon(newLogLevel)"
-            append-icon="mdi-menu-down"
-            class="tw:text-sm"
-          >
-            {{ levelToTitle(newLogLevel) }}
-          </UiButton>
-        </template>
-        <template #default="{ close }">
-          <UiList>
-            <UiListItem
-              v-for="level in manualLogLevels"
-              :key="level"
-              @click="selectLevel(level, close)"
-            >
-              <div>{{ levelToTitle(level) }}</div>
-            </UiListItem>
-          </UiList>
-        </template>
-      </UiPopover>
+      <UiSelect
+        v-if="props.noteGroup || props.mode === 'edit'"
+        v-model="logLevel"
+        :items="logLevelItems"
+        aria-label="Log level"
+        density="compact"
+        class="tw:[--ui-select-width:10rem]"
+      />
       <UiTooltip :text="routeButtonTooltip">
         <template #activator="{ props: tooltipProps }">
           <UiButton
@@ -109,9 +92,7 @@
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiTextarea from '@/components/ui/field/UiTextarea.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
-import UiPopover from '@/components/ui/popover/UiPopover.vue'
-import UiListItem from '@/components/ui/list/UiListItem.vue'
-import UiList from '@/components/ui/list/UiList.vue'
+import { UiSelect, type UiSelectValue } from '@/components/ui/select'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiCardActions from '@/components/ui/card/UiCardActions.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
@@ -173,10 +154,18 @@ const maxChars = computed(
 const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
 
-function selectLevel(level: ManualLogLevel, close: () => void) {
-  newLogLevel.value = level
-  close()
-}
+const logLevelItems = manualLogLevels.map((level) => ({
+  value: level,
+  label: levelToTitle(level),
+  icon: levelToIcon(level),
+}))
+// The select allows no empty value: keep the current one instead
+const logLevel = computed({
+  get: () => newLogLevel.value,
+  set: (value: UiSelectValue) => {
+    if (typeof value === 'string') newLogLevel.value = value as ManualLogLevel
+  },
+})
 
 const postErrorMessage = ref<string>()
 const isPosting = ref(false)

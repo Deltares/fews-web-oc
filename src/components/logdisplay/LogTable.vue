@@ -12,38 +12,17 @@
       {{ toHumanReadableDateTime(row.entryTime) }}
     </template>
     <template #cell-actions="{ row }">
-      <UiPopover>
-        <template #activator="{ props }">
-          <UiIconButton
-            v-bind="props"
-            label="Log actions"
-            icon="mdi-dots-horizontal"
-          />
-        </template>
-        <UiList>
-          <UiListItem
-            v-if="row.topologyNodeId"
-            :to="logToRoute(row)"
-            title="Go to node"
-            prepend-icon="mdi-link-variant"
-          />
-          <LogDisseminations
-            :log="row"
-            :disseminations="systemDisseminations"
-            :disseminationStatus="props.disseminationStatus"
-            @disseminate-log="(log, dis) => emit('disseminateLog', log, dis)"
-          />
-        </UiList>
-      </UiPopover>
+      <LogActionsMenu
+        :log="row"
+        :disseminations="systemDisseminations"
+        :dissemination-status="disseminationStatus"
+        @disseminate-log="(log, dis) => emit('disseminateLog', log, dis)"
+      />
     </template>
   </UiTable>
 </template>
 
 <script setup lang="ts">
-import UiPopover from '@/components/ui/popover/UiPopover.vue'
-import UiListItem from '@/components/ui/list/UiListItem.vue'
-import UiList from '@/components/ui/list/UiList.vue'
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { useTable, type ColumnDef } from '@tanstack/vue-table'
@@ -52,12 +31,11 @@ import {
   type LogMessage,
   logToIcon,
   logToColor,
-  logToRoute,
   type LogActionEmit,
   type LogDisseminationStatus,
 } from '@/lib/log'
 import { LogDisplayDisseminationAction } from '@deltares/fews-pi-requests'
-import LogDisseminations from '@/components/logdisplay/LogDisseminations.vue'
+import LogActionsMenu from '@/components/logdisplay/LogActionsMenu.vue'
 import type { TaskRun } from '@/lib/taskruns'
 import UiTable from '@/components/ui/table/UiTable.vue'
 import { sortableTableFeatures } from '@/components/ui/table/features'

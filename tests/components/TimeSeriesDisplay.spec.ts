@@ -432,6 +432,35 @@ test.describe('TimeSeriesDisplay selection menu', () => {
     await expect(input).toHaveCount(0)
   })
 
+  test('the search field filters the plots and Enter selects the first', async ({
+    mount,
+    page,
+  }) => {
+    await mockDisplays(page, 30, { 12: 'Zulu river', 20: 'Zulu gauge' })
+    const component = await mount('timeseries/TimeSeriesDisplay/SelectionMenu')
+    await component
+      .getByRole('button', { name: 'Display 1', exact: true })
+      .click()
+    const search = menu(page).getByRole('textbox', { name: 'Search plots' })
+    await search.fill('zulu')
+    await expect(menu(page).getByRole('option')).toHaveCount(2)
+    // The number is the shortcut of the plot, so it stays the same
+    await expect(displayItem(page, 1)).toContainText('12')
+
+    await search.fill('nothing')
+    await expect(menu(page).getByRole('option')).toHaveCount(0)
+    await expect(menu(page)).toContainText('No matching options')
+
+    await search.fill('gauge')
+    await search.press('Enter')
+    await expect(menu(page)).toHaveCount(0)
+    await component
+      .getByRole('button', { name: 'Zulu gauge', exact: true })
+      .click()
+    await expect(search).toHaveValue('')
+    await expect(menu(page).getByRole('option')).toHaveCount(30)
+  })
+
   test('numeric shortcuts move selection, focus, and scroll together', async ({
     mount,
     page,

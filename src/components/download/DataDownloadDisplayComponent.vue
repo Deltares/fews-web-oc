@@ -47,28 +47,12 @@
           prepend-icon="mdi-map-marker-multiple"
           :rules="[rules.noEmptySelection]"
         />
-        <div class="tw:flex tw:flex-wrap tw:gap-3">
-          <UiDateTimePicker
-            class="tw:flex-1"
-            v-model="startDate"
-            label="Start date"
-            required
-            :errors="!startDate ? ['Required'] : []"
-          />
-          <UiDateTimePicker
-            class="tw:flex-1"
-            v-model="endDate"
-            label="End date"
-            required
-            :errors="
-              !endDate
-                ? ['Required']
-                : invalidRange
-                  ? ['End date should be after start date']
-                  : []
-            "
-          />
-        </div>
+        <UiDateTimeRangePicker
+          v-model="dateRange"
+          label="Period"
+          required
+          :errors="dateRangeErrors"
+        />
       </UiForm>
       <UiCardActions>
         <UiCheckbox
@@ -82,9 +66,7 @@
           @click="downloadData"
           :disabled="
             !selectionIsValid ||
-            !startDate ||
-            !endDate ||
-            invalidRange ||
+            !dateRange ||
             !locationKeys.length ||
             !parameterKeys.length
           "
@@ -102,7 +84,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import UiDateTimePicker from '@/components/ui/date-time/UiDateTimePicker.vue'
+import UiDateTimeRangePicker from '@/components/ui/date-time/UiDateTimeRangePicker.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiForm from '@/components/ui/field/UiForm.vue'
 import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
@@ -181,12 +163,15 @@ const errors = ref<string[]>([])
 
 const selectedAttributes = ref<string[][]>([])
 
-const startDate = ref<Date | null>(getStartDateValue())
-const endDate = ref<Date | null>(getEndDateValue())
-const invalidRange = computed(
-  () =>
-    !!startDate.value && !!endDate.value && startDate.value >= endDate.value,
-)
+const dateRange = ref<[Date, Date] | null>([
+  getStartDateValue(),
+  getEndDateValue(),
+])
+const dateRangeErrors = computed(() => {
+  if (!dateRange.value) return ['Required']
+  const [start, end] = dateRange.value
+  return start >= end ? ['End date should be after start date'] : []
+})
 const parameterQualifiersHeaders: ParameterQualifiersHeader[] = []
 
 function selection<T>(
@@ -304,7 +289,7 @@ function getEndDateValue() {
 }
 
 function downloadData() {
-  if (!startDate.value || !endDate.value || invalidRange.value) return
+  if (!dateRange.value || dateRangeErrors.value.length) return
   const selectedParameterIds = selectedParameterQualifiers.value
     .map((parameterQualifier) => parameterQualifier.parameterId)
     .filter((parameterId) => parameterId !== undefined)
@@ -333,8 +318,9 @@ function downloadData() {
     return
   }
 
-  downloadStartTime.value = startDate.value
-  downloadEndTime.value = endDate.value
+  const [start, end] = dateRange.value
+  downloadStartTime.value = start
+  downloadEndTime.value = end
 
   showDownloadDialog.value = true
 }

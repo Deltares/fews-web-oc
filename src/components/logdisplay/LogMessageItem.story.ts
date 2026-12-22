@@ -1,5 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 import LogMessageItem from './LogMessageItem.vue'
+import type { LogDisplayDisseminationAction } from '@deltares/fews-pi-requests'
 import type { LogMessage } from '@/lib/log'
 
 const log = {
@@ -15,19 +16,29 @@ const log = {
 
 /** A message of the current user, who can edit and delete it. */
 export const OwnMessage = defineComponent(() => {
-  const deleted = ref('')
+  const result = ref('')
   return () =>
     h('div', { style: 'width: 480px' }, [
       h(LogMessageItem, {
         log,
         userName: 'alex',
         noteGroup: { id: 'notes-1', name: 'Notes' } as never,
-        disseminations: [],
+        disseminations: [
+          {
+            id: 'mail',
+            description: 'Send by mail',
+            iconId: 'mdi-email',
+            manualLog: true,
+          } as unknown as LogDisplayDisseminationAction,
+        ],
         disseminationStatus: {},
+        onDisseminateLog: (_log: LogMessage, action: { id: string }) => {
+          result.value = `disseminated ${action.id}`
+        },
         onDeleteLog: (message: LogMessage) => {
-          deleted.value = String(message.id)
+          result.value = String(message.id)
         },
       }),
-      h('output', deleted.value),
+      h('output', result.value),
     ])
 })

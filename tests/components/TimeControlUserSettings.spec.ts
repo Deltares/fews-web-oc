@@ -55,7 +55,7 @@ test.describe('TimeControlMenu', () => {
     await expect(popover.getByRole('list', { name: 'Period' })).toBeVisible()
 
     // Months: a first and a second press pick a custom period
-    await popover.getByRole('button', { name: 'Months' }).click()
+    await popover.getByRole('radio', { name: 'Months' }).click()
     const grid = popover.getByRole('grid', { name: 'Period' })
     const cells = grid.getByRole('button')
     await cells.nth(0).click()
@@ -90,9 +90,7 @@ test.describe('TimeControlMenu', () => {
     const list = await dialog
       .getByRole('list', { name: 'Period' })
       .boundingBox()
-    const days = await dialog
-      .getByRole('button', { name: 'Days' })
-      .boundingBox()
+    const days = await dialog.getByRole('radio', { name: 'Days' }).boundingBox()
     expect(days!.y).toBeGreaterThan(list!.y + list!.height - 1)
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).toBeHidden()

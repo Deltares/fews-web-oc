@@ -2,14 +2,14 @@
   <DateTimeTextField v-if="!hidden" v-model="timeZeroDate" label="Time zero">
     <template #append-inner>
       <UiIconButton
-        icon="mdi-chevron-down"
+        icon="mdi-chevron-left"
         label="Previous time zero"
         size="sm"
         :disabled="!previousTimeZero"
         @click="setTimeZero(previousTimeZero)"
       />
       <UiIconButton
-        icon="mdi-chevron-up"
+        icon="mdi-chevron-right"
         label="Next time zero"
         size="sm"
         :disabled="!nextTimeZero"

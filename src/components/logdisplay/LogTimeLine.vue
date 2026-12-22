@@ -14,32 +14,14 @@
           <span class="tw:text-sm tw:text-(--ui-muted)">{{
             toHumanReadableDateTime(log.entryTime)
           }}</span>
-          <UiPopover v-if="log.topologyNodeId || systemDisseminations.length">
-            <template #activator="{ props: activatorProps }">
-              <UiIconButton
-                v-bind="activatorProps"
-                size="sm"
-                icon="mdi-dots-horizontal"
-                label="Log actions"
-              />
-            </template>
-            <UiList>
-              <UiListItem
-                v-if="log.topologyNodeId"
-                :to="logToRoute(log)"
-                title="Go to node"
-                prepend-icon="mdi-link-variant"
-              />
-              <LogDisseminations
-                :log="log"
-                :disseminations="systemDisseminations"
-                :disseminationStatus="props.disseminationStatus"
-                @disseminate-log="
-                  (log, dis) => emit('disseminateLog', log, dis)
-                "
-              />
-            </UiList>
-          </UiPopover>
+          <LogActionsMenu
+            v-if="log.topologyNodeId || systemDisseminations.length"
+            :log="log"
+            size="sm"
+            :disseminations="systemDisseminations"
+            :dissemination-status="disseminationStatus"
+            @disseminate-log="(log, dis) => emit('disseminateLog', log, dis)"
+          />
         </div>
       </div>
     </UiTimelineItem>
@@ -49,10 +31,6 @@
 <script setup lang="ts">
 import UiTimelineItem from '@/components/ui/timeline/UiTimelineItem.vue'
 import UiTimeline from '@/components/ui/timeline/UiTimeline.vue'
-import UiPopover from '@/components/ui/popover/UiPopover.vue'
-import UiListItem from '@/components/ui/list/UiListItem.vue'
-import UiList from '@/components/ui/list/UiList.vue'
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type {
   ForecasterNoteGroup,
@@ -61,7 +39,6 @@ import type {
 import {
   levelToColor,
   levelToIcon,
-  logToRoute,
   type LogActionEmit,
   type LogDisseminationStatus,
   type LogMessage,
@@ -69,7 +46,7 @@ import {
 import type { TaskRun } from '@/lib/taskruns'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { computed } from 'vue'
-import LogDisseminations from '@/components/logdisplay/LogDisseminations.vue'
+import LogActionsMenu from '@/components/logdisplay/LogActionsMenu.vue'
 
 interface Props {
   userName: string

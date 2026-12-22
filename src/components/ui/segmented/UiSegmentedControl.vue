@@ -30,7 +30,11 @@
   </SegmentedControl>
 </template>
 
-<script setup lang="ts" generic="T extends string">
+<script
+  setup
+  lang="ts"
+  generic="T extends string, I extends UiSegmentedItem<T>"
+>
 // One choice from a few, all visible: a radio group with one tab stop, where
 // the arrow keys check the next item. Use UiChipGroup for several choices.
 import {
@@ -50,7 +54,7 @@ import type { UiSegmentedItem } from './segmented'
 
 withDefaults(
   defineProps<{
-    items: UiSegmentedItem<T>[]
+    items: (I & UiSegmentedItem<T>)[]
     label: string
     disabled?: boolean
     orientation?: 'horizontal' | 'vertical'

@@ -85,16 +85,11 @@
         class="tw:flex tw:flex-col tw:items-center tw:gap-2 tw:p-3"
         :class="{ 'tw:w-75 tw:shrink-0': smAndUp }"
       >
-        <UiToggleGroup
+        <UiSegmentedControl
           v-model="pickerUnitModel"
-          mandatory
-          size="sm"
-          :aria-label="t('timeControl.period')"
-        >
-          <UiToggle value="day">{{ t('timeControl.days') }}</UiToggle>
-          <UiToggle value="month">{{ t('timeControl.months') }}</UiToggle>
-          <UiToggle value="year">{{ t('timeControl.years') }}</UiToggle>
-        </UiToggleGroup>
+          :items="pickerUnits"
+          :label="t('timeControl.period')"
+        />
         <UiPeriodPicker
           :model-value="pickerDays"
           @update:model-value="onPickerUpdate"
@@ -155,24 +150,19 @@
             <MenuGroupLabel :class="listSubheaderClasses">
               {{ t('timeControl.timeZone') }}
             </MenuGroupLabel>
-            <MenuRadioItem
+            <UiMenuRadioItem
               v-for="option in timeZoneOptions"
               :key="option.value"
               :value="option.value"
               :disabled="option.disabled"
               :label="option.title"
-              close-on-select
-              :class="menuItemClasses"
               class="tw:py-1"
             >
               <span class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col">
                 <span class="tw:truncate">{{ option.title }}</span>
                 <span :class="listSubtitleClasses">{{ option.subtitle }}</span>
               </span>
-              <MenuItemIndicator class="tw:text-(--ui-brand)">
-                <UiIcon name="mdi-check" size="sm" />
-              </MenuItemIndicator>
-            </MenuRadioItem>
+            </UiMenuRadioItem>
           </MenuRadioGroup>
         </UiMenuContent>
       </UiMenu>
@@ -251,15 +241,8 @@
 <script setup lang="ts">
 import { ref, computed, mergeProps, watchEffect, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
-import {
-  MenuGroupLabel,
-  MenuItemIndicator,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from '@ui-sdk/vue/menu'
-import UiToggle from '@/components/ui/button/UiToggle.vue'
-import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import { MenuGroupLabel, MenuRadioGroup, MenuTrigger } from '@ui-sdk/vue/menu'
+import { UiSegmentedControl } from '@/components/ui/segmented'
 import {
   chipClasses,
   chipColorStyle,
@@ -279,8 +262,7 @@ import {
   listSubheaderClasses,
   listSubtitleClasses,
 } from '@/components/ui/list/classes'
-import { UiMenu, UiMenuContent } from '@/components/ui/menu'
-import { menuItemClasses } from '@/components/ui/menu/classes'
+import { UiMenu, UiMenuContent, UiMenuRadioItem } from '@/components/ui/menu'
 import { UiPopover } from '@/components/ui/popover'
 import { UiTooltip } from '@/components/ui/tooltip'
 import IntervalSelector from './IntervalSelector.vue'
@@ -350,14 +332,17 @@ const pickerDays = ref<[string, string] | null>(null)
 const pickerUnit = ref<UiPeriodUnit>('day')
 
 // The toggle group also emits null and arrays, which are not a unit
-const pickerUnitModel = computed({
+const pickerUnitModel = computed<UiPeriodUnit | null>({
   get: () => pickerUnit.value,
-  set: (value: unknown) => {
-    if (value === 'day' || value === 'month' || value === 'year') {
-      pickerUnit.value = value
-    }
+  set: (value) => {
+    if (value) pickerUnit.value = value
   },
 })
+const pickerUnits = computed<{ value: UiPeriodUnit; label: string }[]>(() => [
+  { value: 'day', label: t('timeControl.days') },
+  { value: 'month', label: t('timeControl.months') },
+  { value: 'year', label: t('timeControl.years') },
+])
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
 // Show presets in the calendar mode that fits the length of their period, as

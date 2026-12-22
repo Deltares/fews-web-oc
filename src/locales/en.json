@@ -28,6 +28,8 @@
     "clearSelection": "Clear selection",
     "delete": "Delete",
     "decrease": "Decrease",
+    "incompleteRange": "Enter a start and an end",
+    "endBeforeStart": "The end must be after the start",
     "increase": "Increase",
     "colorValue": "Color value",
     "colorPresets": "Color presets",
@@ -175,6 +177,7 @@
     "warningSeverityLevels": "Severity levels"
   },
   "download": {
+    "period": "Period",
     "areaSelected": "Area selected",
     "boundingBox": "Bounding box",
     "dataType": "Data type",
@@ -452,8 +455,7 @@
     "noTasksAvailable": "No tasks available",
     "noTasksConfiguredForNode": "No tasks have been configured.",
     "numberOfAvailableServers": "Number of available servers",
-    "showingCurrentUsersTaskOnly": "Showing current users' tasks only",
-    "showingAllUsersTasks": "Showing all user's tasks",
+    "myTasks": "My tasks",
     "startedByMe": "Started by me",
     "unknownWorkflow": "Unknown workflow",
     "taskRunFinishedMessage": "Task run for workflow {name} started at {datetime} has {statusVerb}.",
@@ -480,7 +482,12 @@
     "expectedTimeRemaining": "Expected time remaining",
     "overranExpectedTimeBy": "Overran expected time by"
   },
+  "timeSeries": {
+    "searchPlots": "Search plots"
+  },
   "share": {
+    "shareAs": "Share as",
+    "view": "View",
     "applySettings": "Apply settings",
     "copyLink": "Copy link",
     "iframe": "Iframe",

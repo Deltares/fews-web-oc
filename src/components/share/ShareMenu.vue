@@ -2,24 +2,17 @@
   <div class="tw:p-4 tw:h-full tw:overflow-auto">
     <div class="tw:flex tw:flex-col tw:gap-4">
       <div class="tw:flex tw:flex-wrap tw:gap-2">
-        <UiToggleGroup v-model="embedType" mandatory>
-          <UiToggle value="link" icon="mdi-link-variant">
-            {{ t('share.link') }}
-          </UiToggle>
-          <UiToggle value="iframe" icon="mdi-code-tags">
-            {{ t('share.iframe') }}
-          </UiToggle>
-        </UiToggleGroup>
-        <UiToggleGroup v-if="routeHasMap" v-model="viewType" mandatory>
-          <UiToggle value="map" icon="mdi-map">{{ t('share.map') }}</UiToggle>
-          <UiToggle
-            value="chart"
-            icon="mdi-chart-line"
-            :disabled="!routeHasChart"
-          >
-            {{ t('share.chart') }}
-          </UiToggle>
-        </UiToggleGroup>
+        <UiSegmentedControl
+          v-model="embedType"
+          :items="embedTypes"
+          :label="t('share.shareAs')"
+        />
+        <UiSegmentedControl
+          v-if="routeHasMap"
+          v-model="viewType"
+          :items="viewTypes"
+          :label="t('share.view')"
+        />
       </div>
       <CopyUrlField :url />
       <div v-if="embedType === 'iframe'" class="tw:flex tw:gap-2">
@@ -84,8 +77,10 @@
 
 <script lang="ts" setup>
 import CopyUrlField from './CopyUrlField.vue'
-import UiToggle from '@/components/ui/button/UiToggle.vue'
-import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import {
+  UiSegmentedControl,
+  type UiSegmentedItem,
+} from '@/components/ui/segmented'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiNumberField from '@/components/ui/field/UiNumberField.vue'
 import UiSwitch from '@/components/ui/field/UiSwitch.vue'
@@ -134,6 +129,15 @@ watch(routeHasChart, (newValue) => {
     viewType.value = 'map'
   }
 })
+
+const embedTypes = computed<UiSegmentedItem<'link' | 'iframe'>[]>(() => [
+  { value: 'link', label: t('share.link') },
+  { value: 'iframe', label: t('share.iframe') },
+])
+const viewTypes = computed<UiSegmentedItem<'map' | 'chart'>[]>(() => [
+  { value: 'map', label: t('share.map') },
+  { value: 'chart', label: t('share.chart'), disabled: !routeHasChart.value },
+])
 
 const embedUrl = computed(() => {
   const newRoute = {

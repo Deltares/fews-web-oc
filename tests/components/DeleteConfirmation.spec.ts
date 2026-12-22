@@ -9,7 +9,7 @@ test('deletes a log message only after confirmation', async ({
   const dialog = page.getByRole('dialog', { name: 'Delete message' })
   const askDelete = async () => {
     await actions.click()
-    await page.getByText('Delete message', { exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Delete message' }).click()
     await expect(dialog).toContainText('Water levels are rising upstream.')
   }
 
@@ -24,6 +24,27 @@ test('deletes a log message only after confirmation', async ({
   await dialog.getByRole('button', { name: 'Delete' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(component.locator('output')).toHaveText('log-1')
+})
+
+test('disseminates a log message only after confirmation', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount('logdisplay/LogMessageItem/OwnMessage')
+  const dialog = page.getByRole('dialog', { name: 'Send by mail' })
+  const choose = async () => {
+    await component.getByRole('button', { name: 'Log actions' }).press('Enter')
+    await page.getByRole('menuitem', { name: 'Send by mail' }).press('Enter')
+  }
+
+  await choose()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(component.locator('output')).toBeEmpty()
+
+  await choose()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(component.locator('output')).toHaveText('disseminated mail')
 })
 
 test('deletes a product only after confirmation', async ({ mount, page }) => {

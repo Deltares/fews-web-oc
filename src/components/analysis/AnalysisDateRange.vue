@@ -11,18 +11,12 @@
 
     <div class="tw:w-[min(26rem,80vw)]">
       <UiCardText>
-        <div class="tw:flex tw:gap-2">
-          <UiDateInput
-            v-model="startPickerDate"
-            label="Start Date"
-            :disabled="settings.liveUpdate.enabled"
-          />
-          <UiDateInput
-            v-model="endPickerDate"
-            label="End Date"
-            :disabled="settings.liveUpdate.enabled"
-          />
-        </div>
+        <UiDatePicker
+          v-model="dateRange"
+          mode="range"
+          label="Period"
+          :disabled="settings.liveUpdate.enabled"
+        />
         <UiSwitch v-model="settings.liveUpdate.enabled" label="Live Update" />
         <div class="tw:flex tw:gap-2">
           <UiNumberField
@@ -51,7 +45,8 @@
 import UiSwitch from '@/components/ui/field/UiSwitch.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiNumberField from '@/components/ui/field/UiNumberField.vue'
-import UiDateInput from '@/components/ui/date-time/UiDateInput.vue'
+import UiDatePicker from '@/components/ui/date-time/UiDatePicker.vue'
+import type { DatePickerValue } from '@ui-sdk/core/date-picker'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import {
@@ -75,17 +70,20 @@ const settings = defineModel<CollectionSettings>('settings', { required: true })
 const open = ref(false)
 const { locale } = useI18n()
 
-const startPickerDate = computed<string | null>({
-  get: () => toDisplayDateTime(settings.value.startTime).toISODate(),
-  set: (date) => {
-    if (date) settings.value.startTime = fromDisplayDateTimeInputValue(date)
-  },
-})
+const toIsoDate = (date: Date) => toDisplayDateTime(date).toISODate() ?? ''
 
-const endPickerDate = computed<string | null>({
-  get: () => toDisplayDateTime(settings.value.endTime).toISODate(),
-  set: (date) => {
-    if (date) settings.value.endTime = fromDisplayDateTimeInputValue(date)
+const dateRange = computed<DatePickerValue>({
+  get: (): DatePickerValue => [
+    toIsoDate(settings.value.startTime),
+    toIsoDate(settings.value.endTime),
+  ],
+  set: (range) => {
+    // Keep the current range until both dates are picked
+    if (!Array.isArray(range) || range.length !== 2) return
+    const [start, end] = range
+    if (!start || !end) return
+    settings.value.startTime = fromDisplayDateTimeInputValue(start)
+    settings.value.endTime = fromDisplayDateTimeInputValue(end)
   },
 })
 
