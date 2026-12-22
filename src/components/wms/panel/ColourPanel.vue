@@ -59,13 +59,14 @@
         @keydown.enter.stop="changeCurrentColourScaleRange"
         @blur="changeCurrentColourScaleRange"
       />
-      <UiIconButton
-        icon="mdi-restore"
-        :label="t('wms.resetColourScaleRange')"
-        :disabled="currentScale?.isInitialRange"
-        class="colour-panel__reset"
-        @click="resetCurrentScaleRange"
-      />
+      <div class="colour-panel__reset">
+        <UiIconButton
+          icon="mdi-restore"
+          :label="t('wms.resetColourScaleRange')"
+          :disabled="currentScale?.isInitialRange"
+          @click="resetCurrentScaleRange"
+        />
+      </div>
     </div>
   </InformationPanelRow>
 </template>
@@ -179,7 +180,11 @@ function selectScale(id: string) {
   letter-spacing: normal;
 }
 
+/* Next to the inputs, below the height of their labels. Not aligned to the end,
+   as an error message below an input would move it. It is not on the button,
+   which has another line height than the labels. */
 .colour-panel__reset {
+  font-size: var(--ui-font-size);
   margin-top: calc(1lh + 4px);
 }
 </style>

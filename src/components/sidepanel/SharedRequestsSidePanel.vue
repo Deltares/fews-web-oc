@@ -15,7 +15,6 @@
         size="sm"
         variant="text"
         label="Clear ended requests"
-        tooltip
         :disabled="!hasEndedRequests"
         @click="clearEndedSharedRequestHistory"
       />

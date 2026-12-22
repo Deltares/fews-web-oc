@@ -64,7 +64,6 @@
       :key="panel.type"
       :icon="panel.railIcon ?? panel.icon"
       :label="getTitleForSidePanel(panel.type)"
-      tooltip
       aria-controls="main-side-panel"
       :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"

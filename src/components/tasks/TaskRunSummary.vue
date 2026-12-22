@@ -59,7 +59,6 @@
             :label="
               t(isFollowed ? 'workflow.following' : 'workflow.notFollowing')
             "
-            tooltip
             :aria-pressed="isFollowed"
             @click.stop="toggleFollow"
           />

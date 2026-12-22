@@ -40,6 +40,7 @@ const props = withDefaults(
     loading?: boolean
     active?: boolean
     disabled?: boolean
+    /** The label as a native tooltip; turn it off inside a `UiTooltip` */
     tooltip?: boolean
   }>(),
   {
@@ -48,7 +49,7 @@ const props = withDefaults(
     loading: false,
     active: false,
     disabled: false,
-    tooltip: false,
+    tooltip: true,
   },
 )
 

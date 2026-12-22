@@ -8,7 +8,6 @@
     "
     :aria-pressed="favorite"
     variant="text"
-    tooltip
     data-name="user-settings-favorite"
     @click="favorite = !favorite"
   />

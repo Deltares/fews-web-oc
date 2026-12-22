@@ -1,7 +1,6 @@
 <template>
   <span class="tw:inline-flex tw:items-center">
     <UiIconButton
-      tooltip
       size="sm"
       label="Insert row"
       @click="addRow(false)"
@@ -9,7 +8,6 @@
       icon="mdi-table-row-plus-before"
     />
     <UiIconButton
-      tooltip
       size="sm"
       label="Add row"
       @click="addRow(true)"
@@ -17,7 +15,6 @@
       icon="mdi-table-row-plus-after"
     />
     <UiIconButton
-      tooltip
       size="sm"
       label="Remove row"
       @click="deleteRow()"

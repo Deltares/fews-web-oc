@@ -4,7 +4,6 @@
       icon="mdi-home"
       :label="$t('sidePanel.home')"
       size="sm"
-      tooltip
       @click="goHome"
     />
   </Teleport>

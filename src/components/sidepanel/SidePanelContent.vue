@@ -14,7 +14,6 @@
             size="sm"
             class="tw:ms-1"
             :label="t('sidePanel.back')"
-            tooltip
             icon="mdi-arrow-left"
           />
           <div
@@ -38,6 +37,7 @@
           >
             <template #activator="{ props }">
               <UiIconButton
+                :tooltip="false"
                 v-bind="props"
                 @click="emit('update:pinned', !pinned)"
                 :active="pinned"
@@ -53,7 +53,6 @@
             v-if="!hasRail"
             @click="emit('close')"
             :label="t('common.close')"
-            tooltip
             size="sm"
             icon="mdi-close"
           />

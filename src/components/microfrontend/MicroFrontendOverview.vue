@@ -19,7 +19,6 @@
         v-if="remotes.length > 0"
         icon="mdi-refresh"
         label="Refresh status"
-        tooltip
         size="sm"
         :loading="isChecking"
         @click="checkAllRemotes"
