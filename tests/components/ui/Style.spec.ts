@@ -353,6 +353,32 @@ test.describe('presets', () => {
     })
   })
 
+  test('tempo marks a pressed toggle like a checked segmented item', async ({
+    mount,
+    page,
+  }) => {
+    for (const [theme, active, border] of [
+      ['light', 'rgb(229, 229, 229)', 'rgb(212, 212, 212)'],
+      ['dark', 'rgb(64, 64, 64)', 'rgb(64, 64, 64)'],
+    ]) {
+      const component = await mount('ui/button/UiButton/Groups', {
+        shape: 'rounded',
+        theme,
+      })
+      // The story follows the preset on <html>
+      await page.evaluate(() => {
+        document.documentElement.dataset.preset = 'tempo'
+      })
+      const pressed = component.getByRole('button', { name: 'Map' })
+      await expect(pressed).toHaveAttribute('aria-pressed', 'true')
+      await expect(pressed).toHaveCSS('background-color', active)
+      await expect(pressed).toHaveCSS('border-top-color', border)
+    }
+    await page.evaluate(() => {
+      document.documentElement.dataset.preset = 'material'
+    })
+  })
+
   test('lose to the brand colours', async ({ mount, page }) => {
     const component = await mount('ui/style/Style/Presets', {
       presets: ['tempo'],

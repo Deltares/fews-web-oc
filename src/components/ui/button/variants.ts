@@ -52,17 +52,19 @@ const variants: Record<UiButtonVariant, string> = {
   text: `tw:border-transparent tw:bg-transparent tw:text-(--ui-button-text-text) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active)`,
 }
 
+// By type, not by child: the closed popup of a tooltip or menu stays in the
+// group as a hidden <div> next to its button.
 function corners(icon: boolean, grouped: boolean, vertical: boolean): string {
   if (grouped && vertical) {
     return [
-      'tw:rounded-none tw:first:rounded-t-(--ui-radius-control) tw:last:rounded-b-(--ui-radius-control)',
-      'tw:not-first:-mt-(--ui-button-border-width) tw:focus-visible:z-10',
+      'tw:rounded-none tw:first-of-type:rounded-t-(--ui-radius-control) tw:last-of-type:rounded-b-(--ui-radius-control)',
+      'tw:not-first-of-type:-mt-(--ui-button-border-width) tw:focus-visible:z-10',
     ].join(' ')
   }
   if (grouped) {
     return [
-      'tw:rounded-none tw:first:rounded-s-(--ui-radius-control) tw:last:rounded-e-(--ui-radius-control)',
-      'tw:not-first:-ms-(--ui-button-border-width) tw:focus-visible:z-10',
+      'tw:rounded-none tw:first-of-type:rounded-s-(--ui-radius-control) tw:last-of-type:rounded-e-(--ui-radius-control)',
+      'tw:not-first-of-type:-ms-(--ui-button-border-width) tw:focus-visible:z-10',
     ].join(' ')
   }
   return icon
@@ -101,14 +103,22 @@ export function buttonClasses(
 
 export type UiToggleVariant = 'outlined' | 'text'
 
-// A tint alone doesn't tell pressed from not pressed at 3:1, so a pressed
-// toggle looks like a filled button.
+const toggleVariants: Record<UiToggleVariant, string> = {
+  outlined:
+    'tw:not-data-pressed:text-[var(--ui-toggle-text,var(--ui-button-outlined-text))] tw:data-pressed:border-(--ui-toggle-pressed-border)',
+  text: 'tw:not-data-pressed:text-[var(--ui-toggle-text,var(--ui-button-text-text))] tw:data-pressed:border-(--ui-toggle-pressed-bg)',
+}
+
+// A tint alone doesn't tell pressed from not pressed at 3:1, so by default a
+// pressed toggle looks like a filled button. A preset can change that with
+// --ui-toggle-*.
 export function toggleClasses(
   variant: UiToggleVariant = 'outlined',
   options: ButtonClassOptions = {},
 ): string {
   return [
     buttonClasses(variant, options),
-    'tw:data-pressed:z-[1] tw:data-pressed:border-(--ui-button-filled-bg) tw:data-pressed:bg-(--ui-button-filled-bg) tw:data-pressed:text-(--ui-button-filled-text)',
+    toggleVariants[variant],
+    'tw:data-pressed:z-[1] tw:data-pressed:bg-(--ui-toggle-pressed-bg) tw:data-pressed:text-(--ui-toggle-pressed-text)',
   ].join(' ')
 }

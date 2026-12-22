@@ -76,6 +76,14 @@ const TEMPO_SEGMENTED = {
   'segmented-checked-shadow': 'none',
 }
 
+/** Toggle groups look like the Segmented: grey fill, unbroken border */
+const TEMPO_TOGGLE = {
+  'toggle-text': 'var(--ui-muted)',
+  'toggle-pressed-bg': 'var(--ui-active)',
+  'toggle-pressed-text': 'var(--ui-active-text)',
+  'toggle-pressed-border': 'var(--ui-control-border)',
+}
+
 /**
  * Tempo (RemarkableEarth): unstyled ui-sdk.dev components with Tailwind CSS 4
  * classes. Values are those of its `--tempo-*` tokens and components/ui, with
@@ -147,6 +155,7 @@ const tempo: PresetDefinition = {
     'button-outlined-text': '#171717',
     'button-outlined-border': 'var(--ui-control-border)',
     ...TEMPO_SEGMENTED,
+    ...TEMPO_TOGGLE,
     ...TEMPO_ELEVATION,
   },
   dark: {
@@ -195,6 +204,7 @@ const tempo: PresetDefinition = {
     'button-outlined-text': '#f5f5f5',
     'button-outlined-border': 'var(--ui-control-border)',
     ...TEMPO_SEGMENTED,
+    ...TEMPO_TOGGLE,
     ...TEMPO_ELEVATION,
   },
 }
