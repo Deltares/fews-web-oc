@@ -14,7 +14,6 @@
       variant="text"
       size="sm"
       :label="t('download.disclaimer.viewDisclaimer')"
-      :title="t('download.disclaimer.viewDisclaimer')"
       @click="store.showDisclaimer()"
     />
   </UiCard>

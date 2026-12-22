@@ -116,6 +116,7 @@ test.describe('UiButton and UiIconButton', () => {
     const refresh = component.getByRole('button', { name: 'Refresh text' })
     await expect(refresh).toHaveAttribute('data-name', 'ui-icon-button')
     await expect(refresh).toHaveAttribute('aria-label', 'Refresh text')
+    await expect(refresh).toHaveAttribute('title', 'Refresh text')
   })
 
   test('are busy while loading and keep their name and size', async ({

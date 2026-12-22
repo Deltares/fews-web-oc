@@ -2,7 +2,6 @@
   <span class="tw:inline-flex tw:flex-wrap tw:gap-5">
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
-        tooltip
         size="sm"
         label="Undo"
         :disabled="disableUndo"
@@ -11,7 +10,6 @@
       />
 
       <UiIconButton
-        tooltip
         size="sm"
         label="Redo"
         :disabled="disableRedo"
@@ -22,7 +20,6 @@
 
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
-        tooltip
         size="sm"
         label="Bold"
         @click="editor.chain().focus().toggleBold().run()"
@@ -31,7 +28,6 @@
       />
 
       <UiIconButton
-        tooltip
         size="sm"
         label="Cursive"
         @click="editor.chain().focus().toggleItalic().run()"
@@ -40,7 +36,6 @@
       />
 
       <UiIconButton
-        tooltip
         size="sm"
         label="Underline"
         :active="editor.isActive('underline')"
@@ -51,7 +46,6 @@
 
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
-        tooltip
         size="sm"
         label="Mark"
         @click="editor.chain().focus().toggleHighlight().run()"
@@ -65,7 +59,6 @@
       <UiPopover label="Text color">
         <template #activator="{ props }"
           ><UiIconButton
-            tooltip
             v-bind="props"
             icon="mdi-format-color-text"
             label="Text color"
@@ -95,7 +88,6 @@
 
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
-        tooltip
         size="sm"
         label="Align left"
         @click="editor.chain().focus().setTextAlign('left').run()"
@@ -103,7 +95,6 @@
         icon="mdi-format-align-left"
       />
       <UiIconButton
-        tooltip
         size="sm"
         label="Center"
         @click="editor.chain().focus().setTextAlign('center').run()"
@@ -111,7 +102,6 @@
         icon="mdi-format-align-center"
       />
       <UiIconButton
-        tooltip
         size="sm"
         label="Align right"
         @click="editor.chain().focus().setTextAlign('right').run()"
@@ -119,7 +109,6 @@
         icon="mdi-format-align-right"
       />
       <UiIconButton
-        tooltip
         size="sm"
         label="Justify"
         @click="editor.chain().focus().setTextAlign('justify').run()"

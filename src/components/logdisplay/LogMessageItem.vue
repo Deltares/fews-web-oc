@@ -76,7 +76,6 @@
             v-if="!isEditing && isAcknowledged"
             size="sm"
             label="Remove acknowledgement"
-            tooltip
             icon="mdi-check"
             @click="emit('unacknowledgeLog', log)"
           />

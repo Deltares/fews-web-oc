@@ -89,6 +89,7 @@
           <template #activator="{ props: tooltipProps }">
             <span v-bind="tooltipProps">
               <UiIconButton
+                :tooltip="false"
                 icon="mdi-table-row-plus-before"
                 label="Insert row before selected row"
                 @click="addRowToTimeSeries(selected, 'before')"
@@ -106,6 +107,7 @@
           <template #activator="{ props: tooltipProps }">
             <span v-bind="tooltipProps">
               <UiIconButton
+                :tooltip="false"
                 icon="mdi-table-row-plus-after"
                 label="Insert row after selected row"
                 @click="addRowToTimeSeries(selected, 'after')"

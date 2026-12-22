@@ -66,7 +66,7 @@ const props = withDefaults(
     current: undefined,
     disabled: false,
     focusableWhenDisabled: true,
-    tooltip: false,
+    tooltip: true,
   },
 )
 

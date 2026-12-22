@@ -2,6 +2,7 @@
   <UiTooltip :text="state.tooltip" type="description">
     <template #activator="{ props: tooltipProps }">
       <UiIconButton
+        :tooltip="false"
         v-bind="tooltipProps"
         :icon="state.icon"
         label="Copy to clipboard"

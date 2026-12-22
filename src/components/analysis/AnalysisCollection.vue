@@ -1,5 +1,5 @@
 <template>
-  <div class="tw:flex tw:items-center tw:gap-1">
+  <div class="tw:flex tw:items-end tw:gap-1">
     <UiSelect
       v-model="selectedCollectionName"
       class="tw:w-52"

@@ -80,6 +80,7 @@
             >
               <template #activator="{ props }">
                 <UiIconButton
+                  :tooltip="false"
                   icon="mdi-message-text-clock"
                   v-if="canOpenLogsPanel"
                   v-bind="props"
