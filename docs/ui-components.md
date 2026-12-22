@@ -70,9 +70,9 @@ theme, density, shape and preset for the whole page.
 
 - **Unit tests** (`tests/unit/components/Ui*.test.ts`, Vitest) for props,
   emits and logic.
-- **Component tests** (`tests/components/Ui*.spec.ts`, Playwright against the
+- **Component tests** (`tests/components/ui/Ui*.spec.ts`, Playwright against the
   gallery) for what needs a browser: layout, focus, pointer and keyboard.
-- **Accessibility** (`tests/components/UiA11y.spec.ts`):
+- **Accessibility** (`tests/components/ui/UiA11y.spec.ts`):
   - every `Matrix` story is checked with [axe](https://github.com/dequelabs/axe-core)
     (WCAG 2.2 A and AA),
   - menu, dialog, popover, tree, form inputs, date pickers and tabs are
@@ -85,8 +85,11 @@ theme, density, shape and preset for the whole page.
   listed there: the contrast of white text on some theme colours (a design
   decision that is still open) and a false positive of axe for expanded tree
   items. Do not add to that list to make a new test pass; fix the component.
-- Run them with `npm run test:component` or only the accessibility tests with
-  `npm run test:component:a11y`. Both run in CI for pull requests to `next`.
+- Run them with `npm run test:component:ui`, or only the accessibility tests
+  with `npm run test:component:a11y`. In CI they only run for pull requests
+  that change the ui library or something it uses: when a component or its
+  story starts to use another file outside `src/components/ui`, add that file
+  to the paths in `.github/workflows/playwright.yml`.
 
 ## Checklist for a new component
 

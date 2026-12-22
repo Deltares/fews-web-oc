@@ -266,7 +266,7 @@ test.describe('login view', () => {
 })
 
 // Screenshots of the app bar and login view, default and branded, in both
-// themes. Linux baselines, like Style.spec.ts; update them with
+// themes. Linux baselines, like ui/Style.spec.ts; update them with
 // `npm run test:component:screenshots`.
 test.describe('screenshots', () => {
   test.skip(

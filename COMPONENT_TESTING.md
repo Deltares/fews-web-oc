@@ -6,8 +6,14 @@ This project uses Playwright component testing with a story gallery pattern. Com
 
 ### Run component tests
 ```bash
-npm run test:component
+npm run test:component      # all
+npm run test:component:ui   # the ui library: tests/components/ui
+npm run test:component:app  # all other components and views
 ```
+
+In CI, the tests of the ui library only run for pull requests that change it
+(see `.github/workflows/playwright.yml`) and after every merge. Put a test in
+`tests/components/ui` only if its stories are in `src/components/ui`.
 
 ### Run component tests in watch mode
 ```bash
@@ -159,6 +165,7 @@ playwright/
 
 tests/
   components/          # Component test files (*.spec.ts)
+    ui/                # Tests of the ui library, src/components/ui
     HighlightMatch.spec.ts
 
 src/

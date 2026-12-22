@@ -48,7 +48,7 @@ function isKnownIssue(rule: string, node: Node) {
  *
  * `target-size` is off: small controls get their 44px touch target from a
  * `::before` (see `touchTargetClasses`), which axe does not measure. The
- * sizes per density are checked in Density.spec.ts and the Ui*.spec.ts files.
+ * sizes per density are checked in the Density and Ui*.spec.ts files of ./ui.
  */
 export async function analyze(page: Page, include = '#root') {
   // Overlays fade and scale in; colours halfway are not the real ones
