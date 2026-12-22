@@ -127,7 +127,7 @@ describe('LoginComponent', () => {
   it('retains the sign-in action when there is no user', async () => {
     await mount(null)
 
-    expect(container.textContent).toContain('Sign in')
+    expect(container.textContent).toContain('auth.signIn')
     container.querySelector('button')?.click()
     expect(auth.signinRedirect).toHaveBeenCalledWith({ state: '%2Ftest' })
   })

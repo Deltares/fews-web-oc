@@ -6,54 +6,45 @@
       side="bottom"
     >
       <template #activator="{ props: tooltipProps }">
-        <BtnGroup
-          class="time-control-btn"
-          :class="{ 'time-control-btn--compact': isFullscreen }"
+        <button
+          v-bind="mergeProps(triggerProps, tooltipProps)"
+          type="button"
+          :class="buttonClasses('text')"
+          data-name="time-control-activator"
         >
-          <button
-            v-bind="mergeProps(triggerProps, tooltipProps)"
-            type="button"
-            class="last-btn time-control-btn__button"
-            data-name="time-control-activator"
-          >
-            <span class="tw:sr-only">{{ t('timeControl.title') }}</span>
-            <span class="systemtime-status systemtime-status--running">
-              <UiIcon
-                :name="periodIcon"
-                size="1.5em"
-                class="systemtime-status__icon"
-              />
-              <span
-                class="systemtime-status__dot"
-                :class="{ 'systemtime-status__dot--pulse': syncPulseActive }"
-                :style="runningDotStyle"
-              ></span>
+          <span class="tw:sr-only">{{ t('timeControl.title') }}</span>
+          <span class="systemtime-status systemtime-status--running">
+            <UiIcon :name="periodIcon" />
+            <span
+              class="systemtime-status__dot"
+              :class="{ 'systemtime-status__dot--pulse': syncPulseActive }"
+              :style="runningDotStyle"
+            ></span>
+          </span>
+          <span>
+            <!-- Dashed when not in the browser time zone -->
+            <span
+              :class="{
+                'other-time-zone': otherTimeZoneTooltip && !timeZoneLabel,
+              }"
+            >
+              {{ systemTimeLabel }}
             </span>
-            <span class="icon-group__label">
-              <!-- Dashed when not in the browser time zone -->
-              <span
-                :class="{
-                  'other-time-zone': otherTimeZoneTooltip && !timeZoneLabel,
-                }"
-              >
-                {{ systemTimeLabel }}
-              </span>
-              <span
-                v-if="timeZoneLabel"
-                class="tw:ms-1"
-                :class="{ 'other-time-zone': otherTimeZoneTooltip }"
-              >
-                {{ timeZoneLabel }}
-              </span>
+            <span
+              v-if="timeZoneLabel"
+              class="tw:ms-1"
+              :class="{ 'other-time-zone': otherTimeZoneTooltip }"
+            >
+              {{ timeZoneLabel }}
             </span>
-            <!-- On phones there is no chevron, the dialog is fullscreen -->
-            <UiIcon
-              v-if="!isFullscreen"
-              :name="isOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              size="1.5em"
-            />
-          </button>
-        </BtnGroup>
+          </span>
+          <!-- On phones there is no chevron, the dialog is fullscreen -->
+          <UiIcon
+            v-if="!isFullscreen"
+            :name="isOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="sm"
+          />
+        </button>
       </template>
       <div v-for="line in activatorTooltip" :key="line">{{ line }}</div>
     </UiTooltip>
@@ -212,7 +203,10 @@
 
   <!-- A fullscreen dialog on phones, a popover elsewhere -->
   <template v-if="isFullscreen">
-    <ReuseActivator :trigger-props="{ onClick: () => (isOpen = true) }" />
+    <ReuseActivator
+      v-if="!noActivator"
+      :trigger-props="{ onClick: () => (isOpen = true) }"
+    />
     <UiDialog v-model:open="isOpen" :title="t('timeControl.title')" fullscreen>
       <div class="tw:-mx-4 tw:-my-3">
         <ReuseContent />
@@ -269,7 +263,8 @@ import IntervalSelector from './IntervalSelector.vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import BtnGroup from '@/components/general/BtnGroup.vue'
+import { buttonClasses } from '@/components/ui/button/variants'
+import { useSystemTimeLabel } from '@/services/useSystemTimeLabel'
 
 import { CLOCK_TICK_MS, useSystemTimeStore } from '@/stores/systemTime'
 import { useConfigStore } from '@/stores/config'
@@ -310,7 +305,11 @@ const [DefineActivator, ReuseActivator] = createReusableTemplate<{
 }>()
 const [DefineContent, ReuseContent] = createReusableTemplate()
 
-const isOpen = ref(false)
+defineProps<{
+  /** On phones: no button, the app bar menu opens the dialog */
+  noActivator?: boolean
+}>()
+const isOpen = defineModel<boolean>('open', { default: false })
 const isFullscreen = computed(() => !smAndUp.value)
 
 const chipButtonClasses = [
@@ -370,17 +369,8 @@ const syncPulseActive = ref(false)
 let syncPulseTimeout: ReturnType<typeof setTimeout> | undefined
 
 const isCustomInterval = computed(() => store.selectedInterval === 'custom')
-const isBackendSynced = computed(
-  () => store.lastSyncedAt !== undefined && store.syncError === undefined,
-)
-
-const systemTimeLabel = computed(() => {
-  if (!isBackendSynced.value) {
-    return '--:--'
-  }
-
-  return d(store.systemTime, 'time')
-})
+const { isSynced: isBackendSynced, label: systemTimeLabel } =
+  useSystemTimeLabel()
 
 // The short name of the display time zone, e.g. CET, not on mobile
 const timeZoneLabel = computed(() => {
@@ -656,36 +646,11 @@ watch(
 )
 </script>
 <style scoped>
-.time-control-btn__button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding-inline: 10px 8px;
-  border: 0;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Room after the label, where other screens show the chevron */
-.time-control-btn--compact .time-control-btn__button {
-  padding-inline-end: 12px;
-}
-
 .systemtime-status {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-}
-
-.systemtime-status__icon {
-  opacity: 0.9;
 }
 
 .systemtime-status__dot {
@@ -746,10 +711,6 @@ watch(
     transform: scale(2.5);
     opacity: 0;
   }
-}
-
-.icon-group__label {
-  white-space: nowrap;
 }
 
 .other-time-zone {

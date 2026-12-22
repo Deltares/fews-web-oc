@@ -1,20 +1,6 @@
 <template>
-  <UiPopover
-    v-model:open="menu"
-    :label="t('userSettings.settings')"
-    align="end"
-  >
-    <template #activator="{ props: triggerProps }">
-      <UiIconButton
-        v-bind="triggerProps"
-        icon="mdi-cog-outline"
-        label="User Settings"
-      />
-    </template>
-    <div
-      class="tw:-m-3 tw:flex tw:w-72 tw:max-w-[calc(100vw-32px)] tw:flex-col tw:py-1"
-      data-name="user-settings-menu"
-    >
+  <DefineContent>
+    <div class="tw:flex tw:flex-col tw:py-1" data-name="user-settings-menu">
       <template v-for="setting in store.listFavorite" :key="setting.id">
         <UserSettingsOneOfMultiple
           v-if="setting.type === 'oneOfMultiple'"
@@ -54,16 +40,44 @@
         {{ t('userSettings.allSettings') }} ...
       </UiButton>
     </div>
+  </DefineContent>
+  <UiDialog
+    v-if="noActivator"
+    v-model:open="menu"
+    :title="t('userSettings.settings')"
+    :fullscreen="false"
+    max-width="24rem"
+  >
+    <div class="tw:-mx-4 tw:-my-3"><ReuseContent /></div>
+  </UiDialog>
+  <UiPopover
+    v-else
+    v-model:open="menu"
+    :label="t('userSettings.settings')"
+    align="end"
+  >
+    <template #activator="{ props: triggerProps }">
+      <UiIconButton
+        v-bind="triggerProps"
+        icon="mdi-cog-outline"
+        label="User Settings"
+      />
+    </template>
+    <div class="tw:-m-3 tw:w-72 tw:max-w-[calc(100vw-32px)]">
+      <ReuseContent />
+    </div>
   </UiPopover>
   <UserSettingsDialog v-model="dialog" />
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { createReusableTemplate } from '@vueuse/core'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiSwitch from '@/components/ui/field/UiSwitch.vue'
+import { UiDialog } from '@/components/ui/dialog'
 import { UiPopover } from '@/components/ui/popover'
 import UserSettingsOneOfMultiple from './UserSettingsOneOfMultiple.vue'
 import UserSettingsBoolean from './UserSettingsBoolean.vue'
@@ -76,7 +90,12 @@ const { t } = useI18n()
 
 const store = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
-const menu = ref(false)
+defineProps<{
+  /** On small screens: no button, the app bar menu opens the settings */
+  noActivator?: boolean
+}>()
+const menu = defineModel<boolean>('open', { default: false })
+const [DefineContent, ReuseContent] = createReusableTemplate()
 const dialog = ref(false)
 
 function updateModelValue(setting: UserSettingsItem) {

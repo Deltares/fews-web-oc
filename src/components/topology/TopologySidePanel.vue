@@ -1,52 +1,42 @@
 <template>
-  <BtnGroup v-if="!rail" :class="{ 'tw:me-2': !xs }">
-    <template #persistent v-if="persistentSidePanels.length">
-      <component
-        v-for="sidePanel in persistentSidePanels"
-        :key="sidePanel.type"
-        :is="sidePanel.button"
-        :active="rootPanelType === sidePanel.type"
-        @click="toggleSidePanel(sidePanel.type)"
-      />
-    </template>
-
-    <UiIconButton
-      v-if="menuSidePanel !== null && !foldMenuSidePanels"
-      :icon="menuSidePanel.icon"
-      :label="getTitleForSidePanel(menuSidePanel.type)"
-      :active="rootPanelType === menuSidePanel.type"
-      size="sm"
-      @click="toggleSidePanel(menuSidePanel.type)"
+  <div v-if="!rail" class="tw:flex tw:items-center">
+    <component
+      v-for="sidePanel in persistentSidePanels"
+      :key="sidePanel.type"
+      :is="sidePanel.button"
+      :active="rootPanelType === sidePanel.type"
+      @click="toggleSidePanel(sidePanel.type)"
     />
-    <UiMenu v-if="menuSidePanels.length > 1">
-      <UiMenuTrigger
-        :aria-label="t('sidePanel.more')"
-        :icon="foldMenuSidePanels"
-        :data-active="
-          foldMenuSidePanels && rootPanelType === menuSidePanel?.type
-            ? ''
-            : undefined
-        "
-        class="tw:group"
-        ><UiIcon v-if="foldMenuSidePanels" name="mdi-dots-vertical" /><UiIcon
-          v-else
-          name="mdi-chevron-down"
-          class="tw:group-aria-expanded:rotate-180"
-      /></UiMenuTrigger>
-      <UiMenuContent align="end">
-        <UiMenuItem
-          v-for="sidePanel in menuSidePanels"
-          :key="sidePanel.type"
-          :aria-current="rootPanelType === sidePanel.type"
-          class="tw:aria-current:text-(--ui-brand)"
-          @select="openSidePanel(sidePanel.type)"
-          ><UiIcon :name="sidePanel.icon" />{{
-            getTitleForSidePanel(sidePanel.type)
-          }}</UiMenuItem
-        >
-      </UiMenuContent></UiMenu
-    >
-  </BtnGroup>
+    <!-- On small screens the other panels are in the menu of the app bar -->
+    <template v-if="!mobile">
+      <UiIconButton
+        v-if="menuSidePanel !== null"
+        :icon="menuSidePanel.railIcon ?? menuSidePanel.icon"
+        :label="getTitleForSidePanel(menuSidePanel.type)"
+        :active="rootPanelType === menuSidePanel.type"
+        @click="toggleSidePanel(menuSidePanel.type)"
+      />
+      <UiMenu v-if="menuSidePanels.length > 1">
+        <UiMenuTrigger :aria-label="t('sidePanel.more')" icon class="tw:group"
+          ><UiIcon
+            name="mdi-chevron-down"
+            class="tw:group-aria-expanded:rotate-180"
+        /></UiMenuTrigger>
+        <UiMenuContent align="end">
+          <UiMenuItem
+            v-for="sidePanel in menuSidePanels"
+            :key="sidePanel.type"
+            :aria-current="rootPanelType === sidePanel.type"
+            class="tw:aria-current:text-(--ui-brand)"
+            @select="openSidePanel(sidePanel.type)"
+            ><UiIcon :name="sidePanel.railIcon ?? sidePanel.icon" />{{
+              getTitleForSidePanel(sidePanel.type)
+            }}</UiMenuItem
+          >
+        </UiMenuContent></UiMenu
+      >
+    </template>
+  </div>
 
   <Teleport v-if="rail" :to="rail">
     <component
@@ -116,6 +106,7 @@ import {
   onUnmounted,
   ref,
   watch,
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -135,6 +126,7 @@ import {
 
 import { useConfigStore } from '@/stores/config'
 import { useConfiguratorModeStore } from '@/stores/configuratorMode'
+import { appBarMenuItemsKey } from '@/layouts/appBarMenu'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useConfiguredSidePanel } from '@/services/useConfiguredSidePanel'
 import { useLogDisplay } from '@/services/useLogDisplay'
@@ -149,7 +141,6 @@ import {
   UiMenuContent,
   UiMenuItem,
 } from '@/components/ui/menu'
-import BtnGroup from '@/components/general/BtnGroup.vue'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'
 
 interface Props {
@@ -192,11 +183,7 @@ const menuSidePanels = computed<SidePanel[]>(() =>
   enabledSidePanels.value.filter((sidePanel) => !sidePanel.persistent),
 )
 
-// Phones have no room for a button next to the menu.
-const { xs } = useBreakpoints()
-const foldMenuSidePanels = computed(
-  () => xs.value && menuSidePanels.value.length > 1,
-)
+const { mobile } = useBreakpoints()
 
 const {
   stack: panelStack,
@@ -301,6 +288,22 @@ function toggleSidePanel(type: SidePanelType): void {
     openSidePanel(type)
   }
 }
+
+// Small screens have no room for a button next to the menu of the app bar.
+const appBarMenuItems = inject(appBarMenuItemsKey, undefined)
+watchEffect(() => {
+  if (!appBarMenuItems) return
+  appBarMenuItems.value = menuSidePanels.value.map((sidePanel) => ({
+    id: sidePanel.type,
+    title: getTitleForSidePanel(sidePanel.type),
+    icon: sidePanel.railIcon ?? sidePanel.icon,
+    active: rootPanelType.value === sidePanel.type,
+    select: () => openSidePanel(sidePanel.type),
+  }))
+})
+onUnmounted(() => {
+  if (appBarMenuItems) appBarMenuItems.value = []
+})
 
 const storedPinned = useStorage(
   'weboc-side-panel-pinned-v1.0.0',

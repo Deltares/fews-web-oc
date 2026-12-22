@@ -881,6 +881,8 @@ part of this; that happens per feature (#2411), as for #2420.
 - **Display tabs** (`DisplayTabs`) are links in a `<nav>`, not a `tablist`:
   each one is a `RouterLink` with `buttonClasses`, named by the title of its
   display, with `aria-current="page"` on the current one.
+  They show names on desktop when these fit, else only icons; on phones
+  they are links in a `UiMenu` under the title of the node.
 
 ### Lists, tree and virtual scroll (#2422)
 

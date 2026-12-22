@@ -3,7 +3,10 @@ import { test, expect } from '@playwright/test'
 test.describe('display tabs', () => {
   test('are named links, with the current display marked', async ({
     mount,
+    page,
   }) => {
+    // Only icons, as on a tablet
+    await page.setViewportSize({ width: 900, height: 700 })
     const component = await mount('DisplayTabs/Default')
     const tabs = component.getByRole('navigation', {
       name: 'Node tab selection',
@@ -27,19 +30,32 @@ test.describe('display tabs', () => {
     await expect(map).not.toHaveAttribute('aria-current')
   })
 
-  test('have no background in the framed app bar', async ({ mount }) => {
+  test('show their names on desktop', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 })
     const component = await mount('DisplayTabs/Default')
-    const tabs = component.getByRole('navigation')
-    const transparent = 'rgba(0, 0, 0, 0)'
-    await expect(tabs).not.toHaveCSS('background-color', transparent)
+    const map = component.getByRole('link', { name: 'Map' })
+    await expect(map).toHaveText('Map')
+    await expect(map).not.toHaveAttribute('title')
+  })
 
-    await tabs.evaluate((nav) => {
-      nav.parentElement!.classList.add('weboc-app-bar')
-      const layout = document.body
-      layout.classList.add('weboc-layout')
-      layout.dataset.layout = 'framed'
-    })
-    await expect(tabs).toHaveCSS('background-color', transparent)
+  test('are a menu of links under the title on phones', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 700 })
+    const component = await mount('DisplayTabs/Default')
+    await expect(component.getByRole('navigation')).toHaveCount(0)
+    await component.getByRole('button', { name: /^Map/ }).click()
+    const map = page.getByRole('menuitem', { name: 'Map' })
+    await expect(map).toHaveAttribute('aria-current', 'page')
+    await expect(map).toHaveAttribute(
+      'href',
+      '/topology/warning/node/rainfall/map/rain',
+    )
+    await page.getByRole('menuitem', { name: 'Charts' }).press('Enter')
+    await expect(component.getByTestId('route')).toHaveText(
+      '/topology/warning/node/rainfall/series',
+    )
   })
 
   test('follow the link with the keyboard', async ({ mount }) => {
