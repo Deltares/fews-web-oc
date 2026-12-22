@@ -1,74 +1,79 @@
 <template>
   <div class="container" ref="container">
-    <div
-      class="child-container map-container weboc-pane tw:flex-col tw:flex"
-      :class="{ 'force-hide': maximized, 'has-chart': showChartPanel }"
-    >
-      <SpatialDisplayComponent
-        ref="spatialDisplay"
-        :layer-name="props.layerName"
-        :location-ids="props.locationIds"
-        :latitude="props.latitude"
-        :longitude="props.longitude"
-        :group-id="groupId"
-        v-model:task-run-id="taskRunId"
-        :locations="filteredLocations"
-        :geojson="thresholdGeojson"
-        :location-threshold-filter="locationThresholdFilter"
-        @changeLocationIds="onLocationsChange"
-        @changeLayer="onLayerChange"
-        :layer-capabilities="layerCapabilities"
-        :bounding-box="boundingBox"
-        :times="times"
-        :settings="settings.map"
-        :independent-context="independentContext"
-        v-model:elevation="elevation"
-        @update:ensemble-selection="ensembleSelection = $event"
-        @update:current-time="currentTime = $event"
-        @coordinate-click="onCoordinateClick"
-      >
-        <template #map><slot name="map" /></template>
-      </SpatialDisplayComponent>
-    </div>
-    <div
-      v-if="showChartPanel"
-      class="child-container weboc-pane tw:flex-col tw:flex"
-    >
-      <SpatialTimeSeriesDisplay
-        :layerName="layerName"
-        :locationIds="locationIds"
-        :latitude="latitude"
-        :longitude="longitude"
-        :topologyNode="topologyNode"
-        :settings="resolvedSettings"
-        :currentTime="currentTime"
-        :elevation="elevation"
-        :ensembleSelection="ensembleSelection"
-        :taskRunId="taskRunId"
-      >
-        <template #toolbar-append>
-          <UiIconButton
-            size="sm"
-            class="maximize-button"
-            :label="maximized ? 'Restore time series' : 'Maximize time series'"
-            :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-            @click="maximized = !maximized"
-          />
-          <UiIconButton
-            size="sm"
-            icon="mdi-close"
-            label="Close time series"
-            @click="closeTimeSeriesDisplay"
-          />
-        </template>
-      </SpatialTimeSeriesDisplay>
-    </div>
+    <TimeSeriesSplit :open="showChartPanel" :expanded="maximized || narrow">
+      <div class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col">
+        <SpatialDisplayComponent
+          ref="spatialDisplay"
+          :layer-name="props.layerName"
+          :location-ids="props.locationIds"
+          :latitude="props.latitude"
+          :longitude="props.longitude"
+          :group-id="groupId"
+          v-model:task-run-id="taskRunId"
+          :locations="filteredLocations"
+          :geojson="thresholdGeojson"
+          :location-threshold-filter="locationThresholdFilter"
+          @changeLocationIds="onLocationsChange"
+          @changeLayer="onLayerChange"
+          :layer-capabilities="layerCapabilities"
+          :bounding-box="boundingBox"
+          :times="times"
+          :settings="settings.map"
+          :independent-context="independentContext"
+          v-model:elevation="elevation"
+          @update:ensemble-selection="ensembleSelection = $event"
+          @update:current-time="currentTime = $event"
+          @coordinate-click="onCoordinateClick"
+        >
+          <template #map><slot name="map" /></template>
+        </SpatialDisplayComponent>
+      </div>
+      <template #time-series>
+        <div
+          v-if="showChartPanel"
+          class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col"
+        >
+          <SpatialTimeSeriesDisplay
+            :layerName="layerName"
+            :locationIds="locationIds"
+            :latitude="latitude"
+            :longitude="longitude"
+            :topologyNode="topologyNode"
+            :settings="resolvedSettings"
+            :currentTime="currentTime"
+            :elevation="elevation"
+            :ensembleSelection="ensembleSelection"
+            :taskRunId="taskRunId"
+          >
+            <template #toolbar-append>
+              <UiIconButton
+                v-if="!narrow"
+                size="sm"
+                :label="
+                  maximized ? 'Restore time series' : 'Maximize time series'
+                "
+                :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                @click="maximized = !maximized"
+              />
+              <UiIconButton
+                size="sm"
+                icon="mdi-close"
+                label="Close time series"
+                @click="closeTimeSeriesDisplay"
+              />
+            </template>
+          </SpatialTimeSeriesDisplay>
+        </div>
+      </template>
+    </TimeSeriesSplit>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useElementSize } from '@vueuse/core'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import SpatialDisplayComponent from '@/components/spatialdisplay/SpatialDisplayComponent.vue'
 import { configManager } from '@/services/application-config'
 import { useWmsLayerCapabilities } from '@/services/useWms'
@@ -302,9 +307,15 @@ const onlyCoverageLayersAvailable = computed(() => {
   return capabilities.onlyGrids ?? true
 })
 
-const showChartPanel = computed(() => {
-  return props.locationIds || (props.longitude && props.latitude)
-})
+const showChartPanel = computed(
+  () => !!(props.locationIds || (props.longitude && props.latitude)),
+)
+
+// No room for the map and the time series next to each other
+const { width: containerWidth } = useElementSize(useTemplateRef('container'))
+const narrow = computed(
+  () => containerWidth.value > 0 && containerWidth.value <= 840,
+)
 
 const elevation = ref<number | undefined>()
 const ensembleSelection = ref<EnsembleSelection | undefined>()
@@ -406,30 +417,7 @@ watch(
 
 <style scoped>
 .container {
-  display: flex;
   width: 100%;
   height: 100%;
-  container-type: inline-size;
-  container-name: spatial-display;
-}
-
-.child-container {
-  position: relative;
-  width: 50%;
-  max-width: 100%;
-  flex: 1 1 0px;
-}
-
-@container spatial-display (max-width: 840px) {
-  .map-container.has-chart {
-    display: none;
-  }
-  .maximize-button {
-    display: none;
-  }
-}
-
-.map-container.force-hide {
-  display: none;
 }
 </style>

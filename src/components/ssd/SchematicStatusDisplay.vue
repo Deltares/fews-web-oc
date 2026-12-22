@@ -1,48 +1,49 @@
 <template>
   <div class="container" ref="container">
-    <div class="child-container" v-show="!hideSSD" ref="ssdContainer">
-      <SsdComponent
-        :src="src"
-        :key="panelId"
-        :mobile="ssdMobile"
-        :allowZooming="settings.ssd.zoomEnabled"
-        @action="onAction"
-        ref="ssdComponent"
-      />
-      <DateTimeSlider
-        v-if="dateTimeSliderEnabled"
-        v-model:selectedDate="selectedDateOfSlider"
-        :dates="dates"
-        :hide-speed-controls="mobile"
-      />
-    </div>
-    <div
-      v-if="objectId"
-      class="child-container tw:border-s tw:border-solid tw:border-(--ui-border)"
-    >
-      <SSDTimeSeriesDisplay
-        :groupId="groupId"
-        :panelId="panelId"
-        :objectId="objectId"
-        @close="closeTimeSeriesDisplay"
-      >
-        <template #toolbar-append>
-          <UiIconButton
-            v-if="!mobile"
-            size="sm"
-            :label="maximized ? 'Restore' : 'Maximize'"
-            :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-            @click="maximized = !maximized"
-          />
-          <UiIconButton
-            size="sm"
-            icon="mdi-close"
-            label="Close"
-            @click="closeTimeSeriesDisplay"
-          />
-        </template>
-      </SSDTimeSeriesDisplay>
-    </div>
+    <TimeSeriesSplit :open="!!objectId" :expanded="hideSSD">
+      <div class="child-container" ref="ssdContainer">
+        <SsdComponent
+          :src="src"
+          :key="panelId"
+          :mobile="ssdMobile"
+          :allowZooming="settings.ssd.zoomEnabled"
+          @action="onAction"
+          ref="ssdComponent"
+        />
+        <DateTimeSlider
+          v-if="dateTimeSliderEnabled"
+          v-model:selectedDate="selectedDateOfSlider"
+          :dates="dates"
+          :hide-speed-controls="mobile"
+        />
+      </div>
+      <template #time-series>
+        <div v-if="objectId" class="child-container">
+          <SSDTimeSeriesDisplay
+            :groupId="groupId"
+            :panelId="panelId"
+            :objectId="objectId"
+            @close="closeTimeSeriesDisplay"
+          >
+            <template #toolbar-append>
+              <UiIconButton
+                v-if="!mobile"
+                size="sm"
+                :label="maximized ? 'Restore' : 'Maximize'"
+                :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                @click="maximized = !maximized"
+              />
+              <UiIconButton
+                size="sm"
+                icon="mdi-close"
+                label="Close"
+                @click="closeTimeSeriesDisplay"
+              />
+            </template>
+          </SSDTimeSeriesDisplay>
+        </div>
+      </template>
+    </TimeSeriesSplit>
   </div>
 </template>
 
@@ -57,6 +58,7 @@ import { useAlertsStore } from '@/stores/alerts.ts'
 import { configManager } from '@/services/application-config/index.ts'
 import { useSsd, useSsdCapabilities } from '@/services/useSsd/index.ts'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
+import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import SsdComponent from '@/components/ssd/SsdComponent.vue'
 import { breakpoints } from '@/services/useBreakpoints'
 import { refDebounced, useElementSize } from '@vueuse/core'
@@ -254,7 +256,6 @@ function closeTimeSeriesDisplay(): void {
 
 <style scoped>
 .container {
-  display: flex;
   width: 100%;
   height: 100%;
 }
@@ -263,13 +264,6 @@ function closeTimeSeriesDisplay(): void {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 50%;
-  max-width: 100%;
-  flex: 1 1 0px;
-}
-
-.child-container.mobile {
   height: 100%;
-  width: 100%;
 }
 </style>

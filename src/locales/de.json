@@ -433,6 +433,7 @@
     "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
+    "resize": "Breite der Seitenleiste ändern",
     "more": "Weitere Seitenleisten",
     "lastUpdated": "Zuletzt aktualisiert: {time}",
     "refresh": "Aktualisieren",
@@ -488,6 +489,7 @@
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
   },
   "timeSeries": {
+    "resize": "Breite der Zeitreihen ändern",
     "searchPlots": "Diagramme suchen"
   },
   "share": {
