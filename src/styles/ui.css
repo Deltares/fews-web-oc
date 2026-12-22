@@ -136,6 +136,8 @@
       var(--ui-contrast) 6.7%,
       var(--ui-surface)
     );
+    /* The checked item of a segmented control */
+    --ui-segmented-checked-bg: var(--ui-surface-raised);
     /*
      * The framed layout (ui.layout): the app bar and navigation are the
      * frame, a cool tint of the surface; the panes sit on the sheet.
@@ -183,6 +185,12 @@
       in srgb,
       var(--ui-contrast) 15%,
       var(--ui-surface)
+    );
+    /* The checked item of a segmented control */
+    --ui-segmented-checked-bg: color-mix(
+      in srgb,
+      var(--ui-contrast) 14%,
+      var(--ui-surface-raised)
     );
     /* In dark the frame recedes below the sheet */
     --ui-frame: color-mix(in srgb, var(--ui-brand) 4%, var(--ui-background));
@@ -259,7 +267,6 @@
     /* Segmented controls: a tinted track with a raised checked item */
     --ui-segmented-bg: color-mix(in srgb, var(--ui-contrast) 6%, transparent);
     --ui-segmented-shadow: none;
-    --ui-segmented-checked-bg: var(--ui-surface-raised);
     --ui-segmented-checked-shadow:
       inset 0 0 0 1px var(--ui-border), var(--ui-shadow-raised);
     /* Vuetify's elevation 1 (cards), 3 (menus) and 5 (dialogs) */
@@ -275,15 +282,6 @@
     --ui-shadow-card: var(--ui-shadow-raised);
     /* Behind modal dialogs, Vuetify's overlay scrim */
     --ui-scrim: rgb(0 0 0 / 0.32);
-  }
-
-  .v-theme--dark,
-  [data-theme='dark'] {
-    --ui-segmented-checked-bg: color-mix(
-      in srgb,
-      var(--ui-contrast) 14%,
-      var(--ui-surface-raised)
-    );
   }
 
   /*
