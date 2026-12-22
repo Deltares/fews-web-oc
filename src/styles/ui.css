@@ -238,6 +238,10 @@
     --ui-button-text-text: var(--ui-on-surface);
     --ui-button-tonal-bg: var(--ui-active);
     --ui-button-tonal-text: var(--ui-active-text);
+    /* A pressed toggle; --ui-toggle-text optionally colours the others */
+    --ui-toggle-pressed-bg: var(--ui-button-filled-bg);
+    --ui-toggle-pressed-text: var(--ui-button-filled-text);
+    --ui-toggle-pressed-border: var(--ui-toggle-pressed-bg);
     /*
      * Tables share structure and interactions across presets. These surfaces
      * are opaque so pinned cells cover the content scrolling underneath.

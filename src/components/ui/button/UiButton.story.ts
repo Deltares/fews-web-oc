@@ -5,6 +5,7 @@ import UiButtonGroup from './UiButtonGroup.vue'
 import UiToggleGroup from './UiToggleGroup.vue'
 import UiToggle from './UiToggle.vue'
 import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
+import { UiTooltip } from '../tooltip'
 import { row } from '../storyParts'
 import type { ToggleValue } from './toggle'
 
@@ -101,6 +102,23 @@ export const States = defineComponent({
   },
 })
 
+const units = [
+  { value: 'metric', text: 'Metric units' },
+  { value: 'imperial', text: 'Imperial units' },
+  { value: 'both', text: 'Both units' },
+]
+
+function toggleWithTooltip({ value, text }: (typeof units)[number]) {
+  return h(
+    UiTooltip,
+    { key: value, text, type: 'description', delay: 0 },
+    {
+      activator: ({ props }: { props: object }) =>
+        h(UiToggle, { ...props, value }, () => value),
+    },
+  )
+}
+
 export const Groups = defineComponent({
   props: frameProps,
   setup(props) {
@@ -187,6 +205,12 @@ export const Groups = defineComponent({
               h(UiToggle, { value: 'stations' }, () => 'Stations'),
               h(UiToggle, { value: 'radar' }, () => 'Radar'),
             ],
+          ),
+          // A tooltip adds hidden elements next to its toggle
+          h(
+            UiToggleGroup,
+            { 'aria-label': 'Units', mandatory: true, modelValue: 'metric' },
+            () => units.map(toggleWithTooltip),
           ),
         ]),
       ])

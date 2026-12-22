@@ -245,6 +245,18 @@ test.describe('UiToggleGroup', () => {
     expect(b.y).toBeCloseTo(a.y + a.height - 1, 0)
   })
 
+  test('rounds the outer corners of toggles with a tooltip', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { shape: 'rounded' })
+    const toggles = component
+      .getByRole('group', { name: 'Units' })
+      .getByRole('button')
+    await expect(toggles.first()).toHaveCSS('border-radius', '4px 0px 0px 4px')
+    await expect(toggles.nth(1)).toHaveCSS('border-radius', '0px')
+    await expect(toggles.last()).toHaveCSS('border-radius', '0px 4px 4px 0px')
+  })
+
   test('fills the pressed toggle so its state reads at 3:1', async ({
     mount,
   }) => {

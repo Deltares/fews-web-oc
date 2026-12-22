@@ -608,11 +608,13 @@ theme maps its dark palette to the same roles).
 - **Component tokens**: some design systems differ in more than colour, so
   `--ui-control-border` (inputs, selects, checkboxes; default the container
   border), `--ui-popup-border`, `--ui-card-bg`, `--ui-shadow-card`, `--ui-switch-*`,
-  `--ui-segmented-*` and `--ui-button-filled-hover-*` can be set by a preset.
+  `--ui-segmented-*`, `--ui-toggle-*` and `--ui-button-filled-hover-*` can be set by a preset.
   Their defaults are the look of `material`.
 - **Tempo** follows the source of the Tempo app (`web/src/assets/main.css` and
   `web/src/components/ui`), with the Tailwind 4 palette in hex. Only `error`
-  and `success` in light are a shade darker, for 4.5:1 text on white.
+  and `success` in light are a shade darker, for 4.5:1 text on white. A
+  pressed toggle has the grey fill of the checked segmented item, not the
+  near-black of a filled button.
 - **Vuetify**: the preset colours (hex) also set Vuetify's `--v-theme-*`
   triplets per theme, and the bridge in `ui-vuetify.css` applies the
   radii and border widths for every preset but `material`. The brand
@@ -798,7 +800,8 @@ not part of this; that happens per feature (#2411).
   arrow keys) set the variant and size of their buttons and own the outer
   corners; neighbours share their border. `UiToggleGroup` v-model is one
   value or null, or a list with `multiple`; `mandatory` maps to
-  `deselectable: false`. A pressed toggle looks like a filled button: a
+  `deselectable: false`. A pressed toggle looks like a filled button
+  (`--ui-toggle-pressed-*`; Tempo uses its grey selected fill): a
   tint alone does not tell the state at 3:1. Toggles with only an icon need a `label`.
 - **Chips.** `UiChip` is static text, or a `Toggle` inside `UiChipGroup`
   (v-model like `UiToggleGroup`; `column` wraps). Pressed chips are filled
