@@ -1,28 +1,76 @@
 <template>
-  <div
-    v-if="visibleDisplayTabs.length > 1"
-    class="overflow-visible d-flex position-relative"
+  <div v-if="layout === 'menu'" class="display-tabs-title">
+    <UiMenu v-if="visibleDisplayTabs.length > 1">
+      <UiMenuTrigger class="display-tabs-title__button">
+        <span class="display-tabs-title__text">
+          <span class="display-tabs-title__name">{{ title }}</span>
+          <span class="display-tabs-title__view">{{ activeTab?.title }}</span>
+        </span>
+        <span class="tw:sr-only">, {{ t('layout.changeView') }}</span>
+        <UiIcon name="mdi-chevron-down" size="sm" class="tw:shrink-0" />
+      </UiMenuTrigger>
+      <UiMenuContent>
+        <MenuItem
+          v-for="tab in visibleDisplayTabs"
+          :key="tab.id"
+          :aria-current="tab === activeTab ? 'page' : undefined"
+          :class="menuItemClasses"
+          class="tw:text-inherit tw:no-underline tw:aria-[current=page]:font-medium tw:aria-[current=page]:text-(--ui-active-text)"
+        >
+          <template #render="{ props: itemProps }">
+            <RouterLink v-bind="itemProps" :to="tab.to">
+              <UiIcon :name="tab.icon" />{{ tab.title }}
+              <UiIcon
+                v-if="tab === activeTab"
+                name="mdi-check"
+                size="sm"
+                class="tw:ms-auto"
+              />
+            </RouterLink>
+          </template>
+        </MenuItem>
+      </UiMenuContent>
+    </UiMenu>
+    <span v-else class="display-tabs-title__text tw:px-2">
+      <span class="display-tabs-title__name">{{ title }}</span>
+      <span v-if="activeTab" class="display-tabs-title__view">{{
+        activeTab.title
+      }}</span>
+    </span>
+  </div>
+  <nav
+    v-else-if="visibleDisplayTabs.length > 1"
+    class="tw:flex tw:items-center tw:gap-0.5"
+    :aria-label="t('layout.views')"
   >
-    <div class="icon-group__underlay"></div>
-    <v-btn
-      variant="text"
-      size="small"
+    <RouterLink
       v-for="tab in visibleDisplayTabs"
       :key="tab.id"
-      :value="tab.type"
-      :href="tab.href"
-      :target="tab.target"
       :to="tab.to"
-      :icon="tab.icon"
-      :aria-label="tab.title"
-      :title="tab.title"
-      ><UiIcon :name="tab.icon" size="1.75em"
-    /></v-btn>
-  </div>
+      :class="buttonClasses('text', { icon: layout === 'icons' })"
+      class="tw:no-underline"
+      :data-active="tab === activeTab ? '' : undefined"
+      :aria-current="tab === activeTab ? 'page' : undefined"
+      :aria-label="layout === 'icons' ? tab.title : undefined"
+      :title="layout === 'icons' ? tab.title : undefined"
+      ><UiIcon :name="tab.icon" /><template v-if="layout === 'labels'">{{
+        tab.title
+      }}</template></RouterLink
+    >
+  </nav>
 </template>
 
 <script setup lang="ts">
+import { MenuItem } from '@ui-sdk/vue/menu'
+import { menuItemClasses } from '@/components/ui/menu/classes'
+import { buttonClasses } from '@/components/ui/button/variants'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { UiMenu, UiMenuContent, UiMenuTrigger } from '@/components/ui/menu'
+import { componentTypeToRouteNameMap } from '@/lib/topology/component'
+import { displayTabsLayout } from '@/lib/topology/displayTabsLayout'
+import { useBreakpoints } from '@/services/useBreakpoints'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import {
   displayTabsForNode,
   type DisplayTab,
@@ -36,6 +84,8 @@ import { filterDisplayTabs } from '@/lib/topology/filterDisplayTabs'
 interface Props {
   nodeId?: string | string[]
   settings?: WebOCComponentSettingsClass
+  /** The name of the node, shown with the view where the views don't fit */
+  title?: string
 }
 
 const props = defineProps<Props>()
@@ -43,6 +93,25 @@ const props = defineProps<Props>()
 const displayTabs = ref<DisplayTab[]>([])
 const visibleDisplayTabs = computed(() =>
   filterDisplayTabs(displayTabs.value, props.settings),
+)
+const { t } = useI18n()
+const route = useRoute()
+const { width, xs, lgAndUp } = useBreakpoints()
+
+// The routes with a location are children of the route of the view
+const activeTab = computed(() =>
+  visibleDisplayTabs.value.find((tab) =>
+    route.matched.some(
+      ({ name }) => name === componentTypeToRouteNameMap[tab.type],
+    ),
+  ),
+)
+const layout = computed(() =>
+  displayTabsLayout(
+    visibleDisplayTabs.value.map((tab) => tab.title),
+    width.value,
+    { phone: xs.value, desktop: lgAndUp.value },
+  ),
 )
 const topologyNodesStore = useTopologyNodesStore()
 const { microFrontEndConfig } = useMicroFrontEnd()
@@ -82,12 +151,40 @@ watchEffect(async () => {
 </script>
 
 <style scoped>
-.icon-group__underlay {
-  position: absolute;
-  background-color: currentColor;
-  opacity: var(--v-activated-opacity); /* hidden by default */
-  transition: opacity 0.18s ease;
-  inset: 0; /* fill the container */
-  border-radius: 20px;
+.display-tabs-title {
+  display: flex;
+  min-width: 0;
+}
+
+/* The title gives way to the other controls in the bar */
+.display-tabs-title__button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: 0.5rem;
+  gap: 0.25rem;
+}
+
+.display-tabs-title__text {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+  line-height: 1.2;
+}
+
+.display-tabs-title__name,
+.display-tabs-title__view {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.display-tabs-title__name {
+  font-size: var(--ui-font-size);
+  font-weight: 600;
+}
+
+.display-tabs-title__view {
+  font-size: 0.8125rem;
+  font-weight: 400;
 }
 </style>

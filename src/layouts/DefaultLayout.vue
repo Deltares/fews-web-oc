@@ -20,18 +20,13 @@
           :aria-expanded="drawer"
           @click="drawer = !drawer"
         />
+        <!-- On small screens the logo is at the top of the navigation -->
         <AppBarBrand
-          v-if="!isInstalledPWA && mdAndUp"
+          v-if="!isInstalledPWA && !mobile"
           :to="{ name: 'Default' }"
         />
-        <UiIconButton
-          v-if="mobile"
-          icon="mdi-magnify"
-          label="Search"
-          @click="showSearchDialog = !showSearchDialog"
-        />
         <UiButton
-          v-else
+          v-if="!mobile"
           class="app-bar-search"
           prepend-icon="mdi-magnify"
           aria-label="Search"
@@ -45,7 +40,6 @@
           }}</kbd>
           <ShortcutBadge shortcut="global.search" />
         </UiButton>
-        <!-- On phones these controls get their own row, see the style -->
         <div class="app-bar-node-controls">
           <div
             id="app-bar-content-start"
@@ -53,19 +47,45 @@
           />
           <div
             id="app-bar-content-center"
-            class="tw:flex tw:items-center tw:shrink-0"
+            class="tw:flex tw:items-center tw:min-w-0"
           />
+          <!-- A view with a title of its own replaces this one -->
+          <span v-if="xs" class="app-bar-title">{{ currentItemTitle }}</span>
         </div>
         <template #append>
-          <div id="app-bar-content-end" />
-          <TimeControlMenu />
-          <UserSettingsMenu />
-          <LoginComponent v-if="configManager.authenticationIsEnabled" />
+          <UiIconButton
+            v-if="mobile"
+            icon="mdi-magnify"
+            label="Search"
+            @click="showSearchDialog = !showSearchDialog"
+          />
+          <div id="app-bar-content-end" class="tw:flex tw:items-center" />
+          <TimeControlMenu v-model:open="showTimeControl" :no-activator="xs" />
+          <UserSettingsMenu
+            v-model:open="showSettings"
+            :no-activator="mobile"
+          />
+          <AppBarMenu
+            v-if="mobile"
+            :items="appBarMenuItems"
+            :show-time="xs"
+            @open-time="showTimeControl = true"
+            @open-settings="showSettings = true"
+          />
+          <LoginComponent v-else-if="configManager.authenticationIsEnabled" />
         </template>
       </UiToolbar>
     </template>
     <NavigationDrawer v-model="drawer" :rail="useRail">
       <template #prepend="{ rail }">
+        <!-- In the colours of the app bar, which the logo is made for -->
+        <div
+          v-if="mobile && !isInstalledPWA"
+          class="weboc-app-bar weboc-drawer-brand"
+          :style="appBarStyle"
+        >
+          <AppBarBrand :to="{ name: 'Default' }" @click="drawer = false" />
+        </div>
         <div v-if="shouldRenderInfoMenu">
           <RouterLink
             v-for="item in configStore.activeComponents"
@@ -242,8 +262,11 @@ import {
   ref,
   useTemplateRef,
   provide,
+  shallowRef,
   watch,
 } from 'vue'
+import AppBarMenu from './AppBarMenu.vue'
+import { appBarMenuItemsKey, type AppBarMenuItem } from './appBarMenu'
 import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useI18n } from 'vue-i18n'
@@ -277,7 +300,7 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { mobile, mdAndUp, lgAndUp, canHover, coarsePointer } = useBreakpoints()
+const { xs, mobile, lgAndUp, canHover, coarsePointer } = useBreakpoints()
 
 const drawer = ref(!mobile.value)
 
@@ -285,6 +308,11 @@ function openHelp(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 const showSearchDialog = ref(false)
+const showTimeControl = ref(false)
+const showSettings = ref(false)
+
+const appBarMenuItems = shallowRef<AppBarMenuItem[]>([])
+provide(appBarMenuItemsKey, appBarMenuItems)
 
 const route = useRoute()
 watch(
@@ -409,6 +437,16 @@ const useRail = computed(
   );
 }
 
+/* Buttons on the bar follow the text colour of the bar, which contrasts with
+   any configured background, and all have the corners of the ui.shape setting */
+.weboc-app-bar {
+  --ui-hover: color-mix(in srgb, currentColor 9%, transparent);
+  --ui-active: color-mix(in srgb, currentColor 20%, transparent);
+  --ui-ring: currentColor;
+  --ui-ring-offset: -2px;
+  --ui-radius-icon-button: var(--ui-radius-control);
+}
+
 .app-bar-node-controls {
   display: flex;
   align-items: center;
@@ -416,24 +454,35 @@ const useRail = computed(
   min-width: 0;
 }
 
-/* Below Tailwind's sm breakpoint, as the xs of useBreakpoints, the bar has no
-   room for the controls of the node: they go on a second row, if there are
-   any. */
+.app-bar-title {
+  min-width: 0;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+#app-bar-content-center:has(*) ~ .app-bar-title {
+  display: none;
+}
+
+.weboc-drawer-brand {
+  display: flex;
+  align-items: center;
+  min-height: var(--ui-toolbar-height);
+  padding-inline: 1rem;
+}
+
+/* Below Tailwind's sm breakpoint, as the xs of useBreakpoints. The title gets
+   the room that the buttons leave; the bar is always one row. */
 @media (width < 40rem) {
   .weboc-app-bar {
-    flex-wrap: wrap;
-    column-gap: 1px;
+    column-gap: 0;
   }
 
   .app-bar-node-controls {
-    order: 1;
-    flex-basis: 100%;
-    justify-content: center;
-    padding-block-end: 4px;
-  }
-
-  .app-bar-node-controls:not(:has(a, button)) {
-    display: none;
+    flex: 1 1 0;
   }
 }
 

@@ -30,8 +30,8 @@ test.describe('Embed', () => {
   })
 
   test('should have no display tab selection', async ({ page }) => {
-    const displayTabSelection = page.getByRole('tablist', {
-      name: 'Node tab selection',
+    const displayTabSelection = page.getByRole('navigation', {
+      name: 'Views',
     })
     await expect(displayTabSelection).not.toBeVisible()
   })

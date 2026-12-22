@@ -29,21 +29,21 @@ export const ComponentType = {
 } satisfies Record<ComponentType, ComponentType>
 
 export const componentTypeToIconMap = {
-  dashboard: 'mdi-view-dashboard',
-  map: 'mdi-map',
+  dashboard: 'mdi-view-dashboard-outline',
+  map: 'mdi-map-outline',
   charts: 'mdi-chart-multiple',
   'data-analysis-display': 'mdi-database-search',
   'data-download-display': 'mdi-download',
-  report: 'mdi-file-document',
+  report: 'mdi-file-document-outline',
   'schematic-status-display': 'mdi-application',
   'dynamic-report-display': 'mdi-table-clock',
   'system-monitor': 'mdi-monitor',
   'html-display': 'mdi-web',
   'runtask-display': 'mdi-cog',
-  'log-display': 'mdi-file-document',
-  'documents-display': 'mdi-file-document-multiple',
+  'log-display': 'mdi-file-document-outline',
+  'documents-display': 'mdi-file-document-multiple-outline',
   'embed-url': 'mdi-link',
-  'micro-frontend-display': 'mdi-puzzle',
+  'micro-frontend-display': 'mdi-puzzle-outline',
 } satisfies Record<ComponentType, string>
 
 export const componentTypeToTitleMap = {

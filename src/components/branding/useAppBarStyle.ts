@@ -1,4 +1,5 @@
 import {
+  computed,
   nextTick,
   onMounted,
   onUnmounted,
@@ -30,7 +31,16 @@ export function useAppBarStyle(
   >,
 ) {
   const color = ref('')
-  const style = ref<StyleValue>()
+  /** The text as shown; without one configured, what contrasts with the bar */
+  const textColor = ref<string>()
+  const style = computed<StyleValue>(() => ({
+    backgroundColor: color.value,
+    backgroundImage: 'var(--weboc-app-bar-bg-image)',
+    backgroundSize: 'cover',
+
+    '--ui-button-text-text': 'currentColor',
+    color: textColor.value,
+  }))
   const { name: themeName } = useTheme()
   const { config } = useBranding()
 
@@ -48,25 +58,19 @@ export function useAppBarStyle(
       meta.setAttribute('content', color.value)
     }
 
-    const text = variables.getPropertyValue(APP_BAR_TEXT_VARIABLE).trim()
-    style.value = {
-      backgroundColor: color.value,
-      backgroundImage: 'var(--weboc-app-bar-bg-image)',
-      backgroundSize: 'cover',
-
-      '--ui-button-text-text': 'currentColor',
-      color: text || undefined,
-    }
-
     nextTick(() => {
       const bar = element()
       if (!bar) return setAppBarColors()
       const shown = getComputedStyle(bar)
       const background = shown.backgroundColor
+      // Read here, so an earlier update never sets an outdated colour
+      const text = shown.getPropertyValue(APP_BAR_TEXT_VARIABLE).trim()
       const dark = isDarkBackground(background)
-      if (!text && dark !== undefined)
-        bar.style.color = dark ? 'white' : 'black'
-      setAppBarColors({ background, text: getComputedStyle(bar).color })
+      const contrast = dark ? 'white' : 'black'
+      textColor.value = text || (dark === undefined ? undefined : contrast)
+      nextTick(() =>
+        setAppBarColors({ background, text: getComputedStyle(bar).color }),
+      )
     })
   }
 

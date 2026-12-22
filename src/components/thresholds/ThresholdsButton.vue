@@ -1,15 +1,13 @@
 <template>
   <UiButton
-    :class="rail ? 'rail-thresholds' : 'app-bar-thresholds'"
-    :title="rail ? t('sidePanel.thresholds') : undefined"
-    variant="text"
+    v-if="rail"
+    class="rail-thresholds"
+    :title="t('sidePanel.thresholds')"
     size="sm"
     :aria-pressed="active"
     :active="active"
-    :aria-label="rail ? t('sidePanel.thresholds') : 'Thresholds button'"
-    :aria-description="
-      warningCount ? t('thresholds.warningCount', warningCount) : undefined
-    "
+    :aria-label="t('sidePanel.thresholds')"
+    :aria-description="description"
   >
     <svg
       v-if="maxWarningLevelColor"
@@ -38,21 +36,33 @@
       </text>
     </svg>
     <UiIcon v-else name="mdi-alert" size="1.5em" />
-    <span v-if="rail" aria-hidden="true">{{ warningCount }}</span>
-    <span
-      v-else-if="warningCount"
-      class="app-bar-warning-count"
-      aria-hidden="true"
-      >{{ t('thresholds.warningCount', warningCount) }}</span
-    >
+    <span aria-hidden="true">{{ warningCount }}</span>
   </UiButton>
+  <UiIconButton
+    v-else
+    icon="mdi-alert-outline"
+    label="Thresholds button"
+    :aria-pressed="active"
+    :active="active"
+    :aria-description="description"
+  >
+    <span
+      v-if="warningCount"
+      class="app-bar-count"
+      :style="countStyle"
+      aria-hidden="true"
+      >{{ warningCount > 99 ? '99+' : warningCount }}</span
+    >
+  </UiIconButton>
 </template>
 
 <script lang="ts" setup>
 import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
+import { isHexColor, onColor } from '@/services/useBranding/palette'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 const warningLevelsStore = useWarningLevelsStore()
@@ -62,6 +72,11 @@ const warningCount = computed(() =>
     (total, level) => total + (level.severity > 0 ? level.count : 0),
     0,
   ),
+)
+const description = computed(() =>
+  warningCount.value
+    ? t('thresholds.warningCount', warningCount.value)
+    : undefined,
 )
 
 interface Props {
@@ -79,4 +94,30 @@ const maxWarningLevelColor = computed(() => {
   )
   return foundCrossing?.color
 })
+
+// The number in the colour of the most severe level that is crossed
+const countStyle = computed(() => {
+  const color = maxWarningLevelColor.value
+  if (!isHexColor(color)) return undefined
+  return { backgroundColor: color, color: onColor(color) }
+})
 </script>
+
+<style scoped>
+.app-bar-count {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-end: 0;
+  min-width: 1.125rem;
+  padding-inline: 0.25rem;
+  border-radius: 9999px;
+  /* Set apart from the icon and the bar, whatever their colours are */
+  outline: 1px solid currentColor;
+  background-color: var(--ui-error);
+  color: var(--ui-on-error);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+</style>

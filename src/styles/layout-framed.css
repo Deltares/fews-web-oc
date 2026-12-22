@@ -148,15 +148,10 @@
   stroke-dasharray: 6 4 !important;
 }
 
-.app-bar-warning-count {
-  display: none;
-}
-
 .weboc-layout[data-layout='framed'] .weboc-app-bar {
   min-height: max(48px, var(--ui-toolbar-height));
   padding-inline: 4px 8px;
   gap: 8px;
-  --bar-radius: calc(2 * var(--ui-radius-control));
 
   & .weboc-app-bar-brand__name {
     font-size: 14px;
@@ -170,7 +165,10 @@
     justify-content: flex-start;
     padding-inline: 10px 6px;
     gap: 8px;
-    border-radius: var(--bar-radius);
+    border-radius: var(--ui-radius-control);
+    /* On the sheet colour, not on the bar */
+    --ui-hover: var(--ui-sheet);
+    --ui-ring: var(--ui-brand);
     background-color: var(--ui-sheet);
     color: var(--ui-muted);
     font-size: 14px;
@@ -194,45 +192,6 @@
 
   & .icon-group__underlay {
     display: none;
-  }
-
-  & .time-control-btn {
-    border-radius: var(--bar-radius);
-    font-variant-numeric: tabular-nums;
-    font-size: 14px;
-  }
-
-  & .time-control-btn__button {
-    height: max(32px, var(--ui-control-height));
-  }
-
-  & .time-control-btn:hover {
-    background-color: color-mix(in srgb, currentColor 8%, transparent);
-  }
-
-  & .app-bar-thresholds:has(.app-bar-warning-count) {
-    background-color: color-mix(
-      in srgb,
-      var(--ui-warning) 18%,
-      var(--ui-sheet)
-    );
-    color: var(--ui-on-surface);
-    border-radius: var(--bar-radius);
-    gap: 6px;
-    padding-inline: 10px;
-    font-size: 13px;
-    min-height: 32px;
-  }
-
-  & .app-bar-thresholds svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  @media (min-width: 1150px) {
-    & .app-bar-warning-count {
-      display: inline;
-    }
   }
 
   @media (max-width: 1000px) {

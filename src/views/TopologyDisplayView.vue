@@ -26,8 +26,7 @@
       <DisplayTabs
         :nodeId="nodeId"
         :settings="componentSettings"
-        role="tablist"
-        aria-label="Node tab selection"
+        :title="topologyNode?.name"
       />
     </Teleport>
 

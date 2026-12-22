@@ -69,6 +69,9 @@
     "noReportAvailable": "No report available"
   },
   "layout": {
+    "more": "More",
+    "views": "Views",
+    "changeView": "change view",
     "about": "About",
     "switchTo": "Switch to"
   },
@@ -132,6 +135,7 @@
   },
   "auth": {
     "accountMenu": "Account menu",
+    "signIn": "Sign in",
     "signOut": "Sign out"
   },
   "timeControl": {

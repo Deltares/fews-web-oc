@@ -17,6 +17,8 @@
     data-name="ui-icon-button"
   >
     <UiIcon :name="icon" :size="iconSizeName" />
+    <!-- Such as a count in the corner of the button -->
+    <slot />
   </ButtonBase>
 </template>
 

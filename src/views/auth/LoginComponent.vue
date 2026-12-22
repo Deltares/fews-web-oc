@@ -1,5 +1,7 @@
 <template>
-  <UiButton v-if="requiresLogin" @click="login">Sign in</UiButton>
+  <UiButton v-if="requiresLogin" @click="login">{{
+    t('auth.signIn')
+  }}</UiButton>
   <UiMenu v-else>
     <UiMenuTrigger :aria-label="t('auth.accountMenu')">
       <UiIcon v-if="hideUserIdentity || !initials" name="mdi-account" />
@@ -20,84 +22,10 @@ import {
   UiMenuContent,
   UiMenuItem,
 } from '@/components/ui/menu'
-
-import { onMounted, ref, watch } from 'vue'
-import { authenticationManager } from '../../services/authentication/AuthenticationManager.js'
-import { configManager } from '@/services/application-config'
-import { useRoute } from 'vue-router'
-import type { User } from 'oidc-client-ts'
-import {
-  initialsFromUpperCaseName,
-  initialsFromPreferredUserName,
-} from '@/lib/auth/initials.ts'
-
+import { useAccount } from '@/services/useAccount'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-
-const hideUserIdentity =
-  String(configManager.get('VITE_AUTH_HIDE_USER_IDENTITY')).toLowerCase() ===
-  'true'
-const route = useRoute()
-const initials = ref('')
-const roles = ref([''])
-const name = ref('')
-const user = ref<User | null>(null)
-const requiresLogin = ref(true)
-
-function setUser() {
-  authenticationManager.userManager
-    .getUser()
-    .then((response) => {
-      user.value = response
-    })
-    .catch((err) => {
-      console.error({ err })
-    })
-}
-
-authenticationManager.userManager.events.addUserLoaded(() => {
-  requiresLogin.value = false
-  setUser()
-})
-
-onMounted((): void => {
-  setUser()
-})
-
-watch(user, () => {
-  if (user.value === null) {
-    requiresLogin.value = true
-  } else {
-    requiresLogin.value = false
-    name.value = ''
-    initials.value = ''
-    if (user.value.profile?.name !== undefined) {
-      name.value = user.value.profile.name
-      initials.value = initialsFromUpperCaseName(user.value.profile.name)
-      roles.value = user.value.profile.roles
-        ? (user.value.profile.roles as string[])
-        : []
-    } else if (user.value.profile?.preferred_username !== undefined) {
-      name.value = user.value.profile.preferred_username
-      initials.value = initialsFromPreferredUserName(
-        user.value.profile.preferred_username,
-      )
-      roles.value = user.value.profile.roles
-        ? (user.value.profile.roles as string[])
-        : []
-    }
-  }
-})
-
-function login(): void {
-  authenticationManager.userManager.signinRedirect({
-    state: encodeURIComponent(route.fullPath),
-  })
-}
-
-function logout(): void {
-  requiresLogin.value = true
-  authenticationManager.userManager.signoutRedirect({ state: '/login' })
-}
+const { hideUserIdentity, initials, name, requiresLogin, login, logout } =
+  useAccount()
 </script>
