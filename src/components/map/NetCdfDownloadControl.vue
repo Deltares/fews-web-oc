@@ -50,6 +50,7 @@ const createControl = (): IControl => ({
     // glyph takes the icon size of the density from the button.
     const button = document.createElement('button')
     button.type = 'button'
+    button.className = 'map-download-button'
     button.title = t('download.downloadData')
     button.setAttribute('aria-label', t('download.downloadData'))
     button.innerHTML = '<i class="mdi mdi-download" aria-hidden="true"></i>'

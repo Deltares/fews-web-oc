@@ -17,6 +17,13 @@ import { useStorage } from '@vueuse/core'
 import { GeoJSONStoreFeatures } from 'terra-draw'
 import { useI18n } from 'vue-i18n'
 
+const props = defineProps<{
+  /** In the map toolbar, where the tools start collapsed */
+  docked?: boolean
+}>()
+
+const DRAW_MODES = ['linestring', 'rectangle', 'polygon', 'circle', 'freehand']
+
 const { map } = useMap()
 const settings = useUserSettingsStore()
 const alertsStore = useAlertsStore()
@@ -40,12 +47,15 @@ let measureControl: MaplibreMeasureControl | null = null
  *
  * @param mode The mode to activate. Defaults to the select mode when features
  * are restored.
+ * @param open Whether the tools are expanded.
  */
-const addControl = (mode?: string) => {
+const addControl = (mode?: string, open = !props.docked) => {
   if (!map || measureControl) return
 
   const control = new MaplibreMeasureControl({
     modes: [
+      // The button that expands the tools, shown in the map toolbar only
+      'render',
       'select',
       'linestring',
       'rectangle',
@@ -55,7 +65,7 @@ const addControl = (mode?: string) => {
       'delete',
       'download',
     ],
-    open: true,
+    open,
     modeOptions: getModeOptions(isDark.value),
     lineLayerLabelSpec: getLineLayerLabelSpec(isDark.value),
     polygonLayerSpec: getPolygonLayerSpec(isDark.value),
@@ -97,8 +107,9 @@ const addControl = (mode?: string) => {
         message: t('wms.measureRestoreFailed'),
       })
     }
-    const activeMode =
-      mode ?? (features.value.length > 0 ? 'select' : undefined)
+    const activeMode = control.isExpanded
+      ? (mode ?? (features.value.length > 0 ? 'select' : undefined))
+      : undefined
     if (activeMode) {
       // The proxied setMode also updates the active button of the control
       terraDrawInstance.setMode(activeMode)
@@ -138,6 +149,19 @@ onMounted(() => {
 let isRebuildPending = false
 // Active mode of a control that was removed before a base map change
 let modeBeforeRebuild: string | undefined
+let expandedBeforeRebuild: boolean | undefined
+
+watch(
+  () => props.docked,
+  (docked) => {
+    if (!measureControl) return
+    // Moving into the toolbar must not end a measurement that is being drawn
+    measureControl.isExpanded =
+      !docked || DRAW_MODES.includes(getActiveMode() ?? '')
+  },
+  // After the element has moved
+  { flush: 'post' },
+)
 
 // Rebuilds the control once the map is idle, i.e. when a new style has loaded.
 // The drawn features are restored from session storage.
@@ -149,8 +173,9 @@ function rebuildControlWhenIdle() {
     const mode = modeBeforeRebuild ?? getActiveMode()
     modeBeforeRebuild = undefined
     if (!isEnabled.value) return
+    const open = measureControl?.isExpanded ?? expandedBeforeRebuild
     removeControl()
-    addControl(mode)
+    addControl(mode, open)
   })
   map.triggerRepaint()
 }
@@ -163,6 +188,7 @@ watch(
   () => {
     if (!measureControl) return
     modeBeforeRebuild = getActiveMode()
+    expandedBeforeRebuild = measureControl.isExpanded
     removeControl()
     rebuildControlWhenIdle()
   },

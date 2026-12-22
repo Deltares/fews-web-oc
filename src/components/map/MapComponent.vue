@@ -22,7 +22,11 @@
     <MaintainLayerOrder />
     <MapTheme />
     <!-- Fade duration is set to 100ms instead of 0ms to avoid flickering -->
-    <mgl-attribution-control position="top-right" :compact="true" />
+    <mgl-attribution-control
+      v-if="showAttribution"
+      position="top-right"
+      :compact="true"
+    />
     <mgl-navigation-control
       v-if="showNavigation && showNavigationSetting"
       position="top-right"
@@ -78,6 +82,8 @@ interface Props {
   showGeolocation?: boolean
   showNavigation?: boolean
   showScale?: boolean
+  /** Off when the credits are shown outside the map */
+  showAttribution?: boolean
   layerName?: string
   layerCapabilities?: {
     firstValueTime?: string | null
@@ -89,6 +95,7 @@ const props = withDefaults(defineProps<Props>(), {
   showGeolocation: true,
   showNavigation: true,
   showScale: true,
+  showAttribution: true,
 })
 
 const mapRef = useTemplateRef('map')

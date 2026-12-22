@@ -200,6 +200,11 @@ fieldset.map-control {
   display: none;
 }
 
+/* On the map the tools are always expanded, so without the button for that */
+.maplibregl-ctrl-top-right .maplibregl-terradraw-measure-render-button {
+  display: none;
+}
+
 /* Delete and download are disabled while there are no features */
 .maplibregl-terradraw-measure-add-control:disabled {
   pointer-events: none;
