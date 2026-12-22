@@ -347,6 +347,8 @@
   & .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
     --map-attrib-size: var(--ui-control-height);
     position: relative;
+    /* MapLibre's margin for compact credits would make the toolbar higher */
+    margin: 0;
     width: var(--map-attrib-size);
     height: var(--map-attrib-size);
     min-height: 0;
