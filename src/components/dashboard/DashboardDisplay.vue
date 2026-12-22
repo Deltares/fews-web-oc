@@ -17,7 +17,6 @@
       <DateTimeSlider
         v-model:selectedDate="selectedDate"
         :dates="combinedDates"
-        :hide-speed-controls="mobile"
       />
     </UiCard>
   </div>
@@ -29,7 +28,6 @@ import { type WebOCDashboard } from '@deltares/fews-pi-requests'
 import { computed, ref } from 'vue'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
-import { useBreakpoints } from '@/services/useBreakpoints'
 import { createDateRegistry } from '@deltares/fews-web-oc-composables'
 import { provideSelectedDate } from '@/services/useSelectedDate'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -48,8 +46,6 @@ interface Emits {
   navigate: [to: NavigateRoute]
 }
 const emit = defineEmits<Emits>()
-
-const { mobile } = useBreakpoints()
 
 const selectedDate = ref<Date>()
 const { combinedDates } = setupDates()

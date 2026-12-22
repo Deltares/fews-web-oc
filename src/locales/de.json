@@ -491,7 +491,10 @@
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
   },
   "timeSeries": {
+    "close": "Zeitreihen schließen",
+    "maximize": "Zeitreihen maximieren",
     "resize": "Breite der Zeitreihen ändern",
+    "restore": "Zeitreihen verkleinern",
     "searchPlots": "Diagramme suchen"
   },
   "share": {

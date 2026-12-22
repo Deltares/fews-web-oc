@@ -295,8 +295,17 @@ beta stalls (see risks).
   gets `:mobile="mobile"` explicitly. Vuetify's grid classes
   (`v-col sm="6"`) are compiled CSS and keep 600/840/1145; avoid mixing them
   with `useBreakpoints` in one component.
+- **The main navigation gives way first.** `navigationMode`
+  (`src/layouts/navigationMode.ts`) hides it below 1024px, where it opens
+  over the page. From 1024 to 1279px it is a rail with a mouse and hidden on
+  touch screens, which can't hover to read its labels. From 1280px it is
+  next to the content.
+- **Time series on small screens.** `TimeSeriesSplit` measures its own space:
+  in 840px or less the time series takes the place of the map, SSD or micro
+  frontend until it is closed. `DateTimeSlider` drops the playback speed when
+  it is too narrow. The callers have no breakpoints for either.
 - **Wide panels keep a wider rule.** The main drawer (320px) is permanent
-  from 768px, so panels next to it are checked together with it: the
+  from 1280px, so panels next to it are checked together with it: the
   products drawer (650px, ProductView) is an overlay below 1280px
   (`lgAndDown`, passed as `:mobile`); the side panel (450px, or the `width` in `panels.ts`) is full width
   and the log filters drawer (350px) an overlay, closed at start, below
@@ -328,7 +337,8 @@ beta stalls (see risks).
     `@media (hover: hover)`, so they are always
     visible on touch, and shown on keyboard focus.
   - **Sidebar rail**: the "minimal" sidebar style only shows the labels on
-    hover, so without hover (`canHover` false) the full drawer is used.
+    hover, so without hover (`canHover` false) the full drawer is used, or
+    the hidden one below 1280px.
   - **Date-time slider ticks** (#2461): a mouse hovering a tick shows the
     labels of all ticks. On touch, only the label of the tick nearest to the
     finger is shown while it touches or drags the slider, above the thumb

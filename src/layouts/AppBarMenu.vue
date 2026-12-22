@@ -13,7 +13,7 @@
         <UiMenuItem @select="emit('open-time')">
           <UiIcon name="mdi-clock-outline" />{{ t('timeControl.title') }}
           <span class="tw:ms-auto tw:ps-4 tw:text-(--ui-muted) tw:tabular-nums">
-            {{ timeLabel }}
+            {{ timeLabel }} {{ timeZone }}
           </span>
         </UiMenuItem>
         <UiMenuSeparator />
@@ -74,6 +74,6 @@ defineProps<{ items: AppBarMenuItem[]; showTime?: boolean }>()
 const emit = defineEmits<{ 'open-time': []; 'open-settings': [] }>()
 
 const { t } = useI18n()
-const { label: timeLabel } = useSystemTimeLabel()
+const { label: timeLabel, timeZone } = useSystemTimeLabel()
 const account = configManager.authenticationIsEnabled ? useAccount() : undefined
 </script>

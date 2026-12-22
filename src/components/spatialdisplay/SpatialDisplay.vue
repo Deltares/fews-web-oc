@@ -1,6 +1,6 @@
 <template>
-  <div class="container" ref="container">
-    <TimeSeriesSplit :open="showChartPanel" :expanded="maximized || narrow">
+  <div class="container">
+    <TimeSeriesSplit :open="showChartPanel">
       <div class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col">
         <SpatialDisplayComponent
           ref="spatialDisplay"
@@ -28,7 +28,7 @@
           <template #map><slot name="map" /></template>
         </SpatialDisplayComponent>
       </div>
-      <template #time-series>
+      <template #time-series="{ windowActions }">
         <div
           v-if="showChartPanel"
           class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col"
@@ -46,20 +46,9 @@
             :taskRunId="taskRunId"
           >
             <template #toolbar-append>
-              <UiIconButton
-                v-if="!narrow"
-                size="sm"
-                :label="
-                  maximized ? 'Restore time series' : 'Maximize time series'
-                "
-                :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-                @click="maximized = !maximized"
-              />
-              <UiIconButton
-                size="sm"
-                icon="mdi-close"
-                label="Close time series"
-                @click="closeTimeSeriesDisplay"
+              <TimeSeriesWindowActions
+                v-bind="windowActions"
+                @close="closeTimeSeriesDisplay"
               />
             </template>
           </SpatialTimeSeriesDisplay>
@@ -70,10 +59,9 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
+import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
 import SpatialDisplayComponent from '@/components/spatialdisplay/SpatialDisplayComponent.vue'
 import { configManager } from '@/services/application-config'
 import { useWmsLayerCapabilities } from '@/services/useWms'
@@ -311,16 +299,9 @@ const showChartPanel = computed(
   () => !!(props.locationIds || (props.longitude && props.latitude)),
 )
 
-// No room for the map and the time series next to each other
-const { width: containerWidth } = useElementSize(useTemplateRef('container'))
-const narrow = computed(
-  () => containerWidth.value > 0 && containerWidth.value <= 840,
-)
-
 const elevation = ref<number | undefined>()
 const ensembleSelection = ref<EnsembleSelection | undefined>()
 const currentTime = ref<Date>()
-const maximized = ref(false)
 
 function onLocationsChange(locationIds: string[]): void {
   if (locationIds.length) {
@@ -391,7 +372,6 @@ function openCoordinatesTimeSeriesDisplay(latitude: number, longitude: number) {
 }
 
 function closeTimeSeriesDisplay(): void {
-  maximized.value = false
   emit('navigate', { name: 'SpatialDisplay' })
 }
 

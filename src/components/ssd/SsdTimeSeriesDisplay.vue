@@ -12,14 +12,13 @@
         v-if="displayConfig?.title"
         vertical
         decorative
-        class="tw:mx-1 tw:my-2"
+        :class="windowTitleDividerClasses"
       />
-      <span
-        class="tw:min-w-0 tw:flex-1 tw:truncate tw:px-2"
-        :title="displayConfig?.title"
-      >
-        {{ displayConfig?.title }}
-      </span>
+      <div :class="windowTitleClasses">
+        <span class="tw:truncate tw:px-2" :title="displayConfig?.title">
+          {{ displayConfig?.title }}
+        </span>
+      </div>
     </template>
     <template v-slot:toolbar-append>
       <slot name="toolbar-append" />
@@ -39,6 +38,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { configManager } from '@/services/application-config'
 import { useSsdPi, UseSsdPiOptions } from '@/services/useSsdPi/index.ts'
+import {
+  windowTitleClasses,
+  windowTitleDividerClasses,
+} from '@/components/general/windowTitle'
 import WindowComponent from '@/components/general/WindowComponent.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import { DisplayType } from '@/lib/display/DisplayConfig'

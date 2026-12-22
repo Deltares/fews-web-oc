@@ -299,7 +299,7 @@ const store = useSystemTimeStore()
 const configStore = useConfigStore()
 const userSettings = useUserSettingsStore()
 const { optionTitle } = useUserSettingTranslation()
-const { mobile, smAndUp } = useBreakpoints()
+const { smAndUp } = useBreakpoints()
 
 const [DefineActivator, ReuseActivator] = createReusableTemplate<{
   triggerProps: Record<string, unknown>
@@ -370,14 +370,7 @@ const syncPulseActive = ref(false)
 let syncPulseTimeout: ReturnType<typeof setTimeout> | undefined
 
 const isCustomInterval = computed(() => store.selectedInterval === 'custom')
-const { isSynced: isBackendSynced, label: systemTimeLabel } =
-  useSystemTimeLabel()
-
-// The short name of the display time zone, e.g. CET, not on mobile
-const timeZoneLabel = computed(() => {
-  if (mobile.value || !isBackendSynced.value) return undefined
-  return systemTimeDetails.value.timeZone
-})
+const { label: systemTimeLabel, timeZone: timeZoneLabel } = useSystemTimeLabel()
 
 // Explains the dashed time zone, when it is not the browser time zone
 const otherTimeZoneTooltip = computed(() => {

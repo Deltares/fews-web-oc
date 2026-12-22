@@ -1,6 +1,6 @@
 <template>
-  <div class="container" ref="container">
-    <TimeSeriesSplit :open="!!objectId" :expanded="hideSSD">
+  <div class="container">
+    <TimeSeriesSplit :open="!!objectId">
       <div class="child-container" ref="ssdContainer">
         <SsdComponent
           :src="src"
@@ -14,10 +14,9 @@
           v-if="dateTimeSliderEnabled"
           v-model:selectedDate="selectedDateOfSlider"
           :dates="dates"
-          :hide-speed-controls="mobile"
         />
       </div>
-      <template #time-series>
+      <template #time-series="{ windowActions }">
         <div v-if="objectId" class="child-container">
           <SSDTimeSeriesDisplay
             :groupId="groupId"
@@ -26,18 +25,9 @@
             @close="closeTimeSeriesDisplay"
           >
             <template #toolbar-append>
-              <UiIconButton
-                v-if="!mobile"
-                size="sm"
-                :label="maximized ? 'Restore' : 'Maximize'"
-                :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-                @click="maximized = !maximized"
-              />
-              <UiIconButton
-                size="sm"
-                icon="mdi-close"
-                label="Close"
-                @click="closeTimeSeriesDisplay"
+              <TimeSeriesWindowActions
+                v-bind="windowActions"
+                @close="closeTimeSeriesDisplay"
               />
             </template>
           </SSDTimeSeriesDisplay>
@@ -48,7 +38,6 @@
 </template>
 
 <script setup lang="ts">
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type {
   SsdActionResult,
   SsdActionRequest,
@@ -59,6 +48,7 @@ import { configManager } from '@/services/application-config/index.ts'
 import { useSsd, useSsdCapabilities } from '@/services/useSsd/index.ts'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
+import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
 import SsdComponent from '@/components/ssd/SsdComponent.vue'
 import { breakpoints } from '@/services/useBreakpoints'
 import { refDebounced, useElementSize } from '@vueuse/core'
@@ -107,7 +97,6 @@ const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const alertsStore = useAlertsStore()
 
 const ssdComponent = ref<InstanceType<typeof SsdComponent> | null>(null)
-const container = ref<HTMLElement | null>(null)
 const ssdContainer = ref<HTMLElement | null>(null)
 
 const { capabilities, dates } = useSsdCapabilities(baseUrl, () => props.panelId)
@@ -142,17 +131,6 @@ const { src } = useSsd(
   () => props.panelId,
   () => debouncedDateString.value,
 )
-
-const maximized = ref(false)
-
-const { width: containerWidth } = useElementSize(container)
-const mobile = computed(() => {
-  return containerWidth.value < breakpoints.md
-})
-
-const hideSSD = computed(() => {
-  return maximized.value || (mobile.value && props.objectId !== '')
-})
 
 const { width: ssdContainerWidth } = useElementSize(ssdContainer)
 const ssdMobile = computed(() => {
@@ -245,7 +223,6 @@ function openTimeSeriesDisplay(panelId: string, objectId: string) {
 }
 
 function closeTimeSeriesDisplay(): void {
-  maximized.value = false
   const to = {
     name: 'SchematicStatusDisplay',
     params: { groupId: props.groupId, panelId: props.panelId },

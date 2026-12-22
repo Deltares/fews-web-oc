@@ -259,6 +259,22 @@ test.describe('buttons', () => {
     return component.locator('.datetime-slider__datefield')
   }
 
+  test('a narrow slider shows the full date instead of the speed', async ({
+    mount,
+  }) => {
+    const wide = await mount('general/DateTimeSlider/Wide')
+    const speed = { name: 'Playback speed' }
+    await expect(wide.getByRole('button', speed)).toBeVisible()
+
+    const narrow = await mount('general/DateTimeSlider/Narrow')
+    await expect(narrow.getByRole('button', speed)).toHaveCount(0)
+    const date = dateField(narrow)
+    await expect(date).toHaveText(/\d{2}:\d{2}$/)
+    expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+  })
+
   test('step with the mouse and the keyboard', async ({ mount }) => {
     const component = await mount('general/DateTimeSlider/Wide')
     const date = dateField(component)

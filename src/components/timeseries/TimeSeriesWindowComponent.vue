@@ -30,10 +30,10 @@
                 v-if="displayConfig?.title"
                 vertical
                 decorative
-                class="tw:mx-1 tw:my-2"
+                :class="windowTitleDividerClasses"
               />
             </template>
-            <div class="tw:flex tw:min-w-0 tw:flex-1">
+            <div :class="windowTitleClasses">
               <slot name="toolbar-title">
                 <span class="tw:truncate tw:px-2" :title="displayConfig?.title">
                   {{ displayConfig?.title }}
@@ -85,6 +85,10 @@ import {
 } from '@/components/ui/segmented'
 import { computed, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import {
+  windowTitleClasses,
+  windowTitleDividerClasses,
+} from '@/components/general/windowTitle'
 import WindowComponent from '@/components/general/WindowComponent.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import TimeSeriesDisplayActions from '@/components/timeseries/TimeSeriesDisplayActions.vue'
