@@ -102,6 +102,23 @@ export const States = defineComponent({
   },
 })
 
+const units = [
+  { value: 'metric', text: 'Metric units' },
+  { value: 'imperial', text: 'Imperial units' },
+  { value: 'both', text: 'Both units' },
+]
+
+function toggleWithTooltip({ value, text }: (typeof units)[number]) {
+  return h(
+    UiTooltip,
+    { key: value, text, type: 'description', delay: 0 },
+    {
+      activator: ({ props }: { props: object }) =>
+        h(UiToggle, { ...props, value }, () => value),
+    },
+  )
+}
+
 export const Groups = defineComponent({
   props: frameProps,
   setup(props) {
@@ -193,21 +210,7 @@ export const Groups = defineComponent({
           h(
             UiToggleGroup,
             { 'aria-label': 'Units', mandatory: true, modelValue: 'metric' },
-            () =>
-              [
-                { value: 'metric', text: 'Metric units' },
-                { value: 'imperial', text: 'Imperial units' },
-                { value: 'both', text: 'Both units' },
-              ].map(({ value, text }) =>
-                h(
-                  UiTooltip,
-                  { key: value, text, type: 'description', delay: 0 },
-                  {
-                    activator: ({ props }: { props: object }) =>
-                      h(UiToggle, { ...props, value }, () => value),
-                  },
-                ),
-              ),
+            () => units.map(toggleWithTooltip),
           ),
         ]),
       ])
