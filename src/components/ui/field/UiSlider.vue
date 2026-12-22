@@ -38,13 +38,16 @@
           <SliderIndicator
             :class="[sliderIndicatorClasses(orientation), indicatorClass]"
           />
+          <slot name="track" />
           <SliderThumb
             v-for="thumb in thumbs"
             :key="thumb.index"
             :index="thumb.index"
             :aria-label="thumb.label"
             :class="sliderThumbClasses"
-          />
+          >
+            <slot name="thumb" :index="thumb.index" />
+          </SliderThumb>
         </SliderTrack>
       </SliderControl>
     </Slider>
@@ -70,6 +73,9 @@
  * A slider, in place of v-slider and v-range-slider: an array value gives
  * one thumb per number. Keyboard: the arrow keys step, Page Up and Page Down
  * take `largeStep`, Home and End go to `min` and `max`.
+ *
+ * The `track` slot draws on the track, below the thumbs, e.g. ticks; the
+ * `thumb` slot in each thumb, e.g. a label that moves with it.
  */
 import { computed, useAttrs, type StyleValue } from 'vue'
 import {
@@ -116,7 +122,8 @@ const props = withDefaults(
     step?: number
     largeStep?: number
     orientation?: UiSliderOrientation
-    format?: Intl.NumberFormatOptions
+    /** How the value is shown and announced: number options or a function */
+    format?: Intl.NumberFormatOptions | ((value: number) => string)
     /** Show the formatted value next to the label */
     showValue?: boolean
     /** The accessible name of each thumb, for a range */

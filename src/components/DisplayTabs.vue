@@ -1,27 +1,32 @@
 <template>
-  <div
-    v-if="visibleDisplayTabs.length > 1"
-    class="overflow-visible d-flex position-relative"
-  >
-    <div class="icon-group__underlay"></div>
-    <v-btn
-      variant="text"
-      size="small"
+  <nav v-if="visibleDisplayTabs.length > 1" class="display-tabs">
+    <RouterLink
       v-for="tab in visibleDisplayTabs"
       :key="tab.id"
-      :value="tab.type"
-      :href="tab.href"
-      :target="tab.target"
+      v-slot="{ href, navigate, isActive }"
       :to="tab.to"
-      :icon="tab.icon"
-      :aria-label="tab.title"
-      :title="tab.title"
-      ><UiIcon :name="tab.icon" size="1.75em"
-    /></v-btn>
-  </div>
+      custom
+    >
+      <a
+        :href="href"
+        :target="tab.target"
+        :aria-label="tab.title"
+        :title="tab.title"
+        :aria-current="isActive ? 'page' : undefined"
+        :data-active="isActive ? '' : undefined"
+        :class="buttonClasses('text', { icon: true })"
+        class="tw:no-underline"
+        @click="navigate"
+      >
+        <UiIcon :name="tab.icon" />
+      </a>
+    </RouterLink>
+  </nav>
 </template>
 
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { buttonClasses } from '@/components/ui/button/variants'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   displayTabsForNode,
@@ -82,12 +87,10 @@ watchEffect(async () => {
 </script>
 
 <style scoped>
-.icon-group__underlay {
-  position: absolute;
-  background-color: currentColor;
-  opacity: var(--v-activated-opacity); /* hidden by default */
-  transition: opacity 0.18s ease;
-  inset: 0; /* fill the container */
-  border-radius: 20px;
+.display-tabs {
+  display: flex;
+  border-radius: var(--ui-radius-icon-button);
+  /* The colour of the bar it is on, like BtnGroup */
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
 }
 </style>

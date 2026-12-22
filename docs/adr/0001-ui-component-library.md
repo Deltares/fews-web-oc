@@ -236,9 +236,9 @@ beta stalls (see risks).
     without transforms), so rows measure the same during an animation.
   - The date-time slider's follow-now, speed, step and play buttons are
     `UiIconButton`s (were `v-btn density="compact"`, 28px in every density),
-    with an `aria-label`; the speed button is the activator of both the
-    `v-menu` and its `v-tooltip` (`mergeProps`), so the long press of
-    `tooltipTouch` still works. Follow-now is a toggle (`aria-pressed`); the
+    with an `aria-label`; the speed button is the trigger of both a
+    `UiMenu` and its `UiTooltip`, and the speeds are `MenuRadioItem`s, so the
+    active one is marked and announced. Follow-now is a toggle (`aria-pressed`); the
     step buttons step on click (they used `mousedown`, so the keyboard could
     not step) and stop playing. The row of buttons is `--ui-control-height`
     high with 4px below, so the slider grows from 50px to 54px (compact),
@@ -334,6 +334,9 @@ beta stalls (see risks).
     finger is shown while it touches or drags the slider, above the thumb
     label, and hidden 1s after release. The hover rules sit inside
     `@media (hover: hover)`, so a tap does not leave the labels on.
+    The slider is a `UiSlider`: the ticks are drawn in its `track` slot and
+    the date label in its `thumb` slot. `format` is a function, so screen
+    readers announce the date instead of its index.
   - **Time series table flag tooltip** (#2461): a long press on a cell opens
     it, with `createLongPress`, so like `UiTooltip` the next touch closes it,
     a drag cancels it and a tap only presses. Scrolling the table closes it
@@ -875,6 +878,9 @@ part of this; that happens per feature (#2411), as for #2420.
 - `UiIconButton`'s `tooltip` prop (on by default, turn it off inside a
   `UiTooltip`) is still a `title`; wrapping it in
   `UiTooltip` is left to the migration, with the checkbox/radio menu items.
+- **Display tabs** (`DisplayTabs`) are links in a `<nav>`, not a `tablist`:
+  each one is a `RouterLink` with `buttonClasses`, named by the title of its
+  display, with `aria-current="page"` on the current one.
 
 ### Lists, tree and virtual scroll (#2422)
 
@@ -1024,7 +1030,8 @@ Form controls, shared field wrapper and validation in
   (`Textarea`, `autoResize`, `clearable`), `UiNumberField` (`NumberInput`,
   keeps partially typed decimals like `0.`, `0.0`, `0.001` and `-` while
   typing per #888), `UiCheckbox` (`Checkbox`), `UiSwitch` (`Switch`),
-  `UiSlider` (`Slider`, single or range), `UiFileInput` (`FileInput`,
+  `UiSlider` (`Slider`, single or range, with `track` and `thumb` slots for
+  ticks and labels), `UiFileInput` (`FileInput`,
   compact trigger or dropzone), `UiColorPicker` (`ColorPicker`, area,
   hue/alpha sliders, hex input, swatches).
 - **Select and autocomplete.** `UiSelect` (`Select`) and `UiAutocomplete`
@@ -1220,7 +1227,7 @@ Counts are occurrences in `src/` on 2026-12-07.
 | `v-select`                                                            |   18 | `Select` → `UiSelect` (#2423)                                                              |  a   | Single/multiple, chips, clearable, searchable, virtualized (`useVirtualizer`).                                                 |
 | `v-autocomplete`                                                      |    5 | `Combobox` → `UiAutocomplete` (#2423)                                                      |  a   | Single/multiple, removable chips, filtering, clearable, virtualized (`useVirtualizer`).                                        |
 | `v-checkbox`, `v-checkbox-btn`, `v-switch`                            |   19 | `Checkbox` → `UiCheckbox`, `Switch` → `UiSwitch` (#2423)                                   |  a   |                                                                                                                                |
-| `v-slider`                                                            |    3 | `Slider` → `UiSlider` (#2423)                                                              |  a   | `DateTimeSlider`/`ElevationSlider` may keep custom behavior.                                                                   |
+| `v-slider`                                                            |    3 | `Slider` → `UiSlider` (#2423)                                                              |  a   | Done: `DateTimeSlider` and `ElevationSlider` use it.                                                                           |
 | `v-dialog`                                                            |   15 | `Dialog` → `UiDialog` (#2421); `AlertDialog`                                               |  a   | Focus trap/return, nested dialogs, full screen on phones (`fullscreen="auto"`). Dirty-form guard per feature.                  |
 | `v-navigation-drawer` | 4 | `UiNavigationDrawer` (#2426): layout (rail, expand on hover) or `temporary` → `Drawer` | a/c | Persistent side panels are layout, not overlays. `v-model:open`. |
 | `v-date-input`, `v-date-picker`                                       |    7 | `DateInput` → `UiDateInput`, `DatePicker` → `UiDatePicker`/`UiDateTimePicker`/`UiDateTimeRangePicker`, `Calendar` → `UiCalendar` (#2424) |  a   | Values are zone-less ISO strings; convert with Luxon for FEWS time zone.                                                       |

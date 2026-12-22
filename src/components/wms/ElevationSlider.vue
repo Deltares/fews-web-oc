@@ -1,6 +1,6 @@
 <template>
   <div ref="rootElement" class="elevation-slider">
-    <div class="web-oc-slider tw:relative" @keydown.capture="onSliderKeydown">
+    <div class="tw:relative" @keydown.capture="onSliderKeydown">
       <UiSlider
         orientation="vertical"
         aria-label="Elevation"
@@ -21,7 +21,7 @@
         :style="{ bottom: position(sliderModelValue) }"
       >
         <div
-          class="web-oc-slider-chip web-oc-slider-chip--arrow-right elevation-slider__tooltip"
+          class="slider-chip slider-chip--arrow-right elevation-slider__tooltip"
         >
           <NumberStepperField
             v-if="isEditing"
@@ -301,6 +301,7 @@ watchEffect(() => {
   background: white;
 }
 .elevation-slider__tooltip {
+  position: relative;
   gap: 4px;
   font-family: var(--font-primary);
   cursor: default;

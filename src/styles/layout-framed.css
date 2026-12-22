@@ -196,6 +196,10 @@
     display: none;
   }
 
+  & .display-tabs {
+    background-color: transparent;
+  }
+
   & .time-control-btn {
     border-radius: var(--bar-radius);
     font-variant-numeric: tabular-nums;

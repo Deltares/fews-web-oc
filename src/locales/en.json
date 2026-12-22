@@ -155,6 +155,7 @@
     "previousStep": "Previous time step",
     "runningWindow": "Running window",
     "runningWindowHint": "Moves with the system time",
+    "selectedTime": "Selected time",
     "syncFailed": "System time could not be synchronised with the server",
     "syncHint": "The system time is the time of the FEWS server, which can differ from the time on this device. It is synchronised with the server every minute and runs on in the browser in between.",
     "systemTime": "System time",
