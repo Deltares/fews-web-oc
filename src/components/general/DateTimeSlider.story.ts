@@ -1,5 +1,5 @@
-import { h } from 'vue'
-import { VThemeProvider } from 'vuetify/components'
+import { defineComponent, h, ref } from 'vue'
+import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import DateTimeSlider from './DateTimeSlider.vue'
 
 // Hourly dates over two weeks
@@ -31,7 +31,7 @@ export const Wide = story(1000)
 export const Narrow = story(360)
 export const NarrowFromNoon = story(360, noonDates)
 export const WideDark = () =>
-  h(VThemeProvider, { theme: 'dark', withBackground: true }, story(1000))
+  h(UiThemeProvider, { theme: 'dark', withBackground: true }, story(1000))
 
 // Floating panel as in the spatial display, with the thumb at the start so it
 // sits in the rounded corner
@@ -45,7 +45,8 @@ const floating = (width: number, cornerRadius: number, phone: boolean) => () =>
       'data-testid': 'floating-panel',
       style: {
         '--datetime-slider-corner-radius': `${cornerRadius}px`,
-        backgroundColor: 'rgba(var(--v-theme-surface), 0.8)',
+        backgroundColor:
+          'color-mix(in srgb, var(--ui-surface) 80%, transparent)',
         boxShadow: '0 0 5px rgba(0, 0, 0, 0.5)',
       },
     }),
@@ -65,8 +66,46 @@ export const Phone = () =>
       'data-testid': 'floating-panel',
       style: {
         '--datetime-slider-safe-corner-radius': '55px',
-        backgroundColor: 'rgba(var(--v-theme-surface), 0.8)',
+        backgroundColor:
+          'color-mix(in srgb, var(--ui-surface) 80%, transparent)',
         boxShadow: '0 0 5px rgba(0, 0, 0, 0.5)',
       },
     }),
   ])
+
+// Shows the selected date and the models, to test the events
+export const Stateful = defineComponent({
+  setup() {
+    const selectedDate = ref(dates[10])
+    const doFollowNow = ref(true)
+    const showSnapshotFrames = ref(false)
+    return () =>
+      h('div', { style: 'padding-top: 120px; width: 1000px' }, [
+        h(DateTimeSlider, {
+          dates,
+          now: dates[10],
+          selectedDate: selectedDate.value,
+          'onUpdate:selectedDate': (date: Date) => (selectedDate.value = date),
+          doFollowNow: doFollowNow.value,
+          'onUpdate:doFollowNow': (value: boolean) =>
+            (doFollowNow.value = value),
+          showSnapshotFrames: showSnapshotFrames.value,
+          'onUpdate:showSnapshotFrames': (value: boolean) =>
+            (showSnapshotFrames.value = value),
+        }),
+        h(
+          'output',
+          { 'data-testid': 'index' },
+          String(dates.indexOf(selectedDate.value)),
+        ),
+        h('output', { 'data-testid': 'following' }, String(doFollowNow.value)),
+        h(
+          'output',
+          { 'data-testid': 'snapshots' },
+          String(showSnapshotFrames.value),
+        ),
+      ])
+  },
+})
+
+export const NoDates = () => h(DateTimeSlider, { dates: [] })

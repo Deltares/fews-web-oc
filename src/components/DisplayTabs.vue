@@ -18,7 +18,7 @@
           class="tw:text-inherit tw:no-underline tw:aria-[current=page]:font-medium tw:aria-[current=page]:text-(--ui-active-text)"
         >
           <template #render="{ props: itemProps }">
-            <RouterLink v-bind="itemProps" :to="tab.to">
+            <RouterLink v-bind="itemProps" :to="tab.to" :target="tab.target">
               <UiIcon :name="tab.icon" />{{ tab.title }}
               <UiIcon
                 v-if="tab === activeTab"
@@ -47,6 +47,7 @@
       v-for="tab in visibleDisplayTabs"
       :key="tab.id"
       :to="tab.to"
+      :target="tab.target"
       :class="buttonClasses('text', { icon: layout === 'icons' })"
       class="tw:no-underline"
       :data-active="tab === activeTab ? '' : undefined"
@@ -70,7 +71,7 @@ import { componentTypeToRouteNameMap } from '@/lib/topology/component'
 import { displayTabsLayout } from '@/lib/topology/displayTabsLayout'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import {
   displayTabsForNode,
   type DisplayTab,

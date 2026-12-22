@@ -1,5 +1,5 @@
 <template>
-  <div ref="container" class="d-flex" :style="{ height }"></div>
+  <div ref="container" class="tw:flex" :style="{ height }"></div>
 </template>
 
 <script setup lang="ts">
