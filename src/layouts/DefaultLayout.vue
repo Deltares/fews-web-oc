@@ -92,7 +92,7 @@
             :key="item.title"
             :to="item.to"
             :aria-label="item.title"
-            class="tw:flex tw:items-center tw:gap-3 tw:text-inherit tw:no-underline tw:px-4 tw:py-2 tw:hover:bg-(--ui-surface-light)"
+            class="tw:flex tw:items-center tw:gap-3 tw:text-inherit tw:no-underline weboc-drawer-link tw:px-4 tw:py-2 tw:hover:bg-(--ui-surface-light)"
             active-class="tw:bg-(--ui-surface-light)"
           >
             <UiIcon :name="item.icon" size="1.5em" />
@@ -101,7 +101,7 @@
         </div>
         <div
           v-else-if="configStore.activeComponents.length > 1"
-          class="tw:p-2"
+          class="weboc-drawer-switch tw:p-2"
           :class="framed && 'weboc-drawer-header'"
         >
           <div v-if="!rail && !framed" class="tw:text-xs">
@@ -138,7 +138,7 @@
              pane headers; with one component it names that component -->
         <div
           v-else-if="framed && currentItemTitle"
-          class="weboc-drawer-header tw:gap-(--ui-control-gap) tw:px-(--ui-control-px) tw:font-medium"
+          class="weboc-drawer-header weboc-drawer-title tw:gap-(--ui-control-gap) tw:px-(--ui-control-px) tw:font-medium"
         >
           <UiIcon
             :name="activeComponent?.icon ?? toCharacterIcon(currentItemTitle)"
@@ -151,13 +151,15 @@
         />
       </template>
       <template #append="{ rail }">
-        <div class="tw:flex tw:items-center tw:justify-between tw:p-2">
+        <div
+          class="weboc-drawer-footer tw:flex tw:items-center tw:justify-between tw:p-2"
+        >
           <div
             class="tw:flex tw:items-center tw:gap-1"
             :class="rail && 'tw:flex-col'"
           >
             <UiMenu>
-              <UiMenuTrigger aria-label="Help">
+              <UiMenuTrigger icon aria-label="Help">
                 <UiIcon name="mdi-help-circle-outline" />
                 <ShortcutBadge
                   v-if="!showShortcutsButton"
@@ -465,6 +467,56 @@ const useRail = computed(
 
 #app-bar-content-center:has(*) ~ .app-bar-title {
   display: none;
+}
+
+/* The rails at both sides, of the navigation and of the side panels, are
+   equally wide: a button and a gap at the edge of the window */
+.weboc-layout {
+  --ui-rail-inset: 4px;
+  --ui-rail-button-size: max(36px, var(--ui-control-height));
+  --ui-rail-width: calc(var(--ui-rail-button-size) + var(--ui-rail-inset));
+  --ui-rail-icon-center: calc(
+    var(--ui-rail-inset) + var(--ui-rail-button-size) / 2
+  );
+}
+
+/* Line up the icons in the navigation rail. Also while it is expanded, so
+   they stay in place. */
+[data-rail] .weboc-drawer-link {
+  padding-inline-start: calc(var(--ui-rail-icon-center) - 0.75em);
+}
+
+[data-rail] .weboc-drawer-title {
+  padding-inline-start: calc(
+    var(--ui-rail-icon-center) - var(--ui-icon-size) / 2
+  );
+}
+
+[data-rail] .weboc-drawer-switch {
+  padding-inline-start: var(--ui-rail-inset);
+}
+
+[data-rail] .weboc-drawer-switch button {
+  justify-content: flex-start;
+  padding-inline-start: calc(
+    (var(--ui-rail-button-size) - var(--ui-icon-size)) / 2
+  );
+}
+
+[data-rail] .weboc-drawer-footer {
+  padding-inline-start: calc(
+    var(--ui-rail-icon-center) - var(--ui-control-height) / 2
+  );
+}
+
+[data-rail]:not([data-expanded])
+  :is(.weboc-drawer-switch, .weboc-drawer-footer) {
+  padding-inline-end: 0;
+}
+
+[data-rail]:not([data-expanded]) .weboc-drawer-switch button {
+  width: var(--ui-rail-button-size);
+  padding-inline-end: 0;
 }
 
 .weboc-drawer-brand {
