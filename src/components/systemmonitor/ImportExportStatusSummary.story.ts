@@ -198,6 +198,25 @@ export const Collapsed = defineComponent(() => {
     })
 })
 
+/** The last run and the age of the last success do not always agree. */
+export const ResultAndAge = defineComponent(() => {
+  configureLogPanel(false, 'disabled')
+  const items: Partial<ImportExportStatusItem>[] = [
+    // Went well, but long ago
+    { filesFailedCount: 0, lastSuccessfulTimeBackgroundColor: '#ff0000' },
+    // Failed, shortly after a success
+    { filesSuccessfulCount: 0, lastSuccessfulTimeBackgroundColor: '#d0f5a9' },
+  ]
+  return () =>
+    h(
+      'div',
+      { style: { width: '400px' } },
+      items.map((item) =>
+        h(ImportExportStatusSummary, { item: { ...baseItem, ...item } }),
+      ),
+    )
+})
+
 export const StatusIcons = defineComponent(() => {
   const items: Partial<ImportExportStatusItem>[] = [
     { filesFailedCount: 0, lastSuccessfulTimeBackgroundColor: '#d0e9c6' },

@@ -2,7 +2,7 @@
   <UiCard
     v-if="store.isConfigured"
     variant="tonal"
-    class="tw:flex tw:items-center tw:w-full"
+    class="tw:flex-row tw:items-center tw:w-full"
   >
     <UiCheckbox
       v-model="store.hasAccepted"

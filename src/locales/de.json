@@ -26,6 +26,7 @@
     "notifications": "Benachrichtigungen",
     "clear": "Leeren",
     "clearSelection": "Auswahl aufheben",
+    "delete": "Löschen",
     "decrease": "Verringern",
     "increase": "Erhöhen",
     "colorValue": "Farbwert",
@@ -424,6 +425,7 @@
     "nonCurrentTaskRuns": "Nicht aktuell"
   },
   "sidePanel": {
+    "more": "Weitere Seitenleisten",
     "lastUpdated": "Zuletzt aktualisiert: {time}",
     "refresh": "Aktualisieren",
     "refreshForecasts": "Vorhersagen aktualisieren",
@@ -488,7 +490,13 @@
     "map": "Karte",
     "chart": "Diagramm"
   },
+  "products": {
+    "deleteProduct": "Produkt löschen",
+    "deleteConfirmation": "„{name}“ löschen?"
+  },
   "logDisplay": {
+    "deleteMessage": "Nachricht löschen",
+    "deleteConfirmation": "Diese Nachricht löschen?",
     "manual": {
       "anonymousUser": "Anonymer Benutzer"
     },

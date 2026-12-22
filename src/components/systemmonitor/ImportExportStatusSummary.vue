@@ -12,9 +12,7 @@
               v-bind="trigger"
               class="status-icon tw:flex-none"
               :class="{ 'status-icon--dark': isDark }"
-              :style="{
-                '--status-color': item.lastSuccessfulTimeBackgroundColor,
-              }"
+              :style="{ '--status-color': statusIcon.color }"
             >
               <UiIcon
                 :name="statusIcon.icon"
@@ -25,7 +23,9 @@
           </template>
         </UiTooltip>
         <span
-          class="tw:flex-none tw:text-xs tw:text-muted tw:tabular-nums"
+          class="tw:flex-none tw:text-xs tw:tabular-nums"
+          :class="ageColor ? 'status-age' : 'tw:text-muted'"
+          :style="{ '--age-color': ageColor }"
           :title="`${t('importExportStatus.lastSuccessfulTime')}: ${lastSuccessfulTime}`"
         >
           {{ shortLastSuccessfulTime }}
@@ -204,6 +204,11 @@ const statusIcon = computed(() => getStatusIcon(item))
 const statusLabel = computed(() =>
   t(`importExportStatus.result.${statusIcon.value.result}`),
 )
+// How long ago the last success was, as configured in the backend. An old
+// success says nothing about the last run, so it is not on the status icon.
+const ageColor = computed(() =>
+  item.lastSuccessfulTime ? item.lastSuccessfulTimeBackgroundColor : undefined,
+)
 const configStore = useConfigStore()
 const logDisplayId = computed(
   () => configStore.general.sidePanel?.logDisplay?.logDisplayId,
@@ -319,18 +324,26 @@ function onTaskRunIdClick(taskRunId?: string): void {
   color: var(--status-color);
 }
 
-/*
- * The backend colors are meant as backgrounds and often very light. Keep the
- * hue, but limit the lightness for contrast with the card and raise the chroma
- * so that the hue stays recognizable.
- */
+.status-age {
+  padding: 1px 4px;
+  border-radius: var(--ui-radius-control);
+  background-color: var(--age-color);
+  color: #000;
+}
+
 @supports (color: oklch(from red l c h)) {
+  /* Limit the lightness of the theme colors for contrast with the card */
   .status-icon {
-    color: oklch(from var(--status-color) min(l, 0.55) min(c * 3, 0.2) h);
+    color: oklch(from var(--status-color) min(l, 0.55) c h);
   }
 
   .status-icon--dark {
-    color: oklch(from var(--status-color) max(l, 0.7) min(c * 3, 0.2) h);
+    color: oklch(from var(--status-color) max(l, 0.7) c h);
+  }
+
+  /* Black text on a light backend color, white on a dark one */
+  .status-age {
+    color: oklch(from var(--age-color) clamp(0, (0.57 - l) * 1000, 1) 0 h);
   }
 }
 

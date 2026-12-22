@@ -124,7 +124,6 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
         colorScheme,
       )
 
-      // The story uses pale green, pale pink, red and white as backend colors
       const labels = [
         'Successful',
         'Partly successful',
@@ -143,6 +142,36 @@ test.describe('ImportExportStatusSummary runtime behavior', () => {
         if (label === 'Successful') expect(green).toBeGreaterThan(red)
         if (label === 'Failed') expect(red).toBeGreaterThan(green)
       }
+    })
+
+    test(`shows the result and the age apart in the ${colorScheme} theme`, async ({
+      mount,
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme })
+      const component = await mount(
+        'systemmonitor/ImportExportStatusSummary/ResultAndAge',
+      )
+      const color = async (label: string) =>
+        (
+          await component
+            .getByRole('img', { name: label, exact: true })
+            .evaluate(measureContrast)
+        ).rgb
+      const [okRed, okGreen] = await color('Successful')
+      expect(okGreen).toBeGreaterThan(okRed)
+      const [failedRed, failedGreen] = await color('Failed')
+      expect(failedRed).toBeGreaterThan(failedGreen)
+
+      const dates = component.getByTitle('Last successful time')
+      await expect(dates.first()).toHaveCSS(
+        'background-color',
+        'rgb(255, 0, 0)',
+      )
+      await expect(dates.last()).toHaveCSS(
+        'background-color',
+        'rgb(208, 245, 169)',
+      )
     })
   }
 })

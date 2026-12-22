@@ -125,6 +125,10 @@ function selectItem(id: string) {
   min-width: 0;
 }
 
+.leaf-node-buttons__button > :not(.leaf-node-buttons__label) {
+  flex: none;
+}
+
 .leaf-node-buttons__button {
   display: inline-flex;
   align-items: center;
@@ -141,6 +145,7 @@ function selectItem(id: string) {
 }
 
 .leaf-node-buttons__label {
+  min-width: 0;
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;

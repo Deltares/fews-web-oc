@@ -128,7 +128,7 @@ function convertPropertyToJsonSchemaProperty(
         minimum: property.minValue,
         maximum: property.maxValue,
         title: property.name,
-        description: `Min: ${property.minValue}, Max: ${property.maxValue}`,
+        description: describeLimits(property.minValue, property.maxValue),
       }
     case 'integer':
       return {
@@ -137,7 +137,7 @@ function convertPropertyToJsonSchemaProperty(
         minimum: property.minValue,
         maximum: property.maxValue,
         title: property.name,
-        description: `Min: ${property.minValue}, Max: ${property.maxValue}`,
+        description: describeLimits(property.minValue, property.maxValue),
       }
     case 'boolean':
       return {
@@ -548,4 +548,15 @@ export function formatTimeStep(timeStepHours: number): string {
 
   if (multiplier === 1) return `1 ${unit}`
   return `${multiplier} ${unit}s`
+}
+
+/** The limits of a number as a hint, or undefined when it has none. */
+export function describeLimits(
+  min: number | undefined,
+  max: number | undefined,
+): string | undefined {
+  const limits: string[] = []
+  if (min != null) limits.push(`Min: ${min}`)
+  if (max != null) limits.push(`Max: ${max}`)
+  return limits.length > 0 ? limits.join(', ') : undefined
 }
