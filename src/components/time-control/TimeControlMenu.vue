@@ -1,13 +1,14 @@
 <template>
   <DefineActivator v-slot="{ triggerProps }">
     <UiTooltip
-      :disabled="!activatorTooltip || isFullscreen"
+      :disabled="!activatorTooltip.length || isFullscreen"
       type="description"
       side="bottom"
     >
       <template #activator="{ props: tooltipProps }">
+        <!-- The last ref wins: the popover needs it for its position -->
         <button
-          v-bind="mergeProps(triggerProps, tooltipProps)"
+          v-bind="mergeProps(tooltipProps, triggerProps)"
           type="button"
           :class="buttonClasses('text')"
           data-name="time-control-activator"
