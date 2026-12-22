@@ -4,7 +4,8 @@
     :type="selectable ? 'button' : undefined"
     :aria-pressed="selectable ? isSelected : undefined"
     v-bind="selectable ? { onClick: onPanelClick } : {}"
-    class="tw:w-full tw:text-start tw:rounded-control tw:border tw:border-solid tw:border-(--ui-border) tw:overflow-hidden tw:aria-pressed:bg-active"
+    class="tw:w-full tw:p-0 tw:text-start tw:font-[inherit] tw:aria-pressed:bg-active"
+    :class="[cardClasses('outlined'), { 'tw:cursor-pointer': selectable }]"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
   >
@@ -25,6 +26,7 @@
   </component>
 </template>
 <script setup lang="ts">
+import { cardClasses } from '@/components/ui/card/classes'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import ThresholdsParameter from '@/components/thresholds/ThresholdsField.vue'
 import { NavigateRoute } from '@/lib/router/types'
