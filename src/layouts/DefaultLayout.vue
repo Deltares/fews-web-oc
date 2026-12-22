@@ -223,17 +223,22 @@
       </template>
     </NavigationDrawer>
     <UiMain id="main">
-      <div class="tw:flex tw:h-full tw:min-h-0">
-        <div class="tw:flex-1 tw:overflow-hidden">
-          <Suspense>
-            <router-view />
-          </Suspense>
-        </div>
-        <div
-          class="tw:h-full tw:border-s tw:border-(--ui-border)"
-          id="main-side-panel"
-        />
-      </div>
+      <!-- Full width below 1024px: next to the 320px main drawer a side panel
+           would leave too little room for the view -->
+      <UiSplitView
+        v-model:size="sidePanelWidth"
+        :default-size="sidePanel?.defaultWidth ?? 450"
+        :open="sidePanel !== null"
+        :expanded="mdAndDown"
+        :label="t('sidePanel.resize')"
+      >
+        <Suspense>
+          <router-view />
+        </Suspense>
+        <template #side>
+          <div class="tw:h-full" id="main-side-panel" />
+        </template>
+      </UiSplitView>
       <StartupDialog />
       <SearchDialog v-model="showSearchDialog" />
       <KeyboardShortcutsDialog v-model="showShortcutsOverview" />
@@ -248,6 +253,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiLayout from '@/components/ui/layout/UiLayout.vue'
 import UiMain from '@/components/ui/layout/UiMain.vue'
+import UiSplitView from '@/components/ui/layout/UiSplitView.vue'
 import {
   UiMenu,
   UiMenuTrigger,
@@ -271,6 +277,11 @@ import AppBarMenu from './AppBarMenu.vue'
 import { appBarMenuItemsKey, type AppBarMenuItem } from './appBarMenu'
 import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
+import { StorageSerializers, useStorage } from '@vueuse/core'
+import {
+  openSidePanelKey,
+  type OpenSidePanelSpace,
+} from '@/components/sidepanel/openSidePanel'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '../stores/config.ts'
 import { useRoute } from 'vue-router'
@@ -302,7 +313,8 @@ const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 
-const { xs, mobile, lgAndUp, canHover, coarsePointer } = useBreakpoints()
+const { xs, mobile, lgAndUp, mdAndDown, canHover, coarsePointer } =
+  useBreakpoints()
 
 const drawer = ref(!mobile.value)
 
@@ -346,6 +358,16 @@ onUnmounted(() => sharedRequestTrackerScope?.stop())
 
 const showHash = ref(false)
 provide('sidePanelRail', useTemplateRef('sidePanelRail'))
+
+const sidePanel = shallowRef<OpenSidePanelSpace | null>(null)
+provide(openSidePanelKey, sidePanel)
+// One width for all side panels, so switching between them moves nothing
+const sidePanelWidth = useStorage<number | null>(
+  'weboc-side-panel-width-v1.0.0',
+  null,
+  globalThis.localStorage,
+  { serializer: StorageSerializers.number, writeDefaults: false },
+)
 const appBar = useTemplateRef('appBar')
 // The app bar colour of the custom style sheet or the branding
 const { style: appBarStyle, update: updateAppBarStyles } =

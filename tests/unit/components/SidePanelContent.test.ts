@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
-import { createApp, h, ref } from 'vue'
+import { createApp, h, ref, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createAgent } from '@ui-sdk/vue/agent'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import de from '@/locales/de.json'
 import en from '@/locales/en.json'
+import { openSidePanelKey } from '@/components/sidepanel/openSidePanel'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'
 
-vi.mock('@/services/useBreakpoints', () => ({
-  useBreakpoints: () => ({ mdAndDown: ref(false) }),
-}))
 const agent = createAgent()
 test('names the desktop panel and exposes back, pin and close actions', async () => {
   document.body.innerHTML =
@@ -30,13 +28,15 @@ test('names the desktop panel and exposes back, pin and close actions', async ()
         onClose: close,
       }),
   })
+  const openPanel = shallowRef(null)
+  app.provide(openSidePanelKey, openPanel)
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.mount('#app')
   try {
     expect(
       document.querySelector('aside[aria-label="Logs"] h2')?.textContent,
     ).toBe('Logs')
-    expect(document.querySelector('aside')?.style.width).toBe('400px')
+    expect(openPanel.value).toEqual({ defaultWidth: 400 })
     for (const name of ['Back', 'Pin panel', 'Unpin panel', 'Close']) {
       const result = await agent.act({
         steps: [{ ref: name, action: 'press' }],
@@ -48,6 +48,8 @@ test('names the desktop panel and exposes back, pin and close actions', async ()
     }
     expect(back).toHaveBeenCalledOnce()
     expect(close).toHaveBeenCalledOnce()
+    app.unmount()
+    expect(openPanel.value).toBeNull()
   } finally {
     app.unmount()
     document.body.replaceChildren()

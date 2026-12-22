@@ -433,6 +433,7 @@
     "nonCurrentTaskRuns": "Non current"
   },
   "sidePanel": {
+    "resize": "Resize side panel",
     "more": "More side panels",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
@@ -488,6 +489,7 @@
     "overranExpectedTimeBy": "Overran expected time by"
   },
   "timeSeries": {
+    "resize": "Resize time series",
     "searchPlots": "Search plots"
   },
   "share": {

@@ -1,6 +1,6 @@
 <template>
-  <div class="tw:flex tw:w-full tw:h-full tw:flex-row">
-    <div class="tw:h-full tw:flex tw:flex-col child-container">
+  <TimeSeriesSplit :open="!!locationIds" :expanded="mobile">
+    <div class="child-container">
       <div
         class="tw:w-full tw:flex tw:flex-1 tw:overflow-x-auto tw:overflow-y-auto"
       >
@@ -28,37 +28,34 @@
         :dates="combinedDates"
       />
     </div>
-    <div v-if="showChartPanel" class="child-container">
-      <SpatialTimeSeriesDisplay
-        :current-time="selectedDateOfSlider"
-        :settings="settings"
-        :locationIds="locationIds"
-        :topologyNode="topologyNode"
-      >
-        <template #toolbar-append>
-          <UiButton
-            size="sm"
-            prepend-icon="mdi-close"
-            aria-label="Close"
-            @click="closeTimeSeriesDisplay"
-          />
-        </template>
-      </SpatialTimeSeriesDisplay>
-    </div>
-  </div>
+    <template #time-series>
+      <div v-if="locationIds" class="child-container">
+        <SpatialTimeSeriesDisplay
+          :current-time="selectedDateOfSlider"
+          :settings="settings"
+          :locationIds="locationIds"
+          :topologyNode="topologyNode"
+        >
+          <template #toolbar-append>
+            <UiButton
+              size="sm"
+              prepend-icon="mdi-close"
+              aria-label="Close"
+              @click="closeTimeSeriesDisplay"
+            />
+          </template>
+        </SpatialTimeSeriesDisplay>
+      </div>
+    </template>
+  </TimeSeriesSplit>
 </template>
 
 <script setup lang="ts">
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 
-import {
-  computed,
-  defineAsyncComponent,
-  ref,
-  shallowRef,
-  watchEffect,
-} from 'vue'
+import { defineAsyncComponent, ref, shallowRef, watchEffect } from 'vue'
+import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { type TopologyNode } from '@deltares/fews-pi-requests'
@@ -69,6 +66,7 @@ import {
   type ComponentSettings,
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { useMicroFrontEnd } from '@/composables/useMicroFrontEnd'
 
 const SpatialTimeSeriesDisplay = defineAsyncComponent(
@@ -92,6 +90,8 @@ const {
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
+
+const { mobile } = useBreakpoints()
 
 const loaded = ref(false)
 const PluginComponent = shallowRef<any>(null)
@@ -135,10 +135,6 @@ const selectedDateOfSlider = ref<Date>()
 provideSelectedDate(selectedDateOfSlider)
 const { combinedDates } = createDateRegistry()
 
-const showChartPanel = computed(() => {
-  return locationIds
-})
-
 function onNavigate(event: any) {
   emit('navigate', event)
 }
@@ -153,9 +149,7 @@ function closeTimeSeriesDisplay(): void {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 50%;
-  max-width: 100%;
-  flex: 1 1 0px;
+  height: 100%;
 }
 
 .microfrontend-error {

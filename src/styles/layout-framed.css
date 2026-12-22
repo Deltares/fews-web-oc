@@ -62,13 +62,8 @@
   border-block-end: var(--ui-border-width) solid var(--ui-seam);
 }
 
-.weboc-layout[data-layout='framed'] .weboc-pane + .weboc-pane,
-.weboc-layout[data-layout='framed'] #main-side-panel {
-  border-inline-start: var(--ui-border-width) solid var(--ui-seam);
-}
-
-.weboc-layout[data-layout='framed'] #main-side-panel:empty {
-  border-inline-start-width: 0;
+.weboc-layout[data-layout='framed'] [data-name='ui-split-view'] {
+  --ui-split-seam: var(--ui-seam);
 }
 
 /* A thin scrollbar keeps the active tab close to the sheet */

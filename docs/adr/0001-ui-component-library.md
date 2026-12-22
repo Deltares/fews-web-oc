@@ -952,6 +952,12 @@ and `--ui-toolbar-height` (40/48/56px at compact/comfortable/touch).
   Vuetify: the drawers take space in the flow, so nothing is positioned
   over the content and no `app` prop is needed. `UiFooter` is a `<footer>`
   bar; `UiSpacer` pushes content apart.
+- **Resizable split.** `UiSplitView` puts a side next to the main content
+  with a handle between them (the ui-sdk.dev `Resizable`), for the side panels
+  and the time series window. It drives the library as a controlled component
+  instead of with `auto-save-id`: that stores percentages, and a side panel
+  must keep its width in px when the window changes size. The panes go through
+  `SlotScope`, so they don't render again on each frame of a drag.
 - **Navigation drawer.** `UiNavigationDrawer`: `v-model:open` (not
   `v-model`, as for the other Ui overlays), `location` start/end (logical,
   so it follows RTL), `width`, `rail` + `railWidth` with `expandOnHover`

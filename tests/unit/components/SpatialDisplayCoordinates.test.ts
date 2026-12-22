@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
 
 const onlyGrids = ref(true)
@@ -66,6 +68,7 @@ describe('SpatialDisplay coordinate navigation', () => {
     const navigate = vi.fn()
     const container = document.createElement('div')
     app = createApp(SpatialDisplay, { onNavigate: navigate })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(container)
 
     container.querySelector('button')!.click()
@@ -82,6 +85,7 @@ describe('SpatialDisplay coordinate navigation', () => {
     const navigate = vi.fn()
     const container = document.createElement('div')
     app = createApp(SpatialDisplay, { onNavigate: navigate })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(container)
 
     container.querySelector('button')!.click()
