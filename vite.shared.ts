@@ -41,6 +41,13 @@ const localhostURLs = [
   `https://127.0.0.1:*`,
 ].join(' ')
 
+// CSP sources are origins: drop the path of the webservices URL. A relative URL
+// (dev server proxy) needs no source, as 'self' covers it.
+function cspOrigin(url?: string): string {
+  if (!url || url.startsWith('/')) return ''
+  return new URL(url).origin
+}
+
 /**
  * Preloads the MDI webfont (@mdi/font, imported in src/plugins/vuetify.ts),
  * so icons do not appear late: without it the browser only requests the
@@ -114,6 +121,7 @@ export function createWebOCConfig(
   additionalPlugins: PluginOption[] = [],
 ) {
   const env = loadEnv(mode, process.cwd(), '')
+  const fewsOrigin = cspOrigin(env.VITE_FEWS_WEBSERVICES_URL)
   return {
     define: {
       __GIT_HASH__: JSON.stringify(commitHash),
@@ -143,48 +151,48 @@ export function createWebOCConfig(
       headers: {
         'content-security-policy': [
           `default-src 'none'`,
-          `manifest-src 'self' ${env.VITE_FEWS_WEBSERVICES_URL}`,
+          `manifest-src 'self' ${fewsOrigin}`,
           [
             `font-src`,
             `'self'`,
-            `${env.VITE_FEWS_WEBSERVICES_URL}`,
-            `${env.DEV_CSP_FONT_SRC}`,
+            `${fewsOrigin}`,
+            `${env.DEV_CSP_FONT_SRC ?? ''}`,
             localhostURLs,
           ].join(' '),
-          `img-src 'self' data: blob: ${env.VITE_FEWS_WEBSERVICES_URL} ${env.DEV_CSP_IMG_SRC}`, // FEWS webservices
-          `media-src 'self' ${env.DEV_CSP_MEDIA_SRC}`,
+          `img-src 'self' data: blob: ${fewsOrigin} ${env.DEV_CSP_IMG_SRC ?? ''}`, // FEWS webservices
+          `media-src 'self' ${env.DEV_CSP_MEDIA_SRC ?? ''}`,
           [
             `script-src`,
             `'self'`,
             `blob:`,
-            `${env.DEV_CSP_SCRIPT_SRC}`,
+            `${env.DEV_CSP_SCRIPT_SRC ?? ''}`,
             localhostURLs,
           ].join(' '),
           [
             `style-src`,
             `'self'`,
             `blob:`,
-            `${env.VITE_FEWS_WEBSERVICES_URL}`,
-            `${env.DEV_CSP_STYLE_SRC}`,
+            `${fewsOrigin}`,
+            `${env.DEV_CSP_STYLE_SRC ?? ''}`,
             `'unsafe-inline'`, // vuetify
           ].join(' '),
-          `worker-src 'self' blob: ${env.DEV_CSP_WORKER_SRC}`, // maplibre-gl
+          `worker-src 'self' blob: ${env.DEV_CSP_WORKER_SRC ?? ''}`, // maplibre-gl
           [
             `connect-src`,
             `'self'`,
             `https://basemaps.cartocdn.com`,
             `https://*.basemaps.cartocdn.com`,
             `https://login.microsoftonline.com`,
-            `${env.VITE_FEWS_WEBSERVICES_URL}`,
-            `${env.DEV_CSP_CONNECT_SRC}`,
+            `${fewsOrigin}`,
+            `${env.DEV_CSP_CONNECT_SRC ?? ''}`,
             localhostURLs,
           ].join(' '), // FEWS webservices, Authentication, Basemaps
           [
             `frame-src`,
             `'self'`,
             `blob:`,
-            `${env.VITE_FEWS_WEBSERVICES_URL}`,
-            `${env.DEV_CSP_FRAME_SRC}`,
+            `${fewsOrigin}`,
+            `${env.DEV_CSP_FRAME_SRC ?? ''}`,
           ].join(' '),
         ].join('; '),
       },
