@@ -12,6 +12,7 @@ import {
   type HostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { TaskStatus } from '@/lib/taskruns'
+import { systemTimeAuthority } from '@/services/system-time'
 import { refreshTaskRuns, useTasksRuns } from './index'
 
 const scopes: EffectScope[] = []
@@ -143,5 +144,55 @@ describe('useTasksRuns', () => {
     expect(state.error.value).toBeInstanceOf(Error)
     expect(state.error.value?.message).toBe('Task runs failed')
     expect(state.allTaskRuns.value).toEqual([])
+  })
+
+  it('passes topologyNodeId forecast parameters and recomputes startDispatchTime on refresh', async () => {
+    let currentTime = new Date('2026-01-02T12:00:00Z')
+    vi.spyOn(systemTimeAuthority, 'now').mockImplementation(() => currentTime)
+
+    const getTaskRunsSpy = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockResolvedValue(createTaskRunsResponse([createRawTaskRun()]))
+
+    const scope = effectScope()
+    scopes.push(scope)
+
+    scope.run(() =>
+      useTasksRuns(
+        ref({ startOffsetSeconds: -3600, endOffsetSeconds: 0 }),
+        ref(['wf-1']),
+        {
+          topologyNodeId: ref('node-42'),
+          refreshIntervalSeconds: 0,
+        },
+      ),
+    )!
+
+    await flushPromises()
+
+    expect(getTaskRunsSpy).toHaveBeenCalledTimes(1)
+    expect(getTaskRunsSpy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        topologyNodeId: 'node-42',
+        forecastCount: 99999,
+        startForecastTime: '1900-01-01T00:00:00Z',
+        endForecastTime: '3000-12-31T23:59:59Z',
+        startDispatchTime: '2026-01-02T11:00:00Z',
+      }),
+    )
+
+    currentTime = new Date('2026-01-02T12:05:00Z')
+    refreshTaskRuns()
+    await flushPromises()
+
+    expect(getTaskRunsSpy).toHaveBeenCalledTimes(2)
+    expect(getTaskRunsSpy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        topologyNodeId: 'node-42',
+        startDispatchTime: '2026-01-02T11:05:00Z',
+      }),
+    )
   })
 })

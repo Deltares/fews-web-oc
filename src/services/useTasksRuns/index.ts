@@ -70,13 +70,19 @@ export function useTasksRuns(
     refreshPolicies.push('onInterval')
   }
 
+  const refreshVersion = ref(0)
+  const taskRunsFilter = computed(() => {
+    // Recompute relative dispatch bounds on manual and global refreshes.
+    void refreshVersion.value
+    return createTaskRunsFilter(
+      toValue(dispatchPeriod),
+      toValue(options.topologyNodeId),
+      toValue(options.taskRunStatusIds),
+    )
+  })
+
   const piTaskRuns = usePiTaskRuns({
-    filter: () =>
-      createTaskRunsFilter(
-        toValue(dispatchPeriod),
-        toValue(options.topologyNodeId),
-        toValue(options.taskRunStatusIds),
-      ),
+    filter: taskRunsFilter,
     refresh: {
       policies: refreshPolicies,
       intervalMs: refreshIntervalSeconds * 1000,
@@ -168,10 +174,15 @@ export function useTasksRuns(
   )
 
   watch(shouldRefreshTaskRuns, () => {
-    piTaskRuns.requestRefresh()
+    const previousStartDispatchTime = taskRunsFilter.value.startDispatchTime
+    refreshVersion.value += 1
+    if (taskRunsFilter.value.startDispatchTime === previousStartDispatchTime) {
+      piTaskRuns.requestRefresh()
+    }
   })
 
   async function fetch(): Promise<void> {
+    refreshVersion.value += 1
     await piTaskRuns.fetch()
     if (piTaskRuns.hasLoaded.value) {
       await convertRawTaskRuns(piTaskRuns.taskRuns.value)
