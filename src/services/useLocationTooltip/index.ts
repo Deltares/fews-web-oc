@@ -1,67 +1,42 @@
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
-  LocationsTooltipFilter,
-  PiWebserviceProvider,
-} from '@deltares/fews-pi-requests'
-import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
-import { ref, shallowRef, toValue, watchEffect } from 'vue'
+  usePiLocationTooltip,
+  type UsePiLocationTooltipOptions,
+  type UsePiLocationTooltipReturn,
+} from '@deltares/fews-web-oc-composables'
+import { computed, type ComputedRef } from 'vue'
 
-export interface UseLocationTooltipReturn {
-  error: Ref<string | undefined>
-  tooltip: ShallowRef<string | null>
-  isReady: Ref<boolean>
-  isLoading: Ref<boolean>
+export type UseLocationTooltipOptions = UsePiLocationTooltipOptions
+
+export interface UseLocationTooltipReturn extends Omit<
+  UsePiLocationTooltipReturn,
+  'tooltip'
+> {
+  tooltip: ComputedRef<string | null>
 }
 
 export function useLocationTooltip(
-  baseUrl: string,
-  filter: MaybeRefOrGetter<LocationsTooltipFilter | undefined>,
+  options: UseLocationTooltipOptions = {},
 ): UseLocationTooltipReturn {
-  const tooltip = shallowRef<string | null>(null)
-  const isReady = ref(false)
-  const isLoading = ref(false)
-  const error = shallowRef<string>()
+  const { tooltip: rawTooltip, ...requestState } = usePiLocationTooltip(options)
 
-  async function loadLocationTooltip() {
-    isLoading.value = true
-    isReady.value = false
-
-    try {
-      const _filter = toValue(filter)
-      if (!_filter) throw new Error('Tooltip filter is undefined')
-
-      const provider = new PiWebserviceProvider(baseUrl, {
-        transformRequestFn: createTransformRequestFn(),
-      })
-      const response = await provider.getLocationsTooltip(_filter)
-      if (!response) throw new Error('Tooltip response is undefined')
-
-      tooltip.value = isHTML(response) ? response : formatAsHTML(response)
-    } catch {
-      error.value = 'Error loading location tooltip'
-      tooltip.value = null
-    } finally {
-      isLoading.value = false
-      isReady.value = true
-    }
-  }
-
-  watchEffect(loadLocationTooltip)
+  const tooltip = computed(() => {
+    const value = rawTooltip.value
+    if (value === null) return null
+    return isHTML(value) ? value : formatAsHTML(value)
+  })
 
   return {
+    ...requestState,
     tooltip,
-    isReady,
-    isLoading,
-    error,
   }
 }
 
-function isHTML(str: string) {
+function isHTML(str: string): boolean {
   const parser = new DOMParser()
   const doc = parser.parseFromString(str, 'text/html')
   return Array.from(doc.body.childNodes).some((node) => node.nodeType === 1)
 }
 
-function formatAsHTML(str: string) {
+function formatAsHTML(str: string): string {
   return `<pre>${str}</pre>`
 }
