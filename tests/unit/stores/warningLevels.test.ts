@@ -1,11 +1,11 @@
-import { createPinia, setActivePinia } from 'pinia'
-import { effectScope, nextTick, ref } from 'vue'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { type EffectScope, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DocumentFormat,
   PiWebserviceProvider,
   type TopologyThresholdNode,
-  type TopologyThresholdsResponse,
+  type TopologyThresholdNodeResponse,
 } from '@deltares/fews-pi-requests'
 import {
   provideHostRefreshContext,
@@ -22,7 +22,6 @@ async function flushPromises() {
 function createThresholdNode(id: string): TopologyThresholdNode {
   return {
     id,
-    name: `Node ${id}`,
     levelThresholdWarningLevels: [
       {
         id: 'normal',
@@ -63,7 +62,7 @@ function createThresholdNode(id: string): TopologyThresholdNode {
 }
 
 describe('useWarningLevelsStore', () => {
-  let scope: ReturnType<typeof effectScope>
+  let pinia: Pinia
 
   beforeEach(() => {
     provideHostWebserviceContext({
@@ -73,14 +72,12 @@ describe('useWarningLevelsStore', () => {
     provideHostRefreshContext({
       systemTick: ref<Date | undefined>(undefined),
     })
-    scope = effectScope()
-    scope.run(() => {
-      setActivePinia(createPinia())
-    })
+    pinia = createPinia()
+    setActivePinia(pinia)
   })
 
   afterEach(() => {
-    scope.stop()
+    ;(pinia as unknown as { _e: EffectScope })._e.stop()
     provideHostWebserviceContext(undefined as never)
     provideHostRefreshContext(undefined as never)
     vi.restoreAllMocks()
@@ -92,7 +89,7 @@ describe('useWarningLevelsStore', () => {
       'getTopologyThresholds',
     )
 
-    const store = scope.run(() => useWarningLevelsStore())!
+    const store = useWarningLevelsStore()
     await flushPromises()
 
     expect(getTopologyThresholds).not.toHaveBeenCalled()
@@ -103,14 +100,14 @@ describe('useWarningLevelsStore', () => {
 
   it('fetches thresholds for the selected nodeId and derives warning levels and crossings', async () => {
     const node = createThresholdNode('node-1')
-    const response: TopologyThresholdsResponse = {
+    const response: TopologyThresholdNodeResponse = {
       topologyNodes: [node],
     }
     const getTopologyThresholds = vi
       .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
       .mockResolvedValue(response)
 
-    const store = scope.run(() => useWarningLevelsStore())!
+    const store = useWarningLevelsStore()
     store.setTopologyNodeId('node-1')
     await flushPromises()
 
@@ -144,7 +141,7 @@ describe('useWarningLevelsStore', () => {
         topologyNodes: [createThresholdNode('node-1')],
       })
 
-    const store = scope.run(() => useWarningLevelsStore())!
+    const store = useWarningLevelsStore()
     store.setTopologyNodeId('node-1')
     await flushPromises()
     expect(store.thresholds?.id).toBe('node-1')
@@ -166,7 +163,7 @@ describe('useWarningLevelsStore', () => {
       })
       .mockRejectedValueOnce(new Error('Network error'))
 
-    const store = scope.run(() => useWarningLevelsStore())!
+    const store = useWarningLevelsStore()
     store.setTopologyNodeId('node-1')
     await flushPromises()
     expect(store.thresholds?.id).toBe('node-1')
