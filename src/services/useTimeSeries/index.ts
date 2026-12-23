@@ -442,7 +442,7 @@ export async function postTimeSeriesEdit(
 
   const edits = Object.entries(data).flatMap(([timeSeriesId, events]) => {
     const request = requests.find((r) => r.key === timeSeriesId)
-    if (request?.editRequest === undefined) return []
+    if (!request?.editRequest) return []
     const url = absoluteUrl(`${baseUrl}${request.editRequest}`)
     const header = seriesHeaders?.[timeSeriesId]
     return [

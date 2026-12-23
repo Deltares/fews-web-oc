@@ -399,6 +399,7 @@ import {
 } from '@/lib/table/tableData'
 import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import { useConfigStore } from '@/stores/config'
+import { useAlertsStore } from '@/stores/alerts'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import {
@@ -441,6 +442,7 @@ const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 
 const store = useFewsPropertiesStore()
 const configStore = useConfigStore()
+const alertsStore = useAlertsStore()
 const { d } = useDisplayDateFormat()
 const theme = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
@@ -621,9 +623,13 @@ onBeforeMount(() => {
   store.loadFlagSources()
 })
 
-watch(isEditing, (value) => {
-  emit('update:isEditing', value)
-})
+watch(
+  isEditing,
+  (value) => {
+    emit('update:isEditing', value)
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => props.config,
@@ -886,6 +892,10 @@ async function save(seriesId: string) {
       await props.saveChanges(newTimeSeriesData)
     } catch (error) {
       console.error('Failed to save time series edits:', error)
+      alertsStore.addAlert({
+        type: 'error',
+        message: 'Failed to save time series edits.',
+      })
       return
     } finally {
       const nextSaving = new Set(savingSeriesIds.value)
@@ -893,8 +903,8 @@ async function save(seriesId: string) {
       savingSeriesIds.value = nextSaving
     }
   }
-  emit('change', newTimeSeriesData)
   stopEditTimeSeries(seriesId)
+  emit('change', newTimeSeriesData)
 }
 
 function toggleEditTimeSeries(seriesId: string) {
@@ -1413,7 +1423,7 @@ function isEditingTimeSeries(seriesId: string) {
 
 function onUpdateItem(event: TableData, field: TableSeriesField) {
   const seriesId = Object.keys(event).find((key) => key !== 'date')
-  if (seriesId === undefined) return
+  if (seriesId === undefined || isSavingTimeSeries(seriesId)) return
 
   const editedData = event[seriesId] as Partial<TableSeriesData>
   const sourceDate = event.date.getTime()

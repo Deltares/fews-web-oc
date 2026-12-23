@@ -15,6 +15,16 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import type { TableData, TableSeriesData } from '@/lib/table/tableData'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 
+const alertMocks = vi.hoisted(() => ({
+  addAlert: vi.fn(),
+}))
+
+vi.mock('@/stores/alerts', () => ({
+  useAlertsStore: () => ({
+    addAlert: alertMocks.addAlert,
+  }),
+}))
+
 vi.mock('vuetify', () => ({
   useTheme: () => ({
     global: {
@@ -111,8 +121,7 @@ vi.mock('@/components/table/TableCellEdit.vue', () => ({
     setup(props, { emit }) {
       return () => {
         const cell = props.item[props.id] as
-          | Partial<TableSeriesData>
-          | undefined
+          Partial<TableSeriesData> | undefined
         return h('input', {
           'data-testid': 'table-cell-edit',
           value: cell?.y ?? '',
@@ -219,6 +228,7 @@ describe('TimeSeriesTable save handling', () => {
     app?.unmount()
     app = undefined
     container.remove()
+    alertMocks.addAlert.mockClear()
     vi.restoreAllMocks()
   })
 
@@ -229,6 +239,7 @@ describe('TimeSeriesTable save handling', () => {
   ) {
     const editingStates: boolean[] = []
     const emittedChanges: Record<string, TimeSeriesEvent[]>[] = []
+    const eventOrder: string[] = []
 
     app = createApp({
       render: () =>
@@ -240,15 +251,17 @@ describe('TimeSeriesTable save handling', () => {
           saveChanges,
           onChange: (data: Record<string, TimeSeriesEvent[]>) => {
             emittedChanges.push(data)
+            eventOrder.push('change')
           },
           'onUpdate:isEditing': (value: boolean) => {
             editingStates.push(value)
+            eventOrder.push(`isEditing:${value}`)
           },
         }),
     })
     app.mount(container)
 
-    return { editingStates, emittedChanges }
+    return { editingStates, emittedChanges, eventOrder }
   }
 
   function findButton(label: string) {
@@ -266,7 +279,8 @@ describe('TimeSeriesTable save handling', () => {
       .mockRejectedValueOnce(new Error('Save failed'))
       .mockResolvedValueOnce(undefined)
 
-    const { editingStates, emittedChanges } = mountTable(saveChanges)
+    const { editingStates, emittedChanges, eventOrder } =
+      mountTable(saveChanges)
     await flushPromises()
 
     const editButton = container.querySelector<HTMLButtonElement>(
@@ -288,7 +302,7 @@ describe('TimeSeriesTable save handling', () => {
     expect(saveButton).toBeDefined()
     expect(saveButton!.disabled).toBe(false)
 
-    // First save fails: edits and edit mode must be preserved.
+    // First save fails: edits and edit mode must be preserved, and an error alert is shown.
     saveButton!.click()
     await flushPromises()
 
@@ -296,6 +310,10 @@ describe('TimeSeriesTable save handling', () => {
     expect(emittedChanges).toHaveLength(0)
     expect(editingStates).toEqual([true])
     expect(consoleErrorSpy).toHaveBeenCalled()
+    expect(alertMocks.addAlert).toHaveBeenCalledWith({
+      type: 'error',
+      message: 'Failed to save time series edits.',
+    })
 
     const preservedInput = container.querySelector<HTMLInputElement>(
       'input[data-testid="table-cell-edit"]',
@@ -307,7 +325,7 @@ describe('TimeSeriesTable save handling', () => {
     expect(retrySaveButton).toBeDefined()
     expect(retrySaveButton!.disabled).toBe(false)
 
-    // Second save succeeds: change is emitted and edit mode exits.
+    // Second save succeeds: edit mode exits before change is emitted.
     retrySaveButton!.click()
     await flushPromises()
 
@@ -315,8 +333,57 @@ describe('TimeSeriesTable save handling', () => {
     expect(saveChanges.mock.calls[1][0]['editable-series'][0].value).toBe('42')
     expect(emittedChanges).toHaveLength(1)
     expect(editingStates).toEqual([true, false])
+    expect(eventOrder).toEqual(['isEditing:true', 'isEditing:false', 'change'])
     expect(
       container.querySelector('input[data-testid="table-cell-edit"]'),
     ).toBeNull()
+  })
+
+  it('ignores in-flight cell edits while saveChanges is pending', async () => {
+    let rejectSave: ((error: Error) => void) | undefined
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {})
+    const saveChanges = vi
+      .fn<(data: Record<string, TimeSeriesEvent[]>) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectSave = reject
+          }),
+      )
+
+    mountTable(saveChanges)
+    await flushPromises()
+
+    const editButton = container.querySelector<HTMLButtonElement>(
+      'button[data-icon="mdi-pencil"]',
+    )
+    editButton!.click()
+    await nextTick()
+
+    const editInput = container.querySelector<HTMLInputElement>(
+      'input[data-testid="table-cell-edit"]',
+    )
+    editInput!.value = '42'
+    editInput!.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    findButton('Save')!.click()
+    await nextTick()
+
+    // Attempt an edit while saveChanges is still in flight.
+    editInput!.value = '99'
+    editInput!.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    rejectSave!(new Error('Network error'))
+    await flushPromises()
+
+    expect(consoleErrorSpy).toHaveBeenCalled()
+    const preservedInput = container.querySelector<HTMLInputElement>(
+      'input[data-testid="table-cell-edit"]',
+    )
+    expect(preservedInput!.value).toBe('42')
   })
 })

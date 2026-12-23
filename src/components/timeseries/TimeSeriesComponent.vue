@@ -86,6 +86,7 @@
         :is-loading-more="isLoadingMoreTableSeries"
         :save-changes="onDataChange"
         class="single"
+        @change="refreshTableTimeSeries()"
         @update:isEditing="isEditing = $event"
         @load-more-data="loadMoreTableSeries"
       >
@@ -422,7 +423,6 @@ async function onDataChange(newData: Record<string, TimeSeriesEvent[]>) {
     fallbackHeader?.timeZone ?? '',
     seriesHeaders,
   )
-  refreshTableTimeSeries()
 }
 
 const subplots = computed(() =>
@@ -484,15 +484,19 @@ watch(
   },
 )
 
-watch(isEditing, () => {
-  if (isEditing.value) {
-    pauseTableRefresh()
-  } else {
-    resumeTableRefresh()
-  }
-  // Can't set a custom message in modern browsers
-  globalThis.onbeforeunload = isEditing.value ? () => true : null
-})
+watch(
+  isEditing,
+  () => {
+    if (isEditing.value) {
+      pauseTableRefresh()
+    } else {
+      resumeTableRefresh()
+    }
+    // Can't set a custom message in modern browsers
+    globalThis.onbeforeunload = isEditing.value ? () => true : null
+  },
+  { flush: 'sync' },
+)
 
 onUnmounted(() => {
   globalThis.onbeforeunload = null

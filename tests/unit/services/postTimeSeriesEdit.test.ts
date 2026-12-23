@@ -74,4 +74,34 @@ describe('postTimeSeriesEdit', () => {
       },
     )
   })
+
+  it('skips series whose editRequest is missing or empty', async () => {
+    mocks.postTimeSeriesEdit.mockResolvedValue(undefined)
+
+    const requests: ActionRequest[] = [
+      {
+        key: 'series-empty',
+        request: '/timeseries?series=empty',
+        editRequest: '',
+      },
+      {
+        key: 'series-missing',
+        request: '/timeseries?series=missing',
+      },
+    ]
+    const data: Record<string, TimeSeriesEvent[]> = {
+      'series-empty': [{ date: '2025-01-01', time: '00:00:00', value: '10' }],
+      'series-missing': [{ date: '2025-01-01', time: '00:00:00', value: '20' }],
+    }
+
+    await postTimeSeriesEdit(
+      'https://example.test/FewsWebServices',
+      requests,
+      data,
+      '1.30',
+      'Z',
+    )
+
+    expect(mocks.postTimeSeriesEdit).not.toHaveBeenCalled()
+  })
 })

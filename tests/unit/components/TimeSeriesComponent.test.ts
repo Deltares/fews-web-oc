@@ -27,6 +27,9 @@ const mocks = vi.hoisted(() => ({
   capturedSaveChanges: undefined as
     | ((data: Record<string, TimeSeriesEvent[]>) => Promise<void> | void)
     | undefined,
+  capturedEmit: undefined as
+    | ((event: 'change' | 'update:isEditing', ...args: unknown[]) => void)
+    | undefined,
 }))
 
 vi.mock('vuetify', () => ({
@@ -73,8 +76,13 @@ vi.mock('@/components/table/TimeSeriesTable.vue', () => ({
         default: undefined,
       },
     },
-    setup(props) {
+    emits: ['change', 'update:isEditing', 'load-more-data'],
+    setup(props, { emit }) {
       mocks.capturedSaveChanges = props.saveChanges
+      mocks.capturedEmit = emit as (
+        event: 'change' | 'update:isEditing',
+        ...args: unknown[]
+      ) => void
       return () => h('div', { 'data-testid': 'table-stub' })
     },
   }),
@@ -145,6 +153,7 @@ describe('TimeSeriesComponent table save', () => {
     app?.unmount()
     app = undefined
     mocks.capturedSaveChanges = undefined
+    mocks.capturedEmit = undefined
     vi.clearAllMocks()
   })
 
@@ -207,7 +216,55 @@ describe('TimeSeriesComponent table save', () => {
         'series-2': { version: '1.33', timeZone: '+01:00' },
       },
     )
-    expect(mocks.refreshTableTimeSeries).toHaveBeenCalledTimes(1)
+    expect(mocks.refreshTableTimeSeries).not.toHaveBeenCalled()
+  })
+
+  it('resumes table refresh before refreshing when table finishes saving', async () => {
+    const callOrder: string[] = []
+    mocks.chartSeries = ref({})
+    mocks.tableSeries = ref({
+      'series-1': createSeries('1.33', '+01:00'),
+    })
+    mocks.pauseTableRefresh.mockImplementation(() => callOrder.push('pause'))
+    mocks.postTimeSeriesEdit.mockImplementation(async () => {
+      callOrder.push('post')
+    })
+    mocks.resumeTableRefresh.mockImplementation(() => callOrder.push('resume'))
+    mocks.refreshTableTimeSeries.mockImplementation(() =>
+      callOrder.push('refresh'),
+    )
+
+    mountComponent({
+      title: 'Test',
+      id: 'display-1',
+      nodeId: 'node-1',
+      plotId: 'plot-1',
+      index: 0,
+      displayType: DisplayType.TimeSeriesTable,
+      class: '',
+      requests: [
+        {
+          key: 'series-1',
+          request: '/timeseries?series=1',
+          editRequest: '/timeseries/edit?series=1',
+        },
+      ],
+      subplots: [],
+    })
+
+    const newData: Record<string, TimeSeriesEvent[]> = {
+      'series-1': [{ date: '2025-01-01', time: '00:00:00', value: '18.5' }],
+    }
+
+    mocks.capturedEmit?.('update:isEditing', true)
+    await mocks.capturedSaveChanges?.(newData)
+    expect(mocks.refreshTableTimeSeries).not.toHaveBeenCalled()
+
+    // Mirror TimeSeriesTable.save(): stop editing before emitting change
+    mocks.capturedEmit?.('update:isEditing', false)
+    mocks.capturedEmit?.('change', newData)
+
+    expect(callOrder).toEqual(['pause', 'post', 'resume', 'refresh'])
   })
 
   it('does not crash when both chartSeries and tableSeries are empty', async () => {
@@ -250,7 +307,7 @@ describe('TimeSeriesComponent table save', () => {
         'series-1': { version: '', timeZone: '' },
       },
     )
-    expect(mocks.refreshTableTimeSeries).toHaveBeenCalledTimes(1)
+    expect(mocks.refreshTableTimeSeries).not.toHaveBeenCalled()
   })
 
   it('propagates postTimeSeriesEdit errors without refreshing the table', async () => {
