@@ -423,12 +423,18 @@ export function useTimeSeriesHeaders(
   }
 }
 
+export interface TimeSeriesEditHeader {
+  version?: string
+  timeZone?: string
+}
+
 export async function postTimeSeriesEdit(
   baseUrl: string,
   requests: ActionRequest[],
   data: Record<string, TimeSeriesEvent[]>,
   version: string,
   timeZone: string,
+  seriesHeaders?: Record<string, TimeSeriesEditHeader>,
 ) {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
@@ -436,14 +442,15 @@ export async function postTimeSeriesEdit(
 
   const edits = Object.entries(data).flatMap(([timeSeriesId, events]) => {
     const request = requests.find((r) => r.key === timeSeriesId)
-    if (request === undefined) return []
+    if (request?.editRequest === undefined) return []
     const url = absoluteUrl(`${baseUrl}${request.editRequest}`)
+    const header = seriesHeaders?.[timeSeriesId]
     return [
       {
         url: url.toString(),
         payload: {
-          version,
-          timeZone,
+          version: header?.version ?? version,
+          timeZone: header?.timeZone ?? timeZone,
           timeSeries: [{ events }],
         },
       },
