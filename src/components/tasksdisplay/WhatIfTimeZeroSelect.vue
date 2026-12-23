@@ -20,13 +20,11 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { usePiForecastTimes } from '@deltares/fews-web-oc-composables'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-
 import DateTimeTextField from '@/components/general/DateTimeTextField.vue'
-import { configManager } from '@/services/application-config'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'
-import { useForecastTimes } from '@/services/useForecastTimes'
-import { ref, watch } from 'vue'
 
 interface Props {
   workflowId: string | undefined
@@ -37,13 +35,22 @@ const { workflowId, hidden = false } = defineProps<Props>()
 const timeZeroDate = ref<Date>(new Date())
 const timeZeroString = defineModel<string>()
 
-const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { selectedTimeZero, nextTimeZero, previousTimeZero, valid } =
-  useForecastTimes(
-    baseUrl,
-    () => workflowId,
-    () => convertJSDateToFewsPiParameter(timeZeroDate.value),
-  )
+const { forecastTimes } = usePiForecastTimes({
+  filter: () =>
+    workflowId === undefined || Number.isNaN(timeZeroDate.value.getTime())
+      ? undefined
+      : {
+          workflowId,
+          timeZero: convertJSDateToFewsPiParameter(timeZeroDate.value),
+        },
+})
+
+const selectedTimeZero = computed(() => forecastTimes.value?.selectedTimeZero)
+const previousTimeZero = computed(
+  () => forecastTimes.value?.previousTimeZeros?.[0],
+)
+const nextTimeZero = computed(() => forecastTimes.value?.nextTimeZeros?.[0])
+const valid = computed(() => forecastTimes.value?.valid)
 
 watch([selectedTimeZero, valid], ([newTimeZeroString, newValid]) => {
   // Only update the input t0 when the input is not valid
