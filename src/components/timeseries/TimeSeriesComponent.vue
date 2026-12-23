@@ -78,8 +78,9 @@
         :page-update="tablePageUpdate"
         :is-loading="isLoadingTableSeries"
         :is-loading-more="isLoadingMoreTableSeries"
+        :save-changes="onDataChange"
         class="single"
-        @change="(event) => onDataChange(event)"
+        @change="refreshTableTimeSeries()"
         @update:isEditing="isEditing = $event"
         @load-more-data="loadMoreTableSeries"
       >
@@ -144,6 +145,7 @@ import {
   type DisplayConfig,
 } from '../../lib/display/DisplayConfig.js'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import {
   postTimeSeriesEdit,
   usePaginatedTimeSeries,
@@ -366,19 +368,57 @@ const isLoadingTableSeries = computed(
   () => isTableLoading.value || isTableRefreshing.value,
 )
 
+function findSeriesHeader(
+  seriesMap: Record<string, Series>,
+  seriesId: string,
+): Series['header'] | undefined {
+  const directMatch = seriesMap[seriesId]
+  if (directMatch) return directMatch.header
+
+  const matchingEntry = Object.entries(seriesMap).find(
+    ([key, series]) =>
+      series.ensemble?.requestKey === seriesId ||
+      key.startsWith(`${seriesId}[`) ||
+      key.startsWith(`${seriesId}#`),
+  )
+  return matchingEntry?.[1].header
+}
+
+function resolveSeriesHeader(seriesId: string): Series['header'] | undefined {
+  return (
+    findSeriesHeader(tableSeries.value, seriesId) ??
+    findSeriesHeader(chartSeries.value, seriesId) ??
+    Object.values(tableSeries.value)[0]?.header ??
+    Object.values(chartSeries.value)[0]?.header
+  )
+}
+
 async function onDataChange(newData: Record<string, TimeSeriesEvent[]>) {
-  const seriesKey = props.config.requests[0]?.key
-  const seriesHeader = seriesKey
-    ? chartSeries.value[seriesKey].header
+  const editedSeriesIds = Object.keys(newData)
+  const fallbackKey = editedSeriesIds[0] ?? props.config.requests[0]?.key
+  const fallbackHeader = fallbackKey
+    ? resolveSeriesHeader(fallbackKey)
     : undefined
+  const seriesHeaders = Object.fromEntries(
+    editedSeriesIds.map((seriesId) => {
+      const header = resolveSeriesHeader(seriesId)
+      return [
+        seriesId,
+        {
+          version: header?.version ?? '',
+          timeZone: header?.timeZone ?? '',
+        },
+      ]
+    }),
+  )
   await postTimeSeriesEdit(
     baseUrl,
     props.config.requests,
     newData,
-    seriesHeader?.version ?? '',
-    seriesHeader?.timeZone ?? '',
+    fallbackHeader?.version ?? '',
+    fallbackHeader?.timeZone ?? '',
+    seriesHeaders,
   )
-  refreshTableTimeSeries()
 }
 
 const subplots = computed(() =>
@@ -440,15 +480,19 @@ watch(
   },
 )
 
-watch(isEditing, () => {
-  if (isEditing.value) {
-    pauseTableRefresh()
-  } else {
-    resumeTableRefresh()
-  }
-  // Can't set a custom message in modern browsers
-  globalThis.onbeforeunload = isEditing.value ? () => true : null
-})
+watch(
+  isEditing,
+  () => {
+    if (isEditing.value) {
+      pauseTableRefresh()
+    } else {
+      resumeTableRefresh()
+    }
+    // Can't set a custom message in modern browsers
+    globalThis.onbeforeunload = isEditing.value ? () => true : null
+  },
+  { flush: 'sync' },
+)
 
 onUnmounted(() => {
   globalThis.onbeforeunload = null
