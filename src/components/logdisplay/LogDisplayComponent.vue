@@ -268,9 +268,13 @@ const taskRunIds = computed(() => {
   return uniqueTaskRunIds
 })
 
-const { taskRuns } = useTaskRuns(baseUrl, () => ({
-  taskRunIds: taskRunIds.value,
-}))
+const { taskRuns } = useTaskRuns({
+  filter: () =>
+    taskRunIds.value.length > 0 ? { taskRunIds: taskRunIds.value } : undefined,
+  refresh: {
+    policies: ['onSystemTick', 'onVisibilityResume', 'manual'],
+  },
+})
 
 const disseminations = computed(
   () => props.logDisplay.logDissemination?.disseminationActions ?? [],
