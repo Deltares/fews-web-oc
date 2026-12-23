@@ -16,6 +16,8 @@ import {
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
+  type HostRefreshContext,
+  type HostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { useLocationTooltip } from '@/services/useLocationTooltip'
 
@@ -40,7 +42,7 @@ describe('useLocationTooltip', () => {
 
   beforeEach(() => {
     provideHostWebserviceContext({
-      getBaseUrl: () => 'https://example.test/FewsWebServices/rest/fews/v1',
+      getBaseUrl: () => 'https://example.test/FewsWebServices',
       getAuthorizationHeaders: async () => new Headers(),
     })
     provideHostRefreshContext({
@@ -54,6 +56,8 @@ describe('useLocationTooltip', () => {
 
   afterEach(() => {
     scopes.splice(0).forEach((scope) => scope.stop())
+    provideHostWebserviceContext(null as unknown as HostWebserviceContext)
+    provideHostRefreshContext(null as unknown as HostRefreshContext)
     vi.restoreAllMocks()
   })
 
@@ -157,7 +161,7 @@ describe('useLocationTooltip', () => {
     expect(getLocationsTooltipSpy).toHaveBeenCalledTimes(2)
   })
 
-  it('exposes request errors as Error | null and clears tooltip', async () => {
+  it('exposes request errors as Error | null and keeps tooltip null on initial failure', async () => {
     const requestError = new Error('Network failure')
     getLocationsTooltipSpy.mockRejectedValueOnce(requestError)
 
