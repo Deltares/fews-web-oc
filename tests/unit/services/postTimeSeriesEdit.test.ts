@@ -23,7 +23,7 @@ describe('postTimeSeriesEdit', () => {
     vi.clearAllMocks()
   })
 
-  it('uses per-series header metadata when provided and falls back to default version/timeZone', async () => {
+  it('uses per-series header version when provided, falls back to default version, and always sends UTC timeZone', async () => {
     mocks.postTimeSeriesEdit.mockResolvedValue(undefined)
 
     const requests: ActionRequest[] = [
@@ -60,7 +60,7 @@ describe('postTimeSeriesEdit', () => {
       'https://example.test/FewsWebServices/timeseries/edit?series=1',
       {
         version: '1.30',
-        timeZone: 'Z',
+        timeZone: '0.0',
         timeSeries: [{ events: data['series-1'] }],
       },
     )
@@ -69,7 +69,7 @@ describe('postTimeSeriesEdit', () => {
       'https://example.test/FewsWebServices/timeseries/edit?series=2',
       {
         version: '1.33',
-        timeZone: '+01:00',
+        timeZone: '0.0',
         timeSeries: [{ events: data['series-2'] }],
       },
     )

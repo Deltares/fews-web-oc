@@ -31,11 +31,13 @@ export interface UseTimeSeriesReturn {
   resumeRefresh: () => void
 }
 
-function timeZoneOffsetString(offset: number): string {
-  const offsetInMinutes = offset * 60
-  const minutes = offsetInMinutes % 60
-  const hours = Math.round(offsetInMinutes / 60)
-  return `+${hours.toString().padStart(2, '0')}:${minutes
+export function timeZoneOffsetString(offset: number): string {
+  const totalMinutes = Math.round(offset * 60)
+  const sign = totalMinutes < 0 ? '-' : '+'
+  const absMinutes = Math.abs(totalMinutes)
+  const hours = Math.floor(absMinutes / 60)
+  const minutes = absMinutes % 60
+  return `${sign}${hours.toString().padStart(2, '0')}:${minutes
     .toString()
     .padStart(2, '0')}`
 }
@@ -493,12 +495,19 @@ export interface TimeSeriesEditHeader {
   timeZone?: string
 }
 
+const PI_UTC_TIME_ZONE = '0.0'
+
+/**
+ * Posts edited time series events to the FEWS PI web service.
+ * Event `date` and `time` values produced by `tableDataToTimeSeries` are in UTC,
+ * so the payload always sends `timeZone: '0.0'` (UTC in FEWS PI JSON format).
+ */
 export async function postTimeSeriesEdit(
   baseUrl: string,
   requests: ActionRequest[],
   data: Record<string, TimeSeriesEvent[]>,
   version: string,
-  timeZone: string,
+  _timeZone?: string,
   seriesHeaders?: Record<string, TimeSeriesEditHeader>,
 ) {
   const piProvider = new PiWebserviceProvider(baseUrl, {
@@ -515,7 +524,7 @@ export async function postTimeSeriesEdit(
         url: url.toString(),
         payload: {
           version: header?.version ?? version,
-          timeZone: header?.timeZone ?? timeZone,
+          timeZone: PI_UTC_TIME_ZONE,
           timeSeries: [{ events }],
         },
       },
