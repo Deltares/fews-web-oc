@@ -57,10 +57,13 @@
               >Clear selection</UiButton
             >
             <template v-if="editedSeriesIds.length > 1">
-              <UiButton @click="stopEdit">Discard all</UiButton>
+              <UiButton :disabled="savingSeriesIds.size > 0" @click="stopEdit"
+                >Discard all</UiButton
+              >
               <UiButton
                 variant="filled"
                 :disabled="!changedSeriesIds.size"
+                :loading="savingSeriesIds.size > 0"
                 @click="saveAllChanges"
               >
                 Save all changes
@@ -129,10 +132,15 @@
             <UiButton
               @click="save(column.key)"
               :disabled="!canSaveTimeSeries(column.key)"
+              :loading="isSavingTimeSeries(column.key)"
               variant="filled"
               >Save</UiButton
             >
-            <UiButton @click="stopEditTimeSeries(column.key)">Cancel</UiButton>
+            <UiButton
+              :disabled="isSavingTimeSeries(column.key)"
+              @click="stopEditTimeSeries(column.key)"
+              >Cancel</UiButton
+            >
           </template>
           <UiButton
             v-else
@@ -369,6 +377,7 @@ import {
 } from '@/lib/table/tableData'
 import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import { useConfigStore } from '@/stores/config'
+import { useAlertsStore } from '@/stores/alerts'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -394,6 +403,7 @@ import {
 } from '@/lib/date'
 import { type ChartsSettings } from '@/lib/topology/componentSettings'
 import { findDateIndex } from '@/lib/utils/dates'
+import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
@@ -408,6 +418,9 @@ interface Props {
   allowLoadMore?: boolean
   selectedDate?: Date
   pageUpdate?: PaginatedTimeSeriesPageUpdate
+  saveChanges?: (
+    data: Record<string, TimeSeriesEvent[]>,
+  ) => Promise<void> | void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -421,6 +434,7 @@ const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 
 const store = useFewsPropertiesStore()
 const configStore = useConfigStore()
+const alertsStore = useAlertsStore()
 const { d } = useDisplayDateFormat()
 const { name: themeName } = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
@@ -663,9 +677,13 @@ onBeforeMount(() => {
   store.loadFlagSources()
 })
 
-watch(isEditing, (value) => {
-  emit('update:isEditing', value)
-})
+watch(
+  isEditing,
+  (value) => {
+    emit('update:isEditing', value)
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => props.config,
@@ -958,8 +976,18 @@ function deselectEditRows(event: KeyboardEvent) {
   clearSelected()
 }
 
+const savingSeriesIds = ref<Set<string>>(new Set())
+
+function isSavingTimeSeries(seriesId: string) {
+  return savingSeriesIds.value.has(seriesId)
+}
+
 function canSaveTimeSeries(seriesId: string) {
-  return isEditingTimeSeries(seriesId) && changedSeriesIds.value.has(seriesId)
+  return (
+    isEditingTimeSeries(seriesId) &&
+    !isSavingTimeSeries(seriesId) &&
+    changedSeriesIds.value.has(seriesId)
+  )
 }
 
 function getModifiedTimeSeriesData(seriesId: string) {
@@ -973,20 +1001,51 @@ function getModifiedTimeSeriesData(seriesId: string) {
   return tableDataToTimeSeries(newModifiedData, [seriesId])
 }
 
-function save(seriesId: string) {
-  if (!canSaveTimeSeries(seriesId)) return
-  emit('change', getModifiedTimeSeriesData(seriesId))
-  stopEditTimeSeries(seriesId)
+// Blocks edits to the locked series until the save settles
+async function persistChanges(
+  data: Record<string, TimeSeriesEvent[]>,
+  lockedSeriesIds: string[],
+) {
+  if (!props.saveChanges) return true
+  savingSeriesIds.value = new Set([
+    ...savingSeriesIds.value,
+    ...lockedSeriesIds,
+  ])
+  try {
+    await props.saveChanges(data)
+    return true
+  } catch (error) {
+    console.error('Failed to save time series edits:', error)
+    alertsStore.addAlert({
+      type: 'error',
+      message: 'Failed to save time series edits.',
+    })
+    return false
+  } finally {
+    const nextSaving = new Set(savingSeriesIds.value)
+    lockedSeriesIds.forEach((id) => nextSaving.delete(id))
+    savingSeriesIds.value = nextSaving
+  }
 }
 
-function saveAllChanges() {
-  if (!changedSeriesIds.value.size) return
+async function save(seriesId: string) {
+  if (!canSaveTimeSeries(seriesId)) return
+  const changes = getModifiedTimeSeriesData(seriesId)
+  if (!(await persistChanges(changes, [seriesId]))) return
+  stopEditTimeSeries(seriesId)
+  emit('change', changes)
+}
+
+async function saveAllChanges() {
+  if (!changedSeriesIds.value.size || savingSeriesIds.value.size) return
   const changes: ReturnType<typeof tableDataToTimeSeries> = {}
   for (const id of changedSeriesIds.value) {
     Object.assign(changes, getModifiedTimeSeriesData(id))
   }
-  emit('change', changes)
+  // Unchanged series are locked too, as their edit state is closed afterwards
+  if (!(await persistChanges(changes, [...editedSeriesIds.value]))) return
   stopEdit()
+  emit('change', changes)
 }
 
 function editAllTimeSeries() {
@@ -1477,7 +1536,7 @@ function saveEditColumnWithKeyboard(event: KeyboardEvent) {
   event.preventDefault()
   event.stopPropagation()
   const seriesId = (event.target as HTMLElement).dataset.editSeriesId
-  if (seriesId) save(seriesId)
+  if (seriesId) void save(seriesId)
 }
 
 async function selectEditRowWithKeyboard(
@@ -1580,7 +1639,7 @@ function isEditingTimeSeries(seriesId: string) {
 
 function onUpdateItem(event: TableData, field: TableSeriesField) {
   const seriesId = Object.keys(event).find((key) => key !== 'date')
-  if (seriesId === undefined) return
+  if (seriesId === undefined || isSavingTimeSeries(seriesId)) return
 
   const editedData = event[seriesId] as Partial<TableSeriesData>
   const sourceDate = event.date.getTime()
