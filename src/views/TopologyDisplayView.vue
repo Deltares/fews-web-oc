@@ -83,7 +83,7 @@ import type { NavigateRoute } from '@/lib/router'
 import { fetchWmsCapabilitiesHeaders } from '@/lib/capabilities'
 import { useNodesStore } from '@/stores/nodes'
 import { nodeButtonItems } from '@/lib/topology/nodes'
-import { useTopologyThresholds } from '@/services/useTopologyThresholds'
+import { usePiTopologyThresholds } from '@deltares/fews-web-oc-composables'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useSearchContext } from '@/stores/searchContext'
 
@@ -113,7 +113,7 @@ const router = useRouter()
 const initialSidePanel = route.query.sidePanel?.toString()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { thresholds } = useTopologyThresholds(baseUrl)
+const { thresholds } = usePiTopologyThresholds({ filter: {} })
 
 const configStore = useConfigStore()
 const availableWorkflowsStore = useAvailableWorkflowsStore()
