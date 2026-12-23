@@ -70,6 +70,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup())
+  provideHostWebserviceContext(undefined as never)
+  provideHostRefreshContext(undefined as never)
   vi.restoreAllMocks()
 })
 
@@ -234,5 +236,39 @@ describe('WhatIfTimeZeroSelect', () => {
 
     expect(getForecastTimes).toHaveBeenCalledTimes(1)
     expect(mounted.modelValue.value).toBe('')
+  })
+
+  test('clears modelValue when a fetch fails after switching workflowId', async () => {
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockImplementation(
+        async (
+          filter: ForecastTimesFilter,
+        ): Promise<WorkflowForecastTimesResponse> => {
+          if (filter.workflowId === 'wf-2') {
+            throw new Error('Network error')
+          }
+          return {
+            selectedTimeZero: '2026-01-01T00:00:00Z',
+            previousTimeZeros: [],
+            nextTimeZeros: [],
+            valid: true,
+          }
+        },
+      )
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+
+    await vi.waitFor(() => {
+      expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+    })
+
+    mounted.workflowId.value = 'wf-2'
+
+    await vi.waitFor(() => {
+      expect(getForecastTimes).toHaveBeenCalledTimes(2)
+      expect(mounted.modelValue.value).toBe('')
+    })
   })
 })

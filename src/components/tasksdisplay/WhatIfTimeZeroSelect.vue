@@ -62,8 +62,8 @@ function setTimeZero(date: string | undefined): void {
   timeZeroDate.value = new Date(date)
 }
 
-watch(selectedTimeZero, (newTimeZero) => {
-  if (loading.value) return
+watch([selectedTimeZero, loading], ([newTimeZero, isLoading]) => {
+  if (isLoading) return
   if (!newTimeZero) {
     timeZeroString.value = ''
     return
