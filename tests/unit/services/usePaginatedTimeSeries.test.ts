@@ -200,7 +200,17 @@ describe.each([
       expect(config.series).toHaveLength(1)
 
       const previousConfig = expanded.value
-      responses.value.forecast.timeSeries[0].events[0].value = '42'
+      responses.value.forecast = {
+        ...responses.value.forecast,
+        timeSeries: responses.value.forecast.timeSeries.map((ts, index) =>
+          index === 0
+            ? {
+                ...ts,
+                events: [{ ...ts.events[0], value: '42' }],
+              }
+            : ts,
+        ),
+      }
       expect(expanded.value).toBe(previousConfig)
       expect(result.series.value['forecast[GEFS:1]'].data?.[0].y).toBe(42)
       scope.stop()
@@ -337,11 +347,22 @@ describe('usePaginatedTimeSeries', () => {
       await complete(false)
       paginated.loadMore(direction)
       expect(count.value).toBe(40)
-      responses.value.series.timeSeries[0].events.push({
-        date: direction === 'before' ? '2024-12-31' : '2025-01-02',
-        time: '00:00:00',
-        value: '2',
-      })
+      responses.value.series = {
+        ...responses.value.series,
+        timeSeries: [
+          {
+            ...responses.value.series.timeSeries[0],
+            events: [
+              ...responses.value.series.timeSeries[0].events,
+              {
+                date: direction === 'before' ? '2024-12-31' : '2025-01-02',
+                time: '00:00:00',
+                value: '2',
+              },
+            ],
+          },
+        ],
+      }
       await complete()
       paginated.loadMore(direction)
       expect(count.value).toBe(60)

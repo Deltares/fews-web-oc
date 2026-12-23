@@ -126,6 +126,7 @@
                         prepend-icon="mdi-content-save-outline"
                         @click="save(column.key as string)"
                         :disabled="!canSaveTimeSeries(column.key as string)"
+                        :loading="isSavingTimeSeries(column.key as string)"
                         color="primary"
                         variant="flat"
                         size="small"
@@ -136,6 +137,7 @@
                         size="small"
                         variant="flat"
                         class="my-2"
+                        :disabled="isSavingTimeSeries(column.key as string)"
                         @click="stopEditTimeSeries(column.key || '')"
                         >Cancel</v-btn
                       >
@@ -397,6 +399,7 @@ import {
 } from '@/lib/table/tableData'
 import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import { useConfigStore } from '@/stores/config'
+import { useAlertsStore } from '@/stores/alerts'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import {
@@ -410,6 +413,7 @@ import {
 } from '@/lib/date'
 import { type ChartsSettings } from '@/lib/topology/componentSettings'
 import { findDateIndex } from '@/lib/utils/dates'
+import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
@@ -423,6 +427,9 @@ interface Props {
   allowLoadMore?: boolean
   selectedDate?: Date
   pageUpdate?: PaginatedTimeSeriesPageUpdate
+  saveChanges?: (
+    data: Record<string, TimeSeriesEvent[]>,
+  ) => Promise<void> | void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -435,6 +442,7 @@ const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 
 const store = useFewsPropertiesStore()
 const configStore = useConfigStore()
+const alertsStore = useAlertsStore()
 const { d } = useDisplayDateFormat()
 const theme = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
@@ -615,9 +623,13 @@ onBeforeMount(() => {
   store.loadFlagSources()
 })
 
-watch(isEditing, (value) => {
-  emit('update:isEditing', value)
-})
+watch(
+  isEditing,
+  (value) => {
+    emit('update:isEditing', value)
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => props.config,
@@ -850,11 +862,21 @@ function deselectEditRows(event: KeyboardEvent) {
   clearSelected()
 }
 
-function canSaveTimeSeries(seriesId: string) {
-  return isEditingTimeSeries(seriesId) && changedSeriesIds.value.has(seriesId)
+const savingSeriesIds = ref<Set<string>>(new Set())
+
+function isSavingTimeSeries(seriesId: string) {
+  return savingSeriesIds.value.has(seriesId)
 }
 
-function save(seriesId: string) {
+function canSaveTimeSeries(seriesId: string) {
+  return (
+    isEditingTimeSeries(seriesId) &&
+    !isSavingTimeSeries(seriesId) &&
+    changedSeriesIds.value.has(seriesId)
+  )
+}
+
+async function save(seriesId: string) {
   if (!canSaveTimeSeries(seriesId)) return
   const newModifiedData = newTableData.value.filter((item) => {
     const data = item[seriesId] as Partial<TableSeriesData>
@@ -864,8 +886,25 @@ function save(seriesId: string) {
     )
   })
   const newTimeSeriesData = tableDataToTimeSeries(newModifiedData, [seriesId])
-  emit('change', newTimeSeriesData)
+  if (props.saveChanges) {
+    savingSeriesIds.value = new Set([...savingSeriesIds.value, seriesId])
+    try {
+      await props.saveChanges(newTimeSeriesData)
+    } catch (error) {
+      console.error('Failed to save time series edits:', error)
+      alertsStore.addAlert({
+        type: 'error',
+        message: 'Failed to save time series edits.',
+      })
+      return
+    } finally {
+      const nextSaving = new Set(savingSeriesIds.value)
+      nextSaving.delete(seriesId)
+      savingSeriesIds.value = nextSaving
+    }
+  }
   stopEditTimeSeries(seriesId)
+  emit('change', newTimeSeriesData)
 }
 
 function toggleEditTimeSeries(seriesId: string) {
@@ -1284,7 +1323,7 @@ function saveEditColumnWithKeyboard(event: KeyboardEvent) {
   event.preventDefault()
   event.stopPropagation()
   const seriesId = (event.target as HTMLElement).dataset.editSeriesId
-  if (seriesId) save(seriesId)
+  if (seriesId) void save(seriesId)
 }
 
 async function selectEditRowWithKeyboard(
@@ -1384,7 +1423,7 @@ function isEditingTimeSeries(seriesId: string) {
 
 function onUpdateItem(event: TableData, field: TableSeriesField) {
   const seriesId = Object.keys(event).find((key) => key !== 'date')
-  if (seriesId === undefined) return
+  if (seriesId === undefined || isSavingTimeSeries(seriesId)) return
 
   const editedData = event[seriesId] as Partial<TableSeriesData>
   const sourceDate = event.date.getTime()
