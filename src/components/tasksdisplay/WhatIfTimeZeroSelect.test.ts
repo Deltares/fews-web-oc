@@ -21,6 +21,7 @@ function mountComponent(
   const workflowId = ref<string | undefined>(options.workflowId)
   const hidden = ref(options.hidden ?? false)
   const modelValue = ref<string | undefined>()
+  const emittedValues: Array<string | undefined> = []
   const container = document.createElement('div')
   document.body.appendChild(container)
 
@@ -33,6 +34,7 @@ function mountComponent(
             hidden: hidden.value,
             modelValue: modelValue.value,
             'onUpdate:modelValue': (value: string | undefined) => {
+              emittedValues.push(value)
               modelValue.value = value
             },
           })
@@ -45,6 +47,7 @@ function mountComponent(
     workflowId,
     hidden,
     modelValue,
+    emittedValues,
     container,
     unmount() {
       app.unmount()
@@ -112,8 +115,14 @@ describe('WhatIfTimeZeroSelect', () => {
     const mounted = mountComponent({ workflowId: 'wf-1' })
     cleanups.push(mounted.unmount)
 
+    const nextButton = mounted.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Next time zero"]',
+    )
+
     await vi.waitFor(() => {
       expect(getForecastTimes).toHaveBeenCalledTimes(2)
+      expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+      expect(nextButton?.disabled).toBe(false)
     })
 
     expect(getForecastTimes.mock.calls[0][0]).toMatchObject({
@@ -123,10 +132,10 @@ describe('WhatIfTimeZeroSelect', () => {
       workflowId: 'wf-1',
       timeZero: '2026-01-01T00:00:00Z',
     })
-    expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
   })
 
-  test('navigates previous/next time zeros and clears model when workflowId becomes undefined', async () => {
+  test('navigates previous/next time zeros without transient empty emission and clears model when workflowId becomes undefined', async () => {
+    let resolveNavigation!: (response: WorkflowForecastTimesResponse) => void
     const getForecastTimes = vi
       .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
       .mockImplementation(
@@ -134,12 +143,9 @@ describe('WhatIfTimeZeroSelect', () => {
           filter: ForecastTimesFilter,
         ): Promise<WorkflowForecastTimesResponse> => {
           if (filter.timeZero === '2025-12-31T18:00:00Z') {
-            return {
-              selectedTimeZero: '2025-12-31T18:00:00Z',
-              previousTimeZeros: [],
-              nextTimeZeros: ['2026-01-01T00:00:00Z'],
-              valid: true,
-            }
+            return new Promise((resolve) => {
+              resolveNavigation = resolve
+            })
           }
           return {
             selectedTimeZero: '2026-01-01T00:00:00Z',
@@ -167,11 +173,26 @@ describe('WhatIfTimeZeroSelect', () => {
     expect(nextButton?.disabled).toBe(true)
 
     prevButton?.click()
+    await nextTick()
+
+    expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+    expect(mounted.emittedValues).toEqual(['2026-01-01T00:00:00Z'])
+
+    resolveNavigation({
+      selectedTimeZero: '2025-12-31T18:00:00Z',
+      previousTimeZeros: [],
+      nextTimeZeros: ['2026-01-01T00:00:00Z'],
+      valid: true,
+    })
 
     await vi.waitFor(() => {
       expect(mounted.modelValue.value).toBe('2025-12-31T18:00:00Z')
     })
 
+    expect(mounted.emittedValues).toEqual([
+      '2026-01-01T00:00:00Z',
+      '2025-12-31T18:00:00Z',
+    ])
     expect(prevButton?.disabled).toBe(true)
     expect(nextButton?.disabled).toBe(false)
     expect(getForecastTimes).toHaveBeenLastCalledWith(
@@ -183,6 +204,35 @@ describe('WhatIfTimeZeroSelect', () => {
 
     mounted.workflowId.value = undefined
     await nextTick()
+    expect(mounted.modelValue.value).toBe('')
+  })
+
+  test('does not fetch when date input becomes invalid', async () => {
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockResolvedValue({
+        selectedTimeZero: '2026-01-01T00:00:00Z',
+        previousTimeZeros: [],
+        nextTimeZeros: [],
+        valid: true,
+      })
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+
+    await vi.waitFor(() => {
+      expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+    })
+    expect(getForecastTimes).toHaveBeenCalledTimes(1)
+
+    const input = mounted.container.querySelector<HTMLInputElement>('input')
+    expect(input).not.toBeNull()
+    input!.value = ''
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    input!.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+
+    expect(getForecastTimes).toHaveBeenCalledTimes(1)
     expect(mounted.modelValue.value).toBe('')
   })
 })

@@ -35,7 +35,7 @@ const { workflowId, hidden = false } = defineProps<Props>()
 const timeZeroDate = ref<Date>(new Date())
 const timeZeroString = defineModel<string>()
 
-const { forecastTimes } = usePiForecastTimes({
+const { forecastTimes, loading } = usePiForecastTimes({
   filter: () =>
     workflowId === undefined || Number.isNaN(timeZeroDate.value.getTime())
       ? undefined
@@ -54,7 +54,7 @@ const valid = computed(() => forecastTimes.value?.valid)
 
 watch([selectedTimeZero, valid], ([newTimeZeroString, newValid]) => {
   // Only update the input t0 when the input is not valid
-  if (!newValid) setTimeZero(newTimeZeroString)
+  if (newValid === false) setTimeZero(newTimeZeroString)
 })
 
 function setTimeZero(date: string | undefined): void {
@@ -63,6 +63,7 @@ function setTimeZero(date: string | undefined): void {
 }
 
 watch(selectedTimeZero, (newTimeZero) => {
+  if (loading.value) return
   if (!newTimeZero) {
     timeZeroString.value = ''
     return
