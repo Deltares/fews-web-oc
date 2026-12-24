@@ -418,7 +418,7 @@ function formatInDisplayTimeZone(time: Date, format: string): string {
 }
 
 function formatSnapshotDay(time: Date): string {
-  return formatInDisplayTimeZone(time, 'dd LLL')
+  return d(time, 'day')
 }
 
 function formatSnapshotTime(time: Date): string {

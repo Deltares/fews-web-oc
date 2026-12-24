@@ -3,7 +3,7 @@
     <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
     <input
       :id="valueInputId"
-      :aria-label="`Value for ${props.id} at ${props.item.date.toISOString()}`"
+      :aria-label="`Value for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="y"
@@ -22,7 +22,7 @@
     />
     <select
       :id="flagInputId"
-      :aria-label="`Flag quality for ${props.id} at ${props.item.date.toISOString()}`"
+      :aria-label="`Flag quality for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="flagEdit"
@@ -45,7 +45,7 @@
     </select>
     <input
       :id="commentInputId"
-      :aria-label="`Comment for ${props.id} at ${props.item.date.toISOString()}`"
+      :aria-label="`Comment for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="comment"
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { toHumanReadableDateTime } from '@/lib/date'
 import type {
   TableData,
   TableSeriesData,

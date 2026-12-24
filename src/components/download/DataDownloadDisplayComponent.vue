@@ -505,6 +505,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -630,6 +631,10 @@ function formatDate(date: Date | null): string {
 }
 const startDateString = computed(() => formatDate(startDate.value))
 const endDateString = computed(() => formatDate(endDate.value))
+const periodLabel = computed(
+  () =>
+    `${formatDisplayDate(startDate.value, 'dateTime')} – ${formatDisplayDate(endDate.value, 'dateTime')}`,
+)
 
 const periodErrors = computed(() =>
   startDate.value && endDate.value && startDate.value >= endDate.value
@@ -935,7 +940,7 @@ const tokens = computed(() => {
   if (startDateString.value && endDateString.value)
     result.when = {
       value: `${startDateString.value}/${endDateString.value}`,
-      label: `${startDateString.value} – ${endDateString.value}`,
+      label: periodLabel.value,
     }
   if (selectedFormat.value)
     result.format = {
@@ -1276,7 +1281,7 @@ function buildRequest(): BasketEntry | undefined {
           ? ` +${selectedParameterQualifiers.value.length - 2}`
           : '',
       ),
-    detail: `${startDateString.value} – ${endDateString.value}`,
+    detail: periodLabel.value,
     count: `${selectedLocations.value.length} location(s), ${selectedParameterQualifiers.value.length} parameter(s)`,
     fileName: `timeseries_${getFilenameTimestamp()}_${basketCounter}`,
     format: selectedFormat.value ?? 'csv',
