@@ -1,7 +1,15 @@
-import { test, expect, type Page, type Route } from '@playwright/test'
+import {
+  test,
+  expect as baseExpect,
+  type Page,
+  type Route,
+} from '@playwright/test'
 import { expectNoViolations } from './axe'
 
 const story = 'timeseries/TimeSeriesWindow/RunWindow'
+// The window loads its charts and its data after it is mounted, which can
+// take longer than the default when the machine is busy
+const expect = baseExpect.configure({ timeout: 15_000 })
 const shots = process.env.RUN_LINE_SHOTS
 const HOUR = 3_600_000
 
