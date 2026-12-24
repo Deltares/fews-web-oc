@@ -85,10 +85,9 @@ const { displayConfig: brushChartConfig } = useDisplayConfigFilter(
   () => taskRunsStore.selectedTaskRunIds,
 )
 
-const { tooltip } = useLocationTooltip(
-  baseUrl,
-  () => props.locationsTooltipFilter,
-)
+const { tooltip } = useLocationTooltip({
+  filter: () => props.locationsTooltipFilter,
+})
 
 const { capabilities: dynamicReportCapabilities } =
   useDynamicReportCapabilities(baseUrl, () => props.dynamicReportDisplayId)
