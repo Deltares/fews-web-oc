@@ -1,6 +1,9 @@
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { TaskRun } from '@/lib/taskruns'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import { findRunIndex, getLegendRunIndexes, getNameIndexes } from './runIndex'
+
+export { getLegendLineIndex, getLegendRunIndexes } from './runIndex'
 
 /** A run of a model or workflow that made series of a display */
 export interface DisplayRun {
@@ -28,6 +31,17 @@ export interface DisplayRunsInput {
    * which numbers in series names are run indexes; T0 is never read from it.
    */
   forecastLegend?: string
+  /**
+   * The time series requests of the display. A request that names a task
+   * run keeps giving the series of that run; another one gives the series of
+   * the run that is current when it is sent.
+   */
+  requests?: { key?: string; request: string }[]
+  /**
+   * Whether `taskRuns` say if a run is current now. False for task runs
+   * that nothing keeps up to date: they still give the name and T0.
+   */
+  hasStatus?: boolean
   workflowName?: (workflowId: string) => string | undefined
 }
 
@@ -38,44 +52,25 @@ interface RunLink {
   taskRunId: string | undefined
   /** The forecast dates of the series; more than one is no T0 */
   t0s: Set<number>
+  /** The forecast dates of series whose request does not name a task run */
+  followingT0s: Set<number>
   modules: string[]
-}
-
-const BRACKET_NUMBERS = /\[(\d+)\]/g
-
-function getBracketNumbers(text: string): number[] {
-  return [...text.matchAll(BRACKET_NUMBERS)].map((match) => Number(match[1]))
-}
-
-/** The run indexes the forecast legend of the backend has a line for. */
-export function getLegendRunIndexes(forecastLegend?: string): Set<number> {
-  return new Set(forecastLegend ? getBracketNumbers(forecastLegend) : [])
-}
-
-/**
- * The run index of a line of the forecast legend of the backend, e.g. 2 for
- * "Model: [2] …": the first number in brackets.
- */
-export function getLegendLineIndex(line: string): number | undefined {
-  return getBracketNumbers(line)[0]
 }
 
 /**
  * The run index of a series: 2 for "Discharge [2] Forecast".
  *
- * A number in brackets can also be part of the name of a location. So it is
- * a run index only when the forecast legend has a line for it; the last one
- * when several are. A series with a task run needs no legend for it.
+ * See {@link findRunIndex}, which the tooltip of the legend uses too. A
+ * series with a task run needs no legend for it.
  */
 export function getRunIndex(
   series: Pick<RunSeries, 'name' | 'taskRunId'>,
   legendIndexes: Set<number>,
 ): number | undefined {
-  const numbers = getBracketNumbers(series.name)
-  const inLegend = numbers.findLast((number) => legendIndexes.has(number))
+  const inLegend = findRunIndex(series.name, legendIndexes)
   if (inLegend !== undefined) return inLegend
   return series.taskRunId && legendIndexes.size === 0
-    ? numbers.at(-1)
+    ? getNameIndexes(series.name).at(-1)
     : undefined
 }
 
@@ -118,7 +113,9 @@ export function getDisplayTaskRunIds(
  * also set for series that are not of a run.
  *
  * A run only gets what is certain. Without a task run it has the module as
- * name and no status. An index that two runs would have is left out.
+ * name and no status. An index that two runs would have is left out. A run
+ * of the display configuration whose series can be of a newer run by now is
+ * left out, see {@link canBeOfNewerRun}.
  */
 export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
   const links = mergeLinks(collectLinks(input))
@@ -139,6 +136,7 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
     const taskRun = link.taskRunId
       ? taskRunById.get(link.taskRunId)
       : taskRunByT0.get(link)
+    if (taskRun && canBeOfNewerRun(link, taskRun)) continue
     const t0 = taskRun?.timeZeroTimestamp ?? getLinkT0(link)
     if (t0 === undefined || !Number.isFinite(t0)) continue
 
@@ -150,7 +148,7 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       workflowId: taskRun?.workflowId,
       name: getRunName(link, taskRun, input.workflowName),
       t0: new Date(t0),
-      isCurrent: taskRun?.isCurrent,
+      isCurrent: input.hasStatus === false ? undefined : taskRun?.isCurrent,
     })
   }
 
@@ -159,6 +157,29 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       b.t0.getTime() - a.t0.getTime() ||
       (a.index ?? Infinity) - (b.index ?? Infinity),
   )
+}
+
+/**
+ * Whether the loaded series can be of a newer run than the task run of the
+ * display configuration.
+ *
+ * The series are loaded again every minute, the configuration is not. A
+ * request that does not name a task run then gives the series of the run
+ * that is current by now. A forecast date after T0 of the configured run
+ * says so; the configured name, T0 and status are then of another run.
+ */
+function canBeOfNewerRun(link: RunLink, taskRun: TaskRun): boolean {
+  return [...link.followingT0s].some((t0) => t0 > taskRun.timeZeroTimestamp)
+}
+
+const TASK_RUN_PARAMETER = /[?&]taskRunIds?=([^&#]*)/gi
+
+/** Whether a time series request names a task run, and this one if given. */
+function requestNamesTaskRun(request: string, taskRunId?: string): boolean {
+  const named = [...request.matchAll(TASK_RUN_PARAMETER)].flatMap((match) =>
+    decodeURIComponent(match[1]).split(','),
+  )
+  return taskRunId ? named.includes(taskRunId) : named.some(Boolean)
 }
 
 /** An index says which run a series is of, so two runs cannot have it. */
@@ -265,6 +286,13 @@ function groupResources(
 function collectLinks(input: DisplayRunsInput): RunLink[] {
   const legendIndexes = getLegendRunIndexes(input.forecastLegend)
   const groups = groupResources(input.resources)
+  const requests = new Map<string, string>()
+  for (const { key, request } of input.requests ?? []) {
+    if (key) requests.set(key, request)
+  }
+  // A series of a grid request has the key of the request and a number
+  const requestOf = (id: string) =>
+    requests.get(id) ?? requests.get(id.replace(/\[[^\]]*\]$/, ''))
   return input.series.flatMap((item) => {
     const index = getRunIndex(item, legendIndexes)
     if (index === undefined && item.taskRunId === undefined) return []
@@ -276,19 +304,31 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
       index,
       taskRunId: item.taskRunId,
       t0s: new Set(),
+      followingT0s: new Set(),
       modules: [],
     }
+    const namesTaskRun = item.dataResources.every((id) =>
+      requestNamesTaskRun(requestOf(id) ?? '', item.taskRunId),
+    )
     for (const { header } of resources) {
-      if (header.forecastDate) link.t0s.add(header.forecastDate.getTime())
+      if (header.forecastDate) {
+        link.t0s.add(header.forecastDate.getTime())
+        if (!namesTaskRun) link.followingT0s.add(header.forecastDate.getTime())
+      }
       if (header.source && !link.modules.includes(header.source)) {
         link.modules.push(header.source)
       }
     }
-    // Not loaded: only a run when the display configuration names it
-    if (resources.length === 0 && !item.taskRunId) return []
+    // Not loaded: only a run when the display configuration names it and
+    // its request can only give the series of that run
+    if (resources.length === 0 && !(item.taskRunId && namesTaskRun)) return []
     // The series of one item with a task run are one run; without, one per T0
     if (item.taskRunId || link.t0s.size <= 1) return [link]
-    return [...link.t0s].map((t0) => ({ ...link, t0s: new Set([t0]) }))
+    return [...link.t0s].map((t0) => ({
+      ...link,
+      t0s: new Set([t0]),
+      followingT0s: new Set([t0]),
+    }))
   })
 }
 
@@ -336,12 +376,14 @@ function mergeLinks(links: RunLink[]): RunLink[] {
         ...link,
         taskRunId,
         t0s: new Set(link.t0s),
+        followingT0s: new Set(link.followingT0s),
         modules: [...link.modules],
       })
       continue
     }
     existing.index ??= link.index
     link.t0s.forEach((t0) => existing.t0s.add(t0))
+    link.followingT0s.forEach((t0) => existing.followingT0s.add(t0))
     existing.modules = [...new Set([...existing.modules, ...link.modules])]
   }
   return [...merged.values()]
