@@ -145,15 +145,12 @@ import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'
 import RunLine from './RunLine.vue'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
-import { selectShownRuns } from '@/lib/runs/displayRuns'
-import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
   DisplayType,
@@ -257,7 +254,6 @@ const props = withDefaults(defineProps<Props>(), {
   settings: () => getDefaultSettings().charts,
 })
 
-const { t } = useI18n()
 const { selectedDate } = useSelectedDate(() => props.currentTime)
 const store = useSystemTimeStore()
 const userSettings = useUserSettingsStore()
@@ -391,24 +387,19 @@ const isRunLineTab = computed(
     tab.value === DisplayType.TimeSeriesChart ||
     tab.value === DisplayType.TimeSeriesTable,
 )
-const { runs, showRunLine, now, newerRun, openTaskOverview, forecastLegend } =
-  useDisplayRuns(
-    () => props.config,
-    () => ({ ...tableSeries.value, ...chartSeries.value }),
-    () => isChartLoading.value || isTableLoading.value,
-  )
-// Only the runs of the run line, so many runs do not fill the chart
-const runMarks = computed<ChartRunMark[]>(() => {
-  const withIndex = runs.value.length > 1
-  return selectShownRuns(runs.value).shown.map((run) => ({
-    id: run.key,
-    time: run.t0,
-    label:
-      withIndex && run.index !== undefined
-        ? `${t('runLine.t0Mark')} [${run.index}]`
-        : t('runLine.t0Mark'),
-  }))
-})
+const {
+  runs,
+  showRunLine,
+  now,
+  newerRun,
+  openTaskOverview,
+  forecastLegend,
+  runMarks,
+} = useDisplayRuns(
+  () => props.config,
+  () => ({ ...tableSeries.value, ...chartSeries.value }),
+  () => isChartLoading.value || isTableLoading.value,
+)
 
 function findSeriesHeader(
   seriesMap: Record<string, Series>,
