@@ -195,4 +195,34 @@ describe('useTasksRuns', () => {
       }),
     )
   })
+
+  it('moves a relative dispatch period along on system tick refreshes', async () => {
+    let currentTime = new Date('2026-01-02T12:00:00Z')
+    vi.spyOn(systemTimeAuthority, 'now').mockImplementation(() => currentTime)
+    const systemTick = ref<Date>()
+    provideHostRefreshContext({ systemTick })
+    const getTaskRunsSpy = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockResolvedValue(createTaskRunsResponse([createRawTaskRun()]))
+
+    const scope = effectScope()
+    scopes.push(scope)
+    scope.run(() =>
+      useTasksRuns(
+        ref({ startOffsetSeconds: -3600, endOffsetSeconds: 0 }),
+        ref(['wf-1']),
+        { refreshIntervalSeconds: 0 },
+      ),
+    )
+    await flushPromises()
+
+    currentTime = new Date('2026-01-02T12:05:00Z')
+    systemTick.value = currentTime
+    await flushPromises()
+
+    expect(getTaskRunsSpy).toHaveBeenCalledTimes(2)
+    expect(getTaskRunsSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startDispatchTime: '2026-01-02T11:05:00Z' }),
+    )
+  })
 })

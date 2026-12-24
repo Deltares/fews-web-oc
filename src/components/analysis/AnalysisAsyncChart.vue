@@ -24,6 +24,7 @@ import {
   type CollectionEmits,
   type ProductChart,
 } from '@/lib/analysis'
+import { getTaskRunWebserviceOptions } from '@/lib/requests/taskRunWebserviceOptions'
 import { getTaskStatusCategory } from '@/lib/taskruns'
 import { configManager } from '@/services/application-config'
 import { useTaskRuns } from '@/services/useTaskRuns'
@@ -55,6 +56,7 @@ const isLoading = ref(false)
 
 const { taskRunStatus, pauseRefresh: pauseTaskRunStatusRefresh } =
   usePiTaskRunStatus({
+    webservice: getTaskRunWebserviceOptions(),
     filter: () => ({
       taskId: props.chart.taskId,
     }),

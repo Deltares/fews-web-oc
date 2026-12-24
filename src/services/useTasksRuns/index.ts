@@ -7,15 +7,24 @@ import {
 } from '@deltares/fews-pi-requests'
 import {
   usePiTaskRuns,
+  useRefreshCoordinator,
   type RefreshPolicy,
 } from '@deltares/fews-web-oc-composables'
-import { computed, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
+import {
+  computed,
+  type MaybeRefOrGetter,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
 
 import {
   convertJSDateToFewsPiParameter,
   convertTimestampToFewsPiParameter,
 } from '@/lib/date'
 import { RelativePeriod } from '@/lib/period'
+import { getTaskRunWebserviceOptions } from '@/lib/requests/taskRunWebserviceOptions'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   convertFewsPiTaskRunToTaskRun,
@@ -70,24 +79,23 @@ export function useTasksRuns(
     refreshPolicies.push('onInterval')
   }
 
-  const refreshVersion = ref(0)
-  const taskRunsFilter = computed(() => {
-    // Recompute relative dispatch bounds on manual and global refreshes.
-    void refreshVersion.value
-    return createTaskRunsFilter(
+  // Updated on every fetch, such that a relative dispatch period moves along
+  // with the system time.
+  const taskRunsFilter = shallowRef<TaskRunsFilter>()
+  function updateTaskRunsFilter(): void {
+    taskRunsFilter.value = createTaskRunsFilter(
       toValue(dispatchPeriod),
       toValue(options.topologyNodeId),
       toValue(options.taskRunStatusIds),
     )
-  })
+  }
 
+  // Refreshing is coordinated here rather than by usePiTaskRuns, as the filter
+  // has to be updated before every refresh.
   const piTaskRuns = usePiTaskRuns({
     filter: taskRunsFilter,
-    refresh: {
-      policies: refreshPolicies,
-      intervalMs: refreshIntervalSeconds * 1000,
-      immediate: true,
-    },
+    webservice: getTaskRunWebserviceOptions(),
+    refresh: { policies: [], immediate: false },
   })
 
   const isLoading = computed(
@@ -104,8 +112,9 @@ export function useTasksRuns(
   async function convertRawTaskRuns(
     fetchedTaskRuns: FewsPiTaskRun[],
   ): Promise<void> {
-    if (fetchedTaskRuns === lastConvertedRuns && activeConversion) {
-      return activeConversion
+    // Both the watcher and fetch() pass on new results; convert them once.
+    if (fetchedTaskRuns === lastConvertedRuns) {
+      return activeConversion ?? undefined
     }
 
     const currentConversionId = ++conversionId
@@ -173,21 +182,34 @@ export function useTasksRuns(
     { immediate: true },
   )
 
-  watch(shouldRefreshTaskRuns, () => {
-    const previousStartDispatchTime = taskRunsFilter.value.startDispatchTime
-    refreshVersion.value += 1
-    if (taskRunsFilter.value.startDispatchTime === previousStartDispatchTime) {
-      piTaskRuns.requestRefresh()
-    }
-  })
-
   async function fetch(): Promise<void> {
-    refreshVersion.value += 1
+    updateTaskRunsFilter()
     await piTaskRuns.fetch()
     if (piTaskRuns.hasLoaded.value) {
       await convertRawTaskRuns(piTaskRuns.taskRuns.value)
     }
   }
+
+  // A changed filter is fetched by usePiTaskRuns itself.
+  watch(
+    [
+      () => toValue(dispatchPeriod),
+      () => toValue(options.topologyNodeId),
+      () => toValue(options.taskRunStatusIds),
+    ],
+    updateTaskRunsFilter,
+  )
+
+  watch(shouldRefreshTaskRuns, () => {
+    // Failures are exposed through the error state.
+    fetch().catch(() => {})
+  })
+
+  useRefreshCoordinator(fetch, {
+    policies: refreshPolicies,
+    intervalMs: refreshIntervalSeconds * 1000,
+    immediateCallback: true,
+  })
 
   function filterTasks(): TaskRun[] {
     const _workflowIds = toValue(workflowIds)
