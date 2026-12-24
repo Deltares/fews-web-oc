@@ -255,8 +255,8 @@ const stores = useSeriesStores(() =>
 )
 const { name: chartTheme } = useTheme()
 const handles = handleCache()
-const plotConfig = computed(() =>
-  toPlotConfig(
+function getPlotConfig() {
+  return toPlotConfig(
     props.config,
     stores.value,
     props.settings,
@@ -275,9 +275,9 @@ const plotConfig = computed(() =>
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
     },
     props.series,
-  ),
-)
-const { plot, error: plotError } = usePlot(chartContainer, plotConfig)
+  )
+}
+const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
 
 watch(
   [locale, getAxisTimeZone],

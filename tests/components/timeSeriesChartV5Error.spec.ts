@@ -9,10 +9,13 @@ test('shows a message for a chart that fails and keeps the display working', asy
   const component = await mount('charts/v5/TimeSeriesChartV5/FailingChart')
   const charts = component.locator('.chart-v5 .chart-container > svg')
   const message = component.getByText('This chart cannot be shown.')
+  const brushes = component.locator('.brush-chart-container')
 
   await expect(message).toHaveCount(1)
   await expect(charts).toHaveCount(1)
   await expect(charts).toBeVisible()
+  await expect(brushes.first()).toBeHidden()
+  await expect(brushes.last()).toBeVisible()
 
   const button = component.getByRole('button', { name: 'Open other display' })
   await button.click()
@@ -20,6 +23,7 @@ test('shows a message for a chart that fails and keeps the display working', asy
   await expect(message).toHaveCount(0)
   await expect(charts).toHaveCount(2)
   await expect(charts.first()).toBeVisible()
+  await expect(brushes.first().locator('svg')).toBeVisible()
 
   // A chart that showed a plot before fails in the same way
   await button.click()

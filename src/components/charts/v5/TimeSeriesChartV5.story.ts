@@ -1,4 +1,5 @@
 import { defineComponent, h, ref } from 'vue'
+import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
@@ -180,13 +181,22 @@ export const FailingChart = defineComponent({
           'div',
           { style: { display: 'flex', height: '500px', width: '1000px' } },
           // No keys, so the charts are reused like when opening another node
-          displays[display.value].map((config) =>
-            h(TimeSeriesChartV5, {
-              config,
-              series: { status: resource },
-              settings,
-            }),
-          ),
+          displays[display.value].map((config) => {
+            const series = { status: resource }
+            return h(
+              TimeSeriesChartV5,
+              { config, series, settings },
+              {
+                brush: () =>
+                  h(TimeSeriesChartBrushV5, {
+                    config,
+                    series,
+                    settings,
+                    fullDomain: [new Date(0), new Date(10000)],
+                  }),
+              },
+            )
+          }),
         ),
       ])
   },
