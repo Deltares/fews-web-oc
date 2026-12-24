@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { usePiTopologyThresholds } from '@deltares/fews-web-oc-composables'
+import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { getResourcesIconsUrl } from '@/lib/fews-config'
 import type { WarningLevel } from '@/lib/thresholds'
 
@@ -8,10 +8,9 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
   const nodeId = ref<string>()
   const selectedWarningLevelIds = ref<string[]>([])
 
-  const { thresholds: topologyThresholds } = usePiTopologyThresholds({
-    filter: () =>
-      nodeId.value !== undefined ? { nodeId: nodeId.value } : undefined,
-  })
+  const { thresholds: topologyThresholds } = useTopologyThresholds(() =>
+    nodeId.value !== undefined ? { nodeId: nodeId.value } : undefined,
+  )
 
   const thresholds = computed(() => topologyThresholds.value[0])
 

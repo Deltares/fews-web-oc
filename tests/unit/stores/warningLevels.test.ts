@@ -1,5 +1,5 @@
-import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { type EffectScope, nextTick, ref } from 'vue'
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
+import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DocumentFormat,
@@ -10,8 +10,15 @@ import {
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
+  resetHostRefreshContext,
+  resetHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
+
+vi.mock('@/lib/requests/transformRequest', () => ({
+  getRequestHeaders: async () =>
+    new Headers({ 'X-Fews-Permission-Excludes': 'permission-1' }),
+}))
 
 async function flushPromises() {
   await Promise.resolve()
@@ -63,24 +70,26 @@ function createThresholdNode(id: string): TopologyThresholdNode {
 
 describe('useWarningLevelsStore', () => {
   let pinia: Pinia
+  let systemTick = ref<Date>()
 
   beforeEach(() => {
     provideHostWebserviceContext({
       getBaseUrl: () => 'https://example.test/FewsWebServices',
       getAuthorizationHeaders: async () => new Headers(),
     })
-    provideHostRefreshContext({
-      systemTick: ref<Date | undefined>(undefined),
-    })
+    systemTick = ref<Date>()
+    provideHostRefreshContext({ systemTick })
     pinia = createPinia()
     setActivePinia(pinia)
   })
 
   afterEach(() => {
-    ;(pinia as unknown as { _e: EffectScope })._e.stop()
-    provideHostWebserviceContext(undefined as never)
-    provideHostRefreshContext(undefined as never)
+    disposePinia(pinia)
+    resetHostWebserviceContext()
+    resetHostRefreshContext()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('does not fetch when nodeId is undefined', async () => {
@@ -174,5 +183,35 @@ describe('useWarningLevelsStore', () => {
     expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
     expect(store.thresholds).toBeUndefined()
     expect(store.warningLevels).toEqual([])
+  })
+
+  it('sends the excluded permissions with the request', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ topologyNodes: [] }),
+    )
+    vi.stubGlobal('fetch', fetch)
+
+    useWarningLevelsStore().setTopologyNodeId('node-1')
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+
+    const request = fetch.mock.calls[0][0] as Request
+    expect(request.headers.get('X-Fews-Permission-Excludes')).toBe(
+      'permission-1',
+    )
+  })
+
+  it('refreshes on the system tick and not on an interval', async () => {
+    vi.useFakeTimers()
+    const getTopologyThresholds = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+      .mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
+
+    useWarningLevelsStore().setTopologyNodeId('node-1')
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(1)
+
+    systemTick.value = new Date()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
   })
 })
