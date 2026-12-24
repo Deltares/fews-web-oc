@@ -367,4 +367,19 @@ describe('useTasksRuns', () => {
 
     expect(spy).toHaveBeenCalledTimes(4)
   })
+
+  // Vitest fails the run on an unhandled rejection.
+  it('handles a failing global refresh', async () => {
+    spyOnTaskRuns()
+      .mockResolvedValueOnce(createTaskRunsResponse([]))
+      .mockRejectedValueOnce(new Error('Task runs failed'))
+    const state = createTasksRuns()
+    await flushPromises()
+
+    refreshTaskRuns()
+
+    await vi.waitFor(() =>
+      expect(state.error.value?.message).toBe('Task runs failed'),
+    )
+  })
 })

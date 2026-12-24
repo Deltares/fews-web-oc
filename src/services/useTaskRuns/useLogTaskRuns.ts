@@ -11,9 +11,9 @@ export function useLogTaskRuns(
 ) {
   // Sorted, such that reordered logs do not change the filter.
   const taskRunIds = computed(() =>
-    Array.from(
-      new Set(logMessages.value.map((log) => log.taskRunId)),
-    ).toSorted(),
+    Array.from(new Set(logMessages.value.map((log) => log.taskRunId))).toSorted(
+      (a, b) => a.localeCompare(b),
+    ),
   )
 
   const {
@@ -45,15 +45,10 @@ export function useLogTaskRuns(
     { immediate: true },
   )
 
-  // Reloading the logs also refreshes the task runs. Changed IDs are fetched
-  // already, so only request a refresh when they are the same as before.
-  let idsBeforeLoad = taskRunIds.value.join()
+  // Reloading the logs also refreshes the task runs. A request that is already
+  // pending for changed IDs is joined, and no IDs means no request.
   watch(isLoadingLogs, (isLoading) => {
-    if (isLoading) {
-      idsBeforeLoad = taskRunIds.value.join()
-    } else if (idsBeforeLoad === taskRunIds.value.join()) {
-      requestRefresh()
-    }
+    if (!isLoading) requestRefresh()
   })
 
   return { taskRuns }

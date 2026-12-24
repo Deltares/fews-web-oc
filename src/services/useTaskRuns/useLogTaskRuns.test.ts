@@ -103,7 +103,7 @@ describe('useLogTaskRuns', () => {
     expect(ids()).toEqual(['a', 'b'])
   })
 
-  it('does not repeat a request that finished before the logs did', async () => {
+  it('refreshes again when the changed IDs were fetched before the logs finished', async () => {
     const spy = spyOnTaskRuns()
     const { logMessages, isLoading } = await setup('a')
 
@@ -116,7 +116,7 @@ describe('useLogTaskRuns', () => {
     isLoading.value = false
     await flushPromises()
 
-    expect(spy).toHaveBeenCalledTimes(2)
+    expect(spy).toHaveBeenCalledTimes(3)
   })
 
   it('sends no request and drops the runs when there are no logs', async () => {
