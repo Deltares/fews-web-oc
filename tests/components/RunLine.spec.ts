@@ -1,0 +1,188 @@
+import { test, expect } from '@playwright/test'
+import { expectNoViolations } from './axe'
+
+const story = 'timeseries/RunLine/Line'
+const shots = process.env.RUN_LINE_SHOTS
+
+test('says which run is shown, its T0, age and that it is current', async ({
+  mount,
+}) => {
+  const component = await mount(story)
+  const line = component.getByRole('group', { name: 'Forecast runs' })
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(1)
+  await expect(line).toContainText('Coastal model')
+  await expect(line.getByTestId('run-line-t0')).toHaveText(
+    /^T0 24 Dec 2026, \d\d:00 \S+$/,
+  )
+  await expect(line.getByTestId('run-line-age')).toHaveText('18 h old')
+  await expect(line.getByTestId('run-line-status')).toHaveText('Current')
+  // One run needs no index and no list of runs
+  await expect(line).not.toContainText('[1]')
+  await expect(line.getByRole('button')).toHaveCount(0)
+  if (shots) await component.screenshot({ path: `${shots}/single.png` })
+})
+
+test('a non-current run stands out by text and icon', async ({ mount }) => {
+  const component = await mount(story, { case: 'nonCurrent' })
+  const status = component.getByTestId('run-line-status')
+  await expect(status).toHaveText('Non-current')
+  await expect(status.locator('[data-name="ui-icon"]')).toHaveClass(
+    /mdi-alert-outline/,
+  )
+  const weight = await status.evaluate((el) => getComputedStyle(el).fontWeight)
+  expect(Number(weight)).toBeGreaterThanOrEqual(600)
+})
+
+test('without a known task run there is no status', async ({ mount }) => {
+  const component = await mount(story, { case: 'unknown' })
+  await expect(component.getByTestId('run-line')).toContainText(
+    'CoastalForecast',
+  )
+  await expect(component.getByTestId('run-line-age')).toBeVisible()
+  await expect(component.getByTestId('run-line-status')).toHaveCount(0)
+})
+
+test('several runs: the newest and the oldest, the rest in a list', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, { case: 'many', width: '1200px' })
+  const line = component.getByTestId('run-line')
+  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  await expect(entries).toHaveCount(2)
+  await expect(entries.nth(0)).toContainText('[1]')
+  await expect(entries.nth(0)).toContainText('Current')
+  await expect(entries.nth(1)).toContainText('[2]')
+  await expect(entries.nth(1)).toContainText('Non-current')
+  await expect(entries.nth(1)).toContainText('5 d old')
+  if (shots) await component.screenshot({ path: `${shots}/many.png` })
+
+  const more = line.getByRole('button', { name: '+2 runs' })
+  await more.click()
+  const list = page.getByRole('dialog', { name: 'Runs in this display' })
+  await expect(list.getByRole('listitem')).toHaveCount(4)
+  await expect(list.getByRole('listitem')).toContainText([
+    '[1]',
+    '[2]',
+    '[3]',
+    '[4]',
+  ])
+  if (shots) await page.screenshot({ path: `${shots}/many-open.png` })
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(more).toBeFocused()
+})
+
+test('two runs fit in a wide window without a list', async ({ mount }) => {
+  const component = await mount(story, { case: 'two', width: '1200px' })
+  const line = component.getByTestId('run-line')
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
+  await expect(line.getByRole('button')).toHaveCount(0)
+})
+
+test('a narrow window shows one run and keeps the age', async ({ mount }) => {
+  const component = await mount(story, {
+    case: 'many',
+    width: '360px',
+    newerRun: true,
+  })
+  const line = component.getByTestId('run-line')
+  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  await expect(entries.nth(0)).toBeVisible()
+  await expect(entries.nth(1)).toBeHidden()
+  // The second run moved to the list
+  await expect(line.getByRole('button', { name: '+3 runs' })).toBeVisible()
+
+  const box = (await line.boundingBox())!
+  const age = entries.nth(0).getByTestId('run-line-age')
+  await expect(age).toHaveText('18 h old')
+  // Nothing is cut off or on top of something else
+  const parts = [
+    entries.nth(0).getByTestId('run-line-t0'),
+    age,
+    entries.nth(0).getByTestId('run-line-status').locator('i'),
+    line.getByRole('button', { name: '+3 runs' }),
+    line.getByRole('button', { name: 'Newer run in progress' }),
+  ]
+  let right = box.x
+  for (const part of parts) {
+    const partBox = (await part.boundingBox())!
+    expect(partBox.x).toBeGreaterThanOrEqual(right - 0.5)
+    right = partBox.x + partBox.width
+  }
+  expect(right).toBeLessThanOrEqual(box.x + box.width)
+  expect(await age.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  // The status keeps its icon and its name, the link its name
+  await expect(entries.nth(0).getByTestId('run-line-status')).toHaveText(
+    'Current',
+  )
+  const newer = line.getByRole('button', { name: 'Newer run in progress' })
+  const link = (await newer.boundingBox())!
+  expect(link.x + link.width).toBeLessThanOrEqual(box.x + box.width + 1)
+  // One line: no wrapping
+  expect(box.height).toBeLessThanOrEqual(36)
+  if (shots) await component.screenshot({ path: `${shots}/narrow.png` })
+})
+
+test('a long name is cut off, not T0 or the age', async ({ mount }) => {
+  const component = await mount(story, { case: 'longName', width: '420px' })
+  const line = (await component.getByTestId('run-line').boundingBox())!
+  const age = (await component.getByTestId('run-line-age').boundingBox())!
+  expect(age.x + age.width).toBeLessThanOrEqual(line.x + line.width)
+  const t0 = component.getByTestId('run-line-t0')
+  expect(await t0.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const status = (await component
+    .getByTestId('run-line-status')
+    .locator('i')
+    .boundingBox())!
+  expect(status.x + status.width).toBeLessThanOrEqual(line.x + line.width)
+  await expect(component.getByTestId('run-line-age')).toHaveText('18 h old')
+  if (shots) await component.screenshot({ path: `${shots}/long-name.png` })
+})
+
+test('a newer run in progress opens the task overview', async ({ mount }) => {
+  const component = await mount(story, { newerRun: true })
+  const newer = component.getByRole('button', {
+    name: 'Newer run in progress',
+  })
+  await expect(newer).toHaveText('Newer run in progress')
+  await newer.focus()
+  await newer.press('Enter')
+  await expect(component.getByTestId('opened')).toHaveText('1')
+  if (shots) await component.screenshot({ path: `${shots}/newer.png` })
+})
+
+test('keeps its height while the runs are loading', async ({ mount }) => {
+  const loaded = await mount(story)
+  const height = (await loaded.getByTestId('run-line').boundingBox())!.height
+  const loading = await mount(story, { case: 'loading' })
+  const line = loading.getByTestId('run-line')
+  await expect(line).toHaveAttribute('aria-busy', 'true')
+  expect((await line.boundingBox())!.height).toBe(height)
+})
+
+for (const theme of ['light', 'dark']) {
+  for (const density of ['compact', 'touch']) {
+    test(`has no accessibility violations, ${theme} ${density}`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mount(story, {
+        theme,
+        density,
+        case: 'many',
+        newerRun: true,
+        width: '1200px',
+      })
+      await expect(component.getByTestId('run-line')).toBeVisible()
+      await expectNoViolations(page)
+      if (shots) {
+        await component.screenshot({
+          path: `${shots}/many-${theme}-${density}.png`,
+        })
+      }
+    })
+  }
+}
