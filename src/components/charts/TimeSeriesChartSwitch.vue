@@ -9,6 +9,7 @@
     :highlight-time="highlightTime"
     :vertical-profile="verticalProfile"
     :forecast-legend="forecastLegend"
+    :run-marks="runMarks"
     :group
     :settings
     :maximized
