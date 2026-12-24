@@ -48,12 +48,14 @@ function normalize(text: string): string {
 }
 
 function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
 function containsPhrase(text: string, phrase: string): boolean {
   if (phrase.length < 2) return false
-  const pattern = new RegExp(`(^|\\s)${escapeRegExp(phrase)}(s|es)?(?=\\s|$)`)
+  const pattern = new RegExp(
+    String.raw`(^|\s)${escapeRegExp(phrase)}(s|es)?(?=\s|$)`,
+  )
   return pattern.test(text)
 }
 
@@ -178,15 +180,20 @@ export function findWordSpans(text: string, terms: string[]): TextSpan[] {
     .map((token) => ({ index: token.index, length: token.end - token.index }))
 }
 
+// An optional amount, e.g. the "3 " in "last 3 days".
+const RELATIVE_PERIOD = String.raw`\b(?:last|past|previous)\s+(?:(\d+|a|one)\s*)?(hour|day|week|month|year)s?\b`
+const ISO_DATE = String.raw`\b\d{4}-\d{2}-\d{2}(?:[t\s]\d{2}:\d{2})?\b`
+const MONTH_YEAR = String.raw`\b(${MONTHS.join('|')})(?:\s+(\d{4}))?\b`
+
 const PERIOD_PATTERN = new RegExp(
   [
-    '\\b(?:last|past|previous)\\s+(?:\\d+|a|one)?\\s*(?:hour|day|week|month|year)s?\\b',
-    '\\byesterday\\b',
-    '\\btoday\\b',
-    '\\b\\d{4}-\\d{2}-\\d{2}(?:[t\\s]\\d{2}:\\d{2})?\\b',
-    '\\b(?:since|from)\\b',
-    `\\b(?:${MONTHS.join('|')})(?:\\s+\\d{4})?\\b`,
-    '\\b(?:19|20)\\d{2}\\b',
+    RELATIVE_PERIOD,
+    String.raw`\byesterday\b`,
+    String.raw`\btoday\b`,
+    ISO_DATE,
+    String.raw`\b(?:since|from)\b`,
+    MONTH_YEAR,
+    String.raw`\b(?:19|20)\d{2}\b`,
   ].join('|'),
   'gi',
 )
@@ -200,7 +207,9 @@ export function findPeriodSpans(text: string): TextSpan[] {
 
 export function findFormatSpans(text: string): TextSpan[] {
   return [
-    ...text.matchAll(new RegExp(`\\b(?:${FILE_FORMATS.join('|')})\\b`, 'gi')),
+    ...text.matchAll(
+      new RegExp(String.raw`\b(?:${FILE_FORMATS.join('|')})\b`, 'gi'),
+    ),
   ].map((match) => ({ index: match.index!, length: match[0].length }))
 }
 
@@ -214,6 +223,76 @@ function parseIso(text: string, now: DateTime): DateTime | undefined {
   return iso.isValid ? iso : undefined
 }
 
+interface Period {
+  startDate: Date
+  endDate: Date
+}
+
+function toPeriod(start: DateTime, end: DateTime): Period {
+  return { startDate: start.toJSDate(), endDate: end.toJSDate() }
+}
+
+// "last 3 days", "past week"
+function parseRelativePeriod(text: string, now: DateTime): Period | undefined {
+  const match = new RegExp(RELATIVE_PERIOD).exec(text)
+  if (!match) return undefined
+  const [, count, unitName] = match
+  const amount =
+    count === undefined || count === 'a' || count === 'one' ? 1 : Number(count)
+  const unit = UNITS[unitName]
+  const end = unit === 'hours' ? now : now.startOf('day')
+  return toPeriod(end.minus({ [unit]: amount }), end)
+}
+
+// "yesterday", "today"
+function parseNamedDay(text: string, now: DateTime): Period | undefined {
+  const today = now.startOf('day')
+  if (/\byesterday\b/.test(text)) {
+    return toPeriod(today.minus({ days: 1 }), today)
+  }
+  if (/\btoday\b/.test(text)) {
+    return toPeriod(today, today.plus({ days: 1 }))
+  }
+  return undefined
+}
+
+// "since <date>", "<date> to <date>", "<date>"
+function parseExplicitDates(text: string, now: DateTime): Period | undefined {
+  const dates = [...text.matchAll(new RegExp(ISO_DATE, 'g'))]
+    .map((match) => parseIso(match[0].replace(' ', 'T'), now))
+    .filter((date): date is DateTime => date !== undefined)
+    .toSorted((a, b) => a.toMillis() - b.toMillis())
+  if (dates.length === 0) return undefined
+  const [first, second] = dates
+  if (second) return toPeriod(first, second)
+  if (/\b(since|from|after)\b/.test(text)) return toPeriod(first, now)
+  const day = first.startOf('day')
+  return toPeriod(day, day.plus({ days: 1 }))
+}
+
+// "<month> [year]"
+function parseMonth(text: string, now: DateTime): Period | undefined {
+  const match = new RegExp(MONTH_YEAR).exec(text)
+  if (!match) return undefined
+  const [, monthName, yearText] = match
+  const month = MONTHS.indexOf(monthName) + 1
+  let year = yearText ? Number(yearText) : now.year
+  if (!yearText && month > now.month) year -= 1
+  const start = DateTime.fromObject({ year, month, day: 1 }, { zone: now.zone })
+  return toPeriod(start, start.plus({ months: 1 }))
+}
+
+// "<year>"
+function parseYear(text: string, now: DateTime): Period | undefined {
+  const match = /\b(19|20)\d{2}\b/.exec(text)
+  if (!match) return undefined
+  const start = DateTime.fromObject(
+    { year: Number(match[0]), month: 1, day: 1 },
+    { zone: now.zone },
+  )
+  return toPeriod(start, start.plus({ years: 1 }))
+}
+
 /**
  * Extracts a period from free text. Supports "last 3 days", "yesterday",
  * "today", "since <date>", "<date> to <date>", "<month> [year]" and "<year>".
@@ -221,87 +300,15 @@ function parseIso(text: string, now: DateTime): DateTime | undefined {
 export function parseDatePeriod(
   text: string,
   now: DateTime = DateTime.now(),
-): { startDate: Date; endDate: Date } | undefined {
+): Period | undefined {
   const normalized = normalize(text)
-  const today = now.startOf('day')
-
-  const relative = normalized.match(
-    /\b(?:last|past|previous)\s+(\d+|a|one)?\s*(hour|day|week|month|year)s?\b/,
+  return (
+    parseRelativePeriod(normalized, now) ??
+    parseNamedDay(normalized, now) ??
+    parseExplicitDates(normalized, now) ??
+    parseMonth(normalized, now) ??
+    parseYear(normalized, now)
   )
-  if (relative) {
-    const amount =
-      relative[1] === undefined || relative[1] === 'a' || relative[1] === 'one'
-        ? 1
-        : Number(relative[1])
-    const unit = UNITS[relative[2]]
-    const end = unit === 'hours' ? now : today
-    return {
-      startDate: end.minus({ [unit]: amount }).toJSDate(),
-      endDate: end.toJSDate(),
-    }
-  }
-
-  if (/\byesterday\b/.test(normalized)) {
-    return {
-      startDate: today.minus({ days: 1 }).toJSDate(),
-      endDate: today.toJSDate(),
-    }
-  }
-  if (/\btoday\b/.test(normalized)) {
-    return {
-      startDate: today.toJSDate(),
-      endDate: today.plus({ days: 1 }).toJSDate(),
-    }
-  }
-
-  const dates = [
-    ...normalized.matchAll(/\b\d{4}-\d{2}-\d{2}(?:[t\s]\d{2}:\d{2})?\b/g),
-  ]
-    .map((match) => parseIso(match[0].replace(' ', 'T'), now))
-    .filter((date): date is DateTime => date !== undefined)
-  if (dates.length >= 2) {
-    const [first, second] = dates.sort((a, b) => a.toMillis() - b.toMillis())
-    return { startDate: first.toJSDate(), endDate: second.toJSDate() }
-  }
-  if (dates.length === 1) {
-    const date = dates[0]
-    return /\b(since|from|after)\b/.test(normalized)
-      ? { startDate: date.toJSDate(), endDate: now.toJSDate() }
-      : {
-          startDate: date.startOf('day').toJSDate(),
-          endDate: date.startOf('day').plus({ days: 1 }).toJSDate(),
-        }
-  }
-
-  const monthMatch = normalized.match(
-    new RegExp(`\\b(${MONTHS.join('|')})(?:\\s+(\\d{4}))?\\b`),
-  )
-  if (monthMatch) {
-    const month = MONTHS.indexOf(monthMatch[1]) + 1
-    let year = monthMatch[2] ? Number(monthMatch[2]) : now.year
-    if (!monthMatch[2] && month > now.month) year -= 1
-    const start = DateTime.fromObject(
-      { year, month, day: 1 },
-      { zone: now.zone },
-    )
-    return {
-      startDate: start.toJSDate(),
-      endDate: start.plus({ months: 1 }).toJSDate(),
-    }
-  }
-
-  const yearMatch = normalized.match(/\b(19|20)\d{2}\b/)
-  if (yearMatch) {
-    const start = DateTime.fromObject(
-      { year: Number(yearMatch[0]), month: 1, day: 1 },
-      { zone: now.zone },
-    )
-    return {
-      startDate: start.toJSDate(),
-      endDate: start.plus({ years: 1 }).toJSDate(),
-    }
-  }
-  return undefined
 }
 
 export function parseSmartQuery<T, L>(
@@ -363,5 +370,5 @@ export function bestSemanticMatches(
     })
     if (best >= 0) matched.add(best)
   }
-  return [...matched].sort((a, b) => a - b)
+  return [...matched].toSorted((a, b) => a - b)
 }

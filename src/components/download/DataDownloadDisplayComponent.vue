@@ -74,14 +74,15 @@
             <UiIcon name="mdi-close" size="sm" />
           </button>
         </div>
-        <div class="tw:text-xs tw:text-(--ui-muted)" role="status">
-          <div
+        <output class="tw:block tw:text-xs tw:text-(--ui-muted)">
+          <span
             v-for="message in smartQueryMessages"
             :key="message.startsWith('Indexing') ? 'indexing' : message"
+            class="tw:block"
           >
             {{ message }}
-          </div>
-        </div>
+          </span>
+        </output>
       </UiField>
       <UiButton
         class="tw:mt-6"
@@ -913,6 +914,8 @@ const fieldNames: Record<FieldKey, string> = {
   format: 'FORMAT',
 }
 
+const compareText = (a: string, b: string) => a.localeCompare(b)
+
 const tokens = computed(() => {
   const result: Partial<Record<FieldKey, Token>> = {}
   const parameters = selectedParameterQualifiers.value.map(
@@ -920,13 +923,13 @@ const tokens = computed(() => {
   )
   if (parameters.length > 0)
     result.what = {
-      value: [...parameters].sort().join('|'),
+      value: parameters.toSorted(compareText).join('|'),
       label: parameters.join(', '),
     }
   const areas = selectedAttributes.value.flat()
   if (areas.length > 0)
     result.where = {
-      value: [...areas].sort().join('|'),
+      value: areas.toSorted(compareText).join('|'),
       label: areas.join(', '),
     }
   if (startDateString.value && endDateString.value)
@@ -1008,17 +1011,29 @@ async function applySmartQuery() {
   }
 }
 
-async function runSmartQuery(): Promise<Set<string>> {
-  const text = smartQueryText.value ?? ''
-  const result = parseSmartQuery(
+type ParsedQuery = ReturnType<
+  typeof parseSmartQuery<
+    (typeof parameterQualifiers.value)[number],
+    (typeof allLocations.value)[number]
+  >
+>
+
+function getParameterTerms(
+  item: (typeof parameterQualifiers.value)[number],
+): string[] {
+  return [
+    getParameterName(allParameters.value, item, 'name'),
+    getParameterName(allParameters.value, item, 'short name'),
+    getParameterName(allParameters.value, item, 'id'),
+  ]
+}
+
+function parseQuery(text: string): ParsedQuery {
+  return parseSmartQuery(
     text,
     parameterQualifiers.value.map((item) => ({
       item,
-      terms: [
-        getParameterName(allParameters.value, item, 'name'),
-        getParameterName(allParameters.value, item, 'short name'),
-        getParameterName(allParameters.value, item, 'id'),
-      ].filter((term) => term !== ''),
+      terms: getParameterTerms(item).filter((term) => term !== ''),
     })),
     allLocations.value.map((item) => ({
       item,
@@ -1027,43 +1042,50 @@ async function runSmartQuery(): Promise<Set<string>> {
         .flatMap((term) => [term, ...term.split(' - ')]),
     })),
   )
+}
 
-  const attributeValues = getAttributeValues(allLocations.value)
-  const smartFilled = new Set<string>()
-  const wordMatchedAttributes = new Set<number>()
-  const matchedAttributes = attributeValues.map((values, index) => {
-    const candidates = values.map((value) => ({ item: value, terms: [value] }))
-    const exact = matchCandidates(text, candidates)
-    if (exact.length > 0) return exact
-    const byWord = matchCandidatesByWord(text, candidates)
-    if (byWord.length > 0) {
-      smartFilled.add(attributes?.[index]?.name ?? '')
-      wordMatchedAttributes.add(index)
-    }
-    return byWord
-  })
-  if (result.parametersByWord && result.parameters.length > 0)
-    smartFilled.add('parameters')
+// Matches the query against the values of every attribute, exactly when
+// possible and by word otherwise.
+function matchAttributes(text: string) {
+  const byWordIndices = new Set<number>()
+  const matched = getAttributeValues(allLocations.value).map(
+    (values, index) => {
+      const candidates = values.map((value) => ({
+        item: value,
+        terms: [value],
+      }))
+      const exact = matchCandidates(text, candidates)
+      if (exact.length > 0) return exact
+      const byWord = matchCandidatesByWord(text, candidates)
+      if (byWord.length > 0) byWordIndices.add(index)
+      return byWord
+    },
+  )
+  return { matched, byWordIndices }
+}
 
-  // The words of the query behind each field, coloured in the input.
+type AttributeMatches = ReturnType<typeof matchAttributes>
+
+// The words of the query behind each field, coloured in the input.
+function findQueryMarks(
+  text: string,
+  result: ParsedQuery,
+  attributeMatches: AttributeMatches,
+): QueryMark[] {
   const marks: QueryMark[] = []
   const addMarks = (name: FieldKey, spans: TextSpan[]) =>
     spans.forEach((span) => marks.push({ name, ...span }))
-  const parameterTerms = result.parameters.flatMap((item) => [
-    getParameterName(allParameters.value, item, 'name'),
-    getParameterName(allParameters.value, item, 'short name'),
-    getParameterName(allParameters.value, item, 'id'),
-  ])
+  const parameterTerms = result.parameters.flatMap(getParameterTerms)
   addMarks(
     'what',
     result.parametersByWord
       ? findWordSpans(text, parameterTerms)
       : findPhraseSpans(text, parameterTerms),
   )
-  matchedAttributes.forEach((matched, index) =>
+  attributeMatches.matched.forEach((matched, index) =>
     addMarks(
       'where',
-      wordMatchedAttributes.has(index)
+      attributeMatches.byWordIndices.has(index)
         ? findWordSpans(text, matched)
         : findPhraseSpans(text, matched),
     ),
@@ -1081,62 +1103,97 @@ async function runSmartQuery(): Promise<Set<string>> {
   if (result.startDate && result.endDate)
     addMarks('when', findPeriodSpans(text))
   if (result.format) addMarks('format', findFormatSpans(text))
-  queryMarks.value = marks
+  return marks
+}
+
+// Lets the language model fill the groups the rules left empty, and records
+// which ones it filled in smartFilled.
+async function addSemanticMatches(
+  text: string,
+  result: ParsedQuery,
+  matchedAttributes: AttributeMatches['matched'],
+  smartFilled: Set<string>,
+) {
+  const emptyGroups = [
+    ...(result.parameters.length === 0 ? ['parameters'] : []),
+    ...(result.locations.length === 0 ? ['locations'] : []),
+    ...matchedAttributes.flatMap((matched, index) =>
+      matched.length === 0 ? [`attribute:${index}`] : [],
+    ),
+  ]
+  const semantic = await smartMatching.match(emptyGroups, text)
+  const parameterIds = semantic['parameters'] ?? []
+  if (parameterIds.length > 0) {
+    result.parameters = parameterIds.map(
+      (id) => parameterQualifiers.value[Number(id)],
+    )
+    smartFilled.add('parameters')
+  }
+  const locationIds = new Set(semantic['locations'] ?? [])
+  if (locationIds.size > 0) {
+    result.locations = allLocations.value.filter((location) =>
+      locationIds.has(location.locationId),
+    )
+    smartFilled.add('locations')
+  }
+  matchedAttributes.forEach((matched, index) => {
+    const values = semantic[`attribute:${index}`] ?? []
+    if (values.length > 0) {
+      matched.push(...values)
+      smartFilled.add(attributes?.[index]?.name ?? '')
+    }
+  })
+}
+
+// Selects the recognised filters and locations, and returns a warning when
+// they cannot be applied.
+function applyLocationMatches(
+  result: ParsedQuery,
+  matchedAttributes: AttributeMatches['matched'],
+): string {
+  const hasAttributes = matchedAttributes.some((m) => m.length)
+  if (result.locations.length === 0 && !hasAttributes) return ''
+
+  const requested = matchedAttributes.map((matched) => [...matched])
+  selectedAttributes.value = matchedAttributes
+  updateLocations()
+  if (locations.value.length === 0) {
+    // The recognised filters exclude each other; keep the full list instead.
+    selectedAttributes.value = requested.map(() => [])
+    updateLocations()
+    return 'No locations match all recognised filters'
+  }
+  if (result.locations.length > 0) {
+    const selectable = new Set(locations.value)
+    const named = result.locations.filter((item) => selectable.has(item))
+    if (named.length > 0) selectedLocations.value = named
+  }
+  return ''
+}
+
+async function runSmartQuery(): Promise<Set<string>> {
+  const text = smartQueryText.value ?? ''
+  const result = parseQuery(text)
+
+  const attributeMatches = matchAttributes(text)
+  const { matched: matchedAttributes, byWordIndices } = attributeMatches
+  const smartFilled = new Set<string>(
+    [...byWordIndices].map((index) => attributes?.[index]?.name ?? ''),
+  )
+  if (result.parametersByWord && result.parameters.length > 0)
+    smartFilled.add('parameters')
+
+  queryMarks.value = findQueryMarks(text, result, attributeMatches)
   markedText.value = text
 
   if (smartMatching.state.value === 'on') {
-    const emptyGroups = [
-      ...(result.parameters.length === 0 ? ['parameters'] : []),
-      ...(result.locations.length === 0 ? ['locations'] : []),
-      ...matchedAttributes.flatMap((matched, index) =>
-        matched.length === 0 ? [`attribute:${index}`] : [],
-      ),
-    ]
-    const semantic = await smartMatching.match(emptyGroups, text)
-    const parameterIds = semantic['parameters'] ?? []
-    if (parameterIds.length > 0) {
-      result.parameters = parameterIds.map(
-        (id) => parameterQualifiers.value[Number(id)],
-      )
-      smartFilled.add('parameters')
-    }
-    const locationIds = new Set(semantic['locations'] ?? [])
-    if (locationIds.size > 0) {
-      result.locations = allLocations.value.filter((location) =>
-        locationIds.has(location.locationId),
-      )
-      smartFilled.add('locations')
-    }
-    matchedAttributes.forEach((matched, index) => {
-      const values = semantic[`attribute:${index}`] ?? []
-      if (values.length > 0) {
-        matched.push(...values)
-        smartFilled.add(attributes?.[index]?.name ?? '')
-      }
-    })
+    await addSemanticMatches(text, result, matchedAttributes, smartFilled)
   }
 
-  let smartQueryWarning = ''
   if (result.parameters.length > 0) {
     selectedParameterQualifiers.value = result.parameters
   }
-  if (result.locations.length > 0 || matchedAttributes.some((m) => m.length)) {
-    const requested = matchedAttributes.map((matched) => [...matched])
-    selectedAttributes.value = matchedAttributes
-    updateLocations()
-    if (locations.value.length === 0) {
-      // The recognised filters exclude each other; keep the full list instead.
-      selectedAttributes.value = requested.map(() => [])
-      updateLocations()
-      smartQueryWarning = 'No locations match all recognised filters'
-    } else {
-      if (result.locations.length > 0) {
-        const selectable = new Set(locations.value)
-        const named = result.locations.filter((item) => selectable.has(item))
-        if (named.length > 0) selectedLocations.value = named
-      }
-    }
-  }
+  const smartQueryWarning = applyLocationMatches(result, matchedAttributes)
   if (result.startDate && result.endDate) {
     startDate.value = result.startDate
     endDate.value = result.endDate

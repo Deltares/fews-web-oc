@@ -3,20 +3,24 @@ import { EMBEDDING_ASSET_VERSION } from '@/lib/download/embeddingProtocol'
 const DB_NAME = 'fews-web-oc-embedding-texts'
 const STORE = 'vectors'
 
+function toError(error: DOMException | null): Error {
+  return new Error('Embedding cache request failed', { cause: error })
+}
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE)
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.onerror = () => reject(toError(request.error))
   })
 }
 
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
+    tx.onerror = () => reject(toError(tx.error))
+    tx.onabort = () => reject(toError(tx.error))
   })
 }
 
