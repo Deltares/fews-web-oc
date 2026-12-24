@@ -246,23 +246,37 @@ test('resizes the side panel and keeps the width after a reload', async ({
   const before = await width()
 
   const handle = page.getByRole('separator', { name: 'Resize side panel' })
-  const box = (await handle.boundingBox())!
-  await page.mouse.move(box.x, box.y + 200)
-  await page.mouse.down()
-  await page.mouse.move(box.x - 120, box.y + 200, { steps: 5 })
-  await page.mouse.up()
-  await expect.poll(width).toBeCloseTo(before + 120, -1)
+  const drag = async (by: number) => {
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x, box.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(box.x + by, box.y + 200, { steps: 5 })
+    await page.mouse.up()
+  }
+  await drag(-60)
+  await expect.poll(width).toBeCloseTo(before + 60, -1)
 
   await page.reload()
   await expectPanel(page, 'runTask')
-  await expect.poll(width).toBeCloseTo(before + 120, -1)
+  await expect.poll(width).toBeCloseTo(before + 60, -1)
+
+  // On a laptop the content keeps 840px, however far the handle goes
+  await drag(-300)
+  const content = page
+    .locator('[data-name="ui-main"] [data-slot="resizable-panel"]')
+    .first()
+  await expect
+    .poll(async () => (await content.boundingBox())!.width)
+    .toBeCloseTo(840, 0)
+  const widest = await width()
+  expect(widest).toBeGreaterThan(before + 60)
 
   // Closed, the view gets all the room; on a small screen the panel does
   await closeButton(page).click()
   await expect(handle).toHaveCount(0)
   await openNode(page, 'Other')
   await expectPanel(page, 'taskOverview')
-  await expect.poll(width).toBeCloseTo(before + 120, -1)
+  await expect.poll(width).toBeCloseTo(widest, -1)
   await page.setViewportSize({ width: 700, height: 800 })
   await expect.poll(width).toBeCloseTo(700, -1)
   await expect(handle).toHaveCount(0)
