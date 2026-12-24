@@ -109,7 +109,9 @@
                       ? expanded.delete(name)
                       : expanded.add(name)
                   "
-                  >{{ groupBy.name }} {{ name }} ({{ rows.length }})</UiButton
+                  >{{ groupBy.name }} {{ cell(rows[0], groupBy.key) }} ({{
+                    rows.length
+                  }})</UiButton
                 >
               </td>
             </tr>
@@ -191,7 +193,7 @@ import { computed, ref, watch, watchEffect } from 'vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { toHumanReadableDateTime } from '@/lib/date'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import { deleteProduct, postProduct } from '@/lib/products/requests'
 import { configManager } from '@/services/application-config'
 import { getProductURL } from './productTools'
@@ -304,14 +306,8 @@ const headers = computed(() => {
 })
 
 const items = computed(() => {
-  const results: ProductMetaDataType[] = []
-  results.push(
-    ...props.products.map((product) => ({
-      ...product,
-      timeZero: toHumanReadableDateTime(product.timeZero),
-      dataSetCreationTime: toHumanReadableDateTime(product.dataSetCreationTime),
-    })),
-  )
+  // The dates stay as the server gave them, to sort on and to send back
+  const results: ProductMetaDataType[] = [...props.products]
   if (fileType.value) {
     return results.filter((product) => {
       const viewMode =
@@ -325,8 +321,16 @@ const items = computed(() => {
 
 const expanded = ref(new Set<string>())
 watch(groupByKey, () => expanded.value.clear())
-function cell(item: ProductMetaDataType, key: string) {
+const dateKeys = new Set(['timeZero', 'dataSetCreationTime'])
+function value(item: ProductMetaDataType, key: string) {
   return String(get(item, key) ?? '')
+}
+/** The text of a cell, as shown and searched. */
+function cell(item: ProductMetaDataType, key: string) {
+  const text = value(item, key)
+  return dateKeys.has(key)
+    ? formatDisplayDateOrText(text, 'dateTimeSeconds')
+    : text
 }
 const collator = new Intl.Collator(undefined, {
   numeric: true,
@@ -352,7 +356,7 @@ const table = useTable<typeof sortableTableFeatures, ProductMetaDataType>({
     headers.value.map((column) => ({
       id: column.key,
       header: column.title,
-      accessorFn: (item: ProductMetaDataType) => cell(item, column.key),
+      accessorFn: (item: ProductMetaDataType) => value(item, column.key),
       enableSorting: column.key !== 'actions',
     })),
   ),
@@ -360,7 +364,7 @@ const table = useTable<typeof sortableTableFeatures, ProductMetaDataType>({
 const groups = computed(() => {
   const grouped = new Map<string, ProductMetaDataType[]>()
   for (const { original: item } of table.getRowModel().rows) {
-    const key = groupBy.value.key ? cell(item, groupBy.value.key) : ''
+    const key = groupBy.value.key ? value(item, groupBy.value.key) : ''
     const group = grouped.get(key)
     if (group) group.push(item)
     else grouped.set(key, [item])
