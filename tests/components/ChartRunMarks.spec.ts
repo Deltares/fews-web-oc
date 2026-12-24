@@ -111,12 +111,12 @@ test('the dark theme draws the mark in the text colour', async ({ mount }) => {
 
 for (const width of ['780px', '1240px']) {
   for (const apart of [6, 12]) {
-    test(`each T0 label is nearest to its own triangle, runs ${apart} h apart at ${width}`, async ({
+    test(`each T0 label is nearest to its own marker and not struck through, runs ${apart} h apart at ${width}`, async ({
       mount,
       page,
     }) => {
       await page.setViewportSize({ width: 1300, height: 720 })
-      const misplaced: string[] = []
+      const problems: string[] = []
       for (let nowHours = 0; nowHours <= 12; nowHours++) {
         const component = await mount(story, {
           runs: 2,
@@ -127,34 +127,58 @@ for (const width of ['780px', '1240px']) {
         const plot = component.locator('.chart-container > svg')
         await expect(plot.locator('[data-current-time-label]')).toBeVisible()
         await expect(plot.locator('[data-time-marker]')).toHaveCount(2)
+        // The newest run always keeps its label
+        await expect(
+          plot.locator('[data-time-marker-label="run-1"]'),
+        ).toHaveCount(1)
         const found = await plot.evaluate((svg) => {
-          const centre = (element: Element) => {
-            const box = element.getBoundingClientRect()
-            return [box.x + box.width / 2, box.y + box.height / 2]
-          }
-          const triangles = [...svg.querySelectorAll('[data-time-marker]')].map(
+          const rect = (element: Element) => element.getBoundingClientRect()
+          // Shortest distance between two boxes, 0 when they touch
+          const distance = (a: DOMRect, b: DOMRect) =>
+            Math.hypot(
+              Math.max(0, a.left - b.right, b.left - a.right),
+              Math.max(0, a.top - b.bottom, b.top - a.bottom),
+            )
+          const markers = [...svg.querySelectorAll('[data-time-marker]')].map(
             (mark) => ({
               id: mark.getAttribute('data-time-marker'),
-              at: centre(mark.querySelector('polygon')!),
+              parts: [...mark.querySelectorAll('polygon, line')].map(rect),
             }),
           )
+          const lines = [
+            ...svg.querySelectorAll(
+              '[data-time-marker] line, [data-current-time-line]',
+            ),
+          ].map(rect)
           return [...svg.querySelectorAll('[data-time-marker-label]')].flatMap(
             (label) => {
               const id = label.getAttribute('data-time-marker-label')
-              const [x, y] = centre(label)
-              const nearest = triangles
-                .map((triangle) => ({
-                  id: triangle.id,
-                  distance: Math.hypot(triangle.at[0] - x, triangle.at[1] - y),
+              const box = rect(label)
+              const nearest = markers
+                .map((marker) => ({
+                  id: marker.id,
+                  distance: Math.min(
+                    ...marker.parts.map((part) => distance(box, part)),
+                  ),
                 }))
                 .sort((a, b) => a.distance - b.distance)[0]
-              return nearest.id === id ? [] : [`${label.textContent}`]
+              const struck = lines.some(
+                (line) =>
+                  line.x > box.left &&
+                  line.x < box.right &&
+                  line.top < box.bottom &&
+                  line.bottom > box.top,
+              )
+              return [
+                ...(nearest.id === id ? [] : [`${id} nearer to ${nearest.id}`]),
+                ...(struck ? [`${id} struck through`] : []),
+              ]
             },
           )
         })
-        misplaced.push(...found.map((label) => `${label}, now ${nowHours} h`))
+        problems.push(...found.map((text) => `${text}, now ${nowHours} h`))
       }
-      expect(misplaced).toEqual([])
+      expect(problems).toEqual([])
     })
   }
 }

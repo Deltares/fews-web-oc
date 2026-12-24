@@ -459,6 +459,10 @@ test('several plots have one line, also when one of them cannot be drawn', async
     .getByText('This chart cannot be shown.')
     .boundingBox())!
   expect(mark.y).toBeGreaterThanOrEqual(message.y + message.height)
+  const label = await boxOf(
+    component.locator('.chart-container > svg [data-time-marker-label]'),
+  )
+  expect(label.y).toBeGreaterThanOrEqual(message.y + message.height)
   expect(errors).toEqual([])
   if (shots) await component.screenshot({ path: `${shots}/window-error.png` })
 })

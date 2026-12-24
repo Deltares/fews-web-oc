@@ -108,7 +108,7 @@ test('R1-01: shares one FEWS system-time clock across plots and omits Now in bru
   const brushSvg = component.locator('.brush-chart-container > svg')
   await expect(brushSvg).toBeVisible()
   await expect(brushSvg.locator('[data-layer="current-time"]')).toHaveCount(0)
-  await expect(brushSvg.locator('[data-layer="time-markers"]')).toHaveCount(0)
+  await expect(brushSvg.locator('[data-layer^="time-marker"]')).toHaveCount(0)
 
   // Moving FEWS system time moves both stacked charts together
   await component.update({
@@ -141,7 +141,7 @@ test('R1-01: shares one FEWS system-time clock across plots and omits Now in bru
     component.locator('.chart-container > svg [data-layer="current-time"]'),
   ).toHaveCount(0)
   await expect(
-    component.locator('.chart-container > svg [data-layer="time-markers"]'),
+    component.locator('.chart-container > svg [data-layer^="time-marker"]'),
   ).toHaveCount(0)
 })
 
