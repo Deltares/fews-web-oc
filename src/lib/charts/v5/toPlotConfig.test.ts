@@ -273,15 +273,19 @@ describe('getV5PlotMargins', () => {
     })
   })
 
-  it('keeps at least 22 px top margin on regular charts and applies legend and brush overrides', () => {
+  it('makes room for T0 and Now labels only when asked, and applies legend and brush overrides', () => {
     const noYAxisLabel = {
       ...defaultChartSettings.timeSeriesChart,
       yAxis: { ...defaultChartSettings.timeSeriesChart.yAxis, yLabel: false },
     }
-    expect(getV5PlotMargins(noYAxisLabel).top).toBe(25)
-    expect(getV5PlotMargins(noYAxisLabel, { verticalProfile: true }).top).toBe(
-      20,
-    )
+    expect(getV5PlotMargins(noYAxisLabel).top).toBe(20)
+    expect(getV5PlotMargins(noYAxisLabel, { hasTimeLabels: true }).top).toBe(27)
+    expect(
+      getV5PlotMargins(noYAxisLabel, {
+        hasTimeLabels: true,
+        verticalProfile: true,
+      }).top,
+    ).toBe(20)
 
     const legendUnder = {
       ...defaultChartSettings.timeSeriesChart,

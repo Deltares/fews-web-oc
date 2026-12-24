@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSystemTimeStore } from '@/stores/systemTime'
 
 let backendTime = new Date('2026-10-29T12:00:00Z')
+let backendFails = false
 
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
-    syncFromBackend: async () => ({
-      systemTime: backendTime,
-      fetchedAtClientMs: Date.now(),
-    }),
+    syncFromBackend: async () => {
+      if (backendFails) throw new Error('no answer')
+      return { systemTime: backendTime, fetchedAtClientMs: Date.now() }
+    },
     now: () => backendTime,
     hasAnchor: () => true,
   },
@@ -24,6 +25,7 @@ async function flush() {
 describe('useSystemTimeStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    backendFails = false
     backendTime = new Date('2026-10-29T12:00:00Z')
     setActivePinia(createPinia())
   })
@@ -87,5 +89,23 @@ describe('useSystemTimeStore', () => {
     // Selecting the same period again
     store.notifyPeriodSelected()
     expect(store.periodSelectionCount).toBe(2)
+  })
+
+  it('has a server time only after FEWS has answered, and keeps it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    backendFails = true
+    const store = useSystemTimeStore()
+    await flush()
+    expect(store.lastSyncedAt).toBeDefined()
+    expect(store.hasServerTime).toBe(false)
+
+    backendFails = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.hasServerTime).toBe(true)
+
+    backendFails = true
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.syncError).toBe('no answer')
+    expect(store.hasServerTime).toBe(true)
   })
 })

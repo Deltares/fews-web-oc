@@ -16,6 +16,9 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   const systemTime = ref(systemTimeAuthority.now())
   const lastSyncedAt = ref<Date>()
   const syncError = ref<string>()
+  // Whether FEWS has answered at least once; until then the system time is the
+  // clock of this computer
+  const hasServerTime = ref(false)
   const startTime = ref<Date>()
   const endTime = ref<Date>()
   const selectedInterval = ref<Interval>('default')
@@ -38,6 +41,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     let snapshot: SystemTimeSyncSnapshot
     try {
       snapshot = await systemTimeAuthority.syncFromBackend()
+      hasServerTime.value = true
     } catch (error) {
       snapshot = systemTimeAuthority.hasAnchor()
         ? {
@@ -103,6 +107,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     systemTime,
     lastSyncedAt,
     syncError,
+    hasServerTime,
     startTime,
     endTime,
     selectedInterval,

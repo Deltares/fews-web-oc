@@ -81,6 +81,7 @@ import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
 import type { Tag } from '@/lib/charts/tags'
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
+import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { getV5LegendTags } from '@/lib/charts/v5/legend'
 import type {
   TimeSeriesChartExportOptions,
@@ -90,6 +91,7 @@ import type {
 import { toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
+import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTheme } from '@/services/useTheme'
@@ -252,10 +254,36 @@ const timeInteractions = [
   panInteraction,
   crosshairInteraction,
   tooltipInteraction,
-  currentTimeInteraction,
   timeMarkersInteraction,
   crossSectionInteraction,
 ]
+// Without an answer from FEWS the current time is only the clock of this
+// computer, so there is no Now line
+const timeInteractionsWithNow = [...timeInteractions, currentTimeInteraction]
+
+// The configured period, not the zoomed one, so the plot does not jump while
+// zooming or panning
+const periodStart = computed(() => Number(configuredDomain()?.[0]))
+const periodEnd = computed(() => Number(configuredDomain()?.[1]))
+// Decided for the period and the marks, not while time passes
+const hasTimeLabels = computed(() =>
+  hasTimeInPeriod(
+    [
+      ...(props.runMarks ?? []).map((mark) => mark.time.getTime()),
+      ...(systemTimeStore.hasServerTime
+        ? [systemTimeAuthority.now().getTime()]
+        : []),
+    ],
+    [periodStart.value, periodEnd.value],
+  ),
+)
+
+function getInteractions() {
+  if (props.verticalProfile) return baseInteractions
+  return systemTimeStore.hasServerTime
+    ? timeInteractionsWithNow
+    : timeInteractions
+}
 
 function getDragZoomModifier(): ModifierKey {
   return userSettings.panModifierKey === ModifierKey.None
@@ -310,7 +338,8 @@ function getPlotConfig() {
       colorContrast: userSettings.chartColorContrast,
       themeElement: chartContainer.value ?? undefined,
       verticalProfile: props.verticalProfile,
-      plugins: props.verticalProfile ? baseInteractions : timeInteractions,
+      plugins: getInteractions(),
+      hasTimeLabels: hasTimeLabels.value,
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: chartGroup.v5?.timeScale,
@@ -593,7 +622,6 @@ defineExpose({ getSvgElement, exportImage })
   --fews-chart-time-marker-color: var(--ui-on-surface);
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
-  --fews-chart-tooltip-font-size: 12px;
   flex: 1 1 100%;
   min-height: 160px;
   min-width: 0;
