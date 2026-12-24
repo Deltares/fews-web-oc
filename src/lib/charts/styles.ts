@@ -1,22 +1,35 @@
 import { SvgPropertiesHyphen } from 'csstype'
 import type { ChartMarker, ChartMarkerShape } from './types/ChartMarker'
 
-/**
- * Converts a hexadecimal color code to its RGB representation.
- * @param hex - The hexadecimal color code to convert.
- * @param alpha - Optional alpha value for the RGBA representation.
- * @returns The RGB or RGBA representation of the color code.
- */
-function hexToRGB(hex: string, alpha?: string | number) {
-  const r = Number.parseInt(hex.slice(1, 3), 16),
-    g = Number.parseInt(hex.slice(3, 5), 16),
-    b = Number.parseInt(hex.slice(5, 7), 16)
+const HEX6_RE = /^#[\da-f]{6}$/i
+const HEX3_RE = /^#[\da-f]{3}$/i
 
-  if (alpha) {
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`
-  } else {
-    return `rgb(${r}, ${g}, ${b})`
+/**
+ * Converts a FEWS color (typically `#rrggbb`, or a named CSS color) to an RGB/RGBA
+ * string with optional alpha without producing `NaN` channels for non-hex names.
+ */
+function hexToRGB(color: string, alpha?: string | number) {
+  const numericAlpha = alpha === undefined ? undefined : Number(alpha)
+  if (HEX6_RE.test(color)) {
+    const r = Number.parseInt(color.slice(1, 3), 16)
+    const g = Number.parseInt(color.slice(3, 5), 16)
+    const b = Number.parseInt(color.slice(5, 7), 16)
+    return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`
   }
+  if (HEX3_RE.test(color)) {
+    const r = Number.parseInt(color[1] + color[1], 16)
+    const g = Number.parseInt(color[2] + color[2], 16)
+    const b = Number.parseInt(color[3] + color[3], 16)
+    return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`
+  }
+  if (
+    numericAlpha !== undefined &&
+    Number.isFinite(numericAlpha) &&
+    numericAlpha < 1
+  ) {
+    return `color-mix(in srgb, ${color} ${Math.round(numericAlpha * 100)}%, transparent)`
+  }
+  return color
 }
 
 /**

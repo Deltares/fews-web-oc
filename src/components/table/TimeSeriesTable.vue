@@ -364,6 +364,10 @@ import { Series } from '@/lib/timeseries/timeSeries'
 import { getUniqueSeriesIds } from '@/lib/charts/getUniqueSeriesIds'
 import type { TableHeaders } from '@/lib/table/types/TableHeaders'
 import { createTableHeaders } from '@/lib/table/createTableHeaders'
+import {
+  adjustTableHeaderColor,
+  resolveChartColorContext,
+} from '@/lib/table/adjustHeaderColor'
 import { createSeriesDateIndex } from '@/lib/table/createSeriesDateIndex'
 import {
   createTableDataPage,
@@ -378,6 +382,7 @@ import {
 import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import { useConfigStore } from '@/stores/config'
 import { useAlertsStore } from '@/stores/alerts'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -435,9 +440,13 @@ const emit = defineEmits(['change', 'update:isEditing', 'load-more-data'])
 const store = useFewsPropertiesStore()
 const configStore = useConfigStore()
 const alertsStore = useAlertsStore()
+const userSettings = useUserSettingsStore()
 const { d } = useDisplayDateFormat()
 const { name: themeName } = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
+const headerColorContext = shallowRef(
+  resolveChartColorContext(themeName.value, userSettings.chartColorContrast),
+)
 
 provide(flagColorResolverKey, (color) => flagColorResolver.value(color))
 watch(
@@ -515,6 +524,17 @@ const editableHeaders = computed(() =>
   tableHeaders.value.filter((header) => header.editable),
 )
 const tableContainer = ref<HTMLElement | null>(null)
+watch(
+  [themeName, () => userSettings.chartColorContrast, tableContainer],
+  ([theme, colorContrast, element]) => {
+    headerColorContext.value = resolveChartColorContext(
+      theme,
+      colorContrast,
+      element ?? undefined,
+    )
+  },
+  { immediate: true, flush: 'post' },
+)
 const tableScrollElement = ref<HTMLElement | null>(null)
 const isSelectedDateVisible = ref(true)
 const selectedDateDirection = ref<'up' | 'down'>('down')
@@ -599,7 +619,14 @@ const columns = computed<ColumnDef<typeof features, TableData>[]>(() =>
     enableSorting: header.sortable ?? false,
     sortFn: 'datetime',
     meta: {
-      ui: { numeric: header.key !== 'date', accent: header.color },
+      ui: {
+        numeric: header.key !== 'date',
+        accent: adjustTableHeaderColor(
+          header.color,
+          headerColorContext.value,
+          tableContainer.value ?? undefined,
+        ),
+      },
     },
   })),
 )
