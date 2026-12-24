@@ -25,15 +25,15 @@ export function provideSidePanelControl(
   })
 }
 
+function canOpen(type: SidePanelType): boolean {
+  return control.value?.availableTypes().includes(type) ?? false
+}
+
+function open(type: SidePanelType): void {
+  if (canOpen(type)) control.value?.open(type)
+}
+
 /** Opens side panels from a display, when the page has them. */
 export function useSidePanelControl() {
-  function canOpen(type: SidePanelType): boolean {
-    return control.value?.availableTypes().includes(type) ?? false
-  }
-
-  function open(type: SidePanelType): void {
-    if (canOpen(type)) control.value?.open(type)
-  }
-
   return { canOpen, open }
 }

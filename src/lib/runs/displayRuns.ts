@@ -198,41 +198,43 @@ function findResources(
 }
 
 function collectLinks(input: DisplayRunsInput): RunLink[] {
-  const links: RunLink[] = []
-  for (const item of input.series) {
-    const index = getRunIndex(item.name)
-    const resources = findResources(item.dataResources, input.resources)
-    if (resources.length === 0) {
-      if (item.taskRunId) {
-        links.push({
-          index,
-          taskRunId: item.taskRunId,
-          t0: undefined,
-          modules: [],
-        })
-      }
-      continue
-    }
-    for (const { header } of resources) {
-      const taskRunId =
-        item.taskRunId ??
-        (header.taskRunIds?.length === 1 ? header.taskRunIds[0] : undefined)
-      if (index === undefined && taskRunId === undefined) continue
-      links.push({
+  return input.series.flatMap((item) =>
+    collectSeriesLinks(
+      item,
+      findResources(item.dataResources, input.resources),
+    ),
+  )
+}
+
+function collectSeriesLinks(
+  item: DisplayRunsInput['series'][number],
+  resources: Series[],
+): RunLink[] {
+  const index = getRunIndex(item.name)
+  if (resources.length === 0) {
+    // Not loaded, but the display configuration names the task run
+    return item.taskRunId
+      ? [{ index, taskRunId: item.taskRunId, t0: undefined, modules: [] }]
+      : []
+  }
+  return resources.flatMap(({ header }) => {
+    const taskRunId =
+      item.taskRunId ??
+      (header.taskRunIds?.length === 1 ? header.taskRunIds[0] : undefined)
+    if (index === undefined && taskRunId === undefined) return []
+    return [
+      {
         index,
         taskRunId,
         t0: header.forecastDate?.getTime(),
         modules: header.source ? [header.source] : [],
-      })
-    }
-  }
-  return links
+      },
+    ]
+  })
 }
 
-/** One link per run: per task run, or else per run index and T0. */
-function mergeLinks(links: RunLink[]): RunLink[] {
-  // A series without task run is of the task run of its index, when that
-  // index has exactly one
+/** The task runs per run index, of the series that have both. */
+function getTaskRunsOfIndex(links: RunLink[]): Map<number, Set<string>> {
   const taskRunsOfIndex = new Map<number, Set<string>>()
   for (const link of links) {
     if (link.index === undefined || !link.taskRunId) continue
@@ -240,13 +242,28 @@ function mergeLinks(links: RunLink[]): RunLink[] {
     ids.add(link.taskRunId)
     taskRunsOfIndex.set(link.index, ids)
   }
+  return taskRunsOfIndex
+}
 
+/**
+ * The task run of a series: its own, or else the task run of its run index
+ * when that index has exactly one.
+ */
+function getLinkTaskRunId(
+  link: RunLink,
+  taskRunsOfIndex: Map<number, Set<string>>,
+): string | undefined {
+  if (link.taskRunId || link.index === undefined) return link.taskRunId
+  const ids = taskRunsOfIndex.get(link.index)
+  return ids?.size === 1 ? [...ids][0] : undefined
+}
+
+/** One link per run: per task run, or else per run index and T0. */
+function mergeLinks(links: RunLink[]): RunLink[] {
+  const taskRunsOfIndex = getTaskRunsOfIndex(links)
   const merged = new Map<string, RunLink>()
   for (const link of links) {
-    const ids =
-      link.index === undefined ? undefined : taskRunsOfIndex.get(link.index)
-    const taskRunId =
-      link.taskRunId ?? (ids?.size === 1 ? [...ids][0] : undefined)
+    const taskRunId = getLinkTaskRunId(link, taskRunsOfIndex)
     const key = taskRunId ? `run:${taskRunId}` : `${link.index}:${link.t0}`
     const existing = merged.get(key)
     if (!existing) {
@@ -255,9 +272,7 @@ function mergeLinks(links: RunLink[]): RunLink[] {
     }
     existing.index ??= link.index
     existing.t0 ??= link.t0
-    for (const module of link.modules) {
-      if (!existing.modules.includes(module)) existing.modules.push(module)
-    }
+    existing.modules = [...new Set([...existing.modules, ...link.modules])]
   }
   return [...merged.values()]
 }

@@ -1,7 +1,5 @@
 <template>
   <div
-    role="group"
-    :aria-label="t('runLine.label')"
     :aria-busy="runs.length === 0"
     class="tw:@container tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
     data-testid="run-line"
@@ -9,6 +7,8 @@
     <div
       class="tw:flex tw:min-h-(--ui-item-height) tw:items-center tw:gap-x-3 tw:overflow-hidden tw:px-2"
     >
+      <!-- Says what the line is about to someone who cannot see where it is -->
+      <span class="tw:sr-only">{{ t('runLine.label') }}</span>
       <RunLineEntry
         v-for="(run, index) in shown"
         :key="run.key"
