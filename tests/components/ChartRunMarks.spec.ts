@@ -108,3 +108,53 @@ test('the dark theme draws the mark in the text colour', async ({ mount }) => {
   await expect(mark.locator('polygon')).toHaveCSS('fill', 'rgb(255, 255, 255)')
   if (shots) await component.screenshot({ path: `${shots}/chart-dark.png` })
 })
+
+for (const width of ['780px', '1240px']) {
+  for (const apart of [6, 12]) {
+    test(`each T0 label is nearest to its own triangle, runs ${apart} h apart at ${width}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1300, height: 720 })
+      const misplaced: string[] = []
+      for (let nowHours = 0; nowHours <= 12; nowHours++) {
+        const component = await mount(story, {
+          runs: 2,
+          apart,
+          nowHours,
+          width,
+        })
+        const plot = component.locator('.chart-container > svg')
+        await expect(plot.locator('[data-current-time-label]')).toBeVisible()
+        await expect(plot.locator('[data-time-marker]')).toHaveCount(2)
+        const found = await plot.evaluate((svg) => {
+          const centre = (element: Element) => {
+            const box = element.getBoundingClientRect()
+            return [box.x + box.width / 2, box.y + box.height / 2]
+          }
+          const triangles = [...svg.querySelectorAll('[data-time-marker]')].map(
+            (mark) => ({
+              id: mark.getAttribute('data-time-marker'),
+              at: centre(mark.querySelector('polygon')!),
+            }),
+          )
+          return [...svg.querySelectorAll('[data-time-marker-label]')].flatMap(
+            (label) => {
+              const id = label.getAttribute('data-time-marker-label')
+              const [x, y] = centre(label)
+              const nearest = triangles
+                .map((triangle) => ({
+                  id: triangle.id,
+                  distance: Math.hypot(triangle.at[0] - x, triangle.at[1] - y),
+                }))
+                .sort((a, b) => a.distance - b.distance)[0]
+              return nearest.id === id ? [] : [`${label.textContent}`]
+            },
+          )
+        })
+        misplaced.push(...found.map((label) => `${label}, now ${nowHours} h`))
+      }
+      expect(misplaced).toEqual([])
+    })
+  }
+}
