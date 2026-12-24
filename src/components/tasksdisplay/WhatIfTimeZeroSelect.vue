@@ -43,6 +43,9 @@ const { forecastTimes, loading } = usePiForecastTimes({
           workflowId,
           timeZero: convertJSDateToFewsPiParameter(timeZeroDate.value),
         },
+  // Only fetch when the workflow or time zero changes. A background refresh
+  // could move the time zero the user has selected.
+  refresh: { policies: [] },
 })
 
 const selectedTimeZero = computed(() => forecastTimes.value?.selectedTimeZero)
@@ -65,7 +68,9 @@ function setTimeZero(date: string | undefined): void {
 watch([selectedTimeZero, loading], ([newTimeZero, isLoading]) => {
   if (isLoading) return
   if (!newTimeZero) {
-    timeZeroString.value = ''
+    // Clear a previous time zero, but leave a model that never had one unset:
+    // the parent only allows submitting when it is not undefined.
+    if (timeZeroString.value) timeZeroString.value = ''
     return
   }
   timeZeroString.value = convertJSDateToFewsPiParameter(new Date(newTimeZero))

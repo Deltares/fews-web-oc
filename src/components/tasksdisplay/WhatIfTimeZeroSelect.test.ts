@@ -271,4 +271,77 @@ describe('WhatIfTimeZeroSelect', () => {
       expect(mounted.modelValue.value).toBe('')
     })
   })
+
+  test('leaves modelValue unset when the first fetch fails', async () => {
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockRejectedValue(new Error('Network error'))
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(getForecastTimes).toHaveBeenCalledTimes(1)
+    expect(mounted.emittedValues).toEqual([])
+  })
+
+  test('does not refresh on a system tick or after an interval', async () => {
+    vi.useFakeTimers()
+    const systemTick = ref<Date | undefined>(undefined)
+    provideHostRefreshContext({ systemTick })
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockResolvedValue({
+        selectedTimeZero: '2026-01-01T00:00:00Z',
+        previousTimeZeros: [],
+        nextTimeZeros: [],
+        valid: true,
+      })
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+
+    await vi.advanceTimersByTimeAsync(0)
+    systemTick.value = new Date()
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+    expect(getForecastTimes).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  test('snaps again when a newly entered date is invalid', async () => {
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockImplementation(
+        async (
+          filter: ForecastTimesFilter,
+        ): Promise<WorkflowForecastTimesResponse> => ({
+          selectedTimeZero: '2026-01-01T00:00:00Z',
+          previousTimeZeros: [],
+          nextTimeZeros: [],
+          valid: filter.timeZero === '2026-01-01T00:00:00Z',
+        }),
+      )
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+
+    const input = mounted.container.querySelector<HTMLInputElement>('input')!
+    await vi.waitFor(() => {
+      expect(getForecastTimes).toHaveBeenCalledTimes(2)
+    })
+    await nextTick()
+    const snappedValue = input.value
+
+    input.value = '2025-06-01T12:00'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+
+    await vi.waitFor(() => {
+      expect(getForecastTimes).toHaveBeenCalledTimes(4)
+      expect(input.value).toBe(snappedValue)
+    })
+    expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+  })
 })
