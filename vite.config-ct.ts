@@ -53,6 +53,15 @@ export default defineConfig({
     port: CT_SERVER_PORT,
     // Fail instead of moving to another port that Playwright does not know
     strictPort: true,
+    // Compile the stories and find their dependencies at startup. Otherwise
+    // parallel workers each wait on a cold compile, and a dependency found
+    // mid-run makes Vite reload the pages of tests that are running.
+    warmup: {
+      clientFiles: [
+        './playwright/gallery/main.ts',
+        './src/**/*.story.{ts,js,vue}',
+      ],
+    },
   },
   plugins: [
     fewsStaticResources(),

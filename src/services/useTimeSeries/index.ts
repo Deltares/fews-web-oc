@@ -45,6 +45,14 @@ interface TimeSeriesResource {
   ensemble?: NonNullable<Series['ensemble']>
 }
 
+interface CachedTimeSeriesConversion {
+  response: TimeSeriesResponse
+  isGridTimeSeries: boolean
+  hasDomains: boolean
+  selectedTimeMs: number | undefined
+  entries: [string, Series][]
+}
+
 function getTimeSeriesResource(
   key: string,
   index: number,
@@ -112,32 +120,89 @@ function useTimeSeriesData(
     enabled,
     refresh,
   })
+  const conversionCache = new Map<string, CachedTimeSeriesConversion>()
   const series = computed(() => {
     const result: Record<string, Series> = {}
-    const currentSelectedTime = toValue(selectedTime)
+    const activeKeys = new Set<string>()
+    let selectedTimeLoaded = false
+    let currentSelectedTime: Date | undefined
+    let currentSelectedTimeMs: number | undefined
+
+    const getSelectedTime = () => {
+      if (!selectedTimeLoaded) {
+        currentSelectedTime = toValue(selectedTime)
+        currentSelectedTimeMs = currentSelectedTime?.getTime()
+        selectedTimeLoaded = true
+      }
+      return { currentSelectedTime, currentSelectedTimeMs }
+    }
 
     requestEntries.value.forEach(({ key, request }) => {
       const response = responses.value[key]
-      if (!response?.timeSeries) return
+      if (!response?.timeSeries) {
+        conversionCache.delete(key)
+        return
+      }
 
+      activeKeys.add(key)
       const isGridTimeSeries = request.request.includes('/timeseries/grid?')
-      response.timeSeries.forEach((timeSeries, index) => {
-        const resource = getTimeSeriesResource(
-          key,
-          index,
-          isGridTimeSeries,
-          timeSeries.header,
+      const cached = conversionCache.get(key)
+      let convertedEntries: [string, Series][]
+
+      if (
+        cached !== undefined &&
+        cached.response === response &&
+        cached.isGridTimeSeries === isGridTimeSeries &&
+        (!cached.hasDomains ||
+          Object.is(
+            cached.selectedTimeMs,
+            getSelectedTime().currentSelectedTimeMs,
+          ))
+      ) {
+        convertedEntries = cached.entries
+      } else {
+        const hasDomains = response.timeSeries.some(
+          (ts) => ts.domains !== undefined,
         )
-        const series = convertTimeSeriesResultToSeries(
-          timeSeries,
+        const selected = hasDomains ? getSelectedTime() : undefined
+        convertedEntries = []
+
+        response.timeSeries.forEach((timeSeries, index) => {
+          const resource = getTimeSeriesResource(
+            key,
+            index,
+            isGridTimeSeries,
+            timeSeries.header,
+          )
+          const converted = convertTimeSeriesResultToSeries(
+            timeSeries,
+            response,
+            resource,
+            selected?.currentSelectedTime,
+          )
+          if (converted === undefined) return
+          convertedEntries.push([resource.id, converted])
+        })
+
+        conversionCache.set(key, {
           response,
-          resource,
-          currentSelectedTime,
-        )
-        if (series === undefined) return
-        result[resource.id] = series
-      })
+          isGridTimeSeries,
+          hasDomains,
+          selectedTimeMs: selected?.currentSelectedTimeMs,
+          entries: convertedEntries,
+        })
+      }
+
+      for (const [id, item] of convertedEntries) {
+        result[id] = item
+      }
     })
+
+    for (const key of conversionCache.keys()) {
+      if (!activeKeys.has(key)) {
+        conversionCache.delete(key)
+      }
+    }
 
     return result
   })
@@ -423,12 +488,18 @@ export function useTimeSeriesHeaders(
   }
 }
 
+export interface TimeSeriesEditHeader {
+  version?: string
+  timeZone?: string
+}
+
 export async function postTimeSeriesEdit(
   baseUrl: string,
   requests: ActionRequest[],
   data: Record<string, TimeSeriesEvent[]>,
   version: string,
   timeZone: string,
+  seriesHeaders?: Record<string, TimeSeriesEditHeader>,
 ) {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
@@ -436,14 +507,15 @@ export async function postTimeSeriesEdit(
 
   const edits = Object.entries(data).flatMap(([timeSeriesId, events]) => {
     const request = requests.find((r) => r.key === timeSeriesId)
-    if (request === undefined) return []
+    if (!request?.editRequest) return []
     const url = absoluteUrl(`${baseUrl}${request.editRequest}`)
+    const header = seriesHeaders?.[timeSeriesId]
     return [
       {
         url: url.toString(),
         payload: {
-          version,
-          timeZone,
+          version: header?.version ?? version,
+          timeZone: header?.timeZone ?? timeZone,
           timeSeries: [{ events }],
         },
       },

@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request makes its running tests obsolete
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # The tests of the ui library only run for a pull request that changes it.
   # After a merge they always run, in case the paths below miss a dependency.
@@ -74,20 +79,27 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - name: Cache playwright binaries
-        uses: actions/cache@v6
-        id: playwright-cache
-        with:
-          path: |
-            ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run patch-package
 
-      - run: npm run playwright:install
+      # The component tests only run in Chromium, so only install that browser.
+      # The browser depends on the Playwright version, not on the whole lockfile.
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(npm ls @playwright/test --json | jq -r '.dependencies["@playwright/test"].version')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
+      # No system dependencies (--with-deps): the runner image already has the
+      # libraries Chromium needs, apt would mostly add extra fonts
+      - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-      - name: Install Playwright dependencies
-        run: npm run playwright:install-deps
+        run: npx playwright install chromium
+
       - name: Run Playwright component tests
         run: npm run test:component:${{ matrix.project }}
       - uses: actions/upload-artifact@v7
