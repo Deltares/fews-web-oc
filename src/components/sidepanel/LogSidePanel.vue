@@ -28,7 +28,5 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { logDisplay } = useLogDisplay(() => props.logDisplayId)
-const { noteGroup } = useNoteGroup(
-  () => logDisplay.value?.manualLog?.noteGroupId,
-)
+const { noteGroup } = useNoteGroup(logDisplay)
 </script>

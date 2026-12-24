@@ -2,15 +2,14 @@
 import {
   createApp,
   defineComponent,
-  effectScope,
   h,
   nextTick,
   ref,
   shallowRef,
   type App,
-  type EffectScope,
   type PropType,
   type Ref,
+  watch,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -20,7 +19,6 @@ import type {
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
-  usePiForecasterNotes,
   type HostRefreshContext,
   type HostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
@@ -36,6 +34,31 @@ vi.mock('@/services/useLogDisplay', () => ({
   }),
 }))
 
+const logRequests: Array<{ logDisplayId: string; eventCodes: string }> = []
+
+// The real filters that the log requests are made from
+function recordLogRequests(props: {
+  logDisplay: LogsDisplay
+  noteGroup?: ForecasterNoteGroup
+}) {
+  const { manualFilters } = useLogFilters(
+    () => ({ logDisplayId: props.logDisplay.id }),
+    () => props.noteGroup,
+    () => props.logDisplay,
+  )
+  watch(
+    manualFilters,
+    (filters) => {
+      if (filters.length === 0) return
+      logRequests.push({
+        logDisplayId: props.logDisplay.id,
+        eventCodes: JSON.stringify(filters),
+      })
+    },
+    { immediate: true, flush: 'sync' },
+  )
+}
+
 const receivedDisplayNoteGroups: Array<ForecasterNoteGroup | undefined> = []
 const receivedSidePanelNoteGroups: Array<ForecasterNoteGroup | undefined> = []
 
@@ -50,6 +73,7 @@ vi.mock('./LogDisplayComponent.vue', () => ({
       },
     },
     setup(props) {
+      recordLogRequests(props)
       return () => {
         receivedDisplayNoteGroups.push(props.noteGroup)
         return h('div', {
@@ -73,6 +97,7 @@ vi.mock('@/components/logdisplay/LogSidePanelComponent.vue', () => ({
       },
     },
     setup(props) {
+      recordLogRequests(props)
       return () => {
         receivedSidePanelNoteGroups.push(props.noteGroup)
         return h('div', {
@@ -84,6 +109,7 @@ vi.mock('@/components/logdisplay/LogSidePanelComponent.vue', () => ({
   }),
 }))
 
+import { useLogFilters } from '@/services/useLogFilters'
 import LogDisplay from './LogDisplay.vue'
 import LogSidePanel from '@/components/sidepanel/LogSidePanel.vue'
 
@@ -112,12 +138,28 @@ function createLogDisplay(id: string, noteGroupId?: string): LogsDisplay {
     id,
     name: `Log Display ${id}`,
     title: `Log Display ${id}`,
-    manualLog: noteGroupId
-      ? {
-          noteGroupId,
-        }
-      : undefined,
+    manualLog: noteGroupId === undefined ? undefined : { noteGroupId },
   } as unknown as LogsDisplay
+}
+
+function noteGroupsResponse(...noteGroups: ForecasterNoteGroup[]): Response {
+  return Response.json({ noteGroups })
+}
+
+function errorResponse(): Response {
+  return new Response('Internal Server Error', { status: 500 })
+}
+
+function deferredResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+function shownNoteGroupId(container: HTMLElement): string | null | undefined {
+  return container
+    .querySelector('[data-note-group-id]')
+    ?.getAttribute('data-note-group-id')
 }
 
 async function flush(): Promise<void> {
@@ -130,7 +172,6 @@ async function flush(): Promise<void> {
 describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
   const apps: App[] = []
   const containers: HTMLDivElement[] = []
-  const scopes: EffectScope[] = []
   let fetchMock: ReturnType<typeof vi.fn>
   let systemTick: Ref<Date | undefined>
 
@@ -150,6 +191,7 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
 
   beforeEach(() => {
     logDisplayRef.value = undefined
+    logRequests.length = 0
     receivedDisplayNoteGroups.length = 0
     receivedSidePanelNoteGroups.length = 0
 
@@ -168,7 +210,6 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
     vi.useRealTimers()
     apps.splice(0).forEach((app) => app.unmount())
     containers.splice(0).forEach((el) => el.remove())
-    scopes.splice(0).forEach((scope) => scope.stop())
     await flush()
     provideHostWebserviceContext(null as unknown as HostWebserviceContext)
     provideHostRefreshContext(null as unknown as HostRefreshContext)
@@ -286,29 +327,114 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('reports request errors and leaves noteGroups empty on failed fetch', async () => {
-    fetchMock.mockResolvedValue(
-      new Response('Internal Server Error', {
-        status: 500,
-        statusText: 'Internal Server Error',
-      }),
-    )
+  describe.each([
+    ['LogDisplay', LogDisplay],
+    ['LogSidePanel', LogSidePanel],
+  ])('%s', (_, component) => {
+    const groupOne = createNoteGroup('group-1', 'General Notes')
+    const groupTwo = createNoteGroup('group-2', 'Shift Notes')
 
-    const scope = effectScope()
-    scopes.push(scope)
-    const state = scope.run(() =>
-      usePiForecasterNotes({
-        filter: () => ({ noteGroupId: 'group-err' }),
-        refresh: { policies: [], immediate: false },
-      }),
-    )!
+    async function showDisplay(id: string, noteGroupId?: string) {
+      logDisplayRef.value = createLogDisplay(id, noteGroupId)
+      await flush()
+    }
 
-    await expect(state.fetch()).rejects.toThrow('Fetch Error')
+    async function mountDisplay(noteGroupId?: string) {
+      logDisplayRef.value = createLogDisplay('display-1', noteGroupId)
+      const container = mountComponent(component, {
+        logDisplayId: 'display-1',
+      })
+      await flush()
+      return container
+    }
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(state.noteGroups.value).toEqual([])
-    expect(state.error.value).toBeInstanceOf(Error)
-    expect(state.hasAttempted.value).toBe(true)
-    expect(state.loading.value).toBe(false)
+    it('sends no request for an empty noteGroupId', async () => {
+      const container = await mountDisplay('')
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(shownNoteGroupId(container)).toBe('')
+    })
+
+    it('retries a failed request on a display with the same group', async () => {
+      fetchMock
+        .mockResolvedValueOnce(errorResponse())
+        .mockResolvedValueOnce(noteGroupsResponse(groupOne))
+      const container = await mountDisplay('group-1')
+      expect(shownNoteGroupId(container)).toBe('')
+
+      await showDisplay('display-2', 'group-1')
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(shownNoteGroupId(container)).toBe('group-1')
+    })
+
+    it('retries when the pending request fails after a display change', async () => {
+      const first = deferredResponse()
+      fetchMock
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce(noteGroupsResponse(groupOne))
+      const container = await mountDisplay('group-1')
+      await showDisplay('display-2', 'group-1')
+      await showDisplay('display-3', 'group-1')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      first.resolve(errorResponse())
+      await flush()
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(shownNoteGroupId(container)).toBe('group-1')
+    })
+
+    it('does not refetch a loaded group on a display change', async () => {
+      fetchMock.mockImplementation(async () => noteGroupsResponse(groupOne))
+      await mountDisplay('group-1')
+
+      await showDisplay('display-2', 'group-1')
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends one request when the group changes after a failure', async () => {
+      fetchMock.mockImplementation(async () => errorResponse())
+      await mountDisplay('group-1')
+
+      await showDisplay('display-2', 'group-2')
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not use the previous group while the new one loads', async () => {
+      const second = deferredResponse()
+      fetchMock
+        .mockResolvedValueOnce(noteGroupsResponse(groupOne))
+        .mockReturnValueOnce(second.promise)
+      const container = await mountDisplay('group-1')
+
+      await showDisplay('display-2', 'group-2')
+
+      expect(shownNoteGroupId(container)).toBe('')
+      second.resolve(noteGroupsResponse(groupTwo))
+      await flush()
+      const requests = logRequests.filter((r) => r.logDisplayId === 'display-2')
+      expect(requests).not.toHaveLength(0)
+      for (const request of requests) {
+        expect(request.eventCodes).toContain('event-group-2')
+        expect(request.eventCodes).not.toContain('event-group-1')
+      }
+    })
+
+    it('ignores a late response for a previous group', async () => {
+      const first = deferredResponse()
+      fetchMock
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce(noteGroupsResponse(groupTwo))
+      const container = await mountDisplay('group-1')
+      await showDisplay('display-2', 'group-2')
+
+      first.resolve(noteGroupsResponse(groupOne))
+      await flush()
+
+      expect(shownNoteGroupId(container)).toBe('group-2')
+    })
   })
 })
