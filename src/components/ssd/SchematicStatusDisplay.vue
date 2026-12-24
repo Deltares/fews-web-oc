@@ -1,6 +1,6 @@
 <template>
   <div class="container">
-    <TimeSeriesSplit :open="!!objectId">
+    <TimeSeriesSplit :open="!!objectId" :selection="objectId">
       <div class="child-container" ref="ssdContainer">
         <SsdComponent
           :src="src"

@@ -1,5 +1,5 @@
 <template>
-  <TimeSeriesSplit :open="!!locationIds">
+  <TimeSeriesSplit :open="!!locationIds" :selection="locationIds">
     <div class="child-container">
       <div
         class="tw:w-full tw:flex tw:flex-1 tw:overflow-x-auto tw:overflow-y-auto"
