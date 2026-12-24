@@ -178,6 +178,28 @@ describe('captureNodeScreenshot', () => {
     )
   })
 
+  it('draws the plate behind the legend', async () => {
+    const { map, mapCanvas } = setupMap()
+    vi.spyOn(mapCanvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 800, 600),
+    )
+    const legend = document.createElement('div')
+    legend.style.backgroundColor = 'rgb(255, 255, 255)'
+    legend.style.border = '1px solid rgb(0, 0, 0)'
+    legend.innerHTML = '<p>Depth [m]</p><svg></svg>'
+    vi.spyOn(legend, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(5, 530, 200, 60),
+    )
+    await captureNodeScreenshot(map, { legend })
+
+    const svg = vi.mocked(convertSvgElementToImage).mock.calls[0][0]
+    const plate = svg.querySelector('rect')!
+    expect(plate.getAttribute('fill')).toBe('rgb(255, 255, 255)')
+    expect(plate.getAttribute('stroke')).toBe('rgb(0, 0, 0)')
+    expect(plate.getAttribute('width')).toBe('199')
+    expect(svg.textContent).toContain('Depth [m]')
+  })
+
   it('reports a legend that is not ready rather than silently omitting it', async () => {
     const { map } = setupMap()
     const legend = document.createElement('div')
