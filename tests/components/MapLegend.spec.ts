@@ -105,3 +105,97 @@ test('the legend and its bar have a name, and no data shows nothing', async ({
   await expect(page.getByTestId('map')).toBeVisible()
   await expect(page.locator('.colourbar-container')).toHaveCount(0)
 })
+
+// The value sets and locators of tests/e2e/map/legend.spec.ts, which needs a
+// server
+const valueSets = [
+  '0 12 24 36 48 60',
+  '0 6.173 12.347 18.52 24.693 30.867',
+  '0 20 40 60.001 80.001 100.001',
+  '0 2 10 20 30 50',
+  '0 4 20 40 60 100',
+  '20 23.2 36 52 68 100',
+]
+
+for (const density of ['compact', 'comfortable']) {
+  test(`all values show at full width, ${density}`, async ({ page }) => {
+    for (const set of valueSets) {
+      const values = set.split(' ')
+      await mount(page, 'Values', {
+        density,
+        title: 'Regular scale [m/s]',
+        values: values.map(Number),
+      })
+      const legend = page.getByRole('group', { name: 'Map legend' })
+      await expect(legend).toContainText('Regular scale [m/s]')
+      await expect(legend.getByRole('img').locator('text')).toHaveText(values)
+      await expect.poll(async () => (await measure(page)).barWidth).toBe(250)
+    }
+  })
+}
+
+test('very long end labels stay on a narrow map', async ({ page }) => {
+  await mount(page, 'NoisyValues', { width: 240, density: 'touch' })
+  await expect(async () => {
+    const { map, plate, labels } = await measure(page)
+    expect(plate.right).toBeLessThanOrEqual(map.right)
+    expect(labels[0].left).toBeGreaterThanOrEqual(plate.left)
+    expect(labels[1].left).toBeGreaterThan(labels[0].right)
+    expect(labels[1].right).toBeLessThanOrEqual(plate.right)
+  }).toPass()
+  await expect(
+    page.getByRole('img', {
+      name: 'Depth [m]: 0.10000000000000003 – 123456789',
+    }),
+  ).toBeVisible()
+})
+
+test('a repeated value is a hard step and shows once', async ({ page }) => {
+  await mount(page, 'Steps')
+  const bar = page.getByRole('img')
+  await expect(bar.locator('text')).toHaveText(['0', '1', '2'])
+  const offsets = await bar
+    .locator('stop')
+    .evaluateAll((stops) => stops.map((stop) => stop.getAttribute('offset')))
+  expect(offsets).toEqual(['0', '0.5', '0.5', '1'])
+})
+
+for (const density of ['compact', 'touch']) {
+  for (const width of [240, 280, 320]) {
+    test(`legend stays clear of the elevation slider, ${width}px ${density}`, async ({
+      page,
+    }) => {
+      for (const story of ['Gradient', 'Long', 'Classes']) {
+        await mount(page, `${story}WithElevation`, { width, density })
+        await expect(page.locator('.colourbar-container')).toBeVisible()
+        await expect(async () => {
+          const boxes = await page.getByTestId('map').evaluate((map) => {
+            const rect = (element: Element) =>
+              element.getBoundingClientRect().toJSON()
+            const slider = map.querySelector('.elevation-slider')!
+            return {
+              map: rect(map),
+              plate: rect(map.querySelector('.colourbar-container')!),
+              // The track with its value, which sticks out to the left
+              parts: [
+                slider,
+                slider.querySelector('.elevation-slider__tooltip')!,
+              ].map(rect),
+            }
+          })
+          for (const part of boxes.parts) {
+            const { plate } = boxes
+            expect(
+              plate.right <= part.left ||
+                plate.left >= part.right ||
+                plate.bottom <= part.top ||
+                plate.top >= part.bottom,
+              `${story}: the legend is under the elevation slider`,
+            ).toBe(true)
+            expect(part.top).toBeGreaterThanOrEqual(boxes.map.top)
+          }
+        }).toPass({ timeout: 5000 })
+      }
+    })
+  }
+}

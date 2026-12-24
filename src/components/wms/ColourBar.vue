@@ -9,10 +9,10 @@
     <defs>
       <linearGradient :id="gradientId">
         <stop
-          v-for="(entry, index) in colourMap"
+          v-for="(stop, index) in stops"
           :key="index"
-          :offset="index / (colourMap.length - 1)"
-          :stop-color="entry.color"
+          :offset="stop.offset"
+          :stop-color="stop.color"
         />
       </linearGradient>
     </defs>
@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { ColourMap } from '@deltares/fews-wms-requests'
-import type { ColourBarLayout } from '@/lib/legend/colourBarLayout'
+import { colourStops, type ColourBarLayout } from '@/lib/legend/colourBarLayout'
 
 const BAR_TOP = 1
 const BAR_HEIGHT = 12
@@ -56,6 +56,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const gradientId = useId()
+const stops = computed(() => colourStops(props.colourMap).stops)
 const height = computed(() => BAR_TOP + BAR_HEIGHT + props.lineHeight + 2)
 </script>
 
@@ -63,7 +64,7 @@ const height = computed(() => BAR_TOP + BAR_HEIGHT + props.lineHeight + 2)
 .map__colour-bar {
   display: block;
   fill: currentColor;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
 }
 
 .map__colour-bar-fill {

@@ -38,6 +38,7 @@
         :title="currentColourScale.title"
         :useGradients="currentColourScale.useGradients"
         :bottom="offsetBottomControls"
+        @reach="legendReach = $event"
       />
     </MapThemeProvider>
     <SelectedCoordinateLayer
@@ -183,7 +184,7 @@
       :max-value="maxElevation"
       :ticks="elevationTicks"
       :unit="elevationUnit"
-      :style="{ bottom: elevationSliderBottom }"
+      :style="elevationStyle"
     />
     <DateTimeSlider
       v-if="showDateTimeSlider"
@@ -245,6 +246,7 @@ import {
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
 import MapLegend from '@/components/wms/MapLegend.vue'
+import { elevationSliderStyle } from '@/lib/legend/colourBarLayout'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -661,6 +663,15 @@ const elevationSliderBottom = computed(() => {
     ? 'calc(157px + var(--ui-control-height))'
     : 'calc(87px + var(--ui-control-height))'
 })
+
+const legendReach = ref(0)
+const elevationStyle = computed(() =>
+  elevationSliderStyle(
+    elevationSliderBottom.value,
+    offsetBottomControls.value,
+    legendReach.value,
+  ),
+)
 
 const layerHasElevation = computed(() => {
   return props.layerCapabilities?.elevation !== undefined
