@@ -10,6 +10,7 @@ import {
   type App,
   type EffectScope,
   type PropType,
+  type Ref,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -131,6 +132,7 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
   const containers: HTMLDivElement[] = []
   const scopes: EffectScope[] = []
   let fetchMock: ReturnType<typeof vi.fn>
+  let systemTick: Ref<Date | undefined>
 
   function mountComponent(
     component: typeof LogDisplay | typeof LogSidePanel,
@@ -155,15 +157,15 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
       getBaseUrl: () => baseUrl,
       getAuthorizationHeaders: async () => new Headers(),
     })
-    provideHostRefreshContext({
-      systemTick: ref<Date | undefined>(undefined),
-    })
+    systemTick = ref<Date>()
+    provideHostRefreshContext({ systemTick })
 
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     apps.splice(0).forEach((app) => app.unmount())
     containers.splice(0).forEach((el) => el.remove())
     scopes.splice(0).forEach((scope) => scope.stop())
@@ -265,6 +267,23 @@ describe('LogDisplay and LogSidePanel usePiForecasterNotes integration', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(receivedSidePanelNoteGroups.at(-1)).toBeUndefined()
+  })
+
+  it('does not refetch the note group periodically', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () =>
+      Response.json({ noteGroups: [createNoteGroup('group-1', 'Notes')] }),
+    )
+    logDisplayRef.value = createLogDisplay('display-1', 'group-1')
+    mountComponent(LogDisplay, { logDisplayId: 'display-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    systemTick.value = new Date()
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('reports request errors and leaves noteGroups empty on failed fetch', async () => {
