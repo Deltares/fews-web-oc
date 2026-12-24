@@ -8,8 +8,10 @@ test('says which run is shown, its T0, age and that it is current', async ({
   mount,
 }) => {
   const component = await mount(story)
-  const line = component.getByRole('group', { name: 'Forecast runs' })
+  const line = component.getByTestId('run-line')
   await expect(line.getByTestId('run-line-entry')).toHaveCount(1)
+  // A name for the line, for someone who cannot see where it is
+  await expect(line).toContainText('Forecast runs')
   await expect(line).toContainText('Coastal model')
   await expect(line.getByTestId('run-line-t0')).toHaveText(
     /^T0 24 Dec 2026, \d\d:00 \S+$/,

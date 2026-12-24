@@ -69,7 +69,9 @@ export function useDisplayRuns(
   // Sorted, so the same ids in another order are not a new request
   const taskRunIds = computed<string[]>((previous) => {
     const ids = expectsRuns.value
-      ? getDisplayTaskRunIds(runsInput.value).toSorted()
+      ? getDisplayTaskRunIds(runsInput.value).toSorted((a, b) =>
+          a.localeCompare(b),
+        )
       : []
     return previous?.join() === ids.join() ? previous : ids
   })

@@ -113,8 +113,7 @@ async function mockWebService(page: Page, options: MockOptions = {}) {
   return requests
 }
 
-const runLine = (page: Page) =>
-  page.getByRole('group', { name: 'Forecast runs' })
+const runLine = (page: Page) => page.getByTestId('run-line')
 
 test('the window says which run the chart shows and marks T0', async ({
   mount,
