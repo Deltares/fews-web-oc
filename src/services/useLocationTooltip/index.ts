@@ -17,7 +17,12 @@ export interface UseLocationTooltipReturn extends Omit<
 export function useLocationTooltip(
   options: UseLocationTooltipOptions = {},
 ): UseLocationTooltipReturn {
-  const { tooltip: rawTooltip, ...requestState } = usePiLocationTooltip(options)
+  const { tooltip: rawTooltip, ...requestState } = usePiLocationTooltip({
+    ...options,
+    // Only fetch when the filter changes. A background refresh is not needed
+    // and could switch the active panel.
+    refresh: { policies: [], ...options.refresh },
+  })
 
   const tooltip = computed<string | null>((previous) => {
     // The library clears the tooltip when the filter changes. Return an empty

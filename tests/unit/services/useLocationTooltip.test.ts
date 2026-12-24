@@ -59,6 +59,7 @@ describe('useLocationTooltip', () => {
     resetHostWebserviceContext()
     resetHostRefreshContext()
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('returns an HTML tooltip string as-is', async () => {
@@ -190,6 +191,27 @@ describe('useLocationTooltip', () => {
     await flushPromises()
     expect(result.tooltip.value).toBeNull()
     expect(result.error.value?.message).toBe('Network failure')
+  })
+
+  it('does not refetch on a system tick or after time passes', async () => {
+    vi.useFakeTimers()
+    const systemTick = ref<Date | undefined>(undefined)
+    provideHostRefreshContext({ systemTick })
+    getLocationsTooltipSpy.mockResolvedValue('<p>Station A</p>')
+
+    const result = runInScope(() =>
+      useLocationTooltip({
+        filter: { filterId: 'filter-1', locationId: 'loc-1' },
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getLocationsTooltipSpy).toHaveBeenCalledTimes(1)
+
+    systemTick.value = new Date('2026-01-01T00:01:00Z')
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+    expect(getLocationsTooltipSpy).toHaveBeenCalledTimes(1)
+    expect(result.tooltip.value).toBe('<p>Station A</p>')
   })
 
   it('exposes request errors as Error | null and keeps tooltip null on initial failure', async () => {
