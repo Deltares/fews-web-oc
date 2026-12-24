@@ -19,7 +19,5 @@ interface Props {
 const props = defineProps<Props>()
 
 const { logDisplay } = useLogDisplay(() => props.logDisplayId)
-const { noteGroup } = useNoteGroup(
-  () => logDisplay.value?.manualLog?.noteGroupId,
-)
+const { noteGroup } = useNoteGroup(logDisplay)
 </script>

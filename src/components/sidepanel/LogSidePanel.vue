@@ -12,7 +12,7 @@
 import LogSidePanelComponent from '@/components/logdisplay/LogSidePanelComponent.vue'
 import { type TopologyNode } from '@deltares/fews-pi-requests'
 import { useLogDisplay } from '@/services/useLogDisplay'
-import { useNoteGroup } from '@/services/useNoteGroup/index.ts'
+import { useNoteGroup } from '@/services/useNoteGroup'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -28,7 +28,5 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { logDisplay } = useLogDisplay(() => props.logDisplayId)
-const { noteGroup } = useNoteGroup(
-  () => logDisplay.value?.manualLog?.noteGroupId,
-)
+const { noteGroup } = useNoteGroup(logDisplay)
 </script>

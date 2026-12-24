@@ -1,65 +1,34 @@
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import {
-  type ForecasterNotesFilter,
-  PiWebserviceProvider,
-  ForecasterNoteGroup,
-} from '@deltares/fews-pi-requests'
-import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
-import { ref, shallowRef, toValue, watchEffect } from 'vue'
-import { configManager } from '@/services/application-config'
-
-export interface UseNoteGroupReturn {
-  error: Ref<string | undefined>
-  noteGroup: ShallowRef<ForecasterNoteGroup | undefined>
-  isReady: Ref<boolean>
-  isLoading: Ref<boolean>
-}
+import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { type LogsDisplay } from '@deltares/fews-pi-requests'
+import { usePiForecasterNotes } from '@deltares/fews-web-oc-composables'
 
 export function useNoteGroup(
-  noteGroupId: MaybeRefOrGetter<string | undefined>,
-): UseNoteGroupReturn {
-  const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+  logDisplay: MaybeRefOrGetter<LogsDisplay | undefined>,
+) {
+  const noteGroupId = computed(
+    () => toValue(logDisplay)?.manualLog?.noteGroupId,
+  )
+  const { noteGroups, loading, error, fetch } = usePiForecasterNotes({
+    // Without an id there is no filter, so no request: an empty filter would
+    // fetch all note groups
+    filter: () =>
+      noteGroupId.value ? { noteGroupId: noteGroupId.value } : undefined,
+    // A note group is configuration: only fetch it when the id changes. A
+    // refetch would also reload the logs, whose filters depend on the group
+    refresh: { policies: [] },
+  })
+  const noteGroup = computed(() => noteGroups.value[0])
 
-  const noteGroup = shallowRef<ForecasterNoteGroup>()
-  const isReady = ref(false)
-  const isLoading = ref(false)
-  const error = shallowRef<string>()
+  // The library does not fetch again for an unchanged id, so retry a failed
+  // request on the next display. Without a note group no logs are shown.
+  const retry = () => fetch().catch(() => {})
+  watch([() => toValue(logDisplay), noteGroupId], ([, id], [, previousId]) => {
+    // A new id is fetched by the library itself
+    if (id !== previousId) return
+    if (error.value) retry()
+    // fetch() returns the pending request, which may still fail
+    else if (loading.value) fetch().catch(retry)
+  })
 
-  async function loadNoteGroup() {
-    isLoading.value = true
-    isReady.value = false
-
-    try {
-      const _noteGroupId = toValue(noteGroupId)
-      if (_noteGroupId === undefined) {
-        noteGroup.value = undefined
-        return
-      }
-      const provider = new PiWebserviceProvider(baseUrl, {
-        transformRequestFn: createTransformRequestFn(),
-      })
-      const filter: ForecasterNotesFilter = {
-        noteGroupId: _noteGroupId,
-      }
-      const response = await provider.getForecasterNotes(filter)
-      if (!response) throw new Error('NoteGroups response is undefined')
-
-      noteGroup.value = response.noteGroups?.[0]
-    } catch {
-      error.value = 'Error loading noteGroups'
-      noteGroup.value = undefined
-    } finally {
-      isLoading.value = false
-      isReady.value = true
-    }
-  }
-
-  watchEffect(loadNoteGroup)
-
-  return {
-    noteGroup,
-    isReady,
-    isLoading,
-    error,
-  }
+  return { noteGroup, loading, error }
 }
