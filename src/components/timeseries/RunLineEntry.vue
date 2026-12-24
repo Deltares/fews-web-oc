@@ -11,7 +11,7 @@
       wrap || multiline ? 'tw:flex-wrap' : '',
       canShrink || multiline ? 'tw:min-w-0' : 'tw:shrink-0',
     ]"
-    data-testid="run-line-entry"
+    :data-testid="id(testId)"
     data-run-entry
     :data-current="run.isCurrent"
     :title="showName && showT0 ? undefined : `${namePrefix}${t0}`"
@@ -19,7 +19,7 @@
     <span
       v-if="hasIndex"
       class="tw:shrink-0 tw:text-muted"
-      data-testid="run-line-index"
+      :data-testid="id('run-line-index')"
     >
       [{{ run.index }}]
     </span>
@@ -28,7 +28,7 @@
         class="tw:font-semibold"
         :class="nameClass"
         :title="run.name"
-        data-testid="run-line-name"
+        :data-testid="id('run-line-name')"
       >
         {{ run.name }}
       </span>
@@ -36,7 +36,7 @@
         >·</span
       >
     </template>
-    <span v-if="showT0" class="tw:shrink-0" data-testid="run-line-t0">
+    <span v-if="showT0" class="tw:shrink-0" :data-testid="id('run-line-t0')">
       {{ t0 }}
     </span>
     <span
@@ -45,7 +45,7 @@
       class="tw:shrink-0 tw:text-muted"
       >·</span
     >
-    <span class="tw:shrink-0" data-testid="run-line-age">
+    <span class="tw:shrink-0" :data-testid="id('run-line-age')">
       {{ age }}
     </span>
     <template v-if="status">
@@ -56,7 +56,7 @@
         class="tw:flex tw:shrink-0 tw:items-center tw:gap-x-1"
         :class="run.isCurrent ? '' : 'tw:font-semibold'"
         :title="status"
-        data-testid="run-line-status"
+        :data-testid="id('run-line-status')"
       >
         <UiIcon
           :name="
@@ -107,13 +107,17 @@ const props = withDefaults(
     statusText?: boolean
     /** Over more lines when even the least does not fit in one */
     multiline?: boolean
+    /** The copy for measuring: nothing that tests look for */
+    probe?: boolean
+    testId?: string
     /** Without the dots between the parts, for the least room */
     compact?: boolean
   }>(),
-  { name: 'full', statusText: true },
+  { name: 'full', statusText: true, testId: 'run-line-entry' },
 )
 
 const { t, locale } = useI18n()
+const id = (name: string) => (props.probe ? undefined : name)
 const t0 = computed(() => formatRunT0(props.run, t, locale.value))
 const age = computed(() => formatRunAge(props.run, props.now, t))
 const status = computed(() => formatRunStatus(props.run, t))

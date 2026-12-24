@@ -3,6 +3,7 @@ import { TaskStatus, type TaskRun } from '@/lib/taskruns'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import {
+  countRunIndexes,
   expectsDisplayRuns,
   findNewerRun,
   getDisplayRuns,
@@ -411,6 +412,51 @@ describe('getDisplayRuns', () => {
     })
   })
 
+  describe('a run that is no longer current', () => {
+    const superseded = taskRun({ isCurrent: false })
+    const twin = taskRun({ taskRunId: 'run-b', isCurrent: true })
+    const input = (request: string) => ({
+      series: [item('Level [1]', 'a', 'run-a')],
+      resources: { a: resource({ forecastDate: T0 }) },
+      taskRuns: [superseded],
+      requests: [{ key: 'a', request }],
+    })
+    const status = (runs: DisplayRun[]) => runs.map((r) => r.isCurrent)
+
+    it('is non-current when no other run can have made the series', () => {
+      expect(status(getDisplayRuns(input('/timeseries?x=1')))).toEqual([false])
+      // Other runs the client knows: another workflow, another T0, and one
+      // with the same T0 that is not current either
+      const knownTaskRuns = [
+        taskRun({ taskRunId: 'run-c', workflowId: 'river' }),
+        taskRun({ taskRunId: 'run-d', timeZeroTimestamp: EARLIER.getTime() }),
+        taskRun({ taskRunId: 'run-e', isCurrent: false }),
+      ]
+      expect(
+        status(getDisplayRuns({ ...input('/timeseries?x=1'), knownTaskRuns })),
+      ).toEqual([false])
+    })
+
+    it('has no status when a current run of the workflow has the same T0', () => {
+      const runs = getDisplayRuns({
+        ...input('/timeseries?x=1'),
+        knownTaskRuns: [twin],
+      })
+      // Still the name and T0, which both runs share
+      expect(runs.map((r) => [r.workflowId, r.t0, r.isCurrent])).toEqual([
+        ['coastal', T0, undefined],
+      ])
+    })
+
+    it('is non-current when the request names its task run', () => {
+      const runs = getDisplayRuns({
+        ...input('/timeseries?taskRunIds=run-a'),
+        knownTaskRuns: [twin],
+      })
+      expect(status(runs)).toEqual([false])
+    })
+  })
+
   describe('series that were loaded after the display was configured', () => {
     const LATER = new Date('2026-12-24T12:00:00Z')
     const input = (request: string) => ({
@@ -521,6 +567,20 @@ describe('getDisplayRuns', () => {
     })
     expect(runs).toHaveLength(1)
     expect(runs[0].name).toBe('Ens')
+  })
+})
+
+describe('countRunIndexes', () => {
+  it('counts the run indexes of the series of a display', () => {
+    const series = [
+      { name: 'Level [1] Forecast' },
+      { name: 'Level [1] Hindcast' },
+      { name: 'Level [2] Forecast' },
+      { name: 'Gauge [7] observed' },
+    ]
+    expect(countRunIndexes(series, LEGEND)).toBe(2)
+    expect(countRunIndexes(series.slice(0, 2), LEGEND)).toBe(1)
+    expect(countRunIndexes(series)).toBe(0)
   })
 })
 

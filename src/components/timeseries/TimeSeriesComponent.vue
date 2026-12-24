@@ -3,6 +3,7 @@
     <RunLine
       v-if="showRunLine && isRunLineTab"
       :runs="runs"
+      :several-runs="severalRuns"
       :now="now"
       :newer-run="newerRun"
       @open-task-overview="openTaskOverview"
@@ -390,6 +391,7 @@ const isRunLineTab = computed(
 const isTableTab = computed(() => tab.value === DisplayType.TimeSeriesTable)
 const {
   runs,
+  severalRuns,
   showRunLine,
   now,
   newerRun,

@@ -6,10 +6,26 @@ import { findLegendLine, findRunIndex, getLegendLineIndex } from './runIndex'
 const LEGEND = 'Model: [1] 24-12-2026 00:00\nModel: [2] 23-12-2026 12:00'
 
 describe('run index', () => {
-  it('reads the index of a legend line from its first number', () => {
-    expect(getLegendLineIndex('Model: [2] 23-12-2026 [7]')).toBe(2)
+  it('reads the index of a legend line', () => {
+    expect(getLegendLineIndex('Model: [2] 23-12-2026')).toBe(2)
     expect(getLegendLineIndex('Model')).toBeUndefined()
-    expect([...getLegendRunIndexes('A: [2] x [7]\nB: [1]')]).toEqual([2, 1])
+    // The name of the model has a number of its own
+    expect(getLegendLineIndex('M [3]: [1] 24-12-2026')).toBe(1)
+    // A line of the run line starts with its index
+    expect(getLegendLineIndex('[2] M [3] · T0 24 Dec 2026')).toBe(2)
+    expect([...getLegendRunIndexes('M [7]: [2] x\nB: [1]')]).toEqual([2, 1])
+  })
+
+  it('finds the line of a model with a number in its name', () => {
+    const legend = 'M [3]: [1] 24-12-2026\nM [3]: [2] 23-12-2026'
+    expect(findLegendLine('Level [1] Forecast', legend)).toBe(
+      'M [3]: [1] 24-12-2026',
+    )
+    expect(findLegendLine('Level [2] Forecast', legend)).toBe(
+      'M [3]: [2] 23-12-2026',
+    )
+    // The number of the model is not a run index
+    expect(findLegendLine('Gauge [3] observed', legend)).toBeUndefined()
   })
 
   it('takes the last number of a name that the legend has a line for', () => {

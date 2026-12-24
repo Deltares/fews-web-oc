@@ -66,6 +66,12 @@ async function measure(widths: number[]): Promise<Measurement[]> {
         }
       }
     })
+    // An entry cuts off what it has no room for
+    for (const entry of row.querySelectorAll('[data-run-entry]')) {
+      if (entry.scrollWidth > entry.clientWidth) {
+        problems.push('an entry is cut off')
+      }
+    }
     if (!parts.some(({ name }) => name === 't0')) problems.push('no T0')
     if (!parts.some(({ name }) => name === 'age')) problems.push('no age')
     const middles = parts.map(({ box }) => (box.top + box.bottom) / 2)
