@@ -3,12 +3,16 @@ import { effectScope, nextTick, ref } from 'vue'
 import { useMainNavigation } from '@/layouts/useMainNavigation'
 import type { NavigationMode } from '@/layouts/navigationMode'
 
-function setup(initialWidth = 1366, initialMode: NavigationMode = 'full') {
+function setup(
+  initialWidth = 1366,
+  initialMode: NavigationMode = 'full',
+  canHover = true,
+) {
   const mode = ref(initialMode)
   const width = ref(initialWidth)
   const panel = ref(false)
   const navigation = effectScope(true).run(() =>
-    useMainNavigation({ mode, width, sidePanelOpen: panel }),
+    useMainNavigation({ mode, width, sidePanelOpen: panel, canHover }),
   )!
   const setPanel = async (open: boolean) => {
     panel.value = open
@@ -82,6 +86,35 @@ describe('useMainNavigation', () => {
     expect(state()).toEqual(before)
     toggle()
     expect(state().open).toBe(!before.open)
+  })
+
+  test.each([1280, 1366, 1535])('closes on touch, %i', async (px) => {
+    const { state, setPanel, toggle } = setup(px, 'full', false)
+    expect(state()).toEqual(full)
+    await setPanel(true)
+    expect(state()).toMatchObject({ open: false, expanded: false })
+    toggle()
+    expect(state()).toEqual(full)
+    toggle()
+    expect(state()).toMatchObject({ open: false, expanded: false })
+    await setPanel(false)
+    expect(state()).toEqual(full)
+  })
+
+  test('on touch a navigation that the user closed stays closed', async () => {
+    const { state, setPanel, toggle } = setup(1366, 'full', false)
+    toggle()
+    await setPanel(true)
+    toggle()
+    expect(state()).toEqual(full)
+    await setPanel(false)
+    expect(state()).toEqual(closed)
+  })
+
+  test('on touch nothing changes from 1536px', async () => {
+    const { state, setPanel } = setup(1536, 'full', false)
+    await setPanel(true)
+    expect(state()).toEqual(full)
   })
 
   test('collapses when the window becomes a laptop size', async () => {

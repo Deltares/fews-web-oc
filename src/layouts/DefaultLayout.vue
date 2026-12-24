@@ -342,6 +342,7 @@ const {
   mode: navigation,
   width,
   sidePanelOpen: () => sidePanel.value !== null,
+  canHover,
 })
 
 function openHelp(url: string) {

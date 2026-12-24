@@ -304,7 +304,9 @@ beta stalls (see risks).
 - **Side panels on a laptop.** From 1024 to 1535px a side panel is at most
   380px wide by default and leaves the content 840px if it can, also when the
   user made it wider. Where the navigation is next to the content it is a rail
-  while the panel is open (`useMainNavigation`), unless the user opens it.
+  while the panel is open (`useMainNavigation`), unless the user opens it. On
+  touch screens it closes instead of becoming a rail, for the same reason as
+  above; the menu button opens it next to the content.
   Both change in one frame, without an animation, so maps and charts resize
   once. Nothing of this is stored.
 - **Time series on small screens.** `TimeSeriesSplit` measures its own space:

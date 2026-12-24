@@ -175,8 +175,14 @@ async function openMap(page: Page, options: Options = {}, path = '') {
   await page.setViewportSize({ width, height: 768 })
   await mockBackend(page)
   await page.goto(`/topology/t/node/n0/map/p${path}`)
-  await expect(page.locator('.datetime-slider')).toBeAttached()
+  // The first page of a cold server takes longer than the default 5 s
+  await expect(page.locator('.datetime-slider')).toBeAttached({
+    timeout: 30_000,
+  })
 }
+
+// Leaves room for that first page in the 10 s of the config
+test.describe.configure({ timeout: 45_000 })
 
 const withLocation = '/location/a'
 
@@ -333,4 +339,31 @@ test('a narrow window switches between the map and the time series', async ({
   await expect(
     page.getByRole('button', { name: 'Map', exact: true }),
   ).toBeFocused()
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test('the navigation closes while a side panel is open', async ({ page }) => {
+    await openMap(page, { density: 'touch' }, withLocation)
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    const toggle = page.getByRole('button', { name: 'Toggle navigation' })
+    await expect(navigation(page)).toHaveCSS('width', '320px')
+
+    await panelButton(page).tap()
+    await expect(sidePanel(page)).toBeVisible()
+    await expect(navigation(page)).toHaveCSS('width', '0px')
+    await expect(nav).toBeHidden()
+    expect(await widthOf(content(page))).toBeGreaterThanOrEqual(840)
+    await expect(map(page)).toBeVisible()
+
+    await toggle.tap()
+    await expect(navigation(page)).toHaveCSS('width', '320px')
+    await expect(nav.getByRole('link', { name: 'Discharge' })).toBeVisible()
+    await toggle.tap()
+    await expect(nav).toBeHidden()
+
+    await panelButton(page).tap()
+    await expect(navigation(page)).toHaveCSS('width', '320px')
+  })
 })
