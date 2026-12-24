@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import {
+  countRunIndexes,
   expectsDisplayRuns,
   findNewerRun,
   getDisplayRuns,
@@ -124,6 +125,7 @@ export function useDisplayRuns(
       // The store is not kept up to date for this display: whether a run
       // is current only comes from the request of the display itself
       hasStatus: hasFetchedTaskRuns.value,
+      knownTaskRuns: storedTaskRuns.value,
       workflowName: (workflowId) => workflowsStore.byId(workflowId)?.name,
     })
     if (next.length === 0 && toValue(loading) && previous?.key === key) {
@@ -132,6 +134,10 @@ export function useDisplayRuns(
     return { key, runs: next }
   })
   const runs = computed(() => resolved.value.runs)
+  /** The display has series of more than one run index. */
+  const severalRuns = computed(
+    () => countRunIndexes(series.value, toValue(config)?.forecastLegend) > 1,
+  )
 
   /**
    * Whether to show the run line: also while the series of a display with
@@ -176,7 +182,7 @@ export function useDisplayRuns(
 
   /** T0 of the runs of the run line, so many runs do not fill the chart. */
   const runMarks = computed<ChartRunMark[]>(() => {
-    const withIndex = runs.value.length > 1
+    const withIndex = runs.value.length > 1 || severalRuns.value
     return selectShownRuns(runs.value).shown.map((run) => ({
       id: run.key,
       time: run.t0,
@@ -189,6 +195,7 @@ export function useDisplayRuns(
 
   return {
     runs,
+    severalRuns,
     runMarks,
     showRunLine,
     now,

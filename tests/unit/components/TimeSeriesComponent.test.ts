@@ -109,6 +109,7 @@ vi.mock('@/services/useSelectedDate', () => ({
 vi.mock('@/services/useDisplayRuns', () => ({
   useDisplayRuns: () => ({
     runs: ref([]),
+    severalRuns: ref(false),
     runMarks: ref([]),
     showRunLine: ref(false),
     now: ref(new Date()),

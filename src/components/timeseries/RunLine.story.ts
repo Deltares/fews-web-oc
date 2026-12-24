@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, onBeforeUnmount, ref } from 'vue'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import {
   frame,
@@ -74,19 +74,30 @@ export const Line = defineComponent({
     /** Long names of workflows, as some configurations have */
     longNames: { type: Boolean, default: false },
     locale: { type: String, default: 'en-GB' },
+    /** The display has series of more runs than the line shows */
+    severalRuns: { type: Boolean, default: false },
   },
   setup(props) {
     const opened = ref(0)
     // Also for the default: the language of an earlier story stays otherwise
     void setI18nLanguage(i18n, props.locale)
+    // A test sends this for a minute that passes and series that are
+    // loaded again: the runs are the same, as new objects
+    const minutes = ref(0)
+    const tick = () => minutes.value++
+    globalThis.addEventListener('run-line-story-tick', tick)
+    onBeforeUnmount(() =>
+      globalThis.removeEventListener('run-line-story-tick', tick),
+    )
+    const now = computed(() => new Date(NOW.getTime() + minutes.value * 60_000))
     const runs = computed(() =>
-      (runsByCase[props.case] ?? []).map((item) =>
+      (minutes.value >= 0 ? (runsByCase[props.case] ?? []) : []).map((item) =>
         props.longNames
           ? {
               ...item,
               name: `Coastal model with wind and waves, medium range ${item.index}`,
             }
-          : item,
+          : { ...item },
       ),
     )
     return () =>
@@ -94,7 +105,8 @@ export const Line = defineComponent({
         h('div', { style: { width: props.width }, 'data-testid': 'width' }, [
           h(RunLine, {
             runs: runs.value,
-            now: NOW,
+            now: now.value,
+            severalRuns: props.severalRuns,
             newerRun: props.newerRun
               ? { hint: 'Coastal model, T0 24 Dec 2026, 13:00 CET' }
               : null,
@@ -102,6 +114,7 @@ export const Line = defineComponent({
           }),
         ]),
         h('output', { 'data-testid': 'opened' }, String(opened.value)),
+        h('output', { 'data-testid': 'minutes' }, String(minutes.value)),
       ])
   },
 })

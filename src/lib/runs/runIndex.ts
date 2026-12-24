@@ -10,9 +10,19 @@ function getBracketNumbers(text: string): number[] {
   return [...text.matchAll(BRACKET_NUMBERS)].map((match) => Number(match[1]))
 }
 
-/** The run index of a line of the forecast legend: its first number. */
+const LEADING_INDEX = /^\[(\d+)\]/
+
+/**
+ * The run index of a line of the forecast legend.
+ *
+ * The backend writes the name of the model first and then the index,
+ * "Model: [2] …", and the name can have a number of its own, "M [3]: [1] …":
+ * the index is the last number. A line of the run line starts with its
+ * index, "[2] Model · T0 …", and its name comes after it.
+ */
 export function getLegendLineIndex(line: string): number | undefined {
-  return getBracketNumbers(line)[0]
+  const leading = LEADING_INDEX.exec(line)
+  return leading ? Number(leading[1]) : getBracketNumbers(line).at(-1)
 }
 
 /** The run indexes the forecast legend has a line for. */

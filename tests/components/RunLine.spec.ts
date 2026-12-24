@@ -131,6 +131,104 @@ test('less room, more runs: a non-current run in the list is said on its button'
   await expect(button.getByTestId('run-line-warning')).toHaveCount(0)
 })
 
+test('the list of runs stays open when a minute passes and series are loaded again', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, { case: 'two', width: '600px' })
+  const line = component.getByTestId('run-line')
+  const more = line.getByTestId('run-line-more')
+  await more.focus()
+  await more.press('Enter')
+  const list = page.getByRole('dialog', { name: 'Runs in this display' })
+  await expect(list).toBeVisible()
+  await page.evaluate(() => {
+    const active = document.activeElement
+    ;(globalThis as { runLineFocus?: Element | null }).runLineFocus = active
+  })
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+    'BODY',
+  )
+
+  for (const minute of [1, 2]) {
+    await page.evaluate(() =>
+      globalThis.dispatchEvent(new CustomEvent('run-line-story-tick')),
+    )
+    await expect(component.getByTestId('minutes')).toHaveText(String(minute))
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+    await expect(list).toBeVisible()
+    // The same button, and focus where it was
+    expect(
+      await page.evaluate(
+        () =>
+          document.activeElement ===
+          (globalThis as { runLineFocus?: Element | null }).runLineFocus,
+      ),
+    ).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(more).toBeFocused()
+
+  // With room for both runs the button goes; focus stays in the line
+  await more.press('Enter')
+  await expect(list).toBeVisible()
+  await component
+    .getByTestId('width')
+    .evaluate((element) => (element.style.width = '1200px'))
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
+  await expect(more).toHaveCount(0)
+  await expect(list).toBeHidden()
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document
+          .querySelector('[data-testid="run-line"]')
+          ?.contains(document.activeElement),
+      ),
+    )
+    .toBe(true)
+})
+
+test('shows less when the texts get wider at the same width', async ({
+  mount,
+}) => {
+  const component = await mount(story, { case: 'two', width: '1000px' })
+  const line = component.getByTestId('run-line')
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
+  // Larger controls and text, as with another density or a font that
+  // arrives late; the line keeps its width
+  await component
+    .getByTestId('ui-frame')
+    .evaluate((element) => element.setAttribute('data-density', 'touch'))
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(1)
+  await expect(line.getByTestId('run-line-entry-short')).toBeVisible()
+  const cutOff = await line.evaluate((element) =>
+    [...element.querySelectorAll('[data-run-entry]')]
+      .filter((entry) => !entry.closest('[inert]'))
+      .some((entry) => entry.scrollWidth > entry.clientWidth),
+  )
+  expect(cutOff).toBe(false)
+
+  await component
+    .getByTestId('ui-frame')
+    .evaluate((element) => element.setAttribute('data-density', 'compact'))
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
+})
+
+test('one run of a display with more runs keeps its index', async ({
+  mount,
+}) => {
+  const component = await mount(story, { case: 'single', severalRuns: true })
+  await expect(component.getByTestId('run-line-entry')).toHaveText(
+    /^\s*\[1\]\s*Coastal model/,
+  )
+  const alone = await mount(story, { case: 'single' })
+  await expect(alone.getByTestId('run-line-entry')).toHaveText(/^Coastal model/)
+})
+
 test('a short entry of a run without index says its T0', async ({ mount }) => {
   const component = await mount(story, { case: 'twoNoIndex', width: '800px' })
   const short = component.getByTestId('run-line-entry-short')
