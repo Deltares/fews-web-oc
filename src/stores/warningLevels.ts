@@ -89,24 +89,6 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     nodeId.value = id
   }
 
-  let topologyViewCount = 0
-
-  /**
-   * Registers a view that sets the topology node and returns its release
-   * function. The node and the selection are cleared when the last view is
-   * released, so nothing is requested for a node that is no longer shown. A
-   * count, because a new view can be set up before the old one is unmounted.
-   */
-  function registerTopologyView(): () => void {
-    topologyViewCount++
-    return () => {
-      topologyViewCount--
-      if (topologyViewCount > 0) return
-      setTopologyNodeId(undefined)
-      selectedWarningLevelIds.value = []
-    }
-  }
-
   return {
     nodeId,
     selectedWarningLevelIds,
@@ -116,6 +98,5 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     crossings,
     selectedCrossings,
     setTopologyNodeId,
-    registerTopologyView,
   }
 })

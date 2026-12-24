@@ -257,43 +257,4 @@ describe('useWarningLevelsStore', () => {
 
     expect(store.thresholds?.id).toBe('node-2')
   })
-
-  it('stops requesting once the last topology view is released', async () => {
-    const getTopologyThresholds = vi
-      .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
-      .mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
-
-    const store = useWarningLevelsStore()
-    const release = store.registerTopologyView()
-    store.setTopologyNodeId('node-1')
-    store.selectedWarningLevelIds = ['high']
-    await flushPromises()
-
-    release()
-    systemTick.value = new Date()
-    document.dispatchEvent(new Event('visibilitychange'))
-    await flushPromises()
-
-    expect(getTopologyThresholds).toHaveBeenCalledTimes(1)
-    expect(store.thresholds).toBeUndefined()
-    expect(store.selectedWarningLevelIds).toEqual([])
-  })
-
-  it('keeps the node when a new view is set up before the old one is released', async () => {
-    vi.spyOn(
-      PiWebserviceProvider.prototype,
-      'getTopologyThresholds',
-    ).mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
-
-    const store = useWarningLevelsStore()
-    const releaseOld = store.registerTopologyView()
-    store.setTopologyNodeId('node-1')
-    const releaseNew = store.registerTopologyView()
-    releaseOld()
-    await flushPromises()
-    expect(store.thresholds?.id).toBe('node-1')
-
-    releaseNew()
-    expect(store.nodeId).toBeUndefined()
-  })
 })
