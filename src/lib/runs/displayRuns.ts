@@ -42,6 +42,12 @@ export interface DisplayRunsInput {
    * that nothing keeps up to date: they still give the name and T0.
    */
   hasStatus?: boolean
+  /**
+   * All task runs the client knows, also of other displays. Only to see
+   * that a run of the display has a twin: another run of its workflow with
+   * the same T0.
+   */
+  knownTaskRuns?: TaskRun[]
   workflowName?: (workflowId: string) => string | undefined
 }
 
@@ -54,6 +60,8 @@ interface RunLink {
   t0s: Set<number>
   /** The forecast dates of series whose request does not name a task run */
   followingT0s: Set<number>
+  /** A request of the series does not name a task run */
+  follows: boolean
   modules: string[]
 }
 
@@ -148,7 +156,7 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       workflowId: taskRun?.workflowId,
       name: getRunName(link, taskRun, input.workflowName),
       t0: new Date(t0),
-      isCurrent: input.hasStatus === false ? undefined : taskRun?.isCurrent,
+      isCurrent: getStatus(link, taskRun, input),
     })
   }
 
@@ -170,6 +178,54 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
  */
 function canBeOfNewerRun(link: RunLink, taskRun: TaskRun): boolean {
   return [...link.followingT0s].some((t0) => t0 > taskRun.timeZeroTimestamp)
+}
+
+/**
+ * Whether the run is current, when that is known and says something about
+ * the series that are shown.
+ *
+ * A request that does not name a task run gives the series of the current
+ * run. When the configured run is no longer current and another, current
+ * run of its workflow has the same T0, the series can be of that one, and
+ * nothing in them tells the two apart: no status then. Without such a run
+ * the series are of the configured run, and "Non-current" stays.
+ */
+function getStatus(
+  link: RunLink,
+  taskRun: TaskRun | undefined,
+  input: DisplayRunsInput,
+): boolean | undefined {
+  if (!taskRun || input.hasStatus === false) return undefined
+  if (taskRun.isCurrent || !link.follows) return taskRun.isCurrent
+  const hasCurrentTwin = [
+    ...(input.taskRuns ?? []),
+    ...(input.knownTaskRuns ?? []),
+  ].some(
+    (other) =>
+      other.taskRunId !== taskRun.taskRunId &&
+      other.workflowId === taskRun.workflowId &&
+      other.timeZeroTimestamp === taskRun.timeZeroTimestamp &&
+      other.isCurrent,
+  )
+  return hasCurrentTwin ? undefined : false
+}
+
+/**
+ * The number of run indexes the series of a display have. With more than
+ * one, a run is shown with its index, also when it is the only one in the
+ * line.
+ */
+export function countRunIndexes(
+  series: Pick<RunSeries, 'name' | 'taskRunId'>[],
+  forecastLegend?: string,
+): number {
+  const legendIndexes = getLegendRunIndexes(forecastLegend)
+  const indexes = new Set<number>()
+  for (const item of series) {
+    const index = getRunIndex(item, legendIndexes)
+    if (index !== undefined) indexes.add(index)
+  }
+  return indexes.size
 }
 
 const TASK_RUN_PARAMETER = /[?&]taskRunIds?=([^&#]*)/gi
@@ -302,16 +358,17 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
       (id) =>
         (input.resources[id] ? [input.resources[id]] : groups.get(id)) ?? [],
     )
+    const namesTaskRun = item.dataResources.every((id) =>
+      requestNamesTaskRun(requestOf(id) ?? '', item.taskRunId),
+    )
     const link: RunLink = {
       index,
       taskRunId: item.taskRunId,
       t0s: new Set(),
       followingT0s: new Set(),
+      follows: !namesTaskRun,
       modules: [],
     }
-    const namesTaskRun = item.dataResources.every((id) =>
-      requestNamesTaskRun(requestOf(id) ?? '', item.taskRunId),
-    )
     for (const { header } of resources) {
       if (header.forecastDate) {
         link.t0s.add(header.forecastDate.getTime())
@@ -386,6 +443,7 @@ function mergeLinks(links: RunLink[]): RunLink[] {
     existing.index ??= link.index
     link.t0s.forEach((t0) => existing.t0s.add(t0))
     link.followingT0s.forEach((t0) => existing.followingT0s.add(t0))
+    existing.follows ||= link.follows
     existing.modules = [...new Set([...existing.modules, ...link.modules])]
   }
   return [...merged.values()]

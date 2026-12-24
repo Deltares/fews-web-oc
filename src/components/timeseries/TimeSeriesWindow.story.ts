@@ -95,6 +95,8 @@ export const RunWindow = defineComponent({
      * does. Without, a run is only known from the forecast date of its series.
      */
     taskRuns: { type: Boolean, default: true },
+    /** Series of a second run, [2], that have no data */
+    secondRun: { type: Boolean, default: false },
     /** The time series requests of the run name its task run */
     pinned: { type: Boolean, default: false },
     /** The task run store already has the run, as the current one */
@@ -178,6 +180,14 @@ export const RunWindow = defineComponent({
         ],
       },
     ]
+    // What the backend writes; the window must not show this time
+    let forecastLegend = 'Coastal model: [1] 2000-01-01 12:00 GMT Current'
+    const requestKeys = ['forecast', 'hindcast', 'observed']
+    if (props.secondRun) {
+      subplots[0].items.push(item('second', 'Level [2] Forecast', '#d62728'))
+      requestKeys.push('second')
+      forecastLegend += '\nCoastal model: [2] 2000-01-01 00:00 GMT'
+    }
     if (props.failingChart) {
       subplots.unshift({
         items: [
@@ -195,7 +205,7 @@ export const RunWindow = defineComponent({
         results: [
           {
             type: 'PI',
-            requests: ['forecast', 'hindcast', 'observed'].map((key) => ({
+            requests: requestKeys.map((key) => ({
               key,
               request: `test-fews/rest/fewspiservice/v1/timeseries?series=${key}&runs=${props.runs}${key === 'observed' ? '' : taskRunParameter}`,
             })),
@@ -204,10 +214,7 @@ export const RunWindow = defineComponent({
                 title: 'Harbour North',
                 plotId: 'story',
                 index: 0,
-                // What the backend writes; the window must not show this time
-                forecastLegend: props.runs
-                  ? 'Coastal model: [1] 2000-01-01 12:00 GMT Current'
-                  : undefined,
+                forecastLegend: props.runs ? forecastLegend : undefined,
                 period: {
                   startDate: piDate(t0 - 48 * HOUR),
                   endDate: piDate(t0 + 48 * HOUR),

@@ -23,6 +23,8 @@ function piDate(time: number) {
 
 function timeSeries(url: URL, forecastT0 = t0()) {
   const series = url.searchParams.get('series')
+  // The second run of the story has no series
+  if (series === 'second') return { version: '1.34', timeSeries: [] }
   const withRuns = url.searchParams.get('runs') === 'true'
   const start = series === 'forecast' ? t0() : t0() - 48 * HOUR
   const hours = series === 'observed' ? 66 : 49
@@ -261,6 +263,21 @@ test('requests that name the task run: the run of the display is certain', async
   await expect(
     component.locator('.chart-container > svg [data-time-marker]'),
   ).toHaveCount(1)
+})
+
+test('the only run in the line keeps its index when the display has more', async ({
+  mount,
+  page,
+}) => {
+  // The display has series of [1] and [2]; those of [2] have no data
+  await mockWebService(page)
+  const component = await mount(story, { secondRun: true })
+  const entry = runLine(page).getByTestId('run-line-entry')
+  await expect(entry).toHaveCount(1)
+  await expect(entry).toHaveText(/^\s*\[1\]\s*Coastal model.*18 h old/)
+  await expect(
+    component.getByTestId('chart-t0-mark').locator('text'),
+  ).toHaveText('T0 [1]')
 })
 
 test('a run without task run has the module as name and no status', async ({
