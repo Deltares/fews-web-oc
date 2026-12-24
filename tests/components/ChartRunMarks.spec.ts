@@ -97,9 +97,7 @@ test('the dark theme draws the mark in the text colour', async ({ mount }) => {
   const plot = component.locator('.chart-container > svg')
   const mark = plot.locator('[data-time-marker]')
   await expect(mark).toBeVisible()
-  const fill = await mark
-    .locator('polygon')
-    .evaluate((el) => getComputedStyle(el).fill)
-  expect(fill).toBe('rgb(255, 255, 255)')
+  // Retried, as the plugin draws new nodes when the plot changes
+  await expect(mark.locator('polygon')).toHaveCSS('fill', 'rgb(255, 255, 255)')
   if (shots) await component.screenshot({ path: `${shots}/chart-dark.png` })
 })
