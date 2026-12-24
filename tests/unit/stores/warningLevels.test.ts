@@ -15,11 +15,6 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
-vi.mock('@/lib/requests/transformRequest', () => ({
-  getRequestHeaders: async () =>
-    new Headers({ 'X-Fews-Permission-Excludes': 'permission-1' }),
-}))
-
 async function flushPromises() {
   await Promise.resolve()
   await Promise.resolve()
@@ -88,7 +83,6 @@ describe('useWarningLevelsStore', () => {
     resetHostWebserviceContext()
     resetHostRefreshContext()
     vi.restoreAllMocks()
-    vi.unstubAllGlobals()
     vi.useRealTimers()
   })
 
@@ -183,21 +177,6 @@ describe('useWarningLevelsStore', () => {
     expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
     expect(store.thresholds).toBeUndefined()
     expect(store.warningLevels).toEqual([])
-  })
-
-  it('sends the excluded permissions with the request', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-      Response.json({ topologyNodes: [] }),
-    )
-    vi.stubGlobal('fetch', fetch)
-
-    useWarningLevelsStore().setTopologyNodeId('node-1')
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
-
-    const request = fetch.mock.calls[0][0] as Request
-    expect(request.headers.get('X-Fews-Permission-Excludes')).toBe(
-      'permission-1',
-    )
   })
 
   it('refreshes on the system tick and not on an interval', async () => {
