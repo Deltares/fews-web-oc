@@ -291,8 +291,10 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
     if (key) requests.set(key, request)
   }
   // A series of a grid request has the key of the request and a number
-  const requestOf = (id: string) =>
-    requests.get(id) ?? requests.get(id.replace(/\[[^\]]*\]$/, ''))
+  const requestOf = (id: string) => {
+    const bracket = id.endsWith(']') ? id.lastIndexOf('[') : -1
+    return requests.get(id) ?? requests.get(id.slice(0, Math.max(bracket, 0)))
+  }
   return input.series.flatMap((item) => {
     const index = getRunIndex(item, legendIndexes)
     if (index === undefined && item.taskRunId === undefined) return []
