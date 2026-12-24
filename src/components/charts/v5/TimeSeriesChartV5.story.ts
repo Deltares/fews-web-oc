@@ -129,3 +129,65 @@ export const SharedTimeReset = defineComponent({
       ])
   },
 })
+
+/** Two displays, the first with a chart that the chart engine cannot show. */
+export const FailingChart = defineComponent({
+  setup() {
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const resource = new Series(new SeriesUrlRequest('story', '/status'))
+    resource.data = [
+      { x: new Date(0), y: 1, flag: '0' },
+      { x: new Date(10000), y: 2, flag: '0' },
+    ]
+    const chart = (id: string, kind: 'band' | 'value'): ChartConfig => ({
+      id,
+      title: '',
+      xAxis: [{ kind: 'time' }],
+      yAxis: [{ kind }],
+      series: [
+        {
+          id,
+          name: id,
+          type: kind === 'band' ? 'horizontalColorCode' : 'line',
+          dataResources: ['status'],
+          unit: '',
+          options: {
+            x: { key: 'x', axisIndex: 0 },
+            y: { key: 'y', axisIndex: 0 },
+          },
+          style: { stroke: 'black' },
+          visibleInLegend: true,
+          visibleInPlot: true,
+          visibleInTable: false,
+        },
+      ],
+    })
+    const displays = [
+      [chart('categorical', 'band'), chart('first', 'value')],
+      [chart('second', 'value'), chart('third', 'value')],
+    ]
+    const display = ref(0)
+
+    return () =>
+      h('div', [
+        h(
+          'button',
+          { onClick: () => (display.value = 1 - display.value) },
+          'Open other display',
+        ),
+        h('output', `display ${display.value + 1}`),
+        h(
+          'div',
+          { style: { display: 'flex', height: '500px', width: '1000px' } },
+          // No keys, so the charts are reused like when opening another node
+          displays[display.value].map((config) =>
+            h(TimeSeriesChartV5, {
+              config,
+              series: { status: resource },
+              settings,
+            }),
+          ),
+        ),
+      ])
+  },
+})

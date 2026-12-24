@@ -19,6 +19,7 @@
     "failed": "failed",
     "maximizeChart": "Maximize chart",
     "restoreChart": "Restore chart",
+    "chartUnavailable": "This chart cannot be shown.",
     "apply": "Apply",
     "reset": "Reset",
     "close": "Close",

@@ -19,6 +19,7 @@
     "failed": "fehlgeschlagen",
     "maximizeChart": "Diagramm maximieren",
     "restoreChart": "Diagramm wiederherstellen",
+    "chartUnavailable": "Dieses Diagramm kann nicht angezeigt werden.",
     "apply": "Anwenden",
     "reset": "Zurücksetzen",
     "close": "Schließen",
