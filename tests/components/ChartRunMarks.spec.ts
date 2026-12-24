@@ -131,6 +131,12 @@ for (const width of ['780px', '1240px']) {
         await expect(
           plot.locator('[data-time-marker-label="run-1"]'),
         ).toHaveCount(1)
+        // The first frame places the labels before the Now badge is known
+        await plot.evaluate(async () => {
+          for (let frame = 0; frame < 5; frame++) {
+            await new Promise(requestAnimationFrame)
+          }
+        })
         const found = await plot.evaluate((svg) => {
           const rect = (element: Element) => element.getBoundingClientRect()
           // Shortest distance between two boxes, 0 when they touch
