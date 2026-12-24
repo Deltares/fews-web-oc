@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -192,5 +193,107 @@ describe('useWarningLevelsStore', () => {
     systemTick.value = new Date()
     await vi.advanceTimersByTimeAsync(0)
     expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes when the page becomes visible again', async () => {
+    const getTopologyThresholds = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+      .mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+
+    useWarningLevelsStore().setTopologyNodeId('node-1')
+    await flushPromises()
+
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    systemTick.value = new Date()
+    await flushPromises()
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(1)
+
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the thresholds when a refresh of the same node fails', async () => {
+    const getTopologyThresholds = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+      .mockResolvedValueOnce({
+        topologyNodes: [createThresholdNode('node-1')],
+      })
+      .mockRejectedValueOnce(new Error('Network error'))
+
+    const store = useWarningLevelsStore()
+    store.setTopologyNodeId('node-1')
+    await flushPromises()
+
+    systemTick.value = new Date()
+    await flushPromises()
+
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(2)
+    expect(store.thresholds?.id).toBe('node-1')
+  })
+
+  it('ignores a late response for a previous node', async () => {
+    let respondLate!: (response: TopologyThresholdNodeResponse) => void
+    vi.spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          respondLate = resolve
+        }),
+      )
+      .mockResolvedValueOnce({
+        topologyNodes: [createThresholdNode('node-2')],
+      })
+
+    const store = useWarningLevelsStore()
+    store.setTopologyNodeId('node-1')
+    store.setTopologyNodeId('node-2')
+    await flushPromises()
+
+    respondLate({ topologyNodes: [createThresholdNode('node-1')] })
+    await flushPromises()
+
+    expect(store.thresholds?.id).toBe('node-2')
+  })
+
+  it('stops requesting once the last topology view is released', async () => {
+    const getTopologyThresholds = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+      .mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
+
+    const store = useWarningLevelsStore()
+    const release = store.registerTopologyView()
+    store.setTopologyNodeId('node-1')
+    store.selectedWarningLevelIds = ['high']
+    await flushPromises()
+
+    release()
+    systemTick.value = new Date()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+
+    expect(getTopologyThresholds).toHaveBeenCalledTimes(1)
+    expect(store.thresholds).toBeUndefined()
+    expect(store.selectedWarningLevelIds).toEqual([])
+  })
+
+  it('keeps the node when a new view is set up before the old one is released', async () => {
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getTopologyThresholds',
+    ).mockResolvedValue({ topologyNodes: [createThresholdNode('node-1')] })
+
+    const store = useWarningLevelsStore()
+    const releaseOld = store.registerTopologyView()
+    store.setTopologyNodeId('node-1')
+    const releaseNew = store.registerTopologyView()
+    releaseOld()
+    await flushPromises()
+    expect(store.thresholds?.id).toBe('node-1')
+
+    releaseNew()
+    expect(store.nodeId).toBeUndefined()
   })
 })

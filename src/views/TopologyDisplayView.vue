@@ -122,6 +122,8 @@ const nodesStore = useNodesStore()
 const topologyNodesStore = useTopologyNodesStore()
 const searchContext = useSearchContext()
 
+onUnmounted(warningLevelsStore.registerTopologyView())
+
 try {
   await topologyNodesStore.fetch()
 } catch (error) {
