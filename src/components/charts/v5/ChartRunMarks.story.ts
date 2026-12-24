@@ -1,4 +1,4 @@
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, onUnmounted, watchEffect } from 'vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
@@ -6,6 +6,7 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { setThemeSetting } from '@/services/useTheme'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
 const HOUR = 3_600_000
@@ -51,6 +52,11 @@ export const Marks = defineComponent({
     width: { type: String, default: '780px' },
   },
   setup(props) {
+    watchEffect(() => {
+      setThemeSetting(props.theme === 'dark' ? 'dark' : 'light')
+    })
+    onUnmounted(() => setThemeSetting('auto'))
+
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
     const config: ChartConfig = {
