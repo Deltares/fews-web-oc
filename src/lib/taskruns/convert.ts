@@ -41,9 +41,27 @@ export function convertFewsPiTaskRunToTaskRun(
   }
 }
 
+function isTaskStatus(status: string): status is TaskStatus {
+  return Object.values(TaskStatus).includes(status as TaskStatus)
+}
+
+// Leaves out task runs that cannot be converted because of their status, such
+// that one of them does not hide the other task runs.
+export function filterKnownTaskStatus(
+  taskRuns: FewsPiTaskRun[],
+): FewsPiTaskRun[] {
+  return taskRuns.filter((taskRun) => {
+    if (isTaskStatus(taskRun.status)) return true
+    console.warn(
+      `Skipping task run "${taskRun.id}" with unknown status "${taskRun.status}".`,
+    )
+    return false
+  })
+}
+
 export function convertToTaskStatus(status: string): TaskStatus {
-  if (Object.values(TaskStatus).includes(status as TaskStatus)) {
-    return status as TaskStatus
+  if (isTaskStatus(status)) {
+    return status
   }
   throw new Error(`Invalid task status: "${status}".`)
 }

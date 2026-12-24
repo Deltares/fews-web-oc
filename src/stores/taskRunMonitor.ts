@@ -44,11 +44,15 @@ export const useTaskRunMonitorStore = defineStore(
     //    1. Allows us to specify multiple taskRunIds for a single request.
     //    2. Uses taskRunIds instead of taskIds, which are easier to work with
     //       in the existing code base.
-    const { taskRuns } = useTaskRuns(
-      baseUrl,
-      () => ({ taskRunIds: monitoredTaskRunIds.value }),
-      POLL_INTERVAL_SECONDS * 1000,
-    )
+    const { taskRuns } = useTaskRuns({
+      filter: () =>
+        monitoredTaskRunIds.value.length > 0
+          ? { taskRunIds: monitoredTaskRunIds.value }
+          : undefined,
+      refresh: {
+        intervalMs: POLL_INTERVAL_SECONDS * 1000,
+      },
+    })
     availableWorkflowsStore
       .waitForFetch()
       .then(() => {

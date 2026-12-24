@@ -27,7 +27,7 @@ import {
 import { getTaskStatusCategory } from '@/lib/taskruns'
 import { configManager } from '@/services/application-config'
 import { useTaskRuns } from '@/services/useTaskRuns'
-import { useTaskRunStatus } from '@/services/useTaskRunStatus'
+import { usePiTaskRunStatus } from '@deltares/fews-web-oc-composables'
 import { computed, ref, watch, watchEffect } from 'vue'
 import {
   attributesToObject,
@@ -53,16 +53,19 @@ const emit = defineEmits<Emits>()
 
 const isLoading = ref(false)
 
-const { taskRunStatus, interval: taskRunStatusInterval } = useTaskRunStatus(
-  () => ({
-    taskId: props.chart.taskId,
-  }),
-  TASK_STATUS_REFRESH_INTERVAL,
-)
+const { taskRunStatus, pauseRefresh: pauseTaskRunStatusRefresh } =
+  usePiTaskRunStatus({
+    filter: () => ({
+      taskId: props.chart.taskId,
+    }),
+    refresh: {
+      intervalMs: TASK_STATUS_REFRESH_INTERVAL,
+    },
+  })
 
 watchEffect(() => {
   if (taskRunStatus.value?.taskRunId?.length) {
-    taskRunStatusInterval.value?.pause()
+    pauseTaskRunStatusRefresh()
   }
 })
 
@@ -71,11 +74,13 @@ const taskRunIds = computed(() =>
 )
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { taskRuns, pause: pauseTaskRunRefresh } = useTaskRuns(
-  baseUrl,
-  () => ({ taskRunIds: taskRunIds.value }),
-  TASK_RUN_REFRESH_INTERVAL,
-)
+const { taskRuns, pauseRefresh: pauseTaskRunRefresh } = useTaskRuns({
+  filter: () =>
+    taskRunIds.value.length > 0 ? { taskRunIds: taskRunIds.value } : undefined,
+  refresh: {
+    intervalMs: TASK_RUN_REFRESH_INTERVAL,
+  },
+})
 const task = computed(() => {
   if (!taskRuns.value?.length) return
   return taskRuns.value?.[0]

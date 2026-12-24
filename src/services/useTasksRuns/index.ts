@@ -1,11 +1,23 @@
 import {
-  DocumentFormat,
   PiWebserviceProvider,
   TaskStatus as TaskStatusId,
-  TaskRun as FewsPiTaskRun,
-  WhatIfScenarioDescriptor,
+  type TaskRun as FewsPiTaskRun,
+  type TaskRunsFilter,
+  type WhatIfScenarioDescriptor,
 } from '@deltares/fews-pi-requests'
-import { computed, MaybeRefOrGetter, ref, toValue, watch } from 'vue'
+import {
+  usePiTaskRuns,
+  useRefreshCoordinator,
+  type RefreshPolicy,
+} from '@deltares/fews-web-oc-composables'
+import {
+  computed,
+  type MaybeRefOrGetter,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
 
 import {
   convertJSDateToFewsPiParameter,
@@ -15,6 +27,7 @@ import { RelativePeriod } from '@/lib/period'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   convertFewsPiTaskRunToTaskRun,
+  filterKnownTaskStatus,
   getTasksOutputTimeRange,
   TaskRun,
   TaskStatus,
@@ -23,10 +36,6 @@ import {
 import { configManager } from '../application-config'
 import { convertRelativeToAbsolutePeriod } from '@/lib/period/convert'
 import { hasEqualIdentity } from '@/lib/auth/identityEquality'
-import {
-  type RefreshPolicy,
-  useRefreshCoordinator,
-} from '@/services/useRefreshCoordinator'
 import { systemTimeAuthority } from '@/services/system-time'
 
 const shouldRefreshTaskRuns = ref(false)
@@ -52,7 +61,7 @@ export function useTasksRuns(
   workflowIds: MaybeRefOrGetter<string[]>,
   options: UseTasksRunsOptions = {},
 ) {
-  const isLoading = ref(false)
+  const isConverting = ref(false)
   const lastUpdatedTimestamp = ref<number | null>(null)
   const allTaskRuns = ref<TaskRun[]>([])
   const filteredTaskRuns = computed<TaskRun[]>(filterTasks)
@@ -70,63 +79,145 @@ export function useTasksRuns(
     refreshPolicies.push('onInterval')
   }
 
+  // Updated on every fetch, such that a relative dispatch period moves along
+  // with the system time.
+  const taskRunsFilter = shallowRef<TaskRunsFilter>()
+  function updateTaskRunsFilter(): void {
+    taskRunsFilter.value = createTaskRunsFilter(
+      toValue(dispatchPeriod),
+      toValue(options.topologyNodeId),
+      toValue(options.taskRunStatusIds),
+    )
+  }
+
+  // Refreshing is coordinated here rather than by usePiTaskRuns, as the filter
+  // has to be updated before every refresh.
+  const piTaskRuns = usePiTaskRuns({
+    filter: taskRunsFilter,
+    refresh: { policies: [], immediate: false },
+  })
+
+  const isLoading = computed(
+    () =>
+      piTaskRuns.loading.value ||
+      piTaskRuns.refreshing.value ||
+      isConverting.value,
+  )
+
+  let conversionId = 0
+  let activeConversion: Promise<void> | null = null
+  let lastConvertedRuns: FewsPiTaskRun[] | null = null
+
+  async function convertRawTaskRuns(
+    fetchedTaskRuns: FewsPiTaskRun[],
+  ): Promise<void> {
+    // Both the watcher and fetch() pass on new results; convert them once.
+    if (fetchedTaskRuns === lastConvertedRuns) {
+      return activeConversion ?? undefined
+    }
+
+    const currentConversionId = ++conversionId
+    lastConvertedRuns = fetchedTaskRuns
+    const _includeWhatIfScenario =
+      toValue(options.includeWhatIfScenario) ?? true
+
+    const knownTaskRuns = filterKnownTaskStatus(fetchedTaskRuns)
+
+    const run = (async () => {
+      isConverting.value = true
+      try {
+        let converted: TaskRun[]
+        if (
+          _includeWhatIfScenario &&
+          knownTaskRuns.some((taskRun) => getWhatIfScenarioId(taskRun))
+        ) {
+          const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+          const piProvider = new PiWebserviceProvider(baseUrl, {
+            transformRequestFn: createTransformRequestFn(),
+          })
+          converted = await convertTaskRunsWithWhatIfScenario(
+            piProvider,
+            knownTaskRuns,
+          )
+        } else {
+          converted = knownTaskRuns.map((fetchedTaskRun) =>
+            convertFewsPiTaskRunToTaskRun(fetchedTaskRun, null),
+          )
+        }
+
+        if (currentConversionId !== conversionId) return
+
+        allTaskRuns.value = converted
+
+        if (allTaskRuns.value.length > 0) {
+          const range = getTasksOutputTimeRange(allTaskRuns.value)
+          outputStartTime.value = range.outputStartTime
+          outputEndTime.value = range.outputEndTime
+        }
+
+        lastUpdatedTimestamp.value = systemTimeAuthority.now().getTime()
+      } finally {
+        if (currentConversionId === conversionId) {
+          isConverting.value = false
+        }
+      }
+    })()
+
+    activeConversion = run
+    try {
+      await run
+    } finally {
+      if (activeConversion === run) {
+        activeConversion = null
+      }
+    }
+  }
+
+  watch(
+    [piTaskRuns.taskRuns, piTaskRuns.hasLoaded],
+    ([fetchedTaskRuns, hasLoaded]) => {
+      if (!hasLoaded) return
+      if (fetchedTaskRuns === lastConvertedRuns) return
+      void convertRawTaskRuns(fetchedTaskRuns)
+    },
+    { immediate: true },
+  )
+
+  async function fetch(): Promise<void> {
+    updateTaskRunsFilter()
+    await piTaskRuns.fetch()
+    if (piTaskRuns.hasLoaded.value) {
+      await convertRawTaskRuns(piTaskRuns.taskRuns.value)
+    }
+  }
+
+  // An explicit refresh must not join a request that is already pending, as its
+  // response may not include the latest changes.
+  async function refresh(): Promise<void> {
+    piTaskRuns.cancel()
+    await fetch()
+  }
+
+  // A changed filter is fetched by usePiTaskRuns itself.
+  watch(
+    [
+      () => toValue(dispatchPeriod),
+      () => toValue(options.topologyNodeId),
+      () => toValue(options.taskRunStatusIds),
+    ],
+    updateTaskRunsFilter,
+  )
+
+  watch(shouldRefreshTaskRuns, () => {
+    // Failures are exposed through the error state.
+    refresh().catch(() => {})
+  })
+
   useRefreshCoordinator(fetch, {
     policies: refreshPolicies,
     intervalMs: refreshIntervalSeconds * 1000,
     immediateCallback: true,
   })
-
-  watch(
-    [
-      () => toValue(dispatchPeriod),
-      () => toValue(options.topologyNodeId),
-      () => shouldRefreshTaskRuns.value,
-    ],
-    () => {
-      void fetch()
-    },
-  )
-
-  async function fetch(): Promise<void> {
-    const _dispatchPeriod = toValue(dispatchPeriod)
-    const _topologyNodeId = toValue(options.topologyNodeId)
-    const _taskRunStatusIds = toValue(options.taskRunStatusIds)
-    const _includeWhatIfScenario =
-      toValue(options.includeWhatIfScenario) ?? true
-
-    const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-    const piProvider = new PiWebserviceProvider(baseUrl, {
-      transformRequestFn: createTransformRequestFn(),
-    })
-
-    isLoading.value = true
-    const fetchedTaskRuns = await fetchTaskRuns(
-      piProvider,
-      _dispatchPeriod,
-      _topologyNodeId,
-      _taskRunStatusIds,
-    )
-
-    if (_includeWhatIfScenario) {
-      allTaskRuns.value = await convertTaskRunsWithWhatIfScenario(
-        piProvider,
-        fetchedTaskRuns,
-      )
-    } else {
-      allTaskRuns.value = fetchedTaskRuns.map((fetchedTaskRun) =>
-        convertFewsPiTaskRunToTaskRun(fetchedTaskRun, null),
-      )
-    }
-    isLoading.value = false
-
-    if (allTaskRuns.value.length > 0) {
-      const range = getTasksOutputTimeRange(allTaskRuns.value)
-      outputStartTime.value = range.outputStartTime
-      outputEndTime.value = range.outputEndTime
-    }
-
-    lastUpdatedTimestamp.value = systemTimeAuthority.now().getTime()
-  }
 
   function filterTasks(): TaskRun[] {
     const _workflowIds = toValue(workflowIds)
@@ -159,16 +250,16 @@ export function useTasksRuns(
     outputStartTime,
     outputEndTime,
     isLoading,
-    fetch,
+    error: piTaskRuns.error,
+    fetch: refresh,
   }
 }
 
-async function fetchTaskRuns(
-  piProvider: PiWebserviceProvider,
+function createTaskRunsFilter(
   dispatchPeriod?: RelativePeriod | null,
   topologyNodeId?: string,
   taskRunStatusIds?: string[],
-): Promise<FewsPiTaskRun[]> {
+): TaskRunsFilter {
   const period = dispatchPeriod
     ? convertRelativeToAbsolutePeriod(dispatchPeriod)
     : undefined
@@ -177,14 +268,15 @@ async function fetchTaskRuns(
     : undefined
   const endDispatchTime = undefined
 
-  const filter = {
-    documentFormat: DocumentFormat.PI_JSON,
+  const filter: TaskRunsFilter = {
     startDispatchTime,
     endDispatchTime,
     taskRunStatusIds: taskRunStatusIds ?? Object.values(TaskStatusId),
   }
 
-  const topologyNodeFilter = {
+  if (!topologyNodeId) return filter
+
+  return {
     ...filter,
     topologyNodeId,
     forecastCount: 99999,
@@ -195,11 +287,13 @@ async function fetchTaskRuns(
       new Date('3000-12-31T23:59:59Z'),
     ),
   }
-  const response = await piProvider.getTaskRuns(
-    topologyNodeId ? topologyNodeFilter : filter,
-  )
+}
 
-  return response.taskRuns
+function getWhatIfScenarioId(
+  fetchedTaskRun: FewsPiTaskRun,
+): string | undefined {
+  // @ts-expect-error  types are not yet properly specified.
+  return fetchedTaskRun.whatIfScenarioId
 }
 
 async function convertTaskRunsWithWhatIfScenario(
@@ -226,8 +320,7 @@ async function fetchWhatIfScenarioForTaskRun(
   piProvider: PiWebserviceProvider,
   fetchedTaskRun: FewsPiTaskRun,
 ): Promise<WhatIfScenarioDescriptor | null> {
-  // @ts-expect-error  types are not yet properly specified.
-  const whatIfScenarioId: string | undefined = fetchedTaskRun.whatIfScenarioId
+  const whatIfScenarioId = getWhatIfScenarioId(fetchedTaskRun)
 
   if (!whatIfScenarioId) return null
 
