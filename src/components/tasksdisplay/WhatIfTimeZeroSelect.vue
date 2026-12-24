@@ -6,6 +6,7 @@
         label="Previous time zero"
         size="sm"
         :disabled="!previousTimeZero"
+        focusable-when-disabled
         @click="setTimeZero(previousTimeZero)"
       />
       <UiIconButton
@@ -13,6 +14,7 @@
         label="Next time zero"
         size="sm"
         :disabled="!nextTimeZero"
+        focusable-when-disabled
         @click="setTimeZero(nextTimeZero)"
       />
     </template>

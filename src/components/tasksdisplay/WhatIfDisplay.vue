@@ -283,7 +283,8 @@ const canSubmit = computed<boolean>(() => {
   const hasSelectedWorkflow = selectedWorkflow.value !== undefined
   const hasAllProperties = hasAllRequiredProperties.value
   const hasNoErrors = additionalErrors.value.length === 0
-  const validTimeZero = timeZero.value !== undefined
+  // Empty after a failed request or an invalid date.
+  const validTimeZero = !!timeZero.value
   return hasSelectedWorkflow && hasAllProperties && hasNoErrors && validTimeZero
 })
 

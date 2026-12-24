@@ -56,6 +56,11 @@ function mountComponent(
   }
 }
 
+// The buttons stay focusable, so they only have aria-disabled.
+function isDisabled(button: HTMLButtonElement | null) {
+  return button?.getAttribute('aria-disabled') === 'true'
+}
+
 const cleanups: Array<() => void> = []
 
 beforeEach(() => {
@@ -124,7 +129,7 @@ describe('WhatIfTimeZeroSelect', () => {
     await vi.waitFor(() => {
       expect(getForecastTimes).toHaveBeenCalledTimes(2)
       expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
-      expect(nextButton?.disabled).toBe(false)
+      expect(isDisabled(nextButton)).toBe(false)
     })
 
     expect(getForecastTimes.mock.calls[0][0]).toMatchObject({
@@ -171,8 +176,8 @@ describe('WhatIfTimeZeroSelect', () => {
     const nextButton = mounted.container.querySelector<HTMLButtonElement>(
       'button[aria-label="Next time zero"]',
     )
-    expect(prevButton?.disabled).toBe(false)
-    expect(nextButton?.disabled).toBe(true)
+    expect(isDisabled(prevButton)).toBe(false)
+    expect(isDisabled(nextButton)).toBe(true)
 
     prevButton?.click()
     await nextTick()
@@ -195,8 +200,8 @@ describe('WhatIfTimeZeroSelect', () => {
       '2026-01-01T00:00:00Z',
       '2025-12-31T18:00:00Z',
     ])
-    expect(prevButton?.disabled).toBe(true)
-    expect(nextButton?.disabled).toBe(false)
+    expect(isDisabled(prevButton)).toBe(true)
+    expect(isDisabled(nextButton)).toBe(false)
     expect(getForecastTimes).toHaveBeenLastCalledWith(
       expect.objectContaining({
         workflowId: 'wf-1',
@@ -343,5 +348,96 @@ describe('WhatIfTimeZeroSelect', () => {
       expect(input.value).toBe(snappedValue)
     })
     expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+  })
+
+  test('keeps the buttons focusable and inactive while a request is pending', async () => {
+    let resolveNavigation!: (response: WorkflowForecastTimesResponse) => void
+    const first = {
+      selectedTimeZero: '2026-01-01T00:00:00Z',
+      previousTimeZeros: ['2025-12-31T18:00:00Z'],
+      nextTimeZeros: [],
+      valid: true,
+    }
+    const getForecastTimes = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockResolvedValueOnce(first)
+      .mockImplementation(
+        () => new Promise((resolve) => (resolveNavigation = resolve)),
+      )
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+    const button = mounted.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Previous time zero"]',
+    )!
+    await vi.waitFor(() => expect(isDisabled(button)).toBe(false))
+
+    button.focus()
+    button.click()
+    await nextTick()
+
+    expect(isDisabled(button)).toBe(true)
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.hasAttribute('data-disabled')).toBe(true)
+    expect(document.activeElement).toBe(button)
+    button.click()
+    await nextTick()
+    expect(getForecastTimes).toHaveBeenCalledTimes(2)
+
+    resolveNavigation(first)
+  })
+
+  test('ignores a late response for a superseded workflow', async () => {
+    const resolvers: Record<
+      string,
+      (response: WorkflowForecastTimesResponse) => void
+    > = {}
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getForecastTimes',
+    ).mockImplementation(
+      (filter: ForecastTimesFilter) =>
+        new Promise((resolve) => (resolvers[filter.workflowId] = resolve)),
+    )
+    const response = (timeZero: string) => ({
+      selectedTimeZero: timeZero,
+      previousTimeZeros: [],
+      nextTimeZeros: [],
+      valid: true,
+    })
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+    mounted.workflowId.value = 'wf-2'
+    await nextTick()
+
+    resolvers['wf-2'](response('2026-02-01T00:00:00Z'))
+    await vi.waitFor(() => {
+      expect(mounted.modelValue.value).toBe('2026-02-01T00:00:00Z')
+    })
+    resolvers['wf-1'](response('2026-01-01T00:00:00Z'))
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(mounted.emittedValues).toEqual(['2026-02-01T00:00:00Z'])
+  })
+
+  test('recovers after a failed first fetch', async () => {
+    vi.spyOn(PiWebserviceProvider.prototype, 'getForecastTimes')
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValue({
+        selectedTimeZero: '2026-01-01T00:00:00Z',
+        previousTimeZeros: [],
+        nextTimeZeros: [],
+        valid: true,
+      })
+
+    const mounted = mountComponent({ workflowId: 'wf-1' })
+    cleanups.push(mounted.unmount)
+    await new Promise((resolve) => setTimeout(resolve))
+    mounted.workflowId.value = 'wf-2'
+
+    await vi.waitFor(() => {
+      expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+    })
   })
 })
