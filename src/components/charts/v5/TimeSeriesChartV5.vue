@@ -37,10 +37,18 @@
       @click="emit('toggle-maximize')"
     />
     <div
+      v-show="!plotError"
       ref="chartContainer"
       class="chart-container"
       :style="chartContainerStyle"
     ></div>
+    <div v-if="plotError" class="chart-error" :style="chartContainerStyle">
+      <UiAlert
+        type="warning"
+        variant="tonal"
+        :text="$t('common.chartUnavailable')"
+      />
+    </div>
     <div ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
     </div>
@@ -48,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -268,7 +277,7 @@ const plotConfig = computed(() =>
     props.series,
   ),
 )
-const plot = usePlot(chartContainer, plotConfig)
+const { plot, error: plotError } = usePlot(chartContainer, plotConfig)
 
 watch(
   [locale, getAxisTimeZone],
@@ -519,6 +528,15 @@ defineExpose({ getSvgElement, exportImage })
   min-width: 0;
   /* Clip the plot's pixel-sized SVG until it re-renders at the new size. */
   overflow: hidden;
+}
+
+.chart-error {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  min-width: 0;
 }
 
 .brush-container {
