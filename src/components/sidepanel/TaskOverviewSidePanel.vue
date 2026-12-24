@@ -83,6 +83,7 @@ import { sortTasks, isTaskRun, TaskStatus } from '@/lib/taskruns'
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useTasksRuns } from '@/services/useTasksRuns'
 import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
+import { unavailableSince } from '@/services/useSharedPolling/requestFailure'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import {
@@ -171,25 +172,28 @@ const hasLoadedAtLeastOnce = computed<boolean>(
 const failedTasks = useFailedTasksStore()
 const unavailableText = useUnavailableText()
 const unavailable = computed(() =>
-  unavailableText('task', failedTasks.unavailableSince),
+  unavailableText('task', unavailableSince(failedTasks.failure)),
 )
 // The requests of this panel also serve the count on its button, when they
 // cover its period
-watch([allTaskRuns, lastUpdatedTimestamp], () => {
+const coversCount = computed(() => {
   const start = period.value?.startOffsetSeconds
-  if (start === undefined || start <= -FAILED_TASKS_PERIOD_HOURS * 60 * 60) {
-    failedTasks.report(allTaskRuns.value)
-  }
+  return start === undefined || start <= -FAILED_TASKS_PERIOD_HOURS * 60 * 60
+})
+if (coversCount.value) failedTasks.postpone()
+watch([allTaskRuns, lastUpdatedTimestamp], () => {
+  if (coversCount.value) failedTasks.report(allTaskRuns.value)
+  else failedTasks.reportSuccess()
 })
 watch(error, (value) => {
-  if (value) failedTasks.reportFailure()
+  if (value) failedTasks.reportFailure(value)
 })
-// Seeing the panel is seeing the failures
-watch(
-  () => failedTasks.failedKeys,
-  (keys) => failedTasks.markSeen(keys),
-  { immediate: true },
-)
+// Seeing the panel is seeing the failures it shows, not those it filters out
+const seenRuns = computed(() => {
+  const shown = new Set(filteredTaskRuns.value.map((run) => run.taskRunId))
+  return failedTasks.failedRuns.filter((run) => shown.has(run.taskRunId))
+})
+watch(seenRuns, (runs) => failedTasks.markSeen(runs), { immediate: true })
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
@@ -197,14 +201,15 @@ const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
 
 <style scoped>
 .task-runs-panel {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
 
 .task-content {
-  grid-row: 3;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
