@@ -145,7 +145,7 @@ export const Steps = story({
  */
 function withElevation(legend: Record<string, unknown>) {
   return defineComponent({
-    props: { ...storyProps, classes: Number },
+    props: { ...storyProps, classes: Number, height: Number },
     setup(props) {
       const slider =
         useTemplateRef<InstanceType<typeof ElevationSlider>>('slider')
@@ -177,7 +177,7 @@ function withElevation(legend: Record<string, unknown>) {
             unit: 'm',
             style: style.value,
           }),
-          500,
+          props.height ?? 500,
         )
     },
   })
@@ -190,6 +190,26 @@ function numberedClasses(count: number) {
     label: `Class ${i + 1}: flooding of low fields and roads`,
   }))
 }
+
+/** Classes with a colour each, to find them in a map screenshot */
+export const DistinctClasses = Object.assign(
+  (props: StoryProps & { classes: number }) =>
+    onMap(
+      props,
+      {
+        title: 'Flood probability',
+        useGradients: false,
+        bottom: '72px',
+        colourMap: numberedClasses(props.classes).map((entry, i) => ({
+          ...entry,
+          color: `rgb(${i * 10}, 90, 200)`,
+        })),
+      },
+      undefined,
+      430,
+    ),
+  { props: { ...storyProps, classes: Number } },
+)
 
 export const ShortClassesWithElevation = withElevation({
   title: 'Risk',

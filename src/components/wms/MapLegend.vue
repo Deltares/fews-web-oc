@@ -2,19 +2,18 @@
   <!-- As wide as the map, to size the legend by it -->
   <div ref="root" class="map-legend" :style="{ bottom: position }">
     <!-- colourbar-container marks what is part of a map screenshot -->
-    <div
+    <figure
       v-if="colourMap.length > 0"
       ref="plate"
       class="map-legend__plate colourbar-container"
-      role="group"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
-      <p v-if="title" class="map-legend__title">
+      <figcaption v-if="title" class="map-legend__title">
         {{ title }}
-      </p>
+      </figcaption>
       <ColourBar
         v-if="useGradients"
         :colourMap="colourMap"
@@ -27,7 +26,7 @@
       <span ref="probe" class="map-legend__probe" aria-hidden="true">
         0000000000
       </span>
-    </div>
+    </figure>
   </div>
   <!-- Measures where the elevation slider is without a legend -->
   <span
@@ -178,6 +177,19 @@ const { height: mapHeight } = useElementSize(mapElement)
 const heightLimit = ref<number>()
 const isScrolling = ref(false)
 
+/** How far the closed value of the slider sticks out, from its right side */
+let closedValueReach = 0
+
+// With the value closed: its input is wider and must not move the slider
+function sliderLeft(element: HTMLElement): number {
+  const { left, right } = element.getBoundingClientRect()
+  const value = sliderValue.value!
+  if (value.querySelector('.elevation-slider__edit-button')) {
+    closedValueReach = right - value.getBoundingClientRect().left
+  }
+  return Math.min(left, right - closedValueReach)
+}
+
 function updateHeights(): void {
   const height = mapHeight.value
   if (!root.value || !plate.value || height === 0) {
@@ -186,14 +198,9 @@ function updateHeights(): void {
     return
   }
   const legendBottom = height - root.value.offsetTop
-  const element = props.slider?.element
   const underSlider =
-    !!element &&
-    plate.value.getBoundingClientRect().right >
-      Math.min(
-        element.getBoundingClientRect().left,
-        sliderValue.value!.getBoundingClientRect().left,
-      )
+    !!props.slider?.element &&
+    plate.value.getBoundingClientRect().right > sliderLeft(props.slider.element)
   // The controls at the top of the map are drawn over the legend
   const controlsOnTop = mapElement.value?.querySelector<HTMLElement>(
     '.mapcomponent__controls-container',
@@ -262,6 +269,7 @@ const barLabel = computed(
   left: 0;
   width: max-content;
   max-width: 100%;
+  margin: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding-block: 4px 2px;

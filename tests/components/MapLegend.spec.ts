@@ -34,9 +34,9 @@ async function measure(page: Page) {
         ...rect(label),
         text: label.textContent!.trim(),
       })),
-      overflowing: [...plate.querySelectorAll('p, .legend-label')].some(
-        (element) => element.scrollWidth > element.clientWidth + 1,
-      ),
+      overflowing: [
+        ...plate.querySelectorAll('figcaption, .legend-label'),
+      ].some((element) => element.scrollWidth > element.clientWidth + 1),
     }
   })
 }
@@ -98,7 +98,7 @@ test('the legend and its bar have a name, and no data shows nothing', async ({
   page,
 }) => {
   await mount(page, 'Gradient')
-  const legend = page.getByRole('group', { name: 'Map legend' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
   await expect(legend).toBeVisible()
   // Nothing to scroll in a legend that fits
   expect(await legend.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
@@ -132,7 +132,7 @@ for (const density of ['compact', 'comfortable']) {
         title: 'Regular scale [m/s]',
         values: values.map(Number),
       })
-      const legend = page.getByRole('group', { name: 'Map legend' })
+      const legend = page.getByRole('figure', { name: 'Map legend' })
       await expect(legend).toContainText('Regular scale [m/s]')
       await expect(legend.getByRole('img').locator('text')).toHaveText(values)
       await expect.poll(async () => (await measure(page)).barWidth).toBe(250)
@@ -294,7 +294,7 @@ test('a legend too tall for the map scrolls with the keyboard', async ({
   page,
 }) => {
   await mount(page, 'ClassesWithElevation', { width: 240, classes: 12 })
-  const legend = page.getByRole('group', { name: 'Map legend' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
   await expect(legend).toHaveAttribute('tabindex', '0')
   await legend.focus()
   await page.keyboard.press('End')
@@ -315,7 +315,7 @@ test('the slider stays when the legend does not reach it', async ({ page }) => {
     .toBe(true)
   expect((await measureSlider(page)).bottom).toBe('127px')
   await expect(
-    page.getByRole('group', { name: 'Map legend' }),
+    page.getByRole('figure', { name: 'Map legend' }),
   ).not.toHaveAttribute('tabindex')
 })
 
@@ -333,3 +333,89 @@ for (const width of [300, 320, 640]) {
     expect(new Set(texts.map((t) => t.trim())).size).toBe(texts.length)
   })
 }
+
+/** Takes a map screenshot and returns which colours are in it */
+async function captureColours(page: Page, colours: number[]) {
+  return page.getByTestId('map').evaluate(async (map, reds) => {
+    const path = '/src/lib/dynamic-report/screenshot.ts'
+    const { captureNodeScreenshot } = await import(path)
+    const canvas = document.createElement('canvas')
+    canvas.width = map.clientWidth
+    canvas.height = map.clientHeight
+    canvas.style.cssText =
+      'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none'
+    map.append(canvas)
+    const blob = await captureNodeScreenshot(
+      {
+        getCanvas: () => canvas,
+        loaded: () => true,
+        on: (_: string, render: () => void) => setTimeout(render),
+        off: () => {},
+        triggerRepaint: () => {},
+      },
+      { legend: map.querySelector('.colourbar-container') },
+    )
+    canvas.remove()
+    const image = await createImageBitmap(blob)
+    const output = new OffscreenCanvas(image.width, image.height)
+    const context = output.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    const found = new Set<number>()
+    for (let i = 0; i < data.length; i += 4) {
+      // The boxes, drawn with little or no blending
+      if (
+        Math.abs(data[i + 1] - 90) < 3 &&
+        Math.abs(data[i + 2] - 200) < 3 &&
+        data[i + 3] === 255
+      ) {
+        found.add(Math.round(data[i] / 10) * 10)
+      }
+    }
+    return reds.filter((red) => !found.has(red))
+  }, colours)
+}
+
+for (const classes of [14, 24]) {
+  test(`a map screenshot has all ${classes} classes of a scrolled legend`, async ({
+    page,
+  }) => {
+    await mount(page, 'DistinctClasses', { width: 760, classes })
+    const legend = page.getByRole('figure', { name: 'Map legend' })
+    await expect(legend).toHaveAttribute('tabindex', '0')
+    await legend.evaluate((element) => (element.scrollTop = 80))
+    const state = () =>
+      legend.evaluate((element) => ({
+        html: element.parentElement!.innerHTML,
+        scroll: element.scrollTop,
+        box: element.getBoundingClientRect().toJSON(),
+      }))
+    const before = await state()
+
+    const reds = Array.from({ length: classes }, (_, i) => i * 10)
+    expect(await captureColours(page, reds)).toEqual([])
+    expect(await state()).toEqual(before)
+  })
+}
+
+test('opening the elevation value does not move the slider', async ({
+  page,
+}) => {
+  await mount(page, 'ClassesWithElevation', {
+    width: 320,
+    height: 600,
+    classes: 12,
+  })
+  const value = page.locator('.elevation-slider__edit-button')
+  await expect(value).toBeVisible()
+  const slider = page.locator('.elevation-slider')
+  // Placed once the legend is measured
+  await expect
+    .poll(async () => (await measureSlider(page)).plate.height)
+    .toBeGreaterThan(300)
+  const before = await slider.boundingBox()
+  await value.click()
+  await expect(page.getByRole('textbox', { name: 'Elevation' })).toBeFocused()
+  await page.waitForTimeout(300)
+  expect(await slider.boundingBox()).toEqual(before)
+})
