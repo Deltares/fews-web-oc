@@ -49,6 +49,12 @@
         :text="$t('common.chartUnavailable')"
       />
     </div>
+    <ChartRunMarks
+      v-if="!verticalProfile && !plotError && runMarks?.length"
+      :plot="plot"
+      :host="chartContainer"
+      :marks="runMarks"
+    />
     <div ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
     </div>
@@ -76,6 +82,7 @@ import {
 } from '@deltares/fews-web-oc-charts'
 import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
+import ChartRunMarks from './ChartRunMarks.vue'
 import type { Tag } from '@/lib/charts/tags'
 import { getV5LegendTags } from '@/lib/charts/v5/legend'
 import type {

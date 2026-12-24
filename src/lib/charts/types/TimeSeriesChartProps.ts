@@ -36,12 +36,21 @@ export interface ChartMargin {
   left?: number
 }
 
+/** T0 of a run, marked in the chart */
+export interface ChartRunMark {
+  id: string
+  time: Date
+  label: string
+}
+
 export interface TimeSeriesChartProps {
   config: ChartConfig
   series: Record<string, Series>
   highlightTime?: Date
   verticalProfile?: boolean
   forecastLegend?: string
+  /** Not in vertical profiles; the v4 chart does not draw them */
+  runMarks?: ChartRunMark[]
   group?: ChartGroup
   settings:
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart']
