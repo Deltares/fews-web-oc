@@ -173,11 +173,8 @@ import UiExpansionPanels from '@/components/ui/expansion/UiExpansionPanels.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 
-import {
-  getDisplayTimeZone,
-  toDisplayDateTime,
-  toDisplayLocaleString,
-} from '@/lib/date/timeZone'
+import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
+import { toHumanReadableDateTime } from '@/lib/date'
 import { axisBottom, axisLeft, line, scaleLinear, scaleTime, select } from 'd3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
@@ -254,7 +251,7 @@ function getDuration(entry: SharedRequestHistoryEntry): string {
 }
 
 function formatTimestamp(timestamp: number): string {
-  return toDisplayLocaleString(timestamp)
+  return toHumanReadableDateTime(timestamp)
 }
 
 interface RequestChartPoint {

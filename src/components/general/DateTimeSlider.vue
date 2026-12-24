@@ -69,7 +69,20 @@
             />
           </template>
         </UiTooltip>
-        <span class="datetime-slider__datefield">{{ dateString }}</span>
+        <!-- A zone that does not fit is left out; then the date gives way,
+             never the time -->
+        <span ref="dateField" class="datetime-slider__datefield">
+          <span class="datetime-slider__date-time">
+            <span class="datetime-slider__date">{{ dateParts.date }}</span>
+            <span>{{ dateParts.time }}</span>
+            <span :class="{ 'datetime-slider__zone--hidden': !isZoneShown }">{{
+              dateParts.zone
+            }}</span>
+          </span>
+          <span ref="widest" class="datetime-slider__widest" aria-hidden="true">
+            <span v-for="text in widestDates" :key="text" :data-text="text" />
+          </span>
+        </span>
       </div>
       <UiSpacer />
       <div class="play-controls">
@@ -148,6 +161,7 @@ import {
   onMounted,
   onUnmounted,
   ref,
+  useTemplateRef,
   watch,
   type WatchHandle,
 } from 'vue'
@@ -155,7 +169,10 @@ import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import { toMultiScaleDateLabel } from '@/lib/date'
-import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
+import {
+  formatDisplayDate,
+  formatDisplayDateParts,
+} from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { findDateIndex } from '@/lib/utils/dates'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -219,8 +236,8 @@ const showSpeedControls = computed(
 // Seconds only take room, unless the dates need them
 const dateFormat = computed(() =>
   props.dates.some((date) => date.getTime() % 60_000 !== 0)
-    ? 'dateTimeSeconds'
-    : 'dateTime',
+    ? 'dateTimeSecondsZone'
+    : 'dateTimeZone',
 )
 // Show the thumb label while the slider is operated with the keyboard
 const isKeyboardActive = ref(false)
@@ -307,6 +324,29 @@ const followNowLabel = computed(() =>
 )
 
 const dateString = computed(() => formatIndex(dateIndex.value))
+const dateParts = computed(() => {
+  const date = props.dates[dateIndex.value]
+  return date
+    ? formatDisplayDateParts(date, dateFormat.value)
+    : { date: '', time: '', zone: '' }
+})
+// One date of every width. All digits are equally wide, so dates that only
+// differ in their digits are too.
+const widestDates = computed(() => {
+  const dates = new Map<string, string>()
+  for (const date of props.dates) {
+    const text = formatDisplayDate(date, dateFormat.value)
+    dates.set(text.replace(/\d/g, '0'), text)
+  }
+  return [...dates.values()]
+})
+// The zone is shown when it fits for the widest date, so that it does not come
+// and go while stepping through the dates
+const { width: dateFieldWidth } = useElementSize(useTemplateRef('dateField'))
+const { width: widestWidth } = useElementSize(useTemplateRef('widest'))
+const isZoneShown = computed(
+  () => dateFieldWidth.value >= widestWidth.value - 0.5,
+)
 
 // Tooltip text for now-tracking control depending on if we use Date.now() or specified time
 const nowTrackingTooltip = computed(() => {
@@ -634,14 +674,51 @@ onUnmounted(() => {
 }
 
 .datetime-slider__datefield {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
   margin: auto;
-  width: 20ch;
-  flex: 2 1 20%;
+  font-variant-numeric: tabular-nums;
+  flex: 0 1 auto;
   /* Never push the buttons out of a narrow slider */
   min-width: 0;
   overflow: hidden;
+  white-space: pre;
+}
+
+.datetime-slider__datefield > * {
+  grid-area: 1 / 1;
+}
+
+.datetime-slider__date-time {
+  display: flex;
+  min-width: 0;
+}
+
+.datetime-slider__date {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.datetime-slider__zone--hidden {
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Keeps the room of the widest date, which is not part of the content */
+.datetime-slider__widest {
+  display: grid;
+  width: max-content;
+  visibility: hidden;
+}
+
+.datetime-slider__widest > * {
+  grid-area: 1 / 1;
+}
+
+.datetime-slider__widest > *::before {
+  content: attr(data-text);
 }
 
 /* 44px touch buttons are their own touch target (--ui-target-size), so they
@@ -649,6 +726,8 @@ onUnmounted(() => {
 .now-tracking-control {
   display: flex;
   flex-direction: row;
+  /* The date gives way, not the buttons */
+  min-width: 0;
   gap: max(8px, 15px - var(--ui-target-size));
 }
 

@@ -269,10 +269,103 @@ test.describe('buttons', () => {
     const narrow = await mount('general/DateTimeSlider/Narrow')
     await expect(narrow.getByRole('button', speed)).toHaveCount(0)
     const date = dateField(narrow)
-    await expect(date).toHaveText(/\d{2}:\d{2}$/)
+    // The time zone may be left out here, the time may not
+    await expect(date).toHaveText(/\d{2}:\d{2} \S+$/)
+    const time = date.getByText(/^\d{2}:\d{2}$/)
+    await expect(time).toBeInViewport({ ratio: 1 })
     expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     )
+  })
+
+  test('a slider without room leaves out the time zone first', async ({
+    mount,
+  }) => {
+    const component = await mount('general/DateTimeSlider/Narrow')
+    const date = dateField(component)
+    const day = date.locator('.datetime-slider__date')
+    const time = day.locator('+ span')
+    const zone = time.locator('+ span')
+    await expect(zone).toBeVisible()
+    const widths = await date.evaluate((el) => {
+      const parts = el.firstElementChild!.children
+      const zone = parts[2] as HTMLElement
+      return { all: el.getBoundingClientRect().width, zone: zone.offsetWidth }
+    })
+    const setWidth = (width: number) =>
+      date.evaluate((el, width) => {
+        el.style.width = `${width}px`
+        el.style.flex = 'none'
+      }, width)
+
+    await setWidth(widths.all - widths.zone / 2)
+    await expect(zone).toBeHidden()
+    await expect(time).toBeInViewport({ ratio: 1 })
+    expect(await day.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+
+    // Even narrower: the date gives way, the time stays
+    await setWidth((widths.all - widths.zone) / 2)
+    await expect(time).toBeInViewport({ ratio: 1 })
+    expect(await day.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+      true,
+    )
+  })
+
+  test.describe('in a narrow slider', () => {
+    // Zones of different widths: CET and CEST
+    test.use({ timezoneId: 'Europe/Amsterdam' })
+
+    for (const width of [340, 370, 390]) {
+      test(`of ${width}px the date stays in place while stepping`, async ({
+        mount,
+      }) => {
+        const component = await mount(
+          'general/DateTimeSlider/NarrowUnevenDates',
+        )
+        await component.locator('.datetime-slider').evaluate((el, width) => {
+          el.parentElement!.style.width = `${width}px`
+        }, width)
+        const date = dateField(component)
+        const next = component.getByRole('button', { name: 'Next time step' })
+        // The slider measures its new size after a frame or so: wait until
+        // the zone is shown if, and only if, the widest date leaves room
+        await expect
+          .poll(() =>
+            date.evaluate((el) => {
+              const zone = el.firstElementChild!.lastElementChild!
+              const room = el.getBoundingClientRect().width
+              const needed = el.lastElementChild!.getBoundingClientRect().width
+              const isShown = getComputedStyle(zone).visibility === 'visible'
+              return isShown === room >= needed - 0.5
+            }),
+          )
+          .toBe(true)
+
+        const layouts = []
+        // Browsers differ in how they shorten September
+        const days = [/^9 Jan/, /^10 Jan/, /^30 Sept? /, /^1 Oct/, /^1 Nov/]
+        for (const day of days) {
+          await expect(date).toHaveText(day)
+          layouts.push(
+            await date.evaluate((el) => {
+              const zone = el.firstElementChild!.lastElementChild!
+              const box = el.getBoundingClientRect()
+              return {
+                date: el
+                  .querySelector('.datetime-slider__date')!
+                  .getBoundingClientRect().left,
+                zone: getComputedStyle(zone).visibility,
+                width: Math.round(box.width),
+              }
+            }),
+          )
+          await next.click()
+        }
+        for (const layout of layouts) expect(layout).toEqual(layouts[0])
+      })
+    }
   })
 
   test('step with the mouse and the keyboard', async ({ mount }) => {

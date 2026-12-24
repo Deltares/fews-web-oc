@@ -104,8 +104,15 @@ export function toHumanReadableTime(date: DateInput): string {
   return formatDisplayDate(date, 'time')
 }
 
+/** For narrow lists: without the year, unless it is not the current year. */
 export function toShortHumanReadableDate(date: DateInput): string {
-  return formatDisplayDate(date, 'shortDateTime')
+  if (date == null) return formatDisplayDate(date, 'shortDateTime')
+  const year = toDisplayDateTime(new Date(date)).year
+  const currentYear = toDisplayDateTime(Date.now()).year
+  return formatDisplayDate(
+    date,
+    year === currentYear ? 'shortDateTime' : 'dateTime',
+  )
 }
 
 export function toDateRangeString(

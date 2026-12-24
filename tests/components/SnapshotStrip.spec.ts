@@ -6,6 +6,22 @@ async function scrollWidth(viewport: Locator) {
   return viewport.evaluate((el) => el.scrollWidth)
 }
 
+test.describe('SnapshotStrip labels', () => {
+  test.use({ timezoneId: 'UTC' })
+
+  test('write the day of a midnight frame like a day label', async ({
+    mount,
+  }) => {
+    const component = await mount('spatialdisplay/SnapshotStrip/AroundMidnight')
+    const labels = component.locator('.datetime-slider__snapshot-label')
+
+    // The first frame has a day label above its time
+    await expect(labels.first().locator('span')).toHaveText(['1 Jan', '22:00'])
+    // The chip of a midnight frame is the day itself
+    await expect(labels.nth(2).locator('span')).toHaveText(['2 Jan'])
+  })
+})
+
 test.describe('SnapshotStrip zoom', () => {
   test('shift + vertical wheel zooms', async ({ mount, page }) => {
     const component = await mount('spatialdisplay/SnapshotStrip/Default')

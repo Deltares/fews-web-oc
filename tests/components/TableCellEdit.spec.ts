@@ -16,20 +16,21 @@ async function getSaveModifier(component: Locator) {
   )
 }
 
+// The names of the editors hold the date in the browser's time zone
+test.use({ timezoneId: 'UTC' })
+
 test.describe('TableCellEdit', () => {
   test('renders the current value, flag, and comment', async ({ mount }) => {
     const component = await mount('table/TableCellEdit/Default')
 
     await expect(
-      component.getByLabel('Value for series-1 at 2025-01-01T00:00:00.000Z'),
+      component.getByLabel('Value for series-1 at 1 Jan 2025, 00:00:00'),
     ).toHaveValue('12')
     await expect(
-      component.getByLabel(
-        'Flag quality for series-1 at 2025-01-01T00:00:00.000Z',
-      ),
+      component.getByLabel('Flag quality for series-1 at 1 Jan 2025, 00:00:00'),
     ).toHaveValue('Reliable')
     await expect(
-      component.getByLabel('Comment for series-1 at 2025-01-01T00:00:00.000Z'),
+      component.getByLabel('Comment for series-1 at 1 Jan 2025, 00:00:00'),
     ).toHaveValue('Initial comment')
     await expect(component.getByPlaceholder('value')).toHaveValue('12')
     await expect(component.locator('select')).toHaveValue('Reliable')
@@ -67,10 +68,10 @@ test.describe('TableCellEdit', () => {
   test('shows one visible focus border on native fields', async ({ mount }) => {
     const component = await mount('table/TableCellEdit/Default')
     const valueInput = component.getByLabel(
-      'Value for series-1 at 2025-01-01T00:00:00.000Z',
+      'Value for series-1 at 1 Jan 2025, 00:00:00',
     )
     const flagSelect = component.getByLabel(
-      'Flag quality for series-1 at 2025-01-01T00:00:00.000Z',
+      'Flag quality for series-1 at 1 Jan 2025, 00:00:00',
     )
 
     const unfocusedBorder = await valueInput.evaluate(
@@ -564,9 +565,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       'auto',
     )
     await expect(
-      component.getByLabel(
-        'Value for editable-series at 2025-01-01T00:00:00.000Z',
-      ),
+      component.getByLabel('Value for editable-series at 1 Jan 2025, 00:00:00'),
     ).toHaveValue('12')
     const editedCell = component.locator('td:has(.table-cell-editable)').first()
     await expect(editedCell).toHaveCSS('padding-left', '10px')

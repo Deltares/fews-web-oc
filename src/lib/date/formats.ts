@@ -1,18 +1,24 @@
-const date = { day: '2-digit', month: '2-digit', year: 'numeric' } as const
+// One notation for all dates: the month in letters, following the language.
+const date = { day: 'numeric', month: 'short', year: 'numeric' } as const
 const time = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
 const timeSeconds = { ...time, second: '2-digit' } as const
-const mediumDate = { ...date, month: 'short' } as const
+const dateTime = { ...date, ...time } as const
+const dateTimeSeconds = { ...date, ...timeSeconds } as const
+const zone = { timeZoneName: 'short' } as const
 
 export const displayDateFormats = {
   date,
   time,
   timeSeconds,
-  dateTime: { ...date, ...time },
-  dateTimeSeconds: { ...date, ...timeSeconds },
-  shortDateTime: { day: '2-digit', month: 'short', ...time },
-  mediumDate,
-  weekdayDate: { ...mediumDate, day: 'numeric', weekday: 'short' },
-  tableDateTime: { ...mediumDate, day: 'numeric', ...time },
+  dateTime,
+  dateTimeSeconds,
+  dateTimeZone: { ...dateTime, ...zone },
+  dateTimeSecondsZone: { ...dateTimeSeconds, ...zone },
+  // Without the year, for narrow lists. See `toShortHumanReadableDate`.
+  shortDateTime: { day: 'numeric', month: 'short', ...time },
+  mediumDate: date,
+  weekdayDate: { ...date, weekday: 'short' },
+  tableDateTime: dateTime,
   day: { day: 'numeric', month: 'short' },
   month: { month: 'short' },
   year: { year: 'numeric' },

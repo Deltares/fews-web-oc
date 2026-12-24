@@ -92,6 +92,7 @@ import {
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { getReportUrl, useReport } from '@/services/useReport'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -163,7 +164,7 @@ function reportItemToId(item: ReportItem) {
 }
 
 function reportItemToTitle(item: ReportItem) {
-  return `${item.timeZero}`
+  return formatDisplayDateOrText(item.timeZero, 'dateTime')
 }
 
 function reportToTitle(item: Report) {
