@@ -15,6 +15,7 @@
           t('configurator.modeActive')
         }}</span>
         <UiIconButton
+          ref="navigationToggle"
           icon="mdi-menu"
           label="Toggle navigation"
           :aria-expanded="navigationExpanded"
@@ -286,7 +287,7 @@ import {
 import { TIME_SERIES_SPLIT_WIDTH } from '@/components/timeseries/splitWidth'
 import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { StorageSerializers, useStorage } from '@vueuse/core'
+import { StorageSerializers, unrefElement, useStorage } from '@vueuse/core'
 import {
   openSidePanelKey,
   type OpenSidePanelSpace,
@@ -343,6 +344,16 @@ const {
   width,
   sidePanelOpen: () => sidePanel.value !== null,
   canHover,
+})
+
+// Before the navigation next to the content closes with the focus in it, move
+// the focus to the button that opens it again. Over the page, the modal drawer
+// takes care of its own focus.
+const navigationToggle = useTemplateRef('navigationToggle')
+watch(drawer, (isOpen) => {
+  if (isOpen || shownNavigation.value === 'hidden') return
+  if (document.activeElement?.closest('[data-name="ui-navigation-drawer"]'))
+    unrefElement(navigationToggle)?.focus()
 })
 
 function openHelp(url: string) {

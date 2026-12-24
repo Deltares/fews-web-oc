@@ -8,6 +8,8 @@ const nodes = ['Water level', 'Discharge', 'Rainfall'].map((name, i) => ({
   name,
   filterIds: ['f'],
   gridDisplaySelection: { plotId: 'p' },
+  // Opens a side panel by itself
+  ...(name === 'Rainfall' && { componentSettingsId: 'task_overview' }),
 }))
 
 const layer = {
@@ -75,6 +77,13 @@ async function mockBackend(page: Page) {
             topologyDisplayNodes: nodes.map(({ id }) => id),
           },
         ],
+      })
+    if (url.includes('/weboc/config/componentsettings'))
+      return json({
+        webOCComponentSettings: {
+          id: 'task_overview',
+          sidePanel: { showComponent: 'taskOverview' },
+        },
       })
     if (url.includes('/topology/nodes')) return json({ topologyNodes: nodes })
     if (url.includes('GetCapabilities')) return json({ layers: [layer] })
@@ -240,6 +249,18 @@ test('the collapsed navigation has named links and opens on hover', async ({
   await expect(nav).not.toHaveCSS('width', '320px')
 })
 
+test('the focus stays on a link in the collapsed navigation', async ({
+  page,
+}) => {
+  await openMap(page)
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  const link = nav.getByRole('link', { name: 'Rainfall' })
+  await link.press('Enter')
+  await expect(sidePanel(page)).toHaveAccessibleName('Task overview')
+  await expect(navigation(page)).not.toHaveCSS('width', '320px')
+  await expect(link).toBeFocused()
+})
+
 test('the content resizes once when a side panel opens and closes', async ({
   page,
 }) => {
@@ -343,6 +364,29 @@ test('a narrow window switches between the map and the time series', async ({
 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true })
+
+  test('the focus goes to the menu button when the navigation closes under it', async ({
+    page,
+  }) => {
+    await openMap(page, { density: 'touch' })
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    await nav.getByRole('link', { name: 'Rainfall' }).press('Enter')
+    await expect(sidePanel(page)).toHaveAccessibleName('Task overview')
+    await expect(nav).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Toggle navigation' }),
+    ).toBeFocused()
+  })
+
+  test('the focus stays where it is outside the navigation', async ({
+    page,
+  }) => {
+    await openMap(page, { density: 'touch' })
+    await panelButton(page).press('Enter')
+    await expect(sidePanel(page)).toBeVisible()
+    await expect(navigation(page)).toHaveCSS('width', '0px')
+    await expect(panelButton(page)).toBeFocused()
+  })
 
   test('the navigation closes while a side panel is open', async ({ page }) => {
     await openMap(page, { density: 'touch' }, withLocation)
