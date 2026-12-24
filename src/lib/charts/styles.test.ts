@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { cssStyleFromFewsArea, cssStyleFromFewsLine } from './styles'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  cssStyleFromFewsArea,
+  cssStyleFromFewsLine,
+  cssStyleFromFewsMarker,
+} from './styles'
 
 describe('FEWS chart styles', () => {
   it('converts hex colours with alpha and keeps named CSS colours valid', () => {
@@ -15,5 +19,23 @@ describe('FEWS chart styles', () => {
     expect(
       cssStyleFromFewsArea({ color: 'blue', opaquenessPercentage: 50 }).fill,
     ).toBe('color-mix(in srgb, blue 50%, transparent)')
+  })
+})
+
+describe('unusable FEWS colours', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['', 'notacolor'])('draws "%s" in the text colour', (color) => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    expect(
+      cssStyleFromFewsLine({ color, opaquenessPercentage: 50 }).stroke,
+    ).toBe('currentColor')
+    expect(cssStyleFromFewsArea({ color }).fill).toBe('currentColor')
+    expect(cssStyleFromFewsMarker({ color })).toEqual({
+      stroke: 'currentColor',
+      fill: 'currentColor',
+    })
   })
 })
