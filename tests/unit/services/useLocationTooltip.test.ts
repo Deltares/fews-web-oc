@@ -16,8 +16,8 @@ import {
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
-  type HostRefreshContext,
-  type HostWebserviceContext,
+  resetHostRefreshContext,
+  resetHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { useLocationTooltip } from '@/services/useLocationTooltip'
 
@@ -56,8 +56,8 @@ describe('useLocationTooltip', () => {
 
   afterEach(() => {
     scopes.splice(0).forEach((scope) => scope.stop())
-    provideHostWebserviceContext(null as unknown as HostWebserviceContext)
-    provideHostRefreshContext(null as unknown as HostRefreshContext)
+    resetHostWebserviceContext()
+    resetHostRefreshContext()
     vi.restoreAllMocks()
   })
 
@@ -159,6 +159,37 @@ describe('useLocationTooltip', () => {
     expect(result.tooltip.value).toBeNull()
     expect(result.hasLoaded.value).toBe(false)
     expect(getLocationsTooltipSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns an empty tooltip instead of the previous one while loading another location', async () => {
+    let rejectSecond!: (error: Error) => void
+    getLocationsTooltipSpy
+      .mockResolvedValueOnce('<p>Station A</p>')
+      .mockReturnValueOnce(
+        new Promise<string>((_resolve, reject) => {
+          rejectSecond = reject
+        }),
+      )
+
+    const filter = ref<LocationsTooltipFilter>({
+      filterId: 'filter-1',
+      locationId: 'loc-1',
+    })
+    const result = runInScope(() => useLocationTooltip({ filter }))
+
+    // Nothing has been shown yet, so the first load yields null
+    expect(result.tooltip.value).toBeNull()
+    await flushPromises()
+    expect(result.tooltip.value).toBe('<p>Station A</p>')
+
+    filter.value = { filterId: 'filter-1', locationId: 'loc-2' }
+    expect(result.tooltip.value).toBe('')
+
+    await flushPromises()
+    rejectSecond(new Error('Network failure'))
+    await flushPromises()
+    expect(result.tooltip.value).toBeNull()
+    expect(result.error.value?.message).toBe('Network failure')
   })
 
   it('exposes request errors as Error | null and keeps tooltip null on initial failure', async () => {

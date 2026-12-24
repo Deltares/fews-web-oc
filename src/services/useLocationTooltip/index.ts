@@ -19,7 +19,12 @@ export function useLocationTooltip(
 ): UseLocationTooltipReturn {
   const { tooltip: rawTooltip, ...requestState } = usePiLocationTooltip(options)
 
-  const tooltip = computed(() => {
+  const tooltip = computed<string | null>((previous) => {
+    // The library clears the tooltip when the filter changes. Return an empty
+    // string instead of null while the next one loads, because null disables the
+    // information panel and would move the user away from it.
+    if (requestState.loading.value) return previous == null ? null : ''
+
     const value = rawTooltip.value
     if (value === null) return null
     return isHTML(value) ? value : formatAsHTML(value)
