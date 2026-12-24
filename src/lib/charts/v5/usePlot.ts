@@ -52,6 +52,22 @@ export function usePlot(
     }
   }
 
+  // Resize observers run before the next frame, in which the plot would draw
+  let sizeObserver = useResizeObserver(element, pauseWithoutSize)
+
+  /**
+   * A plot can be created in a container that is still hidden by the previous
+   * error. An observer that has not seen it hidden does not report when it is
+   * shown again, but a new observer reports any size it finds.
+   */
+  function pauseNewPlotWithoutSize(container: HTMLElement) {
+    if (container.clientWidth > 0) return
+
+    pauseWithoutSize()
+    sizeObserver.stop()
+    sizeObserver = useResizeObserver(element, pauseWithoutSize)
+  }
+
   watch(
     [element, result],
     ([container, next]) => {
@@ -63,7 +79,7 @@ export function usePlot(
         if (!plot.value || plot.value.element.parentElement !== container) {
           plot.value?.destroy()
           plot.value = markRaw(createPlot(container, next.config))
-          pauseWithoutSize()
+          pauseNewPlotWithoutSize(container)
         } else {
           plot.value.setConfig(next.config)
         }
@@ -81,10 +97,8 @@ export function usePlot(
     { flush: 'post', immediate: true },
   )
 
-  // Resize observers run before the next frame, in which the plot would draw
-  useResizeObserver(element, pauseWithoutSize)
-
   onBeforeUnmount(() => {
+    sizeObserver.stop()
     plot.value?.destroy()
     plot.value = undefined
   })
