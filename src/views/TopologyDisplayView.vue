@@ -113,7 +113,7 @@ const router = useRouter()
 const initialSidePanel = route.query.sidePanel?.toString()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { thresholds } = useTopologyThresholds(baseUrl)
+const { thresholds } = useTopologyThresholds({})
 
 const configStore = useConfigStore()
 const availableWorkflowsStore = useAvailableWorkflowsStore()
@@ -121,6 +121,12 @@ const warningLevelsStore = useWarningLevelsStore()
 const nodesStore = useNodesStore()
 const topologyNodesStore = useTopologyNodesStore()
 const searchContext = useSearchContext()
+
+// Stop requesting thresholds for a node that is no longer shown
+onUnmounted(() => {
+  warningLevelsStore.setTopologyNodeId(undefined)
+  warningLevelsStore.selectedWarningLevelIds = []
+})
 
 try {
   await topologyNodesStore.fetch()
@@ -141,6 +147,8 @@ const topologyNode = computed(() => {
 })
 
 // Make sure the threshold levels are up to date for the current topology node.
+// Must stay after the first await: on a keyed remount the old view then
+// unmounts, and clears the node, before this sets it again.
 watch(
   () => topologyNode.value?.id,
   (newId) => {
