@@ -3,8 +3,18 @@ import {
   expect as baseExpect,
   type Page,
   type Route,
+  type Locator,
 } from '@playwright/test'
 import { expectNoViolations } from './axe'
+
+/** Retries, as the time marker plugin draws new nodes when the plot changes */
+async function boxOf(locator: Locator) {
+  let box: Awaited<ReturnType<Locator['boundingBox']>> = null
+  await expect
+    .poll(async () => (box = await locator.boundingBox()))
+    .not.toBeNull()
+  return box!
+}
 
 const story = 'timeseries/TimeSeriesWindow/RunWindow'
 // The window loads its charts and its data after it is mounted, which can
@@ -156,7 +166,7 @@ test('the window says which run the chart shows and marks T0', async ({
   await expect(plotSvg.locator('[data-time-marker-label]')).toHaveText('T0')
   // T0 is the middle of the period of the display
   const plot = (await plotSvg.boundingBox())!
-  const x = (await mark.locator('line').boundingBox())!.x
+  const x = (await boxOf(mark.locator('line'))).x
   expect(x).toBeGreaterThan(plot.x + plot.width * 0.4)
   expect(x).toBeLessThan(plot.x + plot.width * 0.65)
 
@@ -442,9 +452,9 @@ test('several plots have one line, also when one of them cannot be drawn', async
   await expect(
     component.locator('.chart-container > svg [data-time-marker]'),
   ).toHaveCount(1)
-  const marker = component.locator('.chart-container > svg [data-time-marker]')
-  await expect(marker).toBeVisible()
-  const mark = (await marker.boundingBox())!
+  const mark = await boxOf(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  )
   const message = (await component
     .getByText('This chart cannot be shown.')
     .boundingBox())!

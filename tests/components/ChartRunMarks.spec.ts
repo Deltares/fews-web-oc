@@ -1,7 +1,16 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 
 const story = 'charts/v5/ChartRunMarks/Marks'
 const shots = process.env.RUN_LINE_SHOTS
+
+/** Retries, as the time marker plugin draws new nodes when the plot changes */
+async function boxOf(locator: Locator) {
+  let box: Awaited<ReturnType<Locator['boundingBox']>> = null
+  await expect
+    .poll(async () => (box = await locator.boundingBox()))
+    .not.toBeNull()
+  return box!
+}
 
 test('marks T0 with a label at the top of the plot and a dotted line inside the plot SVG', async ({
   mount,
@@ -25,7 +34,7 @@ test('marks T0 with a label at the top of the plot and a dotted line inside the 
 
   // T0 is halfway the period of four days
   const chart = (await plot.boundingBox())!
-  const line = (await mark.locator('line').boundingBox())!
+  const line = await boxOf(mark.locator('line'))
   const x = line.x + line.width / 2
   expect(x).toBeGreaterThan(chart.x + chart.width * 0.4)
   expect(x).toBeLessThan(chart.x + chart.width * 0.6)
@@ -75,13 +84,11 @@ test('follows the plot when the window changes size', async ({ mount }) => {
   const marker = component.locator('.chart-container > svg [data-time-marker]')
   const line = marker.locator('line')
   await expect(marker).toBeVisible()
-  const before = (await line.boundingBox())!.x
+  const before = (await boxOf(line)).x
   await component
     .locator('.chart-v5')
     .evaluate((el) => ((el.parentElement as HTMLElement).style.width = '500px'))
-  await expect
-    .poll(async () => (await line.boundingBox())!.x)
-    .toBeLessThan(before - 50)
+  await expect.poll(async () => (await boxOf(line)).x).toBeLessThan(before - 50)
 })
 
 test('does not mark T0 in a vertical profile', async ({ mount }) => {
