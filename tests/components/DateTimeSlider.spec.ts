@@ -269,8 +269,45 @@ test.describe('buttons', () => {
     const narrow = await mount('general/DateTimeSlider/Narrow')
     await expect(narrow.getByRole('button', speed)).toHaveCount(0)
     const date = dateField(narrow)
-    await expect(date).toHaveText(/\d{2}:\d{2}$/)
+    // The time zone may be left out here, the time may not
+    await expect(date).toHaveText(/\d{2}:\d{2} \S+$/)
+    const time = date.getByText(/^\d{2}:\d{2}$/)
+    await expect(time).toBeInViewport({ ratio: 1 })
     expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+  })
+
+  test('a slider without room leaves out the time zone first', async ({
+    mount,
+  }) => {
+    const component = await mount('general/DateTimeSlider/Narrow')
+    const date = dateField(component)
+    const zone = date.locator(':scope > span').last()
+    const day = date.locator('.datetime-slider__date')
+    const time = day.locator('+ span')
+    // Wider than the date and time, too narrow for the time zone
+    const widths = await date.evaluate((el) => {
+      const [group, zone] = el.children as HTMLCollectionOf<HTMLElement>
+      return { group: group.offsetWidth, zone: zone.offsetWidth }
+    })
+    const setWidth = (width: number) =>
+      date.evaluate((el, width) => {
+        el.style.width = `${width}px`
+        el.style.flex = 'none'
+      }, width)
+
+    await setWidth(widths.group + widths.zone / 2)
+    await expect(zone).not.toBeInViewport()
+    await expect(time).toBeInViewport({ ratio: 1 })
+    expect(await day.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+
+    // Even narrower: the date gives way, the time stays
+    await setWidth(widths.group / 2)
+    await expect(time).toBeInViewport({ ratio: 1 })
+    expect(await day.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
       true,
     )
   })

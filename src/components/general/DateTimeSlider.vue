@@ -69,7 +69,15 @@
             />
           </template>
         </UiTooltip>
-        <span class="datetime-slider__datefield">{{ dateString }}</span>
+        <!-- A zone that does not fit wraps out of sight; then the date
+             gives way, never the time -->
+        <span class="datetime-slider__datefield">
+          <span class="datetime-slider__date-time">
+            <span class="datetime-slider__date">{{ dateParts.date }}</span>
+            <span>{{ dateParts.time }}</span>
+          </span>
+          <span>{{ dateParts.zone }}</span>
+        </span>
       </div>
       <UiSpacer />
       <div class="play-controls">
@@ -155,7 +163,10 @@ import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import { toMultiScaleDateLabel } from '@/lib/date'
-import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
+import {
+  formatDisplayDate,
+  formatDisplayDateParts,
+} from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { findDateIndex } from '@/lib/utils/dates'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -219,8 +230,8 @@ const showSpeedControls = computed(
 // Seconds only take room, unless the dates need them
 const dateFormat = computed(() =>
   props.dates.some((date) => date.getTime() % 60_000 !== 0)
-    ? 'dateTimeSeconds'
-    : 'dateTime',
+    ? 'dateTimeSecondsZone'
+    : 'dateTimeZone',
 )
 // Show the thumb label while the slider is operated with the keyboard
 const isKeyboardActive = ref(false)
@@ -307,6 +318,12 @@ const followNowLabel = computed(() =>
 )
 
 const dateString = computed(() => formatIndex(dateIndex.value))
+const dateParts = computed(() => {
+  const date = props.dates[dateIndex.value]
+  return date
+    ? formatDisplayDateParts(date, dateFormat.value)
+    : { date: '', time: '', zone: '' }
+})
 
 // Tooltip text for now-tracking control depending on if we use Date.now() or specified time
 const nowTrackingTooltip = computed(() => {
@@ -634,14 +651,30 @@ onUnmounted(() => {
 }
 
 .datetime-slider__datefield {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   margin: auto;
-  width: 20ch;
-  flex: 2 1 20%;
+  flex: 0 1 auto;
   /* Never push the buttons out of a narrow slider */
+  min-width: 0;
+  /* One line */
+  line-height: 1.5;
+  height: 1.5em;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.datetime-slider__date-time {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.datetime-slider__date {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* 44px touch buttons are their own touch target (--ui-target-size), so they
@@ -649,6 +682,8 @@ onUnmounted(() => {
 .now-tracking-control {
   display: flex;
   flex-direction: row;
+  /* The date gives way, not the buttons */
+  min-width: 0;
   gap: max(8px, 15px - var(--ui-target-size));
 }
 
