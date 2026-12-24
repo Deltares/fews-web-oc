@@ -194,10 +194,28 @@ describe('getDisplayRuns', () => {
   it('falls back to the workflow id without a workflow name', () => {
     const runs = getDisplayRuns({
       series: [item('Level [1]', 'a', 'run-a')],
-      resources: {},
+      resources: { a: resource({ forecastDate: T0 }) },
       taskRuns: [taskRun()],
     })
     expect(runs[0].name).toBe('coastal')
+  })
+
+  it('shows a run before its series only when its request names it', () => {
+    const input = {
+      series: [item('Level [1]', 'a', 'run-a')],
+      resources: {},
+      taskRuns: [taskRun()],
+    }
+    const request = '/timeseries?locationIds=x'
+    expect(getDisplayRuns(input)).toEqual([])
+    expect(
+      getDisplayRuns({ ...input, requests: [{ key: 'a', request }] }),
+    ).toEqual([])
+    const runs = getDisplayRuns({
+      ...input,
+      requests: [{ key: 'a', request: `${request}&taskRunIds=run-a` }],
+    })
+    expect(runs.map((r) => r.taskRunId)).toEqual(['run-a'])
   })
 
   it('finds the task run of the display by T0 when only one fits', () => {
@@ -374,6 +392,84 @@ describe('getDisplayRuns', () => {
     }
     const runs = getDisplayRuns({ series, resources, taskRuns: [taskRun()] })
     expect(runs).toHaveLength(1)
+  })
+
+  it('gives no status when the task runs do not say it', () => {
+    const runs = getDisplayRuns({
+      series: [item('Level [1]', 'a', 'run-a')],
+      resources: { a: resource({ forecastDate: T0 }) },
+      taskRuns: [taskRun()],
+      hasStatus: false,
+      workflowName: () => 'Coastal model',
+    })
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({
+      taskRunId: 'run-a',
+      name: 'Coastal model',
+      t0: T0,
+      isCurrent: undefined,
+    })
+  })
+
+  describe('series that were loaded after the display was configured', () => {
+    const LATER = new Date('2026-12-24T12:00:00Z')
+    const input = (request: string) => ({
+      series: [item('Level [1]', 'a', 'run-a')],
+      resources: { a: resource({ forecastDate: LATER, source: 'CoastalFc' }) },
+      taskRuns: [taskRun()],
+      requests: [{ key: 'a', request }],
+      forecastLegend: LEGEND,
+    })
+
+    it('leaves out a run whose series can be of a newer run', () => {
+      // The request follows the current run, and the data has a later T0
+      expect(getDisplayRuns(input('/timeseries?locationIds=x'))).toEqual([])
+      // Another task run than the one of the series
+      expect(getDisplayRuns(input('/timeseries?taskRunIds=run-b'))).toEqual([])
+      // No requests known: nothing says the series stay of this run
+      expect(getDisplayRuns({ ...input(''), requests: undefined })).toEqual([])
+    })
+
+    it('keeps a run whose request names its task run', () => {
+      for (const request of [
+        '/timeseries?locationIds=x&taskRunIds=run-a',
+        '/timeseries?taskRunIds=run-b%2Crun-a&locationIds=x',
+      ]) {
+        const runs = getDisplayRuns(input(request))
+        expect(runs.map((r) => [r.taskRunId, r.t0, r.isCurrent])).toEqual([
+          ['run-a', T0, true],
+        ])
+      }
+    })
+
+    it('keeps a run whose series have the T0 of the task run or none', () => {
+      for (const forecastDate of [T0, EARLIER, undefined]) {
+        const runs = getDisplayRuns({
+          ...input('/timeseries?locationIds=x'),
+          resources: { a: resource({ forecastDate }) },
+        })
+        expect(runs.map((r) => r.taskRunId)).toEqual(['run-a'])
+      }
+    })
+
+    it('leaves out the run when one of its series is newer', () => {
+      const runs = getDisplayRuns({
+        ...input('/timeseries?locationIds=x'),
+        series: [
+          item('Level [1] Forecast', 'a', 'run-a'),
+          item('Level [1] Hindcast', 'b', 'run-a'),
+        ],
+        resources: {
+          a: resource({ forecastDate: T0 }),
+          b: resource({ forecastDate: LATER }),
+        },
+        requests: [
+          { key: 'a', request: '/timeseries?taskRunIds=run-a' },
+          { key: 'b', request: '/timeseries?locationIds=x' },
+        ],
+      })
+      expect(runs).toEqual([])
+    })
   })
 
   it('ignores task runs that are not of the display', () => {

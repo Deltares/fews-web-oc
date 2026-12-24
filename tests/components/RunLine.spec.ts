@@ -85,10 +85,9 @@ test('two runs fit in a wide window without a list', async ({ mount }) => {
 test('less room: the oldest run keeps its age and status in the line', async ({
   mount,
 }) => {
-  const component = await mount(story, { case: 'two', width: '900px' })
+  const component = await mount(story, { case: 'two', width: '800px' })
   const line = component.getByTestId('run-line')
-  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
-  await expect(line.getByTestId('run-line-entry').nth(1)).toBeHidden()
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(1)
   const short = line.getByTestId('run-line-entry-short')
   await expect(short).toBeVisible()
   await expect(short).toHaveText(/^\s*\[2\]\s*·\s*30 h old\s*·\s*Non-current$/)
@@ -132,6 +131,18 @@ test('less room, more runs: a non-current run in the list is said on its button'
   await expect(button.getByTestId('run-line-warning')).toHaveCount(0)
 })
 
+test('a short entry of a run without index says its T0', async ({ mount }) => {
+  const component = await mount(story, { case: 'twoNoIndex', width: '800px' })
+  const short = component.getByTestId('run-line-entry-short')
+  await expect(short).toHaveText(
+    /^\s*T0 23 Dec 2026, \d\d:00 \S+\s*·\s*30 h old\s*·\s*Non-current$/,
+  )
+  const line = (await component.getByTestId('run-line').boundingBox())!
+  const box = (await short.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width)
+  expect(line.height).toBeLessThanOrEqual(36)
+})
+
 test('no room for a second run: its button says that it is non-current', async ({
   mount,
 }) => {
@@ -140,7 +151,7 @@ test('no room for a second run: its button says that it is non-current', async (
   await expect(line.getByTestId('run-line-entry').nth(0)).toContainText(
     'Current',
   )
-  await expect(line.getByTestId('run-line-entry-short')).toBeHidden()
+  await expect(line.getByTestId('run-line-entry-short')).toHaveCount(0)
   const more = line.getByTestId('run-line-more')
   await expect(more).toBeVisible()
   await expect(more).toHaveText(/^\+1 run\s*Non-current$/)
@@ -153,7 +164,7 @@ test('no room for a second run: its button says that it is non-current', async (
   if (shots) await component.screenshot({ path: `${shots}/two-narrow.png` })
 
   // All runs current: nothing to warn about
-  const current = await mount(story, { case: 'twoCurrent', width: '600px' })
+  const current = await mount(story, { case: 'twoCurrent', width: '520px' })
   const button = current.getByTestId('run-line-more')
   await expect(button).toHaveText('+1 run')
   await expect(button.getByTestId('run-line-warning')).toHaveCount(0)
@@ -162,13 +173,13 @@ test('no room for a second run: its button says that it is non-current', async (
 test('a narrow window shows one run and keeps the age', async ({ mount }) => {
   const component = await mount(story, {
     case: 'many',
-    width: '360px',
+    width: '420px',
     newerRun: true,
   })
   const line = component.getByTestId('run-line')
   const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  await expect(entries).toHaveCount(1)
   await expect(entries.nth(0)).toBeVisible()
-  await expect(entries.nth(1)).toBeHidden()
   // The second run moved to the list
   await expect(line.getByRole('button', { name: '+3 runs' })).toBeVisible()
 

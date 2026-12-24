@@ -95,6 +95,8 @@ export const RunWindow = defineComponent({
      * does. Without, a run is only known from the forecast date of its series.
      */
     taskRuns: { type: Boolean, default: true },
+    /** The time series requests of the run name its task run */
+    pinned: { type: Boolean, default: false },
     /** The task run store already has the run, as the current one */
     storedTaskRun: { type: Boolean, default: false },
     /** A subplot that the v5 chart cannot draw */
@@ -187,6 +189,7 @@ export const RunWindow = defineComponent({
         ],
       })
     }
+    const taskRunParameter = props.pinned ? '&taskRunIds=run-1' : ''
     const [displayConfig] = actionsResponseToDisplayConfig(
       {
         results: [
@@ -194,7 +197,7 @@ export const RunWindow = defineComponent({
             type: 'PI',
             requests: ['forecast', 'hindcast', 'observed'].map((key) => ({
               key,
-              request: `test-fews/rest/fewspiservice/v1/timeseries?series=${key}&runs=${props.runs}`,
+              request: `test-fews/rest/fewspiservice/v1/timeseries?series=${key}&runs=${props.runs}${key === 'observed' ? '' : taskRunParameter}`,
             })),
             config: {
               timeSeriesDisplay: {

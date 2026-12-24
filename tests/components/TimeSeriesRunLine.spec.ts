@@ -86,6 +86,8 @@ interface MockOptions {
   newerRun?: boolean
   /** The forecast date of the series, when it is not T0 of the story */
   forecastT0?: () => number
+  /** The request for the task runs of the display fails */
+  taskRunsFail?: boolean
   /** Answers the time series when it resolves */
   hold?: Promise<void>
 }
@@ -101,6 +103,9 @@ async function mockWebService(page: Page, options: MockOptions = {}) {
     }
     if (url.pathname.endsWith('/taskruns')) {
       const unfinished = url.searchParams.has('taskRunStatusIds')
+      if (!unfinished && options.taskRunsFail) {
+        return route.fulfill({ status: 500, body: 'Internal Server Error' })
+      }
       const taskRuns = unfinished
         ? options.newerRun
           ? [taskRun('run-2', t0() + 12 * HOUR, 'running', false)]
@@ -201,6 +206,58 @@ test('follows the task run of the display, not what the client had', async ({
   expect(taskRunRequests[0]).toContain('taskRunIds=run-1')
 })
 
+test('says no status when the task runs of the display cannot be read', async ({
+  mount,
+  page,
+}) => {
+  // The client has the run as current, and the web service does not say
+  // whether it still is
+  const requests = await mockWebService(page, { taskRunsFail: true })
+  const component = await mount(story, { storedTaskRun: true })
+  const entry = runLine(page).getByTestId('run-line-entry')
+  // Name and T0 of the run the client has
+  await expect(entry).toHaveText(
+    /^Coastal model\s*·\s*T0 \d\d \w+ \d{4}, \d\d:00 \S+\s*·\s*18 h old$/,
+  )
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  await expect
+    .poll(() => requests.filter((r) => r.startsWith('taskruns')).length)
+    .toBeGreaterThan(0)
+  await expect(runLine(page).getByTestId('run-line-status')).toHaveCount(0)
+  await expect(runLine(page)).not.toContainText('Current')
+})
+
+test('series of a newer run than the display names: no line and no mark', async ({
+  mount,
+  page,
+}) => {
+  // The display names run-1; its requests follow the current run, and that
+  // is a later one by now
+  await mockWebService(page, { forecastT0: () => t0() + 6 * HOUR })
+  const component = await mount(story)
+  await expect(
+    component.locator('.chart-container svg path[data-mark="line"]').first(),
+  ).toBeVisible()
+  await expect(runLine(page)).toHaveCount(0)
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(0)
+  await expect(component).not.toContainText('18 h old')
+})
+
+test('requests that name the task run: the run of the display is certain', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page, { forecastT0: () => t0() + 6 * HOUR })
+  const component = await mount(story, { pinned: true })
+  await expect(
+    component.locator('.chart-container svg path[data-mark="line"]').first(),
+  ).toBeVisible()
+  await expect(runLine(page).getByTestId('run-line-entry')).toHaveText(
+    /^Coastal model.*18 h old\s*·\s*Current$/,
+  )
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+})
+
 test('a run without task run has the module as name and no status', async ({
   mount,
   page,
@@ -298,7 +355,8 @@ test('a run that the display names is in the line before its series', async ({
   let release!: () => void
   const hold = new Promise<void>((resolve) => (release = resolve))
   await mockWebService(page, { hold })
-  const component = await mount(story)
+  // Its requests name the task run, so they cannot give another run
+  const component = await mount(story, { pinned: true })
   const line = runLine(page)
   await expect(line.getByTestId('run-line-entry')).toContainText('18 h old')
   const chart = component.locator('.chart-v5')

@@ -30,8 +30,9 @@ import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
  * Uses the forecast date of the loaded series and the task run ids of the
  * display. The task runs of those ids are fetched in one request for the
  * display, which is repeated like other task run requests, so a run that is
- * no longer current is shown as such. The task runs of the task run store
- * are only used until that request has answered. Whether a newer run is in
+ * no longer current is shown as such. Until that request has answered, and
+ * when it fails, the task runs of the task run store give the name and T0
+ * of a run, but not whether it is current. Whether a newer run is in
  * progress comes from one request that all displays share, and only when the
  * task overview panel can be opened.
  *
@@ -66,6 +67,7 @@ export function useDisplayRuns(
     resources: toValue(resources),
     taskRunIds: toValue(config)?.taskRunIds,
     forecastLegend: toValue(config)?.forecastLegend,
+    requests: toValue(config)?.requests,
   }))
   const expectsRuns = computed(() =>
     expectsDisplayRuns(series.value, toValue(config)?.forecastLegend),
@@ -119,6 +121,9 @@ export function useDisplayRuns(
     const next = getDisplayRuns({
       ...runsInput.value,
       taskRuns: taskRuns.value,
+      // The store is not kept up to date for this display: whether a run
+      // is current only comes from the request of the display itself
+      hasStatus: hasFetchedTaskRuns.value,
       workflowName: (workflowId) => workflowsStore.byId(workflowId)?.name,
     })
     if (next.length === 0 && toValue(loading) && previous?.key === key) {

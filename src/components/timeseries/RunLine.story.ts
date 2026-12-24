@@ -1,4 +1,5 @@
-import { defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import {
   frame,
   frameProps,
@@ -32,6 +33,11 @@ const runsByCase: Record<string, DisplayRun[]> = {
   single: [run(1, 18)],
   nonCurrent: [run(2, 30)],
   two: [run(1, 18), run(2, 30)],
+  // Two runs that would have the same index have none
+  twoNoIndex: [
+    run(1, 18, { index: undefined }),
+    run(2, 30, { index: undefined }),
+  ],
   twoCurrent: [run(1, 18), run(2, 30, { isCurrent: true })],
   // The runs between the newest and the oldest are current
   manyCurrent: [
@@ -65,14 +71,29 @@ export const Line = defineComponent({
     case: { type: String, default: 'single' },
     width: { type: String, default: '780px' },
     newerRun: { type: Boolean, default: false },
+    /** Long names of workflows, as some configurations have */
+    longNames: { type: Boolean, default: false },
+    locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
     const opened = ref(0)
+    // Also for the default: the language of an earlier story stays otherwise
+    void setI18nLanguage(i18n, props.locale)
+    const runs = computed(() =>
+      (runsByCase[props.case] ?? []).map((item) =>
+        props.longNames
+          ? {
+              ...item,
+              name: `Coastal model with wind and waves, medium range ${item.index}`,
+            }
+          : item,
+      ),
+    )
     return () =>
       frame(props as FrameProps, () => [
-        h('div', { style: { width: props.width, maxWidth: '100%' } }, [
+        h('div', { style: { width: props.width }, 'data-testid': 'width' }, [
           h(RunLine, {
-            runs: runsByCase[props.case] ?? [],
+            runs: runs.value,
             now: NOW,
             newerRun: props.newerRun
               ? { hint: 'Coastal model, T0 24 Dec 2026, 13:00 CET' }
