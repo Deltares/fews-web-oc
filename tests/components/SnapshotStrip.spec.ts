@@ -65,21 +65,25 @@ test.describe('SnapshotStrip zoom', () => {
     await viewport.hover()
     const initial = await scrollWidth(viewport)
 
-    const defaultPrevented = viewport.evaluate(
-      (el) =>
-        new Promise<boolean>((resolve) =>
-          el.addEventListener(
-            'wheel',
-            (event) => setTimeout(() => resolve(event.defaultPrevented)),
-            { once: true },
-          ),
+    // Add the listener before the wheel event, which a pending evaluate()
+    // does not guarantee when the browser is busy
+    type WithWheel = HTMLElement & { wheelPrevented?: Promise<boolean> }
+    await viewport.evaluate((el: WithWheel) => {
+      el.wheelPrevented = new Promise<boolean>((resolve) =>
+        el.addEventListener(
+          'wheel',
+          (event) => setTimeout(() => resolve(event.defaultPrevented)),
+          { once: true },
         ),
-    )
+      )
+    })
     await page.keyboard.down('Control')
     await page.mouse.wheel(0, 20)
     await page.keyboard.up('Control')
 
-    expect(await defaultPrevented).toBe(true)
+    expect(await viewport.evaluate((el: WithWheel) => el.wheelPrevented)).toBe(
+      true,
+    )
     await expect.poll(() => scrollWidth(viewport)).toBeLessThan(initial)
   })
 

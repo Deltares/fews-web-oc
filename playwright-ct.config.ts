@@ -20,9 +20,13 @@ export default defineConfig({
     { name: 'app', testIgnore: 'ui/**' },
   ],
   fullyParallel: true,
+  // Parallel workers share one Vite dev server, which then serves each story
+  // several times slower than to a single worker
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Use every core of the CI runner; Playwright's default is half of them
+  workers: process.env.CI ? '100%' : undefined,
   reporter: process.env.CI
     ? [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
     : 'html',
