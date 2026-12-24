@@ -8,6 +8,7 @@
       <CurrentUserFilterControl v-model="showCurrentUserOnly" />
       <PeriodFilterControl v-model="period" />
     </div>
+    <StatusUnavailable class="tw:mx-2 tw:mb-1" :messages="unavailable" />
     <div class="task-content" :aria-busy="isLoading">
       <div
         v-if="hasLoadedAtLeastOnce && sortedTasks.length === 0"
@@ -81,8 +82,13 @@ import { sortTasks, isTaskRun, TaskStatus } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useTasksRuns } from '@/services/useTasksRuns'
+import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import {
+  FAILED_TASKS_PERIOD_HOURS,
+  useFailedTasksStore,
+} from '@/stores/failedTasks'
 import { useTaskRunMonitorStore } from '@/stores/taskRunMonitor'
 
 import CurrentUserFilterControl from '@/components/tasks/CurrentUserFilterControl.vue'
@@ -90,6 +96,7 @@ import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 import TaskRunSummary from '@/components/tasks/TaskRunSummary.vue'
 import TaskStatusFilterControl from '@/components/tasks/TaskStatusFilterControl.vue'
 import WorkflowFilterControl from '@/components/tasks/WorkflowFilterControl.vue'
+import StatusUnavailable from '@/components/sidepanel/StatusUnavailable.vue'
 
 const { t } = useI18n()
 
@@ -147,6 +154,8 @@ const selectedUserId = computed<string | null>(() => {
   return user.preferredUsername.value
 })
 const {
+  allTaskRuns,
+  error,
   filteredTaskRuns,
   isLoading,
   lastUpdatedTimestamp,
@@ -159,6 +168,29 @@ const hasLoadedAtLeastOnce = computed<boolean>(
   () => lastUpdatedTimestamp.value !== null,
 )
 
+const failedTasks = useFailedTasksStore()
+const unavailableText = useUnavailableText()
+const unavailable = computed(() =>
+  unavailableText('task', failedTasks.unavailableSince),
+)
+// The requests of this panel also serve the count on its button, when they
+// cover its period
+watch([allTaskRuns, lastUpdatedTimestamp], () => {
+  const start = period.value?.startOffsetSeconds
+  if (start === undefined || start <= -FAILED_TASKS_PERIOD_HOURS * 60 * 60) {
+    failedTasks.report(allTaskRuns.value)
+  }
+})
+watch(error, (value) => {
+  if (value) failedTasks.reportFailure()
+})
+// Seeing the panel is seeing the failures
+watch(
+  () => failedTasks.failedKeys,
+  (keys) => failedTasks.markSeen(keys),
+  { immediate: true },
+)
+
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
 </script>
@@ -166,12 +198,13 @@ const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
 <style scoped>
 .task-runs-panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }
 
 .task-content {
+  grid-row: 3;
   overflow: hidden;
   position: relative;
 }
