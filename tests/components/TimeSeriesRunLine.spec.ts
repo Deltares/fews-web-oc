@@ -276,7 +276,7 @@ test('the only run in the line keeps its index when the display has more', async
   await expect(entry).toHaveCount(1)
   await expect(entry).toHaveText(/^\s*\[1\]\s*Coastal model.*18 h old/)
   await expect(
-    component.getByTestId('chart-t0-mark').locator('text'),
+    component.locator('.chart-container > svg [data-time-marker-label]'),
   ).toHaveText('T0 [1]')
 })
 
