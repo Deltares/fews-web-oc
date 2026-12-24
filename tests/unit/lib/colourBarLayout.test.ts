@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   colourStops,
-  elevationSliderStyle,
   layoutColourBar,
+  minLegendWidth,
 } from '@/lib/legend/colourBarLayout'
 
 const values = [0, 0.2, 0.8, 1, 1.2, 1.5, 2]
@@ -51,9 +51,84 @@ describe('layoutColourBar', () => {
     expect(layout.width).toBeLessThanOrEqual(190)
   })
 
+  it('never gives different values the same label', () => {
+    const close = [1000.001, 1000.002, 1000.003, 1000.004]
+    for (const available of [100, 190, 300]) {
+      const labels = shown(layoutColourBar(close, measure, available))
+      expect(labels[0]).toBe('1000.001')
+      expect(labels.at(-1)).toBe('1000.004')
+    }
+  })
+
+  it('tells the width needed for the values as they are', () => {
+    const close = [1000.001, 1000.004]
+    const width = minLegendWidth(close, measure)
+    expect(shown(layoutColourBar(close, measure, width))).toEqual(
+      close.map(String),
+    )
+    expect(width).toBeGreaterThan(minLegendWidth([0, 1], measure))
+  })
+
   it('handles one value and none', () => {
     expect(layoutColourBar([1], measure, 300).labels).toHaveLength(1)
     expect(layoutColourBar([], measure, 300).labels).toEqual([])
+  })
+})
+
+describe('labels of a scale with 11 values', () => {
+  const steps = (step: number) =>
+    Array.from({ length: 11 }, (_, i) => Math.round(i * step * 1000) / 1000)
+
+  it.each([
+    ['knots', steps(6), [0, 12, 24, 36, 48, 60]],
+    [
+      'm/s',
+      [
+        0, 3.087, 6.173, 9.26, 12.347, 15.433, 18.52, 21.607, 24.693, 27.78,
+        30.867,
+      ],
+      [0, 6.173, 12.347, 18.52, 24.693, 30.867],
+    ],
+    [
+      'a changed range',
+      [0, 10, 20, 30, 40, 50.001, 60.001, 70.001, 80.001, 90.001, 100.001],
+      [0, 20, 40, 60.001, 80.001, 100.001],
+    ],
+    [
+      'rainfall',
+      [0, 1, 2, 5, 10, 15, 20, 25, 30, 40, 50],
+      [0, 2, 10, 20, 30, 50],
+    ],
+  ])('keeps the labels of %s', (_, scale, expected) => {
+    const labels = shown(layoutColourBar(scale, measure, 600))
+    expect(labels).toEqual(expect.arrayContaining(expected.map(String)))
+    expect(labels.at(-1)).toBe(String(scale.at(-1)))
+  })
+})
+
+describe('labels at a regular step', () => {
+  // Labels of 40 px, on a bar of 250 px
+  const scale = (n: number) => Array.from({ length: n }, (_, i) => 100000 + i)
+  const indices = (n: number) =>
+    shown(layoutColourBar(scale(n), measure, 600)).map(
+      (v) => Number(v) - 100000,
+    )
+
+  it.each([
+    [6, [0, 1, 2, 3, 4, 5]],
+    // Every other value would not end on the last: 0, 2, 4, 6
+    [7, [0, 2, 4, 6]],
+    [8, [0, 2, 4, 7]],
+    [11, [0, 2, 4, 6, 8, 10]],
+    [12, [0, 2, 4, 6, 8, 11]],
+    [24, [0, 4, 8, 12, 16, 23]],
+  ])('picks from %i values', (n, expected) => {
+    expect(indices(n)).toEqual(expected)
+  })
+
+  it('prefers a step that ends on the last value at the cost of one label', () => {
+    // Step 2 gives 0, 2, 4, 6, 9; step 3 gives 0, 3, 6, 9
+    expect(indices(10)).toEqual([0, 3, 6, 9])
   })
 })
 
@@ -73,17 +148,5 @@ describe('colourStops', () => {
 
   it('handles one value', () => {
     expect(colourStops([entry(1, 'a')]).stops[0].offset).toBe(0)
-  })
-})
-
-describe('elevationSliderStyle', () => {
-  it('leaves the slider when the legend is not below it', () => {
-    expect(elevationSliderStyle('87px', '32px', 0)).toEqual({ bottom: '87px' })
-  })
-
-  it('starts the slider above the legend', () => {
-    expect(elevationSliderStyle('87px', '32px', 90).bottom).toBe(
-      'calc(87px + max(0px, 32px + 90px - (87px)))',
-    )
   })
 })

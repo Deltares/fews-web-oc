@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { expectLegend } from '../utils/mapLegend'
 
 const base = '/topology/early_warning/node'
 
@@ -11,22 +12,6 @@ async function switchToSystemUnits(page: Page) {
   await settings.getByRole('button', { name: 'Close' }).click()
   // Wait for the close animation, so later getByRole('dialog') is unambiguous
   await expect(settings).toBeHidden()
-}
-
-function locateLegend(page: Page) {
-  return page.getByRole('group', { name: 'Map legend' })
-}
-
-/**
- * Checks the title, and that the values are labels of the bar, in this order.
- * The bar may show more values than these.
- */
-async function expectLegend(page: Page, values: string[], title: string) {
-  const legend = locateLegend(page)
-  await expect(legend).toContainText(title)
-  await expect(legend.getByRole('img').locator('text')).toContainText(
-    values.map((value) => new RegExp(`^\\s*${value.replace('.', '\\.')}\\s*$`)),
-  )
 }
 
 test.describe('WMS Legend with different display and system units', () => {
