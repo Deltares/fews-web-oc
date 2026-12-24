@@ -380,13 +380,14 @@ const isLoadingTableSeries = computed(
   () => isTableLoading.value || isTableRefreshing.value,
 )
 
-// The runs of the display, from the series of the chart or the table,
-// whichever is loaded
+// The runs of the display, from the series of the tab that is shown: the
+// chart and the table load their own series, and the other one can be older
 const isRunLineTab = computed(
   () =>
     tab.value === DisplayType.TimeSeriesChart ||
     tab.value === DisplayType.TimeSeriesTable,
 )
+const isTableTab = computed(() => tab.value === DisplayType.TimeSeriesTable)
 const {
   runs,
   showRunLine,
@@ -397,8 +398,8 @@ const {
   runMarks,
 } = useDisplayRuns(
   () => props.config,
-  () => ({ ...tableSeries.value, ...chartSeries.value }),
-  () => isChartLoading.value || isTableLoading.value,
+  () => (isTableTab.value ? tableSeries.value : chartSeries.value),
+  () => (isTableTab.value ? isTableLoading.value : isChartLoading.value),
 )
 
 function findSeriesHeader(

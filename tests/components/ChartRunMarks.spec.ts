@@ -37,6 +37,18 @@ test('marks each shown run and leaves out a T0 outside the period', async ({
   if (shots) await component.screenshot({ path: `${shots}/chart-two.png` })
 })
 
+test('leaves out a label that would touch another', async ({ mount }) => {
+  const component = await mount(story, { runs: 2, close: true })
+  const marks = component.getByTestId('chart-t0-mark')
+  // Both runs keep their line and triangle
+  await expect(marks).toHaveCount(2)
+  await expect(marks.locator('line')).toHaveCount(2)
+  await expect(marks.locator('path')).toHaveCount(2)
+  // The label of the newest run stays
+  await expect(marks.locator('text')).toHaveText(['T0'])
+  if (shots) await component.screenshot({ path: `${shots}/chart-close.png` })
+})
+
 test('follows the plot when the window changes size', async ({ mount }) => {
   const component = await mount(story, { width: '780px' })
   await expect(component.getByTestId('chart-t0-mark')).toBeVisible()

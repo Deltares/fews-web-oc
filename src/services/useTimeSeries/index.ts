@@ -565,7 +565,6 @@ function convertTimeSeriesResultToSeries(
       timeZone,
     )
   }
-  series.header.taskRunIds = response.taskRunIds
   series.start = convertFewsPiDateTimeToJsDate(header.startDate, timeZone)
   series.end = convertFewsPiDateTimeToJsDate(header.endDate, timeZone)
   if (timeSeries.events) {

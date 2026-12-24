@@ -82,6 +82,83 @@ test('two runs fit in a wide window without a list', async ({ mount }) => {
   await expect(line.getByRole('button')).toHaveCount(0)
 })
 
+test('less room: the oldest run keeps its age and status in the line', async ({
+  mount,
+}) => {
+  const component = await mount(story, { case: 'two', width: '900px' })
+  const line = component.getByTestId('run-line')
+  await expect(line.getByTestId('run-line-entry')).toHaveCount(2)
+  await expect(line.getByTestId('run-line-entry').nth(1)).toBeHidden()
+  const short = line.getByTestId('run-line-entry-short')
+  await expect(short).toBeVisible()
+  await expect(short).toHaveText(/^\s*\[2\]\s*·\s*30 h old\s*·\s*Non-current$/)
+  await expect(
+    short.getByTestId('run-line-status').locator('[data-name="ui-icon"]'),
+  ).toHaveClass(/mdi-alert-outline/)
+  // Name and T0 of that run are a hover away
+  await expect(short).toHaveAttribute('title', /Coastal model · T0 23 Dec/)
+  await expect(line.getByRole('button')).toHaveCount(0)
+  // In one line and not cut off
+  const box = (await line.boundingBox())!
+  const shortBox = (await short.boundingBox())!
+  expect(shortBox.x + shortBox.width).toBeLessThanOrEqual(box.x + box.width)
+  expect(box.height).toBeLessThanOrEqual(36)
+  if (shots) await component.screenshot({ path: `${shots}/two-short.png` })
+})
+
+test('less room, more runs: a non-current run in the list is said on its button', async ({
+  mount,
+}) => {
+  const component = await mount(story, { case: 'many', width: '900px' })
+  const line = component.getByTestId('run-line')
+  await expect(line.getByTestId('run-line-entry-short')).toHaveText(
+    /^\s*\[2\]\s*·\s*5 d old\s*·\s*Non-current$/,
+  )
+  const more = line.getByTestId('run-line-more')
+  // Only the text for this width
+  await expect(more).toHaveText(/^\+2 runs\s*Non-current$/, {
+    useInnerText: true,
+  })
+  await expect(
+    more
+      .getByTestId('run-line-warning')
+      .locator('[data-name="ui-icon"]:visible'),
+  ).toHaveClass(/mdi-alert-outline/)
+  if (shots) await component.screenshot({ path: `${shots}/many-short.png` })
+
+  const current = await mount(story, { case: 'manyCurrent', width: '900px' })
+  const button = current.getByTestId('run-line-more')
+  await expect(button).toHaveText('+1 run', { useInnerText: true })
+  await expect(button.getByTestId('run-line-warning')).toHaveCount(0)
+})
+
+test('no room for a second run: its button says that it is non-current', async ({
+  mount,
+}) => {
+  const component = await mount(story, { case: 'two', width: '600px' })
+  const line = component.getByTestId('run-line')
+  await expect(line.getByTestId('run-line-entry').nth(0)).toContainText(
+    'Current',
+  )
+  await expect(line.getByTestId('run-line-entry-short')).toBeHidden()
+  const more = line.getByTestId('run-line-more')
+  await expect(more).toBeVisible()
+  await expect(more).toHaveText(/^\+1 run\s*Non-current$/)
+  const warning = more.getByTestId('run-line-warning')
+  await expect(warning.locator('[data-name="ui-icon"]')).toBeVisible()
+  await expect(warning.getByText('Non-current')).toBeInViewport()
+  const box = (await line.boundingBox())!
+  const moreBox = (await more.boundingBox())!
+  expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(box.x + box.width)
+  if (shots) await component.screenshot({ path: `${shots}/two-narrow.png` })
+
+  // All runs current: nothing to warn about
+  const current = await mount(story, { case: 'twoCurrent', width: '600px' })
+  const button = current.getByTestId('run-line-more')
+  await expect(button).toHaveText('+1 run')
+  await expect(button.getByTestId('run-line-warning')).toHaveCount(0)
+})
+
 test('a narrow window shows one run and keeps the age', async ({ mount }) => {
   const component = await mount(story, {
     case: 'many',
@@ -103,7 +180,7 @@ test('a narrow window shows one run and keeps the age', async ({ mount }) => {
     entries.nth(0).getByTestId('run-line-t0'),
     age,
     entries.nth(0).getByTestId('run-line-status').locator('i'),
-    line.getByRole('button', { name: '+3 runs' }),
+    line.getByTestId('run-line-more'),
     line.getByRole('button', { name: 'Newer run in progress' }),
   ]
   let right = box.x

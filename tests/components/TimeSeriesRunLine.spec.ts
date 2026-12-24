@@ -13,7 +13,7 @@ function piDate(time: number) {
   return { date: iso.slice(0, 10), time: iso.slice(11, 19) }
 }
 
-function timeSeries(url: URL) {
+function timeSeries(url: URL, forecastT0 = t0()) {
   const series = url.searchParams.get('series')
   const withRuns = url.searchParams.get('runs') === 'true'
   const start = series === 'forecast' ? t0() : t0() - 48 * HOUR
@@ -25,7 +25,6 @@ function timeSeries(url: URL) {
     ),
     flag: '0',
   }))
-  const isRun = withRuns && series !== 'observed'
   return {
     version: '1.34',
     timeZone: '0.0',
@@ -42,7 +41,7 @@ function timeSeries(url: URL) {
           // Also on the hindcast, and without runs on all series: the
           // forecast date alone does not make a run
           forecastDate:
-            series === 'observed' && withRuns ? undefined : piDate(t0()),
+            series === 'observed' && withRuns ? undefined : piDate(forecastT0),
           missVal: '-999.0',
           stationName: 'Harbour North',
           units: 'm',
@@ -50,7 +49,6 @@ function timeSeries(url: URL) {
         events,
       },
     ],
-    taskRunIds: isRun ? ['run-1'] : undefined,
   }
 }
 
@@ -78,6 +76,8 @@ interface MockOptions {
   current?: boolean
   /** A later run of the workflow is running */
   newerRun?: boolean
+  /** The forecast date of the series, when it is not T0 of the story */
+  forecastT0?: () => number
   /** Answers the time series when it resolves */
   hold?: Promise<void>
 }
@@ -89,7 +89,7 @@ async function mockWebService(page: Page, options: MockOptions = {}) {
     requests.push(url.pathname.split('/').at(-1) + url.search)
     if (url.pathname.endsWith('/timeseries')) {
       await options.hold
-      return route.fulfill({ json: timeSeries(url) })
+      return route.fulfill({ json: timeSeries(url, options.forecastT0?.()) })
     }
     if (url.pathname.endsWith('/taskruns')) {
       const unfinished = url.searchParams.has('taskRunStatusIds')
@@ -178,6 +178,52 @@ test('a non-current run is named so in the window', async ({ mount, page }) => {
   )
 })
 
+test('follows the task run of the display, not what the client had', async ({
+  mount,
+  page,
+}) => {
+  // The client has the run as current; since then it was superseded
+  const requests = await mockWebService(page, { current: false })
+  await mount(story, { storedTaskRun: true })
+  await expect(runLine(page).getByTestId('run-line-status')).toHaveText(
+    'Non-current',
+  )
+  const taskRunRequests = requests.filter((r) => r.startsWith('taskruns'))
+  expect(taskRunRequests).toHaveLength(1)
+  expect(taskRunRequests[0]).toContain('taskRunIds=run-1')
+})
+
+test('a run without task run has the module as name and no status', async ({
+  mount,
+  page,
+}) => {
+  const requests = await mockWebService(page)
+  const component = await mount(story, { taskRuns: false })
+  await expect(runLine(page).getByTestId('run-line-entry')).toHaveText(
+    /^Coastal_forecast, Coastal_hindcast\s*·\s*T0 .*·\s*18 h old$/,
+  )
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  expect(requests.filter((r) => r.startsWith('taskruns'))).toEqual([])
+})
+
+test('the table says the run of the series of the table', async ({
+  mount,
+  page,
+}) => {
+  // The chart was loaded with one run; when the table is opened the web
+  // service has the next one
+  let forecastT0 = t0()
+  await mockWebService(page, { forecastT0: () => forecastT0 })
+  const component = await mount(story, { taskRuns: false })
+  const age = runLine(page).getByTestId('run-line-age')
+  await expect(age).toHaveText('18 h old')
+
+  forecastT0 = t0() + 6 * HOUR
+  await component.getByRole('radio', { name: 'Table' }).click()
+  await expect(component.getByRole('table')).toBeVisible()
+  await expect(age).toHaveText('12 h old')
+})
+
 test('the table has the same line; the information panel has none', async ({
   mount,
   page,
@@ -219,7 +265,8 @@ test('the line is there while the series load, so the chart does not move', asyn
   let release!: () => void
   const hold = new Promise<void>((resolve) => (release = resolve))
   await mockWebService(page, { hold })
-  const component = await mount(story)
+  // The run is only known from its series
+  const component = await mount(story, { taskRuns: false })
   const line = runLine(page)
   await expect(line).toHaveAttribute('aria-busy', 'true')
   const chart = component.locator('.chart-v5')
@@ -234,6 +281,23 @@ test('the line is there while the series load, so the chart does not move', asyn
   expect(after.y).toBe(before.y)
   expect(after.height).toBe(before.height)
   expect((await line.boundingBox())!.height).toBe(lineBefore.height)
+})
+
+test('a run that the display names is in the line before its series', async ({
+  mount,
+  page,
+}) => {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => (release = resolve))
+  await mockWebService(page, { hold })
+  const component = await mount(story)
+  const line = runLine(page)
+  await expect(line.getByTestId('run-line-entry')).toContainText('18 h old')
+  const chart = component.locator('.chart-v5')
+  const before = (await chart.boundingBox())!
+  release()
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  expect((await chart.boundingBox())!.y).toBe(before.y)
 })
 
 test('a newer run in progress opens the task overview', async ({

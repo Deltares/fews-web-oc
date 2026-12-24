@@ -27,16 +27,17 @@ import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
  * The runs of the series of a time series display, for the run line, the T0
  * marks in the charts and the legend tooltip.
  *
- * Uses what is already loaded: the forecast date of the series, the task run
- * ids of the display and of the time series responses, and the task runs of
- * the task run store. Task runs that are not in the store are fetched in one
- * request for the display. Whether a newer run is in progress comes from one
- * request that all displays share, and only when the task overview panel can
- * be opened.
+ * Uses the forecast date of the loaded series and the task run ids of the
+ * display. The task runs of those ids are fetched in one request for the
+ * display, which is repeated like other task run requests, so a run that is
+ * no longer current is shown as such. The task runs of the task run store
+ * are only used until that request has answered. Whether a newer run is in
+ * progress comes from one request that all displays share, and only when the
+ * task overview panel can be opened.
  *
  * @param config the display configuration.
- * @param resources the loaded series of the display.
- * @param loading whether series are still being loaded.
+ * @param resources the loaded series of the tab that is shown.
+ * @param loading whether those series are still being loaded.
  */
 export function useDisplayRuns(
   config: MaybeRefOrGetter<DisplayConfig | undefined>,
@@ -64,8 +65,11 @@ export function useDisplayRuns(
     series: series.value,
     resources: toValue(resources),
     taskRunIds: toValue(config)?.taskRunIds,
+    forecastLegend: toValue(config)?.forecastLegend,
   }))
-  const expectsRuns = computed(() => expectsDisplayRuns(series.value))
+  const expectsRuns = computed(() =>
+    expectsDisplayRuns(series.value, toValue(config)?.forecastLegend),
+  )
   // Sorted, so the same ids in another order are not a new request
   const taskRunIds = computed<string[]>((previous) => {
     const ids = expectsRuns.value
@@ -80,19 +84,32 @@ export function useDisplayRuns(
     ...taskRunsStore.currentTaskRuns,
     ...taskRunsStore.selectedTaskRuns,
   ])
-  const { taskRuns: fetchedTaskRuns } = useTaskRuns({
-    filter: () => {
-      const missing = taskRunIds.value.some(
-        (id) =>
-          !storedTaskRuns.value.some((taskRun) => taskRun.taskRunId === id),
-      )
-      return missing ? { taskRunIds: taskRunIds.value } : undefined
-    },
-  })
+  // Always the task runs of the display itself: the store has the runs
+  // someone selected or that were current when it was filled, and nothing
+  // keeps those up to date for this display
+  const { taskRuns: fetchedTaskRuns, hasLoaded: hasFetchedTaskRuns } =
+    useTaskRuns({
+      filter: () =>
+        taskRunIds.value.length > 0
+          ? { taskRunIds: taskRunIds.value }
+          : undefined,
+    })
+  const taskRuns = computed(() =>
+    hasFetchedTaskRuns.value ? fetchedTaskRuns.value : storedTaskRuns.value,
+  )
 
+  // Another display can have the same node, plot and title, so its requests
+  // and task runs are part of what it is
   const displayKey = computed(() => {
     const display = toValue(config)
-    return `${display?.nodeId}|${display?.plotId}|${display?.id}`
+    const requests = series.value.flatMap((item) => item.dataResources)
+    return [
+      display?.nodeId,
+      display?.plotId,
+      display?.id,
+      ...requests,
+      ...taskRunIds.value,
+    ].join('|')
   })
   // Keeps the runs of a display while its series are loaded again, e.g. for
   // another period, so the line does not go empty in between
@@ -101,8 +118,7 @@ export function useDisplayRuns(
     if (!expectsRuns.value) return { key, runs: [] }
     const next = getDisplayRuns({
       ...runsInput.value,
-      // The fetched task runs are the newest, so they go first
-      taskRuns: [...fetchedTaskRuns.value, ...storedTaskRuns.value],
+      taskRuns: taskRuns.value,
       workflowName: (workflowId) => workflowsStore.byId(workflowId)?.name,
     })
     if (next.length === 0 && toValue(loading) && previous?.key === key) {

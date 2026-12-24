@@ -4,6 +4,7 @@
     :class="wrap ? 'tw:flex-wrap' : 'tw:whitespace-nowrap'"
     data-testid="run-line-entry"
     :data-current="run.isCurrent"
+    :title="short ? `${run.name ? run.name + ' · ' : ''}${t0}` : undefined"
   >
     <span
       v-if="showIndex && run.index !== undefined"
@@ -11,7 +12,7 @@
     >
       [{{ run.index }}]
     </span>
-    <template v-if="run.name">
+    <template v-if="run.name && !short">
       <!--
         Gives way before T0: with this shrink factor T0 keeps its width until
         the name is at its minimum. In a small window with several runs the
@@ -35,13 +36,19 @@
       >
     </template>
     <span
+      v-if="!short"
       :class="wrap ? '' : 'tw:min-w-[6ch] tw:truncate'"
       :title="t0"
       data-testid="run-line-t0"
     >
       {{ t0 }}
     </span>
-    <span aria-hidden="true" class="tw:shrink-0 tw:text-muted">·</span>
+    <span
+      v-if="!short || (showIndex && run.index !== undefined)"
+      aria-hidden="true"
+      class="tw:shrink-0 tw:text-muted"
+      >·</span
+    >
     <span class="tw:shrink-0 tw:whitespace-nowrap" data-testid="run-line-age">
       {{ age }}
     </span>
@@ -61,7 +68,9 @@
           size="sm"
         />
         <!-- The icon alone in a narrow window; the text stays for readers -->
-        <span :class="wrap ? '' : 'tw:@max-md:sr-only'">{{ status }}</span>
+        <span :class="wrap || short ? '' : 'tw:@max-md:sr-only'">
+          {{ status }}
+        </span>
       </span>
     </template>
   </span>
@@ -82,6 +91,11 @@ const props = defineProps<{
   showIndex?: boolean
   /** Wrap in place of cutting off, for a list */
   wrap?: boolean
+  /**
+   * Only the index, the age and the status with its text, for a second run
+   * in a window that has no room for all of it. Name and T0 are in the list.
+   */
+  short?: boolean
 }>()
 
 const { t, locale } = useI18n()

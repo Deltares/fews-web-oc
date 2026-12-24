@@ -23,22 +23,60 @@ export interface DisplayRunsInput {
   taskRuns?: TaskRun[]
   /** Task run ids of the display, e.g. from the actions response */
   taskRunIds?: string[]
+  /**
+   * The forecast legend of the backend, one line per run index. Only says
+   * which numbers in series names are run indexes; T0 is never read from it.
+   */
+  forecastLegend?: string
   workflowName?: (workflowId: string) => string | undefined
 }
+
+type RunSeries = DisplayRunsInput['series'][number]
 
 interface RunLink {
   index: number | undefined
   taskRunId: string | undefined
-  t0: number | undefined
+  /** The forecast dates of the series; more than one is no T0 */
+  t0s: Set<number>
   modules: string[]
 }
 
-const RUN_INDEX = /\[(\d+)\]/
+const BRACKET_NUMBERS = /\[(\d+)\]/g
 
-/** The run index of a series name: 2 for "Discharge [2] Forecast" */
-export function getRunIndex(name: string): number | undefined {
-  const match = RUN_INDEX.exec(name)
-  return match ? Number(match[1]) : undefined
+function getBracketNumbers(text: string): number[] {
+  return [...text.matchAll(BRACKET_NUMBERS)].map((match) => Number(match[1]))
+}
+
+/** The run indexes the forecast legend of the backend has a line for. */
+export function getLegendRunIndexes(forecastLegend?: string): Set<number> {
+  return new Set(forecastLegend ? getBracketNumbers(forecastLegend) : [])
+}
+
+/**
+ * The run index of a line of the forecast legend of the backend, e.g. 2 for
+ * "Model: [2] …": the first number in brackets.
+ */
+export function getLegendLineIndex(line: string): number | undefined {
+  return getBracketNumbers(line)[0]
+}
+
+/**
+ * The run index of a series: 2 for "Discharge [2] Forecast".
+ *
+ * A number in brackets can also be part of the name of a location. So it is
+ * a run index only when the forecast legend has a line for it; the last one
+ * when several are. A series with a task run needs no legend for it.
+ */
+export function getRunIndex(
+  series: Pick<RunSeries, 'name' | 'taskRunId'>,
+  legendIndexes: Set<number>,
+): number | undefined {
+  const numbers = getBracketNumbers(series.name)
+  const inLegend = numbers.findLast((number) => legendIndexes.has(number))
+  if (inLegend !== undefined) return inLegend
+  return series.taskRunId && legendIndexes.size === 0
+    ? numbers.at(-1)
+    : undefined
 }
 
 /**
@@ -46,27 +84,27 @@ export function getRunIndex(name: string): number | undefined {
  * data is loaded.
  */
 export function expectsDisplayRuns(
-  series: Pick<ChartSeries, 'name' | 'taskRunId'>[],
+  series: Pick<RunSeries, 'name' | 'taskRunId'>[],
+  forecastLegend?: string,
 ): boolean {
+  const legendIndexes = getLegendRunIndexes(forecastLegend)
   return series.some(
     (item) =>
-      item.taskRunId !== undefined || getRunIndex(item.name) !== undefined,
+      item.taskRunId !== undefined ||
+      getRunIndex(item, legendIndexes) !== undefined,
   )
 }
 
 /**
- * All task run ids that series of the display can be of: from the display
- * configuration and from the time series responses.
+ * All task run ids that series of the display can be of: of the display
+ * configuration and of its series.
  */
 export function getDisplayTaskRunIds(
-  input: Pick<DisplayRunsInput, 'series' | 'resources' | 'taskRunIds'>,
+  input: Pick<DisplayRunsInput, 'series' | 'taskRunIds'>,
 ): string[] {
   const ids = new Set<string>(input.taskRunIds)
   for (const item of input.series) {
     if (item.taskRunId) ids.add(item.taskRunId)
-    for (const resource of findResources(item.dataResources, input.resources)) {
-      resource.header.taskRunIds?.forEach((id) => ids.add(id))
-    }
   }
   return [...ids]
 }
@@ -74,25 +112,34 @@ export function getDisplayTaskRunIds(
 /**
  * The runs of the series of a display, the newest first.
  *
- * A series is of a run when its name has a run index or its task run is
- * known. T0 is the time zero of the task run, or else the forecast date of
+ * A series is of a run when its task run is known or its name has a run
+ * index. T0 is the time zero of the task run, or else the forecast date of
  * the series. A forecast date alone does not make a series a forecast: it is
  * also set for series that are not of a run.
+ *
+ * A run only gets what is certain. Without a task run it has the module as
+ * name and no status. An index that two runs would have is left out.
  */
 export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
   const links = mergeLinks(collectLinks(input))
-  const displayTaskRunIds = new Set(getDisplayTaskRunIds(input))
-  const taskRuns = (input.taskRuns ?? []).filter((taskRun) =>
-    displayTaskRunIds.has(taskRun.taskRunId),
-  )
-  const linkedIds = new Set(links.map((link) => link.taskRunId))
+  const displayTaskRunIds = getDisplayTaskRunIds(input)
+  const taskRunById = new Map<string, TaskRun>()
+  for (const taskRun of input.taskRuns ?? []) {
+    if (
+      displayTaskRunIds.includes(taskRun.taskRunId) &&
+      !taskRunById.has(taskRun.taskRunId)
+    ) {
+      taskRunById.set(taskRun.taskRunId, taskRun)
+    }
+  }
+  const taskRunByT0 = matchTaskRunsByT0(links, displayTaskRunIds, taskRunById)
 
   const runs: DisplayRun[] = []
   for (const link of links) {
-    const taskRun =
-      taskRuns.find((candidate) => candidate.taskRunId === link.taskRunId) ??
-      findTaskRunByT0(link, taskRuns, linkedIds)
-    const t0 = taskRun?.timeZeroTimestamp ?? link.t0
+    const taskRun = link.taskRunId
+      ? taskRunById.get(link.taskRunId)
+      : taskRunByT0.get(link)
+    const t0 = taskRun?.timeZeroTimestamp ?? getLinkT0(link)
     if (t0 === undefined || !Number.isFinite(t0)) continue
 
     const taskRunId = taskRun?.taskRunId ?? link.taskRunId
@@ -107,10 +154,25 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
     })
   }
 
-  return runs.toSorted(
+  return withoutAmbiguousIndexes(runs).toSorted(
     (a, b) =>
       b.t0.getTime() - a.t0.getTime() ||
       (a.index ?? Infinity) - (b.index ?? Infinity),
+  )
+}
+
+/** An index says which run a series is of, so two runs cannot have it. */
+function withoutAmbiguousIndexes(runs: DisplayRun[]): DisplayRun[] {
+  const count = new Map<number, number>()
+  for (const run of runs) {
+    if (run.index !== undefined) {
+      count.set(run.index, (count.get(run.index) ?? 0) + 1)
+    }
+  }
+  return runs.map((run) =>
+    run.index !== undefined && count.get(run.index)! > 1
+      ? { ...run, index: undefined }
+      : run,
   )
 }
 
@@ -180,56 +242,53 @@ export function findNewerRun(
     .toSorted((a, b) => b.timeZeroTimestamp - a.timeZeroTimestamp)[0]
 }
 
-function findResources(
-  ids: string[],
+/**
+ * The loaded series per request key. Ensemble members and series of a grid
+ * request have a key of their own: the request key and a part in brackets.
+ */
+function groupResources(
   resources: Record<string, Series>,
-): Series[] {
-  return ids.flatMap((id) => {
-    const direct = resources[id]
-    if (direct) return [direct]
-    // Ensemble members and series of a grid request have a key of their own
-    return Object.entries(resources)
-      .filter(
-        ([key, resource]) =>
-          resource.ensemble?.requestKey === id || key.startsWith(`${id}[`),
-      )
-      .map(([, resource]) => resource)
-  })
+): Map<string, Series[]> {
+  const groups = new Map<string, Series[]>()
+  for (const [key, resource] of Object.entries(resources)) {
+    const bracket = key.indexOf('[')
+    const requestKey =
+      resource.ensemble?.requestKey ??
+      (bracket > 0 ? key.slice(0, bracket) : key)
+    const group = groups.get(requestKey)
+    if (group) group.push(resource)
+    else groups.set(requestKey, [resource])
+  }
+  return groups
 }
 
 function collectLinks(input: DisplayRunsInput): RunLink[] {
-  return input.series.flatMap((item) =>
-    collectSeriesLinks(
-      item,
-      findResources(item.dataResources, input.resources),
-    ),
-  )
-}
-
-function collectSeriesLinks(
-  item: DisplayRunsInput['series'][number],
-  resources: Series[],
-): RunLink[] {
-  const index = getRunIndex(item.name)
-  if (resources.length === 0) {
-    // Not loaded, but the display configuration names the task run
-    return item.taskRunId
-      ? [{ index, taskRunId: item.taskRunId, t0: undefined, modules: [] }]
-      : []
-  }
-  return resources.flatMap(({ header }) => {
-    const taskRunId =
-      item.taskRunId ??
-      (header.taskRunIds?.length === 1 ? header.taskRunIds[0] : undefined)
-    if (index === undefined && taskRunId === undefined) return []
-    return [
-      {
-        index,
-        taskRunId,
-        t0: header.forecastDate?.getTime(),
-        modules: header.source ? [header.source] : [],
-      },
-    ]
+  const legendIndexes = getLegendRunIndexes(input.forecastLegend)
+  const groups = groupResources(input.resources)
+  return input.series.flatMap((item) => {
+    const index = getRunIndex(item, legendIndexes)
+    if (index === undefined && item.taskRunId === undefined) return []
+    const resources = item.dataResources.flatMap(
+      (id) =>
+        (input.resources[id] ? [input.resources[id]] : groups.get(id)) ?? [],
+    )
+    const link: RunLink = {
+      index,
+      taskRunId: item.taskRunId,
+      t0s: new Set(),
+      modules: [],
+    }
+    for (const { header } of resources) {
+      if (header.forecastDate) link.t0s.add(header.forecastDate.getTime())
+      if (header.source && !link.modules.includes(header.source)) {
+        link.modules.push(header.source)
+      }
+    }
+    // Not loaded: only a run when the display configuration names it
+    if (resources.length === 0 && !item.taskRunId) return []
+    // The series of one item with a task run are one run; without, one per T0
+    if (item.taskRunId || link.t0s.size <= 1) return [link]
+    return [...link.t0s].map((t0) => ({ ...link, t0s: new Set([t0]) }))
   })
 }
 
@@ -258,38 +317,69 @@ function getLinkTaskRunId(
   return ids?.size === 1 ? [...ids][0] : undefined
 }
 
+function getLinkT0(link: RunLink): number | undefined {
+  return link.t0s.size === 1 ? [...link.t0s][0] : undefined
+}
+
 /** One link per run: per task run, or else per run index and T0. */
 function mergeLinks(links: RunLink[]): RunLink[] {
   const taskRunsOfIndex = getTaskRunsOfIndex(links)
   const merged = new Map<string, RunLink>()
   for (const link of links) {
     const taskRunId = getLinkTaskRunId(link, taskRunsOfIndex)
-    const key = taskRunId ? `run:${taskRunId}` : `${link.index}:${link.t0}`
+    const key = taskRunId
+      ? `run:${taskRunId}`
+      : `${link.index}:${getLinkT0(link)}`
     const existing = merged.get(key)
     if (!existing) {
-      merged.set(key, { ...link, taskRunId, modules: [...link.modules] })
+      merged.set(key, {
+        ...link,
+        taskRunId,
+        t0s: new Set(link.t0s),
+        modules: [...link.modules],
+      })
       continue
     }
     existing.index ??= link.index
-    existing.t0 ??= link.t0
+    link.t0s.forEach((t0) => existing.t0s.add(t0))
     existing.modules = [...new Set([...existing.modules, ...link.modules])]
   }
   return [...merged.values()]
 }
 
-/** The only task run of the display with this T0 that no other run has. */
-function findTaskRunByT0(
-  link: RunLink,
-  taskRuns: TaskRun[],
-  linkedIds: Set<string | undefined>,
-): TaskRun | undefined {
-  if (link.taskRunId !== undefined || link.t0 === undefined) return undefined
-  const matches = taskRuns.filter(
-    (taskRun) =>
-      taskRun.timeZeroTimestamp === link.t0 &&
-      !linkedIds.has(taskRun.taskRunId),
+/**
+ * Finds the task run of the runs without one by T0.
+ *
+ * Only when all task runs of the display are known: with one of them
+ * missing, the one with this T0 can be another than the one that fits. A
+ * run gets a task run when that is the only one left with its T0, and no
+ * other run has the same T0.
+ */
+function matchTaskRunsByT0(
+  links: RunLink[],
+  displayTaskRunIds: string[],
+  taskRunById: Map<string, TaskRun>,
+): Map<RunLink, TaskRun> {
+  const matches = new Map<RunLink, TaskRun>()
+  if (displayTaskRunIds.some((id) => !taskRunById.has(id))) return matches
+
+  const linkedIds = new Set(links.map((link) => link.taskRunId))
+  const free = [...taskRunById.values()].filter(
+    (taskRun) => !linkedIds.has(taskRun.taskRunId),
   )
-  return matches.length === 1 ? matches[0] : undefined
+  const unlinked = links.filter((link) => link.taskRunId === undefined)
+  for (const link of unlinked) {
+    const t0 = getLinkT0(link)
+    if (t0 === undefined) continue
+    const candidates = free.filter(
+      (taskRun) => taskRun.timeZeroTimestamp === t0,
+    )
+    const rivals = unlinked.filter((other) => getLinkT0(other) === t0)
+    if (candidates.length === 1 && rivals.length === 1) {
+      matches.set(link, candidates[0])
+    }
+  }
+  return matches
 }
 
 function getRunName(

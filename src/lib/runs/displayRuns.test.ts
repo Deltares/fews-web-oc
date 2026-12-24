@@ -8,6 +8,7 @@ import {
   getDisplayRuns,
   getDisplayTaskRunIds,
   getRunAge,
+  getLegendRunIndexes,
   getRunIndex,
   selectShownRuns,
   type DisplayRun,
@@ -25,6 +26,9 @@ function resource(
   series.ensemble = ensemble
   return series
 }
+
+// What the backend writes in the tooltip of the legend: one line per run
+const LEGEND = 'Model: [1] 24-12-2026 00:00\nModel: [2] 23-12-2026 12:00'
 
 function item(name: string, key: string, taskRunId?: string) {
   return { name, taskRunId, dataResources: [key] }
@@ -54,19 +58,47 @@ function run(overrides: Partial<DisplayRun> = {}): DisplayRun {
 }
 
 describe('getRunIndex', () => {
-  it('reads the number in brackets of a series name', () => {
-    expect(getRunIndex('Water level [2] Forecast')).toBe(2)
-    expect(getRunIndex('Water level observed')).toBeUndefined()
+  const legend = getLegendRunIndexes(LEGEND)
+
+  it('reads the number in brackets that the legend has a line for', () => {
+    expect(getRunIndex({ name: 'Water level [2] Forecast' }, legend)).toBe(2)
+    expect(getRunIndex({ name: 'Water level observed' }, legend)).toBe(
+      undefined,
+    )
+  })
+
+  it('does not take a number in the name of a location for a run', () => {
+    const none = getLegendRunIndexes(undefined)
+    expect(getRunIndex({ name: 'Gauge [2] observed' }, none)).toBeUndefined()
+    expect(getRunIndex({ name: 'Gauge [7] observed' }, legend)).toBeUndefined()
+    expect(getRunIndex({ name: 'Gauge [7] level [1] Forecast' }, legend)).toBe(
+      1,
+    )
+    // Both are in the legend: the index is written after the name
+    expect(getRunIndex({ name: 'Gauge [2] level [1] Forecast' }, legend)).toBe(
+      1,
+    )
+  })
+
+  it('takes the last number of a series with a task run and no legend', () => {
+    const none = getLegendRunIndexes(undefined)
+    expect(
+      getRunIndex({ name: 'Gauge [7] level [1]', taskRunId: 'run-a' }, none),
+    ).toBe(1)
+    expect(getRunIndex({ name: 'Level', taskRunId: 'run-a' }, none)).toBe(
+      undefined,
+    )
   })
 })
 
 describe('expectsDisplayRuns', () => {
   it('is true for a series with a run index or a task run', () => {
-    expect(expectsDisplayRuns([{ name: 'Level [1]' }])).toBe(true)
+    expect(expectsDisplayRuns([{ name: 'Level [1]' }], LEGEND)).toBe(true)
     expect(expectsDisplayRuns([{ name: 'Level', taskRunId: 'run-a' }])).toBe(
       true,
     )
-    expect(expectsDisplayRuns([{ name: 'Level' }])).toBe(false)
+    expect(expectsDisplayRuns([{ name: 'Level' }], LEGEND)).toBe(false)
+    expect(expectsDisplayRuns([{ name: 'Gauge [2] observed' }])).toBe(false)
     expect(expectsDisplayRuns([])).toBe(false)
   })
 })
@@ -75,7 +107,11 @@ describe('getDisplayRuns', () => {
   it('has no runs for a display without series or without data', () => {
     expect(getDisplayRuns({ series: [], resources: {} })).toEqual([])
     expect(
-      getDisplayRuns({ series: [item('Level [1]', 'a')], resources: {} }),
+      getDisplayRuns({
+        series: [item('Level [1]', 'a')],
+        resources: {},
+        forecastLegend: LEGEND,
+      }),
     ).toEqual([])
   })
 
@@ -83,6 +119,7 @@ describe('getDisplayRuns', () => {
     const runs = getDisplayRuns({
       series: [item('Level observed', 'a')],
       resources: { a: resource({ forecastDate: T0, source: 'Import' }) },
+      forecastLegend: LEGEND,
     })
     expect(runs).toEqual([])
   })
@@ -91,6 +128,7 @@ describe('getDisplayRuns', () => {
     const runs = getDisplayRuns({
       series: [item('Level [1] Forecast', 'a')],
       resources: { a: resource({ forecastDate: T0, source: 'CoastalFc' }) },
+      forecastLegend: LEGEND,
     })
     expect(runs).toEqual([
       {
@@ -109,6 +147,7 @@ describe('getDisplayRuns', () => {
     const runs = getDisplayRuns({
       series: [item('Level [1]', 'a')],
       resources: { a: resource({ source: 'CoastalFc' }) },
+      forecastLegend: LEGEND,
     })
     expect(runs).toEqual([])
   })
@@ -125,6 +164,7 @@ describe('getDisplayRuns', () => {
         b: resource({ forecastDate: T0, source: 'CoastalHc' }),
         c: resource({ source: 'Import' }),
       },
+      forecastLegend: LEGEND,
     })
     expect(runs).toHaveLength(1)
     expect(runs[0].name).toBe('CoastalFc, CoastalHc')
@@ -160,18 +200,6 @@ describe('getDisplayRuns', () => {
     expect(runs[0].name).toBe('coastal')
   })
 
-  it('uses the only task run of a time series response', () => {
-    const runs = getDisplayRuns({
-      series: [item('Level', 'a')],
-      resources: {
-        a: resource({ forecastDate: T0, taskRunIds: ['run-a'] }),
-      },
-      taskRuns: [taskRun()],
-    })
-    expect(runs.map((r) => r.taskRunId)).toEqual(['run-a'])
-    expect(runs[0].isCurrent).toBe(true)
-  })
-
   it('finds the task run of the display by T0 when only one fits', () => {
     const input = {
       series: [item('Level [1]', 'a'), item('Level [2]', 'b')],
@@ -180,6 +208,7 @@ describe('getDisplayRuns', () => {
         b: resource({ forecastDate: EARLIER }),
       },
       taskRunIds: ['run-a', 'run-b', 'run-c'],
+      forecastLegend: LEGEND,
     }
     const runs = getDisplayRuns({
       ...input,
@@ -198,11 +227,161 @@ describe('getDisplayRuns', () => {
     ])
   })
 
+  it('does not match by T0 while a task run of the display is not known', () => {
+    // run-b can be another workflow with the same T0 as run-a
+    const runs = getDisplayRuns({
+      series: [item('Level [1]', 'a')],
+      resources: { a: resource({ forecastDate: T0, source: 'CoastalFc' }) },
+      taskRunIds: ['run-a', 'run-b'],
+      taskRuns: [taskRun()],
+      forecastLegend: LEGEND,
+    })
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({
+      taskRunId: undefined,
+      name: 'CoastalFc',
+      isCurrent: undefined,
+    })
+  })
+
+  it('gives no task run to two indexes with the same T0', () => {
+    const runs = getDisplayRuns({
+      series: [item('Level [1]', 'a'), item('Flow [2]', 'b')],
+      resources: {
+        a: resource({ forecastDate: T0, source: 'CoastalFc' }),
+        b: resource({ forecastDate: T0, source: 'RiverFc' }),
+      },
+      taskRunIds: ['run-a'],
+      taskRuns: [taskRun({ isCurrent: false })],
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.index, r.taskRunId, r.isCurrent])).toEqual([
+      [1, undefined, undefined],
+      [2, undefined, undefined],
+    ])
+    expect(new Set(runs.map((r) => r.key)).size).toBe(2)
+  })
+
+  it('does not match two workflows with the same T0', () => {
+    const runs = getDisplayRuns({
+      series: [item('Level [1]', 'a'), item('Flow [2]', 'b')],
+      resources: {
+        a: resource({ forecastDate: T0, source: 'CoastalFc' }),
+        b: resource({ forecastDate: T0, source: 'RiverFc' }),
+      },
+      taskRunIds: ['run-a', 'run-b'],
+      taskRuns: [
+        taskRun(),
+        taskRun({ taskRunId: 'run-b', workflowId: 'river', isCurrent: false }),
+      ],
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.name, r.isCurrent])).toEqual([
+      ['CoastalFc', undefined],
+      ['RiverFc', undefined],
+    ])
+  })
+
+  it('does not give a task run of a series to another index', () => {
+    const runs = getDisplayRuns({
+      series: [item('Level [1]', 'a', 'run-a'), item('Flow [2]', 'b')],
+      resources: {
+        a: resource({ forecastDate: T0 }),
+        b: resource({ forecastDate: T0, source: 'RiverFc' }),
+      },
+      taskRuns: [taskRun()],
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.index, r.taskRunId])).toEqual([
+      [1, 'run-a'],
+      [2, undefined],
+    ])
+  })
+
+  it('has no run for a number in the name of a location', () => {
+    const resources = {
+      a: resource({ forecastDate: T0, source: 'Import' }),
+      b: resource({ forecastDate: T0, source: 'CoastalFc' }),
+    }
+    expect(
+      getDisplayRuns({
+        series: [item('Gauge [2] observed', 'a')],
+        resources,
+      }),
+    ).toEqual([])
+    const runs = getDisplayRuns({
+      series: [
+        item('Gauge [7] observed', 'a'),
+        item('Gauge [7] level [1] Forecast', 'b'),
+      ],
+      resources,
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.index, r.name])).toEqual([[1, 'CoastalFc']])
+  })
+
+  it('leaves out an index that two runs would have', () => {
+    const runs = getDisplayRuns({
+      series: [
+        item('Level [1] Forecast', 'a'),
+        item('Level [1] Hindcast', 'b'),
+        item('Level [2] Forecast', 'c'),
+      ],
+      resources: {
+        a: resource({ forecastDate: T0, source: 'CoastalFc' }),
+        b: resource({ forecastDate: EARLIER, source: 'CoastalHc' }),
+        c: resource({ forecastDate: EARLIER, source: 'RiverFc' }),
+      },
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.index, r.name])).toEqual([
+      [undefined, 'CoastalFc'],
+      [2, 'RiverFc'],
+      [undefined, 'CoastalHc'],
+    ])
+    expect(new Set(runs.map((r) => r.key)).size).toBe(3)
+  })
+
+  it('keeps one run for series of a task run with other forecast dates', () => {
+    const runs = getDisplayRuns({
+      series: [
+        item('Level [1] Forecast', 'a', 'run-a'),
+        item('Level [1] Hindcast', 'b', 'run-a'),
+      ],
+      resources: {
+        a: resource({ forecastDate: T0 }),
+        b: resource({ forecastDate: EARLIER }),
+      },
+      taskRuns: [taskRun()],
+      forecastLegend: LEGEND,
+    })
+    expect(runs.map((r) => [r.index, r.taskRunId, r.t0])).toEqual([
+      [1, 'run-a', T0],
+    ])
+  })
+
+  it('reads many ensemble members once', () => {
+    const resources: Record<string, Series> = {}
+    const series = []
+    for (let request = 0; request < 100; request++) {
+      series.push(item(`Level ${request} [1]`, `r${request}`, 'run-a'))
+      for (let member = 0; member < 50; member++) {
+        resources[`r${request}[ens:${member}]`] = resource(
+          { forecastDate: T0 },
+          { requestKey: `r${request}`, memberId: `${member}` },
+        )
+      }
+    }
+    const runs = getDisplayRuns({ series, resources, taskRuns: [taskRun()] })
+    expect(runs).toHaveLength(1)
+  })
+
   it('ignores task runs that are not of the display', () => {
     const runs = getDisplayRuns({
       series: [item('Level [1]', 'a')],
       resources: { a: resource({ forecastDate: T0 }) },
       taskRuns: [taskRun()],
+      forecastLegend: LEGEND,
     })
     expect(runs[0].taskRunId).toBeUndefined()
     expect(runs[0].isCurrent).toBeUndefined()
@@ -215,6 +394,7 @@ describe('getDisplayRuns', () => {
         a: resource({ forecastDate: EARLIER }),
         b: resource({ forecastDate: T0 }),
       },
+      forecastLegend: LEGEND,
     })
     expect(runs.map((r) => r.index)).toEqual([2, 1])
   })
@@ -232,6 +412,7 @@ describe('getDisplayRuns', () => {
           { requestKey: 'a', memberId: '2' },
         ),
       },
+      forecastLegend: LEGEND,
     })
     expect(runs).toHaveLength(1)
     expect(runs[0].name).toBe('Ens')
@@ -239,14 +420,13 @@ describe('getDisplayRuns', () => {
 })
 
 describe('getDisplayTaskRunIds', () => {
-  it('collects the ids of the display, the series and the responses', () => {
+  it('collects the ids of the display and of its series', () => {
     expect(
       getDisplayTaskRunIds({
         series: [item('Level [1]', 'a', 'run-a'), item('Level [2]', 'b')],
-        resources: { b: resource({ taskRunIds: ['run-b', 'run-a'] }) },
-        taskRunIds: ['run-c'],
+        taskRunIds: ['run-c', 'run-a'],
       }),
-    ).toEqual(['run-c', 'run-a', 'run-b'])
+    ).toEqual(['run-c', 'run-a'])
   })
 })
 
