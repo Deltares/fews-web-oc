@@ -33,6 +33,7 @@ dist-standalone
 *.sln
 *.sw?
 .env
+/public/nlp/
 /test-results/
 /playwright-report/
 /blob-report/
