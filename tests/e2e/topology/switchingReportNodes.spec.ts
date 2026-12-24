@@ -21,7 +21,7 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
 
     await combo.click()
     const list = page.getByRole('listbox', { name: 'Analysis time' })
-    await expect(list.getByText('2025-03-14T10:00:00Z')).toBeVisible()
+    await expect(list.getByText(/^14 Mar 2025, \d{2}:00/).first()).toBeVisible()
     await expect(list.getByText(/\(Current\)$/)).toBeVisible()
   })
 
