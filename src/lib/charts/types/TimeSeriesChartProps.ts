@@ -3,6 +3,7 @@ import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type {
   AlignGroup,
   ScaleHandle,
+  SharedClock,
   SharedPointer,
   SharedSelection,
 } from '@deltares/fews-web-oc-charts'
@@ -19,6 +20,7 @@ export interface V5ChartGroup {
   elevationPointer: SharedPointer
   align: AlignGroup
   selection: SharedSelection
+  clock: SharedClock
   timeScaleInitialized: boolean
   brushTimeScaleInitialized: boolean
   elevationScaleInitialized: boolean

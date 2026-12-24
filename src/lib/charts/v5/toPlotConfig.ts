@@ -203,6 +203,9 @@ export function getV5PlotMargins(
   if (options.isBrush) {
     margins.top = 5
     margins.bottom = 25
+  } else if (!options.verticalProfile) {
+    // Keep room above the plot for the T0 mark and the Now badge side by side.
+    margins.top = Math.max(margins.top, 25)
   }
 
   return margins

@@ -13,7 +13,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   let intervalTimer: ReturnType<typeof setInterval> | undefined = undefined
   let resyncTimer: ReturnType<typeof setInterval> | undefined = undefined
 
-  const systemTime = ref(new Date())
+  const systemTime = ref(systemTimeAuthority.now())
   const lastSyncedAt = ref<Date>()
   const syncError = ref<string>()
   const startTime = ref<Date>()

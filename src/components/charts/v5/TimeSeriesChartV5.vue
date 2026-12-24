@@ -49,12 +49,6 @@
         :text="$t('common.chartUnavailable')"
       />
     </div>
-    <ChartRunMarks
-      v-if="!verticalProfile && !plotError && runMarks?.length"
-      :plot="plot"
-      :host="chartContainer"
-      :marks="runMarks"
-    />
     <div ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
     </div>
@@ -74,16 +68,19 @@ import {
   handleCache,
   type DomainChangeSource,
   type LayoutChangeDetail,
+  type TimeMarker,
   crosshair,
   crossSectionSelect,
+  currentTime,
   pan,
+  timeMarkers,
   tooltip,
   zoom,
 } from '@deltares/fews-web-oc-charts'
 import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
-import ChartRunMarks from './ChartRunMarks.vue'
 import type { Tag } from '@/lib/charts/tags'
+import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { getV5LegendTags } from '@/lib/charts/v5/legend'
 import type {
   TimeSeriesChartExportOptions,
@@ -93,6 +90,7 @@ import type {
 import { toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
+import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
@@ -132,7 +130,8 @@ useResizeObserver(
   ([entry]) => (brushContainerHeight.value = entry.contentRect.height),
 )
 const userSettings = useUserSettingsStore()
-const { locale } = useI18n()
+const systemTimeStore = useSystemTimeStore()
+const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const legendTags = ref<Tag[]>([])
@@ -191,6 +190,31 @@ const crosshairInteraction = crosshair({
     : chartGroup.v5?.pointer,
   labels: props.verticalProfile ? { y: 'y0' } : { x: 'x' },
 })
+function getTimeMarkers(): TimeMarker[] {
+  if (props.verticalProfile || !props.runMarks?.length) return []
+  return props.runMarks.map((mark) => ({
+    id: mark.id,
+    time: mark.time.getTime(),
+    label: mark.label,
+  }))
+}
+
+function createFormatEndedAt() {
+  return (endedAt: number) =>
+    formatCrossSectionEndedAt(endedAt, crossSectionInteraction.value.get(), d)
+}
+
+const currentTimeInteraction = currentTime({
+  x: 'x',
+  clock: chartGroup.v5?.clock,
+  text: t('charts.now'),
+  label: 'none',
+  futureTint: true,
+})
+const timeMarkersInteraction = timeMarkers({
+  x: 'x',
+  markers: getTimeMarkers(),
+})
 const crossSectionInteraction = crossSectionSelect(
   props.highlightTime?.getTime() ?? 0,
   undefined,
@@ -198,6 +222,9 @@ const crossSectionInteraction = crossSectionSelect(
     x: 'x',
     marks: props.highlightTime ? 'all' : 'none',
     draggable: false,
+    missing: 'ended',
+    labelColor: 'neutral',
+    formatEndedAt: createFormatEndedAt(),
   },
 )
 const tooltipInteraction = tooltip({
@@ -213,11 +240,20 @@ const tooltipInteraction = tooltip({
     return axis === valueAxis ? getUnitForMark(mark.id) : ''
   },
 })
-const interactions = [
+const baseInteractions = [
   zoomInteraction,
   panInteraction,
   crosshairInteraction,
   tooltipInteraction,
+  crossSectionInteraction,
+]
+const timeInteractions = [
+  zoomInteraction,
+  panInteraction,
+  crosshairInteraction,
+  tooltipInteraction,
+  currentTimeInteraction,
+  timeMarkersInteraction,
   crossSectionInteraction,
 ]
 
@@ -274,7 +310,7 @@ function getPlotConfig() {
       colorContrast: userSettings.chartColorContrast,
       themeElement: chartContainer.value ?? undefined,
       verticalProfile: props.verticalProfile,
-      plugins: interactions,
+      plugins: props.verticalProfile ? baseInteractions : timeInteractions,
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: chartGroup.v5?.timeScale,
@@ -291,9 +327,34 @@ watch(
   ([nextLocale, timeZone]) => {
     chartGroup.v5?.timeScale.update({ locale: nextLocale, timeZone })
     chartGroup.v5?.elevationScale.update({ locale: nextLocale, timeZone })
+    crossSectionInteraction.update({ formatEndedAt: createFormatEndedAt() })
   },
   { immediate: true },
 )
+
+watch(
+  () => t('charts.now'),
+  (text) => {
+    currentTimeInteraction.update({ text })
+  },
+)
+
+watch(
+  () => systemTimeStore.systemTime,
+  (nextTime) => {
+    const clock = chartGroup.v5?.clock
+    if (!clock || clock.destroyed) return
+    const nextMs = nextTime.getTime()
+    if (clock.time.get() !== nextMs) {
+      clock.set(nextMs)
+    }
+  },
+  { immediate: true },
+)
+
+watch([() => props.runMarks, () => props.verticalProfile], () => {
+  timeMarkersInteraction.update({ markers: getTimeMarkers() })
+})
 
 watch(
   () => userSettings.scrollZoomMode,
@@ -528,8 +589,11 @@ defineExpose({ getSvgElement, exportImage })
   /* Hairline grid one step off the surface, like a divider. */
   --fews-chart-grid: var(--ui-border);
   --fews-chart-foreground: var(--ui-muted);
+  --fews-chart-accent: var(--ui-primary);
+  --fews-chart-time-marker-color: var(--ui-on-surface);
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
+  --fews-chart-tooltip-font-size: 12px;
   flex: 1 1 100%;
   min-height: 160px;
   min-width: 0;

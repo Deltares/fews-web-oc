@@ -605,6 +605,7 @@
     "step": "Step {index} of {count}"
   },
   "charts": {
+    "now": "Now",
     "legend": "Legend",
     "expandLegend": "Expand legend",
     "collapseLegend": "Collapse legend",

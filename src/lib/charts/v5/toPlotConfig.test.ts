@@ -7,7 +7,7 @@ import { getV5PlotMargins, toPlotConfig } from './toPlotConfig'
 import { createV5ChartGroup } from '@/services/useChartHandlers/v5'
 
 describe('getV5PlotMargins', () => {
-  it('uses the same default and vertical-profile margins as v4', () => {
+  it('keeps room above regular charts for T0 and Now while matching v4 for vertical profiles', () => {
     expect(getV5PlotMargins(defaultChartSettings.timeSeriesChart)).toEqual({
       top: 25,
       right: 50,
@@ -273,12 +273,15 @@ describe('getV5PlotMargins', () => {
     })
   })
 
-  it('applies the v4 label, legend, and brush margin overrides in order', () => {
+  it('keeps at least 22 px top margin on regular charts and applies legend and brush overrides', () => {
     const noYAxisLabel = {
       ...defaultChartSettings.timeSeriesChart,
       yAxis: { ...defaultChartSettings.timeSeriesChart.yAxis, yLabel: false },
     }
-    expect(getV5PlotMargins(noYAxisLabel).top).toBe(20)
+    expect(getV5PlotMargins(noYAxisLabel).top).toBe(25)
+    expect(getV5PlotMargins(noYAxisLabel, { verticalProfile: true }).top).toBe(
+      20,
+    )
 
     const legendUnder = {
       ...defaultChartSettings.timeSeriesChart,

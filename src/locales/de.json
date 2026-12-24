@@ -605,6 +605,7 @@
     "step": "Schritt {index} von {count}"
   },
   "charts": {
+    "now": "Jetzt",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",
