@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -11,7 +12,9 @@ import {
   type HostRefreshContext,
   type HostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
+import type { RelativePeriod } from '@/lib/period'
 import { TaskStatus } from '@/lib/taskruns'
+import { configManager } from '@/services/application-config'
 import { systemTimeAuthority } from '@/services/system-time'
 import { refreshTaskRuns, useTasksRuns } from './index'
 
@@ -70,7 +73,29 @@ afterEach(() => {
   provideHostWebserviceContext(null as unknown as HostWebserviceContext)
   provideHostRefreshContext(null as unknown as HostRefreshContext)
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
+
+function createTasksRuns(
+  options: Parameters<typeof useTasksRuns>[2] = {},
+  dispatchPeriod = ref<RelativePeriod | null>(null),
+) {
+  const scope = effectScope()
+  scopes.push(scope)
+  return scope.run(() =>
+    useTasksRuns(dispatchPeriod, ref(['wf-1']), {
+      refreshIntervalSeconds: 0,
+      ...options,
+    }),
+  )!
+}
+
+function spyOnTaskRuns() {
+  return vi.spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+}
+
+const runIds = (state: ReturnType<typeof useTasksRuns>) =>
+  state.allTaskRuns.value.map((run) => run.taskRunId)
 
 describe('useTasksRuns', () => {
   it('fetches, maps, filters task runs, and responds to refreshTaskRuns()', async () => {
@@ -224,5 +249,122 @@ describe('useTasksRuns', () => {
     expect(getTaskRunsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ startDispatchTime: '2026-01-02T11:05:00Z' }),
     )
+  })
+
+  it('polls on the refresh interval', async () => {
+    vi.useFakeTimers()
+    const spy = spyOnTaskRuns().mockResolvedValue(createTaskRunsResponse([]))
+
+    createTasksRuns({ refreshIntervalSeconds: 10 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(spy).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not join a pending request on an explicit refresh', async () => {
+    const resolvers: ((response: TaskRunsResponse) => void)[] = []
+    const spy = spyOnTaskRuns().mockImplementation(
+      () => new Promise((resolve) => resolvers.push(resolve)),
+    )
+    const state = createTasksRuns()
+    await flushPromises()
+
+    refreshTaskRuns()
+    await flushPromises()
+    expect(spy).toHaveBeenCalledTimes(2)
+
+    void state.fetch()
+    await flushPromises()
+    expect(spy).toHaveBeenCalledTimes(3)
+
+    resolvers[2](createTaskRunsResponse([createRawTaskRun({ id: 'new' })]))
+    resolvers[0](createTaskRunsResponse([createRawTaskRun({ id: 'old' })]))
+    await flushPromises()
+    expect(runIds(state)).toEqual(['new'])
+  })
+
+  it('skips task runs with an unknown status', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    spyOnTaskRuns().mockResolvedValue(
+      createTaskRunsResponse([
+        createRawTaskRun({ id: 'run-bad', status: 'unheard of' }),
+        createRawTaskRun({ id: 'run-good' }),
+      ]),
+    )
+
+    const state = createTasksRuns()
+    await flushPromises()
+
+    expect(runIds(state)).toEqual(['run-good'])
+    expect(state.error.value).toBeNull()
+  })
+
+  it('keeps the last task runs when a refresh fails', async () => {
+    spyOnTaskRuns()
+      .mockResolvedValueOnce(createTaskRunsResponse([createRawTaskRun()]))
+      .mockRejectedValueOnce(new Error('Task runs failed'))
+    const state = createTasksRuns()
+    await flushPromises()
+
+    await expect(state.fetch()).rejects.toThrow('Task runs failed')
+    await flushPromises()
+
+    expect(runIds(state)).toEqual(['run-1'])
+  })
+
+  it('ignores a what-if conversion that finishes after a newer one', async () => {
+    vi.spyOn(configManager, 'get').mockReturnValue('https://example.test/ws')
+    let resolveScenario!: () => void
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getWhatIfScenarios',
+    ).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveScenario = () => resolve({ whatIfScenarioDescriptors: [] })
+        }),
+    )
+    spyOnTaskRuns()
+      .mockResolvedValueOnce(
+        createTaskRunsResponse([
+          {
+            ...createRawTaskRun({ id: 'old' }),
+            whatIfScenarioId: 'scenario-1',
+          } as FewsPiTaskRun,
+        ]),
+      )
+      .mockResolvedValueOnce(
+        createTaskRunsResponse([createRawTaskRun({ id: 'new' })]),
+      )
+    const state = createTasksRuns()
+    await flushPromises()
+
+    refreshTaskRuns()
+    await flushPromises()
+    resolveScenario()
+    await flushPromises()
+
+    expect(runIds(state)).toEqual(['new'])
+  })
+
+  it('fetches again when the period, topology node or statuses change', async () => {
+    const spy = spyOnTaskRuns().mockResolvedValue(createTaskRunsResponse([]))
+    const dispatchPeriod = ref<RelativePeriod | null>(null)
+    const topologyNodeId = ref<string>()
+    const taskRunStatusIds = ref([TaskStatus.Running])
+
+    createTasksRuns({ topologyNodeId, taskRunStatusIds }, dispatchPeriod)
+    await flushPromises()
+
+    dispatchPeriod.value = { startOffsetSeconds: -60, endOffsetSeconds: 0 }
+    await flushPromises()
+    topologyNodeId.value = 'node-1'
+    await flushPromises()
+    taskRunStatusIds.value = [TaskStatus.Pending]
+    await flushPromises()
+
+    expect(spy).toHaveBeenCalledTimes(4)
   })
 })

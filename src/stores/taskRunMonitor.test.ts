@@ -99,6 +99,7 @@ afterEach(() => {
   provideHostWebserviceContext(null as unknown as HostWebserviceContext)
   provideHostRefreshContext(null as unknown as HostRefreshContext)
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('useTaskRunMonitorStore', () => {
@@ -134,5 +135,23 @@ describe('useTaskRunMonitorStore', () => {
     expect(alertsStore.alerts).toHaveLength(1)
     expect(alertsStore.alerts[0].type).toBe('success')
     expect(monitorStore.isFollowed('run-42')).toBe(false)
+  })
+
+  it('keeps polling a followed task run that has not finished', async () => {
+    vi.useFakeTimers()
+    const getTaskRunsSpy = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockResolvedValue(
+        createTaskRunsResponse([
+          createRawTaskRun({ id: 'run-42', status: 'running' }),
+        ]),
+      )
+
+    useTaskRunMonitorStore().follow('run-42')
+    await vi.advanceTimersByTimeAsync(0)
+    const initialCalls = getTaskRunsSpy.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(getTaskRunsSpy).toHaveBeenCalledTimes(initialCalls + 1)
   })
 })

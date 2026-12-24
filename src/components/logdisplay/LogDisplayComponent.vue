@@ -163,7 +163,7 @@ import {
   toWallClockDate,
 } from '@/lib/date/timeZone'
 import NewLogMessage from './NewLogMessage.vue'
-import { useTaskRuns } from '@/services/useTaskRuns'
+import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useLogActions } from './useLogActions'
 import { useLogFilters } from '@/services/useLogFilters'
@@ -262,19 +262,7 @@ const { logMessages, isLoading, groupedByTaskRunId } = useLogDisplayLogs(
   false,
 )
 
-const taskRunIds = computed(() => {
-  const _taskRunIds = logMessages.value.map((logs) => logs.taskRunId)
-  const uniqueTaskRunIds = Array.from(new Set(_taskRunIds))
-  return uniqueTaskRunIds
-})
-
-const { taskRuns } = useTaskRuns({
-  filter: () =>
-    taskRunIds.value.length > 0 ? { taskRunIds: taskRunIds.value } : undefined,
-  refresh: {
-    policies: ['onSystemTick', 'onVisibilityResume', 'manual'],
-  },
-})
+const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 
 const disseminations = computed(
   () => props.logDisplay.logDissemination?.disseminationActions ?? [],

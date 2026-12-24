@@ -27,6 +27,7 @@ import { RelativePeriod } from '@/lib/period'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   convertFewsPiTaskRunToTaskRun,
+  filterKnownTaskStatus,
   getTasksOutputTimeRange,
   TaskRun,
   TaskStatus,
@@ -120,13 +121,15 @@ export function useTasksRuns(
     const _includeWhatIfScenario =
       toValue(options.includeWhatIfScenario) ?? true
 
+    const knownTaskRuns = filterKnownTaskStatus(fetchedTaskRuns)
+
     const run = (async () => {
       isConverting.value = true
       try {
         let converted: TaskRun[]
         if (
           _includeWhatIfScenario &&
-          fetchedTaskRuns.some((taskRun) => getWhatIfScenarioId(taskRun))
+          knownTaskRuns.some((taskRun) => getWhatIfScenarioId(taskRun))
         ) {
           const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
           const piProvider = new PiWebserviceProvider(baseUrl, {
@@ -134,10 +137,10 @@ export function useTasksRuns(
           })
           converted = await convertTaskRunsWithWhatIfScenario(
             piProvider,
-            fetchedTaskRuns,
+            knownTaskRuns,
           )
         } else {
-          converted = fetchedTaskRuns.map((fetchedTaskRun) =>
+          converted = knownTaskRuns.map((fetchedTaskRun) =>
             convertFewsPiTaskRunToTaskRun(fetchedTaskRun, null),
           )
         }
@@ -188,6 +191,13 @@ export function useTasksRuns(
     }
   }
 
+  // An explicit refresh must not join a request that is already pending, as its
+  // response may not include the latest changes.
+  async function refresh(): Promise<void> {
+    piTaskRuns.cancel()
+    await fetch()
+  }
+
   // A changed filter is fetched by usePiTaskRuns itself.
   watch(
     [
@@ -200,7 +210,7 @@ export function useTasksRuns(
 
   watch(shouldRefreshTaskRuns, () => {
     // Failures are exposed through the error state.
-    fetch().catch(() => {})
+    refresh().catch(() => {})
   })
 
   useRefreshCoordinator(fetch, {
@@ -241,7 +251,7 @@ export function useTasksRuns(
     outputEndTime,
     isLoading,
     error: piTaskRuns.error,
-    fetch,
+    fetch: refresh,
   }
 }
 

@@ -106,7 +106,7 @@ import { filterLog } from '@/lib/log/utils'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
-import { useTaskRuns } from '@/services/useTaskRuns'
+import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { RelativePeriod } from '@/lib/period/types.ts'
 import { useLogActions } from '@/components/logdisplay/useLogActions'
 import {
@@ -206,19 +206,7 @@ const customFilter = (log: LogMessage) =>
 const { logMessages, isLoading, lastUpdatedTimestamp, groupedByTaskRunId } =
   useLogDisplayLogs(baseUrl, debouncedFilters, customFilter, false)
 
-const taskRunIds = computed(() => {
-  const _taskRunIds = logMessages.value.map((logs) => logs.taskRunId)
-  const uniqueTaskRunIds = Array.from(new Set(_taskRunIds))
-  return uniqueTaskRunIds
-})
-
-const { taskRuns } = useTaskRuns({
-  filter: () =>
-    taskRunIds.value.length > 0 ? { taskRunIds: taskRunIds.value } : undefined,
-  refresh: {
-    policies: ['onSystemTick', 'onVisibilityResume', 'manual'],
-  },
-})
+const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 
 const disseminations = computed<LogDisplayDisseminationAction[]>(
   () => props.logDisplay.logDissemination?.disseminationActions ?? [],
