@@ -9,10 +9,11 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import LogSidePanelComponent from '@/components/logdisplay/LogSidePanelComponent.vue'
 import { type TopologyNode } from '@deltares/fews-pi-requests'
+import { usePiForecasterNotes } from '@deltares/fews-web-oc-composables'
 import { useLogDisplay } from '@/services/useLogDisplay'
-import { useNoteGroup } from '@/services/useNoteGroup/index.ts'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -28,7 +29,11 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const { logDisplay } = useLogDisplay(() => props.logDisplayId)
-const { noteGroup } = useNoteGroup(
-  () => logDisplay.value?.manualLog?.noteGroupId,
-)
+const { noteGroups } = usePiForecasterNotes({
+  filter: () => {
+    const noteGroupId = logDisplay.value?.manualLog?.noteGroupId
+    return noteGroupId ? { noteGroupId } : undefined
+  },
+})
+const noteGroup = computed(() => noteGroups.value[0])
 </script>
