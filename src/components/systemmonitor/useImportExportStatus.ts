@@ -1,80 +1,32 @@
-import {
-  PiWebserviceProvider,
-  type ExportStatus,
-  type ImportStatus,
-} from '@deltares/fews-pi-requests'
-import { ref } from 'vue'
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { configManager } from '@/services/application-config'
-import type { ImportExportStatusItem } from './statusTypes'
+import { storeToRefs } from 'pinia'
+import { onScopeDispose } from 'vue'
+
+import { useImportExportStatusStore } from '@/stores/importExportStatus'
+import type { StatusSource } from './statusTypes'
 
 interface UseImportExportStatusOptions {
   pollIntervalMs: number
-}
-
-const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const webServiceProvider = new PiWebserviceProvider(baseUrl, {
-  transformRequestFn: createTransformRequestFn(),
-})
-
-export function normalizeStatuses(
-  items: (ImportStatus | ExportStatus)[],
-  statusType: 'import' | 'export',
-): ImportExportStatusItem[] {
-  return items.map((item) => ({
-    ...item,
-    statusType,
-  }))
+  sources?: StatusSource[]
 }
 
 export function useImportExportStatus(options: UseImportExportStatusOptions) {
-  const statusItems = ref<ImportExportStatusItem[]>([])
-  const loaded = ref(false)
-  let active = false
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const store = useImportExportStatusStore()
+  const { statusItems, loaded } = storeToRefs(store)
+  let unsubscribe: (() => void) | undefined
+
+  function startPolling() {
+    unsubscribe ??= store.subscribe(
+      options.sources ?? ['import', 'export'],
+      options.pollIntervalMs,
+    )
+  }
 
   function stopPolling() {
-    active = false
-    if (timer) {
-      clearTimeout(timer)
-      timer = undefined
-    }
+    unsubscribe?.()
+    unsubscribe = undefined
   }
 
-  async function loadStatuses() {
-    try {
-      if (!active) return
-
-      const [importResult, exportResult] = await Promise.allSettled([
-        webServiceProvider.getImportStatus(),
-        webServiceProvider.getExportStatus(),
-      ])
-
-      const importItems =
-        importResult.status === 'fulfilled'
-          ? normalizeStatuses(importResult.value.importStatus, 'import')
-          : []
-      const exportItems =
-        exportResult.status === 'fulfilled'
-          ? normalizeStatuses(exportResult.value.exportStatus, 'export')
-          : []
-
-      statusItems.value = [...importItems, ...exportItems]
-    } catch (error) {
-      console.warn(error)
-    } finally {
-      loaded.value = true
-      if (active) {
-        timer = setTimeout(loadStatuses, options.pollIntervalMs)
-      }
-    }
-  }
-
-  async function startPolling() {
-    if (active) return
-    active = true
-    await loadStatuses()
-  }
+  onScopeDispose(stopPolling)
 
   return {
     statusItems,

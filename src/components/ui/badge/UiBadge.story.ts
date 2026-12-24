@@ -1,5 +1,6 @@
 import { defineComponent, h } from 'vue'
 import UiBadge from './UiBadge.vue'
+import UiCountBadge from './UiCountBadge.vue'
 import UiIconButton from '../button/UiIconButton.vue'
 import UiIcon from '../icon/UiIcon.vue'
 import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
@@ -32,5 +33,31 @@ export const Badges = defineComponent({
   },
 })
 
+export const CountBadges = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const button = (label: string, count: number, quiet = false) =>
+      h(
+        UiIconButton,
+        {
+          icon: 'mdi-database-import-outline',
+          label,
+          'aria-description': `Failed: ${count}`,
+        },
+        () => h(UiCountBadge, { count, quiet }),
+      )
+    return () =>
+      frame(props as FrameProps, () =>
+        h('div', { style: `${row}; gap: 24px; align-items: center` }, [
+          button('New failures', 1),
+          button('Seen failures', 2, true),
+          button('Many failures', 120),
+          h(UiCountBadge, { count: 3, inline: true }),
+          h(UiCountBadge, { count: 3, inline: true, quiet: true }),
+        ]),
+      )
+  },
+})
+
 /** Light and dark, compact and touch, next to each other */
-export const Matrix = matrixOf(Badges)
+export const Matrix = matrixOf(Badges, CountBadges)

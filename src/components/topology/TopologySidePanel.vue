@@ -14,27 +14,28 @@
         :icon="menuSidePanel.railIcon ?? menuSidePanel.icon"
         :label="getTitleForSidePanel(menuSidePanel.type)"
         :active="rootPanelType === menuSidePanel.type"
+        :aria-description="statusOf(menuSidePanel.type)?.description"
         @click="toggleSidePanel(menuSidePanel.type)"
-      />
+      >
+        <SidePanelStatusMarks :status="statusOf(menuSidePanel.type)" />
+      </UiIconButton>
       <UiMenu v-if="menuSidePanels.length > 1">
-        <UiMenuTrigger :aria-label="t('sidePanel.more')" icon class="tw:group"
-          ><UiIcon
-            name="mdi-chevron-down"
-            class="tw:group-aria-expanded:rotate-180"
-        /></UiMenuTrigger>
+        <SidePanelMoreTrigger
+          :label="t('sidePanel.more')"
+          :status="hiddenStatus" />
         <UiMenuContent align="end">
           <UiMenuItem
             v-for="sidePanel in menuSidePanels"
             :key="sidePanel.type"
             :aria-current="rootPanelType === sidePanel.type"
             class="tw:aria-current:text-(--ui-brand)"
+            :aria-description="statusOf(sidePanel.type)?.description"
             @select="openSidePanel(sidePanel.type)"
             ><UiIcon :name="sidePanel.railIcon ?? sidePanel.icon" />{{
               getTitleForSidePanel(sidePanel.type)
-            }}</UiMenuItem
-          >
-        </UiMenuContent></UiMenu
-      >
+            }}<SidePanelStatusMarks :status="statusOf(sidePanel.type)" inline
+          /></UiMenuItem> </UiMenuContent
+      ></UiMenu>
     </template>
   </div>
 
@@ -57,8 +58,11 @@
       aria-controls="main-side-panel"
       :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"
+      :aria-description="statusOf(panel.type)?.description"
       @click="toggleSidePanel(panel.type)"
-    />
+    >
+      <SidePanelStatusMarks :status="statusOf(panel.type)" />
+    </UiIconButton>
   </Teleport>
 
   <SidePanelContent
@@ -135,12 +139,10 @@ import {
   type OpenSidePanel,
 } from '@/services/useSidePanelStack'
 
-import {
-  UiMenu,
-  UiMenuTrigger,
-  UiMenuContent,
-  UiMenuItem,
-} from '@/components/ui/menu'
+import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import SidePanelMoreTrigger from '@/components/sidepanel/SidePanelMoreTrigger.vue'
+import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
+import { useSidePanelStatus } from '@/services/useSidePanelStatus'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'
 
 interface Props {
@@ -212,6 +214,26 @@ watch(menuSidePanels, (sidePanels) => {
   )
     return
   menuSidePanelType.value = sidePanels[0]?.type ?? null
+})
+
+const statusOf = useSidePanelStatus(() =>
+  menuSidePanels.value.map((sidePanel) => sidePanel.type),
+)
+// Without a rail only one panel has a button, the menu has the others
+const hiddenStatus = computed(() => {
+  const statuses = menuSidePanels.value
+    .filter((sidePanel) => sidePanel.type !== menuSidePanel.value?.type)
+    .flatMap((sidePanel) => statusOf(sidePanel.type) ?? [])
+  if (!statuses.length) return
+  const failing = statuses.filter((status) => status.count > 0)
+  return {
+    count: failing.reduce((total, status) => total + status.count, 0),
+    quiet: failing.every((status) => status.quiet),
+    unavailable: statuses.some((status) => status.unavailable),
+    description:
+      statuses.flatMap((status) => status.description ?? []).join('. ') ||
+      undefined,
+  }
 })
 
 const logDisplayId = computed(

@@ -13,7 +13,8 @@ export async function fetchWorkflowsWithExpectedRunTime(): Promise<
 > {
   // Fetch workflows and runtimes in parallel.
   const [workflows, runTimes] = await Promise.all([
-    fetchWorkflows(),
+    // Fails when the workflows do; without runtimes they are still of use
+    requestWorkflows(),
     fetchModuleRuntimes(),
   ])
 
@@ -48,22 +49,16 @@ function getWorkflowIdToRunTimeSecondsMap(
   return runTimeMap
 }
 
-export async function fetchWorkflows(): Promise<Workflow[]> {
+async function requestWorkflows(): Promise<Workflow[]> {
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
   })
 
-  try {
-    const response = await piProvider.getWorkflows({
-      documentFormat: DocumentFormat.PI_JSON,
-    })
-    return response.workflows
-  } catch (error) {
-    console.error(error)
-  }
-
-  return []
+  const response = await piProvider.getWorkflows({
+    documentFormat: DocumentFormat.PI_JSON,
+  })
+  return response.workflows
 }
 
 export async function fetchModuleRuntimes(): Promise<ModuleRunTime[]> {

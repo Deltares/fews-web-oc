@@ -8,6 +8,7 @@
       <CurrentUserFilterControl v-model="showCurrentUserOnly" />
       <PeriodFilterControl v-model="period" />
     </div>
+    <StatusUnavailable class="tw:mx-2 tw:mb-1" :messages="unavailable" />
     <div class="task-content" :aria-busy="isLoading">
       <div
         v-if="hasLoadedAtLeastOnce && sortedTasks.length === 0"
@@ -81,8 +82,13 @@ import { sortTasks, isTaskRun, TaskStatus } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useTasksRuns } from '@/services/useTasksRuns'
+import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import {
+  FAILED_TASKS_PERIOD_HOURS,
+  useFailedTasksStore,
+} from '@/stores/failedTasks'
 import { useTaskRunMonitorStore } from '@/stores/taskRunMonitor'
 
 import CurrentUserFilterControl from '@/components/tasks/CurrentUserFilterControl.vue'
@@ -90,6 +96,7 @@ import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 import TaskRunSummary from '@/components/tasks/TaskRunSummary.vue'
 import TaskStatusFilterControl from '@/components/tasks/TaskStatusFilterControl.vue'
 import WorkflowFilterControl from '@/components/tasks/WorkflowFilterControl.vue'
+import StatusUnavailable from '@/components/sidepanel/StatusUnavailable.vue'
 
 const { t } = useI18n()
 
@@ -134,6 +141,19 @@ watch(
   { immediate: true },
 )
 
+// The list of workflows can arrive late. Select them all then, unless the
+// selection is no longer the whole list as it was.
+watch(
+  () => availableWorkflowsStore.workflowIds,
+  (ids, previous) => {
+    const selected = selectedWorkflowIds.value
+    const hadAll =
+      selected.length === previous.length &&
+      previous.every((id) => selected.includes(id))
+    if (hadAll) selectedWorkflowIds.value = ids
+  },
+)
+
 const allTaskStatuses = Object.values(TaskStatus)
 const selectedTaskStatuses = ref<TaskStatus[]>(allTaskStatuses)
 // Look 1 day back by default.
@@ -147,6 +167,8 @@ const selectedUserId = computed<string | null>(() => {
   return user.preferredUsername.value
 })
 const {
+  allTaskRuns,
+  error,
   filteredTaskRuns,
   isLoading,
   lastUpdatedTimestamp,
@@ -159,19 +181,47 @@ const hasLoadedAtLeastOnce = computed<boolean>(
   () => lastUpdatedTimestamp.value !== null,
 )
 
+const failedTasks = useFailedTasksStore()
+const unavailableText = useUnavailableText()
+const unavailable = computed(() =>
+  unavailableText('task', failedTasks.failure?.since),
+)
+// The requests of this panel also serve the count on its button, when they
+// cover its period
+const coversCount = computed(() => {
+  const start = period.value?.startOffsetSeconds
+  return start === undefined || start <= -FAILED_TASKS_PERIOD_HOURS * 60 * 60
+})
+failedTasks.open(coversCount.value)
+watch([allTaskRuns, lastUpdatedTimestamp], () => {
+  if (coversCount.value) failedTasks.report(allTaskRuns.value)
+  else failedTasks.reportSuccess()
+})
+watch(error, (value) => {
+  if (value) failedTasks.reportFailure(value)
+})
+// Seeing the panel is seeing the failures it shows, not those it filters out
+const seenRuns = computed(() => {
+  const shown = new Set(filteredTaskRuns.value.map((run) => run.taskRunId))
+  return failedTasks.failedRuns.filter((run) => shown.has(run.taskRunId))
+})
+watch(seenRuns, (runs) => failedTasks.markSeen(runs), { immediate: true })
+
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
 </script>
 
 <style scoped>
 .task-runs-panel {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
 
 .task-content {
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }

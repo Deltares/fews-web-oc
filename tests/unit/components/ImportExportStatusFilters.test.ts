@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import en from '@/locales/en.json'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { createPinia } from 'pinia'
+import { useImportExportStatusStore } from '@/stores/importExportStatus'
 import ImportExportStatusControl from '@/components/systemmonitor/ImportExportStatusControl.vue'
 import type { ImportExportStatusItem } from '@/components/systemmonitor/statusTypes'
 
@@ -59,11 +61,17 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function mount(statusType: 'import' | 'export' | 'all' = 'all') {
+function mount(
+  statusType: 'import' | 'export' | 'all' = 'all',
+  setup?: (store: ReturnType<typeof useImportExportStatusStore>) => void,
+) {
   app = createApp({
     render: () => h(ImportExportStatusControl, { statusType }),
   })
+  const pinia = createPinia()
+  app.use(pinia)
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
+  setup?.(useImportExportStatusStore(pinia))
   app.mount(document.body.appendChild(document.createElement('div')))
 }
 
@@ -105,7 +113,7 @@ function text(element: HTMLElement) {
 
 test('everything is shown at first and each filter shows its count', () => {
   mount()
-  expect(feeds()).toEqual(['import-ok', 'import-failed', 'export-ok'])
+  expect(feeds()).toEqual(['import-failed', 'import-ok', 'export-ok'])
   expect(radio('Source', 'All').getAttribute('aria-checked')).toBe('true')
   expect(labels('Source')).toEqual(['All 3', 'Import 2', 'Export 1'])
   expect(failedOnly().getAttribute('aria-pressed')).toBe('false')
@@ -129,7 +137,7 @@ test('combines both filters, counts within the other filter, and says when nothi
   failedOnly().click()
   radio('Source', 'All').click()
   await nextTick()
-  expect(feeds()).toEqual(['import-ok', 'import-failed', 'export-ok'])
+  expect(feeds()).toEqual(['import-failed', 'import-ok', 'export-ok'])
 })
 
 test('a single-source view has no source filter', async () => {
@@ -137,4 +145,19 @@ test('a single-source view has no source filter', async () => {
   expect(document.querySelector('[role="radiogroup"]')).toBeNull()
   expect(feeds()).toEqual(['export-ok'])
   expect(text(failedOnly())).toBe('Failed only 0')
+})
+
+test('says since when a source cannot be requested, instead of "none"', () => {
+  mount('export', (store) => {
+    store.failures.export = {
+      since: Date.now(),
+      refused: false,
+      // A recent 401 is left off the button, but not out of the panel
+      pending: true,
+    }
+  })
+  const alerts = [...document.querySelectorAll('[role="alert"]')]
+  expect(alerts.map((el) => el.textContent?.trim())).toEqual([
+    expect.stringMatching(/^Export status not available since \d\d:\d\d$/),
+  ])
 })

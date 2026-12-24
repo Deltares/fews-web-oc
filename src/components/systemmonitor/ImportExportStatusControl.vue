@@ -23,10 +23,12 @@
         <span :class="segmentedCountClasses">{{ failedCount }}</span>
       </UiButton>
     </div>
+    <StatusUnavailable class="tw:mx-2 tw:mb-1" :messages="unavailable" />
     <UiVirtualList
       v-if="filteredStatusItems.length"
       class="tw:overflow-y-auto tw:grow"
       :items="filteredStatusItems"
+      :item-key="statusItemKey"
       :item-height="42"
     >
       <template #default="{ item }">
@@ -40,7 +42,7 @@
       </template>
     </UiVirtualList>
     <p
-      v-else-if="loaded"
+      v-else-if="loaded && !unavailable.length"
       class="tw:m-0 tw:px-4 tw:py-6 tw:text-center tw:text-(--ui-muted)"
     >
       {{ emptyMessage }}
@@ -53,7 +55,7 @@ import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { segmentedCountClasses } from '@/components/ui/segmented/classes'
 import { useI18n } from 'vue-i18n'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   UiSegmentedControl,
   type UiSegmentedItem,
@@ -62,6 +64,12 @@ import type { ImportExportStatusItem, StatusSource } from './statusTypes'
 import ImportExportStatusSummary from './ImportExportStatusSummary.vue'
 import type { SidePanelRequest } from '@/lib/sidepanel'
 import { useImportExportStatus } from './useImportExportStatus'
+import {
+  statusItemKey,
+  useImportExportStatusStore,
+} from '@/stores/importExportStatus'
+import StatusUnavailable from '@/components/sidepanel/StatusUnavailable.vue'
+import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
 
 interface Props {
   statusType?: 'import' | 'export' | 'all'
@@ -78,10 +86,29 @@ const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
 
+// The sources of this view; the view of one source does not request the other
+const sources: StatusSource[] =
+  props.statusType === 'all' ? ['import', 'export'] : [props.statusType]
 const { statusItems, loaded, startPolling, stopPolling } =
   useImportExportStatus({
     pollIntervalMs: 10000,
+    sources,
   })
+const store = useImportExportStatusStore()
+const unavailableText = useUnavailableText()
+const unavailable = computed(() =>
+  sources.flatMap((source) =>
+    unavailableText(source, store.failures[source]?.since),
+  ),
+)
+// Opening the panel is a reason to ask again
+store.retry()
+// Seeing the panel is seeing the failures
+watch(
+  () => store.failedKeys(sources),
+  (keys) => store.markSeen(keys),
+  { immediate: true },
+)
 const expandedItems = ref<Record<string, boolean>>({})
 const selectedSource = ref<StatusSource | 'all'>('all')
 const failedOnly = ref(false)
@@ -106,8 +133,24 @@ function ofSource(
     : items.filter((item) => item.statusType === source)
 }
 
+// Items keep their place between requests, whatever order the server uses
+const places = new Map<string, number>()
+function placeOf(item: ImportExportStatusItem): number {
+  const key = statusItemKey(item)
+  if (!places.has(key)) places.set(key, places.size)
+  return places.get(key)!
+}
+
+const sortedItems = computed(() => {
+  statusItems.value.forEach(placeOf)
+  return statusItems.value.toSorted(
+    (a, b) =>
+      Number(hasFailed(b)) - Number(hasFailed(a)) || placeOf(a) - placeOf(b),
+  )
+})
+
 const resultItems = computed(() =>
-  failedOnly.value ? statusItems.value.filter(hasFailed) : statusItems.value,
+  failedOnly.value ? sortedItems.value.filter(hasFailed) : sortedItems.value,
 )
 
 const sourceFilterOptions = computed(() =>
