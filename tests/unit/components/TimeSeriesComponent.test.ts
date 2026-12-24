@@ -106,6 +106,17 @@ vi.mock('@/services/useChartHandlers', () => ({
 vi.mock('@/services/useSelectedDate', () => ({
   useSelectedDate: () => ({ selectedDate: ref(undefined) }),
 }))
+vi.mock('@/services/useDisplayRuns', () => ({
+  useDisplayRuns: () => ({
+    runs: ref([]),
+    runMarks: ref([]),
+    showRunLine: ref(false),
+    now: ref(new Date()),
+    newerRun: ref(null),
+    openTaskOverview: vi.fn(),
+    forecastLegend: ref(undefined),
+  }),
+}))
 vi.mock('@/services/useEnsembleChartConfig', () => ({
   useEnsembleChartConfig: (config: unknown) => config,
 }))

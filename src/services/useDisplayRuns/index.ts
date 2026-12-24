@@ -1,11 +1,13 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import {
   expectsDisplayRuns,
   findNewerRun,
   getDisplayRuns,
   getDisplayTaskRunIds,
+  selectShownRuns,
   type DisplayRun,
 } from '@/lib/runs/displayRuns'
 import {
@@ -23,7 +25,7 @@ import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
 
 /**
  * The runs of the series of a time series display, for the run line, the T0
- * marks and the legend.
+ * marks in the charts and the legend tooltip.
  *
  * Uses what is already loaded: the forecast date of the series, the task run
  * ids of the display and of the time series responses, and the task runs of
@@ -149,8 +151,22 @@ export function useDisplayRuns(
     ),
   )
 
+  /** T0 of the runs of the run line, so many runs do not fill the chart. */
+  const runMarks = computed<ChartRunMark[]>(() => {
+    const withIndex = runs.value.length > 1
+    return selectShownRuns(runs.value).shown.map((run) => ({
+      id: run.key,
+      time: run.t0,
+      label:
+        withIndex && run.index !== undefined
+          ? `${t('runLine.t0Mark')} [${run.index}]`
+          : t('runLine.t0Mark'),
+    }))
+  })
+
   return {
     runs,
+    runMarks,
     showRunLine,
     now,
     newerRun,

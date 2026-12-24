@@ -1,0 +1,328 @@
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { expectNoViolations } from './axe'
+
+const story = 'timeseries/TimeSeriesWindow/RunWindow'
+const shots = process.env.RUN_LINE_SHOTS
+const HOUR = 3_600_000
+
+// Like the story: T0 is the whole hour 18 hours ago
+const t0 = () => Math.floor(Date.now() / HOUR) * HOUR - 18 * HOUR
+
+function piDate(time: number) {
+  const iso = new Date(time).toISOString()
+  return { date: iso.slice(0, 10), time: iso.slice(11, 19) }
+}
+
+function timeSeries(url: URL) {
+  const series = url.searchParams.get('series')
+  const withRuns = url.searchParams.get('runs') === 'true'
+  const start = series === 'forecast' ? t0() : t0() - 48 * HOUR
+  const hours = series === 'observed' ? 66 : 49
+  const events = Array.from({ length: hours }, (_, hour) => ({
+    ...piDate(start + hour * HOUR),
+    value: (Math.sin(hour / 2) + (series === 'observed' ? 0.6 : 0.5)).toFixed(
+      2,
+    ),
+    flag: '0',
+  }))
+  const isRun = withRuns && series !== 'observed'
+  return {
+    version: '1.34',
+    timeZone: '0.0',
+    timeSeries: [
+      {
+        header: {
+          type: 'instantaneous',
+          moduleInstanceId: `Coastal_${series}`,
+          locationId: 'harbour-north',
+          parameterId: 'H',
+          timeStep: { unit: 'hour' },
+          startDate: piDate(start),
+          endDate: piDate(start + (hours - 1) * HOUR),
+          // Also on the hindcast, and without runs on all series: the
+          // forecast date alone does not make a run
+          forecastDate:
+            series === 'observed' && withRuns ? undefined : piDate(t0()),
+          missVal: '-999.0',
+          stationName: 'Harbour North',
+          units: 'm',
+        },
+        events,
+      },
+    ],
+    taskRunIds: isRun ? ['run-1'] : undefined,
+  }
+}
+
+function taskRun(id: string, time0: number, status: string, current: boolean) {
+  return {
+    id,
+    forecast: true,
+    current,
+    status,
+    workflowId: 'coastal',
+    time0: new Date(time0).toISOString(),
+    dispatchTime: new Date(time0 + HOUR).toISOString(),
+    completionTime: '',
+    outputStartTime: '',
+    outputEndTime: '',
+    user: 'forecaster',
+    description: '',
+    fssId: 'fss-1',
+    topologyAssociations: { layerIds: [] },
+  }
+}
+
+interface MockOptions {
+  /** Whether the shown run is the current one */
+  current?: boolean
+  /** A later run of the workflow is running */
+  newerRun?: boolean
+  /** Answers the time series when it resolves */
+  hold?: Promise<void>
+}
+
+async function mockWebService(page: Page, options: MockOptions = {}) {
+  const requests: string[] = []
+  await page.route('**/test-fews/**', async (route: Route) => {
+    const url = new URL(route.request().url())
+    requests.push(url.pathname.split('/').at(-1) + url.search)
+    if (url.pathname.endsWith('/timeseries')) {
+      await options.hold
+      return route.fulfill({ json: timeSeries(url) })
+    }
+    if (url.pathname.endsWith('/taskruns')) {
+      const unfinished = url.searchParams.has('taskRunStatusIds')
+      const taskRuns = unfinished
+        ? options.newerRun
+          ? [taskRun('run-2', t0() + 12 * HOUR, 'running', false)]
+          : []
+        : [taskRun('run-1', t0(), 'approved', options.current ?? true)]
+      return route.fulfill({ json: { taskRuns } })
+    }
+    if (url.pathname.endsWith('/workflows')) {
+      return route.fulfill({
+        json: { workflows: [{ id: 'coastal', name: 'Coastal model' }] },
+      })
+    }
+    if (url.pathname.endsWith('/moduleruntimes')) {
+      return route.fulfill({ json: { moduleRunTimes: [] } })
+    }
+    return route.fulfill({ json: {} })
+  })
+  return requests
+}
+
+const runLine = (page: Page) =>
+  page.getByRole('group', { name: 'Forecast runs' })
+
+test('the window says which run the chart shows and marks T0', async ({
+  mount,
+  page,
+}) => {
+  const requests = await mockWebService(page)
+  const component = await mount(story)
+  const line = runLine(page)
+  await expect(line.getByTestId('run-line-entry')).toHaveText(
+    /^Coastal model\s*·\s*T0 \d\d \w+ \d{4}, \d\d:00 \S+\s*·\s*18 h old\s*·\s*Current$/,
+  )
+  // Below the toolbar, above the chart, as wide as the window
+  const toolbar = (await component
+    .locator('[data-name="ui-toolbar"]')
+    .boundingBox())!
+  const lineBox = (await line.boundingBox())!
+  const chart = (await component.locator('.chart-v5').boundingBox())!
+  expect(lineBox.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
+  expect(chart.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 1)
+  expect(lineBox.width).toBeCloseTo(toolbar.width, 0)
+
+  const mark = component.getByTestId('chart-t0-mark')
+  await expect(mark).toHaveCount(1)
+  await expect(mark.locator('text')).toHaveText('T0')
+  // T0 is the middle of the period of the display
+  const plot = (await component
+    .locator('.chart-container > svg')
+    .boundingBox())!
+  const x = (await mark.locator('line').boundingBox())!.x
+  expect(x).toBeGreaterThan(plot.x + plot.width * 0.4)
+  expect(x).toBeLessThan(plot.x + plot.width * 0.65)
+
+  // One request for the task runs of the display, none for a newer run:
+  // this page has no task overview panel
+  const taskRunRequests = requests.filter((r) => r.startsWith('taskruns'))
+  expect(taskRunRequests).toHaveLength(1)
+  expect(taskRunRequests[0]).toContain('taskRunIds=run-1')
+  await expect(line.getByRole('button')).toHaveCount(0)
+  if (shots) await component.screenshot({ path: `${shots}/window.png` })
+})
+
+test('the legend tooltip has the run text of the window, not the backend text', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page)
+  const component = await mount(story)
+  await expect(runLine(page).getByTestId('run-line-entry')).toBeVisible()
+  await component.getByRole('button', { name: 'Level [1] Forecast' }).hover()
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toHaveText(
+    /^\[1\] Coastal model · T0 \d\d \w+ \d{4}, \d\d:00 \S+ · Current$/,
+  )
+  await expect(tooltip).not.toContainText('2000')
+})
+
+test('a non-current run is named so in the window', async ({ mount, page }) => {
+  await mockWebService(page, { current: false })
+  await mount(story)
+  await expect(runLine(page).getByTestId('run-line-status')).toHaveText(
+    'Non-current',
+  )
+})
+
+test('the table has the same line; the information panel has none', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page)
+  const component = await mount(story, { startPanel: 'timeSeriesTable' })
+  await expect(runLine(page).getByTestId('run-line-entry')).toContainText(
+    '18 h old',
+  )
+  await expect(component.getByRole('table')).toBeVisible()
+  const line = (await runLine(page).boundingBox())!
+  const table = (await component.getByRole('table').boundingBox())!
+  expect(table.y).toBeGreaterThanOrEqual(line.y + line.height - 1)
+  if (shots) await component.screenshot({ path: `${shots}/window-table.png` })
+
+  await component.getByRole('radio', { name: 'Information' }).click()
+  await expect(component.getByText('Location information')).toBeVisible()
+  await expect(runLine(page)).toHaveCount(0)
+})
+
+test('a display without runs has no line and no mark', async ({
+  mount,
+  page,
+}) => {
+  const requests = await mockWebService(page)
+  const component = await mount(story, { runs: false })
+  await expect(
+    component.locator('.chart-container svg path[data-mark="line"]').first(),
+  ).toBeVisible()
+  await expect(runLine(page)).toHaveCount(0)
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(0)
+  expect(requests.filter((r) => r.startsWith('taskruns'))).toEqual([])
+})
+
+test('the line is there while the series load, so the chart does not move', async ({
+  mount,
+  page,
+}) => {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => (release = resolve))
+  await mockWebService(page, { hold })
+  const component = await mount(story)
+  const line = runLine(page)
+  await expect(line).toHaveAttribute('aria-busy', 'true')
+  const chart = component.locator('.chart-v5')
+  await expect(chart).toBeVisible()
+  const before = (await chart.boundingBox())!
+  const lineBefore = (await line.boundingBox())!
+
+  release()
+  await expect(line.getByTestId('run-line-entry')).toBeVisible()
+  await expect(line).toHaveAttribute('aria-busy', 'false')
+  const after = (await chart.boundingBox())!
+  expect(after.y).toBe(before.y)
+  expect(after.height).toBe(before.height)
+  expect((await line.boundingBox())!.height).toBe(lineBefore.height)
+})
+
+test('a newer run in progress opens the task overview', async ({
+  mount,
+  page,
+}) => {
+  const requests = await mockWebService(page, { newerRun: true })
+  const component = await mount(story, { taskOverview: true })
+  const newer = runLine(page).getByRole('button', {
+    name: 'Newer run in progress',
+  })
+  await expect(newer).toBeVisible()
+  await expect(newer).toHaveAttribute(
+    'title',
+    /Coastal model, T0 .*task overview/,
+  )
+  await newer.click()
+  await expect(component.getByTestId('opened')).toHaveText('1')
+  // One request, for the unfinished forecast runs
+  expect(requests.filter((r) => r.includes('taskRunStatusIds')).length).toBe(1)
+  if (shots) await component.screenshot({ path: `${shots}/window-newer.png` })
+})
+
+test('no newer run: no link', async ({ mount, page }) => {
+  await mockWebService(page)
+  await mount(story, { taskOverview: true })
+  await expect(runLine(page).getByTestId('run-line-entry')).toBeVisible()
+  await expect(runLine(page).getByRole('button')).toHaveCount(0)
+})
+
+test('several plots have one line, also when one of them cannot be drawn', async ({
+  mount,
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await mockWebService(page)
+  const component = await mount(story, { failingChart: true })
+  await expect(component.getByText('This chart cannot be shown.')).toHaveCount(
+    1,
+  )
+  await expect(component.locator('.chart-v5')).toHaveCount(2)
+  await expect(runLine(page)).toHaveCount(1)
+  await expect(runLine(page).getByTestId('run-line-entry')).toContainText(
+    'Coastal model',
+  )
+  // T0 is marked in the chart that is drawn, not over the message
+  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  const mark = (await component.getByTestId('chart-t0-mark').boundingBox())!
+  const message = (await component
+    .getByText('This chart cannot be shown.')
+    .boundingBox())!
+  expect(mark.y).toBeGreaterThanOrEqual(message.y + message.height)
+  expect(errors).toEqual([])
+  if (shots) await component.screenshot({ path: `${shots}/window-error.png` })
+})
+
+test('a narrow window keeps the age in the line', async ({ mount, page }) => {
+  await mockWebService(page, { newerRun: true })
+  await mount(story, { width: '340px', taskOverview: true })
+  const line = runLine(page)
+  const age = line.getByTestId('run-line-age')
+  await expect(age).toHaveText('18 h old')
+  const lineBox = (await line.boundingBox())!
+  const ageBox = (await age.boundingBox())!
+  expect(ageBox.x + ageBox.width).toBeLessThanOrEqual(lineBox.x + lineBox.width)
+  if (shots) await page.screenshot({ path: `${shots}/window-narrow.png` })
+})
+
+for (const theme of ['light', 'dark']) {
+  for (const density of ['compact', 'touch']) {
+    test(`has no accessibility violations, ${theme} ${density}`, async ({
+      mount,
+      page,
+    }) => {
+      await mockWebService(page, { newerRun: true })
+      const component = await mount(story, {
+        theme,
+        density,
+        taskOverview: true,
+      })
+      await expect(runLine(page).getByTestId('run-line-entry')).toBeVisible()
+      await expectNoViolations(page, '[data-testid="run-line"]')
+      if (shots) {
+        await component.screenshot({
+          path: `${shots}/window-${theme}-${density}.png`,
+        })
+      }
+    })
+  }
+}

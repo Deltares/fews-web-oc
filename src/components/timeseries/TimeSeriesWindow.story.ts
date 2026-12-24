@@ -3,7 +3,14 @@ import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
+import type {
+  TimeSeriesDisplaySubplot,
+  TimeSeriesDisplaySubplotItem,
+} from '@deltares/fews-pi-requests'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
+import { actionsResponseToDisplayConfig } from '@/lib/display'
+import { provideSidePanelControl } from '@/services/useSidePanelControl'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { configManager } from '@/services/application-config'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
@@ -60,5 +67,138 @@ export const Toolbar = defineComponent({
         ]),
       )
     }
+  },
+})
+
+const HOUR = 3_600_000
+
+function piDate(time: number) {
+  const iso = new Date(time).toISOString()
+  return { date: iso.slice(0, 10), time: iso.slice(11, 19) }
+}
+
+/**
+ * A window of a display with a forecast run. The test answers the requests:
+ * time series, task runs and workflows. T0 is the whole hour 18 hours ago.
+ */
+export const RunWindow = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+    startPanel: { type: String, default: 'timeSeriesChart' },
+    /** Series of runs; without them the window has no run line */
+    runs: { type: Boolean, default: true },
+    /** A subplot that the v5 chart cannot draw */
+    failingChart: { type: Boolean, default: false },
+    /** The page has a task overview side panel */
+    taskOverview: { type: Boolean, default: false },
+  },
+  setup(props) {
+    configManager.update({
+      VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+    })
+    provideHostWebserviceContext({
+      getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref<Date>() })
+    const userSettings = useUserSettingsStore()
+    const engine = userSettings.get('charts.engine')
+    if (engine?.type === 'oneOfMultiple') {
+      userSettings.add({ ...engine, value: 'v5' })
+    }
+    const opened = ref(0)
+    if (props.taskOverview) {
+      provideSidePanelControl(['taskOverview'], () => opened.value++)
+    }
+
+    const settings = getDefaultSettings().charts
+    settings.general.toolBar = 'true'
+    settings.general.startPanel =
+      props.startPanel as typeof settings.general.startPanel
+    settings.metaDataPanel.enabled = true
+    settings.verticalProfileChart.enabled = false
+
+    const t0 = Math.floor(Date.now() / HOUR) * HOUR - 18 * HOUR
+    const index = props.runs ? ' [1]' : ''
+    const item = (
+      request: string,
+      legend: string,
+      color: string,
+    ): TimeSeriesDisplaySubplotItem => ({
+      type: 'line',
+      legend,
+      color,
+      lineStyle: 'solid',
+      visibleInLegend: true,
+      visibleInPlot: true,
+      visibleInTable: true,
+      yAxis: { axisPosition: 'left', axisLabel: 'Water level (m)' },
+      request,
+    })
+    const subplots: TimeSeriesDisplaySubplot[] = [
+      {
+        items: [
+          item('forecast', `Level${index} Forecast`, '#9467bd'),
+          item('hindcast', `Level${index} Hindcast`, '#4a9fd4'),
+          item('observed', 'Level observed', '#333333'),
+        ],
+      },
+    ]
+    if (props.failingChart) {
+      subplots.unshift({
+        items: [
+          {
+            ...item('observed', 'Status', '#333333'),
+            type: 'horizontalColorCode',
+            classBreaks: [{ lowerValue: 0, color: '#4a9fd4', label: 'Low' }],
+          },
+        ],
+      })
+    }
+    const [displayConfig] = actionsResponseToDisplayConfig(
+      {
+        results: [
+          {
+            type: 'PI',
+            requests: ['forecast', 'hindcast', 'observed'].map((key) => ({
+              key,
+              request: `test-fews/rest/fewspiservice/v1/timeseries?series=${key}&runs=${props.runs}`,
+            })),
+            config: {
+              timeSeriesDisplay: {
+                title: 'Harbour North',
+                plotId: 'story',
+                index: 0,
+                // What the backend writes; the window must not show this time
+                forecastLegend: props.runs
+                  ? 'Coastal model: [1] 2000-01-01 12:00 GMT Current'
+                  : undefined,
+                period: {
+                  startDate: piDate(t0 - 48 * HOUR),
+                  endDate: piDate(t0 + 48 * HOUR),
+                },
+                subplots,
+              },
+            },
+          },
+        ],
+        taskRunIds: props.runs ? ['run-1'] : undefined,
+      },
+      undefined,
+    )
+
+    return () =>
+      frame(props as FrameProps, () => [
+        h('div', { style: { height: '552px', width: props.width } }, [
+          h(TimeSeriesWindowComponent, {
+            settings,
+            displayConfig,
+            elevationChartDisplayconfig: null,
+            informationContent: '<p>Location information</p>',
+          }),
+        ]),
+        h('output', { 'data-testid': 'opened' }, String(opened.value)),
+      ])
   },
 })
