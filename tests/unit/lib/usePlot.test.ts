@@ -11,6 +11,8 @@ function createFakePlot(container: HTMLElement) {
   return {
     element,
     setConfig: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     destroy: vi.fn(() => element.remove()),
   }
 }
@@ -61,6 +63,38 @@ describe('usePlot', () => {
     await nextTick()
     expect(error.value).toBeUndefined()
     expect(container.childElementCount).toBe(1)
+  })
+
+  test('pauses a plot while its container has no size', async () => {
+    let onResize = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          onResize = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+
+    // Created in a hidden container
+    width.mockReturnValue(0)
+    const { plot } = await mountUsePlot()
+    expect(plot.value!.pause).toHaveBeenCalledTimes(1)
+    expect(plot.value!.resume).not.toHaveBeenCalled()
+
+    width.mockReturnValue(100)
+    onResize()
+    expect(plot.value!.resume).toHaveBeenCalledTimes(1)
+
+    width.mockReturnValue(0)
+    onResize()
+    expect(plot.value!.pause).toHaveBeenCalledTimes(2)
+
+    width.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   test('destroys a plot that fails to update', async () => {
