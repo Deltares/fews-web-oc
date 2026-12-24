@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { adjustMarkColor } from '@deltares/fews-web-oc-charts'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adjustTableHeaderColor,
   resolveChartColorContext,
@@ -60,7 +60,6 @@ describe('adjustHeaderColor', () => {
 
   it('resolves element-dependent colours against an element before adjusting', () => {
     const host = document.createElement('div')
-    host.style.color = '#000080'
     document.body.append(host)
     try {
       const context = {
@@ -68,9 +67,6 @@ describe('adjustHeaderColor', () => {
         background: 'rgb(54, 54, 54)',
         colorContrast: 'auto' as const,
       }
-      expect(adjustTableHeaderColor('currentColor', context, host)).toBe(
-        adjustMarkColor('rgb(0, 0, 128)', context),
-      )
       expect(
         adjustTableHeaderColor('var(--missing-series-color)', context, host),
       ).toBe('var(--missing-series-color)')
@@ -118,4 +114,23 @@ describe('adjustHeaderColor', () => {
       host.remove()
     }
   })
+
+  it.each(['auto', 'none'] as const)(
+    'gives currentColor the muted colour that the plot draws with, contrast %s',
+    (colorContrast) => {
+      const context = {
+        theme: 'light' as const,
+        background: 'rgb(255, 255, 255)',
+        colorContrast,
+      }
+      // jsdom does not resolve custom properties
+      vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({
+        backgroundColor: 'rgb(90, 90, 90)',
+      } as CSSStyleDeclaration)
+      expect(
+        adjustTableHeaderColor('currentColor', context, document.body),
+      ).toBe(adjustMarkColor('rgb(90, 90, 90)', context))
+      vi.restoreAllMocks()
+    },
+  )
 })

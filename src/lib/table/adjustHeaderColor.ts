@@ -110,6 +110,17 @@ function readResolvedChartProperty(element: Element, property: string): string {
 }
 
 /**
+ * What a v5 plot draws `currentColor` with: its foreground, which the chart
+ * containers set to the muted text colour.
+ */
+const PLOT_CURRENT_COLOR = 'var(--fews-chart-foreground, var(--ui-muted))'
+
+function colorTarget(element: Element | null | undefined): Element | null {
+  if (element !== undefined) return element
+  return typeof document === 'undefined' ? null : document.documentElement
+}
+
+/**
  * Resolves the plot background and tooltip background CSS tokens for
  * `adjustMarkColor` so series colours outside a v5 plot (such as table headers)
  * match the adjusted line colours inside the plot.
@@ -119,12 +130,7 @@ export function resolveChartColorContext(
   colorContrast: ColorContrast,
   element?: Element | null,
 ): MarkColorContext {
-  const target =
-    element === undefined
-      ? typeof document === 'undefined'
-        ? null
-        : document.documentElement
-      : element
+  const target = colorTarget(element)
   if (!target) {
     return { theme, background: '', colorContrast }
   }
@@ -143,26 +149,26 @@ export function resolveChartColorContext(
 }
 
 /**
- * Adjusts a series colour for contrast using the charts library's
- * `adjustMarkColor`. Element-dependent CSS values are resolved when an element
- * is supplied; any failure keeps the original colour.
+ * The colour a v5 plot draws a series colour with, using the charts library's
+ * `adjustMarkColor` for contrast. Element-dependent CSS values are resolved when
+ * an element is supplied; any failure keeps the original colour.
  */
 export function adjustTableHeaderColor(
   color: string | undefined,
   context: MarkColorContext,
   element?: Element | null,
 ): string | undefined {
-  if (!color || context.colorContrast === 'none') return color
-  const target =
-    element === undefined
-      ? typeof document === 'undefined'
-        ? null
-        : document.documentElement
-      : element
+  if (!color) return color
+  const isCurrentColor = color.toLowerCase() === 'currentcolor'
+  if (context.colorContrast === 'none' && !isCurrentColor) return color
+
+  const source = isCurrentColor ? PLOT_CURRENT_COLOR : color
+  const target = colorTarget(element)
   const resolvedColor = target
-    ? resolveColorOnElement(color, target) || color
+    ? resolveColorOnElement(source, target) || color
     : color
   try {
+    // Returns the colour unchanged when colorContrast is none
     return adjustMarkColor(resolvedColor, context)
   } catch {
     return color
