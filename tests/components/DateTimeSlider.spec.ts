@@ -329,6 +329,19 @@ test.describe('buttons', () => {
         }, width)
         const date = dateField(component)
         const next = component.getByRole('button', { name: 'Next time step' })
+        // The slider measures its new size after a frame or so: wait until
+        // the zone is shown if, and only if, the widest date leaves room
+        await expect
+          .poll(() =>
+            date.evaluate((el) => {
+              const zone = el.firstElementChild!.lastElementChild!
+              const room = el.getBoundingClientRect().width
+              const needed = el.lastElementChild!.getBoundingClientRect().width
+              const isShown = getComputedStyle(zone).visibility === 'visible'
+              return isShown === room >= needed - 0.5
+            }),
+          )
+          .toBe(true)
 
         const layouts = []
         // Browsers differ in how they shorten September
