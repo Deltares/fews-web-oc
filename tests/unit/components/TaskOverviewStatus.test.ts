@@ -20,11 +20,16 @@ const panel = await vi.hoisted(async () => {
     isLoading: ref(false),
     fetch: () => {},
     period: undefined as { value: object | null } | undefined,
+    selected: undefined as { value: string[] } | undefined,
   }
 })
 vi.mock('@/services/useTasksRuns', () => ({
-  useTasksRuns: (period: { value: object | null }) => {
+  useTasksRuns: (
+    period: { value: object | null },
+    selected: { value: string[] },
+  ) => {
     panel.period = period
+    panel.selected = selected
     return panel
   },
 }))
@@ -38,11 +43,17 @@ vi.mock('@deltares/fews-pi-requests', async (importOriginal) => ({
 vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'https://example.com' },
 }))
-vi.mock('@/stores/availableWorkflows', () => ({
-  useAvailableWorkflowsStore: () => ({
-    workflowIds: ['a', 'b'],
+const workflows = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive({
+    workflowIds: ['a', 'b'] as string[],
+    failure: undefined as object | undefined,
+    fetch: vi.fn(),
     setPreferredWorkflowIds: () => {},
-  }),
+  })
+})
+vi.mock('@/stores/availableWorkflows', () => ({
+  useAvailableWorkflowsStore: () => workflows,
 }))
 vi.mock('@/stores/taskRunMonitor', () => ({
   useTaskRunMonitorStore: () => ({ isFollowed: () => false }),
@@ -74,6 +85,9 @@ let app: App
 beforeEach(() => {
   vi.useFakeTimers()
   getTaskRuns.mockResolvedValue({ taskRuns: [] })
+  workflows.workflowIds = ['a', 'b']
+  workflows.failure = undefined
+  workflows.fetch.mockResolvedValue(undefined)
   panel.allTaskRuns.value = []
   panel.filteredTaskRuns.value = []
   panel.lastUpdatedTimestamp.value = null
@@ -138,4 +152,25 @@ test('a success with a short period ends "not available"', async () => {
 
   await respond([], [])
   expect(store.failure).toBeUndefined()
+})
+
+test('loads failed workflows again while open, and selects them', async () => {
+  workflows.workflowIds = []
+  mount()
+  workflows.failure = { since: 0, refused: false, pending: false }
+  workflows.fetch.mockImplementation(async () => {
+    workflows.failure = undefined
+    workflows.workflowIds = ['a', 'b']
+  })
+  await respond([], [])
+  expect(workflows.fetch).toHaveBeenCalledTimes(1)
+  expect(panel.selected!.value).toEqual(['a', 'b'])
+})
+
+test('keeps a selection the user made when the workflows change', async () => {
+  mount()
+  panel.selected!.value = ['a']
+  workflows.workflowIds = ['a', 'b', 'c']
+  await nextTick()
+  expect(panel.selected!.value).toEqual(['a'])
 })

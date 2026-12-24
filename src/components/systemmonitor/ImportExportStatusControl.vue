@@ -42,7 +42,7 @@
       </template>
     </UiVirtualList>
     <p
-      v-else-if="loaded && !failing"
+      v-else-if="loaded && !unavailable.length"
       class="tw:m-0 tw:px-4 tw:py-6 tw:text-center tw:text-(--ui-muted)"
     >
       {{ emptyMessage }}
@@ -70,7 +70,6 @@ import {
 } from '@/stores/importExportStatus'
 import StatusUnavailable from '@/components/sidepanel/StatusUnavailable.vue'
 import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
-import { unavailableSince } from '@/services/useSharedPolling/requestFailure'
 
 interface Props {
   statusType?: 'import' | 'export' | 'all'
@@ -99,11 +98,11 @@ const store = useImportExportStatusStore()
 const unavailableText = useUnavailableText()
 const unavailable = computed(() =>
   sources.flatMap((source) =>
-    unavailableText(source, unavailableSince(store.failures[source])),
+    unavailableText(source, store.failures[source]?.since),
   ),
 )
-// An empty list says nothing while a request fails
-const failing = computed(() => sources.some((source) => store.failures[source]))
+// Opening the panel is a reason to ask again
+store.retry()
 // Seeing the panel is seeing the failures
 watch(
   () => store.failedKeys(sources),

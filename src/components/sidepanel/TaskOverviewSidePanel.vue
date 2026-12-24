@@ -83,7 +83,6 @@ import { sortTasks, isTaskRun, TaskStatus } from '@/lib/taskruns'
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useTasksRuns } from '@/services/useTasksRuns'
 import { useUnavailableText } from '@/services/useSidePanelStatus/unavailableText'
-import { unavailableSince } from '@/services/useSharedPolling/requestFailure'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import {
@@ -142,6 +141,19 @@ watch(
   { immediate: true },
 )
 
+// The list of workflows can arrive late. Select them all then, unless the
+// selection is no longer the whole list as it was.
+watch(
+  () => availableWorkflowsStore.workflowIds,
+  (ids, previous) => {
+    const selected = selectedWorkflowIds.value
+    const hadAll =
+      selected.length === previous.length &&
+      previous.every((id) => selected.includes(id))
+    if (hadAll) selectedWorkflowIds.value = ids
+  },
+)
+
 const allTaskStatuses = Object.values(TaskStatus)
 const selectedTaskStatuses = ref<TaskStatus[]>(allTaskStatuses)
 // Look 1 day back by default.
@@ -172,7 +184,7 @@ const hasLoadedAtLeastOnce = computed<boolean>(
 const failedTasks = useFailedTasksStore()
 const unavailableText = useUnavailableText()
 const unavailable = computed(() =>
-  unavailableText('task', unavailableSince(failedTasks.failure)),
+  unavailableText('task', failedTasks.failure?.since),
 )
 // The requests of this panel also serve the count on its button, when they
 // cover its period
@@ -180,7 +192,7 @@ const coversCount = computed(() => {
   const start = period.value?.startOffsetSeconds
   return start === undefined || start <= -FAILED_TASKS_PERIOD_HOURS * 60 * 60
 })
-if (coversCount.value) failedTasks.postpone()
+failedTasks.open(coversCount.value)
 watch([allTaskRuns, lastUpdatedTimestamp], () => {
   if (coversCount.value) failedTasks.report(allTaskRuns.value)
   else failedTasks.reportSuccess()

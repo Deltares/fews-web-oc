@@ -12,13 +12,18 @@ export interface RequestFailure {
    * warn about on a button, and no reason to keep asking.
    */
   refused: boolean
-  /** Probably an expired login, too recent to tell the user */
+  /** Probably an expired login, too recent to warn about on a button */
   pending: boolean
 }
 
+/**
+ * @param hasSucceeded whether the same request succeeded before in this
+ *   session. Then a 403 or 404 is a passing failure, such as of a restart.
+ */
 export function nextFailure(
   previous: RequestFailure | undefined,
   error: unknown,
+  hasSucceeded: boolean,
 ): RequestFailure {
   // The request library passes the response as the cause
   const cause = error instanceof Error ? error.cause : undefined
@@ -26,14 +31,7 @@ export function nextFailure(
   const since = previous?.since ?? Date.now()
   return {
     since,
-    refused: status === 403 || status === 404,
+    refused: !hasSucceeded && (status === 403 || status === 404),
     pending: status === 401 && Date.now() - since < LOGIN_GRACE_MS,
   }
-}
-
-/** Since when to say that the status is not available, if at all */
-export function unavailableSince(
-  failure: RequestFailure | undefined,
-): number | undefined {
-  return failure?.pending ? undefined : failure?.since
 }

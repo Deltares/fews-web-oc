@@ -152,7 +152,8 @@ test('says since when a source cannot be requested, instead of "none"', () => {
     store.failures.export = {
       since: Date.now(),
       refused: false,
-      pending: false,
+      // A recent 401 is left off the button, but not out of the panel
+      pending: true,
     }
   })
   const alerts = [...document.querySelectorAll('[role="alert"]')]

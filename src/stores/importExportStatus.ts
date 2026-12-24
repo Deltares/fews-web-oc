@@ -51,6 +51,7 @@ export const useImportExportStatusStore = defineStore(
     const loaded = ref(false)
     const requested = new Map<object, StatusSource[]>()
     const attempted = new Set<StatusSource>()
+    const succeeded = new Set<StatusSource>()
     const seen = useSeenFailures('import-export')
 
     async function request(source: StatusSource) {
@@ -69,11 +70,17 @@ export const useImportExportStatusStore = defineStore(
       if (Date.now() < (retryAt[source] ?? 0)) return
       try {
         items[source] = normalizeStatuses(await request(source), source)
+        succeeded.add(source)
         delete failures[source]
+        delete retryAt[source]
         forgetRecovered(source)
       } catch (error) {
         // The last list stays
-        const failure = nextFailure(failures[source], error)
+        const failure = nextFailure(
+          failures[source],
+          error,
+          succeeded.has(source),
+        )
         failures[source] = failure
         if (failure.refused) retryAt[source] = Date.now() + REFUSED_RETRY_MS
         console.warn(error)
@@ -110,6 +117,14 @@ export const useImportExportStatusStore = defineStore(
       }
     }
 
+    /** Asks again at once for what fails, such as when the panel opens. */
+    function retry(): void {
+      const failing = Object.keys(failures) as StatusSource[]
+      if (!failing.length) return
+      for (const source of failing) delete retryAt[source]
+      poller.invalidate()
+    }
+
     const statusItems = computed(() => [...items.import, ...items.export])
 
     function failedKeys(sources: StatusSource[]): string[] {
@@ -126,6 +141,7 @@ export const useImportExportStatusStore = defineStore(
       failures,
       loaded,
       subscribe,
+      retry,
       failedKeys,
       allSeen: (keys: string[]) => seen.allSeen(keys),
       markSeen: (keys: string[]) => seen.markSeen(keys),

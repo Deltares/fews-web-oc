@@ -20,6 +20,7 @@ export const useAvailableWorkflowsStore = defineStore(
     const hasFetched = ref(false)
     /** Set while the workflows fail to load */
     const failure = ref<RequestFailure>()
+    let succeeded = false
 
     const workflowIds = computed(() => {
       return workflows.value.map((workflow) => workflow.id)
@@ -58,9 +59,10 @@ export const useAvailableWorkflowsStore = defineStore(
     async function fetch() {
       try {
         workflows.value = await fetchWorkflowsWithExpectedRunTime()
+        succeeded = true
         failure.value = undefined
       } catch (error) {
-        failure.value = nextFailure(failure.value, error)
+        failure.value = nextFailure(failure.value, error, succeeded)
         throw error
       } finally {
         hasFetched.value = true

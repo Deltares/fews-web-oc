@@ -153,6 +153,29 @@ describe('polling import and export status', () => {
     expect(provider.getExportStatus).toHaveBeenCalledTimes(2)
   })
 
+  test('a 404 after a success is a passing failure', async () => {
+    const store = useImportExportStatusStore()
+    store.subscribe(['import'], 60_000)
+    await settle()
+    provider.getImportStatus.mockRejectedValue(httpError(404))
+    await wait(60)
+    expect(store.failures.import?.refused).toBe(false)
+    await wait(60)
+    expect(provider.getImportStatus).toHaveBeenCalledTimes(3)
+  })
+
+  test('asks again at once for what was refused when retried', async () => {
+    provider.getImportStatus.mockRejectedValue(httpError(403))
+    const store = useImportExportStatusStore()
+    store.subscribe(['import'], 60_000)
+    await settle()
+    imports()
+    store.retry()
+    await settle()
+    expect(provider.getImportStatus).toHaveBeenCalledTimes(2)
+    expect(store.failures).toEqual({})
+  })
+
   test('tells about a 401 only when logging in does not solve it', async () => {
     provider.getImportStatus.mockRejectedValue(httpError(401))
     const store = useImportExportStatusStore()
@@ -319,6 +342,17 @@ describe('polling failed tasks', () => {
     await wait(29 * 60)
     expect(provider.getTaskRuns).toHaveBeenCalledTimes(1)
     expect(store.failure?.refused).toBe(true)
+  })
+
+  test('a 404 after a success is a passing failure', async () => {
+    const store = useFailedTasksStore()
+    store.subscribe(60_000)
+    await settle()
+    provider.getTaskRuns.mockRejectedValue(httpError(404))
+    await wait(60)
+    expect(store.failure?.refused).toBe(false)
+    await wait(60)
+    expect(provider.getTaskRuns).toHaveBeenCalledTimes(3)
   })
 
   test('forgets a seen run only when it is older than the period', async () => {

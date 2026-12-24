@@ -46,6 +46,8 @@ export const useFailedTasksStore = defineStore('failedTasks', () => {
   const runs = shallowRef<TaskRun[]>([])
   const requestFailure = shallowRef<RequestFailure>()
   let retryAt = 0
+  let succeeded = false
+  let reloading: Promise<void> | undefined
   const seen = useSeenFailures('tasks')
 
   function apply(taskRuns: TaskRun[]): void {
@@ -62,22 +64,31 @@ export const useFailedTasksStore = defineStore('failedTasks', () => {
   }
 
   function succeed(): void {
+    succeeded = true
     requestFailure.value = undefined
     retryAt = 0
   }
 
   function fail(error: unknown): void {
     // The last list stays
-    requestFailure.value = nextFailure(requestFailure.value, error)
+    requestFailure.value = nextFailure(requestFailure.value, error, succeeded)
     if (requestFailure.value.refused) retryAt = Date.now() + REFUSED_RETRY_MS
   }
 
-  const poller = createSharedPoller(async () => {
+  /** Without the workflows nothing can be counted or shown. */
+  function reloadWorkflows(evenIfRefused = false): Promise<void> | undefined {
     const workflows = useAvailableWorkflowsStore()
-    // Without the workflows nothing can be counted
-    if (workflows.failure && !workflows.failure.refused) {
-      await workflows.fetch().catch(console.warn)
-    }
+    const { failure } = workflows
+    if (!failure || (failure.refused && !evenIfRefused)) return reloading
+    reloading ??= workflows
+      .fetch()
+      .catch(console.warn)
+      .finally(() => (reloading = undefined))
+    return reloading
+  }
+
+  const poller = createSharedPoller(async () => {
+    await reloadWorkflows()
     if (Date.now() < retryAt) return
 
     const provider = new PiWebserviceProvider(
@@ -115,15 +126,27 @@ export const useFailedTasksStore = defineStore('failedTasks', () => {
       () => requestFailure.value ?? useAvailableWorkflowsStore().failure,
     ),
     subscribe: (intervalMs: number) => poller.subscribe(intervalMs),
-    /** Someone else is about to request what `report` needs. */
-    postpone: () => poller.postpone(),
+    /**
+     * The task overview opens: it is about to request what `report` needs, and
+     * what was refused is worth another try.
+     */
+    open(covers: boolean): void {
+      retryAt = 0
+      void reloadWorkflows(true)
+      if (covers) poller.postpone()
+    },
     /** All task runs of at least the last day, requested by someone else. */
     report(taskRuns: TaskRun[]): void {
       apply(taskRuns)
+      // The background poll waits, so retry the workflows from here
+      void reloadWorkflows()
       poller.postpone()
     },
     /** A request of someone else succeeded, but does not cover the period. */
-    reportSuccess: succeed,
+    reportSuccess(): void {
+      succeed()
+      void reloadWorkflows()
+    },
     reportFailure: fail,
     allSeen: () => seen.allSeen(failedRuns.value.map(seenKey)),
     markSeen: (taskRuns: TaskRun[]) => seen.markSeen(taskRuns.map(seenKey)),

@@ -7,7 +7,6 @@ import type { SidePanelType } from '@/lib/sidepanel'
 import { useConfigStore } from '@/stores/config'
 import { useFailedTasksStore } from '@/stores/failedTasks'
 import { useImportExportStatusStore } from '@/stores/importExportStatus'
-import { unavailableSince } from '@/services/useSharedPolling/requestFailure'
 import type { RequestFailure } from '@/services/useSharedPolling/requestFailure'
 import { useUnavailableText } from './unavailableText'
 
@@ -126,9 +125,10 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
     }
   }
 
-  // A button does not warn about what is not there for this user
+  // A button does not warn about what is not there for this user, nor about
+  // a login that may just have to be renewed. The panel says both.
   function buttonSince(failure: RequestFailure | undefined) {
-    return failure?.refused ? undefined : unavailableSince(failure)
+    return failure?.refused || failure?.pending ? undefined : failure?.since
   }
 
   function describe(...parts: (string | undefined)[]): string | undefined {
