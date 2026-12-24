@@ -13,8 +13,20 @@ async function switchToSystemUnits(page: Page) {
   await expect(settings).toBeHidden()
 }
 
-function locateLegendSvg(page: Page) {
-  return page.getByLabel('map legend').getByRole('img')
+function locateLegend(page: Page) {
+  return page.getByRole('group', { name: 'Map legend' })
+}
+
+/**
+ * Checks the title, and that the values are labels of the bar, in this order.
+ * The bar may show more values than these.
+ */
+async function expectLegend(page: Page, values: string[], title: string) {
+  const legend = locateLegend(page)
+  await expect(legend).toContainText(title)
+  await expect(legend.getByRole('img').locator('text')).toContainText(
+    values.map((value) => new RegExp(`^\\s*${value.replace('.', '\\.')}\\s*$`)),
+  )
 }
 
 test.describe('WMS Legend with different display and system units', () => {
@@ -47,21 +59,27 @@ test.describe('WMS Legend with different display and system units', () => {
   test('when changing display units the legend should change', async ({
     page,
   }) => {
-    const legendSvg = locateLegendSvg(page)
-
-    await expect(legendSvg).toContainText('01224364860Regular scale [knots]')
+    await expectLegend(
+      page,
+      ['0', '12', '24', '36', '48', '60'],
+      'Regular scale [knots]',
+    )
 
     await switchToSystemUnits(page)
 
-    await expect(legendSvg).toContainText(
-      '06.17312.34718.5224.69330.867Regular scale [m/s]',
+    await expectLegend(
+      page,
+      ['0', '6.173', '12.347', '18.52', '24.693', '30.867'],
+      'Regular scale [m/s]',
     )
   })
 
   test('when changing display units the range is reset', async ({ page }) => {
-    const legendSvg = locateLegendSvg(page)
-
-    await expect(legendSvg).toContainText('01224364860Regular scale [knots]')
+    await expectLegend(
+      page,
+      ['0', '12', '24', '36', '48', '60'],
+      'Regular scale [knots]',
+    )
 
     await page.getByRole('button', { name: 'Layer information' }).click()
 
@@ -70,14 +88,18 @@ test.describe('WMS Legend with different display and system units', () => {
     await maxInput.fill('100')
     await maxInput.press('Enter')
 
-    await expect(legendSvg).toContainText(
-      '0204060.00180.001100.001Regular scale [knots]',
+    await expectLegend(
+      page,
+      ['0', '20', '40', '60.001', '80.001', '100.001'],
+      'Regular scale [knots]',
     )
 
     await switchToSystemUnits(page)
 
-    await expect(legendSvg).toContainText(
-      '06.17312.34718.5224.69330.867Regular scale [m/s]',
+    await expectLegend(
+      page,
+      ['0', '6.173', '12.347', '18.52', '24.693', '30.867'],
+      'Regular scale [m/s]',
     )
   })
 })
@@ -92,22 +114,29 @@ test.describe('WMS Legend with the same display and system units', () => {
   test('when changing display units the legend should change', async ({
     page,
   }) => {
-    const legendSvg = locateLegendSvg(page)
-
-    await expect(legendSvg).toContainText('0210203050Precipitation [mm]')
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
 
     await switchToSystemUnits(page)
 
-    await expect(legendSvg).toContainText('0210203050Precipitation [mm]')
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
   })
 
   test('when changing the range of the legend, the legend should update', async ({
     page,
   }) => {
-    const legendSvg = locateLegendSvg(page)
-    const originalText = '0210203050Precipitation [mm]'
-
-    await expect(legendSvg).toContainText(originalText)
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
 
     await page.getByRole('button', { name: 'Layer information' }).click()
 
@@ -116,27 +145,40 @@ test.describe('WMS Legend with the same display and system units', () => {
     await maxInput.fill('100')
     await maxInput.press('Enter')
 
-    await expect(legendSvg).toContainText('04204060100Precipitation [mm]')
+    await expectLegend(
+      page,
+      ['0', '4', '20', '40', '60', '100'],
+      'Precipitation [mm]',
+    )
 
     const minInput = page.getByRole('textbox', { name: 'Min' })
     await minInput.click()
     await minInput.fill('20')
     await minInput.press('Enter')
 
-    await expect(legendSvg).toContainText('2023.2365268100Precipitation [mm]')
+    await expectLegend(
+      page,
+      ['20', '23.2', '36', '52', '68', '100'],
+      'Precipitation [mm]',
+    )
 
     await page
       .getByRole('button', { name: 'Reset current colour scale' })
       .click()
 
-    await expect(legendSvg).toContainText(originalText)
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
   })
 
   test('when changing display units the range is reset', async ({ page }) => {
-    const legendSvg = locateLegendSvg(page)
-    const originalText = '0210203050Precipitation [mm]'
-
-    await expect(legendSvg).toContainText(originalText)
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
 
     await page.getByRole('button', { name: 'Layer information' }).click()
 
@@ -145,10 +187,18 @@ test.describe('WMS Legend with the same display and system units', () => {
     await maxInput.fill('100')
     await maxInput.press('Enter')
 
-    await expect(legendSvg).toContainText('04204060100Precipitation [mm]')
+    await expectLegend(
+      page,
+      ['0', '4', '20', '40', '60', '100'],
+      'Precipitation [mm]',
+    )
 
     await switchToSystemUnits(page)
 
-    await expect(legendSvg).toContainText(originalText)
+    await expectLegend(
+      page,
+      ['0', '2', '10', '20', '30', '50'],
+      'Precipitation [mm]',
+    )
   })
 })
