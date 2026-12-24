@@ -1,7 +1,14 @@
-import { defineComponent, h, ref, type VNode } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  ref,
+  useTemplateRef,
+  type VNode,
+} from 'vue'
 import ElevationSlider from './ElevationSlider.vue'
 import MapLegend from './MapLegend.vue'
-import { elevationSliderStyle } from '@/lib/legend/colourBarLayout'
+import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
 const colours = [
@@ -78,6 +85,11 @@ function onMap(
         ),
         h('div', [h(MapLegend, legend as any)]),
         slider,
+        // Like the controls at the top of the map
+        h('div', {
+          class: 'mapcomponent__controls-container',
+          style: 'position: absolute; top: 0; left: 0; height: 56px',
+        }),
       ],
     ),
   )
@@ -132,31 +144,62 @@ export const Steps = story({
  * the date time slider below, the legend is 72px and the slider 127px up.
  */
 function withElevation(legend: Record<string, unknown>) {
-  const Story = defineComponent({
-    props: storyProps,
+  return defineComponent({
+    props: { ...storyProps, classes: Number },
     setup(props) {
-      const reach = ref(0)
+      const slider =
+        useTemplateRef<InstanceType<typeof ElevationSlider>>('slider')
+      const placement = ref<SliderPlacement>()
+      const style = computed(() =>
+        placement.value
+          ? {
+              bottom: `${placement.value.bottom}px`,
+              '--elevation-slider-height': `${placement.value.track}px`,
+            }
+          : { bottom: '127px' },
+      )
       return () =>
         onMap(
           props as StoryProps,
           {
             ...legend,
+            ...(props.classes && { colourMap: numberedClasses(props.classes) }),
             bottom: '72px',
-            onReach: (h: number) => (reach.value = h),
+            slider: { element: slider.value?.$el, base: '127px' },
+            onPlaceSlider: (value?: SliderPlacement) =>
+              (placement.value = value),
           },
           h(ElevationSlider, {
+            ref: 'slider',
             minValue: -50,
             maxValue: 0,
             modelValue: -50,
             unit: 'm',
-            style: elevationSliderStyle('127px', '72px', reach.value),
+            style: style.value,
           }),
-          560,
+          500,
         )
     },
   })
-  return Story
 }
+
+function numberedClasses(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    lowerValue: i,
+    color: colours[i % colours.length],
+    label: `Class ${i + 1}: flooding of low fields and roads`,
+  }))
+}
+
+export const ShortClassesWithElevation = withElevation({
+  title: 'Risk',
+  colourMap: ['Low', 'High'].map((label, i) => ({
+    lowerValue: i,
+    color: colours[i + 1],
+    label,
+  })),
+  useGradients: false,
+})
 
 export const GradientWithElevation = withElevation({
   title: 'Currents [m/s]',

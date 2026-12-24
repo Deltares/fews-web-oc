@@ -38,7 +38,8 @@
         :title="currentColourScale.title"
         :useGradients="currentColourScale.useGradients"
         :bottom="offsetBottomControls"
-        @reach="legendReach = $event"
+        :slider="legendSlider"
+        @placeSlider="sliderPlacement = $event"
       />
     </MapThemeProvider>
     <SelectedCoordinateLayer
@@ -178,6 +179,7 @@
     </Teleport>
     <ElevationSlider
       v-if="layerHasElevation"
+      ref="elevationSlider"
       v-model="currentElevation"
       :key="layerOptions?.name"
       :min-value="minElevation"
@@ -246,7 +248,7 @@ import {
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
 import MapLegend from '@/components/wms/MapLegend.vue'
-import { elevationSliderStyle } from '@/lib/legend/colourBarLayout'
+import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -664,17 +666,28 @@ const elevationSliderBottom = computed(() => {
     : 'calc(87px + var(--ui-control-height))'
 })
 
-const legendReach = ref(0)
-const elevationStyle = computed(() =>
-  elevationSliderStyle(
-    elevationSliderBottom.value,
-    offsetBottomControls.value,
-    legendReach.value,
-  ),
-)
-
 const layerHasElevation = computed(() => {
   return props.layerCapabilities?.elevation !== undefined
+})
+
+// The legend moves the elevation slider when it reaches under it
+const elevationSlider = useTemplateRef('elevationSlider')
+const sliderPlacement = ref<SliderPlacement>()
+const legendSlider = computed(() =>
+  layerHasElevation.value
+    ? {
+        element: elevationSlider.value?.$el as HTMLElement | undefined,
+        base: elevationSliderBottom.value,
+      }
+    : undefined,
+)
+const elevationStyle = computed(() => {
+  const placement = sliderPlacement.value
+  if (!placement) return { bottom: elevationSliderBottom.value }
+  return {
+    bottom: `${placement.bottom}px`,
+    '--elevation-slider-height': `${placement.track}px`,
+  }
 })
 
 watch(

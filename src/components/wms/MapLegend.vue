@@ -9,6 +9,8 @@
       role="group"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
+      :tabindex="isScrolling ? 0 : undefined"
+      @keydown="onKeydown"
     >
       <p v-if="title" class="map-legend__title">
         {{ title }}
@@ -27,6 +29,13 @@
       </span>
     </div>
   </div>
+  <!-- Measures where the elevation slider is without a legend -->
+  <span
+    ref="sliderBase"
+    class="map-legend__slider-base"
+    aria-hidden="true"
+    :style="{ bottom: slider?.base }"
+  />
 </template>
 
 <script setup lang="ts">
@@ -48,7 +57,13 @@ import {
   COLOUR_BAR_MIN_WIDTH,
   colourStops,
   layoutColourBar,
+  minLegendWidth,
 } from '@/lib/legend/colourBarLayout'
+import {
+  maxLegendHeight,
+  placeSlider,
+  type SliderPlacement,
+} from '@/lib/legend/sliderPlacement'
 import { textMeasurer } from '@/lib/legend/measureText'
 
 interface Props {
@@ -57,6 +72,8 @@ interface Props {
   useGradients?: boolean
   /** Height of what covers the bottom of the map, as a CSS length */
   bottom?: string
+  /** The elevation slider, and its distance to the bottom as a CSS length */
+  slider?: { element?: HTMLElement; base: string }
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -65,11 +82,8 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-  /**
-   * Height of the legend above `bottom` when it reaches under what is on the
-   * right of the map, such as the elevation slider, otherwise 0
-   */
-  reach: [height: number]
+  /** Where the slider goes, nothing when it can stay at its base */
+  placeSlider: [placement: SliderPlacement | undefined]
 }>()
 
 const { t } = useI18n()
@@ -77,8 +91,8 @@ const { t } = useI18n()
 /** Width kept free for the scale bar, which changes while zooming */
 const SCALE_RESERVE = 115
 const BORDER = 2
-/** Width of the elevation slider with its value, on the right of the map */
-const SLIDER_SPACE = 125
+/** An open panel does not squeeze the legend */
+const MAX_TOP_INSET = 120
 
 const root = ref<HTMLElement>()
 const plate = ref<HTMLElement>()
@@ -121,7 +135,7 @@ const besideControls = computed(() => {
 const isStacked = computed(() => {
   if (mapWidth.value === 0) return false
   const narrowest = props.useGradients
-    ? layoutColourBar(values.value, measure.value, 0).width
+    ? minLegendWidth(values.value, measure.value)
     : COLOUR_BAR_MIN_WIDTH
   return besideControls.value < narrowest + BORDER
 })
@@ -136,24 +150,94 @@ const layout = computed(() =>
 )
 
 const plateStyle = computed(() => {
-  if (props.useGradients) return { width: `${layout.value.width + BORDER}px` }
+  const maxHeight = heightLimit.value && `${heightLimit.value}px`
+  if (props.useGradients) {
+    return { width: `${layout.value.width + BORDER}px`, maxHeight }
+  }
   const width = Math.min(available.value, COLOUR_BAR_MAX_WIDTH + 32)
-  return { maxWidth: `${width}px` }
+  return { maxWidth: `${width}px`, maxHeight }
 })
 
 const lift = computed(() => (isStacked.value ? controlsHeight.value + 4 : 10))
 const position = computed(() => `calc(${props.bottom} + ${lift.value}px)`)
 
-const reach = computed(() => {
-  const right = plateWidth.value + 5
-  if (plateHeight.value === 0 || right <= mapWidth.value + 10 - SLIDER_SPACE) {
-    return 0
-  }
-  // With room for the value of the slider, which sticks out below its track
-  return Math.ceil(lift.value + plateHeight.value + 24)
+// Where the legend and the slider are on the map
+const sliderBase = ref<HTMLElement>()
+const sliderValue = computed(
+  () =>
+    props.slider?.element?.querySelector<HTMLElement>(
+      '.elevation-slider__tooltip',
+    ) ?? props.slider?.element,
+)
+const { width: sliderValueWidth } = useElementSize(sliderValue)
+const mapElement = shallowRef<HTMLElement>()
+onMounted(() => {
+  mapElement.value = (root.value?.offsetParent as HTMLElement) ?? undefined
 })
-watch(reach, (height) => emit('reach', height), { immediate: true })
-onBeforeUnmount(() => emit('reach', 0))
+const { height: mapHeight } = useElementSize(mapElement)
+const heightLimit = ref<number>()
+const isScrolling = ref(false)
+
+function updateHeights(): void {
+  const height = mapHeight.value
+  if (!root.value || !plate.value || height === 0) {
+    heightLimit.value = undefined
+    emit('placeSlider', undefined)
+    return
+  }
+  const legendBottom = height - root.value.offsetTop
+  const element = props.slider?.element
+  const underSlider =
+    !!element &&
+    plate.value.getBoundingClientRect().right >
+      Math.min(
+        element.getBoundingClientRect().left,
+        sliderValue.value!.getBoundingClientRect().left,
+      )
+  // The controls at the top of the map are drawn over the legend
+  const controlsOnTop = mapElement.value?.querySelector<HTMLElement>(
+    '.mapcomponent__controls-container',
+  )
+  heightLimit.value = maxLegendHeight(
+    height,
+    legendBottom,
+    underSlider,
+    Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET),
+  )
+  isScrolling.value = plate.value.scrollHeight > heightLimit.value
+  const legendTop =
+    legendBottom +
+    Math.min(plate.value.scrollHeight + BORDER, heightLimit.value)
+  emit(
+    'placeSlider',
+    underSlider
+      ? placeSlider(height, height - sliderBase.value!.offsetTop, legendTop)
+      : undefined,
+  )
+}
+
+watch(
+  [
+    mapHeight,
+    mapWidth,
+    position,
+    plateWidth,
+    plateHeight,
+    probeHeight,
+    sliderValueWidth,
+    () => props.slider?.element,
+    () => props.slider?.base,
+  ],
+  updateHeights,
+  { flush: 'post' },
+)
+onBeforeUnmount(() => emit('placeSlider', undefined))
+
+// Keys that scroll the legend must not reach the shortcuts of the map
+function onKeydown(event: KeyboardEvent): void {
+  if (!isScrolling.value) return
+  if (/^(Arrow|Page|Home|End| $)/.test(event.key)) event.stopPropagation()
+}
 
 // With the values as they are, also when the labels are rounded
 const barLabel = computed(
@@ -167,7 +251,8 @@ const barLabel = computed(
   left: 5px;
   right: 5px;
   height: 0;
-  z-index: 1000;
+  /* Above the map, below the controls and the panels they open (3) */
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -177,6 +262,8 @@ const barLabel = computed(
   left: 0;
   width: max-content;
   max-width: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   padding-block: 4px 2px;
   pointer-events: auto;
   color: var(--ui-on-surface);
@@ -186,6 +273,11 @@ const barLabel = computed(
   font-size: var(--ui-font-size);
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.map-legend__plate:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 1px;
 }
 
 .map-legend__title {
@@ -206,8 +298,18 @@ const barLabel = computed(
   font-size: inherit;
 }
 
+.map-legend__slider-base {
+  position: absolute;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
 .map-legend__probe {
   position: absolute;
+  /* In the corner, so it never makes the plate scroll */
+  top: 0;
+  left: 0;
   visibility: hidden;
   white-space: nowrap;
   font-size: 0.85em;

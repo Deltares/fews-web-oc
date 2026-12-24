@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectLegend } from '../e2e/utils/mapLegend'
 
 async function mount(
   page: Page,
@@ -97,7 +98,12 @@ test('the legend and its bar have a name, and no data shows nothing', async ({
   page,
 }) => {
   await mount(page, 'Gradient')
-  await expect(page.getByRole('group', { name: 'Map legend' })).toBeVisible()
+  const legend = page.getByRole('group', { name: 'Map legend' })
+  await expect(legend).toBeVisible()
+  // Nothing to scroll in a legend that fits
+  expect(await legend.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
+    0,
+  )
   await expect(
     page.getByRole('img', { name: 'Currents [m/s]: 0 – 2' }),
   ).toBeVisible()
@@ -133,6 +139,53 @@ for (const density of ['compact', 'comfortable']) {
     }
   })
 }
+
+// Scales with 11 values, of which the server legends may have this many, and
+// what tests/e2e/map/legend.spec.ts expects of them
+const elevenValues = [
+  ['0 6 12 18 24 30 36 42 48 54 60', '0 12 24 36 48 60'],
+  [
+    '0 3.087 6.173 9.26 12.347 15.433 18.52 21.607 24.693 27.78 30.867',
+    '0 6.173 12.347 18.52 24.693 30.867',
+  ],
+  [
+    '0 10 20 30 40 50.001 60.001 70.001 80.001 90.001 100.001',
+    '0 20 40 60.001 80.001 100.001',
+  ],
+  ['0 1 2 5 10 15 20 25 30 40 50', '0 2 10 20 30 50'],
+  ['0 2 4 10 20 30 40 50 60 80 100', '0 4 20 40 60 100'],
+  ['20 21.6 23.2 28 36 44 52 60 68 84 100', '20 23.2 36 52 68 100'],
+]
+
+for (const density of ['compact', 'comfortable']) {
+  test(`scales with 11 values pass the e2e check, ${density}`, async ({
+    page,
+  }) => {
+    for (const [values, expected] of elevenValues) {
+      await mount(page, 'Values', {
+        density,
+        title: 'Regular scale [m/s]',
+        values: values.split(' ').map(Number),
+      })
+      await expectLegend(page, expected.split(' '), 'Regular scale [m/s]')
+    }
+  })
+}
+
+test('what opens over the legend stays clickable', async ({ page }) => {
+  await mount(page, 'Gradient')
+  const plate = page.locator('.colourbar-container')
+  await expect(plate).toBeVisible()
+  // Like a panel of the map controls, which have z-index 3
+  await plate.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    const panel = document.createElement('button')
+    panel.textContent = 'Max'
+    panel.style.cssText = `position:fixed;z-index:3;left:${left}px;top:${top}px;width:${width}px;height:${height}px`
+    element.closest('[data-testid="map"]')!.append(panel)
+  })
+  await page.getByRole('button', { name: 'Max' }).click({ timeout: 2000 })
+})
 
 test('very long end labels stay on a narrow map', async ({ page }) => {
   await mount(page, 'NoisyValues', { width: 240, density: 'touch' })
@@ -198,4 +251,85 @@ for (const density of ['compact', 'touch']) {
       }
     })
   }
+}
+
+/** The plate, the slider and the map, and whether the slider was moved */
+async function measureSlider(page: Page) {
+  return page.getByTestId('map').evaluate((map) => {
+    const rect = (element: Element) => element.getBoundingClientRect().toJSON()
+    const slider = map.querySelector<HTMLElement>('.elevation-slider')!
+    return {
+      map: rect(map),
+      plate: rect(map.querySelector('.colourbar-container')!),
+      slider: rect(slider),
+      bottom: slider.style.bottom,
+    }
+  })
+}
+
+for (const density of ['compact', 'touch']) {
+  for (const classes of [8, 10, 12]) {
+    test(`${classes} classes keep the slider on the map, ${density}`, async ({
+      page,
+    }) => {
+      await mount(page, 'ClassesWithElevation', {
+        width: 320,
+        density,
+        classes,
+      })
+      await expect(async () => {
+        const { map, plate, slider } = await measureSlider(page)
+        expect(slider.top).toBeGreaterThanOrEqual(map.top)
+        // Below the controls at the top of the map
+        expect(plate.top).toBeGreaterThanOrEqual(map.top + 56)
+        expect(plate.right <= slider.left || plate.top >= slider.bottom).toBe(
+          true,
+        )
+      }).toPass({ timeout: 5000 })
+    })
+  }
+}
+
+test('a legend too tall for the map scrolls with the keyboard', async ({
+  page,
+}) => {
+  await mount(page, 'ClassesWithElevation', { width: 240, classes: 12 })
+  const legend = page.getByRole('group', { name: 'Map legend' })
+  await expect(legend).toHaveAttribute('tabindex', '0')
+  await legend.focus()
+  await page.keyboard.press('End')
+  await expect
+    .poll(() => legend.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0)
+  await expect(page.getByText('Class 12:')).toBeInViewport()
+})
+
+test('the slider stays when the legend does not reach it', async ({ page }) => {
+  await mount(page, 'ShortClassesWithElevation', { width: 320 })
+  await expect(page.locator('.elevation-slider')).toBeVisible()
+  await expect
+    .poll(async () => {
+      const { plate, slider } = await measureSlider(page)
+      return plate.right <= slider.left
+    })
+    .toBe(true)
+  expect((await measureSlider(page)).bottom).toBe('127px')
+  await expect(
+    page.getByRole('group', { name: 'Map legend' }),
+  ).not.toHaveAttribute('tabindex')
+})
+
+for (const width of [300, 320, 640]) {
+  test(`close values are not rounded on a ${width}px map`, async ({ page }) => {
+    await mount(page, 'Values', {
+      width,
+      title: 'Level [m]',
+      values: [1000.001, 1000.002, 1000.003, 1000.004],
+    })
+    const labels = page.getByRole('img').locator('text')
+    await expect(labels.first()).toHaveText('1000.001')
+    await expect(labels.last()).toHaveText('1000.004')
+    const texts = await labels.allTextContents()
+    expect(new Set(texts.map((t) => t.trim())).size).toBe(texts.length)
+  })
 }
