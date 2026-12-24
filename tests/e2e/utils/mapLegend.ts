@@ -2,16 +2,20 @@ import { expect, type Page } from '@playwright/test'
 
 /**
  * Checks the title of the map legend, and that the values are labels of its
- * bar, in this order. The bar may show more values than these.
+ * bar, in this order. The first and last value are the lowest and highest of
+ * the scale. The bar may show more values in between.
  */
 export async function expectLegend(
   page: Page,
   values: string[],
   title: string,
 ) {
-  const legend = page.getByRole('group', { name: 'Map legend' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
   await expect(legend).toContainText(title)
-  await expect(legend.getByRole('img').locator('text')).toContainText(
-    values.map((value) => new RegExp(`^\\s*${value.replace('.', '\\.')}\\s*$`)),
-  )
+  const labels = legend.getByRole('img').locator('text')
+  const exact = (value: string) =>
+    new RegExp(`^\\s*${value.replace('.', '\\.')}\\s*$`)
+  await expect(labels).toContainText(values.map(exact))
+  await expect(labels.first()).toHaveText(exact(values[0]))
+  await expect(labels.last()).toHaveText(exact(values.at(-1)!))
 }
