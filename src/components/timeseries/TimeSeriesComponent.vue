@@ -1,116 +1,126 @@
 <template>
-  <UiWindow v-model="tab" class="tw:h-full tw:w-full" keep-mounted>
-    <UiWindowItem
-      v-if="settings.timeSeriesChart.enabled"
-      :value="DisplayType.TimeSeriesChart"
-      class="tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
-    >
-      <KeepAlive>
-        <TimeSeriesChart
-          v-for="subplot in subplots"
-          v-model:domain="visibleDomain"
-          :key="subplot.id"
-          v-show="
-            maximizedChartSubplotId === null ||
-            maximizedChartSubplotId === subplot.id
-          "
-          :config="subplot"
-          :series="chartSeries"
-          :highlightTime="selectedDate"
-          :group="chartGroup"
-          :settings="settings.timeSeriesChart"
-          :forecastLegend="config.forecastLegend"
-          :maximized="maximizedChartSubplotId === subplot.id"
-          @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
-        >
-          <template #brush="{ margin: chartMargin }">
-            <TimeSeriesChartBrush
-              v-if="showBrush"
-              :domain="visibleDomain ?? fullDomain"
-              @update:domain="visibleDomain = $event"
-              :fullDomain="fullBrushDomain"
-              :config="subplot"
-              :series="brushChartSeries"
-              :settings="settings.timeSeriesChart"
-              :mainChartMargin="chartMargin"
-              :group="chartGroup"
-            />
-          </template>
-        </TimeSeriesChart>
-      </KeepAlive>
-    </UiWindowItem>
-    <UiWindowItem
-      v-if="settings.verticalProfileChart.enabled"
-      :value="DisplayType.ElevationChart"
-      class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
-    >
-      <KeepAlive>
-        <TimeSeriesChart
-          v-for="subplot in elevationChartSubplots"
-          v-show="
-            maximizedElevationSubplotId === null ||
-            maximizedElevationSubplotId === subplot.id
-          "
-          verticalProfile
-          :config="subplot"
-          :series="elevationChartSeries"
-          :key="subplot.id"
-          :style="{ minWidth: `${getElevationChartMinWidth(subplot.id)}%` }"
-          :group="chartGroup"
-          :settings="settings.verticalProfileChart"
-          :maximized="maximizedElevationSubplotId === subplot.id"
-          @toggle-maximize="toggleMaximizeSubplot('elevation', subplot.id)"
-        >
-        </TimeSeriesChart>
-      </KeepAlive>
-    </UiWindowItem>
-    <UiWindowItem
-      v-if="settings.timeSeriesTable.enabled"
-      :value="DisplayType.TimeSeriesTable"
-      class="tw:flex tw:flex-col tw:h-full tw:overflow-y-hidden"
-    >
-      <TimeSeriesTable
-        :config="ensembleTableConfig"
-        :series="tableSeries"
-        :key="tableConfig.title"
-        :settings="settings.timeSeriesTable"
-        :selected-date="selectedDate"
-        :page-update="tablePageUpdate"
-        :is-loading="isLoadingTableSeries"
-        :is-loading-more="isLoadingMoreTableSeries"
-        :save-changes="onDataChange"
-        class="single"
-        @change="refreshTableTimeSeries()"
-        @update:isEditing="isEditing = $event"
-        @load-more-data="loadMoreTableSeries"
+  <div class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col">
+    <RunLine
+      v-if="showRunLine && isRunLineTab"
+      :runs="runs"
+      :now="now"
+      :newer-run="newerRun"
+      @open-task-overview="openTaskOverview"
+    />
+    <UiWindow v-model="tab" class="tw:w-full tw:flex-1" keep-mounted>
+      <UiWindowItem
+        v-if="settings.timeSeriesChart.enabled"
+        :value="DisplayType.TimeSeriesChart"
+        class="tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
       >
-      </TimeSeriesTable>
-    </UiWindowItem>
-    <UiWindowItem
-      v-if="settings.metaDataPanel.enabled"
-      :value="DisplayType.Information"
-      class="tw:h-full"
-    >
-      <div v-html="informationContent" class="tw:p-4 tw:h-full tw:w-full" />
-    </UiWindowItem>
-    <UiWindowItem
-      v-if="settings.dynamicReportDisplay.enabled"
-      :value="DisplayType.DynamicReport"
-      class="tw:h-full"
-    >
-      <DynamicReportPanel
-        v-if="dynamicReport"
-        :config="dynamicReport"
-        :selectedDate="selectedDate"
-        :settings="reportSettings"
-        :initial-node-id="reportNodeId"
-        :download-report="downloadReport"
-        :export-mode="reportExportMode"
-        :toolbar-target="reportToolbarTarget"
-        @close-export="emit('close-report-export')"
-      />
-    </UiWindowItem>
-  </UiWindow>
+        <KeepAlive>
+          <TimeSeriesChart
+            v-for="subplot in subplots"
+            v-model:domain="visibleDomain"
+            :key="subplot.id"
+            v-show="
+              maximizedChartSubplotId === null ||
+              maximizedChartSubplotId === subplot.id
+            "
+            :config="subplot"
+            :series="chartSeries"
+            :highlightTime="selectedDate"
+            :group="chartGroup"
+            :settings="settings.timeSeriesChart"
+            :forecastLegend="forecastLegend"
+            :run-marks="runMarks"
+            :maximized="maximizedChartSubplotId === subplot.id"
+            @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
+          >
+            <template #brush="{ margin: chartMargin }">
+              <TimeSeriesChartBrush
+                v-if="showBrush"
+                :domain="visibleDomain ?? fullDomain"
+                @update:domain="visibleDomain = $event"
+                :fullDomain="fullBrushDomain"
+                :config="subplot"
+                :series="brushChartSeries"
+                :settings="settings.timeSeriesChart"
+                :mainChartMargin="chartMargin"
+                :group="chartGroup"
+              />
+            </template>
+          </TimeSeriesChart>
+        </KeepAlive>
+      </UiWindowItem>
+      <UiWindowItem
+        v-if="settings.verticalProfileChart.enabled"
+        :value="DisplayType.ElevationChart"
+        class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
+      >
+        <KeepAlive>
+          <TimeSeriesChart
+            v-for="subplot in elevationChartSubplots"
+            v-show="
+              maximizedElevationSubplotId === null ||
+              maximizedElevationSubplotId === subplot.id
+            "
+            verticalProfile
+            :config="subplot"
+            :series="elevationChartSeries"
+            :key="subplot.id"
+            :style="{ minWidth: `${getElevationChartMinWidth(subplot.id)}%` }"
+            :group="chartGroup"
+            :settings="settings.verticalProfileChart"
+            :maximized="maximizedElevationSubplotId === subplot.id"
+            @toggle-maximize="toggleMaximizeSubplot('elevation', subplot.id)"
+          >
+          </TimeSeriesChart>
+        </KeepAlive>
+      </UiWindowItem>
+      <UiWindowItem
+        v-if="settings.timeSeriesTable.enabled"
+        :value="DisplayType.TimeSeriesTable"
+        class="tw:flex tw:flex-col tw:h-full tw:overflow-y-hidden"
+      >
+        <TimeSeriesTable
+          :config="ensembleTableConfig"
+          :series="tableSeries"
+          :key="tableConfig.title"
+          :settings="settings.timeSeriesTable"
+          :selected-date="selectedDate"
+          :page-update="tablePageUpdate"
+          :is-loading="isLoadingTableSeries"
+          :is-loading-more="isLoadingMoreTableSeries"
+          :save-changes="onDataChange"
+          class="single"
+          @change="refreshTableTimeSeries()"
+          @update:isEditing="isEditing = $event"
+          @load-more-data="loadMoreTableSeries"
+        >
+        </TimeSeriesTable>
+      </UiWindowItem>
+      <UiWindowItem
+        v-if="settings.metaDataPanel.enabled"
+        :value="DisplayType.Information"
+        class="tw:h-full"
+      >
+        <div v-html="informationContent" class="tw:p-4 tw:h-full tw:w-full" />
+      </UiWindowItem>
+      <UiWindowItem
+        v-if="settings.dynamicReportDisplay.enabled"
+        :value="DisplayType.DynamicReport"
+        class="tw:h-full"
+      >
+        <DynamicReportPanel
+          v-if="dynamicReport"
+          :config="dynamicReport"
+          :selectedDate="selectedDate"
+          :settings="reportSettings"
+          :initial-node-id="reportNodeId"
+          :download-report="downloadReport"
+          :export-mode="reportExportMode"
+          :toolbar-target="reportToolbarTarget"
+          @close-export="emit('close-report-export')"
+        />
+      </UiWindowItem>
+    </UiWindow>
+  </div>
   <UiDialog
     v-model:open="confirmationDialog"
     persistent
@@ -135,10 +145,15 @@ import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'
+import RunLine from './RunLine.vue'
+import { useDisplayRuns } from '@/services/useDisplayRuns'
+import { selectShownRuns } from '@/lib/runs/displayRuns'
+import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
   DisplayType,
@@ -242,6 +257,7 @@ const props = withDefaults(defineProps<Props>(), {
   settings: () => getDefaultSettings().charts,
 })
 
+const { t } = useI18n()
 const { selectedDate } = useSelectedDate(() => props.currentTime)
 const store = useSystemTimeStore()
 const userSettings = useUserSettingsStore()
@@ -333,7 +349,7 @@ const tableOptions = computed<PiTimeSeriesQueryOptions>(() => ({
 }))
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { series: chartSeries } = useTimeSeries(
+const { series: chartSeries, loading: isChartLoading } = useTimeSeries(
   () => props.config.requests,
   chartOptions,
   () => tab.value === DisplayType.TimeSeriesChart,
@@ -367,6 +383,32 @@ const { series: elevationChartSeries } = useTimeSeries(
 const isLoadingTableSeries = computed(
   () => isTableLoading.value || isTableRefreshing.value,
 )
+
+// The runs of the display, from the series of the chart or the table,
+// whichever is loaded
+const isRunLineTab = computed(
+  () =>
+    tab.value === DisplayType.TimeSeriesChart ||
+    tab.value === DisplayType.TimeSeriesTable,
+)
+const { runs, showRunLine, now, newerRun, openTaskOverview, forecastLegend } =
+  useDisplayRuns(
+    () => props.config,
+    () => ({ ...tableSeries.value, ...chartSeries.value }),
+    () => isChartLoading.value || isTableLoading.value,
+  )
+// Only the runs of the run line, so many runs do not fill the chart
+const runMarks = computed<ChartRunMark[]>(() => {
+  const withIndex = runs.value.length > 1
+  return selectShownRuns(runs.value).shown.map((run) => ({
+    id: run.key,
+    time: run.t0,
+    label:
+      withIndex && run.index !== undefined
+        ? `${t('runLine.t0Mark')} [${run.index}]`
+        : t('runLine.t0Mark'),
+  }))
+})
 
 function findSeriesHeader(
   seriesMap: Record<string, Series>,
