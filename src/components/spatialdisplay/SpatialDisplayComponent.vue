@@ -32,23 +32,14 @@
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
     />
-    <div
-      class="colourbar-container"
-      aria-label="map legend"
-      v-if="currentColourScale"
-    >
-      <ColourLegend
-        v-if="!currentColourScale.useGradients"
-        :colourMap="currentColourScale.colourMap"
-        :title="currentColourScale.title"
-      />
-      <ColourBar
-        v-else
+    <MapThemeProvider v-if="currentColourScale" class="tw:contents">
+      <MapLegend
         :colourMap="currentColourScale.colourMap"
         :title="currentColourScale.title"
         :useGradients="currentColourScale.useGradients"
+        :bottom="offsetBottomControls"
       />
-    </div>
+    </MapThemeProvider>
     <SelectedCoordinateLayer
       :coordinate="selectedCoordinate"
       @coordinate-moved="onCoordinateMoved"
@@ -253,7 +244,7 @@ import {
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
-import ColourBar from '@/components/wms/ColourBar.vue'
+import MapLegend from '@/components/wms/MapLegend.vue'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -294,7 +285,6 @@ import type {
 import { LayerKind } from '@/lib/streamlines'
 import { useColourScalesStore } from '@/stores/colourScales'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import ColourLegend from '@/components/wms/ColourLegend.vue'
 import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
 import CoordinateSelectorMarker from '@/components/wms/CoordinateSelectorMarker.vue'
@@ -823,14 +813,6 @@ function onCoordinateMoved(lat: number, lng: number): void {
 </script>
 
 <style scoped>
-.colourbar-container {
-  position: absolute;
-  z-index: 1000;
-  bottom: v-bind('offsetBottomControls');
-  left: 5px;
-  pointer-events: none;
-}
-
 .spatial-display {
   position: relative;
 }

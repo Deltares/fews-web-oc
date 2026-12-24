@@ -1,145 +1,73 @@
 <template>
-  <div
-    id="legend"
-    :class="isVisible ? 'invisible' : ''"
-    class="legend_container"
+  <svg
+    class="map__colour-bar"
+    role="img"
+    :aria-label="label"
+    :width="layout.width"
+    :height="height"
   >
-    <svg
-      ref="colourbarElement"
-      class="map__colour-bar"
-      role="img"
-      aria-label="Colour bar legend"
-    ></svg>
-  </div>
+    <defs>
+      <linearGradient :id="gradientId">
+        <stop
+          v-for="(entry, index) in colourMap"
+          :key="index"
+          :offset="index / (colourMap.length - 1)"
+          :stop-color="entry.color"
+        />
+      </linearGradient>
+    </defs>
+    <rect
+      class="map__colour-bar-fill"
+      :x="layout.padStart"
+      :y="BAR_TOP"
+      :width="layout.barWidth"
+      :height="BAR_HEIGHT"
+      :fill="`url(#${gradientId})`"
+    />
+    <text
+      v-for="(tick, index) in layout.labels"
+      :key="index"
+      :x="tick.x"
+      :y="BAR_TOP + BAR_HEIGHT + lineHeight / 2"
+      text-anchor="middle"
+      dominant-baseline="central"
+    >
+      {{ tick.text }}
+    </text>
+  </svg>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { select, type Selection } from 'd3'
-import {
-  ColourBar,
-  ColourBarOptions,
-  ColourMap,
-  AxisPosition,
-} from '@deltares/fews-web-oc-charts'
-import { useMapIsDark } from '@/services/useMapIsDark'
+import { computed, useId } from 'vue'
+import type { ColourMap } from '@deltares/fews-wms-requests'
+import type { ColourBarLayout } from '@/lib/legend/colourBarLayout'
+
+const BAR_TOP = 1
+const BAR_HEIGHT = 12
 
 interface Props {
-  colourMap?: ColourMap
-  title?: string
-  useGradients?: boolean
+  colourMap: ColourMap
+  layout: ColourBarLayout
+  lineHeight: number
+  /** Accessible name of the bar */
+  label: string
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  useGradients: true,
-})
+const props = defineProps<Props>()
 
-const colourbarElement = ref<SVGElement>()
-
-const isDark = useMapIsDark()
-const textColor = computed(() => (isDark.value ? '#fff' : '#000'))
-const shadowRgb = computed(() => (isDark.value ? '0, 0, 0' : '255, 255, 255'))
-
-const isVisible = ref<boolean>(true)
-
-let group: Selection<SVGGElement, unknown, null, unknown>
-
-onMounted(() => {
-  if (colourbarElement.value !== undefined) {
-    const svg = select(colourbarElement.value)
-    group = svg
-      .append('g')
-      .attr('transform', 'translate(25, 25)')
-      .attr('pointer-events', 'visiblePainted')
-    updateColourBar()
-  }
-})
-
-watch(props, updateColourBar)
-
-function updateColourBar() {
-  if (!props.colourMap) return
-  if (group == undefined) return
-
-  isVisible.value = false
-  // Remove possible previous colour map.
-  group.selectAll('*').remove()
-  // Create new colour bar and make it visible.
-  const options: ColourBarOptions = {
-    type: 'nonlinear',
-    useGradients: props.useGradients,
-    position: AxisPosition.Bottom,
-    title: props.title,
-  }
-  new ColourBar(group as any, props.colourMap, 250, 10, options) // NOSONAR(S1848)
-  isVisible.value = true
-}
+const gradientId = useId()
+const height = computed(() => BAR_TOP + BAR_HEIGHT + props.lineHeight + 2)
 </script>
 
 <style scoped>
-#legend .invisible {
-  display: none;
-}
-
-.legend_container,
 .map__colour-bar {
-  pointer-events: none;
+  display: block;
+  fill: currentColor;
+  font-variant-numeric: tabular-nums;
 }
 
-.map__colour-bar {
-  width: 300px;
-  height: 60px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-.map__colour-bar :deep(text) {
-  fill: v-bind('textColor');
-  text-rendering: optimizeLegibility;
-  text-shadow:
-    -1px 0 1px rgba(v-bind('shadowRgb'), 0.6),
-    1px 0 1px rgba(v-bind('shadowRgb'), 0.6),
-    0 1px 1px rgba(v-bind('shadowRgb'), 0.6),
-    0 -1px 1px rgba(v-bind('shadowRgb'), 0.6);
-}
-
-.map__colour-bar :deep(.axis .tick line) {
-  stroke: v-bind('textColor');
+.map__colour-bar-fill {
+  stroke: var(--ui-muted);
   stroke-width: 1px;
-  filter: drop-shadow(-1px 0 0.5px rgba(v-bind('shadowRgb'), 0.3))
-    drop-shadow(1px 0 0.5px rgba(v-bind('shadowRgb'), 0.3))
-    drop-shadow(0 1px 0.5px rgba(v-bind('shadowRgb'), 0.3))
-    drop-shadow(0 -1px 0.5px rgba(v-bind('shadowRgb'), 0.3));
-  shape-rendering: crispEdges;
-}
-
-.map__colour-bar :deep(.grid) {
-  stroke: v-bind('textColor');
-}
-
-:deep(g) {
-  font-family: var(--primary-font);
-}
-
-:deep(svg text) {
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-  user-select: none;
-  font-size: 1em;
-}
-
-:deep(#min-legend) {
-  cursor: pointer;
-  pointer-events: all;
-}
-
-:deep(#max-legend) {
-  cursor: pointer;
-  pointer-events: all;
-}
-
-:deep(.title) {
-  font-size: 0.825em;
 }
 </style>
