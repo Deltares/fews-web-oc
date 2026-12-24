@@ -56,19 +56,17 @@ test('keeps non-overlapping labels when two runs are close', async ({
   await expect(marks).toHaveCount(2)
   await expect(marks.locator('line')).toHaveCount(2)
   await expect(marks.locator('polygon')).toHaveCount(2)
-  // The label of the newest run stays; any placed labels do not overlap
-  await expect(labels.first()).toHaveText('T0')
-  const boxes = await labels.evaluateAll((nodes) =>
+  // Both labels are shown, the newest run first, without touching
+  await expect(labels).toHaveText(['T0', 'T0 [2]'])
+  const [first, second] = await labels.evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect()),
   )
-  if (boxes.length === 2) {
-    const separated =
-      boxes[0].right <= boxes[1].left ||
-      boxes[1].right <= boxes[0].left ||
-      boxes[0].bottom <= boxes[1].top ||
-      boxes[1].bottom <= boxes[0].top
-    expect(separated).toBe(true)
-  }
+  const separated =
+    first.right <= second.left ||
+    second.right <= first.left ||
+    first.bottom <= second.top ||
+    second.bottom <= first.top
+  expect(separated).toBe(true)
   if (shots) await component.screenshot({ path: `${shots}/chart-close.png` })
 })
 

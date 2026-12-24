@@ -442,9 +442,9 @@ test('several plots have one line, also when one of them cannot be drawn', async
   await expect(
     component.locator('.chart-container > svg [data-time-marker]'),
   ).toHaveCount(1)
-  const mark = (await component
-    .locator('.chart-container > svg [data-time-marker]')
-    .boundingBox())!
+  const marker = component.locator('.chart-container > svg [data-time-marker]')
+  await expect(marker).toBeVisible()
+  const mark = (await marker.boundingBox())!
   const message = (await component
     .getByText('This chart cannot be shown.')
     .boundingBox())!

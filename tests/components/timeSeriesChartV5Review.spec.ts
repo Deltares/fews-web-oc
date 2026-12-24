@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test'
 const nowStory = 'charts/v5/TimeSeriesChartV5/NowAndEnded'
 const contrastStory = 'charts/v5/TimeSeriesChartV5/DarkContrastManySeries'
 const noDataStory = 'charts/v5/TimeSeriesChartV5/NoData'
-const categoricalStory = 'charts/v5/TimeSeriesChartV5/CategoricalSeries'
+const unusableStory = 'charts/v5/TimeSeriesChartV5/UnusableColor'
+
+// Not the module of the system time store, which has a similar name
+const systemTimeRequest = /\/systemtime(\?|$)/i
 
 function boxesOverlap(
   a: { x: number; y: number; width: number; height: number },
@@ -241,30 +244,156 @@ test('R1-04: uses neutral value labels and matches dark-contrast colours across 
     .toBe('rgb(0, 0, 128)')
 })
 
-test('handles empty series and categorical band charts without page errors', async ({
-  mount,
-  page,
-}) => {
+test('handles empty series without page errors', async ({ mount, page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  const emptyComponent = await mount(noDataStory, { theme: 'dark' })
-  const emptySvg = emptyComponent.locator('.chart-container > svg')
-  await expect(emptySvg).toBeVisible()
-  await expect(emptySvg.locator('[data-current-time-label] text')).toHaveText(
-    'Now',
-  )
-  await expect(emptySvg.locator('[data-time-marker-label]')).toHaveText('T0')
-
-  const catComponent = await mount(categoricalStory, { theme: 'dark' })
-  await expect(
-    catComponent.getByText('This chart cannot be shown.'),
-  ).toHaveCount(1)
-  const regularSvg = catComponent.locator('.chart-container > svg').last()
-  await expect(regularSvg).toBeVisible()
-  await expect(regularSvg.locator('[data-current-time-label] text')).toHaveText(
-    'Now',
-  )
-  await expect(regularSvg.locator('[data-time-marker-label]')).toHaveText('T0')
+  const component = await mount(noDataStory, { theme: 'dark' })
+  const svg = component.locator('.chart-container > svg')
+  await expect(svg).toBeVisible()
+  await expect(svg.locator('[data-current-time-label] text')).toHaveText('Now')
+  await expect(svg.locator('[data-time-marker-label]')).toHaveText('T0')
   expect(errors).toEqual([])
+})
+
+for (const color of ['', 'notacolor']) {
+  for (const colorContrast of ['auto', 'none']) {
+    test(`draws the chart with the unusable colour "${color}", contrast ${colorContrast}`, async ({
+      mount,
+    }) => {
+      const component = await mount(unusableStory, { color, colorContrast })
+      const lines = component.locator(
+        '.chart-container > svg path[data-mark="line"]',
+      )
+      await expect(lines).toHaveCount(2)
+      await expect(
+        component.getByText('This chart cannot be shown.'),
+      ).toHaveCount(0)
+      // Drawn in the text colour of the chart
+      await expect(lines.nth(1)).toHaveCSS('stroke', 'rgba(0, 0, 0, 0.6)')
+    })
+  }
+}
+
+for (const theme of ['light', 'dark']) {
+  for (const colorContrast of ['auto', 'none']) {
+    test(`default and black series have the line colour in the table header, ${theme} contrast ${colorContrast}`, async ({
+      mount,
+    }) => {
+      const component = await mount(contrastStory, {
+        theme,
+        colorContrast,
+        defaultColors: true,
+      })
+      const lines = component.locator(
+        '.chart-container > svg path[data-mark="line"]',
+      )
+      const accents = component.locator('.ui-table__column-accent')
+      await expect(lines).toHaveCount(8)
+      for (const index of [0, 1]) {
+        await expect
+          .poll(async () => {
+            const line = await lines
+              .nth(index)
+              .evaluate((el) => getComputedStyle(el).stroke)
+            const accent = await accents
+              .nth(index)
+              .evaluate((el) => getComputedStyle(el).backgroundColor)
+            return { accent, line }
+          })
+          .toEqual(
+            expect.objectContaining({
+              accent: expect.stringMatching(/^rgb/),
+            }),
+          )
+        const line = await lines
+          .nth(index)
+          .evaluate((el) => getComputedStyle(el).stroke)
+        await expect(accents.nth(index)).toHaveCSS('background-color', line)
+      }
+    })
+  }
+}
+
+test('keeps the chart text at the size of the axes, with room for T0 and Now', async ({
+  mount,
+}) => {
+  const component = await mount(nowStory)
+  const svg = component.locator('.chart-container > svg')
+  for (const label of [
+    '[data-current-time-label] text',
+    '[data-time-marker-label]',
+    '[data-cross-section-callout] text',
+  ]) {
+    await expect(svg.locator(label).first()).toHaveCSS('font-size', '14.4px')
+  }
+  // Both labels stand above the plot, not inside it
+  const line = (await svg.locator('[data-current-time-line]').boundingBox())!
+  for (const label of [
+    '[data-current-time-label]',
+    '[data-time-marker-label]',
+  ]) {
+    const box = (await svg.locator(label).boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(line.y + 1)
+  }
+})
+
+test('reserves the top margin only for a Now line or T0 mark in the period', async ({
+  mount,
+}) => {
+  const component = await mount(nowStory, { withRunMarks: false })
+  const svg = component.locator('.chart-container > svg')
+  const plotTop = async () =>
+    (await svg.locator('[data-current-time-line]').boundingBox())!.y -
+    (await svg.boundingBox())!.y
+  const withNow = await plotTop()
+  expect(Math.round(withNow)).toBe(27)
+
+  // Now outside the period, decided when the chart is made
+  const without = await mount(nowStory, {
+    withRunMarks: false,
+    nowOffsetHours: 200,
+  })
+  await expect
+    .poll(async () => {
+      const chart = without.locator('.chart-container > svg')
+      const grid = (await chart.locator('[data-layer="grid"]').boundingBox())!
+      return Math.round(grid.y - (await chart.boundingBox())!.y)
+    })
+    .toBeLessThan(27)
+})
+
+test('shows no Now line when the system time request fails', async ({
+  mount,
+  page,
+}) => {
+  let requests = 0
+  await page.route(systemTimeRequest, async (route) => {
+    requests++
+    await route.fulfill({ status: 500, body: 'no' })
+  })
+  const component = await mount(nowStory, { fixedSystemTime: false })
+  const svg = component.locator('.chart-container > svg')
+  await expect(svg.locator('[data-time-marker-label]')).toHaveText('T0')
+  await expect.poll(() => requests).toBeGreaterThan(0)
+  await expect(svg.locator('[data-layer="current-time"]')).toHaveCount(0)
+})
+
+test('shows the Now line once the system time has been received', async ({
+  mount,
+  page,
+}) => {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => (release = resolve))
+  await page.route(systemTimeRequest, async (route) => {
+    await hold
+    await route.fulfill({ body: '2026-12-24T19:00:00Z' })
+  })
+  const component = await mount(nowStory, { fixedSystemTime: false })
+  const svg = component.locator('.chart-container > svg')
+  await expect(svg.locator('[data-time-marker-label]')).toHaveText('T0')
+  await expect(svg.locator('[data-layer="current-time"]')).toHaveCount(0)
+
+  release()
+  await expect(svg.locator('[data-current-time-label] text')).toHaveText('Now')
 })

@@ -5,10 +5,12 @@ import TimeSeriesTable from '@/components/table/TimeSeriesTable.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
+import { cssStyleFromFewsLine } from '@/lib/charts/styles'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
+import { configManager } from '@/services/application-config'
 import { systemTimeAuthority } from '@/services/system-time'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
 import { setThemeSetting } from '@/services/useTheme'
@@ -353,18 +355,28 @@ export const NowAndEnded = defineComponent({
     locale: { type: String, default: 'en-GB' },
     timeZone: { type: String, default: 'UTC' },
     colorContrast: { type: String, default: 'auto' },
+    /** False leaves the system time to the store, as in the app */
+    fixedSystemTime: { type: Boolean, default: true },
   },
   setup(props) {
     useStoryEnvironment(props)
+    // Before the store, which asks for the system time when it is created
+    if (!props.fixedSystemTime) {
+      configManager.update({
+        VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+      })
+    }
     const systemTimeStore = useSystemTimeStore()
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
     const chartRef = ref<InstanceType<typeof TimeSeriesChartV5> | null>(null)
 
     const syncFewsClock = (hoursAfterT0: number) => {
+      if (!props.fixedSystemTime) return
       const fewsNow = new Date(REVIEW_T0 + hoursAfterT0 * HOUR)
       systemTimeAuthority.setFallbackRunningNow(fewsNow)
       systemTimeStore.systemTime = fewsNow
+      systemTimeStore.hasServerTime = true
     }
 
     watch(() => props.nowOffsetHours, syncFewsClock, { immediate: true })
@@ -481,6 +493,8 @@ export const DarkContrastManySeries = defineComponent({
     width: { type: String, default: '780px' },
     colorContrast: { type: String, default: 'auto' },
     showTable: { type: Boolean, default: true },
+    /** The first series has the FEWS default colour, the second is black */
+    defaultColors: { type: Boolean, default: false },
   },
   setup(props) {
     useStoryEnvironment(props)
@@ -488,6 +502,7 @@ export const DarkContrastManySeries = defineComponent({
     const fewsNow = new Date(REVIEW_T0 + 18 * HOUR)
     systemTimeAuthority.setFallbackRunningNow(fewsNow)
     systemTimeStore.systemTime = fewsNow
+    systemTimeStore.hasServerTime = true
 
     const group = createChartHandlersGroup()
     const defaultSettings = getDefaultSettings().charts
@@ -546,7 +561,7 @@ export const DarkContrastManySeries = defineComponent({
 
     const resources: Record<string, Series> = {}
     const chartSeries = seriesSpecs.map(
-      ([id, name, color, from, hours, phase]) => {
+      ([id, name, color, from, hours, phase], index) => {
         const resource = makeWaveSeries(from, hours, phase, 2.2, 5.5)
         resource.header = {
           ...resource.header,
@@ -556,7 +571,13 @@ export const DarkContrastManySeries = defineComponent({
           timeStep: { unit: 'hour' },
         }
         resources[id] = resource
-        return makeLineSeries(id, name, color, 'mg/l')
+        const series = makeLineSeries(id, name, color, 'mg/l')
+        if (props.defaultColors && index < 2) {
+          series.style = cssStyleFromFewsLine({
+            color: index === 0 ? undefined : '#000000',
+          }) as typeof series.style
+        }
+        return series
       },
     )
 
@@ -645,6 +666,7 @@ export const NoData = defineComponent({
     const fewsNow = new Date(REVIEW_T0 + 18 * HOUR)
     systemTimeAuthority.setFallbackRunningNow(fewsNow)
     systemTimeStore.systemTime = fewsNow
+    systemTimeStore.hasServerTime = true
 
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
@@ -684,90 +706,52 @@ export const NoData = defineComponent({
   },
 })
 
-/** Categorical (horizontal colour code) series alongside a regular chart. */
-export const CategoricalSeries = defineComponent({
+/** A colour that is none, as a FEWS configuration can give, next to a good one */
+export const UnusableColor = defineComponent({
   props: {
     ...frameProps,
     width: { type: String, default: '780px' },
+    color: { type: String, default: 'notacolor' },
+    colorContrast: { type: String, default: 'auto' },
   },
   setup(props) {
     useStoryEnvironment(props)
-    const systemTimeStore = useSystemTimeStore()
-    const fewsNow = new Date(REVIEW_T0 + 18 * HOUR)
-    systemTimeAuthority.setFallbackRunningNow(fewsNow)
-    systemTimeStore.systemTime = fewsNow
-
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
-    const levelSeries = makeWaveSeries(REVIEW_START, 140, 0, 0.9, 0.5)
-    const statusSeries = new Series(new SeriesUrlRequest('story', '/status'))
-    statusSeries.data = [
-      { x: new Date(REVIEW_START), y: 1, flag: '0' },
-      { x: new Date(REVIEW_T0), y: 2, flag: '0' },
-      { x: new Date(REVIEW_END), y: 1, flag: '0' },
-    ]
+    const resources = {
+      good: makeWaveSeries(REVIEW_START, 140, 0),
+      bad: makeWaveSeries(REVIEW_START, 140, 6),
+    }
 
-    const categoricalConfig: ChartConfig = {
-      id: 'status-band',
-      title: '',
-      xAxis: [
-        {
-          kind: 'time',
-          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
-        },
-      ],
-      yAxis: [{ kind: 'band', label: 'Alert status' }],
-      series: [
-        {
-          id: 'status',
-          name: 'Alert level',
-          type: 'horizontalColorCode',
-          dataResources: ['status'],
-          unit: '',
-          options: {
-            x: { key: 'x', axisIndex: 0 },
-            y: { key: 'y', axisIndex: 0 },
+    return () => {
+      const bad = makeLineSeries('bad', 'Unusable colour', '#000000')
+      bad.style = cssStyleFromFewsLine({
+        color: props.color,
+      }) as typeof bad.style
+      const config: ChartConfig = {
+        id: 'unusable-color',
+        title: '',
+        xAxis: [
+          {
+            kind: 'time',
+            domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
           },
-          style: { stroke: '#1565c0' },
-          visibleInLegend: true,
-          visibleInPlot: true,
-          visibleInTable: false,
-        },
-      ],
-    }
-
-    const regularConfig: ChartConfig = {
-      id: 'level-with-status',
-      title: '',
-      xAxis: [
-        {
-          kind: 'time',
-          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
-        },
-      ],
-      yAxis: [{ kind: 'value', label: 'Water level', unit: 'm' }],
-      series: [makeLineSeries('level', 'Water level Station A', '#000080')],
-    }
-
-    return () =>
-      frame(props as FrameProps, () =>
-        h('div', { style: canvasStyle(props.theme, props.width, '560px') }, [
+        ],
+        yAxis: [{ kind: 'value', label: 'Water level', unit: 'm' }],
+        series: [makeLineSeries('good', 'Good colour', '#1e88e5'), bad],
+      }
+      return frame(props as FrameProps, () =>
+        h(
+          'div',
+          { style: canvasStyle(props.theme, props.width, '360px') },
           h(TimeSeriesChartV5, {
-            config: categoricalConfig,
-            series: { status: statusSeries },
+            config,
+            series: resources,
             group,
             settings,
-            runMarks: [{ id: 'run-1', time: new Date(REVIEW_T0), label: 'T0' }],
           }),
-          h(TimeSeriesChartV5, {
-            config: regularConfig,
-            series: { level: levelSeries },
-            group,
-            settings,
-            highlightTime: new Date(REVIEW_T0 + 24 * HOUR),
-            runMarks: [{ id: 'run-1', time: new Date(REVIEW_T0), label: 'T0' }],
-          }),
-        ]),
+        ),
       )
+    }
   },
 })
