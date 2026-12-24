@@ -130,12 +130,15 @@ const indent = computed(() => ({
   );
 }
 
-/* The collapsed rail only shows the icons */
+/* The collapsed rail only shows the icons; the titles still name them */
 [data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__row {
   --ui-list-indent: var(--tree-menu-rail-offset);
 }
 
 [data-rail]:not([data-expanded]) .weboc-treemenu .tree-menu__title {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 </style>

@@ -17,8 +17,8 @@
         <UiIconButton
           icon="mdi-menu"
           label="Toggle navigation"
-          :aria-expanded="drawer"
-          @click="drawer = !drawer"
+          :aria-expanded="navigationExpanded"
+          @click="toggleNavigation"
         />
         <!-- On small screens the logo is at the top of the navigation -->
         <AppBarBrand
@@ -76,7 +76,7 @@
         </template>
       </UiToolbar>
     </template>
-    <NavigationDrawer v-model="drawer" :mode="navigation">
+    <NavigationDrawer v-model="drawer" :mode="shownNavigation">
       <template #prepend="{ rail }">
         <!-- In the colours of the app bar, which the logo is made for -->
         <div
@@ -226,8 +226,10 @@
       <!-- Full width below 1024px: next to the 320px main drawer a side panel
            would leave too little room for the view -->
       <UiSplitView
+        ref="mainSplit"
         v-model:size="sidePanelWidth"
-        :default-size="sidePanel?.defaultWidth ?? 450"
+        :default-size="sidePanelDefaultWidth"
+        :preferred-main="isLaptop ? TIME_SERIES_SPLIT_WIDTH : undefined"
         :open="sidePanel !== null"
         :expanded="mdAndDown"
         :label="t('sidePanel.resize')"
@@ -276,6 +278,12 @@ import {
 import AppBarMenu from './AppBarMenu.vue'
 import { appBarMenuItemsKey, type AppBarMenuItem } from './appBarMenu'
 import { navigationMode } from './navigationMode'
+import {
+  isLaptopWidth,
+  LAPTOP_SIDE_PANEL_WIDTH,
+  useMainNavigation,
+} from './useMainNavigation'
+import { TIME_SERIES_SPLIT_WIDTH } from '@/components/timeseries/splitWidth'
 import NavigationDrawer from './NavigationDrawer.vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { StorageSerializers, useStorage } from '@vueuse/core'
@@ -323,7 +331,18 @@ const navigation = computed(() =>
     minimal: settings.get('ui.sidebar-style')?.value === 'minimal',
   }),
 )
-const drawer = ref(navigation.value !== 'hidden')
+const sidePanel = shallowRef<OpenSidePanelSpace | null>(null)
+provide(openSidePanelKey, sidePanel)
+const {
+  mode: shownNavigation,
+  open: drawer,
+  expanded: navigationExpanded,
+  toggle: toggleNavigation,
+} = useMainNavigation({
+  mode: navigation,
+  width,
+  sidePanelOpen: () => sidePanel.value !== null,
+})
 
 function openHelp(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer')
@@ -366,8 +385,19 @@ onUnmounted(() => sharedRequestTrackerScope?.stop())
 const showHash = ref(false)
 provide('sidePanelRail', useTemplateRef('sidePanelRail'))
 
-const sidePanel = shallowRef<OpenSidePanelSpace | null>(null)
-provide(openSidePanelKey, sidePanel)
+const isLaptop = computed(() => isLaptopWidth(width.value))
+const sidePanelDefaultWidth = computed(() => {
+  const defaultWidth = sidePanel.value?.defaultWidth ?? 450
+  return isLaptop.value
+    ? Math.min(defaultWidth, LAPTOP_SIDE_PANEL_WIDTH)
+    : defaultWidth
+})
+// The navigation and the panel change together. Measure in the same frame, so
+// that the map and the charts get their new size at once.
+const mainSplit = useTemplateRef('mainSplit')
+watch([sidePanel, shownNavigation], () => mainSplit.value?.measure(), {
+  flush: 'post',
+})
 // One width for all side panels, so switching between them moves nothing
 const sidePanelWidth = useStorage<number | null>(
   'weboc-side-panel-width-v1.0.0',

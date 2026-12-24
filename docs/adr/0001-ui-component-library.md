@@ -301,9 +301,16 @@ beta stalls (see risks).
   over the page. From 1024 to 1279px it is a rail with a mouse and hidden on
   touch screens, which can't hover to read its labels. From 1280px it is
   next to the content.
+- **Side panels on a laptop.** From 1024 to 1535px a side panel is at most
+  380px wide by default and leaves the content 840px if it can, also when the
+  user made it wider. Where the navigation is next to the content it is a rail
+  while the panel is open (`useMainNavigation`), unless the user opens it.
+  Both change in one frame, without an animation, so maps and charts resize
+  once. Nothing of this is stored.
 - **Time series on small screens.** `TimeSeriesSplit` measures its own space:
-  in 840px or less the time series takes the place of the map, SSD or micro
-  frontend until it is closed. `DateTimeSlider` drops the playback speed when
+  in less than 840px the time series takes the place of the map, SSD or micro
+  frontend. A button in each of them shows the other; a new selection shows
+  the time series again. `DateTimeSlider` drops the playback speed when
   it is too narrow. The callers have no breakpoints for either.
 - **Wide panels keep a wider rule.** The main drawer (320px) is permanent
   from 1280px, so panels next to it are checked together with it: the
