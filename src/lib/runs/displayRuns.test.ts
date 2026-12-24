@@ -442,6 +442,15 @@ describe('getDisplayRuns', () => {
       }
     })
 
+    it('finds the request of a series of a grid request', () => {
+      const runs = getDisplayRuns({
+        ...input('/timeseries/grid?taskRunIds=run-a'),
+        series: [item('Level [1]', 'a[3]', 'run-a')],
+        resources: { 'a[3]': resource({ forecastDate: LATER }) },
+      })
+      expect(runs.map((r) => r.taskRunId)).toEqual(['run-a'])
+    })
+
     it('keeps a run whose series have the T0 of the task run or none', () => {
       for (const forecastDate of [T0, EARLIER, undefined]) {
         const runs = getDisplayRuns({
