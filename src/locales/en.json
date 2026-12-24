@@ -170,6 +170,18 @@
     "trackingSpecifiedTime": "Following specified time",
     "years": "Years"
   },
+  "status": {
+    "and": "and",
+    "failedImports": "{count} import | {count} imports",
+    "failedExports": "{count} export | {count} exports",
+    "withFailedFiles": "{items} with failed files",
+    "failedTasks": "{count} failed task in the last 24 hours | {count} failed tasks in the last 24 hours",
+    "unavailable": {
+      "import": "Import status not available since {time}",
+      "export": "Export status not available since {time}",
+      "task": "Task status not available since {time}"
+    }
+  },
   "thresholds": {
     "warningCount": "{count} warning | {count} warnings",
     "count": "Count",
