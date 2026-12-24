@@ -139,6 +139,33 @@ describe('useTaskRuns', () => {
     ])
   })
 
+  it('skips task runs with an unknown status without throwing', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(PiWebserviceProvider.prototype, 'getTaskRuns').mockResolvedValue(
+      createTaskRunsResponse([
+        createRawTaskRun({ id: 'run-bad', status: 'unheard of' }),
+        createRawTaskRun({ id: 'run-good' }),
+      ]),
+    )
+
+    const scope = effectScope()
+    scopes.push(scope)
+
+    const state = scope.run(() =>
+      useTaskRuns({
+        filter: { taskRunIds: ['run-bad', 'run-good'] },
+        refresh: { policies: ['manual'], immediate: false },
+      }),
+    )!
+
+    await state.fetch()
+
+    expect(state.taskRuns.value.map((run) => run.taskRunId)).toEqual([
+      'run-good',
+    ])
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('exposes request failures as Error | null', async () => {
     const failure = new Error('PI service unavailable')
     vi.spyOn(PiWebserviceProvider.prototype, 'getTaskRuns').mockRejectedValue(

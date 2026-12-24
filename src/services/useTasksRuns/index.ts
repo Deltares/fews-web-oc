@@ -24,7 +24,6 @@ import {
   convertTimestampToFewsPiParameter,
 } from '@/lib/date'
 import { RelativePeriod } from '@/lib/period'
-import { getTaskRunWebserviceOptions } from '@/lib/requests/taskRunWebserviceOptions'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   convertFewsPiTaskRunToTaskRun,
@@ -94,7 +93,6 @@ export function useTasksRuns(
   // has to be updated before every refresh.
   const piTaskRuns = usePiTaskRuns({
     filter: taskRunsFilter,
-    webservice: getTaskRunWebserviceOptions(),
     refresh: { policies: [], immediate: false },
   })
 

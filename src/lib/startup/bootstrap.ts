@@ -85,6 +85,11 @@ async function bootstrapApp(app: VueApp<Element>): Promise<void> {
 
     // Includes the permission excludes header, like WebOC's own requests
     getAuthorizationHeaders: () => getRequestHeaders(),
+
+    maxUrlLength: configManager.get('VITE_FEWS_WEBSERVICES_MAX_URL_LENGTH'),
+    explodeQueryParameters: configManager.get(
+      'VITE_FEWS_WEBSERVICES_EXPLODE_QUERY_PARAMETERS',
+    ),
   })
 
   const alerts = useAlertsStore()
