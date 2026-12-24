@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { i18n } from '@/plugins/i18n'
-import { formatDisplayDate } from './formatDisplayDate'
+import { formatDisplayDate, formatDisplayDateParts } from './formatDisplayDate'
 import { displayDateFormats, type DisplayDateFormat } from './formats'
 import { setDisplayTimeZone } from './timeZone'
 import { toHumanReadableDateTime } from '.'
@@ -12,13 +12,18 @@ afterEach(() => {
 
 const instant = '2026-01-02T23:04:05Z'
 const expected = {
-  date: ['03/01/2026', '03.01.2026'],
+  date: ['3 Jan 2026', '3. Jan. 2026'],
   time: ['00:04', '00:04'],
   timeSeconds: ['00:04:05', '00:04:05'],
-  dateTime: ['03/01/2026, 00:04', '03.01.2026, 00:04'],
-  dateTimeSeconds: ['03/01/2026, 00:04:05', '03.01.2026, 00:04:05'],
-  shortDateTime: ['03 Jan, 00:04', '03. Jan., 00:04'],
-  mediumDate: ['03 Jan 2026', '03. Jan. 2026'],
+  dateTime: ['3 Jan 2026, 00:04', '3. Jan. 2026, 00:04'],
+  dateTimeSeconds: ['3 Jan 2026, 00:04:05', '3. Jan. 2026, 00:04:05'],
+  dateTimeZone: ['3 Jan 2026, 00:04 CET', '3. Jan. 2026, 00:04 MEZ'],
+  dateTimeSecondsZone: [
+    '3 Jan 2026, 00:04:05 CET',
+    '3. Jan. 2026, 00:04:05 MEZ',
+  ],
+  shortDateTime: ['3 Jan, 00:04', '3. Jan., 00:04'],
+  mediumDate: ['3 Jan 2026', '3. Jan. 2026'],
   weekdayDate: ['Sat, 3 Jan 2026', 'Sa., 3. Jan. 2026'],
   tableDateTime: ['3 Jan 2026, 00:04', '3. Jan. 2026, 00:04'],
   day: ['3 Jan', '3. Jan.'],
@@ -42,10 +47,32 @@ test.each(['en-GB', 'de'])(
 
 test('updates existing date helpers after changing settings', () => {
   setDisplayTimeZone('UTC')
-  expect(toHumanReadableDateTime(instant)).toBe('02/01/2026, 23:04:05')
+  expect(toHumanReadableDateTime(instant)).toBe('2 Jan 2026, 23:04:05')
   i18n.global.locale.value = 'de'
   setDisplayTimeZone('Europe/Berlin')
-  expect(toHumanReadableDateTime(instant)).toBe('03.01.2026, 00:04:05')
+  expect(toHumanReadableDateTime(instant)).toBe('3. Jan. 2026, 00:04:05')
   expect(toHumanReadableDateTime(null)).toBe('—')
   expect(toHumanReadableDateTime('invalid')).toBe('Invalid Date')
+})
+
+test.each(['en-GB', 'de'])(
+  'splits a date with time zone into its parts in %s',
+  (locale) => {
+    setDisplayTimeZone('Europe/Berlin')
+    for (const key of ['dateTimeZone', 'dateTimeSecondsZone'] as const) {
+      const value = new Date(instant)
+      const { date, time, zone } = formatDisplayDateParts(value, key, locale)
+      expect(date + time + zone).toBe(formatDisplayDate(value, key, locale))
+      expect(time).toMatch(/^00:04(:05)?$/)
+      expect(zone.trim()).toBe(locale === 'de' ? 'MEZ' : 'CET')
+    }
+  },
+)
+
+test('shows an invalid date as such when split into parts', () => {
+  expect(formatDisplayDateParts(new Date('x'), 'dateTimeZone')).toEqual({
+    date: '',
+    time: 'Invalid Date',
+    zone: '',
+  })
 })

@@ -20,3 +20,36 @@ export function formatDisplayDate(
     getDisplayTimeZone(),
   ).format(date)
 }
+
+/**
+ * Splits a date with time zone into its date, time and time zone, so that
+ * narrow places can give up one part before another. Joined they are the same
+ * as `formatDisplayDate` with that format.
+ */
+export function formatDisplayDateParts(
+  value: Date,
+  key: 'dateTimeZone' | 'dateTimeSecondsZone',
+  locale = i18n.global.locale.value,
+): { date: string; time: string; zone: string } {
+  if (!Number.isFinite(value.getTime())) {
+    return { date: '', time: 'Invalid Date', zone: '' }
+  }
+  const parts = getDateFormatter(
+    displayDateFormats[key],
+    locale,
+    getDisplayTimeZone(),
+  ).formatToParts(value)
+  const timeStart = parts.findIndex((part) => part.type === 'hour')
+  // The space before the zone belongs to the zone
+  const zoneStart = parts.findIndex((part) => part.type === 'timeZoneName') - 1
+  const join = (start: number, end?: number) =>
+    parts
+      .slice(start, end)
+      .map((part) => part.value)
+      .join('')
+  return {
+    date: join(0, timeStart),
+    time: join(timeStart, zoneStart),
+    zone: join(zoneStart),
+  }
+}

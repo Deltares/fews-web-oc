@@ -32,13 +32,18 @@ test('shows the task run status, title and button on one row', async ({
 
 test('fits a task run of the log on two lines in a narrow panel', async ({
   mount,
+  page,
 }) => {
+  // The short T0 has no year, as long as the story is in the current year
+  await page.clock.setFixedTime('2026-06-01T00:00:00Z')
   const component = await mount('logdisplay/TaskRunItem/Narrow')
   const times = component.getByTitle('T0: ')
   await expect(times).toHaveCount(2)
   // The day of T0 is only shown when it differs from that of the entry
-  await expect(times.first()).not.toContainText('Jan')
-  await expect(times.last()).toContainText('13 Jan')
+  // Only what is visible at this width
+  const visible = { useInnerText: true }
+  await expect(times.first()).not.toContainText('Jan', visible)
+  await expect(times.last()).toContainText('13 Jan,', visible)
   for (const time of await times.all()) {
     expect(await time.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
