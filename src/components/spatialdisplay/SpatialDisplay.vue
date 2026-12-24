@@ -1,6 +1,10 @@
 <template>
   <div class="container">
-    <TimeSeriesSplit :open="showChartPanel">
+    <TimeSeriesSplit
+      :open="showChartPanel"
+      :selection="[locationIds, latitude, longitude].join()"
+      is-map
+    >
       <div class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col">
         <SpatialDisplayComponent
           ref="spatialDisplay"

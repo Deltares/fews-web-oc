@@ -6,10 +6,23 @@
       :default-size="50"
       :min-side="320"
       :label="t('timeSeries.resize')"
-      :open="open"
+      :open="open && !showsDisplay"
       :expanded="maximized || narrow"
     >
-      <slot />
+      <div class="tw:flex tw:h-full tw:flex-col">
+        <UiToolbar v-if="showsDisplay" class="weboc-pane-header tw:shrink-0">
+          <template #append>
+            <UiButton
+              size="sm"
+              data-time-series-switch="window"
+              prepend-icon="mdi-chart-line"
+              @click="switchTo('window')"
+              >{{ t('timeSeries.title') }}</UiButton
+            >
+          </template>
+        </UiToolbar>
+        <div class="tw:min-h-0 tw:flex-1"><slot /></div>
+      </div>
       <template #side>
         <slot name="time-series" :window-actions="windowActions" />
       </template>
@@ -20,30 +33,61 @@
 <script setup lang="ts">
 /**
  * A display (map, SSD, micro frontend) with the time series window next to
- * it. In a narrow space the window takes the place of the display until it
- * is closed. The split measures its own space, so the displays need no
+ * it. In a narrow space the window takes the place of the display; a button in
+ * each of them shows the other. The split measures its own space, so the displays need no
  * breakpoints of their own.
  *
  * The share of the window is the same for all displays and stored in this
  * browser. Bind `window-actions` to `TimeSeriesWindowActions` in the toolbar
  * of the window.
  */
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiSplitView from '@/components/ui/layout/UiSplitView.vue'
 import { StorageSerializers, useElementSize, useStorage } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { TIME_SERIES_SPLIT_WIDTH } from './splitWidth'
 
 const props = defineProps<{
   /** Whether there is a time series window */
   open: boolean
+  /** What the time series are of; another selection shows the window again */
+  selection?: string
+  /** Whether the display is a map, for the name of the button that shows it */
+  isMap?: boolean
 }>()
 
 const { t } = useI18n()
 
-/** In px; no room for the display and the time series next to each other */
-const NARROW = 840
-const { width } = useElementSize(useTemplateRef('container'))
-const narrow = computed(() => width.value > 0 && width.value <= NARROW)
+/** In px; on a phone a text would push the other buttons to a next row */
+const ICON_ONLY_WIDTH = 480
+
+const container = useTemplateRef('container')
+const { width } = useElementSize(container)
+// Rounded: a split can leave a fraction less than the width it was asked for
+const narrow = computed(
+  () => width.value > 0 && Math.round(width.value) < TIME_SERIES_SPLIT_WIDTH,
+)
+
+/** What the user wants to see when there is only room for one */
+const preferred = ref<'window' | 'display'>('window')
+const showsDisplay = computed(
+  () => props.open && narrow.value && preferred.value === 'display',
+)
+watch([() => props.open, () => props.selection], () => {
+  preferred.value = 'window'
+})
+
+async function switchTo(target: 'window' | 'display') {
+  preferred.value = target
+  // The button that was used is gone; go on with the one that goes back
+  await nextTick()
+  const back = target === 'display' ? 'window' : 'display'
+  container.value
+    ?.querySelector<HTMLElement>(`[data-time-series-switch="${back}"]`)
+    ?.focus()
+}
 
 const maximized = ref(false)
 watch(
@@ -57,6 +101,14 @@ const windowActions = computed(() => ({
   // Alone in its space the window is as large as it gets
   canMaximize: !narrow.value,
   maximized: maximized.value,
+  display: narrow.value
+    ? {
+        label: props.isMap ? t('timeSeries.map') : t('timeSeries.display'),
+        icon: props.isMap ? 'mdi-map-outline' : 'mdi-image-outline',
+        iconOnly: width.value < ICON_ONLY_WIDTH,
+      }
+    : undefined,
+  onShowDisplay: () => switchTo('display'),
   onToggleMaximize: () => {
     maximized.value = !maximized.value
   },

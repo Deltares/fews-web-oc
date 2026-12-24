@@ -28,6 +28,7 @@
             v-if="whatIfTemplate"
             class="tw:text-xs tw:text-muted"
             :class="{ 'tw:truncate': !expanded }"
+            :title="expanded ? undefined : whatIfTemplate.name"
           >
             {{ whatIfTemplate.name }}
           </div>

@@ -505,10 +505,13 @@
   },
   "timeSeries": {
     "close": "Close time series",
+    "display": "Display",
+    "map": "Map",
     "maximize": "Maximize time series",
     "resize": "Resize time series",
     "restore": "Restore time series",
-    "searchPlots": "Search plots"
+    "searchPlots": "Search plots",
+    "title": "Time series"
   },
   "share": {
     "shareAs": "Share as",
