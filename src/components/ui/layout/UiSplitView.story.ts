@@ -14,6 +14,7 @@ export const SidePanel = defineComponent({
     defaultSize: { type: Number, default: 300 },
     width: { type: String, default: '100%' },
     stored: { type: Number, default: null },
+    preferredMain: { type: Number, default: undefined },
   },
   setup(props) {
     const size = ref<number | null>(props.stored)
@@ -47,6 +48,7 @@ export const SidePanel = defineComponent({
               expanded: expanded.value,
               minMain: 200,
               minSide: 150,
+              preferredMain: props.preferredMain,
               size: size.value,
               'onUpdate:size': (value: number | null | undefined) =>
                 (size.value = value ?? null),

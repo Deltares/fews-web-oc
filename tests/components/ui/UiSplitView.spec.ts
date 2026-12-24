@@ -117,6 +117,19 @@ test.describe('UiSplitView', () => {
     expect(await widthOf(component, 'side')).toBeCloseTo(150, -1)
   })
 
+  test('a stored size leaves the preferred room, if there is any', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { stored: 600, preferredMain: 700 })
+    await expect.poll(() => widthOf(component, 'main')).toBeCloseTo(700, 0)
+    await expect(component.getByTestId('size')).toHaveText('600')
+
+    // No room for 700px and the least width of the side
+    await page.setViewportSize({ width: 800, height: 600 })
+    await expect.poll(() => widthOf(component, 'main')).toBeLessThan(250)
+  })
+
   test('the keyboard resizes and a double-click resets', async ({
     mount,
     page,
