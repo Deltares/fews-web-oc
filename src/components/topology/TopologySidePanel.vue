@@ -20,16 +20,9 @@
         <SidePanelStatusMarks :status="statusOf(menuSidePanel.type)" />
       </UiIconButton>
       <UiMenu v-if="menuSidePanels.length > 1">
-        <UiMenuTrigger
-          :aria-label="t('sidePanel.more')"
-          :aria-description="hiddenStatus?.description"
-          icon
-          class="tw:group tw:relative"
-          ><UiIcon
-            name="mdi-chevron-down"
-            class="tw:group-aria-expanded:rotate-180" /><SidePanelStatusMarks
-            :status="hiddenStatus"
-        /></UiMenuTrigger>
+        <SidePanelMoreTrigger
+          :label="t('sidePanel.more')"
+          :status="hiddenStatus" />
         <UiMenuContent align="end">
           <UiMenuItem
             v-for="sidePanel in menuSidePanels"
@@ -146,12 +139,8 @@ import {
   type OpenSidePanel,
 } from '@/services/useSidePanelStack'
 
-import {
-  UiMenu,
-  UiMenuTrigger,
-  UiMenuContent,
-  UiMenuItem,
-} from '@/components/ui/menu'
+import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import SidePanelMoreTrigger from '@/components/sidepanel/SidePanelMoreTrigger.vue'
 import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
 import { useSidePanelStatus } from '@/services/useSidePanelStatus'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'

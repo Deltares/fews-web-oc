@@ -1,7 +1,9 @@
 import { defineComponent, h } from 'vue'
 
+import SidePanelMoreTrigger from '@/components/sidepanel/SidePanelMoreTrigger.vue'
 import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { UiMenu } from '@/components/ui/menu'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { configManager } from '@/services/application-config'
 import type { SidePanelStatus } from '@/services/useSidePanelStatus'
@@ -73,6 +75,16 @@ export const Panel = defineComponent({
                 UiIconButton,
                 { icon: 'mdi-database-import-outline', label },
                 () => h(SidePanelStatusMarks, { status }),
+              ),
+            ),
+          ),
+          // Without a rail: the menu button next to the button of one panel
+          h(
+            'div',
+            { style: 'display: flex; align-items: start' },
+            buttons.map(([label, status]) =>
+              h(UiMenu, () =>
+                h(SidePanelMoreTrigger, { label: `More: ${label}`, status }),
               ),
             ),
           ),

@@ -27,3 +27,29 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+
+for (const theme of ['light', 'dark']) {
+  for (const density of ['compact', 'touch']) {
+    test(`marks leave the chevron free, ${theme} ${density}`, async ({
+      mount,
+      page,
+    }, testInfo) => {
+      await mount(story, { theme, density })
+      const triggers = page.getByRole('button', { name: /^More: / })
+      await expect(triggers).toHaveCount(4)
+      for (const trigger of await triggers.all()) {
+        const chevron = (await trigger.locator('.mdi').first().boundingBox())!
+        const marks = trigger.locator(
+          '[data-name="ui-count-badge"], [data-testid="status-unavailable"]',
+        )
+        for (const mark of await marks.all()) {
+          const box = (await mark.boundingBox())!
+          expect(box.x).toBeGreaterThanOrEqual(chevron.x + chevron.width)
+        }
+      }
+      await page
+        .getByTestId('ui-frame')
+        .screenshot({ path: testInfo.outputPath(`${theme}-${density}.png`) })
+    })
+  }
+}
