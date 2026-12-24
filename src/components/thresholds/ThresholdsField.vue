@@ -5,10 +5,13 @@
       <div
         class="threshold_field__location_parameter tw:ms-2 tw:flex tw:flex-col"
       >
-        <span class="tw:truncate">
+        <span class="tw:truncate" :title="maxLocationName">
           {{ maxLocationName }}
         </span>
-        <span class="tw:text-sm tw:opacity-75 tw:truncate">
+        <span
+          class="tw:text-sm tw:opacity-75 tw:truncate"
+          :title="parameterName"
+        >
           {{ parameterName }}
         </span>
       </div>
