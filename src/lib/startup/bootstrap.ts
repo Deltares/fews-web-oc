@@ -25,6 +25,7 @@ import { useSystemTimeStore } from '@/stores/systemTime.js'
 import { initializeModuleFederation } from '@weboc/module-federation'
 import { useConfigStore } from '@/stores/config.js'
 import { loadCustomStyleSheet } from '@/services/useCustomStyleSheet/index.js'
+import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { setBranding } from '@/services/useBranding/index.js'
 
 export { loadApplicationConfig } from './config-loader.js'
@@ -82,8 +83,8 @@ async function bootstrapApp(app: VueApp<Element>): Promise<void> {
   provideHostWebserviceContext({
     getBaseUrl: () => baseUrl,
 
-    getAuthorizationHeaders: () =>
-      authenticationManager.getAuthorizationHeaders(),
+    // Includes the permission excludes header, like WebOC's own requests
+    getAuthorizationHeaders: () => getRequestHeaders(),
   })
 
   const alerts = useAlertsStore()
