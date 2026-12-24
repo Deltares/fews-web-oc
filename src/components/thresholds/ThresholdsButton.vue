@@ -46,13 +46,7 @@
     :active="active"
     :aria-description="description"
   >
-    <span
-      v-if="warningCount"
-      class="app-bar-count"
-      :style="countStyle"
-      aria-hidden="true"
-      >{{ warningCount > 99 ? '99+' : warningCount }}</span
-    >
+    <UiCountBadge :count="warningCount" :style="countStyle" />
   </UiIconButton>
 </template>
 
@@ -60,6 +54,7 @@
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiCountBadge from '@/components/ui/badge/UiCountBadge.vue'
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { isHexColor, onColor } from '@/services/useBranding/palette'
@@ -102,22 +97,3 @@ const countStyle = computed(() => {
   return { backgroundColor: color, color: onColor(color) }
 })
 </script>
-
-<style scoped>
-.app-bar-count {
-  position: absolute;
-  inset-block-start: 1px;
-  inset-inline-end: 0;
-  min-width: 1.125rem;
-  padding-inline: 0.25rem;
-  border-radius: 9999px;
-  /* Set apart from the icon and the bar, whatever their colours are */
-  outline: 1px solid currentColor;
-  background-color: var(--ui-error);
-  color: var(--ui-on-error);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.125rem;
-  font-variant-numeric: tabular-nums;
-}
-</style>
