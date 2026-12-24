@@ -504,6 +504,20 @@
     "expectedTimeRemaining": "Expected time remaining",
     "overranExpectedTimeBy": "Overran expected time by"
   },
+  "runLine": {
+    "label": "Forecast runs",
+    "t0": "T0 {date}",
+    "t0Mark": "T0",
+    "minutes": "{n} min",
+    "hours": "{n} h",
+    "days": "{n} d",
+    "old": "{age} old",
+    "ahead": "in {age}",
+    "moreRuns": "+{count} run | +{count} runs",
+    "allRuns": "Runs in this display",
+    "newerRunInProgress": "Newer run in progress",
+    "newerRunInProgressHint": "{name}, T0 {date}. Open the task overview."
+  },
   "timeSeries": {
     "close": "Close time series",
     "display": "Display",

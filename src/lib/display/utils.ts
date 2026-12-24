@@ -140,6 +140,9 @@ function actionsResponseToDisplayConfigByKey(
       uniquePlotIds,
     )
     if (!display) continue
+    if (actionsResponse.taskRunIds?.length) {
+      display.taskRunIds = actionsResponse.taskRunIds
+    }
     displays.push(display)
   }
   return displays
