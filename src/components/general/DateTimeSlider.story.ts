@@ -26,9 +26,22 @@ const story =
       }),
     ])
 
+// Dates of different widths: day 9 and 10, and another month and time zone
+const unevenDates = [
+  new Date('2025-01-09T11:00:00Z'),
+  new Date('2025-01-10T11:00:00Z'),
+  new Date('2025-09-30T11:00:00Z'),
+  new Date('2025-10-01T11:00:00Z'),
+  new Date('2025-11-01T11:00:00Z'),
+]
+
 export const ExtraWide = story(2000)
 export const Wide = story(1000)
 export const Narrow = story(360)
+export const NarrowUnevenDates = () =>
+  h('div', { style: 'padding-top: 120px; width: 360px' }, [
+    h(DateTimeSlider, { dates: unevenDates, doFollowNow: false }),
+  ])
 export const NarrowFromNoon = story(360, noonDates)
 export const WideDark = () =>
   h(UiThemeProvider, { theme: 'dark', withBackground: true }, story(1000))
