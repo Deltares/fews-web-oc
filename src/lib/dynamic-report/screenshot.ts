@@ -64,7 +64,7 @@ export async function captureNodeScreenshot(
   const mapBounds = mapCanvas.getBoundingClientRect()
   const legendImage =
     legend && legendBounds
-      ? await createLegendImage(legend, legendBounds.width, legendBounds.height)
+      ? await createLegendImage(legend, legendBounds)
       : undefined
   if (legendImage && (mapBounds.width <= 0 || mapBounds.height <= 0)) {
     throw new Error('The map legend has no visible screenshot area')
@@ -110,12 +110,13 @@ export async function captureNodeScreenshot(
   if (legendImage && legendBounds) {
     const scaleX = canvas.width / mapBounds.width
     const scaleY = Math.round(mapHeight * scale) / mapBounds.height
+    const area = placeLegend(legendImage, legendBounds, mapBounds)
     context.drawImage(
-      legendImage,
-      (legendBounds.left - mapBounds.left) * scaleX,
-      (legendBounds.top - mapBounds.top) * scaleY,
-      legendBounds.width * scaleX,
-      legendBounds.height * scaleY,
+      legendImage.image,
+      area.left * scaleX,
+      area.top * scaleY,
+      area.width * scaleX,
+      area.height * scaleY,
     )
   }
 
@@ -169,28 +170,96 @@ function getChartHeight(
   return (chart.height * mapWidth) / chart.width
 }
 
+interface LegendImage {
+  image: HTMLImageElement
+  width: number
+  height: number
+  /** Whether it has more than the legend shows on screen */
+  expanded: boolean
+}
+
 async function createLegendImage(
   legend: HTMLElement,
-  width: number,
-  height: number,
-): Promise<HTMLImageElement> {
-  if (width <= 0 || height <= 0) {
+  bounds: DOMRect,
+): Promise<LegendImage> {
+  if (bounds.width <= 0 || bounds.height <= 0) {
     throw new Error('The map legend has no visible screenshot area')
   }
+  // A report cannot be scrolled, so it needs the whole legend
+  const expanded = legend.scrollHeight > legend.clientHeight
+  const { svg, width, height } = expanded
+    ? drawFullLegend(legend, bounds.width)
+    : drawLegend(legend)
+  const image = await convertSvgElementToImage(svg, [width, height])
+  return { image, width, height, expanded }
+}
+
+/**
+ * Draws a copy of the legend at its full height. The copy is outside the page
+ * and removed at once, so the legend on screen does not change.
+ */
+function drawFullLegend(legend: HTMLElement, width: number) {
+  const copy = legend.cloneNode(true) as HTMLElement
+  copy.setAttribute('aria-hidden', 'true')
+  Object.assign(copy.style, {
+    position: 'fixed',
+    left: '-10000px',
+    top: '0',
+    bottom: 'auto',
+    boxSizing: 'border-box',
+    width: `${width}px`,
+    maxWidth: 'none',
+    maxHeight: 'none',
+    overflow: 'visible',
+  })
+  // Next to the legend, for the same theme and styles
+  const parent = legend.parentElement ?? document.body
+  parent.append(copy)
+  try {
+    return drawLegend(copy)
+  } finally {
+    copy.remove()
+  }
+}
+
+function drawLegend(legend: HTMLElement) {
+  const bounds = legend.getBoundingClientRect()
+  const { width, height } = bounds
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg')
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
-  const bounds = legend.getBoundingClientRect()
   appendPlate(svg, legend, width, height)
   for (const source of legend.querySelectorAll('svg')) {
     appendSvg(svg, source, bounds, width, height)
   }
   for (const element of legend.querySelectorAll<HTMLElement>(
-    '.box, .legend-label, p',
+    '.box, .legend-label, figcaption, p',
   )) {
     if (element.classList.contains('box')) appendBox(svg, element, bounds)
     else appendText(svg, element, bounds)
   }
-  return convertSvgElementToImage(svg, [width, height])
+  return { svg, width, height }
+}
+
+/**
+ * Where the legend goes on the map, in CSS pixels. A legend with more than is
+ * on screen grows upwards from its bottom, then downwards, and is scaled down
+ * when it is larger than the map.
+ */
+function placeLegend(
+  { width, height, expanded }: LegendImage,
+  legend: DOMRect,
+  map: DOMRect,
+) {
+  const left = legend.left - map.left
+  if (!expanded) return { left, top: legend.top - map.top, width, height }
+  const fit = Math.min(1, map.width / width, map.height / height)
+  const top = legend.bottom - map.top - height * fit
+  return {
+    left: Math.max(0, Math.min(left, map.width - width * fit)),
+    top: Math.max(0, Math.min(top, map.height - height * fit)),
+    width: width * fit,
+    height: height * fit,
+  }
 }
 
 /** The background and border behind the legend */
