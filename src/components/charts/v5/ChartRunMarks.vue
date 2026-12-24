@@ -16,6 +16,7 @@
       <line :y1="labelAbove ? 0 : 8" :y2="frame.plotHeight" />
       <path :d="labelAbove ? 'M-5 -8L5 -8L0 0Z' : 'M-5 0L5 0L0 8Z'" />
       <text
+        v-if="mark.showLabel"
         :x="labelAbove ? 0 : 8"
         :y="labelAbove ? -11 : 10"
         :text-anchor="labelAbove ? 'middle' : 'start'"
@@ -47,7 +48,18 @@ const props = defineProps<{
 // Room above the plot for the triangle and the label
 const LABEL_HEIGHT = 22
 
-const positions = shallowRef<{ id: string; label: string; x: number }[]>([])
+// Of a character of the label, to see whether two labels touch
+const CHARACTER_WIDTH = 8
+const LABEL_GAP = 4
+
+interface MarkPosition {
+  id: string
+  label: string
+  x: number
+  showLabel: boolean
+}
+
+const positions = shallowRef<MarkPosition[]>([])
 const frame = ref({
   left: 0,
   top: 0,
@@ -80,12 +92,25 @@ function update() {
     plotTop: region.y,
     plotHeight: region.height,
   }
+  // Where the labels that are shown are; a label that would touch one of
+  // them is left out, its line and triangle stay
+  const labels: { start: number; end: number }[] = []
+  const above = region.y >= LABEL_HEIGHT
   positions.value = props.marks.flatMap((mark) => {
     const x = scale.project(mark.time.getTime() as never)
     if (!Number.isFinite(x) || x < region.x || x > region.x + region.width) {
       return []
     }
-    return [{ id: mark.id, label: mark.label, x: Math.round(x) + 0.5 }]
+    const width = mark.label.length * CHARACTER_WIDTH
+    const start = above ? x - width / 2 : x + 8
+    const end = start + width
+    const showLabel = labels.every(
+      (label) => end + LABEL_GAP < label.start || start - LABEL_GAP > label.end,
+    )
+    if (showLabel) labels.push({ start, end })
+    return [
+      { id: mark.id, label: mark.label, x: Math.round(x) + 0.5, showLabel },
+    ]
   })
 }
 

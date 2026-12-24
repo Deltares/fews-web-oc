@@ -10,7 +10,9 @@ import type {
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import { actionsResponseToDisplayConfig } from '@/lib/display'
 import { provideSidePanelControl } from '@/services/useSidePanelControl'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { TaskStatus } from '@/lib/taskruns'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { configManager } from '@/services/application-config'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
@@ -88,6 +90,13 @@ export const RunWindow = defineComponent({
     startPanel: { type: String, default: 'timeSeriesChart' },
     /** Series of runs; without them the window has no run line */
     runs: { type: Boolean, default: true },
+    /**
+     * The display names the task run of its series, as the web service
+     * does. Without, a run is only known from the forecast date of its series.
+     */
+    taskRuns: { type: Boolean, default: true },
+    /** The task run store already has the run, as the current one */
+    storedTaskRun: { type: Boolean, default: false },
     /** A subplot that the v5 chart cannot draw */
     failingChart: { type: Boolean, default: false },
     /** The page has a task overview side panel */
@@ -121,11 +130,33 @@ export const RunWindow = defineComponent({
 
     const t0 = Math.floor(Date.now() / HOUR) * HOUR - 18 * HOUR
     const index = props.runs ? ' [1]' : ''
+    const taskRunId = props.runs && props.taskRuns ? 'run-1' : undefined
+    if (props.storedTaskRun) {
+      useTaskRunsStore().setCurrentTaskRuns([
+        {
+          taskRunId: 'run-1',
+          workflowId: 'coastal',
+          fssId: null,
+          status: TaskStatus.Approved,
+          description: null,
+          timeZeroTimestamp: t0,
+          dispatchTimestamp: null,
+          completionTimestamp: null,
+          userId: null,
+          isCurrent: true,
+          outputStartTimestamp: null,
+          outputEndTimestamp: null,
+          whatIfScenario: null,
+        },
+      ])
+    }
     const item = (
       request: string,
       legend: string,
       color: string,
+      ofRun = false,
     ): TimeSeriesDisplaySubplotItem => ({
+      taskRunId: ofRun ? taskRunId : undefined,
       type: 'line',
       legend,
       color,
@@ -139,8 +170,8 @@ export const RunWindow = defineComponent({
     const subplots: TimeSeriesDisplaySubplot[] = [
       {
         items: [
-          item('forecast', `Level${index} Forecast`, '#9467bd'),
-          item('hindcast', `Level${index} Hindcast`, '#4a9fd4'),
+          item('forecast', `Level${index} Forecast`, '#9467bd', true),
+          item('hindcast', `Level${index} Hindcast`, '#4a9fd4', true),
           item('observed', 'Level observed', '#333333'),
         ],
       },
@@ -183,7 +214,7 @@ export const RunWindow = defineComponent({
             },
           },
         ],
-        taskRunIds: props.runs ? ['run-1'] : undefined,
+        taskRunIds: taskRunId ? [taskRunId] : undefined,
       },
       undefined,
     )

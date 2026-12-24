@@ -45,6 +45,8 @@ export const Marks = defineComponent({
   props: {
     ...frameProps,
     runs: { type: Number, default: 1 },
+    /** The second run is an hour before the first: their labels touch */
+    close: { type: Boolean, default: false },
     verticalProfile: { type: Boolean, default: false },
     width: { type: String, default: '780px' },
   },
@@ -73,7 +75,11 @@ export const Marks = defineComponent({
     return () => {
       const runMarks: ChartRunMark[] = [
         { id: 'run-1', time: new Date(T0), label: 'T0' },
-        { id: 'run-2', time: new Date(T0 - 18 * HOUR), label: 'T0 [2]' },
+        {
+          id: 'run-2',
+          time: new Date(T0 - (props.close ? 1 : 18) * HOUR),
+          label: 'T0 [2]',
+        },
         // Outside the period: not drawn
         { id: 'run-3', time: new Date(START - 24 * HOUR), label: 'T0 [3]' },
       ].slice(0, props.runs)

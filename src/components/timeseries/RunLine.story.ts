@@ -32,6 +32,13 @@ const runsByCase: Record<string, DisplayRun[]> = {
   single: [run(1, 18)],
   nonCurrent: [run(2, 30)],
   two: [run(1, 18), run(2, 30)],
+  twoCurrent: [run(1, 18), run(2, 30, { isCurrent: true })],
+  // The runs between the newest and the oldest are current
+  manyCurrent: [
+    run(1, 18),
+    run(3, 30, { isCurrent: true }),
+    run(2, 126, { isCurrent: true }),
+  ],
   many: [run(1, 18), run(3, 30), run(4, 42), run(2, 126)],
   // The task run is not known: no status, the module instance as name
   unknown: [

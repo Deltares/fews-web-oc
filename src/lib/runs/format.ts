@@ -2,7 +2,7 @@ import { getTimeZoneShortName } from '@/components/ui/date-time/conversion'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone } from '@/lib/date/timeZone'
 import { i18n } from '@/plugins/i18n'
-import { getRunAge, getRunIndex, type DisplayRun } from './displayRuns'
+import { getLegendLineIndex, getRunAge, type DisplayRun } from './displayRuns'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
@@ -55,7 +55,8 @@ export function formatRunSummary(
 /**
  * The forecast legend of the backend, one line per run index, with the lines
  * of the known runs replaced by their summary. Lines of other runs stay as
- * the backend wrote them.
+ * the backend wrote them, also those of an index that is not of one run: such
+ * runs have no index.
  */
 export function replaceRunsInForecastLegend(
   forecastLegend: string | undefined,
@@ -72,7 +73,7 @@ export function replaceRunsInForecastLegend(
 
   const lines = forecastLegend ? forecastLegend.split('\n') : []
   const replaced = lines.map((line) => {
-    const index = getRunIndex(line)
+    const index = getLegendLineIndex(line)
     const run = index === undefined ? undefined : runOfIndex.get(index)
     if (!run) return line
     runOfIndex.delete(run.index!)

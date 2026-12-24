@@ -81,6 +81,14 @@ describe('replaceRunsInForecastLegend', () => {
     ).toBe('Model: [1] backend text\n[2] structured')
   })
 
+  it('keeps the backend text of an index that is not of one run', () => {
+    // Forecast and hindcast of [1] with another T0: neither has the index
+    const runs = [run({ key: 'x' }), run({ key: 'y' }), run({ index: 2 })]
+    expect(replaceRunsInForecastLegend(backend, runs, summary)).toBe(
+      'Model: [1] backend text\n[2] structured',
+    )
+  })
+
   it('adds a line for a run the backend text does not have', () => {
     expect(
       replaceRunsInForecastLegend(undefined, [run({ index: 1 })], summary),
