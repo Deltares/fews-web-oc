@@ -30,6 +30,8 @@ export interface ChartSeries extends SubplotItem {
   style: CSS.SvgPropertiesHyphen
   editable?: boolean
   locationId?: string
+  /** The task run the series is of, when the display configuration gives it */
+  taskRunId?: string
   thresholds?: ThresholdLine[]
   thresholdAxisScaling?: TimeSeriesDisplaySubplotItem['thresholdAxisScaling']
 }
