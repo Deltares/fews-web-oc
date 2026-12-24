@@ -149,7 +149,11 @@ test('a single-source view has no source filter', async () => {
 
 test('says since when a source cannot be requested, instead of "none"', () => {
   mount('export', (store) => {
-    store.unavailableSince.export = Date.now()
+    store.failures.export = {
+      since: Date.now(),
+      refused: false,
+      pending: false,
+    }
   })
   const alerts = [...document.querySelectorAll('[role="alert"]')]
   expect(alerts.map((el) => el.textContent?.trim())).toEqual([

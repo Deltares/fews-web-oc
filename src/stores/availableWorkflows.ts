@@ -4,6 +4,10 @@ import {
   fetchWorkflowsWithExpectedRunTime,
   WorkflowItem,
 } from '@/lib/workflows'
+import {
+  nextFailure,
+  type RequestFailure,
+} from '@/services/useSharedPolling/requestFailure'
 import { until } from '@vueuse/core'
 import { uniq } from '@/lib/utils/uniq'
 
@@ -14,6 +18,8 @@ export const useAvailableWorkflowsStore = defineStore(
     const preferredWorkflowIds = ref<string[]>([])
 
     const hasFetched = ref(false)
+    /** Set while the workflows fail to load */
+    const failure = ref<RequestFailure>()
 
     const workflowIds = computed(() => {
       return workflows.value.map((workflow) => workflow.id)
@@ -52,6 +58,10 @@ export const useAvailableWorkflowsStore = defineStore(
     async function fetch() {
       try {
         workflows.value = await fetchWorkflowsWithExpectedRunTime()
+        failure.value = undefined
+      } catch (error) {
+        failure.value = nextFailure(failure.value, error)
+        throw error
       } finally {
         hasFetched.value = true
       }
@@ -79,6 +89,7 @@ export const useAvailableWorkflowsStore = defineStore(
 
     return {
       workflows,
+      failure,
       preferredWorkflowIds,
       workflowIds,
       whatIfWorkflows,

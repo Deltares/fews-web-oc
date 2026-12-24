@@ -14,6 +14,11 @@ import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
 import { useSeenFailures } from '@/services/useSeenFailures'
 import { createSharedPoller } from '@/services/useSharedPolling'
+import {
+  nextFailure,
+  REFUSED_RETRY_MS,
+  type RequestFailure,
+} from '@/services/useSharedPolling/requestFailure'
 
 export function normalizeStatuses(
   items: (ImportStatus | ExportStatus)[],
@@ -40,8 +45,9 @@ export const useImportExportStatusStore = defineStore(
       import: [],
       export: [],
     })
-    /** Since when requests fail; undefined while they succeed. */
-    const unavailableSince = reactive<Partial<Record<StatusSource, number>>>({})
+    /** Set while requests fail */
+    const failures = reactive<Partial<Record<StatusSource, RequestFailure>>>({})
+    const retryAt: Partial<Record<StatusSource, number>> = {}
     const loaded = ref(false)
     const requested = new Map<object, StatusSource[]>()
     const attempted = new Set<StatusSource>()
@@ -60,15 +66,30 @@ export const useImportExportStatusStore = defineStore(
 
     async function loadSource(source: StatusSource): Promise<void> {
       attempted.add(source)
+      if (Date.now() < (retryAt[source] ?? 0)) return
       try {
         items[source] = normalizeStatuses(await request(source), source)
-        delete unavailableSince[source]
-        seen.forgetRecovered(failedKeys([source]), `${source}|`)
+        delete failures[source]
+        forgetRecovered(source)
       } catch (error) {
         // The last list stays
-        unavailableSince[source] ??= Date.now()
+        const failure = nextFailure(failures[source], error)
+        failures[source] = failure
+        if (failure.refused) retryAt[source] = Date.now() + REFUSED_RETRY_MS
         console.warn(error)
       }
+    }
+
+    /** Only a feed that reports no failed files has recovered. */
+    function forgetRecovered(source: StatusSource): void {
+      const failing = new Set(failedKeys([source]))
+      const recovered = new Set(
+        items[source]
+          .filter((item) => item.filesFailedCount === 0)
+          .map(statusItemKey)
+          .filter((key) => !failing.has(key)),
+      )
+      seen.forget((key) => recovered.has(key))
     }
 
     const poller = createSharedPoller(async () => {
@@ -102,7 +123,7 @@ export const useImportExportStatusStore = defineStore(
     return {
       statusItems,
       items,
-      unavailableSince,
+      failures,
       loaded,
       subscribe,
       failedKeys,

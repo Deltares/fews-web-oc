@@ -23,12 +23,9 @@ export function createSharedPoller(load: () => Promise<void>) {
     const intervalMs = Math.min(
       ...[...subscribers].map((subscriber) => subscriber.intervalMs),
     )
-    const wait = loadedAt + intervalMs - Date.now()
-    if (wait > 0) {
-      timer = setTimeout(run, wait)
-    } else {
-      void run()
-    }
+    // Never at once: a panel that mounts in the same tick as the first
+    // subscriber can still postpone the request it makes itself
+    timer = setTimeout(run, Math.max(0, loadedAt + intervalMs - Date.now()))
   }
 
   async function run(): Promise<void> {

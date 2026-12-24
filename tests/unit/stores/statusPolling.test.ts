@@ -20,12 +20,21 @@ vi.mock('@deltares/fews-pi-requests', async (importOriginal) => ({
     getTaskRuns = provider.getTaskRuns
   },
 }))
+const config = vi.hoisted(() => ({ url: 'https://example.com/a' }))
 vi.mock('@/services/application-config', () => ({
-  configManager: { get: () => 'https://example.com' },
+  configManager: { get: () => config.url },
+}))
+const workflows = vi.hoisted(() => ({
+  workflowIds: ['forecast'],
+  failure: undefined as object | undefined,
+  fetch: vi.fn(),
 }))
 vi.mock('@/stores/availableWorkflows', () => ({
-  useAvailableWorkflowsStore: () => ({ workflowIds: ['forecast'] }),
+  useAvailableWorkflowsStore: () => workflows,
 }))
+
+const httpError = (status: number) =>
+  new Error('Fetch Error', { cause: new Response(null, { status }) })
 
 function feed(dataFeed: string, filesFailedCount: number) {
   return { mcId: 'mc', dataFeed, directory: dataFeed, filesFailedCount }
@@ -54,6 +63,10 @@ beforeEach(() => {
     () => visibility,
   )
   localStorage.clear()
+  config.url = 'https://example.com/a'
+  workflows.workflowIds = ['forecast']
+  workflows.failure = undefined
+  workflows.fetch.mockResolvedValue(undefined)
   imports()
   provider.getExportStatus.mockResolvedValue({ exportStatus: [] })
   provider.getTaskRuns.mockResolvedValue({ taskRuns: [] })
@@ -117,11 +130,77 @@ describe('polling import and export status', () => {
     await wait(60)
 
     expect(store.statusItems.map((item) => item.dataFeed)).toEqual(['a'])
-    expect(store.unavailableSince).toEqual({ import: since })
+    expect(store.failures).toEqual({
+      import: { since, refused: false, pending: false },
+    })
 
     imports(feed('a', 1))
     await wait(60)
-    expect(store.unavailableSince).toEqual({})
+    expect(store.failures).toEqual({})
+  })
+
+  test.each([403, 404])('asks much less often after a %i', async (status) => {
+    provider.getExportStatus.mockRejectedValue(httpError(status))
+    const store = useImportExportStatusStore()
+    store.subscribe(['import', 'export'], 60_000)
+    await settle()
+    expect(store.failures.export?.refused).toBe(true)
+
+    await wait(29 * 60)
+    expect(provider.getExportStatus).toHaveBeenCalledTimes(1)
+    expect(provider.getImportStatus).toHaveBeenCalledTimes(30)
+    await wait(2 * 60)
+    expect(provider.getExportStatus).toHaveBeenCalledTimes(2)
+  })
+
+  test('tells about a 401 only when logging in does not solve it', async () => {
+    provider.getImportStatus.mockRejectedValue(httpError(401))
+    const store = useImportExportStatusStore()
+    store.subscribe(['import'], 60_000)
+    await wait(4 * 60)
+    expect(store.failures.import).toMatchObject({
+      refused: false,
+      pending: true,
+    })
+
+    await wait(60)
+    expect(store.failures.import?.pending).toBe(false)
+
+    imports()
+    await wait(60)
+    expect(store.failures).toEqual({})
+  })
+
+  test('an empty response does not forget what was seen', async () => {
+    const store = useImportExportStatusStore()
+    const failed = () => store.failedKeys(['import'])
+    imports(feed('a', 1))
+    store.subscribe(['import'], 60_000)
+    await settle()
+    store.markSeen(failed())
+
+    imports()
+    await wait(60)
+    imports(feed('a', 1))
+    await wait(60)
+    expect(failed()).toHaveLength(1)
+    expect(store.allSeen(failed())).toBe(true)
+  })
+
+  test('does not share what was seen between web services', async () => {
+    imports(feed('a', 1))
+    const store = useImportExportStatusStore()
+    store.subscribe(['import'], 60_000)
+    await settle()
+    store.markSeen(store.failedKeys(['import']))
+    await nextTick()
+
+    config.url = 'https://example.com/b'
+    setActivePinia(createPinia())
+    const other = useImportExportStatusStore()
+    other.subscribe(['import'], 60_000)
+    await settle()
+    expect(other.allSeen(other.failedKeys(['import']))).toBe(false)
   })
 
   test('a seen failure stays seen until another one appears', async () => {
@@ -166,6 +245,8 @@ describe('polling import and export status', () => {
 })
 
 describe('polling failed tasks', () => {
+  const ids = (store: ReturnType<typeof useFailedTasksStore>) =>
+    store.failedRuns.map((failed) => failed.taskRunId)
   const run = (id: string, workflowId = 'forecast') => ({
     id,
     workflowId,
@@ -188,7 +269,7 @@ describe('polling failed tasks', () => {
         startDispatchTime: '2026-02-28T12:00:00Z',
       }),
     )
-    expect(store.failedKeys).toEqual(['1'])
+    expect(ids(store)).toEqual(['1'])
   })
 
   test('takes the runs of the panel instead of requesting them too', async () => {
@@ -216,7 +297,7 @@ describe('polling failed tasks', () => {
       ])
     }
     expect(provider.getTaskRuns).toHaveBeenCalledTimes(1)
-    expect(store.failedKeys).toEqual(['new'])
+    expect(ids(store)).toEqual(['new'])
   })
 
   test('keeps the last list when a request fails', async () => {
@@ -227,7 +308,46 @@ describe('polling failed tasks', () => {
     await settle()
     await wait(60)
 
-    expect(store.failedKeys).toEqual(['1'])
-    expect(store.unavailableSince).toBe(Date.now())
+    expect(ids(store)).toEqual(['1'])
+    expect(store.failure?.since).toBe(Date.now())
+  })
+
+  test.each([403, 404])('asks much less often after a %i', async (status) => {
+    provider.getTaskRuns.mockRejectedValue(httpError(status))
+    const store = useFailedTasksStore()
+    store.subscribe(60_000)
+    await wait(29 * 60)
+    expect(provider.getTaskRuns).toHaveBeenCalledTimes(1)
+    expect(store.failure?.refused).toBe(true)
+  })
+
+  test('forgets a seen run only when it is older than the period', async () => {
+    const taskRuns = [run('1')]
+    provider.getTaskRuns.mockResolvedValue({ taskRuns })
+    const store = useFailedTasksStore()
+    store.subscribe(60_000)
+    await settle()
+    store.markSeen(store.failedRuns)
+
+    provider.getTaskRuns.mockResolvedValue({ taskRuns: [] })
+    await wait(60)
+    provider.getTaskRuns.mockResolvedValue({ taskRuns })
+    await wait(60)
+    expect(store.allSeen()).toBe(true)
+
+    provider.getTaskRuns.mockResolvedValue({ taskRuns: [] })
+    await wait(24 * 60 * 60)
+    await nextTick()
+    const stored = localStorage.getItem(
+      'weboc-seen-failures-tasks-v1:https://example.com/a',
+    )
+    expect(JSON.parse(stored!)).toEqual([])
+  })
+
+  test('loads the workflows again when they failed', async () => {
+    workflows.failure = { since: 0, refused: false, pending: false }
+    useFailedTasksStore().subscribe(60_000)
+    await wait(60)
+    expect(workflows.fetch).toHaveBeenCalledTimes(2)
   })
 })

@@ -7,6 +7,8 @@ import type { SidePanelType } from '@/lib/sidepanel'
 import { useConfigStore } from '@/stores/config'
 import { useFailedTasksStore } from '@/stores/failedTasks'
 import { useImportExportStatusStore } from '@/stores/importExportStatus'
+import { unavailableSince } from '@/services/useSharedPolling/requestFailure'
+import type { RequestFailure } from '@/services/useSharedPolling/requestFailure'
 import { useUnavailableText } from './unavailableText'
 
 const POLL_INTERVAL_MS = 60_000
@@ -93,7 +95,7 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
     if (imports) parts.push(t('status.failedImports', imports))
     if (exports) parts.push(t('status.failedExports', exports))
     const unavailable = sources.value.flatMap((source) =>
-      unavailableText(source, importExport.unavailableSince[source]),
+      unavailableText(source, buttonSince(importExport.failures[source])),
     )
     return {
       count: keys.length,
@@ -111,17 +113,22 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
   }
 
   function taskStatus(): SidePanelStatus {
-    const count = tasks.failedKeys.length
-    const unavailable = unavailableText('task', tasks.unavailableSince)
+    const count = tasks.failedRuns.length
+    const unavailable = unavailableText('task', buttonSince(tasks.failure))
     return {
       count,
-      quiet: tasks.allSeen(tasks.failedKeys),
+      quiet: tasks.allSeen(),
       unavailable: unavailable.length > 0,
       description: describe(
         count ? t('status.failedTasks', count) : undefined,
         ...unavailable,
       ),
     }
+  }
+
+  // A button does not warn about what is not there for this user
+  function buttonSince(failure: RequestFailure | undefined) {
+    return failure?.refused ? undefined : unavailableSince(failure)
   }
 
   function describe(...parts: (string | undefined)[]): string | undefined {

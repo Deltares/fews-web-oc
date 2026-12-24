@@ -4,7 +4,7 @@ import {
   TaskStatus as TaskStatusId,
 } from '@deltares/fews-pi-requests'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 import { convertTimestampToFewsPiParameter } from '@/lib/date'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
@@ -19,6 +19,11 @@ import { configManager } from '@/services/application-config'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useSeenFailures } from '@/services/useSeenFailures'
 import { createSharedPoller } from '@/services/useSharedPolling'
+import {
+  nextFailure,
+  REFUSED_RETRY_MS,
+  type RequestFailure,
+} from '@/services/useSharedPolling/requestFailure'
 import { useAvailableWorkflowsStore } from './availableWorkflows'
 
 /** The period of the task overview when it opens. */
@@ -31,29 +36,50 @@ function periodStart(): number {
   )
 }
 
+/** Remembers the dispatch time, to know when to forget the run */
+function seenKey(run: TaskRun): string {
+  return `${run.dispatchTimestamp ?? 'none'}|${run.taskRunId}`
+}
+
 /** The tasks of the last day that failed. */
 export const useFailedTasksStore = defineStore('failedTasks', () => {
-  const failedRuns = shallowRef<TaskRun[]>([])
-  const unavailableSince = ref<number>()
+  const runs = shallowRef<TaskRun[]>([])
+  const requestFailure = shallowRef<RequestFailure>()
+  let retryAt = 0
   const seen = useSeenFailures('tasks')
 
   function apply(taskRuns: TaskRun[]): void {
     const start = periodStart()
-    failedRuns.value = taskRuns.filter(
+    runs.value = taskRuns.filter(
       (run) =>
         getTaskStatusCategory(run.status) === TaskStatusCategory.Failed &&
         (run.dispatchTimestamp ?? start) >= start,
     )
-    unavailableSince.value = undefined
-    seen.forgetRecovered(failedRuns.value.map((run) => run.taskRunId))
+    succeed()
+    // A run that is missing from a response can come back, so only forget it
+    // when it is older than the period
+    seen.forget((key) => Number(key.split('|')[0]) < start)
   }
 
-  function fail(): void {
+  function succeed(): void {
+    requestFailure.value = undefined
+    retryAt = 0
+  }
+
+  function fail(error: unknown): void {
     // The last list stays
-    unavailableSince.value ??= Date.now()
+    requestFailure.value = nextFailure(requestFailure.value, error)
+    if (requestFailure.value.refused) retryAt = Date.now() + REFUSED_RETRY_MS
   }
 
   const poller = createSharedPoller(async () => {
+    const workflows = useAvailableWorkflowsStore()
+    // Without the workflows nothing can be counted
+    if (workflows.failure && !workflows.failure.refused) {
+      await workflows.fetch().catch(console.warn)
+    }
+    if (Date.now() < retryAt) return
+
     const provider = new PiWebserviceProvider(
       configManager.get('VITE_FEWS_WEBSERVICES_URL'),
       { transformRequestFn: createTransformRequestFn() },
@@ -71,33 +97,35 @@ export const useFailedTasksStore = defineStore('failedTasks', () => {
         ),
       )
     } catch (error) {
-      fail()
+      fail(error)
       console.warn(error)
     }
   })
 
   // As in the task overview, only workflows the user can see
-  const failedKeys = computed(() => {
+  const failedRuns = computed(() => {
     const workflowIds = useAvailableWorkflowsStore().workflowIds
-    return failedRuns.value
-      .filter((run) => workflowIds.includes(run.workflowId))
-      .map((run) => run.taskRunId)
+    return runs.value.filter((run) => workflowIds.includes(run.workflowId))
   })
 
   return {
-    failedKeys,
-    unavailableSince,
+    failedRuns,
+    /** Set while the runs, or the workflows to count them by, fail to load */
+    failure: computed(
+      () => requestFailure.value ?? useAvailableWorkflowsStore().failure,
+    ),
     subscribe: (intervalMs: number) => poller.subscribe(intervalMs),
+    /** Someone else is about to request what `report` needs. */
+    postpone: () => poller.postpone(),
     /** All task runs of at least the last day, requested by someone else. */
     report(taskRuns: TaskRun[]): void {
       apply(taskRuns)
       poller.postpone()
     },
-    reportFailure(): void {
-      fail()
-      poller.postpone()
-    },
-    allSeen: (keys: string[]) => seen.allSeen(keys),
-    markSeen: (keys: string[]) => seen.markSeen(keys),
+    /** A request of someone else succeeded, but does not cover the period. */
+    reportSuccess: succeed,
+    reportFailure: fail,
+    allSeen: () => seen.allSeen(failedRuns.value.map(seenKey)),
+    markSeen: (taskRuns: TaskRun[]) => seen.markSeen(taskRuns.map(seenKey)),
   }
 })

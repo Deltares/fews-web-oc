@@ -28,6 +28,11 @@ vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'https://example.com' },
 }))
 
+const workflows = vi.hoisted(() => ({ fetch: vi.fn() }))
+vi.mock('@/lib/workflows', () => ({
+  fetchWorkflowsWithExpectedRunTime: workflows.fetch,
+}))
+
 let app: App
 afterEach(() => {
   app.unmount()
@@ -43,6 +48,9 @@ const failing = (dataFeed: string) => ({
 })
 
 function mount(panels: SidePanelType[], enabled: Record<string, boolean>) {
+  if (!workflows.fetch.getMockImplementation()) {
+    workflows.fetch.mockResolvedValue([])
+  }
   const pinia = createPinia()
   let statusOf!: ReturnType<typeof useSidePanelStatus>
   app = createApp(
@@ -128,4 +136,40 @@ test('requests nothing for panels that are not there', async () => {
   expect(statusOf('share')).toBeUndefined()
   expect(provider.getImportStatus).not.toHaveBeenCalled()
   expect(provider.getTaskRuns).not.toHaveBeenCalled()
+})
+
+test('does not mark a button for what is not offered', async () => {
+  provider.getImportStatus.mockRejectedValue(
+    new Error('Fetch Error', { cause: new Response(null, { status: 404 }) }),
+  )
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { statusOf } = mount(['importStatus'], { importStatus: true })
+  await flush()
+
+  expect(statusOf('importStatus')).toMatchObject({
+    unavailable: false,
+    description: undefined,
+  })
+})
+
+test('says that tasks cannot be counted without the workflows', async () => {
+  provider.getTaskRuns.mockResolvedValue({ taskRuns: [] })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let fail!: (error: Error) => void
+  workflows.fetch.mockReturnValue(
+    new Promise((_, reject) => {
+      fail = reject
+    }),
+  )
+  const { statusOf } = mount(['taskOverview'], {})
+  await flush()
+  // Still loading
+  expect(statusOf('taskOverview')?.unavailable).toBe(false)
+
+  fail(new Error('offline'))
+  await flush()
+  expect(statusOf('taskOverview')?.description).toMatch(
+    /^Task status not available since/,
+  )
 })
