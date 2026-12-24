@@ -44,8 +44,10 @@
         <UiSpacer />
         <UiMenu>
           <UiMenuTrigger
-            >{{ formatDisplayDate(selectedProduct?.timeZero, 'dateTime') }} ·
-            Version {{ selectedProduct?.version
+            >{{
+              formatDisplayDateOrText(selectedProduct?.timeZero, 'dateTime')
+            }}
+            · Version {{ selectedProduct?.version
             }}<UiIcon name="mdi-chevron-down" />
           </UiMenuTrigger>
           <UiMenuContent>
@@ -53,8 +55,8 @@
               v-for="(item, index) in filteredProducts"
               :key="item.key"
               @select="selected = index"
-              >{{ formatDisplayDate(item.timeZero, 'dateTime') }} · Version
-              {{ item.version }}</UiMenuItem
+              >{{ formatDisplayDateOrText(item.timeZero, 'dateTime') }} ·
+              Version {{ item.version }}</UiMenuItem
             >
           </UiMenuContent>
         </UiMenu>
@@ -87,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   UiMenu,

@@ -75,3 +75,27 @@ test('shows the analysis time in the display time zone, not in requests and file
   app.unmount()
   root.remove()
 })
+
+test('shows a time that is not a date as it is', async () => {
+  const settings = getDefaultSettings()
+  settings.report.analysisTimes = true
+  settings.report.nonCurrentReports = true
+  const root = document.body.appendChild(document.createElement('div'))
+  const app = createApp({
+    render: () => h(ReportsDisplayView, { settings }),
+  })
+  app.component('ReactiveIframe', { render: () => null })
+  app.mount(root)
+
+  reports.value = [
+    {
+      moduleInstanceId: 'Report',
+      items: [item('1', 'unknown run', true)],
+    },
+  ]
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain('unknown run (Current)'),
+  )
+  app.unmount()
+  root.remove()
+})

@@ -1,6 +1,10 @@
 import { afterEach, expect, test } from 'vitest'
 import { i18n } from '@/plugins/i18n'
-import { formatDisplayDate, formatDisplayDateParts } from './formatDisplayDate'
+import {
+  formatDisplayDate,
+  formatDisplayDateOrText,
+  formatDisplayDateParts,
+} from './formatDisplayDate'
 import { displayDateFormats, type DisplayDateFormat } from './formats'
 import { setDisplayTimeZone } from './timeZone'
 import { toHumanReadableDateTime } from '.'
@@ -75,4 +79,12 @@ test('shows an invalid date as such when split into parts', () => {
     time: 'Invalid Date',
     zone: '',
   })
+})
+
+test('shows server text that is not a date as it is', () => {
+  setDisplayTimeZone('UTC')
+  expect(formatDisplayDateOrText(instant, 'dateTime')).toBe('2 Jan 2026, 23:04')
+  expect(formatDisplayDateOrText('next run', 'dateTime')).toBe('next run')
+  expect(formatDisplayDateOrText('', 'dateTime')).toBe('')
+  expect(formatDisplayDateOrText(undefined, 'dateTime')).toBe('')
 })

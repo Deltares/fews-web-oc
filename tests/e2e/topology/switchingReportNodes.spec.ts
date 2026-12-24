@@ -3,6 +3,9 @@ import { test, expect } from '@playwright/test'
 const base = '/topology/early_warning/node'
 
 test.describe('Switching Nodes with ReportsDisplayView', () => {
+  // Times are shown in the time zone of the browser
+  test.use({ timezoneId: 'UTC' })
+
   test('when selecting topology node with reports the current report should be visible', async ({
     page,
   }) => {
@@ -21,7 +24,7 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
 
     await combo.click()
     const list = page.getByRole('listbox', { name: 'Analysis time' })
-    await expect(list.getByText(/^14 Mar 2025, \d{2}:00/).first()).toBeVisible()
+    await expect(list.getByText('14 Mar 2025, 10:00')).toBeVisible()
     await expect(list.getByText(/\(Current\)$/)).toBeVisible()
   })
 

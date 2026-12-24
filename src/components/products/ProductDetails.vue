@@ -12,14 +12,14 @@
           {{ product.attributes.name ?? product.key }}
         </UiCardSubtitle>
         <small class="tw:mb-1">
-          {{ formatDisplayDate(product.timeZero, 'dateTime') }}
+          {{ formatDisplayDateOrText(product.timeZero, 'dateTime') }}
         </small>
       </UiCardText>
     </UiCard></RouterLink
   >
 </template>
 <script setup lang="ts">
-import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
 import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'

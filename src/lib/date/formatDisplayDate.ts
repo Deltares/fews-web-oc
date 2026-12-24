@@ -22,6 +22,18 @@ export function formatDisplayDate(
 }
 
 /**
+ * Like `formatDisplayDate`, for text from a server: what cannot be read as a
+ * date is shown as it is, which says more than "Invalid Date".
+ */
+export function formatDisplayDateOrText(
+  value: string | null | undefined,
+  key: DisplayDateFormat,
+): string {
+  if (!value || Number.isNaN(Date.parse(value))) return value ?? ''
+  return formatDisplayDate(value, key)
+}
+
+/**
  * Splits a date with time zone into its date, time and time zone, so that
  * narrow places can give up one part before another. Joined they are the same
  * as `formatDisplayDate` with that format.
