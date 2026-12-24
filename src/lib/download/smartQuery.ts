@@ -214,8 +214,8 @@ export function findFormatSpans(text: string): TextSpan[] {
 }
 
 export function parseFormat(text: string): string | undefined {
-  const words = normalize(text).split(' ')
-  return FILE_FORMATS.find((format) => words.includes(format))
+  const words = new Set(normalize(text).split(' '))
+  return FILE_FORMATS.find((format) => words.has(format))
 }
 
 function parseIso(text: string, now: DateTime): DateTime | undefined {
