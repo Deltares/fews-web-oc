@@ -1,11 +1,15 @@
 <template>
-  <div ref="chartContainer" class="brush-chart-container"></div>
+  <div
+    v-show="!plotError"
+    ref="chartContainer"
+    class="brush-chart-container"
+  ></div>
 </template>
 
 <script setup lang="ts">
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { brush, handleCache, ModifierKey } from '@deltares/fews-web-oc-charts'
-import { computed, useTemplateRef, watch } from 'vue'
+import { useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -50,8 +54,8 @@ if (sync) {
 }
 
 const handles = handleCache()
-const plotConfig = computed(() =>
-  toPlotConfig(
+function getPlotConfig() {
+  return toPlotConfig(
     props.config,
     stores.value,
     props.settings,
@@ -69,9 +73,9 @@ const plotConfig = computed(() =>
       handles,
     },
     props.series,
-  ),
-)
-usePlot(chartContainer, plotConfig)
+  )
+}
+const { error: plotError } = usePlot(chartContainer, getPlotConfig)
 
 watch(
   [locale, getAxisTimeZone],

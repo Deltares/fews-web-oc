@@ -9,7 +9,6 @@ import {
   onBeforeUnmount,
   shallowRef,
   watch,
-  type ComputedRef,
   type Ref,
 } from 'vue'
 
@@ -19,16 +18,19 @@ import {
  * The chart library throws on configurations it cannot show. An error must not
  * escape the watcher, as that would also stop other updates of the app, so it
  * is returned in `error`. A next configuration is tried again.
+ *
+ * `getConfig` must be a function, not a computed: Vue evaluates a computed
+ * dependency while checking for changes, outside of the `try` below.
  */
 export function usePlot(
   element: Ref<HTMLElement | null>,
-  config: ComputedRef<PlotConfig>,
+  getConfig: () => PlotConfig,
 ) {
   const plot = shallowRef<Plot>()
   const error = shallowRef<unknown>()
   const result = computed(() => {
     try {
-      return { config: config.value }
+      return { config: getConfig() }
     } catch (configError) {
       return { error: configError }
     }
@@ -50,7 +52,8 @@ export function usePlot(
         }
         error.value = undefined
       } catch (plotError) {
-        console.error(plotError)
+        // A failing chart is tried again on each change, so log each error once
+        if (String(plotError) !== String(error.value)) console.error(plotError)
         error.value = plotError
         plot.value?.destroy()
         plot.value = undefined
