@@ -49,23 +49,31 @@ withDefaults(
 
 const emit = defineEmits<{ focus: [] }>()
 
-function onKeydown(event: KeyboardEvent) {
-  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
-  if (!keys.includes(event.key) || !(event.target instanceof HTMLElement)) {
-    return
+/** The name the key goes to; null for a key that does not move */
+function getNextName(key: string, names: HTMLElement[], index: number) {
+  switch (key) {
+    case 'ArrowLeft':
+      return names[index - 1]
+    case 'ArrowRight':
+      return names[index + 1]
+    case 'Home':
+      return names[0]
+    case 'End':
+      return names.at(-1)
+    default:
+      return null
   }
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!(event.target instanceof HTMLElement)) return
   const names = Array.from(
     event.target
       .closest('thead')
       ?.querySelectorAll<HTMLElement>('[data-table-header-name]') ?? [],
   )
-  const index = names.indexOf(event.target)
-  const next = {
-    ArrowLeft: names[index - 1],
-    ArrowRight: names[index + 1],
-    Home: names[0],
-    End: names.at(-1),
-  }[event.key]
+  const next = getNextName(event.key, names, names.indexOf(event.target))
+  if (next === null) return
   event.preventDefault()
   event.stopPropagation()
   next?.focus()

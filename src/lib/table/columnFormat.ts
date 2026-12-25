@@ -42,7 +42,8 @@ export function formatColumnValue(
   if (own === undefined || own >= decimals || !Number.isFinite(value)) {
     return text
   }
-  return `${own === 0 ? `${text}.` : text}${'0'.repeat(decimals - own)}`
+  const withPoint = own === 0 ? `${text}.` : text
+  return withPoint + '0'.repeat(decimals - own)
 }
 
 export interface ColumnFormat {
@@ -66,6 +67,29 @@ export const emptyColumnFormat: ColumnFormat = {
   markCount: 0,
 }
 
+type CellDatum = Exclude<TableData[string], Date>
+
+/** The marks a cell has before its value: flag shape, comment, edited */
+function countMarks(datum: CellDatum, hasValue: boolean): number {
+  let marks = 0
+  if (getCellMarkShape(datum)) marks++
+  if (datum.comment) marks++
+  if (!hasValue && isEditedCell(datum)) marks++
+  return marks
+}
+
+/** The lengths of one value: of its whole part, or of the value as it is */
+function measureValue(value: number, limit: number) {
+  const text = String(value)
+  const decimals = countDecimals(value, limit)
+  if (decimals === undefined) {
+    return { decimals: 0, wholeLength: 0, rawLength: text.length }
+  }
+  // Without the decimals and their point
+  const wholeLength = decimals === 0 ? text.length : text.length - decimals - 1
+  return { decimals, wholeLength, rawLength: 0 }
+}
+
 /**
  * How the values of a series are shown in its column, from the rows that are
  * loaded. With `previous` the format only grows: a column does not get fewer
@@ -85,23 +109,13 @@ export function getColumnFormat(
     if (!datum || datum instanceof Date) continue
 
     const hasValue = hasCellValue(datum)
-    const marks =
-      (getCellMarkShape(datum) ? 1 : 0) +
-      (datum.comment ? 1 : 0) +
-      (!hasValue && isEditedCell(datum) ? 1 : 0)
-    if (marks > markCount) markCount = marks
+    markCount = Math.max(markCount, countMarks(datum, hasValue))
     if (!hasValue) continue
 
-    const value = datum.y as number
-    const text = String(value)
-    const own = countDecimals(value, limit)
-    if (own === undefined) {
-      if (text.length > rawLength) rawLength = text.length
-      continue
-    }
-    if (own > decimals) decimals = own
-    const whole = own === 0 ? text.length : text.length - own - 1
-    if (whole > wholeLength) wholeLength = whole
+    const value = measureValue(datum.y as number, limit)
+    decimals = Math.max(decimals, value.decimals)
+    wholeLength = Math.max(wholeLength, value.wholeLength)
+    rawLength = Math.max(rawLength, value.rawLength)
   }
 
   // With decimals also their point

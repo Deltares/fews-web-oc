@@ -297,13 +297,14 @@
                 ` ${t('timeSeriesTable.loaded')}`
               }}</span>
             </span>
-            <span
+            <fieldset
               v-if="loadedDateRange && !isEditing"
               class="table-status-bar__date-range"
               data-testid="table-status-date-range"
-              role="group"
-              :aria-label="t('timeSeriesTable.loadedRange')"
             >
+              <legend class="tw:sr-only">
+                {{ t('timeSeriesTable.loadedRange') }}
+              </legend>
               <UiChip class="table-status-bar__date-chip" variant="tonal">
                 <button
                   type="button"
@@ -354,13 +355,11 @@
                   <UiIcon name="mdi-page-last" size="15px" />
                 </button>
               </UiChip>
-            </span>
-            <span
-              v-if="timeTargets.length"
-              class="table-status-bar__jumps"
-              role="group"
-              :aria-label="t('timeSeriesTable.jumps')"
-            >
+            </fieldset>
+            <fieldset v-if="timeTargets.length" class="table-status-bar__jumps">
+              <legend class="tw:sr-only">
+                {{ t('timeSeriesTable.jumps') }}
+              </legend>
               <UiTooltip
                 v-for="target in timeTargets"
                 :key="target.id"
@@ -399,7 +398,7 @@
                   </UiChip>
                 </template>
               </UiTooltip>
-            </span>
+            </fieldset>
           </div>
           <output
             class="table-status-bar__activity"
@@ -2340,6 +2339,11 @@ function handleTableScroll() {
 
 .table-status-bar__date-range,
 .table-status-bar__jumps {
+  /* Fieldsets: without the frame and the room a browser gives them */
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
