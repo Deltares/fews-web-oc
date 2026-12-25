@@ -180,12 +180,16 @@ function createHold() {
   let release = () => {}
   let isHeld: (query: URLSearchParams) => boolean = () => false
   let released = Promise.resolve()
+  let isFailing: typeof isHeld = () => false
   return {
     hold(match: typeof isHeld) {
       isHeld = match
       released = new Promise((resolve) => (release = resolve))
     },
     release: () => release(),
+    /** Answers these requests with an error, until called without a match */
+    fail: (match: typeof isHeld = () => false) => (isFailing = match),
+    isFailing: (query: URLSearchParams) => isFailing(query),
     wait: (query: URLSearchParams) => (isHeld(query) ? released : undefined),
   }
 }
@@ -237,6 +241,7 @@ async function mockFewsEndpoints(
 
     const wmsRequest = url.searchParams.get('request')
     await held.wait(url.searchParams)
+    if (held.isFailing(url.searchParams)) return route.fulfill({ status: 500 })
     if (wmsRequest === 'GetCapabilities') {
       const layerType = url.searchParams.get('layerType')
       if (layerType === 'static') {
@@ -542,7 +547,9 @@ test('waits for the picture of the time in the caption', async ({
   await expectNoViolations(page, ownParts)
 
   held.release()
-  await expect(blocker).toBeEmpty()
+  // The reason disappears together with what it explains
+  await expect(add).toBeEnabled()
+  expect(await blocker.textContent()).toBe('')
   await add.click()
   await expect(dialog).toBeHidden()
   await expect(component.locator('.tiptap')).toContainText('04:00 CET')
@@ -640,4 +647,114 @@ test('says that a layer without times cannot be added', async ({
   )
   await expect(add).toBeDisabled()
   await expect(caption).toHaveCount(0)
+})
+
+const FAILED =
+  'The map data could not be loaded. Change the time or layer, or move the map to try again.'
+
+test('says that the map image failed and recovers with another time', async ({
+  mount,
+  page,
+}) => {
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { dialog, blocker, add } = await openDialog(page, mount)
+  await expect(add).toBeEnabled()
+
+  held.fail((query) => query.get('request') === 'GetMap')
+  await dialog.getByRole('button', { name: 'Next time step' }).click()
+  await expect(blocker).toHaveText(FAILED)
+  await expect(add).toBeDisabled()
+
+  held.fail()
+  await dialog.getByRole('button', { name: 'Previous time step' }).click()
+  await expect(add).toBeEnabled()
+  await expect(blocker).toBeEmpty()
+})
+
+test('says that the legend failed and recovers with another range', async ({
+  mount,
+  page,
+}) => {
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { dialog, blocker, add } = await openDialog(page, mount)
+  await expect(add).toBeEnabled()
+
+  held.fail(
+    (query) =>
+      query.get('request') === 'GetLegendGraphic' &&
+      query.get('colorscalerange') === '0,9',
+  )
+  await dialog.getByRole('button', { name: 'Layer information' }).click()
+  const maxInput = page.getByRole('textbox', { name: 'Max' })
+  await maxInput.fill('9')
+  await maxInput.press('Enter')
+  await expect(blocker).toHaveText(
+    'The legend could not be loaded. Change the colour range to try again.',
+  )
+  await expect(add).toBeDisabled()
+
+  // The range from before, of which the legend is still there
+  await maxInput.fill('2')
+  await maxInput.press('Enter')
+  await expect(add).toBeEnabled()
+})
+
+for (const request of ['GetMap', 'GetLegendGraphic']) {
+  test(`says that the ${request} of streamlines failed`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 480, height: 480 })
+    const held = createHold()
+    await mockFewsEndpoints(page, [], held)
+    const { dialog, nodeField, blocker, add } = await openDialog(page, mount)
+    await expect(add).toBeEnabled()
+    held.fail(
+      (query) =>
+        query.get('request') === request && query.get('layers') === 'drift',
+    )
+    await nodeField.fill('Surface drift')
+    await page.getByRole('option', { name: 'Surface drift' }).click()
+    await expect(blocker).toHaveText(FAILED)
+    await expect(add).toBeDisabled()
+
+    held.fail()
+    await dialog.getByRole('button', { name: 'Previous time step' }).click()
+    await expect(add).toBeEnabled()
+  })
+}
+
+test('says that the layer itself could not be loaded', async ({
+  mount,
+  page,
+}) => {
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { nodeField, caption, blocker, add } = await openDialog(page, mount)
+  await expect(add).toBeEnabled()
+  held.fail((query) => query.get('layers') === 'north_level')
+  await nodeField.fill('North Basin')
+  await page.getByRole('option', { name: 'Water level · North Basin' }).click()
+  await expect(blocker).toHaveText(FAILED)
+  await expect(caption).toHaveCount(0)
+  await expect(add).toBeDisabled()
+})
+
+test('leaves the search and the period for tasks of the page alone', async ({
+  mount,
+  page,
+}) => {
+  await mockFewsEndpoints(page)
+  const { component, dialog, nodeField, add } = await openDialog(page, mount)
+  const pageContext = component.getByTestId('page-context')
+  const before = 'Harbour Entrance,2026-12-24T00:00:00Z,2026-12-26T00:00:00Z'
+  await nodeField.fill('North Basin')
+  await page.getByRole('option', { name: 'Water level · North Basin' }).click()
+  await expect(add).toBeEnabled()
+  await expect(pageContext).toHaveText(before)
+  await add.click()
+  await expect(dialog).toBeHidden()
+  await expect(pageContext).toHaveText(before)
 })

@@ -57,6 +57,8 @@ const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
   /** The layer that the map draws now, undefined while it loads another */
   drawn: [layer?: AnimatedRasterLayerOptions]
+  /** The image could not be loaded */
+  failed: []
 }>()
 
 const { map } = useMap()
@@ -142,6 +144,11 @@ function onError(e: MapLibreErrorEvent) {
     return
   }
   console.error(e)
+  // MapLibre adds the source to the error, which is not in its types
+  if ('sourceId' in e && e.sourceId === props.sourceId) {
+    isLoading.value = false
+    emit('failed')
+  }
 }
 
 function addHooksToMapObject() {

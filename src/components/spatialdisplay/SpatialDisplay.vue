@@ -88,6 +88,7 @@ import {
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useRegisterDashboardMap } from '@/services/useDashboardMap'
 import type { NavigateRoute } from '@/lib/router'
+import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useLocationNamesStore } from '@/stores/locationNames'
@@ -123,7 +124,13 @@ interface Emits {
 const emit = defineEmits<Emits>()
 const spatialDisplay = ref<InstanceType<typeof SpatialDisplayComponent>>()
 defineExpose({
-  getScreenshotState: () => spatialDisplay.value?.getScreenshotState(),
+  getScreenshotState: (): ScreenshotState | undefined => {
+    const state = spatialDisplay.value?.getScreenshotState()
+    // The request for the layer is done, but there is no layer to describe
+    const hasFailed =
+      !loading.value && state?.blocker === 'loading' && !state.context
+    return hasFailed ? { blocker: 'failed' } : state
+  },
 })
 
 const taskRunId = ref<string>()
@@ -159,7 +166,7 @@ const filterOptions = computed(() => {
 })
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { layerCapabilities, times } = useWmsLayerCapabilities(
+const { layerCapabilities, times, loading } = useWmsLayerCapabilities(
   baseUrl,
   () => props.layerName,
   taskRunId,

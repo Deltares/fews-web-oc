@@ -44,6 +44,7 @@ describe('useScreenshotState', () => {
       requested: shallowRef<AnimatedRasterLayerOptions | undefined>(layer),
       chosen: shallowRef<AnimatedRasterLayerOptions | undefined>({ ...layer }),
       drawn: shallowRef<AnimatedRasterLayerOptions | undefined>({ ...layer }),
+      hasDrawFailed: ref(false),
       isStreamline: ref(false),
       colourScale: ref<ColourScale>(),
       ensembles: shallowRef<Ensemble[]>([]),
@@ -96,8 +97,19 @@ describe('useScreenshotState', () => {
     const { state, colourScale } = setup()
     colourScale.value = { requestRange: '0,5' } as ColourScale
     expect(state.value.blocker).toBe('loading')
+    colourScale.value.hasLegendFailed = true
+    expect(state.value.blocker).toBe('legendFailed')
     colourScale.value.legendRange = '0,5'
     expect(state.value.blocker).toBeUndefined()
+  })
+
+  it('says that the request failed until the user chooses another', () => {
+    const { state, chosen, drawn, hasDrawFailed } = setup()
+    drawn.value = undefined
+    hasDrawFailed.value = true
+    expect(state.value.blocker).toBe('failed')
+    chosen.value = { ...chosen.value!, time: at('04:00') }
+    expect(state.value.blocker).toBe('loading')
   })
 
   it('says that the layer has no times or is hidden', () => {

@@ -137,13 +137,14 @@ import {
   formatScreenshotCaption,
   formatScreenshotNodeLabel,
   resolveInitialScreenshotNodeId,
+  type ScreenshotBlocker,
 } from '@/lib/dynamic-report/screenshotDialog'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
 import ReportTimeChip from './ReportTimeChip.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
-import { refDebounced, useElementSize, useStorage } from '@vueuse/core'
+import { useElementSize, useStorage, useTimeoutFn } from '@vueuse/core'
 import { isEqual } from 'lodash-es'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useDashboardMapNodeIds } from '@/services/useDashboardMap'
@@ -240,15 +241,31 @@ const selectedNode = computed(() =>
 const screenshotState = computed(() =>
   spatialDisplay.value?.getScreenshotState(),
 )
-// Quick steps in time do not make the reason flicker
-const shownBlocker = refDebounced(
-  computed(() => (map.value ? screenshotState.value?.blocker : undefined)),
-  500,
+const blocker = computed(() =>
+  map.value ? screenshotState.value?.blocker : undefined,
 )
+// The reason appears late, so quick steps in time do not make it flicker, but
+// disappears at once
+const shownBlocker = ref<ScreenshotBlocker>()
+const { start: showBlockerLater, stop: cancelShowBlocker } = useTimeoutFn(
+  () => (shownBlocker.value = blocker.value),
+  500,
+  { immediate: false },
+)
+watch(blocker, (reason) => {
+  if (reason) {
+    showBlockerLater()
+  } else {
+    cancelShowBlocker()
+    shownBlocker.value = undefined
+  }
+})
 const blockerTexts = {
   loading: 'dynamicReport.screenshotBlockedLoading',
   noTimes: 'dynamicReport.screenshotBlockedNoTimes',
   hidden: 'dynamicReport.screenshotBlockedHidden',
+  failed: 'dynamicReport.screenshotBlockedFailed',
+  legendFailed: 'dynamicReport.screenshotBlockedLegendFailed',
 }
 const blockerId = useId()
 const previewContext = computed(() => screenshotState.value?.context)

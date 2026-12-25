@@ -606,6 +606,8 @@
     "screenshotTaskRun": "task run {value}",
     "screenshotBlockedLoading": "Waiting until the map shows the data of the caption.",
     "screenshotBlockedNoTimes": "This layer has no times, so it cannot be added.",
+    "screenshotBlockedFailed": "The map data could not be loaded. Change the time or layer, or move the map to try again.",
+    "screenshotBlockedLegendFailed": "The legend could not be loaded. Change the colour range to try again.",
     "screenshotBlockedHidden": "Show the data layer to add a screenshot.",
     "mapOfThisDashboard": "map of this dashboard",
     "sameTimeAsReport": "same time as the report",

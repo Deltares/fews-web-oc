@@ -35,6 +35,8 @@ export interface ColourScale {
   requestRange?: string
   /** The requested range that the colour map is for */
   legendRange?: string
+  /** The colour map for the requested range could not be loaded */
+  hasLegendFailed?: boolean
   isInitialRange: boolean
   colourMap: ColourMap
   useGradients: boolean
@@ -149,12 +151,19 @@ const useColourScalesStore = defineStore('colourScales', () => {
         () => scale.requestRange,
         style,
         activeStyles,
+        () => (scale.hasLegendFailed = true),
+      )
+      watch(
+        () => scale.requestRange,
+        () => (scale.hasLegendFailed = false),
+        { flush: 'sync' },
       )
 
       watch(newLegendGraphic, () => {
         if (newLegendGraphic.value?.legend === undefined) return
         scale.colourMap = newLegendGraphic.value.legend
         scale.legendRange = scale.requestRange
+        scale.hasLegendFailed = false
       })
     })
   }

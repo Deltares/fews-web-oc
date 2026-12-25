@@ -161,6 +161,7 @@ export function useWmsLegend(
   colorScaleRange: MaybeRefOrGetter<string | undefined>,
   style: MaybeRefOrGetter<Style>,
   activeStyles: MaybeRefOrGetter<Style[]>,
+  onError?: () => void,
 ): Ref<GetLegendGraphicResponse | undefined> {
   const legendGraphic = ref<GetLegendGraphicResponse>()
 
@@ -188,14 +189,19 @@ export function useWmsLegend(
         return
       }
 
-      const legend = await fetchWmsLegend(
-        baseUrl,
-        layerName,
-        useDisplayUnits,
-        colorScaleRange,
-        style,
-      )
-      if (!isOutdated) legendGraphic.value = legend
+      try {
+        const legend = await fetchWmsLegend(
+          baseUrl,
+          layerName,
+          useDisplayUnits,
+          colorScaleRange,
+          style,
+        )
+        if (!isOutdated) legendGraphic.value = legend
+      } catch (error) {
+        console.error('Failed to fetch the legend:', error)
+        if (!isOutdated) onError?.()
+      }
     },
   )
 

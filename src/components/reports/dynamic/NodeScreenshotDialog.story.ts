@@ -32,6 +32,7 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useBaseMapsStore } from '@/stores/baseMaps'
 import { useColourScalesStore } from '@/stores/colourScales'
+import { useSearchContext } from '@/stores/searchContext'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
 setWorkerUrl(workerUrl)
@@ -114,6 +115,33 @@ const DashboardMapPanel = defineComponent({
     useRegisterDashboardMap('estuary-currents')
     return () => null
   },
+})
+
+/** What the map of the page tells the search and the tasks */
+const PageContext = defineAsyncComponent(async () => {
+  // This store needs the configuration of the story when it is imported
+  const { useWorkflowsStore } = await import('@/stores/workflows')
+  return defineComponent({
+    setup() {
+      const searchContext = useSearchContext()
+      searchContext.setLocations([
+        { locationId: 'harbour-1', locationName: 'Harbour Entrance' },
+      ])
+      const workflowsStore = useWorkflowsStore()
+      workflowsStore.startTime = '2026-12-24T00:00:00Z'
+      workflowsStore.endTime = '2026-12-26T00:00:00Z'
+      return () =>
+        h(
+          'output',
+          { 'data-testid': 'page-context' },
+          [
+            ...searchContext.items.map((item) => item.label),
+            workflowsStore.startTime,
+            workflowsStore.endTime,
+          ].join(),
+        )
+    },
+  })
 })
 
 const dashboardDates = [20, 30, 40, 50].map(
@@ -235,6 +263,7 @@ export const ScreenshotWorkspace = defineComponent({
                 { 'data-testid': 'app-colour-range' },
                 appRangeText.value,
               ),
+              h(PageContext),
             ]),
             h(
               UiCard,

@@ -3,6 +3,7 @@ import type { Ensemble, Layer } from '@deltares/fews-wms-requests'
 import { isEqual } from 'lodash-es'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import type {
+  ScreenshotBlocker,
   ScreenshotContext,
   ScreenshotState,
 } from '@/lib/dynamic-report/screenshotDialog'
@@ -23,6 +24,7 @@ interface ScreenshotStateOptions {
   chosen: LayerOptions
   /** What the map draws; undefined while it loads */
   drawn: LayerOptions
+  hasDrawFailed: MaybeRefOrGetter<boolean>
   /** A streamline layer ignores the aggregation and the task run */
   isStreamline: MaybeRefOrGetter<boolean>
   colourScale: MaybeRefOrGetter<ColourScale | undefined>
@@ -50,14 +52,14 @@ export function useScreenshotState(options: ScreenshotStateOptions) {
     { flush: 'sync' },
   )
 
-  const isDrawn = computed(() => {
+  const drawBlocker = computed<ScreenshotBlocker | undefined>(() => {
     const requested = toValue(options.requested)
     const scale = toValue(options.colourScale)
-    return (
-      isEqual(requested, toValue(options.drawn)) &&
-      isEqual(requested, toValue(options.chosen)) &&
-      scale?.legendRange === scale?.requestRange
-    )
+    if (!isEqual(requested, toValue(options.chosen))) return 'loading'
+    if (toValue(options.hasDrawFailed)) return 'failed'
+    if (!isEqual(requested, toValue(options.drawn))) return 'loading'
+    if (scale?.legendRange === scale?.requestRange) return undefined
+    return scale?.hasLegendFailed ? 'legendFailed' : 'loading'
   })
 
   function getTaskRun(id: string | undefined) {
@@ -127,6 +129,6 @@ export function useScreenshotState(options: ScreenshotStateOptions) {
       return { blocker: 'loading' }
     }
     const context = getContext(layer, capabilities)
-    return { context, blocker: isDrawn.value ? undefined : 'loading' }
+    return { context, blocker: drawBlocker.value }
   })
 }

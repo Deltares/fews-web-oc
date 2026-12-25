@@ -67,6 +67,8 @@ const emit = defineEmits<{
    * made anew for other layer options.
    */
   drawn: [layer?: AnimatedRasterLayerOptions]
+  /** The velocities, or what is needed for them, could not be loaded */
+  failed: []
 }>()
 
 const { map } = useMap()
@@ -142,8 +144,7 @@ function addUpdateWatcher<T>(
     } catch (error) {
       // Requests are aborted when a newer update supersedes them.
       if (isAbortError(error)) return
-      console.error('Failed to update the streamline layer:', error)
-      isLoading.value = false
+      onFailed('Failed to update the streamline layer:', error)
     }
   })
 }
@@ -202,6 +203,12 @@ addUpdateWatcher(
   },
 )
 
+function onFailed(message: string, error: unknown) {
+  console.error(message, error)
+  isLoading.value = false
+  emit('failed')
+}
+
 function setupLayer(): WMSStreamlineLayer {
   const transformRequest = createTransformRequestFn()
   // The visualiser takes the nearest time that it knows, maybe another one
@@ -228,22 +235,46 @@ function setupLayer(): WMSStreamlineLayer {
       loadedTime !== null &&
       Date.parse(loadedTime) === props.layerOptions.time?.getTime()
     if (isRequestedTime) emit('drawn', toRaw(props.layerOptions))
+    else emit('failed')
   })
+  reportFailedVelocities(layer)
 
   // Make sure we are at the appropriate time, elevation and color scale range
   // after the visualiser has been added to the map.
   layer.once('add', async () => {
     applyPaused()
     if (!layer || !props.layerOptions) return
-    await layer.initialise(
-      props.layerOptions.time,
-      props.layerOptions.elevation ?? undefined,
-      props.layerOptions.ensembleSelection ?? undefined,
-      getColorScaleRangeFromString(props.layerOptions.colorScaleRange),
-    )
+    try {
+      await layer.initialise(
+        props.layerOptions.time,
+        props.layerOptions.elevation ?? undefined,
+        props.layerOptions.ensembleSelection ?? undefined,
+        getColorScaleRangeFromString(props.layerOptions.colorScaleRange),
+      )
+    } catch (error) {
+      // Aborted when the layer is removed
+      if (isAbortError(error)) return
+      onFailed('Failed to initialise the streamline layer:', error)
+    }
   })
 
   return layer
+}
+
+/**
+ * The visualiser only logs that a request for velocities failed, also after the
+ * map moved. It has no event for it, so this looks whether it has an area to
+ * draw after each request.
+ */
+function reportFailedVelocities(layer: WMSStreamlineLayer) {
+  const update = layer['updateVelocityField'].bind(layer)
+  layer['updateVelocityField'] = async (doReset: boolean) => {
+    await update(doReset)
+    if (layer['boundingBoxWMS'] === null && !map?.isMoving()) {
+      isLoading.value = false
+      emit('failed')
+    }
+  }
 }
 
 function onDoubleClick(event: MapLayerMouseEvent | MapLayerTouchEvent) {

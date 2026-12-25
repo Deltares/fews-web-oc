@@ -21,13 +21,18 @@
       :sourceId="mapIds.wms.source"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
-      @drawn="drawnLayer = $event"
+      @drawn="onDrawn"
+      @failed="hasDrawFailed = true"
     />
+    <!-- With a context of its own, each change makes the layer anew. That costs
+         a request for the capabilities, the legend and the velocities, but
+         then no answer to an earlier choice can be drawn -->
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
       :key="`streamline-layer-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
-      @drawn="drawnLayer = $event"
+      @drawn="onDrawn"
+      @failed="hasDrawFailed = true"
       :layerOptions="layerOptions"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
@@ -434,12 +439,15 @@ const locationToChildrenMap = computed(() =>
   createLocationToChildrenMap(props.locations ?? []),
 )
 
-const searchContext = useSearchContext()
-watch(
-  () => props.locations,
-  (locations) => searchContext.setLocations(locations ?? []),
-  { immediate: true },
-)
+// A map with a context of its own does not change that of the page behind it
+if (!props.independentContext) {
+  const searchContext = useSearchContext()
+  watch(
+    () => props.locations,
+    (locations) => searchContext.setLocations(locations ?? []),
+    { immediate: true },
+  )
+}
 
 const selectedDateOfSlider = ref<Date>()
 const { selectedDate, dateTimeSliderEnabled } = useSelectedDate(
@@ -504,6 +512,11 @@ useSpatialDisplayShortcuts({
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
 const drawnLayer = shallowRef<AnimatedRasterLayerOptions>()
+const hasDrawFailed = ref(false)
+function onDrawn(layer?: AnimatedRasterLayerOptions) {
+  drawnLayer.value = layer
+  hasDrawFailed.value = false
+}
 const isLoading = ref(false)
 
 // The map of a dashboard panel says which panel it is. A map with a context
@@ -558,6 +571,7 @@ const screenshotState = useScreenshotState({
   requested: layerOptions,
   chosen: getChosenLayerOptions,
   drawn: drawnLayer,
+  hasDrawFailed,
   isStreamline: () => layerKind.value === LayerKind.Streamline,
   colourScale: currentColourScale,
   ensembles,
@@ -617,6 +631,7 @@ const { timeSeries: maxValuesTimeSeries } = useWmsMaxValuesTimeSeries(
 
 // Set the start and end time for the workflow based on the WMS layer capabilities.
 watchEffect(() => {
+  if (props.independentContext) return
   workflowsStore.startTime = props.layerCapabilities?.firstValueTime ?? ''
   workflowsStore.endTime = props.layerCapabilities?.lastValueTime ?? ''
 })

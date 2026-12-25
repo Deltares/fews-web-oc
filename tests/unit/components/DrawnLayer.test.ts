@@ -15,6 +15,9 @@ const fake = vi.hoisted(() => {
     visualiser: listeners(),
     isMoving: false,
     url: '',
+    hasVelocities: true,
+    update: undefined as (() => Promise<void>) | undefined,
+    initialise: () => Promise.resolve(),
     transformRequest: undefined as ((request: Request) => unknown) | undefined,
   }
 })
@@ -32,6 +35,7 @@ vi.mock('@/services/useMap', () => ({
       on: (name: string, on: Listener) => add(fake.map, name, on),
       off: (name: string, on: Listener) => fake.map.get(name)?.delete(on),
       isMoving: () => fake.isMoving,
+      getLayer: () => undefined,
       getSource: () => ({ url: fake.url }),
       getCanvas: () => ({ width: 100, height: 100 }),
       getBounds: () => ({
@@ -63,9 +67,16 @@ vi.mock('@deltares/webgl-streamline-visualizer', () => ({
   WMSStreamlineLayer: class {
     constructor(_id: string, options: { transformRequest: () => unknown }) {
       fake.transformRequest = options.transformRequest
+      fake.update = () => this.updateVelocityField()
     }
     on = (name: string, on: Listener) => add(fake.visualiser, name, on)
     once = this.on
+    boundingBoxWMS: number[] | null = null
+    initialise = () => fake.initialise()
+    setPaused = () => {}
+    async updateVelocityField() {
+      this.boundingBoxWMS = fake.hasVelocities ? [0, 0, 1, 1] : null
+    }
     waitForInitialisation = () => Promise.resolve(false)
   },
 }))
@@ -79,16 +90,18 @@ const urlAt = (time: string) => `http://test/?2026-12-25T${time}:00.000Z`
 function mountLayer(component: Component, prop: 'layer' | 'layerOptions') {
   const layer = shallowRef(at('03:30'))
   const drawn = shallowRef<AnimatedRasterLayerOptions>()
+  const failed = vi.fn()
   const app = createApp(() =>
     h(component, {
       [prop]: layer.value,
       layerId: 'layer',
       sourceId: 'source',
       onDrawn: (value?: AnimatedRasterLayerOptions) => (drawn.value = value),
+      onFailed: failed,
     }),
   )
   app.mount(document.createElement('div'))
-  return { app, layer, drawn }
+  return { app, layer, drawn, failed }
 }
 
 beforeEach(() => {
@@ -129,6 +142,18 @@ describe('AnimatedRasterLayer', () => {
     expect(drawn.value).toBe(layer.value)
     app.unmount()
     expect(drawn.value).toBeUndefined()
+  })
+
+  it('says that its own image failed, not that of another source', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { app, failed } = mountLayer(AnimatedRasterLayer, 'layer')
+    const error = new Error('500')
+    fire(fake.map, 'error', { sourceId: 'overlay', error })
+    fire(fake.map, 'error', { sourceId: 'source', error: new Error('abort') })
+    expect(failed).not.toHaveBeenCalled()
+    fire(fake.map, 'error', { sourceId: 'source', error })
+    expect(failed).toHaveBeenCalledOnce()
+    app.unmount()
   })
 
   it('waits for the image of the new area after the map moved', async () => {
@@ -172,6 +197,33 @@ describe('AnimatedStreamlineRasterLayer', () => {
     expect(drawn.value).toBe(layer.value)
     app.unmount()
     expect(drawn.value).toBeUndefined()
+  })
+
+  it('says that the velocities failed, which the visualiser only logs', async () => {
+    const { app, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    await fake.update?.()
+    expect(failed).not.toHaveBeenCalled()
+    fake.hasVelocities = false
+    await fake.update?.()
+    expect(failed).toHaveBeenCalledOnce()
+    app.unmount()
+    fake.hasVelocities = true
+  })
+
+  it('says that the start failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fake.initialise = () => Promise.reject(new Error('500'))
+    const { app, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    fire(fake.visualiser, 'add')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(failed).toHaveBeenCalledOnce()
+    app.unmount()
   })
 
   it('does not count another time that the visualiser chose', () => {

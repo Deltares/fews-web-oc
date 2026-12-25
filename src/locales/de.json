@@ -606,6 +606,8 @@
     "screenshotTaskRun": "Tasklauf {value}",
     "screenshotBlockedLoading": "Warten, bis die Karte die Daten der Bildunterschrift zeigt.",
     "screenshotBlockedNoTimes": "Dieser Layer hat keine Zeiten und kann nicht hinzugefügt werden.",
+    "screenshotBlockedFailed": "Die Kartendaten konnten nicht geladen werden. Ändern Sie die Zeit oder den Layer oder verschieben Sie die Karte, um es erneut zu versuchen.",
+    "screenshotBlockedLegendFailed": "Die Legende konnte nicht geladen werden. Ändern Sie den Farbbereich, um es erneut zu versuchen.",
     "screenshotBlockedHidden": "Blenden Sie die Datenebene ein, um einen Screenshot hinzuzufügen.",
     "mapOfThisDashboard": "Karte dieses Dashboards",
     "sameTimeAsReport": "gleiche Zeit wie der Bericht",
