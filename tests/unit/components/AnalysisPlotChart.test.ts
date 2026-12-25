@@ -34,6 +34,10 @@ vi.mock('@/components/charts/TimeSeriesChartSwitch.vue', () => ({
     },
   }),
 }))
+// The export of the v4 chart; that of v5 is in AnalysisPlotChartImage.test.ts
+vi.mock('@/stores/userSettings', () => ({
+  useUserSettingsStore: () => ({ chartEngine: 'v4' }),
+}))
 vi.mock('@/stores/config', () => ({
   useConfigStore: () => ({ getCustomStyleSheet }),
 }))
@@ -76,7 +80,7 @@ describe('AnalysisPlotChart export', () => {
     expect(chart.exportImage).not.toHaveBeenCalled()
   })
 
-  it('removes the hidden chart when it has no legend to export, as a v5 chart', async () => {
+  it('removes the hidden chart when it has no legend to export', async () => {
     chart.getSvgElement.mockReturnValue(document.createElement('svg'))
     await exportChart()
     expect(chart.exportImage).toHaveBeenCalled()

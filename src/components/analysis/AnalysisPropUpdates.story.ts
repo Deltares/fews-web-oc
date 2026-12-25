@@ -107,6 +107,7 @@ export const ChartCard = stateful(
     type: 'filter',
   } as Chart,
   (chart) => chart.title,
+  { saveImage: true, copyImage: true },
 )
 
 /** A chart with one action, which needs no menu */

@@ -14,6 +14,7 @@
           size="sm"
           :icon="action.icon"
           :label="action.label"
+          :disabled="action.disabled"
           @click="action.run"
         />
       </template>
@@ -26,6 +27,7 @@
             v-for="action in actions"
             :key="action.label"
             :value="action.label"
+            :disabled="action.disabled"
             @select="action.run"
           >
             <UiIcon :name="action.icon" />
@@ -50,12 +52,19 @@ import EditableTitle from '@/components/general/EditableTitle.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { Chart } from '@/lib/analysis'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   chart: Chart
+  /** Whether the chart can be saved and copied as an image */
+  saveImage?: boolean
+  copyImage?: boolean
+  /** Whether an image is being made */
+  imageBusy?: boolean
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<{
   'update:chart': [chart: Chart]
@@ -63,6 +72,7 @@ const emit = defineEmits<{
   remove: []
   download: []
   saveAsImage: []
+  copyImage: []
 }>()
 
 // Only plots can be edited, downloaded and saved as an image
@@ -83,10 +93,18 @@ const actions = computed(() => {
       hidden: !isPlot,
     },
     {
-      icon: 'mdi-image',
-      label: 'Save as Image',
+      icon: 'mdi-content-copy',
+      label: t('charts.image.copy'),
+      run: () => emit('copyImage'),
+      disabled: props.imageBusy,
+      hidden: !isPlot || !props.copyImage,
+    },
+    {
+      icon: 'mdi-image-outline',
+      label: t('charts.image.save'),
       run: () => emit('saveAsImage'),
-      hidden: !isPlot,
+      disabled: props.imageBusy,
+      hidden: !isPlot || !props.saveImage,
     },
     { icon: 'mdi-delete', label: 'Remove', run: () => emit('remove') },
   ].filter((action) => !action.hidden)

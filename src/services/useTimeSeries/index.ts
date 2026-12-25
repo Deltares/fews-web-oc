@@ -662,6 +662,7 @@ function fillSeriesForElevation(timeSeries: Series, currentDate: Date): void {
     timeSeries.data = []
     return
   }
+  timeSeries.profileTime = currentDate
 
   const isMissing = (value: DomainAxisEventValuesStringArray | undefined) => {
     return missingValue !== undefined && value?.includes(missingValue)

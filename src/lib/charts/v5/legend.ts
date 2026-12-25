@@ -10,10 +10,7 @@ export function getV5LegendTags(
 ): Tag[] {
   const serializer = new XMLSerializer()
 
-  // A mark without a label gets its id, which is not a name for the user
-  const named = entries.filter(
-    (entry) => entry.label.trim() && entry.label !== entry.id,
-  )
+  const named = entries.filter(isNamedEntry)
 
   return named.map((entry) => ({
     id: entry.id,
@@ -27,7 +24,12 @@ export function getV5LegendTags(
   }))
 }
 
-function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
+/** A mark without a label gets its id, which is not a name for the user */
+export function isNamedEntry(entry: LegendEntry): boolean {
+  return !!entry.label.trim() && entry.label !== entry.id
+}
+
+export function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
   const child = entry.children[0]
   return child ? getLegendSymbol(child) : entry.symbol
 }

@@ -9,6 +9,8 @@ import type {
 } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from './ChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import type { DisplayRun } from '@/lib/runs/displayRuns'
+import type { ChartImage } from '@/services/useChartImage'
 
 export type ChartEngine = 'v4' | 'v5'
 export type ChartWheelMode = 'x' | 'y' | 'xy' | 'none'
@@ -71,6 +73,15 @@ export interface TimeSeriesChartProps {
   notice?: ChartNotice
   /** Whether the values of this chart can be shown in a table */
   canShowTable?: boolean
+  /**
+   * Whether the chart has its own buttons to copy or save it as an image.
+   * Only the v5 chart does.
+   */
+  imageActions?: boolean
+  /** Title of an image of the chart, e.g. that of the display */
+  imageTitle?: string
+  /** The runs of the display, named in an image of the chart */
+  imageRuns?: DisplayRun[]
 }
 
 export interface ChartNotice {
@@ -96,5 +107,8 @@ export interface TimeSeriesChartExportOptions {
 
 export interface TimeSeriesChartExpose {
   getSvgElement(): SVGSVGElement | null
-  exportImage(options: TimeSeriesChartExportOptions): SVGSVGElement | undefined
+  /** The legend of an image of the v4 chart */
+  exportImage?(options: TimeSeriesChartExportOptions): SVGSVGElement | undefined
+  /** Copy and save of the v5 chart as an image */
+  getImage?(): ChartImage | undefined
 }

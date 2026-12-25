@@ -3,11 +3,17 @@
     :chart="chart"
     v-bind="$attrs"
     @edit="editing = true"
-    @save-as-image="downloadChartImage"
+    :save-image="!isV5 || !!chartImage?.available"
+    :copy-image="!!chartImage?.available && chartImage.canCopy"
+    :image-busy="!!chartImage?.busy"
+    @save-as-image="saveImage"
+    @copy-image="chartImage?.copy()"
   >
     <div class="plot-chart-container">
       <TimeSeriesChartSwitch
+        ref="chart-view"
         v-model:domain="visibleDomain"
+        :image-title="chart.title"
         :config
         :series
         :group
@@ -54,6 +60,7 @@ import {
 import { downloadImageAsPng } from '@/lib/download'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useConfigStore } from '@/stores/config'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { toSnakeCase } from '@/lib/utils/toSnakeCase'
 import { fetchAndInlineCssAndFonts } from '@/lib/css'
 import { getSeriesByLegend } from '@/lib/legend'
@@ -81,6 +88,11 @@ const chartRef = useTemplateRef<TimeSeriesChartExpose>('render-chart')
 const legendRef = useTemplateRef('render-chart-legend')
 const configStore = useConfigStore()
 
+const userSettings = useUserSettingsStore()
+const isV5 = computed(() => userSettings.chartEngine === 'v5')
+const chartView = useTemplateRef<TimeSeriesChartExpose>('chart-view')
+const chartImage = computed(() => chartView.value?.getImage?.())
+
 const renderingChart = ref(false)
 const editing = ref(false)
 const visibleDomain = defineModel<[Date, Date]>('domain')
@@ -89,6 +101,13 @@ const renderConfig = computed(() =>
   getSubplotWithDomain(props.config, visibleDomain.value),
 )
 
+// Returns the promise of the v4 export, so Vue reports its errors
+function saveImage() {
+  if (isV5.value) return chartImage.value?.save()
+  return downloadChartImage()
+}
+
+/** The export of the v4 chart, from a hidden chart of a fixed size */
 async function downloadChartImage() {
   renderingChart.value = true
 
@@ -125,7 +144,7 @@ async function renderExportSvg() {
   // legend for the first series.
   const series = Object.values(seriesByLegend).map((s) => s[0])
 
-  const legendSvg = chartRef.value.exportImage({
+  const legendSvg = chartRef.value.exportImage?.({
     legend: series.map((s) => ({
       selector: s.id,
       label: s.name,

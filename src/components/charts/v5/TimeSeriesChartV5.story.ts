@@ -17,6 +17,7 @@ import {
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import TimeSeriesTable from '@/components/table/TimeSeriesTable.vue'
+import UiToastRegion from '@/components/ui/toast/UiToastRegion.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
@@ -1038,5 +1039,160 @@ export const ValueAxis = defineComponent({
       h('div', { style: { height: '400px', display: 'flex' } }, [
         h(TimeSeriesChartV5, { config, series: { points }, settings }),
       ])
+  },
+})
+
+const LOCATIONS = [
+  'Lock at the northern end of the Example canal',
+  'Example Harbour',
+  'Example Weir',
+]
+
+/** A chart with its buttons to copy it or save it as an image */
+export const ImageExport = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+    count: { type: Number, default: 2 },
+    rightAxis: { type: Boolean, default: false },
+    maximizable: { type: Boolean, default: false },
+    failed: { type: Boolean, default: false },
+    placement: { type: String, default: 'above chart' },
+    charts: { type: Number, default: 1 },
+    zoomed: { type: Boolean, default: false },
+    /** Hours before the end of the period of T0; Now is 6 hours later */
+    t0BeforeEnd: { type: Number, default: 90 },
+    /** Every second series is observed: no run */
+    observed: { type: Boolean, default: false },
+    runCount: { type: Number, default: 1 },
+    stacked: { type: Boolean, default: false },
+    locale: { type: String, default: 'en-GB' },
+  },
+  setup(props) {
+    useStoryEnvironment({
+      get theme() {
+        return props.theme ?? 'light'
+      },
+      get locale() {
+        return props.locale
+      },
+      timeZone: 'Europe/Amsterdam',
+    })
+    const defaults = getDefaultSettings().charts.timeSeriesChart
+    const settings = {
+      ...defaults,
+      legend: {
+        ...defaults.legend,
+        placement: props.placement as typeof defaults.legend.placement,
+      },
+    }
+    const group = createChartHandlersGroup()
+    const t0 = new Date(REVIEW_END - props.t0BeforeEnd * HOUR)
+    const now = new Date(t0.getTime() + 6 * HOUR)
+    systemTimeAuthority.setFallbackRunningNow(now)
+    useSystemTimeStore().systemTime = now
+    const domain: [Date, Date] | undefined = props.zoomed
+      ? [new Date(REVIEW_START + 24 * HOUR), new Date(REVIEW_END)]
+      : undefined
+    /** 0 for an observed series, else the number of its run */
+    const runOf = (i: number) =>
+      props.observed && i % 2 === 1 ? 0 : (i % props.runCount) + 1
+    const runs = Array.from({ length: props.runCount }, (_, i) => ({
+      key: `run-${i}`,
+      index: i + 1,
+      name: ['Example coastal model', 'Example river model'][i % 2],
+      t0: new Date(t0.getTime() - i * 24 * HOUR),
+    }))
+    const forecastLegend = runs
+      .map((run) => `${run.name}: [${run.index}]`)
+      .join('\n')
+    const ids = Array.from({ length: props.count }, (_, i) => `series-${i}`)
+    const resources = Object.fromEntries(
+      ids.map((id, i) => {
+        const resource = makeWaveSeries(REVIEW_START, 186, i * 3, 0.8, i * 0.05)
+        resource.header.unit = 'm'
+        resource.header.location = LOCATIONS[i % LOCATIONS.length]
+        resource.header.forecastDate = runs[runOf(i) - 1]?.t0
+        return [id, resource]
+      }),
+    )
+    const colors = ['#1565c0', '#8e24aa', '#2e7d32', '#e65100', '#00838f']
+    const config: ChartConfig = {
+      id: 'image',
+      title: 'Water level',
+      xAxis: [
+        {
+          kind: 'time',
+          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
+        },
+      ],
+      yAxis: [
+        { kind: 'value', position: 'left', label: 'Water level (m)' },
+        ...(props.rightAxis
+          ? [
+              {
+                kind: 'value' as const,
+                position: 'right' as const,
+                label: 'Discharge (m3/s)',
+              },
+            ]
+          : []),
+      ],
+      series: ids.map((id, i) => {
+        const line = makeLineSeries(
+          id,
+          runOf(i)
+            ? `${LOCATIONS[i % LOCATIONS.length]} water level [${runOf(i)}] forecast ${i + 1}`
+            : `${LOCATIONS[i % LOCATIONS.length]} observed water level ${i + 1}`,
+          colors[i % colors.length],
+        )
+        if (props.rightAxis && i === 1) line.options.y.axisIndex = 1
+        return props.stacked && i > 0 ? { ...line, type: 'bar' as const } : line
+      }),
+    }
+
+    return () =>
+      frame(
+        {
+          theme: props.theme as FrameProps['theme'],
+          density: props.density as FrameProps['density'],
+        },
+        () => [
+          h(
+            'div',
+            {
+              style: canvasStyle(
+                props.theme ?? 'light',
+                props.width,
+                `${props.charts * 460}px`,
+              ),
+            },
+            Array.from({ length: props.charts }, () =>
+              h(TimeSeriesChartV5, {
+                config,
+                series: resources,
+                group,
+                settings,
+                domain,
+                highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
+                forecastLegend,
+                runMarks: runs.map((run) => ({
+                  id: run.key,
+                  time: run.t0,
+                  label: runs.length > 1 ? `T0 [${run.index}]` : 'T0',
+                })),
+                imageActions: true,
+                imageTitle: 'Water level at the Example canal',
+                imageRuns: runs,
+                canMaximize: props.maximizable || props.charts > 1,
+                notice: props.failed
+                  ? { type: 'error' as const, text: 'Loading failed.' }
+                  : undefined,
+              }),
+            ),
+          ),
+          h(UiToastRegion),
+        ],
+      )
   },
 })

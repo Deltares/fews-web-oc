@@ -81,3 +81,53 @@ export const HiddenOnPage = defineComponent({
     ]
   },
 })
+
+/** The vertical profile of a display, at the selected time */
+export const Profile = defineComponent({
+  setup() {
+    configManager.update({
+      VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+    })
+    provideHostWebserviceContext({
+      getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref<Date>() })
+    const profile = {
+      id: 'profile',
+      title: '',
+      xAxis: [{ kind: 'value' as const }],
+      yAxis: [{ kind: 'value' as const, label: 'Depth (m)' }],
+      series: [
+        {
+          id: 'profile',
+          name: 'Temperature at Example Lake',
+          type: 'line' as const,
+          dataResources: ['profile'],
+          options: {
+            x: { key: 'x' as const, axisIndex: 0 },
+            y: { key: 'y' as const, axisIndex: 0 },
+          },
+          unit: 'degC',
+          style: { stroke: '#1565c0' },
+          visibleInLegend: true,
+          visibleInPlot: true,
+          visibleInTable: false,
+        },
+      ],
+    }
+    return () =>
+      h('div', { style: { height: '500px', width: '780px' } }, [
+        h(TimeSeriesComponent as Component, {
+          displayType: 'elevationChart',
+          currentTime: new Date('2026-12-24T01:00:00Z'),
+          elevationChartConfig: {
+            id: 'display',
+            title: 'Temperature profile',
+            requests: [{ key: 'profile', request: 'timeseries?id=profile' }],
+            subplots: [profile],
+          },
+        }),
+      ])
+  },
+})

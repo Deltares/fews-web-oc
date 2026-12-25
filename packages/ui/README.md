@@ -135,7 +135,7 @@ Your components then follow the theme, density, branding, language and display t
 - **Import `style.css` only in `main.ts`** as well. The Web OC has the styles. Importing it in an exposed component does no harm, but is an extra download.
 - **Do not share** `@ui-sdk/vue`, `@tanstack/vue-table` or `luxon` for this package; they come with it.
 - **Versions.** The Web OC provides the version in its [`packages/ui/package.json`](https://github.com/Deltares/fews-web-oc/blob/main/packages/ui/package.json). With an incompatible version, Module Federation gives a warning in the console.
-- **Toasts.** The Web OC has no `UiToastRegion`, so `toast()` shows nothing there unless your component contains one. For messages of the Web OC itself, use `useHostNotifications` from `@deltares/fews-web-oc-composables`.
+- **Toasts.** The Web OC has a `UiToastRegion` and the list of toasts is shared, so `toast()` in your component shows there. Do not put a region in an exposed component: each message would appear twice. Your standalone page needs one of its own. A Web OC from before its region shows nothing. For messages of the Web OC itself, use `useHostNotifications` from `@deltares/fews-web-oc-composables`.
 - **Content Security Policy.** The Web OC must allow your origin in `style-src` for your own style sheets, next to `script-src` and `connect-src`. Load your styles from a style sheet: the policy can block `<style>` elements that are added at runtime.
 
 ## Licence

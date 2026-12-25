@@ -662,6 +662,26 @@
     "step": "Step {index} of {count}"
   },
   "charts": {
+    "image": {
+      "copy": "Copy image",
+      "save": "Save as PNG",
+      "copied": "Image copied",
+      "copyFailed": "The image could not be copied. Use “Save as PNG” instead.",
+      "saveFailed": "The image could not be saved. Reload the page and try again.",
+      "location": "Location: {locations} | Locations: {locations}",
+      "run": "Run: {name}, T0 {t0}",
+      "indexedRun": "Run [{index}]: {name}, T0 {t0}",
+      "period": "Period: {start} – {end}",
+      "time": "Time: {time}",
+      "timeZone": "Time zone: {zone}",
+      "madeOn": "Made on {date}",
+      "moreActions": "More actions for {title}",
+      "more": "+ {count} more",
+      "moreSeries": "+ {count} more series",
+      "seriesRun": "Run of {series}: {name}, T0 {t0}",
+      "copyNotAllowed": "The browser did not allow access to the clipboard. Allow it for this site, or use “Save as PNG”.",
+      "tooLarge": "The image is too large for this browser. Hide series or make the window smaller, and try again."
+    },
     "now": "Now",
     "legend": "Legend",
     "expandLegend": "Expand legend",

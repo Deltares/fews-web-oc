@@ -86,7 +86,8 @@ test('chart actions open from the keyboard and dismiss with Escape', async ({
   await expect(page.getByRole('menuitem')).toHaveText([
     'Edit',
     'Download',
-    'Save as Image',
+    'Copy image',
+    'Save as PNG',
     'Remove',
   ])
   await page.keyboard.press('Escape')
