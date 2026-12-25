@@ -1,4 +1,7 @@
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import {
+  createTransformRequestFn,
+  getRequestHeaders,
+} from '@/lib/requests/transformRequest'
 import { PiWebserviceProvider, ReportFilter } from '@deltares/fews-pi-requests'
 import { MaybeRefOrGetter, ref, shallowRef, toValue, watchEffect } from 'vue'
 
@@ -8,12 +11,15 @@ export function useReport(
   taskRunId: MaybeRefOrGetter<string | undefined>,
   reportId: MaybeRefOrGetter<number | undefined>,
 ) {
-  const reportHtml = ref<string>('')
+  const contentAsBlob = shallowRef<Blob>()
+  const contentType = shallowRef<string>()
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string>()
+  let requestId = 0
 
   async function loadReport() {
+    const _requestId = ++requestId
     const _moduleInstanceId = toValue(moduleInstanceId)
     const _taskRunId = toValue(taskRunId)
     const _reportId = toValue(reportId)
@@ -23,35 +29,52 @@ export function useReport(
       _taskRunId === undefined ||
       _reportId === undefined
     ) {
-      reportHtml.value = ''
+      contentAsBlob.value = undefined
+      contentType.value = undefined
       return
     }
 
     isLoading.value = true
     isReady.value = false
+    error.value = undefined
+    contentAsBlob.value = undefined
+    contentType.value = undefined
     try {
-      const provider = new PiWebserviceProvider(baseUrl, {
-        transformRequestFn: createTransformRequestFn(),
-      })
-      const response = await provider.getReport({
+      const url = getReportUrl(baseUrl, {
         moduleInstanceId: _moduleInstanceId,
         taskRunId: _taskRunId,
         reportId: _reportId,
       })
-      reportHtml.value = response
+      const response = await fetch(url, { headers: await getRequestHeaders() })
+      if (!response.ok) throw new Error(`Status ${response.status}`)
+      const headerType = response.headers.get('Content-Type') ?? ''
+      const buffer = await response.arrayBuffer()
+      // Fall back to the PDF magic number when the content type is generic.
+      const isPdf =
+        /application\/pdf/i.test(headerType) ||
+        new TextDecoder().decode(buffer.slice(0, 5)) === '%PDF-'
+      if (_requestId !== requestId) return
+      const type = isPdf ? 'application/pdf' : 'text/html'
+      contentType.value = type
+      contentAsBlob.value = new Blob([buffer], { type })
     } catch {
+      if (_requestId !== requestId) return
       error.value = 'Error loading report'
-      reportHtml.value = ''
+      contentAsBlob.value = undefined
+      contentType.value = undefined
     } finally {
-      isLoading.value = false
-      isReady.value = true
+      if (_requestId === requestId) {
+        isLoading.value = false
+        isReady.value = true
+      }
     }
   }
 
   watchEffect(loadReport)
 
   return {
-    reportHtml,
+    contentAsBlob,
+    contentType,
     isReady,
     isLoading,
     error,
