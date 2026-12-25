@@ -23,6 +23,10 @@ function note(component: Locator, series: string, id: string) {
   )
 }
 
+function headerOf(component: Locator, series: string) {
+  return component.locator(`thead th[data-column-id="${series}"]`).last()
+}
+
 function viewport(component: Locator) {
   return component.locator('.ui-table__viewport')
 }
@@ -180,10 +184,24 @@ test.describe('the cells of the table of a display', () => {
     { flag: '9', source: 'ORIGINAL', quality: 'UNRELIABLE', name: 'Missing' },
   ]
 
-  async function answerRequests(page: Page) {
-    await page.route('**/test-fews/**', (route) => {
+  /** How the web service answers for a series, when not with its events */
+  type Answer = 'fails' | 'no events' | Promise<unknown>
+  async function answerRequests(
+    page: Page,
+    answers: Record<string, Answer> = {},
+  ) {
+    await page.route('**/test-fews/**', async (route) => {
       const url = new URL(route.request().url())
       const key = url.searchParams.get('series')
+      const answer = key ? answers[key] : undefined
+      if (answer === 'fails') return route.fulfill({ status: 500, body: '' })
+      if (answer !== undefined) {
+        // Not before the test lets it go
+        if (answer !== 'no events') await answer
+        const json = timeSeriesAnswer('level-north')
+        json.timeSeries[0].events = []
+        return route.fulfill({ json })
+      }
       if (url.pathname.endsWith('/systemtime')) {
         return route.fulfill({ body: new Date(now).toISOString() })
       }
@@ -199,8 +217,9 @@ test.describe('the cells of the table of a display', () => {
   async function mountDisplay(
     mount: (story: string, props?: object) => Promise<Locator>,
     page: Page,
+    answers: Record<string, Answer> = {},
   ) {
-    await answerRequests(page)
+    await answerRequests(page, answers)
     const component = await mount(story)
     await expect(cellAt(component, at(14), 'level-north')).toHaveText('2.14')
     // The flags of FEWS have arrived: the unreliable values have their line
@@ -209,6 +228,41 @@ test.describe('the cells of the table of a display', () => {
     ).toHaveCount(1)
     return component
   }
+
+  test('says "no values" of a series with an answer, not of one whose request failed', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountDisplay(mount, page, {
+      rainfall: 'no events',
+      index: 'fails',
+    })
+    await expect(note(component, 'rainfall', 'empty')).toHaveText('no values')
+    await expect(headerOf(component, 'index')).toBeVisible()
+    await expect(note(component, 'index', 'empty')).toHaveCount(0)
+  })
+
+  test('does not say "no values" of a series that is still on its way', async ({
+    mount,
+    page,
+  }) => {
+    let arrive = () => {}
+    const arrival = new Promise<void>((resolve) => (arrive = resolve))
+    const component = await mountDisplay(mount, page, {
+      'level-east': arrival,
+    })
+    // The display changes: the series it had stay, one is new
+    await component.page().getByTestId('more-series').click()
+    await expect(headerOf(component, 'level-east')).toBeVisible()
+    await expect(cellAt(component, at(14), 'level-north')).toHaveText('2.14')
+    await expect(note(component, 'level-east', 'empty')).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await expect(note(component, 'level-east', 'empty')).toHaveCount(0)
+
+    // Its answer is there, without events
+    arrive()
+    await expect(note(component, 'level-east', 'empty')).toHaveText('no values')
+  })
 
   test('is blank outside the range of a series, however FEWS sends it', async ({
     mount,

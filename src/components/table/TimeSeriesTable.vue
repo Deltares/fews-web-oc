@@ -1236,6 +1236,15 @@ const allFlaggedTexts = {
   unreliable: 'timeSeriesTable.allFlagged.unreliable',
   'persistent-unreliable': 'timeSeriesTable.allFlagged.persistentUnreliable',
 }
+// The series the service has an answer for
+const answeredIds = computed(
+  () =>
+    new Set(
+      (props.config?.series ?? [])
+        .filter((series) => props.series[series.dataResources[0]] !== undefined)
+        .map((series) => series.id),
+    ),
+)
 /**
  * What the header of a column says of all of its series: where its values
  * start or stop when that is not where the table does, and a flag that
@@ -1247,9 +1256,9 @@ const headerNotes = computed(() => {
     const cells = tableCells.value.series.get(id)
     const range = getSeriesRange(cells, tableData.value, moreRows.value)
     const notes: TableHeaderNote[] = []
-    // While the table loads for the first time, a series without values
-    // can be one that is still to come
-    if (range.isEmpty && !isFirstLoad.value) {
+    // Only of a series that has an answer: one that is still on its way, or
+    // whose request failed, has no values in the table either
+    if (range.isEmpty && !isFirstLoad.value && answeredIds.value.has(id)) {
       notes.push({
         id: 'empty',
         text: t('timeSeriesTable.noValues'),
