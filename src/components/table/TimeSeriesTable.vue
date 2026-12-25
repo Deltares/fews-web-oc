@@ -930,10 +930,6 @@ function isTableDrawn() {
 async function showTableAgain() {
   await nextTick()
   if (!isTableDrawn()) return
-  // The density can have changed while the rows could not be measured
-  const previousRowHeight = virtualItemHeight.value
-  virtualTable.value?.remeasure()
-  if (virtualItemHeight.value !== previousRowHeight) await nextTick()
   const element = tableScrollElement.value
   if (!element || !isTableDrawn()) return
   isTableHidden = false
