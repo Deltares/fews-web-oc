@@ -1,6 +1,7 @@
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
 import { describe, expect, it } from 'vitest'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
+import { getSeriesUnit } from '@/lib/series/seriesHeaderName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { findMarkSource, getMarkUnit } from './chartMarks'
 
@@ -51,6 +52,21 @@ describe('getMarkUnit', () => {
     expect(
       ['0:a:0', '1:b', '2:c', 'x'].map((id) => getMarkUnit(find(id))),
     ).toEqual(['m', 'mm', 'NTU', ''])
+  })
+
+  it('is the same as in the table for an area between two series', () => {
+    const area = { ...config.series[0], dataResources: ['a', 'b'] }
+    const areaConfig = { ...config, series: [area] }
+    const { a, b } = series
+    for (const [loaded, unit] of [
+      [{ a, b }, 'm'],
+      [{ b }, 'mm'],
+      [{}, ''],
+    ] as const) {
+      const source = findMarkSource('0:a', areaConfig, loaded)
+      expect(getMarkUnit(source)).toBe(unit)
+      expect(getSeriesUnit(area, loaded)).toBe(unit)
+    }
   })
 
   it('prefers the configured unit, and knows the dash for no unit', () => {
