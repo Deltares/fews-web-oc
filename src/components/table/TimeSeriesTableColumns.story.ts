@@ -29,6 +29,8 @@ interface StoryColumn {
   name: string
   unit: string
   values: (number | null)[]
+  /** The name in the header of the time series, as FEWS gives it */
+  headerName?: string
 }
 
 const longName =
@@ -59,6 +61,14 @@ const mixedColumns: StoryColumn[] = [
   // No unit and no name: optional in a configuration
   { id: 'rain', name: 'Rainfall', unit: '', values: [0, 0, 2, 4, 0, 1] },
   { id: 'nameless', name: '', unit: '', values: [1, 2, 3, 4, 5, 6] },
+  // No legend text: called after the header of its time series
+  {
+    id: 'evaporation',
+    name: '',
+    unit: '',
+    values: [1, 2, 3, 4, 5, 6],
+    headerName: 'Evaporation',
+  },
   // Long names: the group is cut off, its unit and the columns are not
   {
     id: 'lower',
@@ -86,7 +96,31 @@ const emptyColumns: StoryColumn[] = [
   { id: 'b', name: 'Level Station South', unit: 'm', values: [] },
 ]
 
-const kinds = { mixed: mixedColumns, many: manyColumns, empty: emptyColumns }
+// Groups of two narrow columns whose names differ at the end only
+const similarColumns: StoryColumn[] = ['North', 'South'].flatMap((place) =>
+  ['Surface', 'Bottom'].map((depth) => ({
+    id: `${place}-${depth}`.toLowerCase(),
+    name: `Chlorophyll-a Middle Channel ${place} ${depth}`,
+    unit: 'mg/l',
+    values: [1.2, 1.25, 1.3],
+  })),
+)
+
+// The same remark in all names of a group
+const remarkColumns: StoryColumn[] = ['North', 'South'].map((place) => ({
+  id: place.toLowerCase(),
+  name: `Level [1] ${place}`,
+  unit: 'm',
+  values: [1.2, 1.25, 1.3],
+}))
+
+const kinds = {
+  mixed: mixedColumns,
+  many: manyColumns,
+  empty: emptyColumns,
+  similar: similarColumns,
+  remarks: remarkColumns,
+}
 
 function createSeries(columns: StoryColumn[], whole = false) {
   const series: Record<string, Series> = {}
@@ -95,6 +129,7 @@ function createSeries(columns: StoryColumn[], whole = false) {
       ? column.values.map((value) => (value === null ? null : 7))
       : column.values
     series[column.id] = storyResource(column.id, events(values))
+    if (column.headerName) series[column.id].header.name = column.headerName
   }
   return series
 }

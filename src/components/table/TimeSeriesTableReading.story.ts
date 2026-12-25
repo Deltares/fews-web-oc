@@ -140,7 +140,7 @@ function storyValue(row: number, column: number, base: number) {
  * forecast from T0 for two days; all other times have no value and the flag
  * FEWS gives those.
  */
-function forecastTable(rowCount: number) {
+function forecastTable(rowCount: number, firstRow = 0, editable = false) {
   const config: ChartConfig = { id: 'forecast', title: 'Forecast', series: [] }
   const series: Record<string, Series> = {}
   parameters.forEach((parameter, parameterIndex) => {
@@ -148,16 +148,17 @@ function forecastTable(rowCount: number) {
       stations.forEach((station, stationIndex) => {
         const column = parameterIndex * 6 + stationIndex
         const id = `${parameter.unit}-${station}-${kind}`.toLowerCase()
-        config.series.push(
-          storySeries(
+        config.series.push({
+          ...storySeries(
             id,
             `${parameter.name} ${station} [1] ${kind}`,
             parameter.unit,
             colours[(kind === 'Forecast' ? 0 : 3) + stationIndex],
           ),
-        )
+          editable,
+        })
         const events: SeriesData[] = []
-        for (let row = 0; row < rowCount; row++) {
+        for (let row = firstRow; row < firstRow + rowCount; row++) {
           const time = start.getTime() + row * tenMinutes
           const hasValue =
             kind === 'Hindcast'
@@ -198,6 +199,15 @@ export const Forecast = defineComponent({
     rows: { type: Number, default: 1152 },
     width: { type: String, default: '100%' },
     height: { type: String, default: '600px' },
+    /** 'compact', 'comfortable' or 'touch'; empty for that of the page */
+    density: { type: String, default: '' },
+    /** The series can be edited */
+    editable: { type: Boolean, default: false },
+    /**
+     * FEWS has not given its time yet: until `Server time` the clock is that
+     * of a computer that is a day and a half behind
+     */
+    lateTime: { type: Boolean, default: false },
   },
   setup(props) {
     useStoryFlags()
@@ -207,9 +217,11 @@ export const Forecast = defineComponent({
         ? new Date('2031-01-01T00:00:00Z')
         : new Date(props.now)
     systemTimeAuthority.setFallbackRunningNow(now)
-    useSystemTimeStore().systemTime = now
-    const { config, series } = forecastTable(props.rows)
-    const resources = ref(series)
+    const systemTime = useSystemTimeStore()
+    systemTime.systemTime = now
+    const table = forecastTable(props.rows, 0, props.editable)
+    const config = ref(table.config)
+    const resources = ref(table.series)
     const selectedDate = ref(
       props.selected ? new Date(props.selected) : undefined,
     )
@@ -223,35 +235,109 @@ export const Forecast = defineComponent({
       }
     }
 
+    // A refresh with a longer period: a day more at both ends
+    function addRows() {
+      const longer = forecastTable(props.rows + 288, -144, props.editable)
+      for (const [id, resource] of Object.entries(longer.series)) {
+        resources.value[id].data = resource.data
+      }
+      refresh()
+    }
+
+    // Like the members of an ensemble, which arrive after the first series
+    function addSeries() {
+      const template = config.value.series[0]
+      const members = ['member-1', 'member-2'].map((id, index) => ({
+        ...template,
+        id,
+        dataResources: [id],
+        name: `Turbidity Main Channel Alpha [1] Member ${index + 1}`,
+      }))
+      for (const member of members) {
+        resources.value[member.id] = storyResource(
+          member.id,
+          resources.value[template.id].data ?? [],
+        )
+      }
+      config.value = {
+        ...config.value,
+        series: [...config.value.series, ...members],
+      }
+      refresh()
+    }
+
+    // Like another location: none of the series stays
+    function otherDisplay() {
+      const other = forecastTable(props.rows, 0, props.editable)
+      const renamed: Record<string, Series> = {}
+      for (const item of other.config.series) {
+        renamed[`other-${item.id}`] = storyResource(
+          `other-${item.id}`,
+          other.series[item.id].data ?? [],
+        )
+        item.id = `other-${item.id}`
+        item.dataResources = [item.id]
+      }
+      resources.value = renamed
+      config.value = { ...other.config, id: 'other' }
+    }
+
+    // The table is made before FEWS has answered; see `lateTime`
+    const isReady = ref(!props.lateTime)
+    if (props.lateTime) {
+      const behind = new Date(now.getTime() - 1.5 * day)
+      // After the store has tried to ask the time itself
+      setTimeout(() => {
+        systemTimeAuthority.setFallbackRunningNow(behind)
+        systemTime.systemTime = behind
+        systemTime.hasServerTime = false
+        systemTime.syncError = undefined
+        isReady.value = true
+      }, 300)
+    }
+    function setServerTime() {
+      systemTimeAuthority.setFallbackRunningNow(now)
+      systemTime.systemTime = now
+      systemTime.hasServerTime = true
+    }
+
+    const button = (id: string, text: string, onClick: () => void) =>
+      h('button', { type: 'button', 'data-testid': id, onClick }, text)
+
     return () =>
-      h('div', { style: { height: props.height, width: props.width } }, [
-        h(TimeSeriesTable, {
-          config,
-          series: resources.value,
-          settings: {
-            ...defaultChartSettings.timeSeriesTable,
-            sortDateTimeColumn: props.sort,
-          },
-          isLoading: false,
-          selectedDate: selectedDate.value,
-          runs: props.t0s.map((t0) => ({ t0: new Date(t0) })),
-          style: { height: 'calc(100% - 28px)' },
-        }),
-        h(
-          'button',
-          { type: 'button', 'data-testid': 'refresh', onClick: refresh },
-          'Refresh',
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            'data-testid': 'select-t0',
-            onClick: () => (selectedDate.value = storyT0),
-          },
-          'Select T0',
-        ),
-        h('output', { 'data-testid': 'refresh-count' }, refreshCount.value),
-      ])
+      h(
+        'div',
+        {
+          style: { height: props.height, width: props.width },
+          'data-density': props.density || undefined,
+        },
+        [
+          isReady.value
+            ? h(TimeSeriesTable, {
+                config: config.value,
+                series: resources.value,
+                settings: {
+                  ...defaultChartSettings.timeSeriesTable,
+                  sortDateTimeColumn: props.sort,
+                },
+                isLoading: false,
+                selectedDate: selectedDate.value,
+                runs: props.t0s.map((t0) => ({ t0: new Date(t0) })),
+                style: { height: 'calc(100% - 28px)' },
+              })
+            : null,
+          button('refresh', 'Refresh', refresh),
+          button(
+            'select-t0',
+            'Select T0',
+            () => (selectedDate.value = storyT0),
+          ),
+          button('add-rows', 'Add rows', addRows),
+          button('add-series', 'Add series', addSeries),
+          button('other-display', 'Other display', otherDisplay),
+          button('server-time', 'Server time', setServerTime),
+          h('output', { 'data-testid': 'refresh-count' }, refreshCount.value),
+        ],
+      )
   },
 })

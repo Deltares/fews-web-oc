@@ -153,6 +153,53 @@ test.describe('where the time series table opens', () => {
   })
 })
 
+/** The texts of dates and values that a label of a line is drawn over */
+function coveredByLabel(component: Locator, lineId: 't0' | 'now') {
+  return component.evaluate((element, lineId) => {
+    const label = element
+      .querySelector(`[data-testid="table-time-line-label-${lineId}"]`)!
+      .getBoundingClientRect()
+    const viewport = element
+      .querySelector('.ui-table__viewport')!
+      .getBoundingClientRect()
+    const dateColumn = element
+      .querySelector('tbody td[data-column-id="date"]')!
+      .getBoundingClientRect()
+    // Every cell that is drawn: dates, values, dashes and editors
+    const texts = [
+      ...element.querySelectorAll(
+        'tbody .table-date-value, tbody .value, tbody input, tbody select',
+      ),
+    ]
+    const covered = texts.filter((text) => {
+      const bounds = text.getBoundingClientRect()
+      // Scrolled sideways, values are under the date column: not drawn
+      const isDrawn =
+        text.matches('.table-date-value') || bounds.left >= dateColumn.right
+      return (
+        isDrawn &&
+        bounds.left < label.right &&
+        bounds.right > label.left &&
+        bounds.top < label.bottom &&
+        bounds.bottom > label.top
+      )
+    }).length
+    return {
+      covered,
+      visible:
+        label.width > 0 &&
+        label.left >= viewport.left &&
+        label.right <= viewport.right,
+    }
+  }, lineId)
+}
+
+function scrollSideways(component: Locator, left: number) {
+  return component
+    .locator('.ui-table__viewport')
+    .evaluate((element, left) => (element.scrollLeft = left), left)
+}
+
 test.describe('lines of T0 and Now in the time series table', () => {
   for (const sort of ['descending', 'ascending'] as const) {
     test(`marks T0 and Now between the rows, ${sort}`, async ({ mount }) => {
@@ -163,7 +210,7 @@ test.describe('lines of T0 and Now in the time series table', () => {
       await expect(line(component, 'now')).toBeInViewport()
       await expect(
         component.getByTestId('table-time-line-label-now'),
-      ).toHaveText(/^Now \d\d:\d\d$/)
+      ).toHaveAttribute('data-label', 'Now')
       await expect
         .poll(() => distanceToRow(component, 'now', rowAfterNow, edge))
         .toBeLessThanOrEqual(1.5)
@@ -172,67 +219,142 @@ test.describe('lines of T0 and Now in the time series table', () => {
       await expect(line(component, 't0')).toBeInViewport()
       await expect(
         component.getByTestId('table-time-line-label-t0'),
-      ).toHaveText(/^T0 \d\d:\d\d$/)
+      ).toHaveAttribute('data-label', 'T0')
       await expect
         .poll(() => distanceToRow(component, 't0', t0, edge))
         .toBeLessThanOrEqual(1.5)
     })
   }
 
-  test('the labels cover no date and no value', async ({ mount }) => {
+  test('the line is as wide as the table in view, also scrolled sideways', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 700, height: 700 })
+    const component = await mount(story)
+    const viewport = component.locator('.ui-table__viewport')
+    const widths = async () => ({
+      line: (await line(component, 'now').boundingBox())!.width,
+      view: await viewport.evaluate((element) => element.clientWidth),
+      // The line must not make the table scroll further than its columns
+      scroll: await viewport.evaluate((element) => element.scrollWidth),
+      table: await viewport.evaluate(
+        (element) => element.querySelector('table')!.offsetWidth,
+      ),
+    })
+
+    await expect.poll(async () => (await widths()).line).toBeGreaterThan(600)
+    let measured = await widths()
+    expect(measured.line).toBe(measured.view)
+    expect(measured.scroll).toBe(measured.table)
+
+    await scrollSideways(component, 400)
+    await expect(line(component, 'now')).toBeInViewport({ ratio: 1 })
+    measured = await widths()
+    expect(measured.line).toBe(measured.view)
+  })
+
+  test('the labels are in the date column and cover no date and no value', async ({
+    mount,
+  }) => {
     const component = await mount(story)
     await component.getByTestId('jump-to-t0').click()
     await expect(line(component, 't0')).toBeInViewport()
     for (const scrollLeft of [0, 400]) {
-      await component
-        .locator('.ui-table__viewport')
-        .evaluate((element, left) => (element.scrollLeft = left), scrollLeft)
+      await scrollSideways(component, scrollLeft)
       await expect
-        .poll(() =>
-          component.evaluate((element) => {
-            const label = element
-              .querySelector('[data-testid="table-time-line-label-t0"]')!
-              .getBoundingClientRect()
-            const viewport = element
-              .querySelector('.ui-table__viewport')!
-              .getBoundingClientRect()
-            // The text of every cell that is drawn: dates, values and dashes
-            const texts = [
-              ...element.querySelectorAll('tbody .table-date-value'),
-              ...element.querySelectorAll('tbody .value'),
-            ]
-            const covered = texts.filter((text) => {
-              const bounds = text.getBoundingClientRect()
-              return (
-                bounds.left < label.right &&
-                bounds.right > label.left &&
-                bounds.top < label.bottom &&
-                bounds.bottom > label.top
-              )
-            }).length
-            return {
-              covered,
-              visible:
-                label.left >= viewport.left && label.right <= viewport.right,
-            }
-          }),
-        )
+        .poll(() => coveredByLabel(component, 't0'))
         .toEqual({ covered: 0, visible: true })
     }
+    // In the date column, which stays in view
+    const label = (await component
+      .getByTestId('table-time-line-label-t0')
+      .boundingBox())!
+    const date = (await row(component, t0)
+      .locator('td[data-column-id="date"]')
+      .boundingBox())!
+    expect(label.x).toBeGreaterThanOrEqual(date.x)
+    expect(label.x + label.width).toBeLessThanOrEqual(date.x + date.width)
+  })
+
+  test('the label of a line at the first row covers nothing', async ({
+    mount,
+  }) => {
+    const component = await mount(story, {
+      sort: 'ascending',
+      t0s: [firstRow],
+      selected: firstRow,
+    })
+    await expect(row(component, firstRow)).toBeInViewport()
+    for (const scrollLeft of [0, 400]) {
+      await scrollSideways(component, scrollLeft)
+      await expect
+        .poll(() => coveredByLabel(component, 't0'))
+        .toEqual({ covered: 0, visible: true })
+    }
+  })
+
+  test('the labels cover nothing with rows for touch', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 420, height: 700 })
+    const component = await mount(story, { density: 'touch', width: '400px' })
+    await expect(line(component, 'now')).toBeInViewport()
+    for (const scrollLeft of [0, 300]) {
+      await scrollSideways(component, scrollLeft)
+      await expect
+        .poll(() => coveredByLabel(component, 'now'))
+        .toEqual({ covered: 0, visible: true })
+    }
+  })
+
+  test('the lines keep their labels while a series is edited', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { editable: true, selected: t0 })
+    await expect(row(component, t0)).toBeInViewport()
+    await component
+      .locator('thead th[data-column-id="ntu-alpha-hindcast"]')
+      .getByRole('button', { name: /^Edit / })
+      .click()
+    await expect(component.getByPlaceholder('value').first()).toBeVisible()
+
+    // Not by colour alone: each line says which it is
+    await expect(line(component, 't0')).toBeInViewport()
+    await expect(
+      component.getByTestId('table-time-line-label-t0'),
+    ).toHaveAttribute('data-label', 'T0')
+    await expect
+      .poll(() => coveredByLabel(component, 't0'))
+      .toEqual({ covered: 0, visible: true })
+  })
+
+  test('the time of a line is in the tooltip of its label', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story)
+    await component.getByTestId('table-time-line-label-now').hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Now, .*\d\d:18$/)
   })
 
   test('says in the row where the line is, for a screen reader', async ({
     mount,
   }) => {
     const component = await mount(story)
+    const date = (id: string) =>
+      row(component, id).locator('td[data-column-id="date"]')
     await expect(
-      row(component, rowAfterNow).locator('td[data-column-id="date"]'),
-    ).toContainText(/, from Now \d\d:\d\d$/)
+      date(rowAfterNow).getByRole('img', { name: /^from Now \d\d:\d\d$/ }),
+    ).toHaveCount(1)
     await expect(line(component, 'now')).toHaveAttribute('aria-hidden', 'true')
     await component.getByTestId('jump-to-t0').click()
     await expect(
-      row(component, t0).locator('td[data-column-id="date"]'),
-    ).toContainText(/, from T0 \d\d:\d\d$/)
+      date(t0).getByRole('img', { name: /^from T0 \d\d:\d\d$/ }),
+    ).toHaveCount(1)
+    // A name, not text: copying the cell gives the date alone
+    await expect(date(t0)).toHaveText(/^\d+ \w+ \d{4}, \d\d:\d\d$/)
   })
 
   test('has no T0 line when the runs have more than one T0', async ({
@@ -251,17 +373,91 @@ test.describe('lines of T0 and Now in the time series table', () => {
   test('Now follows the clock', async ({ mount, page }) => {
     await page.clock.install({ time: new Date('2025-03-05T13:18:30.000Z') })
     const component = await mount(story)
-    const label = component.getByTestId('table-time-line-label-now')
-    await expect(label).toBeVisible()
-    const before = await label.innerText()
+    const note = component.getByRole('img', { name: /^from Now/ })
+    await expect(note).toHaveCount(1)
+    const before = await note.getAttribute('aria-label')
     await page.clock.fastForward(11 * 60_000)
-    await expect(label).not.toHaveText(before)
+    await expect(note).not.toHaveAttribute('aria-label', before!)
     await expect
       .poll(() =>
         distanceToRow(component, 'now', '2025-03-05T13:30:00.000Z', 'bottom'),
       )
       .toBeLessThanOrEqual(1.5)
   })
+})
+
+/** Scrolls as a user does, and waits until the table has stopped */
+async function scrollByUser(component: Locator, deltaY: number) {
+  // Over the table, and not on a row outside the view: that scrolls to it
+  await component.locator('thead').hover()
+  await component.page().mouse.wheel(0, deltaY)
+  return settledScrollTop(component)
+}
+
+function rowCount(component: Locator) {
+  return component.getByTestId('table-status-row-count')
+}
+
+test.describe('a time series table the user has scrolled', () => {
+  test('opens at Now when FEWS gives its time after the table is made', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { lateTime: true })
+    // Until then the clock of this computer says nothing: the last value
+    await expect(row(component, lastValue)).toBeInViewport()
+
+    await component.getByTestId('server-time').click()
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await expect(line(component, 'now')).toBeInViewport()
+  })
+
+  test('stays where it is when more series arrive', async ({ mount }) => {
+    const component = await mount(story)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    const before = await scrollByUser(component, -2000)
+
+    await component.getByTestId('add-series').click()
+    // Their values are in the table: it has been filled again
+    await expect(
+      component.locator('tbody td[data-column-id="member-2"] .value').first(),
+    ).toBeAttached()
+    await component.page().waitForTimeout(300)
+    expect(await settledScrollTop(component)).toBe(before)
+    await expect(row(component, rowAfterNow)).toHaveCount(0)
+  })
+
+  test('opens again for a display with other series', async ({ mount }) => {
+    const component = await mount(story)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await scrollByUser(component, -2000)
+    await expect(row(component, rowAfterNow)).toHaveCount(0)
+
+    await component.getByTestId('other-display').click()
+    await expect(
+      component.locator('thead th[data-column-id="other-ntu-alpha-forecast"]'),
+    ).toBeVisible()
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+  })
+
+  for (const sort of ['descending', 'ascending'] as const) {
+    test(`keeps its rows in place when a refresh adds rows above them, ${sort}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { sort })
+      await expect(row(component, rowAfterNow)).toBeInViewport()
+      await scrollByUser(component, -160)
+      const top = async () =>
+        (await row(component, rowAfterNow).boundingBox())!.y
+      await expect(row(component, rowAfterNow)).toBeInViewport()
+      const before = await top()
+
+      // A day of rows more at both ends: 144 of them above the view
+      await component.getByTestId('add-rows').click()
+      await expect(rowCount(component)).toContainText('1440')
+      await settledScrollTop(component)
+      expect(await top()).toBe(before)
+    })
+  }
 })
 
 test.describe('status line of the time series table', () => {

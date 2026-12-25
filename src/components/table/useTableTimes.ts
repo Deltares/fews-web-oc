@@ -3,11 +3,12 @@ import { useI18n } from 'vue-i18n'
 import {
   findNearestRowIndex,
   getSingleT0,
+  getTimeLinePlacement,
   getTimeLinePosition,
   isTimeInRows,
 } from '@/lib/table/tablePosition'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import type { TableTimeLine } from './TableTimeLines.vue'
+import type { TableTimeLine } from './TableDateMarks.vue'
 
 export type TableTimeId = 't0' | 'now' | 'selected'
 
@@ -57,75 +58,100 @@ export function useTableTimes(options: TableTimesOptions) {
   })
 
   const marks = computed(() => {
-    const result: { id: 't0' | 'now'; time: Date; label: string }[] = []
-    if (t0.value) {
+    const result: {
+      id: 't0' | 'now'
+      time: Date
+      /** The short label of the line and the button: "T0" */
+      text: string
+      /** With the time of day, for a row next to the line: "T0 13:00" */
+      label: string
+      /** With the date and time in full: "T0, 4 Mar 2025, 13:00" */
+      hint: string
+    }[] = []
+    const add = (id: 't0' | 'now', time: Date, text: string) => {
       result.push({
-        id: 't0',
-        time: t0.value,
-        label: `${t('runLine.t0Mark')} ${d(t0.value, 'time')}`,
+        id,
+        time,
+        text,
+        label: `${text} ${d(time, 'time')}`,
+        hint: `${text}, ${d(time, 'tableDateTime')}`,
       })
     }
-    if (now.value) {
-      result.push({
-        id: 'now',
-        time: now.value,
-        label: `${t('timeSeriesTable.now')} ${d(now.value, 'time')}`,
-      })
-    }
+    if (t0.value) add('t0', t0.value, t('runLine.t0Mark'))
+    if (now.value) add('now', now.value, t('timeSeriesTable.now'))
     return result
   })
 
+  /** The lines between the rows, each with the row that draws it */
   const lines = computed<TableTimeLine[]>(() => {
     const times = toValue(options.times)
     const descending = toValue(options.descending)
     return marks.value.flatMap((mark) => {
-      const position = getTimeLinePosition(
+      const placement = getTimeLinePlacement(
         times,
         mark.time.getTime(),
         descending,
       )
-      if (!position) return []
-      // At the first or last row that is shown the label has one side only
-      const isFirstShown =
-        position.rowIndex === (descending ? times.length - 1 : 0)
-      const isLastShown =
-        position.rowIndex === (descending ? 0 : times.length - 1)
-      let labelSide: TableTimeLine['labelSide'] = 'center'
-      if (position.edge === 'top' && isFirstShown) labelSide = 'below'
-      if (position.edge === 'bottom' && isLastShown) labelSide = 'above'
+      if (!placement) return []
       return [
         {
           id: mark.id,
-          label: mark.label,
-          rowId: options.rowId(times[position.rowIndex]),
-          edge: position.edge,
-          labelSide,
+          label: mark.text,
+          hint: mark.hint,
+          rowId: options.rowId(times[placement.rowIndex]),
+          edge: placement.edge,
+          labelSide: placement.labelSide,
         },
       ]
     })
   })
 
-  /** Per row id: what a line at that row says, e.g. "from T0 13:00" */
-  const rowTexts = computed(() => {
-    const texts = new Map<string, string>()
+  /** Per row id: the lines that row draws */
+  const rowLines = computed(() => {
+    const byRow = new Map<string, TableTimeLine[]>()
     for (const line of lines.value) {
-      const text = t('timeSeriesTable.rowFrom', { time: line.label })
-      const previous = texts.get(line.rowId)
-      texts.set(line.rowId, previous ? `${previous}, ${text}` : text)
+      byRow.set(line.rowId, [...(byRow.get(line.rowId) ?? []), line])
+    }
+    return byRow
+  })
+
+  /**
+   * Per row id: what a line says at the first row at or after its time, e.g.
+   * "from T0 13:00". That is not always the row that draws the line.
+   */
+  const rowTexts = computed(() => {
+    const times = toValue(options.times)
+    const descending = toValue(options.descending)
+    const texts = new Map<string, string>()
+    for (const mark of marks.value) {
+      const position = getTimeLinePosition(
+        times,
+        mark.time.getTime(),
+        descending,
+      )
+      if (!position) continue
+      const rowId = options.rowId(times[position.rowIndex])
+      const text = t('timeSeriesTable.rowFrom', { time: mark.label })
+      const previous = texts.get(rowId)
+      texts.set(rowId, previous ? `${previous}, ${text}` : text)
     }
     return texts
   })
 
   /**
-   * The labels of each row with a line: those of lines at the same row are
-   * next to each other. For the room they need in the first column.
+   * The labels that are next to each other at one edge of a row and need the
+   * most room: the date column keeps a strip that wide for them.
    */
-  const labelSets = computed<string[][]>(() => {
-    const byRow = new Map<string, string[]>()
+  const stripLabels = computed<string[]>(() => {
+    let widest: string[] = []
+    const byEdge = new Map<string, string[]>()
     for (const line of lines.value) {
-      byRow.set(line.rowId, [...(byRow.get(line.rowId) ?? []), line.label])
+      const key = `${line.rowId}|${line.edge}`
+      const labels = [...(byEdge.get(key) ?? []), line.label]
+      byEdge.set(key, labels)
+      if (labels.join('  ').length > widest.join('  ').length) widest = labels
     }
-    return [...byRow.values()]
+    return widest
   })
 
   const targets = computed<TableTimeTarget[]>(() => {
@@ -134,8 +160,8 @@ export function useTableTimes(options: TableTimesOptions) {
     const descending = toValue(options.descending)
     const result: TableTimeTarget[] = marks.value.map((mark) => ({
       id: mark.id,
-      text: mark.id === 't0' ? t('runLine.t0Mark') : t('timeSeriesTable.now'),
-      hint: `${mark.id === 't0' ? t('runLine.t0Mark') : t('timeSeriesTable.now')}, ${d(mark.time, 'tableDateTime')}`,
+      text: mark.text,
+      hint: mark.hint,
       time: mark.time,
       rowIndex: getTimeLinePosition(times, mark.time.getTime(), descending)
         ?.rowIndex,
@@ -157,5 +183,5 @@ export function useTableTimes(options: TableTimesOptions) {
     return result
   })
 
-  return { t0, now, lines, rowTexts, labelSets, targets }
+  return { t0, now, lines, rowLines, rowTexts, stripLabels, targets }
 }

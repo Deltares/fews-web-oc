@@ -27,6 +27,18 @@ describe('useColumnFormats', () => {
     expect(formats.value.get('a')?.decimals).toBe(3)
   })
 
+  it('keeps the decimals of a series when more series arrive', async () => {
+    const data = ref(rows('a', [1.125]))
+    const ids = ref(['a'])
+    const formats = useColumnFormats(data, ids)
+
+    ids.value = ['a', 'b']
+    data.value = rows('a', [2])
+    await nextTick()
+
+    expect(formats.value.get('a')?.decimals).toBe(3)
+  })
+
   it('starts again for other series', async () => {
     const data = ref(rows('a', [1.125]))
     const ids = ref(['a'])

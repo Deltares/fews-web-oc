@@ -19,12 +19,41 @@ function name(component: Locator, id: string) {
   )
 }
 
+/** The values of a column as they are drawn: with their zeros, or a dash */
 function values(component: Locator, id: string) {
   return component
     .locator(`tbody tr[data-row-id] td[data-column-id="${id}"]`)
     .evaluateAll((cells) =>
-      cells.map((cell) => cell.querySelector('.value')?.textContent?.trim()),
+      cells.map((cell) => {
+        if (cell.querySelector('.table-cell__dash')) return '–'
+        const value = cell.querySelector<HTMLElement>('.value')
+        return (
+          (value?.textContent?.trim() ?? '') + (value?.dataset.padding ?? '')
+        )
+      }),
     )
+}
+
+/** Whether all text of the element is drawn inside the cell around it */
+function isTextInCell(locator: Locator) {
+  return locator.evaluate((element) => {
+    const cell = element.closest('th, td')!.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const clipped = [element, ...element.querySelectorAll('*')].some(
+      (part) => part.scrollWidth > part.clientWidth + 1,
+    )
+    return (
+      !clipped &&
+      [...range.getClientRects()].every(
+        (rect) =>
+          rect.left >= cell.left - 1 &&
+          rect.right <= cell.right + 1 &&
+          rect.top >= cell.top - 1 &&
+          rect.bottom <= cell.bottom + 1,
+      )
+    )
+  })
 }
 
 function width(locator: Locator) {
@@ -119,43 +148,110 @@ test.describe('columns of the time series table', () => {
     // Without a unit, and without a name
     await expect(name(component, 'rain')).toHaveText('Rainfall')
     await expect(name(component, 'nameless')).toHaveText('nameless')
+    // No legend text: the name in the header of its time series
+    await expect(name(component, 'evaporation')).toHaveText('Evaporation')
 
     await expectNoViolations(component.page())
   })
 
-  test('a long group name is cut off, its unit and its columns are not', async ({
+  test('a long group name takes two lines and is not cut off', async ({
     mount,
     page,
   }) => {
     await page.setViewportSize({ width: 700, height: 500 })
     const component = await mount(columns, { width: '680px' })
-    const group = header(component, 'group-4')
+    const group = header(component, 'group-5')
     await component
       .locator('.ui-table__viewport')
       .evaluate((element) => (element.scrollLeft = element.scrollWidth))
 
-    const cut = await group
-      .locator('.table-header-name__text')
-      .evaluate((element) => element.scrollWidth > element.clientWidth)
-    expect(cut).toBe(true)
-    await expect(group.locator('.table-header-name__suffix')).toBeVisible()
-    await expect(group.locator('.table-header-name__suffix')).toHaveText('[°C]')
-    await expect(name(component, 'lower')).toHaveText('lower sensor')
-    await expect(name(component, 'upper')).toHaveText('upper sensor')
-    // The group is as wide as its two columns
-    const columnWidths =
-      (await width(header(component, 'lower'))) +
-      (await width(header(component, 'upper')))
-    expect(Math.abs((await width(group)) - columnWidths)).toBeLessThan(1)
-
-    // The full name is the name of the button and its tooltip
     const button = group.getByRole('button', {
       name: /behind the old lock \[°C\]$/,
     })
-    await button.hover()
+    expect(await isTextInCell(button)).toBe(true)
+    await expect(group.locator('.table-header-name__suffix')).toHaveText('[°C]')
+    await expect(name(component, 'lower')).toHaveText('lower sensor')
+    await expect(name(component, 'upper')).toHaveText('upper sensor')
+    // More than one line, in a row that is as high as the name needs
+    const oneLine = (await header(component, 'group-0').boundingBox())!.height
+    expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(oneLine)
+    expect((await button.boundingBox())!.height).toBeGreaterThan(24)
+  })
+
+  test('two groups never show the same header, however narrow', async ({
+    mount,
+    page,
+  }) => {
+    for (const viewport of [760, 420]) {
+      await page.setViewportSize({ width: viewport, height: 400 })
+      const component = await mount(columns, {
+        kind: 'similar',
+        width: `${viewport - 20}px`,
+      })
+      const groups = component.locator('thead .table-header-name--group')
+      await expect(groups).toHaveText([
+        'Chlorophyll-a Middle Channel North[mg/l]',
+        'Chlorophyll-a Middle Channel South[mg/l]',
+      ])
+      // All of both names is drawn: the place that differs and the unit
+      for (const index of [0, 1]) {
+        await component
+          .locator('.ui-table__viewport')
+          .evaluate(
+            (element, toEnd) =>
+              (element.scrollLeft = toEnd ? element.scrollWidth : 0),
+            index === 1,
+          )
+        expect(await isTextInCell(groups.nth(index))).toBe(true)
+        // On two lines at most: the group is as wide as that needs
+        const lines = await groups.nth(index).evaluate((element) => {
+          const lineHeight = Number.parseFloat(
+            getComputedStyle(element).lineHeight,
+          )
+          return Math.round(element.getBoundingClientRect().height / lineHeight)
+        })
+        expect(lines).toBeLessThanOrEqual(2)
+      }
+      await component.unmount()
+    }
+  })
+
+  test('a remark that all series of a group have is only in the full name', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(columns, { kind: 'remarks' })
+
+    await expect(name(component, 'group-0')).toHaveText('Level[m]')
+    await expect(name(component, 'north')).toHaveText('North')
+    await name(component, 'north').hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Level [1] North [m]')
+  })
+
+  test('a header over columns is the header of a group of columns', async ({
+    mount,
+  }) => {
+    const component = await mount(columns)
+
+    await expect(header(component, 'group-0')).toHaveAttribute(
+      'scope',
+      'colgroup',
+    )
+    await expect(header(component, 'upstream')).toHaveAttribute('scope', 'col')
+    await expect(header(component, 'level')).toHaveAttribute('scope', 'col')
+    // The groups of columns that the scope refers to: date, group, singles
+    expect(
+      await component
+        .locator('table > colgroup')
+        .evaluateAll((groups) =>
+          groups.map((group) => (group as HTMLTableColElement).span),
+        ),
+    ).toEqual([1, 2, 1, 1, 1, 1, 2])
     await expect(
-      page.locator('[data-slot="tooltip-content"]').filter({ visible: true }),
-    ).toContainText('behind the old lock')
+      component.getByRole('columnheader', {
+        name: 'Discharge River North [m3/s]',
+      }),
+    ).toHaveCount(1)
   })
 
   test('the values of a column have the same number of decimals', async ({

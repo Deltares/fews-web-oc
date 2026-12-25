@@ -1520,6 +1520,8 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
             return element.getBoundingClientRect().top >= rows.bottom
           }),
         ).toBe(true)
+        // From elsewhere: the pointer is still on the button after its click
+        await page.mouse.move(0, 0)
         await returnButton.hover()
         await expect(
           page.getByRole('tooltip', { name: /^Go to: selected time, / }),

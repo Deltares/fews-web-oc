@@ -2,6 +2,7 @@
   <div
     ref="tableContainer"
     class="table-container"
+    :style="{ '--table-line-width': tableLineWidth }"
     @keydown.esc="deselectEditRows"
     @touchstart.passive="onTouchstart"
     @focusin="onFocusin"
@@ -91,6 +92,7 @@
           :title="group.title"
           :suffix="group.suffix"
           :full-name="group.label"
+          :min-length="group.minLength"
           :tab-stop="headerNameTabStop === group.id"
           @focus="focusedHeaderName = group.id"
         />
@@ -100,47 +102,14 @@
         :key="header.key"
         #[`header-${header.key}`]
       >
-        <span
-          class="table-column-header"
-          :class="{ 'table-column-header--starts-group': header.startsGroup }"
-        >
-          <TableHeaderName
-            v-if="hasShortName(header)"
-            :title="header.title"
-            :full-name="header.fullName ?? header.title"
-            :tab-stop="headerNameTabStop === header.key"
-            @focus="focusedHeaderName = header.key"
-          />
-          <span v-else class="table-column-header__name">{{
-            header.title
-          }}</span>
-          <!-- Not shown: keeps the column as wide as its longest value -->
-          <span
-            class="table-column-sizer"
-            aria-hidden="true"
-            :style="{ width: columnWidths.get(header.key) }"
-          />
-          <!-- And the first column also has room for the labels of the lines -->
-          <template v-if="header.key === seriesHeaders[0].key">
-            <span
-              v-for="(labels, index) in timeLabelSets"
-              :key="index"
-              class="table-column-sizer"
-              aria-hidden="true"
-            >
-              <span
-                v-for="label in labels"
-                :key="label"
-                class="table-column-sizer__label"
-                >{{ label }}</span
-              >
-              <span
-                class="table-column-sizer__value"
-                :style="{ width: columnWidths.get(header.key) }"
-              />
-            </span>
-          </template>
-        </span>
+        <TableColumnHeader
+          :title="header.title"
+          :full-name="header.fullName"
+          :width="columnWidths.get(header.key)"
+          :starts-group="header.startsGroup"
+          :tab-stop="headerNameTabStop === header.key"
+          @focus="focusedHeaderName = header.key"
+        />
       </template>
       <template
         v-if="isEditing && nonEquidistantSeries.length"
@@ -238,15 +207,19 @@
           required
         />
         <template v-else>
-          <span class="table-date-value">{{
-            d(row.date, 'tableDateTime')
-          }}</span>
-          <!-- The line of T0 or Now at this row, for screen readers -->
-          <span
-            v-if="timeRowTexts.has(row.date.toISOString())"
-            class="tw:sr-only"
-            >, {{ timeRowTexts.get(row.date.toISOString()) }}</span
-          >
+          <!-- One line: the strip for the labels stays next to the date -->
+          <span class="table-date-cell">
+            <span class="table-date-value">{{
+              d(row.date, 'tableDateTime')
+            }}</span>
+            <TableDateMarks
+              v-if="timeStripLabels.length"
+              :lines="timeRowLines.get(row.date.toISOString())"
+              :note="timeRowTexts.get(row.date.toISOString())"
+              :strip="timeStripLabels"
+              :inset="isEditing"
+            />
+          </span>
         </template>
       </template>
       <template v-for="id in seriesIds" :key="id" #[`cell-${id}`]="{ row }">
@@ -272,8 +245,6 @@
           v-show="!(isEditing && canEditItem(row, id))"
           :id="id"
           :item="row"
-          :decimals="columnFormats.get(id)?.decimals"
-          :starts-group="groupStartIds.has(id)"
           @pointerenter="
             (event: PointerEvent) => onPointerenter(event, row[id])
           "
@@ -454,11 +425,6 @@
         </div>
       </template>
     </UiTable>
-    <TableTimeLines
-      :scroll-element="tableScrollElement"
-      :lines="timeLines"
-      :show-labels="!isEditing"
-    />
   </div>
 </template>
 
@@ -487,7 +453,11 @@ import { watchDebounced } from '@vueuse/core'
 import TableTooltip from './TableTooltip.vue'
 import { hasCellValue } from '@/lib/table/cellMark'
 import TableHeaderName from './TableHeaderName.vue'
+import TableColumnHeader from './TableColumnHeader.vue'
+import { tableCellColumnsKey } from './tableCellColumns'
 import { getColumnWidth, useColumnFormats } from './useColumnFormats'
+import { getTwoLineLength } from '@/lib/table/headerLines'
+import { getSeriesName } from '@/lib/series/seriesHeaderName'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { getUniqueSeriesIds } from '@/lib/charts/getUniqueSeriesIds'
@@ -514,9 +484,14 @@ import { useAlertsStore } from '@/stores/alerts'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
-import TableTimeLines from '@/components/table/TableTimeLines.vue'
+import TableDateMarks from '@/components/table/TableDateMarks.vue'
 import { useTableTimes, type TableTimeTarget } from './useTableTimes'
-import { findLastValueRowIndex, getOpeningRow } from '@/lib/table/tablePosition'
+import {
+  findLastValueRowIndex,
+  getOpeningRow,
+  getScrollShift,
+  isOtherTable,
+} from '@/lib/table/tablePosition'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiTable from '@/components/ui/table/UiTable.vue'
 import type { UiTableHandle } from '@/components/ui/table/types'
@@ -669,7 +644,13 @@ const seriesHeaders = computed(() =>
 const headerGroups = computed(() => {
   const groups = new Map<
     string,
-    { id: string; label: string; title: string; suffix: string }
+    {
+      id: string
+      label: string
+      title: string
+      suffix: string
+      minLength: number
+    }
   >()
   for (const { group } of seriesHeaders.value) {
     if (!group || groups.has(group.id)) continue
@@ -682,18 +663,12 @@ const headerGroups = computed(() => {
       label: group.label,
       title: hasSuffix ? group.title : group.label,
       suffix: hasSuffix ? group.label.slice(group.title.length).trim() : '',
+      // A group is never cut off: it is as wide as two lines of it need
+      minLength: getTwoLineLength(group.label),
     })
   }
   return [...groups.values()]
 })
-const groupStartIds = computed(
-  () =>
-    new Set(
-      seriesHeaders.value
-        .filter((header) => header.startsGroup)
-        .map((header) => header.key),
-    ),
-)
 function hasShortName(header: TableHeaders) {
   return header.fullName !== undefined && header.fullName !== header.title
 }
@@ -723,6 +698,8 @@ watch(
   { immediate: true, flush: 'post' },
 )
 const tableScrollElement = ref<HTMLElement | null>(null)
+// The width of the table in view: the lines of T0 and Now are that long
+const tableLineWidth = ref<string>()
 const isSelectedDateVisible = ref(true)
 const selectedDateDirection = ref<'up' | 'down'>('down')
 const virtualTable = ref<UiTableHandle | null>(null)
@@ -730,7 +707,6 @@ const virtualItemHeight = computed(() => virtualTable.value?.rowHeight ?? 32)
 const paginationThreshold = 100
 let seriesDataLengths = new Map<string, number>()
 let lastProcessedPageRevision = 0
-let hasPendingTopLoad = false
 let selectedDateVisibilityFrame: number | undefined
 let selectedDateResizeObserver: ResizeObserver | undefined
 // The user scrolled or jumped: from then on the table stays where it is
@@ -739,7 +715,8 @@ let hasUserMovedTable = false
 let isOwnScroll = false
 let ownScrollFrame: number | undefined
 let lastScrollTop = 0
-// Now when the table opened, so it does not creep along with the clock
+// Now when the table opened, so it does not creep along with the clock. Set
+// once there are rows and the time of FEWS is known.
 let openedAt: number | undefined
 const userMoveEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
 let dragSelection:
@@ -795,9 +772,9 @@ const rowTimes = computed(() =>
   tableData.value.map((row) => row.date.getTime()),
 )
 const {
-  lines: timeLines,
+  rowLines: timeRowLines,
   rowTexts: timeRowTexts,
-  labelSets: timeLabelSets,
+  stripLabels: timeStripLabels,
   targets: timeTargets,
 } = useTableTimes({
   times: rowTimes,
@@ -885,7 +862,11 @@ function scrollOwn(scroll: () => void) {
  */
 function openAtData() {
   if (hasUserMovedTable || isEditing.value) return
-  openedAt ??= systemTimeStore.systemTime?.getTime()
+  // Nothing to open at yet; and Now is that of FEWS, not of this computer
+  if (rowTimes.value.length === 0) return
+  if (openedAt === undefined && isSystemTimeKnown.value) {
+    openedAt = systemTimeStore.systemTime?.getTime()
+  }
   const row = getOpeningRow({
     times: rowTimes.value,
     selectedTime: props.selectedDate?.getTime(),
@@ -900,6 +881,19 @@ function openAtData() {
     updateSelectedDateVisibility()
   })
 }
+
+// FEWS has given its time, or it cannot be asked and the clock of this
+// computer is all there is
+const isSystemTimeKnown = computed(
+  () =>
+    systemTimeStore.hasServerTime || systemTimeStore.syncError !== undefined,
+)
+watch(isSystemTimeKnown, (isKnown) => {
+  if (isKnown) openAtData()
+})
+// The rows are measured after the table opened, e.g. higher rows for touch:
+// the row it opened at is then somewhere else
+watch(virtualItemHeight, openAtData)
 
 watch(
   dateOrder,
@@ -960,6 +954,21 @@ const columns = computed<TableColumn[]>(() => {
   return result
 })
 const columnFormats = useColumnFormats(tableData, seriesIds)
+provide(
+  tableCellColumnsKey,
+  computed(
+    () =>
+      new Map(
+        seriesHeaders.value.map((header) => [
+          header.key,
+          {
+            decimals: columnFormats.value.get(header.key)?.decimals ?? 0,
+            startsGroup: header.startsGroup ?? false,
+          },
+        ]),
+      ),
+  ),
+)
 const columnWidths = computed(
   () =>
     new Map(
@@ -1021,11 +1030,7 @@ const table = useTable<typeof features, TableData>({
 onBeforeMount(() => {
   if (props.config !== undefined) {
     seriesIds.value = getUniqueSeriesIds(props.config.series)
-    tableHeaders.value = createTableHeaders(
-      props.config.series,
-      seriesIds.value,
-      props.settings.allowDateTimeSorting,
-    )
+    updateTableHeaders()
   }
 
   store.loadFlags().then(() => {
@@ -1062,19 +1067,37 @@ watch(
   () => props.config,
   () => {
     if (props.config === undefined) return
-    const previousSeriesIds = seriesIds.value.join()
+    const previousSeriesIds = seriesIds.value
     seriesIds.value = getUniqueSeriesIds(props.config.series)
-    // Other series are another table, which opens at its own data
-    if (seriesIds.value.join() !== previousSeriesIds) {
+    // Another display or location is another table, which opens at its own
+    // data. More series of the same table, such as ensemble members that
+    // arrive later, leave the table where the user has it.
+    if (isOtherTable(previousSeriesIds, seriesIds.value)) {
       hasUserMovedTable = false
       openedAt = undefined
     }
-    tableHeaders.value = createTableHeaders(
-      props.config.series,
-      seriesIds.value,
-      props.settings.allowDateTimeSorting,
-    )
+    updateTableHeaders()
   },
+)
+
+function updateTableHeaders() {
+  tableHeaders.value = createTableHeaders(
+    props.config?.series,
+    seriesIds.value,
+    props.settings.allowDateTimeSorting,
+    props.series,
+  )
+}
+
+// A series without a legend text is called after its values, which arrive
+// after the table is made
+watch(
+  () =>
+    (props.config?.series ?? [])
+      .filter((item) => !item.name?.trim())
+      .map((item) => getSeriesName(item, props.series))
+      .join('\n'),
+  updateTableHeaders,
 )
 
 // We debounce the table update, so even though loading the time series may have
@@ -1144,7 +1167,7 @@ function samePageSeriesUpdate() {
 async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
   if (props.series === undefined || isEditing.value) return
 
-  const previousRowCount = tableData.value.length
+  const previousTimes = rowTimes.value
   const isNewPage =
     pageUpdate !== undefined &&
     pageUpdate.revision > lastProcessedPageRevision &&
@@ -1172,18 +1195,20 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
   if (isNewPage) lastProcessedPageRevision = pageUpdate.revision
   tableData.value = updatedTableData
 
-  if (hasPendingTopLoad) {
-    hasPendingTopLoad = false
-    const addedRowCount = Math.max(
-      updatedTableData.length - previousRowCount,
-      0,
-    )
-    if (addedRowCount > 0) {
+  // The user has the table where they want it: rows that are added above
+  // their view, by a refresh or by loading more, must not move it
+  const element = tableScrollElement.value
+  if (hasUserMovedTable && element) {
+    const shift = getScrollShift({
+      previousTimes,
+      times: rowTimes.value,
+      scrollTop: element.scrollTop,
+      rowHeight: virtualItemHeight.value,
+      descending: isDateDescending.value,
+    })
+    if (shift !== 0) {
       await nextTick()
-      if (tableScrollElement.value) {
-        tableScrollElement.value.scrollTop +=
-          addedRowCount * virtualItemHeight.value
-      }
+      element.scrollTop += shift
     }
   }
 
@@ -1206,9 +1231,11 @@ onMounted(async () => {
     })
   }
   if (tableContainer.value) {
-    selectedDateResizeObserver = new ResizeObserver(
-      updateSelectedDateVisibility,
-    )
+    selectedDateResizeObserver = new ResizeObserver(() => {
+      const width = tableScrollElement.value?.clientWidth
+      tableLineWidth.value = width ? `${width}px` : undefined
+      updateSelectedDateVisibility()
+    })
     const resizeTargets = [
       tableContainer.value,
       tableScrollElement.value,
@@ -2215,16 +2242,21 @@ function handleTableScroll() {
   const direction: 'before' | 'after' =
     isAtTop === (dateSortOrder === 'asc') ? 'before' : 'after'
 
-  if (isAtTop) hasPendingTopLoad = true
   emit('load-more-data', direction)
 }
 </script>
 
 <style scoped>
-/* The row of the groups is low and belongs to the headers under it */
+/*
+ * The row of the groups is low and belongs to the headers under it. A group
+ * whose name takes two lines makes it higher.
+ */
 .table-view :deep(thead tr:first-child:not(:last-child) th) {
   height: 1.5rem;
+  padding-block: 2px;
   border-bottom-width: 0;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
 /* A line where a group of columns starts, and after it */
@@ -2242,39 +2274,6 @@ function handleTableScroll() {
   border-left: var(--ui-border-width) solid var(--ui-border);
 }
 
-.table-column-header {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  min-width: 0;
-}
-
-/* As wide as the values of the cells, which have their own font */
-.table-column-sizer {
-  display: flex;
-  flex: none;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  font-size: var(--ui-font-size);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.table-column-sizer__value {
-  flex: none;
-}
-
-/* The same room as a label of TableTimeLines */
-.table-column-sizer__label {
-  flex: none;
-  margin-right: 2px;
-  padding: 0 5px;
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
 .table-container {
   position: relative;
   display: flex;
@@ -2290,12 +2289,8 @@ function handleTableScroll() {
   min-height: 0;
 }
 
-/* The lines of T0 and Now are placed in the scrolling part of the table */
-.table-view :deep(.ui-table__viewport) {
-  position: relative;
-}
-
-.table-date-value {
+/* Inline, so copying a row has the date next to its values as before */
+.table-date-cell {
   white-space: nowrap;
 }
 

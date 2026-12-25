@@ -16,6 +16,7 @@
         type="button"
         class="table-header-name"
         :class="{ 'table-header-name--group': group }"
+        :style="minLength ? { minWidth: `${minLength + 1}ch` } : undefined"
         :tabindex="tabStop ? 0 : -1"
         data-table-header-name
         @keydown="onKeydown"
@@ -41,10 +42,15 @@ withDefaults(
     fullName: string
     /** The header of a group of columns, which can be narrower than its name */
     group?: boolean
+    /**
+     * For a group: the characters of its longest line when it takes two
+     * lines. The group is at least that wide, so its name is never cut off.
+     */
+    minLength?: number
     /** Whether this is the name the Tab key goes to */
     tabStop?: boolean
   }>(),
-  { suffix: '', group: false, tabStop: false },
+  { suffix: '', group: false, minLength: undefined, tabStop: false },
 )
 
 const emit = defineEmits<{ focus: [] }>()
@@ -101,26 +107,23 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 /*
- * A group is as wide as its columns: its name does not make them wider. The
- * name is cut off when it does not fit, the unit stays.
+ * A group is as wide as its columns: its name does not make them wider than
+ * two lines of it need. The name breaks between words and is never cut off;
+ * the unit stays in one piece.
  */
 .table-header-name--group {
+  display: block;
   flex: 1 1 0;
   width: 0;
-  min-width: 0;
   color: var(--ui-on-surface);
   font-weight: 600;
+  line-height: 1.2;
   text-align: left;
+  white-space: normal;
 }
 
-.table-header-name--group .table-header-name__text {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.table-header-name__suffix {
-  flex: none;
+.table-header-name--group .table-header-name__suffix {
+  margin-left: 0.25em;
+  white-space: nowrap;
 }
 </style>

@@ -23,9 +23,16 @@ test.describe('cells of the time series table', () => {
     await expect(reliable.locator('svg')).toHaveCount(0)
 
     const empty = cell(component, 3)
-    await expect(empty.locator('.table-cell__dash')).toHaveText('–')
+    const dash = empty.getByRole('img', { name: 'No value' })
+    await expect(dash).toBeVisible()
+    // The dash is drawn, the cell has no text
+    expect(
+      await dash.evaluate(
+        (element) => getComputedStyle(element, '::before').content,
+      ),
+    ).toBe('"–"')
+    await expect(empty).toHaveText('')
     await expect(empty.locator('svg')).toHaveCount(0)
-    await expect(empty).toContainText('No value')
     const colours = await empty.evaluate((element) => ({
       dash: getComputedStyle(element.querySelector('.table-cell__dash')!).color,
       text: getComputedStyle(element).color,
@@ -45,12 +52,18 @@ test.describe('cells of the time series table', () => {
     const doubtful = cell(component, 1).locator('svg')
     await expect(doubtful).toHaveAttribute('data-shape', 'triangle')
     await expect(doubtful).toHaveCSS('fill', 'rgb(255, 200, 0)')
-    await expect(cell(component, 1)).toContainText('Doubtful: 6.51')
+    await expect(cell(component, 1).getByRole('img')).toHaveAccessibleName(
+      'Doubtful',
+    )
+    await expect(cell(component, 1)).toHaveText('6.51')
 
     const unreliable = cell(component, 2).locator('svg')
     await expect(unreliable).toHaveAttribute('data-shape', 'diamond')
     await expect(unreliable).toHaveCSS('fill', 'rgb(255, 255, 0)')
-    await expect(cell(component, 2)).toContainText('Unreliable: 9.87')
+    await expect(cell(component, 2).getByRole('img')).toHaveAccessibleName(
+      'Unreliable',
+    )
+    await expect(cell(component, 2)).toHaveText('9.87')
 
     await expect(cell(component, 6).locator('svg')).toHaveAttribute(
       'data-shape',
@@ -72,5 +85,76 @@ test.describe('cells of the time series table', () => {
     await expect(
       commented.getByRole('img', { name: 'Has a comment' }),
     ).toBeVisible()
+  })
+})
+
+/** Selects the rows of the table that are drawn and copies them */
+async function copyRows(component: Locator) {
+  const page = component.page()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await component.locator('tbody').evaluate((body) => {
+    const range = document.createRange()
+    range.selectNodeContents(body)
+    const selection = getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+  })
+  await page.keyboard.press('ControlOrMeta+c')
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  return text
+    .replace(/\r/g, '')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => line.split('\t').map((cell) => cell.trim()))
+}
+
+function dates(component: Locator) {
+  return component
+    .locator('tbody tr[data-row-id] .table-date-value')
+    .allTextContents()
+}
+
+test.describe('copying cells of the time series table', () => {
+  test('gives the dates and the values as they are, nothing for a missing value', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+    await expect(cell(component, 7)).toBeVisible()
+    // What the cells show: zeros for the decimals of the column, a dash
+    await expect(cell(component, 6).locator('.value')).toHaveAttribute(
+      'data-padding',
+      '0',
+    )
+
+    const values = ['6.42', '6.51', '9.87', '', '', '', '0.2', '6.4']
+    const expected = (await dates(component)).map((date, row) => [
+      date,
+      values[row],
+    ])
+    expect(expected).toHaveLength(8)
+    expect(await copyRows(component)).toEqual(expected)
+  })
+
+  test('gives the date alone for the rows at the lines of T0 and Now', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/Forecast`, {
+      t0s: ['2025-03-05T13:00:00.000Z'],
+      height: '300px',
+    })
+    await expect(
+      component.getByTestId('table-time-line-label-now'),
+    ).toBeVisible()
+    await expect(
+      component.getByTestId('table-time-line-label-t0'),
+    ).toBeVisible()
+
+    const copied = await copyRows(component)
+    expect(copied.map((row) => row[0])).toEqual(await dates(component))
+    for (const row of copied) {
+      expect(row).toHaveLength(13)
+      for (const value of row.slice(1))
+        expect(value).toMatch(/^(\d+(\.\d+)?)?$/)
+    }
   })
 })

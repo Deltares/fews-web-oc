@@ -1,47 +1,57 @@
 <template>
-  <span
-    v-if="tableSeriesDatum"
-    class="table-cell-with-flag"
-    :class="{
-      'table-cell-with-flag--empty': !hasValue,
-      'table-cell--starts-group': startsGroup,
-    }"
-  >
-    <!-- Marks come before the value, so the numbers of a column stay aligned -->
-    <UiIcon
-      v-if="tableSeriesDatum.comment"
-      name="mdi-comment-outline"
-      class="table-cell__icon comment-icon"
-      :label="texts.comment"
-    />
-    <UiIcon
-      v-if="!hasValue && isEdited"
-      name="mdi-pencil-outline"
-      class="table-cell__icon"
-      :label="texts.edited"
-    />
-    <template v-if="markShape">
+  <!--
+    Only the value is text. The dash of a cell without a value, the zeros a
+    value gets for the decimals of its column and the marks are drawn, with a
+    name for screen readers: copying cells gives the values as they are.
+  -->
+  <span v-if="cell" class="table-cell-with-flag" :class="cell.groupClass">
+    <!--
+      Marks come before the value, so the numbers of a column stay aligned.
+      Most cells have none: one block, so those cells are two nodes less.
+    -->
+    <template v-if="cell.hasMarks">
+      <UiIcon
+        v-if="cell.datum.comment"
+        name="mdi-comment-outline"
+        class="table-cell__icon comment-icon"
+        :label="cell.texts.comment"
+      />
+      <UiIcon
+        v-if="cell.isEditedEmpty"
+        name="mdi-pencil-outline"
+        class="table-cell__icon"
+        :label="cell.texts.edited"
+      />
       <svg
+        v-if="cell.shape"
         class="table-cell__mark"
-        :data-shape="markShape"
+        :data-shape="cell.shape"
         viewBox="0 0 12 12"
-        aria-hidden="true"
-        :style="{ fill: tableSeriesDatum.flagColor }"
+        role="img"
+        :aria-label="cell.markText"
+        :style="{ fill: cell.datum.flagColor }"
       >
-        <polygon v-if="markShape === 'triangle'" points="6,1 11.5,11 0.5,11" />
+        <polygon v-if="cell.shape === 'triangle'" points="6,1 11.5,11 0.5,11" />
         <polygon
-          v-else-if="markShape === 'diamond'"
+          v-else-if="cell.shape === 'diamond'"
           points="6,0.5 11.5,6 6,11.5 0.5,6"
         />
         <circle v-else cx="6" cy="6" r="5" />
       </svg>
-      <span class="tw:sr-only">{{ markText }}: </span>
     </template>
-    <span v-if="hasValue" class="value">{{ valueText }}</span>
-    <template v-else>
-      <span class="value table-cell__dash" aria-hidden="true">–</span>
-      <span class="tw:sr-only">{{ texts.noValue }}</span>
-    </template>
+    <!-- The zeros for the decimals of the column are drawn after the value -->
+    <span
+      v-if="cell.hasValue"
+      class="value"
+      :data-padding="cell.padding || undefined"
+      >{{ cell.datum.y }}</span
+    >
+    <span
+      v-else
+      class="value table-cell__dash"
+      role="img"
+      :aria-label="cell.texts.noValue"
+    />
   </span>
 </template>
 
@@ -55,68 +65,56 @@ import {
   hasCellValue,
   isEditedCell,
 } from '@/lib/table/cellMark'
-import { formatColumnValue } from '@/lib/table/columnFormat'
+import { getColumnPadding } from '@/lib/table/columnFormat'
 import { computed, inject } from 'vue'
+import { tableCellColumnsKey } from './tableCellColumns'
 import { defaultTableCellTexts, tableCellTextsKey } from './tableCellTexts'
 
 interface Props {
   id: string
   item: TableData
-  /** The decimals of the column: values with fewer get zeros */
-  decimals?: number
-  /** The column is the first of a group, or the first after one */
-  startsGroup?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  decimals: undefined,
-  startsGroup: false,
-})
+const props = defineProps<Props>()
+// The decimals of the column and whether it starts a group, from the table
+const columns = inject(tableCellColumnsKey, undefined)
 const injectedTexts = inject(tableCellTextsKey, undefined)
-const texts = computed(() => injectedTexts?.value ?? defaultTableCellTexts)
 
-function isTableSeriesData(
-  item: TableData[keyof TableData],
-): item is Partial<TableSeriesData> {
-  return (item as Partial<TableSeriesData>).y !== undefined
-}
-
-const tableSeriesDatum = computed(() => {
-  if (
-    props.item[props.id] !== undefined &&
-    isTableSeriesData(props.item[props.id])
-  ) {
-    return props.item[props.id] as Partial<TableSeriesData>
+// One computed for all of the cell: cells are made and removed all the time
+// while the table scrolls
+const cell = computed(() => {
+  const item = props.item[props.id]
+  if (item === undefined || item instanceof Date || item.y === undefined) {
+    return undefined
   }
-  return undefined
-})
-
-// The dash of a cell without a value is only drawn: the data keeps `null`
-const hasValue = computed(
-  () => !!tableSeriesDatum.value && hasCellValue(tableSeriesDatum.value),
-)
-// Zeros are added to the text, the value itself is never rounded
-const valueText = computed(() => {
-  const value = tableSeriesDatum.value?.y
-  return typeof value === 'number' && props.decimals !== undefined
-    ? formatColumnValue(value, props.decimals)
-    : value
-})
-const isEdited = computed(
-  () => !!tableSeriesDatum.value && isEditedCell(tableSeriesDatum.value),
-)
-const markShape = computed(() =>
-  tableSeriesDatum.value ? getCellMarkShape(tableSeriesDatum.value) : undefined,
-)
-const markText = computed(() => {
-  const flagEdit = tableSeriesDatum.value?.flagEdit
-  return flagEdit ? texts.value.quality[flagEdit] : ''
+  const datum: Partial<TableSeriesData> = item
+  // The dash of a cell without a value is only drawn: the data keeps `null`
+  const hasValue = hasCellValue(datum)
+  const shape = getCellMarkShape(datum)
+  const isEditedEmpty = !hasValue && isEditedCell(datum)
+  const column = columns?.value.get(props.id)
+  const texts = injectedTexts?.value ?? defaultTableCellTexts
+  return {
+    datum,
+    texts,
+    groupClass: column?.startsGroup ? 'table-cell--starts-group' : undefined,
+    hasValue,
+    shape,
+    markText:
+      shape && datum.flagEdit ? texts.quality[datum.flagEdit] : undefined,
+    isEditedEmpty,
+    hasMarks: Boolean(datum.comment) || isEditedEmpty || shape !== undefined,
+    // Zeros are added after the value, the value itself is never rounded
+    padding:
+      hasValue && column
+        ? getColumnPadding(datum.y as number, column.decimals)
+        : '',
+  }
 })
 </script>
 
 <style scoped>
 .table-cell-with-flag {
-  z-index: -1;
   width: 100%;
   display: inline-block;
   white-space: nowrap;
@@ -142,6 +140,14 @@ const markText = computed(() => {
 
 .table-cell__dash {
   color: var(--ui-muted);
+}
+
+.table-cell__dash::before {
+  content: '–';
+}
+
+.value[data-padding]::after {
+  content: attr(data-padding);
 }
 
 .value {
