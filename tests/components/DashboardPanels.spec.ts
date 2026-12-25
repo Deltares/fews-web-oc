@@ -454,6 +454,47 @@ test.describe('the panels of a dashboard', () => {
     })
   }
 
+  test('the focus goes along when the buttons of a schematic move to the toolbar of its chart', async ({
+    mount,
+    page,
+  }) => {
+    const { panel } = await mountDashboard(mount, { schematic: true })
+    const schematic = panel(panelNames.schematic)
+    await expect(schematic.locator('.dashboard-panel-corner')).toBeVisible()
+    await schematic.locator('schematic-status-display').evaluate((element) =>
+      element.dispatchEvent(
+        new CustomEvent('action', {
+          detail: {
+            panelId: 'pumps',
+            objectId: 'pump-1',
+            results: [{ type: 'PI', requests: [] }],
+          },
+        }),
+      ),
+    )
+    await schematic
+      .getByRole('button', { name: 'Display', exact: true })
+      .click()
+    const showChart = schematic.getByRole('button', {
+      name: 'Time series',
+      exact: true,
+    })
+    await expect(showChart).toBeVisible()
+    const button = schematic.getByTestId('dashboard-panel-enlarge')
+
+    // Enlarged there is room for both: the buttons are with the chart
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(showChart).toHaveCount(0)
+    await expect(button).toHaveAccessibleName(`Restore ${panelNames.schematic}`)
+    await expect(button).toBeFocused()
+    // And back, to the toolbar of the schematic
+    await page.keyboard.press('Enter')
+    await expect(showChart).toBeVisible()
+    await expect(button).toHaveAccessibleName(`Enlarge ${panelNames.schematic}`)
+    await expect(button).toBeFocused()
+  })
+
   test('the system monitor has the button in its title row, clear of the table', async ({
     mount,
   }) => {
