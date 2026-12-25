@@ -69,14 +69,18 @@ export function useWmsLayerCapabilities(
   const times = ref<Date[]>()
   const timesDefault = ref<Date>()
   const layerCapabilities = ref<Layer>()
+  // Answers can arrive in another order: only the last request counts
+  let lastRequest = 0
 
   async function refresh() {
+    const request = ++lastRequest
     const _layerName = toValue(layerName)
 
     if (_layerName === '') {
       layerCapabilities.value = undefined
       times.value = undefined
       timesDefault.value = undefined
+      loading.value = false
       return
     }
 
@@ -96,6 +100,7 @@ export function useWmsLayerCapabilities(
 
     try {
       const capabilities = await wmsProvider.getCapabilities(filter)
+      if (request !== lastRequest) return
 
       if (!capabilities.layers) {
         layerCapabilities.value = undefined
@@ -109,8 +114,9 @@ export function useWmsLayerCapabilities(
         capabilities.layers[0]
     } catch (error) {
       console.error(error)
+      if (request !== lastRequest) return
     } finally {
-      loading.value = false
+      if (request === lastRequest) loading.value = false
     }
 
     times.value = getTimesFromCapabilities(layerCapabilities.value)
@@ -166,13 +172,13 @@ export function useWmsLegend(
       () => toValue(style),
       () => toValue(activeStyles),
     ],
-    async ([
-      layerName,
-      useDisplayUnits,
-      colorScaleRange,
-      style,
-      activeStyles,
-    ]) => {
+    async (
+      [layerName, useDisplayUnits, colorScaleRange, style, activeStyles],
+      _former,
+      onCleanup,
+    ) => {
+      let isOutdated = false
+      onCleanup(() => (isOutdated = true))
       if (layerName === '') {
         legendGraphic.value = undefined
         return
@@ -182,13 +188,14 @@ export function useWmsLegend(
         return
       }
 
-      legendGraphic.value = await fetchWmsLegend(
+      const legend = await fetchWmsLegend(
         baseUrl,
         layerName,
         useDisplayUnits,
         colorScaleRange,
         style,
       )
+      if (!isOutdated) legendGraphic.value = legend
     },
   )
 
