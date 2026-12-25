@@ -1,8 +1,99 @@
-import { expect, test } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Page,
+  type PlaywrightTestArgs,
+} from '@playwright/test'
 import { expectNoViolations } from './axe'
 
+// Headless Chromium hides scrollbars, so the frame would never have to shrink
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
+/** A scrollbar that takes room on every platform, also where they overlay */
+const SCROLLBARS = '::-webkit-scrollbar { width: 15px; height: 15px }'
+
+async function mountScrolling(
+  mount: PlaywrightTestArgs['mount'],
+  page: Page,
+  story: string,
+) {
+  const component = await mount(`views/ReportsDisplayView/${story}`)
+  await page.addStyleTag({ content: SCROLLBARS })
+  const iframe = component.locator('iframe')
+  await expect(iframe).toBeVisible()
+  await expect(iframe).not.toHaveClass(/loading/)
+  // Widening takes a few messages; wait until the frame has settled
+  await page.waitForTimeout(500)
+  const metrics = await component
+    .locator('.report-display-view__canvas')
+    .evaluate((el) => ({
+      scrollbar: el.offsetWidth - el.clientWidth,
+      overflowY: el.scrollHeight - el.clientHeight,
+      overflowX: el.scrollWidth - el.clientWidth,
+      scrollWidth: el.scrollWidth,
+    }))
+  expect(metrics.scrollbar).toBeGreaterThan(0)
+  expect(metrics.overflowY).toBeGreaterThan(0)
+  return { component, iframe, metrics }
+}
+
 test.describe('ReportsDisplayView', () => {
-  test('renders tall report without horizontal scrollbar, aligns toolbar label, and sets frame title', async ({
+  for (const story of [
+    'Default',
+    'NoDoctype',
+    'FullWidthBody',
+    'FullWidthNoDoctype',
+    'ViewportBlock',
+  ]) {
+    test(`${story}: no horizontal scrollbar next to the vertical one`, async ({
+      mount,
+      page,
+    }) => {
+      const { metrics } = await mountScrolling(mount, page, story)
+      expect(metrics.overflowX).toBe(0)
+    })
+  }
+
+  for (const story of ['WideReport', 'WideNoDoctype', 'WideFullWidthBody']) {
+    test(`${story}: scrolls horizontally, no further than needed`, async ({
+      mount,
+      page,
+    }) => {
+      const { metrics } = await mountScrolling(mount, page, story)
+      expect(metrics.scrollWidth).toBeGreaterThanOrEqual(1600)
+      expect(metrics.scrollWidth).toBeLessThan(1700)
+    })
+  }
+
+  test('is scrolled with the keyboard from the report frame', async ({
+    mount,
+    page,
+  }) => {
+    const { component, iframe } = await mountScrolling(mount, page, 'Default')
+    await component.getByRole('button', { name: 'Download report' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(iframe).toBeFocused()
+    await page.keyboard.press('PageDown')
+    await expect
+      .poll(() =>
+        component
+          .locator('.report-display-view__canvas')
+          .evaluate((el) => el.scrollTop),
+      )
+      .toBeGreaterThan(0)
+  })
+
+  test('keeps the focus in the report area after a retry', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('views/ReportsDisplayView/ReportFailed')
+    await component.getByRole('button', { name: 'Try again' }).press('Enter')
+    await expect(component.locator('iframe')).toBeVisible()
+    await expect(page.locator('.report-display-view__canvas')).toBeFocused()
+  })
+
+  test('aligns the toolbar, shows the time and sets the frame title', async ({
     mount,
     page,
   }) => {
@@ -12,28 +103,6 @@ test.describe('ReportsDisplayView', () => {
     await expect(iframe).toHaveAttribute(
       'title',
       'Daily basin overview report — 24 Dec 2026, 01:00 CET',
-    )
-
-    // Wait for ReactiveIframe to resize to the tall report height
-    await expect
-      .poll(async () =>
-        iframe.evaluate((el) => el.getBoundingClientRect().height),
-      )
-      .toBeGreaterThan(500)
-
-    // Vertical scrollbar is present, horizontal scrollbar is NOT
-    const canvas = component.locator('.report-display-view__canvas')
-    const scrollMetrics = await canvas.evaluate((el) => ({
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-    }))
-    expect(scrollMetrics.scrollHeight).toBeGreaterThan(
-      scrollMetrics.clientHeight,
-    )
-    expect(scrollMetrics.scrollWidth).toBeLessThanOrEqual(
-      scrollMetrics.clientWidth,
     )
 
     // Analysis time label is on the same horizontal line as its combobox and
@@ -102,24 +171,6 @@ test.describe('ReportsDisplayView', () => {
       (el) => el.getBoundingClientRect().height,
     )
     expect(heightAfter).toBe(heightBefore)
-  })
-
-  test('wide report scrolls horizontally', async ({ mount }) => {
-    const component = await mount('views/ReportsDisplayView/WideReport')
-    const iframe = component.locator('iframe')
-    await expect(iframe).toBeVisible()
-
-    const canvas = component.locator('.report-display-view__canvas')
-    await expect
-      .poll(async () =>
-        canvas.evaluate((el) => el.scrollWidth > el.clientWidth),
-      )
-      .toBe(true)
-
-    const width = await iframe.evaluate(
-      (el) => el.getBoundingClientRect().width,
-    )
-    expect(width).toBeGreaterThanOrEqual(1600)
   })
 
   test('shows loading, error with retry, list error, empty, and no longer available states', async ({

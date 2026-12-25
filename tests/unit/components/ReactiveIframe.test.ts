@@ -7,6 +7,41 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** A frame with its own window, and the resize messages of that window */
+function mountFrame(src = ref('blob:report-1')) {
+  const root = document.body.appendChild(document.createElement('div'))
+  const app = createApp({
+    render: () => h(ReactiveIframe, { src: src.value }),
+  })
+  app.mount(root)
+  const iframe = root.querySelector('iframe')!
+  const ownWindow = {} as Window
+  Object.defineProperty(iframe, 'contentWindow', { value: ownWindow })
+
+  return {
+    root,
+    iframe,
+    resize(contentWidth: number, viewportWidth: number) {
+      globalThis.dispatchEvent(
+        new MessageEvent('message', {
+          source: ownWindow,
+          origin: globalThis.location.origin,
+          data: {
+            type: 'reactive-iframe-resize',
+            height: 1400,
+            contentWidth,
+            viewportWidth,
+          },
+        }),
+      )
+    },
+    unmount() {
+      app.unmount()
+      root.remove()
+    },
+  }
+}
+
 describe('ReactiveIframe', () => {
   test('uses a sensible default title and supports a custom title prop', async () => {
     const title = ref<string | undefined>(undefined)
@@ -92,47 +127,47 @@ describe('ReactiveIframe', () => {
     expect(iframe.style.width).toBe('')
     expect(iframe.style.minWidth).toBe('')
 
-    // Wide report: sets minWidth so parent container can scroll horizontally
-    globalThis.dispatchEvent(
-      new MessageEvent('message', {
-        source: fakeOwnWindow,
-        origin: globalThis.location.origin,
-        data: {
-          type: 'reactive-iframe-resize',
-          height: 1400,
-          contentWidth: 1620,
-          viewportWidth: 800,
-        },
-      }),
-    )
-    expect(iframe.style.height).toBe('1400px')
-    expect(iframe.style.minWidth).toBe('1620px')
-
-    // Content that follows the width of the frame does not widen it for ever
-    for (let width = 1630; width < 1730; width += 10) {
-      globalThis.dispatchEvent(
-        new MessageEvent('message', {
-          source: fakeOwnWindow,
-          origin: globalThis.location.origin,
-          data: {
-            type: 'reactive-iframe-resize',
-            height: 1400,
-            contentWidth: width,
-            viewportWidth: width - 10,
-          },
-        }),
-      )
-    }
-    expect(iframe.style.minWidth).toBe('1660px')
-
-    // Changing src clears inline sizing for the next report
-    src.value = 'blob:report-2'
-    await nextTick()
-    expect(iframe.style.height).toBe('')
-    expect(iframe.style.minWidth).toBe('')
-
     app.unmount()
     root.remove()
+  })
+
+  test('widens for overflowing content and undoes it for content sized to the frame', () => {
+    const { iframe, resize, unmount } = mountFrame()
+
+    resize(1620, 800)
+    expect(iframe.style.minWidth).toBe('1620px')
+    // Sent before the frame had its new width
+    resize(1620, 800)
+    expect(iframe.style.minWidth).toBe('1620px')
+    // 100vw plus 10px: still 10px too wide after widening by the same amount
+    resize(1640, 1620)
+    expect(iframe.style.minWidth).toBe('1620px')
+    unmount()
+
+    const sized = mountFrame()
+    sized.resize(820, 800)
+    sized.resize(840, 820)
+    expect(sized.iframe.style.minWidth).toBe('')
+    sized.resize(820, 800)
+    expect(sized.iframe.style.minWidth).toBe('')
+    sized.unmount()
+  })
+
+  test('ignores the previous document after the source changed', async () => {
+    const src = ref('blob:report-1')
+    const { root, iframe, resize, unmount } = mountFrame(src)
+    resize(1620, 800)
+
+    src.value = 'blob:report-2'
+    await nextTick()
+    const next = root.querySelector('iframe')!
+    expect(next).not.toBe(iframe)
+    Object.defineProperty(next, 'contentWindow', { value: {} as Window })
+
+    // The old document reports once more, from its own window
+    resize(1620, 800)
+    expect(next.style.minWidth).toBe('')
+    unmount()
   })
 
   test('revokes helper blob URLs on unmount', () => {

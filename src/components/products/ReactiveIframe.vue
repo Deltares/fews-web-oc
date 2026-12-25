@@ -1,7 +1,10 @@
 <template>
+  <!-- A new frame per document: messages of the previous one are then ignored -->
   <iframe
     v-if="props.src"
+    :key="props.src"
     ref="iframeRef"
+    tabindex="0"
     :title="props.title"
     :src="props.src"
     class="iframe"
@@ -15,23 +18,12 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 
 const RESIZE_MESSAGE_TYPE = 'reactive-iframe-resize'
-// Content sized to the frame (100vw plus a margin) would widen it for ever
-const MAX_WIDENINGS = 5
 
 const RESIZE_OBSERVER_SCRIPT = `(() => {
   const sendSize = () => {
     const root = document.documentElement;
-    const body = document.body;
-    const bodyStyle = body ? getComputedStyle(body) : null;
-    const marginLeft = bodyStyle ? parseFloat(bodyStyle.marginLeft) || 0 : 0;
-    const marginRight = bodyStyle ? parseFloat(bodyStyle.marginRight) || 0 : 0;
     const height = Math.ceil(root.offsetHeight);
-    const contentWidth = Math.ceil(
-      Math.max(
-        root.scrollWidth,
-        body ? body.scrollWidth + marginLeft + marginRight : 0,
-      ),
-    );
+    const contentWidth = Math.ceil(root.scrollWidth);
     const viewportWidth = Math.ceil(root.clientWidth);
     parent.postMessage(
       {
@@ -62,7 +54,31 @@ const props = withDefaults(defineProps<Props>(), {
 
 const iframeRef = useTemplateRef<HTMLIFrameElement>('iframeRef')
 const isLoading = ref(false)
-let widenings = 0
+// The widening for overflowing content, until the frame is seen to hold it
+let widening: { width: number; overflow: number } | undefined
+let isWidthFinal = false
+
+function fitWidth(
+  iframeElement: HTMLIFrameElement,
+  contentWidth: number,
+  viewportWidth: number,
+) {
+  // A message can be sent before the frame has its new width
+  if (isWidthFinal || (widening && viewportWidth < widening.width - 1)) return
+
+  const overflow = contentWidth - viewportWidth
+  if (overflow <= 1) {
+    widening = undefined
+  } else if (!widening) {
+    widening = { width: contentWidth, overflow }
+    iframeElement.style.minWidth = `${contentWidth}px`
+  } else {
+    // Content that overflows as much as before is sized to the frame (100vw,
+    // or 100% plus margins): widening does not help, so undo it
+    isWidthFinal = true
+    if (overflow >= widening.overflow) iframeElement.style.minWidth = ''
+  }
+}
 
 let resizeObserverBlobUrl: string | undefined
 let styleBlobUrl: string | undefined
@@ -156,19 +172,13 @@ const resizeMessage = (event: MessageEvent) => {
       iframeElement.style.height = nextHeight
     }
   }
-  // Only widen the iframe when content overflows its viewport, so a vertical
-  // scrollbar on the parent container can narrow the frame without causing a
-  // horizontal scrollbar.
   if (
     typeof contentWidth === 'number' &&
     typeof viewportWidth === 'number' &&
     Number.isFinite(contentWidth) &&
-    Number.isFinite(viewportWidth) &&
-    contentWidth > viewportWidth + 1 &&
-    widenings < MAX_WIDENINGS
+    Number.isFinite(viewportWidth)
   ) {
-    widenings++
-    iframeElement.style.minWidth = `${contentWidth}px`
+    fitWidth(iframeElement, contentWidth, viewportWidth)
   }
   debouncedOnLoad()
 }
@@ -196,11 +206,8 @@ watch(
   () => props.src,
   () => {
     isLoading.value = true
-    widenings = 0
-    if (iframeRef.value) {
-      iframeRef.value.style.minWidth = ''
-      iframeRef.value.style.height = ''
-    }
+    widening = undefined
+    isWidthFinal = false
   },
 )
 </script>
