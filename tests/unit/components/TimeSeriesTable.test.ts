@@ -9,6 +9,8 @@ import {
   type PropType,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -52,6 +54,7 @@ vi.mock('@/stores/systemTime', () => ({
     get hasServerTime() {
       return serverTimeRef.value
     },
+    systemTime: new Date('2026-01-01T00:00:00Z'),
   }),
 }))
 vi.mock('@/components/ui/table/UiTable.vue', () => ({
@@ -270,6 +273,7 @@ describe('TimeSeriesTable save handling', () => {
           },
         }),
     })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(container)
 
     return { editingStates, emittedChanges, eventOrder }

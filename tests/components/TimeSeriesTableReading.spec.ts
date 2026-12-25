@@ -1,0 +1,160 @@
+import { test, expect, type Locator } from '@playwright/test'
+
+// Reading the time series table: values, flags and cells without a value
+
+const stories = 'table/TimeSeriesTableReading'
+
+function cell(component: Locator, row: number, series = 'level') {
+  return component
+    .locator('tbody tr[data-row-id]')
+    .nth(row)
+    .locator(`td[data-column-id="${series}"]`)
+}
+
+test.describe('cells of the time series table', () => {
+  test('a cell without a value is a muted dash without a flag mark', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+
+    const reliable = cell(component, 0)
+    await expect(reliable.locator('.value')).toHaveText('6.42')
+    await expect(reliable.locator('.table-cell__mark')).toHaveCount(0)
+
+    const empty = cell(component, 3)
+    const dash = empty.getByRole('img', { name: 'No value' })
+    await expect(dash).toBeVisible()
+    // The dash is a drawing with a width, the cell has no text
+    const box = (await dash.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(6)
+    expect(box.height).toBeGreaterThanOrEqual(6)
+    await expect(empty).toHaveText('')
+    await expect(empty.locator('.table-cell__mark')).toHaveCount(0)
+    const colours = await empty.evaluate((element) => ({
+      dash: getComputedStyle(element.querySelector('.table-cell__dash')!).color,
+      text: getComputedStyle(element).color,
+    }))
+    expect(colours.dash).not.toBe(colours.text)
+
+    // The flag stays in the tooltip of the cell
+    await empty.hover()
+    await expect(page.getByRole('tooltip')).toContainText('Missing')
+  })
+
+  test('a value with a flag has the flag colour and a shape per quality', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+
+    const doubtful = cell(component, 1).locator('.table-cell__mark')
+    await expect(doubtful).toHaveAttribute('data-shape', 'triangle')
+    await expect(doubtful).toHaveCSS('fill', 'rgb(255, 200, 0)')
+    await expect(cell(component, 1).getByRole('img')).toHaveAccessibleName(
+      'Doubtful',
+    )
+    await expect(cell(component, 1)).toHaveText('6.51')
+
+    const unreliable = cell(component, 2).locator('.table-cell__mark')
+    await expect(unreliable).toHaveAttribute('data-shape', 'diamond')
+    await expect(unreliable).toHaveCSS('fill', 'rgb(255, 255, 0)')
+    await expect(cell(component, 2).getByRole('img')).toHaveAccessibleName(
+      'Unreliable',
+    )
+    await expect(cell(component, 2)).toHaveText('9.87')
+
+    await expect(
+      cell(component, 6).locator('.table-cell__mark'),
+    ).toHaveAttribute('data-shape', 'circle')
+  })
+
+  test('a missing value that was edited or has a comment keeps a mark', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+
+    const edited = cell(component, 4)
+    await expect(edited.locator('.table-cell__mark')).toHaveAttribute(
+      'data-shape',
+      'diamond',
+    )
+    await expect(edited.getByRole('img', { name: 'Edited' })).toBeVisible()
+
+    const commented = cell(component, 5)
+    await expect(commented.locator('.table-cell__dash')).toBeVisible()
+    await expect(
+      commented.getByRole('img', { name: 'Has a comment' }),
+    ).toBeVisible()
+  })
+})
+
+/** Selects the rows of the table that are drawn and copies them */
+async function copyRows(component: Locator) {
+  const page = component.page()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await component.locator('tbody').evaluate((body) => {
+    const range = document.createRange()
+    range.selectNodeContents(body)
+    const selection = getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+  })
+  await page.keyboard.press('ControlOrMeta+c')
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  return text
+    .replace(/\r/g, '')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => line.split('\t').map((cell) => cell.trim()))
+}
+
+function dates(component: Locator) {
+  return component
+    .locator('tbody tr[data-row-id] .table-date-value')
+    .allTextContents()
+}
+
+test.describe('copying cells of the time series table', () => {
+  test('gives the dates and the values as they are, nothing for a missing value', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+    await expect(cell(component, 7)).toBeVisible()
+    // What the cells show: zeros for the decimals of the column, a dash
+    await expect(cell(component, 6).locator('.value')).toHaveAttribute(
+      'data-padding',
+      '0',
+    )
+
+    const values = ['6.42', '6.51', '9.87', '', '', '', '0.2', '6.4']
+    const expected = (await dates(component)).map((date, row) => [
+      date,
+      values[row],
+    ])
+    expect(expected).toHaveLength(8)
+    expect(await copyRows(component)).toEqual(expected)
+  })
+
+  test('gives the date alone for the rows at the lines of T0 and Now', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/Forecast`, {
+      t0s: ['2025-03-05T13:00:00.000Z'],
+      height: '300px',
+    })
+    await expect(
+      component.getByTestId('table-time-line-label-now'),
+    ).toBeVisible()
+    await expect(
+      component.getByTestId('table-time-line-label-t0'),
+    ).toBeVisible()
+
+    const copied = await copyRows(component)
+    expect(copied.map((row) => row[0])).toEqual(await dates(component))
+    for (const row of copied) {
+      expect(row).toHaveLength(13)
+      for (const value of row.slice(1))
+        expect(value).toMatch(/^(\d+(\.\d+)?)?$/)
+    }
+  })
+})
