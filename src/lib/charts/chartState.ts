@@ -1,8 +1,9 @@
+import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
-export type ChartState = 'ok' | 'loading' | 'failed' | 'noValues'
+export type ChartState = 'ok' | 'loading' | 'failed' | 'noValues' | 'unreliable'
 
 export interface ChartStateResult {
   state: ChartState
@@ -18,16 +19,23 @@ function getChartRequestKeys(config: ChartConfig): string[] {
 }
 
 /** A request can give several series: ensemble members and grid points */
-function hasValues(series: Record<string, Series>, key: string): boolean {
-  return Object.entries(series).some(
-    ([id, resource]) =>
-      (id === key ||
+function getValues(series: Record<string, Series>, key: string) {
+  return Object.entries(series)
+    .filter(
+      ([id, resource]) =>
+        id === key ||
         id.startsWith(`${key}[`) ||
-        resource.ensemble?.requestKey === key) &&
-      !!resource.data?.some(
-        (event) => event.y !== null && Number.isFinite(event.y),
-      ),
-  )
+        resource.ensemble?.requestKey === key,
+    )
+    .flatMap(([, resource]) => resource.data ?? [])
+    .filter((event) => event.y !== null && Number.isFinite(event.y))
+}
+
+/** Whether there is nothing to draw, although loading succeeded */
+export function isEmptyState(
+  state: ChartState | undefined,
+): state is 'noValues' | 'unreliable' {
+  return state === 'noValues' || state === 'unreliable'
 }
 
 export interface ChartStateOptions {
@@ -53,14 +61,14 @@ export function getChartState(
   const failedKeys = keys.filter((key) => status.failedKeys.includes(key))
   const result = (state: ChartState) => ({ state, failedKeys })
 
-  if (keys.length === 0 || keys.some((key) => hasValues(series, key))) {
-    return result('ok')
+  const values = keys.flatMap((key) => getValues(series, key))
+  if (keys.length === 0 || values.some(isReliableData)) return result('ok')
+
+  if (keys.some((key) => status.pendingKeys.includes(key))) {
+    return result(zoomed && isEmptyState(previous) ? previous : 'loading')
   }
   if (failedKeys.length > 0) return result('failed')
-  if (keys.some((key) => status.pendingKeys.includes(key))) {
-    return result('loading')
-  }
-  if (zoomed && previous !== 'noValues') return result('ok')
+  if (zoomed && !isEmptyState(previous)) return result('ok')
   if (status.refreshing && previous === 'ok') return result('ok')
-  return result('noValues')
+  return result(values.length > 0 ? 'unreliable' : 'noValues')
 }

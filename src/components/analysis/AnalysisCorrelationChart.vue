@@ -64,7 +64,7 @@ const { t } = useI18n()
 
 // Kept while loading, so the message does not make way for an empty plot
 const notice = computed<ChartNotice | undefined>((previous) => {
-  if (isLoading.value) return previous
+  if (isLoading.value) return previous && { ...previous, loading: true }
   const state = errorState.value
   if (!state) return
   if (state.type === 'error') {

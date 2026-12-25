@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n } from '@/plugins/i18n'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
-import { handleCache } from '@deltares/fews-web-oc-charts'
+import {
+  createSeries,
+  handleCache,
+  type SeriesMark,
+} from '@deltares/fews-web-oc-charts'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import { Series } from '@/lib/timeseries/timeSeries'
+import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { defaultChartSettings } from '@/lib/topology/componentSettings'
 import { getV5PlotMargins, toPlotConfig } from './toPlotConfig'
 import { createV5ChartGroup } from '@/services/useChartHandlers/v5'
@@ -340,5 +347,50 @@ describe('toPlotConfig x scale without a shared time scale', () => {
     const x = build(handles).scales?.x
     expect(x?.options.get().explicit.domain).toBeUndefined()
     expect(x?.domain.get()).toEqual([1000, 5000])
+  })
+})
+
+describe('series without a name', () => {
+  const series = (visibleInLegend: boolean): ChartConfig => ({
+    id: 'test',
+    title: '',
+    series: [
+      {
+        id: 'level',
+        name: '',
+        type: 'line',
+        dataResources: ['level'],
+        unit: 'm',
+        options: {
+          x: { key: 'x', axisIndex: 0 },
+          y: { key: 'y', axisIndex: 0 },
+        },
+        style: {},
+        visibleInLegend,
+        visibleInPlot: true,
+        visibleInTable: true,
+      },
+    ],
+  })
+  const resource = new Series(new SeriesUrlRequest('test', '/level'))
+  resource.header.name = 'Station - H (model)'
+
+  function labels(visibleInLegend: boolean) {
+    const store = createSeries({ x: [0], y: [1] })
+    const config = toPlotConfig(
+      series(visibleInLegend),
+      { level: store },
+      defaultChartSettings.timeSeriesChart,
+      {},
+      { level: resource },
+    )
+    return config.marks?.map(
+      (mark) => (mark as SeriesMark).options.get().resolved.label,
+    )
+  }
+
+  it('is called after its values, unless it is left out of the legend', () => {
+    expect(labels(true)).toEqual(['Station - H (model)'])
+    expect(labels(false)).toEqual([' '])
   })
 })

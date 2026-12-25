@@ -39,7 +39,7 @@ cases.forEach(({ name, url }) => {
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
-      await page.getByRole('button', { name: 'Download' }).click()
+      await page.getByRole('button', { name: 'Download', exact: true }).click()
       // Wait for the download to complete
       const download = await downloadPromise
       const path = await download.path()
@@ -72,7 +72,7 @@ cases.forEach(({ name, url }) => {
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
-      await page.getByRole('button', { name: 'Download' }).click()
+      await page.getByRole('button', { name: 'Download', exact: true }).click()
       // Wait for the download to complete
       const download = await downloadPromise
       const path = await download.path()
@@ -133,7 +133,7 @@ cases.forEach(({ name, url }) => {
 
       // Set up the download promise before clicking the download button
       const downloadPromise = page.waitForEvent('download')
-      await page.getByRole('button', { name: 'Download' }).click()
+      await page.getByRole('button', { name: 'Download', exact: true }).click()
       // Wait for the download to complete
       const download = await downloadPromise
       const path = await download.path()

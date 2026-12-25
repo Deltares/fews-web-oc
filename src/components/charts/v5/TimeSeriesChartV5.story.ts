@@ -1,3 +1,4 @@
+import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import {
   defineComponent,
   h,
@@ -771,12 +772,14 @@ export const UnusableColor = defineComponent({
   },
 })
 
-function levelSeries(values: number[]) {
+type LegendPlacement = ChartsSettings['timeSeriesChart']['legend']['placement']
+
+function levelSeries(values: number[], flag: '0' | '6' = '0') {
   const resource = new Series(new SeriesUrlRequest('story', '/level'))
   resource.data = values.map((y, hour) => ({
     x: new Date(Date.UTC(2026, 4, 3, hour * 12)),
     y,
-    flag: '0',
+    flag,
   }))
   return resource
 }
@@ -813,23 +816,28 @@ function levelChart(id: string, kind: 'band' | 'value' = 'value'): ChartConfig {
 }
 
 /**
- * Two charts of a panel, of which the first has a state: `noValues`, `failed`,
- * `partly` (one of two requests failed), `loading` or `words`
+ * Two charts of a panel, or one when `single`, of which the first has a state:
+ * `noValues`, `unreliable`, `failed`, `partly` (one of two requests failed),
+ * `loading` or `words`
  */
 export const ChartStates = defineComponent({
   props: {
     kind: { type: String, default: 'noValues' },
     locale: { type: String, default: 'en-GB' },
+    single: { type: Boolean, default: false },
+    placement: { type: String, default: 'above chart' },
+    width: { type: Number, default: 900 },
   },
   setup(props) {
     setDisplayTimeZone('UTC')
     void setI18nLanguage(i18n, props.locale)
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
-    settings.legend.placement = 'above chart'
+    settings.legend.placement = props.placement as LegendPlacement
     const action = ref('')
     const domain = ref<[Date, Date]>()
 
+    // Beside the panel, so a single chart is its only child
     return () => {
       const first = levelChart(
         'first',
@@ -839,6 +847,7 @@ export const ChartStates = defineComponent({
         second: levelSeries([1, 3, 2, 4]),
       }
       if (props.kind === 'noValues') series.first = levelSeries([])
+      if (props.kind === 'unreliable') series.first = levelSeries([1, 2], '6')
       if (props.kind === 'words') series.first = levelSeries([1, 2])
       if (props.kind === 'partly') {
         series.first = levelSeries([2, 1, 3])
@@ -856,38 +865,42 @@ export const ChartStates = defineComponent({
         retry: (keys: string[]) => (action.value = `retry ${keys.join()}`),
       }
 
-      return h(
+      const panel = h(
         'div',
         {
           style: {
             height: '700px',
-            width: '900px',
+            width: `${props.width}px`,
             display: 'flex',
             flexDirection: 'column',
             containerType: 'size',
           },
         },
         [
-          ...[first, levelChart('second')].map((config) =>
-            h(TimeSeriesChartV5, {
-              key: config.id,
-              config,
-              series,
-              settings,
-              group,
-              loadStatus,
-              canShowTable: true,
-              canMaximize: true,
-              stateTitle: config.id === 'first' ? 'Level at a station' : '',
-              domain: domain.value,
-              'onUpdate:domain': (value: [Date, Date] | undefined) =>
-                (domain.value = value),
-              onShowTable: () => (action.value = 'table'),
-            }),
+          ...(props.single ? [first] : [first, levelChart('second')]).map(
+            (config) =>
+              h(TimeSeriesChartV5, {
+                key: config.id,
+                config,
+                series,
+                settings,
+                group,
+                loadStatus,
+                canShowTable: true,
+                canMaximize: !props.single,
+                stateTitle: config.id === 'first' ? 'Level at a station' : '',
+                domain: domain.value,
+                'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                  (domain.value = value),
+                onShowTable: () => (action.value = 'table'),
+              }),
           ),
-          h('output', { 'data-testid': 'action' }, action.value),
         ],
       )
+      return h('div', [
+        panel,
+        h('output', { 'data-testid': 'action' }, action.value),
+      ])
     }
   },
 })

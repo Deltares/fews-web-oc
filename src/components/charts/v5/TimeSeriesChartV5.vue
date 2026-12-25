@@ -11,7 +11,7 @@
     tabindex="-1"
   >
     <div
-      v-if="stateTitle && (message || noValues)"
+      v-if="stateTitle && (message || emptyState)"
       class="chart-state-title tw:px-2 tw:font-bold"
       :class="{ 'tw:pe-10': canMaximize }"
     >
@@ -60,10 +60,28 @@
         @action="retry"
       />
     </div>
-    <div v-show="!message" class="chart-body" :style="chartContainerStyle">
+    <div
+      class="chart-body"
+      :class="{ 'with-message': message }"
+      :style="chartContainerStyle"
+    >
       <div ref="chartContainer" class="chart-container"></div>
-      <div v-if="noValues" class="chart-no-values" :style="plotAreaStyle">
-        <ChartStateMessage :text="noValuesText" />
+      <div v-if="emptyState" class="chart-no-values" :style="plotAreaStyle">
+        <ChartStateMessage
+          :text="emptyText"
+          :action-label="emptyActionLabel"
+          @action="emit('show-table')"
+        />
+      </div>
+      <div v-if="message" class="chart-message">
+        <ChartStateMessage
+          :type="message.type"
+          :text="message.text"
+          :detail="message.detail"
+          :action-label="message.actionLabel"
+          :loading="message.loading"
+          @action="message.action?.()"
+        />
       </div>
       <UiButton
         v-if="showResetZoom"
@@ -79,16 +97,6 @@
       >
         {{ visiblePeriod ?? $t('charts.resetZoom') }}
       </UiButton>
-    </div>
-    <div v-if="message" class="chart-message">
-      <ChartStateMessage
-        :type="message.type"
-        :text="message.text"
-        :detail="message.detail"
-        :action-label="message.actionLabel"
-        :loading="message.loading"
-        @action="message.action?.()"
-      />
     </div>
     <div v-show="!collapsed" ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
@@ -120,7 +128,11 @@ import {
 } from '@deltares/fews-web-oc-charts'
 import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
-import { getChartState, type ChartStateResult } from '@/lib/charts/chartState'
+import {
+  getChartState,
+  isEmptyState,
+  type ChartStateResult,
+} from '@/lib/charts/chartState'
 import {
   formatPeriodEnds,
   formatVisiblePeriod,
@@ -343,7 +355,7 @@ const hasTimeLabels = computed(() =>
 
 function getInteractions() {
   // An empty plot has nothing to point at or to zoom into
-  if (noValues.value) return []
+  if (emptyState.value) return []
   if (props.verticalProfile) return baseInteractions
   if (!isTimeAxis.value) return valueInteractions
   return systemTimeStore.hasServerTime
@@ -367,9 +379,10 @@ const chartState = computed<ChartStateResult>((previous) => {
   })
 })
 // Also used for the plot configuration, so it cannot depend on the plot error
-const noValues = computed(
-  () => !props.notice && chartState.value.state === 'noValues',
-)
+const emptyState = computed(() => {
+  const { state } = chartState.value
+  return !props.notice && isEmptyState(state) ? state : undefined
+})
 const partlyFailed = computed(
   () =>
     chartState.value.state === 'ok' && chartState.value.failedKeys.length > 0,
@@ -428,15 +441,28 @@ const message = computed<Message | undefined>(() => {
   }
   return undefined
 })
-const collapsed = computed(() => !!message.value || noValues.value)
+// A chart with a message is low to leave the room to the other charts. Alone it
+// keeps its height, so nothing jumps.
+const collapsed = computed(
+  () =>
+    !!(message.value || emptyState.value) &&
+    !!props.canMaximize &&
+    !props.maximized,
+)
 
-const noValuesText = computed(() => {
+const emptyText = computed(() => {
+  const key = emptyState.value === 'unreliable' ? 'onlyUnreliable' : 'noValues'
   const [start, end] = configuredDomain() ?? []
   if (!(start instanceof Date) || !(end instanceof Date)) {
-    return t('charts.noValuesInPeriod')
+    return t(`charts.${key}InPeriod`)
   }
-  return t('charts.noValues', formatPeriodEnds(start, end))
+  return t(`charts.${key}`, formatPeriodEnds(start, end))
 })
+const emptyActionLabel = computed(() =>
+  emptyState.value === 'unreliable' && props.canShowTable
+    ? t('charts.showAsTable')
+    : undefined,
+)
 
 const plotAreaStyle = computed<CSSProperties>(() => ({
   top: `${margin.value.top ?? 0}px`,
@@ -445,18 +471,25 @@ const plotAreaStyle = computed<CSSProperties>(() => ({
   left: `${margin.value.left ?? 0}px`,
 }))
 
-// Inside the plot, below the labels of the time markers above it
-const resetZoomStyle = computed<CSSProperties>(() => ({
-  top: `${(margin.value.top ?? 0) + 4}px`,
-  right: `${(margin.value.right ?? 0) + 4}px`,
-  maxWidth: `calc(100% - ${(margin.value.right ?? 0) + 8}px)`,
-}))
+// Inside the plot, in the corner opposite to a legend that lies on it
+const resetZoomStyle = computed<CSSProperties>(() => {
+  const { placement } = props.settings.legend
+  const atBottom = placement.startsWith('upper')
+  const atLeft = placement === 'upper right' || placement === 'lower right'
+  const { top = 0, right = 0, bottom = 0, left = 0 } = margin.value
+  return {
+    ...(atBottom ? { bottom: `${bottom + 4}px` } : { top: `${top + 4}px` }),
+    ...(atLeft ? { left: `${left + 4}px` } : { right: `${right + 4}px` }),
+    maxWidth: `calc(100% - ${left + right + 8}px)`,
+  }
+})
 
 const isValueAxisZoomed = ref(false)
 const showResetZoom = computed(
   () =>
     isTimeAxis.value &&
     !collapsed.value &&
+    !emptyState.value &&
     (domain.value !== undefined || isValueAxisZoomed.value),
 )
 const visiblePeriod = computed(() =>
@@ -540,7 +573,7 @@ function getPlotConfig() {
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
-      hideValues: noValues.value,
+      hideValues: !!emptyState.value,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
     },
@@ -822,7 +855,7 @@ defineExpose({ getSvgElement, exportImage })
   height: 100%;
 }
 
-/* A chart with a message is low and leaves the room to the other charts */
+/* A low chart leaves the room to the other charts */
 .chart-v5.collapsed {
   flex: 0 1 auto;
   height: auto;
@@ -851,6 +884,10 @@ defineExpose({ getSvgElement, exportImage })
   min-height: 0;
 }
 
+.collapsed .chart-body.with-message {
+  height: auto;
+}
+
 .chart-no-values {
   position: absolute;
   display: grid;
@@ -859,15 +896,35 @@ defineExpose({ getSvgElement, exportImage })
   pointer-events: none;
 }
 
+.chart-no-values :deep(button) {
+  pointer-events: auto;
+}
+
+/* The message takes the place of the plot */
+.with-message .chart-container {
+  visibility: hidden;
+}
+
 .chart-message {
+  position: absolute;
+  /* Clear of the button to show only this chart */
+  inset: 0.25rem 2.5rem;
   display: grid;
   place-items: center;
+  overflow: auto;
   min-height: 4rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--ui-border);
-  /* Clear of the button to show only this chart */
-  margin: 0.25rem 2.5rem;
   background-color: var(--canvas-fill);
+}
+
+.collapsed .chart-message {
+  position: static;
+  margin: 0.25rem 2.5rem;
+}
+
+.collapsed .with-message .chart-container {
+  display: none;
 }
 
 .chart-reset-zoom {

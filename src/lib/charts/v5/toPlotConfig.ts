@@ -395,7 +395,8 @@ function createMarks(
     ensembleMarks: [],
   }
 
-  for (const [seriesIndex, item] of chartSeries.entries()) {
+  context.chartSeries = chartSeries.map((item) => withName(item, resources))
+  for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
   }
 
@@ -896,6 +897,26 @@ function markerStyleValue(item: ChartSeries, key: string) {
 function markerStyleNumber(item: ChartSeries, key: string, fallback: number) {
   const value = Number.parseFloat(markerStyleValue(item, key) ?? '')
   return Number.isFinite(value) ? value : fallback
+}
+
+/**
+ * A series without a name is called after its values, as it has to be in the
+ * legend and tooltip
+ */
+function withName(
+  item: ChartSeries,
+  resources: Record<string, Series>,
+): ChartSeries {
+  if (item.visibleInLegend === false || item.name.trim()) return item
+
+  const [key] = item.dataResources
+  const resource =
+    resources[key] ??
+    Object.values(resources).find(
+      (candidate) => candidate.ensemble?.requestKey === key,
+    )
+  const name = resource?.header.name
+  return name ? { ...item, name } : item
 }
 
 /**

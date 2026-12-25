@@ -78,4 +78,23 @@ describe('getChartState', () => {
   it('has no state for series that are not requested', () => {
     expect(state({}, { keys: [] })).toBe('ok')
   })
+
+  it('waits for the other requests before saying that one failed', () => {
+    expect(
+      state(series({}), { failedKeys: ['level'], pendingKeys: ['flow'] }),
+    ).toBe('loading')
+  })
+
+  it('tells values that are all unreliable apart from no values', () => {
+    const unreliable = {
+      level: { data: [{ x: 0, y: 1, flag: '6' }] },
+    } as unknown as Record<string, Series>
+
+    for (const zoomed of [false, true]) {
+      const options = { zoomed, previous: 'unreliable' as const }
+      expect(getChartState(config, unreliable, status(), options).state).toBe(
+        'unreliable',
+      )
+    }
+  })
 })

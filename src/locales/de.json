@@ -676,6 +676,8 @@
     },
     "noValues": "Keine Werte vom {start} bis {end}.",
     "noValuesInPeriod": "Keine Werte in diesem Zeitraum.",
+    "onlyUnreliable": "Nur unzuverlässige Werte vom {start} bis {end}.",
+    "onlyUnreliableInPeriod": "Nur unzuverlässige Werte in diesem Zeitraum.",
     "loadFailed": "Die Werte konnten nicht geladen werden.",
     "someLoadFailed": "Einige Werte konnten nicht geladen werden.",
     "tryAgain": "Erneut versuchen",

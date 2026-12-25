@@ -20,23 +20,30 @@ export function useCorrelation(
   const isLoading = ref(false)
   const error = shallowRef<string>()
 
+  // A slower earlier request must not replace the result of a later one
+  let latestRequest = 0
+
   async function loadCorrelation() {
+    const request = ++latestRequest
     const _filter = toValue(filter)
     if (_filter === undefined) {
       correlation.value = undefined
+      isLoading.value = false
       return
     }
 
     isLoading.value = true
     error.value = undefined
     try {
-      correlation.value = await provider.getCorrelation(_filter)
+      const response = await provider.getCorrelation(_filter)
+      if (request !== latestRequest) return
+      correlation.value = response
     } catch {
+      if (request !== latestRequest) return
       error.value = 'Error loading correlation'
       correlation.value = undefined
-    } finally {
-      isLoading.value = false
     }
+    isLoading.value = false
   }
 
   watchEffect(loadCorrelation)

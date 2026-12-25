@@ -32,9 +32,12 @@ export function formatPeriodEnds(start: Date, end: Date) {
   const last = toDisplayDateTime(end)
   let startOptions: Intl.DateTimeFormatOptions = FULL_DATE
   if (first.year === last.year) {
-    // Only English can leave out the month of the first day
+    // Only English that names the day first can leave out the month of the
+    // first day: "3 to 22 May", but not "3 to May 22"
     const dayOnly =
-      first.month === last.month && i18n.global.locale.value.startsWith('en')
+      first.month === last.month &&
+      i18n.global.locale.value.startsWith('en') &&
+      format(end, FULL_DATE).startsWith(String(last.day))
     startOptions = dayOnly
       ? { day: 'numeric' }
       : { day: 'numeric', month: 'long' }

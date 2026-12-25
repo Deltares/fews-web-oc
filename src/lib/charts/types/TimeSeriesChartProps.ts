@@ -80,6 +80,8 @@ export interface ChartNotice {
   detail?: string
   /** Loads again after a failure; a button is shown for it */
   retry?: () => void
+  /** Whether it is loading again */
+  loading?: boolean
 }
 
 export interface TimeSeriesChartLegendEntry {

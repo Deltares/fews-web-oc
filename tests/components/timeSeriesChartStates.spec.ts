@@ -135,3 +135,78 @@ test('a chart of values against values has no times or internal names', async ({
   await expect(component).not.toContainText('points')
   await expect(svg).toContainText('2.5')
 })
+
+for (const kind of ['noValues', 'unreliable', 'failed', 'words']) {
+  test(`a single chart keeps its height when it is ${kind}`, async ({
+    mount,
+  }) => {
+    const component = await mount(story, { kind, single: true })
+    const chart = component.locator('.chart-v5')
+    const message = chart.locator('.chart-state-message')
+
+    await expect(message).toBeVisible()
+    // As high as with a plot in a panel of 700px
+    await expect.poll(async () => (await heights(chart))[0]).toBe(700)
+    const box = (await message.boundingBox())!
+    const chartBox = (await chart.boundingBox())!
+    const middle = box.y + box.height / 2 - chartBox.y
+    expect(middle).toBeGreaterThan(250)
+    expect(middle).toBeLessThan(450)
+  })
+}
+
+test('a chart with only unreliable values offers the table', async ({
+  mount,
+}) => {
+  const component = await mount(story, { kind: 'unreliable' })
+  const chart = component.locator('.chart-v5').first()
+
+  await expect(
+    chart.getByText('Only unreliable values from 3 to 22 May 2026.'),
+  ).toBeVisible()
+  await expect(plotSvg(chart)).not.toContainText('1.0')
+  await chart.getByRole('button', { name: 'Show as table' }).click()
+  await expect(component.getByTestId('action')).toHaveText('table')
+})
+
+for (const placement of [
+  'upper left',
+  'upper right',
+  'lower left',
+  'lower right',
+]) {
+  for (const width of [900, 502]) {
+    test(`reset zoom is free of a legend ${placement} at ${width}px`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mount(story, {
+        kind: 'loading',
+        placement,
+        width,
+      })
+      const chart = component.locator('.chart-v5').nth(1)
+      const plot = chart.locator(
+        '.chart-container > svg > rect:not([data-layer])',
+      )
+      await expect(plot).toBeVisible()
+      const box = (await plot.boundingBox())!
+      const y = box.y + box.height / 2
+      await page.mouse.move(box.x + box.width * 0.35, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.65, y, { steps: 5 })
+      await page.mouse.up()
+
+      const reset = chart.getByRole('button', { name: /^Reset zoom/ })
+      await expect(reset).toBeVisible()
+      const button = (await reset.boundingBox())!
+      const legend = (await chart.locator('.chart-controls').boundingBox())!
+      const overlaps =
+        button.x < legend.x + legend.width &&
+        legend.x < button.x + button.width &&
+        button.y < legend.y + legend.height &&
+        legend.y < button.y + button.height
+      expect(overlaps).toBe(false)
+    })
+  }
+}
