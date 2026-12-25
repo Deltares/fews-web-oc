@@ -577,6 +577,7 @@ function convertTimeSeriesResultToSeries(
   series.header.parameter = header.parameterId
   series.header.location = header.stationName
   series.header.source = header.moduleInstanceId
+  series.header.thresholds = header.thresholds
   if (header.forecastDate) {
     series.header.forecastDate = convertFewsPiDateTimeToJsDate(
       header.forecastDate,

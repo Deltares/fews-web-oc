@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import {
   getChartImageTitle,
@@ -341,6 +342,44 @@ describe('legend of the image', () => {
     expect(getPlotImageLegend(entries, t).map((item) => item.label)).toEqual([
       'Level',
     ])
+  })
+})
+
+describe('thresholds in the image', () => {
+  const entries = [
+    { id: '0:a', label: 'Level', visibility: 'visible', children: [] },
+    {
+      id: 'group:weboc%3Athresholds',
+      label: 'weboc:thresholds',
+      visibility: 'visible',
+      children: [{ id: 'threshold:y0:1:High', visibility: 'visible' }],
+    },
+  ] as unknown as LegendEntry[]
+  const level = (id: string, hidden: boolean, groupId?: string) => ({
+    id: `${id}@${groupId}`,
+    name: id,
+    value: '1 m',
+    hidden,
+    lineIds: [id],
+    groupId,
+    symbol: { type: 'line' },
+  })
+
+  it('are not series, so the texts are about the series only', () => {
+    expect(getVisibleMarkIds(entries)).toEqual(['0:a'])
+  })
+
+  it('are listed after the series, without the hidden ones', () => {
+    const getThresholdItems = () =>
+      [
+        { levels: [level('High', false, 'a'), level('Low', true, 'a')] },
+        { levels: [level('High', false, 'b'), level('', false)] },
+      ] as unknown as LegendItem[]
+    expect(
+      getPlotImageLegend(entries, t, { getThresholdItems }).map(
+        ({ label }) => label,
+      ),
+    ).toEqual(['Level', 'High: 1 m', '1 m'])
   })
 })
 

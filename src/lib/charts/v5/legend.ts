@@ -1,6 +1,7 @@
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import { getMatchingIndexedString } from '@/lib/charts/tags'
 import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
+import type { LegendLevel } from './thresholds'
 
 export interface LegendItem {
   id: string
@@ -16,6 +17,10 @@ export interface LegendItem {
   runText?: string
   /** The marks and layers that the item is for */
   markIds: string[]
+  /** The lines of the entry for the thresholds, from high to low */
+  levels?: LegendLevel[]
+  /** The group of these thresholds, when the entry does not have its name */
+  levelsHeading?: string
 }
 
 export interface ChartLegendModel {
@@ -124,6 +129,8 @@ function countRows(widths: number[], { gap, available }: FitOptions) {
 export interface FittingEntries {
   /** The number of entries that are shown */
   count: number
+  /** The last entries that are shown after those */
+  pinned: number
   /** The width of the entries that do not fit in a row as they are */
   maxWidth: number
 }
@@ -134,37 +141,62 @@ const LONG_NAME_SIZES = [1, 0.75, 0.5]
 /**
  * How many entries are shown: whole ones, followed by the button if needed.
  * Only one that is wider than a row is shortened, and no more than needed to
- * show the most entries.
+ * show the most entries. The `pinned` last ones stay when others do not fit,
+ * as long as there is room for another entry too.
  */
 export function fitEntries(
   widths: number[],
+  { pinned = 0, ...options }: FitOptions & { pinned?: number },
+): FittingEntries {
+  const all = fitBeforePinned(widths, 0, options)
+  if (all.count === widths.length) return all
+  for (let count = pinned; count > 0; count--) {
+    const isTooWide = widths
+      .slice(-count)
+      .some((width) => width > options.available)
+    if (isTooWide) continue
+    const fitting = fitBeforePinned(widths, count, options)
+    if (fitting.count > 0 || count === widths.length) return fitting
+  }
+  return { ...all, count: Math.max(all.count, Math.min(1, widths.length)) }
+}
+
+function fitBeforePinned(
+  widths: number[],
+  pinned: number,
   options: FitOptions,
 ): FittingEntries {
   const { moreWidth, gap, available, maxRows, alwaysMore } = options
+  const length = widths.length - pinned
+  const pinnedWidths = widths.slice(length)
   // One is always shown, next to the button
   const besideMore = Math.max(0, available - moreWidth - gap)
   const countFor = (maxWidth: number) => {
-    const sizes = widths.map((width) =>
-      width > available ? Math.min(width, maxWidth) : width,
-    )
+    const sizes = widths
+      .slice(0, length)
+      .map((width) => (width > available ? Math.min(width, maxWidth) : width))
     const fits = (count: number, more: boolean) =>
       countRows(
-        [...sizes.slice(0, count), ...(more ? [moreWidth] : [])],
+        [
+          ...sizes.slice(0, count),
+          ...pinnedWidths,
+          ...(more ? [moreWidth] : []),
+        ],
         options,
       ) <= maxRows
-    if (fits(sizes.length, !!alwaysMore)) return sizes.length
-    let count = sizes.length - 1
+    if (fits(length, !!alwaysMore)) return length
+    let count = length - 1
     while (count > 0 && !fits(count, true)) count--
-    return count
+    return Math.max(0, count)
   }
 
-  let best: FittingEntries = { count: 0, maxWidth: besideMore }
+  let best: FittingEntries = { count: 0, pinned, maxWidth: besideMore }
   const sizes = LONG_NAME_SIZES.map((size) => Math.floor(size * available))
   for (const maxWidth of [...sizes, besideMore].sort((a, b) => b - a)) {
     const count = countFor(maxWidth)
-    if (count > best.count) best = { count, maxWidth }
+    if (count > best.count) best = { count, pinned, maxWidth }
   }
-  return { ...best, count: Math.max(best.count, Math.min(1, widths.length)) }
+  return best
 }
 
 /** The first words of a name that fit with an ellipsis; undefined without any */
@@ -185,11 +217,14 @@ const ROW_HEIGHTS = { compact: 24, comfortable: 32, touch: 32 }
 /** The padding and the border of the list */
 const LIST_EDGES = 6
 
-/** The height of a legend on the plot: a list with a title */
+/** The height of a legend on the plot: a list with a title and a button */
 export function getOverlayLegendHeight(
   { title, items }: ChartLegendModel,
   density: keyof typeof ROW_HEIGHTS,
 ): number {
-  const rows = items.length + (title === undefined ? 0 : 1)
+  const titleRows = title === undefined ? 0 : 1
+  // The button for the list with the levels of the thresholds
+  const buttonRows = items.some((item) => item.levels) ? 1 : 0
+  const rows = items.length + titleRows + buttonRows
   return rows * ROW_HEIGHTS[density] + LIST_EDGES
 }

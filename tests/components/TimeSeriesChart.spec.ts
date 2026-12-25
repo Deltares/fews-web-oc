@@ -163,6 +163,29 @@ test('clears thresholds and restores axis limits when returning to a threshold-f
   }
 })
 
+test('v5 draws the thresholds of another configuration, and removes them', async ({
+  mount,
+}) => {
+  const props = { engine: 'v5', autoScaleY: true }
+  const component = await mount(
+    'charts/TimeSeriesChart/ThresholdSwitching',
+    props,
+  )
+  const lines = component.locator('.chart-container [data-mark="rule"]')
+  const entry = component.getByRole('button', { name: 'Thresholds' })
+  await expect(component.locator('.chart-v5')).toBeVisible()
+
+  for (let roundTrip = 0; roundTrip < 2; roundTrip++) {
+    await component.update({ ...props, withThresholds: true })
+    await expect(lines).toHaveCount(1)
+    await expect(entry).toBeVisible()
+
+    await component.update({ ...props, withThresholds: false })
+    await expect(lines).toHaveCount(0)
+    await expect(entry).toHaveCount(0)
+  }
+})
+
 test('sets chart max height based on the number of chart siblings', async ({
   mount,
 }) => {

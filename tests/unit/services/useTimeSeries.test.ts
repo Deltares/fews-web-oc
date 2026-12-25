@@ -92,6 +92,30 @@ function mockPiTimeSeries(
   )
 }
 
+describe('useTimeSeries header', () => {
+  it('has the thresholds with their groups', () => {
+    const thresholds = [{ value: '1.5', name: 'High', groupId: 'made-up' }]
+    const response = createOrdinaryResponse('10')
+    response.timeSeries![0].header!.thresholds = thresholds
+    mockPiTimeSeries(
+      shallowRef({ first: response, second: createOrdinaryResponse('20') }),
+    )
+    const scope = effectScope()
+    const { series } = scope.run(() =>
+      useTimeSeries(
+        [
+          { key: 'first', request: '/timeseries?id=1' },
+          { key: 'second', request: '/timeseries?id=2' },
+        ],
+        {},
+      ),
+    )!
+    expect(series.value.first.header.thresholds).toEqual(thresholds)
+    expect(series.value.second.header.thresholds).toBeUndefined()
+    scope.stop()
+  })
+})
+
 describe('useTimeSeries conversion cache', () => {
   afterEach(() => {
     vi.useRealTimers()

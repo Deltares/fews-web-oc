@@ -41,7 +41,7 @@
           settings.legend.placement === 'above chart' ? cornerWidth : 0
         "
         @toggle="toggleLine"
-        @isolate="plot?.legend.isolate($event, 'external')"
+        @isolate="isolateLine"
       />
     </div>
     <div
@@ -147,6 +147,7 @@ import {
   ModifierKey,
   handleCache,
   type DomainChangeSource,
+  type LegendEntry,
   type TimeMarker,
   crosshair,
   crossSectionSelect,
@@ -178,6 +179,8 @@ import {
   isLegendTooHigh,
   isSmallPlot,
 } from '@/lib/charts/v5/plotSize'
+import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
+import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -658,6 +661,14 @@ const stores = useSeriesStores(() =>
   props.verticalProfile ? {} : props.series,
 )
 const { name: chartTheme } = useTheme()
+const thresholds = useThresholds({
+  config: () => props.config,
+  series: () => props.series,
+  pendingKeys: () => props.loadStatus?.pendingKeys ?? [],
+  enabled: () => !props.verticalProfile,
+})
+const getThresholdItems = (entries: readonly LegendEntry[]) =>
+  thresholds.getLegendItems(entries, t('charts.thresholds'))
 const handles = handleCache()
 function getPlotConfig() {
   return toPlotConfig(
@@ -676,6 +687,8 @@ function getPlotConfig() {
       corner: cornerRoom.value,
       crosshair: crosshairInteraction,
       handles,
+      thresholds: thresholds.levels.value,
+      hiddenThresholds: thresholds.hiddenIds.value,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
@@ -700,6 +713,7 @@ const {
   series: () => props.series,
   forecastLegend: () => props.forecastLegend,
   time: () => highlightMs.value,
+  getThresholdItems,
   selection: crossSectionInteraction,
 })
 const isLegendOverlay = computed(
@@ -947,8 +961,31 @@ watch(
 )
 
 function toggleLine(id: string) {
-  const item = legend.value.items.find((candidate) => candidate.id === id)
+  const { items } = legend.value
+  const levels = findLegendLevels(items, id)
+  if (levels) {
+    thresholds.setHidden(levels, !levels.every(({ hidden }) => hidden))
+    return
+  }
+  const item = items.find((candidate) => candidate.id === id)
   if (item) plot.value?.legend.setVisible(id, item.hidden, 'external')
+}
+
+/** Shows only one entry, or only one of the thresholds next to the series */
+function isolateLine(id: string) {
+  const model = plot.value?.legend
+  if (!model) return
+  const levels = findLegendLevels(legend.value.items, id)
+  thresholds.hideAll()
+  if (!levels) {
+    model.isolate(id, 'external')
+    return
+  }
+  thresholds.setHidden(levels, false)
+  if (!legend.value.items.some((item) => item.id === id)) return
+  for (const entry of model.entries.get()) {
+    if (!isThresholdEntry(entry)) model.setVisible(entry.id, false, 'external')
+  }
 }
 
 function getSvgElement() {
@@ -975,6 +1012,7 @@ const image = useChartImage(
         : undefined,
       selectedTime: props.highlightTime,
       getValueText: (id) => getValueText(id, !showLegendValues.value),
+      getThresholdItems,
       hasAxisTitles: props.settings.yAxis.yLabel,
       incomplete: partlyFailed.value,
     }
@@ -1120,6 +1158,13 @@ defineExpose({ getSvgElement, getImage })
 
 .chart-no-values :deep(button) {
   pointer-events: auto;
+  background-color: var(--canvas-fill);
+}
+
+/* Not crossed out by a threshold behind it */
+.chart-no-values :deep(.chart-state-message > :not(button, div)) {
+  background-color: var(--canvas-fill);
+  box-shadow: 0 0 0 0.25rem var(--canvas-fill);
 }
 
 /* The message takes the place of the plot */

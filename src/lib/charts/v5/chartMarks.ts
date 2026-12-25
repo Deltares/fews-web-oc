@@ -13,7 +13,8 @@ export interface MarkSource {
 
 const LAYER = '::layer:'
 
-function getResources(id: string, resources: Record<string, Series>) {
+/** The series of a request: several for an ensemble */
+export function getResources(id: string, resources: Record<string, Series>) {
   const resource = resources[id]
   if (resource) return [resource]
   return Object.values(resources).filter(
