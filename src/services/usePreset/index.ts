@@ -1,4 +1,5 @@
 import { computed, readonly, ref, watch } from 'vue'
+import { setDocumentStyles } from '@/lib/css/documentStyles'
 import { presetsCss } from './css'
 import { isPresetName, PRESETS, type PresetName } from './presets'
 
@@ -43,16 +44,12 @@ export function usePreset() {
 const STYLE_ID = 'weboc-preset-tokens'
 
 /**
- * Adds the tokens of every preset to the page once, as a `<style>` in the
+ * Adds the tokens of every preset to the page once, as a style sheet in the
  * `theme.preset` layer of src/styles/ui.css. All presets are in it, so a
  * `data-preset` on a subtree works as well.
  */
 export function installPresetStyles(doc: Document = document): void {
-  if (doc.getElementById(STYLE_ID)) return
-  const style = doc.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = presetsCss()
-  doc.head.appendChild(style)
+  setDocumentStyles(STYLE_ID, presetsCss(), doc)
 }
 
 /**

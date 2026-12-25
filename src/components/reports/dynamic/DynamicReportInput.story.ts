@@ -7,6 +7,7 @@ export const Editable = defineComponent({
     const output = ref('')
     const editor = useEditor({
       extensions: dynamicReportExtensions,
+      injectCSS: false,
       content:
         '<p><span class="report-value" data-input-type="number" data-time-series-index="0" data-time="2026-10-27T06:00:00Z">12.3</span></p>',
       onUpdate: ({ editor }) => {

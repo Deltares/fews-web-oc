@@ -134,6 +134,7 @@
           :src="src"
           title="Document Viewer"
           class="pdf-iframe"
+          @load="restoreFrameStyles"
         ></iframe>
         <div
           v-else
@@ -174,6 +175,7 @@ import ProductsBrowserTable, {
 import UploadProductForm from '@/components/products/UploadProductForm.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { getProductURL } from './productTools'
+import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   DocumentRelativeViewPeriod,

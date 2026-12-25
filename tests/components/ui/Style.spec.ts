@@ -384,11 +384,11 @@ test.describe('presets', () => {
       presets: ['tempo'],
     })
     await page.evaluate(() => {
-      const style = document.createElement('style')
-      style.id = 'test-brand'
-      style.textContent =
-        "@layer theme { :root, [data-theme='light'] { --ui-brand: #e30613; } }"
-      document.head.append(style)
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(
+        "@layer theme { :root, [data-theme='light'] { --ui-brand: #e30613; } }",
+      )
+      document.adoptedStyleSheets.push(sheet)
     })
     await expect(
       component.getByTestId('preset-tempo-light').getByTestId('card'),
@@ -397,7 +397,9 @@ test.describe('presets', () => {
       .getByTestId('preset-tempo-light')
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-brand'))
     expect(brand.trim()).toBe('#e30613')
-    await page.evaluate(() => document.getElementById('test-brand')?.remove())
+    await page.evaluate(() => {
+      document.adoptedStyleSheets.pop()
+    })
   })
 })
 

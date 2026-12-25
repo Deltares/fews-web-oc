@@ -2,6 +2,7 @@ import { computed, readonly, shallowRef, watch, type Ref } from 'vue'
 import type { ThemeInstance } from 'vuetify'
 import { configManager } from '@/services/application-config'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
+import { setDocumentStyles } from '@/lib/css/documentStyles'
 import { useTheme } from '@/services/useTheme'
 import type { UserSettingsOverride } from '@/lib/user-settings/deserializeUserSettings'
 import { parseBrandingConfig, type BrandingConfig } from './config'
@@ -199,22 +200,19 @@ const TOKENS_ID = 'weboc-branding-tokens'
 const APP_BAR_ID = 'weboc-branding-app-bar'
 const FONT_ID = 'weboc-branding-font'
 
-function setHeadElement<K extends 'style' | 'link'>(
-  tag: K,
-  id: string,
-  apply: ((element: HTMLElementTagNameMap[K]) => void) | undefined,
-): void {
-  let element = document.getElementById(id) as HTMLElementTagNameMap[K] | null
-  if (!apply) {
-    element?.remove()
+function setStyleSheetLink(id: string, href: string | undefined): void {
+  let link = document.getElementById(id) as HTMLLinkElement | null
+  if (!href) {
+    link?.remove()
     return
   }
-  if (!element) {
-    element = document.createElement(tag)
-    element.id = id
-    document.head.appendChild(element)
+  if (!link) {
+    link = document.createElement('link')
+    link.id = id
+    document.head.appendChild(link)
   }
-  apply(element)
+  link.rel = 'stylesheet'
+  link.href = href
 }
 
 function setAttribute(element: HTMLElement, name: string, value?: string) {
@@ -275,19 +273,12 @@ export function syncBranding(
   return watch(
     [branding, palette, appBarPalette],
     ([config, brandPalette, appBar]) => {
-      const css = brandPaletteCss(brandPalette)
-      setHeadElement(
-        'style',
-        TOKENS_ID,
-        css ? (style) => (style.textContent = css) : undefined,
-      )
+      setDocumentStyles(TOKENS_ID, brandPaletteCss(brandPalette))
       // The app bar variables; they win over the custom style sheet
-      setHeadElement(
-        'style',
+      setDocumentStyles(
         APP_BAR_ID,
         hasAppBarPalette(appBar)
-          ? (style) =>
-              (style.textContent = appBarCss(appBar, resolveBrandingResource))
+          ? appBarCss(appBar, resolveBrandingResource)
           : undefined,
       )
       if (vuetifyTheme) syncVuetifyColors(vuetifyTheme, brandPalette, original)
@@ -301,15 +292,9 @@ export function syncBranding(
       setProperty(element, '--font-family', family)
       setProperty(element, '--v-font-body', family)
       const fontUrl = config.font?.url
-      setHeadElement(
-        'link',
+      setStyleSheetLink(
         FONT_ID,
-        fontUrl
-          ? (link) => {
-              link.rel = 'stylesheet'
-              link.href = resolveBrandingResource(fontUrl)
-            }
-          : undefined,
+        fontUrl ? resolveBrandingResource(fontUrl) : undefined,
       )
     },
     { immediate: true },

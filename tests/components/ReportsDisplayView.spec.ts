@@ -18,7 +18,12 @@ async function mountScrolling(
   story: string,
 ) {
   const component = await mount(`views/ReportsDisplayView/${story}`)
-  await page.addStyleTag({ content: SCROLLBARS })
+  // The Content Security Policy blocks a style tag
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(css)
+    document.adoptedStyleSheets.push(sheet)
+  }, SCROLLBARS)
   const iframe = component.locator('iframe')
   await expect(iframe).toBeVisible()
   await expect(iframe).not.toHaveClass(/loading/)

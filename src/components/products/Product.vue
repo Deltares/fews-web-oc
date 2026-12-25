@@ -12,13 +12,14 @@
       :alt="props.product?.attributes.name ?? 'Product'"
     />
     <template v-if="['html', 'pdf', 'iframe'].includes(viewMode)">
-      <iframe :src="src" title="Document Viewer" />
+      <iframe :src="src" title="Document Viewer" @load="restoreFrameStyles" />
     </template>
   </template>
 </template>
 
 <script setup lang="ts">
 import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
+import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { configManager } from '@/services/application-config'
 import { ProductMetaDataType } from '@/services/useProducts/types'
 import { computed, ref, watch } from 'vue'

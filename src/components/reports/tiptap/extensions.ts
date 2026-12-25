@@ -18,6 +18,7 @@ import Heading from '@tiptap/extension-heading'
 import Highlight from '@tiptap/extension-highlight'
 import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Image from './CustomImage.js'
+import { InlineStyleParser } from './InlineStyleParser'
 import Italic from '@tiptap/extension-italic'
 import Link from '@tiptap/extension-link'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -96,6 +97,7 @@ export const extensions = [
   Data,
   Time,
   KeepHtmlAttributes,
+  InlineStyleParser,
   Node.create({
     name: 'article',
     group: 'block',

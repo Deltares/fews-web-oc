@@ -66,6 +66,7 @@
         :src="src"
         title="Document Viewer"
         class="pdf-iframe"
+        @load="restoreFrameStyles"
       >
       </iframe>
       <div
@@ -102,6 +103,7 @@ import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { getProductURL } from '@/components/products/productTools'
+import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { IntervalItem, periodToIntervalItem } from '@/lib/TimeControl/interval'
 import { useProducts } from '@/services/useProducts'

@@ -6,6 +6,7 @@ import {
   watchEffect,
   type PropType,
 } from 'vue'
+import { setDocumentStyles } from '@/lib/css/documentStyles'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { VBtn } from 'vuetify/components'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -77,11 +78,9 @@ const brandProps = {
  * before #2459, so the screenshots without branding stay the same.
  */
 function useStoryStyleSheet(color: string) {
-  const style = document.createElement('style')
-  style.id = 'story-custom-style-sheet'
-  style.textContent = `:root { --weboc-app-bar-bg-color: ${color}; }`
-  document.head.appendChild(style)
-  onUnmounted(() => style.remove())
+  const id = 'story-custom-style-sheet'
+  setDocumentStyles(id, `:root { --weboc-app-bar-bg-color: ${color}; }`)
+  onUnmounted(() => setDocumentStyles(id, undefined))
 }
 
 /**

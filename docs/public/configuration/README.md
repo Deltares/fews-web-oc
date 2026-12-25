@@ -269,7 +269,7 @@ Style the report template with CSS classes. Put the CSS rules in a `<style>` ele
 </body>
 ```
 
-Do not use inline `style` attributes, such as `<td style="text-align: right">`. Some browsers block them when the [Content Security Policy](https://deltares.github.io/fews-web-oc/deployments/#content-security-policy-csp-headers) does not allow `'unsafe-inline'` in `style-src`. Classes work with any `style-src`. Style sheets that are not in the FEWS static resources, such as absolute URLs to other servers, are ignored.
+Prefer classes to inline `style` attributes, such as `<td style="text-align: right">`. The Web OC shows inline styles with any [Content Security Policy](https://deltares.github.io/fews-web-oc/deployments/#inline-styles), but the browser console shows messages about them when `style-src` does not allow `'unsafe-inline'`. Style sheets that are not in the FEWS static resources, such as absolute URLs to other servers, are ignored.
 
 The report styles only apply to the report, they do not affect the rest of the Web OC.
 

@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve, sep } from 'node:path'
+import { cspNonceMeta, devStyleSource } from './vite.shared'
 
 /** Outside the 517x range Vite falls back to when 5173 is in use */
 export const CT_SERVER_PORT = 6173
@@ -53,6 +54,11 @@ export default defineConfig({
     port: CT_SERVER_PORT,
     // Fail instead of moving to another port that Playwright does not know
     strictPort: true,
+    // Like production: without 'unsafe-inline', so a component that needs it
+    // fails its tests. The nonce is for the <style> elements of Vite.
+    headers: {
+      'content-security-policy': `style-src 'self' ${devStyleSource}`,
+    },
     // Compile the stories and find their dependencies at startup. Otherwise
     // parallel workers each wait on a cold compile, and a dependency found
     // mid-run makes Vite reload the pages of tests that are running.
@@ -65,6 +71,7 @@ export default defineConfig({
   },
   plugins: [
     fewsStaticResources(),
+    cspNonceMeta(),
     tailwindcss(),
     vue({
       template: {
