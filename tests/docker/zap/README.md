@@ -13,7 +13,6 @@ In the weboc-zap.conf file warnings are excluded with an explanation why.
 
 Among them are:
 
-- CSP: style-src unsafe-inline: The web framework used by the Web OC (Vue JS) is using inline css.
 - Sub Resource Integrity Attribute Missing: Not supported by the googles fonts css: <link rel="stylesheet" href="https://fonts.googleapis.com/css. See also: https://github.com/google/fonts/issues/473
 - Timestamp Disclosure - Unix. False positive on: /js/chunk-vendors.ce1436d0.js
 

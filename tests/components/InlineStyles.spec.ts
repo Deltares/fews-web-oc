@@ -53,6 +53,26 @@ test('shows the inline styles of an HTML page', async ({ mount, page }) => {
   await expect(text).toHaveCSS('text-align', 'right')
 })
 
+test('shows the inline styles of a product in a frame', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/test-fews/**', (route) =>
+    route.request().url().includes('bulletin.html')
+      ? route.fulfill({
+          contentType: 'text/html',
+          body: `<style>p { color: rgb(1, 2, 3) }</style>
+            <style type="text/x-template">p { color: rgb(9, 9, 9) }</style>
+            <p style="text-align: right">Bulletin</p>`,
+        })
+      : route.fulfill({ json: { permissions: [] } }),
+  )
+  const component = await mount(`${story}/HtmlProduct`)
+  const text = component.frameLocator('iframe').getByText('Bulletin')
+  await expect(text).toHaveCSS('color', 'rgb(1, 2, 3)')
+  await expect(text).toHaveCSS('text-align', 'right')
+})
+
 test('shows the inline styles of a schematic display', async ({
   mount,
   page,
@@ -119,6 +139,7 @@ test('the product editor shows and saves inline styles', async ({
   await expect(saved).toContainText('text-align: right')
   await expect(saved).toContainText('color: rgb(4, 5, 6)')
   await expect(saved).toContainText('font-size: 30px')
+  await expect(saved).toContainText(/<(strong|em)><(strong|em)>important/)
 })
 
 test('the report editor keeps the inline styles of an image', async ({

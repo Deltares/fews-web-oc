@@ -4,6 +4,8 @@ import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
 import { dynamicReportExtensions } from '@/components/reports/dynamic/dynamicReportExtensions'
 import EditReport from '@/components/reports/EditReport.vue'
 import SsdComponent from '@/components/ssd/SsdComponent.vue'
+import Product from '@/components/products/Product.vue'
+import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { configManager } from '@/services/application-config'
 import HtmlDisplay from './HtmlDisplay.vue'
 
@@ -16,6 +18,18 @@ const origin = globalThis.location.origin
 
 /** The test serves the HTML */
 export const Html = () => h(HtmlDisplay, { url: '/test-inline-styles.html' })
+
+/** The test serves the product */
+export const HtmlProduct = defineComponent({
+  setup() {
+    configManager.update({ VITE_FEWS_WEBSERVICES_URL: `${origin}/test-fews/` })
+    const product = {
+      attributes: { name: 'Bulletin' },
+      relativePathProducts: ['bulletin.html'],
+    } as unknown as ProductMetaDataType
+    return () => h(Product, { product })
+  },
+})
 
 /** The test serves the SVG */
 export const Ssd = defineComponent({
@@ -38,7 +52,8 @@ export const ProductEditor = defineComponent({
     const html = ref(
       '<style>.warning { background-color: rgb(1, 2, 3) }</style>' +
         '<p class="warning" style="text-align: right">Dear ' +
-        '<span style="color: rgb(4, 5, 6)">reader <span style="font-size: 30px">!</span></span></p>',
+        '<span style="color: rgb(4, 5, 6)">reader <span style="font-size: 30px">!</span></span>' +
+        '<span style="font-weight: 700; font-style: italic">important</span></p>',
     )
     return () => [
       h(EditReport, {

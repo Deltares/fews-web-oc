@@ -29,7 +29,13 @@ export function restoreBlockedStyles(root: Document | Element): () => void {
 
   // A blocked <style> has no sheet
   const sheets = Array.from(root.querySelectorAll('style'))
-    .filter((style) => !style.sheet && style.textContent?.trim())
+    .filter(
+      (style) =>
+        !style.sheet &&
+        style.textContent?.trim() &&
+        // Other types, such as templates, have no sheet either
+        /^(text\/css)?$/i.test(style.type),
+    )
     .map((style) => {
       const sheet = new view.CSSStyleSheet({ media: style.media })
       sheet.replaceSync(style.textContent ?? '')
