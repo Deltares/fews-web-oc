@@ -98,4 +98,19 @@ describe('getChartState', () => {
       )
     }
   })
+
+  it('stops at the first reliable value', () => {
+    const unread = {
+      get y(): number {
+        throw new Error('read after a reliable value')
+      },
+    }
+    const long = {
+      level: { data: [{ x: 0, y: 1, flag: '0' }, unread] },
+    } as unknown as Record<string, Series>
+
+    expect(getChartState(config, long, status(), { zoomed: false }).state).toBe(
+      'ok',
+    )
+  })
 })
