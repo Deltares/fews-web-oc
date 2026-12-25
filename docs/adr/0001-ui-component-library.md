@@ -952,6 +952,16 @@ The three `UiList` variants (open risk 3):
   nav list over all rows, scrolling rows into view. `UiListbox virtual` and
   `UiTree virtual` render only the options or rows in view; they need a
   `height` or `max-height`.
+- **Scroll index.** `UiScrollIndex` (`ui/scroll-index`) is a strip next to a
+  long sorted list with its sections: the days of a log, the first letters of
+  a list of names. ui-sdk.dev has no such component; the drag is its
+  `bindDrag`. The strip only emits `jump`: the owner of the list scrolls it,
+  and passes in the `visibleRows` of `UiVirtualList` to mark the current
+  section. The sections are evenly spaced, not at their place along the
+  scrollbar: the virtualizer doesn't know the position of rows it has not
+  rendered. When not all fit, some are left out; dragging reaches those.
+  In narrow panels it is `floating`: over the list, shown when the pointer is
+  at the scrollbar, on keyboard focus, and on touch screens while scrolling.
 - **Tree.** `UiTree` (ui-sdk.dev `Tree`, in place of `v-treeview` and nested
   `v-list-group`s): `v-model:value`, `v-model:expanded`, `v-model:checked`;
   `mode` none/single/multiple; `checkable` with a mixed state on branches

@@ -51,6 +51,9 @@ vi.mock('@/services/useLogDisplayLogs', () => ({
     }
   },
 }))
+vi.mock('@/components/logdisplay/useDaySections', () => ({
+  useDaySections: () => ref([]),
+}))
 vi.mock('@/services/useLogFilters', () => ({
   useLogFilters: () => ({
     manualFilters: ref([]),

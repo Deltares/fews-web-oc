@@ -88,39 +88,48 @@
             />
           </div>
         </div>
-        <UiVirtualList
-          class="scroll-container tw:h-full"
-          :items="groupedByTaskRunId"
-          :item-height="50"
-          v-if="groupedByTaskRunId.length"
-        >
-          <template #default="{ item }">
-            <DateSeparator
-              v-if="item.type === 'dateSeparator'"
-              :date="item.date"
-            />
-            <LogItem
-              v-else-if="item.type === 'logItem'"
-              :logs="item.logs"
-              :taskRuns="taskRuns"
-              :disseminations="disseminations"
-              :disseminationStatus="disseminationStatus"
-              :userName="preferredUsername"
-              :noteGroup="noteGroup"
-              @disseminate-log="disseminateLog"
-              @delete-log="deleteLog"
-              @edit-log="editLog"
-              @acknowledge-log="acknowledgeLog"
-              @unacknowledge-log="unacknowledgeLog"
-            />
-          </template>
-        </UiVirtualList>
+        <div v-if="groupedByTaskRunId.length" class="logs-list">
+          <UiVirtualList
+            ref="logList"
+            class="tw:min-w-0 tw:flex-1"
+            :items="groupedByTaskRunId"
+            :item-height="50"
+          >
+            <template #default="{ item }">
+              <DateSeparator
+                v-if="item.type === 'dateSeparator'"
+                :date="item.date"
+              />
+              <LogItem
+                v-else-if="item.type === 'logItem'"
+                :logs="item.logs"
+                :taskRuns="taskRuns"
+                :disseminations="disseminations"
+                :disseminationStatus="disseminationStatus"
+                :userName="preferredUsername"
+                :noteGroup="noteGroup"
+                @disseminate-log="disseminateLog"
+                @delete-log="deleteLog"
+                @edit-log="editLog"
+                @acknowledge-log="acknowledgeLog"
+                @unacknowledge-log="unacknowledgeLog"
+              />
+            </template>
+          </UiVirtualList>
+          <UiScrollIndex
+            aria-label="Days"
+            :sections="daySections"
+            :visible="logList?.visibleRows"
+            @jump="(index) => logList?.scrollToIndex(index, { align: 'start' })"
+          />
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { UiScrollIndex } from '@/components/ui/scroll-index'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
@@ -133,7 +142,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import { DateTime } from 'luxon'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, useTemplateRef, watch } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
 import DateSeparator from './DateSeparator.vue'
@@ -165,6 +174,7 @@ import {
 import NewLogMessage from './NewLogMessage.vue'
 import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import { useDaySections } from './useDaySections'
 import { useLogActions } from './useLogActions'
 import { useLogFilters } from '@/services/useLogFilters'
 
@@ -262,6 +272,9 @@ const { logMessages, isLoading, groupedByTaskRunId } = useLogDisplayLogs(
   false,
 )
 
+const logList = useTemplateRef('logList')
+const daySections = useDaySections(groupedByTaskRunId)
+
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 
 const disseminations = computed(
@@ -295,11 +308,12 @@ const {
   min-height: 0;
   flex: 1;
 }
-.scroll-container {
+.logs-list {
+  display: flex;
   flex: 1;
   min-height: 0;
 }
-.logs-container > * > * {
+.logs-container > :not(.logs-list) > * {
   width: min(100%, 1100px);
   margin-inline: auto;
 }
