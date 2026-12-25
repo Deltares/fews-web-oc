@@ -75,7 +75,7 @@ export function useReportSelection(
      * without a choice, and in the URL the choice is there already
      */
     chosen: computed(() =>
-      options.syncUrl ? undefined : allowed(localSelection.value),
+      options.syncUrl ? undefined : allowed(localSelection()),
     ),
     select(report: Report, item = defaultReportItem(report)) {
       write(buildReportQuerySelection(report, item))
