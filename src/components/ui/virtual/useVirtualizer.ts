@@ -5,6 +5,7 @@ import {
   onUpdated,
   ref,
   shallowRef,
+  triggerRef,
   watch,
   type CSSProperties,
   type Ref,
@@ -156,8 +157,7 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   const size = ref(virtualizer.size())
   // The virtualizer only tells the position of the rows it renders. Keep the
   // sizes it measured, to know that of the others too.
-  const sizes = new Map<string, number>()
-  const sizesVersion = ref(0)
+  const sizes = shallowRef(new Map<string, number>())
   function rowKey(index: number): string {
     return options.key?.(index) ?? String(index)
   }
@@ -167,20 +167,20 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     for (const row of virtualizer.items()) {
       if (row.index >= count) continue
       const key = rowKey(row.index)
-      if ((sizes.get(key) ?? options.estimate()) === row.size) continue
-      sizes.set(key, row.size)
+      if ((sizes.value.get(key) ?? options.estimate()) === row.size) continue
+      sizes.value.set(key, row.size)
       changed = true
     }
-    if (changed) sizesVersion.value++
+    if (changed) triggerRef(sizes)
   }
   /** Where each row starts; only computed when it is used */
   const offsets = computed(() => {
-    void sizesVersion.value
+    const known = sizes.value
     const count = options.count()
     const estimate = options.estimate()
     const starts = new Float64Array(count)
     for (let i = 1; i < count; i++) {
-      starts[i] = starts[i - 1] + (sizes.get(rowKey(i - 1)) ?? estimate)
+      starts[i] = starts[i - 1] + (known.get(rowKey(i - 1)) ?? estimate)
     }
     return starts
   })
@@ -291,8 +291,7 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
 
   watch(options.estimate, () => {
     virtualizer.reset()
-    sizes.clear()
-    sizesVersion.value++
+    sizes.value = new Map()
     // reset() forgets every measured size, and a row is measured again only
     // when it resizes: measure the rendered rows now. Skip rows past a count
     // that shrank in the same tick, their item is gone.
