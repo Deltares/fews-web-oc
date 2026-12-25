@@ -16,6 +16,9 @@ interface TestSeries {
   from?: number
   to?: number
   step?: number
+  /** The hours of the values, instead of a fixed step */
+  hours?: number[]
+  lineStyle?: string
   empty?: boolean
   scale?: number
   members?: number
@@ -37,8 +40,13 @@ async function display(page: Page, series: TestSeries[]) {
     const events = (shift: number) =>
       item.empty
         ? []
-        : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, n) => {
-            const hour = from + n * step
+        : (
+            item.hours ??
+            Array.from(
+              { length: Math.floor((to - from) / step) + 1 },
+              (_, n) => from + n * step,
+            )
+          ).map((hour) => {
             const value = Math.sin((hour + index * 5) / 9) + index * 0.1 + shift
             return {
               ...at(START + hour * HOUR),
@@ -67,11 +75,11 @@ async function display(page: Page, series: TestSeries[]) {
       },
     })
   })
-  return series.map(({ name }, index) => ({
+  return series.map(({ name, lineStyle }, index) => ({
     request: `s${index}`,
     legend: name,
     type: 'line',
-    lineStyle: 'solid',
+    lineStyle: lineStyle ?? 'solid',
     color: colors[index % colors.length],
     visibleInLegend: true,
     visibleInPlot: true,
@@ -354,6 +362,120 @@ test('the tooltip says when a series starts, not its first value', async ({
   await expect(row).toHaveAttribute('data-tooltip-state', 'notStarted')
   await expect(row).not.toContainText(' m')
   await shoot(page, 'tooltip')
+})
+
+test('the legend, value labels and tooltip agree for irregular series', async ({
+  mount,
+  page,
+}) => {
+  // Hourly that becomes 6-hourly, and one without any fixed step
+  const slower = [
+    ...Array.from({ length: 73 }, (_, hour) => hour),
+    ...Array.from({ length: 11 }, (_, n) => 78 + n * 6),
+  ]
+  const irregular = [
+    5, 6, 9, 21, 22, 40, 41, 43, 60, 75, 76, 80, 97, 99, 120, 121,
+  ]
+  for (const hours of [slower, irregular]) {
+    await page.unrouteAll()
+    const items = await display(page, [{ name: 'Level', hours }])
+    const props = { items, height: '240px' }
+    const component = await mount(story, props)
+    const entry = entries(page).first()
+    await expect(entry).toBeVisible()
+    let compared = 0
+    for (const hour of [
+      2, 8, 14, 20, 28, 30, 50, 73, 74, 76, 87, 90, 110, 130,
+    ]) {
+      const selected = new Date(START + hour * HOUR).toISOString()
+      await component.update({ ...props, selected })
+      // Of a low plot the values are in the legend
+      await expect(entry).toHaveAccessibleName(/^Level .+/)
+      const legend = (await entry.getAttribute('aria-label'))!.slice(6)
+
+      const plot = await box(plotOf(page))
+      await page.mouse.move(
+        plot.x + (plot.width * hour * HOUR) / (END - START),
+        plot.y + 40,
+      )
+      const row = page.locator('[data-tooltip-entry]').first()
+      const state = /^-?\d/.test(legend)
+        ? 'value'
+        : legend.startsWith('ended')
+          ? 'ended'
+          : legend.startsWith('starts')
+            ? 'notStarted'
+            : 'gap'
+      await expect(row, `${hour}`).toHaveAttribute('data-tooltip-state', state)
+      if (state === 'value') {
+        const shown = /(-?\d+(\.\d+)?) m/.exec((await row.textContent())!)![1]
+        expect(
+          Math.abs(Number(shown) - Number.parseFloat(legend)),
+          `${hour}`,
+        ).toBeLessThanOrEqual(0.0051)
+      }
+
+      await page.mouse.move(0, 0)
+      await component.update({ ...props, selected, height: '430px' })
+      if (state === 'value') {
+        await expect(valueLabels(page).first()).toHaveText(
+          legend.replace(' m', ''),
+        )
+        compared++
+      } else if (state !== 'ended') {
+        await expect(valueLabels(page)).toHaveCount(0)
+      }
+    }
+    expect(compared).toBeGreaterThan(5)
+  }
+})
+
+test('bars have a value or say why not, like the lines', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [
+    { name: 'Rain', unit: 'mm', lineStyle: 'bar', from: 24, to: 96, step: 6 },
+  ])
+  const props = { items, height: '240px' }
+  const component = await mount(story, {
+    ...props,
+    selected: '2026-12-22T00:00:00Z',
+  })
+  const entry = entries(page).first()
+  await expect(entry).toHaveAccessibleName(/^Rain -?\d+\.\d+ mm$/)
+  await shoot(page, 'legend-bars')
+  await component.update({ ...props, selected: '2026-12-20T12:00:00Z' })
+  await expect(entry).toHaveAccessibleName('Rain starts 21 Dec, 00:00')
+  await component.update({ ...props, selected: '2026-12-24T00:01:00Z' })
+  await expect(entry).toHaveAccessibleName('Rain ended 24 Dec, 00:00')
+})
+
+test('the tooltip of many series has those with a value first', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [
+    { name: 'Ended first', to: 20 },
+    ...many(30),
+  ])
+  await mount(story, { items })
+  await expect(more(page)).toBeVisible()
+  await plotOf(page).hover({ force: true })
+  const tooltip = page.locator('.fews-chart-tooltip').first()
+  const rows = tooltip.locator('[data-tooltip-entry]')
+  await expect(rows.first()).toContainText('Station 1 Forecast')
+  await expect(tooltip).toContainText(/and \d+ more/)
+  const shown = await rows.count()
+  expect(shown).toBeLessThanOrEqual(15)
+  await expect(tooltip).toContainText(`and ${31 - shown} more`)
+  const area = await box(tooltip)
+  const { width, height } = page.viewportSize()!
+  expect(area.x).toBeGreaterThanOrEqual(0)
+  expect(area.y).toBeGreaterThanOrEqual(0)
+  expect(area.x + area.width).toBeLessThanOrEqual(width)
+  expect(area.y + area.height).toBeLessThanOrEqual(height)
+  await shoot(page, 'tooltip-many-series')
 })
 
 test('German texts', async ({ mount, page }) => {

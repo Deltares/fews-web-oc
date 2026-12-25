@@ -178,7 +178,10 @@ import type {
   TimeSeriesChartProps,
   ChartMargin,
 } from '@/lib/charts/types/TimeSeriesChartProps'
-import { createTooltipFormatters } from '@/lib/charts/v5/tooltipText'
+import {
+  createTooltipFormatters,
+  createTooltipRows,
+} from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
@@ -365,6 +368,7 @@ const tooltipInteraction = tooltip({
   position: props.verticalProfile ? 'top' : 'right',
   // A row for each series, also one without a value at the pointer
   missing: 'show',
+  ...createTooltipRows(t),
   ...getTooltipOptions(),
   crosshair: crosshairInteraction,
   formatValue: (value, context) =>
@@ -689,6 +693,7 @@ const {
   series: () => props.series,
   forecastLegend: () => props.forecastLegend,
   time: () => highlightMs.value,
+  selection: crossSectionInteraction,
 })
 const isLegendOverlay = computed(
   () =>

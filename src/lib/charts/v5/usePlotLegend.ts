@@ -1,4 +1,9 @@
-import type { LegendEntry, Plot } from '@deltares/fews-web-oc-charts'
+import type {
+  CrossSectionSample,
+  CrossSectionSelectHandle,
+  LegendEntry,
+  Plot,
+} from '@deltares/fews-web-oc-charts'
 import { computed, shallowRef, watch, type ShallowRef } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -17,6 +22,8 @@ export interface PlotLegendOptions {
   forecastLegend: () => string | undefined
   /** The selected time in milliseconds */
   time: () => number | undefined
+  /** Shows that time in the plot */
+  selection: CrossSectionSelectHandle
 }
 
 /** The legend of a plot, with the values at the selected time */
@@ -25,6 +32,7 @@ export function usePlotLegend(
   options: PlotLegendOptions,
 ) {
   const entries = shallowRef<readonly LegendEntry[]>([])
+  const samples = shallowRef<readonly CrossSectionSample[]>([])
   const digits = shallowRef<Record<string, number>>({})
   const visiblePeriod = shallowRef<[number, number]>()
 
@@ -32,6 +40,7 @@ export function usePlotLegend(
     plot,
     (current, _previous, onCleanup) => {
       entries.value = []
+      samples.value = []
       digits.value = {}
       visiblePeriod.value = undefined
       if (!current) return
@@ -63,6 +72,11 @@ export function usePlotLegend(
         (next) => (entries.value = next),
         { signal, immediate: true },
       )
+      current.subscribe(
+        options.selection.samples,
+        (next) => (samples.value = next),
+        { signal, immediate: true },
+      )
     },
     { immediate: true },
   )
@@ -83,10 +97,16 @@ export function usePlotLegend(
   const values = computed(() => {
     const time = options.time()
     if (time === undefined) return undefined
+    const samplesById = new Map(
+      samples.value.map((sample) => [sample.id, sample]),
+    )
     const result = new Map<string, LegendValue>()
-    for (const { id, markIds } of legend.value.items) {
+    for (const { id, markIds, hidden } of legend.value.items) {
+      // The plot does not say what a hidden series has
+      if (hidden) continue
       const value = getLegendValue(markIds, {
         time,
+        samples: samplesById,
         getSource,
         getDigits,
       })

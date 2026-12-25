@@ -26,8 +26,12 @@ describe('findMarkSource', () => {
     expect(find('0:a:0')).toEqual({
       item: config.series[0],
       resources: [series.a],
+      isLine: true,
     })
-    expect(find('1:b')?.item).toBe(config.series[1])
+    expect(find('1:b')).toMatchObject({
+      item: config.series[1],
+      isLine: false,
+    })
     expect(find('5:unknown:0')).toBeUndefined()
   })
 
@@ -47,5 +51,18 @@ describe('getMarkUnit', () => {
     expect(
       ['0:a:0', '1:b', '2:c', 'x'].map((id) => getMarkUnit(find(id))),
     ).toEqual(['m', 'mm', 'NTU', ''])
+  })
+
+  it('prefers the configured unit, and knows the dash for no unit', () => {
+    const unit = (configured: string, loaded?: string) =>
+      getMarkUnit({
+        item: { ...config.series[0], unit: configured },
+        resources: [{ header: { unit: loaded } } as Series],
+        isLine: true,
+      })
+    expect(unit('cm', 'm')).toBe('cm')
+    expect(unit('-', 'm')).toBe('m')
+    expect(unit('', ' - ')).toBe('')
+    expect(unit('')).toBe('')
   })
 })

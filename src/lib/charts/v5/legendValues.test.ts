@@ -1,89 +1,138 @@
+import type { CrossSectionSample } from '@deltares/fews-web-oc-charts'
 import { describe, expect, it } from 'vitest'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { MarkSource } from './chartMarks'
 import { getLegendValue, getValueRoom, getValueDigits } from './legendValues'
 
+type Values = [time: number, value: number | null][]
+
+const resource = (values: Values, more: object = {}) =>
+  ({
+    data: values.map(([x, y]) => ({ x: new Date(x), y, flag: '0' })),
+    ...more,
+  }) as Series
+
 function source(
-  values: [time: number, value: number | null][],
+  resources: Series[],
   type: ChartSeries['type'] = 'line',
 ): MarkSource {
   return {
     item: { type, options: { y: { axisIndex: 0 } } } as ChartSeries,
-    resources: [
-      {
-        data: values.map(([x, y]) => ({ x: new Date(x), y, flag: '0' })),
-      } as Series,
-    ],
+    resources,
+    isLine: type === 'line',
   }
 }
 
+const level: Values = [
+  [10, 1.234],
+  [20, -10.5],
+  [30, 2],
+]
+const bars: Values = [
+  [10, 1],
+  [20, 2],
+  [30, null],
+  [40, 4],
+]
+const member = { ensemble: { requestKey: 'e', memberId: '1' } }
 const sources: Record<string, MarkSource> = {
-  level: source([
-    [10, 1.234],
-    [20, -10.5],
-    [30, 2],
-  ]),
+  level: source([resource(level)]),
   late: source([
-    [15, null],
-    [25, 7],
+    resource([
+      [15, null],
+      [25, 7],
+    ]),
   ]),
-  gap: source([
-    [0, 1],
-    [10, 2],
-    [20, null],
-    [30, null],
-    [40, 5],
-    [50, 6],
-  ]),
-  irregular: source([
-    [0, 1],
-    [3, 2],
-    [20, 3],
-    [21, 4],
-  ]),
-  empty: source([]),
-  bar: source([[10, 1]], 'bar'),
+  empty: source([resource([])]),
+  bar: source([resource(bars)], 'bar'),
+  emptyBar: source([resource([[10, null]])], 'bar'),
+  area: source([resource(level), resource(level)], 'area'),
+  ensemble: {
+    ...source([resource(bars, member), resource(bars, member)]),
+    isLine: false,
+  },
 }
 const getSource = (id: string) => sources[id]
 const getDigits = () => 1
 
-const value = (ids: string[], time: number) =>
-  getLegendValue(ids, { time, getSource, getDigits })
+const value = (ids: string[], time: number, samples: object[] = []) =>
+  getLegendValue(ids, {
+    time,
+    getSource,
+    getDigits,
+    samples: new Map(
+      (samples as CrossSectionSample[]).map((sample) => [sample.id, sample]),
+    ),
+  })
 
 describe('getLegendValue', () => {
-  it('has the value at the time, or the next one like the plot', () => {
-    expect(value(['level'], 20)).toEqual({ state: 'value', text: '-10.5' })
-    expect(value(['level'], 12)).toEqual({ state: 'value', text: '-10.5' })
-    expect(value(['irregular'], 2)).toEqual({ state: 'value', text: '2.0' })
+  it.each([
+    [
+      { state: 'value', x: 20, y: 1.23, value: '1.2' },
+      { state: 'value', text: '1.2' },
+    ],
+    [
+      { state: 'ended', x: 20, y: 1.23, value: '1.2' },
+      { state: 'ended', time: 20 },
+    ],
+    [
+      { state: 'notStarted', x: 20 },
+      { state: 'notStarted', time: 20 },
+    ],
+    [{ state: 'gap' }, { state: 'missing' }],
+  ])('says the same as the plot for a line: %o', (sample, expected) => {
+    expect(value(['level'], 15, [{ id: 'level', ...sample }])).toEqual(expected)
   })
 
-  it('says when a series ended', () => {
-    expect(value(['level'], 31)).toEqual({ state: 'ended', time: 30 })
+  it('has nothing for a line that the plot says nothing about', () => {
+    expect(value(['level'], 20)).toBeUndefined()
+    expect(value(['unknown'], 20)).toBeUndefined()
   })
 
-  it('says when a series starts, not its first value', () => {
-    expect(value(['late'], 24)).toEqual({ state: 'notStarted', time: 25 })
-    expect(value(['late'], 25)).toEqual({ state: 'value', text: '7.0' })
+  it('has the nearest value of a bar, between its first and last one', () => {
+    expect(value(['bar'], 9)).toEqual({ state: 'notStarted', time: 10 })
+    expect(value(['bar'], 10)).toEqual({ state: 'value', text: '1.0' })
+    expect(value(['bar'], 14)).toEqual({ state: 'value', text: '1.0' })
+    expect(value(['bar'], 16)).toEqual({ state: 'value', text: '2.0' })
+    expect(value(['bar'], 30)).toEqual({ state: 'missing' })
+    expect(value(['bar'], 40)).toEqual({ state: 'value', text: '4.0' })
+    expect(value(['bar'], 41)).toEqual({ state: 'ended', time: 40 })
+    expect(value(['emptyBar'], 10)).toEqual({ state: 'missing' })
   })
 
-  it('says that there is no value in a gap or without data', () => {
-    expect(value(['gap'], 25)).toEqual({ state: 'missing' })
-    expect(value(['empty'], 15)).toEqual({ state: 'missing' })
-    expect(value(['unknown'], 15)).toBeUndefined()
+  it.each(['area', 'ensemble'])(
+    'only says when an %s has no value, as it has not one value',
+    (id) => {
+      const last = id === 'area' ? 30 : 40
+      expect(value([id], 9)).toEqual({ state: 'notStarted', time: 10 })
+      expect(value([id], 20)).toBeUndefined()
+      expect(value([id], last + 1)).toEqual({ state: 'ended', time: last })
+    },
+  )
+
+  it('says that an ensemble has a gap when no member has a value', () => {
+    expect(value(['ensemble'], 30)).toEqual({ state: 'missing' })
   })
 
   it('combines the marks of one item', () => {
-    expect(value(['level', 'late'], 20)).toEqual({
+    const both = (first: object, second: object) =>
+      value(['level', 'late'], 20, [
+        { id: 'level', ...first },
+        { id: 'late', ...second },
+      ])
+    const ended = (x: number) => ({ state: 'ended', x })
+    const notStarted = (x: number) => ({ state: 'notStarted', x })
+    expect(both({ state: 'value', value: '1.0' }, notStarted(25))).toEqual({
       state: 'value',
-      text: '-10.5',
+      text: '1.0',
     })
-    expect(value(['level', 'late'], 5)).toEqual({
+    expect(both(notStarted(22), notStarted(25))).toEqual({
       state: 'notStarted',
-      time: 10,
+      time: 22,
     })
-    expect(value(['level', 'late'], 50)).toEqual({ state: 'ended', time: 30 })
-    expect(value(['bar', 'late'], 20)).toEqual({ state: 'missing' })
+    expect(both(ended(10), ended(15))).toEqual({ state: 'ended', time: 15 })
+    expect(both(ended(10), notStarted(25))).toEqual({ state: 'missing' })
   })
 })
 
@@ -94,6 +143,7 @@ describe('getValueRoom', () => {
     expect(room(['level'])).toEqual([['–', '-00.0', '0.0']])
     expect(room(['empty'])).toEqual([['–']])
     expect(room(['unknown'])).toEqual([])
+    expect(room(['ensemble'])).toEqual([['–']])
   })
 
   it('has room for the values of all marks of an item', () => {

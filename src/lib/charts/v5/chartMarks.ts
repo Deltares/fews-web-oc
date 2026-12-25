@@ -6,6 +6,8 @@ export interface MarkSource {
   item: ChartSeries
   /** What the mark is drawn from: several for a band or an ensemble */
   resources: Series[]
+  /** A line or points, for which the plot says what is at the selected time */
+  isLine: boolean
 }
 
 const LAYER = '::layer:'
@@ -35,6 +37,7 @@ export function findMarkSource(
       item && {
         item,
         resources: getResources(item.dataResources[0], resources),
+        isLine: false,
       }
     )
   }
@@ -51,12 +54,23 @@ export function findMarkSource(
       return {
         item,
         resources: ids.flatMap((id) => getResources(id, resources)),
+        // Only those have a mark for each of their resources
+        isLine: markId !== prefix,
       }
     }
   }
   return undefined
 }
 
+/** FEWS can have a dash for a parameter without a unit */
+function cleanUnit(unit: string | undefined): string {
+  const text = unit?.trim() ?? ''
+  return text === '-' ? '' : text
+}
+
+/** The configured unit, else that of the loaded series */
 export function getMarkUnit(source: MarkSource | undefined): string {
-  return source?.item.unit || source?.resources[0]?.header.unit || ''
+  return (
+    cleanUnit(source?.item.unit) || cleanUnit(source?.resources[0]?.header.unit)
+  )
 }
