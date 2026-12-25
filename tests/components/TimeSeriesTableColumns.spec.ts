@@ -457,10 +457,10 @@ test.describe('columns of the time series table', () => {
     const sizes = await component
       .locator('.ui-table__viewport')
       .evaluate((view) => {
-        const headers = [...view.querySelectorAll('thead tr:last-child th')]
+        const headers = [...view.querySelectorAll('thead tr:last-child > *')]
         const box = (element: Element) => element.getBoundingClientRect()
         const filler = view.querySelector('tbody td.ui-table__filler')!
-        const headerFiller = view.querySelector('thead th.ui-table__filler')!
+        const headerFiller = view.querySelector('thead .ui-table__filler')!
         const cell = view.querySelector('tbody td.ui-table__cell')!
         return {
           widths: headers.map((item) => Math.round(box(item).width)),
@@ -492,9 +492,9 @@ test.describe('columns of the time series table', () => {
     expect(sizes.sameHeader).toBe(true)
     expect(sizes.sideLines).toBe('0px0pxnone')
     // It is no column: not a header, and not in what is read
-    await expect(component.getByRole('columnheader')).toHaveCount(
-      await component.locator('thead th:not(.ui-table__filler)').count(),
-    )
+    await expect(
+      component.locator('thead .ui-table__filler').first(),
+    ).not.toHaveRole('columnheader')
   })
 
   test('columns that need more than the table has scroll sideways', async ({

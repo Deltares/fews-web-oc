@@ -143,12 +143,11 @@
                 />
               </div>
             </th>
-            <!-- The room the columns do not need: part of the table, no column -->
-            <th
-              v-if="fitColumns"
-              class="ui-table__header ui-table__filler"
-              aria-hidden="true"
-            />
+            <!--
+              The room the columns do not need: part of the table, and an
+              empty cell, not the header of a column
+            -->
+            <td v-if="fitColumns" class="ui-table__header ui-table__filler" />
           </tr>
         </thead>
         <tbody>
@@ -237,11 +236,7 @@
                     <FlexRender :cell="cell" />
                   </slot>
                 </td>
-                <td
-                  v-if="fitColumns"
-                  class="ui-table__cell ui-table__filler"
-                  aria-hidden="true"
-                />
+                <td v-if="fitColumns" class="ui-table__cell ui-table__filler" />
               </tr>
             </template>
             <tr v-if="bottomPadding > 0" inert>
