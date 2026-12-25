@@ -82,6 +82,8 @@ const dates = [30, 40, 50].map(
 export const Report = defineComponent({
   props: {
     kind: { type: String, default: 'plain' },
+    /** More styles of the report */
+    css: { type: String, default: '' },
     theme: { type: String, default: 'light' },
     width: { type: Number, default: 1000 },
     height: { type: Number, default: 420 },
@@ -104,7 +106,10 @@ export const Report = defineComponent({
     const workspace = () =>
       h(DynamicReportWorkspace, {
         class: props.dashboard ? 'tw:overflow-auto tw:flex-1' : undefined,
-        html: createReport(time.value, heads[props.kind as keyof typeof heads]),
+        html: createReport(
+          time.value,
+          `${heads[props.kind as keyof typeof heads]}<style>${props.css}</style>`,
+        ),
         displayId: 'forecast',
         time: time.value,
         settings,

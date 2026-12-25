@@ -176,6 +176,42 @@ test.describe('paper', () => {
     })
   }
 
+  // A report without paper has to get its own colours from the same rule
+  const light = 'rgb(238, 238, 238)'
+  const darkQuery = '@media (prefers-color-scheme: dark)'
+  for (const [rule, isApplied] of [
+    ['.dark :scope p', true],
+    ['.dark > :scope p', true],
+    ['.dark & p', true],
+    ['p:is(.dark *)', true],
+    ['p:where(.dark *)', true],
+    [`${darkQuery} p`, true],
+    ['.dark p', false],
+    ['.dark .dynamic-report p', false],
+    ['.legend .dark p', false],
+    [`${darkQuery} :root p`, false],
+    [`${darkQuery} body p`, false],
+    [`${darkQuery} .dark p`, false],
+  ] as const) {
+    test(`"${rule}" ${isApplied ? 'replaces' : 'keeps'} the paper in dark theme`, async ({
+      mount,
+    }) => {
+      const selector = rule.replace(`${darkQuery} `, '')
+      const style = `${selector} { color: ${light} }`
+      const component = await mount(story, {
+        theme: 'dark',
+        css: `p { color: rgb(0, 0, 0) } ${
+          selector === rule ? style : `${darkQuery} { ${style} }`
+        }`,
+      })
+      expect(await colors(component)).toMatchObject(
+        isApplied
+          ? { area: 'rgba(0, 0, 0, 0)', scheme: 'dark', text: light }
+          : paper,
+      )
+    })
+  }
+
   test('a report can change the paper of the whole area', async ({ mount }) => {
     const component = await mount(story, { theme: 'dark', kind: 'ownPaper' })
     expect(await colors(component)).toEqual({
