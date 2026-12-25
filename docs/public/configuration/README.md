@@ -319,7 +319,8 @@ readable. A background colour on `:scope` replaces the white of the whole report
 area. When the Web OC is in dark mode and the report has rules for it, such as
 `.dark :scope` or `.dark .dynamic-report`, there is no white paper: the report is
 shown on the dark background of the Web OC, with light text by default. Set all
-colours of the report in those rules.
+colours of the report in those rules. `.dark` has to come first in the selector:
+in `.legend .dark td` it is a class of the report itself.
 
 Rules in `@media (prefers-color-scheme: dark)` count as rules for dark mode too.
 In the report view they follow the Web OC, not the browser or operating system:

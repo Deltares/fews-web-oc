@@ -1,5 +1,6 @@
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { isDarkThemeSelector } from './darkThemeSelector'
 import { type DynamicReportStyle, scopeCss } from './sanitize'
 
 export interface DynamicReportStyleSheets {
@@ -30,10 +31,6 @@ export async function createDynamicReportStyleSheets(
   }
 }
 
-// "dark" on an ancestor of what is styled, like ".dark :scope". Not a class
-// of the report itself, such as "td.dark" or ".legend .dark".
-const DARK_ANCESTOR = /(?:^|[\s>+~(,])\.dark(?![\w-])[^,]*[\s>]/
-
 const COLOR_SCHEME_QUERY = /\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/gi
 
 /**
@@ -51,7 +48,7 @@ function isDarkRule(rule: CSSRule): boolean {
   if (
     'selectorText' in rule &&
     typeof rule.selectorText === 'string' &&
-    DARK_ANCESTOR.test(rule.selectorText)
+    isDarkThemeSelector(rule.selectorText)
   ) {
     return true
   }

@@ -59,7 +59,11 @@ export function buildEditedReport(
     const edit = values.get(key)
     if (edit) element.textContent = edit.value
   }
-  return report.documentElement.outerHTML
+  // Without its doctype a browser shows a saved report in quirks mode
+  const doctype = report.doctype
+    ? new XMLSerializer().serializeToString(report.doctype)
+    : ''
+  return doctype + report.documentElement.outerHTML
 }
 
 function removeImplicitParagraphs(root: ParentNode): void {
