@@ -232,15 +232,23 @@ export function getPlotImageLegend(
 
 const MAX_NAME_LENGTH = 120
 
+/** Windows does not allow a name that starts or ends with a dot or space */
+function trimDotsAndSpaces(text: string): string {
+  const isKept = (character: string) => character !== '.' && character !== ' '
+  const characters = [...text]
+  const start = characters.findIndex(isKept)
+  if (start === -1) return ''
+  return characters.slice(start, characters.findLastIndex(isKept) + 1).join('')
+}
+
 /** "Water level 2026-12-24 1300.png", without characters a file cannot have */
 export function getImageFileName(title: string, date?: Date): string {
-  const name = title
+  const cleaned = title
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ')
     .replace(/\s+/g, ' ')
     .slice(0, MAX_NAME_LENGTH)
-    // Windows does not allow a name that starts or ends with a dot or space
-    .replace(/^[. ]+|[. ]+$/g, '')
+  const name = trimDotsAndSpaces(cleaned)
   const time = date
     ? toDisplayDateTime(date).toFormat('yyyy-MM-dd HHmm')
     : undefined

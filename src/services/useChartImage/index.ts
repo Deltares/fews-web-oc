@@ -46,8 +46,10 @@ export function useChartImage(
         now,
         locale: locale.value,
       },
-      (key, named = {}, plural) =>
-        plural === undefined ? t(key, named) : t(key, named, plural),
+      (key, named, plural) =>
+        plural === undefined
+          ? t(key, named ?? {})
+          : t(key, named ?? {}, plural),
     )
     const options = {
       title,
