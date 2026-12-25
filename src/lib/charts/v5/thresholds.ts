@@ -207,15 +207,17 @@ export function isThresholdEntry(entry: Pick<LegendEntry, 'id'>): boolean {
   return entry.id === LEGEND_ID
 }
 
-/** All with as many decimals as the most precise one */
+const MAX_SHARED_DECIMALS = 2
+
+/** With the same decimals, but one precise level gives the others no zeros */
 function formatValues(levels: ThresholdLevel[]): string[] {
   const texts = levels.map(({ value }) => `${value}`)
   if (texts.some((text) => text.includes('e'))) return texts
-  const decimals = Math.max(
-    0,
-    ...texts.map((text) => text.split('.')[1]?.length ?? 0),
+  const counts = texts.map((text) => text.split('.')[1]?.length ?? 0)
+  const shared = Math.min(MAX_SHARED_DECIMALS, Math.max(0, ...counts))
+  return levels.map(({ value }, index) =>
+    value.toFixed(Math.max(shared, counts[index])),
   )
-  return levels.map(({ value }) => value.toFixed(decimals))
 }
 
 type LineSymbol = Extract<LegendEntry['symbol'], { type: 'line' }>
