@@ -128,7 +128,7 @@ test.describe('the rows of the report toolbar in a panel', () => {
       name: 'long names',
       props: { reportNodeName: longNode },
       options: { reportTitle: longReport },
-      rows: [2, 2, 2],
+      rows: [2, 1, 1],
     },
     {
       name: 'a report that is not current',
@@ -197,7 +197,7 @@ test.describe('the rows of the report toolbar in a panel', () => {
 
         // The date and time of the analysis are not cut off
         await expect(time).toContainText('25 Dec 2026, 01:00')
-        const shown = await time.evaluate((element) => {
+        const shown = await time.evaluate((element, whole) => {
           const text =
             [...element.querySelectorAll('*')].find(
               (part) =>
@@ -206,16 +206,18 @@ test.describe('the rows of the report toolbar in a panel', () => {
             ) ?? element
           const range = document.createRange()
           range.selectNodeContents(text)
-          // The width of the text up to the end of the time zone
+          // On a row of its own in a narrow panel the mark of the current
+          // report may be shortened, the date, time and time zone never
           const full = text.textContent ?? ''
-          const end = full.indexOf('·') > 0 ? full.indexOf('·') : full.length
+          const mark = full.indexOf('·')
+          const end = whole || mark < 0 ? full.length : mark
           range.setStart(text.firstChild ?? text, 0)
           range.setEnd(text.firstChild ?? text, end)
           return {
             needed: range.getBoundingClientRect().width,
             room: text.getBoundingClientRect().width,
           }
-        })
+        }, width > 380)
         expect(shown.room).toBeGreaterThanOrEqual(Math.floor(shown.needed))
 
         // The panel keeps its name and its buttons, whatever is shortened
