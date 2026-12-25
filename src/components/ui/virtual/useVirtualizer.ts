@@ -15,7 +15,7 @@ import {
   type VirtualAlign,
   type VirtualItem,
 } from '@ui-sdk/core'
-import { useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 
 export type { VirtualItem }
 
@@ -99,14 +99,6 @@ function measureLayout(el: HTMLElement): () => void {
   }
 }
 
-/** The rows of a list that are in view, by index */
-export interface UiVisibleRows {
-  first: number
-  last: number
-  /** The list can't scroll further down */
-  atEnd: boolean
-}
-
 export interface UseVirtualizerOptions {
   /** How many rows there are; read reactively */
   count: () => number
@@ -162,37 +154,41 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
       : snapshot.value.filter((row) => row.index < count)
   })
   const size = ref(virtualizer.size())
-  // The rows in view, without the overscan and the kept rows of `rows`
-  const visibleRows = shallowRef<UiVisibleRows>()
-  function syncVisibleRows() {
-    const el = scroller.value
-    if (!el) return
-    // Scroll positions may be fractions of a pixel off
-    const top = el.scrollTop + 1
-    const bottom = el.scrollTop + el.clientHeight - 1
-    const inView = virtualizer
-      .items()
-      .filter((row) => row.start + row.size > top && row.start < bottom)
-    const first = inView[0]?.index
-    const last = inView.at(-1)?.index
-    // After a jump, the rows there come with the next update
-    if (first === undefined || last === undefined) return
-    const atEnd = bottom + 2 >= virtualizer.size()
-    const current = visibleRows.value
-    if (
-      current?.first !== first ||
-      current.last !== last ||
-      current.atEnd !== atEnd
-    ) {
-      visibleRows.value = { first, last, atEnd }
-    }
+  // The virtualizer only tells the position of the rows it renders. Keep the
+  // sizes it measured, to know that of the others too.
+  const sizes = new Map<string, number>()
+  const sizesVersion = ref(0)
+  function rowKey(index: number): string {
+    return options.key?.(index) ?? String(index)
   }
-  useResizeObserver(scroller, syncVisibleRows)
+  function rememberSizes() {
+    const count = options.count()
+    let changed = false
+    for (const row of virtualizer.items()) {
+      if (row.index >= count) continue
+      const key = rowKey(row.index)
+      if ((sizes.get(key) ?? options.estimate()) === row.size) continue
+      sizes.set(key, row.size)
+      changed = true
+    }
+    if (changed) sizesVersion.value++
+  }
+  /** Where each row starts; only computed when it is used */
+  const offsets = computed(() => {
+    void sizesVersion.value
+    const count = options.count()
+    const estimate = options.estimate()
+    const starts = new Float64Array(count)
+    for (let i = 1; i < count; i++) {
+      starts[i] = starts[i - 1] + (sizes.get(rowKey(i - 1)) ?? estimate)
+    }
+    return starts
+  })
 
   const unsubscribe = virtualizer.subscribe(() => {
     snapshot.value = virtualizer.items()
     size.value = virtualizer.size()
-    syncVisibleRows()
+    rememberSizes()
   })
 
   function rowIndex(target: EventTarget | null): number | null {
@@ -219,12 +215,10 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
       const disconnect = virtualizer.connect(el, {
         findable: !!options.findable,
       })
-      el.addEventListener('scroll', syncVisibleRows, { passive: true })
       el.addEventListener('focusin', onFocusin)
       el.addEventListener('focusout', onFocusout)
       onCleanup(() => {
         disconnect()
-        el.removeEventListener('scroll', syncVisibleRows)
         el.removeEventListener('focusin', onFocusin)
         el.removeEventListener('focusout', onFocusout)
       })
@@ -237,7 +231,7 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   // rows in view were already measured at that height. Read the size again.
   function syncSize() {
     size.value = virtualizer.size()
-    syncVisibleRows()
+    rememberSizes()
   }
 
   watch(
@@ -297,6 +291,8 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
 
   watch(options.estimate, () => {
     virtualizer.reset()
+    sizes.clear()
+    sizesVersion.value++
     // reset() forgets every measured size, and a row is measured again only
     // when it resizes: measure the rendered rows now. Skip rows past a count
     // that shrank in the same tick, their item is gone.
@@ -331,6 +327,13 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     })
   }
 
+  // The user scrolls: leave the list there
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    useEventListener(scroller, type, () => cancelAnimationFrame(settleFrame), {
+      passive: true,
+    })
+  }
+
   function scrollToIndex(
     index: number,
     {
@@ -351,8 +354,8 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     },
     rows,
     size,
-    /** The rows in view, by index */
-    visibleRows,
+    /** Where a row starts, rendered or not: estimated until it is measured */
+    offsetOf: (index: number) => offsets.value[index] ?? 0,
     measure,
     scrollToIndex,
     refresh: () => {

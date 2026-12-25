@@ -101,23 +101,16 @@ function keyOf(index: number): string {
 // stays rendered
 const tabStop = ref(0)
 
-const {
-  scroller,
-  bindScroller,
-  rows,
-  size,
-  visibleRows,
-  measure,
-  scrollToIndex,
-} = useVirtualizer({
-  count: () => props.items.length,
-  estimate: () => props.itemHeight,
-  key: keyOf,
-  overscan: props.overscan,
-  keep: () => (props.nav ? [tabStop.value] : []),
-  onEnd: () => emit('end'),
-  deps: () => props.items,
-})
+const { scroller, bindScroller, rows, size, offsetOf, measure, scrollToIndex } =
+  useVirtualizer({
+    count: () => props.items.length,
+    estimate: () => props.itemHeight,
+    key: keyOf,
+    overscan: props.overscan,
+    keep: () => (props.nav ? [tabStop.value] : []),
+    onEnd: () => emit('end'),
+    deps: () => props.items,
+  })
 
 const scrollerStyle = computed<StyleValue>(() => ({
   height: cssLength(props.height),
@@ -231,7 +224,9 @@ function onFocusin(event: FocusEvent) {
 defineExpose({
   /** Scrolls a row into view */
   scrollToIndex,
-  /** The rows in view, by index, for a UiScrollIndex next to the list */
-  visibleRows,
+  // For UiScrollMarks
+  scroller,
+  size,
+  offsetOf,
 })
 </script>

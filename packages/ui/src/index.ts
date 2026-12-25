@@ -177,11 +177,12 @@ export {
   type UiTreeItemState,
 } from '@/components/ui/tree'
 export { UiTimeline, UiTimelineItem } from '@/components/ui/timeline'
-export { UiVirtualList, type UiVisibleRows } from '@/components/ui/virtual'
+export { UiVirtualList } from '@/components/ui/virtual'
 export {
-  UiScrollIndex,
+  UiScrollMarks,
+  type UiScrollMarksList,
   type UiScrollSection,
-} from '@/components/ui/scroll-index'
+} from '@/components/ui/scroll-marks'
 export { default as UiTable } from '@/components/ui/table/UiTable.vue'
 export { sortableTableFeatures } from '@/components/ui/table/features'
 export type {

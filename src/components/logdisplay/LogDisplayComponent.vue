@@ -116,11 +116,10 @@
               />
             </template>
           </UiVirtualList>
-          <UiScrollIndex
+          <UiScrollMarks
             aria-label="Days"
             :sections="daySections"
-            :visible="logList?.visibleRows"
-            @jump="(index) => logList?.scrollToIndex(index, { align: 'start' })"
+            :list="logList"
           />
         </div>
       </div>
@@ -129,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { UiScrollIndex } from '@/components/ui/scroll-index'
+import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
@@ -309,6 +308,7 @@ const {
   flex: 1;
 }
 .logs-list {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;

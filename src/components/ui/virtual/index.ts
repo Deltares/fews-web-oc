@@ -8,7 +8,6 @@ export {
   cssLength,
   rowStyle,
   useVirtualizer,
-  type UiVisibleRows,
   type UseVirtualizerOptions,
   type VirtualItem,
 } from './useVirtualizer'

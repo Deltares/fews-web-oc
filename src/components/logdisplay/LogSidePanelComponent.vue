@@ -38,53 +38,46 @@
       </template>
     </UiTextField>
   </div>
-  <div class="tw:relative tw:flex tw:min-h-0 tw:flex-1">
-    <div class="tw:relative tw:flex tw:min-w-0 tw:flex-1 tw:overflow-y-auto">
-      <div
-        class="log-level-filter-overlay tw:flex tw:w-full tw:justify-center tw:py-2"
-        :class="{ hidden: shouldHideFilter && !isSearchVisible }"
-        @mouseenter="handleFilterMouseEnter"
-        @mouseleave="scheduleHideFilter"
-      >
-        <UiSheet>
-          <LogLevelFilter v-model="selectedLevels" />
-        </UiSheet>
-      </div>
-      <UiVirtualList
-        ref="virtualScroll"
-        class="tw:w-full tw:px-1 tw:pb-1"
-        :items="groupedByTaskRunId"
-        :item-height="50"
-        @scroll="scheduleHideFilter"
-      >
-        <template #default="{ item }">
-          <DateSeparator
-            v-if="item.type === 'dateSeparator'"
-            :date="item.date"
-          />
-          <LogItem
-            v-else-if="item.type === 'logItem'"
-            :logs="item.logs"
-            :taskRuns="taskRuns"
-            :disseminations="disseminations"
-            :disseminationStatus="disseminationStatus"
-            :userName="preferredUsername"
-            :noteGroup="noteGroup"
-            @disseminate-log="disseminateLog"
-            @delete-log="deleteLog"
-            @edit-log="editLog"
-            @acknowledge-log="acknowledgeLog"
-            @unacknowledge-log="unacknowledgeLog"
-          />
-        </template>
-      </UiVirtualList>
+  <div class="tw:relative tw:flex tw:flex-1 tw:overflow-y-auto">
+    <div
+      class="log-level-filter-overlay tw:flex tw:w-full tw:justify-center tw:py-2"
+      :class="{ hidden: shouldHideFilter && !isSearchVisible }"
+      @mouseenter="handleFilterMouseEnter"
+      @mouseleave="scheduleHideFilter"
+    >
+      <UiSheet>
+        <LogLevelFilter v-model="selectedLevels" />
+      </UiSheet>
     </div>
-    <UiScrollIndex
-      floating
+    <UiVirtualList
+      ref="virtualScroll"
+      class="tw:w-full tw:px-1 tw:pb-1"
+      :items="groupedByTaskRunId"
+      :item-height="50"
+      @scroll="scheduleHideFilter"
+    >
+      <template #default="{ item }">
+        <DateSeparator v-if="item.type === 'dateSeparator'" :date="item.date" />
+        <LogItem
+          v-else-if="item.type === 'logItem'"
+          :logs="item.logs"
+          :taskRuns="taskRuns"
+          :disseminations="disseminations"
+          :disseminationStatus="disseminationStatus"
+          :userName="preferredUsername"
+          :noteGroup="noteGroup"
+          @disseminate-log="disseminateLog"
+          @delete-log="deleteLog"
+          @edit-log="editLog"
+          @acknowledge-log="acknowledgeLog"
+          @unacknowledge-log="unacknowledgeLog"
+        />
+      </template>
+    </UiVirtualList>
+    <UiScrollMarks
       aria-label="Days"
       :sections="daySections"
-      :visible="virtualScroll?.visibleRows"
-      @jump="(index) => virtualScroll?.scrollToIndex(index, { align: 'start' })"
+      :list="virtualScroll"
     />
   </div>
   <div v-if="noteGroup" class="tw:p-2">
@@ -98,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { UiScrollIndex } from '@/components/ui/scroll-index'
+import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSheet from '@/components/ui/card/UiSheet.vue'

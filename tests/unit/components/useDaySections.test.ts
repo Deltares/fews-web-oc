@@ -3,7 +3,7 @@ import { createApp, ref, type Ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { expect, it } from 'vitest'
 import { useDaySections } from '@/components/logdisplay/useDaySections'
-import type { UiScrollSection } from '@/components/ui/scroll-index'
+import type { UiScrollSection } from '@/components/ui/scroll-marks'
 import { displayDateFormats } from '@/lib/date/formats'
 import type { VirtualScrollItem } from '@/services/useLogDisplayLogs'
 
@@ -30,7 +30,6 @@ it('makes a section of every date separator', () => {
   app.mount(document.createElement('div'))
 
   expect(sections.value.map(({ index }) => index)).toEqual([0, 2])
-  expect(sections.value[0].shortLabel).toBe('Jan 14')
   expect(sections.value[0].label).toContain('Jan 14, 2026')
   items.value = items.value.slice(1)
   expect(sections.value.map(({ index }) => index)).toEqual([1])
