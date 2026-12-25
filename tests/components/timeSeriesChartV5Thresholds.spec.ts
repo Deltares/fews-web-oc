@@ -659,3 +659,27 @@ for (const theme of ['light', 'dark']) {
     expect(texts.join()).not.toContain('weboc')
   })
 }
+
+test('a legend on the plot stays within it, also in a low chart', async ({
+  mount,
+  page,
+}) => {
+  const props = {
+    subplots: [[item(0)]],
+    data: { s0: {} },
+    placement: 'upper right',
+  }
+  const component = await mount(story, props)
+  for (const height of [145, 155, 165, 175, 185, 200]) {
+    await component.update({ ...props, height: `${height}px` })
+    // Its own list, or one button for all
+    await expect(more(page)).toBeVisible()
+    await expect
+      .poll(async () => {
+        const plot = (await plotOf(charts(page)).boundingBox())!
+        const legend = (await page.locator('.chart-legend').boundingBox())!
+        return plot.y + plot.height - legend.y - legend.height
+      }, `${height}px`)
+      .toBeGreaterThanOrEqual(0)
+  }
+})

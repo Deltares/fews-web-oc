@@ -189,6 +189,14 @@ describe('getThresholdLegendItems', () => {
     ])
   })
 
+  it('has no noise of a number of single precision', () => {
+    const levels = getLevels({ thresholds: [level(152.09999), level(153.49)] })
+    expect(getItem(levels)?.levels?.map(({ value }) => value)).toEqual([
+      '153.49',
+      '152.10',
+    ])
+  })
+
   it('lists a level on both axes once, for both lines', () => {
     const levels = getLevels(
       { thresholds: [level(1)], thresholdAxis: 'both' },

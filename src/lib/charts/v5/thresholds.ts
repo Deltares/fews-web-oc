@@ -208,14 +208,17 @@ export function isThresholdEntry(entry: Pick<LegendEntry, 'id'>): boolean {
 }
 
 const MAX_SHARED_DECIMALS = 2
+/** FEWS can have 152.09999 for 152.1, as a number of single precision */
+const PRECISION = 7
 
 /** With the same decimals, but one precise level gives the others no zeros */
 function formatValues(levels: ThresholdLevel[]): string[] {
-  const texts = levels.map(({ value }) => `${value}`)
+  const values = levels.map(({ value }) => Number(value.toPrecision(PRECISION)))
+  const texts = values.map(String)
   if (texts.some((text) => text.includes('e'))) return texts
   const counts = texts.map((text) => text.split('.')[1]?.length ?? 0)
   const shared = Math.min(MAX_SHARED_DECIMALS, Math.max(0, ...counts))
-  return levels.map(({ value }, index) =>
+  return values.map((value, index) =>
     value.toFixed(Math.max(shared, counts[index])),
   )
 }

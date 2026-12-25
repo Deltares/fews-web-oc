@@ -190,11 +190,14 @@ const ROW_HEIGHTS = { compact: 24, comfortable: 32, touch: 32 }
 /** The padding and the border of the list */
 const LIST_EDGES = 6
 
-/** The height of a legend on the plot: a list with a title */
+/** The height of a legend on the plot: a list with a title and a button */
 export function getOverlayLegendHeight(
   { title, items }: ChartLegendModel,
   density: keyof typeof ROW_HEIGHTS,
 ): number {
-  const rows = items.length + (title === undefined ? 0 : 1)
+  const titleRows = title === undefined ? 0 : 1
+  // The button for the list with the levels of the thresholds
+  const buttonRows = items.some((item) => item.levels) ? 1 : 0
+  const rows = items.length + titleRows + buttonRows
   return rows * ROW_HEIGHTS[density] + LIST_EDGES
 }
