@@ -337,8 +337,7 @@ for (const width of [300, 320, 640]) {
 /** Takes a map screenshot and returns which colours are in it */
 async function captureColours(page: Page, colours: number[]) {
   return page.getByTestId('map').evaluate(async (map, reds) => {
-    const path = '/src/lib/dynamic-report/screenshot.ts'
-    const { captureNodeScreenshot } = await import(path)
+    const { captureNodeScreenshot } = await (window as any).importScreenshot()
     const canvas = document.createElement('canvas')
     canvas.width = map.clientWidth
     canvas.height = map.clientHeight

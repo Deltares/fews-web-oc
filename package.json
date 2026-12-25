@@ -36,7 +36,7 @@
     "format": "prettier .  --write",
     "patch-package": "patch-package",
     "sonar": "sonar-scanner -Dsonar.host.url=$SONAR_URL -Dsonar.login=$SONAR_TOKEN -Dsonar.projectKey=$SONAR_KEY -Dsonar.projectName='Delft-FEWS Web OC'",
-    "test:component:screenshots": "docker run --rm --ipc=host -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.64.1-noble bash -c 'npm ci --ignore-scripts && npm run patch-package && npx playwright test -c playwright-ct.config.ts --grep screenshots --update-snapshots'",
+    "test:component:screenshots": "docker run --rm --ipc=host -e CT_BUILD=1 -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.64.1-noble bash -c 'npm ci --ignore-scripts && npm run patch-package && npx playwright test -c playwright-ct.config.ts --grep screenshots --update-snapshots'",
     "test:component:a11y": "playwright test -c playwright-ct.config.ts UiA11y.spec.ts"
   },
   "dependencies": {

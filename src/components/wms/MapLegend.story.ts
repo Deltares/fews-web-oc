@@ -158,6 +158,12 @@ function withElevation(legend: Record<string, unknown>) {
             }
           : { bottom: '127px' },
       )
+      // The same object after a move of the slider, or the legend and the
+      // slider keep updating each other
+      const legendSlider = computed(() => ({
+        element: slider.value?.$el as HTMLElement | undefined,
+        base: '127px',
+      }))
       return () =>
         onMap(
           props as StoryProps,
@@ -165,7 +171,7 @@ function withElevation(legend: Record<string, unknown>) {
             ...legend,
             ...(props.classes && { colourMap: numberedClasses(props.classes) }),
             bottom: '72px',
-            slider: { element: slider.value?.$el, base: '127px' },
+            slider: legendSlider.value,
             onPlaceSlider: (value?: SliderPlacement) =>
               (placement.value = value),
           },
