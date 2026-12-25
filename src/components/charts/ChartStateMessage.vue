@@ -32,6 +32,7 @@
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { onMounted, ref, useTemplateRef, watch } from 'vue'
+import { getFullButtonWidth, getWidth } from './fittedButton'
 
 const props = withDefaults(
   defineProps<{
@@ -65,19 +66,6 @@ const label = useTemplateRef<HTMLElement>('label')
 const extra = useTemplateRef<HTMLElement>('extra')
 const compact = ref(false)
 
-function getWidth(element: Element) {
-  return element.getBoundingClientRect().width
-}
-
-/** The width of the button with its text, also while that is hidden */
-function getFullWidth(button: HTMLElement) {
-  const text = button.querySelector<HTMLElement>('[data-fitted]')
-  if (!compact.value || !text) return getWidth(button)
-  const gap = Number.parseFloat(getComputedStyle(button).columnGap) || 0
-  // scrollWidth is rounded, so take the most it can stand for
-  return getWidth(button) + text.scrollWidth + 0.5 + gap
-}
-
 // Whether the full button would be on the row of the text, computed so the
 // button stays as it is while measuring
 function fit() {
@@ -98,10 +86,10 @@ function fit() {
   const iconWidth = getWidth(icon) + gap
   // Text that does not fit next to the icon gets a row of its own
   const lead = iconWidth + text <= available ? iconWidth : 0
-  const needed = [...others.map(getWidth), getFullWidth(button)].reduce(
-    (sum, width) => sum + gap + width,
-    lead + text,
-  )
+  const needed = [
+    ...others.map(getWidth),
+    getFullButtonWidth(button, compact.value),
+  ].reduce((sum, width) => sum + gap + width, lead + text)
   compact.value = needed > available
 }
 

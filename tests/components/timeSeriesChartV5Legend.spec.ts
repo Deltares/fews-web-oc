@@ -402,6 +402,36 @@ test('identical, long and unshared names, no values and an ensemble', async ({
   await shoot(page, 'legend-mixed-names-popover')
 })
 
+test('at 320px one tap opens the whole period again', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  const items = await display(page, piers)
+  await mount(story, { items, selected: SELECTED, width: '320px' })
+  await expect(entries(page).first()).toBeVisible()
+  const plot = await box(plotOf(page))
+  await page.mouse.move(plot.x + 50, plot.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(plot.x + 180, plot.y + 100, { steps: 5 })
+  await page.mouse.up()
+  const reset = page.getByRole('button', { name: /^Reset zoom, showing/ })
+  await expect(reset).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [button, area] = [await box(reset), await box(plotOf(page))]
+      return (
+        button.x >= area.x && button.x + button.width <= area.x + area.width
+      )
+    })
+    .toBe(true)
+  // Only the icon, as the period is wider than the plot
+  expect((await box(reset)).width).toBeLessThan(80)
+  await shoot(page, 'narrow-320-zoomed')
+  await reset.click()
+  await expect(reset).toHaveCount(0)
+})
+
 for (const [height, count] of [
   ['430px', 4],
   ['200px', 4],

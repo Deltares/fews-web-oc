@@ -101,40 +101,23 @@
         >
           <template v-if="showResetZoom" #default="{ compact }">
             <!-- One element in both forms, so it keeps the focus -->
-            <UiButton
-              variant="outlined"
-              size="sm"
-              prepend-icon="mdi-magnify"
-              append-icon="mdi-close"
-              :aria-label="resetZoomName"
-              :title="compact ? resetZoomName : $t('charts.resetZoom')"
+            <ResetZoomButton
+              :period="visiblePeriod"
+              :compact="compact"
               @click="resetZoom"
-            >
-              <span
-                data-fitted
-                class="tw:whitespace-nowrap"
-                :class="{ 'tw:sr-only': compact }"
-              >
-                {{ resetZoomText }}
-              </span>
-            </UiButton>
+            />
           </template>
         </ChartStateMessage>
       </div>
-      <UiButton
+      <ResetZoomButton
         v-else-if="showResetZoom"
+        ref="plotResetZoom"
         class="chart-reset-zoom"
         :style="resetZoomStyle"
-        variant="outlined"
-        size="sm"
-        prepend-icon="mdi-magnify"
-        append-icon="mdi-close"
-        :aria-label="resetZoomLabel"
-        :title="$t('charts.resetZoom')"
+        :period="visiblePeriod"
+        :compact="isResetZoomCompact"
         @click="resetZoom"
-      >
-        {{ resetZoomText }}
-      </UiButton>
+      />
     </div>
     <div v-show="!collapsed" ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
@@ -145,7 +128,6 @@
 <script setup lang="ts">
 import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
-import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -172,8 +154,10 @@ import {
   tooltip,
   zoom,
 } from '@deltares/fews-web-oc-charts'
+import { getFullButtonWidth } from '@/components/charts/fittedButton'
 import { getNumberOfLines } from '@/components/charts/useChartLegend'
 import ChartLegendV5 from './ChartLegendV5.vue'
+import ResetZoomButton from './ResetZoomButton.vue'
 import {
   getChartState,
   isEmptyState,
@@ -572,6 +556,9 @@ const plotAreaStyle = computed<CSSProperties>(() => ({
   marginLeft: `${margin.value.left ?? 0}px`,
 }))
 
+/** Between the edge of the plot and what lies on it */
+const PLOT_INSET = 4
+
 // Inside the plot, in the corner opposite to a legend that lies on it
 const resetZoomStyle = computed<CSSProperties>(() => {
   const { placement } = props.settings.legend
@@ -579,9 +566,12 @@ const resetZoomStyle = computed<CSSProperties>(() => {
   const atLeft = placement === 'upper right' || placement === 'lower right'
   const { top = 0, right = 0, bottom = 0, left = 0 } = margin.value
   return {
-    ...(atBottom ? { bottom: `${bottom + 4}px` } : { top: `${top + 4}px` }),
-    ...(atLeft ? { left: `${left + 4}px` } : { right: `${right + 4}px` }),
-    maxWidth: `calc(100% - ${left + right + 8}px)`,
+    ...(atBottom
+      ? { bottom: `${bottom + PLOT_INSET}px` }
+      : { top: `${top + PLOT_INSET}px` }),
+    ...(atLeft
+      ? { left: `${left + PLOT_INSET}px` }
+      : { right: `${right + PLOT_INSET}px` }),
   }
 })
 
@@ -595,13 +585,21 @@ const visiblePeriod = computed(() =>
 const resetZoomText = computed(
   () => visiblePeriod.value ?? t('charts.resetZoom'),
 )
-const resetZoomName = computed(
-  () => resetZoomLabel.value ?? t('charts.resetZoom'),
-)
-const resetZoomLabel = computed(() =>
-  visiblePeriod.value
-    ? t('charts.resetZoomOfPeriod', { period: visiblePeriod.value })
-    : undefined,
+const plotResetZoom =
+  useTemplateRef<InstanceType<typeof ResetZoomButton>>('plotResetZoom')
+const isResetZoomCompact = ref(false)
+
+watch(
+  () => [plotResetZoom.value, resetZoomText.value, width.value, margin.value],
+  () => {
+    const button = plotResetZoom.value?.$el as HTMLElement | undefined
+    if (!button) return
+    const { left = 0, right = 0 } = margin.value
+    isResetZoomCompact.value =
+      getFullButtonWidth(button, isResetZoomCompact.value) >
+      width.value - left - right - 2 * PLOT_INSET
+  },
+  { flush: 'post' },
 )
 
 function resetZoom() {
