@@ -52,6 +52,17 @@ describe('the report after the editor', () => {
     expect(body.innerHTML).toBe('<p>x</p>')
   })
 
+  it.each([
+    '<!DOCTYPE html>',
+    '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
+    '',
+  ])('keeps the doctype "%s"', (doctype) => {
+    const report = `${doctype}<html><head></head><body><p>x</p></body></html>`
+    expect(buildEditedReport(report, '<p>y</p>')).toBe(
+      `${doctype}<html><head></head><body><p>y</p></body></html>`,
+    )
+  })
+
   it('does not change a value in a protected part of the report', () => {
     const input =
       '<span data-input-type="number" data-time-series-index="0" data-time="t">1</span>'
