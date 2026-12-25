@@ -86,17 +86,16 @@
         <!-- The time that was asked for is not one of this display -->
         <UiTooltip v-if="unavailableText" :text="unavailableText" side="top">
           <template #activator="{ props: tooltipProps }">
-            <span
+            <output
               v-bind="tooltipProps"
               class="datetime-slider__unavailable"
-              role="status"
               data-testid="slider-requested-unavailable"
             >
               <UiIcon name="mdi-clock-alert-outline" size="sm" />
               <span class="datetime-slider__unavailable-text">{{
                 unavailableText
               }}</span>
-            </span>
+            </output>
           </template>
         </UiTooltip>
       </div>
