@@ -116,6 +116,9 @@ describe('hasDarkRules', () => {
     'p, .dark td',
     ':is(.dark) :scope',
     ':scope:where(.dark *)',
+    '.dark > .dynamic-report',
+    '.dark:not(.print) td',
+    'td:is(p, .dark td)',
   ])('finds %s, also in a nested rule', (selectorText) => {
     expect(hasDarkRules([sheet({ selectorText })])).toBe(true)
     expect(hasDarkRules([sheet({ cssRules: [{ selectorText }] })])).toBe(true)
@@ -127,6 +130,13 @@ describe('hasDarkRules', () => {
     '.legend.dark td',
     'td.dark',
     '.legend .dark, .legend td',
+    '.legend .dark span',
+    ':scope .dark span',
+    '.legend > .dark span',
+    '.legend :is(.dark) span',
+    '.dark + td',
+    ':scope:not(.dark *)',
+    'td:has(.dark span)',
     '.dark-blue td',
   ])('ignores %s', (selectorText) => {
     expect(hasDarkRules([sheet({ selectorText })])).toBe(false)
