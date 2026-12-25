@@ -147,6 +147,11 @@ const panelsProps = {
    * shows an embedded page instead after the action "swap" of the schematic
    */
   swap: { type: Boolean, default: false },
+  /**
+   * With `map`: a schematic in place of the report, in the same group as
+   * the map, whose dashboard action opens a location of the map
+   */
+  mapLocation: { type: Boolean, default: false },
   /** A schematic in place of the panel without a toolbar */
   schematic: { type: Boolean, default: false },
   /** The system monitor in place of the panel without a toolbar */
@@ -164,6 +169,7 @@ interface PanelsProps extends FrameProps {
   twinReports: boolean
   map: boolean
   swap: boolean
+  mapLocation: boolean
   twoMaps: boolean
   schematic: boolean
   systemMonitor: boolean
@@ -236,6 +242,12 @@ function usePanelsStory(props: PanelsProps) {
           topologyNodeId: 'webcam',
           actionIds: ['swap'],
         },
+      ]
+    }
+    const beforeLast = groups.at(-1)?.elements?.at(-2)
+    if (props.mapLocation && beforeLast) {
+      beforeLast.items = [
+        { component: 'schematic-status-display', topologyNodeId: 'pumps' },
       ]
     }
     if (props.schematic && last) {

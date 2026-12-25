@@ -200,13 +200,13 @@
             @changeLocationIds="onLocationsChange"
           />
         </template>
-        <ControlChip v-if="panel && !mapHeader">
+        <ControlChip v-if="panel && !mapHeader && !hidePanelActions">
           <DashboardPanelActions />
         </ControlChip>
       </component>
     </Teleport>
     <!-- At the end of the map toolbar, after the map tools -->
-    <Teleport v-if="panel && mapHeader" :to="mapHeader">
+    <Teleport v-if="panel && mapHeader && !hidePanelActions" :to="mapHeader">
       <DashboardPanelActions class="spatial-map-header__panel-actions" />
     </Teleport>
     <ElevationSlider
@@ -379,6 +379,11 @@ interface Props {
   boundingBox?: BoundingBox
   settings: ComponentSettings['map']
   independentContext?: boolean
+  /**
+   * In a dashboard panel: something else has taken the place of the map and
+   * shows the buttons of the panel
+   */
+  hidePanelActions?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {

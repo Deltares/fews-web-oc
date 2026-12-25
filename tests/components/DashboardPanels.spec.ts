@@ -459,6 +459,85 @@ test.describe('the panels of a dashboard', () => {
     })
   }
 
+  // The chart of a location takes the place of the map in a narrow panel,
+  // and all of the panel when it is maximized
+  for (const width of [1100, 1800]) {
+    test(`a map with the chart of a location open keeps one set of buttons, ${width} px wide`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: width + 100, height: 720 })
+      const { component, panel } = await mountDashboard(mount, {
+        map: true,
+        mapLocation: true,
+        reportPanelName: panelNames.schematic,
+        width,
+      })
+      const map = panel('Coast')
+      const corner = map.locator('.dashboard-panel-corner')
+      const buttons = map.getByTestId('dashboard-panel-enlarge')
+      /** The buttons of the panel that can be seen, and all be clicked */
+      const expectOneSet = async () => {
+        await expect(buttons.filter({ visible: true })).toHaveCount(1)
+        await expect(corner).toHaveCount(0)
+        await expect
+          .poll(() => isHit(buttons.filter({ visible: true })))
+          .toBe(true)
+      }
+      await expectOneSet()
+
+      // What a dashboard action of the schematic sends: a location of the map
+      await panel(panelNames.schematic)
+        .locator('schematic-status-display')
+        .evaluate((element) =>
+          element.dispatchEvent(
+            new CustomEvent('action', {
+              detail: {
+                panelId: 'pumps',
+                objectId: 'pump-1',
+                results: [
+                  { type: 'WEBOC_DASHBOARD', map: { locationId: 'buoy' } },
+                ],
+              },
+            }),
+          ),
+        )
+      const close = map.getByRole('button', { name: 'Close time series' })
+      await expect(close).toBeVisible()
+      await expectOneSet()
+
+      const maximize = map.getByRole('button', { name: /maximi[sz]e/i })
+      expect(await maximize.count()).toBe(width > 1700 ? 1 : 0)
+      if (await maximize.count()) {
+        // Wide enough for both: the chart can take all of the panel
+        await maximize.click()
+        await expectOneSet()
+        await map
+          .getByRole('button', { name: /restore|minimi[sz]e/i })
+          .first()
+          .click()
+        await expectOneSet()
+      } else {
+        // The map takes the place of the chart, and back
+        await map.getByRole('button', { name: 'Map', exact: true }).click()
+        await expectOneSet()
+        await map
+          .getByRole('button', { name: 'Time series', exact: true })
+          .click()
+        await expect(close).toBeVisible()
+        await expectOneSet()
+      }
+
+      // Enlarged, and restored, from where the buttons are
+      await buttons.filter({ visible: true }).click()
+      await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(3)
+      await expectOneSet()
+      await buttons.filter({ visible: true }).click()
+      await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(0)
+      await expectOneSet()
+    })
+  }
+
   test('the focus goes along when the buttons of a schematic move to the toolbar of its chart', async ({
     mount,
     page,
