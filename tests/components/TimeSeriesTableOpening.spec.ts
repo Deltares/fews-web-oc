@@ -579,3 +579,99 @@ test.describe('status line of the time series table', () => {
     await expectNoViolations(page)
   })
 })
+
+function scrollLeft(component: Locator) {
+  return component
+    .locator('.ui-table__viewport')
+    .evaluate((element) => element.scrollLeft)
+}
+
+/** Hides the table as another tab of the display does, and shows it again */
+async function hideAndShow(
+  component: Locator,
+  meanwhile?: () => Promise<void>,
+) {
+  await component.getByTestId('hide').click()
+  await expect(component.locator('.ui-table__viewport')).toBeHidden()
+  await meanwhile?.()
+  await component.getByTestId('show').click()
+  await expect(component.locator('.ui-table__viewport')).toBeVisible()
+  return settledScrollTop(component)
+}
+
+test.describe('a time series table that was hidden and is shown again', () => {
+  test('stands where the user left it, also sideways', async ({ mount }) => {
+    const component = await mount(story, { width: '500px', loadMore: true })
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await component.locator('thead').hover()
+    await component.page().mouse.wheel(300, 0)
+    const before = await scrollByUser(component, -2000)
+    const left = await scrollLeft(component)
+    expect(left).toBeGreaterThan(0)
+    const loaded = await component.getByTestId('load-more-count').textContent()
+
+    expect(await hideAndShow(component)).toBe(before)
+    expect(await scrollLeft(component)).toBe(left)
+    await expect(row(component, rowAfterNow)).toHaveCount(0)
+    // Standing at 0 for a moment did not ask for older or newer rows
+    await expect(component.getByTestId('load-more-count')).toHaveText(loaded!)
+
+    // And it is still the table of the user: a refresh leaves it there
+    await component.getByTestId('refresh').click()
+    await expect(component.getByTestId('refresh-count')).toHaveText('1')
+    expect(await settledScrollTop(component)).toBe(before)
+  })
+
+  test('opens at Now again when the user had not moved it', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { loadMore: true })
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    const before = await settledScrollTop(component)
+
+    expect(await hideAndShow(component)).toBe(before)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await expect(line(component, 'now')).toBeInViewport()
+    await expect(component.getByTestId('load-more-count')).toHaveText('0')
+
+    // Not moved by the user: a time that is selected now still moves it
+    expect(await hideAndShow(component)).toBe(before)
+  })
+
+  test('opens at a time that was selected while it was hidden', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await expect(row(component, t0)).toHaveCount(0)
+
+    await hideAndShow(component, () =>
+      component.getByTestId('select-t0').click(),
+    )
+    await expect(row(component, t0)).toBeInViewport()
+  })
+
+  for (const sort of ['descending', 'ascending'] as const) {
+    test(`has the same row under the eyes when rows were added meanwhile, ${sort}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { sort })
+      await expect(row(component, rowAfterNow)).toBeInViewport()
+      await scrollByUser(component, -160)
+      const top = async () =>
+        (await row(component, rowAfterNow).boundingBox())!.y
+      await expect(row(component, rowAfterNow)).toBeInViewport()
+      const before = await top()
+
+      // A day of rows more at both ends: 144 of them above the view
+      await hideAndShow(component, async () => {
+        await component.getByTestId('add-rows').click()
+        await expect(component.getByTestId('refresh-count')).toHaveText('1')
+        await component.page().waitForTimeout(400)
+      })
+      await expect(rowCount(component)).toContainText('1440')
+      await expect(row(component, rowAfterNow)).toBeInViewport()
+      expect(await top()).toBe(before)
+    })
+  }
+})

@@ -457,7 +457,7 @@ import TableColumnHeader from './TableColumnHeader.vue'
 import { tableCellColumnsKey } from './tableCellColumns'
 import { getColumnWidth, useColumnFormats } from './useColumnFormats'
 import { getTwoLineLength } from '@/lib/table/headerLines'
-import { getSeriesName } from '@/lib/series/seriesHeaderName'
+import { getSeriesName, getSeriesUnit } from '@/lib/series/seriesHeaderName'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { getUniqueSeriesIds } from '@/lib/charts/getUniqueSeriesIds'
@@ -490,6 +490,8 @@ import {
   findLastValueRowIndex,
   getOpeningRow,
   getScrollShift,
+  getShownScroll,
+  type HiddenTablePosition,
   isOtherTable,
 } from '@/lib/table/tablePosition'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -715,6 +717,16 @@ let hasUserMovedTable = false
 let isOwnScroll = false
 let ownScrollFrame: number | undefined
 let lastScrollTop = 0
+let lastScrollLeft = 0
+// A browser forgets the scroll position of a table that is not drawn: on
+// another tab of the display, or in a panel that is hidden. Where the table
+// stood while it could be seen, to put it back when it is shown again.
+let seenPosition: HiddenTablePosition = {
+  scrollTop: 0,
+  scrollLeft: 0,
+  times: [],
+}
+let isTableHidden = false
 // Now when the table opened, so it does not creep along with the clock. Set
 // once there are rows and the time of FEWS is known.
 let openedAt: number | undefined
@@ -824,6 +836,52 @@ function jumpToTime(target: TableTimeTarget) {
 
 function markUserMovedTable() {
   hasUserMovedTable = true
+}
+
+function isTableDrawn() {
+  const element = tableScrollElement.value
+  return !!element && element.clientHeight > 0 && element.clientWidth > 0
+}
+
+/**
+ * The table is shown again after it was hidden. It stands where the user
+ * left it, with the same row under their eyes. A table the user did not
+ * move opens as a new one does: a time can have been selected meanwhile.
+ */
+async function showTableAgain() {
+  await nextTick()
+  const element = tableScrollElement.value
+  if (!element) return
+  const position = hasUserMovedTable
+    ? getShownScroll(seenPosition, {
+        times: rowTimes.value,
+        rowHeight: virtualItemHeight.value,
+        descending: isDateDescending.value,
+      })
+    : { scrollTop: element.scrollTop, scrollLeft: seenPosition.scrollLeft }
+  // The rows are drawn again in the frames after the table is: until then
+  // it is not high enough to stand where it stood
+  const isHighEnough = () =>
+    element.scrollHeight >= position.scrollTop + element.clientHeight
+  for (let frame = 0; frame < 10 && !isHighEnough(); frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  if (isTableHidden) return
+  scrollOwn(() => {
+    element.scrollTop = position.scrollTop
+    element.scrollLeft = position.scrollLeft
+  })
+  openAtData()
+  updateSelectedDateVisibility()
+}
+
+function updateTableShown() {
+  if (!isTableDrawn()) {
+    isTableHidden = true
+  } else if (isTableHidden) {
+    isTableHidden = false
+    void showTableAgain()
+  }
 }
 
 /**
@@ -981,7 +1039,10 @@ const columnWidths = computed(
 const seriesUnits = computed(
   () =>
     new Map(
-      (props.config?.series ?? []).map((series) => [series.id, series.unit]),
+      (props.config?.series ?? []).map((series) => [
+        series.id,
+        getSeriesUnit(series, props.series),
+      ]),
     ),
 )
 const sorting = computed(() =>
@@ -1086,18 +1147,23 @@ function updateTableHeaders() {
     seriesIds.value,
     props.settings.allowDateTimeSorting,
     props.series,
+    props.isLoading,
   )
 }
 
-// A series without a legend text is called after its values, which arrive
-// after the table is made
+// The unit of a series, and the name of one without a legend text, are in
+// its time series, which arrives after the table is made
 watch(
-  () =>
-    (props.config?.series ?? [])
-      .filter((item) => !item.name?.trim())
-      .map((item) => getSeriesName(item, props.series))
-      .join('\n'),
-  updateTableHeaders,
+  () => [
+    props.isLoading,
+    ...(props.config?.series ?? []).map(
+      (item) =>
+        `${getSeriesName(item, props.series)}\n${getSeriesUnit(item, props.series)}`,
+    ),
+  ],
+  (current, previous) => {
+    if (current.join('\n') !== previous.join('\n')) updateTableHeaders()
+  },
 )
 
 // We debounce the table update, so even though loading the time series may have
@@ -1234,6 +1300,7 @@ onMounted(async () => {
     selectedDateResizeObserver = new ResizeObserver(() => {
       const width = tableScrollElement.value?.clientWidth
       tableLineWidth.value = width ? `${width}px` : undefined
+      updateTableShown()
       updateSelectedDateVisibility()
     })
     const resizeTargets = [
@@ -2207,10 +2274,17 @@ function updateSelectedDateVisibility() {
 
 function handleTableScroll() {
   hideTooltip('touch')
+  // Not drawn, or not put back yet after it was: the browser has set the
+  // position to 0. That is not the user, and no reason to load more rows.
+  if (!isTableDrawn()) isTableHidden = true
+  if (isTableHidden) return
   updateSelectedDateVisibility()
   const scrollTop = tableScrollElement.value?.scrollTop ?? 0
-  const hasMoved = scrollTop !== lastScrollTop
+  const scrollLeft = tableScrollElement.value?.scrollLeft ?? 0
+  const hasMoved = scrollTop !== lastScrollTop || scrollLeft !== lastScrollLeft
   lastScrollTop = scrollTop
+  lastScrollLeft = scrollLeft
+  seenPosition = { scrollTop, scrollLeft, times: rowTimes.value }
   // Its own scroll must not load more rows: that would move the table again.
   // It always moves the table; an event without movement is not its own.
   if (isOwnScroll && hasMoved) return

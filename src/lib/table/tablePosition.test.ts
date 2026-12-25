@@ -5,6 +5,7 @@ import {
   findRowIndexFrom,
   getOpeningRow,
   getScrollShift,
+  getShownScroll,
   getSingleT0,
   getTimeLinePlacement,
   getTimeLinePosition,
@@ -293,5 +294,60 @@ describe('getScrollShift', () => {
         descending: false,
       }),
     ).toBe(0)
+  })
+})
+
+describe('getShownScroll', () => {
+  const rows = (first: number, count: number) =>
+    Array.from({ length: count }, (_, index) => first + index)
+  const hidden = { scrollTop: 170, scrollLeft: 40, times: rows(10, 20) }
+
+  it('is where the table stood when its rows are the same', () => {
+    expect(
+      getShownScroll(hidden, {
+        times: rows(10, 20),
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toEqual({ scrollTop: 170, scrollLeft: 40 })
+  })
+
+  it('follows rows that were added above the view meanwhile', () => {
+    expect(
+      getShownScroll(hidden, {
+        times: rows(5, 25),
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toEqual({ scrollTop: 170 + 5 * 32, scrollLeft: 40 })
+  })
+
+  it('follows rows that were removed above the view', () => {
+    expect(
+      getShownScroll(hidden, {
+        times: rows(13, 17),
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toEqual({ scrollTop: 170 - 3 * 32, scrollLeft: 40 })
+  })
+
+  it('follows newer rows on top with the latest row first', () => {
+    expect(
+      getShownScroll(hidden, {
+        times: rows(10, 23),
+        rowHeight: 32,
+        descending: true,
+      }),
+    ).toEqual({ scrollTop: 170 + 3 * 32, scrollLeft: 40 })
+  })
+
+  it('stays where it stood when the table had no rows', () => {
+    expect(
+      getShownScroll(
+        { scrollTop: 0, scrollLeft: 0, times: [] },
+        { times: rows(1, 5), rowHeight: 32, descending: false },
+      ),
+    ).toEqual({ scrollTop: 0, scrollLeft: 0 })
   })
 })
