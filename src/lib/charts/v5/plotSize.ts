@@ -1,0 +1,17 @@
+/**
+ * In a plot that is lower or narrower than this, the value labels would cover
+ * the lines, so the values are in the legend instead.
+ */
+export const LOW_PLOT_HEIGHT = 200
+export const NARROW_PLOT_WIDTH = 360
+
+/** A small plot has to grow this much more before the labels are back */
+const HYSTERESIS = 16
+
+export function isSmallPlot(
+  { width, height }: { width: number; height: number },
+  wasSmall: boolean,
+): boolean {
+  const margin = wasSmall ? HYSTERESIS : 0
+  return height < LOW_PLOT_HEIGHT + margin || width < NARROW_PLOT_WIDTH + margin
+}

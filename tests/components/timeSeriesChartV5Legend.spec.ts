@@ -1,0 +1,472 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectNoViolations } from './axe'
+
+const story = 'charts/v5/ChartLegendV5/DisplayLegend'
+const HOUR = 3_600_000
+const START = Date.UTC(2026, 11, 20)
+const END = Date.UTC(2026, 11, 27)
+/** The time that is selected in most tests */
+const SELECTED = '2026-12-23T12:00:00Z'
+const shots = process.env.LEGEND_SHOTS
+
+interface TestSeries {
+  name: string
+  unit?: string
+  /** In hours after the start of the period */
+  from?: number
+  to?: number
+  step?: number
+  empty?: boolean
+  scale?: number
+  members?: number
+}
+
+const colors = ['#1e88e5', '#b71c1c', '#2e7d32', '#8e63b5', '#ef6c00']
+
+/** A display configuration, and the answers of the webservice for it */
+async function display(page: Page, series: TestSeries[]) {
+  await page.route('**/story-fews/**', (route) => {
+    const key = new URL(route.request().url()).searchParams.get('locationIds')!
+    const index = Number(key.slice(1))
+    const item = series[index]
+    const { from = 0, to = 168, step = 1, scale = 1, members } = item
+    const at = (time: number) => {
+      const [date, rest] = new Date(time).toISOString().split('T')
+      return { date, time: rest.slice(0, 8) }
+    }
+    const events = (shift: number) =>
+      item.empty
+        ? []
+        : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, n) => {
+            const hour = from + n * step
+            const value = Math.sin((hour + index * 5) / 9) + index * 0.1 + shift
+            return {
+              ...at(START + hour * HOUR),
+              value: (value * scale).toFixed(3),
+              flag: '0',
+            }
+          })
+    return route.fulfill({
+      json: {
+        timeSeries: Array.from({ length: members ?? 1 }, (_, member) => ({
+          header: {
+            stationName: key,
+            parameterId: 'H',
+            moduleInstanceId: 'module',
+            units: item.unit ?? 'm',
+            missVal: '-999',
+            startDate: at(START),
+            endDate: at(END),
+            ...(members && {
+              ensembleId: 'made-up',
+              ensembleMemberIndex: `${member}`,
+            }),
+          },
+          events: events(member * 0.1),
+        })),
+      },
+    })
+  })
+  return series.map(({ name }, index) => ({
+    request: `s${index}`,
+    legend: name,
+    type: 'line',
+    lineStyle: 'solid',
+    color: colors[index % colors.length],
+    visibleInLegend: true,
+    visibleInPlot: true,
+    visibleInTable: true,
+    yAxis: { axisPosition: 'left', axisLabel: 'Water level' },
+  }))
+}
+
+const piers: TestSeries[] = [
+  { name: 'Water level North Pier [1] Forecast', from: 84 },
+  { name: 'Water level South Pier [1] Forecast', from: 96 },
+  { name: 'Water level North Pier [1] Hindcast', to: 72 },
+  { name: 'Water level South Pier [1] Hindcast', to: 84 },
+]
+const many = (count: number): TestSeries[] =>
+  Array.from({ length: count }, (_, index) => ({
+    name: `Water level Station ${index + 1} Forecast`,
+  }))
+
+const entries = (page: Page) =>
+  page.locator('.chart-legend button[data-legend-entry]')
+const more = (page: Page) => page.locator('[data-legend-more]')
+const popover = (page: Page) => page.getByRole('dialog')
+const plotOf = (page: Page) =>
+  page.locator('.chart-container > svg > rect:not([data-layer])')
+const valueLabels = (page: Page) =>
+  page.locator('.chart-container > svg [data-cross-section-label]')
+
+async function box(locator: Locator) {
+  return (await locator.boundingBox())!
+}
+
+async function shoot(page: Page, name: string) {
+  if (!shots) return
+  await page.waitForTimeout(250)
+  await page.getByTestId('ui-frame').screenshot({
+    path: `${shots}/${name}.png`,
+  })
+}
+
+test('the title has the shared name with the unit of the webservice', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, piers)
+  await mount(story, { items, selected: SELECTED })
+  await expect(page.locator('.chart-legend-title')).toHaveText(
+    /^Water level \[m\]$/,
+  )
+  await expect(entries(page)).toHaveText([
+    'North Pier Forecast',
+    'South Pier Forecast',
+    'North Pier Hindcast',
+    'South Pier Hindcast',
+  ])
+  await expect(more(page)).toHaveCount(0)
+  await shoot(page, 'legend-light')
+  await expectNoViolations(page, '.chart-legend')
+})
+
+test('series with different units have no shared title', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [
+    { name: 'Water level North Pier', unit: 'm' },
+    { name: 'Water level South Pier', unit: 'ft' },
+  ])
+  await mount(story, {
+    items,
+    selected: SELECTED,
+    height: '230px',
+  })
+  await expect(page.locator('.chart-legend-title')).toHaveCount(0)
+  // In a low plot the values are in the legend, with their own unit
+  await expect(entries(page).nth(0)).toHaveText(/^.*North Pier-?\d+\.\d+ m$/)
+  await expect(entries(page).nth(1)).toHaveText(/^.*South Pier-?\d+\.\d+ ft$/)
+  await shoot(page, 'legend-two-units-low')
+})
+
+for (const count of [1, 2, 6, 50]) {
+  test(`shows only whole entries of ${count} series`, async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, many(count))
+    await mount(story, { items, selected: SELECTED, canMaximize: true })
+    await expect(entries(page).first()).toBeVisible()
+    await expect(page.locator('.chart-legend')).toContainText(
+      count === 1 ? 'Water level Station 1 Forecast' : 'Station 1 Forecast',
+    )
+    await shoot(page, `legend-${count}-series`)
+    const shown = await entries(page).count()
+    if (shown === count) {
+      await expect(more(page)).toHaveCount(0)
+    } else {
+      await expect(more(page)).toHaveText(`+${count - shown}`)
+    }
+    const legend = await box(page.locator('.chart-legend'))
+    const rows = new Set<number>()
+    for (const entry of await entries(page).all()) {
+      const { x, y, width } = await box(entry)
+      rows.add(Math.round(y))
+      expect(x + width).toBeLessThanOrEqual(legend.x + legend.width)
+      expect(
+        await entry.evaluate((el) =>
+          [...el.querySelectorAll('.tw\\:truncate')].every(
+            (part) => part.scrollWidth <= part.clientWidth + 1,
+          ),
+        ),
+      ).toBe(true)
+    }
+    expect(rows.size).toBeLessThanOrEqual(2)
+    const plot = await box(plotOf(page))
+    expect(legend.y + legend.height).toBeLessThanOrEqual(plot.y)
+  })
+}
+
+test('the popover has all series and stays open while working', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [...piers, ...many(20)])
+  await mount(story, { items, selected: '2026-12-23T18:00:00Z' })
+  await more(page).click()
+  const list = popover(page)
+  await expect(list).toContainText('23 Dec 2026, 18:00')
+  await expect(list).toContainText('Alt+click: only this one')
+  const row = (name: string) => list.getByRole('button', { name })
+  await expect(list.locator('button[aria-pressed]')).toHaveCount(24)
+  await expect(row('Water level North Pier [1] Hindcast')).toHaveText(
+    /ended 23 Dec, 00:00$/,
+  )
+  await expect(row('Water level South Pier [1] Forecast')).toHaveText(
+    /starts 24 Dec, 00:00$/,
+  )
+  await expect(row('Water level North Pier [1] Forecast')).toHaveText(
+    /-?\d+\.\d+$/,
+  )
+  await shoot(page, 'legend-popover')
+  await expectNoViolations(page, '[role="dialog"]')
+
+  const second = row('Water level South Pier [1] Forecast')
+  await second.click()
+  await expect(second).toHaveAttribute('aria-pressed', 'false')
+  await expect(second.locator('.tw\\:line-through')).toHaveCount(1)
+  await plotOf(page).hover({ force: true, position: { x: 40, y: 200 } })
+  await expect(list).toBeVisible()
+
+  await second.click({ modifiers: ['Alt'] })
+  await expect(list.locator('button[aria-pressed="true"]')).toHaveCount(1)
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(more(page)).toBeFocused()
+  await more(page).click()
+  await expect(list).toBeVisible()
+  await more(page).click()
+  await expect(list).toBeHidden()
+})
+
+test('works with only the keyboard, as one tab stop', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, many(50))
+  await mount(story, { items })
+  const first = entries(page).first()
+  await expect(first).toBeVisible()
+  await expect(page.locator('.chart-legend button[tabindex="0"]')).toHaveCount(
+    1,
+  )
+  await first.focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Alt+Enter')
+  await expect(
+    page.locator('.chart-legend button[aria-pressed="true"]'),
+  ).toHaveCount(1)
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+
+  await page.keyboard.press('ArrowRight')
+  await expect(entries(page).nth(1)).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(more(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  const rows = popover(page).locator('button[aria-pressed]')
+  await rows.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(more(page)).toBeFocused()
+})
+
+test('the values are in the legend of a low plot, else at the lines', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, piers)
+  const props = { items, selected: '2026-12-24T06:00:00Z' }
+  const component = await mount(story, props)
+  await expect(entries(page)).toHaveCount(4)
+  await expect(page.locator('[data-legend-value]')).toHaveCount(0)
+  await expect(plotOf(page)).toBeVisible()
+  await expect.poll(() => valueLabels(page).count()).toBeGreaterThan(0)
+  await shoot(page, 'values-large-plot')
+
+  await component.update({ ...props, height: '240px' })
+  await expect(valueLabels(page)).toHaveCount(0)
+  await expect(entries(page).nth(0)).toHaveText(
+    /North Pier Forecast-?\d+\.\d+$/,
+  )
+  await expect(entries(page).nth(2)).toHaveText(/ended 23 Dec, 00:00$/)
+  await shoot(page, 'values-low-plot')
+})
+
+test('the legend keeps its size when the time or a value changes', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, piers)
+  const props = { items, height: '240px' }
+  const component = await mount(story, {
+    ...props,
+    selected: '2026-12-24T06:00:00Z',
+  })
+  await expect(page.locator('[data-legend-value]')).toHaveCount(4)
+  const sizes = () =>
+    page
+      .locator('.chart-legend, button[data-legend-entry]')
+      .evaluateAll((all) =>
+        all.map((element) => {
+          const { width, height } = element.getBoundingClientRect()
+          return `${width.toFixed(1)}x${height.toFixed(1)}`
+        }),
+      )
+  const before = await sizes()
+  for (const selected of [
+    '2026-12-20T03:00:00Z',
+    '2026-12-23T03:00:00Z',
+    '2026-12-25T20:00:00Z',
+  ]) {
+    await component.update({ ...props, selected })
+    await page.waitForTimeout(100)
+    expect(await sizes()).toEqual(before)
+  }
+  await plotOf(page).hover({ force: true, position: { x: 200, y: 40 } })
+  expect(await sizes()).toEqual(before)
+})
+
+test('the tooltip says when a series starts, not its first value', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, piers)
+  await mount(story, { items })
+  await expect(entries(page)).toHaveCount(4)
+  const plot = await box(plotOf(page))
+  // Nine hours before the forecast of the north pier
+  const x = plot.x + (plot.width * 75 * HOUR) / (END - START)
+  await page.mouse.move(x, plot.y + plot.height / 2)
+  const row = page
+    .locator('[data-tooltip-entry]')
+    .filter({ hasText: 'North Pier [1] Forecast' })
+  await expect(row).toHaveText(/starts 23 Dec, 12:00$/)
+  await expect(row).toHaveAttribute('data-tooltip-state', 'notStarted')
+  await expect(row).not.toContainText(' m')
+  await shoot(page, 'tooltip')
+})
+
+test('German texts', async ({ mount, page }) => {
+  const items = await display(page, [...piers, ...many(20)])
+  await mount(story, {
+    items,
+    selected: '2026-12-23T06:00:00Z',
+    locale: 'de',
+  })
+  await more(page).click()
+  await expect(popover(page)).toContainText('beginnt 23. Dez., 12:00')
+  await expect(popover(page)).toContainText('beendet 23. Dez., 00:00')
+  await expect(popover(page)).toContainText('Alt+Klick: nur diese')
+})
+
+test('dark theme, all ended, one hidden', async ({ mount, page }) => {
+  const items = await display(
+    page,
+    piers.map(({ name }) => ({ name, to: 60 })),
+  )
+  await mount(story, {
+    items,
+    selected: SELECTED,
+    height: '240px',
+    theme: 'dark',
+  })
+  await expect(entries(page)).toHaveCount(4)
+  await entries(page).first().click()
+  await expect(entries(page).first()).toHaveAttribute('aria-pressed', 'false')
+  await expect(entries(page).nth(1)).toHaveText(/ended 22 Dec, 12:00$/)
+  await shoot(page, 'legend-dark-low')
+  await expectNoViolations(page, '.chart-legend')
+})
+
+test('identical, long and unshared names, no values and an ensemble', async ({
+  mount,
+  page,
+}) => {
+  const long = 'Discharge at a station with a very long made-up name '
+  const items = await display(page, [
+    { name: 'Level' },
+    { name: 'Level' },
+    { name: `${long.repeat(3)}Forecast` },
+    { name: 'Wind', empty: true },
+    { name: 'Surge spread', members: 5 },
+    { name: 'Irregular', step: 7 },
+  ])
+  await mount(story, { items, selected: SELECTED, width: '600px' })
+  await expect(page.locator('.chart-legend-title')).toHaveCount(0)
+  await expect(entries(page).first()).toBeVisible()
+  await shoot(page, 'legend-mixed-names')
+  await more(page).click()
+  await expect(popover(page).getByRole('button', { name: 'Wind' })).toHaveText(
+    /no value$/,
+  )
+  await expect(popover(page)).toContainText(long.trim())
+  await shoot(page, 'legend-mixed-names-popover')
+})
+
+for (const [height, count] of [
+  ['430px', 4],
+  ['200px', 4],
+  ['430px', 30],
+] as const) {
+  test(`a legend of ${count} on a plot of ${height} is clear of the reset button`, async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, many(count))
+    await mount(story, {
+      items,
+      selected: SELECTED,
+      height,
+      placement: 'upper right',
+      maxLines: 'All',
+    })
+    const legend = page.locator('.chart-legend')
+    await expect(legend).toBeVisible()
+    const plot = await box(plotOf(page))
+    const y = plot.y + plot.height - 12
+    await page.mouse.move(plot.x + 100, y)
+    await page.mouse.down()
+    await page.mouse.move(plot.x + 300, y, { steps: 5 })
+    await page.mouse.up()
+    const reset = page.getByRole('button', { name: /^Reset zoom/ })
+    await expect(reset).toBeVisible()
+    await expect
+      .poll(async () => {
+        const [a, b] = [await box(legend), await box(reset)]
+        return a.y + a.height <= b.y || a.x >= b.x + b.width
+      })
+      .toBe(true)
+    await shoot(page, `overlay-${height}-${count}`)
+  })
+}
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true, viewport: { width: 420, height: 800 } })
+
+  test('the popover has a way to show only one series', async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, piers.slice(0, 2))
+    await mount(story, {
+      items,
+      selected: SELECTED,
+      width: '380px',
+      density: 'touch',
+    })
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'touch'
+    })
+    test.skip(
+      !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
+      'the browser has a mouse',
+    )
+    await more(page).tap()
+    await popover(page)
+      .getByRole('button', { name: 'Only Water level South Pier [1] Forecast' })
+      .tap()
+    await expect(
+      popover(page).locator('button[aria-pressed="true"]'),
+    ).toHaveCount(1)
+    await shoot(page, 'touch-popover')
+  })
+})

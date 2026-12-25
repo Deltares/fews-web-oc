@@ -30,6 +30,7 @@
         :legend="legend"
         :values="legendValues"
         :value-lengths="valueLengths"
+        :show-values="showLegendValues"
         :time="highlightMs"
         :max-rows="legendRows"
         :width="width"
@@ -186,6 +187,7 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
 import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
+import { isSmallPlot } from '@/lib/charts/v5/plotSize'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -261,6 +263,7 @@ const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
+const isPlotSmall = ref(false)
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -718,6 +721,28 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
+// The values are at one place: in the legend of a small plot, else at the
+// lines. A series that is not in the legend keeps its label.
+const showLegendValues = computed(
+  () =>
+    isPlotSmall.value &&
+    highlightMs.value !== undefined &&
+    !message.value &&
+    legendRows.value > 0 &&
+    !isLegendCollapsed.value &&
+    props.config.series.every(
+      (item) =>
+        item.visibleInLegend !== false ||
+        item.visibleInPlot === false ||
+        item.type === 'dummy',
+    ),
+)
+watch(
+  showLegendValues,
+  (inLegend) => crossSectionInteraction.update({ showLabels: !inLegend }),
+  { immediate: true },
+)
+
 watch(
   [locale, getAxisTimeZone],
   ([nextLocale, timeZone]) => {
@@ -861,6 +886,10 @@ watch(
         plotSize.value = {
           width: regions.plot.width,
           height: regions.plot.height,
+        }
+        // Without a size it is not shown, e.g. next to a maximized chart
+        if (regions.plot.height > 0 && regions.plot.width > 0) {
+          isPlotSmall.value = isSmallPlot(regions.plot, isPlotSmall.value)
         }
         margin.value = {
           left: regions.plot.x,
