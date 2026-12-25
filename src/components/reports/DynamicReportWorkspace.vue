@@ -186,6 +186,7 @@
       v-model="showScreenshotDialog"
       :settings="settings"
       :initial-node-id="initialNodeId"
+      :report-time="report.time"
       @capture="onScreenshot"
     />
     <UnsavedChangesGuard

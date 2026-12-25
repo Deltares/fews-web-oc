@@ -24,8 +24,19 @@ vi.mock('@/lib/download/downloadFiles', () => ({
 vi.mock('@/lib/dynamic-report/print', () => ({
   printDynamicReport: vi.fn(async () => ({ isStyleMissing: false })),
 }))
+const lastScreenshotDialogProps = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+}))
 vi.mock('@/components/reports/dynamic/NodeScreenshotDialog.vue', () => ({
-  default: defineComponent({ setup: () => () => null }),
+  default: defineComponent({
+    props: ['modelValue', 'settings', 'initialNodeId', 'reportTime'],
+    setup(props) {
+      return () => {
+        lastScreenshotDialogProps.current = { ...props }
+        return null
+      }
+    },
+  }),
 }))
 vi.mock('@/components/reports/tiptap/BaseMenu.vue', () => ({
   default: defineComponent({ setup: () => () => null }),
@@ -582,5 +593,21 @@ describe('DynamicReportWorkspace', () => {
     await mount()
     await click('Fail')
     expect(container.textContent).toContain(texts.styleSheetFailed)
+  })
+
+  it('passes the time of the report shown in the editor to the screenshot dialog when behind the display', async () => {
+    const { props } = await mount({
+      initialNodeId: 'estuary-report',
+    } as Partial<ReturnType<typeof initial>>)
+    await typeText()
+    await moveTo(props, '03:40')
+
+    expect(props.time).toBe('2026-12-25T03:40:00.000Z')
+    expect(lastScreenshotDialogProps.current.reportTime).toBe(
+      '2026-12-25T03:30:00.000Z',
+    )
+    expect(lastScreenshotDialogProps.current.initialNodeId).toBe(
+      'estuary-report',
+    )
   })
 })

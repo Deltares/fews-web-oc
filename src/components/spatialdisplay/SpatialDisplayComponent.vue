@@ -21,11 +21,18 @@
       :sourceId="mapIds.wms.source"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
+      @drawn="onDrawn"
+      @failed="hasDrawFailed = true"
     />
+    <!-- With a context of its own, each change makes the layer anew. That costs
+         a request for the capabilities, the legend and the velocities, but
+         then no answer to an earlier choice can be drawn -->
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${layerOptions.name}`"
+      :key="`streamline-layer-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      @drawn="onDrawn"
+      @failed="hasDrawFailed = true"
       :layerOptions="layerOptions"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
@@ -222,7 +229,7 @@
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
-      :auto-play="settings.wmsLayer.autoPlay"
+      :auto-play="!independentContext && settings.wmsLayer.autoPlay"
     >
       <template #below-track>
         <SnapshotStrip
@@ -243,6 +250,7 @@
           style="margin-top: -7px"
         />
       </template>
+      <template #after-date><slot name="after-date" /></template>
     </DateTimeSlider>
   </MapComponent>
 </template>
@@ -258,6 +266,7 @@ import {
   watch,
   watchEffect,
   onScopeDispose,
+  shallowRef,
   useTemplateRef,
 } from 'vue'
 import {
@@ -289,6 +298,8 @@ import EnsembleMemberPicker from '@/components/wms/panel/EnsembleMemberPicker.vu
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
+import { useReportMapTime } from '@/services/useReportMapTime'
+import { useScreenshotState } from '@/services/useScreenshotState'
 import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
 import ElevationSlider from '@/components/wms/ElevationSlider.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -312,7 +323,10 @@ import type {
   TimeSeriesGridMaxValuesFilter,
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
-import { useColourScalesStore } from '@/stores/colourScales'
+import {
+  provideColourScalesStore,
+  useColourScalesStore,
+} from '@/stores/colourScales'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -367,6 +381,7 @@ interface Props {
   boundingBox?: BoundingBox
   settings: ComponentSettings['map']
   independentContext?: boolean
+  reportTime?: Date
   /**
    * In a dashboard panel: something else has taken the place of the map and
    * shows the buttons of the panel
@@ -424,12 +439,15 @@ const locationToChildrenMap = computed(() =>
   createLocationToChildrenMap(props.locations ?? []),
 )
 
-const searchContext = useSearchContext()
-watch(
-  () => props.locations,
-  (locations) => searchContext.setLocations(locations ?? []),
-  { immediate: true },
-)
+// A map with a context of its own does not change that of the page behind it
+if (!props.independentContext) {
+  const searchContext = useSearchContext()
+  watch(
+    () => props.locations,
+    (locations) => searchContext.setLocations(locations ?? []),
+    { immediate: true },
+  )
+}
 
 const selectedDateOfSlider = ref<Date>()
 const { selectedDate, dateTimeSliderEnabled } = useSelectedDate(
@@ -464,6 +482,16 @@ watch(
   },
 )
 
+// A map with a context of its own is for a report, see NodeScreenshotDialog
+if (props.independentContext) {
+  useReportMapTime({
+    times: () => props.times,
+    reportTime: () => props.reportTime,
+    selectedDate: selectedDateOfSlider,
+    doFollowNow,
+  })
+}
+
 const selectedLocationIds = computed(() => props.locationIds?.split(',') ?? [])
 const selectedLocationCategories = useStorage<string[]>(
   'weboc-selected-location-categories-v1.0.0',
@@ -483,14 +511,12 @@ useSpatialDisplayShortcuts({
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
-defineExpose({
-  getScreenshotContext: () => {
-    const layer = layerOptions.value
-    return layer?.time
-      ? { source: layer.name, validTime: layer.time.toISOString() }
-      : undefined
-  },
-})
+const drawnLayer = shallowRef<AnimatedRasterLayerOptions>()
+const hasDrawFailed = ref(false)
+function onDrawn(layer?: AnimatedRasterLayerOptions) {
+  drawnLayer.value = layer
+  hasDrawFailed.value = false
+}
 const isLoading = ref(false)
 
 // The map of a dashboard panel says which panel it is. A map with a context
@@ -525,6 +551,7 @@ const layerKind = ref(LayerKind.Static)
 const localPinia = props.independentContext ? createPinia() : undefined
 const parentPinia = getActivePinia()
 const colourScalesStore = useColourScalesStore(localPinia)
+provideColourScalesStore(colourScalesStore)
 if (localPinia) {
   setActivePinia(parentPinia)
   onScopeDispose(() => {
@@ -535,6 +562,21 @@ if (localPinia) {
 const currentColourScaleIds = ref<string[]>([])
 const { currentScale: currentColourScale, currentScales: currentColourScales } =
   useColourScales(currentColourScaleIds, () => colourScalesStore.scales)
+
+const screenshotState = useScreenshotState({
+  layerName: () => props.layerName,
+  capabilities: () => props.layerCapabilities,
+  times: () => props.times,
+  isLayerShown: showLayer,
+  requested: layerOptions,
+  chosen: getChosenLayerOptions,
+  drawn: drawnLayer,
+  hasDrawFailed,
+  isStreamline: () => layerKind.value === LayerKind.Streamline,
+  colourScale: currentColourScale,
+  ensembles,
+})
+defineExpose({ getScreenshotState: () => screenshotState.value })
 
 const workflowsStore = useWorkflowsStore()
 
@@ -589,6 +631,7 @@ const { timeSeries: maxValuesTimeSeries } = useWmsMaxValuesTimeSeries(
 
 // Set the start and end time for the workflow based on the WMS layer capabilities.
 watchEffect(() => {
+  if (props.independentContext) return
   workflowsStore.startTime = props.layerCapabilities?.firstValueTime ?? ''
   workflowsStore.endTime = props.layerCapabilities?.lastValueTime ?? ''
 })
@@ -815,12 +858,15 @@ watch(selectedDate, () => {
 })
 
 function setLayerOptions(): void {
+  layerOptions.value = getChosenLayerOptions()
+}
+
+function getChosenLayerOptions(): AnimatedRasterLayerOptions | undefined {
   if (!props.layerName || !selectedDate.value || !props.layerCapabilities) {
-    layerOptions.value = undefined
-    return
+    return undefined
   }
 
-  layerOptions.value = {
+  return {
     name: props.layerName,
     time: selectedDate.value,
     aggregationLabel: doShowAggregated.value

@@ -47,6 +47,14 @@ afterEach(() => {
 })
 
 describe('captureNodeScreenshot', () => {
+  it('takes no picture when the map changed before it is drawn', async () => {
+    const { map, drawImage } = setupMap()
+    await expect(
+      captureNodeScreenshot(map, { isCurrent: () => false }),
+    ).rejects.toThrow('The map changed during the capture')
+    expect(drawImage).not.toHaveBeenCalled()
+  })
+
   it.each([16 / 9, 4 / 3, 1, 3 / 4])(
     'sets the selected width for aspect ratio %s, including portrait output',
     async (ratio) => {

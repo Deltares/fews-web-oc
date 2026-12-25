@@ -3,13 +3,15 @@
     v-model:open="open"
     :fullscreen="mobile"
     :max-width="1200"
+    :initial-focus="focusNodeField"
     :title="t('dynamicReport.screenshotTitle')"
-    ><div class="capture-content">
+    ><div ref="captureContent" class="capture-content">
       <p class="tw:mb-3">{{ t('dynamicReport.screenshotInstructions') }}</p>
       <UiAutocomplete
-        v-model="selectedNodeId"
+        :model-value="selectedNodeId"
         :items="nodeItems"
         :label="t('dynamicReport.selectNode')"
+        @update:model-value="onSelectNode"
       />
       <div class="tw:flex tw:gap-2 tw:mt-2">
         <UiSelect
@@ -53,23 +55,52 @@
             :topology-node="selectedNode"
             :layer-name="layerName"
             :settings="settings"
+            :report-time="reportDate"
             independent-context
             @navigate="onNavigate"
           >
             <template #map>
               <MapCaptureTarget @change="map = $event" />
             </template>
+            <template #after-date>
+              <ReportTimeChip
+                v-if="!isNarrow"
+                class="tw:ms-2"
+                :status="timeStatus"
+              />
+            </template>
           </SpatialDisplay>
         </div>
       </div>
+      <div
+        v-if="previewCaption"
+        class="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2"
+      >
+        <span class="tw:text-(--ui-muted)" data-testid="screenshot-caption">
+          {{
+            t('dynamicReport.screenshotCaptionPreview', {
+              caption: previewCaption,
+            })
+          }}
+        </span>
+        <ReportTimeChip v-if="isNarrow" :status="timeStatus" />
+      </div>
     </div>
     <template #actions>
-      <div class="tw:flex-1" />
+      <output
+        class="tw:flex-1 tw:text-(--ui-muted)"
+        data-testid="screenshot-blocker"
+      >
+        <span :id="blockerId">{{
+          shownBlocker ? t(blockerTexts[shownBlocker]) : ''
+        }}</span>
+      </output>
       <UiButton @click="open = false">{{ t('common.cancel') }}</UiButton>
       <UiButton
         variant="filled"
         prepend-icon="mdi-camera"
-        :disabled="!map || busy"
+        :disabled="!canCapture"
+        :aria-describedby="blockerId"
         :loading="busy"
         @click="capture"
         >{{ t('dynamicReport.addScreenshot') }}</UiButton
@@ -79,38 +110,81 @@
 </template>
 
 <script setup lang="ts">
-import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiSelect, {
+  type UiSelectValue,
+} from '@/components/ui/select/UiSelect.vue'
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { TopologyNode } from '@deltares/fews-pi-requests'
 import type { Map } from 'maplibre-gl'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
-import { nodeHasMap } from '@/lib/topology/nodes'
 import { getLayerNameForNode } from '@/lib/topology/displayTabs'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
+import {
+  collectMapNodes,
+  formatReportTimeStatus,
+  formatScreenshotCaption,
+  formatScreenshotNodeLabel,
+  resolveInitialScreenshotNodeId,
+  type ScreenshotBlocker,
+} from '@/lib/dynamic-report/screenshotDialog'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
+import ReportTimeChip from './ReportTimeChip.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useStorage, useTimeoutFn } from '@vueuse/core'
+import { isEqual } from 'lodash-es'
 import { useBreakpoints } from '@/services/useBreakpoints'
+import { useDashboardMapNodeIds } from '@/services/useDashboardMap'
+import { provideMapSync } from '@/services/useMapSync'
+import {
+  provideSelectedElevation,
+  useSelectedElevation,
+} from '@/services/useSelectedElevation'
 
 interface Props {
   settings: ComponentSettings
   initialNodeId?: string
+  reportTime?: string
 }
 const props = defineProps<Props>()
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{
   capture: [image: Blob, label: string, caption: string]
 }>()
+
+// The map of the dialog does not move the maps of the dashboard behind it or
+// change their depth. It starts at the depth of the dashboard.
+const dashboardElevation = useSelectedElevation()
+const elevation = provideSelectedElevation()
+watch(dashboardElevation, (value) => (elevation.value = value), {
+  immediate: true,
+})
+provideMapSync()
+
 const { t } = useI18n()
 const { mobile } = useBreakpoints()
 const store = useTopologyNodesStore()
+const dashboardMapNodeIds = useDashboardMapNodeIds()
+const sessionLastNodeId = useStorage(
+  'weboc-screenshot-last-node-id',
+  '',
+  sessionStorage,
+)
+const lastCapturedNodeId = ref<string>()
+const captureContent = useTemplateRef<HTMLDivElement>('captureContent')
 const preview = useTemplateRef<HTMLDivElement>('preview')
 const previewArea = useTemplateRef<HTMLDivElement>('previewArea')
 const { height: previewAreaHeight } = useElementSize(previewArea)
@@ -143,23 +217,92 @@ const sizePresets = computed(() => {
   }))
 })
 
-const nodes = computed(() => {
-  const result: TopologyNode[] = []
-  function collect(items: TopologyNode[]) {
-    for (const node of items) {
-      if (nodeHasMap(node)) result.push(node)
-      if (node.topologyNodes) collect(node.topologyNodes)
-    }
-  }
-  collect(store.nodes)
-  return result
+const reportDate = computed(() => {
+  if (!props.reportTime) return undefined
+  const date = new Date(props.reportTime)
+  return Number.isNaN(date.getTime()) ? undefined : date
 })
+
+const mapNodeEntries = computed(() => collectMapNodes(store.nodes))
+const nodes = computed(() => mapNodeEntries.value.map((entry) => entry.node))
 const nodeItems = computed(() =>
-  nodes.value.map((node) => ({ label: node.name ?? node.id, value: node.id })),
+  mapNodeEntries.value.map((entry) => ({
+    label: formatScreenshotNodeLabel(entry, {
+      dashboardMapNodeIds: dashboardMapNodeIds.value,
+      mapOfDashboardLabel: t('dynamicReport.mapOfThisDashboard'),
+    }),
+    value: entry.node.id,
+  })),
 )
 const selectedNode = computed(() =>
   nodes.value.find((node) => node.id === selectedNodeId.value),
 )
+
+const screenshotState = computed(() =>
+  spatialDisplay.value?.getScreenshotState(),
+)
+const blocker = computed(() =>
+  map.value ? screenshotState.value?.blocker : undefined,
+)
+// The reason appears late, so quick steps in time do not make it flicker, but
+// disappears at once
+const shownBlocker = ref<ScreenshotBlocker>()
+const { start: showBlockerLater, stop: cancelShowBlocker } = useTimeoutFn(
+  () => (shownBlocker.value = blocker.value),
+  500,
+  { immediate: false },
+)
+watch(blocker, (reason) => {
+  if (reason) {
+    showBlockerLater()
+  } else {
+    cancelShowBlocker()
+    shownBlocker.value = undefined
+  }
+})
+const blockerTexts = {
+  loading: 'dynamicReport.screenshotBlockedLoading',
+  noTimes: 'dynamicReport.screenshotBlockedNoTimes',
+  hidden: 'dynamicReport.screenshotBlockedHidden',
+  failed: 'dynamicReport.screenshotBlockedFailed',
+  legendFailed: 'dynamicReport.screenshotBlockedLegendFailed',
+}
+const blockerId = useId()
+const previewContext = computed(() => screenshotState.value?.context)
+const previewCaption = computed(() => {
+  const context = previewContext.value
+  if (!selectedNode.value || !context) return ''
+  return formatScreenshotCaption(
+    selectedNode.value.name ?? selectedNode.value.id,
+    context,
+    t,
+  )
+})
+
+const timeStatus = computed(() =>
+  reportDate.value && previewContext.value
+    ? formatReportTimeStatus(
+        new Date(previewContext.value.validTime),
+        reportDate.value,
+        t,
+      )
+    : undefined,
+)
+// In a narrow preview the status does not fit next to the time of the slider
+const NARROW_PREVIEW_PX = 720
+const { width: previewWidth } = useElementSize(preview)
+const isNarrow = computed(() => previewWidth.value < NARROW_PREVIEW_PX)
+
+function focusNodeField() {
+  // The field of the node is the first one
+  return captureContent.value?.querySelector('input') ?? null
+}
+
+function onSelectNode(value: UiSelectValue) {
+  if (typeof value !== 'string' || !value) return
+  selectedNodeId.value = value
+  sessionLastNodeId.value = value
+}
 
 watch(open, (isOpen) => {
   if (!isOpen) {
@@ -168,11 +311,14 @@ watch(open, (isOpen) => {
     return
   }
   error.value = ''
-  selectedNodeId.value = nodes.value.some(
-    (node) => node.id === props.initialNodeId,
-  )
-    ? props.initialNodeId
-    : nodes.value[0]?.id
+  selectedNodeId.value = resolveInitialScreenshotNodeId({
+    roots: store.nodes,
+    mapNodes: nodes.value,
+    dashboardMapNodeIds: dashboardMapNodeIds.value,
+    initialNodeId: props.initialNodeId,
+    lastCapturedNodeId: lastCapturedNodeId.value,
+    sessionNodeId: sessionLastNodeId.value || undefined,
+  })
 })
 
 let selectionVersion = 0
@@ -207,39 +353,39 @@ function onNavigate(route: NavigateRoute) {
   if (typeof params?.layerName === 'string') layerName.value = params.layerName
 }
 
+const canCapture = computed(
+  () =>
+    !!map.value &&
+    !busy.value &&
+    !!previewContext.value &&
+    !screenshotState.value?.blocker,
+)
+
 async function capture() {
   const currentMap = map.value
   const node = selectedNode.value
-  if (!currentMap || !node) return
+  const context = previewContext.value
+  if (!canCapture.value || !currentMap || !node || !context) return
   const version = selectionVersion
   const selectedWidth = screenshotWidth.value
   busy.value = true
   error.value = ''
   try {
-    const context = spatialDisplay.value?.getScreenshotContext()
-    if (!context) throw new Error('The screenshot data layer is not ready')
-    const caption = t('dynamicReport.screenshotCaption', {
-      node: node.name ?? node.id,
-      source: context.source,
-      validTime: context.validTime,
-    })
+    const nodeName = node.name ?? node.id
+    const caption = formatScreenshotCaption(nodeName, context, t)
     const image = await captureNodeScreenshot(currentMap, {
       legend:
         preview.value?.querySelector<HTMLElement>('.colourbar-container') ??
         undefined,
       width: selectedWidth,
+      isCurrent: () =>
+        !screenshotState.value?.blocker &&
+        isEqual(previewContext.value, context),
     })
     if (version !== selectionVersion || currentMap !== map.value || !open.value)
       return
-    const latestContext = spatialDisplay.value?.getScreenshotContext()
-    if (
-      latestContext?.source !== context.source ||
-      latestContext?.validTime !== context.validTime
-    )
-      throw new Error(
-        'The screenshot data layer or valid time changed during capture',
-      )
-    emit('capture', image, node.name ?? node.id, caption)
+    lastCapturedNodeId.value = node.id
+    emit('capture', image, nodeName, caption)
     open.value = false
   } catch (cause) {
     console.error('Failed to capture node screenshot', cause)
@@ -259,6 +405,9 @@ async function capture() {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* Room for the focus ring of the fields */
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 .capture-content > :not(.preview-area) {
   flex: 0 0 auto;

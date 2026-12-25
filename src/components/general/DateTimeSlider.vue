@@ -84,6 +84,7 @@
           </span>
         </span>
       </div>
+      <slot name="after-date"></slot>
       <UiSpacer />
       <div class="play-controls">
         <UiMenu v-if="showSpeedControls">

@@ -25,6 +25,7 @@
             :times="times"
             :settings="settings.map"
             :independent-context="independentContext"
+            :report-time="reportTime"
             :hide-panel-actions="covered"
             v-model:elevation="elevation"
             @update:ensemble-selection="ensembleSelection = $event"
@@ -32,6 +33,7 @@
             @coordinate-click="onCoordinateClick"
           >
             <template #map><slot name="map" /></template>
+            <template #after-date><slot name="after-date" /></template>
           </SpatialDisplayComponent>
         </div>
       </template>
@@ -84,7 +86,9 @@ import {
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
+import { useRegisterDashboardMap } from '@/services/useDashboardMap'
 import type { NavigateRoute } from '@/lib/router'
+import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useLocationNamesStore } from '@/stores/locationNames'
@@ -106,6 +110,7 @@ interface Props {
   topologyNode?: TopologyNode
   settings?: ComponentSettings
   independentContext?: boolean
+  reportTime?: Date
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -119,7 +124,13 @@ interface Emits {
 const emit = defineEmits<Emits>()
 const spatialDisplay = ref<InstanceType<typeof SpatialDisplayComponent>>()
 defineExpose({
-  getScreenshotContext: () => spatialDisplay.value?.getScreenshotContext(),
+  getScreenshotState: (): ScreenshotState | undefined => {
+    const state = spatialDisplay.value?.getScreenshotState()
+    // The request for the layer is done, but there is no layer to describe
+    const hasFailed =
+      !loading.value && state?.blocker === 'loading' && !state.context
+    return hasFailed ? { blocker: 'failed' } : state
+  },
 })
 
 const taskRunId = ref<string>()
@@ -155,7 +166,7 @@ const filterOptions = computed(() => {
 })
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { layerCapabilities, times } = useWmsLayerCapabilities(
+const { layerCapabilities, times, loading } = useWmsLayerCapabilities(
   baseUrl,
   () => props.layerName,
   taskRunId,
@@ -298,7 +309,10 @@ const locationThresholdFilter = computed(() => {
   }
 })
 
-if (!props.independentContext) useDateRegistry(() => times.value ?? [])
+if (!props.independentContext) {
+  useDateRegistry(() => times.value ?? [])
+  useRegisterDashboardMap(() => props.topologyNode?.id)
+}
 
 const onlyCoverageLayersAvailable = computed(() => {
   const capabilities = layerCapabilities.value

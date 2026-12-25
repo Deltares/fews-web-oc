@@ -1,4 +1,22 @@
 /**
+ * The index of the date nearest to the target date; of two dates equally
+ * near the earlier one. -1 without dates.
+ */
+export function findNearestDateIndex(dates: Date[], targetDate: Date): number {
+  const target = targetDate.getTime()
+  let nearest = -1
+  let smallest = Infinity
+  dates.forEach((date, index) => {
+    const distance = Math.abs(date.getTime() - target)
+    if (distance < smallest) {
+      smallest = distance
+      nearest = index
+    }
+  })
+  return nearest
+}
+
+/**
  * Finds the index of a target date in an array of dates using bisection.
  * @param dates - The array of dates to search in.
  * @param targetDate - The target date to find the index of.

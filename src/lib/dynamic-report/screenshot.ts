@@ -7,6 +7,8 @@ export interface ScreenshotOptions {
   maxDimension?: number
   renderTimeoutMs?: number
   legend?: HTMLElement
+  /** Whether the map still shows what the picture is for, when it is drawn */
+  isCurrent?: () => boolean
   chart?: {
     svg: SVGSVGElement
     css: string
@@ -81,6 +83,9 @@ export async function captureNodeScreenshot(
       try {
         if (!map.loaded()) {
           throw new Error('The map is not ready for a screenshot')
+        }
+        if (options.isCurrent && !options.isCurrent()) {
+          throw new Error('The map changed during the capture')
         }
         context.drawImage(
           mapCanvas,

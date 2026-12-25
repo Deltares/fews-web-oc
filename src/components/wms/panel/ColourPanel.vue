@@ -85,7 +85,10 @@ import {
   UiMenuRadioItem,
   UiMenuTrigger,
 } from '@/components/ui/menu'
-import { useColourScalesStore, type ColourScale } from '@/stores/colourScales'
+import {
+  useScopedColourScalesStore,
+  type ColourScale,
+} from '@/stores/colourScales'
 
 interface Props {
   items: ColourScale[]
@@ -95,7 +98,7 @@ const props = defineProps<Props>()
 const modelValue = defineModel<ColourScale | undefined>()
 
 const { t } = useI18n()
-const colourScalesStore = useColourScalesStore()
+const colourScalesStore = useScopedColourScalesStore()
 
 const currentScale = computed(() => modelValue.value)
 const currentScales = computed(() => props.items)
