@@ -65,9 +65,28 @@
     }
   },
   "reports": {
+    "report": "Bericht",
+    "analysisTime": "Analysezeit",
+    "selectReport": "Bericht auswählen",
+    "selectAnalysisTime": "Analysezeit auswählen",
+    "current": "Aktuell",
     "downloadReport": "Bericht herunterladen",
+    "loadingReport": "Bericht wird geladen",
     "loadFailed": "Bericht konnte nicht geladen werden",
-    "noReportAvailable": "Kein Bericht verfügbar"
+    "loadErrorTitle": "Dieser Bericht konnte nicht geladen werden.",
+    "listLoadErrorTitle": "Die Berichtsliste konnte nicht geladen werden.",
+    "analysisTimeLabel": "Analysezeit {time}",
+    "tryAgain": "Erneut versuchen",
+    "noReportAvailable": "Kein Bericht verfügbar",
+    "noLongerAvailableTitle": "Dieser Bericht ist nicht mehr verfügbar.",
+    "showCurrentReport": "Aktuellen Bericht anzeigen",
+    "frameTitle": "{name} – {time}",
+    "age": {
+      "lessThanMinute": "< 1 Min. alt",
+      "minutes": "{count} Min. alt",
+      "hours": "{count} Std. alt",
+      "days": "{count} Tag alt | {count} Tage alt"
+    }
   },
   "layout": {
     "more": "Mehr",

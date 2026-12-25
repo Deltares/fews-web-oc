@@ -293,6 +293,7 @@
 </template>
 
 <script setup lang="ts">
+import { withoutReportQuery } from '@/lib/router/reportQuery'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -705,7 +706,7 @@ const routeFactories: Record<
             layerName: route.params.layerName,
             locationIds: params.locationId,
           },
-          query: route.query,
+          query: withoutReportQuery(route.query),
         })
       : router.resolve({
           name: 'SpatialDisplayWithLocation',
@@ -745,7 +746,7 @@ function routeForLocationIds(locationIds: string[]) {
             }
           : {}),
       },
-      query: route.query,
+      query: withoutReportQuery(route.query),
     })
   }
 
@@ -761,7 +762,7 @@ function routeForLocationIds(locationIds: string[]) {
         params: {
           layerName: route.params.layerName,
         },
-        query: route.query,
+        query: withoutReportQuery(route.query),
       })
 }
 

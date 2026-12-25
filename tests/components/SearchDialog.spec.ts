@@ -303,3 +303,17 @@ test('switches the search mode with the Locations and Routes toggles', async ({
   await input.fill('@')
   await expect(locations).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('does not take the report selection to the map', async ({
+  mount,
+  page,
+}) => {
+  await mount('dialog/SearchDialog/OnReportPage')
+  await page.getByRole('option', { name: /Gauge A/ }).click()
+  await page.keyboard.press('Escape')
+
+  const route = page.getByTestId('route')
+  await expect(route).toContainText('/location/gauge-a')
+  await expect(route).toContainText('sidePanel=share')
+  await expect(route).not.toContainText('report=Daily')
+})

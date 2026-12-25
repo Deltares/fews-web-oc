@@ -16,7 +16,7 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
     await expect(page.getByText('Rainfall return period report')).toBeVisible()
 
     await expect(
-      page.getByRole('button', { name: 'Download Report' }),
+      page.getByRole('button', { name: 'Download report' }),
     ).toBeVisible()
 
     const combo = page.getByRole('combobox', { name: 'Analysis time' })
@@ -25,7 +25,7 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
     await combo.click()
     const list = page.getByRole('listbox', { name: 'Analysis time' })
     await expect(list.getByText('14 Mar 2025, 10:00')).toBeVisible()
-    await expect(list.getByText(/\(Current\)$/)).toBeVisible()
+    await expect(list.getByText(/Current$/)).toBeVisible()
   })
 
   test('when selecting topology node with no reports the no report should be visible', async ({
@@ -35,7 +35,7 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
       `${base}/viewer_meteorology_rainfall_forecast/viewer_meteorology_rainfall_forecast_saws_1x1/reports`,
     )
 
-    await expect(page.getByText('No reports available')).toBeVisible()
+    await expect(page.getByText('No report available')).toBeVisible()
   })
 
   test('when switching to a topology node with no reports the no report should be visible', async ({
@@ -48,6 +48,6 @@ test.describe('Switching Nodes with ReportsDisplayView', () => {
       `${base}/viewer_meteorology_rainfall_forecast/viewer_meteorology_rainfall_forecast_saws_1x1/reports`,
     )
 
-    await expect(page.getByText('No reports available')).toBeVisible()
+    await expect(page.getByText('No report available')).toBeVisible()
   })
 })
