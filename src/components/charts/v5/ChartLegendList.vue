@@ -28,13 +28,18 @@
           :class="{ 'tw:line-through': item.hidden }"
           >{{ item.name }}</span
         >
-        <span class="tw:shrink-0 tw:text-end tw:font-bold tw:tabular-nums">
-          <LegendValueText
-            v-if="values?.has(item.id)"
-            :value="values.get(item.id)"
-            :unit="sharedUnit ? '' : item.unit"
-          />
-        </span>
+        <span
+          v-if="values?.has(item.id)"
+          class="tw:shrink-0 tw:text-end tw:tabular-nums"
+          :class="
+            values.get(item.id)?.state === 'value'
+              ? 'tw:font-bold'
+              : 'tw:text-muted'
+          "
+          >{{
+            getText(values.get(item.id)!, sharedUnit ? '' : item.unit)
+          }}</span
+        >
       </UiToolbarButtonBase>
       <UiToolbarButton
         v-if="touch && item.interactive"
@@ -65,9 +70,9 @@ import { focusRingClasses } from '@/components/ui/button/variants'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue } from '@/lib/charts/v5/legendValues'
-import LegendValueText from './LegendValueText.vue'
 import SeriesSwatch from './SeriesSwatch.vue'
 import { useLegendActions } from './useLegendActions'
+import { useLegendValueText } from './useLegendValueText'
 
 const props = defineProps<{
   items: LegendItem[]
@@ -82,6 +87,7 @@ const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()
 
 const { t } = useI18n()
 const { d } = useDisplayDateFormat()
+const getText = useLegendValueText()
 
 const sharedUnit = computed(() => {
   const [unit, ...others] = new Set(props.items.map((item) => item.unit))

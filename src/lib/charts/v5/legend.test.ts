@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
-import { countFittingEntries, getChartLegend, splitName } from './legend'
+import { fitEntries, getChartLegend, shortenAtWord, splitName } from './legend'
 
 const line = { type: 'line', stroke: '#123456', strokeWidth: 2 } as const
 
@@ -91,30 +91,58 @@ describe('splitName', () => {
   })
 })
 
-describe('countFittingEntries', () => {
+describe('fitEntries', () => {
   const options = { moreWidth: 30, gap: 4, available: 200, maxRows: 1 }
+  const count = (widths: number[], more = {}) =>
+    fitEntries(widths, { ...options, ...more }).count
 
   it('shows all when they fit, without room for the button', () => {
-    expect(countFittingEntries([98, 98], options)).toBe(2)
-    expect(countFittingEntries([], options)).toBe(0)
+    expect(count([98, 98])).toBe(2)
+    expect(count([])).toBe(0)
+    // As exact as the browser
+    expect(count([98, 98.02])).toBe(1)
   })
 
   it('leaves room for the button when not all fit', () => {
-    expect(countFittingEntries([98, 98, 98], options)).toBe(1)
-    expect(countFittingEntries([80, 80, 80], options)).toBe(2)
-    expect(
-      countFittingEntries([98, 98], { ...options, alwaysMore: true }),
-    ).toBe(1)
+    expect(count([98, 98, 98])).toBe(1)
+    expect(count([80, 80, 80])).toBe(2)
+    expect(count([98, 98], { alwaysMore: true })).toBe(1)
   })
 
   it('uses the rows there are', () => {
-    expect(countFittingEntries(Array(10).fill(98), options)).toBe(1)
-    expect(
-      countFittingEntries(Array(10).fill(98), { ...options, maxRows: 3 }),
-    ).toBe(5)
+    expect(count(Array(10).fill(98), { maxRows: 3 })).toBe(5)
   })
 
-  it('always shows one', () => {
-    expect(countFittingEntries([500, 500], options)).toBe(1)
+  it('shortens a name longer than a row to show those after it', () => {
+    expect(fitEntries([50, 900, 40, 50], { ...options, maxRows: 2 })).toEqual({
+      count: 4,
+      maxWidth: 100,
+    })
+    // No more than needed
+    expect(fitEntries([50, 900], { ...options, maxRows: 2 })).toEqual({
+      count: 2,
+      maxWidth: 200,
+    })
+  })
+
+  it('always shows one, next to the button', () => {
+    expect(fitEntries([500, 500], options)).toEqual({ count: 1, maxWidth: 166 })
+    expect(fitEntries([190, 190], options)).toEqual({ count: 1, maxWidth: 166 })
+  })
+})
+
+describe('shortenAtWord', () => {
+  const measure = (text: string) => text.length
+  it('ends after a word', () => {
+    expect(shortenAtWord('Discharge at a station', 15, measure)).toBe(
+      'Discharge at a',
+    )
+    expect(shortenAtWord('Discharge at a station', 14, measure)).toBe(
+      'Discharge at',
+    )
+  })
+
+  it('has no words when not even one fits', () => {
+    expect(shortenAtWord('Discharge at', 5, measure)).toBeUndefined()
   })
 })

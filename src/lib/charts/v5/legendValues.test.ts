@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { MarkSource } from './chartMarks'
-import {
-  getLegendValue,
-  getLongestValueLength,
-  getValueDigits,
-} from './legendValues'
+import { getLegendValue, getValueRoom, getValueDigits } from './legendValues'
 
 function source(
   values: [time: number, value: number | null][],
@@ -91,13 +87,21 @@ describe('getLegendValue', () => {
   })
 })
 
-describe('getLongestValueLength', () => {
-  it('has room for the longest value, or for the dash', () => {
-    const length = (ids: string[]) =>
-      getLongestValueLength(ids, { getSource, getDigits })
-    expect(length(['level'])).toBe('-10.5'.length)
-    expect(length(['empty'])).toBe(1)
-    expect(length(['unknown'])).toBe(0)
+describe('getValueRoom', () => {
+  const room = (ids: string[]) => getValueRoom(ids, { getSource, getDigits })
+
+  it('has room for the lowest and highest value, or for the dash', () => {
+    expect(room(['level'])).toEqual([['–', '-00.0', '0.0']])
+    expect(room(['empty'])).toEqual([['–']])
+    expect(room(['unknown'])).toEqual([])
+  })
+
+  it('has room for the values of all marks of an item', () => {
+    expect(room(['level', 'late'])).toEqual([
+      ['–', '-00.0', '0.0'],
+      [' / '],
+      ['–', '0.0'],
+    ])
   })
 })
 

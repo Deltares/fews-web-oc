@@ -15,7 +15,8 @@
         :variant="overlay || item.hidden ? 'text' : 'tonal'"
         :disabled="!item.interactive"
         :aria-pressed="!item.hidden"
-        :style="maxWidth ? { maxWidth } : undefined"
+        :aria-label="label"
+        :style="maxWidth ? { maxWidth: `${maxWidth}px` } : undefined"
         data-legend-entry
         @click="onClick"
         @keydown="onKeydown"
@@ -34,22 +35,25 @@ import { computed } from 'vue'
 import { UiToolbarButton } from '@/components/ui/toolbar'
 import { UiTooltip } from '@/components/ui/tooltip'
 import { buttonClasses } from '@/components/ui/button/variants'
-import type { LegendItem } from '@/lib/charts/v5/legend'
-import type { LegendValue } from '@/lib/charts/v5/legendValues'
+import { splitName, type LegendItem } from '@/lib/charts/v5/legend'
+import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import ChartLegendEntryContent from './ChartLegendEntryContent.vue'
 import { useLegendActions } from './useLegendActions'
+import { useLegendValueText } from './useLegendValueText'
 
 const props = defineProps<{
   item: LegendItem
   value?: LegendValue
   /** The unit after the value, when the title does not have it */
   unit?: string
-  /** The characters to keep for the value; without it no value is shown */
-  valueLength?: number
+  /** The room to keep for the value; without it no value is shown */
+  room?: ValueRoom
   overlay?: boolean
   measured?: boolean
-  /** Narrower than the row, to leave room for a button */
-  maxWidth?: string
+  /** In pixels, for a name that is longer than a row */
+  maxWidth?: number
+  /** The start of the name that fits in that width */
+  shortened?: string
 }>()
 
 const emit = defineEmits<{ toggle: []; isolate: [] }>()
@@ -59,13 +63,33 @@ const { onClick, onKeydown } = useLegendActions(
   () => emit('isolate'),
 )
 
+const getValueText = useLegendValueText()
+
 const isShortened = computed(
-  () => props.item.shortName !== props.item.name || props.item.name.length > 24,
+  () =>
+    props.item.shortName !== props.item.name ||
+    !!props.maxWidth ||
+    // On the plot the names are cut off by the width of the list
+    (props.overlay && props.item.name.length > 24),
 )
+/**
+ * The full name, as a screen reader does not come past the title. What is
+ * shown is one piece of it, so that it can be spoken to click it.
+ */
+const label = computed(() => {
+  const { name, shortName } = props.item
+  const shown = props.shortened
+    ? `${props.shortened} ${splitName(shortName).end}`.trim()
+    : shortName
+  const value =
+    props.room && props.value ? ` ${getValueText(props.value, props.unit)}` : ''
+  return name.endsWith(shown) ? `${name}${value}` : `${shown}${value}, ${name}`
+})
 const content = computed(() => ({
   item: props.item,
   value: props.value,
   unit: props.unit,
-  valueLength: props.valueLength,
+  room: props.room,
+  shortened: props.shortened,
 }))
 </script>

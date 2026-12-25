@@ -128,6 +128,10 @@ test('the title has the shared name with the unit of the webservice', async ({
     'South Pier Hindcast',
   ])
   await expect(more(page)).toHaveCount(0)
+  // A screen reader does not come past the title
+  await expect(entries(page).first()).toHaveAccessibleName(
+    'North Pier Forecast, Water level North Pier [1] Forecast',
+  )
   await shoot(page, 'legend-light')
   await expectNoViolations(page, '.chart-legend')
 })
@@ -147,8 +151,13 @@ test('series with different units have no shared title', async ({
   })
   await expect(page.locator('.chart-legend-title')).toHaveCount(0)
   // In a low plot the values are in the legend, with their own unit
-  await expect(entries(page).nth(0)).toHaveText(/^.*North Pier-?\d+\.\d+ m$/)
-  await expect(entries(page).nth(1)).toHaveText(/^.*South Pier-?\d+\.\d+ ft$/)
+  await expect(entries(page).nth(0)).toHaveAccessibleName(
+    /^Water level North Pier -?\d+\.\d+ m$/,
+  )
+  await expect(entries(page).nth(1)).toHaveAccessibleName(
+    /^Water level South Pier -?\d+\.\d+ ft$/,
+  )
+  await expectNoViolations(page, '.chart-legend')
   await shoot(page, 'legend-two-units-low')
 })
 
@@ -284,10 +293,12 @@ test('the values are in the legend of a low plot, else at the lines', async ({
 
   await component.update({ ...props, height: '240px' })
   await expect(valueLabels(page)).toHaveCount(0)
-  await expect(entries(page).nth(0)).toHaveText(
-    /North Pier Forecast-?\d+\.\d+$/,
+  await expect(entries(page).nth(0)).toHaveAccessibleName(
+    /^North Pier Forecast -?\d+\.\d+, /,
   )
-  await expect(entries(page).nth(2)).toHaveText(/ended 23 Dec, 00:00$/)
+  await expect(entries(page).nth(2)).toHaveAccessibleName(
+    /^North Pier Hindcast ended 23 Dec, 00:00, /,
+  )
   await shoot(page, 'values-low-plot')
 })
 
@@ -301,7 +312,7 @@ test('the legend keeps its size when the time or a value changes', async ({
     ...props,
     selected: '2026-12-24T06:00:00Z',
   })
-  await expect(page.locator('[data-legend-value]')).toHaveCount(4)
+  await expect(entries(page).locator('[data-legend-value]')).toHaveCount(4)
   const sizes = () =>
     page
       .locator('.chart-legend, button[data-legend-entry]')
@@ -372,7 +383,7 @@ test('dark theme, all ended, one hidden', async ({ mount, page }) => {
   await expect(entries(page)).toHaveCount(4)
   await entries(page).first().click()
   await expect(entries(page).first()).toHaveAttribute('aria-pressed', 'false')
-  await expect(entries(page).nth(1)).toHaveText(/ended 22 Dec, 12:00$/)
+  await expect(entries(page).nth(1)).toHaveAccessibleName(/ended 22 Dec, 12:00/)
   await shoot(page, 'legend-dark-low')
   await expectNoViolations(page, '.chart-legend')
 })
@@ -390,7 +401,7 @@ test('identical, long and unshared names, no values and an ensemble', async ({
     { name: 'Surge spread', members: 5 },
     { name: 'Irregular', step: 7 },
   ])
-  await mount(story, { items, selected: SELECTED, width: '600px' })
+  await mount(story, { items, selected: SELECTED, width: '340px' })
   await expect(page.locator('.chart-legend-title')).toHaveCount(0)
   await expect(entries(page).first()).toBeVisible()
   await shoot(page, 'legend-mixed-names')
@@ -400,6 +411,129 @@ test('identical, long and unshared names, no values and an ensemble', async ({
   )
   await expect(popover(page)).toContainText(long.trim())
   await shoot(page, 'legend-mixed-names-popover')
+})
+
+test('the plot does not move with the time when entries have units', async ({
+  mount,
+  page,
+}) => {
+  const units = ['MW', 'mm/h', 'm³/s', 'W/m²']
+  const items = await display(
+    page,
+    units.map((unit, index) => ({
+      name: ['Power', 'Rain', 'Discharge', 'Radiation'][index],
+      unit,
+      scale: 12,
+      to: 100 + index * 9,
+    })),
+  )
+  const props = { items, height: '240px' }
+  const component = await mount(story, { ...props, selected: SELECTED })
+  await expect(entries(page).first()).toBeVisible()
+  const state = async () =>
+    `${await entries(page).count()} ${(await box(plotOf(page))).y}`
+  for (let width = 380; width <= 400; width++) {
+    const states = new Set<string>()
+    for (const hour of [0, 14, 28, 60, 104, 160]) {
+      const selected = new Date(START + hour * HOUR).toISOString()
+      await component.update({ ...props, width: `${width}px`, selected })
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => setTimeout(resolve, 20)),
+            ),
+          ),
+      )
+      states.add(await state())
+      const rows = await entries(page).evaluateAll(
+        (all) => new Set(all.map((el) => el.getBoundingClientRect().top)).size,
+      )
+      expect(rows).toBeLessThanOrEqual(2)
+    }
+    expect([...states], `${width}px`).toHaveLength(1)
+  }
+})
+
+test('a name longer than the row does not hide the ones after it', async ({
+  mount,
+  page,
+}) => {
+  const long =
+    'Discharge at a station with a very long made-up name upstream of the old harbour near the northern breakwater'
+  const items = await display(
+    page,
+    ['Alpha', long, 'Bravo', 'Charlie'].map((name) => ({ name })),
+  )
+  await mount(story, { items, width: '500px' })
+  await expect(entries(page)).toHaveCount(4)
+  await expect(more(page)).toHaveCount(0)
+  const second = entries(page).nth(1)
+  const shown = await second.locator('[data-legend-name]').innerText()
+  await expect(second).toHaveAccessibleName(`${shown} breakwater, ${long}`)
+  // Whole words, and not cut off again by the browser
+  expect(long.startsWith(`${shown} `)).toBe(true)
+  expect(
+    await second
+      .locator('[data-legend-name]')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true)
+  await shoot(page, 'legend-long-name')
+  await expectNoViolations(page, '.chart-legend')
+  await second.hover()
+  await expect(page.getByRole('tooltip')).toContainText(long)
+})
+
+test('has no values in the legend when the time is out of view', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, piers)
+  await mount(story, { items, selected: SELECTED, height: '240px' })
+  const first = entries(page).first()
+  await expect(first).toHaveAccessibleName(/Forecast -?\d+\.\d+, /)
+  const plot = await box(plotOf(page))
+  await page.mouse.move(plot.x + 50, plot.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(plot.x + 200, plot.y + 30, { steps: 5 })
+  await page.mouse.up()
+  await expect(first).toHaveAccessibleName(
+    'North Pier Forecast, Water level North Pier [1] Forecast',
+  )
+  // The legend keeps its size, so the plot does not move
+  expect((await box(plotOf(page))).y).toBe(plot.y)
+  await page.getByRole('button', { name: /^Reset zoom/ }).click()
+  await expect(first).toHaveAccessibleName(/Forecast -?\d+\.\d+, /)
+})
+
+test('Escape closes the popovers of two charts, wherever the focus is', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  const items = await display(page, many(8))
+  await mount(story, { items, charts: 2, height: '900px', width: '420px' })
+  const charts = page.locator('.chart-v5')
+  // The lower one first, as the popover of the upper one covers its button
+  await charts.nth(1).locator('[data-legend-more]').click()
+  await expect(popover(page)).toHaveCount(1)
+  await charts.nth(0).locator('[data-legend-more]').click()
+  await expect(popover(page)).toHaveCount(2)
+  // Each works on its own chart
+  const row = popover(page).first().locator('button[aria-pressed]').first()
+  await row.click()
+  await expect(
+    charts.nth(0).locator('[data-legend-entry][aria-pressed="false"]'),
+  ).toHaveCount(1)
+  await expect(
+    charts.nth(1).locator('[data-legend-entry][aria-pressed="false"]'),
+  ).toHaveCount(0)
+
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.keyboard.press('Escape')
+  await expect(popover(page)).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(popover(page)).toHaveCount(0)
 })
 
 test('at 320px one tap opens the whole period again', async ({

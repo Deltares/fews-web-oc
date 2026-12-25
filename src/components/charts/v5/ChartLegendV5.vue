@@ -32,9 +32,11 @@
       <ChartLegendEntry
         v-for="item in shownItems"
         :key="item.id"
-        v-bind="entryProps(item)"
+        v-bind="{
+          ...entryProps(item),
+          ...(overlay ? {} : shortened.get(item.id)),
+        }"
         :overlay="overlay"
-        :max-width="onlyEntryWidth"
         @toggle="emit('toggle', item.id)"
         @isolate="emit('isolate', item.id)"
       />
@@ -85,10 +87,10 @@
         />
       </UiPopover>
     </UiToolbarItems>
-    <!-- The entries that have no room, only to know how wide they are -->
+    <!-- All entries with their whole names, only to know how wide they are -->
     <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
       <ChartLegendEntry
-        v-for="item in legend.items.slice(visibleCount)"
+        v-for="item in legend.items"
         :key="item.id"
         v-bind="entryProps(item)"
         measured
@@ -121,12 +123,13 @@ import { buttonClasses } from '@/components/ui/button/variants'
 import { UiPopover } from '@/components/ui/popover'
 import { UiToolbarButton, UiToolbarItems } from '@/components/ui/toolbar'
 import {
-  countFittingEntries,
+  fitEntries,
+  shortenAtWord,
   splitName,
   type ChartLegendModel,
   type LegendItem,
 } from '@/lib/charts/v5/legend'
-import type { LegendValue } from '@/lib/charts/v5/legendValues'
+import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import { useInputModality } from '@/services/useBreakpoints'
 import { useDensity } from '@/services/useDensity'
 import { getWidth } from '../fittedButton'
@@ -137,9 +140,11 @@ const props = defineProps<{
   legend: ChartLegendModel
   /** At the selected time; undefined without one */
   values?: Map<string, LegendValue>
-  /** The characters of the longest value of each item */
-  valueLengths: Map<string, number>
-  /** Shows the values in the entries, as the plot does not */
+  /** The room for the widest value of each item */
+  valueRooms: Map<string, ValueRoom>
+  /** Keeps room for the values in the entries, as the plot has none */
+  reserveValues?: boolean
+  /** Whether the selected time is in view; else that room is empty */
   showValues?: boolean
   time?: number
   maxRows: number
@@ -163,7 +168,10 @@ const root = useTemplateRef<HTMLElement>('root')
 const measure = useTemplateRef<HTMLElement>('measure')
 const open = ref(false)
 const fittingCount = ref(Infinity)
-const moreWidth = ref(0)
+/** For the entries with a name that is longer than a row */
+const shortened = ref(
+  new Map<string, { maxWidth: number; shortened?: string }>(),
+)
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
 /** Without an Alt key the popover is the way to show only one series */
@@ -190,26 +198,40 @@ const countLabel = computed(() => {
   const visible = props.legend.items.filter((item) => !item.hidden).length
   return visible === total ? `${total}` : `${visible}/${total}`
 })
-/** A single long entry leaves room for the button on its row */
-const onlyEntryWidth = computed(() =>
-  !props.overlay && hasMore.value && visibleCount.value === 1
-    ? `calc(100% - ${moreWidth.value + 4}px)`
-    : undefined,
-)
+function getRoom(item: LegendItem, unit: string): ValueRoom | undefined {
+  const room = props.valueRooms.get(item.id) ?? []
+  if (!props.reserveValues || room.length === 0) return undefined
+  return unit ? [...room, [` ${unit}`]] : room
+}
 
 function entryProps(item: LegendItem) {
   // The title has the unit when there is one
   const unit = props.legend.title === undefined ? item.unit : ''
-  const length = props.valueLengths.get(item.id) ?? 0
   return {
     item,
-    value: props.values?.get(item.id),
+    value: props.showValues ? props.values?.get(item.id) : undefined,
     unit,
-    valueLength:
-      props.showValues && length > 0
-        ? length + (unit ? unit.length + 1 : 0)
-        : undefined,
+    room: getRoom(item, unit),
   }
+}
+
+const canvas = document.createElement('canvas').getContext('2d')
+
+/** The start of the name in an entry that gets less than its own width */
+function shorten(entry: HTMLElement, maxWidth: number) {
+  const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
+  const text = name.textContent
+  if (!canvas) return undefined
+  const { font, letterSpacing } = getComputedStyle(name)
+  canvas.font = font
+  canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  const rest = getWidth(entry) - getWidth(name)
+  // A pixel more, as the canvas can round otherwise than the page
+  return shortenAtWord(
+    text,
+    maxWidth - rest - 1,
+    (part) => canvas.measureText(part).width,
+  )
 }
 
 function fit() {
@@ -217,19 +239,36 @@ function fit() {
   const more = measure.value?.querySelector('[data-legend-more-size]')
   if (!list || !more) return
   const style = getComputedStyle(list)
-  const available = list.clientWidth - Number.parseFloat(style.paddingInlineEnd)
+  const available = getWidth(list) - Number.parseFloat(style.paddingInlineEnd)
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
-  moreWidth.value = getWidth(more)
-  fittingCount.value = countFittingEntries(
-    [...root.value!.querySelectorAll('[data-legend-entry]')].map(getWidth),
-    {
-      moreWidth: moreWidth.value,
-      gap: Number.parseFloat(style.columnGap) || 0,
-      available,
-      maxRows: props.maxRows,
-      alwaysMore: alwaysMore.value,
-    },
+  const measured = [
+    ...measure.value!.querySelectorAll<HTMLElement>('[data-legend-entry]'),
+  ]
+  const widths = measured.map(getWidth)
+  const { count, maxWidth } = fitEntries(widths, {
+    moreWidth: getWidth(more),
+    gap: Number.parseFloat(style.columnGap) || 0,
+    available,
+    maxRows: props.maxRows,
+    alwaysMore: alwaysMore.value,
+  })
+  fittingCount.value = count
+  // Also the only entry, when it leaves no room for the button on its row
+  const limit = count === 1 && count < widths.length ? maxWidth : available
+  shortened.value = new Map(
+    widths
+      .slice(0, count)
+      .flatMap((width, index) =>
+        width > limit
+          ? [
+              [
+                props.legend.items[index].id,
+                { maxWidth, shortened: shorten(measured[index], maxWidth) },
+              ] as const,
+            ]
+          : [],
+      ),
   )
 }
 
@@ -248,8 +287,8 @@ watch(
       item.shortName,
       item.unit,
     ]),
-    ...props.valueLengths.values(),
-    props.showValues,
+    ...[...props.valueRooms.values()].flat(2),
+    props.reserveValues,
     props.maxRows,
     props.width,
     props.reserveCorner,

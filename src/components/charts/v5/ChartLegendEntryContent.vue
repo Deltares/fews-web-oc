@@ -6,33 +6,65 @@
   <span
     class="tw:flex tw:min-w-0 tw:whitespace-pre"
     :class="{ 'tw:line-through': item.hidden }"
-    ><span class="tw:truncate tw:leading-normal">{{ name.start }}</span
+    ><span
+      class="tw:truncate tw:leading-normal"
+      :class="{ shortened }"
+      data-legend-name
+      >{{ shortened ?? name.start }}</span
     ><span v-if="name.end" class="tw:shrink-0 tw:leading-normal">{{
       ` ${name.end}`
     }}</span></span
   >
+  {{ ' ' }}
+  <!-- As wide as the widest value it can have, whatever it has now -->
   <span
-    v-if="valueLength"
-    class="tw:shrink-0 tw:text-end tw:font-bold tw:tabular-nums"
-    :style="{ minWidth: `${valueLength}ch` }"
+    v-if="room"
+    class="tw:relative tw:inline-flex tw:shrink-0 tw:whitespace-pre tw:font-bold tw:tabular-nums"
     data-legend-value
-    ><LegendValueText :value="value" :unit="unit" short
-  /></span>
+  >
+    <span
+      v-for="(texts, index) in room"
+      :key="index"
+      class="tw:invisible tw:inline-grid"
+      aria-hidden="true"
+    >
+      <span
+        v-for="text in texts"
+        :key="text"
+        class="tw:col-start-1 tw:row-start-1"
+        >{{ text }}</span
+      >
+    </span>
+    <span class="tw:absolute tw:end-0">{{ text }}</span>
+  </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { splitName, type LegendItem } from '@/lib/charts/v5/legend'
-import type { LegendValue } from '@/lib/charts/v5/legendValues'
-import LegendValueText from './LegendValueText.vue'
+import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import SeriesSwatch from './SeriesSwatch.vue'
 
 const props = defineProps<{
   item: LegendItem
   value?: LegendValue
   unit?: string
-  valueLength?: number
+  room?: ValueRoom
+  /** The start of the name when there is no room for all of it */
+  shortened?: string
 }>()
 
 const name = computed(() => splitName(props.item.shortName))
+const text = computed(() => {
+  if (!props.value) return ''
+  if (props.value.state !== 'value') return '–'
+  return props.unit ? `${props.value.text} ${props.unit}` : props.value.text
+})
 </script>
+
+<style scoped>
+/* Not in the text, which is part of the accessible name */
+.shortened::after {
+  content: '…';
+}
+</style>

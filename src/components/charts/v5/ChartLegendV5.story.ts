@@ -34,6 +34,8 @@ export const DisplayLegend = defineComponent({
     placement: { type: String, default: 'above chart' },
     maxLines: { type: String, default: '2' },
     canMaximize: { type: Boolean, default: false },
+    /** The number of charts, all of the same series */
+    charts: { type: Number, default: 1 },
     locale: { type: String, default: 'en-GB' },
     timeZone: { type: String, default: 'UTC' },
     forecastLegend: { type: String, default: undefined },
@@ -90,20 +92,23 @@ export const DisplayLegend = defineComponent({
               height: props.height,
             },
           },
-          h(TimeSeriesChartV5, {
-            config: config.value,
-            series: series.value,
-            settings: settings.value,
-            group,
-            highlightTime: props.selected
-              ? new Date(props.selected)
-              : undefined,
-            forecastLegend: props.forecastLegend,
-            canMaximize: props.canMaximize,
-            domain: domain.value,
-            'onUpdate:domain': (value: [Date, Date] | undefined) =>
-              (domain.value = value),
-          }),
+          Array.from({ length: props.charts }, (_, key) =>
+            h(TimeSeriesChartV5, {
+              key,
+              config: config.value,
+              series: series.value,
+              settings: settings.value,
+              group,
+              highlightTime: props.selected
+                ? new Date(props.selected)
+                : undefined,
+              forecastLegend: props.forecastLegend,
+              canMaximize: props.canMaximize,
+              domain: domain.value,
+              'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                (domain.value = value),
+            }),
+          ),
         ),
       )
   },

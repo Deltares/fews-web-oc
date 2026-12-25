@@ -6,8 +6,8 @@ import { findMarkSource, getMarkUnit } from './chartMarks'
 import { getChartLegend } from './legend'
 import {
   getLegendValue,
-  getLongestValueLength,
   getValueDigits,
+  getValueRoom,
   type LegendValue,
 } from './legendValues'
 
@@ -26,19 +26,23 @@ export function usePlotLegend(
 ) {
   const entries = shallowRef<readonly LegendEntry[]>([])
   const digits = shallowRef<Record<string, number>>({})
+  const visiblePeriod = shallowRef<[number, number]>()
 
   watch(
     plot,
     (current, _previous, onCleanup) => {
       entries.value = []
       digits.value = {}
+      visiblePeriod.value = undefined
       if (!current) return
 
       const controller = new AbortController()
       const { signal } = controller
       onCleanup(() => controller.abort())
 
-      const updateDigits = () => {
+      const updateDomains = () => {
+        const period = current.scales.x?.scale.domain.get().map(Number)
+        visiblePeriod.value = period && [period[0], period[1]]
         const next = Object.fromEntries(
           Object.entries(current.scales)
             .filter(([id]) => id.startsWith('y'))
@@ -52,8 +56,8 @@ export function usePlotLegend(
         )
         if (!isSame) digits.value = next
       }
-      updateDigits()
-      current.on('domainchange', updateDigits, { signal })
+      updateDomains()
+      current.on('domainchange', updateDomains, { signal })
       current.subscribe(
         current.legend.entries,
         (next) => (entries.value = next),
@@ -91,15 +95,23 @@ export function usePlotLegend(
     return result
   })
 
-  const valueLengths = computed(
+  /** Else the plot shows neither the selected time nor its values */
+  const isTimeInView = computed(() => {
+    const time = options.time()
+    if (time === undefined || !visiblePeriod.value) return false
+    const [start, end] = visiblePeriod.value
+    return time >= start && time <= end
+  })
+
+  const valueRooms = computed(
     () =>
       new Map(
         legend.value.items.map(({ id, markIds }) => [
           id,
-          getLongestValueLength(markIds, { getSource, getDigits }),
+          getValueRoom(markIds, { getSource, getDigits }),
         ]),
       ),
   )
 
-  return { legend, values, valueLengths }
+  return { legend, values, valueRooms, isTimeInView }
 }

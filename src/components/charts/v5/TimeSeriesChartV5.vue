@@ -29,8 +29,9 @@
         :style="isLegendOverlay ? legendOverlayStyle : undefined"
         :legend="legend"
         :values="legendValues"
-        :value-lengths="valueLengths"
-        :show-values="showLegendValues"
+        :value-rooms="valueRooms"
+        :reserve-values="showLegendValues"
+        :show-values="isTimeInView"
         :time="highlightMs"
         :max-rows="legendRows"
         :width="width"
@@ -681,7 +682,8 @@ const highlightMs = computed(() =>
 const {
   legend,
   values: legendValues,
-  valueLengths,
+  valueRooms,
+  isTimeInView,
 } = usePlotLegend(plot, {
   config: () => props.config,
   series: () => props.series,

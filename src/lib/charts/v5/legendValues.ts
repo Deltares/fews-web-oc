@@ -1,7 +1,7 @@
 import { precisionFixed } from 'd3'
-import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import type { MarkSource } from './chartMarks'
+import { getSeriesSample, isValue } from './seriesSample'
 
 /** What a series has at the selected time */
 export type LegendValue =
@@ -16,6 +16,9 @@ export interface LegendValueContext {
   getDigits: (axisIndex: number) => number
 }
 
+/** Between the values of the marks of one item */
+const SEPARATOR = ' / '
+
 /** The decimals of a value label: a hundredth of the visible range */
 export function getValueDigits([start, end]: readonly [number, number]) {
   const step = Math.abs(end - start) / 100
@@ -29,52 +32,6 @@ function getSingleData(source: MarkSource | undefined) {
   return resource.ensemble ? undefined : resource.data
 }
 
-const isValue = (event: SeriesData): event is SeriesData & { y: number } =>
-  event.x !== null &&
-  event.y !== null &&
-  Number.isFinite(event.y) &&
-  isReliableData(event)
-
-/** The usual time between the values around an index, also in a gap */
-function getLocalStep(data: SeriesData[], index: number): number {
-  const steps: number[] = []
-  const from = Math.max(1, index - 4)
-  for (let i = from; i <= index + 4 && i < data.length; i++) {
-    const step = Number(data[i].x) - Number(data[i - 1].x)
-    if (step > 0) steps.push(step)
-  }
-  steps.sort((a, b) => a - b)
-  return steps[Math.floor((steps.length - 1) / 2)] ?? 0
-}
-
-/**
- * What a series has at a time, by the same rule as the markers in the plot:
- * the first value from then on, else the last one before, less than a step
- * away. Before its first and after its last value a series has none.
- */
-function getSample(data: SeriesData[], time: number) {
-  let last: SeriesData | undefined
-  let nextIndex = -1
-  for (const [index, event] of data.entries()) {
-    if (!isValue(event)) continue
-    if (Number(event.x) >= time) {
-      nextIndex = index
-      break
-    }
-    last = event
-  }
-  const next = data[nextIndex]
-  if (!next) return { last }
-  if (!last && Number(next.x) > time) return { next }
-
-  const step = getLocalStep(data, nextIndex)
-  const isCurrent = (event: SeriesData) => {
-    const distance = Math.abs(Number(event.x) - time)
-    return distance === 0 || distance < step
-  }
-  return { current: [next, last].find((event) => event && isCurrent(event)) }
-}
-
 function getMarkValue(
   markId: string,
   { time, getSource, getDigits }: LegendValueContext,
@@ -82,14 +39,10 @@ function getMarkValue(
   const source = getSource(markId)
   const data = getSingleData(source)
   if (!source || !data) return undefined
-  const { current, last, next } = getSample(data, time)
-  if (current) {
-    const digits = getDigits(source.item.options.y.axisIndex)
-    return { state: 'value', text: Number(current.y).toFixed(digits) }
-  }
-  if (last) return { state: 'ended', time: Number(last.x) }
-  if (next) return { state: 'notStarted', time: Number(next.x) }
-  return { state: 'missing' }
+  const sample = getSeriesSample(data, time)
+  if (sample.state !== 'value') return sample
+  const digits = getDigits(source.item.options.y.axisIndex)
+  return { state: 'value', text: sample.value.toFixed(digits) }
 }
 
 /** The value of a legend item, which can be for more than one mark */
@@ -102,7 +55,7 @@ export function getLegendValue(
     value.state === 'value' ? [value.text] : [],
   )
   if (texts.length > 0) {
-    return { state: 'value', text: [...new Set(texts)].join(' / ') }
+    return { state: 'value', text: [...new Set(texts)].join(SEPARATOR) }
   }
   const getTimes = (state: 'ended' | 'notStarted') =>
     values.flatMap((value) => (value.state === state ? [value.time] : []))
@@ -133,29 +86,32 @@ function getExtent(data: SeriesData[]): [number, number] {
   return extent
 }
 
+/** What is drawn to keep room for a value: the widest text of each part */
+export type ValueRoom = string[][]
+
 /**
- * The number of characters of the longest value a legend item can have, so
- * the legend keeps its size when the selected time changes. 0 without values.
+ * The room for any value a legend item can have, so the legend keeps its size
+ * when the selected time changes. Each part has the texts of which the widest
+ * counts; no parts for an item without values.
  */
-export function getLongestValueLength(
+export function getValueRoom(
   markIds: string[],
   { getSource, getDigits }: Pick<LegendValueContext, 'getSource' | 'getDigits'>,
-): number {
-  const lengths = new Map<SeriesData[], number>()
+): ValueRoom {
+  const parts = new Map<SeriesData[], string[]>()
   for (const id of markIds) {
     const source = getSource(id)
     const data = getSingleData(source)
     if (!source || !data) continue
     const digits = getDigits(source.item.options.y.axisIndex)
-    const [min, max] = getExtent(data)
-    lengths.set(
-      data,
-      // At least the dash of a series without a value
-      min > max
-        ? 1
-        : Math.max(min.toFixed(digits).length, max.toFixed(digits).length),
-    )
+    const extent = getExtent(data)
+    const texts = extent.every(Number.isFinite)
+      ? // Any number in between has as many digits at most
+        extent.map((value) => value.toFixed(digits).replaceAll(/\d/g, '0'))
+      : []
+    parts.set(data, [...new Set(['–', ...texts])])
   }
-  const separators = Math.max(0, lengths.size - 1) * 3
-  return [...lengths.values()].reduce((sum, length) => sum + length, separators)
+  return [...parts.values()].flatMap((texts, index) =>
+    index > 0 ? [[SEPARATOR], texts] : [texts],
+  )
 }
