@@ -73,3 +73,20 @@ export function getColumnWidth(format: ColumnFormat | undefined): string {
   if (format.hasFlagMark) lead = flagLead + (format.hasEditMark ? editRoom : 0)
   return `calc(${format.valueLength}ch + ${getMarkRoom(format) + lead}px)`
 }
+
+/** The longest name in the list of qualities of an edit field */
+const qualityLength = 'Persistent Unreliable'.length
+
+/**
+ * The columns of the fields of a cell that is edited, as a grid template:
+ * the value with room for `valueLength` characters, the quality as wide as
+ * its longest name with its arrow, the comment at least 20 characters and
+ * with the room that is left.
+ */
+export function getEditorColumns(valueLength: number): string {
+  // A field has 7px at both sides and its border
+  const value = `calc(${Math.max(valueLength, 5) + 1}ch + 16px)`
+  // Letters are narrower than the digit `ch` is the width of
+  const quality = `calc(${qualityLength * 0.8}ch + 40px)`
+  return `${value} ${quality} minmax(20ch, 1fr)`
+}

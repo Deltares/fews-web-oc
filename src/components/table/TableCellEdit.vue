@@ -2,6 +2,7 @@
   <div
     class="table-cell-editable ui-table__editor-group"
     :class="{ 'table-cell-editable--modified': modified }"
+    :style="columns ? { gridTemplateColumns: columns } : undefined"
   >
     <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
     <input
@@ -93,6 +94,8 @@ interface Props {
   item: TableData
   focusedField?: TableSeriesField
   modified?: boolean
+  /** The widths of the three fields, as a grid template of the column */
+  columns?: string
 }
 
 const props = defineProps<Props>()

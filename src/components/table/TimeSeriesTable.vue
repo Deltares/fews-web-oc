@@ -207,7 +207,11 @@
         :key="id"
         #[`header-details-${id}`]
       >
-        <div class="ui-table__editor-group" aria-hidden="true">
+        <div
+          class="ui-table__editor-group"
+          aria-hidden="true"
+          :style="{ gridTemplateColumns: editorColumns.get(id) }"
+        >
           <span>Value</span>
           <span>Quality</span>
           <span>Comment</span>
@@ -248,6 +252,7 @@
           :id="id"
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
+          :columns="editorColumns.get(id)"
           :focused-field="
             isCellInSelection(row.date.getTime(), id) &&
             focusedEditField?.seriesId === id
@@ -502,6 +507,7 @@ import {
 import type { TableHeaderNote } from './tableHeaderNote'
 import {
   getColumnWidth,
+  getEditorColumns,
   getValuesWidth,
   useColumnFormats,
 } from './useColumnFormats'
@@ -677,6 +683,26 @@ const unsavedCounts = computed(() => {
     }
   }
   return counts
+})
+/**
+ * The widths of the fields of a series that is edited: the value as wide as
+ * the longest number of the column or one that is typed, the quality as wide
+ * as its longest name, and 20 characters or more for the comment.
+ */
+const editorColumns = computed(() => {
+  const columns = new Map<string, string>()
+  for (const id of editedSeriesIds.value) {
+    let valueLength = columnFormats.value.get(id)?.valueLength ?? 1
+    for (const row of newTableData.value) {
+      const datum = row[id]
+      if (!datum || datum instanceof Date) continue
+      const typed: unknown = datum.y
+      if (typed === null || typed === undefined) continue
+      valueLength = Math.max(valueLength, String(typed).length)
+    }
+    columns.set(id, getEditorColumns(valueLength))
+  }
+  return columns
 })
 const changedSeriesIds = computed(() => new Set(unsavedCounts.value.keys()))
 const unsavedTotal = computed(() => {

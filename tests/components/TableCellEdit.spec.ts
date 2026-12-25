@@ -273,6 +273,69 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(save).toBeDisabled()
   })
 
+  for (const viewportWidth of [1920, 1366]) {
+    test(`the fields of a cell show what is in them at ${viewportWidth}px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewportWidth, height: 600 })
+      const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+      await component
+        .getByRole('button', { name: 'Edit data', exact: true })
+        .click()
+      const value = component
+        .getByLabel(/^Value for benchmark-series-0 at /)
+        .first()
+      const quality = component
+        .getByLabel(/^Flag quality for benchmark-series-0 at /)
+        .first()
+      const comment = component
+        .getByLabel(/^Comment for benchmark-series-0 at /)
+        .first()
+      const widthOf = (id: string) =>
+        component
+          .locator(`thead th[data-column-id="${id}"]`)
+          .last()
+          .evaluate((header) => header.getBoundingClientRect().width)
+      const others = ['benchmark-series-1', 'benchmark-series-2']
+      const before = await Promise.all(others.map(widthOf))
+
+      // A number that is longer than those of the column, and the longest
+      // name of a quality
+      await value.fill('-12345.678')
+      await quality.selectOption('Persistent Unreliable')
+      const sizes = await value.evaluate((input) => {
+        const group = input.closest('.table-cell-editable')!
+        const select = group.querySelector('select')!
+        const text = group.querySelectorAll('input')[1]
+        const context = document.createElement('canvas').getContext('2d')!
+        const measure = (element: Element, value: string) => {
+          context.font = getComputedStyle(element).font
+          return context.measureText(value).width
+        }
+        const style = getComputedStyle(select)
+        return {
+          isValueCut: input.scrollWidth > input.clientWidth,
+          // The room in the list, without its padding and its arrow
+          qualityRoom:
+            select.clientWidth -
+            Number.parseFloat(style.paddingLeft) -
+            Number.parseFloat(style.paddingRight) -
+            16,
+          qualityText: measure(select, 'Persistent Unreliable'),
+          commentRoom: text.clientWidth - 14,
+          commentText: measure(text, '0'.repeat(20)),
+        }
+      })
+      expect(sizes.isValueCut).toBe(false)
+      expect(sizes.qualityRoom).toBeGreaterThanOrEqual(sizes.qualityText)
+      expect(sizes.commentRoom).toBeGreaterThanOrEqual(sizes.commentText - 1)
+      await expect(comment).toBeVisible()
+      // The other columns are as wide as they were
+      expect(await Promise.all(others.map(widthOf))).toEqual(before)
+    })
+  }
+
   test('a change that is not saved has a bar and a bold number, and is counted', async ({
     mount,
   }) => {
