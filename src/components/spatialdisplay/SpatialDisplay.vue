@@ -5,34 +5,37 @@
       :selection="[locationIds, latitude, longitude].join()"
       is-map
     >
-      <div class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col">
-        <SpatialDisplayComponent
-          ref="spatialDisplay"
-          :layer-name="props.layerName"
-          :location-ids="props.locationIds"
-          :latitude="props.latitude"
-          :longitude="props.longitude"
-          :group-id="groupId"
-          v-model:task-run-id="taskRunId"
-          :locations="filteredLocations"
-          :geojson="thresholdGeojson"
-          :location-threshold-filter="locationThresholdFilter"
-          @changeLocationIds="onLocationsChange"
-          @changeLayer="onLayerChange"
-          :layer-capabilities="layerCapabilities"
-          :bounding-box="boundingBox"
-          :times="times"
-          :settings="settings.map"
-          :independent-context="independentContext"
-          v-model:elevation="elevation"
-          @update:ensemble-selection="ensembleSelection = $event"
-          @update:current-time="currentTime = $event"
-          @coordinate-click="onCoordinateClick"
-        >
-          <template #map><slot name="map" /></template>
-        </SpatialDisplayComponent>
-      </div>
-      <template #time-series="{ windowActions }">
+      <template #default="{ covered }">
+        <div class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col">
+          <SpatialDisplayComponent
+            ref="spatialDisplay"
+            :layer-name="props.layerName"
+            :location-ids="props.locationIds"
+            :latitude="props.latitude"
+            :longitude="props.longitude"
+            :group-id="groupId"
+            v-model:task-run-id="taskRunId"
+            :locations="filteredLocations"
+            :geojson="thresholdGeojson"
+            :location-threshold-filter="locationThresholdFilter"
+            @changeLocationIds="onLocationsChange"
+            @changeLayer="onLayerChange"
+            :layer-capabilities="layerCapabilities"
+            :bounding-box="boundingBox"
+            :times="times"
+            :settings="settings.map"
+            :independent-context="independentContext"
+            :hide-panel-actions="covered"
+            v-model:elevation="elevation"
+            @update:ensemble-selection="ensembleSelection = $event"
+            @update:current-time="currentTime = $event"
+            @coordinate-click="onCoordinateClick"
+          >
+            <template #map><slot name="map" /></template>
+          </SpatialDisplayComponent>
+        </div>
+      </template>
+      <template #time-series="{ windowActions, covers }">
         <div
           v-if="showChartPanel"
           class="weboc-pane tw:relative tw:flex tw:h-full tw:flex-col"
@@ -54,6 +57,9 @@
                 v-bind="windowActions"
                 @close="closeTimeSeriesDisplay"
               />
+              <!-- In a dashboard panel, while the chart has taken the place
+                   of the map and its buttons -->
+              <DashboardPanelActions v-if="covers" />
             </template>
           </SpatialTimeSeriesDisplay>
         </div>
@@ -64,6 +70,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
 import SpatialDisplayComponent from '@/components/spatialdisplay/SpatialDisplayComponent.vue'

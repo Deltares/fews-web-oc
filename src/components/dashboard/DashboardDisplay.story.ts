@@ -118,6 +118,11 @@ export const Panels = defineComponent({
     reportNodeName: { type: String, default: 'Bulletin' },
     /** A map in place of the panel without a toolbar */
     map: { type: Boolean, default: false },
+    /**
+     * With `map`: a schematic in place of the report, in the same group as
+     * the map, whose dashboard action opens a location of the map
+     */
+    mapLocation: { type: Boolean, default: false },
     /** The name of the node of the map; its layer is called Currents */
     mapNodeName: { type: String, default: 'Coast' },
     /**
@@ -173,6 +178,12 @@ export const Panels = defineComponent({
       const last = groups.at(-1)?.elements?.at(-1)
       if (props.map && last) {
         last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+      }
+      const beforeLast = groups.at(-1)?.elements?.at(-2)
+      if (props.mapLocation && beforeLast) {
+        beforeLast.items = [
+          { component: 'schematic-status-display', topologyNodeId: 'pumps' },
+        ]
       }
       if (props.schematic && last) {
         last.items = [
