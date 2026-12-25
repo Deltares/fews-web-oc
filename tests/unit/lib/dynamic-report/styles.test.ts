@@ -112,12 +112,13 @@ describe('hasDarkRules', () => {
 
   it.each([
     '.dark :scope',
-    '.dark .dynamic-report',
-    'p, .dark td',
+    '.dark .dynamic-report:scope',
+    'p, .dark :scope td',
+    '.dark &',
     ':is(.dark) :scope',
     ':scope:where(.dark *)',
-    '.dark > .dynamic-report',
-    '.dark:not(.print) td',
+    '.dark > :scope',
+    '.dark:not(.print) :scope td',
     'td:is(p, .dark td)',
   ])('finds %s, also in a nested rule', (selectorText) => {
     expect(hasDarkRules([sheet({ selectorText })])).toBe(true)
@@ -134,7 +135,10 @@ describe('hasDarkRules', () => {
     ':scope .dark span',
     '.legend > .dark span',
     '.legend :is(.dark) span',
-    '.dark + td',
+    '.dark + :scope',
+    '.dark td',
+    '.dark .dynamic-report',
+    '.dark .page :scope',
     ':scope:not(.dark *)',
     'td:has(.dark span)',
     '.dark-blue td',
@@ -153,11 +157,41 @@ describe('a report with rules for the colour scheme of the browser', () => {
 
   it('has dark rules only with a query for dark', () => {
     const hasRules = (query: string) =>
-      hasDarkRules([sheetOf({ cssRules: [mediaRule(query)] })])
+      hasDarkRules([
+        sheetOf({
+          cssRules: [
+            { ...mediaRule(query), cssRules: [{ selectorText: 'p' }] },
+          ],
+        }),
+      ])
     expect(hasRules('(prefers-color-scheme: dark)')).toBe(true)
     expect(hasRules('screen and (prefers-color-scheme:dark)')).toBe(true)
     expect(hasRules('(prefers-color-scheme: light)')).toBe(false)
     expect(hasRules('(min-width: 600px)')).toBe(false)
+  })
+
+  it.each([
+    ['p', true],
+    [':scope', true],
+    ['body, :scope', true],
+    [':root', false],
+    ['html, body p', false],
+    [':host', false],
+    ['.dark td', false],
+  ])('has dark rules with "%s" in the query: %s', (selectorText, expected) => {
+    const media = mediaRule('(prefers-color-scheme: dark)')
+    const cssRules = [{ selectorText }]
+    expect(hasDarkRules([sheetOf({ ...media, cssRules })])).toBe(expected)
+  })
+
+  it('has no dark rules with a query without a selector', () => {
+    const query = mediaRule('(prefers-color-scheme: dark)')
+    expect(hasDarkRules([sheetOf(query)])).toBe(false)
+    // A query inside a rule sets the colours of that rule
+    const nested = (selectorText: string) =>
+      hasDarkRules([sheetOf({ selectorText, cssRules: [query] })])
+    expect(nested('p')).toBe(true)
+    expect(nested(':root')).toBe(false)
   })
 
   it('follows the background of the report instead of the browser', () => {
