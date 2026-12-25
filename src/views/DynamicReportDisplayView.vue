@@ -15,9 +15,20 @@
       class="tw:min-h-0 tw:flex-1"
     >
       <template
-        v-if="locations.length || settings.report.downloadReport"
-        #toolbar-start
+        v-if="locations.length || settings.report.downloadReport || panel"
+        #toolbar-start="{ showsReportTime }"
       >
+        <!-- Before the buttons of the workspace, which come first in its
+             toolbar. The workspace says for which time a report with edits
+             is; the title does not say it again. -->
+        <div
+          v-if="panel"
+          class="tw:order-first tw:flex tw:max-w-full tw:min-w-0 tw:shrink-[100] tw:items-center"
+        >
+          <DashboardPanelTitle
+            :valid-time="showsReportTime ? undefined : reportTime"
+          />
+        </div>
         <UiAutocomplete
           v-if="locations.length > 1"
           :aria-label="t('search.searchForLocations')"
@@ -37,6 +48,9 @@
         /><span v-else-if="locations.length" class="tw:mx-5">{{
           selectedLocation?.name
         }}</span>
+      </template>
+      <template v-if="panel" #toolbar-end>
+        <DashboardPanelActions />
       </template>
       <template #empty>
         <span v-if="error" class="tw:mx-auto tw:mt-2">{{
@@ -88,6 +102,9 @@ import { toDateArray } from '@/lib/date'
 import { useSelectedDate } from '@/services/useSelectedDate'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useI18n } from 'vue-i18n'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 type SelectableLocation = NonNullable<
   DynamicReportDisplayCapabilitiesResponse['dynamicReportDisplayCapabilities']['selectableLocations']
 >[number]
@@ -129,6 +146,17 @@ const { reportHtml, capabilities, isReady, isLoading, error } =
 const hasTimeDimension = computed(
   () => capabilities.value?.dimension?.name === 'time',
 )
+
+// The time of the report that is shown, not of the one that is loading. A
+// report without a time dimension is not for a time.
+const panel = useDashboardPanel()
+const reportTime = ref<Date>()
+watch([reportHtml, isLoading], ([html, loading]) => {
+  if (loading) return
+  const time = filter.value.time
+  reportTime.value =
+    html && time && hasTimeDimension.value ? new Date(time) : undefined
+})
 
 const locations = computed(() => {
   return capabilities.value?.selectableLocations ?? []

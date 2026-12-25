@@ -70,6 +70,7 @@
     "selectReport": "Bericht auswählen",
     "selectAnalysisTime": "Analysezeit auswählen",
     "current": "Aktuell",
+    "notCurrent": "Nicht der aktuelle Bericht",
     "downloadReport": "Bericht herunterladen",
     "loadingReport": "Bericht wird geladen",
     "loadFailed": "Bericht konnte nicht geladen werden",
@@ -713,5 +714,27 @@
     "filesFailed": "Fehlgeschlagene Dateien",
     "openLogs": "Logs des Tasklaufs öffnen",
     "logsNotFound": "Logs nicht gefunden"
+  },
+  "dashboard": {
+    "enlargePanel": "{name} vergrößern",
+    "restorePanel": "{name} wiederherstellen",
+    "validTime": "gültig {time}",
+    "panelType": {
+      "dashboard": "Dashboard",
+      "micro-frontend-display": "Micro-Frontend",
+      "map": "Karte",
+      "charts": "Diagramme",
+      "data-analysis-display": "Datenanalyse",
+      "data-download-display": "Download",
+      "report": "Berichte",
+      "schematic-status-display": "Schema",
+      "system-monitor": "Systemmonitor",
+      "html-display": "Webanzeige",
+      "dynamic-report-display": "Dynamischer Bericht",
+      "runtask-display": "Task ausführen",
+      "log-display": "Log",
+      "documents-display": "Dokumente",
+      "embed-url": "Eingebetteter Inhalt"
+    }
   }
 }

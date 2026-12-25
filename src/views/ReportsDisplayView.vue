@@ -1,15 +1,28 @@
 <template>
   <div class="tw:flex tw:relative tw:flex-col tw:h-full tw:w-full">
+    <!-- A dashboard panel always has its name and buttons, also without any
+         of the controls and without a report -->
     <ReportToolbar
-      v-if="showToolbar"
+      v-if="showToolbar || panel"
       :settings="settings.report"
       :reports="reports ?? []"
       :report="selectedReport"
       :item="selectedItem"
+      :compact="!!panel"
       @select-report="select"
       @select-item="(item) => selectedReport && select(selectedReport, item)"
       @download="downloadFile"
-    />
+    >
+      <template #prepend>
+        <!-- The name gives way before the toolbar needs another row -->
+        <DashboardPanelTitle
+          :shown-name="shownReportName"
+          collapsible
+          :min-chars="12"
+        />
+      </template>
+      <template #append><DashboardPanelActions /></template>
+    </ReportToolbar>
 
     <!-- In the tab order while there is a report to scroll with the keyboard;
          otherwise it only takes the focus of a button that is removed -->
@@ -37,6 +50,8 @@
 </template>
 
 <script setup lang="ts">
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import ReportToolbar from '@/components/reports/ReportToolbar.vue'
 import ReportViewState, {
@@ -53,6 +68,7 @@ import {
 import { configManager } from '@/services/application-config'
 import { getReportUrl, useReport } from '@/services/useReport'
 import { useReports } from '@/services/useReports'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { useReportSelection } from '@/services/useReportSelection'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import {
@@ -88,6 +104,8 @@ const showToolbar = computed(
     props.settings.report.downloadReport,
 )
 
+const panel = useDashboardPanel()
+
 // Unknown until the topology node has been loaded
 const moduleInstanceIds = computed(
   () =>
@@ -113,6 +131,15 @@ const selectedReport = computed(() =>
 )
 const selectedItem = computed(() =>
   resolved.value.status === 'found' ? resolved.value.item : undefined,
+)
+
+// The name the toolbar shows as text: of the only report
+const shownReportName = computed(() =>
+  props.settings.report.reportName &&
+  reports.value?.length === 1 &&
+  selectedReport.value
+    ? reportName(selectedReport.value)
+    : undefined,
 )
 
 const {

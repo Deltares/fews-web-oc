@@ -70,6 +70,7 @@
     "selectReport": "Select report",
     "selectAnalysisTime": "Select analysis time",
     "current": "Current",
+    "notCurrent": "Not the current report",
     "downloadReport": "Download report",
     "loadingReport": "Loading report",
     "loadFailed": "Failed to load report",
@@ -713,5 +714,27 @@
     "filesFailed": "Files failed",
     "openLogs": "Open logs for task run",
     "logsNotFound": "Logs not found"
+  },
+  "dashboard": {
+    "enlargePanel": "Enlarge {name}",
+    "restorePanel": "Restore {name}",
+    "validTime": "valid {time}",
+    "panelType": {
+      "dashboard": "Dashboard",
+      "micro-frontend-display": "Micro frontend",
+      "map": "Map",
+      "charts": "Charts",
+      "data-analysis-display": "Data analysis",
+      "data-download-display": "Download",
+      "report": "Reports",
+      "schematic-status-display": "Schematic",
+      "system-monitor": "System monitor",
+      "html-display": "Web display",
+      "dynamic-report-display": "Dynamic report",
+      "runtask-display": "Run task",
+      "log-display": "Log",
+      "documents-display": "Documents",
+      "embed-url": "Embedded content"
+    }
   }
 }

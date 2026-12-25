@@ -1,15 +1,34 @@
 <template>
-  <component
-    v-if="componentItem"
-    class="tw:overflow-auto tw:flex-1"
-    :is="componentItem.component"
-    v-bind="componentItem.componentProps"
-    :topologyNode="componentItem.topologyNode"
-    :settings="componentSettings"
-    @navigate="onNavigate"
-    @dashboardAction="emit('dashboardAction', $event)"
-  />
-  <UnsavedWorkQuestion ref="unsavedWorkQuestion" />
+  <!-- The toolbar of the display shows the name as a heading; a display
+       without a toolbar has the name as its label only -->
+  <section
+    ref="region"
+    class="tw:relative tw:flex tw:min-h-0 tw:min-w-0 tw:flex-1 tw:flex-col"
+    :aria-labelledby="panel.hasHeading.value ? headingId : undefined"
+    :aria-label="panel.hasHeading.value ? undefined : panelName"
+    data-testid="dashboard-panel"
+  >
+    <component
+      v-if="componentItem"
+      class="tw:overflow-auto tw:flex-1"
+      :is="componentItem.component"
+      v-bind="componentItem.componentProps"
+      :topologyNode="componentItem.topologyNode"
+      :settings="componentSettings"
+      @navigate="onNavigate"
+      @dashboardAction="emit('dashboardAction', $event)"
+    />
+    <!-- A display that does not show the buttons of the panel itself has
+         them in a corner -->
+    <DashboardPanelActions
+      v-if="hasCornerActions"
+      class="dashboard-panel-corner"
+      size="sm"
+      corner
+      :class="{ 'dashboard-panel-corner--bottom': item.component === 'charts' }"
+    />
+    <UnsavedWorkQuestion ref="unsavedWorkQuestion" />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -34,12 +53,17 @@ import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { getTopologyNodeIcon } from '@/lib/topology/nodes'
 import {
   type Component,
+  computed,
+  onMounted,
   ref,
   shallowRef,
   toRaw,
+  useId,
   useTemplateRef,
   watch,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useElementSize, useMutationObserver } from '@vueuse/core'
 import type { RouteParamsGeneric } from 'vue-router'
 import type {
   DashboardActionEventBus,
@@ -48,6 +72,11 @@ import type {
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import type { NavigateRoute } from '@/lib/router'
 import { provideChartHandlers } from '@/services/useChartHandlers'
+import {
+  type PanelDescription,
+  provideDashboardPanel,
+} from '@/services/useDashboardPanel'
+import DashboardPanelActions from './DashboardPanelActions.vue'
 import { provideUnsavedWorkOwner } from '@/services/useUnsavedWork'
 import UnsavedWorkQuestion from '@/components/reports/UnsavedWorkQuestion.vue'
 import { isEqual } from 'lodash-es'
@@ -66,6 +95,8 @@ interface Props {
   siblings: WebOCDashboardItem[]
   actionEventBus: DashboardActionEventBus
   settings?: ComponentSettings
+  /** Unique in the dashboard */
+  panelId: string
 }
 
 const props = defineProps<Props>()
@@ -83,6 +114,35 @@ const emit = defineEmits<Emits>()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const topologyNodesStore = useTopologyNodesStore()
 const routeParams = ref<RouteParamsGeneric>({})
+
+const { t, te } = useI18n()
+const headingId = useId()
+const region = useTemplateRef<HTMLElement>('region')
+const { width: panelWidth } = useElementSize(region)
+
+const panelTypeTitle = computed(() => {
+  const key = `dashboard.panelType.${props.item.component}`
+  return te(key) ? t(key) : componentTypeToTitleMap[props.item.component]
+})
+// What names the panel, see namePanels
+const description = computed<PanelDescription>(() => {
+  const nodeId = props.item.topologyNodeId
+  return {
+    nodeName: topologyNodesStore.getNodeById(nodeId)?.name,
+    typeName: panelTypeTitle.value,
+    parentName: nodeId
+      ? topologyNodesStore.getParentNodeById(nodeId)?.name
+      : undefined,
+  }
+})
+
+const panel = provideDashboardPanel({
+  panelId: () => props.panelId,
+  description,
+  headingId,
+  width: panelWidth,
+})
+const panelName = panel.name
 
 const actionParams = ref<DashboardActionParams>({})
 watch(
@@ -115,10 +175,27 @@ watch(
   { immediate: true },
 )
 
-const { componentSettings } = useComponentSettings(
+const { componentSettings, isReady: isSettingsReady } = useComponentSettings(
   baseUrl,
   () => [props.item.componentSettingsId],
   () => props.settings,
+)
+
+// The display is loaded when it has put its first element in the panel
+const isDisplayLoaded = ref(false)
+function checkDisplayLoaded() {
+  isDisplayLoaded.value = [...(region.value?.children ?? [])].some(
+    (child) => !child.classList.contains('dashboard-panel-corner'),
+  )
+}
+useMutationObserver(region, checkDisplayLoaded, { childList: true })
+onMounted(checkDisplayLoaded)
+
+// Not before the display and its settings are there: a toolbar that is still
+// to come would make the buttons flash
+const hasCornerActions = computed(
+  () =>
+    isDisplayLoaded.value && isSettingsReady.value && !panel.hasActions.value,
 )
 
 async function convertItemToComponentItem(
@@ -214,3 +291,22 @@ function emitChartLocationAction(locationIds: string[] | string) {
   }
 }
 </script>
+
+<style scoped>
+/* Over the display, always visible: on a surface of its own */
+.dashboard-panel-corner {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  z-index: 2;
+  border: var(--ui-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+}
+
+/* The top corner of a chart has the buttons of the chart */
+.dashboard-panel-corner--bottom {
+  inset-block-start: auto;
+  inset-block-end: 4px;
+}
+</style>

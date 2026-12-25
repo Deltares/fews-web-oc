@@ -161,6 +161,7 @@ export const DashboardSelection = defineComponent({
         ...[0, 1].map((index) =>
           h('div', { 'data-testid': `dashboard-chart-${index}` }, [
             h(DashboardItem, {
+              panelId: `story-${index}`,
               item: {
                 component: 'charts',
                 topologyNodeId: 'selection-test',

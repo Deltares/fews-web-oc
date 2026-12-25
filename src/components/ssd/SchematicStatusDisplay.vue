@@ -16,7 +16,10 @@
           :dates="dates"
         />
       </div>
-      <template #time-series="{ windowActions }">
+      <!-- With the chart behind the schematic, the buttons of the panel are
+           next to the button that shows the chart again -->
+      <template #display-actions><DashboardPanelActions /></template>
+      <template #time-series="{ windowActions, shown }">
         <div v-if="objectId" class="child-container">
           <SSDTimeSeriesDisplay
             :groupId="groupId"
@@ -29,6 +32,8 @@
                 v-bind="windowActions"
                 @close="closeTimeSeriesDisplay"
               />
+              <!-- In a dashboard panel: not in the corner, over these buttons -->
+              <DashboardPanelActions v-if="shown" />
             </template>
           </SSDTimeSeriesDisplay>
         </div>
@@ -58,6 +63,7 @@ import {
 } from '@/lib/topology/componentSettings'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useSelectedDate } from '@/services/useSelectedDate'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { convertJSDateToFewsPiParameter, isInDatesRange } from '@/lib/date'
 import { getNodeIdFromSelectTopologyNodeActionResult } from '@/lib/ssd/selectTopologyNode'
