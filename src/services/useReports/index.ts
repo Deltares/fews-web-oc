@@ -1,53 +1,51 @@
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { PiWebserviceProvider, type Report } from '@deltares/fews-pi-requests'
 import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
-import { ref, shallowRef, toValue, watchEffect } from 'vue'
+import { ref, shallowRef, toValue, watch } from 'vue'
 
 export interface UseReportsReturn {
-  error: Ref<string | undefined>
+  /** Undefined while loading and after a failure */
   reports: ShallowRef<Report[] | undefined>
-  isReady: Ref<boolean>
-  isLoading: Ref<boolean>
+  error: Ref<boolean>
+  reload: () => Promise<void>
 }
 
+/** `moduleInstanceIds` is undefined as long as they are not known yet */
 export function useReports(
   baseUrl: string,
-  moduleInstanceIds: MaybeRefOrGetter<string[]>,
+  moduleInstanceIds: MaybeRefOrGetter<string[] | undefined>,
 ): UseReportsReturn {
   const reports = shallowRef<Report[]>()
-  const isReady = ref(false)
-  const isLoading = ref(false)
-  const error = shallowRef<string>()
+  const error = ref(false)
+  let latestRequestId = 0
 
-  async function loadReports() {
-    const _moduleInstanceIds = toValue(moduleInstanceIds)
-    if (_moduleInstanceIds.length === 0) return
+  async function reload() {
+    const requestId = ++latestRequestId
+    const ids = toValue(moduleInstanceIds)
+    reports.value = undefined
+    error.value = false
+    if (!ids) return
+    if (ids.length === 0) {
+      reports.value = []
+      return
+    }
 
-    isLoading.value = true
-    isReady.value = false
     try {
       const provider = new PiWebserviceProvider(baseUrl, {
         transformRequestFn: createTransformRequestFn(),
       })
-      const response = await provider.getReports({
-        moduleInstanceIds: _moduleInstanceIds,
-      })
-      reports.value = response.reports
+      const response = await provider.getReports({ moduleInstanceIds: ids })
+      if (requestId === latestRequestId) reports.value = response.reports ?? []
     } catch {
-      error.value = 'Error loading reports'
-      reports.value = undefined
-    } finally {
-      isLoading.value = false
-      isReady.value = true
+      if (requestId === latestRequestId) error.value = true
     }
   }
 
-  watchEffect(loadReports)
+  watch(
+    () => JSON.stringify(toValue(moduleInstanceIds)),
+    () => void reload(),
+    { immediate: true },
+  )
 
-  return {
-    reports,
-    isReady,
-    isLoading,
-    error,
-  }
+  return { reports, error, reload }
 }

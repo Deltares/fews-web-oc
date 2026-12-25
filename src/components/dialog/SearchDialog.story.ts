@@ -1,8 +1,10 @@
 import {
+  computed,
   defineComponent,
   h,
   onUnmounted,
   provide,
+  reactive,
   ref,
   type PropType,
 } from 'vue'
@@ -11,6 +13,7 @@ import {
   createRouter,
   routeLocationKey,
   routerKey,
+  type RouteLocationNormalizedLoaded,
 } from 'vue-router'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { createAgent } from '@ui-sdk/vue/agent'
@@ -145,6 +148,63 @@ export const Tree = defineComponent({
     const open = ref(true)
     Object.assign(window, { searchAgent: createAgent() })
     onUnmounted(() => Reflect.deleteProperty(window, 'searchAgent'))
+
+    return () => [
+      h(SearchDialog, {
+        modelValue: open.value,
+        'onUpdate:modelValue': (value: boolean) => (open.value = value),
+      }),
+      h(
+        'output',
+        { 'data-testid': 'route' },
+        router.currentRoute.value.fullPath,
+      ),
+    ]
+  },
+})
+
+/**
+ * The search dialog on the reports page of a topology node, with a report
+ * selection in the URL. It shows the route that choosing a location leads to.
+ */
+export const OnReportPage = defineComponent({
+  setup() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/topology/:topologyId/node/:nodeId/reports',
+          name: 'TopologyReports',
+          component: Empty,
+        },
+        {
+          path: '/topology/:topologyId/node/:nodeId/map/:layerName?/location/:locationIds',
+          name: 'TopologySpatialDisplayWithLocation',
+          component: Empty,
+        },
+      ],
+    })
+    provide(routerKey, router)
+    // Like useRoute, follows the current route
+    provide(
+      routeLocationKey,
+      reactive({
+        params: computed(() => router.currentRoute.value.params),
+        query: computed(() => router.currentRoute.value.query),
+      }) as RouteLocationNormalizedLoaded,
+    )
+
+    const searchContext = useSearchContext()
+    searchContext.search = ''
+    searchContext.setTopologyNodes([], undefined)
+    searchContext.setLocations([
+      { locationId: 'gauge-a', locationName: 'Gauge A' },
+    ])
+
+    const open = ref(false)
+    void router
+      .push('/topology/main/node/basin/reports?report=Daily&sidePanel=share')
+      .then(() => (open.value = true))
 
     return () => [
       h(SearchDialog, {
