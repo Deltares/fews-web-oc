@@ -3,8 +3,6 @@ import type {
   LocationQuery,
   LocationQueryRaw,
   LocationQueryValue,
-  RouteLocationNormalized,
-  RouteLocationRaw,
 } from 'vue-router'
 
 export const REPORT_QUERY_KEYS = [
@@ -64,23 +62,6 @@ export function withoutReportQuery(query: LocationQuery): LocationQueryRaw {
   return next
 }
 
-/**
- * Navigation guard: the report query belongs to the page it was chosen on. Where
- * another page is opened with the query of the current one, it is dropped.
- */
-export function dropCarriedReportQuery(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-): RouteLocationRaw | undefined {
-  if (to.path === from.path || !readReportQuery(from.query)) return
-  const carried = REPORT_QUERY_KEYS.every(
-    (key) =>
-      firstQueryString(to.query[key]) === firstQueryString(from.query[key]),
-  )
-  if (!carried) return
-  return { path: to.path, query: withoutReportQuery(to.query), hash: to.hash }
-}
-
 export function withReportQuery(
   query: LocationQuery,
   selection: ReportQuerySelection | undefined,
@@ -98,59 +79,27 @@ export function buildReportQuerySelection(
   report: Report,
   item?: ReportItem,
 ): ReportQuerySelection {
-  const selection: ReportQuerySelection = {
+  if (!item) return { report: report.moduleInstanceId }
+  return {
     report: report.moduleInstanceId,
+    analysisTime: item.timeZero,
+    taskRunId: item.taskRunId,
+    reportId: String(item.reportId),
   }
-  if (!item) return selection
-
-  selection.analysisTime = item.timeZero
-  const sameTimeItems = report.items.filter((i) => i.timeZero === item.timeZero)
-  if (sameTimeItems.length > 1) {
-    selection.taskRunId = item.taskRunId
-    const sameTaskRunItems = sameTimeItems.filter(
-      (i) => i.taskRunId === item.taskRunId,
-    )
-    if (sameTaskRunItems.length > 1) {
-      selection.reportId = String(item.reportId)
-    }
-  }
-  return selection
 }
 
-function matchesTimeZero(itemTimeZero: string, queryTime: string): boolean {
-  if (itemTimeZero === queryTime) return true
-  const itemTimestamp = Date.parse(itemTimeZero)
-  const queryTimestamp = Date.parse(queryTime)
-  return (
-    Number.isFinite(itemTimestamp) &&
-    Number.isFinite(queryTimestamp) &&
-    itemTimestamp === queryTimestamp
-  )
-}
-
+/**
+ * On the run and report id: FEWS can run again for the same analysis time, which
+ * is only kept in a link to say what is missing.
+ */
 function matchesItem(
   item: ReportItem,
   selection: ReportQuerySelection,
 ): boolean {
-  if (
-    selection.analysisTime !== undefined &&
-    !matchesTimeZero(item.timeZero, selection.analysisTime)
-  ) {
-    return false
-  }
-  if (
-    selection.taskRunId !== undefined &&
-    item.taskRunId !== selection.taskRunId
-  ) {
-    return false
-  }
-  if (
-    selection.reportId !== undefined &&
-    String(item.reportId) !== selection.reportId
-  ) {
-    return false
-  }
-  return true
+  return (
+    item.taskRunId === selection.taskRunId &&
+    String(item.reportId) === selection.reportId
+  )
 }
 
 export function defaultReportItem(report: Report): ReportItem | undefined {
@@ -168,13 +117,13 @@ export function resolveReportSelection(
     return { status: 'found', report, item: defaultReportItem(report) }
   }
 
-  const hasCurrent = reports.some((r) => r.items.length > 0)
   let candidates: readonly Report[] = reports
   let matchedReport: Report | undefined
 
   if (selection.report !== undefined) {
     matchedReport = reports.find((r) => r.moduleInstanceId === selection.report)
     if (!matchedReport) {
+      const hasCurrent = reports.some((r) => r.items.length > 0)
       return { status: 'missing', requested: selection, hasCurrent }
     }
     candidates = [matchedReport]
@@ -188,7 +137,7 @@ export function resolveReportSelection(
   if (!specifiesItem) {
     const report = matchedReport ?? reports[0]
     if (!report) {
-      return { status: 'missing', requested: selection, hasCurrent }
+      return { status: 'missing', requested: selection, hasCurrent: false }
     }
     return { status: 'found', report, item: defaultReportItem(report) }
   }
@@ -204,6 +153,6 @@ export function resolveReportSelection(
     status: 'missing',
     report: matchedReport,
     requested: selection,
-    hasCurrent,
+    hasCurrent: candidates.some((r) => r.items.length > 0),
   }
 }

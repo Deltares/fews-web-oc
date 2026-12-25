@@ -1,4 +1,3 @@
-import { dropCarriedReportQuery } from '@/lib/router/reportQuery'
 import {
   createRouter,
   createWebHistory,
@@ -492,7 +491,5 @@ export function findParentRoute(
   })
   return found
 }
-
-router.beforeEach(dropCarriedReportQuery)
 
 export default router

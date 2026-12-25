@@ -11,14 +11,21 @@ import type { Report } from '@deltares/fews-pi-requests'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
+interface Options {
+  /** Keep the selection in the URL query instead of here */
+  syncUrl: boolean
+  /** Whether an analysis time can be chosen, or only the current one */
+  itemSelectable: () => boolean
+}
+
 /**
- * The selected report and analysis time. With `syncUrl` the URL query holds the
- * selection, so it can be linked to and follows browser back; otherwise (on a
- * dashboard) it is kept here. Nothing is written until the user chooses.
+ * The selected report and analysis time. In the URL query it can be linked to
+ * and follows browser back; a dashboard keeps it here. Nothing is written until
+ * the user chooses.
  */
 export function useReportSelection(
   reports: Ref<Report[] | undefined>,
-  syncUrl: boolean,
+  options: Options,
 ) {
   const route = inject(routeLocationKey, undefined)
   const router = inject(routerKey, undefined)
@@ -29,8 +36,16 @@ export function useReportSelection(
     if (!list) localSelection.value = undefined
   })
 
+  /** Without a choice of time, only the report counts: it opens as current */
+  function allowed(selection: ReportQuerySelection | undefined) {
+    if (!selection || options.itemSelectable()) return selection
+    return selection.report ? { report: selection.report } : undefined
+  }
+
   const selection = computed(() =>
-    syncUrl ? readReportQuery(route?.query) : localSelection.value,
+    allowed(
+      options.syncUrl ? readReportQuery(route?.query) : localSelection.value,
+    ),
   )
   const resolved = computed<ResolvedReportSelection>(() =>
     reports.value
@@ -39,9 +54,9 @@ export function useReportSelection(
   )
 
   function write(next: ReportQuerySelection | undefined) {
-    if (syncUrl && router && route) {
+    if (options.syncUrl && router && route) {
       void router.push({
-        query: withReportQuery(route.query, next),
+        query: withReportQuery(route.query, allowed(next)),
         hash: route.hash,
       })
     } else {
@@ -54,8 +69,9 @@ export function useReportSelection(
     select(report: Report, item = defaultReportItem(report)) {
       write(buildReportQuerySelection(report, item))
     },
-    showCurrent() {
-      write(undefined)
+    /** The current item of `report`, or the current report */
+    showCurrent(report?: Report) {
+      write(report && { report: report.moduleInstanceId })
     },
   }
 }

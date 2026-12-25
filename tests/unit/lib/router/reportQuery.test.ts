@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Report, ReportItem } from '@deltares/fews-pi-requests'
 import {
-  dropCarriedReportQuery,
   buildReportQuerySelection,
   readReportQuery,
   resolveReportSelection,
@@ -82,24 +81,28 @@ describe('reportQuery', () => {
     expect(readReportQuery({})).toBeUndefined()
   })
 
-  test('builds minimal query selection and disambiguates duplicate analysis times', () => {
-    expect(buildReportQuerySelection(reports[0], reports[0].items[1])).toEqual({
-      report: 'BasinOverview',
-      analysisTime: '2026-12-23T00:00:00Z',
-    })
-
-    expect(buildReportQuerySelection(reports[1], reports[1].items[0])).toEqual({
-      report: 'StationSummary',
-      analysisTime: '2026-12-24T00:00:00Z',
-      taskRunId: 'run-a',
-    })
-
+  test('names the run and report id, so another run is not taken for it', () => {
     expect(buildReportQuerySelection(reports[1], reports[1].items[2])).toEqual({
       report: 'StationSummary',
       analysisTime: '2026-12-24T00:00:00Z',
       taskRunId: 'run-b',
       reportId: '2',
     })
+
+    // FEWS ran again for the same analysis time
+    const link = buildReportQuerySelection(reports[0], reports[0].items[0])
+    const rerun = {
+      ...reports[0],
+      items: [{ ...reports[0].items[0], taskRunId: 'run-3' }],
+    }
+    expect(resolveReportSelection([rerun], link).status).toBe('missing')
+    // A time alone does not say which run was meant
+    expect(
+      resolveReportSelection(reports, {
+        report: 'BasinOverview',
+        analysisTime: '2026-12-23T00:00:00Z',
+      }).status,
+    ).toBe('missing')
   })
 
   test('resolves current report by default and matches requested report and time', () => {
@@ -112,7 +115,8 @@ describe('reportQuery', () => {
     expect(
       resolveReportSelection(reports, {
         report: 'BasinOverview',
-        analysisTime: '2026-12-23T00:00:00.000Z',
+        taskRunId: 'run-1',
+        reportId: '1',
       }),
     ).toEqual({
       status: 'found',
@@ -165,37 +169,5 @@ describe('reportQuery', () => {
     })
 
     expect(resolveReportSelection([], undefined)).toEqual({ status: 'empty' })
-  })
-})
-
-describe('dropCarriedReportQuery', () => {
-  const location = (path: string, query: Record<string, string>) =>
-    ({ path, query, hash: '' }) as unknown as Parameters<
-      typeof dropCarriedReportQuery
-    >[0]
-  const query = { report: 'Basin', sidePanel: 'share' }
-  const from = location('/node/a/reports', query)
-
-  test('drops the query that another page takes along', () => {
-    expect(
-      dropCarriedReportQuery(location('/node/b/reports', query), from),
-    ).toEqual({
-      path: '/node/b/reports',
-      query: { sidePanel: 'share' },
-      hash: '',
-    })
-  })
-
-  test('keeps it on the same page and on a link to another report', () => {
-    expect(dropCarriedReportQuery(from, from)).toBeUndefined()
-    expect(
-      dropCarriedReportQuery(
-        location('/node/b/reports', { report: 'Other' }),
-        from,
-      ),
-    ).toBeUndefined()
-    expect(
-      dropCarriedReportQuery(from, location('/node/b/reports', {})),
-    ).toBeUndefined()
   })
 })

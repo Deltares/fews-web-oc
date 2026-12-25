@@ -11,19 +11,20 @@
       @download="downloadFile"
     />
 
+    <!-- Takes the focus when a button in it has done its work and is removed.
+         The keyboard scrolls it from the frame inside it. -->
     <section
+      ref="reportArea"
       :aria-label="frameTitle"
-      tabindex="0"
+      tabindex="-1"
       class="report-display-view__canvas tw:relative tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-auto tw:bg-(--ui-surface) tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
     >
       <ReportViewState
         :state="viewState"
         :analysis-time="analysisTime"
         :can-show-current="resolved.status === 'missing' && resolved.hasCurrent"
-        @retry="
-          viewState === 'reports-error' ? reloadReports() : reloadReport()
-        "
-        @show-current="showCurrent"
+        @retry="retry"
+        @show-current="onShowCurrent"
       />
       <ReactiveIframe
         v-if="viewState === 'ready'"
@@ -54,7 +55,14 @@ import { getReportUrl, useReport } from '@/services/useReport'
 import { useReports } from '@/services/useReports'
 import { useReportSelection } from '@/services/useReportSelection'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { routeLocationKey } from 'vue-router'
 
@@ -95,10 +103,10 @@ const {
   reload: reloadReports,
 } = useReports(baseUrl, moduleInstanceIds)
 
-const { resolved, select, showCurrent } = useReportSelection(
-  reports,
-  props.syncQuery ?? route?.name === 'TopologyReports',
-)
+const { resolved, select, showCurrent } = useReportSelection(reports, {
+  syncUrl: props.syncQuery ?? route?.name === 'TopologyReports',
+  itemSelectable: () => props.settings.report.nonCurrentReports,
+})
 const selectedReport = computed(() =>
   resolved.value.status === 'empty' ? undefined : resolved.value.report,
 )
@@ -162,6 +170,18 @@ const frameTitle = computed(() => {
     ? t('reports.frameTitle', { name, time: analysisTime.value })
     : name
 })
+
+const reportArea = useTemplateRef<HTMLElement>('reportArea')
+
+function retry() {
+  reportArea.value?.focus()
+  void (viewState.value === 'reports-error' ? reloadReports() : reloadReport())
+}
+
+function onShowCurrent() {
+  reportArea.value?.focus()
+  showCurrent(selectedReport.value)
+}
 
 async function downloadFile() {
   const item = selectedItem.value

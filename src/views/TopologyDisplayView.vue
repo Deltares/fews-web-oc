@@ -86,6 +86,7 @@ import { nodeButtonItems } from '@/lib/topology/nodes'
 import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useSearchContext } from '@/stores/searchContext'
+import { withoutReportQuery } from '@/lib/router/reportQuery'
 
 interface Props {
   topologyId?: string
@@ -236,6 +237,8 @@ watch(
 function onNavigate(to: NavigateRoute) {
   const name = `Topology${String(to.name)}`
   const layerName = to.params?.layerName ?? props.layerName
+  // The report selection belongs to the page it was made on
+  const query = withoutReportQuery(route.query)
 
   switch (to.name) {
     case 'TimeSeriesDisplay':
@@ -246,7 +249,7 @@ function onNavigate(to: NavigateRoute) {
           topologyId: props.topologyId,
           nodeId: props.nodeId,
         },
-        query: route.query,
+        query,
         hash: route.hash,
       })
       break
@@ -258,7 +261,7 @@ function onNavigate(to: NavigateRoute) {
           layerName,
           locationIds: to.params?.locationIds,
         },
-        query: route.query,
+        query,
       })
       break
     case 'SpatialDisplayWithCoordinates':
@@ -270,7 +273,7 @@ function onNavigate(to: NavigateRoute) {
           latitude: to.params?.latitude,
           longitude: to.params?.longitude,
         },
-        query: route.query,
+        query,
       })
       break
     case 'SpatialDisplay':
@@ -280,7 +283,7 @@ function onNavigate(to: NavigateRoute) {
           nodeId: props.nodeId,
           layerName,
         },
-        query: route.query,
+        query,
       })
       break
     case 'SSDTimeSeriesDisplay':
@@ -288,7 +291,7 @@ function onNavigate(to: NavigateRoute) {
       router.push({
         name,
         params: { ...to.params },
-        query: route.query,
+        query,
       })
       break
     case 'TopologyDisplay': {
@@ -308,7 +311,7 @@ function onNavigate(to: NavigateRoute) {
           topologyId: route.params.topologyId,
           nodeId,
         },
-        query: route.query,
+        query,
       })
       break
     }
@@ -318,7 +321,7 @@ function onNavigate(to: NavigateRoute) {
         params: {
           nodeId: props.nodeId,
         },
-        query: route.query,
+        query,
       })
       break
     case 'MicroFrontendTimeSeriesDisplay':
@@ -328,7 +331,7 @@ function onNavigate(to: NavigateRoute) {
           nodeId: props.nodeId,
           locationIds: to.params?.locationIds,
         },
-        query: route.query,
+        query,
       })
       break
 

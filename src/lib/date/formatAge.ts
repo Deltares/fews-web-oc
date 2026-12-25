@@ -13,7 +13,7 @@ export function formatAge(
   t: AgeTranslate,
 ): string | undefined {
   const age = now.getTime() - Date.parse(value)
-  if (!(age >= 0)) return undefined
+  if (Number.isNaN(age) || age < 0) return undefined
 
   if (age < MINUTE_MS) return t('reports.age.lessThanMinute', 0)
   if (age < HOUR_MS) {

@@ -261,16 +261,16 @@ describe('ReportsDisplayView', () => {
     const mounted = await mountView()
 
     // Empty when no reports exist
-    expect(
-      mounted.root.querySelector('[role="status"]')?.textContent,
-    ).toContain('No report available')
+    expect(mounted.root.querySelector('output')?.textContent).toContain(
+      'No report available',
+    )
 
     // Loading list of reports
     reports.value = undefined
     await nextTick()
-    expect(
-      mounted.root.querySelector('[role="status"]')?.textContent,
-    ).toContain('Loading report')
+    expect(mounted.root.querySelector('output')?.textContent).toContain(
+      'Loading report',
+    )
 
     // Reports list failed
     reportsError.value = true
@@ -287,9 +287,9 @@ describe('ReportsDisplayView', () => {
     reports.value = sampleReports()
     isReportLoading.value = true
     await nextTick()
-    expect(
-      mounted.root.querySelector('[role="status"]')?.textContent,
-    ).toContain('Loading report')
+    expect(mounted.root.querySelector('output')?.textContent).toContain(
+      'Loading report',
+    )
 
     // Report failed with analysis time and retry
     isReportLoading.value = false
@@ -315,7 +315,7 @@ describe('ReportsDisplayView', () => {
     // Open direct link to older analysis time
     const mounted = await mountView({
       initialPath:
-        '/topology/main/node/basin/reports?report=BasinOverview&analysisTime=2026-12-23T00:00:00Z&sidePanel=share',
+        '/topology/main/node/basin/reports?report=BasinOverview&analysisTime=2026-12-23T00:00:00Z&taskRunId=run-1&reportId=1&sidePanel=share',
     })
     reports.value = sampleReports()
     reportHtml.value = '<p>Older report</p>'
@@ -341,10 +341,11 @@ describe('ReportsDisplayView', () => {
     expect(alert.textContent).toContain('Analysis time 1 Dec 2026, 01:00 CET')
     expect(mounted.root.querySelector('iframe')).toBeNull()
 
-    // Click "Show current report" button -> removes report query while keeping sidePanel
+    // Click "Show current report" button -> the current item of the same report, keeping sidePanel
     alert.querySelector<HTMLButtonElement>('button')!.click()
     await vi.waitFor(() =>
       expect(mounted.router.currentRoute.value.query).toEqual({
+        report: 'BasinOverview',
         sidePanel: 'share',
       }),
     )

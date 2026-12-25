@@ -1,7 +1,6 @@
 <template>
   <!-- Always rendered, so that changes of its text are announced -->
-  <div
-    role="status"
+  <output
     :class="
       message
         ? 'tw:flex tw:h-full tw:w-full tw:items-center tw:justify-center tw:gap-3 tw:text-(--ui-muted)'
@@ -10,7 +9,7 @@
   >
     <UiProgressCircular v-if="state === 'loading'" size="md" />
     <span v-if="message">{{ message }}</span>
-  </div>
+  </output>
 
   <div
     v-if="alert"
