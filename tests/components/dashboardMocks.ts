@@ -20,7 +20,8 @@ const emptyImage = Buffer.from(
 
 /**
  * The web service for the story dashboard/DashboardDisplay/Panels: a grid of
- * two by two panels, three plots, a dynamic report and a report.
+ * two by two panels, three plots, a dynamic report, a report, a schematic
+ * and the status of the imports.
  */
 export async function mockDashboardWebService(
   page: Page,
@@ -69,6 +70,64 @@ export async function mockDashboardWebService(
           ],
         },
       })
+    }
+    if (url.includes('/ssd')) {
+      if (url.includes('GetCapabilities')) {
+        return route.fulfill({
+          json: {
+            title: 'Story schematics',
+            displayGroups: [
+              {
+                name: 'pumps',
+                title: 'Pumps',
+                displayPanels: [{ name: 'pumps', title: 'Pumping station' }],
+              },
+            ],
+          },
+        })
+      }
+      if (url.includes('GetAction')) {
+        return route.fulfill({
+          json: {
+            results: [
+              {
+                type: 'PI',
+                requests: [],
+                config: {
+                  // Without a subplot the chart closes at once
+                  timeSeriesDisplay: {
+                    title: 'Pump 1',
+                    subplots: [{ items: [] }],
+                  },
+                },
+              },
+            ],
+          },
+        })
+      }
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect id="pump-1" width="400" height="200" fill="none" stroke="currentColor"/></svg>',
+      })
+    }
+    if (url.includes('/import/status')) {
+      return route.fulfill({
+        json: {
+          importStatus: ['Rainfall', 'Weather'].map((dataFeed) => ({
+            mcId: 'mc',
+            dataFeed,
+            directory: `/import/${dataFeed}`,
+            lastSuccessfulTime: '2026-12-25T12:00:00Z',
+            lastSuccessfulTimeBackgroundColor: '#43a047',
+            lastSuccessfulFile: 'file.nc',
+            filesSuccessfulCount: 4,
+            filesFailedCount: 0,
+          })),
+        },
+      })
+    }
+    if (url.includes('/export/status')) {
+      return route.fulfill({ json: { exportStatus: [] } })
     }
     if (url.includes('/topology/actions')) {
       return route.fulfill({

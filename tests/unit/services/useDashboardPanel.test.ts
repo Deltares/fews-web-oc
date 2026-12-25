@@ -177,6 +177,21 @@ describe('useDashboardPanel', () => {
     second()
     expect(panel.hasHeading.value).toBe(false)
   })
+
+  it('knows whether a display shows its buttons', () => {
+    const panel = mountPanels().found.a!
+    expect(panel.hasActions.value).toBe(false)
+    const first = panel.registerActions()
+    const second = panel.registerActions()
+    expect(panel.hasActions.value).toBe(true)
+    // A heading is not the buttons
+    expect(panel.hasHeading.value).toBe(false)
+    first()
+    first()
+    expect(panel.hasActions.value).toBe(true)
+    second()
+    expect(panel.hasActions.value).toBe(false)
+  })
 })
 
 describe('the full display of a panel', () => {

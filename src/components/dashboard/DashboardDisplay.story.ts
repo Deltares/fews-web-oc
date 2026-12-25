@@ -54,6 +54,8 @@ const nodes = [
     name: 'Webcam at the weir',
     embedUrl: 'about:blank',
   },
+  { id: 'pumps', name: 'Pumping station', scadaPanelId: 'pumps' },
+  { id: 'feeds', name: 'Data feeds' },
   {
     id: 'story-dashboard-node',
     name: 'Story dashboard',
@@ -134,6 +136,10 @@ const panelsProps = {
    * node with the same name, under another parent
    */
   twinReports: { type: Boolean, default: false },
+  /** A schematic in place of the panel without a toolbar */
+  schematic: { type: Boolean, default: false },
+  /** The system monitor in place of the panel without a toolbar */
+  systemMonitor: { type: Boolean, default: false },
   /** Whether the node of the chart panel has a display with charts */
   chartsDisplay: { type: Boolean, default: true },
   layout: { type: String, default: 'framed' },
@@ -146,6 +152,8 @@ interface PanelsProps extends FrameProps {
   reportNodeName: string
   twinReports: boolean
   map: boolean
+  schematic: boolean
+  systemMonitor: boolean
   mapNodeName: string
   chartsDisplay: boolean
   layout: string
@@ -195,6 +203,14 @@ function usePanelsStory(props: PanelsProps) {
     const last = groups.at(-1)?.elements?.at(-1)
     if (props.map && last) {
       last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+    }
+    if (props.schematic && last) {
+      last.items = [
+        { component: 'schematic-status-display', topologyNodeId: 'pumps' },
+      ]
+    }
+    if (props.systemMonitor && last) {
+      last.items = [{ component: 'system-monitor', topologyNodeId: 'feeds' }]
     }
     if (props.twinReports && last) {
       last.items = [

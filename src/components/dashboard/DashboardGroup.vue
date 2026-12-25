@@ -42,9 +42,12 @@ import type {
 import {
   type ComponentPublicInstance,
   type CSSProperties,
+  computed,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import type { DashboardActionEventBus } from '@/lib/topology/dashboardActions'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -81,25 +84,42 @@ const isHidden = (index: number) =>
   panels?.enlargedPanelId.value !== undefined && !isEnlarged(index)
 
 // The enlarged panel leaves the grid. A placeholder of the size the panel had
-// keeps the rows and columns, and so the other panels, as they were.
+// keeps the rows and columns, and so the other panels, as they were. The
+// size is a share of the grid, so that it follows when the dashboard resizes.
 const cards = new Map<number, Element>()
 function setCard(index: number, card: unknown) {
   const element = (card as ComponentPublicInstance | null)?.$el
   if (element instanceof Element) cards.set(index, element)
   else cards.delete(index)
 }
-const placeholderSize = ref<CSSProperties>({})
+const grid = shallowRef<HTMLElement | null>(null)
+const gridSize = ref({ width: 0, height: 0 })
+const placeholderShare = ref({ width: 0, height: 0 })
+const placeholderSize = computed<CSSProperties>(() => ({
+  minWidth: `${placeholderShare.value.width * gridSize.value.width}px`,
+  minHeight: `${placeholderShare.value.height * gridSize.value.height}px`,
+}))
+function measureGrid() {
+  const box = grid.value?.getBoundingClientRect()
+  if (box) gridSize.value = { width: box.width, height: box.height }
+}
+useResizeObserver(grid, measureGrid)
 watch(
   () => panels?.enlargedPanelId.value,
   (enlargedId) => {
     const index = [...cards.keys()].find((key) => panelId(key) === enlargedId)
-    const box = cards.get(index ?? -1)?.getBoundingClientRect()
-    if (box) {
-      placeholderSize.value = {
-        minWidth: `${box.width}px`,
-        minHeight: `${box.height}px`,
-      }
+    const card = cards.get(index ?? -1)
+    const container = card?.parentElement
+    if (!card || !container) return
+    const box = card.getBoundingClientRect()
+    const gridBox = container.getBoundingClientRect()
+    if (gridBox.width === 0 || gridBox.height === 0) return
+    placeholderShare.value = {
+      width: box.width / gridBox.width,
+      height: box.height / gridBox.height,
     }
+    grid.value = container as HTMLElement
+    measureGrid()
   },
 )
 
