@@ -6,7 +6,7 @@ import {
   ref,
   Suspense,
 } from 'vue'
-import { type RouteRecordRaw, useRouter } from 'vue-router'
+import { RouterView, type RouteRecordRaw, useRouter } from 'vue-router'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -448,6 +448,68 @@ export const FullDisplay = defineComponent({
       h('div', layoutAttributes(), [
         h(Suspense, { key: displayKey() }, { default: display }),
       ]),
+    ]
+    return () =>
+      frame(props as FrameProps, () => (isReady.value ? content() : []))
+  },
+})
+
+/**
+ * A dashboard as a page of the router, with the routes of the app: the
+ * displays in its panels are asked before the page is left, as in the app.
+ * "Go away" is a link to another page.
+ */
+export const Routed = defineComponent({
+  props: panelsProps,
+  setup(props) {
+    const { shownDashboard, layoutAttributes } = usePanelsStory(
+      props as PanelsProps,
+    )
+    const router = useRouter()
+    const openFullDisplay = useOpenFullDisplay()
+    // A plain function would be a lazy loaded page for the router
+    const DashboardPage = defineComponent({
+      setup: () => () =>
+        h('div', layoutAttributes(), [
+          h(Suspense, null, {
+            default: () =>
+              h(DashboardDisplay, {
+                dashboard: shownDashboard.value,
+                onFullDisplay: openFullDisplay,
+              }),
+          }),
+        ]),
+    })
+    const OtherPage = defineComponent({
+      setup: () => () => h('p', 'Other page'),
+    })
+    for (const route of topologyRoutes) {
+      if (router.hasRoute(route.name)) continue
+      const isDashboard = route.name === 'TopologyDashboard'
+      router.addRoute({
+        path: route.path,
+        name: route.name,
+        component: isDashboard ? DashboardPage : OtherPage,
+      })
+    }
+    router.addRoute({ path: '/other', component: OtherPage })
+    const isReady = ref(false)
+    void router
+      .replace({
+        name: 'TopologyDashboard',
+        params: { topologyId: 'story', nodeId: ['story-dashboard-node'] },
+      })
+      .then(() => {
+        isReady.value = true
+      })
+    const content = () => [
+      h('button', { onClick: () => router.push('/other') }, 'Go away'),
+      h(
+        'output',
+        { 'data-testid': 'route' },
+        router.currentRoute.value.fullPath,
+      ),
+      h(RouterView),
     ]
     return () =>
       frame(props as FrameProps, () => (isReady.value ? content() : []))

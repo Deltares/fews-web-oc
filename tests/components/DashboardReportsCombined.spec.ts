@@ -532,3 +532,107 @@ test.describe('the question about unsaved work in a dashboard with panels', () =
     await expect(report).toHaveCount(0)
   })
 })
+
+test.describe('a report with edits in a panel behind an enlarged one', () => {
+  const dashboardPath = '/topology/story/node/story-dashboard-node/dashboard'
+
+  test('the question about leaving can be seen and answered, and Cancel leaves everything as it was', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page)
+    const component = await mount('dashboard/DashboardDisplay/Routed')
+    const route = component.getByTestId('route')
+    const panel = (name: string) =>
+      component.locator('[data-testid="dashboard-panel"]', {
+        has: page.locator(`h2:text-is("${name}")`),
+      })
+    const report = panel(names.dynamicReport)
+    const chart = 'River overview · Charts'
+    await expect(route).toHaveText(dashboardPath)
+
+    await report.getByRole('button', { name: 'Edit', exact: true }).click()
+    const editor = report.locator('[contenteditable="true"]')
+    await editor.click()
+    await page.keyboard.type('Checked by hand. ')
+    await expect(report.getByTestId('report-edit-state')).toBeVisible()
+
+    // The report is behind the chart now, out of sight and out of reach
+    await component
+      .getByRole('button', { name: `Enlarge ${chart}`, exact: true })
+      .click()
+    const hidden = component.locator('.dashboard-panel--hidden')
+    await expect(hidden).toHaveCount(3)
+    await expect(report).toBeHidden()
+
+    const question = page.getByRole('dialog')
+    const leave = question.getByRole('button', { name: 'Leave' })
+    const cancel = question.getByRole('button', { name: 'Cancel' })
+    const goAway = component.getByRole('button', { name: 'Go away' })
+    const fullDisplay = component.getByRole('button', {
+      name: `Open ${chart} in full display`,
+      exact: true,
+    })
+    /** As it was: the dashboard, the enlarged chart, the edits, the URL */
+    const expectAsItWas = async () => {
+      await expect(question).toBeHidden()
+      await expect(route).toHaveText(dashboardPath)
+      await expect(hidden).toHaveCount(3)
+      await expect(editor).toContainText('Checked by hand.')
+      // The page is not blocked
+      expect(await isHit(goAway)).toBe(true)
+      expect(await isHit(fullDisplay)).toBe(true)
+    }
+
+    // A link to another page
+    await goAway.click()
+    await expect(question).toBeVisible()
+    expect(await isHit(leave)).toBe(true)
+    expect(await isHit(cancel)).toBe(true)
+    await cancel.click()
+    await expectAsItWas()
+
+    // The full display of the panel that is enlarged
+    await fullDisplay.click()
+    await expect(question).toBeVisible()
+    expect(await isHit(cancel)).toBe(true)
+    await cancel.click()
+    await expectAsItWas()
+
+    // Leave works as well, and is asked once
+    await fullDisplay.click()
+    await expect(question).toBeVisible()
+    await leave.click()
+    await expect(question).toBeHidden()
+    await expect(page.getByText('Other page')).toBeVisible()
+    await expect(route).toHaveText(
+      '/topology/story/node/river-overview/series/plot-1?dashboard=story-dashboard-node',
+    )
+  })
+
+  test('the link leaves when the user says so', async ({ mount, page }) => {
+    await mockDashboardWebService(page)
+    const component = await mount('dashboard/DashboardDisplay/Routed')
+    const report = component.locator('[data-testid="dashboard-panel"]', {
+      has: page.locator(`h2:text-is("${names.dynamicReport}")`),
+    })
+    await report.getByRole('button', { name: 'Edit', exact: true }).click()
+    await report.locator('[contenteditable="true"]').click()
+    await page.keyboard.type('Checked by hand. ')
+    await expect(report.getByTestId('report-edit-state')).toBeVisible()
+    await component
+      .getByRole('button', {
+        name: 'Enlarge River overview · Charts',
+        exact: true,
+      })
+      .click()
+    await expect(report).toBeHidden()
+
+    await component.getByRole('button', { name: 'Go away' }).click()
+    const question = page.getByRole('dialog')
+    await question.getByRole('button', { name: 'Leave' }).click()
+    await expect(component.getByTestId('route')).toHaveText('/other')
+    await expect(page.getByText('Other page')).toBeVisible()
+    await expect(question).toBeHidden()
+  })
+})
