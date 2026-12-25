@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import { createTableHeaders } from './createTableHeaders'
 
 function series(id: string, name: string, unit = 'm'): ChartSeries {
@@ -95,5 +96,23 @@ describe('createTableHeaders', () => {
       false,
     ).slice(1)
     expect(headers.map((header) => header.title)).toEqual(['first', 'second'])
+  })
+
+  it('calls a series without a name after the header of its time series', () => {
+    const resources = {
+      a: { header: { name: 'H.obs' } },
+    } as unknown as Record<string, Series>
+    const headers = createTableHeaders(
+      [series('a', '', ''), series('b', '', '')],
+      ['a', 'b'],
+      false,
+      resources,
+    )
+
+    // Without that too, its id: a column is never without a header
+    expect(headers.slice(1).map((header) => header.title)).toEqual([
+      'H.obs',
+      'b',
+    ])
   })
 })

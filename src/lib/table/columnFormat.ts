@@ -46,6 +46,19 @@ export function formatColumnValue(
   return withPoint + '0'.repeat(decimals - own)
 }
 
+/**
+ * The zeros a value gets after it in its column, with the decimal point when
+ * the value has none: ".000" for 6 in a column with three decimals. Empty
+ * for a value that is shown as it is.
+ */
+export function getColumnPadding(
+  value: number,
+  decimals: number,
+  limit = maxColumnDecimals,
+): string {
+  return formatColumnValue(value, decimals, limit).slice(String(value).length)
+}
+
 export interface ColumnFormat {
   /** The most decimals of the values of the column, at most the limit */
   decimals: number

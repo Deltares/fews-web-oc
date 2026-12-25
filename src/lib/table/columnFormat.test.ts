@@ -3,6 +3,7 @@ import {
   countDecimals,
   emptyColumnFormat,
   formatColumnValue,
+  getColumnPadding,
   getColumnFormat,
   maxColumnDecimals,
 } from './columnFormat'
@@ -120,5 +121,18 @@ describe('getColumnFormat', () => {
     expect(
       getColumnFormat([{ date: new Date(0) }, { date: new Date(1) }], 'a'),
     ).toEqual(emptyColumnFormat)
+  })
+})
+
+describe('getColumnPadding', () => {
+  it('is what a value gets after it to have the decimals of its column', () => {
+    expect(getColumnPadding(6, 3)).toBe('.000')
+    expect(getColumnPadding(6.4, 3)).toBe('00')
+    expect(getColumnPadding(6.425, 3)).toBe('')
+  })
+
+  it('is empty for a value that is shown as it is', () => {
+    expect(getColumnPadding(1e-7, 3)).toBe('')
+    expect(getColumnPadding(0.1 + 0.2, 3)).toBe('')
   })
 })

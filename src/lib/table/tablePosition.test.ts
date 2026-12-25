@@ -4,8 +4,11 @@ import {
   findNearestRowIndex,
   findRowIndexFrom,
   getOpeningRow,
+  getScrollShift,
   getSingleT0,
+  getTimeLinePlacement,
   getTimeLinePosition,
+  isOtherTable,
   isTimeInRows,
 } from './tablePosition'
 import type { TableData } from './tableData'
@@ -165,5 +168,130 @@ describe('getSingleT0', () => {
       getSingleT0([{ t0: new Date(500) }, { t0: new Date(600) }]),
     ).toBeUndefined()
     expect(getSingleT0([{ t0: new Date(Number.NaN) }])).toBeUndefined()
+  })
+})
+
+describe('getTimeLinePlacement', () => {
+  const times = [10, 20, 30, 40]
+
+  it('is at the top of the first row at or after the time', () => {
+    expect(getTimeLinePlacement(times, 25, false)).toEqual({
+      rowIndex: 2,
+      edge: 'top',
+      labelSide: 'center',
+    })
+  })
+
+  it('has its label below the line at the first row', () => {
+    expect(getTimeLinePlacement(times, 10, false)).toEqual({
+      rowIndex: 0,
+      edge: 'top',
+      labelSide: 'below',
+    })
+  })
+
+  it('is drawn by the row under the line with the latest row on top', () => {
+    // Between 30 and 20: 20 is the row under the line
+    expect(getTimeLinePlacement(times, 25, true)).toEqual({
+      rowIndex: 1,
+      edge: 'top',
+      labelSide: 'center',
+    })
+  })
+
+  it('is at the bottom of the last row that is shown, label above', () => {
+    expect(getTimeLinePlacement(times, 10, true)).toEqual({
+      rowIndex: 0,
+      edge: 'bottom',
+      labelSide: 'above',
+    })
+  })
+
+  it('is undefined for a time outside the rows', () => {
+    expect(getTimeLinePlacement(times, 50, false)).toBeUndefined()
+    expect(getTimeLinePlacement(times, undefined, true)).toBeUndefined()
+  })
+})
+
+describe('isOtherTable', () => {
+  it('is the same table when series are added, as ensemble members are', () => {
+    expect(isOtherTable(['a', 'b'], ['a', 'b', 'c', 'd'])).toBe(false)
+  })
+
+  it('is the same table when one series stays', () => {
+    expect(isOtherTable(['a', 'b'], ['b'])).toBe(false)
+  })
+
+  it('is another table when no series stays', () => {
+    expect(isOtherTable(['a', 'b'], ['c', 'd'])).toBe(true)
+  })
+
+  it('is not another table before there were series', () => {
+    expect(isOtherTable([], ['a'])).toBe(false)
+  })
+})
+
+describe('getScrollShift', () => {
+  const rows = (first: number, count: number) =>
+    Array.from({ length: count }, (_, index) => first + index)
+
+  it('is 0 when rows are added below the view', () => {
+    expect(
+      getScrollShift({
+        previousTimes: rows(10, 20),
+        times: rows(10, 30),
+        scrollTop: 160,
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toBe(0)
+  })
+
+  it('follows rows that are added above the view', () => {
+    expect(
+      getScrollShift({
+        previousTimes: rows(10, 20),
+        times: rows(5, 25),
+        scrollTop: 170,
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toBe(5 * 32)
+  })
+
+  it('follows newer rows on top with the latest row first', () => {
+    expect(
+      getScrollShift({
+        previousTimes: rows(10, 20),
+        times: rows(10, 23),
+        scrollTop: 64,
+        rowHeight: 32,
+        descending: true,
+      }),
+    ).toBe(3 * 32)
+  })
+
+  it('goes back when rows above the view are removed', () => {
+    expect(
+      getScrollShift({
+        previousTimes: rows(10, 20),
+        times: rows(12, 18),
+        scrollTop: 320,
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toBe(-2 * 32)
+  })
+
+  it('is 0 without rows', () => {
+    expect(
+      getScrollShift({
+        previousTimes: [],
+        times: rows(1, 3),
+        scrollTop: 0,
+        rowHeight: 32,
+        descending: false,
+      }),
+    ).toBe(0)
   })
 })

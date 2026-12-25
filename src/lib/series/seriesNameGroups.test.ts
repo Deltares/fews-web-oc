@@ -276,4 +276,54 @@ describe('groupSeriesNames', () => {
     expect(labels(many)).toEqual(['Ensemble member [m]'])
     expect(new Set(shortNames(many)).size).toBe(500)
   })
+
+  describe('a remark that all series of a group have', () => {
+    it('is not in the title of the group, only in the full names', () => {
+      const result = groupSeriesNames([
+        { name: 'Level [1] North', unit: 'm' },
+        { name: 'Level [1] South', unit: 'm' },
+      ])
+
+      expect(result.groups.map((group) => group.label)).toEqual(['Level [m]'])
+      expect(result.groups[0].title).toBe('Level')
+      expect(result.names.map((name) => name.shortName)).toEqual([
+        'North',
+        'South',
+      ])
+      expect(result.names.map((name) => name.fullName)).toEqual([
+        'Level [1] North [m]',
+        'Level [1] South [m]',
+      ])
+    })
+
+    it('stays in the title when another group has the same names with another number', () => {
+      const result = groupSeriesNames([
+        { name: 'Level [1] North', unit: 'm' },
+        { name: 'Level [1] South', unit: 'm' },
+        { name: 'Level [2] North', unit: 'm' },
+        { name: 'Level [2] South', unit: 'm' },
+      ])
+
+      expect(result.groups.map((group) => group.label)).toEqual([
+        'Level [1] [m]',
+        'Level [2] [m]',
+      ])
+      expect(result.names.map((name) => name.shortName)).toEqual([
+        'North',
+        'South',
+        'North',
+        'South',
+      ])
+    })
+
+    it('stays in the short names where it is the difference', () => {
+      const result = groupSeriesNames([
+        { name: 'Level North [1]', unit: 'm' },
+        { name: 'Level North [2]', unit: 'm' },
+      ])
+
+      expect(result.groups[0].label).toBe('Level North [m]')
+      expect(result.names.map((name) => name.shortName)).toEqual(['[1]', '[2]'])
+    })
+  })
 })

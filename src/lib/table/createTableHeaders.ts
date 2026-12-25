@@ -1,5 +1,7 @@
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import { getSeriesName } from '@/lib/series/seriesHeaderName'
 import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import type { TableHeaders } from './types/TableHeaders'
 
 /**
@@ -12,6 +14,7 @@ export function createTableHeaders(
   chartSeriesArray: ChartSeries[] | undefined,
   seriesIds: string[],
   allowDateSorting: boolean,
+  resources?: Readonly<Record<string, Series>>,
 ): TableHeaders[] {
   if (chartSeriesArray === undefined) return []
   const tableHeaders: TableHeaders[] = []
@@ -28,8 +31,9 @@ export function createTableHeaders(
   })
   const { groups, names } = groupSeriesNames(
     series.map((chartSeries) => ({
-      // A series without a name is still a column that must be told apart
-      name: chartSeries.name?.trim() || chartSeries.id,
+      // A series without a legend text is called after its values, as in
+      // the chart; without that too it is still a column to tell apart
+      name: getSeriesName(chartSeries, resources) || chartSeries.id,
       unit: chartSeries.unit,
     })),
   )

@@ -122,7 +122,10 @@ function refine(items: Item[]): Item[][] {
 }
 
 interface GroupTitle {
+  /** The shared words without remarks such as "[1]" */
   title: string
+  /** The shared words as they are in the names */
+  fullTitle: string
   /** The number of words at the start of each name that the title replaces */
   wordCount: number
 }
@@ -141,8 +144,9 @@ function getTitle(items: Item[]): GroupTitle | undefined {
   // "Station A -": a dash or colon at the end joins nothing any more
   while (words.length && !hasText(words.at(-1)!)) words.pop()
   // Only remarks, as in "[1] A" and "[1] B", is no title
-  if (!words.some((word) => !isRemark(word) && hasText(word))) return undefined
-  return { title: words.join(' '), wordCount }
+  const plain = words.filter((word) => !isRemark(word))
+  if (!plain.some(hasText)) return undefined
+  return { title: plain.join(' '), fullTitle: words.join(' '), wordCount }
 }
 
 function hasDuplicates(values: string[]): boolean {
@@ -176,7 +180,8 @@ function getShortNames(items: Item[], wordCount: number): string[] {
  * - A series that shares nothing with its neighbours stands alone, with its
  *   full name and unit as short name and a group without a title.
  * - A remark in brackets that all series of a group have, such as "[1]", is
- *   not in the short names; it is in the full names.
+ *   not in the title or the short names; it is in the full names. It stays
+ *   in the title when two groups would have the same title without it.
  * - No two series get the same label and short name: when their names leave
  *   no other way, the later ones get a number, "Level (2)".
  */
@@ -200,12 +205,16 @@ export function groupSeriesNames(
 
   const groups: SeriesNameGroup[] = []
   const names: SeriesName[] = []
+  // Per group, its title with the remarks that the title leaves out
+  const fullTitles: (string | undefined)[] = []
   const addGroup = (
     members: Item[],
     title: string | undefined,
     shortNames: string[],
+    fullTitle = title,
   ) => {
     const unit = members[0].unit || undefined
+    fullTitles.push(fullTitle)
     groups.push({
       title,
       unit,
@@ -224,7 +233,12 @@ export function groupSeriesNames(
   for (const group of candidates.flatMap(refine)) {
     const title = getTitle(group)
     if (title) {
-      addGroup(group, title.title, getShortNames(group, title.wordCount))
+      addGroup(
+        group,
+        title.title,
+        getShortNames(group, title.wordCount),
+        title.fullTitle,
+      )
       continue
     }
     for (const item of group) {
@@ -234,8 +248,37 @@ export function groupSeriesNames(
     }
   }
 
+  keepRemarksOfEqualTitles(groups, fullTitles)
   numberDuplicates(groups, names)
   return { groups, names }
+}
+
+/**
+ * "Level [1]" and "Level [2]" are both "Level" without their remark: groups
+ * that would have the same title keep the remarks in it.
+ */
+function keepRemarksOfEqualTitles(
+  groups: SeriesNameGroup[],
+  fullTitles: (string | undefined)[],
+) {
+  const counts = new Map<string, number>()
+  for (const group of groups) {
+    if (group.label === undefined) continue
+    counts.set(group.label, (counts.get(group.label) ?? 0) + 1)
+  }
+  for (const [index, group] of groups.entries()) {
+    const fullTitle = fullTitles[index]
+    if (
+      group.label === undefined ||
+      fullTitle === undefined ||
+      fullTitle === group.title ||
+      counts.get(group.label) === 1
+    ) {
+      continue
+    }
+    group.title = fullTitle
+    group.label = formatNameWithUnit(fullTitle, group.unit)
+  }
 }
 
 /** Gives the later of two series with the same label and short name a number */

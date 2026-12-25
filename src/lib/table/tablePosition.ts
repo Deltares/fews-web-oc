@@ -125,3 +125,89 @@ export function getSingleT0(
   const [time] = times
   return Number.isFinite(time) ? new Date(time) : undefined
 }
+
+export interface TimeLinePlacement {
+  /** The row that draws the line, counted in date order */
+  rowIndex: number
+  /** The edge of that row the line is at */
+  edge: 'top' | 'bottom'
+  /** Where the label is: over the line, or beside it at an end of the table */
+  labelSide: 'center' | 'below' | 'above'
+}
+
+/**
+ * Which row draws the line of a time. The line is between two rows; the
+ * lower one of them draws it at its top, so the label over the line is not
+ * covered by the row that comes after it. Only at the last row that is shown
+ * the line is at the bottom, with its label above it.
+ */
+export function getTimeLinePlacement(
+  times: readonly number[],
+  time: number | undefined,
+  descending: boolean,
+): TimeLinePlacement | undefined {
+  const position = getTimeLinePosition(times, time, descending)
+  if (!position) return undefined
+  if (!descending) {
+    return {
+      rowIndex: position.rowIndex,
+      edge: 'top',
+      labelSide: position.rowIndex === 0 ? 'below' : 'center',
+    }
+  }
+  // The latest row is on top: the row below the line is the one before it
+  if (position.rowIndex === 0) {
+    return { rowIndex: 0, edge: 'bottom', labelSide: 'above' }
+  }
+  return { rowIndex: position.rowIndex - 1, edge: 'top', labelSide: 'center' }
+}
+
+/**
+ * Whether the series are those of another table, which opens at its own
+ * data: a display or location with other series. More series for the same
+ * table, such as the members of an ensemble that arrive later, or fewer, are
+ * the same table as long as one series stays.
+ */
+export function isOtherTable(
+  previousSeriesIds: readonly string[],
+  seriesIds: readonly string[],
+): boolean {
+  if (previousSeriesIds.length === 0) return false
+  const previous = new Set(previousSeriesIds)
+  return !seriesIds.some((id) => previous.has(id))
+}
+
+export interface ScrollAnchorInput {
+  /** The times of the rows before and after the change, earliest first */
+  previousTimes: readonly number[]
+  times: readonly number[]
+  scrollTop: number
+  rowHeight: number
+  descending: boolean
+}
+
+/**
+ * How far to scroll after the rows changed, so the row at the top of the
+ * view stays where it is: rows that are added or removed above it would
+ * otherwise move it. 0 when nothing above it changed.
+ */
+export function getScrollShift(input: ScrollAnchorInput): number {
+  const { previousTimes, times, scrollTop, rowHeight, descending } = input
+  if (previousTimes.length === 0 || times.length === 0 || rowHeight <= 0) {
+    return 0
+  }
+  const toDisplayIndex = (index: number, count: number) =>
+    descending ? count - 1 - index : index
+
+  const displayIndex = Math.min(
+    Math.max(Math.floor(scrollTop / rowHeight), 0),
+    previousTimes.length - 1,
+  )
+  const anchorTime =
+    previousTimes[toDisplayIndex(displayIndex, previousTimes.length)]
+  const nextDisplayIndex = toDisplayIndex(
+    findNearestRowIndex(times, anchorTime),
+    times.length,
+  )
+  return (nextDisplayIndex - displayIndex) * rowHeight
+}
