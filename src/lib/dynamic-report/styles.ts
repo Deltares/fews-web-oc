@@ -1,6 +1,13 @@
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { canMatchInReport, isDarkThemeSelector } from './darkThemeSelector'
 import { type DynamicReportStyle, scopeCss } from './sanitize'
+
+export interface DynamicReportStyleSheets {
+  styleSheets: CSSStyleSheet[]
+  /** Number of style sheets that could not be loaded */
+  failedCount: number
+}
 
 /**
  * Create constructable style sheets for reports. They are scoped by default;
@@ -12,13 +19,95 @@ export async function createDynamicReportStyleSheets(
   styles: DynamicReportStyle[],
   StyleSheet: typeof CSSStyleSheet = CSSStyleSheet,
   scoped = true,
-): Promise<CSSStyleSheet[]> {
+): Promise<DynamicReportStyleSheets> {
   const loaded = (await Promise.all(styles.map(loadStyle))).filter(
     (style) => style !== undefined,
   )
-  return loaded.map((style) =>
-    createScopedStyleSheet(style.css, StyleSheet, style.baseURL, scoped),
+  return {
+    styleSheets: loaded.map((style) =>
+      createScopedStyleSheet(style.css, StyleSheet, style.baseURL, scoped),
+    ),
+    failedCount: styles.length - loaded.length,
+  }
+}
+
+const COLOR_SCHEME_QUERY = /\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/gi
+
+/**
+ * Whether the report has its own colours for the dark theme: rules for a
+ * report inside an element with the class `dark`, see the documentation of
+ * the dynamic report styling, or for a browser with the dark colour scheme.
+ * Only rules that can match: a report without paper has to be readable.
+ */
+export function hasDarkRules(styleSheets: CSSStyleSheet[]): boolean {
+  return styleSheets.some((sheet) =>
+    Array.from(sheet.cssRules ?? []).some((rule) => isDarkRule(rule)),
   )
+}
+
+/** @param isInQuery Whether the rule is in a media query for dark */
+function isDarkRule(rule: CSSRule, isInQuery = false): boolean {
+  const nested = getNestedRules(rule)
+  if (!('selectorText' in rule) || typeof rule.selectorText !== 'string') {
+    const isDark = isInQuery || isDarkMediaRule(rule)
+    return nested.some((child) => isDarkRule(child, isDark))
+  }
+  if (!canMatchInReport(rule.selectorText)) return false
+  return (
+    isInQuery ||
+    isDarkThemeSelector(rule.selectorText) ||
+    // A query in a rule can have declarations without a selector
+    nested.some((child) => isDarkMediaRule(child) || isDarkRule(child))
+  )
+}
+
+function isDarkMediaRule(rule: CSSRule): boolean {
+  const queries = getMedia(rule)?.mediaText.matchAll(COLOR_SCHEME_QUERY) ?? []
+  return [...queries].some(([, scheme]) => scheme.toLowerCase() === 'dark')
+}
+
+function getNestedRules(rule: CSSRule): CSSRule[] {
+  return 'cssRules' in rule ? Array.from(rule.cssRules as CSSRuleList) : []
+}
+
+function getMedia(rule: CSSRule): MediaList | undefined {
+  return 'media' in rule ? (rule.media as MediaList) : undefined
+}
+
+// The queries for a colour scheme as written in the report
+const originalMedia = new WeakMap<CSSRule, string>()
+
+/**
+ * Let the rules in `@media (prefers-color-scheme: ...)` follow the background
+ * that the report is shown on, instead of the setting of the browser.
+ */
+export function setColorScheme(
+  styleSheets: CSSStyleSheet[],
+  scheme: 'light' | 'dark',
+): void {
+  styleSheets.forEach((sheet) =>
+    Array.from(sheet.cssRules ?? []).forEach((rule) =>
+      setRuleColorScheme(rule, scheme),
+    ),
+  )
+}
+
+function setRuleColorScheme(rule: CSSRule, scheme: 'light' | 'dark'): void {
+  const media = getMedia(rule)
+  if (media) {
+    const original = originalMedia.get(rule) ?? media.mediaText
+    originalMedia.set(rule, original)
+    // Conditions that are always true or false, also in a longer query
+    const mediaText = original.replace(
+      COLOR_SCHEME_QUERY,
+      (_, wanted: string) =>
+        wanted.toLowerCase() === scheme
+          ? '(min-width: 0px)'
+          : '(max-width: 0px)',
+    )
+    if (mediaText !== media.mediaText) media.mediaText = mediaText
+  }
+  getNestedRules(rule).forEach((nested) => setRuleColorScheme(nested, scheme))
 }
 
 async function loadStyle(

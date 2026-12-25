@@ -118,6 +118,11 @@ When `<selectedLocationVariable>` is configured in [DynamicReportDisplays.xml](h
 
 The report view, including a dynamic report in a time series window, can be
 edited temporarily, and node map screenshots can be added to the edited report.
+The edits are not saved to FEWS. An edited report stays at its own time and
+location when the display moves on; the Web OC then asks whether to keep the
+edits or to load the new report. It also asks before the edits are lost by
+opening another node or display, by closing the browser tab, or in a dashboard
+by an action that shows something else in the panel.
 Chart capture is currently disabled; screenshots contain only the map and its
 colour legend. Choose a map aspect ratio: 16:9 (the default), 4:3,
 1:1, or 3:4. The preview resizes before capture; the map is not stretched or
@@ -134,9 +139,6 @@ Screenshots are embedded
 as PNG data URLs, with a limit of 20 screenshots and 5 MiB of encoded screenshot
 data per report. Editing uses TipTap and may change
 HTML or formatting that its extensions do not support.
-In particular, TipTap currently rewrites table sections such as `<thead>` and
-`<tbody>`. Styles that depend on those sections may therefore change while
-editing or after previewing an edited report.
 The capture includes the map's colour legend (categorical or gradient).
 The capture dialog explains how to select a node and adjust the map.
 Wait for the map and colour legend to load before capturing.
@@ -149,24 +151,25 @@ in saved HTML and print/PDF. For print, aim for approximately 300 effective DPI:
 1920 pixels at 17 cm wide is about 287 DPI. Actual DPI depends on capture
 resolution and printed width; enlarging a smaller source does not improve detail.
 
-Edits and screenshots are not saved to FEWS and are discarded when the report,
-location, or time changes. In both the report view and the time series report
+In both the report view and the time series report
 panel, use **Save as HTML** or **Print or save as PDF** to save the current report, including local edits and
 screenshots, as HTML or through the browser print dialog as PDF.
 These export options respect the report download setting. In a time series
 window, choose **Export and edit report...** from the dot menu to open the report and replace the
 window toolbar with editing and export controls. Close report export to restore
-the normal window toolbar and display the original report without local edits.
-Local edits are retained for reopening export mode until the report changes.
+the normal window toolbar. A report with local edits keeps its own toolbar, which
+says that it was edited and has the buttons to go on, export or discard.
 Export mode fills the application's main content area, leaving the application
 header and navigation visible. Closing it restores the original time series
 window size.
 The information icon in the export toolbar explains the local-only changes and
 editor formatting limitations in a tooltip.
-The primary **Edit**/**Apply edits** button is first in the export toolbar.
-**Apply edits** leaves the editor and displays the locally edited report; it
-does not save changes to FEWS.
-**Save as HTML** and **Print or save as PDF** are separate buttons with icons.
+The **Edit**/**Done** button is first in the toolbar. **Done** leaves the editor
+and displays the locally edited report; it does not save changes to FEWS.
+**Discard changes** removes the edits, after a question.
+**Save as HTML** and **Print or save as PDF** are separate buttons with icons, or
+one **Export** menu in a narrow panel. They always export the report that is
+shown, with its own time in the file name.
 Printing opens the current report in a new browser tab and opens the print
 dialog after its styles, images and fonts load. Allow popups for this site.
 The tab remains open after printing or cancelling the dialog.
@@ -270,9 +273,11 @@ Do not use inline `style` attributes, such as `<td style="text-align: right">`. 
 
 The report styles only apply to the report, they do not affect the rest of the Web OC.
 
-When a report is edited, Tiptap converts table rows to a single `<tbody>` and
-does not preserve `<thead>`. To keep header cells styled in the editor and in
-edited exports, target `th` directly instead of relying on `thead th` selectors.
+The editor keeps the `<thead>`, `<tbody>` and `<tfoot>` of a table, so rules
+such as `thead th` also apply while editing and in edited exports.
+
+When a style sheet cannot be loaded, the Web OC shows and prints the report
+without it and says so above the report.
 
 *Web OC and isolated styling*
 
@@ -307,6 +312,21 @@ Use `:scope` instead of `:root` for report-level variables. `:root` targets the 
   --report-surface: rgb(33, 33, 33);
 }
 ```
+
+An isolated report is shown as dark text on white paper by default, also when
+the Web OC is in dark mode, so a report without colours of its own is always
+readable. A background colour on `:scope` replaces the white of the whole report
+area. When the Web OC is in dark mode and the report has rules for it, such as
+`.dark :scope` or `.dark :scope td`, there is no white paper: the report is
+shown on the dark background of the Web OC, with light text by default. Set all
+colours of the report in those rules. A rule needs `:scope` directly after
+`.dark`: `.dark td` does not work, because it only looks for a `.dark` element
+inside the report.
+
+Rules in `@media (prefers-color-scheme: dark)` count as rules for dark mode too.
+In the report view they follow the Web OC, not the browser or operating system:
+they apply only while the Web OC is in dark mode, and not in a print. Use
+`:scope` in them too, because `:root`, `html` and `body` are not in the report.
 
 With Web OC styling the report can also use the theme colours of the Web OC, such as `rgb(var(--v-theme-primary))` and `rgb(var(--v-theme-surface))`. These follow the Web OC theme, dark mode and the `customStyleSheet` automatically.
 

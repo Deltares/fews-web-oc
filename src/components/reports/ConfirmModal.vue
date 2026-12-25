@@ -1,26 +1,30 @@
 <template>
-  <UiDialog
-    v-model:open="modelValue"
-    :persistent="persistent"
-    :closable="false"
-    :max-width="420"
-    ><template #title>
-      {{ title ? title : t('common.confirmAction') }}
-    </template>
+  <!-- A dialog opens in its place in the page. There it cannot be seen or used
+       when that part of the page is hidden, while it blocks the rest. -->
+  <Teleport to="body">
+    <UiDialog
+      v-model:open="modelValue"
+      :persistent="persistent"
+      :closable="false"
+      :max-width="420"
+      ><template #title>
+        {{ title ? title : t('common.confirmAction') }}
+      </template>
 
-    <p>
-      {{ message ? message : t('common.areYouSure') }}
-    </p>
+      <p>
+        {{ message ? message : t('common.areYouSure') }}
+      </p>
 
-    <template #actions>
-      <UiButton variant="filled" @click="onConfirm">
-        {{ confirmText ? confirmText : t('common.leave') }}
-      </UiButton>
+      <template #actions>
+        <UiButton variant="filled" @click="onConfirm">
+          {{ confirmText ? confirmText : t('common.leave') }}
+        </UiButton>
 
-      <UiButton variant="text" @click="onCancel">
-        {{ cancelText ? cancelText : t('common.cancel') }}
-      </UiButton>
-    </template></UiDialog
+        <UiButton variant="text" @click="onCancel">
+          {{ cancelText ? cancelText : t('common.cancel') }}
+        </UiButton>
+      </template></UiDialog
+    ></Teleport
   >
 </template>
 
