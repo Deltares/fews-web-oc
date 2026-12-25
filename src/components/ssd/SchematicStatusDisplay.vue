@@ -16,7 +16,10 @@
           :dates="dates"
         />
       </div>
-      <template #time-series="{ windowActions }">
+      <!-- With the chart behind the schematic, the buttons of the panel are
+           next to the button that shows the chart again -->
+      <template #display-actions><DashboardPanelActions /></template>
+      <template #time-series="{ windowActions, shown }">
         <div v-if="objectId" class="child-container">
           <SSDTimeSeriesDisplay
             :groupId="groupId"
@@ -30,7 +33,7 @@
                 @close="closeTimeSeriesDisplay"
               />
               <!-- In a dashboard panel: not in the corner, over these buttons -->
-              <DashboardPanelActions />
+              <DashboardPanelActions v-if="shown" />
             </template>
           </SSDTimeSeriesDisplay>
         </div>

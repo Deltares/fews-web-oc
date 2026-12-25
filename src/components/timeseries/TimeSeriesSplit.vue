@@ -19,12 +19,17 @@
               @click="switchTo('window')"
               >{{ t('timeSeries.title') }}</UiButton
             >
+            <slot name="display-actions" />
           </template>
         </UiToolbar>
         <div class="tw:min-h-0 tw:flex-1"><slot /></div>
       </div>
       <template #side>
-        <slot name="time-series" :window-actions="windowActions" />
+        <slot
+          name="time-series"
+          :window-actions="windowActions"
+          :shown="!showsDisplay"
+        />
       </template>
     </UiSplitView>
   </div>
@@ -40,6 +45,11 @@
  * The share of the window is the same for all displays and stored in this
  * browser. Bind `window-actions` to `TimeSeriesWindowActions` in the toolbar
  * of the window.
+ *
+ * While the display has taken the place of the window, the window stays
+ * mounted but cannot be reached: `shown` is false then. Buttons that have to
+ * be there at all times go in `display-actions` as well, at the end of the
+ * toolbar of the display.
  */
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
