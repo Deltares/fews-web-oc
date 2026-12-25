@@ -17,6 +17,7 @@
     >
       <DateTimeSlider
         v-model:selectedDate="selectedDate"
+        v-model:doFollowNow="doFollowNow"
         :dates="combinedDates"
       />
     </UiCard>
@@ -26,7 +27,7 @@
 <script setup lang="ts">
 import UiCard from '@/components/ui/card/UiCard.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -38,6 +39,11 @@ import { provideDashboardPanels } from '@/services/useDashboardPanel'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import DashboardGroup from './DashboardGroup.vue'
 import type { NavigateRoute } from '@/lib/router'
+import { useDisplayTime } from '@/services/useDisplayTime'
+import {
+  type FullDisplayRequest,
+  timeToQuery,
+} from '@/lib/dashboard/fullDisplay'
 
 interface Props {
   dashboard: WebOCDashboard
@@ -48,10 +54,12 @@ const props = defineProps<Props>()
 
 interface Emits {
   navigate: [to: NavigateRoute]
+  fullDisplay: [request: FullDisplayRequest]
 }
 const emit = defineEmits<Emits>()
 
-const selectedDate = ref<Date>()
+// The dashboard starts at the time of the URL, see useDisplayTime
+const { selectedDate, doFollowNow } = useDisplayTime(true)
 const { combinedDates } = setupDates()
 const sliderEnabled = true
 
@@ -74,12 +82,19 @@ const cssUrl = computed(() =>
 )
 const { hasLoadedCss } = useDynamicCss(cssUrl)
 
-const { enlargedPanelId, restore } = provideDashboardPanels(() =>
-  (groups.value ?? []).flatMap((group) =>
-    (group.elements ?? []).map((element) =>
-      (element.items ?? []).map((item) => item.topologyNodeId),
+const { enlargedPanelId, restore } = provideDashboardPanels(
+  () =>
+    (groups.value ?? []).flatMap((group) =>
+      (group.elements ?? []).map((element) =>
+        (element.items ?? []).map((item) => item.topologyNodeId),
+      ),
     ),
-  ),
+  // The full display takes over the time of the dashboard
+  (panel) =>
+    emit('fullDisplay', {
+      panel,
+      time: timeToQuery(selectedDate.value, doFollowNow.value),
+    }),
 )
 
 // Another dashboard starts with all its panels

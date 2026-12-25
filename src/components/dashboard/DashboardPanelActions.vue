@@ -1,6 +1,17 @@
 <template>
-  <div v-if="panel?.canEnlarge" class="dashboard-panel-actions">
+  <div
+    v-if="panel && (panel.canEnlarge || canOpenFullDisplay)"
+    class="dashboard-panel-actions"
+  >
     <UiIconButton
+      v-if="canOpenFullDisplay"
+      icon="mdi-open-in-app"
+      :label="fullDisplayLabel"
+      data-testid="dashboard-panel-full-display"
+      @click="panel.openFullDisplay()"
+    />
+    <UiIconButton
+      v-if="panel.canEnlarge"
       :icon="isEnlarged ? 'mdi-window-restore' : 'mdi-window-maximize'"
       :label="label"
       data-testid="dashboard-panel-enlarge"
@@ -21,6 +32,9 @@ import { useDashboardPanel } from '@/services/useDashboardPanel'
 
 const panel = useDashboardPanel()
 const isEnlarged = computed(() => panel?.enlarged.value ?? false)
+const canOpenFullDisplay = computed(
+  () => panel?.canOpenFullDisplay.value ?? false,
+)
 // Outside a dashboard there is nothing to show or to translate
 const t = panel ? useI18n().t : undefined
 const label = computed(() => {
@@ -30,6 +44,9 @@ const label = computed(() => {
     ? t('dashboard.restorePanel', { name })
     : t('dashboard.enlargePanel', { name })
 })
+const fullDisplayLabel = computed(() =>
+  panel && t ? t('dashboard.openFullDisplay', { name: panel.name.value }) : '',
+)
 </script>
 
 <style scoped>

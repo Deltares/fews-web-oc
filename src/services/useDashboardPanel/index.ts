@@ -9,6 +9,7 @@ import {
   type Ref,
   toValue,
 } from 'vue'
+import type { FullDisplayPanel } from '@/lib/dashboard/fullDisplay'
 
 /** What the panels of one dashboard share */
 export interface DashboardPanels {
@@ -17,6 +18,8 @@ export interface DashboardPanels {
   toggleEnlarged: (panelId: string) => void
   /** Whether more than one panel of the dashboard shows this node */
   isSharedNode: (nodeId: string | undefined) => boolean
+  /** Opens the full display of a panel; absent when the dashboard cannot */
+  openFullDisplay?: (panel: FullDisplayPanel) => void
 }
 
 /** What a display in a dashboard panel knows about its panel */
@@ -38,6 +41,9 @@ export interface DashboardPanel {
   /** Another panel fills the dashboard area and covers this one */
   hidden: ComputedRef<boolean>
   toggleEnlarged: () => void
+  /** Whether the node of the panel has a full display for what it shows */
+  canOpenFullDisplay: ComputedRef<boolean>
+  openFullDisplay: () => void
 }
 
 const DASHBOARD_PANELS_KEY: InjectionKey<DashboardPanels> =
@@ -70,6 +76,7 @@ export function findSharedNodeIds(
  */
 export function provideDashboardPanels(
   panelNodeIds: MaybeRefOrGetter<(string | undefined)[][]>,
+  openFullDisplay?: (panel: FullDisplayPanel) => void,
 ) {
   const enlargedPanelId = ref<string>()
   const sharedNodeIds = computed(() => findSharedNodeIds(toValue(panelNodeIds)))
@@ -82,6 +89,7 @@ export function provideDashboardPanels(
     },
     isSharedNode: (nodeId) =>
       nodeId !== undefined && sharedNodeIds.value.has(nodeId),
+    openFullDisplay,
   }
   provide(DASHBOARD_PANELS_KEY, panels)
 
@@ -102,6 +110,8 @@ interface PanelOptions {
   name: MaybeRefOrGetter<string>
   headingId: string
   width: Readonly<Ref<number>>
+  /** What the panel shows, when its node has a full display for it */
+  fullDisplay?: MaybeRefOrGetter<FullDisplayPanel | undefined>
 }
 
 /** Makes the component a dashboard panel for the displays below it. */
@@ -134,6 +144,15 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
     ),
     toggleEnlarged: () => {
       if (panelId.value !== undefined) panels?.toggleEnlarged(panelId.value)
+    },
+    canOpenFullDisplay: computed(
+      () =>
+        panels?.openFullDisplay !== undefined &&
+        toValue(options.fullDisplay) !== undefined,
+    ),
+    openFullDisplay: () => {
+      const fullDisplay = toValue(options.fullDisplay)
+      if (fullDisplay) panels?.openFullDisplay?.(fullDisplay)
     },
   }
   provide(DASHBOARD_PANEL_KEY, panel)

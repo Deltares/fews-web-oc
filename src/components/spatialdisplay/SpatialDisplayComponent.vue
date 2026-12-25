@@ -329,7 +329,11 @@ import type { LocationThresholdFilter } from '@/lib/map'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'
 import { useColourScales } from '@/services/useColourScales'
-import { useSelectedDate } from '@/services/useSelectedDate'
+import {
+  hasProvidedSelectedDate,
+  useSelectedDate,
+} from '@/services/useSelectedDate'
+import { useDisplayTime } from '@/services/useDisplayTime'
 import { useBaseMap } from '@/services/useBaseMap'
 import { isInDatesRange } from '@/lib/date'
 import { roundCoordinateToString } from '@/lib/coordinates'
@@ -411,7 +415,11 @@ const {
 
 watch(ensembleSelection, () => setLayerOptions())
 
-const doFollowNow = ref(taskRunId.value === undefined)
+// A map with a time slider of its own starts at the time of the URL
+const { selectedDate: selectedDateOfSlider, doFollowNow } = useDisplayTime(
+  !props.independentContext && !hasProvidedSelectedDate(),
+)
+if (taskRunId.value !== undefined) doFollowNow.value = false
 // Set follow now to false when a task run is selected because taskRun data is typically historical data,
 // so it doesn't make sense to follow now.
 watch(taskRunId, () => {
@@ -431,7 +439,6 @@ watch(
   { immediate: true },
 )
 
-const selectedDateOfSlider = ref<Date>()
 const { selectedDate, dateTimeSliderEnabled } = useSelectedDate(
   selectedDateOfSlider,
   !props.independentContext,

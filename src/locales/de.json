@@ -654,6 +654,8 @@
   "dashboard": {
     "enlargePanel": "{name} vergrößern",
     "restorePanel": "{name} wiederherstellen",
+    "openFullDisplay": "{name} in voller Ansicht öffnen",
+    "backTo": "Zurück zu {name}",
     "validTime": "gültig {time}",
     "panelType": {
       "dashboard": "Dashboard",

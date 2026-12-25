@@ -64,6 +64,11 @@ import {
   provideDashboardPanel,
   useDashboardPanels,
 } from '@/services/useDashboardPanel'
+import {
+  type FullDisplayPanel,
+  hasFullDisplay,
+  shownFromProps,
+} from '@/lib/dashboard/fullDisplay'
 
 interface ComponentItem {
   title: string
@@ -124,6 +129,7 @@ const panel = provideDashboardPanel({
   name: panelName,
   headingId,
   width: panelWidth,
+  fullDisplay: () => fullDisplayPanel.value,
 })
 
 const actionParams = ref<DashboardActionParams>({})
@@ -156,6 +162,16 @@ watch(
   },
   { immediate: true },
 )
+
+// What the full display of the node can take over from the panel
+const fullDisplayPanel = computed<FullDisplayPanel | undefined>(() => {
+  const item = componentItem.value
+  if (!item) return undefined
+  const component = props.item.component
+  if (!hasFullDisplay(component, item.topologyNode)) return undefined
+  const shown = shownFromProps(item.componentProps)
+  return { component, node: item.topologyNode, shown }
+})
 
 const { componentSettings } = useComponentSettings(
   baseUrl,

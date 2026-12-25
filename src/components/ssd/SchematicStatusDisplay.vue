@@ -13,6 +13,7 @@
         <DateTimeSlider
           v-if="dateTimeSliderEnabled"
           v-model:selectedDate="selectedDateOfSlider"
+          v-model:doFollowNow="doFollowNow"
           :dates="dates"
         />
       </div>
@@ -57,7 +58,11 @@ import {
   type ComponentSettings,
 } from '@/lib/topology/componentSettings'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
-import { useSelectedDate } from '@/services/useSelectedDate'
+import {
+  hasProvidedSelectedDate,
+  useSelectedDate,
+} from '@/services/useSelectedDate'
+import { useDisplayTime } from '@/services/useDisplayTime'
 import type { NavigateRoute } from '@/lib/router'
 import { convertJSDateToFewsPiParameter, isInDatesRange } from '@/lib/date'
 import { getNodeIdFromSelectTopologyNodeActionResult } from '@/lib/ssd/selectTopologyNode'
@@ -102,7 +107,11 @@ const ssdContainer = ref<HTMLElement | null>(null)
 const { capabilities, dates } = useSsdCapabilities(baseUrl, () => props.panelId)
 useDateRegistry(dates)
 
-const selectedDateOfSlider = ref<Date>(new Date())
+// A display with a time slider of its own starts at the time of the URL
+const { selectedDate: selectedDateOfSlider, doFollowNow } = useDisplayTime(
+  !hasProvidedSelectedDate(),
+  new Date(),
+)
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 
