@@ -54,6 +54,7 @@ vi.mock('@/stores/systemTime', () => ({
     get hasServerTime() {
       return serverTimeRef.value
     },
+    systemTime: new Date('2026-01-01T00:00:00Z'),
   }),
 }))
 vi.mock('@/components/ui/table/UiTable.vue', () => ({

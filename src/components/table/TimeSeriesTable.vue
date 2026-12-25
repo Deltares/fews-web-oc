@@ -176,9 +176,17 @@
           type="datetime-local"
           required
         />
-        <span v-else class="table-date-value">{{
-          d(row.date, 'tableDateTime')
-        }}</span>
+        <template v-else>
+          <span class="table-date-value">{{
+            d(row.date, 'tableDateTime')
+          }}</span>
+          <!-- The line of T0 or Now at this row, for screen readers -->
+          <span
+            v-if="timeRowTexts.has(row.date.toISOString())"
+            class="tw:sr-only"
+            >, {{ timeRowTexts.get(row.date.toISOString()) }}</span
+          >
+        </template>
       </template>
       <template v-for="id in seriesIds" :key="id" #[`cell-${id}`]="{ row }">
         <TableCellEdit
@@ -210,30 +218,50 @@
         />
       </template>
       <template #footer>
-        <div class="table-status-bar" data-testid="table-status">
+        <div
+          class="table-status-bar"
+          :class="{ 'table-status-bar--editing': isEditing }"
+          data-testid="table-status"
+        >
           <div class="table-status-bar__summary">
-            <span v-if="!isEditing" data-testid="table-status-row-count">
-              {{ tableData.length }}
-              {{ tableData.length === 1 ? 'row' : 'rows' }}
-              loaded
+            <span
+              v-if="!isEditing"
+              class="table-status-bar__count"
+              data-testid="table-status-row-count"
+            >
+              {{ t('timeSeriesTable.rows', tableData.length)
+              }}<span class="table-status-bar__wide">{{
+                ` ${t('timeSeriesTable.loaded')}`
+              }}</span>
             </span>
             <span
               v-if="loadedDateRange && !isEditing"
               class="table-status-bar__date-range"
               data-testid="table-status-date-range"
-              aria-label="Loaded date range"
+              role="group"
+              :aria-label="t('timeSeriesTable.loadedRange')"
             >
               <UiChip class="table-status-bar__date-chip" variant="tonal">
                 <button
                   type="button"
                   class="table-status-bar__date-chip-action"
                   data-testid="jump-to-first-loaded-row"
-                  aria-label="Jump to first loaded row"
                   @click="scrollToLoadedBoundary('first')"
                 >
                   <UiIcon name="mdi-page-first" size="15px" />
-                  <time :datetime="loadedDateRange.start.toISOString()">
-                    {{ d(loadedDateRange.start, 'tableDateTime') }}
+                  <span class="tw:sr-only"
+                    >{{ t('timeSeriesTable.firstRow') }}:
+                  </span>
+                  <time
+                    class="table-status-bar__date"
+                    :datetime="loadedDateRange.start.toISOString()"
+                  >
+                    <span class="table-status-bar__wide">{{
+                      d(loadedDateRange.start, 'tableDateTime')
+                    }}</span>
+                    <span class="table-status-bar__medium">{{
+                      d(loadedDateRange.start, 'shortDateTime')
+                    }}</span>
                   </time>
                 </button>
                 <span
@@ -244,15 +272,70 @@
                   type="button"
                   class="table-status-bar__date-chip-action"
                   data-testid="jump-to-last-loaded-row"
-                  aria-label="Jump to last loaded row"
                   @click="scrollToLoadedBoundary('last')"
                 >
-                  <time :datetime="loadedDateRange.end.toISOString()">
-                    {{ d(loadedDateRange.end, 'tableDateTime') }}
+                  <span class="tw:sr-only"
+                    >{{ t('timeSeriesTable.lastRow') }}:
+                  </span>
+                  <time
+                    class="table-status-bar__date"
+                    :datetime="loadedDateRange.end.toISOString()"
+                  >
+                    <span class="table-status-bar__wide">{{
+                      d(loadedDateRange.end, 'tableDateTime')
+                    }}</span>
+                    <span class="table-status-bar__medium">{{
+                      d(loadedDateRange.end, 'shortDateTime')
+                    }}</span>
                   </time>
                   <UiIcon name="mdi-page-last" size="15px" />
                 </button>
               </UiChip>
+            </span>
+            <span
+              v-if="timeTargets.length"
+              class="table-status-bar__jumps"
+              role="group"
+              :aria-label="t('timeSeriesTable.jumps')"
+            >
+              <UiTooltip
+                v-for="target in timeTargets"
+                :key="target.id"
+                :text="getTimeTargetHint(target)"
+                side="top"
+              >
+                <template #activator="{ props: tooltipProps }">
+                  <UiChip
+                    class="table-status-bar__date-chip"
+                    variant="tonal"
+                    :disabled="target.rowIndex === undefined"
+                  >
+                    <!-- Not `disabled`: its hint says why, also with the keyboard -->
+                    <button
+                      v-bind="tooltipProps"
+                      type="button"
+                      class="table-status-bar__date-chip-action"
+                      :data-testid="timeTargetTestIds[target.id]"
+                      :aria-disabled="
+                        target.rowIndex === undefined ? 'true' : undefined
+                      "
+                      @click="jumpToTime(target)"
+                    >
+                      <UiIcon
+                        v-if="target.id === 'selected'"
+                        :name="selectedDateIcon"
+                        size="15px"
+                      />
+                      <time
+                        v-if="target.id === 'selected'"
+                        :datetime="target.time.toISOString()"
+                        >{{ target.text }}</time
+                      >
+                      <template v-else>{{ target.text }}</template>
+                    </button>
+                  </UiChip>
+                </template>
+              </UiTooltip>
             </span>
           </div>
           <output
@@ -295,44 +378,25 @@
                 </span>
               </span>
             </template>
-            <template v-else-if="props.isLoadingMore"
-              >Loading more data</template
-            >
-            <template v-else-if="isWaitingForTableUpdate || props.isLoading">
-              Updating table
+            <template v-else-if="activityText">
+              <UiIcon
+                class="table-status-bar__activity-icon"
+                name="mdi-sync"
+                size="15px"
+              />
+              <span class="table-status-bar__activity-text">{{
+                activityText
+              }}</span>
             </template>
           </output>
         </div>
       </template>
     </UiTable>
-    <UiTooltip
-      v-if="props.selectedDate && !isSelectedDateVisible"
-      text="Back to selected date"
-      :side="selectedDateDirection === 'up' ? 'bottom' : 'top'"
-    >
-      <template #activator="{ props: tooltipProps }">
-        <UiButton
-          v-bind="tooltipProps"
-          variant="outlined"
-          class="table-date-return"
-          :class="`table-date-return--${selectedDateDirection}`"
-          :style="selectedDateButtonStyle"
-          data-testid="return-to-selected-date"
-          aria-label="Back to selected date"
-          @click="selectDateRow(true)"
-        >
-          <time :datetime="props.selectedDate.toISOString()">
-            {{ d(props.selectedDate, 'tableDateTime') }}
-          </time>
-          <UiIcon
-            :name="
-              selectedDateDirection === 'up' ? 'mdi-arrow-up' : 'mdi-arrow-down'
-            "
-            size="15px"
-          />
-        </UiButton>
-      </template>
-    </UiTooltip>
+    <TableTimeLines
+      :scroll-element="tableScrollElement"
+      :lines="timeLines"
+      :show-labels="!isEditing"
+    />
   </div>
 </template>
 
@@ -385,6 +449,9 @@ import { useAlertsStore } from '@/stores/alerts'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
+import TableTimeLines from '@/components/table/TableTimeLines.vue'
+import { useTableTimes, type TableTimeTarget } from './useTableTimes'
+import { findLastValueRowIndex, getOpeningRow } from '@/lib/table/tablePosition'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiTable from '@/components/ui/table/UiTable.vue'
 import type { UiTableHandle } from '@/components/ui/table/types'
@@ -421,6 +488,11 @@ interface Props {
   isLoadingMore?: boolean
   allowLoadMore?: boolean
   selectedDate?: Date
+  /**
+   * The runs of the run line. When they have one T0, the table marks it with
+   * a line; with several runs there is no single T0 to mark.
+   */
+  runs?: readonly { t0: Date }[]
   pageUpdate?: PaginatedTimeSeriesPageUpdate
   saveChanges?: (
     data: Record<string, TimeSeriesEvent[]>,
@@ -541,7 +613,6 @@ watch(
 const tableScrollElement = ref<HTMLElement | null>(null)
 const isSelectedDateVisible = ref(true)
 const selectedDateDirection = ref<'up' | 'down'>('down')
-const selectedDateButtonStyle = ref<Record<string, string>>({})
 const virtualTable = ref<UiTableHandle | null>(null)
 const virtualItemHeight = computed(() => virtualTable.value?.rowHeight ?? 32)
 const paginationThreshold = 100
@@ -550,6 +621,15 @@ let lastProcessedPageRevision = 0
 let hasPendingTopLoad = false
 let selectedDateVisibilityFrame: number | undefined
 let selectedDateResizeObserver: ResizeObserver | undefined
+// The user scrolled or jumped: from then on the table stays where it is
+let hasUserMovedTable = false
+// A scroll the table makes itself is going on, see `scrollOwn`
+let isOwnScroll = false
+let ownScrollFrame: number | undefined
+let lastScrollTop = 0
+// Now when the table opened, so it does not creep along with the clock
+let openedAt: number | undefined
+const userMoveEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
 let dragSelection:
   | {
       startDate: number
@@ -597,6 +677,115 @@ function getDisplayIndex(dateIndex: number) {
   return isDateDescending.value
     ? tableData.value.length - 1 - dateIndex
     : dateIndex
+}
+
+const rowTimes = computed(() =>
+  tableData.value.map((row) => row.date.getTime()),
+)
+const {
+  lines: timeLines,
+  rowTexts: timeRowTexts,
+  targets: timeTargets,
+} = useTableTimes({
+  times: rowTimes,
+  descending: isDateDescending,
+  runs: () => props.runs,
+  now: () => systemTimeStore.systemTime,
+  selectedDate: () => props.selectedDate,
+  rowId: (time) => new Date(time).toISOString(),
+})
+const timeTargetTestIds = {
+  t0: 'jump-to-t0',
+  now: 'jump-to-now',
+  selected: 'return-to-selected-date',
+}
+const selectedDateIcon = computed(() => {
+  if (isSelectedDateVisible.value) return 'mdi-clock-outline'
+  return selectedDateDirection.value === 'up'
+    ? 'mdi-arrow-up'
+    : 'mdi-arrow-down'
+})
+const activityText = computed(() => {
+  if (props.isLoadingMore) return t('timeSeriesTable.loadingMore')
+  return isWaitingForTableUpdate.value || props.isLoading
+    ? t('timeSeriesTable.updating')
+    : ''
+})
+
+function getTimeTargetHint(target: TableTimeTarget) {
+  return t(
+    target.rowIndex === undefined
+      ? 'timeSeriesTable.outsideRows'
+      : 'timeSeriesTable.goTo',
+    { name: target.hint },
+  )
+}
+
+function jumpToTime(target: TableTimeTarget) {
+  if (target.rowIndex === undefined) return
+  hasUserMovedTable = true
+  if (target.id === 'selected') {
+    selectDateRow(true)
+    return
+  }
+  virtualTable.value?.scrollToIndex(getDisplayIndex(target.rowIndex), 'center')
+  updateSelectedDateVisibility()
+}
+
+function markUserMovedTable() {
+  hasUserMovedTable = true
+}
+
+/**
+ * A scroll the table does itself, which is not the user moving it. It is
+ * over when the table has been still for a few frames: the virtual rows can
+ * correct the position once they are measured.
+ */
+function scrollOwn(scroll: () => void) {
+  scroll()
+  const element = tableScrollElement.value
+  if (!element) return
+
+  if (ownScrollFrame !== undefined) cancelAnimationFrame(ownScrollFrame)
+  isOwnScroll = true
+  let frameScrollTop = element.scrollTop
+  let stillFrames = 0
+  let frames = 0
+  const step = () => {
+    frames++
+    stillFrames = element.scrollTop === frameScrollTop ? stillFrames + 1 : 0
+    frameScrollTop = element.scrollTop
+    if (stillFrames >= 3 || frames >= 30) {
+      ownScrollFrame = undefined
+      isOwnScroll = false
+      return
+    }
+    ownScrollFrame = requestAnimationFrame(step)
+  }
+  ownScrollFrame = requestAnimationFrame(step)
+}
+
+/**
+ * Opens the table where the data is: at the selected time, else at Now, else
+ * at the last value. Until the user scrolls, so loading more rows or a
+ * refresh does not move the table under their eyes.
+ */
+function openAtData() {
+  if (hasUserMovedTable || isEditing.value) return
+  openedAt ??= systemTimeStore.systemTime?.getTime()
+  const row = getOpeningRow({
+    times: rowTimes.value,
+    selectedTime: props.selectedDate?.getTime(),
+    now: openedAt,
+    lastValueRowIndex: findLastValueRowIndex(tableData.value, seriesIds.value),
+    descending: isDateDescending.value,
+  })
+  if (!row) return
+  const displayIndex = getDisplayIndex(row.index)
+  nextTick(() => {
+    scrollOwn(() => virtualTable.value?.scrollToIndex(displayIndex, 'center'))
+    updateSelectedDateVisibility()
+  })
 }
 
 watch(
@@ -700,7 +889,8 @@ onBeforeMount(() => {
         seriesIds.value,
       )
       lastProcessedPageRevision = props.pageUpdate?.revision ?? 0
-      selectDateRow(true)
+      selectDateRow()
+      openAtData()
     }
     isWaitingForTableUpdate.value = props.isLoading
   })
@@ -719,7 +909,13 @@ watch(
   () => props.config,
   () => {
     if (props.config === undefined) return
+    const previousSeriesIds = seriesIds.value.join()
     seriesIds.value = getUniqueSeriesIds(props.config.series)
+    // Other series are another table, which opens at its own data
+    if (seriesIds.value.join() !== previousSeriesIds) {
+      hasUserMovedTable = false
+      openedAt = undefined
+    }
     tableHeaders.value = createTableHeaders(
       props.config.series,
       seriesIds.value,
@@ -838,10 +1034,9 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
     }
   }
 
-  if (props.selectedDate !== undefined) {
-    await nextTick()
-    selectDateRow(previousRowCount === 0)
-  }
+  await nextTick()
+  selectDateRow()
+  openAtData()
 
   isWaitingForTableUpdate.value = props.isLoading
 }
@@ -852,6 +1047,11 @@ onMounted(async () => {
   tableScrollElement.value?.addEventListener('scroll', handleTableScroll, {
     passive: true,
   })
+  for (const type of userMoveEvents) {
+    tableScrollElement.value?.addEventListener(type, markUserMovedTable, {
+      passive: true,
+    })
+  }
   if (tableContainer.value) {
     selectedDateResizeObserver = new ResizeObserver(
       updateSelectedDateVisibility,
@@ -860,13 +1060,13 @@ onMounted(async () => {
       tableContainer.value,
       tableScrollElement.value,
       tableScrollElement.value?.querySelector('thead'),
-      tableScrollElement.value?.querySelector('th[data-column-id="date"]'),
     ]
     for (const target of resizeTargets) {
       if (target) selectedDateResizeObserver.observe(target)
     }
   }
-  selectDateRow(true)
+  selectDateRow()
+  openAtData()
 })
 
 watch(
@@ -880,12 +1080,16 @@ watch(
 
 onUnmounted(() => {
   tableScrollElement.value?.removeEventListener('scroll', handleTableScroll)
+  for (const type of userMoveEvents) {
+    tableScrollElement.value?.removeEventListener(type, markUserMovedTable)
+  }
   selectedDateResizeObserver?.disconnect()
   longPress.stop()
   stopDragSelection()
   if (selectedDateVisibilityFrame !== undefined) {
     cancelAnimationFrame(selectedDateVisibilityFrame)
   }
+  if (ownScrollFrame !== undefined) cancelAnimationFrame(ownScrollFrame)
 })
 
 function showTooltip(
@@ -1732,7 +1936,9 @@ function selectDateRow(scrollIntoView = false) {
   if (scrollIntoView) {
     isSelectedDateVisible.value = true
     nextTick(() => {
-      virtualTable.value?.scrollToIndex(selectedRow.displayIndex, 'center')
+      scrollOwn(() =>
+        virtualTable.value?.scrollToIndex(selectedRow.displayIndex, 'center'),
+      )
       updateSelectedDateVisibility()
     })
   }
@@ -1742,6 +1948,7 @@ function scrollToLoadedBoundary(boundary: 'first' | 'last') {
   if (tableData.value.length === 0) return
 
   const dateIndex = boundary === 'first' ? 0 : tableData.value.length - 1
+  hasUserMovedTable = true
 
   virtualTable.value?.scrollToIndex(getDisplayIndex(dateIndex), 'start')
   updateSelectedDateVisibility()
@@ -1786,7 +1993,6 @@ function updateSelectedDateVisibility() {
     const headerBottom =
       scrollElement.querySelector('thead')?.getBoundingClientRect().bottom ??
       scrollBounds.top
-    updateSelectedDateButtonPosition(scrollBounds, headerBottom)
     if (!selectedRow) {
       const headerHeight = headerBottom - scrollBounds.top
       const firstVisibleIndex = Math.max(
@@ -1814,40 +2020,18 @@ function updateSelectedDateVisibility() {
   })
 }
 
-function updateSelectedDateButtonPosition(
-  scrollBounds: DOMRect,
-  headerBottom: number,
-) {
-  const containerBounds = tableContainer.value?.getBoundingClientRect()
-  const dateColumnBounds = tableScrollElement.value
-    ?.querySelector('th[data-column-id="date"]')
-    ?.getBoundingClientRect()
-  if (!containerBounds || !dateColumnBounds) return
-
-  const dateCell = tableScrollElement.value?.querySelector(
-    'tbody td[data-column-id="date"]',
-  )
-  const dateCellStyle = dateCell ? getComputedStyle(dateCell) : undefined
-  selectedDateButtonStyle.value = {
-    left: `${dateColumnBounds.left - containerBounds.left + 4}px`,
-    width: `${Math.max(0, dateColumnBounds.width - 8)}px`,
-    fontFamily: dateCellStyle?.fontFamily ?? 'inherit',
-    fontSize: dateCellStyle?.fontSize ?? 'inherit',
-    fontWeight: dateCellStyle?.fontWeight ?? 'inherit',
-    fontStyle: dateCellStyle?.fontStyle ?? 'inherit',
-    fontVariantNumeric: dateCellStyle?.fontVariantNumeric ?? 'inherit',
-    lineHeight: dateCellStyle?.lineHeight ?? 'inherit',
-    textAlign: dateCellStyle?.textAlign ?? 'start',
-    paddingLeft: `${Math.max(0, Number.parseFloat(dateCellStyle?.paddingLeft ?? '0') - 5)}px`,
-    paddingRight: `${Math.max(0, Number.parseFloat(dateCellStyle?.paddingRight ?? '0') - 5)}px`,
-    '--selected-date-top': `${headerBottom - containerBounds.top}px`,
-    '--selected-date-bottom': `${containerBounds.bottom - scrollBounds.bottom}px`,
-  }
-}
-
 function handleTableScroll() {
   hideTooltip('touch')
   updateSelectedDateVisibility()
+  const scrollTop = tableScrollElement.value?.scrollTop ?? 0
+  const hasMoved = scrollTop !== lastScrollTop
+  lastScrollTop = scrollTop
+  // Its own scroll must not load more rows: that would move the table again.
+  // It always moves the table; an event without movement is not its own.
+  if (isOwnScroll && hasMoved) return
+  // Any other scroll is the user's, whatever made it: the wheel, the scroll
+  // bar, the keyboard or a tool
+  hasUserMovedTable = true
   const element = tableScrollElement.value
   if (
     !props.allowLoadMore ||
@@ -1894,41 +2078,55 @@ function handleTableScroll() {
   min-height: 0;
 }
 
+/* The lines of T0 and Now are placed in the scrolling part of the table */
+.table-view :deep(.ui-table__viewport) {
+  position: relative;
+}
+
 .table-date-value {
   white-space: nowrap;
 }
 
+/*
+ * The status line stays on one row. What does not fit is shortened, by the
+ * width of the table and not of the window: first "loaded" and the year of
+ * the dates, then the dates, then the number of rows.
+ */
 .table-status-bar {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
   min-width: 0;
+  white-space: nowrap;
+}
+
+/* The key hints of edit mode are longer than a narrow table */
+.table-status-bar--editing {
+  flex-wrap: wrap;
+  white-space: normal;
 }
 
 .table-status-bar__summary {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 4px 16px;
+  gap: 4px 12px;
   min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
 }
 
 .table-status-bar__summary > * {
   flex: 0 0 auto;
 }
 
-.table-status-bar__summary::-webkit-scrollbar {
+.table-status-bar__medium {
   display: none;
 }
 
-.table-status-bar__date-range {
+.table-status-bar__date-range,
+.table-status-bar__jumps {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1955,8 +2153,13 @@ function handleTableScroll() {
   color: inherit;
   background: transparent;
   font: inherit;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.table-status-bar__date-chip-action[aria-disabled='true'] {
+  cursor: not-allowed;
 }
 
 .table-status-bar__date-chip-action:focus-visible {
@@ -1972,37 +2175,15 @@ function handleTableScroll() {
   opacity: 0.4;
 }
 
-.table-date-return {
-  position: absolute;
-  z-index: 5;
-  background: var(--ui-surface);
-}
-
-.table-date-return > :deep(span:first-child) {
-  flex: 1;
-  min-width: 0;
-}
-
-.table-date-return time {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.table-date-return--up {
-  top: var(--selected-date-top);
-}
-
-.table-date-return--down {
-  bottom: var(--selected-date-bottom);
-}
-
 .table-status-bar__activity {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
+  gap: 4px;
+}
+
+.table-status-bar__activity-icon {
+  display: none;
 }
 
 .table-status-bar__keyboard-hint,
@@ -2012,7 +2193,8 @@ function handleTableScroll() {
 }
 
 .table-status-bar__keyboard-hint {
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 0 10px;
 }
 
 .table-status-bar__keyboard-hint > span {
@@ -2024,13 +2206,47 @@ function handleTableScroll() {
   vertical-align: 0.15em;
 }
 
-@media (max-width: 600px) {
-  .table-status-bar {
-    gap: 4px;
+@container (max-width: 760px) {
+  .table-status-bar__wide {
+    display: none;
+  }
+
+  .table-status-bar__medium {
+    display: inline;
   }
 
   .table-status-bar__summary {
     gap: 4px 8px;
+  }
+
+  /* The text stays for screen readers, an icon shows it */
+  .table-status-bar__activity-icon {
+    display: inline-flex;
+  }
+
+  .table-status-bar__activity-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 520px) {
+  .table-status-bar__date {
+    display: none;
+  }
+
+  .table-status-bar__date-divider {
+    margin-inline: 6px;
+  }
+}
+
+@container (max-width: 340px) {
+  .table-status-bar__count {
+    display: none;
   }
 }
 </style>

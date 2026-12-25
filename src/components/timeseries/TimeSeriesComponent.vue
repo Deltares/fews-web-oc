@@ -85,6 +85,7 @@
           :key="tableConfig.title"
           :settings="settings.timeSeriesTable"
           :selected-date="selectedDate"
+          :runs="runs"
           :page-update="tablePageUpdate"
           :is-loading="isLoadingTableSeries"
           :is-loading-more="isLoadingMoreTableSeries"

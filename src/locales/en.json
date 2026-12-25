@@ -754,6 +754,19 @@
       "unreliable": "Unreliable",
       "persistentUnreliable": "Persistent unreliable",
       "accumulationReset": "Accumulation reset"
-    }
+    },
+    "now": "Now",
+    "rowFrom": "from {time}",
+    "selectedTime": "selected time, {date}",
+    "goTo": "Go to: {name}",
+    "outsideRows": "Outside the loaded rows: {name}",
+    "rows": "{count} row | {count} rows",
+    "loaded": "loaded",
+    "firstRow": "First loaded row",
+    "lastRow": "Last loaded row",
+    "loadedRange": "Loaded date range",
+    "jumps": "Go to a time",
+    "loadingMore": "Loading more data",
+    "updating": "Updating table"
   }
 }

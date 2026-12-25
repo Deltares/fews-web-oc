@@ -1472,8 +1472,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     )
   })
 
+  // The button is in the status line; it floated over the rows before
+  function arrow(button: Locator, direction: string) {
+    return button.locator(`.mdi-arrow-${direction}`)
+  }
+
   for (const width of [1280, 390]) {
-    test(`selected date floats at the correct date-column edge at ${width}px`, async ({
+    test(`the status line goes back to the selected date at ${width}px`, async ({
       mount,
       page,
     }) => {
@@ -1486,96 +1491,48 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         'data-row-id',
         '2025-01-01T02:30:00.000Z',
       )
-      const selectedDateText = await selectedRow
-        .locator('.table-date-value')
-        .innerText()
       await expect(selectedRow).toBeInViewport()
-      await expect(returnButton).toHaveCount(0)
-      await expect(component.getByTestId('table-status')).not.toContainText(
-        'Selected:',
-      )
+      await expect(returnButton).toBeVisible()
+      await expect(returnButton.locator('.mdi-clock-outline')).toHaveCount(1)
       await expect(
-        component.getByTestId('table-status-selected-date'),
+        component.getByTestId('table-status').locator('.table-date-return'),
       ).toHaveCount(0)
+      await expect(component.locator('.table-date-return')).toHaveCount(0)
 
       for (const direction of ['up', 'down']) {
         await scrollContainer.evaluate((element, edge) => {
           element.scrollTop = edge === 'up' ? element.scrollHeight : 0
           element.dispatchEvent(new Event('scroll'))
         }, direction)
-        await expect(returnButton).toBeVisible()
-        await expect(returnButton).toContainText(selectedDateText)
+        await expect(arrow(returnButton, direction)).toHaveCount(1)
+        await expect(returnButton).toHaveText(/^\d\d:\d\d$/)
         await expect(returnButton.locator('time')).toHaveAttribute(
           'datetime',
           '2025-01-01T02:30:00.000Z',
         )
-        await expect(
-          returnButton.locator(`.mdi-arrow-${direction}`),
-        ).toHaveCount(1)
-        await expect
-          .poll(() =>
-            returnButton.evaluate((element, edge) => {
-              const container = element.closest('.table-container')!
-              const column = container
-                .querySelector('th[data-column-id="date"]')!
-                .getBoundingClientRect()
-              const header = container
-                .querySelector('thead')!
-                .getBoundingClientRect()
-              const scroll = container
-                .querySelector('.ui-table__viewport')!
-                .getBoundingClientRect()
-              const button = element.getBoundingClientRect()
-              const dateCell = container.querySelector(
-                'tbody td[data-column-id="date"]',
-              )!
-              const dateCellStyle = getComputedStyle(dateCell)
-              const dateText = element.querySelector('time')!
-              const arrow = element.querySelector('[data-name="ui-icon"]')!
-              return {
-                withinColumn:
-                  button.left >= column.left && button.right <= column.right,
-                matchingFont:
-                  getComputedStyle(dateText).fontSize ===
-                  dateCellStyle.fontSize,
-                textAligned:
-                  Math.abs(
-                    dateText.getBoundingClientRect().left -
-                      dateCell.getBoundingClientRect().left -
-                      parseFloat(dateCellStyle.paddingLeft),
-                  ) < 1,
-                iconAfterText:
-                  arrow.getBoundingClientRect().left >=
-                  dateText.getBoundingClientRect().right,
-                edgeAligned:
-                  Math.abs(
-                    edge === 'up'
-                      ? button.top - header.bottom
-                      : scroll.bottom - button.bottom,
-                  ) < 1,
-              }
-            }, direction),
-          )
-          .toEqual({
-            withinColumn: true,
-            matchingFont: true,
-            textAligned: true,
-            iconAfterText: true,
-            edgeAligned: true,
-          })
+        // In the status line, not over the rows
+        expect(
+          await returnButton.evaluate((element) => {
+            const rows = element
+              .closest('.table-container')!
+              .querySelector('.ui-table__viewport')!
+              .getBoundingClientRect()
+            return element.getBoundingClientRect().top >= rows.bottom
+          }),
+        ).toBe(true)
         await returnButton.hover()
         await expect(
-          page.getByRole('tooltip', { name: 'Back to selected date' }),
+          page.getByRole('tooltip', { name: /^Go to: selected time, / }),
         ).toBeVisible()
         await returnButton.click()
         await expect(selectedRow).toBeInViewport()
-        await expect(returnButton).toHaveCount(0)
+        await expect(arrow(returnButton, direction)).toHaveCount(0)
       }
     })
   }
 
   for (const direction of ['up', 'down']) {
-    test(`floating date appears when its row starts crossing the ${direction} edge`, async ({
+    test(`the arrow to the selected date appears when its row starts crossing the ${direction} edge`, async ({
       mount,
     }) => {
       const component = await mount('table/TimeSeriesTable/SelectedDateRow')
@@ -1592,14 +1549,11 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
             : rowBounds.bottom - element.getBoundingClientRect().bottom + 2
       }, direction)
       const returnButton = component.getByTestId('return-to-selected-date')
-      await expect(returnButton).toHaveCount(0)
+      await expect(returnButton.locator('.mdi-clock-outline')).toHaveCount(1)
       await scrollContainer.evaluate((element, edge) => {
         element.scrollTop += edge === 'up' ? 4 : -4
       }, direction)
-      await expect(returnButton).toBeVisible()
-      await expect(returnButton.locator(`.mdi-arrow-${direction}`)).toHaveCount(
-        1,
-      )
+      await expect(arrow(returnButton, direction)).toHaveCount(1)
       expect(
         await scrollContainer.evaluate((element, edge) => {
           const rowBounds = element
@@ -1616,58 +1570,11 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await scrollContainer.evaluate((element, edge) => {
         element.scrollTop += edge === 'up' ? 100 : -100
       }, direction)
-      await expect(returnButton).toBeVisible()
+      await expect(arrow(returnButton, direction)).toHaveCount(1)
     })
   }
 
-  test('floating selected date follows header height changes without scrolling', async ({
-    mount,
-  }) => {
-    const component = await mount('table/TimeSeriesTable/SelectedDateRow')
-    await component.locator('.ui-table__viewport').evaluate((element) => {
-      element.scrollTop = element.scrollHeight
-    })
-    const returnButton = component.getByTestId('return-to-selected-date')
-    await expect(returnButton.locator('.mdi-arrow-up')).toHaveCount(1)
-    // The arrow (UiIcon) keeps its 15px size and sits after the date
-    const arrow = returnButton.locator('[data-name="ui-icon"]')
-    await expect(arrow).toHaveCSS('width', '15px')
-    expect(
-      await returnButton.evaluate(
-        (element) =>
-          element
-            .querySelector('[data-name="ui-icon"]')!
-            .getBoundingClientRect().left >=
-          element.querySelector('time')!.getBoundingClientRect().right,
-      ),
-    ).toBe(true)
-    const originalTop = await returnButton.evaluate(
-      (element) => element.getBoundingClientRect().top,
-    )
-    await component.locator('thead').evaluate((element) => {
-      element.style.height = `${element.getBoundingClientRect().height + 40}px`
-    })
-    await expect
-      .poll(() =>
-        returnButton.evaluate((element) => {
-          const header = element
-            .closest('.table-container')!
-            .querySelector('thead')!
-          return Math.abs(
-            element.getBoundingClientRect().top -
-              header.getBoundingClientRect().bottom,
-          )
-        }),
-      )
-      .toBeLessThan(1)
-    expect(
-      await returnButton.evaluate(
-        (element) => element.getBoundingClientRect().top,
-      ),
-    ).toBeGreaterThan(originalTop + 30)
-  })
-
-  test('floating date tracks selectedDate rather than highlighted edit rows', async ({
+  test('the button to the selected date tracks selectedDate rather than highlighted edit rows', async ({
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/SelectedDateRow')
@@ -1689,13 +1596,12 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       element.dispatchEvent(new Event('scroll')),
     )
     const returnButton = component.getByTestId('return-to-selected-date')
-    await expect(returnButton).toBeVisible()
-    await expect(returnButton.locator('.mdi-arrow-down')).toHaveCount(1)
+    await expect(arrow(returnButton, 'down')).toHaveCount(1)
     await returnButton.click()
     await expect(
       component.locator('tr[data-row-id="2025-01-01T02:30:00.000Z"]'),
     ).toBeInViewport()
-    await expect(returnButton).toHaveCount(0)
+    await expect(arrow(returnButton, 'down')).toHaveCount(0)
   })
 
   for (const benchmark of [

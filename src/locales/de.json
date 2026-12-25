@@ -754,6 +754,19 @@
       "unreliable": "Unzuverlässig",
       "persistentUnreliable": "Dauerhaft unzuverlässig",
       "accumulationReset": "Akkumulations-Reset"
-    }
+    },
+    "now": "Jetzt",
+    "rowFrom": "ab {time}",
+    "selectedTime": "gewählte Zeit, {date}",
+    "goTo": "Gehe zu: {name}",
+    "outsideRows": "Außerhalb der geladenen Zeilen: {name}",
+    "rows": "{count} Zeile | {count} Zeilen",
+    "loaded": "geladen",
+    "firstRow": "Erste geladene Zeile",
+    "lastRow": "Letzte geladene Zeile",
+    "loadedRange": "Geladener Zeitraum",
+    "jumps": "Zu einer Zeit gehen",
+    "loadingMore": "Weitere Daten werden geladen",
+    "updating": "Tabelle wird aktualisiert"
   }
 }
