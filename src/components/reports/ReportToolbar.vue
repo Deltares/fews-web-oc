@@ -197,7 +197,7 @@ function onSelectItem(value: UiSelectValue) {
 /* What a compact toolbar gives its room to, in this order: the analysis time
    with its buttons, the name of the report, the name of the panel */
 .report-toolbar__name--compact {
-  flex: 500 1 6rem;
+  flex: 500 1 4rem;
   max-width: max-content;
 }
 

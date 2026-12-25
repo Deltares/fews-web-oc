@@ -15,7 +15,11 @@
     >
       <template #prepend>
         <!-- The name gives way before the toolbar needs another row -->
-        <DashboardPanelTitle :shown-name="shownReportName" collapsible />
+        <DashboardPanelTitle
+          :shown-name="shownReportName"
+          collapsible
+          :min-chars="12"
+        />
       </template>
       <template #append><DashboardPanelActions /></template>
     </ReportToolbar>

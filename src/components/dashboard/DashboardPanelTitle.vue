@@ -21,6 +21,7 @@
           ref="heading"
           class="dashboard-panel-title"
           :class="{ 'dashboard-panel-title--collapsible': collapsible }"
+          :style="minimumStyle"
           :tabindex="isTruncated ? 0 : undefined"
           data-testid="dashboard-panel-name"
         >
@@ -70,6 +71,12 @@ interface Props {
    * in full on hover and focus.
    */
   collapsible?: boolean
+  /**
+   * With `collapsible`: the number of characters the name keeps, or its
+   * whole width when it is shorter, so that panels can be told apart. The
+   * toolbar takes another row when that does not fit.
+   */
+  minChars?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -77,12 +84,19 @@ const props = withDefaults(defineProps<Props>(), {
   validTime: undefined,
   fullTimeFrom: 560,
   collapsible: false,
+  minChars: 0,
 })
 
 const panel = useDashboardPanel()
 // Outside a dashboard there is nothing to show or to translate
 const t = panel ? useI18n().t : undefined
 if (panel) onScopeDispose(panel.registerHeading())
+
+const minimumStyle = computed(() =>
+  props.collapsible && props.minChars > 0
+    ? { '--dashboard-panel-title-min': `${props.minChars}ch` }
+    : undefined,
+)
 
 const isNameShownByToolbar = computed(() =>
   isSameName(props.shownName, panel?.name.value),
@@ -129,10 +143,11 @@ const isTimeShort = computed(
   white-space: nowrap;
 }
 
-/* Asks for no room of its own, and takes what the row has left, before the
-   spacers of the toolbar */
+/* Asks for no room of its own, or for that of its first characters, and
+   takes what the row has left, before the spacers of the toolbar */
 .dashboard-panel-title--collapsible {
-  flex: 1000 1 0%;
+  box-sizing: content-box;
+  flex: 1000 0 var(--dashboard-panel-title-min, 0%);
   min-width: 0;
   max-width: max-content;
 }
