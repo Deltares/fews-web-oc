@@ -52,36 +52,49 @@ const series = {
   },
 } as unknown as Record<string, Series>
 
-export const EditableCell = defineComponent({
-  setup() {
-    const fewsPropertiesStore = useFewsPropertiesStore()
-    fewsPropertiesStore.flags = [
-      {
-        flag: '9',
-        source: 'CORRECTED',
-        quality: 'RELIABLE',
-        name: 'Reliable',
-      },
-    ]
-    fewsPropertiesStore.flagSources = [{ id: 'CORRECTED', name: 'Corrected' }]
+export const EditableCell = createEditableStory(series)
 
-    const savedData = ref('')
-
-    return () =>
-      h('div', { style: { height: '400px' } }, [
-        h(TimeSeriesTable, {
-          config,
-          series,
-          settings: defaultChartSettings.timeSeriesTable,
-          isLoading: false,
-          onChange: (value: unknown) => {
-            savedData.value = JSON.stringify(value)
-          },
-        }),
-        h('output', { 'data-testid': 'saved-data' }, savedData.value),
-      ])
+/** As `EditableCell`, with a time the editable series has no value for */
+export const EditableEmptyCell = createEditableStory({
+  ...series,
+  'editable-resource': {
+    ...series['editable-resource'],
+    data: [{ x: date, y: null, flag: '9' }],
   },
-})
+} as unknown as Record<string, Series>)
+
+function createEditableStory(series: Record<string, Series>) {
+  return defineComponent({
+    setup() {
+      const fewsPropertiesStore = useFewsPropertiesStore()
+      fewsPropertiesStore.flags = [
+        {
+          flag: '9',
+          source: 'CORRECTED',
+          quality: 'RELIABLE',
+          name: 'Reliable',
+        },
+      ]
+      fewsPropertiesStore.flagSources = [{ id: 'CORRECTED', name: 'Corrected' }]
+
+      const savedData = ref('')
+
+      return () =>
+        h('div', { style: { height: '400px' } }, [
+          h(TimeSeriesTable, {
+            config,
+            series,
+            settings: defaultChartSettings.timeSeriesTable,
+            isLoading: false,
+            onChange: (value: unknown) => {
+              savedData.value = JSON.stringify(value)
+            },
+          }),
+          h('output', { 'data-testid': 'saved-data' }, savedData.value),
+        ])
+    },
+  })
+}
 
 function createBenchmarkStory(
   rowCount: number,

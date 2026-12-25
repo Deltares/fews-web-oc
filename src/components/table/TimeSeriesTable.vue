@@ -688,7 +688,7 @@ function hasEditedSeriesChanges(
 ) {
   const data = row[seriesId]
   if (!data || data instanceof Date) return false
-  if (row.isNewRow) return data.y !== null && data.y !== undefined
+  if (row.isNewRow) return !isEmptyValue(data.y)
   const originalData = originalRow?.[seriesId]
   if (originalData instanceof Date) return false
   const fields: TableSeriesField[] = ['y', 'flagEdit', 'comment']
@@ -697,8 +697,15 @@ function hasEditedSeriesChanges(
       field in data &&
       (field === 'comment'
         ? (data.comment ?? '') !== (originalData?.comment ?? '')
-        : data[field] !== originalData?.[field]),
+        : !isSameValue(data[field], originalData?.[field])),
   )
+}
+/** A field that was typed in and emptied again holds '', not null */
+function isEmptyValue(value: unknown) {
+  return value === null || value === undefined || value === ''
+}
+function isSameValue(value: unknown, original: unknown) {
+  return value === original || (isEmptyValue(value) && isEmptyValue(original))
 }
 const tableHeaders = ref<TableHeaders[]>([])
 const editableHeaders = computed(() =>

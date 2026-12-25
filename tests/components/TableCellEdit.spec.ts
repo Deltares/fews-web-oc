@@ -247,6 +247,32 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(saveAll).toBeEnabled()
   })
 
+  test('a value typed into an empty cell and taken out again is no change', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/EditableEmptyCell')
+    await component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series' })
+      .getByRole('button', { name: /^Edit / })
+      .click()
+    const value = component.getByPlaceholder('value')
+    await expect(value).toHaveValue('')
+    const save = component.getByRole('button', { name: 'Save', exact: true })
+
+    await value.fill('5')
+    await expect(value).toHaveClass(/ui-table__input--modified/)
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '1 not saved',
+    )
+    await expect(save).toBeEnabled()
+
+    await value.fill('')
+    await expect(value).not.toHaveClass(/ui-table__input--modified/)
+    await expect(component.getByTestId('unsaved-count')).toHaveCount(0)
+    await expect(save).toBeDisabled()
+  })
+
   test('a change that is not saved has a bar and a bold number, and is counted', async ({
     mount,
   }) => {
