@@ -25,3 +25,17 @@ export function getTwoLineLength(text: string): number {
 export function getBreakParts(text: string): string[] {
   return text.split(/(?<=[_\-./])(?=.)/)
 }
+
+/** The most characters a line of the name of a column gets */
+export const columnNameLineLength = 24
+
+/**
+ * The characters a line of the name of a column gets when the name is too
+ * long for one line of {@link columnNameLineLength}: what two lines of it
+ * need, and no more than one line may have, so a long name does not make
+ * its column wide. Undefined for a name that is on one line.
+ */
+export function getColumnNameLength(text: string): number | undefined {
+  if (text.trim().length <= columnNameLineLength) return undefined
+  return Math.min(columnNameLineLength, getTwoLineLength(text))
+}

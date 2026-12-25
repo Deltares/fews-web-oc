@@ -8,9 +8,10 @@
     :class="{ 'table-column-header--starts-group': startsGroup }"
   >
     <TableHeaderName
-      v-if="fullName !== undefined && fullName !== title"
+      v-if="hasFullName || lineLength !== undefined"
       :title="title"
-      :full-name="fullName"
+      :full-name="fullName ?? title"
+      :line-length="lineLength"
       :tab-stop="tabStop"
       @focus="emit('focus')"
     />
@@ -47,10 +48,12 @@
 
 <script setup lang="ts">
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import { getColumnNameLength } from '@/lib/table/headerLines'
+import { computed } from 'vue'
 import TableHeaderName from './TableHeaderName.vue'
 import type { TableHeaderNote } from './tableHeaderNote'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** What the header shows: within a group what tells the series apart */
     title: string
@@ -75,6 +78,12 @@ withDefaults(
 )
 
 const emit = defineEmits<{ focus: [] }>()
+
+const hasFullName = computed(
+  () => props.fullName !== undefined && props.fullName !== props.title,
+)
+// A long name takes two lines and can be cut off: it is in the tooltip
+const lineLength = computed(() => getColumnNameLength(props.title))
 </script>
 
 <style scoped>

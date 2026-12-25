@@ -29,6 +29,7 @@
             :key="header.id"
             :span="header.colSpan"
           />
+          <colgroup v-if="fitColumns" />
         </template>
         <thead
           ref="tableHeader"
@@ -142,12 +143,18 @@
                 />
               </div>
             </th>
+            <!-- The room the columns do not need: part of the table, no column -->
+            <th
+              v-if="fitColumns"
+              class="ui-table__header ui-table__filler"
+              aria-hidden="true"
+            />
           </tr>
         </thead>
         <tbody>
           <tr v-if="rows.length === 0">
             <td
-              :colspan="columnCount"
+              :colspan="spanCount"
               class="tw:px-3 tw:py-4 tw:text-center tw:text-muted"
             >
               <slot name="empty">{{ t('ui.table.empty') }}</slot>
@@ -159,12 +166,12 @@
               loaded there. Not a row of the data: no index, not selectable.
             -->
             <tr v-if="$slots['before-rows']" class="ui-table__note">
-              <td :colspan="columnCount"><slot name="before-rows" /></td>
+              <td :colspan="spanCount"><slot name="before-rows" /></td>
             </tr>
             <template v-for="{ row, index, gap } in renderedRows" :key="row.id">
               <tr v-if="gap > 0" inert>
                 <td
-                  :colspan="columnCount"
+                  :colspan="spanCount"
                   class="ui-table__spacer"
                   :style="{ height: `${gap}px` }"
                 />
@@ -230,17 +237,22 @@
                     <FlexRender :cell="cell" />
                   </slot>
                 </td>
+                <td
+                  v-if="fitColumns"
+                  class="ui-table__cell ui-table__filler"
+                  aria-hidden="true"
+                />
               </tr>
             </template>
             <tr v-if="bottomPadding > 0" inert>
               <td
-                :colspan="columnCount"
+                :colspan="spanCount"
                 class="ui-table__spacer"
                 :style="{ height: `${bottomPadding}px` }"
               />
             </tr>
             <tr v-if="$slots['after-rows']" class="ui-table__note">
-              <td :colspan="columnCount"><slot name="after-rows" /></td>
+              <td :colspan="spanCount"><slot name="after-rows" /></td>
             </tr>
           </template>
         </tbody>
@@ -318,12 +330,18 @@ const props = withDefaults(
     ariaLabel?: string
     loading?: boolean
     cellSelected?: (row: TData, columnId: string) => boolean
+    /**
+     * Columns as wide as their content needs, with the room that is left at
+     * the right of the last column. Without it the columns share that room.
+     */
+    fitColumns?: boolean
   }>(),
   {
     virtualized: false,
     stickyFirstColumn: false,
     selectable: false,
     ariaLabel: undefined,
+    fitColumns: false,
   },
 )
 
@@ -359,6 +377,8 @@ const firstColumnId = computed(() => columns.value[0]?.id)
 const columnCount = computed(
   () => columns.value.length + (props.selectable ? 1 : 0),
 )
+// The cells a row has: its columns and, with them, the one for spare room
+const spanCount = computed(() => columnCount.value + (props.fitColumns ? 1 : 0))
 const tableSelection = computed(() => {
   const table: Table<TFeatures, TData> &
     Partial<Table_RowSelection<TFeatures, TData>> = props.table
@@ -1112,6 +1132,19 @@ defineExpose({ scrollElement, scrollToIndex, rowHeight, remeasure })
 .ui-table__spacer {
   padding: 0;
   border: 0;
+}
+
+/*
+ * Takes all the room the columns do not need, so they are as narrow as
+ * their content. A cell of the table: the lines and the colours of a row
+ * go on to the edge.
+ */
+.ui-table__filler {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  /* Not part of what is copied from the table */
+  user-select: none;
 }
 
 /* As high as a row, so the rows keep their rhythm */

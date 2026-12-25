@@ -24,6 +24,7 @@
       :table="table"
       virtualized
       sticky-first-column
+      fit-columns
       height="100%"
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
@@ -500,7 +501,7 @@ import {
 } from '@/lib/table/seriesCells'
 import type { TableHeaderNote } from './tableHeaderNote'
 import { getColumnWidth, useColumnFormats } from './useColumnFormats'
-import { getTwoLineLength } from '@/lib/table/headerLines'
+import { getColumnNameLength, getTwoLineLength } from '@/lib/table/headerLines'
 import {
   createSeriesLookup,
   getSeriesName,
@@ -736,7 +737,10 @@ const headerGroups = computed(() => {
   return [...groups.values()]
 })
 function hasShortName(header: TableHeaders) {
-  return header.fullName !== undefined && header.fullName !== header.title
+  return (
+    (header.fullName !== undefined && header.fullName !== header.title) ||
+    getColumnNameLength(header.title) !== undefined
+  )
 }
 // The names in the header with a tooltip are one tab stop
 const focusedHeaderName = ref<string>()

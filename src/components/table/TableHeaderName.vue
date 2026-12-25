@@ -15,8 +15,11 @@
         v-bind="tooltipProps"
         type="button"
         class="table-header-name"
-        :class="{ 'table-header-name--group': group }"
-        :style="minLength ? { minWidth: `${minLength + 1}ch` } : undefined"
+        :class="{
+          'table-header-name--group': group,
+          'table-header-name--lines': lineLength !== undefined,
+        }"
+        :style="nameStyle"
         :tabindex="tabStop ? 0 : -1"
         data-table-header-name
         @keydown="onKeydown"
@@ -54,15 +57,33 @@ const props = withDefaults(
      * lines. The group is at least that wide, so its name is never cut off.
      */
     minLength?: number
+    /**
+     * For a column: the characters of a line of a name that takes two lines.
+     * What does not fit in them is cut off.
+     */
+    lineLength?: number
     /** Whether this is the name the Tab key goes to */
     tabStop?: boolean
   }>(),
-  { suffix: '', group: false, minLength: undefined, tabStop: false },
+  {
+    suffix: '',
+    group: false,
+    minLength: undefined,
+    lineLength: undefined,
+    tabStop: false,
+  },
 )
 
 const emit = defineEmits<{ focus: [] }>()
 
 const parts = computed(() => getBreakParts(props.title))
+
+const nameStyle = computed(() => {
+  if (props.lineLength !== undefined) {
+    return { width: `${props.lineLength + 1}ch` }
+  }
+  return props.minLength ? { minWidth: `${props.minLength + 1}ch` } : undefined
+})
 
 /** The name the key goes to; null for a key that does not move */
 function getNextName(key: string, names: HTMLElement[], index: number) {
@@ -113,6 +134,25 @@ function onKeydown(event: KeyboardEvent) {
 .table-header-name:focus-visible {
   outline: var(--ui-ring-width) solid var(--ui-ring);
   outline-offset: var(--ui-ring-offset);
+}
+
+/*
+ * A long name of a column: two lines of a set width, so the name does not
+ * make the column wide. What does not fit is cut off and in the tooltip.
+ */
+.table-header-name--lines {
+  display: -webkit-box;
+  max-width: none;
+  /* Room between the second line and the line of the colour of the series */
+  padding-bottom: 2px;
+  overflow: hidden;
+  line-height: 1.2;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /*
