@@ -7,15 +7,16 @@
         @update:model-value="updateTitle"
       />
       <UiSpacer />
-      <UiIconButton
-        v-if="actions.length <= 2"
-        v-for="action in actions"
-        :key="action.label"
-        size="sm"
-        :icon="action.icon"
-        :label="action.label"
-        @click="action.run"
-      />
+      <template v-if="actions.length <= 2">
+        <UiIconButton
+          v-for="action in actions"
+          :key="action.label"
+          size="sm"
+          :icon="action.icon"
+          :label="action.label"
+          @click="action.run"
+        />
+      </template>
       <UiMenu v-else>
         <UiMenuTrigger aria-label="Chart actions">
           <UiIcon name="mdi-dots-horizontal" />

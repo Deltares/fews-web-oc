@@ -1,11 +1,17 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+import {
+  computed,
+  ref,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue'
 import {
   usePiTimeSeries,
   type PiTimeSeriesQueryOptions,
   type PiTimeSeriesRequest,
   type UsePiTimeSeriesReturn,
 } from '@deltares/fews-web-oc-composables'
-import type { MaybeRefOrGetter } from 'vue'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 
 /**
