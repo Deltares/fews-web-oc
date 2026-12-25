@@ -689,6 +689,7 @@
     "legend": "Legend",
     "expandLegend": "Expand legend",
     "collapseLegend": "Collapse legend",
+    "moreRows": "and {count} more",
     "moreSeries": "+{count}, show all series",
     "showAllSeries": "Show all series",
     "series": "Series",

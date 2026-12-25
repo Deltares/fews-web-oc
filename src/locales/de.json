@@ -689,6 +689,7 @@
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",
+    "moreRows": "und {count} weitere",
     "moreSeries": "+{count}, alle Reihen anzeigen",
     "showAllSeries": "Alle Reihen anzeigen",
     "series": "Reihen",

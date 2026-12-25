@@ -2,10 +2,24 @@ import type {
   TooltipEntryFormatter,
   TooltipHeaderFormatter,
   TooltipMissingFormatter,
+  TooltipMoreFormatter,
 } from '@deltares/fews-web-oc-charts'
 
-type Translate = (key: string, values?: Record<string, string>) => string
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string
 type FormatDate = (value: number, key: 'dateTime' | 'shortDateTime') => string
+
+/** More rows are hard to read at a glance; the legend has all series */
+const MAX_ROWS = 15
+
+/** With many series those with a value come first, then the number of others */
+export function createTooltipRows(t: Translate) {
+  const formatMore: TooltipMoreFormatter = ({ hidden }) =>
+    t('charts.moreRows', { count: hidden })
+  return { sortEntries: 'values-first', maxRows: MAX_ROWS, formatMore } as const
+}
 
 /**
  * The texts of a tooltip along time: the time of the pointer as header, the

@@ -2,12 +2,13 @@ import type {
   TooltipEntryContext,
   TooltipHeaderContext,
   TooltipMissingContext,
+  TooltipMoreContext,
 } from '@deltares/fews-web-oc-charts'
 import { describe, expect, it } from 'vitest'
-import { createTooltipFormatters } from './tooltipText'
+import { createTooltipFormatters, createTooltipRows } from './tooltipText'
 
-const t = (key: string, values?: Record<string, string>) =>
-  [key, values?.time].filter(Boolean).join(' ')
+const t = (key: string, values?: Record<string, string | number>) =>
+  [key, values?.time ?? values?.count].filter(Boolean).join(' ')
 const d = (value: number, key: string) => `${key}(${value})`
 const { formatHeader, formatEntry, formatMissing } = createTooltipFormatters(
   t,
@@ -57,5 +58,14 @@ describe('createTooltipFormatters', () => {
 
   it('has no row for a series without a name', () => {
     expect(missing({ name: ' ', state: 'gap' })).toBeNull()
+  })
+})
+
+describe('createTooltipRows', () => {
+  it('says how many series are left out', () => {
+    const { formatMore } = createTooltipRows(t)
+    expect(formatMore({ hidden: 7 } as TooltipMoreContext)).toBe(
+      'charts.moreRows 7',
+    )
   })
 })
