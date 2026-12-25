@@ -8,6 +8,7 @@ const chartEngines: Record<
     chart: string
     canvas: string
     brushSelection: string
+    legend: string
     /** Height of each chart's SVG when the container shows `count` charts */
     svgHeight: (count: number) => number
   }
@@ -16,6 +17,7 @@ const chartEngines: Record<
     chart: '.chart-with-chips',
     canvas: '.chart-container svg .canvas > rect',
     brushSelection: '.brush .selection',
+    legend: '.chart-controls-container',
     // One chart fills the container, which is wider than high
     svgHeight: (count) => (count === 1 ? 784 : count === 2 ? 358 : 216),
   },
@@ -23,9 +25,9 @@ const chartEngines: Record<
     chart: '.chart-v5',
     canvas: '.chart-container > svg > rect:not([data-layer])',
     brushSelection: '[data-layer="brush"] [data-brush-selection]',
-    // Beyond three charts the v5 plots shrink to their 160px minimum height
-    svgHeight: (count) =>
-      count === 1 ? 784 : count === 2 ? 358 : count === 3 ? 216 : 160,
+    legend: '.chart-legend',
+    // The legend is one row. Five charts shrink to their minimum height
+    svgHeight: (count) => [824, 398, 256, 185, 160][count - 1],
   },
 }
 
@@ -109,7 +111,8 @@ for (const engine of ['v4', 'v5'] as const) {
             (element) => element.scrollHeight > element.clientHeight,
           ),
         )
-        .toBe(count > 3)
+        // The lower legends of v5 leave room for four charts
+        .toBe(count > (engine === 'v5' ? 4 : 3))
     })
   }
 
@@ -230,7 +233,7 @@ for (const engine of ['v4', 'v5'] as const) {
       }
       const canvases = fixture.locator(selectors.canvas)
       await expect(canvases).toHaveCount(4)
-      await expect(fixture.locator('.chart-controls-container')).toHaveCount(4)
+      await expect(fixture.locator(selectors.legend)).toHaveCount(4)
       expect(
         await fixture.evaluate(
           (element) => element.getBoundingClientRect().height,

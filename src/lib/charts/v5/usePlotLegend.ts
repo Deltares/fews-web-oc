@@ -1,0 +1,105 @@
+import type { LegendEntry, Plot } from '@deltares/fews-web-oc-charts'
+import { computed, shallowRef, watch, type ShallowRef } from 'vue'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { Series } from '@/lib/timeseries/timeSeries'
+import { findMarkSource, getMarkUnit } from './chartMarks'
+import { getChartLegend } from './legend'
+import {
+  getLegendValue,
+  getLongestValueLength,
+  getValueDigits,
+  type LegendValue,
+} from './legendValues'
+
+export interface PlotLegendOptions {
+  config: () => ChartConfig
+  series: () => Record<string, Series>
+  forecastLegend: () => string | undefined
+  /** The selected time in milliseconds */
+  time: () => number | undefined
+}
+
+/** The legend of a plot, with the values at the selected time */
+export function usePlotLegend(
+  plot: Readonly<ShallowRef<Plot | undefined>>,
+  options: PlotLegendOptions,
+) {
+  const entries = shallowRef<readonly LegendEntry[]>([])
+  const digits = shallowRef<Record<string, number>>({})
+
+  watch(
+    plot,
+    (current, _previous, onCleanup) => {
+      entries.value = []
+      digits.value = {}
+      if (!current) return
+
+      const controller = new AbortController()
+      const { signal } = controller
+      onCleanup(() => controller.abort())
+
+      const updateDigits = () => {
+        const next = Object.fromEntries(
+          Object.entries(current.scales)
+            .filter(([id]) => id.startsWith('y'))
+            .map(([id, { scale }]) => {
+              const [start, end] = scale.domain.get()
+              return [id, getValueDigits([Number(start), Number(end)])]
+            }),
+        )
+        const isSame = Object.entries(next).every(
+          ([id, count]) => digits.value[id] === count,
+        )
+        if (!isSame) digits.value = next
+      }
+      updateDigits()
+      current.on('domainchange', updateDigits, { signal })
+      current.subscribe(
+        current.legend.entries,
+        (next) => (entries.value = next),
+        { signal, immediate: true },
+      )
+    },
+    { immediate: true },
+  )
+
+  const getSource = (markId: string) =>
+    findMarkSource(markId, options.config(), options.series())
+  const getDigits = (axisIndex: number) => digits.value[`y${axisIndex}`] ?? 2
+
+  const legend = computed(() =>
+    getChartLegend(
+      entries.value,
+      (markId) => getMarkUnit(getSource(markId)),
+      options.forecastLegend(),
+    ),
+  )
+
+  /** By item; undefined without a selected time */
+  const values = computed(() => {
+    const time = options.time()
+    if (time === undefined) return undefined
+    const result = new Map<string, LegendValue>()
+    for (const { id, markIds } of legend.value.items) {
+      const value = getLegendValue(markIds, {
+        time,
+        getSource,
+        getDigits,
+      })
+      if (value) result.set(id, value)
+    }
+    return result
+  })
+
+  const valueLengths = computed(
+    () =>
+      new Map(
+        legend.value.items.map(({ id, markIds }) => [
+          id,
+          getLongestValueLength(markIds, { getSource, getDigits }),
+        ]),
+      ),
+  )
+
+  return { legend, values, valueLengths }
+}

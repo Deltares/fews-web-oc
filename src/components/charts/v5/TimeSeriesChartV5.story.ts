@@ -288,7 +288,7 @@ function makeLineSeries(id: string, name: string, stroke: string, unit = 'm') {
   }
 }
 
-function useStoryEnvironment(props: {
+export function useStoryEnvironment(props: {
   theme: string
   locale?: string
   timeZone?: string

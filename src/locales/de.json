@@ -689,6 +689,13 @@
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",
+    "moreSeries": "+{count}, alle Reihen anzeigen",
+    "showAllSeries": "Alle Reihen anzeigen",
+    "series": "Reihen",
+    "only": "Nur",
+    "onlySeries": "Nur {name}",
+    "legendHelp": "Klick: aus- oder einblenden · Alt+Klick: nur diese",
+    "legendHelpTouch": "Tippen: aus- oder einblenden · Nur: andere ausblenden",
     "displayType": {
       "label": "Ansicht",
       "chart": "Diagramm",

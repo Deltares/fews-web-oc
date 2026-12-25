@@ -186,10 +186,14 @@ test('the legend tooltip has the run text of the window, not the backend text', 
   await mockWebService(page)
   const component = await mount(story)
   await expect(runLine(page).getByTestId('run-line-entry')).toBeVisible()
-  await component.getByRole('button', { name: 'Level [1] Forecast' }).hover()
+  await component
+    .locator('.chart-legend')
+    .getByRole('button', { name: /Forecast/ })
+    .first()
+    .hover()
   const tooltip = page.getByRole('tooltip')
   await expect(tooltip).toHaveText(
-    /^\[1\] Coastal model · T0 \d\d \w+ \d{4}, \d\d:00 \S+ · Current$/,
+    /\[1\] Coastal model · T0 \d\d \w+ \d{4}, \d\d:00 \S+ · Current$/,
   )
   await expect(tooltip).not.toContainText('2000')
 })

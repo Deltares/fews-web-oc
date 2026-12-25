@@ -89,7 +89,7 @@ test('shares elevation mouseover, zoom, pan and reset between profiles', async (
   await page.mouse.move(x, y)
   await page.keyboard.down('Shift')
   await page.mouse.down()
-  await page.mouse.move(x, y + 30, { steps: 10 })
+  await page.mouse.move(x, y + 80, { steps: 10 })
   await page.mouse.up()
   await page.keyboard.up('Shift')
   await expect(ticks(first)).not.toHaveText(zoomedTicks)

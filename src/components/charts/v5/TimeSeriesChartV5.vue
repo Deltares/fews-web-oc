@@ -20,28 +20,28 @@
       {{ stateTitle }}
     </div>
     <div
-      v-if="
-        !replacesPlot &&
-        (message ||
-          settings.legend.placement === 'above chart' ||
-          settings.legend.placement === 'under chart')
-      "
+      v-if="!replacesPlot"
       ref="legendContainer"
+      :class="{ 'chart-legend-overlay': isLegendOverlay }"
     >
-      <ChartLegend
-        :tags="legendTags"
-        :margin="legendMargin"
-        :settings="settings.legend"
-        @toggle-line="toggleLine"
+      <ChartLegendV5
+        :class="{ 'chart-controls': isLegendOverlay }"
+        :style="isLegendOverlay ? legendOverlayStyle : undefined"
+        :legend="legend"
+        :values="legendValues"
+        :value-lengths="valueLengths"
+        :time="highlightMs"
+        :max-rows="legendRows"
+        :width="width"
+        :overlay="isLegendOverlay"
+        :collapsed="isLegendCollapsed"
+        :reserve-corner="
+          canMaximize && !message && settings.legend.placement === 'above chart'
+        "
+        @toggle="toggleLine"
+        @isolate="plot?.legend.isolate($event, 'external')"
       />
     </div>
-    <ChartLegendOverlay
-      v-else-if="!replacesPlot"
-      :tags="legendTags"
-      :margin="margin"
-      :settings="settings.legend"
-      @toggle-line="toggleLine"
-    />
     <div
       ref="cornerActions"
       class="chart-corner-actions"
@@ -171,8 +171,8 @@ import {
   tooltip,
   zoom,
 } from '@deltares/fews-web-oc-charts'
-import ChartLegend from '@/components/charts/ChartLegend.vue'
-import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
+import { getNumberOfLines } from '@/components/charts/useChartLegend'
+import ChartLegendV5 from './ChartLegendV5.vue'
 import {
   getChartState,
   isEmptyState,
@@ -182,10 +182,11 @@ import {
   formatPeriodEnds,
   formatVisiblePeriod,
 } from '@/lib/charts/formatPeriod'
-import type { Tag } from '@/lib/charts/tags'
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
-import { getV5LegendTags } from '@/lib/charts/v5/legend'
+import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
+import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
+import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
   ChartMargin,
@@ -197,6 +198,7 @@ import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useDensity } from '@/services/useDensity'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import { useChartImage } from '@/services/useChartImage'
@@ -258,7 +260,7 @@ const systemTimeStore = useSystemTimeStore()
 const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
-const legendTags = ref<Tag[]>([])
+const plotSize = ref({ width: 0, height: 0 })
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -383,7 +385,9 @@ const tooltipInteraction = tooltip({
       : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
-    return axis === valueAxis ? getUnitForMark(mark.id) : ''
+    return axis === valueAxis && mark.id
+      ? getMarkUnit(findMarkSource(mark.id, props.config, props.series))
+      : ''
   },
 })
 const baseInteractions = [
@@ -616,7 +620,10 @@ const chartLayoutStyle = computed<CSSProperties>(() => {
   const top = margin.value.top ?? 0
   const bottom = margin.value.bottom ?? 0
   // The height stays known after a legend in the flow is gone
-  const legendHeight = legendContainer.value ? legendContainerHeight.value : 0
+  const legendHeight =
+    legendContainer.value && !isLegendOverlay.value
+      ? legendContainerHeight.value
+      : 0
   const basis = top + bottom + brushContainerHeight.value + legendHeight
   return {
     flexDirection,
@@ -667,6 +674,50 @@ function getPlotConfig() {
 }
 const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
 
+const highlightMs = computed(() =>
+  isTimeAxis.value ? props.highlightTime?.getTime() : undefined,
+)
+const {
+  legend,
+  values: legendValues,
+  valueLengths,
+} = usePlotLegend(plot, {
+  config: () => props.config,
+  series: () => props.series,
+  forecastLegend: () => props.forecastLegend,
+  time: () => highlightMs.value,
+})
+const isLegendOverlay = computed(
+  () =>
+    !message.value &&
+    !['above chart', 'under chart'].includes(props.settings.legend.placement),
+)
+const legendRows = computed(() =>
+  getNumberOfLines(legend.value.items.length, props.settings.legend),
+)
+const RESET_ZOOM_ROOM = 40
+/** The height for a legend on the plot, clear of the button to reset the zoom */
+const legendOverlayHeight = computed(
+  () =>
+    plotSize.value.height - 16 - (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
+)
+const { name: density } = useDensity()
+const isLegendCollapsed = computed(
+  () =>
+    isLegendOverlay.value &&
+    (legend.value.items.length > legendRows.value ||
+      getOverlayLegendHeight(legend.value, density.value) >
+        legendOverlayHeight.value),
+)
+const legendOverlayStyle = computed<CSSProperties>(() => {
+  const { left = 0, right = 0, top = 0, bottom = 0 } = margin.value
+  const { placement } = props.settings.legend
+  return {
+    margin: `${top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    justifySelf: placement.includes('right') ? 'end' : 'start',
+    alignSelf: placement.includes('lower') ? 'end' : 'start',
+  }
+})
 watch(
   [locale, getAxisTimeZone],
   ([nextLocale, timeZone]) => {
@@ -760,7 +811,6 @@ watch(
   plot,
   (currentPlot, _previousPlot, onCleanup) => {
     if (!currentPlot) {
-      legendTags.value = []
       isZoomed.value = false
       return
     }
@@ -768,19 +818,11 @@ watch(
     const controller = new AbortController()
     onCleanup(() => controller.abort())
 
-    const updateLegend = (entries = currentPlot.legend.entries.get()) => {
-      legendTags.value = getV5LegendTags(entries, props.forecastLegend)
-    }
-
-    updateLegend()
     currentPlot.subscribe(
       zoomInteraction.state,
       ({ zoomed }) => (isZoomed.value = zoomed),
       { signal: controller.signal, immediate: true },
     )
-    currentPlot.on('legendchange', ({ entries }) => updateLegend(entries), {
-      signal: controller.signal,
-    })
     currentPlot.on(
       'domainchange',
       ({ scale, domain: nextDomain, source, explicit }) => {
@@ -816,6 +858,10 @@ watch(
       currentPlot.regions,
       (regions) => {
         const size = currentPlot.size.get()
+        plotSize.value = {
+          width: regions.plot.width,
+          height: regions.plot.height,
+        }
         margin.value = {
           left: regions.plot.x,
           top: regions.plot.y,
@@ -832,51 +878,9 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => props.forecastLegend,
-  () => {
-    if (plot.value) {
-      legendTags.value = getV5LegendTags(
-        plot.value.legend.entries.get(),
-        props.forecastLegend,
-      )
-    }
-  },
-)
-
-function getUnitForMark(markId: string | undefined) {
-  if (!markId) return ''
-
-  for (const [index, item] of props.config.series.entries()) {
-    const markIdPrefix = `${index}:${item.id}`
-    const resourceIndex =
-      markId === markIdPrefix
-        ? 0
-        : item.dataResources.findIndex(
-            (_, resourceIndex) => markId === `${markIdPrefix}:${resourceIndex}`,
-          )
-    if (resourceIndex === -1) continue
-
-    const resourceId = item.dataResources[resourceIndex]
-    const resource =
-      props.series[resourceId] ??
-      Object.values(props.series).find(
-        (candidate) => candidate.ensemble?.requestKey === resourceId,
-      )
-    return item.unit || resource?.header.unit || ''
-  }
-
-  return ''
-}
-
-function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
-  if (!tag.interactive || !plot.value) return
-
-  if (event.altKey) {
-    plot.value.legend.isolate(tag.id, 'external')
-  } else {
-    plot.value.legend.setVisible(tag.id, !tag.disabled, 'external')
-  }
+function toggleLine(id: string) {
+  const item = legend.value.items.find((candidate) => candidate.id === id)
+  if (item) plot.value?.legend.setVisible(id, item.hidden, 'external')
 }
 
 function getSvgElement() {
@@ -1071,6 +1075,20 @@ defineExpose({ getSvgElement, getImage })
   position: absolute;
   z-index: 1;
   background-color: var(--ui-surface);
+}
+
+.chart-legend-overlay {
+  position: absolute;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.chart-controls {
+  z-index: 10;
+  min-width: 0;
+  pointer-events: auto;
 }
 
 .chart-container {
