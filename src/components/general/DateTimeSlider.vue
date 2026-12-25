@@ -176,6 +176,7 @@ import {
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { findDateIndex } from '@/lib/utils/dates'
 import { systemTimeAuthority } from '@/services/system-time'
+import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import '@/assets/slider.css'
 
 interface Properties {
@@ -365,7 +366,9 @@ const nowTrackingTooltip = computed(() => {
 
 function onSliderInput(index: number | number[]): void {
   if (Array.isArray(index)) return
-  dateIndex.value = index
+  changeByHand(() => {
+    dateIndex.value = index
+  })
   stopFollowNow()
 }
 
@@ -380,7 +383,15 @@ function tickPosition(index: number): string {
 }
 
 function toggleFollowNow(): void {
+  // Following jumps to the current time at once, which the user asked for
+  if (!doFollowNow.value) changeByHand(setDateToNow)
   doFollowNow.value = !doFollowNow.value
+}
+
+function changeByHand(change: () => void): void {
+  const previousIndex = dateIndex.value
+  change()
+  if (dateIndex.value !== previousIndex) countDateChangeByHand()
 }
 
 watch(
@@ -566,12 +577,12 @@ function onStepForward(): void {
 
 function stepBackward(): void {
   stopFollowNow()
-  decrement(stepIncrement)
+  changeByHand(() => decrement(stepIncrement))
 }
 
 function stepForward(): void {
   stopFollowNow()
-  increment(stepIncrement)
+  changeByHand(() => increment(stepIncrement))
 }
 
 function decrement(step: number): void {
