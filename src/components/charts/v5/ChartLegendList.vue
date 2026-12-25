@@ -11,45 +11,52 @@
     orientation="vertical"
     class="tw:flex! tw:items-stretch! tw:gap-0!"
   >
-    <div
-      v-for="row in rows"
-      :key="row.id"
-      class="tw:flex tw:items-center"
-      :class="{ 'tw:ps-6': row.isLevel }"
-      :data-legend-level="row.isLevel || undefined"
-      :data-legend-item="row.id"
-    >
-      <UiToolbarButtonBase
-        :class="rowClasses"
-        :disabled="!row.interactive"
-        :aria-pressed="!row.hidden"
-        @click="actions(row).onClick($event)"
-        @keydown="actions(row).onKeydown($event)"
+    <template v-for="row in rows" :key="row.id">
+      <div
+        v-if="row.heading"
+        class="tw:ps-8 tw:pe-2 tw:py-0.5 tw:text-muted"
+        data-legend-heading
       >
-        <SeriesSwatch
-          :symbol="row.symbol"
-          :class="{ 'tw:invisible': row.hidden }"
+        {{ row.heading }}
+      </div>
+      <div
+        class="tw:flex tw:items-center"
+        :class="{ 'tw:ps-6': row.isLevel }"
+        :data-legend-level="row.isLevel || undefined"
+        :data-legend-item="row.id"
+      >
+        <UiToolbarButtonBase
+          :class="rowClasses"
+          :disabled="!row.interactive"
+          :aria-pressed="!row.hidden"
+          @click="actions(row).onClick($event)"
+          @keydown="actions(row).onKeydown($event)"
+        >
+          <SeriesSwatch
+            :symbol="row.symbol"
+            :class="{ 'tw:invisible': row.hidden }"
+          />
+          <span
+            class="tw:min-w-0 tw:flex-1 tw:break-words"
+            :class="{ 'tw:line-through': row.hidden }"
+            >{{ row.name }}</span
+          >
+          <span
+            v-if="row.text"
+            class="tw:shrink-0 tw:text-end tw:tabular-nums"
+            :class="row.isValue ? 'tw:font-bold' : 'tw:text-muted'"
+            >{{ row.text }}</span
+          >
+        </UiToolbarButtonBase>
+        <UiToolbarButton
+          v-if="touch && row.interactive"
+          size="sm"
+          :label="t('charts.only')"
+          :aria-label="t('charts.onlySeries', { name: row.name || row.text })"
+          @click="emit('isolate', row.id)"
         />
-        <span
-          class="tw:min-w-0 tw:flex-1 tw:break-words"
-          :class="{ 'tw:line-through': row.hidden }"
-          >{{ row.name }}</span
-        >
-        <span
-          v-if="row.text"
-          class="tw:shrink-0 tw:text-end tw:tabular-nums"
-          :class="row.isValue ? 'tw:font-bold' : 'tw:text-muted'"
-          >{{ row.text }}</span
-        >
-      </UiToolbarButtonBase>
-      <UiToolbarButton
-        v-if="touch && row.interactive"
-        size="sm"
-        :label="t('charts.only')"
-        :aria-label="t('charts.onlySeries', { name: row.name || row.text })"
-        @click="emit('isolate', row.id)"
-      />
-    </div>
+      </div>
+    </template>
   </UiToolbarItems>
   <div
     class="tw:mt-1 tw:border-0 tw:border-t tw:border-solid tw:border-(--ui-border) tw:px-2 tw:pt-2 tw:text-muted"
@@ -103,6 +110,8 @@ interface Row extends Pick<LegendItem, 'id' | 'name' | 'symbol' | 'hidden'> {
   isValue?: boolean
   /** One of the thresholds, below the row for all of them */
   isLevel?: boolean
+  /** Above the first one: the group of these thresholds */
+  heading?: string
 }
 
 const rows = computed(() =>
@@ -113,9 +122,10 @@ const rows = computed(() =>
       text: value && getText(value, sharedUnit.value ? '' : item.unit),
       isValue: value?.state === 'value',
     }
-    const levels = item.levels?.map(({ value: text, ...level }) => ({
+    const levels = item.levels?.map(({ value: text, ...level }, index) => ({
       ...level,
       text,
+      heading: index === 0 ? item.levelsHeading : undefined,
       interactive: item.interactive,
       isLevel: true,
     }))

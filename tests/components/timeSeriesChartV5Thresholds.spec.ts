@@ -478,3 +478,134 @@ test('in the dark theme, a low chart and a legend on the plot', async ({
   await expect(thresholds(page)).toBeVisible()
   await shoot(page, 'overlay-light')
 })
+
+/** The levels in the header of the series: `{ 0: 'river', 1: 'dike' }` */
+const headerOf = (groupOf: Record<number, string>) =>
+  Object.entries(groupOf).flatMap(([index, ids]) =>
+    ids.split(' ').map((groupId) => ({
+      id: `${groupId}-${index}`,
+      name: fourLevels[Number(index)].label,
+      value: `${fourLevels[Number(index)].value}`,
+      type: 'levelThreshold',
+      groupId,
+      groupName: `Levels of the ${groupId}`,
+    })),
+  )
+const legendTexts = (page: Page) => entries(page).allTextContents()
+
+test('one group is the heading of the levels in the popover', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0)]],
+    data: {
+      s0: {
+        header: headerOf({ 0: 'river', 1: 'river', 2: 'river', 3: 'river' }),
+      },
+    },
+  })
+  await expect(thresholds(page)).toHaveCount(1)
+  await more(page).click()
+  await expect(page.locator('[data-legend-heading]')).toHaveText(
+    'Levels of the river',
+  )
+  await expect(levels(page)).toHaveCount(4)
+  await shoot(page, 'one-group-popover-light')
+  await expectNoViolations(page, '[role="dialog"]')
+})
+
+test('two groups have their own entries, also after a refresh', async ({
+  mount,
+  page,
+}) => {
+  const header = headerOf({ 0: 'river', 1: 'river dike', 2: 'dike', 3: 'dike' })
+  const props = { subplots: [[item(0)]], data: { s0: { header } } }
+  // The lines are there before the data with the groups
+  const component = await mount(story, { ...props, data: {} })
+  await expect(lines(page)).toHaveCount(4)
+  await expect(thresholds(page)).toHaveCount(1)
+  const svg = page.locator('.chart-container > svg')
+  await svg.evaluate((element) => element.setAttribute('data-first', ''))
+
+  await component.update(props)
+  const river = entries(page).filter({ hasText: 'Levels of the river' })
+  const dike = entries(page).filter({ hasText: 'Levels of the dike' })
+  await expect(river).toBeVisible()
+  await expect(dike).toBeVisible()
+  await expect(thresholds(page)).toHaveCount(0)
+  await expect(lines(page)).toHaveCount(4)
+  await more(page).click()
+  await expect(levels(page)).toHaveCount(5)
+  await shoot(page, 'two-groups-popover-light')
+  await page.keyboard.press('Escape')
+
+  // The level in both groups stays, and the axis follows the others
+  await dike.click()
+  await expect(lines(page)).toHaveCount(2)
+  await expect.poll(() => readLineValues(charts(page))).toEqual([3.5, 4])
+  await expect.poll(() => topOf(charts(page))).toBeLessThan(5)
+
+  const texts = await legendTexts(page)
+  await component.update({ ...props, refresh: 1 })
+  await component.update({ ...props, refresh: 2, shift: 24 })
+  await expect(page.locator('.chart-container')).toContainText('28')
+  expect(await legendTexts(page)).toEqual(texts)
+  await expect(dike).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(2)
+
+  await river.click()
+  await expect(lines(page)).toHaveCount(0)
+
+  await dike.click({ modifiers: ['Alt'] })
+  await expect(
+    page.locator('.chart-legend button[aria-pressed="true"]'),
+  ).toHaveText(['Levels of the dike'])
+  await expect(lines(page)).toHaveCount(3)
+  await expect(svg).toHaveAttribute('data-first', '')
+})
+
+test('hidden thresholds stay hidden when their groups arrive', async ({
+  mount,
+  page,
+}) => {
+  const header = headerOf({ 0: 'river', 1: 'river', 2: 'dike' })
+  const props = { subplots: [[item(0)]], data: { s0: { header } } }
+  const component = await mount(story, { ...props, data: {} })
+  await thresholds(page).click()
+  await expect(lines(page)).toHaveCount(0)
+  await component.update(props)
+  // The one that is in no group has the general name
+  await expect(entries(page)).toHaveText([
+    'Water level Station 1',
+    'Levels of the river',
+    'Levels of the dike',
+    'Thresholds',
+  ])
+  await expect(
+    page.locator('.chart-legend button[aria-pressed="false"]'),
+  ).toHaveCount(3)
+  await expect(lines(page)).toHaveCount(0)
+})
+
+test('two levels with the same value are one line', async ({ mount, page }) => {
+  await mount(story, {
+    subplots: [
+      [
+        item(0, {
+          thresholds: [
+            { value: 4, label: 'Level one', color: '#00ff00' },
+            { value: 4, label: 'Level two', color: '#ff0000' },
+          ],
+        }),
+      ],
+    ],
+    data: { s0: { header: headerOf({ 0: 'river' }) } },
+  })
+  await expect(lines(page)).toHaveCount(1)
+  await more(page).click()
+  await levels(page).filter({ hasText: 'Level one' }).click()
+  await expect(lines(page)).toHaveCount(1)
+  await levels(page).filter({ hasText: 'Level two' }).click()
+  await expect(lines(page)).toHaveCount(0)
+})

@@ -9,9 +9,11 @@ import {
 import { getThresholdValues } from '@/lib/charts/thresholds'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import type { ThresholdLine } from '@/lib/charts/types/ThresholdLine'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { findMarkSource, getMarkUnit } from './chartMarks'
 import type { LegendItem } from './legend'
+import type { LevelGroups, ThresholdGroup } from './thresholdGroups'
 import { getYAxisPosition, getYScaleId, getYScales } from './yScales'
 
 /** One line in the plot, also when several series have it */
@@ -24,6 +26,8 @@ export interface ThresholdLevel {
   unit: string
   /** Whether the range of the axis has to include it */
   scaled: boolean
+  /** The configured thresholds that it is for */
+  sources: { item: ChartSeries; threshold: ThresholdLine }[]
 }
 
 /** A level in the list of the legend */
@@ -36,6 +40,8 @@ export interface LegendLevel {
   hidden: boolean
   /** Its lines: two when it is on both axes */
   lineIds: string[]
+  /** Hides the lines only as part of this group; undefined as a whole */
+  groupId?: string
 }
 
 /** Not a word, as series with the same name share an entry of the legend */
@@ -92,8 +98,7 @@ export function getThresholdLevels(
         const { value, description, color } = threshold
         const name = description.trim()
         const id = `threshold:${scaleId}:${value}:${encodeURIComponent(name)}`
-        const scaled =
-          position < scaledCount || (levels.get(id)?.scaled ?? false)
+        const other = levels.get(id)
         levels.set(id, {
           id,
           scaleId,
@@ -101,8 +106,9 @@ export function getThresholdLevels(
           name,
           color: color || undefined,
           unit,
-          ...levels.get(id),
-          scaled,
+          ...other,
+          scaled: position < scaledCount || (other?.scaled ?? false),
+          sources: [...(other?.sources ?? []), { item, threshold }],
         })
       }
     }
@@ -112,6 +118,7 @@ export function getThresholdLevels(
 
 /**
  * The lines, which come after the series so they are drawn over bars and areas.
+ * Of levels with the same value only the first visible one is drawn.
  * This is the one place for the label in the plot and the outline of a line,
  * once `rule()` has options for them.
  */
@@ -119,8 +126,12 @@ export function createThresholdMarks(
   levels: ThresholdLevel[],
   hiddenIds: ReadonlySet<string>,
 ): RuleMark[] {
-  return levels.map(({ id, scaleId, value, name, color }) =>
-    rule({
+  const drawn = new Set<string>()
+  return levels.map(({ id, scaleId, value, name, color }) => {
+    const place = `${scaleId} ${value}`
+    const visible = !hiddenIds.has(id) && !drawn.has(place)
+    if (visible) drawn.add(place)
+    return rule({
       id,
       scale: scaleId,
       value,
@@ -128,9 +139,9 @@ export function createThresholdMarks(
       // Only the name in the legend
       label: name || `${value}`,
       legendGroup: LEGEND_GROUP,
-      visible: !hiddenIds.has(id),
-    }),
-  )
+      visible,
+    })
+  })
 }
 
 /** Room beside a threshold at the edge, where half of its line is cut off */
@@ -219,59 +230,106 @@ function toLineSymbol(entry: LegendEntry | undefined): LineSymbol {
   }
 }
 
-/** The one entry for all thresholds, with the levels from high to low */
-export function getThresholdLegendItem(
-  entries: readonly LegendEntry[],
+export interface ThresholdLegendOptions {
+  groups: LevelGroups
+  isHidden: (lineId: string, groupId?: string) => boolean
+  /** Of the entry for all thresholds, or for those without a group */
+  name: string
+}
+
+interface LegendSection {
+  group?: ThresholdGroup
+  levels: ThresholdLevel[]
+  /** Above the levels, when the entry itself does not have the name */
+  heading?: string
+}
+
+/** One for each group; one for all thresholds with fewer than two groups */
+function getLegendSections(
   levels: ThresholdLevel[],
-  hiddenIds: ReadonlySet<string>,
-  name: string,
-): LegendItem | undefined {
+  groupsOfLevels: LevelGroups,
+): LegendSection[] {
+  const getGroups = ({ id }: ThresholdLevel) => groupsOfLevels.get(id) ?? []
+  const groups = new Map(
+    levels.flatMap(getGroups).map((group) => [group.id, group]),
+  )
+  const ungrouped = levels.filter((level) => getGroups(level).length === 0)
+  if (groups.size < 2) {
+    const [group] = groups.values()
+    return [
+      { levels, heading: ungrouped.length === 0 ? group?.name : undefined },
+    ]
+  }
+  const sections: LegendSection[] = [...groups.values()].map((group) => ({
+    group,
+    levels: levels.filter((level) =>
+      getGroups(level).some(({ id }) => id === group.id),
+    ),
+  }))
+  return ungrouped.length > 0 ? [...sections, { levels: ungrouped }] : sections
+}
+
+/** The entries for the thresholds, with their levels from high to low */
+export function getThresholdLegendItems(
+  entries: readonly LegendEntry[],
+  allLevels: ThresholdLevel[],
+  { groups, isHidden, name }: ThresholdLegendOptions,
+): LegendItem[] {
   const entry = entries.find(isThresholdEntry)
-  if (!entry) return undefined
+  if (!entry) return []
 
   const children = new Map(entry.children.map((child) => [child.id, child]))
-  const texts = formatValues(levels)
-  const listed = new Map<
-    string,
-    LegendLevel & { symbol: LineSymbol; order: number }
-  >()
-  for (const [index, level] of levels.entries()) {
-    const value = level.unit ? `${texts[index]} ${level.unit}` : texts[index]
-    // The same level on both axes is listed once
-    const key = JSON.stringify([level.name, value])
-    const child = children.get(level.id)
-    const hidden = hiddenIds.has(level.id)
-    const other = listed.get(key)
-    if (other) {
-      other.lineIds.push(level.id)
-      other.hidden &&= hidden
-      continue
+  const texts = new Map(
+    formatValues(allLevels).map((text, index) => [allLevels[index].id, text]),
+  )
+  const rowIds = new Set<string>()
+
+  return getLegendSections(allLevels, groups).map((section) => {
+    const groupId = section.group?.id
+    const listed = new Map<string, LegendLevel & { symbol: LineSymbol }>()
+    const sorted = [...section.levels].sort((a, b) => b.value - a.value)
+    for (const { id, name: levelName, unit } of sorted) {
+      const value = [texts.get(id), unit].filter(Boolean).join(' ')
+      // The same level on both axes is listed once
+      const key = JSON.stringify([levelName, value])
+      const hidden = isHidden(id, groupId)
+      const other = listed.get(key)
+      if (other) {
+        other.lineIds.push(id)
+        other.hidden &&= hidden
+        continue
+      }
+      // A level in several groups has a row in each of them
+      const rowId = rowIds.has(id) ? `${id}@${groupId}` : id
+      rowIds.add(rowId)
+      listed.set(key, {
+        id: rowId,
+        name: levelName,
+        value,
+        symbol: toLineSymbol(children.get(id)),
+        hidden,
+        lineIds: [id],
+        groupId,
+      })
     }
-    listed.set(key, {
-      id: level.id,
-      name: level.name,
-      value,
-      symbol: toLineSymbol(child),
-      hidden,
-      lineIds: [level.id],
-      order: level.value,
-    })
-  }
-  const sorted = [...listed.values()].sort((a, b) => b.order - a.order)
-  const lines = sorted.map(({ symbol }) => symbol)
-  return {
-    id: entry.id,
-    name,
-    shortName: name,
-    unit: '',
-    symbol:
-      lines.length === 1
-        ? lines[0]
-        : // Drawn from the bottom up
-          { type: 'stack', parts: lines.slice(-4).reverse() },
-    hidden: sorted.every(({ hidden }) => hidden),
-    interactive: !entry.disabled,
-    markIds: [],
-    levels: sorted.map(({ order: _order, ...level }) => level),
-  }
+    const levels = [...listed.values()]
+    const lines = levels.map(({ symbol }) => symbol)
+    const itemName = section.group?.name ?? name
+    return {
+      id: groupId === undefined ? entry.id : `${entry.id}:${groupId}`,
+      name: itemName,
+      shortName: itemName,
+      unit: '',
+      symbol:
+        lines.length === 1
+          ? lines[0]
+          : // Drawn from the bottom up
+            { type: 'stack', parts: lines.slice(-4).reverse() },
+      hidden: levels.every(({ hidden }) => hidden),
+      interactive: !entry.disabled,
+      markIds: [],
+      levels,
+      levelsHeading: section.heading,
+    }
+  })
 }

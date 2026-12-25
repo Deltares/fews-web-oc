@@ -10,12 +10,8 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import { useLegendValueText } from './useLegendValueText'
 import { getDrawnBars } from './barRows'
 import { findMarkSource, getMarkUnit } from './chartMarks'
-import { getChartLegend } from './legend'
-import {
-  getThresholdLegendItem,
-  isThresholdEntry,
-  type ThresholdLevel,
-} from './thresholds'
+import { getChartLegend, type LegendItem } from './legend'
+import { isThresholdEntry } from './thresholds'
 import {
   getLegendValue,
   getValueDigits,
@@ -29,10 +25,8 @@ export interface PlotLegendOptions {
   forecastLegend: () => string | undefined
   /** The selected time in milliseconds */
   time: () => number | undefined
-  thresholds: () => ThresholdLevel[]
-  hiddenThresholds: () => ReadonlySet<string>
-  /** The name of their entry */
-  thresholdsName: () => string
+  /** The items for the thresholds */
+  getThresholdItems: (entries: readonly LegendEntry[]) => LegendItem[]
   /** Shows that time in the plot */
   selection: CrossSectionSelectHandle
 }
@@ -103,16 +97,9 @@ export function usePlotLegend(
       (markId) => getMarkUnit(getSource(markId)),
       options.forecastLegend(),
     )
-    // Not one of the series, so it has no part in the title
-    const thresholds = getThresholdLegendItem(
-      entries.value,
-      options.thresholds(),
-      options.hiddenThresholds(),
-      options.thresholdsName(),
-    )
-    return thresholds
-      ? { ...model, items: [...model.items, thresholds] }
-      : model
+    // Not series, so they have no part in the title
+    const thresholds = options.getThresholdItems(entries.value)
+    return { ...model, items: [...model.items, ...thresholds] }
   })
 
   // Not again when the time or the legend changes

@@ -5,7 +5,7 @@ import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayTo
 import {
   createThresholdMarks,
   getThresholdAutoscale,
-  getThresholdLegendItem,
+  getThresholdLegendItems,
   getThresholdLevels,
   type ThresholdLevel,
 } from './thresholds'
@@ -149,7 +149,7 @@ describe('getThresholdAutoscale', () => {
   })
 })
 
-describe('getThresholdLegendItem', () => {
+describe('getThresholdLegendItems', () => {
   function getItem(levels: ThresholdLevel[], hidden: string[] = []) {
     const marks = createThresholdMarks(levels, new Set(hidden))
     const children = marks.map(({ id }, index) => ({
@@ -158,12 +158,16 @@ describe('getThresholdLegendItem', () => {
       children: [],
     }))
     const entry = { id: 'group:weboc%3Athresholds', children, symbol: {} }
-    return getThresholdLegendItem(
+    const [item] = getThresholdLegendItems(
       [entry] as unknown as LegendEntry[],
       levels,
-      new Set(hidden),
-      'Thresholds',
+      {
+        groups: new Map(),
+        isHidden: (id) => hidden.includes(id),
+        name: 'Thresholds',
+      },
     )
+    return item
   }
 
   it('lists the levels from high to low with the same decimals', () => {
@@ -201,6 +205,7 @@ describe('getThresholdLegendItem', () => {
   })
 
   it('is absent without thresholds', () => {
-    expect(getThresholdLegendItem([], [], new Set(), 'x')).toBeUndefined()
+    const options = { groups: new Map(), isHidden: () => false, name: 'x' }
+    expect(getThresholdLegendItems([], [], options)).toEqual([])
   })
 })

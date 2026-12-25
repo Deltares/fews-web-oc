@@ -19,6 +19,8 @@ export interface LegendItem {
   markIds: string[]
   /** The lines of the entry for the thresholds, from high to low */
   levels?: LegendLevel[]
+  /** The group of these thresholds, when the entry does not have its name */
+  levelsHeading?: string
 }
 
 export interface ChartLegendModel {

@@ -663,6 +663,7 @@ const { name: chartTheme } = useTheme()
 const thresholds = useThresholds({
   config: () => props.config,
   series: () => props.series,
+  pendingKeys: () => props.loadStatus?.pendingKeys ?? [],
   enabled: () => !props.verticalProfile,
 })
 const handles = handleCache()
@@ -709,9 +710,8 @@ const {
   series: () => props.series,
   forecastLegend: () => props.forecastLegend,
   time: () => highlightMs.value,
-  thresholds: () => thresholds.levels.value,
-  hiddenThresholds: () => thresholds.hiddenIds.value,
-  thresholdsName: () => t('charts.thresholds'),
+  getThresholdItems: (entries) =>
+    thresholds.getLegendItems(entries, t('charts.thresholds')),
   selection: crossSectionInteraction,
 })
 const isLegendOverlay = computed(

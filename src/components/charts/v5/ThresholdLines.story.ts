@@ -33,6 +33,7 @@ function makeSeries(story: StorySeries, index: number, shift: number) {
   const { level = 2, amplitude = 1, empty, unit = 'm' } = story
   const resource = new Series(new SeriesUrlRequest('story', '/level'))
   resource.header.unit = unit
+  resource.header.thresholds = story.header
   resource.data = empty
     ? []
     : Array.from({ length: HOURS + 1 }, (_, hour) => ({
