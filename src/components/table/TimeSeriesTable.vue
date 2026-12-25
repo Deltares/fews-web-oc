@@ -413,6 +413,7 @@ import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
 import { useShortcutHint } from '@ui-sdk/vue/shortcuts'
+import { useSystemTimeStore } from '@/stores/systemTime'
 
 interface Props {
   config: ChartConfig
@@ -444,8 +445,18 @@ const userSettings = useUserSettingsStore()
 const { d } = useDisplayDateFormat()
 const { name: themeName } = useTheme()
 const flagColorResolver = shallowRef(createFlagColorResolver())
+const systemTimeStore = useSystemTimeStore()
+// The headers follow the lines of the chart: only the v5 engine adjusts them
+const isChartV5 = computed(() => userSettings.chartEngine === 'v5')
+const headerColorContrast = computed(() =>
+  isChartV5.value ? userSettings.chartColorContrast : 'none',
+)
+// As in the v5 chart, which has a tinted Now line once FEWS has given the time
+const hasFutureTint = computed(
+  () => isChartV5.value && systemTimeStore.hasServerTime,
+)
 const headerColorContext = shallowRef(
-  resolveChartColorContext(themeName.value, userSettings.chartColorContrast),
+  resolveChartColorContext(themeName.value, headerColorContrast.value),
 )
 
 provide(flagColorResolverKey, (color) => flagColorResolver.value(color))
@@ -525,12 +536,13 @@ const editableHeaders = computed(() =>
 )
 const tableContainer = ref<HTMLElement | null>(null)
 watch(
-  [themeName, () => userSettings.chartColorContrast, tableContainer],
-  ([theme, colorContrast, element]) => {
+  [themeName, headerColorContrast, tableContainer, hasFutureTint],
+  ([theme, colorContrast, element, futureTint]) => {
     headerColorContext.value = resolveChartColorContext(
       theme,
       colorContrast,
       element ?? undefined,
+      futureTint,
     )
   },
   { immediate: true, flush: 'post' },

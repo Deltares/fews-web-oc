@@ -133,4 +133,28 @@ describe('adjustHeaderColor', () => {
       vi.restoreAllMocks()
     },
   )
+
+  it('reads the tint of the future from where the plot takes it', () => {
+    const host = document.createElement('div')
+    host.style.setProperty('--ui-primary', '#0077bb')
+    document.body.append(host)
+    const tintOf = () =>
+      resolveChartColorContext('light', 'auto', host, true).futureTint
+    try {
+      expect(
+        resolveChartColorContext('light', 'auto', host),
+      ).not.toHaveProperty('futureTint')
+      // Without an opacity the library uses that of the plot
+      expect(tintOf()).toStrictEqual({ color: '#0077bb' })
+
+      host.style.setProperty('--fews-chart-future-tint', '#ff0000')
+      host.style.setProperty('--fews-chart-future-tint-opacity', '20%')
+      expect(tintOf()).toStrictEqual({ color: '#ff0000', opacity: 0.2 })
+
+      host.style.setProperty('--fews-chart-future-tint-opacity', '0.5')
+      expect(tintOf()).toStrictEqual({ color: '#ff0000', opacity: 0.5 })
+    } finally {
+      host.remove()
+    }
+  })
 })

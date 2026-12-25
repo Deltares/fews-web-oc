@@ -89,6 +89,23 @@ const renderConfig = computed(() =>
 async function downloadChartImage() {
   renderingChart.value = true
 
+  let exportSvg: Awaited<ReturnType<typeof renderExportSvg>>
+  try {
+    exportSvg = await renderExportSvg()
+  } finally {
+    renderingChart.value = false
+  }
+  if (!exportSvg) return
+
+  // Convert SVG to bitmap, then download it as PNG.
+  const targetSize: [number, number] = [1920, 1080]
+  const image = await convertSvgElementToImage(exportSvg, targetSize)
+
+  await downloadImageAsPng(image, `${toSnakeCase(props.chart.title)}.png`)
+}
+
+/** Draws the hidden chart, and returns nothing when it cannot be exported */
+async function renderExportSvg() {
   // Wait two ticks to ensure the chart is rendered before we start downloading.
   // For some reason one tick is not enough sometimes.
   await nextTick()
@@ -127,14 +144,7 @@ async function downloadChartImage() {
   const css = await fetchAndInlineCssAndFonts(styleSheet)
 
   // Create exportable SVG element with embedded style sheet.
-  const exportSvg = createExportableSvgElement(svg, css)
-  renderingChart.value = false
-
-  // Convert SVG to bitmap, then download it as PNG.
-  const targetSize: [number, number] = [1920, 1080]
-  const image = await convertSvgElementToImage(exportSvg, targetSize)
-
-  await downloadImageAsPng(image, `${toSnakeCase(props.chart.title)}.png`)
+  return createExportableSvgElement(svg, css)
 }
 </script>
 
