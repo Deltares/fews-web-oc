@@ -4,6 +4,7 @@
     :chart
     :config
     :series
+    :loadStatus
     :settings
     :group="chartGroup"
     :startTime
@@ -40,6 +41,7 @@ import TimeSeriesFileDownloadComponent from '@/components/download/TimeSeriesFil
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { FilterChart } from '@/lib/analysis'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { computed, ref } from 'vue'
 import { getSubplotWithDomain } from '@/lib/display'
@@ -52,6 +54,7 @@ interface Props {
   series: Record<string, Series>
   brushSeries: Record<string, Series>
   fullBrushDomain: [Date, Date]
+  loadStatus?: SeriesLoadStatus
   group?: ChartGroup
   settings: ComponentSettings
   startTime?: Date

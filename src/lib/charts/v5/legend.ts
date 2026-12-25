@@ -10,7 +10,12 @@ export function getV5LegendTags(
 ): Tag[] {
   const serializer = new XMLSerializer()
 
-  return entries.map((entry) => ({
+  // A mark without a label gets its id, which is not a name for the user
+  const named = entries.filter(
+    (entry) => entry.label.trim() && entry.label !== entry.id,
+  )
+
+  return named.map((entry) => ({
     id: entry.id,
     name: entry.label,
     disabled: entry.visibility === 'hidden',

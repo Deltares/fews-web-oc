@@ -13,7 +13,7 @@ export function useCorrelationChartData(
   filter: MaybeRefOrGetter<CorrelationFilter | undefined>,
 ) {
   const { t } = useI18n()
-  const { correlation, isLoading, error } = useCorrelation(filter)
+  const { correlation, isLoading, error, reload } = useCorrelation(filter)
 
   const hasScatterPoints = computed(
     () => (correlation.value?.values?.length ?? 0) > 0,
@@ -93,5 +93,6 @@ export function useCorrelationChartData(
     isLoading,
     error,
     errorState,
+    reload,
   }
 }

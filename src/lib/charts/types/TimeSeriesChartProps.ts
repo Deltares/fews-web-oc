@@ -8,6 +8,7 @@ import type {
   SharedSelection,
 } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from './ChartConfig'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 
 export type ChartEngine = 'v4' | 'v5'
 export type ChartWheelMode = 'x' | 'y' | 'xy' | 'none'
@@ -57,6 +58,28 @@ export interface TimeSeriesChartProps {
   settings:
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart']
   maximized?: boolean
+  /** Whether there are other charts to hide, for the button that does that */
+  canMaximize?: boolean
+  /**
+   * How the requests of `series` are doing. Without it the chart does not say
+   * that it has no values or that loading failed. Only the v5 chart uses it.
+   */
+  loadStatus?: SeriesLoadStatus
+  /** Title above a message that takes the place of the plot */
+  stateTitle?: string
+  /** A message of the owner of the chart that takes the place of the plot */
+  notice?: ChartNotice
+  /** Whether the values of this chart can be shown in a table */
+  canShowTable?: boolean
+}
+
+export interface ChartNotice {
+  type: 'info' | 'error'
+  text: string
+  /** More about the reason, shown as a tooltip */
+  detail?: string
+  /** Loads again after a failure; a button is shown for it */
+  retry?: () => void
 }
 
 export interface TimeSeriesChartLegendEntry {

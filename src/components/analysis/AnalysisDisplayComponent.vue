@@ -68,6 +68,7 @@
           :fullBrushDomain="fullBrushDomain"
           :series="series"
           :brushSeries="brushSeries"
+          :loadStatus="loadStatus"
           :settings="settings"
           :startTime="startTime"
           :endTime="endTime"
@@ -249,10 +250,16 @@ const timeSeriesOptions = computed(() => ({
   convertDatum: userSettings.convertDatum,
 }))
 
-const { series } = useTimeSeries(requests, timeSeriesOptions, true, undefined, {
-  policies: [],
-  immediate: true,
-})
+const { series, loadStatus } = useTimeSeries(
+  requests,
+  timeSeriesOptions,
+  true,
+  undefined,
+  {
+    policies: [],
+    immediate: true,
+  },
+)
 
 const showBrush = computed(
   () => userSettings.get('charts.brush')?.value === true,

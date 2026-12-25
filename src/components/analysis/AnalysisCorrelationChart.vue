@@ -4,20 +4,11 @@
     :config
     :series
     :settings
+    :notice
     v-bind="$attrs"
     @download="downloadChart"
     @remove="emit('remove')"
-  >
-    <template #overlay v-if="errorState">
-      <UiAlert
-        :type="errorState.type"
-        variant="filled"
-        class="tw:m-8 tw:border"
-      >
-        {{ errorState.message }}
-      </UiAlert>
-    </template>
-  </AnalysisPlotChart>
+  />
 
   <TimeSeriesFileDownloadComponent
     v-model="showDownloadDialog"
@@ -28,7 +19,6 @@
 </template>
 
 <script setup lang="ts">
-import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import AnalysisPlotChart from '@/components/analysis/AnalysisPlotChart.vue'
 import TimeSeriesFileDownloadComponent from '@/components/download/TimeSeriesFileDownloadComponent.vue'
 import type { CorrelationChart } from '@/lib/analysis'
@@ -36,6 +26,9 @@ import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useCorrelationChartData } from '@/services/useCorrelationChartData'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { ChartNotice } from '@/lib/charts/types/TimeSeriesChartProps'
+import { formatPeriodEnds } from '@/lib/charts/formatPeriod'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'
 import { CORRELATION_LINE_ID } from '@/lib/analysis/correlation'
 
@@ -57,8 +50,38 @@ const filter = computed(() => ({
   endTime: convertJSDateToFewsPiParameter(props.endTime),
 }))
 
-const { series, description, rSquared, hasRegressionFit, errorState } =
-  useCorrelationChartData(filter)
+const {
+  series,
+  description,
+  rSquared,
+  hasRegressionFit,
+  errorState,
+  isLoading,
+  reload,
+} = useCorrelationChartData(filter)
+
+const { t } = useI18n()
+
+// Kept while loading, so the message does not make way for an empty plot
+const notice = computed<ChartNotice | undefined>((previous) => {
+  if (isLoading.value) return previous
+  const state = errorState.value
+  if (!state) return
+  if (state.type === 'error') {
+    return { type: 'error', text: t('charts.loadFailed'), retry: reload }
+  }
+  const { xAxis, items } = props.chart.subplot
+  return {
+    type: 'info',
+    text: t('analysis.correlation.notEnoughData', {
+      y: items[0]?.yAxis?.axisLabel,
+      x: xAxis?.axisLabel,
+      ...formatPeriodEnds(new Date(props.startTime), new Date(props.endTime)),
+    }),
+    // The reason as FEWS gives it
+    detail: state.message,
+  }
+})
 
 const chartConfig = computed(() =>
   timeSeriesDisplayToChartConfig(props.chart.subplot),

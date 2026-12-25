@@ -17,8 +17,8 @@
     "unsavedChangesExitWarning": "Sie haben ungespeicherte Änderungen. Ohne Speichern verlassen?",
     "finished": "abgeschlossen",
     "failed": "fehlgeschlagen",
-    "maximizeChart": "Diagramm maximieren",
-    "restoreChart": "Diagramm wiederherstellen",
+    "maximizeChart": "Nur dieses Diagramm anzeigen",
+    "restoreChart": "Alle Diagramme anzeigen",
     "chartUnavailable": "Dieses Diagramm kann nicht angezeigt werden.",
     "apply": "Anwenden",
     "reset": "Zurücksetzen",
@@ -61,7 +61,8 @@
   "analysis": {
     "correlation": {
       "loadError": "Korrelationsdaten konnten nicht geladen werden.",
-      "noData": "Für die ausgewählten Zeitreihen und den gewählten Zeitraum sind keine Datenpunkte verfügbar."
+      "noData": "Für die ausgewählten Zeitreihen und den gewählten Zeitraum sind keine Datenpunkte verfügbar.",
+      "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen."
     }
   },
   "reports": {
@@ -672,7 +673,16 @@
       "table": "Tabelle",
       "information": "Information",
       "report": "Bericht"
-    }
+    },
+    "noValues": "Keine Werte vom {start} bis {end}.",
+    "noValuesInPeriod": "Keine Werte in diesem Zeitraum.",
+    "loadFailed": "Die Werte konnten nicht geladen werden.",
+    "someLoadFailed": "Einige Werte konnten nicht geladen werden.",
+    "tryAgain": "Erneut versuchen",
+    "textValues": "Die Werte in diesem Diagramm sind Wörter, keine Zahlen. Das Diagramm kann diese noch nicht darstellen.",
+    "showAsTable": "Als Tabelle anzeigen",
+    "resetZoom": "Zoom zurücksetzen",
+    "resetZoomOfPeriod": "Zoom zurücksetzen, angezeigt wird {period}"
   },
   "taskStatus": {
     "status": "Status",

@@ -13,14 +13,13 @@
         :group
         :settings="settings.charts.timeSeriesChart"
         :forecast-legend="chart.forecastLegend"
+        :load-status="loadStatus"
+        :notice="notice"
       >
         <template #brush="{ margin }">
           <slot name="brush" :margin />
         </template>
       </TimeSeriesChartSwitch>
-      <div v-if="$slots.overlay" class="chart-overlay">
-        <slot name="overlay" />
-      </div>
     </div>
     <!-- Used to render the chart for downloading as image. -->
     <!-- This is done to have the same chart size across different devices. -->
@@ -45,6 +44,7 @@ import TimeSeriesChartSwitch from '@/components/charts/TimeSeriesChartSwitch.vue
 import type { PlotChart } from '@/lib/analysis'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import {
   combineSvgParts,
@@ -60,6 +60,7 @@ import { getSeriesByLegend } from '@/lib/legend'
 import { getSubplotWithDomain } from '@/lib/display'
 import type {
   ChartGroup,
+  ChartNotice,
   TimeSeriesChartExpose,
 } from '@/lib/charts/types/TimeSeriesChartProps'
 
@@ -69,6 +70,8 @@ interface Props {
   group?: ChartGroup
   settings: ComponentSettings
   config: ChartConfig
+  loadStatus?: SeriesLoadStatus
+  notice?: ChartNotice
   startTime?: Date
   endTime?: Date
 }
@@ -149,23 +152,6 @@ async function renderExportSvg() {
 </script>
 
 <style scoped>
-.plot-chart-container {
-  position: relative;
-}
-
-.chart-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-}
-
-.chart-overlay :deep(> *) {
-  pointer-events: auto;
-}
-
 .render-chart-container {
   visibility: hidden;
   position: fixed;

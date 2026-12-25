@@ -20,6 +20,8 @@ import { Series } from '../../lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '../../lib/timeseries/timeSeriesResource'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import { useLoadStatus } from './loadStatus'
 
 export interface UseTimeSeriesReturn {
   series: ComputedRef<Record<string, Series>>
@@ -29,6 +31,11 @@ export interface UseTimeSeriesReturn {
   requestRefresh: () => void
   pauseRefresh: () => void
   resumeRefresh: () => void
+}
+
+export interface UseTimeSeriesStatusReturn extends UseTimeSeriesReturn {
+  /** Which requests are pending or failed, and to load failed ones again */
+  loadStatus: ComputedRef<SeriesLoadStatus>
 }
 
 function timeZoneOffsetString(offset: number): string {
@@ -77,6 +84,7 @@ function useTimeSeriesData(
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
   transformRequestUrl?: (request: string) => string,
+  withLoadStatus = false,
 ) {
   const enabled = computed(
     () => fetchingEnabled === undefined || toValue(fetchingEnabled),
@@ -120,6 +128,14 @@ function useTimeSeriesData(
     enabled,
     refresh,
   })
+  const loadStatus = withLoadStatus
+    ? useLoadStatus(piRequests, options, enabled, {
+        entries,
+        responses,
+        refreshing,
+      })
+    : undefined
+  const allResponses = loadStatus?.responses ?? responses
   const conversionCache = new Map<string, CachedTimeSeriesConversion>()
   const series = computed(() => {
     const result: Record<string, Series> = {}
@@ -138,7 +154,7 @@ function useTimeSeriesData(
     }
 
     requestEntries.value.forEach(({ key, request }) => {
-      const response = responses.value[key]
+      const response = allResponses.value[key]
       if (!response?.timeSeries) {
         conversionCache.delete(key)
         return
@@ -220,6 +236,7 @@ function useTimeSeriesData(
     entries,
     enabled,
     requestEntries,
+    loadStatus: loadStatus?.status,
   }
 }
 
@@ -229,14 +246,17 @@ export function useTimeSeries(
   fetchingEnabled?: MaybeRefOrGetter<boolean>,
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
-): UseTimeSeriesReturn {
-  return useTimeSeriesData(
+): UseTimeSeriesStatusReturn {
+  const { timeSeries, loadStatus } = useTimeSeriesData(
     requests,
     options,
     fetchingEnabled,
     selectedTime,
     refresh,
-  ).timeSeries
+    undefined,
+    true,
+  )
+  return { ...timeSeries, loadStatus: loadStatus! }
 }
 
 export interface UsePaginatedTimeSeriesReturn extends UseTimeSeriesReturn {

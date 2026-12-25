@@ -1,16 +1,20 @@
 <template>
   <div
+    ref="root"
     class="chart-v5 tw:flex tw:flex-col"
     :class="{
       'vertical-profile': verticalProfile,
       maximized,
+      collapsed,
     }"
     :style="chartLayoutStyle"
+    tabindex="-1"
   >
     <div
       v-if="
-        settings.legend.placement === 'above chart' ||
-        settings.legend.placement === 'under chart'
+        !message &&
+        (settings.legend.placement === 'above chart' ||
+          settings.legend.placement === 'under chart')
       "
       ref="legendContainer"
     >
@@ -22,13 +26,14 @@
       />
     </div>
     <ChartLegendOverlay
-      v-else
+      v-else-if="!message"
       :tags="legendTags"
       :margin="margin"
       :settings="settings.legend"
       @toggle-line="toggleLine"
     />
     <UiIconButton
+      v-if="canMaximize"
       class="chart-maximize-btn"
       :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
       :label="
@@ -37,26 +42,67 @@
       @click="emit('toggle-maximize')"
     />
     <div
-      v-show="!plotError"
-      ref="chartContainer"
-      class="chart-container"
-      :style="chartContainerStyle"
-    ></div>
-    <div v-if="plotError" class="chart-error" :style="chartContainerStyle">
-      <UiAlert
-        type="warning"
-        variant="tonal"
-        :text="$t('common.chartUnavailable')"
+      v-if="stateTitle && (message || noValues)"
+      class="chart-state-title tw:px-2 tw:font-bold"
+      :class="{ 'tw:pe-10': canMaximize }"
+    >
+      {{ stateTitle }}
+    </div>
+    <div
+      v-if="!message && partlyFailed"
+      class="tw:flex tw:justify-center tw:px-8"
+    >
+      <ChartStateMessage
+        type="error"
+        :text="$t('charts.someLoadFailed')"
+        :action-label="$t('charts.tryAgain')"
+        :loading="isRetrying"
+        @action="retry"
       />
     </div>
-    <div ref="brushContainer" class="brush-container">
+    <div
+      v-show="!message"
+      class="chart-body"
+      :style="chartContainerStyle"
+    >
+      <div ref="chartContainer" class="chart-container"></div>
+      <div v-if="noValues" class="chart-no-values" :style="plotAreaStyle">
+        <ChartStateMessage :text="noValuesText" />
+      </div>
+      <UiButton
+        v-if="showResetZoom"
+        class="chart-reset-zoom"
+        :style="resetZoomStyle"
+        variant="outlined"
+        size="sm"
+        prepend-icon="mdi-magnify"
+        append-icon="mdi-close"
+        :aria-label="resetZoomLabel"
+        :title="$t('charts.resetZoom')"
+        @click="resetZoom"
+      >
+        {{ visiblePeriod ?? $t('charts.resetZoom') }}
+      </UiButton>
+    </div>
+    <div v-if="message" class="chart-message">
+      <ChartStateMessage
+        :type="message.type"
+        :text="message.text"
+        :detail="message.detail"
+        :action-label="message.actionLabel"
+        :loading="message.loading"
+        @action="message.action?.()"
+      />
+    </div>
+    <div v-show="!collapsed" ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import UiAlert from '@/components/ui/alert/UiAlert.vue'
+import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -79,6 +125,11 @@ import {
 } from '@deltares/fews-web-oc-charts'
 import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
+import { getChartState, type ChartStateResult } from '@/lib/charts/chartState'
+import {
+  formatPeriodEnds,
+  formatVisiblePeriod,
+} from '@/lib/charts/formatPeriod'
 import type { Tag } from '@/lib/charts/tags'
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
@@ -115,9 +166,11 @@ const USER_DOMAIN_SOURCES = new Set<DomainChangeSource>([
 ])
 const emit = defineEmits<{
   'toggle-maximize': []
+  'show-table': []
 }>()
 const domain = defineModel<[Date, Date]>('domain')
 const chartGroup = props.group ?? useChartHandlers()
+const root = useTemplateRef<HTMLElement>('root')
 const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
 const legendContainer = useTemplateRef<HTMLElement>('legendContainer')
 const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
@@ -138,11 +191,20 @@ const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const legendTags = ref<Tag[]>([])
 
-function configuredDomain(): [Date, Date] | [number, number] | undefined {
-  const axis = props.config.xAxis?.find((candidate) =>
+function getXAxis() {
+  return props.config.xAxis?.find((candidate) =>
     ['bottom', 'top'].includes(candidate.position ?? 'bottom'),
   )
-  const values = axis?.domain
+}
+
+// Not the case in e.g. a correlation chart, which must not use the shared time
+// scale or show times
+const isTimeAxis = computed(
+  () => !props.verticalProfile && (getXAxis()?.kind ?? 'time') === 'time',
+)
+
+function configuredDomain(): [Date, Date] | [number, number] | undefined {
+  const values = getXAxis()?.domain
   if (!values) return undefined
   if (values[0] instanceof Date && values[1] instanceof Date) {
     return [values[0], values[1]]
@@ -158,7 +220,7 @@ function initializeSharedScale() {
         ['left', 'right'].includes(axis.position ?? 'left'),
       ),
     )
-  } else {
+  } else if (isTimeAxis.value) {
     initializeV5TimeScale(
       chartGroup.v5,
       'timeScale',
@@ -168,7 +230,7 @@ function initializeSharedScale() {
 }
 
 initializeSharedScale()
-if (!props.verticalProfile && chartGroup.v5) {
+if (isTimeAxis.value && chartGroup.v5) {
   updateTimeScaleDomain(chartGroup.v5.timeScale, domain.value)
 }
 
@@ -234,7 +296,7 @@ const tooltipInteraction = tooltip({
   position: props.verticalProfile ? 'top' : 'right',
   crosshair: crosshairInteraction,
   formatValue: (value, context) =>
-    !props.verticalProfile && context.axis === 'x' && typeof value === 'number'
+    isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
       : context.defaultText,
   formatUnit: ({ axis, mark }) => {
@@ -260,6 +322,12 @@ const timeInteractions = [
 // Without an answer from FEWS the current time is only the clock of this
 // computer, so there is no Now line
 const timeInteractionsWithNow = [...timeInteractions, currentTimeInteraction]
+const valueInteractions = [
+  zoomInteraction,
+  panInteraction,
+  crosshairInteraction,
+  tooltipInteraction,
+]
 
 // The configured period, not the zoomed one, so the plot does not jump while
 // zooming or panning
@@ -279,7 +347,10 @@ const hasTimeLabels = computed(() =>
 )
 
 function getInteractions() {
+  // An empty plot has nothing to point at or to zoom into
+  if (noValues.value) return []
   if (props.verticalProfile) return baseInteractions
+  if (!isTimeAxis.value) return valueInteractions
   return systemTimeStore.hasServerTime
     ? timeInteractionsWithNow
     : timeInteractions
@@ -293,11 +364,141 @@ function getDragZoomModifier(): ModifierKey {
 
 const plotWeight = computed(() => props.config.plotWeight)
 
+const chartState = computed<ChartStateResult>((previous) => {
+  if (!props.loadStatus) return { state: 'ok', failedKeys: [] }
+  return getChartState(props.config, props.series, props.loadStatus, {
+    zoomed: domain.value !== undefined,
+    previous: previous?.state,
+  })
+})
+const noValues = computed(
+  () => !message.value && chartState.value.state === 'noValues',
+)
+const partlyFailed = computed(
+  () =>
+    chartState.value.state === 'ok' && chartState.value.failedKeys.length > 0,
+)
+const isRetrying = computed(() =>
+  chartState.value.failedKeys.some((key) =>
+    props.loadStatus?.retryingKeys.includes(key),
+  ),
+)
+
+function retry() {
+  props.loadStatus?.retry(chartState.value.failedKeys)
+}
+
+interface Message {
+  type: 'info' | 'error'
+  text: string
+  detail?: string
+  actionLabel?: string
+  loading?: boolean
+  action?: () => void
+}
+
+/** What is shown in place of the plot */
+const message = computed<Message | undefined>(() => {
+  if (props.notice) {
+    const { retry, ...notice } = props.notice
+    return retry
+      ? { ...notice, actionLabel: t('charts.tryAgain'), action: retry }
+      : notice
+  }
+  if (plotError.value) {
+    // Values that are words are drawn on a band axis, which is not supported
+    if (!props.config.yAxis?.some((axis) => axis.kind === 'band')) {
+      return { type: 'info', text: t('common.chartUnavailable') }
+    }
+    return {
+      type: 'info',
+      text: t('charts.textValues'),
+      ...(props.canShowTable
+        ? {
+            actionLabel: t('charts.showAsTable'),
+            action: () => emit('show-table'),
+          }
+        : {}),
+    }
+  }
+  if (chartState.value.state === 'failed') {
+    return {
+      type: 'error',
+      text: t('charts.loadFailed'),
+      actionLabel: t('charts.tryAgain'),
+      loading: isRetrying.value,
+      action: retry,
+    }
+  }
+  return undefined
+})
+const collapsed = computed(() => !!message.value || noValues.value)
+
+const noValuesText = computed(() => {
+  const [start, end] = configuredDomain() ?? []
+  if (!(start instanceof Date) || !(end instanceof Date)) {
+    return t('charts.noValuesInPeriod')
+  }
+  return t('charts.noValues', formatPeriodEnds(start, end))
+})
+
+const plotAreaStyle = computed<CSSProperties>(() => ({
+  top: `${margin.value.top ?? 0}px`,
+  right: `${margin.value.right ?? 0}px`,
+  bottom: `${margin.value.bottom ?? 0}px`,
+  left: `${margin.value.left ?? 0}px`,
+}))
+
+// Inside the plot, below the labels of the time markers above it
+const resetZoomStyle = computed<CSSProperties>(() => ({
+  top: `${(margin.value.top ?? 0) + 4}px`,
+  right: `${(margin.value.right ?? 0) + 4}px`,
+  maxWidth: `calc(100% - ${(margin.value.right ?? 0) + 8}px)`,
+}))
+
+const isValueAxisZoomed = ref(false)
+const showResetZoom = computed(
+  () =>
+    isTimeAxis.value &&
+    !collapsed.value &&
+    (domain.value !== undefined || isValueAxisZoomed.value),
+)
+const visiblePeriod = computed(() =>
+  domain.value ? formatVisiblePeriod(...domain.value) : undefined,
+)
+const resetZoomLabel = computed(() =>
+  visiblePeriod.value
+    ? t('charts.resetZoomOfPeriod', { period: visiblePeriod.value })
+    : undefined,
+)
+
+function getValueScales() {
+  return Object.entries(plot.value?.scales ?? {})
+    .filter(([id]) => id.startsWith('y'))
+    .map(([, binding]) => binding.scale)
+}
+
+function updateValueAxisZoom() {
+  isValueAxisZoomed.value = getValueScales().some(
+    (scale) => scale.options.get().explicit.domain !== undefined,
+  )
+}
+
+function resetZoom() {
+  for (const scale of getValueScales()) scale.update({ domain: undefined })
+  isValueAxisZoomed.value = false
+  domain.value = undefined
+  // The button disappears, so the focus would be lost
+  root.value?.focus({ preventScroll: true })
+}
+
 const chartLayoutStyle = computed<CSSProperties>(() => {
   const flexDirection = props.settings.legend.placement.includes('under')
     ? 'column-reverse'
     : 'column'
-  if (plotWeight.value === undefined) return { flexDirection }
+  if (plotWeight.value === undefined || collapsed.value) {
+    return { flexDirection }
+  }
 
   const top = margin.value.top ?? 0
   const bottom = margin.value.bottom ?? 0
@@ -313,7 +514,7 @@ const chartLayoutStyle = computed<CSSProperties>(() => {
 })
 
 const chartContainerStyle = computed<CSSProperties>(() => {
-  if (plotWeight.value === undefined) return {}
+  if (plotWeight.value === undefined || collapsed.value) return {}
   const axisHeight = 25 + 40 // axis.top + axis.bottom
   return {
     flex: `${plotWeight.value} 0 ${axisHeight}px`,
@@ -342,7 +543,8 @@ function getPlotConfig() {
       hasTimeLabels: hasTimeLabels.value,
       crosshair: crosshairInteraction,
       handles,
-      sharedTimeScale: chartGroup.v5?.timeScale,
+      sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
+      hideValues: noValues.value,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
     },
@@ -423,7 +625,7 @@ watch(
 )
 
 watch(domain, (nextDomain) => {
-  if (props.verticalProfile || !chartGroup.v5) return
+  if (!isTimeAxis.value || !chartGroup.v5) return
   if (nextDomain) {
     updateTimeScaleDomain(chartGroup.v5.timeScale, nextDomain)
   } else {
@@ -451,6 +653,7 @@ watch(
   (currentPlot, _previousPlot, onCleanup) => {
     if (!currentPlot) {
       legendTags.value = []
+      isValueAxisZoomed.value = false
       return
     }
 
@@ -462,6 +665,10 @@ watch(
     }
 
     updateLegend()
+    updateValueAxisZoom()
+    currentPlot.on('domainchange', updateValueAxisZoom, {
+      signal: controller.signal,
+    })
     currentPlot.on('legendchange', ({ entries }) => updateLegend(entries), {
       signal: controller.signal,
     })
@@ -489,7 +696,7 @@ watch(
     // whole period, sends no domainchange. Only the user clears the explicit
     // domain while the chart is zoomed, as the app only does it without zoom.
     const sharedTimeScale = chartGroup.v5?.timeScale
-    if (!props.verticalProfile && sharedTimeScale) {
+    if (isTimeAxis.value && sharedTimeScale) {
       const stopWatchingReset = watchTimeScaleReset(sharedTimeScale, () => {
         domain.value = undefined
       })
@@ -595,8 +802,13 @@ defineExpose({ getSvgElement, exportImage })
   max-width: none;
 }
 
+/*
+ * A single chart fills its panel, but is not higher than it is wide, and never
+ * lower than half of the panel or 400px. The width is that of the nearest
+ * size container, so this needs no script and cannot cause a resize loop.
+ */
 .chart-v5:not(.maximized):not(.vertical-profile):only-child {
-  max-height: max(50%, 400px);
+  max-height: max(50%, 400px, 100cqw);
 }
 
 .chart-v5:not(.maximized):not(.vertical-profile):is(
@@ -613,6 +825,57 @@ defineExpose({ getSvgElement, exportImage })
   height: 100%;
 }
 
+/* A chart with a message is low and leaves the room to the other charts */
+.chart-v5.collapsed {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+:has(> .chart-v5.collapsed)
+  > .chart-v5:not(.collapsed):not(.maximized):not(.vertical-profile) {
+  max-height: max(50%, 400px, 100cqw);
+}
+
+.chart-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  min-height: 160px;
+  min-width: 0;
+}
+
+.collapsed .chart-body {
+  flex: 0 0 auto;
+  height: 8rem;
+  min-height: 0;
+}
+
+.chart-no-values {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  pointer-events: none;
+}
+
+.chart-message {
+  display: grid;
+  place-items: center;
+  min-height: 4rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ui-border);
+  margin: 0.25rem 0.5rem;
+}
+
+.chart-reset-zoom {
+  position: absolute;
+  z-index: 1;
+  background-color: var(--ui-surface);
+}
+
 .chart-container {
   --fews-chart-background: var(--canvas-fill);
   /* Hairline grid one step off the surface, like a divider. */
@@ -623,19 +886,10 @@ defineExpose({ getSvgElement, exportImage })
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
   flex: 1 1 100%;
-  min-height: 160px;
+  min-height: 0;
   min-width: 0;
   /* Clip the plot's pixel-sized SVG until it re-renders at the new size. */
   overflow: hidden;
-}
-
-.chart-error {
-  display: flex;
-  flex: 1 1 100%;
-  align-items: center;
-  justify-content: center;
-  min-height: 160px;
-  min-width: 0;
 }
 
 .brush-container {

@@ -17,8 +17,8 @@
     "unsavedChangesExitWarning": "You have unsaved changes. Leave without saving?",
     "finished": "finished",
     "failed": "failed",
-    "maximizeChart": "Maximize chart",
-    "restoreChart": "Restore chart",
+    "maximizeChart": "Show only this chart",
+    "restoreChart": "Show all charts",
     "chartUnavailable": "This chart cannot be shown.",
     "apply": "Apply",
     "reset": "Reset",
@@ -61,7 +61,8 @@
   "analysis": {
     "correlation": {
       "loadError": "Could not load correlation data.",
-      "noData": "No data points are available for the selected time series and time range."
+      "noData": "No data points are available for the selected time series and time range.",
+      "notEnoughData": "Not enough data to compare {y} with {x} from {start} to {end}."
     }
   },
   "reports": {
@@ -672,7 +673,16 @@
       "table": "Table",
       "information": "Information",
       "report": "Report"
-    }
+    },
+    "noValues": "No values from {start} to {end}.",
+    "noValuesInPeriod": "No values in this period.",
+    "loadFailed": "The values could not be loaded.",
+    "someLoadFailed": "Some values could not be loaded.",
+    "tryAgain": "Try again",
+    "textValues": "This chart has values that are words, not numbers. The chart cannot draw these yet.",
+    "showAsTable": "Show as table",
+    "resetZoom": "Reset zoom",
+    "resetZoomOfPeriod": "Reset zoom, showing {period}"
   },
   "taskStatus": {
     "status": "Status",

@@ -45,5 +45,6 @@ export function useCorrelation(
     correlation,
     isLoading,
     error,
+    reload: loadCorrelation,
   }
 }
