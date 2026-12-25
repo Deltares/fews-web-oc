@@ -1,7 +1,13 @@
-import { useRoute, useRouter } from 'vue-router'
+import {
+  type RouteLocationNamedRaw,
+  type Router,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import {
   type FullDisplayRequest,
   fullDisplayRoute,
+  TIME_QUERY,
   withTime,
 } from '@/lib/dashboard/fullDisplay'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
@@ -39,11 +45,41 @@ export function useOpenFullDisplay() {
     if (!to?.name || !router.hasRoute(to.name)) return
 
     // The back button of the browser returns to the dashboard at the time it
-    // was left
-    await router.replace({
-      query: withTime(route.query, request.time),
-      hash: route.hash,
-    })
+    // was left: its own history entry gets that time. Not before the user
+    // has left: a question about unsaved work can keep the user here, and
+    // the URL has to be as it was then.
+    const query = withTime(route.query, request.time)
+    if (query[TIME_QUERY] !== route.query[TIME_QUERY]) {
+      if (!(await leavingGoesThrough(router, to))) return
+      await router.replace({ query, hash: route.hash })
+    }
     await router.push(to)
   }
+}
+
+/**
+ * Whether a navigation to `to` passes the leave guards of the current
+ * display, such as the question about unsaved work. Asks that question, and
+ * stops before the route changes: the navigation itself is still to be made.
+ * A display forgets its unsaved work when the user chooses to leave, so the
+ * navigation that follows does not ask again.
+ */
+async function leavingGoesThrough(
+  router: Router,
+  to: RouteLocationNamedRaw,
+): Promise<boolean> {
+  const target = router.resolve(to).fullPath
+  let passed = false
+  // After the guards of the components, before the route is changed
+  const stop = router.beforeResolve((next) => {
+    if (next.fullPath !== target) return
+    passed = true
+    return false
+  })
+  try {
+    await router.push(to)
+  } finally {
+    stop()
+  }
+  return passed
 }
