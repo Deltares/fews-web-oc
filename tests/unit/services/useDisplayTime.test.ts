@@ -389,4 +389,85 @@ describe('another node in the same view', () => {
     vi.useRealTimers()
     unmount()
   })
+
+  // Two maps with other time steps: `time` is on both, `later` only on the
+  // first, as the slider of the second moves to the nearest date it has
+  const snap = async (display: DisplayTime) => {
+    display.selectedDate.value = new Date(time)
+    await vi.advanceTimersByTimeAsync(500)
+  }
+
+  it('keeps a time chosen by hand through back and forward to a node that has other times', async () => {
+    const { display, router, unmount } = await mountDisplay(
+      `${node('a', 'map')}?time=${time}`,
+    )
+    const url = () => router.currentRoute.value.fullPath
+    vi.useFakeTimers()
+    display.requestedDate.value = undefined
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
+
+    await router.push(node('b', 'map'))
+    await snap(display)
+    expect(display.doFollowNow.value).toBe(false)
+
+    // Back: the time of the URL, which is no longer the time that is shown
+    router.back()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
+    expect(display.selectedDate.value).toEqual(new Date(later))
+
+    // Forward: still a time the user chose, not the current time
+    router.forward()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(node('b', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.requestedDate.value).toBeUndefined()
+    vi.useRealTimers()
+    unmount()
+  })
+
+  it('keeps a time chosen by hand that a link took along, through back and on to a node without a time', async () => {
+    const { display, linkTime, router, unmount } = await mountDisplay(
+      node('a', 'map'),
+    )
+    vi.useFakeTimers()
+    display.doFollowNow.value = false
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(500)
+    // Links take the time along
+    await router.push(`${node('b', 'map')}?time=${linkTime.value}`)
+    expect(display.requestedDate.value).toBeUndefined()
+    await router.push(`${node('c', 'map')}?time=${linkTime.value}`)
+    await snap(display)
+    expect(router.currentRoute.value.query.time).toBe(time)
+
+    router.back()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(display.selectedDate.value).toEqual(new Date(later))
+    await router.push(node('d', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.requestedDate.value).toBeUndefined()
+    vi.useRealTimers()
+    unmount()
+  })
+
+  it('still forgets a time of a link after the user chose another time before', async () => {
+    const { display, router, unmount } = await mountDisplay(
+      `${node('a', 'map')}?time=${time}`,
+    )
+    vi.useFakeTimers()
+    display.requestedDate.value = undefined
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(500)
+    // A link with a time nobody chose here
+    const linked = '2026-12-25T11:00:00.000Z'
+    await router.push(`${node('b', 'map')}?time=${linked}`)
+    expect(display.requestedDate.value).toEqual(new Date(linked))
+    await router.push(node('c', 'map'))
+    expect(display.doFollowNow.value).toBe(true)
+    vi.useRealTimers()
+    unmount()
+  })
 })

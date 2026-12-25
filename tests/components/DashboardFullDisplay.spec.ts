@@ -478,6 +478,44 @@ test.describe('the full display of a dashboard panel', () => {
     })
   }
 
+  test('a time chosen by hand stays through back and forward between maps with other time steps', async ({
+    mount,
+    page,
+  }) => {
+    const { component, slider, follow, route } = await mountDashboard(mount, {
+      path: `${mapPath}?time=${new Date(mapTimes[3]).toISOString()}`,
+    })
+    const chosen = `${mapPath}?time=${new Date(mapTimes[5]).toISOString()}`
+    const other = `${node}/sea/map/waves`
+    const next = component.getByRole('button', { name: 'Next time step' })
+    await expect(slider).toHaveValue('3')
+    await next.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect(route).toHaveText(chosen)
+
+    // A map for every six hours: the time before, of its four
+    await component.getByRole('button', { name: 'Other node' }).click()
+    await expect(route).toHaveText(other)
+    await expect(slider).toHaveAttribute('max', '3')
+    await expect(slider).toHaveValue('0')
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await expect(route).toHaveText(chosen)
+    await expect(slider).toHaveAttribute('max', '23')
+    await expect(slider).toHaveValue('5')
+
+    // Forward: still the time the user chose, not the current time
+    await component.getByRole('button', { name: 'Browser forward' }).click()
+    await expect(route).toHaveText(other)
+    await expect(slider).toHaveAttribute('max', '3')
+    await page.waitForTimeout(600)
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    await expect(slider).toHaveValue('0')
+    await expect(route).toHaveText(other)
+  })
+
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,
   }) => {

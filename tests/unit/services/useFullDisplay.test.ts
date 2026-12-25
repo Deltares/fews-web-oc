@@ -333,4 +333,44 @@ describe('opening the full display of a dashboard panel', () => {
     expect(corrected).toEqual(globalThis.history.state)
     app.unmount()
   })
+
+  for (const backFirst of [false, true]) {
+    it(`leaves the address of the full display alone when the browser goes forward to it while the question is open${backFirst ? ', after back and Cancel' : ''}`, async () => {
+      globalThis.history.replaceState(null, '', '/')
+      globalThis.scrollTo = () => undefined
+      const { open, hasEdits, questions, cancel, leave, router, url, app } =
+        await mountDashboard(dashboard, { history: createWebHistory() })
+      const address = () =>
+        globalThis.location.pathname + globalThis.location.search
+      const target = `${fullDisplay}?dashboard=overview&time=${time}`
+      await open(time)
+      router.back()
+      await vi.waitFor(() => expect(url()).toBe(`${dashboard}?time=${time}`))
+      // The dashboard follows the current time again: no time in its URL,
+      // and the full display is still the next entry of the history
+      await router.replace(dashboard)
+      hasEdits.value = true
+      await nextTick()
+
+      void open(time)
+      await asked(questions)
+      if (backFirst) {
+        router.back()
+        await vi.waitFor(() => expect(questions).toHaveBeenCalledTimes(2))
+        cancel()
+        await vi.waitFor(() => expect(address()).toBe(dashboard))
+      }
+      // The forward button asks as well, and the user leaves
+      router.forward()
+      await vi.waitFor(() =>
+        expect(questions).toHaveBeenCalledTimes(backFirst ? 3 : 2),
+      )
+      await leave()
+      await vi.waitFor(() => expect(url()).toBe(target))
+      // A reload opens what is shown
+      expect(address()).toBe(target)
+      expect(globalThis.history.state.current).toBe(target)
+      app.unmount()
+    })
+  }
 })
