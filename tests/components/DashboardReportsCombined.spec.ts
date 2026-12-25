@@ -119,6 +119,125 @@ test.describe('a report panel always has its name and buttons', () => {
   })
 })
 
+test.describe('the rows of the report toolbar in a panel', () => {
+  const longNode = 'Forecast bulletin of the northern catchments'
+  const longReport = 'Daily bulletin of the regional forecasting centre'
+  const cases = [
+    { name: 'short names', props: {}, options: {}, rows: [2, 1, 1] },
+    {
+      name: 'long names',
+      props: { reportNodeName: longNode },
+      options: { reportTitle: longReport },
+      rows: [2, 2, 2],
+    },
+    {
+      name: 'a report that is not current',
+      props: {},
+      options: { reportNotCurrent: true },
+      rows: [2, 1, 1],
+    },
+    {
+      name: 'an analysis time that cannot be chosen',
+      props: {},
+      options: {
+        reportSettings: {
+          reportName: true,
+          analysisTimes: true,
+          downloadReport: true,
+          nonCurrentReports: false,
+        },
+      },
+      rows: [2, 1, 1],
+    },
+  ]
+  for (const { name, props, options, rows } of cases) {
+    for (const [index, width] of [380, 560, 840].entries()) {
+      test(`at most ${rows[index]} at ${width} px with ${name}`, async ({
+        mount,
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1000, height: 1300 })
+        // One column: a panel is as wide as the dashboard
+        await mockDashboardWebService(page, {
+          ...options,
+          css: `.dashboard-container {
+            grid-template-columns: 1fr;
+            grid-template-rows: repeat(4, 280px);
+            grid-template-areas: 'a' 'b' 'c' 'd';
+            overflow: auto;
+          }`,
+        })
+        const { component } = await mountDashboard(mount, { ...props, width })
+        const report = component
+          .locator('[data-testid="dashboard-panel"]')
+          .nth(2)
+        const toolbar = report.locator('[data-name="ui-toolbar"]')
+        const time = report
+          .getByRole('combobox', { name: 'Analysis time' })
+          .or(report.getByTestId('report-analysis-time'))
+        await expect(time).toBeVisible()
+        await report.scrollIntoViewIfNeeded()
+
+        // The rows: the different heights at which the controls are
+        const rowCount = () =>
+          toolbar.evaluate((element) => {
+            const middles = [
+              ...element.querySelectorAll(
+                'h2:not(.tw\\:sr-only), button, [role="combobox"], [data-testid="report-analysis-time"]',
+              ),
+            ]
+              .map((control) => control.getBoundingClientRect())
+              .filter((box) => box.width > 0)
+              .map((box) => Math.round((box.top + box.height / 2) / 10))
+            return new Set(middles).size
+          })
+        await expect.poll(rowCount).toBeLessThanOrEqual(rows[index])
+        const height = (await toolbar.boundingBox())!.height
+        expect(height).toBeLessThanOrEqual(rows[index] === 1 ? 44 : 72)
+
+        // The date and time of the analysis are not cut off
+        await expect(time).toContainText('25 Dec 2026, 01:00')
+        const shown = await time.evaluate((element) => {
+          const text =
+            [...element.querySelectorAll('*')].find(
+              (part) =>
+                part.children.length === 0 &&
+                part.textContent?.includes('25 Dec 2026'),
+            ) ?? element
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          // The width of the text up to the end of the time zone
+          const full = text.textContent ?? ''
+          const end = full.indexOf('·') > 0 ? full.indexOf('·') : full.length
+          range.setStart(text.firstChild ?? text, 0)
+          range.setEnd(text.firstChild ?? text, end)
+          return {
+            needed: range.getBoundingClientRect().width,
+            room: text.getBoundingClientRect().width,
+          }
+        })
+        expect(shown.room).toBeGreaterThanOrEqual(Math.floor(shown.needed))
+
+        // The panel keeps its name and its buttons, whatever is shortened
+        await expect(report).toHaveAccessibleName(
+          (props as { reportNodeName?: string }).reportNodeName ?? names.report,
+        )
+        await expectOneSetOfButtons(report)
+      })
+    }
+  }
+
+  test('the toolbar of the full display is as it was', async ({ mount }) => {
+    // The story of the reports display itself, not in a panel
+    const component = await mount('views/ReportsDisplayView/Default')
+    await expect(component.getByText('Analysis time')).toBeVisible()
+    await expect(component.getByTestId('report-toolbar-end')).toHaveCSS(
+      'display',
+      'contents',
+    )
+  })
+})
+
 test.describe('a dynamic report panel with the workspace', () => {
   test('says once for which time the report is, also with edits and behind the dashboard', async ({
     mount,

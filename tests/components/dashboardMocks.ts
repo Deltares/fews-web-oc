@@ -63,6 +63,10 @@ export async function mockDashboardWebService(
     reportSettings?: Record<string, boolean>
     /** What the list of reports answers: an error, or no reports */
     reports?: 'error' | 'none'
+    /** The name of the report; a short one without it */
+    reportTitle?: string
+    /** The only report is not the current one */
+    reportNotCurrent?: boolean
     /** The dynamic report is for a time: one for every hour of the day */
     reportTimes?: boolean
     /** The map layer whose dates arrive late */
@@ -198,14 +202,14 @@ export async function mockDashboardWebService(
           reports: [
             {
               moduleInstanceId: 'Bulletin',
-              moduleInstanceName: 'Daily bulletin',
+              moduleInstanceName: options.reportTitle ?? 'Daily bulletin',
               items: [
                 {
                   moduleInstanceId: 'Bulletin',
                   taskRunId: 'run-1',
                   reportId: 1,
                   timeZero: '2026-12-25T00:00:00Z',
-                  isCurrent: true,
+                  isCurrent: !options.reportNotCurrent,
                 },
               ],
             },
