@@ -756,6 +756,7 @@ for (const theme of ['light', 'dark']) {
         ],
       ],
       data: { s0: {}, s1: { level: 20, amplitude: 5, unit: 'm³/s' } },
+      width: '860px',
       theme,
     })
     await expect
@@ -862,28 +863,66 @@ test('in a small chart each level has its text beside T0 and Now', async ({
   await expect(lines(page)).toHaveCount(3)
 })
 
-test('in a small chart two units are in the texts', async ({ mount, page }) => {
-  const warning = (value: number) => [
-    { value, label: 'Warning', color: '#ff0000' },
+/** A chart with a level on each axis, in another unit, and two T0 labels */
+const twoUnits = (width: number, value: number) => {
+  const thresholds = (level: number) => [
+    { value: level, label: 'Warning', color: '#ff0000' },
   ]
-  await mount(story, {
+  return {
     subplots: [
       [
-        item(0, { thresholds: warning(3) }),
-        item(1, { yAxis: right, thresholds: warning(15.5) }),
+        item(0, { thresholds: thresholds(3) }),
+        item(1, { yAxis: right, thresholds: thresholds(value) }),
       ],
     ],
     data: { s0: {}, s1: { level: 15, amplitude: 5, unit: 'm³/s' } },
     runs: [88, 89],
     now: 98,
-    width: '460px',
+    width: `${width}px`,
     height: '265px',
-  })
-  // After the legend and T0 have their place, which can still take a text away
+  }
+}
+
+test('in a small chart the names go before their units', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, twoUnits(460, 25.5))
   await expect(charts(page).getByText('T0 [2]', { exact: true })).toBeVisible()
-  await page.waitForTimeout(500)
-  expect(await labelTexts(page)).toEqual(['Warning 3.0 m', 'Warning 15.5 m³/s'])
+  let named = 0
+  for (const value of [25.5, 25, 22, 18, 15.5]) {
+    await component.update(twoUnits(460, value))
+    // After T0 has its place, which can still take a text away
+    await page.waitForTimeout(500)
+    const texts = await labelTexts(page)
+    expect(texts.join()).not.toContain('m')
+    expect(texts).toContain(value % 1 ? 'Warning 3.0' : 'Warning 3')
+    if (texts.includes(`Warning ${value}`)) named++
+  }
+  expect(named).toBeGreaterThanOrEqual(4)
   await shoot(page, 'small-two-units')
+})
+
+test('the units come and go with the width, without flicker', async ({
+  mount,
+  page,
+}) => {
+  const without = ['Warning 25', 'Warning 3']
+  const withUnit = ['Warning 25 m³/s', 'Warning 3 m']
+  const component = await mount(story, twoUnits(700, 25))
+  for (const [width, texts] of [
+    [700, without],
+    [790, without],
+    [800, withUnit],
+    [785, withUnit],
+    [775, without],
+    [790, without],
+  ] as const) {
+    await component.update(twoUnits(width, 25))
+    await page.waitForTimeout(400)
+    expect((await labelTexts(page)).toSorted(), `${width}px`).toEqual(texts)
+    if (width === 800) await shoot(page, 'wide-two-units')
+  }
 })
 
 test('many series leave the entry of the thresholds in the row', async ({

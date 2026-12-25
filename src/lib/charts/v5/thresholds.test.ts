@@ -201,6 +201,10 @@ describe('createThresholdMarks', () => {
     expect(getTexts(levels).map(([text]) => text)).toEqual(texts)
     // The texts do not change when one is hidden
     expect(getTexts(levels, [low.id])[1][0]).toBe(texts[1])
+    const small = createThresholdMarks(levels, new Set(), {
+      hasUnitRoom: false,
+    })
+    expect(small.map(({ text }) => text)).toEqual(['Low 1.5', 'High 2.0'])
   })
 
   it('does not count a unit that is not known', () => {
@@ -244,14 +248,16 @@ describe('createThresholdMarks', () => {
     const levels = getLevels({
       thresholds: [{ ...level(1, 'A'), labelAlignment: 'right' }],
     })
-    const [mark] = createThresholdMarks(levels, new Set(), 'right')
+    const [mark] = createThresholdMarks(levels, new Set(), {
+      legendSide: 'right',
+    })
     expect(mark).toMatchObject({ textAnchor: 'start', textFlip: false })
     // Beside its own axis when there are two
     const both = getLevels({ thresholds: [level(1)], thresholdAxis: 'both' }, {
       yAxis: right,
     } as Item)
     expect(
-      createThresholdMarks(both, new Set(), 'right').map(
+      createThresholdMarks(both, new Set(), { legendSide: 'right' }).map(
         ({ textAnchor }) => textAnchor,
       ),
     ).toEqual(['start', 'end'])

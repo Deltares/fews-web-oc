@@ -171,17 +171,22 @@ function endName(name: string): string {
  * legend has all of them.
  *
  * `legendSide` is where a legend lies over the plot, which would cover a text.
+ * Without `hasUnitRoom` the units are only in the legend, also different ones.
  */
 export function createThresholdMarks(
   levels: ThresholdLevel[],
   hiddenIds: ReadonlySet<string>,
-  legendSide?: 'left' | 'right',
+  {
+    legendSide,
+    hasUnitRoom = true,
+  }: { legendSide?: 'left' | 'right'; hasUnitRoom?: boolean } = {},
 ): RuleMark[] {
   const texts = formatValues(levels)
   const getPlace = ({ scaleId, value }: ThresholdLevel) => `${scaleId} ${value}`
   const visible = levels.filter(({ id }) => !hiddenIds.has(id))
   const units = new Set(levels.map(({ unit }) => unit))
   units.delete(undefined)
+  const showUnit = hasUnitRoom && units.size > 1
   return levels.map((level, index) => {
     const together = visible.filter(
       (other) => getPlace(other) === getPlace(level),
@@ -197,7 +202,7 @@ export function createThresholdMarks(
       outline: true,
       // Short, so it fits beside the texts of T0 and Now. One unit for all is
       // in the legend, and often in the title of the axis.
-      text: [endName(names.join(' / ')), texts[index], units.size > 1 && unit]
+      text: [endName(names.join(' / ')), texts[index], showUnit && unit]
         .filter(Boolean)
         .join(' '),
       ...getFreePlace(level, legendSide),

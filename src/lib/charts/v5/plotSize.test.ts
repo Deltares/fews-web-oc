@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  hasThresholdUnitRoom,
   isCrowdedPlot,
   isLegendTooHigh,
   isSmallPlot,
   VALUE_LABEL_HEIGHT,
   LOW_PLOT_HEIGHT,
   NARROW_PLOT_WIDTH,
+  THRESHOLD_UNITS_WIDTH,
 } from './plotSize'
 
 const size = (width: number, height: number) => ({ width, height })
@@ -22,6 +24,16 @@ describe('isSmallPlot', () => {
     const [w, h] = [NARROW_PLOT_WIDTH + 100, LOW_PLOT_HEIGHT]
     expect(isSmallPlot(size(w, h + 15), true)).toBe(true)
     expect(isSmallPlot(size(w, h + 16), true)).toBe(false)
+  })
+})
+
+describe('hasThresholdUnitRoom', () => {
+  it('does not flicker around the limit', () => {
+    const limit = THRESHOLD_UNITS_WIDTH
+    expect(hasThresholdUnitRoom(limit, true)).toBe(true)
+    expect(hasThresholdUnitRoom(limit - 1, true)).toBe(false)
+    expect(hasThresholdUnitRoom(limit + 15, false)).toBe(false)
+    expect(hasThresholdUnitRoom(limit + 16, false)).toBe(true)
   })
 })
 

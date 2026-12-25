@@ -175,6 +175,7 @@ import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
 import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
 import {
+  hasThresholdUnitRoom,
   isCrowdedPlot,
   isLegendTooHigh,
   isSmallPlot,
@@ -268,6 +269,7 @@ const plotSize = ref({ width: 0, height: 0 })
 const isPlotSmall = ref(false)
 const isPlotCrowded = ref(false)
 const coversLowPlot = ref(false)
+const hasUnitRoom = ref(true)
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -661,6 +663,11 @@ const stores = useSeriesStores(() =>
   props.verticalProfile ? {} : props.series,
 )
 const { name: chartTheme } = useTheme()
+watch(width, (chartWidth) => {
+  // Not laid out, e.g. next to a maximized chart
+  if (chartWidth === 0) return
+  hasUnitRoom.value = hasThresholdUnitRoom(chartWidth, hasUnitRoom.value)
+})
 const thresholds = useThresholds({
   config: () => props.config,
   series: () => props.series,
@@ -689,6 +696,7 @@ function getPlotConfig() {
       handles,
       thresholds: thresholds.levels.value,
       hiddenThresholds: thresholds.hiddenIds.value,
+      hasThresholdUnitRoom: hasUnitRoom.value,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
