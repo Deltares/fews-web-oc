@@ -8,13 +8,15 @@
     :inputmode="node.inputType === 'number' ? 'decimal' : 'text'"
     :placeholder="t('dynamicReport.valueInputPlaceholder')"
     @input="onInput"
-    @blur="emit('leave')"
+    @focus="emit('enter')"
+    @blur="onBlur"
   />
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DYNAMIC_REPORT_SCOPE } from '@/lib/dynamic-report/sanitize'
 import type {
   DynamicReportEdit,
   DynamicReportNode,
@@ -33,7 +35,8 @@ const { t } = useI18n()
 
 const emit = defineEmits<{
   change: [edit: DynamicReportEdit]
-  /** The user is done typing */
+  /** The user is in the value fields of the report */
+  enter: []
   leave: []
 }>()
 
@@ -44,6 +47,20 @@ watch(
     value.value = newValue
   },
 )
+
+function onBlur({ target, relatedTarget }: FocusEvent) {
+  // Going to the next value field of the report does not leave them
+  if (getReportOfField(relatedTarget) !== getReportOfField(target)) {
+    emit('leave')
+  }
+}
+
+function getReportOfField(element: EventTarget | null) {
+  if (!(element instanceof Element)) return undefined
+  return element
+    .closest('.time-series-value-input')
+    ?.closest(DYNAMIC_REPORT_SCOPE)
+}
 
 function onInput() {
   emit('change', {

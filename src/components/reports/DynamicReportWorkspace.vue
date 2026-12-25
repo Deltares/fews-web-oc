@@ -171,7 +171,8 @@
           <TimeSeriesValueInput
             :node="node"
             @change="setValue"
-            @leave="showLatest"
+            @enter="setValueFocused(true)"
+            @leave="setValueFocused(false)"
           />
         </template>
       </DynamicReportContent>
@@ -279,7 +280,7 @@ const {
   setValue,
   startEditing,
   stopEditing,
-  showLatest,
+  setValueFocused,
   discard,
   getHtml,
 } = useReportEdits(

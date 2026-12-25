@@ -102,6 +102,11 @@ describe('DynamicReportWorkspace', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/node/:id', component: Page },
+        {
+          path: '/node/:nodeId*/map/:layerName?/location/:locationIds',
+          name: 'map',
+          component: Page,
+        },
         { path: '/other', component: { render: () => h('p', 'other page') } },
       ],
     })
@@ -356,6 +361,48 @@ describe('DynamicReportWorkspace', () => {
     expect(shownHtml()).toBe('<p>report 03:40</p>')
   })
 
+  it('keeps the editor through more steps after the text is undone', async () => {
+    const { props } = await mount()
+    await typeText()
+    await moveTo(props, '03:40')
+    await click('Undo')
+    await moveTo(props, '03:50')
+    expect(shownHtml()).toBe(UNCHANGED)
+    expect(findButton('Undo')).toBeDefined()
+    expect(notice()).toContain('03:50')
+    await click(texts.applyEditsReport)
+    expect(shownHtml()).toBe('<p>report 03:50</p>')
+  })
+
+  it('keeps the editor when the text is undone before the first step', async () => {
+    const { props } = await mount()
+    await typeText()
+    await click('Undo')
+    await moveTo(props, '03:40')
+    expect(shownHtml()).toBe(UNCHANGED)
+    expect(editState()).toBe('Report for 25 Dec 2026, 03:30 UTC')
+  })
+
+  it('follows the display in an editor without any typed text', async () => {
+    const { props } = await mount()
+    await click(texts.editReport)
+    await moveTo(props, '03:40')
+    expect(shownHtml()).toBe('<p>report 03:40</p>')
+  })
+
+  it('keeps the report while a value field has the focus', async () => {
+    const { props } = await mount({ html: VALUE_REPORT })
+    const input = container.querySelector('input')!
+    input.focus()
+    await moveTo(props, '03:40')
+    expect(shownHtml()).toBe(VALUE_REPORT)
+    expect(document.activeElement).toBe(input)
+    input.blur()
+    await flush()
+    expect(shownHtml()).toBe('<p>report 03:40</p>')
+    expect(editState()).toBeUndefined()
+  })
+
   it('says that the display moved when the next report has the same content', async () => {
     const { props } = await mount({ html: VALUE_REPORT })
     props.time = '2026-12-25T03:40:00.000Z'
@@ -407,6 +454,23 @@ describe('DynamicReportWorkspace', () => {
     },
   )
 
+  it('asks when going between pages without a name or parameters', async () => {
+    const { router } = await mount()
+    router.addRoute({
+      path: '/report',
+      component: router.getRoutes().find(({ path }) => path === '/node/:id')!
+        .components!.default,
+    })
+    await router.push('/report')
+    await flush()
+    await typeText()
+    const navigation = router.push('/other')
+    await flush()
+    await click(en.common.cancel)
+    await navigation
+    expect(router.currentRoute.value.path).toBe('/report')
+  })
+
   it('asks once when leaving ends at another node by a redirect', async () => {
     const { router } = await mount()
     router.beforeEach((to) => (to.path === '/other' ? '/node/3' : undefined))
@@ -433,6 +497,32 @@ describe('DynamicReportWorkspace', () => {
     await click(en.common.leave)
     await navigation
     expect(router.currentRoute.value.path).toBe('/other')
+  })
+
+  it('asks for another node or location on a map, not for another layer', async () => {
+    const { router } = await mount()
+    await router.push('/node/1/map/waves/location/a')
+    await flush()
+    await typeText()
+
+    // The parameters of a link can have another form than those of the page
+    await router.push({
+      name: 'map',
+      params: { nodeId: ['1'], layerName: 'wind', locationIds: 'a' },
+    })
+    expect(router.currentRoute.value.params.layerName).toBe('wind')
+    expect(editState()).toContain(texts.edited)
+
+    for (const path of [
+      '/node/1/map/wind/location/b',
+      '/node/2/map/wind/location/a',
+    ]) {
+      const navigation = router.push(path)
+      await flush()
+      await click(en.common.cancel)
+      await navigation
+      expect(router.currentRoute.value.path).toBe('/node/1/map/wind/location/a')
+    }
   })
 
   it('leaves without a question when there are no edits', async () => {
