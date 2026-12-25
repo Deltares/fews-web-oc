@@ -1,8 +1,10 @@
 <template>
+  <!-- A new frame per document: messages of the previous one are then ignored -->
   <iframe
     v-if="props.src"
+    :key="props.src"
     ref="iframeRef"
-    title="Product Viewer"
+    :title="props.title"
     :src="props.src"
     class="iframe"
     :class="{ loading: isLoading }"
@@ -14,6 +16,93 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 
+const RESIZE_MESSAGE_TYPE = 'reactive-iframe-resize'
+
+const RESIZE_OBSERVER_SCRIPT = `(() => {
+  const sendSize = () => {
+    const root = document.documentElement;
+    const height = Math.ceil(root.offsetHeight);
+    const contentWidth = Math.ceil(root.scrollWidth);
+    const viewportWidth = Math.ceil(root.clientWidth);
+    parent.postMessage(
+      {
+        type: '${RESIZE_MESSAGE_TYPE}',
+        height,
+        contentWidth,
+        viewportWidth,
+      },
+      window.location.origin,
+    );
+  };
+  const observer = new ResizeObserver(sendSize);
+  observer.observe(document.documentElement);
+  if (document.body) observer.observe(document.body);
+  sendSize();
+})();`
+
+const IFRAME_STYLE = 'body { margin: 10px; overflow: hidden; }'
+
+interface Props {
+  src: string
+  title?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  title: 'Product Viewer',
+})
+
+const iframeRef = useTemplateRef<HTMLIFrameElement>('iframeRef')
+const isLoading = ref(false)
+// The widening for overflowing content, until the frame is seen to hold it
+let widening: { width: number; overflow: number } | undefined
+let isWidthFinal = false
+
+function fitWidth(
+  iframeElement: HTMLIFrameElement,
+  contentWidth: number,
+  viewportWidth: number,
+) {
+  // A message can be sent before the frame has its new width
+  if (isWidthFinal || (widening && viewportWidth < widening.width - 1)) return
+
+  const overflow = contentWidth - viewportWidth
+  if (overflow <= 1) {
+    widening = undefined
+  } else if (!widening) {
+    widening = { width: contentWidth, overflow }
+    iframeElement.style.minWidth = `${contentWidth}px`
+  } else {
+    // Content that overflows as much as before is sized to the frame (100vw,
+    // or 100% plus margins): widening does not help, so undo it
+    isWidthFinal = true
+    if (overflow >= widening.overflow) iframeElement.style.minWidth = ''
+  }
+}
+
+let resizeObserverBlobUrl: string | undefined
+let styleBlobUrl: string | undefined
+
+function getHelperBlobUrls() {
+  resizeObserverBlobUrl ??= globalThis.URL.createObjectURL(
+    new Blob([RESIZE_OBSERVER_SCRIPT], { type: 'text/javascript' }),
+  )
+  styleBlobUrl ??= globalThis.URL.createObjectURL(
+    new Blob([IFRAME_STYLE], { type: 'text/css' }),
+  )
+  return { resizeObserverBlobUrl, styleBlobUrl }
+}
+
+function revokeHelperBlobUrls() {
+  if (resizeObserverBlobUrl) {
+    globalThis.URL.revokeObjectURL(resizeObserverBlobUrl)
+    resizeObserverBlobUrl = undefined
+  }
+  if (styleBlobUrl) {
+    globalThis.URL.revokeObjectURL(styleBlobUrl)
+    styleBlobUrl = undefined
+  }
+}
+
 function documentHead(): (
   | HTMLBaseElement
   | HTMLLinkElement
@@ -21,7 +110,10 @@ function documentHead(): (
   | HTMLScriptElement
   | HTMLStyleElement
 )[] {
+  const { resizeObserverBlobUrl: scriptUrl, styleBlobUrl: cssUrl } =
+    getHelperBlobUrls()
   const children = []
+
   const metaCharsetElement = document.createElement('meta')
   metaCharsetElement.setAttribute('charset', 'UTF-8')
   children.push(metaCharsetElement)
@@ -39,46 +131,18 @@ function documentHead(): (
   children.push(baseElement)
 
   const scriptElement = document.createElement('script')
-  scriptElement.src = iframeResizeObserverBlobUrl
+  scriptElement.src = scriptUrl
   scriptElement.type = 'text/javascript'
   children.push(scriptElement)
 
   const styleElement = document.createElement('link')
   styleElement.rel = 'stylesheet'
-  styleElement.href = styleBlobUrl
+  styleElement.href = cssUrl
   styleElement.type = 'text/css'
   children.push(styleElement)
 
   return children
 }
-
-const getBlobURL = (code: string, type: 'text/javascript' | 'text/css') => {
-  const blob = new Blob([code], { type })
-  return URL.createObjectURL(blob)
-}
-
-const iframeResizeObserverBlobUrl = getBlobURL(
-  `
-  const observer = new ResizeObserver(([entry]) => { parent.postMessage({ height: entry.target.offsetHeight, width: entry.target.offsetWidth }, '*')
-  });
-  observer.observe(document.documentElement);
-`,
-  'text/javascript',
-)
-
-const styleBlobUrl = getBlobURL(
-  `body { margin: 10px; overflow: hidden;}`,
-  'text/css',
-)
-
-interface Props {
-  src: string
-}
-
-const props = defineProps<Props>()
-
-const iframeRef = useTemplateRef<HTMLIFrameElement>('iframeRef')
-const isLoading = ref(false)
 
 const debouncedOnLoad = useDebounceFn(() => {
   isLoading.value = false
@@ -86,27 +150,51 @@ const debouncedOnLoad = useDebounceFn(() => {
 
 const resizeMessage = (event: MessageEvent) => {
   const iframeElement = iframeRef.value
-  if (iframeElement !== null && event.data.height) {
-    iframeElement.style.height = `${event.data.height}px`
+  // Only messages of the document in this frame
+  if (
+    !iframeElement?.contentWindow ||
+    event.source !== iframeElement.contentWindow ||
+    event.origin !== globalThis.location.origin
+  ) {
+    return
   }
-  if (iframeElement !== null && event.data.width) {
-    iframeElement.style.width = `${event.data.width}px`
+
+  const data = event.data as Record<string, unknown> | null
+  if (!data || typeof data !== 'object' || data.type !== RESIZE_MESSAGE_TYPE) {
+    return
+  }
+
+  const { height, contentWidth, viewportWidth } = data
+  if (typeof height === 'number' && Number.isFinite(height) && height > 0) {
+    const nextHeight = `${height}px`
+    if (iframeElement.style.height !== nextHeight) {
+      iframeElement.style.height = nextHeight
+    }
+  }
+  if (
+    typeof contentWidth === 'number' &&
+    typeof viewportWidth === 'number' &&
+    Number.isFinite(contentWidth) &&
+    Number.isFinite(viewportWidth)
+  ) {
+    fitWidth(iframeElement, contentWidth, viewportWidth)
   }
   debouncedOnLoad()
 }
 
 onMounted(() => {
-  addEventListener('message', resizeMessage)
+  globalThis.addEventListener('message', resizeMessage)
 })
 
 onBeforeUnmount(() => {
-  removeEventListener('message', resizeMessage)
+  globalThis.removeEventListener('message', resizeMessage)
+  revokeHelperBlobUrls()
 })
 
 function onLoad(event: Event) {
   const iframeElement = event.target as HTMLIFrameElement
   const contentDoc = iframeElement.contentDocument
-  if (contentDoc) {
+  if (contentDoc?.head) {
     for (const element of documentHead()) {
       contentDoc.head.appendChild(element)
     }
@@ -117,6 +205,8 @@ watch(
   () => props.src,
   () => {
     isLoading.value = true
+    widening = undefined
+    isWidthFinal = false
   },
 )
 </script>

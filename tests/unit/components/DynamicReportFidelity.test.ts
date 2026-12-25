@@ -69,14 +69,16 @@ describe('dynamic report editor fidelity', () => {
           editor.view.dom.querySelector('.report-body table th'),
         ).not.toBeNull()
         expect(
-          editor.view.dom.querySelector('.report-body table thead'),
-        ).toBeNull()
+          editor.view.dom.querySelector('.report-body table thead th'),
+        ).not.toBeNull()
         editor.commands.insertContentAt(1, '<p>Edited</p>')
         const result = new DOMParser().parseFromString(
           editor.getHTML(),
           'text/html',
         )
-        expect(result.querySelector('.report-body table th')).not.toBeNull()
+        expect(
+          result.querySelector('.report-body table > thead th'),
+        ).not.toBeNull()
         expect(result.querySelector('.report-body table')?.className).toBe(
           'ensemble-table',
         )

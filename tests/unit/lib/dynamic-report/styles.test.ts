@@ -2,7 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createDynamicReportStyleSheets,
+  hasDarkRules,
   resolveCssUrls,
+  setColorScheme,
 } from '@/lib/dynamic-report/styles'
 
 vi.mock('@/lib/fews-config', () => ({
@@ -101,4 +103,91 @@ describe('resolveCssUrls', () => {
       'p {background: url("https://fews.example/resources/map%20(1)%20legend.png")}',
     )
   })
+})
+
+describe('hasDarkRules', () => {
+  function sheet(...rules: object[]): CSSStyleSheet {
+    return { cssRules: rules } as unknown as CSSStyleSheet
+  }
+
+  it.each([
+    '.dark :scope',
+    '.dark .dynamic-report',
+    'p, .dark td',
+    ':is(.dark) :scope',
+    ':scope:where(.dark *)',
+  ])('finds %s, also in a nested rule', (selectorText) => {
+    expect(hasDarkRules([sheet({ selectorText })])).toBe(true)
+    expect(hasDarkRules([sheet({ cssRules: [{ selectorText }] })])).toBe(true)
+  })
+
+  it.each([
+    ':scope',
+    '.dark',
+    '.legend.dark td',
+    'td.dark',
+    '.legend .dark, .legend td',
+    '.dark-blue td',
+  ])('ignores %s', (selectorText) => {
+    expect(hasDarkRules([sheet({ selectorText })])).toBe(false)
+  })
+})
+
+describe('a report with rules for the colour scheme of the browser', () => {
+  const mediaRule = (mediaText: string) => ({
+    media: { mediaText },
+    cssRules: [],
+  })
+  const sheetOf = (...cssRules: object[]) =>
+    ({ cssRules }) as unknown as CSSStyleSheet
+
+  it('has dark rules only with a query for dark', () => {
+    const hasRules = (query: string) =>
+      hasDarkRules([sheetOf({ cssRules: [mediaRule(query)] })])
+    expect(hasRules('(prefers-color-scheme: dark)')).toBe(true)
+    expect(hasRules('screen and (prefers-color-scheme:dark)')).toBe(true)
+    expect(hasRules('(prefers-color-scheme: light)')).toBe(false)
+    expect(hasRules('(min-width: 600px)')).toBe(false)
+  })
+
+  it('follows the background of the report instead of the browser', () => {
+    const dark = mediaRule('screen and (prefers-color-scheme: dark)')
+    const light = mediaRule('(prefers-color-scheme: light)')
+    const width = mediaRule('(min-width: 600px)')
+    const sheets = [sheetOf({ cssRules: [dark, light, width] })]
+    const texts = () => [dark, light, width].map((rule) => rule.media.mediaText)
+
+    const onPaper = [
+      'screen and (max-width: 0px)',
+      '(min-width: 0px)',
+      '(min-width: 600px)',
+    ]
+    setColorScheme(sheets, 'light')
+    expect(texts()).toEqual(onPaper)
+    setColorScheme(sheets, 'dark')
+    expect(texts()).toEqual([
+      'screen and (min-width: 0px)',
+      '(max-width: 0px)',
+      '(min-width: 600px)',
+    ])
+    setColorScheme(sheets, 'light')
+    expect(texts()).toEqual(onPaper)
+  })
+})
+
+it('counts the style sheets that could not be loaded', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response('', { status: 404 }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await expect(
+      createDynamicReportStyleSheets([
+        { type: 'resource', resource: 'css/missing.css' },
+      ]),
+    ).resolves.toEqual({ styleSheets: [], failedCount: 1 })
+  } finally {
+    fetch.mockRestore()
+    error.mockRestore()
+  }
 })

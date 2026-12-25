@@ -206,7 +206,12 @@ test.describe('the panels of a dashboard', () => {
 
   test('every panel is a region with a name of its own', async ({ mount }) => {
     const { component, panel } = await mountDashboard(mount)
-    await expect(component.getByRole('region')).toHaveCount(4)
+    // A report has a region of its own inside its panel
+    const panels = component.locator('[data-testid="dashboard-panel"]')
+    await expect(panels).toHaveCount(4)
+    for (const region of await panels.all()) {
+      await expect(region).toHaveRole('region')
+    }
     // Two panels show the same node: they also say what they show of it
     for (const name of [panelNames.chart, panelNames.dynamicReport]) {
       await expect(
@@ -241,7 +246,7 @@ test.describe('the panels of a dashboard', () => {
     await expect(twins.enlarge('North · Bulletin · Reports')).toHaveCount(1)
     await expect(twins.enlarge('South · Bulletin · Reports')).toHaveCount(1)
     const names = await twins.component
-      .getByRole('region')
+      .locator('[data-testid="dashboard-panel"]')
       .evaluateAll((regions) =>
         regions.map(
           (region) =>
@@ -453,6 +458,47 @@ test.describe('the panels of a dashboard', () => {
       await expect(buttons).toHaveCount(1)
     })
   }
+
+  test('the focus goes along when the buttons of a schematic move to the toolbar of its chart', async ({
+    mount,
+    page,
+  }) => {
+    const { panel } = await mountDashboard(mount, { schematic: true })
+    const schematic = panel(panelNames.schematic)
+    await expect(schematic.locator('.dashboard-panel-corner')).toBeVisible()
+    await schematic.locator('schematic-status-display').evaluate((element) =>
+      element.dispatchEvent(
+        new CustomEvent('action', {
+          detail: {
+            panelId: 'pumps',
+            objectId: 'pump-1',
+            results: [{ type: 'PI', requests: [] }],
+          },
+        }),
+      ),
+    )
+    await schematic
+      .getByRole('button', { name: 'Display', exact: true })
+      .click()
+    const showChart = schematic.getByRole('button', {
+      name: 'Time series',
+      exact: true,
+    })
+    await expect(showChart).toBeVisible()
+    const button = schematic.getByTestId('dashboard-panel-enlarge')
+
+    // Enlarged there is room for both: the buttons are with the chart
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(showChart).toHaveCount(0)
+    await expect(button).toHaveAccessibleName(`Restore ${panelNames.schematic}`)
+    await expect(button).toBeFocused()
+    // And back, to the toolbar of the schematic
+    await page.keyboard.press('Enter')
+    await expect(showChart).toBeVisible()
+    await expect(button).toHaveAccessibleName(`Enlarge ${panelNames.schematic}`)
+    await expect(button).toBeFocused()
+  })
 
   test('the system monitor has the button in its title row, clear of the table', async ({
     mount,

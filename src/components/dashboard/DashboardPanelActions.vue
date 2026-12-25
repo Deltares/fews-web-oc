@@ -1,5 +1,5 @@
 <template>
-  <div v-if="panel" class="dashboard-panel-actions">
+  <div v-if="panel" ref="root" class="dashboard-panel-actions">
     <UiIconButton
       v-if="canOpenFullDisplay"
       icon="mdi-open-in-app"
@@ -23,7 +23,13 @@
  * The buttons of a dashboard panel. Put it at the end of the toolbar of a
  * display; outside a dashboard it renders nothing.
  */
-import { computed, onScopeDispose } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onScopeDispose,
+  useTemplateRef,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { UiButtonSize } from '@/components/ui/button/variants'
@@ -46,6 +52,27 @@ const isEnlarged = computed(() => panel?.enlarged.value ?? false)
 const canOpenFullDisplay = computed(
   () => panel?.canOpenFullDisplay.value ?? false,
 )
+
+// The buttons can move to another toolbar of the panel, as when an enlarged
+// schematic has room for its chart next to it. The focus goes along to the
+// same button there, instead of being lost with the button that is removed.
+const root = useTemplateRef<HTMLElement>('root')
+onBeforeUnmount(() => {
+  const focused = document.activeElement
+  if (!(focused instanceof HTMLElement) || !root.value?.contains(focused)) {
+    return
+  }
+  const region = root.value.closest('[data-testid="dashboard-panel"]')
+  const testId = focused.closest<HTMLElement>('[data-testid]')?.dataset.testid
+  if (!region || !testId) return
+  void nextTick(() => {
+    region
+      .querySelector<HTMLElement>(
+        `.dashboard-panel-actions [data-testid="${testId}"]`,
+      )
+      ?.focus()
+  })
+})
 // Outside a dashboard there is nothing to show or to translate
 const t = panel ? useI18n().t : undefined
 const label = computed(() => {

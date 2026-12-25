@@ -1,66 +1,83 @@
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { PiWebserviceProvider, ReportFilter } from '@deltares/fews-pi-requests'
-import { MaybeRefOrGetter, ref, shallowRef, toValue, watchEffect } from 'vue'
+import {
+  PiWebserviceProvider,
+  type ReportFilter,
+  type ReportItem,
+} from '@deltares/fews-pi-requests'
+import {
+  type MaybeRefOrGetter,
+  type Ref,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
+
+export type ReportKey = Pick<
+  ReportItem,
+  'moduleInstanceId' | 'taskRunId' | 'reportId'
+>
+
+export interface UseReportReturn {
+  reportHtml: Ref<string>
+  isLoading: Ref<boolean>
+  error: Ref<boolean>
+  reload: () => Promise<void>
+}
 
 export function useReport(
   baseUrl: string,
-  moduleInstanceId: MaybeRefOrGetter<string | undefined>,
-  taskRunId: MaybeRefOrGetter<string | undefined>,
-  reportId: MaybeRefOrGetter<number | undefined>,
-) {
-  const reportHtml = ref<string>('')
-  const isReady = ref(false)
+  report: MaybeRefOrGetter<ReportKey | undefined>,
+): UseReportReturn {
+  const reportHtml = shallowRef('')
   const isLoading = ref(false)
-  const error = shallowRef<string>()
+  const error = ref(false)
+  let latestRequestId = 0
 
-  async function loadReport() {
-    const _moduleInstanceId = toValue(moduleInstanceId)
-    const _taskRunId = toValue(taskRunId)
-    const _reportId = toValue(reportId)
+  async function reload() {
+    const requestId = ++latestRequestId
+    const key = toValue(report)
+    reportHtml.value = ''
+    error.value = false
+    isLoading.value = key !== undefined
+    if (!key) return
 
-    if (
-      _moduleInstanceId === undefined ||
-      _taskRunId === undefined ||
-      _reportId === undefined
-    ) {
-      reportHtml.value = ''
-      return
-    }
-
-    isLoading.value = true
-    isReady.value = false
     try {
-      const provider = new PiWebserviceProvider(baseUrl, {
-        transformRequestFn: createTransformRequestFn(),
+      const response = await createProvider(baseUrl).getReport({
+        moduleInstanceId: key.moduleInstanceId,
+        taskRunId: key.taskRunId,
+        reportId: key.reportId,
       })
-      const response = await provider.getReport({
-        moduleInstanceId: _moduleInstanceId,
-        taskRunId: _taskRunId,
-        reportId: _reportId,
-      })
-      reportHtml.value = response
+      if (requestId === latestRequestId) reportHtml.value = response
     } catch {
-      error.value = 'Error loading report'
-      reportHtml.value = ''
+      if (requestId === latestRequestId) error.value = true
     } finally {
-      isLoading.value = false
-      isReady.value = true
+      if (requestId === latestRequestId) isLoading.value = false
     }
   }
 
-  watchEffect(loadReport)
+  watch(
+    () => {
+      const key = toValue(report)
+      return JSON.stringify([
+        key?.moduleInstanceId,
+        key?.taskRunId,
+        key?.reportId,
+      ])
+    },
+    () => void reload(),
+    { immediate: true },
+  )
 
-  return {
-    reportHtml,
-    isReady,
-    isLoading,
-    error,
-  }
+  return { reportHtml, isLoading, error, reload }
+}
+
+function createProvider(baseUrl: string) {
+  return new PiWebserviceProvider(baseUrl, {
+    transformRequestFn: createTransformRequestFn(),
+  })
 }
 
 export function getReportUrl(baseUrl: string, filter: ReportFilter) {
-  const provider = new PiWebserviceProvider(baseUrl, {
-    transformRequestFn: createTransformRequestFn(),
-  })
-  return provider.reportUrl(filter)
+  return createProvider(baseUrl).reportUrl(filter)
 }

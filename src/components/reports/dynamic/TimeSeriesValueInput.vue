@@ -8,6 +8,7 @@
     :inputmode="node.inputType === 'number' ? 'decimal' : 'text'"
     :placeholder="t('dynamicReport.valueInputPlaceholder')"
     @input="onInput"
+    @blur="emit('leave')"
   />
 </template>
 
@@ -32,6 +33,8 @@ const { t } = useI18n()
 
 const emit = defineEmits<{
   change: [edit: DynamicReportEdit]
+  /** The user is done typing */
+  leave: []
 }>()
 
 const value = ref(props.node.value)

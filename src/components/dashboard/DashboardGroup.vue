@@ -15,12 +15,12 @@
     >
       <DashboardItem
         v-if="element.items"
-        :item="getDashboardItem(element.items)"
+        :item="getDashboardItem(element.items, activeActionId)"
         :siblings="element.items"
         :panel-id="panelId(index)"
         :actionEventBus="actionEventBus"
         :settings="settings"
-        @dashboardAction="onDashboardAction"
+        @dashboardAction="onDashboardAction($event, group.elements)"
         @navigate="emit('navigate', $event)"
       />
     </UiCard>
@@ -30,11 +30,14 @@
       :style="{ gridArea: element.gridTemplateArea, ...placeholderSize }"
     />
   </template>
+  <!-- Renders a dialog only, no element in the grid -->
+  <UnsavedWorkQuestion ref="unsavedWorkQuestion" />
 </template>
 
 <script setup lang="ts">
 import UiCard from '@/components/ui/card/UiCard.vue'
 import DashboardItem from '@/components/dashboard/DashboardItem.vue'
+import UnsavedWorkQuestion from '@/components/reports/UnsavedWorkQuestion.vue'
 import type {
   WebOCDashboardItem,
   WebOCDashboardGroup,
@@ -45,11 +48,15 @@ import {
   computed,
   ref,
   shallowRef,
+  useTemplateRef,
   watch,
 } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
-import type { DashboardActionEventBus } from '@/lib/topology/dashboardActions'
+import {
+  hasActionParamsForItem,
+  type DashboardActionEventBus,
+} from '@/lib/topology/dashboardActions'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { provideMapSync } from '@/services/useMapSync'
 import { provideSelectedElevation } from '@/services/useSelectedElevation'
@@ -124,7 +131,25 @@ watch(
 )
 
 const activeActionId = ref<string>()
-function onDashboardAction(action: SsdActionResult) {
+const unsavedWorkQuestion = useTemplateRef('unsavedWorkQuestion')
+
+function onDashboardAction(
+  action: SsdActionResult,
+  elements: WebOCDashboardGroup['elements'] = [],
+) {
+  // The items that the action replaces or moves to another location
+  const changedItems = elements.flatMap(({ items }) => {
+    if (!items) return []
+    const item = getDashboardItem(items, activeActionId.value)
+    const isChanged =
+      item !== getDashboardItem(items, action.actionId) ||
+      hasActionParamsForItem(action, item)
+    return isChanged ? [item] : []
+  })
+  unsavedWorkQuestion.value?.ask(changedItems, () => applyAction(action))
+}
+
+function applyAction(action: SsdActionResult) {
   activeActionId.value = action.actionId
   actionEventBus.value = {
     trigger: actionEventBus.value.trigger + 1,
@@ -141,8 +166,7 @@ const actionEventBus = ref<DashboardActionEventBus>({
   payload: {},
 })
 
-function getDashboardItem(items: WebOCDashboardItem[]) {
-  const _actionId = activeActionId.value
+function getDashboardItem(items: WebOCDashboardItem[], _actionId?: string) {
   if (_actionId === undefined) return items[0]
 
   const foundItem = items.find((item) => item.actionIds?.includes(_actionId))

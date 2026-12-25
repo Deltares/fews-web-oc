@@ -65,9 +65,28 @@
     }
   },
   "reports": {
+    "report": "Report",
+    "analysisTime": "Analysis time",
+    "selectReport": "Select report",
+    "selectAnalysisTime": "Select analysis time",
+    "current": "Current",
     "downloadReport": "Download report",
+    "loadingReport": "Loading report",
     "loadFailed": "Failed to load report",
-    "noReportAvailable": "No report available"
+    "loadErrorTitle": "This report could not be loaded.",
+    "listLoadErrorTitle": "The list of reports could not be loaded.",
+    "analysisTimeLabel": "Analysis time {time}",
+    "tryAgain": "Try again",
+    "noReportAvailable": "No report available",
+    "noLongerAvailableTitle": "This report is no longer available.",
+    "showCurrentReport": "Show current report",
+    "frameTitle": "{name} — {time}",
+    "age": {
+      "lessThanMinute": "< 1 min old",
+      "minutes": "{count} min old",
+      "hours": "{count} h old",
+      "days": "{count} day old | {count} days old"
+    }
   },
   "layout": {
     "more": "More",
@@ -558,8 +577,8 @@
     "closeExport": "Close report export",
     "saveHtml": "Save as HTML",
     "savePdf": "Print or save as PDF",
-    "printFailed": "Could not open the report for printing. Allow popups for this site and check that report images and styles are available.",
-    "applyEditsReport": "Apply",
+    "printFailed": "Could not open the report for printing. Allow popups for this site and check that report images are available.",
+    "applyEditsReport": "Done",
     "unsavedReport": "Changes and screenshots are temporary and are not saved to FEWS. Saved HTML and PDF files include them. The editor may change unsupported report formatting or HTML.",
     "addScreenshot": "Add screenshot",
     "screenshotTitle": "Capture node screenshot",
@@ -573,7 +592,23 @@
     "selectNode": "Select node",
     "screenshotMapFailed": "Could not load the node map.",
     "screenshotCaptureFailed": "Could not capture the map. Wait for it to load and try again.",
-    "screenshotInsertFailed": "Could not add the screenshot. The report may have changed or reached its screenshot limit."
+    "screenshotInsertFailed": "Could not add the screenshot. The report may have changed or reached its screenshot limit.",
+    "report": "Report",
+    "export": "Export",
+    "discardChanges": "Discard changes",
+    "discardTitle": "Discard changes?",
+    "discardWarning": "Your changes to this report are removed. This cannot be undone.",
+    "edited": "Edited, not saved to FEWS",
+    "editedFor": "Edited, not saved to FEWS · report for {report}",
+    "displayMoved": "The display is now at {display}. This edited report stays at {report}.",
+    "reportFor": "Report for {report}",
+    "displayMovedUnedited": "The display is now at {display}. This report is for {report}.",
+    "updateReport": "Update report",
+    "noTime": "no selected time",
+    "keepEdits": "Keep edits",
+    "discardAndUpdate": "Discard and update",
+    "showDisplayMoved": "The display is at another time or location",
+    "styleSheetFailed": "The style sheet of this report could not be loaded. The layout may differ."
   },
   "jsonForms": {
     "addItem": "Add {label}",
