@@ -1,19 +1,17 @@
 <template>
-  <div
-    v-if="panel && (panel.canEnlarge || canOpenFullDisplay)"
-    class="dashboard-panel-actions"
-  >
+  <div v-if="panel" class="dashboard-panel-actions">
     <UiIconButton
       v-if="canOpenFullDisplay"
       icon="mdi-open-in-app"
       :label="fullDisplayLabel"
+      :size="size"
       data-testid="dashboard-panel-full-display"
       @click="panel.openFullDisplay()"
     />
     <UiIconButton
-      v-if="panel.canEnlarge"
       :icon="isEnlarged ? 'mdi-window-restore' : 'mdi-window-maximize'"
       :label="label"
+      :size="size"
       data-testid="dashboard-panel-enlarge"
       @click="panel.toggleEnlarged()"
     />
@@ -28,7 +26,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import type { UiButtonSize } from '@/components/ui/button/variants'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
+
+interface Props {
+  size?: UiButtonSize
+}
+withDefaults(defineProps<Props>(), { size: 'md' })
 
 const panel = useDashboardPanel()
 const isEnlarged = computed(() => panel?.enlarged.value ?? false)

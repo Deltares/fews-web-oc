@@ -40,6 +40,11 @@ const nodes = [
     reportDisplay: { reports: [{ moduleInstanceId: 'Bulletin' }] },
   },
   {
+    id: 'bulletin-south',
+    name: 'Bulletin',
+    reportDisplay: { reports: [{ moduleInstanceId: 'Bulletin' }] },
+  },
+  {
     id: 'coast',
     name: 'Coast',
     gridDisplaySelection: { plotId: 'currents' },
@@ -116,12 +121,19 @@ const panelsProps = {
   width: { type: Number, default: 1100 },
   /** Another dashboard with the same panels, to test a change of dashboard */
   dashboardId: { type: String, default: 'story-dashboard' },
+  /** The name of the node of the chart and the dynamic report */
+  overviewNodeName: { type: String, default: 'River overview' },
   /** The name of the node of the report panel */
   reportNodeName: { type: String, default: 'Bulletin' },
   /** A map in place of the panel without a toolbar */
   map: { type: Boolean, default: false },
   /** The name of the node of the map; its layer is called Currents */
   mapNodeName: { type: String, default: 'Coast' },
+  /**
+   * A second report in place of the panel without a toolbar: of another
+   * node with the same name, under another parent
+   */
+  twinReports: { type: Boolean, default: false },
   /** Whether the node of the chart panel has a display with charts */
   chartsDisplay: { type: Boolean, default: true },
   layout: { type: String, default: 'framed' },
@@ -130,7 +142,9 @@ const panelsProps = {
 interface PanelsProps extends FrameProps {
   width: number
   dashboardId: string
+  overviewNodeName: string
   reportNodeName: string
+  twinReports: boolean
   map: boolean
   mapNodeName: string
   chartsDisplay: boolean
@@ -149,6 +163,7 @@ function usePanelsStory(props: PanelsProps) {
   provideHostRefreshContext({ systemTick: ref<Date>() })
   const store = useTopologyNodesStore()
   const names: Record<string, string> = {
+    'river-overview': props.overviewNodeName,
     bulletin: props.reportNodeName,
     coast: props.mapNodeName,
   }
@@ -157,13 +172,18 @@ function usePanelsStory(props: PanelsProps) {
     name: names[node.id] ?? node.name,
     displayId: props.chartsDisplay ? node.displayId : undefined,
   }))
-  // All nodes are leaves of one group
-  const group = { id: 'region', name: 'Region', topologyNodes: storyNodes }
-  store.nodes = [group]
-  storyNodes.forEach((node) => {
-    store._idToNodeMap.set(node.id, node)
-    store._childIdToParentNodeMap.set(node.id, group)
-  })
+  // Two groups, so that nodes with the same name differ in their parent
+  const groups = [
+    { id: 'north', name: 'North', topologyNodes: storyNodes.slice(0, 2) },
+    { id: 'south', name: 'South', topologyNodes: storyNodes.slice(2) },
+  ]
+  store.nodes = groups
+  for (const group of groups) {
+    for (const node of group.topologyNodes) {
+      store._idToNodeMap.set(node.id, node)
+      store._childIdToParentNodeMap.set(node.id, group)
+    }
+  }
 
   const layoutSetting = useUserSettingsStore().get('ui.layout')
   if (layoutSetting?.type === 'oneOfMultiple') {
@@ -175,6 +195,15 @@ function usePanelsStory(props: PanelsProps) {
     const last = groups.at(-1)?.elements?.at(-1)
     if (props.map && last) {
       last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+    }
+    if (props.twinReports && last) {
+      last.items = [
+        {
+          component: 'report',
+          topologyNodeId: 'bulletin-south',
+          componentSettingsId: 'story-settings',
+        },
+      ]
     }
     return { ...dashboard, groups, id: props.dashboardId }
   })
@@ -251,7 +280,7 @@ export const FullDisplay = defineComponent({
         params: {
           topologyId: 'story',
           nodeId: props.leafButtons
-            ? ['region', 'story-dashboard-node']
+            ? ['south', 'story-dashboard-node']
             : ['story-dashboard-node'],
         },
       }).fullPath

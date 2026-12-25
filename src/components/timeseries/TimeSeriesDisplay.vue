@@ -7,7 +7,7 @@
     :dynamicReport="null"
   >
     <template #toolbar-prepend>
-      <DashboardPanelTitle :shown-name="displayConfig?.title" />
+      <DashboardPanelTitle :shown-name="displayConfig?.title" collapsible />
     </template>
     <template #toolbar-append>
       <DashboardPanelActions />

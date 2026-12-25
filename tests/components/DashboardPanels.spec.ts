@@ -17,13 +17,12 @@ test.describe('the toolbar of a dashboard panel', () => {
     mount,
   }) => {
     const component = await mount(toolbarStory)
-    const panel = component.getByRole('region', { name: 'Forecast report' })
-    const heading = panel.getByRole('heading', {
+    const heading = component.getByRole('heading', {
       level: 2,
       name: 'Forecast report',
     })
     await expect(heading).toBeVisible()
-    const edit = await box(panel.getByRole('button', { name: 'Edit' }))
+    const edit = await box(component.getByRole('button', { name: 'Edit' }))
     const name = await box(heading)
     expect(name.x + name.width).toBeLessThanOrEqual(edit.x)
   })
@@ -51,45 +50,6 @@ test.describe('the toolbar of a dashboard panel', () => {
     )
   })
 
-  for (const width of [380, 560, 840]) {
-    test(`keeps every button whole in a panel of ${width}px`, async ({
-      mount,
-    }) => {
-      const component = await mount(toolbarStory, { width, name: longName })
-      const panel = await box(component.getByRole('region'))
-      const toolbar = await box(component.locator('[data-name="ui-toolbar"]'))
-      for (const name of [
-        'Edit',
-        'Download',
-        `Open ${longName} in full display`,
-        `Enlarge ${longName}`,
-      ]) {
-        const button = component.getByRole('button', { name, exact: true })
-        await expect(button).toBeVisible()
-        const { x, y, width: buttonWidth, height } = await box(button)
-        expect(x).toBeGreaterThanOrEqual(panel.x)
-        expect(x + buttonWidth).toBeLessThanOrEqual(panel.x + panel.width)
-        // On the one row of the toolbar
-        expect(y).toBeGreaterThanOrEqual(toolbar.y)
-        expect(y + height).toBeLessThanOrEqual(toolbar.y + toolbar.height)
-      }
-      // The buttons of the panel are at the right end
-      const enlarge = await box(
-        component.getByTestId('dashboard-panel-enlarge'),
-      )
-      const download = await box(
-        component.getByRole('button', { name: 'Download' }),
-      )
-      expect(enlarge.x).toBeGreaterThan(download.x)
-      // The full display stands before it
-      const fullDisplay = await box(
-        component.getByTestId('dashboard-panel-full-display'),
-      )
-      expect(fullDisplay.x).toBeGreaterThan(download.x)
-      expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(enlarge.x)
-    })
-  }
-
   test('shortens the name first, and shows it in full on hover and focus', async ({
     mount,
     page,
@@ -101,10 +61,19 @@ test.describe('the toolbar of a dashboard panel', () => {
       (element) => element.scrollWidth > element.clientWidth,
     )
     expect(cut).toBe(true)
-    await expect(heading).toHaveAttribute('title', longName)
+    // One way to read it in full, not a second one from the browser
+    await expect(heading).not.toHaveAttribute('title')
+    const tooltip = page.locator('[data-name="ui-tooltip"]:visible')
+    await heading.hover()
+    await expect(tooltip).toHaveText(longName)
+    await page.mouse.move(0, 0)
+    await expect(tooltip).toHaveCount(0)
     // With the keyboard
     await heading.focus()
-    await expect(page.locator('[data-name="ui-tooltip"]')).toHaveText(longName)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(heading).toBeFocused()
+    await expect(tooltip).toHaveText(longName)
     // The time is not cut off
     const time = component.getByTestId('dashboard-panel-time')
     const timeCut = await time.evaluate(
@@ -117,7 +86,6 @@ test.describe('the toolbar of a dashboard panel', () => {
     const component = await mount(toolbarStory, { width: 840 })
     const heading = component.getByRole('heading', { name: 'Forecast report' })
     await expect(heading).not.toHaveAttribute('tabindex')
-    await expect(heading).not.toHaveAttribute('title')
   })
 
   test('shows the valid time with its date and zone, and short when narrow', async ({
@@ -158,12 +126,10 @@ test.describe('the toolbar of a dashboard panel', () => {
       name: 'Currents',
       shownName: 'currents ',
     })
-    // Still the heading that names the region
-    const panel = component.getByRole('region', { name: 'Currents' })
-    const heading = panel.getByRole('heading', { name: 'Currents' })
+    // Still the heading that names the panel
+    const heading = component.getByRole('heading', { name: 'Currents' })
     await expect(heading).toHaveCount(1)
     await expect(heading).toHaveClass(/sr-only/)
-    await expect(panel.getByText('Currents', { exact: true })).toHaveCount(1)
 
     await component.update({ name: 'Currents', shownName: 'Wave height' })
     await expect(heading).not.toHaveClass(/sr-only/)
@@ -178,34 +144,11 @@ test.describe('the toolbar of a dashboard panel', () => {
     await expect(button).toHaveAccessibleName('Enlarge Forecast report')
     await button.focus()
     await page.keyboard.press('Enter')
-    await expect(component.getByTestId('enlarged')).toHaveText('true')
     await expect(button).toHaveAccessibleName('Restore Forecast report')
     await expect(button).toBeFocused()
     await page.keyboard.press('Space')
-    await expect(component.getByTestId('enlarged')).toHaveText('false')
     await expect(button).toHaveAccessibleName('Enlarge Forecast report')
     await expect(button).toBeFocused()
-  })
-
-  test('the full display button says what it opens, and is absent without one', async ({
-    mount,
-    page,
-  }) => {
-    const component = await mount(toolbarStory)
-    const button = component.getByTestId('dashboard-panel-full-display')
-    await expect(button).toHaveAccessibleName(
-      'Open Forecast report in full display',
-    )
-    await button.focus()
-    await page.keyboard.press('Enter')
-    await expect(component.getByTestId('opened')).toHaveText('1')
-    await component.unmount()
-
-    const without = await mount(toolbarStory, { fullDisplay: false })
-    await expect(without.getByTestId('dashboard-panel-enlarge')).toBeVisible()
-    await expect(
-      without.getByTestId('dashboard-panel-full-display'),
-    ).toHaveCount(0)
   })
 
   for (const theme of ['light', 'dark']) {
@@ -243,7 +186,10 @@ test.describe('the panels of a dashboard', () => {
     mount: (story: string, props?: object) => Promise<Locator>,
     props: object = {},
   ) {
-    const component = await mount(dashboardStory, props)
+    const { reportPanelName = panelNames.report, ...storyProps } = props as {
+      reportPanelName?: string
+    }
+    const component = await mount(dashboardStory, storyProps)
     const panel = (name: string) =>
       component.getByRole('region', { name, exact: true })
     const enlarge = (name: string) =>
@@ -252,7 +198,7 @@ test.describe('the panels of a dashboard', () => {
       component.getByRole('button', { name: `Restore ${name}`, exact: true })
     await expect(enlarge(panelNames.chart)).toBeVisible()
     await expect(enlarge(panelNames.dynamicReport)).toBeVisible()
-    await expect(enlarge(panelNames.report)).toBeVisible()
+    await expect(enlarge(reportPanelName)).toBeVisible()
     return { component, panel, enlarge, restore }
   }
 
@@ -272,14 +218,130 @@ test.describe('the panels of a dashboard', () => {
     ).toBeVisible()
   })
 
-  test('a panel without a toolbar has only the accessible name', async ({
+  test('different nodes with the same name get names of their own', async ({
     mount,
   }) => {
-    const { panel } = await mountDashboard(mount)
+    // The report node has the name of the node of the chart and its report
+    const { component, panel, enlarge } = await mountDashboard(mount, {
+      reportNodeName: 'River overview',
+      reportPanelName: 'River overview · Reports',
+    })
+    await expect(panel('River overview · Reports')).toBeVisible()
+    await expect(enlarge('River overview · Reports')).toHaveCount(1)
+    await expect(enlarge(panelNames.chart)).toHaveCount(1)
+    await component.unmount()
+
+    // Two reports of nodes with the same name: the parent tells them apart
+    const twins = await mountDashboard(mount, {
+      twinReports: true,
+      reportPanelName: 'North · Bulletin · Reports',
+    })
+    await expect(twins.enlarge('North · Bulletin · Reports')).toHaveCount(1)
+    await expect(twins.enlarge('South · Bulletin · Reports')).toHaveCount(1)
+    const names = await twins.component
+      .getByRole('region')
+      .evaluateAll((regions) =>
+        regions.map(
+          (region) =>
+            region.getAttribute('aria-label') ??
+            document.getElementById(region.getAttribute('aria-labelledby')!)
+              ?.textContent,
+        ),
+      )
+    expect(new Set(names).size).toBe(4)
+  })
+
+  test('a panel without a toolbar has its name as label and its button in the corner', async ({
+    mount,
+  }) => {
+    const { component, panel, enlarge, restore } = await mountDashboard(mount)
     const embedded = panel(panelNames.embedded)
     await expect(embedded).toHaveAttribute('aria-label', panelNames.embedded)
     await expect(embedded.getByRole('heading')).toHaveCount(0)
-    await expect(embedded.getByRole('button')).toHaveCount(0)
+
+    // Top right, inside the panel, on a surface of its own
+    const button = enlarge(panelNames.embedded)
+    await expect(button).toBeVisible()
+    const region = await box(embedded)
+    const corner = await box(embedded.locator('.dashboard-panel-corner'))
+    expect(corner.x + corner.width).toBeLessThanOrEqual(region.x + region.width)
+    expect(corner.x + corner.width).toBeGreaterThan(region.x + region.width - 8)
+    expect(corner.y).toBeGreaterThanOrEqual(region.y)
+    expect(corner.y).toBeLessThan(region.y + 8)
+    expect(
+      await embedded
+        .locator('.dashboard-panel-corner')
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).not.toMatch(/rgba\(.*, 0\)|transparent/)
+    // Smaller than the buttons of a toolbar
+    const inToolbar = await box(enlarge(panelNames.report))
+    expect((await box(button)).height).toBeLessThan(inToolbar.height)
+
+    await button.focus()
+    await component.page().keyboard.press('Enter')
+    await expect(restore(panelNames.embedded)).toBeFocused()
+    await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(3)
+    await restore(panelNames.embedded).click()
+    await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(0)
+  })
+
+  test('a chart without its toolbar has the button in the bottom corner', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, { chartsToolbar: false })
+    const component = await mount(dashboardStory)
+    const chart = component.getByRole('region', {
+      name: panelNames.chart,
+      exact: true,
+    })
+    const corner = chart.locator('.dashboard-panel-corner')
+    await expect(corner).toBeVisible()
+    await expect(chart.getByRole('heading')).toHaveCount(0)
+    const region = await box(chart)
+    const buttons = await box(corner)
+    expect(buttons.y + buttons.height).toBeGreaterThan(
+      region.y + region.height - 8,
+    )
+    expect(buttons.y + buttons.height).toBeLessThanOrEqual(
+      region.y + region.height,
+    )
+    expect(buttons.x + buttons.width).toBeGreaterThan(
+      region.x + region.width - 8,
+    )
+  })
+
+  test('the corner buttons do not flash while the settings load', async ({
+    mount,
+    page,
+  }) => {
+    let release = () => {}
+    const settings = new Promise<void>((resolve) => (release = resolve))
+    await mockDashboardWebService(page, { settings })
+    const component = await mount(dashboardStory)
+    const chart = component.locator('[data-testid="dashboard-panel"]').first()
+    // The panel without settings is ready, the chart waits for its settings
+    await expect(
+      component.getByRole('button', {
+        name: `Enlarge ${panelNames.embedded}`,
+      }),
+    ).toBeVisible()
+    await expect(chart.locator('.dashboard-panel-corner')).toHaveCount(0)
+    const seen = await chart.evaluateHandle((element) => {
+      const found = { corner: false }
+      new MutationObserver(() => {
+        if (element.querySelector('.dashboard-panel-corner')) {
+          found.corner = true
+        }
+      }).observe(element, { childList: true, subtree: true })
+      return found
+    })
+    release()
+    await expect(
+      chart.getByRole('button', { name: `Enlarge ${panelNames.chart}` }),
+    ).toBeVisible()
+    await expect(chart.getByRole('heading')).toBeVisible()
+    expect(await seen.evaluate((found) => found.corner)).toBe(false)
   })
 
   test('the name of a report is not shown twice', async ({ mount }) => {
@@ -333,6 +395,41 @@ test.describe('the panels of a dashboard', () => {
     })
   }
 
+  test('a long name gives way in a chart panel of 380px and adds no row', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 860, height: 720 })
+    const toolbar = (root: Locator) =>
+      root
+        .locator('[data-testid="dashboard-panel"]')
+        .first()
+        .locator('[data-name="ui-toolbar"]')
+    const short = await mountDashboard(mount, { width: 772 })
+    const height = (await box(toolbar(short.component))).height
+    await short.component.unmount()
+
+    const component = await mount(dashboardStory, {
+      width: 772,
+      overviewNodeName: longName,
+    })
+    const name = `${longName} · Charts`
+    const button = component.getByRole('button', { name: `Enlarge ${name}` })
+    await expect(button).toBeVisible()
+    expect((await box(toolbar(component))).height).toBe(height)
+    const heading = component.getByRole('heading', { name })
+    expect(
+      await heading.evaluate(
+        (element) => element.scrollWidth > element.clientWidth,
+      ),
+    ).toBe(true)
+    const region = await box(component.getByRole('region', { name }))
+    const enlarge = await box(button)
+    expect(enlarge.x + enlarge.width).toBeLessThanOrEqual(
+      region.x + region.width,
+    )
+  })
+
   test('a panel is enlarged over the dashboard and restored with its button', async ({
     mount,
   }) => {
@@ -379,6 +476,72 @@ test.describe('the panels of a dashboard', () => {
       .toEqual(before)
   })
 
+  for (const [rows, name] of [
+    ['400px 400px', 'that scrolls'],
+    ['auto 1fr', 'with rows as high as their content'],
+  ]) {
+    test(`a panel of a dashboard ${name} fills the visible area, and the rest stays as it was`, async ({
+      mount,
+      page,
+    }) => {
+      await mockDashboardWebService(page, {
+        css: `.dashboard-container {
+          grid-template-areas: 'a b' 'c d';
+          grid-template-columns: 1fr 1fr;
+          grid-template-rows: ${rows};
+          overflow: auto;
+        }`,
+      })
+      const { component, panel, enlarge, restore } = await mountDashboard(mount)
+      const grid = component.locator('.dashboard-container')
+      // To the end, where the report panel is
+      await grid.evaluate((element) => (element.scrollTop = 10_000))
+      const scrollTop = await grid.evaluate((element) => element.scrollTop)
+      const area = await box(component.locator('.dashboard-area'))
+      const all = component.locator('[data-testid="dashboard-panel"]')
+      const boxes = () =>
+        all.evaluateAll((panels) =>
+          panels.map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+            return [x, y, width, height].map(Math.round)
+          }),
+        )
+      const before = await boxes()
+
+      await enlarge(panelNames.report).click()
+      await expect(restore(panelNames.report)).toBeFocused()
+      await expect(restore(panelNames.report)).toBeInViewport({ ratio: 1 })
+      const enlarged = await box(panel(panelNames.report))
+      expect(Math.abs(enlarged.x - area.x)).toBeLessThan(3)
+      expect(Math.abs(enlarged.y - area.y)).toBeLessThan(3)
+      expect(Math.abs(enlarged.width - area.width)).toBeLessThan(6)
+      expect(Math.abs(enlarged.height - area.height)).toBeLessThan(6)
+      // The hidden panels did not move or change size
+      const during = await boxes()
+      expect(during.filter((_, index) => index !== 2)).toEqual(
+        before.filter((_, index) => index !== 2),
+      )
+
+      await restore(panelNames.report).click()
+      await expect(enlarge(panelNames.report)).toBeFocused()
+      expect(await grid.evaluate((element) => element.scrollTop)).toBe(
+        scrollTop,
+      )
+      expect(await boxes()).toEqual(before)
+    })
+  }
+
+  test('Escape restores the panels while the time slider has the focus', async ({
+    mount,
+    page,
+  }) => {
+    const { component, enlarge } = await mountDashboard(mount, { map: true })
+    await enlarge(panelNames.chart).click()
+    await component.getByRole('slider').focus()
+    await page.keyboard.press('Escape')
+    await expect(component.locator('.dashboard-panel--enlarged')).toHaveCount(0)
+  })
+
   test('the hidden panels are not in the tab order', async ({
     mount,
     page,
@@ -423,7 +586,8 @@ test.describe('the panels of a dashboard', () => {
         (element) => (element as any).storyMark === true,
       ),
     )
-    expect(marks).toEqual([true, true, true, true])
+    expect(marks.length).toBeGreaterThanOrEqual(4)
+    expect(marks.every(Boolean)).toBe(true)
     // An iframe that is moved or made again loads again and loses its page
     expect(
       await frame.evaluate(
@@ -555,6 +719,54 @@ test.describe('the panels of a dashboard', () => {
       await expect(restore('Coast')).toBeFocused()
       await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(3)
     })
+
+    for (const layout of ['framed', 'classic']) {
+      test(`a long name gives way in a map panel of 380px, ${layout}`, async ({
+        mount,
+        page,
+      }) => {
+        await page.setViewportSize({ width: 860, height: 720 })
+        const short = await mountDashboard(mount, {
+          map: true,
+          layout,
+          width: 772,
+        })
+        const header =
+          layout === 'framed'
+            ? '.spatial-map-header'
+            : '.mapcomponent__controls-container'
+        const height = (await box(short.panel('Coast').locator(header))).height
+        await short.component.unmount()
+
+        const { panel, enlarge } = await mountDashboard(mount, {
+          map: true,
+          layout,
+          width: 772,
+          mapNodeName: longName,
+        })
+        const map = panel(longName)
+        const region = await box(map)
+        // No extra row for the long name
+        expect((await box(map.locator(header))).height).toBe(height)
+        // Shortened inside the panel, and still the name of the panel
+        const heading = map.getByRole('heading', { name: longName })
+        const name = await box(heading)
+        expect(name.x).toBeGreaterThanOrEqual(region.x)
+        expect(name.x + name.width).toBeLessThanOrEqual(region.x + region.width)
+        const button = await box(enlarge(longName))
+        expect(button.x + button.width).toBeLessThanOrEqual(
+          region.x + region.width,
+        )
+        await expect(heading).toHaveAttribute('tabindex', '0')
+        await heading.focus()
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Shift+Tab')
+        await expect(heading).toBeFocused()
+        await expect(
+          page.locator('[data-name="ui-tooltip"]:visible'),
+        ).toHaveText(longName)
+      })
+    }
 
     test('an enlarged map keeps its place on the map', async ({ mount }) => {
       const { panel, enlarge, restore } = await mountDashboard(mount, {

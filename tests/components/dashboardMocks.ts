@@ -22,15 +22,25 @@ const emptyImage = Buffer.from(
  * The web service for the story dashboard/DashboardDisplay/Panels: a grid of
  * two by two panels, three plots, a dynamic report and a report.
  */
-export async function mockDashboardWebService(page: Page) {
+export async function mockDashboardWebService(
+  page: Page,
+  options: {
+    css?: string
+    chartsToolbar?: boolean
+    /** The component settings are answered when this resolves */
+    settings?: Promise<void>
+  } = {},
+) {
+  const css = options.css ?? dashboardCss
+  const toolBar = (options.chartsToolbar ?? true) ? 'true' : 'false'
   // The style of the base map: an empty map
   await page.route(/^https?:\/\/(?!localhost)/, (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.route('**/test-fews/**', (route) => {
+  await page.route('**/test-fews/**', async (route) => {
     const url = route.request().url()
     if (url.includes('/resources/static/')) {
-      return route.fulfill({ contentType: 'text/css', body: dashboardCss })
+      return route.fulfill({ contentType: 'text/css', body: css })
     }
     if (url.includes('/wms')) {
       if (!/getcapabilities/i.test(url)) {
@@ -112,12 +122,13 @@ export async function mockDashboardWebService(page: Page) {
         body: '<p>Bulletin of today</p>',
       })
     }
+    if (url.includes('componentsettings')) await options.settings
     return route.fulfill({
       json: {
         permissions: [],
         webOCComponentSettings: {
           charts: {
-            general: { toolBar: 'true' },
+            general: { toolBar },
             timeSeriesChart: { enabled: false },
             timeSeriesTable: { enabled: false },
             verticalProfileChart: { enabled: false },

@@ -2,29 +2,43 @@ import {
   computed,
   inject,
   provide,
+  reactive,
   ref,
   type ComputedRef,
   type InjectionKey,
   type MaybeRefOrGetter,
   type Ref,
   toValue,
+  watchEffect,
 } from 'vue'
 import type { FullDisplayPanel } from '@/lib/dashboard/fullDisplay'
+
+/** What a panel shows, as far as it names the panel */
+export interface PanelDescription {
+  /** The name of the node; a panel without a node is named by its type */
+  nodeName?: string
+  /** What the panel shows of the node, such as "Map" */
+  typeName: string
+  /** The name of the parent of the node */
+  parentName?: string
+}
 
 /** What the panels of one dashboard share */
 export interface DashboardPanels {
   /** The panel that fills the dashboard area, if any */
   enlargedPanelId: Readonly<Ref<string | undefined>>
   toggleEnlarged: (panelId: string) => void
-  /** Whether more than one panel of the dashboard shows this node */
-  isSharedNode: (nodeId: string | undefined) => boolean
+  /** Says what a panel shows; without a description the panel is gone */
+  describe: (panelId: string, description?: PanelDescription) => void
+  /** The name of a panel, see `namePanels` */
+  nameOf: (panelId: string) => string
   /** Opens the full display of a panel; absent when the dashboard cannot */
   openFullDisplay?: (panel: FullDisplayPanel) => void
 }
 
 /** What a display in a dashboard panel knows about its panel */
 export interface DashboardPanel {
-  /** The name of the panel, unique in the dashboard where possible */
+  /** The name of the panel, unique in the dashboard */
   name: ComputedRef<string>
   /** The id of the heading that names the panel, when a toolbar shows one */
   headingId: string
@@ -34,8 +48,6 @@ export interface DashboardPanel {
   registerHeading: () => () => void
   /** The width of the panel in px */
   width: Readonly<Ref<number>>
-  /** False when the panel is not part of a dashboard that can enlarge it */
-  canEnlarge: boolean
   /** The panel fills the dashboard area */
   enlarged: ComputedRef<boolean>
   /** Another panel fills the dashboard area and covers this one */
@@ -51,35 +63,75 @@ const DASHBOARD_PANELS_KEY: InjectionKey<DashboardPanels> =
 const DASHBOARD_PANEL_KEY: InjectionKey<DashboardPanel> =
   Symbol('dashboardPanel')
 
-/**
- * The node ids that more than one of the given panels show. `panels` holds,
- * for each panel, the node ids of the items it can show.
- */
-export function findSharedNodeIds(
-  panels: (string | undefined)[][],
-): Set<string> {
-  const counts = new Map<string, number>()
-  for (const nodeIds of panels) {
-    for (const nodeId of new Set(nodeIds)) {
-      if (nodeId === undefined) continue
-      counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1)
-    }
+const normalize = (name: string) => name.trim().toLocaleLowerCase()
+
+/** Whether two names read the same: case and outer spaces do not count. */
+export function isSameName(
+  first: string | null | undefined,
+  second: string | null | undefined,
+): boolean {
+  if (!first || !second) return false
+  return normalize(first) === normalize(second)
+}
+
+function duplicates(names: string[]): Set<string> {
+  const seen = new Set<string>()
+  const found = new Set<string>()
+  for (const name of names.map(normalize)) {
+    if (seen.has(name)) found.add(name)
+    seen.add(name)
   }
-  return new Set(
-    [...counts].filter(([, count]) => count > 1).map(([nodeId]) => nodeId),
-  )
+  return found
+}
+
+function withType({ nodeName, typeName }: PanelDescription): string {
+  return nodeName ? `${nodeName} · ${typeName}` : typeName
+}
+
+function withParent(panel: PanelDescription): string {
+  return panel.parentName && panel.nodeName
+    ? `${panel.parentName} · ${withType(panel)}`
+    : withType(panel)
 }
 
 /**
- * The state the panels of a dashboard share: which panel is enlarged, and
- * which nodes are shown by more than one panel.
+ * A name for each panel that no other panel of the dashboard has. A panel is
+ * named after its node. Panels with the same name also say what they show of
+ * the node ("Rivers · Map"), then of which parent the node is
+ * ("North · Rivers · Map"), and are numbered when that is the same too.
  */
-export function provideDashboardPanels(
-  panelNodeIds: MaybeRefOrGetter<(string | undefined)[][]>,
+export function namePanels(panels: PanelDescription[]): string[] {
+  let names = panels.map((panel) => panel.nodeName || panel.typeName)
+  for (const longer of [withType, withParent]) {
+    const same = duplicates(names)
+    names = names.map((name, index) =>
+      same.has(normalize(name)) ? longer(panels[index]) : name,
+    )
+  }
+  const same = duplicates(names)
+  const counts = new Map<string, number>()
+  return names.map((name) => {
+    const key = normalize(name)
+    if (!same.has(key)) return name
+    const count = (counts.get(key) ?? 0) + 1
+    counts.set(key, count)
+    return `${name} ${count}`
+  })
+}
+
+function createDashboardPanels(
   openFullDisplay?: (panel: FullDisplayPanel) => void,
 ) {
   const enlargedPanelId = ref<string>()
-  const sharedNodeIds = computed(() => findSharedNodeIds(toValue(panelNodeIds)))
+  const descriptions = reactive(new Map<string, PanelDescription>())
+  // In the order of the panels in the dashboard, so the numbers are stable
+  const names = computed(() => {
+    const entries = [...descriptions].sort(([first], [second]) =>
+      first.localeCompare(second, undefined, { numeric: true }),
+    )
+    const panelNames = namePanels(entries.map(([, description]) => description))
+    return new Map(entries.map(([id], index) => [id, panelNames[index]]))
+  })
 
   const panels: DashboardPanels = {
     enlargedPanelId,
@@ -87,16 +139,31 @@ export function provideDashboardPanels(
       enlargedPanelId.value =
         enlargedPanelId.value === panelId ? undefined : panelId
     },
-    isSharedNode: (nodeId) =>
-      nodeId !== undefined && sharedNodeIds.value.has(nodeId),
+    describe: (panelId, description) => {
+      if (description) descriptions.set(panelId, description)
+      else descriptions.delete(panelId)
+    },
+    nameOf: (panelId) => names.value.get(panelId) ?? '',
     openFullDisplay,
   }
-  provide(DASHBOARD_PANELS_KEY, panels)
 
   function restore() {
     enlargedPanelId.value = undefined
   }
 
+  return { panels, enlargedPanelId, restore }
+}
+
+/**
+ * The state the panels of a dashboard share: which panel is enlarged, and
+ * what the panels show, so that each gets a name of its own.
+ */
+export function provideDashboardPanels(
+  openFullDisplay?: (panel: FullDisplayPanel) => void,
+) {
+  const { panels, enlargedPanelId, restore } =
+    createDashboardPanels(openFullDisplay)
+  provide(DASHBOARD_PANELS_KEY, panels)
   return { enlargedPanelId, restore }
 }
 
@@ -105,9 +172,9 @@ export function useDashboardPanels(): DashboardPanels | null {
 }
 
 interface PanelOptions {
-  /** Unique in the dashboard; without it the panel cannot be enlarged */
-  panelId: MaybeRefOrGetter<string | undefined>
-  name: MaybeRefOrGetter<string>
+  /** Unique in the dashboard */
+  panelId: MaybeRefOrGetter<string>
+  description: MaybeRefOrGetter<PanelDescription>
   headingId: string
   width: Readonly<Ref<number>>
   /** What the panel shows, when its node has a full display for it */
@@ -116,13 +183,21 @@ interface PanelOptions {
 
 /** Makes the component a dashboard panel for the displays below it. */
 export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
-  const panels = useDashboardPanels()
+  // A panel on its own is a dashboard of one panel
+  const panels = useDashboardPanels() ?? createDashboardPanels().panels
   const headings = ref(0)
   const panelId = computed(() => toValue(options.panelId))
-  const enlargedId = computed(() => panels?.enlargedPanelId.value)
+  const enlargedId = computed(() => panels.enlargedPanelId.value)
+
+  // Also runs when the panel is gone
+  watchEffect((onCleanup) => {
+    const id = panelId.value
+    panels.describe(id, toValue(options.description))
+    onCleanup(() => panels.describe(id))
+  })
 
   const panel: DashboardPanel = {
-    name: computed(() => toValue(options.name)),
+    name: computed(() => panels.nameOf(panelId.value)),
     headingId: options.headingId,
     hasHeading: computed(() => headings.value > 0),
     registerHeading: () => {
@@ -134,25 +209,20 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
       }
     },
     width: options.width,
-    canEnlarge: panels !== null && panelId.value !== undefined,
-    enlarged: computed(
-      () => panelId.value !== undefined && enlargedId.value === panelId.value,
-    ),
+    enlarged: computed(() => enlargedId.value === panelId.value),
     hidden: computed(
       () =>
         enlargedId.value !== undefined && enlargedId.value !== panelId.value,
     ),
-    toggleEnlarged: () => {
-      if (panelId.value !== undefined) panels?.toggleEnlarged(panelId.value)
-    },
+    toggleEnlarged: () => panels.toggleEnlarged(panelId.value),
     canOpenFullDisplay: computed(
       () =>
-        panels?.openFullDisplay !== undefined &&
+        panels.openFullDisplay !== undefined &&
         toValue(options.fullDisplay) !== undefined,
     ),
     openFullDisplay: () => {
       const fullDisplay = toValue(options.fullDisplay)
-      if (fullDisplay) panels?.openFullDisplay?.(fullDisplay)
+      if (fullDisplay) panels.openFullDisplay?.(fullDisplay)
     },
   }
   provide(DASHBOARD_PANEL_KEY, panel)

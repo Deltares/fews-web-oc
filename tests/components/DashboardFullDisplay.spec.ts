@@ -96,7 +96,7 @@ test.describe('the full display of a dashboard panel', () => {
     const { open, route } = await mountDashboard(mount, { leafButtons: true })
     await open(names.report).click()
     await expect(route).toHaveText(
-      `/topology/story/node/region/bulletin/reports${query(undefined, 'region/story-dashboard-node')}`,
+      `/topology/story/node/north/bulletin/reports${query(undefined, 'south/story-dashboard-node')}`,
     )
   })
 
