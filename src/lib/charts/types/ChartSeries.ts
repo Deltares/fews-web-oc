@@ -33,5 +33,7 @@ export interface ChartSeries extends SubplotItem {
   /** The task run the series is of, when the display configuration gives it */
   taskRunId?: string
   thresholds?: ThresholdLine[]
+  /** Only for v5: v4 uses the axis of the series */
+  thresholdAxis?: TimeSeriesDisplaySubplotItem['thresholdAxis']
   thresholdAxisScaling?: TimeSeriesDisplaySubplotItem['thresholdAxisScaling']
 }

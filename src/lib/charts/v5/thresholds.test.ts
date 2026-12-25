@@ -1,0 +1,206 @@
+import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
+import { handleCache, type LegendEntry } from '@deltares/fews-web-oc-charts'
+import { describe, expect, it } from 'vitest'
+import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
+import {
+  createThresholdMarks,
+  getThresholdAutoscale,
+  getThresholdLegendItem,
+  getThresholdLevels,
+  type ThresholdLevel,
+} from './thresholds'
+
+type Item = Partial<TimeSeriesDisplaySubplotItem>
+
+const level = (value: number, label = `Level ${value}`, color = '#ff0000') => ({
+  value,
+  label,
+  color,
+})
+
+function getLevels(...items: Item[]) {
+  const config = timeSeriesDisplayToChartConfig({
+    items: items.map((item, index) => ({
+      request: `s${index}`,
+      legend: `Series ${index}`,
+      type: 'line',
+      lineStyle: 'solid',
+      yAxis: { axisPosition: 'left' },
+      ...item,
+    })) as TimeSeriesDisplaySubplotItem[],
+  })
+  return getThresholdLevels(config, {})
+}
+
+const right = { axisPosition: 'right' } as const
+const lines = (levels: ThresholdLevel[]) =>
+  levels.map(({ scaleId, value }) => `${scaleId} ${value}`)
+
+function getRange(
+  levels: ThresholdLevel[],
+  data: [number, number] | undefined,
+  configured?: [number, number],
+) {
+  const policy = getThresholdAutoscale('y0', levels, configured, handleCache())
+  return typeof policy === 'function'
+    ? policy({ data, visible: data, defaultDomain: configured } as never)
+    : policy
+}
+
+describe('getThresholdLevels', () => {
+  it('uses the axis of the series when none is configured', () => {
+    expect(
+      lines(
+        getLevels(
+          { thresholds: [level(1)] },
+          { yAxis: right, thresholds: [level(2)] },
+        ),
+      ),
+    ).toEqual(['y0 1', 'y1 2'])
+  })
+
+  it.each([
+    ['left', ['y0 1']],
+    ['right', ['y1 1']],
+    ['both', ['y0 1', 'y1 1']],
+    ['none', []],
+  ] as const)('puts them on the axis: %s', (thresholdAxis, expected) => {
+    const levels = getLevels({ thresholds: [level(1)], thresholdAxis }, {
+      yAxis: right,
+    } as Item)
+    expect(lines(levels)).toEqual(expected)
+  })
+
+  it('uses the axis of the series when the chart has no such axis', () => {
+    expect(
+      lines(getLevels({ thresholds: [level(1)], thresholdAxis: 'right' })),
+    ).toEqual(['y0 1'])
+  })
+
+  it('has a level of several series once per axis, with the first color', () => {
+    const levels = getLevels(
+      { thresholds: [level(1, 'High', '#111111'), level(2, 'High')] },
+      { thresholds: [level(1, ' High ', '#222222'), level(1, 'Other')] },
+      { yAxis: right, thresholds: [level(1, 'High')] },
+    )
+    expect(lines(levels)).toEqual(['y0 1', 'y0 2', 'y0 1', 'y1 1'])
+    expect(levels[0].color).toBe('#111111')
+    expect(new Set(levels.map(({ id }) => id)).size).toBe(4)
+  })
+
+  it('leaves out a threshold without a value', () => {
+    expect(
+      lines(
+        getLevels({ thresholds: [{ label: 'Unknown' }, level(0)] } as Item),
+      ),
+    ).toEqual(['y0 0'])
+  })
+
+  it('scales with a level when one of the series asks that', () => {
+    const levels = getLevels(
+      { thresholds: [level(1)], thresholdAxisScaling: 'no thresholds' },
+      { thresholds: [level(1)], thresholdAxisScaling: 'all thresholds' },
+    )
+    expect(levels.map(({ scaled }) => scaled)).toEqual([true])
+  })
+})
+
+describe('getThresholdAutoscale', () => {
+  const four = [level(3), level(4), level(5), level(6)]
+
+  it('includes the first two, in the order of the configuration', () => {
+    const levels = getLevels({
+      thresholds: [level(4), level(3), level(6)],
+      thresholdAxisScaling: 'two thresholds',
+    })
+    expect(getRange(levels, [1, 2])).toEqual([1, 4 + 3 * 0.05])
+  })
+
+  it('keeps the range of the data without thresholds to scale with', () => {
+    const levels = getLevels({
+      thresholds: four,
+      thresholdAxisScaling: 'no thresholds',
+    })
+    expect(getRange(levels, [1, 2])).toEqual([1, 2])
+  })
+
+  it('leaves room beside a level at the edge only, and not below zero', () => {
+    const levels = getLevels({ thresholds: [level(0), level(1)] })
+    expect(getRange(levels, [0.2, 3])).toEqual([0, 3])
+    expect(getRange(levels, [-1, 0.5])).toEqual([-1, 1.1])
+  })
+
+  it('has a range without data', () => {
+    const levels = getLevels({ thresholds: [level(2), level(4)] })
+    expect(getRange(levels, undefined)).toEqual([1.9, 4.1])
+    expect(getRange(levels, undefined, [0, 10])).toEqual([0, 10])
+    const unscaled = levels.map((item) => ({ ...item, scaled: false }))
+    expect(getRange(unscaled, undefined)).toEqual([1.9, 4.1])
+  })
+
+  it('is the same function while the values are the same', () => {
+    const handles = handleCache()
+    const get = (levels: ThresholdLevel[]) =>
+      getThresholdAutoscale('y0', levels, undefined, handles)
+    const first = get(getLevels({ thresholds: four }))
+    expect(get(getLevels({ thresholds: four }))).toBe(first)
+    expect(get(getLevels({ thresholds: [level(3)] }))).not.toBe(first)
+    expect(get([])).toBeUndefined()
+  })
+})
+
+describe('getThresholdLegendItem', () => {
+  function getItem(levels: ThresholdLevel[], hidden: string[] = []) {
+    const marks = createThresholdMarks(levels, new Set(hidden))
+    const children = marks.map(({ id }, index) => ({
+      id,
+      symbol: { type: 'rule', stroke: levels[index].color },
+      children: [],
+    }))
+    const entry = { id: 'group:weboc%3Athresholds', children, symbol: {} }
+    return getThresholdLegendItem(
+      [entry] as unknown as LegendEntry[],
+      levels,
+      new Set(hidden),
+      'Thresholds',
+    )
+  }
+
+  it('lists the levels from high to low with the same decimals', () => {
+    const item = getItem(
+      getLevels({ thresholds: [level(1, 'A'), level(2.25)] }),
+    )
+    expect(item?.levels?.map(({ name, value }) => [name, value])).toEqual([
+      ['Level 2.25', '2.25'],
+      ['A', '1.00'],
+    ])
+    expect(item?.symbol.type).toBe('stack')
+  })
+
+  it('lists a level on both axes once, for both lines', () => {
+    const levels = getLevels(
+      { thresholds: [level(1)], thresholdAxis: 'both' },
+      { yAxis: right },
+    )
+    const item = getItem(levels, [levels[0].id])
+    expect(item?.levels).toHaveLength(1)
+    expect(item?.levels?.[0].lineIds).toEqual(levels.map(({ id }) => id))
+    expect(item?.levels?.[0].hidden).toBe(false)
+    expect(item?.symbol).toMatchObject({ type: 'line', stroke: '#ff0000' })
+  })
+
+  it('is hidden when all levels are', () => {
+    const levels = getLevels({ thresholds: [level(1), level(2)] })
+    expect(getItem(levels, [levels[0].id])?.hidden).toBe(false)
+    expect(
+      getItem(
+        levels,
+        levels.map(({ id }) => id),
+      )?.hidden,
+    ).toBe(true)
+  })
+
+  it('is absent without thresholds', () => {
+    expect(getThresholdLegendItem([], [], new Set(), 'x')).toBeUndefined()
+  })
+})

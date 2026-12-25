@@ -21,6 +21,16 @@ export function getYScales(axes: ChartAxis[] = []): YScale[] {
   }))
 }
 
+export function getYAxisPosition(
+  yAxis: ChartAxis,
+  index: number,
+): 'left' | 'right' {
+  if (yAxis.position === 'left' || yAxis.position === 'right') {
+    return yAxis.position
+  }
+  return index === 0 ? 'left' : 'right'
+}
+
 export function getYScaleId(item: ChartSeries, yScales: YScale[]): string {
   return yScales[item.options.y.axisIndex]?.id ?? 'y0'
 }

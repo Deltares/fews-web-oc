@@ -61,7 +61,11 @@
             size="sm"
             variant="outlined"
             icon="mdi-format-list-bulleted"
-            :label="t('charts.showAllSeries')"
+            :label="
+              hasLevels
+                ? t('charts.showSeriesAndThresholds')
+                : t('charts.showAllSeries')
+            "
             data-legend-more
           />
           <UiToolbarButton
@@ -173,10 +177,13 @@ const shortened = ref(
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
 /** Without an Alt key the popover is the way to show only one series */
+const hasLevels = computed(() => props.legend.items.some((item) => item.levels))
+/** Also the only place with the levels of the thresholds */
 const alwaysMore = computed(
   () =>
-    isTouch.value &&
-    props.legend.items.filter((item) => item.interactive).length > 1,
+    hasLevels.value ||
+    (isTouch.value &&
+      props.legend.items.filter((item) => item.interactive).length > 1),
 )
 const visibleCount = computed(() => {
   const { length } = props.legend.items

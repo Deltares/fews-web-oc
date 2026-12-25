@@ -1,6 +1,7 @@
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import { getMatchingIndexedString } from '@/lib/charts/tags'
 import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
+import type { LegendLevel } from './thresholds'
 
 export interface LegendItem {
   id: string
@@ -16,6 +17,8 @@ export interface LegendItem {
   runText?: string
   /** The marks and layers that the item is for */
   markIds: string[]
+  /** The lines of the entry for the thresholds, from high to low */
+  levels?: LegendLevel[]
 }
 
 export interface ChartLegendModel {

@@ -1,0 +1,480 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectNoViolations } from './axe'
+
+const story = 'charts/v5/ThresholdLines/Thresholds'
+const shots = process.env.THRESHOLD_SHOTS
+
+const fourLevels = [
+  { value: 3.5, label: 'Level one', color: '#00ff00' },
+  { value: 4, label: 'Level two', color: '#ffff00' },
+  { value: 4.5, label: 'Level three', color: '#fa9b17' },
+  { value: 5.5, label: 'Level four', color: '#ff0000' },
+].map((level) => ({ ...level, labelAlignment: 'left' }))
+const colors = ['#1e88e5', '#b71c1c', '#2e7d32', '#8e63b5']
+
+function item(index: number, options: object = {}) {
+  return {
+    request: `s${index}`,
+    legend: `Water level Station ${index + 1}`,
+    type: 'line',
+    lineStyle: 'solid',
+    color: colors[index % colors.length],
+    visibleInLegend: true,
+    visibleInPlot: true,
+    visibleInTable: true,
+    yAxis: { axisPosition: 'left', axisLabel: 'Water level' },
+    thresholds: fourLevels,
+    thresholdAxisScaling: 'all thresholds',
+    ...options,
+  }
+}
+
+const right = { axisPosition: 'right', axisLabel: 'Discharge' }
+const charts = (page: Page) => page.locator('.chart-v5')
+/** The lines that are drawn, also outside the plot, where they are cut off */
+const lines = (scope: Page | Locator) =>
+  scope.locator('.chart-container [data-mark="rule"]:not([display="none"])')
+const entries = (page: Page) =>
+  page.locator('.chart-legend button[data-legend-entry]')
+const thresholds = (page: Page) =>
+  entries(page).filter({ hasText: /^Thresholds/ })
+const more = (page: Page) => page.locator('[data-legend-more]')
+const rows = (page: Page) =>
+  page.getByRole('dialog').locator('button[aria-pressed]')
+const levels = (page: Page) =>
+  page.getByRole('dialog').locator('[data-legend-level] button[aria-pressed]')
+const plotOf = (scope: Page | Locator) =>
+  scope.locator('.chart-container > svg > rect:not([data-layer])')
+
+async function shoot(page: Page, name: string) {
+  if (!shots) return
+  await page.waitForTimeout(300)
+  await page
+    .getByTestId('ui-frame')
+    .screenshot({ path: `${shots}/${name}.png` })
+}
+
+/** The numbers of the left axis with their height on the page */
+async function readAxis(chart: Locator, side: 'left' | 'right' = 'left') {
+  const plot = (await plotOf(chart).boundingBox())!
+  const labels = await chart
+    .locator('.chart-container > svg text')
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, height } = element.getBoundingClientRect()
+        return { text: element.textContent ?? '', x, y: y + height / 2 }
+      }),
+    )
+  return labels
+    .filter(
+      ({ text, x }) =>
+        /^[-−]?\d+(\.\d+)?$/.test(text) &&
+        (side === 'left' ? x < plot.x : x > plot.x + plot.width),
+    )
+    .map(({ text, y }) => ({ value: Number(text.replace('−', '-')), y }))
+    .sort((a, b) => a.value - b.value)
+}
+
+/** The value on an axis at the height of each line, from low to high */
+async function readLineValues(
+  chart: Locator,
+  side: 'left' | 'right' = 'left',
+): Promise<number[]> {
+  const axis = await readAxis(chart, side)
+  if (axis.length < 2) return []
+  const [first, last] = [axis[0], axis.at(-1)!]
+  const heights = await lines(chart).evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().y),
+  )
+  return heights
+    .map(
+      (y) =>
+        first.value +
+        ((y - first.y) / (last.y - first.y)) * (last.value - first.value),
+    )
+    .map((value) => Math.round(value * 10) / 10)
+    .sort((a, b) => a - b)
+}
+
+const topOf = async (chart: Locator) => (await readAxis(chart)).at(-1)?.value
+
+test('draws each level once over the whole width, at its value', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0), item(1), item(2), item(3)]],
+    data: { s0: {}, s1: {}, s2: {}, s3: {} },
+    selected: '2026-12-23T12:00:00Z',
+    runMark: true,
+  })
+  await expect(lines(page)).toHaveCount(4)
+  await expect
+    .poll(() => readLineValues(charts(page)))
+    .toEqual([3.5, 4, 4.5, 5.5])
+  const plot = (await plotOf(page).boundingBox())!
+  for (const line of await lines(page).all()) {
+    const { x, width } = (await line.boundingBox())!
+    expect(Math.abs(x - plot.x)).toBeLessThan(1.5)
+    expect(Math.abs(width - plot.width)).toBeLessThan(2)
+  }
+  await expect(page.locator('.chart-legend-title')).toHaveText(
+    'Water level Station [m]',
+  )
+  await expect(entries(page)).toHaveCount(5)
+  await shoot(page, 'four-series-light')
+})
+
+for (const [scaling, top] of [
+  ['no thresholds', 3],
+  ['two thresholds', 4.5],
+  ['all thresholds', 6],
+  [undefined, 6],
+] as const) {
+  test(`the axis with ${scaling ?? 'no scaling configured'}`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, {
+      subplots: [[item(0, { thresholdAxisScaling: scaling })]],
+      data: { s0: {} },
+    })
+    await expect(lines(page)).toHaveCount(4)
+    await expect.poll(() => topOf(charts(page))).toBe(top)
+    // Those outside the range keep their own place, beyond the plot
+    const plot = (await plotOf(page).boundingBox())!
+    const inside = await lines(page).evaluateAll(
+      (elements, y) =>
+        elements.filter((line) => line.getBoundingClientRect().y > y + 1)
+          .length,
+      plot.y,
+    )
+    expect(inside).toBe({ 3: 0, 4.5: 2, 6: 4 }[top])
+    await shoot(page, `scaling-${scaling ?? 'default'}`)
+  })
+}
+
+test('a click on the entry hides the lines, and the axis follows', async ({
+  mount,
+  page,
+}) => {
+  const props = { subplots: [[item(0)]], data: { s0: {} } }
+  const component = await mount(story, props)
+  const svg = page.locator('.chart-container > svg')
+  await svg.evaluate((element) => element.setAttribute('data-first', ''))
+  await expect.poll(() => topOf(charts(page))).toBe(6)
+  await thresholds(page).click()
+  await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(0)
+  await expect.poll(() => topOf(charts(page))).toBe(3)
+
+  // New data and another period keep it
+  await component.update({ ...props, refresh: 1 })
+  await component.update({ ...props, refresh: 2, shift: 24 })
+  await expect(page.locator('.chart-container')).toContainText('28')
+  await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(0)
+
+  await thresholds(page).press('Enter')
+  await expect(lines(page)).toHaveCount(4)
+  await expect.poll(() => topOf(charts(page))).toBe(6)
+  // The same plot all the time
+  await expect(svg).toHaveAttribute('data-first', '')
+})
+
+test('Alt+click shows only the thresholds, or only a series', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0), item(1)]],
+    data: { s0: {}, s1: {} },
+  })
+  await thresholds(page).click({ modifiers: ['Alt'] })
+  await expect(
+    page.locator('.chart-legend button[aria-pressed="true"]'),
+  ).toHaveText(['Thresholds'])
+  await expect(lines(page)).toHaveCount(4)
+  // The lines still have an axis to read them from
+  await expect
+    .poll(() => readLineValues(charts(page)))
+    .toEqual([3.5, 4, 4.5, 5.5])
+
+  await entries(page).first().press('Alt+Enter')
+  await expect(entries(page).first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(0)
+})
+
+test('the popover lists the levels, which can be hidden one by one', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0)]],
+    data: { s0: {} },
+  })
+  await expect(more(page)).toHaveAccessibleName(
+    'Show all series and threshold levels',
+  )
+  await more(page).click()
+  await expect(levels(page)).toHaveText([
+    /^Level four\s*5\.5 m$/,
+    /^Level three\s*4\.5 m$/,
+    /^Level two\s*4\.0 m$/,
+    /^Level one\s*3\.5 m$/,
+  ])
+  await shoot(page, 'popover-light')
+  await expectNoViolations(page, '[role="dialog"]')
+
+  // The highest does not count in the axis any more
+  await levels(page).first().click()
+  await expect(levels(page).first()).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(3)
+  await expect.poll(() => topOf(charts(page))).toBe(5)
+  await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'true')
+
+  // Only this one, next to the series
+  await levels(page).nth(2).focus()
+  await page.keyboard.press('Alt+Enter')
+  await expect(lines(page)).toHaveCount(1)
+  await expect.poll(() => readLineValues(charts(page))).toEqual([4])
+  await expect(entries(page).first()).toHaveAttribute('aria-pressed', 'true')
+
+  await rows(page)
+    .filter({ hasText: /^Thresholds/ })
+    .click()
+  await expect(lines(page)).toHaveCount(0)
+  await rows(page)
+    .filter({ hasText: /^Thresholds/ })
+    .click()
+  await expect(lines(page)).toHaveCount(4)
+})
+
+test('two axes with their own thresholds, and one on both', async ({
+  mount,
+  page,
+}) => {
+  const both = [{ value: 5, label: 'Shared', color: '#ff0000' }]
+  await mount(story, {
+    subplots: [
+      [
+        item(0, { thresholds: both, thresholdAxis: 'both' }),
+        item(1, {
+          yAxis: right,
+          thresholds: [{ value: 30, label: 'High flow', color: '#fa9b17' }],
+        }),
+      ],
+    ],
+    data: { s0: {}, s1: { level: 20, amplitude: 5, unit: 'm3/s' } },
+  })
+  await expect(lines(page)).toHaveCount(3)
+  await expect
+    .poll(async () => (await readLineValues(charts(page))).includes(5))
+    .toBe(true)
+  await expect
+    .poll(async () => await readLineValues(charts(page), 'right'))
+    .toEqual(expect.arrayContaining([5, 30]))
+  await shoot(page, 'two-axes-light')
+  await more(page).click()
+  await expect(levels(page)).toHaveText([
+    /^High flow\s*30 m3\/s$/,
+    /^Shared\s*5 m$/,
+  ])
+  // Its lines on both axes go together
+  await levels(page).nth(1).click()
+  await expect(lines(page)).toHaveCount(1)
+})
+
+test('a series without values shows its thresholds with the axis', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0, { thresholdAxisScaling: 'no thresholds' })], [item(1)]],
+    data: { s0: { empty: true }, s1: {} },
+    height: '700px',
+  })
+  const empty = charts(page).first()
+  await expect(empty.getByText(/^No values from/)).toBeVisible()
+  await expect.poll(() => readLineValues(empty)).toEqual([3.5, 4, 4.5, 5.5])
+  await shoot(page, 'no-values-light')
+
+  // Without them the axis is blank again
+  await empty.getByRole('button', { name: /^Thresholds/ }).click()
+  await expect(lines(empty)).toHaveCount(0)
+  await expect.poll(async () => (await readAxis(empty)).length).toBe(0)
+  // The other chart has its own legend
+  await expect(lines(charts(page).nth(1))).toHaveCount(4)
+})
+
+test('a series without values keeps its configured range', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [
+      [
+        item(0, {
+          yAxis: {
+            ...right,
+            axisPosition: 'left' as const,
+            axisMinValue: 0,
+            axisMaxValue: 8,
+          },
+        }),
+      ],
+    ],
+    data: { s0: { empty: true } },
+  })
+  await expect(lines(page)).toHaveCount(4)
+  await expect.poll(() => topOf(charts(page))).toBe(8)
+})
+
+test('a wind direction keeps its degrees, without lines', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [
+      [
+        item(0, {
+          yAxis: { axisPosition: 'left', axisMinValue: 0, axisMaxValue: 360 },
+        }),
+      ],
+    ],
+    data: { s0: { level: 180, amplitude: 90 } },
+  })
+  await expect.poll(() => topOf(charts(page))).toBe(360)
+  await expect(lines(page)).toHaveCount(0)
+  await expect(entries(page)).toHaveCount(1)
+})
+
+test('bars, an area and an ensemble keep their marks', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [
+      [item(0, { lineStyle: 'bar' })],
+      [item(1, { lineStyle: 'area' })],
+      [item(2)],
+    ],
+    data: { s0: {}, s1: {}, s2: { members: 5 } },
+    height: '900px',
+  })
+  for (const index of [0, 1, 2]) {
+    const chart = charts(page).nth(index)
+    await expect(lines(chart)).toHaveCount(4)
+    await expect.poll(() => readLineValues(chart)).toEqual([3.5, 4, 4.5, 5.5])
+    // Drawn over the values
+    await expect(
+      chart.locator('.chart-container [data-mark]').last(),
+    ).toHaveAttribute('data-mark', 'rule')
+  }
+  await shoot(page, 'bars-area-ensemble-light')
+})
+
+test('thresholds are not in the tooltip and have no value labels', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0)]],
+    data: { s0: {} },
+    selected: '2026-12-23T12:00:00Z',
+  })
+  await expect(lines(page)).toHaveCount(4)
+  await expect(
+    page.locator('.chart-container > svg [data-cross-section-label]'),
+  ).toHaveCount(1)
+  // On the line itself
+  const line = (await lines(page).nth(1).boundingBox())!
+  await page.mouse.move(line.x + line.width / 3, line.y)
+  await expect(page.locator('[data-tooltip-entry]')).toHaveCount(1)
+  await expect(page.locator('[data-tooltip-entry]')).toContainText('Station 1')
+})
+
+test('a zoom keeps its range on new data, and can be reset', async ({
+  mount,
+  page,
+}) => {
+  const props = { subplots: [[item(0)]], data: { s0: {} }, brush: true }
+  const component = await mount(story, props)
+  await expect.poll(() => topOf(charts(page))).toBe(6)
+  const plot = (await plotOf(charts(page)).first().boundingBox())!
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const at = ([x, y]: [number, number]) =>
+      [plot.x + plot.width * x, plot.y + plot.height * y] as const
+    await page.mouse.move(...at(from))
+    await page.mouse.down()
+    await page.mouse.move(...at(to), { steps: 6 })
+    await page.mouse.up()
+  }
+  // Only the values below the lowest threshold
+  await drag([0.5, 0.55], [0.5, 0.95])
+  await expect.poll(async () => (await topOf(charts(page)))! < 3.5).toBe(true)
+  const top = await topOf(charts(page))
+  await component.update({ ...props, refresh: 1 })
+  await thresholds(page).click()
+  await thresholds(page).click()
+  await expect(lines(page)).toHaveCount(4)
+  expect(await topOf(charts(page))).toBe(top)
+  await page.getByRole('button', { name: /^Reset zoom/ }).click()
+  await expect.poll(() => topOf(charts(page))).toBe(6)
+
+  await drag([0.2, 0.5], [0.6, 0.5])
+  await expect(
+    page.getByRole('button', { name: /^Reset zoom, showing/ }),
+  ).toBeVisible()
+  await expect.poll(() => topOf(charts(page))).toBe(6)
+  await component.update({ ...props, refresh: 2 })
+  await expect
+    .poll(() => readLineValues(charts(page)))
+    .toEqual([3.5, 4, 4.5, 5.5])
+})
+
+test('the brush has no thresholds', async ({ mount, page }) => {
+  await mount(story, { subplots: [[item(0)]], data: { s0: {} }, brush: true })
+  const brush = page.locator('.brush-chart-container')
+  await expect(brush.locator('svg')).toBeVisible()
+  await expect(lines(page)).toHaveCount(4)
+  await expect(brush.locator('[data-mark="rule"]')).toHaveCount(0)
+  // The values fill it, as nothing else counts in its range
+  const line = (await brush.locator('[data-mark]').first().boundingBox())!
+  const plot = (await brush.locator('svg').boundingBox())!
+  expect(line.height).toBeGreaterThan((plot.height - 30) * 0.6)
+})
+
+test('in the dark theme, a low chart and a legend on the plot', async ({
+  mount,
+  page,
+}) => {
+  const props = {
+    subplots: [[item(0)]],
+    data: { s0: {} },
+    selected: '2026-12-23T12:00:00Z',
+  }
+  const component = await mount(story, { ...props, theme: 'dark' })
+  await expect(lines(page)).toHaveCount(4)
+  // The configured colors
+  for (const [index, { color }] of fourLevels.entries()) {
+    await expect(lines(page).nth(index)).toHaveAttribute('stroke', color)
+  }
+  await shoot(page, 'one-series-dark')
+  await more(page).click()
+  await expect(levels(page)).toHaveCount(4)
+  await shoot(page, 'popover-dark')
+  await expectNoViolations(page, '[role="dialog"]')
+  await page.keyboard.press('Escape')
+  await component.update({ ...props, height: '230px', theme: 'light' })
+  await expect(page.locator('[data-legend-value]').first()).toBeVisible()
+  await shoot(page, 'low-light')
+  await component.update({
+    ...props,
+    height: '430px',
+    placement: 'upper right',
+  })
+  await expect(thresholds(page)).toBeVisible()
+  await shoot(page, 'overlay-light')
+})

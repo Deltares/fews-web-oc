@@ -17,6 +17,7 @@ import {
   line,
   series as seriesMark,
   timeScale,
+  type AutoscalePolicy,
   type AxisHandle,
   type BandMark,
   type BarMark,
@@ -50,7 +51,17 @@ import {
   getStackedBarRows,
   getValuesByTime,
 } from './barRows'
-import { getYScaleId, getYScales, type YScale } from './yScales'
+import {
+  createThresholdMarks,
+  getThresholdAutoscale,
+  type ThresholdLevel,
+} from './thresholds'
+import {
+  getYAxisPosition,
+  getYScaleId,
+  getYScales,
+  type YScale,
+} from './yScales'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -74,6 +85,10 @@ export interface ToPlotConfigOptions {
   corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
+  /** Drawn as lines over the whole width; omitted for none */
+  thresholds?: ThresholdLevel[]
+  /** Ids of those that are hidden in the legend, so the axes leave them out */
+  hiddenThresholds?: ReadonlySet<string>
 }
 
 type PlotMark = BandMark | BarMark | EnsembleMark | SeriesMark | LineMark
@@ -127,15 +142,17 @@ function buildPlotConfig(
   const scales: Record<string, ScaleHandle> = { x: xScale }
   const directions: Record<string, 'x' | 'y'> = { x: 'x' }
 
+  const autoscales = getAutoscales(yScales, options, handles)
   for (const { id, axis: yAxis } of yScales) {
     scales[id] =
       (options.verticalProfile &&
         id === 'y0' &&
         options.sharedElevationScale) ||
-      createScale(id, yAxis, options, handles)
+      createScale(id, yAxis, options, handles, undefined, autoscales.get(id))
     directions[id] = 'y'
   }
 
+  const { thresholds = [], hiddenThresholds = new Set() } = options
   const { marks, ensembleMarks } = createMarks(
     config.series,
     stores,
@@ -158,10 +175,30 @@ function buildPlotConfig(
     themeElement: options.themeElement,
     scales,
     directions,
-    axes: createAxes(xAxis, yScales, settings, options, handles),
-    marks,
+    axes: createAxes(xAxis, yScales, settings, options, handles, autoscales),
+    marks: [...marks, ...createThresholdMarks(thresholds, hiddenThresholds)],
     plugins: createPlugins(ensembleMarks, options, handles),
   }
+}
+
+/** The axes with visible thresholds, by scale id */
+function getAutoscales(
+  yScales: YScale[],
+  { thresholds = [], hiddenThresholds }: ToPlotConfigOptions,
+  handles: HandleCache,
+): Map<string, AutoscalePolicy> {
+  const visible = thresholds.filter(({ id }) => !hiddenThresholds?.has(id))
+  return new Map(
+    yScales.flatMap(({ id, axis }) => {
+      const autoscale = getThresholdAutoscale(
+        id,
+        visible,
+        axis.defaultDomain,
+        handles,
+      )
+      return autoscale ? [[id, autoscale] as const] : []
+    }),
+  )
 }
 
 /** Adds a highlight of the hovered ensemble member when the chart has ensembles. */
@@ -241,6 +278,7 @@ function createScale(
   options: ToPlotConfigOptions,
   handles: HandleCache,
   zoomDomain?: [Date, Date],
+  autoscale?: AutoscalePolicy,
 ): ScaleHandle {
   // A configured domain is the default domain, not a zoom, so a zoom reset
   // shows it again. A zoom is the explicit domain; the handle cache clears it
@@ -251,6 +289,7 @@ function createScale(
   const zoom = toNumberRange(zoomDomain)
   const common = {
     ...(defaultDomain ? { defaultDomain } : {}),
+    ...(autoscale ? { autoscale } : {}),
     ...(configuredDomain ? { autoscale: 'fixed' as const } : {}),
     ...(zoom ? { domain: zoom } : {}),
     includeZero: axisConfig.includeZero ?? false,
@@ -285,6 +324,7 @@ function createAxes(
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   handles: HandleCache,
+  autoscales: ReadonlyMap<string, AutoscalePolicy>,
 ): AxisHandle[] {
   const axes: AxisHandle[] = []
 
@@ -294,7 +334,7 @@ function createAxes(
 
   if (!settings.yAxis.enabled || options.isBrush) return axes
 
-  axes.push(...createYAxes(yScales, settings, options, handles))
+  axes.push(...createYAxes(yScales, settings, options, handles, autoscales))
   return axes
 }
 
@@ -340,6 +380,7 @@ function createYAxes(
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   handles: HandleCache,
+  autoscales: ReadonlyMap<string, AutoscalePolicy>,
 ): AxisHandle[] {
   const positions = yScales.map(({ axis }, index) =>
     getYAxisPosition(axis, index),
@@ -356,7 +397,8 @@ function createYAxes(
       grid: showValues && (yAxis.showGrid ?? isPrimary),
       tickCount: showValues ? 6 : 1,
       style: 'classic',
-      whenEmpty: 'blank-always',
+      // Without data the thresholds still need the numbers
+      whenEmpty: autoscales.has(id) ? 'blank' : 'blank-always',
       locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
       timeZone: getAxisTimeZone(),
       format: showValues ? undefined : () => '',
@@ -368,13 +410,6 @@ export function hasRightYAxis(axes: ChartAxis[] | undefined): boolean {
   return getYScales(axes).some(
     ({ axis }, index) => getYAxisPosition(axis, index) === 'right',
   )
-}
-
-function getYAxisPosition(yAxis: ChartAxis, index: number): 'left' | 'right' {
-  if (yAxis.position === 'left' || yAxis.position === 'right') {
-    return yAxis.position
-  }
-  return index === 0 ? 'left' : 'right'
 }
 
 function createMarks(
