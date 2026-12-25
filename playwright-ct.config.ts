@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { CT_SERVER_PORT } from './vite.config-ct'
+import { CT_SERVER_PORT, IS_CT_PORT_REQUESTED } from './vite.config-ct'
 
 // A dedicated port, so an existing server is only reused when it is the
 // component gallery and not, for example, the WebOC dev server on 5173
@@ -47,6 +47,6 @@ export default defineConfig({
     timeout: 120_000,
     // The server on the default port can be of another worktree, and a build can
     // be an old one. Only a port that is asked for is known to be the right one.
-    reuseExistingServer: !useBuild && !!process.env.CT_SERVER_PORT,
+    reuseExistingServer: !useBuild && IS_CT_PORT_REQUESTED,
   },
 })
