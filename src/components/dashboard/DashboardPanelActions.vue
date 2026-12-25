@@ -1,6 +1,14 @@
 <template>
   <div v-if="panel" ref="root" class="dashboard-panel-actions">
     <UiIconButton
+      v-if="canOpenFullDisplay"
+      icon="mdi-open-in-app"
+      :label="fullDisplayLabel"
+      :size="size"
+      data-testid="dashboard-panel-full-display"
+      @click="panel.openFullDisplay()"
+    />
+    <UiIconButton
       :icon="isEnlarged ? 'mdi-window-restore' : 'mdi-window-maximize'"
       :label="label"
       :size="size"
@@ -41,6 +49,9 @@ const panel = useDashboardPanel()
 // The panel shows no buttons of its own while a display shows them
 if (panel && !props.corner) onScopeDispose(panel.registerActions())
 const isEnlarged = computed(() => panel?.enlarged.value ?? false)
+const canOpenFullDisplay = computed(
+  () => panel?.canOpenFullDisplay.value ?? false,
+)
 
 // The buttons can move to another toolbar of the panel, as when an enlarged
 // schematic has room for its chart next to it. The focus goes along to the
@@ -71,6 +82,9 @@ const label = computed(() => {
     ? t('dashboard.restorePanel', { name })
     : t('dashboard.enlargePanel', { name })
 })
+const fullDisplayLabel = computed(() =>
+  panel && t ? t('dashboard.openFullDisplay', { name: panel.name.value }) : '',
+)
 </script>
 
 <style scoped>

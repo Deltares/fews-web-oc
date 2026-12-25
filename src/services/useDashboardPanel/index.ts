@@ -4,6 +4,7 @@ import {
   provide,
   reactive,
   ref,
+  shallowRef,
   type ComputedRef,
   type InjectionKey,
   type MaybeRefOrGetter,
@@ -11,6 +12,7 @@ import {
   toValue,
   watchEffect,
 } from 'vue'
+import type { FullDisplayPanel } from '@/lib/dashboard/fullDisplay'
 
 /** What a panel shows, as far as it names the panel */
 export interface PanelDescription {
@@ -31,6 +33,8 @@ export interface DashboardPanels {
   describe: (panelId: string, description?: PanelDescription) => void
   /** The name of a panel, see `namePanels` */
   nameOf: (panelId: string) => string
+  /** Opens the full display of a panel; absent when the dashboard cannot */
+  openFullDisplay?: (panel: FullDisplayPanel) => void
 }
 
 /** What a display in a dashboard panel knows about its panel */
@@ -54,6 +58,14 @@ export interface DashboardPanel {
   /** Another panel fills the dashboard area and covers this one */
   hidden: ComputedRef<boolean>
   toggleEnlarged: () => void
+  /** Whether the node of the panel has a full display for what it shows */
+  canOpenFullDisplay: ComputedRef<boolean>
+  openFullDisplay: () => void
+  /**
+   * A display says what the user chose in it, for the URL query of its full
+   * display; nothing when the user did not choose
+   */
+  setFullDisplayQuery: (query?: Record<string, string>) => void
 }
 
 const DASHBOARD_PANELS_KEY: InjectionKey<DashboardPanels> =
@@ -117,7 +129,9 @@ export function namePanels(panels: PanelDescription[]): string[] {
   })
 }
 
-function createDashboardPanels() {
+function createDashboardPanels(
+  openFullDisplay?: (panel: FullDisplayPanel) => void,
+) {
   const enlargedPanelId = ref<string>()
   const descriptions = reactive(new Map<string, PanelDescription>())
   // In the order of the panels in the dashboard, so the numbers are stable
@@ -140,6 +154,7 @@ function createDashboardPanels() {
       else descriptions.delete(panelId)
     },
     nameOf: (panelId) => names.value.get(panelId) ?? '',
+    openFullDisplay,
   }
 
   function restore() {
@@ -153,8 +168,11 @@ function createDashboardPanels() {
  * The state the panels of a dashboard share: which panel is enlarged, and
  * what the panels show, so that each gets a name of its own.
  */
-export function provideDashboardPanels() {
-  const { panels, enlargedPanelId, restore } = createDashboardPanels()
+export function provideDashboardPanels(
+  openFullDisplay?: (panel: FullDisplayPanel) => void,
+) {
+  const { panels, enlargedPanelId, restore } =
+    createDashboardPanels(openFullDisplay)
   provide(DASHBOARD_PANELS_KEY, panels)
   return { enlargedPanelId, restore }
 }
@@ -169,6 +187,8 @@ interface PanelOptions {
   description: MaybeRefOrGetter<PanelDescription>
   headingId: string
   width: Readonly<Ref<number>>
+  /** What the panel shows, when its node has a full display for it */
+  fullDisplay?: MaybeRefOrGetter<FullDisplayPanel | undefined>
 }
 
 /** Makes the component a dashboard panel for the displays below it. */
@@ -186,6 +206,7 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
       registered = false
     }
   }
+  const fullDisplayQuery = shallowRef<Record<string, string>>()
   const panelId = computed(() => toValue(options.panelId))
   const enlargedId = computed(() => panels.enlargedPanelId.value)
 
@@ -210,6 +231,20 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
         enlargedId.value !== undefined && enlargedId.value !== panelId.value,
     ),
     toggleEnlarged: () => panels.toggleEnlarged(panelId.value),
+    canOpenFullDisplay: computed(
+      () =>
+        panels.openFullDisplay !== undefined &&
+        toValue(options.fullDisplay) !== undefined,
+    ),
+    openFullDisplay: () => {
+      const fullDisplay = toValue(options.fullDisplay)
+      if (!fullDisplay) return
+      const query = fullDisplayQuery.value
+      panels.openFullDisplay?.(query ? { ...fullDisplay, query } : fullDisplay)
+    },
+    setFullDisplayQuery: (query) => {
+      fullDisplayQuery.value = query
+    },
   }
   provide(DASHBOARD_PANEL_KEY, panel)
   return panel

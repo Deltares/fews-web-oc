@@ -20,6 +20,9 @@
     >
       <DateTimeSlider
         v-model:selectedDate="selectedDate"
+        v-model:doFollowNow="doFollowNow"
+        v-model:requestedDate="requestedDate"
+        v-model:busy="isTimeBusy"
         :dates="combinedDates"
       />
     </UiCard>
@@ -29,7 +32,7 @@
 <script setup lang="ts">
 import UiCard from '@/components/ui/card/UiCard.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -42,6 +45,11 @@ import { provideDashboardPanels } from '@/services/useDashboardPanel'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import DashboardGroup from './DashboardGroup.vue'
 import type { NavigateRoute } from '@/lib/router'
+import { useDisplayTime } from '@/services/useDisplayTime'
+import {
+  type FullDisplayRequest,
+  timeToQuery,
+} from '@/lib/dashboard/fullDisplay'
 
 interface Props {
   dashboard: WebOCDashboard
@@ -52,10 +60,17 @@ const props = defineProps<Props>()
 
 interface Emits {
   navigate: [to: NavigateRoute]
+  fullDisplay: [request: FullDisplayRequest]
 }
 const emit = defineEmits<Emits>()
 
-const selectedDate = ref<Date>()
+// The dashboard starts at the time of the URL, see useDisplayTime
+const {
+  selectedDate,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(true)
 const { combinedDates } = setupDates()
 const sliderEnabled = true
 
@@ -80,7 +95,17 @@ const cssUrl = computed(() =>
 )
 const { hasLoadedCss } = useDynamicCss(cssUrl)
 
-const { enlargedPanelId, restore } = provideDashboardPanels()
+// The full display takes over the time of the dashboard
+const { enlargedPanelId, restore } = provideDashboardPanels((panel) =>
+  emit('fullDisplay', {
+    panel,
+    // As it was asked for, when the user did not choose another time
+    time: timeToQuery(
+      requestedDate.value ?? selectedDate.value,
+      doFollowNow.value,
+    ),
+  }),
+)
 
 // Another dashboard starts with all its panels
 watch(() => props.dashboard.id, restore)

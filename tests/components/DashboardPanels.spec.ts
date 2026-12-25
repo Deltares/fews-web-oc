@@ -363,6 +363,9 @@ test.describe('the panels of a dashboard', () => {
       // In the toolbar of the chart, after its own buttons
       const toolbar = schematic.locator('[data-name="ui-toolbar"]').last()
       await expect(toolbar.getByTestId('dashboard-panel-enlarge')).toBeVisible()
+      await expect(
+        toolbar.getByTestId('dashboard-panel-full-display'),
+      ).toBeVisible()
       const closeBox = await box(close)
       expect((await box(button)).x).toBeGreaterThanOrEqual(
         closeBox.x + closeBox.width,
@@ -423,7 +426,9 @@ test.describe('the panels of a dashboard', () => {
       await expectOneSet()
 
       // Too narrow for both: the schematic takes the place of the chart
-      await schematic.getByRole('button', { name: 'Display' }).click()
+      await schematic
+        .getByRole('button', { name: 'Display', exact: true })
+        .click()
       const showChart = schematic.getByRole('button', {
         name: 'Time series',
         exact: true,
@@ -675,6 +680,15 @@ test.describe('the panels of a dashboard', () => {
         expect(button.x + button.width).toBeLessThanOrEqual(
           region.x + region.width,
         )
+        const fullDisplay = await box(
+          panel(name).getByRole('button', {
+            name: `Open ${name} in full display`,
+            exact: true,
+          }),
+        )
+        expect(fullDisplay.x).toBeGreaterThanOrEqual(region.x)
+        expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(button.x)
+        expect(Math.abs(fullDisplay.y - button.y)).toBeLessThan(1)
       }
     })
   }

@@ -13,6 +13,35 @@ export const mapTimes = Array.from(
   (_, hour) => `2026-12-25T${String(hour).padStart(2, '0')}:00:00Z`,
 )
 
+function mapLayer(name: string, title: string, times: string[]) {
+  return {
+    name,
+    title,
+    groupName: 'coast',
+    groupTitle: 'Coast',
+    times,
+    firstValueTime: times[0],
+    lastValueTime: times.at(-1),
+    boundingBox: {
+      crs: 'EPSG:3857',
+      minx: '300000',
+      miny: '6700000',
+      maxx: '700000',
+      maxy: '7100000',
+    },
+  }
+}
+
+/** A layer for every hour and one for every six hours */
+const mapLayers = [
+  mapLayer('currents', 'Currents', mapTimes),
+  mapLayer(
+    'waves',
+    'Waves',
+    mapTimes.filter((_, hour) => hour % 6 === 0),
+  ),
+]
+
 const emptyImage = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -30,6 +59,20 @@ export async function mockDashboardWebService(
     chartsToolbar?: boolean
     /** The component settings are answered when this resolves */
     settings?: Promise<void>
+    /** The settings of the report panels; the defaults without it */
+    reportSettings?: Record<string, boolean>
+    /** What the list of reports answers: an error, or no reports */
+    reports?: 'error' | 'none'
+    /** The name of the report; a short one without it */
+    reportTitle?: string
+    /** The only report is not the current one */
+    reportNotCurrent?: boolean
+    /** The report has an older analysis time as well */
+    reportOlder?: boolean
+    /** The dynamic report is for a time: one for every hour of the day */
+    reportTimes?: boolean
+    /** The map layer whose dates arrive late */
+    slowLayer?: 'currents' | 'waves'
   } = {},
 ) {
   const css = options.css ?? dashboardCss
@@ -47,29 +90,14 @@ export async function mockDashboardWebService(
       if (!/getcapabilities/i.test(url)) {
         return route.fulfill({ contentType: 'image/png', body: emptyImage })
       }
-      return route.fulfill({
-        json: {
-          title: 'Story WMS',
-          layers: [
-            {
-              name: 'currents',
-              title: 'Currents',
-              groupName: 'coast',
-              groupTitle: 'Coast',
-              times: mapTimes,
-              firstValueTime: mapTimes[0],
-              lastValueTime: mapTimes.at(-1),
-              boundingBox: {
-                crs: 'EPSG:3857',
-                minx: '300000',
-                miny: '6700000',
-                maxx: '700000',
-                maxy: '7100000',
-              },
-            },
-          ],
-        },
-      })
+      const asked = new URL(url).searchParams.get('layers')
+      const layers = mapLayers.filter(
+        (layer) => asked === null || asked.split(',').includes(layer.name),
+      )
+      if (layers.some((layer) => layer.name === options.slowLayer)) {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+      }
+      return route.fulfill({ json: { title: 'Story WMS', layers } })
     }
     if (url.includes('/ssd')) {
       if (url.includes('GetCapabilities')) {
@@ -147,12 +175,28 @@ export async function mockDashboardWebService(
       })
     }
     if (url.includes('/dynamicreportdisplays')) {
+      const dimension = {
+        name: 'time',
+        period: `${mapTimes[0]}/${mapTimes.at(-1)}/PT1H`,
+      }
       return url.includes('capabilities')
-        ? route.fulfill({ json: { dynamicReportDisplayCapabilities: {} } })
+        ? route.fulfill({
+            json: {
+              dynamicReportDisplayCapabilities: options.reportTimes
+                ? { dimension }
+                : {},
+            },
+          })
         : route.fulfill({
             contentType: 'text/html',
             body: '<h1>Overview</h1><p>All rivers are below the first level.</p>',
           })
+    }
+    if (url.includes('/reports') && options.reports === 'error') {
+      return route.fulfill({ status: 500, body: 'no reports today' })
+    }
+    if (url.includes('/reports') && options.reports === 'none') {
+      return route.fulfill({ json: { reports: [] } })
     }
     if (url.includes('/reports')) {
       return route.fulfill({
@@ -160,15 +204,26 @@ export async function mockDashboardWebService(
           reports: [
             {
               moduleInstanceId: 'Bulletin',
-              moduleInstanceName: 'Daily bulletin',
+              moduleInstanceName: options.reportTitle ?? 'Daily bulletin',
               items: [
                 {
                   moduleInstanceId: 'Bulletin',
                   taskRunId: 'run-1',
                   reportId: 1,
                   timeZero: '2026-12-25T00:00:00Z',
-                  isCurrent: true,
+                  isCurrent: !options.reportNotCurrent,
                 },
+                ...(options.reportOlder
+                  ? [
+                      {
+                        moduleInstanceId: 'Bulletin',
+                        taskRunId: 'run-0',
+                        reportId: 0,
+                        timeZero: '2026-12-24T00:00:00Z',
+                        isCurrent: false,
+                      },
+                    ]
+                  : []),
               ],
             },
           ],
@@ -186,6 +241,7 @@ export async function mockDashboardWebService(
       json: {
         permissions: [],
         webOCComponentSettings: {
+          ...(options.reportSettings ? { report: options.reportSettings } : {}),
           charts: {
             general: { toolBar },
             timeSeriesChart: { enabled: false },

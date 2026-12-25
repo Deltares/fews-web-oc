@@ -19,6 +19,11 @@ export function provideSelectedDate(date: DateRefOrGetter) {
   provide(SELECTED_DATE_KEY, date)
 }
 
+/** Whether a parent component provides the selected date. */
+export function hasProvidedSelectedDate(): boolean {
+  return inject(SELECTED_DATE_KEY, null) !== null
+}
+
 /**
  * Get the selected date from a parent component or use a fallback date.
  * @param fallbackDate The fallback date.

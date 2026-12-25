@@ -64,6 +64,9 @@
     <DateTimeSlider
       v-if="dateTimeSliderEnabled && times?.length"
       v-model:selectedDate="selectedDateOfSlider"
+      v-model:doFollowNow="doFollowNow"
+      v-model:requestedDate="requestedDate"
+      v-model:busy="isTimeBusy"
       :dates="times"
     >
       <template #below-track>
@@ -99,7 +102,11 @@ import DateTimeSliderValues from '@/components/general/DateTimeSliderValues.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { toDateArray } from '@/lib/date'
-import { useSelectedDate } from '@/services/useSelectedDate'
+import {
+  hasProvidedSelectedDate,
+  useSelectedDate,
+} from '@/services/useSelectedDate'
+import { useDisplayTime } from '@/services/useDisplayTime'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useI18n } from 'vue-i18n'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
@@ -121,7 +128,13 @@ const props = withDefaults(defineProps<Props>(), {
 const { t } = useI18n()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const selectedLocation = ref<SelectableLocation>()
-const selectedDateOfSlider = ref<Date | undefined>(undefined)
+// A report with a time slider of its own starts at the time of the URL
+const {
+  selectedDate: selectedDateOfSlider,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(!hasProvidedSelectedDate())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 

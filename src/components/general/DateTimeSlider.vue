@@ -83,6 +83,33 @@
             <span v-for="text in widestDates" :key="text" :data-text="text" />
           </span>
         </span>
+        <!-- The time that was asked for is not one of this display -->
+        <!-- A button: the whole text is in its tooltip, on hover, focus and
+             a press -->
+        <UiTooltip
+          v-if="unavailableText"
+          :text="unavailableText"
+          side="top"
+          toggleable
+        >
+          <template #activator="{ props: tooltipProps }">
+            <output
+              class="datetime-slider__unavailable"
+              data-testid="slider-requested-unavailable"
+            >
+              <button
+                v-bind="tooltipProps"
+                type="button"
+                class="datetime-slider__unavailable-button"
+              >
+                <UiIcon name="mdi-clock-alert-outline" size="sm" />
+                <span class="datetime-slider__unavailable-text">{{
+                  unavailableText
+                }}</span>
+              </button>
+            </output>
+          </template>
+        </UiTooltip>
       </div>
       <slot name="after-date"></slot>
       <UiSpacer />
@@ -175,7 +202,7 @@ import {
   formatDisplayDateParts,
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
-import { findDateIndex } from '@/lib/utils/dates'
+import { findDateIndex, findNearestDateIndex } from '@/lib/utils/dates'
 import { systemTimeAuthority } from '@/services/system-time'
 import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import '@/assets/slider.css'
@@ -204,6 +231,15 @@ const doFollowNow = defineModel<boolean>('doFollowNow', { default: true })
 const showSnapshotFrames = defineModel<boolean>('showSnapshotFrames', {
   default: false,
 })
+/**
+ * A time that was asked for from outside, such as the time in the URL. The
+ * slider shows the date nearest to it, again each time the dates change, and
+ * says so when that is another time. It is not the choice of the user: the
+ * slider forgets it when the user chooses a time.
+ */
+const requestedDate = defineModel<Date | undefined>('requestedDate')
+/** The user is choosing a time: the slider plays or is dragged */
+const busy = defineModel<boolean>('busy', { default: false })
 
 // Step size when playing an animation, and when clicking the previous and next frame buttons.
 const playIncrement = 1
@@ -283,15 +319,18 @@ watch(
 // member of the new dates array.
 watch(
   () => props.dates,
-  () => {
+  (_dates, formerDates) => {
+    // While it plays the slider goes on from the date it is at: the dates
+    // are also renewed every minute, and the animation would start again
+    const keepsPlaying =
+      playTimeoutTimer.value !== undefined && (formerDates?.length ?? 0) > 0
     if (doFollowNow.value) {
       setDateToNow()
-      if (
-        props.selectedDate?.getTime() !==
-        props.dates[dateIndex.value]?.getTime()
-      ) {
-        emit('update:selectedDate', props.dates[dateIndex.value])
-      }
+      emitSelectedDate()
+    } else if (requestedDate.value && !keepsPlaying) {
+      // From the time that was asked for, not from an earlier nearest date:
+      // the result does not depend on the order in which the dates arrive
+      showRequestedDate()
     } else if (props.selectedDate) {
       const oldDate = props.selectedDate
       dateIndex.value = findDateIndex(props.dates, oldDate)
@@ -299,6 +338,42 @@ watch(
   },
   { immediate: true },
 )
+
+// Another time is asked for, such as by the back button of the browser
+watch(requestedDate, () => {
+  if (requestedDate.value && !doFollowNow.value) showRequestedDate()
+})
+
+function showRequestedDate(): void {
+  if (!requestedDate.value) return
+  const index = findNearestDateIndex(props.dates, requestedDate.value)
+  if (index < 0) return
+  dateIndex.value = index
+  emitSelectedDate()
+}
+
+// For when the index stays and the date at it is another one
+function emitSelectedDate(): void {
+  const date = props.dates[dateIndex.value]
+  if (props.selectedDate?.getTime() !== date?.getTime()) {
+    emit('update:selectedDate', date)
+  }
+}
+
+const unavailableText = computed(() => {
+  const requested = requestedDate.value
+  const shown = props.dates[dateIndex.value]
+  if (!requested || !shown || doFollowNow.value) return undefined
+  if (requested.getTime() === shown.getTime()) return undefined
+  // A slider that plays by itself has left a time that it does have
+  const isAvailable = props.dates.some(
+    (date) => date.getTime() === requested.getTime(),
+  )
+  if (isAvailable) return undefined
+  return t('timeControl.requestedUnavailable', {
+    time: formatDisplayDate(requested, dateFormat.value),
+  })
+})
 
 const maxIndex = computed(() => {
   if (props.dates === undefined) {
@@ -315,6 +390,10 @@ const nowButtonIcon = computed(() => {
   return hasSpecifiedNow ? iconName : `${iconName}-outline`
 })
 const isPlaying = computed(() => playTimeoutTimer.value !== undefined)
+watch(
+  () => isPlaying.value || isTrackingDragGesture.value,
+  (isBusy) => (busy.value = isBusy),
+)
 const playButtonIcon = computed(() =>
   isPlaying.value ? 'mdi-pause' : 'mdi-play',
 )
@@ -367,6 +446,7 @@ const nowTrackingTooltip = computed(() => {
 
 function onSliderInput(index: number | number[]): void {
   if (Array.isArray(index)) return
+  requestedDate.value = undefined
   changeByHand(() => {
     dateIndex.value = index
   })
@@ -384,6 +464,7 @@ function tickPosition(index: number): string {
 }
 
 function toggleFollowNow(): void {
+  requestedDate.value = undefined
   doFollowNow.value = !doFollowNow.value
 }
 
@@ -502,6 +583,8 @@ function onTouchEnd(): void {
 }
 
 function togglePlay(): void {
+  // To play or to stop is a choice of the user; to play by itself is not
+  requestedDate.value = undefined
   if (playTimeoutTimer.value) {
     stopPlay()
   } else {
@@ -575,11 +658,13 @@ function onStepForward(): void {
 }
 
 function stepBackward(): void {
+  requestedDate.value = undefined
   stopFollowNow()
   changeByHand(() => decrement(stepIncrement))
 }
 
 function stepForward(): void {
+  requestedDate.value = undefined
   stopFollowNow()
   changeByHand(() => increment(stepIncrement))
 }
@@ -693,6 +778,46 @@ onUnmounted(() => {
   min-width: 0;
   overflow: hidden;
   white-space: pre;
+}
+
+.datetime-slider__unavailable {
+  display: flex;
+  flex: 0 1000 auto;
+  min-width: var(--ui-icon-size-sm, 1rem);
+  margin-inline-start: 0.5rem;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.datetime-slider__unavailable-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+}
+
+.datetime-slider__unavailable-button:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: -2px;
+}
+
+.datetime-slider__unavailable-button > :first-child {
+  flex: none;
+}
+
+.datetime-slider__unavailable-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .datetime-slider__datefield > * {

@@ -142,4 +142,29 @@ describe('useReportSelection on a dashboard', () => {
       app.unmount()
     },
   )
+
+  test('what the user chose, for the full display, is of the node that is shown', async () => {
+    const { node, selection, app } = setupPanel()
+    await vi.waitFor(() =>
+      expect(selection.resolved.value.status).toBe('found'),
+    )
+    // No choice: nothing to pass on
+    expect(selection.chosen.value).toBeUndefined()
+    selection.select(first, first.items[1])
+    expect(selection.chosen.value).toMatchObject({
+      report: first.moduleInstanceId,
+      taskRunId: first.items[1].taskRunId,
+    })
+
+    // Another node in the panel: the choice of the node before is not its own
+    node.value = { id: 'delta', reportIds: ['First'] }
+    expect(selection.chosen.value).toBeUndefined()
+
+    // Back at the node of the choice it counts again
+    node.value = { id: 'basin', reportIds: ['First'] }
+    expect(selection.chosen.value).toMatchObject({
+      taskRunId: first.items[1].taskRunId,
+    })
+    app.unmount()
+  })
 })

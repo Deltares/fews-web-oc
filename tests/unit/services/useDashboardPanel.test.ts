@@ -193,3 +193,62 @@ describe('useDashboardPanel', () => {
     expect(panel.hasActions.value).toBe(false)
   })
 })
+
+describe('the full display of a panel', () => {
+  const fullDisplay = {
+    component: 'report' as const,
+    node: { id: 'bulletin', name: 'Bulletin' },
+  }
+
+  function mountPanel(canOpen: boolean, hasFullDisplay: boolean) {
+    const opened: string[] = []
+    let panel: DashboardPanel | null = null
+    const Display = defineComponent({
+      setup() {
+        panel = useDashboardPanel()
+        return () => null
+      },
+    })
+    const Panel = defineComponent({
+      setup() {
+        provideDashboardPanel({
+          panelId: 'a',
+          description: { nodeName: 'Bulletin', typeName: 'Reports' },
+          headingId: 'heading',
+          width: ref(400),
+          fullDisplay: () => (hasFullDisplay ? fullDisplay : undefined),
+        })
+        return () => h(Display)
+      },
+    })
+    const app = createApp({
+      setup() {
+        provideDashboardPanels(
+          canOpen ? (shown) => opened.push(shown.node.id) : undefined,
+        )
+        return () => h(Panel)
+      },
+    })
+    app.mount(document.createElement('div'))
+    return { panel: panel as DashboardPanel | null, opened }
+  }
+
+  it('opens what the panel shows', () => {
+    const { panel, opened } = mountPanel(true, true)
+    expect(panel?.canOpenFullDisplay.value).toBe(true)
+    panel?.openFullDisplay()
+    expect(opened).toEqual(['bulletin'])
+  })
+
+  it('is not there when the node has no such display', () => {
+    const { panel, opened } = mountPanel(true, false)
+    expect(panel?.canOpenFullDisplay.value).toBe(false)
+    panel?.openFullDisplay()
+    expect(opened).toEqual([])
+  })
+
+  it('is not there when the dashboard cannot open one', () => {
+    const { panel } = mountPanel(false, true)
+    expect(panel?.canOpenFullDisplay.value).toBe(false)
+  })
+})

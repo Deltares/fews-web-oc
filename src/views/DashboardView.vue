@@ -3,6 +3,7 @@
     v-if="dashboard"
     :dashboard="dashboard"
     @navigate="emit('navigate', $event)"
+    @full-display="openFullDisplay"
   />
   <UiAlert v-else-if="dashboardId && isReady">No dashboard available</UiAlert>
 </template>
@@ -16,6 +17,7 @@ import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { useDashboard } from '@/services/useDashboard'
 import { configManager } from '@/services/application-config'
 import type { NavigateRoute } from '@/lib/router'
+import { useOpenFullDisplay } from '@/services/useFullDisplay'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -29,6 +31,8 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const dashboardId = computed(() => props.topologyNode?.dashboardPanels?.[0]?.id)
+
+const openFullDisplay = useOpenFullDisplay()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const { dashboard, isReady } = useDashboard(baseUrl, dashboardId)

@@ -160,6 +160,7 @@
     "signOut": "Sign out"
   },
   "timeControl": {
+    "requestedUnavailable": "Requested time {time} is not available here",
     "browserTime": "Browser time",
     "browserTimeZone": "Browser time zone",
     "days": "Days",
@@ -720,6 +721,8 @@
   "dashboard": {
     "enlargePanel": "Enlarge {name}",
     "restorePanel": "Restore {name}",
+    "openFullDisplay": "Open {name} in full display",
+    "backTo": "Back to {name}",
     "validTime": "valid {time}",
     "panelType": {
       "dashboard": "Dashboard",

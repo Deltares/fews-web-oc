@@ -15,6 +15,7 @@
 
   <template v-if="hasAppBar">
     <Teleport to="#app-bar-content-start">
+      <DashboardBackLink :topologyId="topologyId" />
       <LeafNodeButtons
         v-if="nodesStore.nodeButtons.length > 0 && showLeafsAsButton"
         v-model:activeNodeId="nodesStore.activeNodeId"
@@ -86,6 +87,8 @@ import { nodeButtonItems } from '@/lib/topology/nodes'
 import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useSearchContext } from '@/stores/searchContext'
+import DashboardBackLink from '@/components/dashboard/DashboardBackLink.vue'
+import { withoutDashboardReturn } from '@/lib/dashboard/fullDisplay'
 import { withoutReportQuery } from '@/lib/router/reportQuery'
 
 interface Props {
@@ -311,7 +314,9 @@ function onNavigate(to: NavigateRoute) {
           topologyId: route.params.topologyId,
           nodeId,
         },
-        query,
+        // Another node: without the way back to a dashboard, its time and
+        // the report of the node that is left
+        query: withoutReportQuery(withoutDashboardReturn(route.query)),
       })
       break
     }

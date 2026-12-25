@@ -508,3 +508,243 @@ test.describe('slider', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('a time that was asked for', () => {
+  const story = 'general/DateTimeSlider/Requested'
+  const at = (hour: number) =>
+    new Date(Date.UTC(2026, 11, 25, hour)).toISOString()
+
+  // An hourly and a 6-hourly source, in both orders of arrival
+  for (const order of [
+    [[6], [6, 1]],
+    [[1], [1, 6]],
+  ]) {
+    test(`is shown whatever answers last, ${order[0]}-hourly first`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { steps: [] })
+      const selected = component.getByTestId('selected')
+      await component.update({ steps: order[0] })
+      // Of the 6-hourly dates 06:00 is the nearest to 08:00
+      await expect(selected).toHaveText(order[0][0] === 6 ? at(6) : at(8))
+      await component.update({ steps: order[1] })
+      await expect(selected).toHaveText(at(8))
+      await expect(component.getByTestId('requested')).toHaveText(at(8))
+      await expect(
+        component.getByTestId('slider-requested-unavailable'),
+      ).toHaveCount(0)
+    })
+  }
+
+  test('shows the nearest date and says that the time is not available', async ({
+    mount,
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    // Vue reports a prop that an element cannot take as a warning
+    page.on('console', (message) => errors.push(message.text()))
+    const component = await mount(story, { steps: [6] })
+    await expect(component.getByTestId('selected')).toHaveText(at(6))
+    // What was asked for is kept, for the way back
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
+    const note = component.getByTestId('slider-requested-unavailable')
+    await expect(note).toHaveText(
+      /^Requested time 25 Dec 2026, \d{2}:00 \S+ is not available here$/,
+    )
+    await expect(note).toHaveRole('status')
+    await expect(component.getByRole('slider')).toHaveValue('1')
+    // The tooltip with the whole text can be reached with the keyboard
+    const button = note.getByRole('button')
+    await button.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    await expect(
+      page.locator('[data-name="ui-tooltip"]', {
+        hasText: /^Requested time .* is not available here$/,
+      }),
+    ).toBeVisible()
+    expect(errors.filter((text) => /TypeError/.test(text))).toEqual([])
+  })
+
+  for (const [requested, index, name] of [
+    ['2026-12-20T00:00:00.000Z', '0', 'before the first'],
+    ['2026-12-30T00:00:00.000Z', '3', 'after the last'],
+  ]) {
+    test(`a time ${name} date shows the date at that end, and slider and display agree`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { steps: [6], requested })
+      await expect(component.getByRole('slider')).toHaveValue(index)
+      await expect(component.getByTestId('selected')).toHaveText(
+        at(Number(index) * 6),
+      )
+      await expect(component.getByTestId('requested')).toHaveText(requested)
+      await expect(
+        component.getByTestId('slider-requested-unavailable'),
+      ).toBeVisible()
+    })
+  }
+
+  test('is forgotten when the user chooses a time', async ({ mount }) => {
+    const component = await mount(story, { steps: [6] })
+    await component.getByRole('button', { name: 'Next time step' }).click()
+    await expect(component.getByTestId('selected')).toHaveText(at(12))
+    await expect(component.getByTestId('requested')).toHaveText('undefined')
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveCount(0)
+    // Dates that arrive later do not move the choice of the user
+    await component.update({ steps: [6, 1] })
+    await expect(component.getByTestId('selected')).toHaveText(at(12))
+  })
+
+  test('is kept while the slider plays by itself, until the user stops it', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [1], autoPlay: true })
+    const selected = component.getByTestId('selected')
+    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+    await expect(selected).not.toHaveText(at(8))
+    // Playing by itself is not a choice of the user
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
+    // The time that was asked for is one of the dates: nothing is missing
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveCount(0)
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(component.getByTestId('requested')).toHaveText('undefined')
+  })
+
+  test('goes on from where it is when the dates are renewed while it plays', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [1], autoPlay: true })
+    const hour = async () =>
+      new Date(
+        (await component.getByTestId('selected').textContent()) ?? '',
+      ).getUTCHours()
+    await expect.poll(hour).toBeGreaterThan(9)
+    // The same dates again, as after each sync of the system time
+    await component.update({ steps: [1, 6], autoPlay: true })
+    const hours: number[] = []
+    for (let count = 0; count < 12; count++) {
+      hours.push(await hour())
+      await component.page().waitForTimeout(100)
+    }
+    // Not back to 08:00, which was asked for
+    expect(Math.min(...hours)).toBeGreaterThan(9)
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
+  })
+
+  test('starts at the time that was asked for when it plays before its dates arrive', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [], autoPlay: true })
+    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+    const seen = await component
+      .getByTestId('selected')
+      .evaluateHandle((element) => {
+        const texts: string[] = []
+        new MutationObserver(() =>
+          texts.push(element.textContent ?? ''),
+        ).observe(element, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+        return texts
+      })
+    await component.update({ steps: [1], autoPlay: true })
+    await expect(component.getByTestId('selected')).not.toHaveText(at(8))
+    // From 08:00 on, not from the first date
+    const first = (await seen.jsonValue()).find((text) => text !== at(8))
+    expect(new Date(first ?? '').getUTCHours()).toBe(9)
+  })
+
+  test('only a choice of the user counts as a change by hand, and forgets the time that was asked for', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { steps: [] })
+    const byHand = component.getByTestId('by-hand')
+    const requested = component.getByTestId('requested')
+    const selected = component.getByTestId('selected')
+    const ask = async (hour: number) => {
+      await component.update({ steps: [1], requested: at(hour) })
+      await expect(selected).toHaveText(at(hour))
+      await expect(requested).toHaveText(at(hour))
+    }
+    // Dates that arrive and a time that is asked for are not by hand
+    await ask(8)
+    await ask(5)
+    await expect(byHand).toHaveText('0')
+
+    // The step buttons
+    await component.getByRole('button', { name: 'Next time step' }).click()
+    await expect(selected).toHaveText(at(6))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('1')
+    await ask(10)
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    await expect(selected).toHaveText(at(9))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('2')
+
+    // The slider
+    await ask(12)
+    await component.getByRole('slider').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(selected).toHaveText(at(13))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('3')
+
+    // To play forgets the time; the steps of the animation are not by hand
+    await ask(3)
+    await component.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(requested).toHaveText('undefined')
+    await expect(selected).not.toHaveText(at(3))
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(byHand).toHaveText('3')
+
+    // To follow the current time forgets it too, and is not a date by hand
+    await ask(4)
+    await component.getByRole('button', { name: /^Follow/ }).click()
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('3')
+  })
+
+  test('another time that is asked for moves the slider', async ({ mount }) => {
+    const component = await mount(story, { steps: [1] })
+    await expect(component.getByRole('slider')).toHaveValue('8')
+    await component.update({ steps: [1], requested: at(5) })
+    await expect(component.getByRole('slider')).toHaveValue('5')
+    await expect(component.getByTestId('selected')).toHaveText(at(5))
+    await expect(component.getByTestId('requested')).toHaveText(at(5))
+  })
+
+  test('the note gives way in a narrow slider, the buttons stay', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [6], width: 360 })
+    const note = component.getByTestId('slider-requested-unavailable')
+    await expect(note).toBeVisible()
+    const slider = (await component.locator('.datetime-slider').boundingBox())!
+    const next = (await component
+      .getByRole('button', { name: 'Next time step' })
+      .boundingBox())!
+    expect(next.x + next.width).toBeLessThanOrEqual(slider.x + slider.width)
+    const box = (await note.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(next.x)
+  })
+
+  test('is busy while it plays', async ({ mount }) => {
+    const component = await mount(story, { steps: [1] })
+    await expect(component.getByTestId('busy')).toHaveText('false')
+    await component.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(component.getByTestId('busy')).toHaveText('true')
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(component.getByTestId('busy')).toHaveText('false')
+  })
+})

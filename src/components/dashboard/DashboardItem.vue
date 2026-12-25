@@ -77,6 +77,11 @@ import {
   provideDashboardPanel,
 } from '@/services/useDashboardPanel'
 import DashboardPanelActions from './DashboardPanelActions.vue'
+import {
+  type FullDisplayPanel,
+  hasFullDisplay,
+  shownFromProps,
+} from '@/lib/dashboard/fullDisplay'
 import { provideUnsavedWorkOwner } from '@/services/useUnsavedWork'
 import UnsavedWorkQuestion from '@/components/reports/UnsavedWorkQuestion.vue'
 import { isEqual } from 'lodash-es'
@@ -141,6 +146,7 @@ const panel = provideDashboardPanel({
   description,
   headingId,
   width: panelWidth,
+  fullDisplay: () => fullDisplayPanel.value,
 })
 const panelName = panel.name
 
@@ -174,6 +180,16 @@ watch(
   },
   { immediate: true },
 )
+
+// What the full display of the node can take over from the panel
+const fullDisplayPanel = computed<FullDisplayPanel | undefined>(() => {
+  const item = componentItem.value
+  if (!item) return undefined
+  const component = props.item.component
+  if (!hasFullDisplay(component, item.topologyNode)) return undefined
+  const shown = shownFromProps(item.componentProps)
+  return { component, node: item.topologyNode, shown }
+})
 
 const { componentSettings, isReady: isSettingsReady } = useComponentSettings(
   baseUrl,
