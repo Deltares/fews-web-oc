@@ -172,7 +172,7 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
 import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
-import { isSmallPlot } from '@/lib/charts/v5/plotSize'
+import { isCrowdedPlot, isSmallPlot } from '@/lib/charts/v5/plotSize'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -252,6 +252,7 @@ const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
 const isPlotSmall = ref(false)
+const isPlotCrowded = ref(false)
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -688,6 +689,7 @@ const {
   values: legendValues,
   valueRooms,
   isTimeInView,
+  labelCount,
 } = usePlotLegend(plot, {
   config: () => props.config,
   series: () => props.series,
@@ -726,15 +728,24 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
-// The values are at one place: in the legend of a small plot, else at the
-// lines. A series that is not in the legend keeps its label.
+watch(
+  [() => plotSize.value.height, labelCount],
+  ([height, count]) => {
+    if (height === 0) return
+    isPlotCrowded.value = isCrowdedPlot(height, count, isPlotCrowded.value)
+  },
+  { immediate: true },
+)
+// The values are at one place: in the legend when the plot is too small for the
+// labels, else at the lines. A series that is not in the legend keeps its label.
+// A legend that is only a button has them in its popover, which is still better
+// than labels over each other.
 const showLegendValues = computed(
   () =>
-    isPlotSmall.value &&
+    (isPlotCrowded.value || (isPlotSmall.value && !isLegendCollapsed.value)) &&
     highlightMs.value !== undefined &&
     !message.value &&
     legendRows.value > 0 &&
-    !isLegendCollapsed.value &&
     props.config.series.every(
       (item) =>
         item.visibleInLegend !== false ||

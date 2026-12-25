@@ -19,6 +19,8 @@ interface TestSeries {
   /** The hours of the values, instead of a fixed step */
   hours?: number[]
   lineStyle?: string
+  /** The hours with a missing value */
+  missing?: number[]
   empty?: boolean
   scale?: number
   members?: number
@@ -50,7 +52,9 @@ async function display(page: Page, series: TestSeries[]) {
             const value = Math.sin((hour + index * 5) / 9) + index * 0.1 + shift
             return {
               ...at(START + hour * HOUR),
-              value: (value * scale).toFixed(3),
+              value: item.missing?.includes(hour)
+                ? '-999'
+                : (value * scale).toFixed(3),
               flag: '0',
             }
           })
@@ -118,6 +122,44 @@ async function shoot(page: Page, name: string) {
   await page.getByTestId('ui-frame').screenshot({
     path: `${shots}/${name}.png`,
   })
+}
+
+/** Selects a time on a low plot, and points at the same time */
+async function selectAndPoint(
+  page: Page,
+  component: { update: (props: object) => Promise<void> },
+  props: object,
+  hour: number,
+) {
+  const selected = new Date(START + hour * HOUR).toISOString()
+  await component.update({ ...props, selected, height: '240px' })
+  // Of a low plot the values are in the legend
+  await expect(page.locator('[data-legend-value]').first()).toBeVisible()
+  const plot = await box(plotOf(page))
+  await page.mouse.move(
+    plot.x + (plot.width * hour * HOUR) / (END - START),
+    plot.y + 40,
+  )
+}
+
+/** What the legend and the tooltip both say of a series, else the difference */
+async function readState(page: Page, name: string) {
+  const row = page.locator('[data-tooltip-entry]').filter({ hasText: name })
+  const entry = entries(page).filter({ hasText: name })
+  if ((await row.count()) !== 1) return 'no tooltip'
+  const state = await row.getAttribute('data-tooltip-state')
+  const tooltip = (await row.textContent())!
+  const legend = (await entry.getAttribute('aria-label'))!
+  const text = legend.slice(name.length + 1)
+  const shown = /(-?\d+(\.\d+)?)( mm?)?( |$)/.exec(tooltip)?.[1]
+  const isSame = {
+    // The legend has two decimals
+    value: Math.abs(Number(shown) - Number.parseFloat(text)) <= 0.0051,
+    gap: text === 'no value',
+    notStarted: text.startsWith('starts '),
+    ended: text.startsWith('ended '),
+  }[state!]
+  return isSame ? state : `legend: ${legend}, tooltip: ${tooltip}`
 }
 
 test('the title has the shared name with the unit of the webservice', async ({
@@ -376,53 +418,35 @@ test('the legend, value labels and tooltip agree for irregular series', async ({
   const irregular = [
     5, 6, 9, 21, 22, 40, 41, 43, 60, 75, 76, 80, 97, 99, 120, 121,
   ]
-  for (const hours of [slower, irregular]) {
+  for (const [hours, states] of [
+    [slower, Array(14).fill('value')],
+    [irregular, ['notStarted', 'gap', ...Array(11).fill('value'), 'ended']],
+  ] as [number[], string[]][]) {
     await page.unrouteAll()
     const items = await display(page, [{ name: 'Level', hours }])
-    const props = { items, height: '240px' }
-    const component = await mount(story, props)
+    const props = { items }
+    const component = await mount(story, { ...props, height: '240px' })
     const entry = entries(page).first()
     await expect(entry).toBeVisible()
     let compared = 0
-    for (const hour of [
+    for (const [index, hour] of [
       2, 8, 14, 20, 28, 30, 50, 73, 74, 76, 87, 90, 110, 130,
-    ]) {
-      const selected = new Date(START + hour * HOUR).toISOString()
-      await component.update({ ...props, selected })
-      // Of a low plot the values are in the legend
-      await expect(entry).toHaveAccessibleName(/^Level .+/)
+    ].entries()) {
+      await selectAndPoint(page, component, props, hour)
+      await expect
+        .poll(() => readState(page, 'Level'), { message: `${hour}` })
+        .toBe(states[index])
       const legend = (await entry.getAttribute('aria-label'))!.slice(6)
 
-      const plot = await box(plotOf(page))
-      await page.mouse.move(
-        plot.x + (plot.width * hour * HOUR) / (END - START),
-        plot.y + 40,
-      )
-      const row = page.locator('[data-tooltip-entry]').first()
-      const state = /^-?\d/.test(legend)
-        ? 'value'
-        : legend.startsWith('ended')
-          ? 'ended'
-          : legend.startsWith('starts')
-            ? 'notStarted'
-            : 'gap'
-      await expect(row, `${hour}`).toHaveAttribute('data-tooltip-state', state)
-      if (state === 'value') {
-        const shown = /(-?\d+(\.\d+)?) m/.exec((await row.textContent())!)![1]
-        expect(
-          Math.abs(Number(shown) - Number.parseFloat(legend)),
-          `${hour}`,
-        ).toBeLessThanOrEqual(0.0051)
-      }
-
       await page.mouse.move(0, 0)
+      const selected = new Date(START + hour * HOUR).toISOString()
       await component.update({ ...props, selected, height: '430px' })
-      if (state === 'value') {
+      if (states[index] === 'value') {
         await expect(valueLabels(page).first()).toHaveText(
           legend.replace(' m', ''),
         )
         compared++
-      } else if (state !== 'ended') {
+      } else if (states[index] !== 'ended') {
         await expect(valueLabels(page)).toHaveCount(0)
       }
     }
@@ -449,6 +473,177 @@ test('bars have a value or say why not, like the lines', async ({
   await expect(entry).toHaveAccessibleName('Rain starts 21 Dec, 00:00')
   await component.update({ ...props, selected: '2026-12-24T00:01:00Z' })
   await expect(entry).toHaveAccessibleName('Rain ended 24 Dec, 00:00')
+})
+
+const dailyRain: TestSeries = {
+  name: 'Daily rain',
+  unit: 'mm',
+  lineStyle: 'bar',
+  from: 24,
+  to: 120,
+  step: 24,
+}
+const fastRain: TestSeries = {
+  name: 'Fast rain',
+  unit: 'mm',
+  lineStyle: 'bar',
+  from: 24,
+  to: 96,
+  step: 6,
+}
+for (const [title, series, hours, expected] of [
+  [
+    'between two steps',
+    [dailyRain],
+    [12, 25, 35, 37, 47, 49, 60, 119, 130],
+    [['notStarted', ...Array(7).fill('value'), 'ended']],
+  ],
+  [
+    'around a missing value',
+    [{ ...dailyRain, missing: [72] }],
+    [47, 49, 59, 61, 71, 73, 85],
+    [['value', 'gap', 'gap', 'gap', 'gap', 'value', 'value']],
+  ],
+  [
+    'stacked with different steps',
+    [dailyRain, fastRain],
+    [12, 27, 40, 43, 47, 51, 93, 99, 130],
+    [
+      // Drawn over the last 6 hours of its day; after the end of the fast one
+      // there are no other times
+      [
+        'notStarted',
+        'gap',
+        'gap',
+        'value',
+        'value',
+        'gap',
+        'value',
+        'value',
+        'ended',
+      ],
+      ['notStarted', ...Array(6).fill('value'), 'ended', 'ended'],
+    ],
+  ],
+] as [string, TestSeries[], number[], string[][]][]) {
+  test(`the legend has the bar that is drawn, as the tooltip: ${title}`, async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, series)
+    const props = { items }
+    const component = await mount(story, { ...props, height: '240px' })
+    await expect(entries(page)).toHaveCount(series.length)
+    for (const [index, hour] of hours.entries()) {
+      await selectAndPoint(page, component, props, hour)
+      for (const [position, { name }] of series.entries()) {
+        await expect
+          .poll(() => readState(page, name), { message: `${name}, ${hour}` })
+          .toBe(expected[position][index])
+      }
+    }
+  })
+}
+
+test('a hidden bar series has no value', async ({ mount, page }) => {
+  const items = await display(page, [dailyRain, { name: 'Level' }])
+  await mount(story, { items, selected: SELECTED, height: '240px' })
+  const entry = entries(page).first()
+  await expect(entry).toHaveAccessibleName(/^Daily rain -?\d+\.\d+ mm$/)
+  await entry.click()
+  await expect(entry).toHaveAttribute('aria-pressed', 'false')
+  await expect(entry).toHaveAccessibleName('Daily rain')
+})
+
+/** The pairs of value labels that are over each other */
+const overlaps = (page: Page) =>
+  page.locator('[data-cross-section-entry] > rect').evaluateAll((all) => {
+    const boxes = all.map((element) => element.getBoundingClientRect())
+    return boxes.flatMap((a, index) =>
+      boxes
+        .slice(index + 1)
+        .filter(
+          (b) =>
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5,
+        ),
+    ).length
+  })
+
+test('the values of 20 lines are in the legend of a normal chart', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, many(20))
+  await mount(story, { items, selected: SELECTED })
+  await expect(entries(page).first()).toHaveAccessibleName(
+    /Station 1 Forecast -?\d+\.\d+/,
+  )
+  await expect(valueLabels(page)).toHaveCount(0)
+  await shoot(page, 'values-20-lines')
+
+  // Also behind the button of a legend on the plot
+  await mount(story, {
+    items,
+    selected: SELECTED,
+    placement: 'upper right',
+    maxLines: '2',
+  })
+  await expect(more(page)).toBeVisible()
+  await expect(valueLabels(page)).toHaveCount(0)
+  await more(page).click()
+  await expect(
+    popover(page).getByRole('button', { name: 'Station 20 Forecast' }),
+  ).toHaveText(/-?\d+\.\d+$/)
+})
+
+test('around the limit the values stay in one place while dragging', async ({
+  mount,
+  page,
+}) => {
+  // Each starts and ends at another time
+  const series = (count: number) =>
+    many(count).map((item, index) => ({
+      ...item,
+      from: index * 4,
+      to: 168 - index * 4,
+    }))
+  const props = { selected: SELECTED }
+  let items = await display(page, series(12))
+  await mount(story, { ...props, items })
+  await expect(entries(page).first()).toBeVisible()
+  // As many as fit, as a label is 22.4px high
+  const limit = Math.floor((await box(plotOf(page))).height / 22.4)
+  const places = new Map<number, string>()
+  for (const count of [limit, limit + 1]) {
+    await page.unrouteAll()
+    items = await display(page, series(count))
+    const component = await mount(story, { ...props, items })
+    await expect(entries(page).first()).toBeVisible()
+    await expect(page.locator('[data-cross-section-point]')).not.toHaveCount(0)
+    const where = async () => {
+      const inLegend = (await page.locator('[data-legend-value]').count()) > 0
+      const atLines = (await valueLabels(page).count()) > 0
+      return `${inLegend ? 'legend' : ''}${atLines ? 'lines' : ''}`
+    }
+    const seen = new Set<string>()
+    const points = new Set<number>()
+    for (let hour = 84; hour >= 4; hour -= 5) {
+      const selected = new Date(START + hour * HOUR).toISOString()
+      await component.update({ items, selected })
+      await page.waitForTimeout(40)
+      seen.add(await where())
+      points.add(await page.locator('[data-cross-section-point]').count())
+      expect(await overlaps(page), `${count} at ${hour}`).toBe(0)
+    }
+    // The number of series with a value did change
+    expect(points.size).toBeGreaterThan(5)
+    expect([...seen]).toHaveLength(1)
+    places.set(count, [...seen][0])
+  }
+  expect([...places.values()]).toEqual(['lines', 'legend'])
 })
 
 test('the tooltip of many series has those with a value first', async ({

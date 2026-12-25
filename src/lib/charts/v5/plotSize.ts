@@ -5,7 +5,10 @@
 export const LOW_PLOT_HEIGHT = 200
 export const NARROW_PLOT_WIDTH = 360
 
-/** A small plot has to grow this much more before the labels are back */
+/** The font size of the charts, 14.4px, and the room the library adds to it */
+export const VALUE_LABEL_HEIGHT = 22.4
+
+/** A plot has to be this much larger than needed before the labels are back */
 const HYSTERESIS = 16
 
 export function isSmallPlot(
@@ -14,4 +17,14 @@ export function isSmallPlot(
 ): boolean {
   const margin = wasSmall ? HYSTERESIS : 0
   return height < LOW_PLOT_HEIGHT + margin || width < NARROW_PLOT_WIDTH + margin
+}
+
+/** Whether that many value labels cannot be below each other without overlap */
+export function isCrowdedPlot(
+  height: number,
+  labelCount: number,
+  wasCrowded: boolean,
+): boolean {
+  const margin = wasCrowded ? HYSTERESIS : 0
+  return height < labelCount * VALUE_LABEL_HEIGHT + margin
 }

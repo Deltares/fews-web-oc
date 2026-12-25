@@ -58,6 +58,9 @@ export const DisplayLegend = defineComponent({
       ...timeSeriesDisplayToChartConfig({ items: props.items }),
       xAxis: [{ kind: 'time' as const, domain: period.value }],
     }))
+    const highlightTime = computed(() =>
+      props.selected ? new Date(props.selected) : undefined,
+    )
     const requests = computed(() =>
       props.items.map((item) => ({
         key: item.request!,
@@ -99,9 +102,7 @@ export const DisplayLegend = defineComponent({
               series: series.value,
               settings: settings.value,
               group,
-              highlightTime: props.selected
-                ? new Date(props.selected)
-                : undefined,
+              highlightTime: highlightTime.value,
               forecastLegend: props.forecastLegend,
               canMaximize: props.canMaximize,
               domain: domain.value,
