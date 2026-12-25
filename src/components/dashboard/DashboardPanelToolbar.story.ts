@@ -1,4 +1,5 @@
-import { defineComponent, h, toRef, type PropType } from 'vue'
+import { defineComponent, h, ref, toRef, type PropType } from 'vue'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -16,6 +17,7 @@ const StoryPanel = defineComponent({
   props: {
     name: { type: String, required: true },
     width: { type: Number, required: true },
+    fullDisplay: { type: Boolean, default: true },
   },
   setup(props, { slots }) {
     const width = toRef(props, 'width')
@@ -24,6 +26,10 @@ const StoryPanel = defineComponent({
       name: () => props.name,
       headingId: 'story-panel-heading',
       width,
+      fullDisplay: () =>
+        props.fullDisplay
+          ? { component: 'report', node: { id: 'forecast' } as TopologyNode }
+          : undefined,
     })
     return () =>
       h(
@@ -57,6 +63,8 @@ const toolbarProps = {
     default: () => new Date('2026-12-25T02:30:00Z'),
   },
   fullTimeFrom: { type: Number, default: 560 },
+  /** Whether the node of the panel has a full display for what it shows */
+  fullDisplay: { type: Boolean, default: true },
 }
 
 /**
@@ -67,7 +75,13 @@ const toolbarProps = {
 export const Toolbar = defineComponent({
   props: toolbarProps,
   setup(props) {
-    provideDashboardPanels(() => [])
+    const opened = ref(0)
+    provideDashboardPanels(
+      () => [],
+      () => {
+        opened.value += 1
+      },
+    )
     const buttons = () => [
       h(DashboardPanelTitle, {
         shownName: props.shownName,
@@ -90,10 +104,18 @@ export const Toolbar = defineComponent({
     const panel = () =>
       h(
         StoryPanel,
-        { name: props.name, width: props.width },
+        {
+          name: props.name,
+          width: props.width,
+          fullDisplay: props.fullDisplay,
+        },
         { default: toolbar },
       )
-    return () => frame(props as FrameProps, panel)
+    return () =>
+      frame(props as FrameProps, () => [
+        panel(),
+        h('output', { 'data-testid': 'opened' }, `${opened.value}`),
+      ])
   },
 })
 

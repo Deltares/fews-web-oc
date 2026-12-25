@@ -6,6 +6,7 @@ import {
   ref,
   Suspense,
 } from 'vue'
+import { type RouteRecordRaw, useRouter } from 'vue-router'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -16,14 +17,21 @@ import { configManager } from '@/services/application-config'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
+import { useOpenFullDisplay } from '@/services/useFullDisplay'
+import DashboardBackLink from './DashboardBackLink.vue'
+
 const DashboardDisplay = defineAsyncComponent(
   () => import('./DashboardDisplay.vue'),
+)
+const SpatialDisplay = defineAsyncComponent(
+  () => import('@/components/spatialdisplay/SpatialDisplay.vue'),
 )
 
 const nodes = [
   {
     id: 'river-overview',
     name: 'River overview',
+    displayId: 'story-display',
     dynamicReportDisplay: { id: 'overview-report' },
   },
   {
@@ -40,6 +48,11 @@ const nodes = [
     id: 'webcam',
     name: 'Webcam at the weir',
     embedUrl: 'about:blank',
+  },
+  {
+    id: 'story-dashboard-node',
+    name: 'Story dashboard',
+    dashboardPanels: [{ id: 'story-dashboard' }],
   },
 ] as TopologyNode[]
 
@@ -98,71 +111,186 @@ const dashboard = {
   ],
 } as unknown as WebOCDashboard
 
+const panelsProps = {
+  ...frameProps,
+  width: { type: Number, default: 1100 },
+  /** Another dashboard with the same panels, to test a change of dashboard */
+  dashboardId: { type: String, default: 'story-dashboard' },
+  /** The name of the node of the report panel */
+  reportNodeName: { type: String, default: 'Bulletin' },
+  /** A map in place of the panel without a toolbar */
+  map: { type: Boolean, default: false },
+  /** The name of the node of the map; its layer is called Currents */
+  mapNodeName: { type: String, default: 'Coast' },
+  /** Whether the node of the chart panel has a display with charts */
+  chartsDisplay: { type: Boolean, default: true },
+  layout: { type: String, default: 'framed' },
+}
+
+interface PanelsProps extends FrameProps {
+  width: number
+  dashboardId: string
+  reportNodeName: string
+  map: boolean
+  mapNodeName: string
+  chartsDisplay: boolean
+  layout: string
+}
+
+/** The web service, the nodes and the dashboard of the stories */
+function usePanelsStory(props: PanelsProps) {
+  configManager.update({
+    VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+  })
+  provideHostWebserviceContext({
+    getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),
+    getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+  })
+  provideHostRefreshContext({ systemTick: ref<Date>() })
+  const store = useTopologyNodesStore()
+  const names: Record<string, string> = {
+    bulletin: props.reportNodeName,
+    coast: props.mapNodeName,
+  }
+  const storyNodes = nodes.map((node) => ({
+    ...node,
+    name: names[node.id] ?? node.name,
+    displayId: props.chartsDisplay ? node.displayId : undefined,
+  }))
+  // All nodes are leaves of one group
+  const group = { id: 'region', name: 'Region', topologyNodes: storyNodes }
+  store.nodes = [group]
+  storyNodes.forEach((node) => {
+    store._idToNodeMap.set(node.id, node)
+    store._childIdToParentNodeMap.set(node.id, group)
+  })
+
+  const layoutSetting = useUserSettingsStore().get('ui.layout')
+  if (layoutSetting?.type === 'oneOfMultiple') {
+    useUserSettingsStore().add({ ...layoutSetting, value: props.layout })
+  }
+
+  const shownDashboard = computed(() => {
+    const groups = structuredClone(dashboard.groups ?? [])
+    const last = groups.at(-1)?.elements?.at(-1)
+    if (props.map && last) {
+      last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+    }
+    return { ...dashboard, groups, id: props.dashboardId }
+  })
+
+  // The map has its toolbar in the framed layout of the WebOC
+  const layoutAttributes = () => ({
+    class: 'weboc-layout',
+    'data-layout': props.layout,
+    style: { height: '560px', width: `${props.width}px` },
+  })
+  return { shownDashboard, layoutAttributes }
+}
+
 /** A dashboard with its panels; `width` is the width of the dashboard in px */
 export const Panels = defineComponent({
+  props: panelsProps,
+  setup(props) {
+    const { shownDashboard, layoutAttributes } = usePanelsStory(
+      props as PanelsProps,
+    )
+    // The layer control of the map waits for the capabilities
+    const display = () =>
+      h(Suspense, null, {
+        default: () => h(DashboardDisplay, { dashboard: shownDashboard.value }),
+      })
+    return () =>
+      frame(props as FrameProps, () => h('div', layoutAttributes(), display()))
+  },
+})
+
+const emptyView = { render: () => null }
+const nodePath = '/topology/:topologyId?/node/:nodeId*'
+// The routes of the app that the stories use, with their names in the app
+const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
+  { path: `${nodePath}/dashboard`, name: 'TopologyDashboard' },
+  { path: `${nodePath}/series/:plotId?`, name: 'TopologyTimeSeries' },
+  { path: `${nodePath}/reports`, name: 'TopologyReports' },
+  { path: `${nodePath}/dynamicreport`, name: 'TopologyDynamicReports' },
+  { path: `${nodePath}/map/:layerName?`, name: 'TopologySpatialDisplay' },
+  {
+    path: `${nodePath}/map/:layerName?/location/:locationIds`,
+    name: 'TopologySpatialDisplayWithLocation',
+  },
+].map((route) => ({ ...route, component: emptyView }))
+
+/**
+ * A dashboard and the full displays of its panels, with the routes of the
+ * app. The full display of the map is the map itself; of the other panels
+ * only the route is shown. `path` is the path to start at, `leafButtons`
+ * addresses the nodes together with their parent.
+ */
+export const FullDisplay = defineComponent({
   props: {
-    ...frameProps,
-    width: { type: Number, default: 1100 },
-    /** Another dashboard with the same panels, to test a change of dashboard */
-    dashboardId: { type: String, default: 'story-dashboard' },
-    /** The name of the node of the report panel */
-    reportNodeName: { type: String, default: 'Bulletin' },
-    /** A map in place of the panel without a toolbar */
-    map: { type: Boolean, default: false },
-    /** The name of the node of the map; its layer is called Currents */
-    mapNodeName: { type: String, default: 'Coast' },
-    layout: { type: String, default: 'framed' },
+    ...panelsProps,
+    map: { type: Boolean, default: true },
+    path: { type: String, default: undefined },
+    leafButtons: { type: Boolean, default: false },
   },
   setup(props) {
-    configManager.update({
-      VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
-    })
-    provideHostWebserviceContext({
-      getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),
-      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
-    })
-    provideHostRefreshContext({ systemTick: ref<Date>() })
-    const store = useTopologyNodesStore()
-    const names: Record<string, string> = {
-      bulletin: props.reportNodeName,
-      coast: props.mapNodeName,
+    const { shownDashboard, layoutAttributes } = usePanelsStory(
+      props as PanelsProps,
+    )
+    // The gallery app already has a router; the story adds its routes to it
+    const router = useRouter()
+    for (const route of topologyRoutes) {
+      if (!router.hasRoute(route.name)) router.addRoute(route)
     }
-    const storyNodes = nodes.map((node) => ({
-      ...node,
-      name: names[node.id] ?? node.name,
-    }))
-    store.nodes = storyNodes
-    storyNodes.forEach((node) => store._idToNodeMap.set(node.id, node))
-
-    const layoutSetting = useUserSettingsStore().get('ui.layout')
-    if (layoutSetting?.type === 'oneOfMultiple') {
-      useUserSettingsStore().add({ ...layoutSetting, value: props.layout })
-    }
-
-    const shownDashboard = computed(() => {
-      const groups = structuredClone(dashboard.groups ?? [])
-      const last = groups.at(-1)?.elements?.at(-1)
-      if (props.map && last) {
-        last.items = [{ component: 'map', topologyNodeId: 'coast' }]
-      }
-      return { ...dashboard, groups, id: props.dashboardId }
+    const route = router.currentRoute
+    const isReady = ref(false)
+    const start =
+      props.path ??
+      router.resolve({
+        name: 'TopologyDashboard',
+        params: {
+          topologyId: 'story',
+          nodeId: props.leafButtons
+            ? ['region', 'story-dashboard-node']
+            : ['story-dashboard-node'],
+        },
+      }).fullPath
+    void router.replace(start).then(() => {
+      isReady.value = true
     })
+    const openFullDisplay = useOpenFullDisplay()
 
-    return () =>
-      frame(props as FrameProps, () =>
+    const dashboardDisplay = () =>
+      h(DashboardDisplay, {
+        dashboard: shownDashboard.value,
+        onFullDisplay: openFullDisplay,
+      })
+    const mapDisplay = () =>
+      h(SpatialDisplay, {
+        layerName: `${route.value.params.layerName}`,
+        topologyNode: useTopologyNodesStore().getNodeById('coast'),
+      })
+    const display = () => {
+      if (route.value.name === 'TopologyDashboard') return dashboardDisplay()
+      if (route.value.name === 'TopologySpatialDisplay') return mapDisplay()
+      return h('p', 'Full display')
+    }
+    const content = () => [
+      h('div', { class: 'tw:flex tw:items-center tw:gap-2' }, [
+        h(DashboardBackLink, { topologyId: 'story' }),
+        h('button', { onClick: () => router.back() }, 'Browser back'),
         h(
-          'div',
-          {
-            // The map has its toolbar in the framed layout of the WebOC
-            class: 'weboc-layout',
-            'data-layout': props.layout,
-            style: { height: '560px', width: `${props.width}px` },
-          },
-          // The layer control of the map waits for the capabilities
-          h(Suspense, null, () =>
-            h(DashboardDisplay, { dashboard: shownDashboard.value }),
-          ),
+          'button',
+          { onClick: () => router.push({ path: route.value.path }) },
+          'Elsewhere',
         ),
-      )
+        h('output', { 'data-testid': 'route' }, route.value.fullPath),
+      ]),
+      h('div', layoutAttributes(), [
+        h(Suspense, { key: String(route.value.name) }, { default: display }),
+      ]),
+    ]
+    return () =>
+      frame(props as FrameProps, () => (isReady.value ? content() : []))
   },
 })

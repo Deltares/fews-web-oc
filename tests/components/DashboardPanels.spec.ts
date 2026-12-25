@@ -58,7 +58,12 @@ test.describe('the toolbar of a dashboard panel', () => {
       const component = await mount(toolbarStory, { width, name: longName })
       const panel = await box(component.getByRole('region'))
       const toolbar = await box(component.locator('[data-name="ui-toolbar"]'))
-      for (const name of ['Edit', 'Download', `Enlarge ${longName}`]) {
+      for (const name of [
+        'Edit',
+        'Download',
+        `Open ${longName} in full display`,
+        `Enlarge ${longName}`,
+      ]) {
         const button = component.getByRole('button', { name, exact: true })
         await expect(button).toBeVisible()
         const { x, y, width: buttonWidth, height } = await box(button)
@@ -76,6 +81,12 @@ test.describe('the toolbar of a dashboard panel', () => {
         component.getByRole('button', { name: 'Download' }),
       )
       expect(enlarge.x).toBeGreaterThan(download.x)
+      // The full display stands before it
+      const fullDisplay = await box(
+        component.getByTestId('dashboard-panel-full-display'),
+      )
+      expect(fullDisplay.x).toBeGreaterThan(download.x)
+      expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(enlarge.x)
     })
   }
 
@@ -174,6 +185,27 @@ test.describe('the toolbar of a dashboard panel', () => {
     await expect(component.getByTestId('enlarged')).toHaveText('false')
     await expect(button).toHaveAccessibleName('Enlarge Forecast report')
     await expect(button).toBeFocused()
+  })
+
+  test('the full display button says what it opens, and is absent without one', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(toolbarStory)
+    const button = component.getByTestId('dashboard-panel-full-display')
+    await expect(button).toHaveAccessibleName(
+      'Open Forecast report in full display',
+    )
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(component.getByTestId('opened')).toHaveText('1')
+    await component.unmount()
+
+    const without = await mount(toolbarStory, { fullDisplay: false })
+    await expect(without.getByTestId('dashboard-panel-enlarge')).toBeVisible()
+    await expect(
+      without.getByTestId('dashboard-panel-full-display'),
+    ).toHaveCount(0)
   })
 
   for (const theme of ['light', 'dark']) {
@@ -288,6 +320,15 @@ test.describe('the panels of a dashboard', () => {
         expect(button.x + button.width).toBeLessThanOrEqual(
           region.x + region.width,
         )
+        const fullDisplay = await box(
+          panel(name).getByRole('button', {
+            name: `Open ${name} in full display`,
+            exact: true,
+          }),
+        )
+        expect(fullDisplay.x).toBeGreaterThanOrEqual(region.x)
+        expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(button.x)
+        expect(Math.abs(fullDisplay.y - button.y)).toBeLessThan(1)
       }
     })
   }

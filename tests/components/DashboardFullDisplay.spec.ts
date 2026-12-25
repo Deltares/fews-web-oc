@@ -1,0 +1,240 @@
+import { test, expect, type Locator } from '@playwright/test'
+import { expectNoViolations } from './axe'
+import { mapTimes, mockDashboardWebService } from './dashboardMocks'
+
+const story = 'dashboard/DashboardDisplay/FullDisplay'
+const dashboardPath = '/topology/story/node/story-dashboard-node/dashboard'
+const mapPath = '/topology/story/node/coast/map/currents'
+const names = {
+  chart: 'River overview · Charts',
+  dynamicReport: 'River overview · Dynamic report',
+  report: 'Bulletin',
+  map: 'Coast',
+}
+
+type Mount = (story: string, props?: object) => Promise<Locator>
+
+async function mountDashboard(mount: Mount, props: object = {}) {
+  const component = await mount(story, props)
+  const open = (name: string) =>
+    component.getByRole('button', {
+      name: `Open ${name} in full display`,
+      exact: true,
+    })
+  const route = component.getByTestId('route')
+  const slider = component.getByRole('slider')
+  const follow = component.getByRole('button', { name: /^Follow/ })
+  const backLink = component.getByRole('link', {
+    name: 'Back to Story dashboard',
+  })
+  return { component, open, route, slider, follow, backLink }
+}
+
+/** The time of the slider as it is written in the URL */
+async function sliderTime(slider: Locator): Promise<string> {
+  const index = Number(await slider.inputValue())
+  return new Date(mapTimes[index]).toISOString()
+}
+
+function query(time?: string, dashboard = 'story-dashboard-node'): string {
+  const ids = dashboard.split('/').map((id) => `dashboard=${id}`)
+  return `?${[...ids, ...(time ? [`time=${time}`] : [])].join('&')}`
+}
+
+test.describe('the full display of a dashboard panel', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockDashboardWebService(page)
+  })
+
+  test('opens the display that matches the panel, not the default of the node', async ({
+    mount,
+  }) => {
+    const { open, route, component } = await mountDashboard(mount)
+    await expect(route).toHaveText(dashboardPath)
+
+    // The node has charts and a dynamic report: each panel opens its own
+    await open(names.dynamicReport).click()
+    await expect(route).toHaveText(
+      `/topology/story/node/river-overview/dynamicreport${query()}`,
+    )
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await open(names.chart).click()
+    await expect(route).toHaveText(
+      `/topology/story/node/river-overview/series/plot-1${query()}`,
+    )
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await open(names.report).click()
+    await expect(route).toHaveText(
+      `/topology/story/node/bulletin/reports${query()}`,
+    )
+  })
+
+  test('opens the map with its layer', async ({ mount }) => {
+    const { open, route } = await mountDashboard(mount)
+    await open(names.map).click()
+    await expect(route).toHaveText(`${mapPath}${query()}`)
+  })
+
+  test('opens the chart with the plot that is selected', async ({
+    mount,
+    page,
+  }) => {
+    const { open, route, component } = await mountDashboard(mount)
+    await component
+      .getByRole('button', { name: 'Display 1', exact: true })
+      .click()
+    await page.getByRole('option', { name: 'Display 2' }).click()
+    await open(names.chart).click()
+    await expect(route).toHaveText(
+      `/topology/story/node/river-overview/series/plot-2${query()}`,
+    )
+  })
+
+  test('addresses a leaf together with its parent where the dashboard is', async ({
+    mount,
+  }) => {
+    const { open, route } = await mountDashboard(mount, { leafButtons: true })
+    await open(names.report).click()
+    await expect(route).toHaveText(
+      `/topology/story/node/region/bulletin/reports${query(undefined, 'region/story-dashboard-node')}`,
+    )
+  })
+
+  test('a panel whose node has no such display has no button', async ({
+    mount,
+  }) => {
+    const { open } = await mountDashboard(mount, { chartsDisplay: false })
+    await expect(open(names.dynamicReport)).toBeVisible()
+    await expect(open(names.chart)).toHaveCount(0)
+  })
+
+  test('works with the keyboard, next to the enlarge button', async ({
+    mount,
+    page,
+  }) => {
+    const { open, route, component } = await mountDashboard(mount)
+    await open(names.report).focus()
+    await page.keyboard.press('Tab')
+    await expect(
+      component.getByRole('button', { name: `Enlarge ${names.report}` }),
+    ).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(route).toHaveText(
+      `/topology/story/node/bulletin/reports${query()}`,
+    )
+  })
+
+  test('takes the selected time along, and back', async ({ mount }) => {
+    const { component, open, route, slider, follow, backLink } =
+      await mountDashboard(mount)
+    const next = component.getByRole('button', { name: 'Next time step' })
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    const dashboardTime = await sliderTime(slider)
+
+    await open(names.map).click()
+    await expect(route).toHaveText(`${mapPath}${query(dashboardTime)}`)
+    // The full display shows the time of the dashboard and does not follow
+    await expect(next).toBeVisible()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    expect(await sliderTime(slider)).toBe(dashboardTime)
+
+    // Another time is chosen in the full display: the dashboard takes it over
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    const displayTime = await sliderTime(slider)
+    expect(displayTime).not.toBe(dashboardTime)
+    await expect(backLink).toHaveText('Story dashboard')
+    await backLink.click()
+    await expect(route).toHaveText(`${dashboardPath}?time=${displayTime}`)
+    await expect(open(names.map)).toBeVisible()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    expect(await sliderTime(slider)).toBe(displayTime)
+  })
+
+  test('the back button of the browser returns to the time of the dashboard', async ({
+    mount,
+  }) => {
+    const { component, open, route, slider, follow } =
+      await mountDashboard(mount)
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    const dashboardTime = await sliderTime(slider)
+    await open(names.map).click()
+    await expect(route).toHaveText(`${mapPath}${query(dashboardTime)}`)
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await expect(route).toHaveText(`${dashboardPath}?time=${dashboardTime}`)
+    await expect(open(names.map)).toBeVisible()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    expect(await sliderTime(slider)).toBe(dashboardTime)
+  })
+
+  test('following the current time stays on, there and back', async ({
+    mount,
+  }) => {
+    const { component, open, route, follow, backLink } =
+      await mountDashboard(mount)
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+    await open(names.map).click()
+    await expect(route).toHaveText(`${mapPath}${query()}`)
+    await expect(
+      component.getByRole('button', { name: 'Next time step' }),
+    ).toBeVisible()
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+    await backLink.click()
+    await expect(route).toHaveText(dashboardPath)
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('the way back and the time survive a reload of the full display', async ({
+    mount,
+  }) => {
+    const time = new Date(mapTimes[5]).toISOString()
+    const { slider, follow, backLink, route } = await mountDashboard(mount, {
+      path: `${mapPath}${query(time)}`,
+    })
+    await expect(backLink).toBeVisible()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    expect(await sliderTime(slider)).toBe(time)
+    await backLink.click()
+    await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
+  })
+
+  test('there is no way back without a dashboard, or to a node that is none', async ({
+    mount,
+  }) => {
+    const { component, open, backLink } = await mountDashboard(mount)
+    await expect(backLink).toHaveCount(0)
+    await open(names.map).click()
+    await expect(backLink).toBeVisible()
+    // The user goes elsewhere: the URL no longer names the dashboard
+    await component.getByRole('button', { name: 'Elsewhere' }).click()
+    await expect(backLink).toHaveCount(0)
+  })
+
+  test('a node that is not a dashboard is not offered as the way back', async ({
+    mount,
+  }) => {
+    const { backLink, route } = await mountDashboard(mount, {
+      path: `${mapPath}${query(undefined, 'bulletin')}`,
+    })
+    await expect(route).toHaveText(`${mapPath}${query(undefined, 'bulletin')}`)
+    await expect(backLink).toHaveCount(0)
+  })
+
+  for (const theme of ['light', 'dark']) {
+    test(`the way back has no accessibility violations, ${theme}`, async ({
+      mount,
+      page,
+    }) => {
+      const { backLink } = await mountDashboard(mount, {
+        theme,
+        path: `/topology/story/node/bulletin/reports${query()}`,
+      })
+      await expect(backLink).toBeVisible()
+      await expectNoViolations(page, '[data-testid="dashboard-back-link"]')
+    })
+  }
+})
