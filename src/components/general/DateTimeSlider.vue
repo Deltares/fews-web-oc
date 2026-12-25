@@ -84,17 +84,29 @@
           </span>
         </span>
         <!-- The time that was asked for is not one of this display -->
-        <UiTooltip v-if="unavailableText" :text="unavailableText" side="top">
+        <!-- A button: the whole text is in its tooltip, on hover, focus and
+             a press -->
+        <UiTooltip
+          v-if="unavailableText"
+          :text="unavailableText"
+          side="top"
+          toggleable
+        >
           <template #activator="{ props: tooltipProps }">
             <output
-              v-bind="tooltipProps"
               class="datetime-slider__unavailable"
               data-testid="slider-requested-unavailable"
             >
-              <UiIcon name="mdi-clock-alert-outline" size="sm" />
-              <span class="datetime-slider__unavailable-text">{{
-                unavailableText
-              }}</span>
+              <button
+                v-bind="tooltipProps"
+                type="button"
+                class="datetime-slider__unavailable-button"
+              >
+                <UiIcon name="mdi-clock-alert-outline" size="sm" />
+                <span class="datetime-slider__unavailable-text">{{
+                  unavailableText
+                }}</span>
+              </button>
             </output>
           </template>
         </UiTooltip>
@@ -352,6 +364,11 @@ const unavailableText = computed(() => {
   const shown = props.dates[dateIndex.value]
   if (!requested || !shown || doFollowNow.value) return undefined
   if (requested.getTime() === shown.getTime()) return undefined
+  // A slider that plays by itself has left a time that it does have
+  const isAvailable = props.dates.some(
+    (date) => date.getTime() === requested.getTime(),
+  )
+  if (isAvailable) return undefined
   return t('timeControl.requestedUnavailable', {
     time: formatDisplayDate(requested, dateFormat.value),
   })
@@ -765,16 +782,34 @@ onUnmounted(() => {
 .datetime-slider__unavailable {
   display: flex;
   flex: 0 1000 auto;
-  align-items: center;
-  gap: var(--ui-control-gap);
   min-width: var(--ui-icon-size-sm, 1rem);
   margin-inline-start: 0.5rem;
-  overflow: hidden;
   color: var(--ui-muted);
   white-space: nowrap;
 }
 
-.datetime-slider__unavailable > :first-child {
+.datetime-slider__unavailable-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+}
+
+.datetime-slider__unavailable-button:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: -2px;
+}
+
+.datetime-slider__unavailable-button > :first-child {
   flex: none;
 }
 

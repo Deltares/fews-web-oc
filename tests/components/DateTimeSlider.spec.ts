@@ -538,7 +538,12 @@ test.describe('a time that was asked for', () => {
 
   test('shows the nearest date and says that the time is not available', async ({
     mount,
+    page,
   }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    // Vue reports a prop that an element cannot take as a warning
+    page.on('console', (message) => errors.push(message.text()))
     const component = await mount(story, { steps: [6] })
     await expect(component.getByTestId('selected')).toHaveText(at(6))
     // What was asked for is kept, for the way back
@@ -549,6 +554,18 @@ test.describe('a time that was asked for', () => {
     )
     await expect(note).toHaveRole('status')
     await expect(component.getByRole('slider')).toHaveValue('1')
+    // The tooltip with the whole text can be reached with the keyboard
+    const button = note.getByRole('button')
+    await button.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    await expect(
+      page.locator('[data-name="ui-tooltip"]', {
+        hasText: /^Requested time .* is not available here$/,
+      }),
+    ).toBeVisible()
+    expect(errors.filter((text) => /TypeError/.test(text))).toEqual([])
   })
 
   for (const [requested, index, name] of [
@@ -592,6 +609,10 @@ test.describe('a time that was asked for', () => {
     await expect(selected).not.toHaveText(at(8))
     // Playing by itself is not a choice of the user
     await expect(component.getByTestId('requested')).toHaveText(at(8))
+    // The time that was asked for is one of the dates: nothing is missing
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveCount(0)
     await component.getByRole('button', { name: 'Pause' }).click()
     await expect(component.getByTestId('requested')).toHaveText('undefined')
   })
