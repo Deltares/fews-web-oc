@@ -306,7 +306,12 @@ function getTimeMarkers(): TimeMarker[] {
 
 function createFormatEndedAt() {
   return (endedAt: number) =>
-    formatCrossSectionEndedAt(endedAt, crossSectionInteraction.value.get(), d)
+    formatCrossSectionEndedAt(
+      endedAt,
+      // Only asked for when a time is selected
+      crossSectionInteraction.value.get() ?? endedAt,
+      d,
+    )
 }
 
 const currentTimeInteraction = currentTime({
@@ -336,6 +341,8 @@ const tooltipInteraction = tooltip({
   axis: props.verticalProfile ? 'y' : 'x',
   position: props.verticalProfile ? 'top' : 'right',
   crosshair: crosshairInteraction,
+  // A row for each series, also one without a value at the pointer
+  missing: 'show',
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
