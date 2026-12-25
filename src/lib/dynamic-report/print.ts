@@ -2,10 +2,19 @@ import { sanitizeDynamicReport } from './sanitize'
 import { createDynamicReportStyleSheets, resolveCssUrls } from './styles'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 
+export interface PrintResult {
+  /** Not all style sheets of the report could be loaded */
+  isStyleMissing: boolean
+}
+
+/**
+ * Print the report in a new tab. A report without one of its style sheets is
+ * printed as well, the result says so.
+ */
 export async function printDynamicReport(
   html: string,
   title: string,
-): Promise<void> {
+): Promise<PrintResult> {
   const tab = window.open('about:blank', '_blank')
   if (!tab) throw new Error('The browser blocked the report print tab')
   tab.opener = null
@@ -15,16 +24,13 @@ export async function printDynamicReport(
     }
     if (tab.closed) throw new Error('The report print tab was closed')
     const report = sanitizeDynamicReport(html, { includePrintStyles: true })
-    if (!report) return
+    if (!report) throw new Error('The report has no content')
     // Construct sheets in the print document, retaining each resource's URL base.
-    const sheets = await createDynamicReportStyleSheets(
+    const { styleSheets, failedCount } = await createDynamicReportStyleSheets(
       report.styles,
       tab.CSSStyleSheet,
       false,
     )
-    if (sheets.length !== report?.styles.length) {
-      throw new Error('Could not load all report styles for printing')
-    }
     const target = tab.document
     target.title =
       new DOMParser().parseFromString(html, 'text/html').title || title
@@ -53,7 +59,7 @@ export async function printDynamicReport(
         defaults.push(style)
       }
     }
-    target.adoptedStyleSheets = [...defaults, ...sheets]
+    target.adoptedStyleSheets = [...defaults, ...styleSheets]
     container.getBoundingClientRect()
     if (report.styling === 'weboc') {
       const reportFontElement =
@@ -72,6 +78,7 @@ export async function printDynamicReport(
     if (tab.closed) throw new Error('The report print tab was closed')
     tab.focus()
     tab.print()
+    return { isStyleMissing: failedCount > 0 }
   } catch (error) {
     tab.close()
     throw error

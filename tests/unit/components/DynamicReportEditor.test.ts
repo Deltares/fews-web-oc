@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
-import { createApp, h, nextTick, ref } from 'vue'
+import { type Component, createApp, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DynamicReportContent from '@/components/reports/DynamicReportContent.vue'
 import { createDynamicReportStyleSheets } from '@/lib/dynamic-report/styles'
 
 vi.mock('@/services/useDark', () => ({ useDark: () => ref(false) }))
 vi.mock('@/lib/dynamic-report/styles', () => ({
-  createDynamicReportStyleSheets: vi.fn(async () => []),
+  createDynamicReportStyleSheets: vi.fn(async () => ({
+    styleSheets: [],
+    failedCount: 0,
+  })),
+  hasDarkRules: () => false,
 }))
 
 class TestStyleSheet {
@@ -17,6 +22,12 @@ class TestStyleSheet {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+
+function createReportApp(component: Component) {
+  return createApp(component).use(
+    createI18n({ legacy: false, locale: 'en', messages: { en } }),
+  )
+}
 
 /**
  * Stub the browser APIs that jsdom lacks for a report in a shadow root. As
@@ -95,7 +106,7 @@ describe('editable dynamic report content', () => {
       })
       const host = document.createElement('div')
       document.body.appendChild(host)
-      const app = createApp({
+      const app = createReportApp({
         render: () =>
           h(DynamicReportContent, {
             html: `<head><meta name="fews-dynamic-report-styling" content="${styling}"></head><body><p data-editor-caret="5">Intro</p><p data-editor-caret="0">Commentary</p></body>`,
@@ -150,7 +161,7 @@ describe('editable dynamic report content', () => {
     const report = ref<InstanceType<typeof DynamicReportContent>>()
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const app = createApp({
+    const app = createReportApp({
       render: () =>
         h(DynamicReportContent, {
           html: '<div data-readonly="true"><p data-editor-caret="0">Fixed</p></div>',
@@ -176,7 +187,7 @@ describe('editable dynamic report content', () => {
     const report = ref<InstanceType<typeof DynamicReportContent>>()
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const app = createApp({
+    const app = createReportApp({
       render: () =>
         h(DynamicReportContent, {
           html: '<div data-readonly="true"><p>Fixed</p></div><p>Editable</p>',
@@ -213,7 +224,7 @@ describe('editable dynamic report content', () => {
     const report = ref<InstanceType<typeof DynamicReportContent>>()
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const app = createApp({
+    const app = createReportApp({
       render: () =>
         h(DynamicReportContent, {
           html: html.value,
@@ -222,20 +233,6 @@ describe('editable dynamic report content', () => {
           ref: report,
         }),
     })
-    app.use(
-      createI18n({
-        legacy: false,
-        locale: 'en',
-        messages: {
-          en: {
-            dynamicReport: {
-              valueInputLabel: 'Value at {time}',
-              valueInputPlaceholder: 'Value',
-            },
-          },
-        },
-      }),
-    )
     try {
       app.mount(host)
       await vi.waitFor(() =>
@@ -332,7 +329,7 @@ describe('editable dynamic report content', () => {
     const restoreApis = stubShadowRootApis()
     const report = ref<InstanceType<typeof DynamicReportContent>>()
     const host = document.createElement('div')
-    const app = createApp({
+    const app = createReportApp({
       render: () => h(DynamicReportContent, { html: '', ref: report }),
     })
     app.mount(host)
@@ -358,7 +355,7 @@ describe('editable dynamic report content', () => {
     vi.stubGlobal('CSSStyleSheet', TestStyleSheet)
     const restoreApis = stubShadowRootApis()
     const host = document.createElement('div')
-    const app = createApp({
+    const app = createReportApp({
       render: () =>
         h(DynamicReportContent, {
           html: '<p>Edited report</p>',

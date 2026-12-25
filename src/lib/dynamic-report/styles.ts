@@ -2,6 +2,12 @@ import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { type DynamicReportStyle, scopeCss } from './sanitize'
 
+export interface DynamicReportStyleSheets {
+  styleSheets: CSSStyleSheet[]
+  /** Number of style sheets that could not be loaded */
+  failedCount: number
+}
+
 /**
  * Create constructable style sheets for reports. They are scoped by default;
  * print documents can opt out because they contain only the report. Style
@@ -12,12 +18,44 @@ export async function createDynamicReportStyleSheets(
   styles: DynamicReportStyle[],
   StyleSheet: typeof CSSStyleSheet = CSSStyleSheet,
   scoped = true,
-): Promise<CSSStyleSheet[]> {
+): Promise<DynamicReportStyleSheets> {
   const loaded = (await Promise.all(styles.map(loadStyle))).filter(
     (style) => style !== undefined,
   )
-  return loaded.map((style) =>
-    createScopedStyleSheet(style.css, StyleSheet, style.baseURL, scoped),
+  return {
+    styleSheets: loaded.map((style) =>
+      createScopedStyleSheet(style.css, StyleSheet, style.baseURL, scoped),
+    ),
+    failedCount: styles.length - loaded.length,
+  }
+}
+
+// "dark" on an ancestor of what is styled, like ".dark :scope". Not a class
+// of the report itself, such as "td.dark" or ".legend .dark".
+const DARK_ANCESTOR = /(?:^|[\s>+~(,])\.dark(?![\w-])[^,]*[\s>]/
+
+/**
+ * Whether the report has its own colours for the dark theme: rules for a
+ * report inside an element with the class `dark`, see the documentation of
+ * the dynamic report styling.
+ */
+export function hasDarkRules(styleSheets: CSSStyleSheet[]): boolean {
+  return styleSheets.some((sheet) =>
+    Array.from(sheet.cssRules ?? []).some(isDarkRule),
+  )
+}
+
+function isDarkRule(rule: CSSRule): boolean {
+  if (
+    'selectorText' in rule &&
+    typeof rule.selectorText === 'string' &&
+    DARK_ANCESTOR.test(rule.selectorText)
+  ) {
+    return true
+  }
+  return (
+    'cssRules' in rule &&
+    Array.from(rule.cssRules as CSSRuleList).some(isDarkRule)
   )
 }
 

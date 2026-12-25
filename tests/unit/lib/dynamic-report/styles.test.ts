@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createDynamicReportStyleSheets,
+  hasDarkRules,
   resolveCssUrls,
 } from '@/lib/dynamic-report/styles'
 
@@ -101,4 +102,49 @@ describe('resolveCssUrls', () => {
       'p {background: url("https://fews.example/resources/map%20(1)%20legend.png")}',
     )
   })
+})
+
+describe('hasDarkRules', () => {
+  function sheet(...rules: object[]): CSSStyleSheet {
+    return { cssRules: rules } as unknown as CSSStyleSheet
+  }
+
+  it.each([
+    '.dark :scope',
+    '.dark .dynamic-report',
+    'p, .dark td',
+    ':is(.dark) :scope',
+    ':scope:where(.dark *)',
+  ])('finds %s, also in a nested rule', (selectorText) => {
+    expect(hasDarkRules([sheet({ selectorText })])).toBe(true)
+    expect(hasDarkRules([sheet({ cssRules: [{ selectorText }] })])).toBe(true)
+  })
+
+  it.each([
+    ':scope',
+    '.dark',
+    '.legend.dark td',
+    'td.dark',
+    '.legend .dark, .legend td',
+    '.dark-blue td',
+  ])('ignores %s', (selectorText) => {
+    expect(hasDarkRules([sheet({ selectorText })])).toBe(false)
+  })
+})
+
+it('counts the style sheets that could not be loaded', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response('', { status: 404 }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await expect(
+      createDynamicReportStyleSheets([
+        { type: 'resource', resource: 'css/missing.css' },
+      ]),
+    ).resolves.toEqual({ styleSheets: [], failedCount: 1 })
+  } finally {
+    fetch.mockRestore()
+    error.mockRestore()
+  }
 })
