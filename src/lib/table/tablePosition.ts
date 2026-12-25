@@ -218,27 +218,34 @@ export interface HiddenTablePosition {
   scrollLeft: number
   /** The times of its rows then, in the order of the data */
   times: readonly number[]
+  /** The height of a row then; the density can change while it is hidden */
+  rowHeight?: number
 }
 
 /**
  * Where a table that was hidden stands when it is shown again. A browser
  * forgets the scroll position of an element that is not drawn; the table is
  * put back with the same row under the eyes of the user, also when rows
- * were added or removed above it meanwhile.
+ * were added or removed above it meanwhile, or the rows got another height.
  */
 export function getShownScroll(
   hidden: HiddenTablePosition,
   options: { times: readonly number[]; rowHeight: number; descending: boolean },
 ): { scrollTop: number; scrollLeft: number } {
+  // Where it stood, in rows of the height they have now
+  const scrollTop =
+    hidden.rowHeight && hidden.rowHeight > 0 && options.rowHeight > 0
+      ? (hidden.scrollTop / hidden.rowHeight) * options.rowHeight
+      : hidden.scrollTop
   const shift = getScrollShift({
     previousTimes: hidden.times,
     times: options.times,
-    scrollTop: hidden.scrollTop,
+    scrollTop,
     rowHeight: options.rowHeight,
     descending: options.descending,
   })
   return {
-    scrollTop: Math.max(0, hidden.scrollTop + shift),
+    scrollTop: Math.max(0, scrollTop + shift),
     scrollLeft: hidden.scrollLeft,
   }
 }

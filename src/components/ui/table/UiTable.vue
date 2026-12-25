@@ -154,6 +154,13 @@
             </td>
           </tr>
           <template v-else>
+            <!--
+              A note above or below the rows, such as that more rows can be
+              loaded there. Not a row of the data: no index, not selectable.
+            -->
+            <tr v-if="$slots['before-rows']" class="ui-table__note">
+              <td :colspan="columnCount"><slot name="before-rows" /></td>
+            </tr>
             <template v-for="{ row, index, gap } in renderedRows" :key="row.id">
               <tr v-if="gap > 0" inert>
                 <td
@@ -231,6 +238,9 @@
                 class="ui-table__spacer"
                 :style="{ height: `${bottomPadding}px` }"
               />
+            </tr>
+            <tr v-if="$slots['after-rows']" class="ui-table__note">
+              <td :colspan="columnCount"><slot name="after-rows" /></td>
             </tr>
           </template>
         </tbody>
@@ -794,7 +804,19 @@ function scrollToIndex(
   }
 }
 
-defineExpose({ scrollElement, scrollToIndex, rowHeight })
+/**
+ * Measures the height of the rows again. A row is measured when it is drawn;
+ * when all rows change at once, by another density, the rows that are not
+ * drawn would keep the old height.
+ */
+function remeasure() {
+  const height = scrollElement.value
+    ?.querySelector('tr[data-index]')
+    ?.getBoundingClientRect().height
+  if (height) measuredRowHeight.value = height
+}
+
+defineExpose({ scrollElement, scrollToIndex, rowHeight, remeasure })
 </script>
 
 <style scoped>
@@ -1090,6 +1112,14 @@ defineExpose({ scrollElement, scrollToIndex, rowHeight })
 .ui-table__spacer {
   padding: 0;
   border: 0;
+}
+
+/* As high as a row, so the rows keep their rhythm */
+.ui-table__note > td {
+  height: var(--ui-table-row-height, var(--ui-control-height));
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--ui-surface);
 }
 
 .ui-table-panel__footer {

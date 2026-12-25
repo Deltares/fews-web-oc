@@ -312,6 +312,23 @@ describe('getShownScroll', () => {
     ).toEqual({ scrollTop: 170, scrollLeft: 40 })
   })
 
+  it('stands at the same row when the rows got another height meanwhile', () => {
+    // Five rows and ten pixels down with rows of 32 px, now 44 px high
+    expect(
+      getShownScroll(
+        { ...hidden, rowHeight: 32 },
+        { times: rows(10, 20), rowHeight: 44, descending: false },
+      ),
+    ).toEqual({ scrollTop: (170 / 32) * 44, scrollLeft: 40 })
+    // Also with rows that were added above the view
+    expect(
+      getShownScroll(
+        { ...hidden, rowHeight: 32 },
+        { times: rows(5, 25), rowHeight: 44, descending: false },
+      ),
+    ).toEqual({ scrollTop: (170 / 32) * 44 + 5 * 44, scrollLeft: 40 })
+  })
+
   it('follows rows that were added above the view meanwhile', () => {
     expect(
       getShownScroll(hidden, {
