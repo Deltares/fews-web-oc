@@ -113,6 +113,17 @@ function useTimeSeriesData(
         : request.request,
     })),
   )
+  const loader = withLoadStatus
+    ? useLoadStatus(piRequests, options, enabled, refresh)
+    : {
+        ...usePiTimeSeries({
+          requests: piRequests,
+          query: options,
+          enabled,
+          refresh,
+        }),
+        status: undefined,
+      }
   const {
     entries,
     responses,
@@ -122,30 +133,7 @@ function useTimeSeriesData(
     requestRefresh,
     pauseRefresh,
     resumeRefresh,
-  } = usePiTimeSeries({
-    requests: piRequests,
-    query: options,
-    enabled,
-    refresh,
-  })
-  const loadStatus = withLoadStatus
-    ? useLoadStatus(piRequests, options, enabled, {
-        entries,
-        responses,
-        refreshing,
-      })
-    : undefined
-  const allResponses = loadStatus?.responses ?? responses
-  // Also while other series load under a key that had a response, which
-  // `usePiTimeSeries` calls refreshing
-  const isLoading = computed(
-    () =>
-      loading.value ||
-      (enabled.value &&
-        !!loadStatus?.status.value.pendingKeys.some(
-          (key) => !allResponses.value[key],
-        )),
-  )
+  } = loader
   const conversionCache = new Map<string, CachedTimeSeriesConversion>()
   const series = computed(() => {
     const result: Record<string, Series> = {}
@@ -164,7 +152,7 @@ function useTimeSeriesData(
     }
 
     requestEntries.value.forEach(({ key, request }) => {
-      const response = allResponses.value[key]
+      const response = responses.value[key]
       if (!response?.timeSeries) {
         conversionCache.delete(key)
         return
@@ -236,7 +224,7 @@ function useTimeSeriesData(
   return {
     timeSeries: {
       series,
-      loading: isLoading,
+      loading,
       refreshing,
       loadingKeys,
       requestRefresh,
@@ -246,7 +234,7 @@ function useTimeSeriesData(
     entries,
     enabled,
     requestEntries,
-    loadStatus: loadStatus?.status,
+    loadStatus: loader.status,
   }
 }
 

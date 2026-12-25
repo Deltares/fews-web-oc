@@ -1,4 +1,4 @@
-import { computed, effectScope, nextTick, ref, shallowRef } from 'vue'
+import { computed, effectScope, ref, shallowRef } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ActionRequest,
@@ -14,6 +14,7 @@ vi.mock('@deltares/fews-web-oc-composables', () => ({
 }))
 
 import { useTimeSeries } from '@/services/useTimeSeries'
+import { answerKeys } from './keyedEntries'
 
 function createOrdinaryResponse(value: string): TimeSeriesResponse {
   return {
@@ -77,8 +78,7 @@ function createElevationResponse(): TimeSeriesResponse {
 function mockPiTimeSeries(
   responses: ReturnType<typeof shallowRef<Record<string, TimeSeriesResponse>>>,
 ) {
-  mocks.usePiTimeSeries.mockReturnValue({
-    entries: ref({}),
+  const mocked = {
     responses,
     loading: computed(() => false),
     refreshing: computed(() => false),
@@ -86,7 +86,10 @@ function mockPiTimeSeries(
     requestRefresh: vi.fn(),
     pauseRefresh: vi.fn(),
     resumeRefresh: vi.fn(),
-  })
+  }
+  mocks.usePiTimeSeries.mockImplementation((options) =>
+    answerKeys(options, mocked),
+  )
 }
 
 describe('useTimeSeries conversion cache', () => {
@@ -208,7 +211,7 @@ describe('useTimeSeries conversion cache', () => {
     scope.stop()
   })
 
-  it('evicts cached entries when requests are removed, responses become undefined, or grid flag changes', async () => {
+  it('evicts cached entries when requests are removed, responses become undefined, or grid flag changes', () => {
     const firstResponse = createOrdinaryResponse('1')
     const secondResponse = createOrdinaryResponse('2')
     const responses = shallowRef<Record<string, TimeSeriesResponse>>({
@@ -238,10 +241,7 @@ describe('useTimeSeries conversion cache', () => {
       { key: 'first', request: '/timeseries?id=1' },
       { key: 'second', request: '/timeseries?id=2' },
     ]
-    // As when its request is answered again
-    responses.value = { ...responses.value }
     const reconvertedFirst = result.series.value.first
-    expect(reconvertedFirst).toBeDefined()
     expect(reconvertedFirst).not.toBe(initialFirst)
     expect(result.series.value.second).toBe(initialSecond)
 
@@ -259,10 +259,6 @@ describe('useTimeSeries conversion cache', () => {
       { key: 'first', request: '/timeseries/grid?id=1' },
       { key: 'second', request: '/timeseries?id=2' },
     ]
-    // Another request, so the response until now does not count
-    await nextTick()
-    expect(result.series.value['first[0]']).toBeUndefined()
-    responses.value = { ...responses.value, first: createOrdinaryResponse('1') }
     expect(result.series.value.first).toBeUndefined()
     expect(result.series.value['first[0]']).toBeDefined()
     expect(result.series.value['first[0]']).not.toBe(reconvertedFirst)

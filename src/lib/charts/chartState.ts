@@ -11,6 +11,8 @@ export interface ChartStateResult {
   failedKeys: string[]
   /** The state is still that of the previous period, while the new one loads */
   isPrevious?: boolean
+  /** Which series the state is about */
+  data: string
 }
 
 /** The request keys of the series that the chart draws */
@@ -78,8 +80,8 @@ export function isEmptyState(
 export interface ChartStateOptions {
   /** The user zoomed or panned, so the series only cover that range */
   zoomed: boolean
-  /** The state until now */
-  previous?: ChartState
+  /** The result until now */
+  previous?: ChartStateResult
   /**
    * The visible time period. A series that is not loaded for it only counts
    * with values within it.
@@ -100,10 +102,19 @@ export function getChartState(
   const keys = [...new Set(getChartRequestKeys(config))].filter((key) =>
     status.keys.includes(key),
   )
-  const failedKeys = keys.filter((key) => status.failedKeys.includes(key))
+  const data = JSON.stringify(keys.map((key) => status.dataKeys[key]))
+  // What was known about these series
+  const earlier = previous?.data === data ? previous : undefined
+  // A failure stays known while the same series load again
+  const failedKeys = keys.filter(
+    (key) =>
+      status.failedKeys.includes(key) ||
+      (status.pendingKeys.includes(key) && earlier?.failedKeys.includes(key)),
+  )
   const result = (state: ChartState, isPrevious?: boolean) => ({
     state,
     failedKeys,
+    data,
     ...(isPrevious ? { isPrevious } : {}),
   })
   if (keys.length === 0) return result('ok')
@@ -119,13 +130,13 @@ export function getChartState(
   const pending = keys.filter((key) => status.pendingKeys.includes(key))
   if (pending.length > 0) {
     // A message stays until the answer for the new period is there
-    const keepsMessage =
-      (previous === 'failed' || isEmptyState(previous)) &&
-      pending.every((key) => status.reloadingKeys.includes(key))
-    return keepsMessage ? result(previous, true) : result('loading')
+    const message = earlier?.state
+    return message === 'failed' || isEmptyState(message)
+      ? result(message, true)
+      : result('loading')
   }
   if (failedKeys.length > 0) return result('failed')
-  if (zoomed && !isEmptyState(previous)) return result('ok')
-  if (status.refreshing && previous === 'ok') return result('ok')
+  if (zoomed && !isEmptyState(previous?.state)) return result('ok')
+  if (status.refreshing && previous?.state === 'ok') return result('ok')
   return result(values === 'unreliable' ? 'unreliable' : 'noValues')
 }

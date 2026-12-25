@@ -372,11 +372,11 @@ function getDragZoomModifier(): ModifierKey {
 const plotWeight = computed(() => props.config.plotWeight)
 
 const chartState = computed<ChartStateResult>((previous) => {
-  if (!props.loadStatus) return { state: 'ok', failedKeys: [] }
+  if (!props.loadStatus) return { state: 'ok', failedKeys: [], data: '' }
   const configured = configuredDomain()
   return getChartState(props.config, props.series, props.loadStatus, {
     zoomed: domain.value !== undefined,
-    previous: previous?.state,
+    previous,
     period:
       isTimeAxis.value && configured
         ? (domain.value ?? (configured as [Date, Date]))

@@ -1,10 +1,12 @@
 import {
   computed,
-  ref,
+  effectScope,
+  onScopeDispose,
   shallowReactive,
   toValue,
   watch,
   type ComputedRef,
+  type EffectScope,
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue'
@@ -12,6 +14,7 @@ import {
   usePiTimeSeries,
   type PiTimeSeriesEntry,
   type PiTimeSeriesQueryOptions,
+  type UsePiTimeSeriesOptions,
   type UsePiTimeSeriesReturn,
 } from '@deltares/fews-web-oc-composables'
 import type { TimeSeriesResponse } from '@deltares/fews-pi-requests'
@@ -22,176 +25,152 @@ interface Request {
   relativeUrl: string
 }
 
-interface RequestUrl {
-  /** The URL as `usePiTimeSeries` asks it */
-  url: string
-  /** The URL without period and resolution: which series it asks */
-  data: string
-}
-
-/** What is known about one request key */
-interface KeyRecord {
-  /** Responses and errors already taken: they stay while loading again */
-  seen: WeakSet<object>
-  response?: TimeSeriesResponse
-  responseUrl?: RequestUrl
-  failedUrl?: RequestUrl
-}
-
-const PERIOD_PARAMETERS = ['startTime', 'endTime', 'thinning']
-
-/** Resolves a request like `usePiTimeSeries` does, to tell URLs apart */
-function resolveUrl(
-  relativeUrl: string,
+/**
+ * The key of a request for `usePiTimeSeries`: its own key and which series it
+ * asks, so without the period and resolution.
+ */
+function getDataKey(
+  { key, relativeUrl }: Request,
   query: PiTimeSeriesQueryOptions,
-): RequestUrl {
-  const url = new URL(relativeUrl, 'https://fews.invalid/')
-  const parameters = url.searchParams
-  const { startTime, endTime } = query
-  // The URL has whole seconds
-  const toPiDateTime = (date: Date) =>
-    date.toISOString().replace(/\.\d{3}Z$/, 'Z')
-  if (startTime) parameters.set('startTime', toPiDateTime(startTime))
-  if (endTime) parameters.set('endTime', toPiDateTime(endTime))
-  // The value depends on the width of the window, which changes no request
-  if (query.thinning && startTime && endTime) parameters.set('thinning', '')
-  if (query.convertDatum) parameters.set('convertDatum', 'true')
-  if (query.useDisplayUnits) parameters.set('useDisplayUnits', 'true')
-  if (query.onlyHeaders) parameters.set('onlyHeaders', 'true')
+): string {
+  const [path, search] = relativeUrl.split('?')
+  const parameters = new URLSearchParams(search)
+  for (const name of ['startTime', 'endTime', 'thinning']) {
+    parameters.delete(name)
+  }
   parameters.sort()
+  return JSON.stringify([
+    key,
+    path,
+    parameters.toString(),
+    !!query.convertDatum,
+    !!query.useDisplayUnits,
+    !!query.onlyHeaders,
+  ])
+}
 
-  const resolved = url.toString()
-  for (const name of PERIOD_PARAMETERS) parameters.delete(name)
-  return { url: resolved, data: url.toString() }
+const isLoading = (entry: PiTimeSeriesEntry | undefined) =>
+  !!entry && (entry.loading || entry.refreshing)
+
+/** Whether a retry has a response that the main instance does not have yet */
+function isNewer(
+  retried: PiTimeSeriesEntry | undefined,
+  main: PiTimeSeriesEntry | undefined,
+): boolean {
+  if (!retried?.response) return false
+  return !main?.updatedAt || retried.updatedAt! > main.updatedAt
 }
 
 /**
- * Tells which requests are pending or failed, and loads failed ones again.
+ * `usePiTimeSeries` that tells which requests are pending or failed, and loads
+ * failed ones again.
  *
- * `usePiTimeSeries` keeps the previous response of a request when its URL
- * changes, so this remembers what each response and error was for. A previous
- * response stays while the same series load over another period, and is never
- * returned for other series.
+ * It keeps a response only under the same key, so the requests get a key that
+ * changes with the series they ask: a response stays while the same series load
+ * over another period, and is never read for other series.
  *
- * It can only load all its requests, so failed ones are loaded by a second
- * instance.
+ * It can only load all its requests, so a failed one is loaded again by an
+ * instance of its own.
  */
 export function useLoadStatus(
   requests: ComputedRef<Request[]>,
   query: MaybeRefOrGetter<PiTimeSeriesQueryOptions>,
   enabled: Ref<boolean>,
-  main: Pick<UsePiTimeSeriesReturn, 'entries' | 'responses' | 'refreshing'>,
+  refresh?: UsePiTimeSeriesOptions['refresh'],
 ) {
-  const retriedKeys = ref<string[]>([])
-  const retried = usePiTimeSeries({
-    requests: computed(() =>
-      requests.value.filter(({ key }) => retriedKeys.value.includes(key)),
-    ),
+  const dataRequests = computed(() => {
+    const options = toValue(query) ?? {}
+    return requests.value.map(({ key, relativeUrl }) => ({
+      key: getDataKey({ key, relativeUrl }, options),
+      requestKey: key,
+      relativeUrl,
+    }))
+  })
+  const piRequests = computed(() =>
+    dataRequests.value.map(({ key, relativeUrl }) => ({ key, relativeUrl })),
+  )
+  const main = usePiTimeSeries({
+    requests: piRequests,
     query,
     enabled,
-    refresh: { policies: [], immediate: false },
+    refresh,
   })
 
-  const urls = computed(() => {
-    const options = toValue(query) ?? {}
-    return new Map(
-      requests.value.map(({ key, relativeUrl }) => [
-        key,
-        resolveUrl(relativeUrl, options),
-      ]),
-    )
-  })
-
-  // What is being loaded. It follows the requests only after `usePiTimeSeries`
-  // has cancelled the earlier ones: a response that arrives in between is still
-  // for the previous request.
-  let requested = urls.value
-  watch(urls, (value) => (requested = value), { flush: 'post' })
-
-  const records = shallowReactive(new Map<string, KeyRecord>())
-
-  // A record goes with its key
-  watch(
-    urls,
-    (value) => {
-      for (const key of records.keys()) {
-        if (!value.has(key)) records.delete(key)
-      }
-    },
-    { flush: 'sync' },
+  const retries = shallowReactive(
+    new Map<string, { scope: EffectScope; instance: UsePiTimeSeriesReturn }>(),
   )
 
-  /** The record to update, unless this response or error was taken before */
-  function take(key: string, value: object) {
-    const url = requested.get(key)
-    if (!url || !urls.value.has(key)) return
-    const record = records.get(key) ?? { seen: new WeakSet() }
-    if (record.seen.has(value)) return
-    record.seen.add(value)
-    return { record, url }
+  function startRetry(dataKey: string) {
+    const scope = effectScope(true)
+    const instance = scope.run(() =>
+      usePiTimeSeries({
+        requests: computed(() =>
+          piRequests.value.filter(({ key }) => key === dataKey),
+        ),
+        query,
+        enabled,
+        refresh: { policies: [] },
+      }),
+    )!
+    retries.set(dataKey, { scope, instance })
   }
 
-  function recordResponses(responses: [string, TimeSeriesResponse][]) {
-    for (const [key, response] of responses) {
-      const taken = take(key, response)
-      if (!taken) continue
-      const { record, url } = taken
-      records.set(key, { seen: record.seen, response, responseUrl: url })
+  function stopRetries(isKept: (dataKey: string) => boolean) {
+    for (const [dataKey, { scope }] of retries) {
+      if (isKept(dataKey)) continue
+      scope.stop()
+      retries.delete(dataKey)
     }
   }
 
-  function recordErrors(entries: Record<string, PiTimeSeriesEntry>) {
-    for (const [key, { error }] of Object.entries(entries)) {
-      const taken = error && take(key, error)
-      if (taken) records.set(key, { ...taken.record, failedUrl: taken.url })
-    }
-  }
+  onScopeDispose(() => stopRetries(() => false))
 
-  for (const source of [main, retried]) {
-    watch(() => Object.entries(source.responses.value), recordResponses, {
-      flush: 'sync',
-      immediate: true,
-    })
-    watch(source.entries, recordErrors, { flush: 'sync', immediate: true })
-  }
+  const getRetry = (dataKey: string) =>
+    retries.get(dataKey)?.instance.entries.value[dataKey]
 
-  // Responses that `usePiTimeSeries` drops are dropped here too
+  // Another period makes retries obsolete, unless their lines are the only ones
   watch(
-    () => Object.keys(main.responses.value),
-    (current, previous) => {
-      for (const key of previous) {
-        if (!current.includes(key)) records.delete(key)
-      }
-    },
+    () => JSON.stringify([piRequests.value, toValue(query)]),
+    () =>
+      stopRetries(
+        (dataKey) =>
+          piRequests.value.some(({ key }) => key === dataKey) &&
+          isNewer(getRetry(dataKey), main.entries.value[dataKey]),
+      ),
     { flush: 'sync' },
   )
 
-  watch(
-    () => JSON.stringify([...urls.value]),
-    () => (retriedKeys.value = []),
-  )
-
-  /** What a key has for its current request */
-  function getState(key: string, url: RequestUrl) {
-    const record = records.get(key)
-    // A response of the same series stays while another period is loading
-    const response =
-      record?.responseUrl?.data === url.data ? record.response : undefined
-    const isCurrent = !!response && record?.responseUrl?.url === url.url
+  /** What a request has now */
+  function getState(key: string) {
+    const entry = main.entries.value[key]
+    const retry = getRetry(key)
+    const useRetry = isNewer(retry, entry)
+    const isRecovered = useRetry && !isLoading(retry) && !retry?.error
+    const isPending =
+      !isRecovered &&
+      // While disabled nothing is asked, also not for a changed request
+      (!enabled.value ||
+        !entry ||
+        isLoading(entry) ||
+        (!entry.response && !entry.error))
     return {
-      key,
-      response,
-      // A failed refresh of the same URL keeps its response
-      isFailed: !isCurrent && record?.failedUrl?.url === url.url,
-      isCurrent,
-      // Whether an earlier answer for these series is known
-      isAnswered: !!response || record?.failedUrl?.data === url.data,
+      response: (useRetry ? retry : entry)?.response,
+      isPending,
+      isFailed: !isRecovered && !isPending && !!entry?.error,
+      isRetrying: isLoading(retry),
+      isLoading: isLoading(entry),
     }
   }
 
   const states = computed(() =>
-    [...urls.value].map(([key, url]) => getState(key, url)),
+    dataRequests.value.map(({ key, requestKey }) => ({
+      key: requestKey,
+      dataKey: key,
+      ...getState(key),
+    })),
   )
+  const keysWhere = (test: (state: (typeof states.value)[number]) => boolean) =>
+    states.value.filter(test).map(({ key }) => key)
 
   const responses = computed(() => {
     const result: Record<string, TimeSeriesResponse> = {}
@@ -201,42 +180,37 @@ export function useLoadStatus(
     return result
   })
 
-  const isLoading = (entry: PiTimeSeriesEntry | undefined) =>
-    !!entry && (entry.loading || entry.refreshing)
-
   function retry(failed: string[]) {
-    // Keys that are still loading stay, or their request would be cancelled
-    const busy = retriedKeys.value.filter((key) =>
-      isLoading(retried.entries.value[key]),
-    )
-    const next = [...new Set([...busy, ...failed])]
-    const isSame =
-      next.length === retriedKeys.value.length &&
-      next.every((key) => retriedKeys.value.includes(key))
-    if (isSame) {
-      void retried.fetch()
-    } else {
-      retriedKeys.value = next
+    for (const { key, requestKey } of dataRequests.value) {
+      if (!failed.includes(requestKey)) continue
+      const running = retries.get(key)
+      if (!running) startRetry(key)
+      else if (!isLoading(getRetry(key))) void running.instance.fetch()
     }
   }
 
-  const status = computed<SeriesLoadStatus>(() => {
-    const pending = states.value.filter((s) => !s.isCurrent && !s.isFailed)
-    const failedKeys = states.value.filter((s) => s.isFailed).map((s) => s.key)
-    return {
-      keys: states.value.map((s) => s.key),
-      pendingKeys: pending.map((s) => s.key),
-      reloadingKeys: pending.filter((s) => s.isAnswered).map((s) => s.key),
-      failedKeys,
-      retryingKeys: failedKeys.filter(
-        (key) =>
-          isLoading(main.entries.value[key]) ||
-          isLoading(retried.entries.value[key]),
-      ),
-      refreshing: main.refreshing.value,
-      retry,
-    }
-  })
+  const status = computed<SeriesLoadStatus>(() => ({
+    keys: states.value.map(({ key }) => key),
+    dataKeys: Object.fromEntries(
+      states.value.map(({ key, dataKey }) => [key, dataKey]),
+    ),
+    pendingKeys: keysWhere((state) => state.isPending),
+    failedKeys: keysWhere((state) => state.isFailed),
+    retryingKeys: keysWhere((state) => state.isFailed && state.isRetrying),
+    refreshing: main.refreshing.value,
+    retry,
+  }))
 
-  return { status, responses }
+  return {
+    ...main,
+    responses,
+    // Also while other series load under a key that had a response
+    loading: computed(
+      () =>
+        enabled.value &&
+        states.value.some((state) => !state.response && !state.isFailed),
+    ),
+    loadingKeys: computed(() => keysWhere((state) => state.isLoading)),
+    status,
+  }
 }

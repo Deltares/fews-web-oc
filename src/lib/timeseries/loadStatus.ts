@@ -4,8 +4,8 @@ export interface SeriesLoadStatus {
   keys: string[]
   /** Keys without a response that has not failed yet */
   pendingKeys: string[]
-  /** Pending keys of series that were answered before, over another period */
-  reloadingKeys: string[]
+  /** Which series each key asks, without period and resolution */
+  dataKeys: Record<string, string>
   /** Keys that could not be loaded */
   failedKeys: string[]
   /** Failed keys that are being loaded again */

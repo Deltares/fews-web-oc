@@ -5,9 +5,10 @@ import {
   provideHostWebserviceContext,
   resetHostRefreshContext,
   resetHostWebserviceContext,
-  usePiTimeSeries,
   type PiTimeSeriesQueryOptions,
 } from '@deltares/fews-web-oc-composables'
+import { getChartState } from '@/lib/charts/chartState'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { useLoadStatus } from '@/services/useTimeSeries/loadStatus'
 
 interface Pending {
@@ -51,15 +52,12 @@ function setup() {
   }))
 
   return scope.run(() => {
-    const piRequests = computed(() => requests)
-    const main = usePiTimeSeries({ requests: piRequests, query })
-    const { status, responses } = useLoadStatus(
-      piRequests,
+    const main = useLoadStatus(
+      computed(() => requests),
       query,
       ref(true),
-      main,
     )
-    return { query, main, status, responses }
+    return { query, main, status: main.status, responses: main.responses }
   })!
 }
 
@@ -108,22 +106,28 @@ describe('useLoadStatus', () => {
     await flush()
     await respond(['flow'])
 
-    expect(main.errors.value.flow).toBeDefined()
-    expect(status.value.failedKeys).toEqual([])
+    expect(status.value.failedKeys).toEqual(['flow'])
     expect(status.value.pendingKeys).toEqual([])
     expect(Object.keys(responses.value)).toEqual(['level', 'flow'])
   })
 
   test('a failure stays while the same period is loaded again', async () => {
     const { main, status } = setup()
+    const config = { series: [{ dataResources: ['flow'] }] } as ChartConfig
     await flush()
     await respond(['flow'])
+    const failed = getChartState(config, {}, status.value, { zoomed: false })
+    expect(failed.state).toBe('failed')
 
     void main.fetch()
     await flush()
 
-    expect(status.value.failedKeys).toEqual(['flow'])
-    expect(status.value.retryingKeys).toEqual(['flow'])
+    expect(
+      getChartState(config, {}, status.value, {
+        zoomed: false,
+        previous: failed,
+      }),
+    ).toMatchObject({ state: 'failed', failedKeys: ['flow'] })
   })
 
   test('trying again loads only what has not recovered', async () => {

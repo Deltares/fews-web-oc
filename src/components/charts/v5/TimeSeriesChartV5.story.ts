@@ -865,7 +865,7 @@ export const ChartStates = defineComponent({
       const loadStatus = {
         keys: ['first', 'second', 'other'],
         pendingKeys: props.kind === 'loading' ? ['first'] : [],
-        reloadingKeys: [],
+        dataKeys: {},
         failedKeys: failed ?? [],
         retryingKeys: [],
         refreshing: false,

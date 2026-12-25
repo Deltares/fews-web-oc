@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getChartState } from '@/lib/charts/chartState'
+import { getChartState, type ChartState } from '@/lib/charts/chartState'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -12,7 +12,7 @@ function status(patch: Partial<SeriesLoadStatus> = {}): SeriesLoadStatus {
   return {
     keys: ['level', 'flow'],
     pendingKeys: [],
-    reloadingKeys: [],
+    dataKeys: {},
     failedKeys: [],
     retryingKeys: [],
     refreshing: false,
@@ -29,6 +29,13 @@ function series(values: Record<string, (number | null)[]>) {
     ]),
   ) as unknown as Record<string, Series>
 }
+
+/** An earlier result about the same series */
+const was = (state: ChartState) => ({
+  state,
+  failedKeys: [],
+  data: '[null,null]',
+})
 
 describe('getChartState', () => {
   const state = (
@@ -62,17 +69,21 @@ describe('getChartState', () => {
         status({ failedKeys: ['flow'] }),
         { zoomed: false },
       ),
-    ).toEqual({ state: 'ok', failedKeys: ['flow'] })
+    ).toMatchObject({ state: 'ok', failedKeys: ['flow'] })
   })
 
   it('does not change because of a zoom or a refresh', () => {
     const empty = { level: [] }
-    expect(state(empty, {}, { zoomed: true, previous: 'ok' })).toBe('ok')
-    expect(state(empty, {}, { zoomed: true, previous: 'noValues' })).toBe(
+    expect(state(empty, {}, { zoomed: true, previous: was('ok') })).toBe('ok')
+    expect(state(empty, {}, { zoomed: true, previous: was('noValues') })).toBe(
       'noValues',
     )
     expect(
-      state(empty, { refreshing: true }, { zoomed: false, previous: 'ok' }),
+      state(
+        empty,
+        { refreshing: true },
+        { zoomed: false, previous: was('ok') },
+      ),
     ).toBe('ok')
   })
 
@@ -92,7 +103,7 @@ describe('getChartState', () => {
     } as unknown as Record<string, Series>
 
     for (const zoomed of [false, true]) {
-      const options = { zoomed, previous: 'unreliable' as const }
+      const options = { zoomed, previous: was('unreliable') }
       expect(getChartState(config, unreliable, status(), options).state).toBe(
         'unreliable',
       )

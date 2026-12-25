@@ -65,6 +65,7 @@ function setup({ keys = ['level'], suffix = '' } = {}) {
   const location = ref('north')
   const period = ref<[Date, Date]>([day(1), day(3)])
   const requestKeys = ref(keys)
+  const enabled = ref(true)
   const requests = computed(() =>
     requestKeys.value.map((key) => ({
       key,
@@ -76,14 +77,14 @@ function setup({ keys = ['level'], suffix = '' } = {}) {
     endTime: period.value[1],
   }))
   const { series, loading, loadStatus } = scope.run(() =>
-    useTimeSeries(requests, options),
+    useTimeSeries(requests, options, enabled),
   )!
 
   let previous: ChartStateResult | undefined
   const state = () => {
     previous = getChartState(config, series.value, loadStatus.value, {
       zoomed: false,
-      previous: previous?.state,
+      previous,
       period: period.value,
     })
     return previous.state
@@ -94,6 +95,7 @@ function setup({ keys = ['level'], suffix = '' } = {}) {
     period,
     requestKeys,
     urlSuffix,
+    enabled,
     series,
     loading,
     loadStatus,
@@ -200,7 +202,6 @@ describe('loading other periods and series', () => {
     expect(shown()).toBeUndefined()
     await flush()
     expect(shown()).toBeUndefined()
-    expect(loadStatus.value.reloadingKeys).toEqual([])
     expect(state()).toBe('loading')
 
     await respond({ fails: true })
@@ -306,5 +307,55 @@ describe('loading other periods and series', () => {
     requestKeys.value = ['level']
     expect(loadStatus.value.failedKeys).toEqual([])
     expect(loadStatus.value.pendingKeys).toEqual(['level'])
+  })
+
+  test('does not take over the old location after being disabled', async () => {
+    const { location, enabled, requestKeys, loadStatus, shown } = setup()
+    await flush()
+    await respond()
+
+    // Disabled, the key leaves and returns for another location.
+    enabled.value = false
+    await flush()
+    // Not to no keys at all, as that drops the entries
+    requestKeys.value = ['other']
+    await flush()
+    location.value = 'south'
+    requestKeys.value = ['level']
+    await flush()
+    enabled.value = true
+    await flush()
+
+    expect(shown()).toBeUndefined()
+    expect(loadStatus.value.pendingKeys).toEqual(['level'])
+    await respond()
+    expect(shown()).toBe('south')
+  })
+
+  test.each([
+    ['while it loads', false],
+    ['after its answer', true],
+  ])(
+    'a key that leaves and returns at once %s does not stay pending',
+    async (_, answered) => {
+      const { requestKeys, loadStatus } = setup()
+      await flush()
+      if (answered) await respond()
+
+      requestKeys.value = []
+      requestKeys.value = ['level']
+      await flush()
+      await respond()
+
+      expect(loadStatus.value.pendingKeys).toEqual([])
+    },
+  )
+
+  test('takes an invalid date as no date', async () => {
+    const { period } = setup()
+    await flush()
+    await respond()
+
+    expect(() => (period.value = [new Date(Number.NaN), day(3)])).not.toThrow()
   })
 })
