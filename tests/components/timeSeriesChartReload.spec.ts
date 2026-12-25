@@ -1,10 +1,16 @@
 /** Charts that load another period, with the real composable and a mocked server */
-import { expect, test, type Page, type Route } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test'
 
 const story = 'charts/v5/TimeSeriesChartV5/LiveStates'
 
 /** Answers like the webservice, with no values for the request `first` */
-function answer(route: Route, fails: boolean) {
+function answer(route: Route, fails: boolean, empty = false) {
   if (fails) return route.fulfill({ status: 500 })
   const url = new URL(route.request().url())
   const key = url.searchParams.get('locationIds')
@@ -31,7 +37,7 @@ function answer(route: Route, fails: boolean) {
             startDate,
             endDate: startDate,
           },
-          events: key === 'first' ? [] : events,
+          events: empty || key?.startsWith('first') ? [] : events,
         },
       ],
     },
@@ -39,10 +45,15 @@ function answer(route: Route, fails: boolean) {
 }
 
 async function mockServer(page: Page) {
-  const server = { held: false, fails: false, waiting: [] as Route[] }
+  const server = {
+    held: false,
+    fails: false,
+    empty: false,
+    waiting: [] as Route[],
+  }
   await page.route('**/story-fews/**', async (route) => {
     if (server.held) server.waiting.push(route)
-    else await answer(route, server.fails)
+    else await answer(route, server.fails, server.empty)
   })
   return server
 }
@@ -96,3 +107,109 @@ test('a failed load of a moved period keeps the lines', async ({
   await expect(lines.first()).toBeAttached()
   await expect(chart.locator('.chart-message')).toHaveCount(0)
 })
+
+/** The second chart, which has values, zoomed in */
+async function mountZoomed(
+  page: Page,
+  mount: (id: string) => Promise<Locator>,
+) {
+  const server = await mockServer(page)
+  const component = await mount(story)
+  const chart = component.locator('.chart-v5').nth(1)
+  await expect(chart.locator('[data-mark="line"]').first()).toBeAttached()
+  await component.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(component.getByTestId('domain')).toContainText('2026-05-04')
+  return { server, component, chart }
+}
+
+const noValuesZoomed = 'No values from 4 to 11 May 2026.'
+
+test('zoomed, other data without values says so', async ({ mount, page }) => {
+  const { server, component, chart } = await mountZoomed(page, mount)
+
+  server.empty = true
+  await component.getByRole('button', { name: 'Other location' }).click()
+
+  await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+})
+
+test('zoomed, trying again without values says so', async ({ mount, page }) => {
+  const { server, component, chart } = await mountZoomed(page, mount)
+
+  server.fails = true
+  await component.getByRole('button', { name: 'Other location' }).click()
+  await expect(chart.getByText('The values could not be loaded.')).toBeVisible()
+  server.fails = false
+  server.empty = true
+  await chart.getByRole('button', { name: 'Try again' }).click()
+
+  await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+})
+
+test('zoomed, the message returns after a failed refresh', async ({
+  mount,
+  page,
+}) => {
+  const server = await mockServer(page)
+  const component = await mount(story)
+  const chart = component.locator('.chart-v5').first()
+  await expect(chart.getByText('No values from')).toBeVisible()
+  await component.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+
+  server.fails = true
+  await component.getByRole('button', { name: 'Refresh' }).click()
+  await expect(chart.getByText('The values could not be loaded.')).toBeVisible()
+  server.fails = false
+  await component.getByRole('button', { name: 'Refresh' }).click()
+
+  await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+})
+
+test('a zoom that stays while the period moves names the zoomed range', async ({
+  mount,
+  page,
+}) => {
+  const { server, component, chart } = await mountZoomed(page, mount)
+
+  server.empty = true
+  await component.getByRole('button', { name: 'Next day' }).click()
+  await component.getByRole('button', { name: 'Refresh' }).click()
+
+  await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+})
+
+for (const [index, name] of [
+  [0, 'a low chart'],
+  [1, 'the other chart'],
+] as const) {
+  test(`the zoom of ${name} with a message can be changed and reset`, async ({
+    mount,
+    page,
+  }) => {
+    const { server, component } = await mountZoomed(page, mount)
+    server.empty = true
+    await component.getByRole('button', { name: 'Refresh' }).click()
+    const chart = component.locator('.chart-v5').nth(index)
+    await expect(chart.getByText(noValuesZoomed)).toBeVisible()
+
+    // The axes stay, and dragging over the plot zooms further
+    await expect(chart.locator('svg.fews-chart')).toContainText('May')
+    const domain = component.getByTestId('domain')
+    const before = await domain.textContent()
+    const plot = chart.locator(
+      '.chart-container > svg > rect:not([data-layer])',
+    )
+    const box = (await plot.boundingBox())!
+    const y = box.y + box.height * 0.8
+    await page.mouse.move(box.x + box.width * 0.1, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.4, y, { steps: 5 })
+    await page.mouse.up()
+    await expect(domain).not.toHaveText(before!)
+
+    await chart.getByRole('button', { name: /^Reset zoom/ }).click()
+
+    await expect(domain).toHaveText('')
+  })
+}

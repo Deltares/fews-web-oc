@@ -868,7 +868,6 @@ export const ChartStates = defineComponent({
         dataKeys: {},
         failedKeys: failed ?? [],
         retryingKeys: [],
-        refreshing: false,
         retry: (keys: string[]) => (action.value = `retry ${keys.join()}`),
       }
 
@@ -914,7 +913,7 @@ export const ChartStates = defineComponent({
 
 /**
  * Two charts with their values loaded from the webservice, of the requests
- * `first` and `second`, over a period that can be moved
+ * `first` and `second`, over a period that can be moved, zoomed and refreshed
  */
 export const LiveStates = defineComponent({
   setup() {
@@ -928,13 +927,21 @@ export const LiveStates = defineComponent({
     settings.legend.placement = 'above chart'
     const period = ref(statePeriod)
     const keys = ['first', 'second']
+    const domain = ref<[Date, Date]>()
+    const place = ref('')
     const requests = computed(() =>
-      keys.map((key) => ({ key, request: `timeseries?locationIds=${key}` })),
+      keys.map((key) => ({
+        key,
+        request: `timeseries?locationIds=${key}${place.value}`,
+      })),
     )
-    const { series, loadStatus } = useTimeSeries(requests, () => ({
-      startTime: period.value[0],
-      endTime: period.value[1],
-    }))
+    const { series, loadStatus, requestRefresh } = useTimeSeries(
+      requests,
+      () => {
+        const [startTime, endTime] = domain.value ?? period.value
+        return { startTime, endTime }
+      },
+    )
     const nextDay = (date: Date) => new Date(date.getTime() + 86_400_000)
     const move = () => {
       const [start, end] = period.value
@@ -944,6 +951,28 @@ export const LiveStates = defineComponent({
     return () =>
       h('div', [
         h('button', { onClick: move }, 'Next day'),
+        h(
+          'button',
+          {
+            onClick: () =>
+              (domain.value = [
+                new Date('2026-05-04T00:00:00Z'),
+                new Date('2026-05-11T00:00:00Z'),
+              ]),
+          },
+          'Zoom in',
+        ),
+        h(
+          'button',
+          { onClick: () => (place.value = '-other') },
+          'Other location',
+        ),
+        h('button', { onClick: () => requestRefresh() }, 'Refresh'),
+        h(
+          'output',
+          { 'data-testid': 'domain' },
+          domain.value?.map((date) => date.toISOString()).join(' '),
+        ),
         h(
           'div',
           {
@@ -966,6 +995,9 @@ export const LiveStates = defineComponent({
               settings,
               loadStatus: loadStatus.value,
               canMaximize: true,
+              domain: domain.value,
+              'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                (domain.value = value),
             }),
           ),
         ),

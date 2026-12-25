@@ -83,7 +83,6 @@ function setup({ keys = ['level'], suffix = '' } = {}) {
   let previous: ChartStateResult | undefined
   const state = () => {
     previous = getChartState(config, series.value, loadStatus.value, {
-      zoomed: false,
       previous,
       period: period.value,
     })

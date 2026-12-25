@@ -78,8 +78,6 @@ export function isEmptyState(
 }
 
 export interface ChartStateOptions {
-  /** The user zoomed or panned, so the series only cover that range */
-  zoomed: boolean
   /** The result until now */
   previous?: ChartStateResult
   /**
@@ -90,14 +88,14 @@ export interface ChartStateOptions {
 }
 
 /**
- * What one chart has to show. A chart does not get or lose a message because
- * of a zoom, or while its series are refreshed.
+ * What one chart has to show. Once loaded this follows from the series alone;
+ * only while loading does an earlier message stay.
  */
 export function getChartState(
   config: ChartConfig,
   series: Record<string, Series>,
   status: SeriesLoadStatus,
-  { zoomed, previous, period }: ChartStateOptions,
+  { previous, period }: ChartStateOptions,
 ): ChartStateResult {
   const keys = [...new Set(getChartRequestKeys(config))].filter((key) =>
     status.keys.includes(key),
@@ -136,7 +134,5 @@ export function getChartState(
       : result('loading')
   }
   if (failedKeys.length > 0) return result('failed')
-  if (zoomed && !isEmptyState(previous?.state)) return result('ok')
-  if (status.refreshing && previous?.state === 'ok') return result('ok')
   return result(values === 'unreliable' ? 'unreliable' : 'noValues')
 }

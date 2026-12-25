@@ -89,7 +89,6 @@ test.each([
         let previous: ChartStateResult | undefined
         return () => {
           previous = getChartState(config, series.value, loadStatus.value, {
-            zoomed: false,
             previous,
           })
           renders.push({ day: p.day, location: p.location, result: previous })

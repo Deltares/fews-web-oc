@@ -61,6 +61,16 @@ function isNewer(
   return !main?.updatedAt || retried.updatedAt! > main.updatedAt
 }
 
+/** The period that the requests ask, if the query gives one */
+function getPeriod(
+  query: PiTimeSeriesQueryOptions | undefined,
+): [Date, Date] | undefined {
+  const { startTime, endTime } = query ?? {}
+  return startTime?.getTime() && endTime?.getTime()
+    ? [startTime, endTime]
+    : undefined
+}
+
 /**
  * `usePiTimeSeries` that tells which requests are pending or failed, and loads
  * failed ones again.
@@ -96,9 +106,13 @@ export function useLoadStatus(
     refresh,
   })
 
-  const retries = shallowReactive(
-    new Map<string, { scope: EffectScope; instance: UsePiTimeSeriesReturn }>(),
-  )
+  interface Retry {
+    scope: EffectScope
+    instance: UsePiTimeSeriesReturn
+    /** The success of this retry that a failure of the main instance followed */
+    outdatedSuccess?: Date
+  }
+  const retries = shallowReactive(new Map<string, Retry>())
 
   function startRetry(dataKey: string) {
     const scope = effectScope(true)
@@ -128,6 +142,26 @@ export function useLoadStatus(
   const getRetry = (dataKey: string) =>
     retries.get(dataKey)?.instance.entries.value[dataKey]
 
+  // A failure after a successful retry counts again. Errors have no time, so
+  // this is noted when they happen.
+  watch(
+    main.entries,
+    (entries, before) => {
+      for (const [dataKey, retry] of retries) {
+        const error = entries[dataKey]?.error
+        const success = getRetry(dataKey)
+        const isNewError = !!error && error !== before[dataKey]?.error
+        if (isNewError && success && !isLoading(success) && !success.error) {
+          retries.set(dataKey, {
+            ...retry,
+            outdatedSuccess: success.updatedAt,
+          })
+        }
+      }
+    },
+    { flush: 'sync' },
+  )
+
   // Another period makes retries obsolete, unless their lines are the only ones
   watch(
     () => JSON.stringify([piRequests.value, toValue(query)]),
@@ -145,7 +179,11 @@ export function useLoadStatus(
     const entry = main.entries.value[key]
     const retry = getRetry(key)
     const useRetry = isNewer(retry, entry)
-    const isRecovered = useRetry && !isLoading(retry) && !retry?.error
+    const isRecovered =
+      useRetry &&
+      !isLoading(retry) &&
+      !retry?.error &&
+      retry?.updatedAt !== retries.get(key)?.outdatedSuccess
     const isPending =
       !isRecovered &&
       // While disabled nothing is asked, also not for a changed request
@@ -197,7 +235,7 @@ export function useLoadStatus(
     pendingKeys: keysWhere((state) => state.isPending),
     failedKeys: keysWhere((state) => state.isFailed),
     retryingKeys: keysWhere((state) => state.isFailed && state.isRetrying),
-    refreshing: main.refreshing.value,
+    period: getPeriod(toValue(query)),
     retry,
   }))
 

@@ -9,6 +9,7 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import { getChartState } from '@/lib/charts/chartState'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import { useLoadStatus } from '@/services/useTimeSeries/loadStatus'
 
 interface Pending {
@@ -116,7 +117,7 @@ describe('useLoadStatus', () => {
     const config = { series: [{ dataResources: ['flow'] }] } as ChartConfig
     await flush()
     await respond(['flow'])
-    const failed = getChartState(config, {}, status.value, { zoomed: false })
+    const failed = getChartState(config, {}, status.value, {})
     expect(failed.state).toBe('failed')
 
     void main.fetch()
@@ -124,7 +125,6 @@ describe('useLoadStatus', () => {
 
     expect(
       getChartState(config, {}, status.value, {
-        zoomed: false,
         previous: failed,
       }),
     ).toMatchObject({ state: 'failed', failedKeys: ['flow'] })
@@ -152,6 +152,63 @@ describe('useLoadStatus', () => {
     await flush()
     expect(requestedNames()).toEqual(['flow'])
     await respond()
+    expect(status.value.failedKeys).toEqual([])
+  })
+
+  test.each([
+    ['with values', true, 'ok'],
+    ['without values', false, 'failed'],
+  ])(
+    'a failure after a successful retry counts again, %s',
+    async (_, hasValues, state) => {
+      const { main, status, responses } = setup()
+      const config = { series: [{ dataResources: ['level'] }] } as ChartConfig
+      const values = hasValues
+        ? ({
+            level: { data: [{ x: day(1), y: 1, flag: '0' }] },
+          } as unknown as Record<string, Series>)
+        : {}
+      await flush()
+      await respond(['level'])
+      status.value.retry(['level'])
+      await flush()
+      await respond()
+      expect(status.value.failedKeys).toEqual([])
+
+      for (let tick = 0; tick < 3; tick++) {
+        void main.fetch()
+        await flush()
+        await respond(['level'])
+      }
+
+      expect(status.value.failedKeys).toEqual(['level'])
+      // The lines of the retry stay
+      expect(Object.keys(responses.value)).toContain('level')
+      expect(getChartState(config, values, status.value, {}).state).toBe(state)
+
+      // Trying again recovers once more
+      status.value.retry(['level'])
+      await flush()
+      await respond()
+      expect(status.value.failedKeys).toEqual([])
+    },
+  )
+
+  test('a failure from before the successful retry stays recovered', async () => {
+    const { main, status } = setup()
+    await flush()
+    await respond(['level'])
+    status.value.retry(['level'])
+    await flush()
+    const [retry] = pending
+    pending = []
+    // The main instance fails once more while the retry is still loading
+    void main.fetch()
+    await flush()
+    await respond(['level'])
+    retry.respond(200)
+    await flush()
+
     expect(status.value.failedKeys).toEqual([])
   })
 })

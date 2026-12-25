@@ -354,8 +354,9 @@ const hasTimeLabels = computed(() =>
 )
 
 function getInteractions() {
-  // An empty plot has nothing to point at or to zoom into
-  if (emptyState.value) return []
+  // An empty plot has nothing to point at or to zoom into, unless the user
+  // zoomed and has to be able to get out
+  if (emptyState.value && !domain.value) return []
   if (props.verticalProfile) return baseInteractions
   if (!isTimeAxis.value) return valueInteractions
   return systemTimeStore.hasServerTime
@@ -375,7 +376,6 @@ const chartState = computed<ChartStateResult>((previous) => {
   if (!props.loadStatus) return { state: 'ok', failedKeys: [], data: '' }
   const configured = configuredDomain()
   return getChartState(props.config, props.series, props.loadStatus, {
-    zoomed: domain.value !== undefined,
     previous,
     period:
       isTimeAxis.value && configured
@@ -459,7 +459,8 @@ const emptyText = computed<string>((previous) => {
   // Says nothing about a new period before it is loaded
   if (chartState.value.isPrevious && previous) return previous
   const key = emptyState.value === 'unreliable' ? 'onlyUnreliable' : 'noValues'
-  const [start, end] = configuredDomain() ?? []
+  // What was asked, which is the visible range when zoomed
+  const [start, end] = props.loadStatus?.period ?? configuredDomain() ?? []
   if (!(start instanceof Date) || !(end instanceof Date)) {
     return t(`charts.${key}InPeriod`)
   }
@@ -495,8 +496,8 @@ const isValueAxisZoomed = ref(false)
 const showResetZoom = computed(
   () =>
     isTimeAxis.value &&
-    !collapsed.value &&
-    !emptyState.value &&
+    // Not over the message of a low chart, which has no plot
+    !(collapsed.value && message.value) &&
     (domain.value !== undefined || isValueAxisZoomed.value),
 )
 const visiblePeriod = computed(() =>

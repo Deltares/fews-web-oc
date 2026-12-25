@@ -15,7 +15,6 @@ function status(patch: Partial<SeriesLoadStatus> = {}): SeriesLoadStatus {
     dataKeys: {},
     failedKeys: [],
     retryingKeys: [],
-    refreshing: false,
     retry: () => {},
     ...patch,
   }
@@ -41,7 +40,7 @@ describe('getChartState', () => {
   const state = (
     values: Record<string, (number | null)[]>,
     patch?: Partial<SeriesLoadStatus>,
-    options = { zoomed: false } as Parameters<typeof getChartState>[3],
+    options = {} as Parameters<typeof getChartState>[3],
   ) => getChartState(config, series(values), status(patch), options).state
 
   it('has values when one series has one', () => {
@@ -67,24 +66,16 @@ describe('getChartState', () => {
         config,
         series({ level: [1] }),
         status({ failedKeys: ['flow'] }),
-        { zoomed: false },
+        {},
       ),
     ).toMatchObject({ state: 'ok', failedKeys: ['flow'] })
   })
 
-  it('does not change because of a zoom or a refresh', () => {
+  it('says that there are no values, whatever it showed before', () => {
     const empty = { level: [] }
-    expect(state(empty, {}, { zoomed: true, previous: was('ok') })).toBe('ok')
-    expect(state(empty, {}, { zoomed: true, previous: was('noValues') })).toBe(
-      'noValues',
-    )
-    expect(
-      state(
-        empty,
-        { refreshing: true },
-        { zoomed: false, previous: was('ok') },
-      ),
-    ).toBe('ok')
+    for (const previous of ['ok', 'loading', 'failed'] as const) {
+      expect(state(empty, {}, { previous: was(previous) })).toBe('noValues')
+    }
   })
 
   it('has no state for series that are not requested', () => {
@@ -102,8 +93,8 @@ describe('getChartState', () => {
       level: { data: [{ x: 0, y: 1, flag: '6' }] },
     } as unknown as Record<string, Series>
 
-    for (const zoomed of [false, true]) {
-      const options = { zoomed, previous: was('unreliable') }
+    for (const previous of [was('loading'), was('unreliable')]) {
+      const options = { previous }
       expect(getChartState(config, unreliable, status(), options).state).toBe(
         'unreliable',
       )
@@ -120,8 +111,6 @@ describe('getChartState', () => {
       level: { data: [{ x: 0, y: 1, flag: '0' }, unread] },
     } as unknown as Record<string, Series>
 
-    expect(getChartState(config, long, status(), { zoomed: false }).state).toBe(
-      'ok',
-    )
+    expect(getChartState(config, long, status(), {}).state).toBe('ok')
   })
 })
