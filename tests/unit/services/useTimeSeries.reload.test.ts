@@ -60,20 +60,22 @@ const day = (date: number) => new Date(Date.UTC(2026, 4, date))
 
 const config = { series: [{ dataResources: ['level'] }] } as ChartConfig
 
-function setup() {
+function setup({ keys = ['level'], suffix = '' } = {}) {
+  const urlSuffix = ref(suffix)
   const location = ref('north')
   const period = ref<[Date, Date]>([day(1), day(3)])
-  const requests = computed(() => [
-    {
-      key: 'level',
-      request: `timeseries?locationIds=${location.value}`,
-    },
-  ])
+  const requestKeys = ref(keys)
+  const requests = computed(() =>
+    requestKeys.value.map((key) => ({
+      key,
+      request: `timeseries?locationIds=${location.value}${urlSuffix.value}`,
+    })),
+  )
   const options = computed(() => ({
     startTime: period.value[0],
     endTime: period.value[1],
   }))
-  const { series, loadStatus } = scope.run(() =>
+  const { series, loading, loadStatus } = scope.run(() =>
     useTimeSeries(requests, options),
   )!
 
@@ -87,7 +89,17 @@ function setup() {
     return previous.state
   }
   const shown = () => series.value.level?.header.location
-  return { location, period, series, loadStatus, state, shown }
+  return {
+    location,
+    period,
+    requestKeys,
+    urlSuffix,
+    series,
+    loading,
+    loadStatus,
+    state,
+    shown,
+  }
 }
 
 describe('loading other periods and series', () => {
@@ -213,5 +225,86 @@ describe('loading other periods and series', () => {
       scope.stop()
       scope = effectScope()
     }
+  })
+
+  test.each([
+    ['load', { fails: false }, []],
+    ['fail', { fails: true }, ['level', 'copy']],
+  ])('keys with the same URL both %s', async (_, answer, failed) => {
+    const { loadStatus, series } = setup({ keys: ['level', 'copy'] })
+    await flush()
+    // They share one request
+    expect(pending).toHaveLength(1)
+    await respond(answer)
+
+    expect(loadStatus.value.pendingKeys).toEqual([])
+    expect(loadStatus.value.failedKeys).toEqual(failed)
+    expect(Object.keys(series.value)).toEqual(
+      failed.length > 0 ? [] : ['level', 'copy'],
+    )
+  })
+
+  test('is loading while there is nothing to show for the request', async () => {
+    const { location, period, loading } = setup()
+    await flush()
+    expect(loading.value).toBe(true)
+    await respond()
+    expect(loading.value).toBe(false)
+
+    // The lines of the same series stay, so this is only a refresh
+    period.value = [day(2), day(4)]
+    await flush()
+    expect(loading.value).toBe(false)
+    await respond()
+
+    location.value = 'south'
+    expect(loading.value).toBe(true)
+    await flush()
+    expect(loading.value).toBe(true)
+    await respond({ fails: true })
+    expect(loading.value).toBe(false)
+  })
+
+  test('a period in the URL that the query replaces changes nothing', async () => {
+    const { loadStatus, urlSuffix } = setup({
+      suffix: '&startTime=2020-01-01T00:00:00Z',
+    })
+    await flush()
+    await respond()
+
+    urlSuffix.value = '&startTime=2021-01-01T00:00:00Z'
+    await flush()
+    // The URL with the period of the query is the same, so nothing is asked
+    expect(pending).toHaveLength(0)
+    expect(loadStatus.value.pendingKeys).toEqual([])
+  })
+
+  test('forgets a response of a retry with its key', async () => {
+    const { loadStatus, requestKeys, shown } = setup()
+    await flush()
+    await respond({ fails: true })
+    loadStatus.value.retry(['level'])
+    await flush()
+    await respond()
+    expect(shown()).toBe('north')
+
+    requestKeys.value = []
+    await flush()
+    requestKeys.value = ['level']
+    expect(shown()).toBeUndefined()
+    expect(loadStatus.value.pendingKeys).toEqual(['level'])
+  })
+
+  test('forgets a failure with its key', async () => {
+    const { loadStatus, requestKeys } = setup()
+    await flush()
+    await respond({ fails: true })
+    expect(loadStatus.value.failedKeys).toEqual(['level'])
+
+    requestKeys.value = []
+    await flush()
+    requestKeys.value = ['level']
+    expect(loadStatus.value.failedKeys).toEqual([])
+    expect(loadStatus.value.pendingKeys).toEqual(['level'])
   })
 })

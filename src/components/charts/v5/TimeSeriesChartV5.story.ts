@@ -921,7 +921,7 @@ export const LiveStates = defineComponent({
     setDisplayTimeZone('UTC')
     provideHostWebserviceContext({
       getBaseUrl: () => `${location.origin}/story-fews`,
-      getAuthorizationHeaders: async () => new Headers(),
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
     provideHostRefreshContext({ systemTick: ref(undefined) })
     const settings = getDefaultSettings().charts.timeSeriesChart

@@ -136,6 +136,16 @@ function useTimeSeriesData(
       })
     : undefined
   const allResponses = loadStatus?.responses ?? responses
+  // Also while other series load under a key that had a response, which
+  // `usePiTimeSeries` calls refreshing
+  const isLoading = computed(
+    () =>
+      loading.value ||
+      (enabled.value &&
+        !!loadStatus?.status.value.pendingKeys.some(
+          (key) => !allResponses.value[key],
+        )),
+  )
   const conversionCache = new Map<string, CachedTimeSeriesConversion>()
   const series = computed(() => {
     const result: Record<string, Series> = {}
@@ -226,7 +236,7 @@ function useTimeSeriesData(
   return {
     timeSeries: {
       series,
-      loading,
+      loading: isLoading,
       refreshing,
       loadingKeys,
       requestRefresh,

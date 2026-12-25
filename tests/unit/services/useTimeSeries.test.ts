@@ -238,7 +238,10 @@ describe('useTimeSeries conversion cache', () => {
       { key: 'first', request: '/timeseries?id=1' },
       { key: 'second', request: '/timeseries?id=2' },
     ]
+    // As when its request is answered again
+    responses.value = { ...responses.value }
     const reconvertedFirst = result.series.value.first
+    expect(reconvertedFirst).toBeDefined()
     expect(reconvertedFirst).not.toBe(initialFirst)
     expect(result.series.value.second).toBe(initialSecond)
 

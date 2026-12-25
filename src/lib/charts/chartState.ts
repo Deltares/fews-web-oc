@@ -49,6 +49,21 @@ function findValues(
   return found
 }
 
+/** The best of what the requests of a chart have */
+function findChartValues(
+  series: Record<string, Series>,
+  keys: string[],
+  getPeriod: (key: string) => [Date, Date] | undefined,
+): Values {
+  let found: Values = 'none'
+  for (const key of keys) {
+    const values = findValues(series, key, getPeriod(key))
+    if (values === 'reliable') return values
+    if (values === 'unreliable') found = values
+  }
+  return found
+}
+
 function isInPeriod(x: Date | number | null, [start, end]: [Date, Date]) {
   return x !== null && Number(x) >= Number(start) && Number(x) <= Number(end)
 }
@@ -93,14 +108,13 @@ export function getChartState(
   })
   if (keys.length === 0) return result('ok')
 
-  let hasUnreliable = false
-  for (const key of keys) {
-    const isLoaded =
-      !status.pendingKeys.includes(key) && !failedKeys.includes(key)
-    const values = findValues(series, key, isLoaded ? undefined : period)
-    if (values === 'reliable') return result('ok')
-    hasUnreliable ||= values === 'unreliable'
-  }
+  // Series that are not loaded for the period only count with values in it
+  const values = findChartValues(series, keys, (key) =>
+    status.pendingKeys.includes(key) || failedKeys.includes(key)
+      ? period
+      : undefined,
+  )
+  if (values === 'reliable') return result('ok')
 
   const pending = keys.filter((key) => status.pendingKeys.includes(key))
   if (pending.length > 0) {
@@ -113,5 +127,5 @@ export function getChartState(
   if (failedKeys.length > 0) return result('failed')
   if (zoomed && !isEmptyState(previous)) return result('ok')
   if (status.refreshing && previous === 'ok') return result('ok')
-  return result(hasUnreliable ? 'unreliable' : 'noValues')
+  return result(values === 'unreliable' ? 'unreliable' : 'noValues')
 }
