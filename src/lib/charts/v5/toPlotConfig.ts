@@ -41,7 +41,7 @@ import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
-import { withSeriesName } from '@/lib/charts/seriesName'
+import { getSeriesName } from '@/lib/series/seriesHeaderName'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -408,8 +408,11 @@ function createMarks(
     ensembleMarks: [],
   }
 
+  // Series that are left out of the legend stay without a name
   context.chartSeries = chartSeries.map((item) =>
-    withSeriesName(item, resources),
+    item.visibleInLegend === false
+      ? item
+      : { ...item, name: getSeriesName(item, resources) || item.id },
   )
   for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
