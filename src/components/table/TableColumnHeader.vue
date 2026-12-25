@@ -156,11 +156,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   content: attr(data-sign) / '';
 }
 
-@container (min-width: 0.82em) {
+@container (min-width: 0.27em) {
   [data-length='1'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -169,11 +171,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 1.44em) {
+@container (min-width: 0.89em) {
   [data-length='2'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -182,11 +186,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 2.06em) {
+@container (min-width: 1.51em) {
   [data-length='3'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -195,11 +201,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 2.68em) {
+@container (min-width: 2.13em) {
   [data-length='4'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -208,11 +216,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 3.3em) {
+@container (min-width: 2.75em) {
   [data-length='5'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -221,11 +231,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 3.92em) {
+@container (min-width: 3.37em) {
   [data-length='6'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -234,11 +246,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 4.54em) {
+@container (min-width: 3.99em) {
   [data-length='7'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 
@@ -247,11 +261,13 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   }
 }
 
-@container (min-width: 5.16em) {
+@container (min-width: 4.61em) {
   [data-length='8'] > .table-column-header__note-word {
     position: static;
     width: auto;
     height: auto;
+    /* Into the place of the sign, which is not drawn then */
+    margin-right: -0.55em;
     clip-path: none;
   }
 

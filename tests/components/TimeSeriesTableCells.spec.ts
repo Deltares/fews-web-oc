@@ -669,6 +669,18 @@ test.describe('the kinds of cells of the time series table', () => {
       word: true,
       sign: '',
     })
+    // The word is then as near to the time as a space is wide
+    const space = await note(component, 'estimate', 'from').evaluate((item) => {
+      const word = item
+        .querySelector('.table-column-header__note-word')!
+        .getBoundingClientRect()
+      const text = item
+        .querySelector('.table-column-header__note-text')!
+        .getBoundingClientRect()
+      return text.left - word.right
+    })
+    expect(space).toBeGreaterThanOrEqual(1)
+    expect(space).toBeLessThanOrEqual(6)
     // The note does not make its column wider than the values need
     expect(
       await fromNote.evaluate(
