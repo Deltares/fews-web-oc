@@ -69,6 +69,34 @@ test.describe('the full display of a dashboard panel', () => {
     )
   })
 
+  test('opens the report with the analysis time that was chosen in the panel, and without one when none was', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, { reportOlder: true })
+    const { open, route, component } = await mountDashboard(mount)
+    const reports = '/topology/story/node/bulletin/reports'
+
+    // No choice: the full display decides itself which report is current
+    await open(names.report).click()
+    await expect(route).toHaveText(`${reports}${query()}`)
+    await component.getByRole('button', { name: 'Browser back' }).click()
+
+    // The older report, chosen in the panel
+    await component.getByRole('combobox', { name: 'Analysis time' }).click()
+    await page.getByRole('option', { name: /24 Dec 2026/ }).click()
+    await open(names.report).click()
+    const chosen =
+      'report=Bulletin&analysisTime=2026-12-24T00:00:00Z&taskRunId=run-0&reportId=0'
+    await expect(route).toHaveText(`${reports}?${chosen}&${query().slice(1)}`)
+
+    // Back in the dashboard the panel starts with its default
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await expect(route).toHaveText(dashboardPath)
+    await open(names.report).click()
+    await expect(route).toHaveText(`${reports}${query()}`)
+  })
+
   test('opens the map with its layer', async ({ mount }) => {
     const { open, route } = await mountDashboard(mount)
     await open(names.map).click()

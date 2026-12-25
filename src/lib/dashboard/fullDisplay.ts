@@ -59,6 +59,11 @@ export interface FullDisplayPanel {
   node: TopologyNode
   /** From `shownFromProps`, which leaves out what is empty */
   shown?: FullDisplayShown
+  /**
+   * What the user chose in the panel, in the URL query of the full display,
+   * such as the analysis time of a report. Absent without a choice.
+   */
+  query?: Record<string, string>
 }
 
 /** A panel to open in its full display, at the time of the dashboard */
@@ -167,7 +172,7 @@ export function fullDisplayRoute(
   const nodeId = options.parentNodeId
     ? [options.parentNodeId, panel.node.id]
     : [panel.node.id]
-  const query: LocationQueryRaw = {}
+  const query: LocationQueryRaw = { ...panel.query }
   if (options.dashboardNodeId.length > 0) {
     query[DASHBOARD_QUERY] = options.dashboardNodeId
   }

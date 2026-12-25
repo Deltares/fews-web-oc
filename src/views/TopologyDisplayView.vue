@@ -308,14 +308,14 @@ function onNavigate(to: NavigateRoute) {
         return
       }
 
-      // Another node: the way back to a dashboard ends here
       router.push({
         name: 'TopologyDisplay',
         params: {
           topologyId: route.params.topologyId,
           nodeId,
         },
-        // Another node: without the way back to a dashboard and its time
+        // Another node: without the way back to a dashboard, its time and
+        // the report of the node that is left
         query: withoutReportQuery(withoutDashboardReturn(route.query)),
       })
       break

@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
+import { expectNoViolations } from './axe'
 import { mockDashboardWebService } from './dashboardMocks'
 
 /**
@@ -260,6 +261,82 @@ test.describe('the rows of the report toolbar in a panel', () => {
       })
     }
   }
+
+  const fixedTime = {
+    reportName: true,
+    analysisTimes: true,
+    downloadReport: true,
+    nonCurrentReports: false,
+  }
+  for (const [kind, reportSettings] of [
+    ['can be chosen', undefined],
+    ['cannot be chosen', fixedTime],
+  ] as const) {
+    test(`a report that is not current says so at 380 px, with a time that ${kind}`, async ({
+      mount,
+      page,
+    }) => {
+      const css = `.dashboard-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(4, 280px);
+        grid-template-areas: 'a' 'b' 'c' 'd';
+        overflow: auto;
+      }`
+      await page.setViewportSize({ width: 1000, height: 1300 })
+      await mockDashboardWebService(page, {
+        css,
+        reportSettings,
+        reportNotCurrent: true,
+      })
+      const { component } = await mountDashboard(mount, { width: 380 })
+      const report = component.locator('[data-testid="dashboard-panel"]').nth(2)
+      await report.scrollIntoViewIfNeeded()
+
+      // Not by colour or by what is missing: an icon with a name
+      const mark = report.getByRole('img', { name: 'Not the current report' })
+      await expect(mark).toBeVisible()
+      await expect(mark.locator('[data-icon="mdi"]')).toBeVisible()
+      expect(await isHit(mark)).toBe(true)
+      // On keyboard focus the tooltip says the same
+      await mark.focus()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      await expect(mark).toBeFocused()
+      await expect(
+        page.locator('[data-name="ui-tooltip"]', {
+          hasText: 'Not the current report',
+        }),
+      ).toBeVisible()
+
+      // Still two rows, with the date and time in full
+      const toolbar = report.locator('[data-name="ui-toolbar"]')
+      expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(72)
+      const time = report
+        .getByRole('combobox', { name: 'Analysis time' })
+        .or(report.getByTestId('report-analysis-time'))
+      await expect(time).toContainText('25 Dec 2026, 01:00 CET')
+      const text = time.getByText('25 Dec 2026', { exact: false }).last()
+      expect(
+        await text.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true)
+      await expectNoViolations(page)
+    })
+  }
+
+  test('a current report has no such mark, in a panel of any width', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page)
+    const { component, panel } = await mountDashboard(mount, { width: 760 })
+    const report = panel(names.report)
+    await expect(
+      report.getByRole('combobox', { name: 'Analysis time' }),
+    ).toBeVisible()
+    await expect(component.getByTestId('report-not-current')).toHaveCount(0)
+  })
 
   test('the toolbar of the full display is as it was', async ({ mount }) => {
     // The story of the reports display itself, not in a panel

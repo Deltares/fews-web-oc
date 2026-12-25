@@ -77,6 +77,31 @@ describe('fullDisplayRoute', () => {
     })
   })
 
+  it('takes along what the user chose in the panel, before the way back', () => {
+    const query = { report: 'Bulletin', taskRunId: 'run-0', reportId: '0' }
+    const to = fullDisplayRoute({
+      panel: { component: 'report', node: everything, query },
+      topologyId: 'main',
+      dashboardNodeId,
+      time: '2026-12-25T05:00:00.000Z',
+    })
+    expect(to?.query).toEqual({
+      ...query,
+      dashboard: ['overview'],
+      time: '2026-12-25T05:00:00.000Z',
+    })
+    // The query of a panel never replaces the way back or the time
+    const clash = fullDisplayRoute({
+      panel: {
+        component: 'report',
+        node: everything,
+        query: { dashboard: 'elsewhere' },
+      },
+      dashboardNodeId,
+    })
+    expect(clash?.query).toEqual({ dashboard: ['overview'] })
+  })
+
   it('opens a map at its location, else at its coordinates', () => {
     const shown = { layerName: 'rain', latitude: '52', longitude: '4' }
     expect(route('map', { ...shown, locationIds: 'weir-1' })).toMatchObject({

@@ -78,6 +78,7 @@ import {
   ref,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { routeLocationKey } from 'vue-router'
@@ -121,10 +122,23 @@ const {
   reload: reloadReports,
 } = useReports(baseUrl, moduleInstanceIds)
 
-const { resolved, select, showCurrent } = useReportSelection(reports, {
+const { resolved, chosen, select, showCurrent } = useReportSelection(reports, {
   syncUrl: props.syncQuery ?? route?.name === 'TopologyReports',
   itemSelectable: () => props.settings.report.nonCurrentReports,
 })
+// The full display of a panel opens with the report the user chose in it
+if (panel) {
+  watchEffect(() => {
+    const entries = Object.entries(chosen.value ?? {}).filter(
+      (entry): entry is [string, string] => !!entry[1],
+    )
+    panel.setFullDisplayQuery(
+      entries.length > 0 ? Object.fromEntries(entries) : undefined,
+    )
+  })
+  onBeforeUnmount(() => panel.setFullDisplayQuery())
+}
+
 const selectedReport = computed(() =>
   resolved.value.status === 'empty' ? undefined : resolved.value.report,
 )

@@ -4,6 +4,7 @@ import {
   provide,
   reactive,
   ref,
+  shallowRef,
   type ComputedRef,
   type InjectionKey,
   type MaybeRefOrGetter,
@@ -60,6 +61,11 @@ export interface DashboardPanel {
   /** Whether the node of the panel has a full display for what it shows */
   canOpenFullDisplay: ComputedRef<boolean>
   openFullDisplay: () => void
+  /**
+   * A display says what the user chose in it, for the URL query of its full
+   * display; nothing when the user did not choose
+   */
+  setFullDisplayQuery: (query?: Record<string, string>) => void
 }
 
 const DASHBOARD_PANELS_KEY: InjectionKey<DashboardPanels> =
@@ -200,6 +206,7 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
       registered = false
     }
   }
+  const fullDisplayQuery = shallowRef<Record<string, string>>()
   const panelId = computed(() => toValue(options.panelId))
   const enlargedId = computed(() => panels.enlargedPanelId.value)
 
@@ -231,7 +238,12 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
     ),
     openFullDisplay: () => {
       const fullDisplay = toValue(options.fullDisplay)
-      if (fullDisplay) panels.openFullDisplay?.(fullDisplay)
+      if (!fullDisplay) return
+      const query = fullDisplayQuery.value
+      panels.openFullDisplay?.(query ? { ...fullDisplay, query } : fullDisplay)
+    },
+    setFullDisplayQuery: (query) => {
+      fullDisplayQuery.value = query
     },
   }
   provide(DASHBOARD_PANEL_KEY, panel)

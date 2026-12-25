@@ -67,6 +67,8 @@ export async function mockDashboardWebService(
     reportTitle?: string
     /** The only report is not the current one */
     reportNotCurrent?: boolean
+    /** The report has an older analysis time as well */
+    reportOlder?: boolean
     /** The dynamic report is for a time: one for every hour of the day */
     reportTimes?: boolean
     /** The map layer whose dates arrive late */
@@ -211,6 +213,17 @@ export async function mockDashboardWebService(
                   timeZero: '2026-12-25T00:00:00Z',
                   isCurrent: !options.reportNotCurrent,
                 },
+                ...(options.reportOlder
+                  ? [
+                      {
+                        moduleInstanceId: 'Bulletin',
+                        taskRunId: 'run-0',
+                        reportId: 0,
+                        timeZero: '2026-12-24T00:00:00Z',
+                        isCurrent: false,
+                      },
+                    ]
+                  : []),
               ],
             },
           ],
