@@ -106,6 +106,14 @@ describe('getSeriesUnit', () => {
 })
 
 describe('findSeriesUnit', () => {
+  it('is that of the first loaded one for an area between two series', () => {
+    const item = { unit: '', dataResources: ['a', 'b'] }
+    const [a, b] = [withUnit('m'), withUnit('ft')]
+    expect(findSeriesUnit(item, { a, b })).toBe('m')
+    expect(findSeriesUnit(item, { b })).toBe('ft')
+    expect(findSeriesUnit(item, {})).toBeUndefined()
+  })
+
   it('tells a unit that is not known yet from no unit', () => {
     const item = { unit: '', dataResources: ['a'] }
     expect(findSeriesUnit(item, {})).toBeUndefined()

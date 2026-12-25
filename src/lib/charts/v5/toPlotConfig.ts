@@ -40,7 +40,10 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getSeriesName } from '@/lib/series/seriesHeaderName'
+import {
+  createSeriesLookup,
+  getSeriesName,
+} from '@/lib/series/seriesHeaderName'
 import {
   getBarRows,
   getBarSeries,
@@ -67,7 +70,7 @@ export interface ToPlotConfigOptions {
   isBrush?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
-  /** Room to keep free for the buttons in the top right corner of the chart */
+  /** The least margins, for the buttons in the top right corner of the chart */
   corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
@@ -220,7 +223,7 @@ export function getV5PlotMargins(
 
   if (options.corner) {
     margins.right = Math.max(margins.right, options.corner.width)
-    margins.top += options.corner.height
+    margins.top = Math.max(margins.top, options.corner.height)
   }
 
   return margins
@@ -395,10 +398,11 @@ function createMarks(
   }
 
   // Series that are left out of the legend stay without a name
+  const lookup = createSeriesLookup(resources)
   context.chartSeries = chartSeries.map((item) =>
     item.visibleInLegend === false
       ? item
-      : { ...item, name: getSeriesName(item, resources) || item.id },
+      : { ...item, name: getSeriesName(item, lookup) || item.id },
   )
   for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))

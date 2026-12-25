@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isCrowdedPlot,
+  isLegendTooHigh,
   isSmallPlot,
   VALUE_LABEL_HEIGHT,
   LOW_PLOT_HEIGHT,
@@ -37,5 +38,21 @@ describe('isCrowdedPlot', () => {
   it('does not flicker around the limit', () => {
     expect(isCrowdedPlot(needed + 15, 10, true)).toBe(true)
     expect(isCrowdedPlot(needed + 16, 10, true)).toBe(false)
+  })
+})
+
+describe('isLegendTooHigh', () => {
+  it('is when it covers more than a third of a low plot', () => {
+    expect(isLegendTooHigh(64, 191, false)).toBe(true)
+    expect(isLegendTooHigh(64, 192, false)).toBe(false)
+    expect(isLegendTooHigh(96, LOW_PLOT_HEIGHT - 1, false)).toBe(true)
+    expect(isLegendTooHigh(96, LOW_PLOT_HEIGHT, false)).toBe(false)
+  })
+
+  it('does not flicker around the limit', () => {
+    expect(isLegendTooHigh(48, 159, true)).toBe(true)
+    expect(isLegendTooHigh(48, 160, true)).toBe(false)
+    expect(isLegendTooHigh(96, LOW_PLOT_HEIGHT + 15, true)).toBe(true)
+    expect(isLegendTooHigh(96, LOW_PLOT_HEIGHT + 16, true)).toBe(false)
   })
 })

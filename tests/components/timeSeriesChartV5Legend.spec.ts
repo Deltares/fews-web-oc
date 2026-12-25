@@ -920,6 +920,113 @@ for (const [height, count] of [
   })
 }
 
+test('a legend on a low plot is a button when it covers much of it', async ({
+  mount,
+  page,
+}) => {
+  const isButton = async (count: number, height: string) => {
+    const items = await display(page, many(count))
+    await mount(story, { items, height, placement: 'upper right' })
+    await expect(page.locator('.chart-legend button').first()).toBeVisible()
+    const legend = await box(page.locator('.chart-legend'))
+    const plot = await box(plotOf(page))
+    await page.unrouteAll()
+    // One row is fine on any plot
+    if (count > 1 && plot.height < 200) {
+      expect(legend.height).toBeLessThanOrEqual(34)
+    }
+    return (await more(page).count()) === 1
+  }
+  expect(await isButton(1, '190px')).toBe(false)
+  expect(await isButton(2, '190px')).toBe(true)
+  expect(await isButton(2, '430px')).toBe(false)
+})
+
+test('the popover stays closed after a time without a button', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, many(2))
+  const props = { items, placement: 'upper right' }
+  const component = await mount(story, { ...props, height: '190px' })
+  await more(page).click()
+  await expect(popover(page)).toBeVisible()
+
+  await component.update({ ...props, height: '430px' })
+  await expect(entries(page)).toHaveCount(2)
+  await expect(popover(page)).toHaveCount(0)
+
+  await component.update({ ...props, height: '190px' })
+  await expect(more(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(popover(page)).toHaveCount(0)
+})
+
+test('the focus stays in a legend that changes between button and list', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, many(2))
+  const props = { items, placement: 'upper right' }
+  const component = await mount(story, { ...props, height: '430px' })
+  const second = entries(page).nth(1)
+  await second.focus()
+
+  await component.update({ ...props, height: '190px' })
+  await expect(more(page)).toBeFocused()
+
+  await component.update({ ...props, height: '430px' })
+  await expect(entries(page).first()).toBeFocused()
+
+  // From a series in the popover to the same one in the list
+  await component.update({ ...props, height: '190px' })
+  await expect(more(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await popover(page).locator('button[aria-pressed]').nth(1).focus()
+  await component.update({ ...props, height: '430px' })
+  await expect(popover(page)).toHaveCount(0)
+  await expect(second).toBeFocused()
+
+  // The focus elsewhere stays there
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await component.update({ ...props, height: '190px' })
+  await expect(more(page)).toBeVisible()
+  await expect(more(page)).not.toBeFocused()
+})
+
+for (const width of [390, 320]) {
+  for (const [height, placement] of [
+    ['240px', 'upper right'],
+    ['240px', 'upper left'],
+    ['430px', 'upper right'],
+  ]) {
+    test(`the legend at the ${placement} of ${width} by ${height} is clear of the message about a failed series`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      const items = await display(page, many(3))
+      await page.route('**/story-fews/**locationIds=s1**', (route) =>
+        route.fulfill({ status: 500 }),
+      )
+      await mount(story, { items, height, placement, width: `${width}px` })
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+      const legend = page.locator('.chart-legend')
+      await expect(legend).toBeVisible()
+      await expect
+        .poll(async () => {
+          const [a, b] = [await box(retry), await box(legend)]
+          return b.y - (a.y + a.height)
+        })
+        .toBeGreaterThanOrEqual(0)
+      const [plot, list] = [await box(plotOf(page)), await box(legend)]
+      expect(list.y).toBeGreaterThanOrEqual(plot.y)
+      expect(list.y + list.height).toBeLessThanOrEqual(plot.y + plot.height)
+      await shoot(page, `failed-${width}-${height}-${placement}`)
+    })
+  }
+}
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 420, height: 800 } })
 

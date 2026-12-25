@@ -67,8 +67,9 @@ function cleanUnit(unit: string | undefined): string {
 
 /**
  * The unit of a series: the one of its configuration, else the one in the
- * header of its time series. Empty for a series without a unit, undefined
- * while that is not known yet because its time series is not loaded.
+ * header of its time series. For an area between two series that is the first
+ * one that is loaded. Empty for a series without a unit, undefined while that
+ * is not known yet because no time series is loaded.
  */
 export function findSeriesUnit(
   item: Pick<ChartSeries, 'unit' | 'dataResources'>,
@@ -76,8 +77,11 @@ export function findSeriesUnit(
 ): string | undefined {
   const configured = cleanUnit(item.unit)
   if (configured) return configured
-  const resource = findResource(item, resources)
-  return resource ? cleanUnit(resource.header?.unit) : undefined
+  for (const key of item.dataResources) {
+    const resource = findResource({ dataResources: [key] }, resources)
+    if (resource) return cleanUnit(resource.header?.unit)
+  }
+  return undefined
 }
 
 /** The unit of a series to show; empty when it has none or it is not known */

@@ -182,11 +182,14 @@ export function shortenAtWord(
 }
 
 const ROW_HEIGHTS = { compact: 24, comfortable: 32, touch: 32 }
+/** The padding and the border of the list */
+const LIST_EDGES = 6
 
 /** The height of a legend on the plot: a list with a title */
 export function getOverlayLegendHeight(
   { title, items }: ChartLegendModel,
   density: keyof typeof ROW_HEIGHTS,
 ): number {
-  return (items.length + (title === undefined ? 0 : 1)) * ROW_HEIGHTS[density]
+  const rows = items.length + (title === undefined ? 0 : 1)
+  return rows * ROW_HEIGHTS[density] + LIST_EDGES
 }

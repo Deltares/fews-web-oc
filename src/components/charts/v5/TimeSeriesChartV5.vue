@@ -66,6 +66,7 @@
     </div>
     <div
       v-if="!message && partlyFailed"
+      ref="failedMessage"
       class="tw:flex tw:justify-center tw:px-8"
     >
       <ChartStateMessage
@@ -172,7 +173,11 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
 import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
-import { isCrowdedPlot, isSmallPlot } from '@/lib/charts/v5/plotSize'
+import {
+  isCrowdedPlot,
+  isLegendTooHigh,
+  isSmallPlot,
+} from '@/lib/charts/v5/plotSize'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -222,8 +227,10 @@ const legendContainer = useTemplateRef<HTMLElement>('legendContainer')
 const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
 const widthProbe = useTemplateRef<HTMLElement>('widthProbe')
 const cornerActions = useTemplateRef<HTMLElement>('cornerActions')
+const failedMessage = useTemplateRef<HTMLElement>('failedMessage')
 const cornerWidth = ref(0)
 const cornerHeight = ref(0)
+const failedMessageHeight = ref(0)
 const width = ref(0)
 const legendContainerHeight = ref(0)
 const brushContainerHeight = ref(0)
@@ -236,6 +243,10 @@ useResizeObserver(
 useResizeObserver(
   legendContainer,
   ([entry]) => (legendContainerHeight.value = entry.contentRect.height),
+)
+useResizeObserver(
+  failedMessage,
+  ([entry]) => (failedMessageHeight.value = entry.contentRect.height),
 )
 useResizeObserver(cornerActions, ([entry]) => {
   cornerWidth.value = entry.contentRect.width
@@ -253,6 +264,7 @@ const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
 const isPlotSmall = ref(false)
 const isPlotCrowded = ref(false)
+const coversLowPlot = ref(false)
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -705,18 +717,36 @@ const legendOverlayHeight = computed(
     plotSize.value.height - 16 - (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
 )
 const { name: density } = useDensity()
+const legendListHeight = computed(() =>
+  getOverlayLegendHeight(legend.value, density.value),
+)
+watch(
+  [() => plotSize.value.height, legendListHeight],
+  ([plotHeight, legendHeight]) => {
+    if (plotHeight === 0) return
+    coversLowPlot.value = isLegendTooHigh(
+      legendHeight,
+      plotHeight,
+      coversLowPlot.value,
+    )
+  },
+  { immediate: true },
+)
 const isLegendCollapsed = computed(
   () =>
     isLegendOverlay.value &&
     (legend.value.items.length > legendRows.value ||
-      getOverlayLegendHeight(legend.value, density.value) >
-        legendOverlayHeight.value),
+      legendListHeight.value > legendOverlayHeight.value ||
+      // The button is not lower than the row of one series
+      (coversLowPlot.value && legend.value.items.length > 1)),
 )
 const legendOverlayStyle = computed<CSSProperties>(() => {
   const { left = 0, right = 0, top = 0, bottom = 0 } = margin.value
   const { placement } = props.settings.legend
+  // The message is above the plot, and the legend lies over both
+  const messageHeight = failedMessage.value ? failedMessageHeight.value : 0
   return {
-    margin: `${top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    margin: `${messageHeight + top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
@@ -951,8 +981,11 @@ const image = useChartImage(
   },
 )
 
-// Without a right value axis the buttons stand beside the plot, else above it,
-// partly in the row of a legend above the chart. Kept as it is while the plot
+/** The upper half of the value at the top of an axis, in the chart font */
+const TICK_LABEL_ROOM = 9
+
+// The buttons stand beside the plot. With a right value axis they are above its
+// values, in the row of the axis titles or of a legend above the chart. Kept as it is while the plot
 // cannot be drawn: another plot config would clear the error of the drawing,
 // which hides the buttons, which would change the config again.
 watch(
@@ -963,7 +996,13 @@ watch(
         ? legendContainerHeight.value
         : 0
     return hasRightAxis.value
-      ? { width: 0, height: Math.max(0, cornerHeight.value - legendHeight) }
+      ? {
+          width: cornerWidth.value,
+          height: Math.max(
+            0,
+            cornerHeight.value + TICK_LABEL_ROOM - legendHeight,
+          ),
+        }
       : { width: cornerWidth.value, height: 0 }
   },
   (room) => {
@@ -1161,7 +1200,7 @@ defineExpose({ getSvgElement, getImage })
   align-items: flex-end;
 }
 
-/* Beside a right value axis there is only room above it */
+/* Above the values of a right value axis there is room for one row */
 .chart-corner-actions.chart-corner-row {
   flex-direction: row-reverse;
   align-items: center;

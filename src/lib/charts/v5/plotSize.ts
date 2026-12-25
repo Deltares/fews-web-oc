@@ -19,6 +19,22 @@ export function isSmallPlot(
   return height < LOW_PLOT_HEIGHT + margin || width < NARROW_PLOT_WIDTH + margin
 }
 
+/**
+ * Whether a legend of several rows covers too much of a low plot: more than a
+ * third of its height
+ */
+export function isLegendTooHigh(
+  legendHeight: number,
+  plotHeight: number,
+  wasTooHigh: boolean,
+): boolean {
+  const margin = wasTooHigh ? HYSTERESIS : 0
+  return (
+    plotHeight < LOW_PLOT_HEIGHT + margin &&
+    plotHeight < 3 * legendHeight + margin
+  )
+}
+
 /** Whether that many value labels cannot be below each other without overlap */
 export function isCrowdedPlot(
   height: number,

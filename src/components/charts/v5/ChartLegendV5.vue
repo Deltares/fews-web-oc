@@ -109,6 +109,7 @@
  */
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -217,6 +218,42 @@ function entryProps(item: LegendItem) {
     room: getRoom(item, unit),
   }
 }
+
+/** To the same series, else to the button for all series, else to any entry */
+function restoreFocus(id?: string) {
+  const list = root.value?.querySelector('[role="toolbar"]')
+  if (!list) return
+  const entries = [...list.querySelectorAll<HTMLElement>('[data-legend-entry]')]
+  const candidates = [
+    entries.find((entry) => entry.dataset.legendEntry === id),
+    list.querySelector<HTMLElement>('[data-legend-more]'),
+    ...entries,
+  ]
+  for (const candidate of candidates) {
+    // An entry that cannot be used does not take the focus
+    if (document.activeElement !== document.body) return
+    candidate?.focus({ preventScroll: true })
+  }
+}
+
+// Before the update, as an element that is removed has lost its focus after it
+watch(
+  [visibleCount, hasMore, () => props.collapsed],
+  async () => {
+    const active = document.activeElement
+    // The popover is in this element too
+    const hadFocus = !!root.value?.contains(active)
+    const { legendEntry, legendItem } =
+      active?.closest<HTMLElement>('[data-legend-entry], [data-legend-item]')
+        ?.dataset ?? {}
+    // Else it opens by itself when there is a button again
+    if (!hasMore.value) open.value = false
+    if (!hadFocus) return
+    await nextTick()
+    restoreFocus(legendEntry ?? legendItem)
+  },
+  { flush: 'pre' },
+)
 
 const canvas = document.createElement('canvas').getContext('2d')
 

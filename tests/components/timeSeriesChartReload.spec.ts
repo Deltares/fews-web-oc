@@ -72,6 +72,8 @@ test('a message stays as it is until the new period is loaded', async ({
   const oldText = component.getByText('No values from 3 to 22 May 2026.')
   await expect(oldText).toBeVisible()
   await expect.poll(async () => (await heights())[0]).toBeLessThan(250)
+  // The legends come with the plots, and take height as well
+  await expect(component.locator('.chart-legend')).toHaveCount(2)
   const before = await heights()
 
   server.held = true

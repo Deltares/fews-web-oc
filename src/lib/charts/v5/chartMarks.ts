@@ -1,5 +1,6 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import { getSeriesUnit } from '@/lib/series/seriesHeaderName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
 export interface MarkSource {
@@ -55,15 +56,7 @@ export function findMarkSource(
   return undefined
 }
 
-/** FEWS can have a dash for a parameter without a unit */
-function cleanUnit(unit: string | undefined): string {
-  const text = unit?.trim() ?? ''
-  return text === '-' ? '' : text
-}
-
-/** The configured unit, else that of the loaded series */
+/** The unit of a mark, by the same rule as in the table */
 export function getMarkUnit(source: MarkSource | undefined): string {
-  return (
-    cleanUnit(source?.item.unit) || cleanUnit(source?.resources[0]?.header.unit)
-  )
+  return source ? getSeriesUnit(source.item, () => source.resources[0]) : ''
 }
