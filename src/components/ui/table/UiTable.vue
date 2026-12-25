@@ -145,9 +145,13 @@
             </th>
             <!--
               The room the columns do not need: part of the table, and an
-              empty cell, not the header of a column
+              not a cell or a header for assistive technology
             -->
-            <td v-if="fitColumns" class="ui-table__header ui-table__filler" />
+            <th
+              v-if="fitColumns"
+              class="ui-table__header ui-table__filler"
+              role="presentation"
+            />
           </tr>
         </thead>
         <tbody>
@@ -236,7 +240,11 @@
                     <FlexRender :cell="cell" />
                   </slot>
                 </td>
-                <td v-if="fitColumns" class="ui-table__cell ui-table__filler" />
+                <td
+                  v-if="fitColumns"
+                  class="ui-table__cell ui-table__filler"
+                  role="presentation"
+                />
               </tr>
             </template>
             <tr v-if="bottomPadding > 0" inert>

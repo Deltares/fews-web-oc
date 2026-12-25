@@ -492,9 +492,30 @@ test.describe('columns of the time series table', () => {
     expect(sizes.sameHeader).toBe(true)
     expect(sizes.sideLines).toBe('0px0pxnone')
     // It is no column: not a header, and not in what is read
-    await expect(
-      component.locator('thead .ui-table__filler').first(),
-    ).not.toHaveRole('columnheader')
+    // It is no column: for assistive technology a row has its real cells
+    const dataRow = component.locator('tbody tr[data-row-id]').first()
+    expect(
+      (await dataRow.getByRole('cell').count()) +
+        (await dataRow.getByRole('gridcell').count()) +
+        (await dataRow.getByRole('rowheader').count()),
+    ).toBe(3)
+    for (const headerRow of await component.locator('thead tr').all()) {
+      await expect(headerRow.getByRole('columnheader')).toHaveCount(
+        await headerRow.locator('th:not(.ui-table__filler)').count(),
+      )
+      expect(
+        (await headerRow.getByRole('cell').count()) +
+          (await headerRow.getByRole('gridcell').count()),
+      ).toBe(0)
+    }
+    // In the row of the groups it has no line under it, as the headers
+    expect(
+      await component
+        .locator('thead tr')
+        .first()
+        .locator('.ui-table__filler')
+        .evaluate((element) => getComputedStyle(element).borderBottomWidth),
+    ).toBe('0px')
   })
 
   test('columns that need more than the table has scroll sideways', async ({
