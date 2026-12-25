@@ -14,6 +14,7 @@
     :src="url"
     title="Information Document"
     class="tw:w-full tw:h-full tw:m-0 tw:p-0 tw:border-none"
+    @load="restoreFrameStyles"
   ></iframe>
   <div v-else class="tw:p-4 tw:text-muted">
     <span>No information document configured</span>
@@ -25,6 +26,7 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { computed, useTemplateRef } from 'vue'
 
+import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 
 interface Props {

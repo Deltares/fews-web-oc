@@ -177,7 +177,7 @@ The Web OC requires the following policies:
 | manifest-src | 'self' `FEWS_WEBSERVICES_DOMAIN`[^1] |
 | media-src | 'self' |
 | script-src | 'self'  blob: 'wasm-unsafe-eval'[^3] |
-| style-src | 'self' 'unsafe-inline' `FEWS_WEBSERVICES_DOMAIN`[^2] |
+| style-src | 'self' `FEWS_WEBSERVICES_DOMAIN`[^2],[^4] |
 | worker-src | 'self' blob: |
 
 Replace `FEWS_WEBSERVICES_DOMAIN` with the domain of the FEWS web services are available. Leave empty when this is the same domain as where the Web OC is hosted.
@@ -186,6 +186,17 @@ Replace `AUTHORITY_DOMAIN` with the domain of the configured OIDC authority prov
 [^1]: When a custom `VITE_APP_MANIFEST_URL` is configured make sure the `manifest-src` and `img-src`  configuration includes the `FEWS_WEBSERVICES_DOMAIN` value.
 [^2]: When a custom `customStyleSheet` is configured in the `WebOperatorClient.xml` make sure the `style-src` configuration includes the `FEWS_WEBSERVICES_DOMAIN` value.
 [^3]: Only needed for the optional language model of the data download smart query, which runs WebAssembly in the browser. The model files are not part of the repository; run `npm run nlp:assets` and host them under `nlp/minilm-v1/` next to the application. Without them the language model option shows a message and the rule based smart query keeps working.
+[^4]: Earlier versions also needed `'unsafe-inline'`. Remove it, see [Inline styles](#inline-styles).
+
+### Inline styles
+
+The Web OC does not need `'unsafe-inline'` in `style-src`. Without it, the Web OC still shows the `style` attributes and `<style>` elements in the reports, products, schematic status displays, HTML pages and location tooltips of the FEWS configuration. The browser console can show messages about blocked inline styles for these; that is expected. One such message at startup comes from the web component for schematic status displays.
+
+Check these before you remove `'unsafe-inline'`:
+
+- **`@import` in a `<style>` element** of a report or product does not work. Use a `<link>` to a style sheet instead.
+- **Web displays, and other pages in a frame,** that come from a server with the same policy header must work with that policy themselves. Set the header for the Web OC only, not for the FEWS web services behind the same proxy, when such pages have inline styles.
+- **Micro frontends** must load their styles from a style sheet. Build tools or libraries that add `<style>` elements at runtime do not work.
 
 For more information, refer to the MDN documentation:
 [Content Security Policy (CSP) - MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)

@@ -40,7 +40,7 @@ the docs that ship in the package (`node_modules/@ui-sdk/vue/docs`).
 | Licence             | Apache-2.0 (repo `LICENSE` and both `package.json` files).                                                                                                                                                                                                                      |
 | Bundle size         | The repo enforces gzip budgets per entry (`size-budget.json`): Vue `button` 9.8 kB, `menu` 43.2 kB, `select` 49.7 kB, `dialog` 31.9 kB, `tooltip` ~29 kB, `combobox` 52.9 kB; much of it is shared core. Our measurement (rolldown, minified, Vue external, **all** exports of the entry): button+menu+select together 243.8 kB min / **82.6 kB gzip**. Entries are tree-shakable (`sideEffects: false`). |
 | Styling model       | **Unstyled (headless).** Parts render with `data-slot` and state attributes (`data-open`, `data-highlighted`, `data-selected`, `data-disabled`, `data-pending`, …) and CSS variables (`--anchor-width`, `--available-height`, `--transform-origin`). Style with any CSS; docs use Tailwind. Optional starter stylesheet `@ui-sdk/core/web.css`. |
-| Required CSS        | A small `ui-sdk` cascade layer (`@ui-sdk/core/layer.css` + CSS injected at runtime, with CSP nonce support).                                                                                                                                                                     |
+| Required CSS        | A small `ui-sdk` cascade layer (`@ui-sdk/core/layer.css` + CSS added at runtime as constructed style sheets, because of the `csp-nonce` meta tag, see `cspNonceMeta` in `vite.shared.ts`).                                                                                                                                                                     |
 | Theming / dark mode | No theme system: theming is our CSS. Core offers `createColorScheme` (light/dark/system preference, persisted) and `createPointerKind` (finger vs mouse).                                                                                                                         |
 | Popups              | Render in place and use the browser top layer (`popover`), so they inherit CSS variables from where they are used. `container` can move them. **Caveat:** without top-layer/popover support (e.g. Safari 16, Firefox 124) `portalTarget()` teleports them to `document.body`, where they lose theme and density tokens set on an ancestor.                                                                                                                                    |
 | Accessibility       | Follows WAI-ARIA APG patterns: roles, names, states, keyboard (arrows, Home/End, typeahead), focus trap and return for modal dialogs/drawers, Escape dismissal, RTL. Every component page has an Accessibility + "Tested Behavior" section. `@ui-sdk/core/testing` checks a rendered widget against its pattern. |
@@ -495,7 +495,7 @@ documented in `docs/public/app_configuration`.
     (one of them always has at least 4.58:1). A derived dark colour normally
     gets black text: a colour that contrasts with `#212121` is too light for
     white text.
-- **Tokens**: the palette is a `<style id="weboc-branding-tokens">` in
+- **Tokens**: the palette is a constructed style sheet (`setDocumentStyles`) in
   `@layer theme`, with the selectors of `ui.css`, setting `--ui-brand`,
   `--ui-brand-contrast`, `--ui-secondary` and `--ui-on-secondary`. Added
   after `ui.css`, it wins over the defaults; custom style sheets (not in a
@@ -525,7 +525,7 @@ documented in `docs/public/app_configuration`.
   `colors.primary` is ignored with a warning. It is applied through the
   variables the custom style sheets already use, `--weboc-app-bar-bg-color`
   and `--weboc-app-bar-bg-image`, plus `--weboc-app-bar-color` for the text,
-  in `<style id="weboc-branding-app-bar">` on `:root` and `:root.dark`.
+  in a constructed style sheet on `:root` and `:root.dark`.
   `useAppBarStyle` (used by `DefaultLayout` and the story) reads them as
   `updateAppBarStyles` did, so `<meta name="theme-color">` and the
   configurator-mode stripes (`currentColor`) follow. Without branding no text
@@ -597,7 +597,7 @@ theme maps its dark palette to the same roles).
   shadows, button colours), a font, Vuetify variables and the density for a
   mouse (`auto` density uses it; a finger still gets `touch`). `css.ts`
   turns them into CSS that `syncPreset` adds once as
-  `<style id="weboc-preset-tokens">`, every preset in an
+  a constructed style sheet, every preset in an
   `@scope ([data-preset='…'])` block, so a `data-preset` on a subtree works
   (the `ui/style/Style/Presets` story) and the nearest one wins.
 - **Cascade**: `ui.css` is split into `theme.base` (the defaults),

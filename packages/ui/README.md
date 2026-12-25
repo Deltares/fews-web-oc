@@ -136,7 +136,7 @@ Your components then follow the theme, density, branding, language and display t
 - **Do not share** `@ui-sdk/vue`, `@tanstack/vue-table` or `luxon` for this package; they come with it.
 - **Versions.** The Web OC provides the version in its [`packages/ui/package.json`](https://github.com/Deltares/fews-web-oc/blob/main/packages/ui/package.json). With an incompatible version, Module Federation gives a warning in the console.
 - **Toasts.** The Web OC has no `UiToastRegion`, so `toast()` shows nothing there unless your component contains one. For messages of the Web OC itself, use `useHostNotifications` from `@deltares/fews-web-oc-composables`.
-- **Content Security Policy.** The Web OC must allow your origin in `style-src` for your own style sheets, next to `script-src` and `connect-src`.
+- **Content Security Policy.** The Web OC must allow your origin in `style-src` for your own style sheets, next to `script-src` and `connect-src`. Load your styles from a style sheet: the policy can block `<style>` elements that are added at runtime.
 
 ## Licence
 

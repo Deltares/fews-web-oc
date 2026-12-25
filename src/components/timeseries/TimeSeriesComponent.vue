@@ -101,7 +101,11 @@
         :value="DisplayType.Information"
         class="tw:h-full"
       >
-        <div v-html="informationContent" class="tw:p-4 tw:h-full tw:w-full" />
+        <div
+          v-html="informationContent"
+          v-restore-styles
+          class="tw:p-4 tw:h-full tw:w-full"
+        />
       </UiWindowItem>
       <UiWindowItem
         v-if="settings.dynamicReportDisplay.enabled"
@@ -189,6 +193,7 @@ import {
   getDomainWithConfigFallback,
   getSubplotWithDomain,
 } from '@/lib/display/utils'
+import { vRestoreStyles } from '@/directives/restoreStyles'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
 import { useEnsembleChartConfig } from '@/services/useEnsembleChartConfig'

@@ -33,8 +33,21 @@ function parts(component: Locator) {
   }
 }
 
-async function brandingTokens(page: Page) {
-  return page.locator('#weboc-branding-tokens').count()
+/** The number of constructed style sheets with this text */
+function countStyleSheets(page: Page, text: string) {
+  return page.evaluate(
+    (text) =>
+      document.adoptedStyleSheets.filter((sheet) =>
+        Array.from(sheet.cssRules, (rule) => rule.cssText)
+          .join('\n')
+          .includes(text),
+      ).length,
+    text,
+  )
+}
+
+function brandingTokens(page: Page) {
+  return countStyleSheets(page, '@layer theme {')
 }
 
 test.describe('app bar', () => {
@@ -133,7 +146,7 @@ test.describe('app bar colour', () => {
       const p = parts(component)
       await expect(p.bar).toHaveCSS('background-color', navy)
       await expect(p.bar).toHaveCSS('color', white)
-      await expect(page.locator('#weboc-branding-app-bar')).toHaveCount(0)
+      expect(await countStyleSheets(page, '--weboc-app-bar-color')).toBe(0)
     })
 
     test(`shows the logo for dark backgrounds on the navy bar (${theme})`, async ({

@@ -47,7 +47,10 @@ import { extensions } from '@/components/reports/tiptap/extensions'
 import TableMenu from '@/components/reports/tiptap/TableMenu.vue'
 import UnsavedChangesGuard from '@/components/reports/UnsavedChangesGuard.vue'
 import ConfirmModal from '@/components/reports/ConfirmModal.vue'
+import { setDocumentStyles } from '@/lib/css/documentStyles'
 import { useI18n } from 'vue-i18n'
+
+const REPORT_STYLES_ID = 'tiptap-injected-styles'
 
 const { t } = useI18n()
 
@@ -67,6 +70,7 @@ const extractedStyles = ref('')
 const editor = useEditor({
   extensions,
   content: '', // Start empty, we'll set content after processing
+  injectCSS: false, // See prosemirror.css
 })
 const guard = ref<InstanceType<typeof UnsavedChangesGuard> | null>(null)
 
@@ -119,15 +123,7 @@ function extractStylesFromHTML(htmlContent: string): {
 function applyCssToEditor(css: string) {
   if (!css) return
 
-  // Create or update style element for the editor
-  let styleElement = document.getElementById('tiptap-injected-styles')
-  if (!styleElement) {
-    styleElement = document.createElement('style')
-    styleElement.id = 'tiptap-injected-styles'
-    document.head.appendChild(styleElement)
-  }
-
-  styleElement.textContent = css
+  setDocumentStyles(REPORT_STYLES_ID, css)
   extractedStyles.value = css
 }
 
@@ -183,11 +179,11 @@ function onClose() {
 onBeforeUnmount(() => {
   editor.value?.destroy()
   // Remove the injected styles
-  const styleElement = document.getElementById('tiptap-injected-styles')
-  styleElement?.remove()
+  setDocumentStyles(REPORT_STYLES_ID, undefined)
 })
 </script>
 
+<style src="./tiptap/prosemirror.css" />
 <style src="./tiptap/data.css" />
 <style src="./tiptap/time.css" />
 

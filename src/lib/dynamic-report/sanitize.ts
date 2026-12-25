@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { restoreStyleAttributes } from '@/lib/css/blockedStyles'
 
 export const DYNAMIC_REPORT_SCOPE = '.dynamic-report'
 export const REPORT_SCREENSHOT_STYLE =
@@ -50,6 +51,7 @@ export function sanitizeDynamicReport(
   if (!fragment) {
     return
   }
+  restoreStyleAttributes(fragment)
 
   fragment
     .querySelectorAll<HTMLImageElement>('img[data-report-screenshot="true"]')

@@ -141,10 +141,11 @@ test('the style sheet of the package does not change the WebOC', async ({
     if (!sheet) throw new Error('The remote loaded no style sheet')
 
     // No transitions, so the styles are final at once
-    const still = document.createElement('style')
-    still.textContent =
-      '*, *::before, *::after { transition: none !important; animation: none !important }'
-    document.head.append(still)
+    const still = new CSSStyleSheet()
+    still.replaceSync(
+      '*, *::before, *::after { transition: none !important; animation: none !important }',
+    )
+    document.adoptedStyleSheets.push(still)
 
     const elements = [
       ...document.querySelectorAll('html, body, body *'),

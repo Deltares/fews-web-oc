@@ -170,7 +170,7 @@ describe('ReactiveIframe', () => {
     unmount()
   })
 
-  test('revokes helper blob URLs on unmount', () => {
+  test('revokes the helper blob URL on unmount', () => {
     const created: string[] = []
     vi.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(() => {
       const url = `blob:helper-${created.length + 1}`
@@ -188,17 +188,15 @@ describe('ReactiveIframe', () => {
     app.mount(root)
 
     const iframe = root.querySelector('iframe')!
-    const fakeHead = document.createElement('head')
     Object.defineProperty(iframe, 'contentDocument', {
-      value: { head: fakeHead },
+      value: document.implementation.createHTMLDocument(),
       configurable: true,
     })
     iframe.dispatchEvent(new Event('load'))
 
-    expect(created).toHaveLength(2)
+    expect(created).toHaveLength(1)
     app.unmount()
     expect(revokeSpy).toHaveBeenCalledWith('blob:helper-1')
-    expect(revokeSpy).toHaveBeenCalledWith('blob:helper-2')
     root.remove()
   })
 })

@@ -1,10 +1,16 @@
 <template>
-  <div v-if="htmlText" class="html-content" v-html="htmlText"></div>
+  <div
+    v-if="htmlText"
+    class="html-content"
+    v-html="htmlText"
+    v-restore-styles
+  ></div>
   <UiAlert v-else variant="tonal" class="tw:m-10" text="Resource not found" />
 </template>
 
 <script setup lang="ts">
 import { computedAsync } from '@vueuse/core'
+import { vRestoreStyles } from '@/directives/restoreStyles'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 
 interface Props {

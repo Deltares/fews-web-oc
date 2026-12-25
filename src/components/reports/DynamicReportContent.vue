@@ -323,6 +323,7 @@ watch(
     if (editable) {
       const nextEditor = new Editor({
         extensions: dynamicReportExtensions,
+        injectCSS: false, // See prosemirror.css
         editorProps: { attributes: { 'aria-label': reportName.value } },
         content: getEditorContent(props.initialEditorHtml || html),
         onUpdate: ({ editor }) => emit('update', editor.getHTML()),
@@ -342,6 +343,8 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style src="./tiptap/prosemirror.css" />
 
 <style scoped>
 .dynamic-report-root {

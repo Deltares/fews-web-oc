@@ -9,6 +9,7 @@ import { resourceIconSet } from './resourceIconSet'
 import { useTheme } from '@/services/useTheme'
 import { breakpoints, mobileBreakpoint } from '@/services/useBreakpoints'
 import { tooltipTouchActivatorProps } from './tooltipTouch'
+import { themeHead } from './vuetifyThemeHead'
 
 const vuetify = createVuetify({
   theme: {
@@ -48,6 +49,14 @@ const vuetify = createVuetify({
     },
   },
 })
+
+// Vuetify writes its theme to the head manager of the app, if there is one,
+// instead of to a <style> element
+const { install } = vuetify
+vuetify.install = (app) => {
+  app.provide('usehead', themeHead)
+  install(app)
+}
 
 syncVuetifyLocale(vuetify.locale, i18n.global, localeMessagesRevision)
 

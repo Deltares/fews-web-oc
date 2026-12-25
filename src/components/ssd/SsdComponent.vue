@@ -34,6 +34,10 @@ import {
   isSVGElement,
 } from '@/lib/svg'
 import { useHorizontalScroll } from '@/services/useHorizontalScroll'
+import {
+  restoreBlockedStyles,
+  restoreStyleAttributes,
+} from '@/lib/css/blockedStyles'
 import LoadingSpinner from '@/components/general/LoadingSpinner.vue'
 
 interface Props {
@@ -94,7 +98,27 @@ onMounted(() => {
   }
 })
 
+// The component sets the cursor of clickable elements as soon as it has added
+// the SVG. That would replace a style attribute that a strict style-src
+// Content Security Policy blocked, so apply those attributes before.
+watch(svgContainer, (element) => {
+  if (!element) return
+  element.insertBefore = function <T extends Node>(
+    node: T,
+    child: Node | null,
+  ) {
+    restoreStyleAttributes(node)
+    return HTMLElement.prototype.insertBefore.call(this, node, child) as T
+  }
+})
+
+let removeSvgStyles: (() => void) | undefined
+onUnmounted(() => removeSvgStyles?.())
+
 async function onLoad(): Promise<void> {
+  removeSvgStyles?.()
+  const svg = getSvgElement()
+  removeSvgStyles = svg ? restoreBlockedStyles(svg) : undefined
   isLoading.value = false
 
   if (props.allowZooming) {
@@ -178,13 +202,21 @@ function getSvgElement() {
   display: none;
 }
 
+/* The web component adds its own styles as <style> elements, which a strict
+   style-src Content Security Policy blocks: display and visibility repeat
+   them */
 .ssd {
+  display: flex;
   pointer-events: auto;
   -webkit-user-drag: none;
   user-select: none;
   -moz-user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
+}
+
+.ssd:not(.hydrated) {
+  visibility: hidden;
 }
 
 :deep(.ssd > svg) {

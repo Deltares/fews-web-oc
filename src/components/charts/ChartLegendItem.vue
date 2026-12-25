@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import { vRestoreStyles } from '@/directives/restoreStyles'
 import type { Tag } from '@/lib/charts/tags'
 
 defineProps<{ tag: Tag; overlay?: boolean }>()
@@ -24,6 +25,7 @@ const emit = defineEmits<{ toggle: [event: MouseEvent | KeyboardEvent] }>()
           class="legend-symbol tw:me-2"
           :class="{ hidden: tag.disabled }"
           v-html="tag.legendSvg"
+          v-restore-styles
         />
 
         <span class="tw:truncate">{{ tag.name }}</span>
