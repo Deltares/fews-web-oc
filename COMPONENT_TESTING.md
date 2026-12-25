@@ -37,6 +37,15 @@ updates, as it is on the dev server.
 Do not import source files by their URL in a test (`/src/...`): these only exist
 on the dev server.
 
+### Run in more than one worktree at the same time
+```bash
+CT_SERVER_PORT=6174 npm run test:component
+```
+The gallery is served on port 6173. When that is in use, e.g. by the tests of
+another worktree, Playwright stops with a message instead of testing the code of
+that worktree. Give each worktree its own port. A gallery that already runs on
+the port you give is used for the tests, but not with `CT_BUILD=1`.
+
 ### View the gallery
 Open your browser to `http://localhost:5173/playwright/gallery/index.html` while the dev server is running:
 ```bash

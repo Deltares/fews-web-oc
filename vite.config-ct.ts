@@ -8,7 +8,7 @@ import { resolve, sep } from 'node:path'
 import { cspNonceMeta, devStyleSource } from './vite.shared'
 
 /** Outside the 517x range Vite falls back to when 5173 is in use */
-export const CT_SERVER_PORT = 6173
+export const CT_SERVER_PORT = Number(process.env.CT_SERVER_PORT) || 6173
 
 /**
  * Serve the CSS files in tests/fixtures/dynamic-report/static as FEWS static
