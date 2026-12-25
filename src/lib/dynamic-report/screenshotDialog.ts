@@ -11,7 +11,7 @@ export interface MapNodeEntry {
 export interface ScreenshotElevation {
   value: number
   unit?: string
-  kind: 'depth' | 'elevation'
+  isDepth: boolean
 }
 
 export interface ScreenshotContext {
@@ -21,6 +21,11 @@ export interface ScreenshotContext {
   moduleInstanceId?: string
   elevation?: ScreenshotElevation
   validTime: string
+}
+
+export interface ReportTimeStatus {
+  isSame: boolean
+  text: string
 }
 
 export type TranslateFn = (
@@ -82,6 +87,10 @@ function findMapBreadthFirst(seeds: TopologyNode[]): TopologyNode | undefined {
   return undefined
 }
 
+/**
+ * The node itself or a node below it, else its siblings, else the other
+ * children of its parents, from near to far.
+ */
 export function findNearestMapNodeInBranch(
   roots: TopologyNode[],
   targetNodeId: string,
@@ -89,28 +98,28 @@ export function findNearestMapNodeInBranch(
   const path = findNodePath(roots, targetNodeId)
   if (!path) return undefined
 
-  const target = path.at(-1)!
-  if (nodeHasMap(target)) return target
-  const descendant = findMapBreadthFirst(target.topologyNodes ?? [])
+  const descendant = findMapBreadthFirst(path.slice(-1))
   if (descendant) return descendant
 
   for (let index = path.length - 2; index >= 0; index--) {
     const ancestor = path[index]
-    const visited = path[index + 1]
-    const otherChildren = (ancestor.topologyNodes ?? []).filter(
-      (child) => child.id !== visited.id,
+    const others = (ancestor.topologyNodes ?? []).filter(
+      (child) => child !== path[index + 1],
     )
-    const directChild = otherChildren.find(nodeHasMap)
-    if (directChild) return directChild
+    const near = others.find(nodeHasMap)
+    if (near) return near
     if (nodeHasMap(ancestor)) return ancestor
-    const deeperDescendant = findMapBreadthFirst(
-      otherChildren.flatMap((child) => child.topologyNodes ?? []),
-    )
-    if (deeperDescendant) return deeperDescendant
+    const deeper = findMapBreadthFirst(others)
+    if (deeper) return deeper
   }
   return undefined
 }
 
+/**
+ * The node the dialog starts at: the last one captured, else the map of the
+ * dashboard, else the nearest map in the branch of the node of the report,
+ * else the last one chosen in this session, else the first one.
+ */
 export function resolveInitialScreenshotNodeId(options: {
   roots: TopologyNode[]
   mapNodes: TopologyNode[]
@@ -125,137 +134,102 @@ export function resolveInitialScreenshotNodeId(options: {
   if (hasMap(options.lastCapturedNodeId)) return options.lastCapturedNodeId
   if (hasMap(options.dashboardMapNodeId)) return options.dashboardMapNodeId
 
-  if (options.initialNodeId) {
-    const branchNode = findNearestMapNodeInBranch(
-      options.roots,
-      options.initialNodeId,
-    )
-    if (branchNode && hasMap(branchNode.id)) return branchNode.id
-  }
+  const nearest = options.initialNodeId
+    ? findNearestMapNodeInBranch(options.roots, options.initialNodeId)
+    : undefined
+  if (nearest) return nearest.id
 
   if (hasMap(options.sessionNodeId)) return options.sessionNodeId
   return options.mapNodes[0]?.id
 }
 
-export function findNearestDate(
-  dates: Date[],
-  targetDate: Date,
-): Date | undefined {
-  const target = targetDate.getTime()
-  let best: Date | undefined
-  let smallest = Infinity
-  for (const date of dates) {
-    const distance = Math.abs(date.getTime() - target)
-    if (
-      distance < smallest ||
-      (distance === smallest && best && date.getTime() < best.getTime())
-    ) {
-      smallest = distance
-      best = date
-    }
-  }
-  return best
-}
-
-export function formatReportTimeComparison(
+/** Says whether the map has the time of the report, and else both times */
+export function formatReportTimeStatus(
   mapDate: Date,
   reportDate: Date,
   t: TranslateFn,
-): { isSame: boolean; text: string } {
+): ReportTimeStatus {
   if (mapDate.getTime() === reportDate.getTime()) {
     return { isSame: true, text: t('dynamicReport.sameTimeAsReport') }
   }
-  const hasSeconds =
-    mapDate.getTime() % 60_000 !== 0 || reportDate.getTime() % 60_000 !== 0
-  const sameDay =
-    formatDisplayDate(mapDate, 'date') === formatDisplayDate(reportDate, 'date')
-  const sameYear =
-    formatDisplayDate(mapDate, 'year') === formatDisplayDate(reportDate, 'year')
-
-  let format:
-    'time' | 'timeSeconds' | 'shortDateTime' | 'dateTime' | 'dateTimeSeconds' =
-    hasSeconds ? 'timeSeconds' : 'time'
-  if (!sameDay && sameYear) {
-    format = 'shortDateTime'
-  } else if (!sameDay) {
-    format = hasSeconds ? 'dateTimeSeconds' : 'dateTime'
-  }
+  const dates = [mapDate, reportDate]
+  const [mapDay, reportDay] = dates.map((date) =>
+    formatDisplayDate(date, 'date'),
+  )
+  const format = mapDay === reportDay ? 'time' : 'dateTime'
+  const [mapTime, reportTime] = dates.map((date) =>
+    formatDisplayDate(
+      date,
+      dates.some(hasSeconds) ? `${format}Seconds` : format,
+    ),
+  )
   return {
     isSame: false,
-    text: t('dynamicReport.mapAndReportTime', {
-      mapTime: formatDisplayDate(mapDate, format),
-      reportTime: formatDisplayDate(reportDate, format),
-    }),
+    text: t('dynamicReport.mapAndReportTime', { mapTime, reportTime }),
   }
 }
 
-export function getElevationKind(
+function hasSeconds(date: Date): boolean {
+  return date.getTime() % 60_000 !== 0
+}
+
+/** Whether the levels of a layer are below its zero level, or named depth */
+export function isDepthRange(
   elevation: NonNullable<Layer['elevation']>,
-): 'depth' | 'elevation' {
-  const units = elevation.units ?? ''
-  if (/depth/i.test(units)) return 'depth'
-  if (/elevation|height|altitude/i.test(units)) return 'elevation'
-  const upper = elevation.upperValue ?? 0
-  const lower = elevation.lowerValue ?? 0
-  return upper <= 0 && lower < upper ? 'depth' : 'elevation'
+): boolean {
+  if (/depth/i.test(elevation.units ?? '')) return true
+  return (elevation.upperValue ?? 0) <= 0 && (elevation.lowerValue ?? 0) < 0
 }
 
-function isSameLabel(first: string | undefined, second: string): boolean {
-  if (!first) return false
-  return first.trim().toLocaleLowerCase() === second.trim().toLocaleLowerCase()
-}
-
+/**
+ * The first name that adds something to the name of the node. The id of the
+ * layer is only for a layer without a title.
+ */
 function resolveLayerOrSource(
   nodeName: string,
   context: ScreenshotContext,
 ): string | undefined {
-  const layerTitle = context.layerTitle?.trim()
-  const groupTitle = context.groupTitle?.trim()
-  const moduleId = context.moduleInstanceId?.trim()
-  const source = context.source.trim()
-
-  if (layerTitle && !isSameLabel(layerTitle, nodeName)) return layerTitle
-  if (groupTitle && !isSameLabel(groupTitle, nodeName)) return groupTitle
-  if (moduleId && !isSameLabel(moduleId, nodeName)) return moduleId
-  if (!layerTitle && source && !isSameLabel(source, nodeName)) return source
-  return undefined
+  const normalize = (name: string) => name.trim().toLocaleLowerCase()
+  return [
+    context.layerTitle,
+    context.groupTitle,
+    context.moduleInstanceId,
+    context.layerTitle ? undefined : context.source,
+  ].find((name) => name?.trim() && normalize(name) !== normalize(nodeName))
 }
 
-function formatElevationValue(elevation: ScreenshotElevation): string {
-  const rounded =
-    Object.is(elevation.value, -0) || elevation.value === 0
-      ? 0
-      : Math.round(elevation.value * 100) / 100
-  const unit = elevation.unit?.trim()
-  return unit ? `${rounded} ${unit}` : String(rounded)
+// A depth of 5 m is at level -5 m of the layer
+function formatElevation(
+  { value, unit, isDepth }: ScreenshotElevation,
+  t: TranslateFn,
+): string {
+  const rounded = Math.round((isDepth ? Math.abs(value) : value) * 100) / 100
+  // Adding 0 makes 0 of -0
+  const text = [String(rounded + 0), unit?.trim()].filter(Boolean).join(' ')
+  return t(
+    isDepth
+      ? 'dynamicReport.screenshotDepth'
+      : 'dynamicReport.screenshotElevation',
+    { value: text },
+  )
 }
 
+/** Node, layer or source, level and valid time in the display time zone */
 export function formatScreenshotCaption(
   nodeName: string,
   context: ScreenshotContext,
   t: TranslateFn,
 ): string {
-  const layerOrSource = resolveLayerOrSource(nodeName, context)
-  const levelText = context.elevation
-    ? t(
-        context.elevation.kind === 'depth'
-          ? 'dynamicReport.screenshotDepth'
-          : 'dynamicReport.screenshotElevation',
-        { value: formatElevationValue(context.elevation) },
-      )
-    : undefined
-
-  const parsedTime = new Date(context.validTime)
-  const validTimeText = Number.isNaN(parsedTime.getTime())
-    ? context.validTime
-    : formatDisplayDate(
-        parsedTime,
-        parsedTime.getTime() % 60_000 !== 0
-          ? 'dateTimeSecondsZone'
-          : 'dateTimeZone',
-      )
-
-  return [nodeName, layerOrSource, levelText, validTimeText]
+  const validTime = new Date(context.validTime)
+  return [
+    nodeName,
+    resolveLayerOrSource(nodeName, context),
+    context.elevation ? formatElevation(context.elevation, t) : undefined,
+    formatDisplayDate(
+      validTime,
+      hasSeconds(validTime) ? 'dateTimeSecondsZone' : 'dateTimeZone',
+    ),
+  ]
     .filter(Boolean)
     .join(', ')
 }

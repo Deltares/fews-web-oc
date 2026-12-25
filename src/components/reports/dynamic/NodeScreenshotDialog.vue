@@ -62,20 +62,29 @@
             <template #map>
               <MapCaptureTarget @change="map = $event" />
             </template>
+            <template #after-date>
+              <ReportTimeChip
+                v-if="!isNarrow"
+                class="tw:ms-2"
+                :status="timeStatus"
+              />
+            </template>
           </SpatialDisplay>
         </div>
       </div>
-      <p
+      <div
         v-if="previewCaption"
-        class="tw:mt-2 tw:mb-0 tw:text-(--ui-muted)"
-        data-testid="screenshot-caption"
+        class="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2"
       >
-        {{
-          t('dynamicReport.screenshotCaptionPreview', {
-            caption: previewCaption,
-          })
-        }}
-      </p>
+        <span class="tw:text-(--ui-muted)" data-testid="screenshot-caption">
+          {{
+            t('dynamicReport.screenshotCaptionPreview', {
+              caption: previewCaption,
+            })
+          }}
+        </span>
+        <ReportTimeChip v-if="isNarrow" :status="timeStatus" />
+      </div>
     </div>
     <template #actions>
       <div class="tw:flex-1" />
@@ -108,19 +117,24 @@ import { getLayerNameForNode } from '@/lib/topology/displayTabs'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
 import {
   collectMapNodes,
+  formatReportTimeStatus,
   formatScreenshotCaption,
   formatScreenshotNodeLabel,
   resolveInitialScreenshotNodeId,
 } from '@/lib/dynamic-report/screenshotDialog'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
+import ReportTimeChip from './ReportTimeChip.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { useElementSize, useStorage } from '@vueuse/core'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useDashboardMapNodeId } from '@/services/useDashboardMap'
 import { provideMapSync } from '@/services/useMapSync'
-import { provideSelectedElevation } from '@/services/useSelectedElevation'
+import {
+  provideSelectedElevation,
+  useSelectedElevation,
+} from '@/services/useSelectedElevation'
 
 interface Props {
   settings: ComponentSettings
@@ -133,9 +147,14 @@ const emit = defineEmits<{
   capture: [image: Blob, label: string, caption: string]
 }>()
 
-// Isolate map movement and vertical slider from any dashboard group behind the dialog.
+// The map of the dialog does not move the maps of the dashboard behind it or
+// change their depth. It starts at the depth of the dashboard.
+const dashboardElevation = useSelectedElevation()
+const elevation = provideSelectedElevation()
+watch(dashboardElevation, (value) => (elevation.value = value), {
+  immediate: true,
+})
 provideMapSync()
-provideSelectedElevation()
 
 const { t } = useI18n()
 const { mobile } = useBreakpoints()
@@ -201,12 +220,12 @@ const selectedNode = computed(() =>
   nodes.value.find((node) => node.id === selectedNodeId.value),
 )
 
+const previewContext = computed(() =>
+  spatialDisplay.value?.getScreenshotContext(),
+)
 const previewCaption = computed(() => {
-  if (!open.value || !selectedNode.value || layerName.value === undefined) {
-    return ''
-  }
-  const context = spatialDisplay.value?.getScreenshotContext()
-  if (!context) return ''
+  const context = previewContext.value
+  if (!selectedNode.value || !context) return ''
   return formatScreenshotCaption(
     selectedNode.value.name ?? selectedNode.value.id,
     context,
@@ -214,18 +233,29 @@ const previewCaption = computed(() => {
   )
 })
 
-function focusNodeField(): HTMLElement | null {
-  return (
-    captureContent.value?.querySelector<HTMLElement>(
-      '[data-name="ui-autocomplete"] input, input, select',
-    ) ?? null
-  )
+const timeStatus = computed(() =>
+  reportDate.value && previewContext.value
+    ? formatReportTimeStatus(
+        new Date(previewContext.value.validTime),
+        reportDate.value,
+        t,
+      )
+    : undefined,
+)
+// In a narrow preview the status does not fit next to the time of the slider
+const NARROW_PREVIEW_PX = 720
+const { width: previewWidth } = useElementSize(preview)
+const isNarrow = computed(() => previewWidth.value < NARROW_PREVIEW_PX)
+
+function focusNodeField() {
+  // The field of the node is the first one
+  return captureContent.value?.querySelector('input') ?? null
 }
 
 function onSelectNode(value: UiSelectValue) {
-  if (typeof value !== 'string') return
+  if (typeof value !== 'string' || !value) return
   selectedNodeId.value = value
-  if (value) sessionLastNodeId.value = value
+  sessionLastNodeId.value = value
 }
 
 watch(open, (isOpen) => {
@@ -300,8 +330,7 @@ async function capture() {
       return
     const latestContext = spatialDisplay.value?.getScreenshotContext()
     if (
-      !latestContext ||
-      latestContext.source !== context.source ||
+      latestContext?.source !== context.source ||
       latestContext.validTime !== context.validTime ||
       formatScreenshotCaption(nodeName, latestContext, t) !== caption
     )
@@ -309,7 +338,6 @@ async function capture() {
         'The screenshot data layer or valid time changed during capture',
       )
     lastCapturedNodeId.value = node.id
-    sessionLastNodeId.value = node.id
     emit('capture', image, nodeName, caption)
     open.value = false
   } catch (cause) {
@@ -330,6 +358,9 @@ async function capture() {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* Room for the focus ring of the fields */
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 .capture-content > :not(.preview-area) {
   flex: 0 0 auto;

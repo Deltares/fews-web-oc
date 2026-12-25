@@ -65,7 +65,7 @@ function setupDates() {
   return createDateRegistry()
 }
 
-provideDashboardMap(() => props.dashboard)
+provideDashboardMap()
 
 const groups = computed(() => props.dashboard.groups)
 const cssUrl = computed(() =>

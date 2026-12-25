@@ -13,12 +13,19 @@ import {
   ref,
   Suspense,
 } from 'vue'
-import type { TopologyNode, WebOCDashboard } from '@deltares/fews-pi-requests'
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { configManager } from '@/services/application-config'
 import { provideSelectedDate } from '@/services/useSelectedDate'
-import { provideDashboardMap } from '@/services/useDashboardMap'
+import {
+  provideDashboardMap,
+  useRegisterDashboardMap,
+} from '@/services/useDashboardMap'
 import { useTheme } from '@/services/useTheme'
 import { useDensity, type DensitySetting } from '@/services/useDensity'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
@@ -85,29 +92,13 @@ const topology: TopologyNode[] = [
   },
 ]
 
-const dashboardConfig: WebOCDashboard = {
-  id: 'estuary-dashboard',
-  cssTemplate: 'dashboard.css',
-  groups: [
-    {
-      elements: [
-        {
-          gridTemplateArea: 'map',
-          items: [{ component: 'map', topologyNodeId: 'estuary-currents' }],
-        },
-        {
-          gridTemplateArea: 'report',
-          items: [
-            {
-              component: 'dynamic-report-display',
-              topologyNodeId: 'estuary-report',
-            },
-          ],
-        },
-      ],
-    },
-  ],
-}
+/** Stands for the map panel of the dashboard */
+const DashboardMapPanel = defineComponent({
+  setup() {
+    useRegisterDashboardMap('estuary-currents')
+    return () => null
+  },
+})
 
 const dashboardDates = [20, 30, 40, 50].map(
   (minutes) => new Date(Date.UTC(2026, 11, 25, 2, minutes)),
@@ -131,6 +122,11 @@ export const ScreenshotWorkspace = defineComponent({
   setup(props) {
     const baseUrl = `${window.location.origin}/test-fews`
     configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
+    provideHostWebserviceContext({
+      getBaseUrl: () => baseUrl,
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref<Date>() })
     setDisplayTimeZone(props.timeZone)
 
     const theme = useTheme()
@@ -178,7 +174,7 @@ export const ScreenshotWorkspace = defineComponent({
     const selectedDate = ref<Date>(dashboardDates[1])
     if (props.dashboard) {
       provideSelectedDate(selectedDate)
-      provideDashboardMap(dashboardConfig)
+      provideDashboardMap()
     }
 
     const reportIsoTime = computed(() => selectedDate.value.toISOString())
@@ -197,6 +193,7 @@ export const ScreenshotWorkspace = defineComponent({
             style: 'background: var(--ui-background); padding: 8px',
           },
           [
+            props.dashboard ? h(DashboardMapPanel) : null,
             h('div', { class: 'tw:flex tw:items-center tw:gap-3 tw:mb-2' }, [
               h(
                 'button',

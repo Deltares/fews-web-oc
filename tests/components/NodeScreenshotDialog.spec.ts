@@ -3,6 +3,10 @@ import { expectNoViolations } from './axe'
 
 const story = 'reports/dynamic/NodeScreenshotDialog/ScreenshotWorkspace'
 
+// The dialog without the map display, which has its own tests
+const ownParts =
+  '.capture-content > :not(.preview-area), [data-testid="screenshot-time-status"], [data-name="ui-dialog-actions"]'
+
 // 1x1 opaque blue PNG so MapLibre and canvas screenshot capture succeed offline
 const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==',
@@ -222,7 +226,7 @@ test('starts at the dashboard map and edited report time, focuses the node field
 
   // Starts at the edited report's time (03:30 CET), not the dashboard slider's 03:40 CET, and does not follow current time
   await expect(
-    dialog.getByRole('button', { name: 'Follow specified time' }),
+    dialog.getByRole('button', { name: 'Follow current time' }),
   ).toHaveAttribute('aria-pressed', 'false')
   await expect(dialog.getByTestId('screenshot-time-status')).toHaveText(
     'same time as the report',
@@ -230,22 +234,12 @@ test('starts at the dashboard map and edited report time, focuses the node field
   await expect(dialog.getByTestId('screenshot-caption')).toHaveText(
     'Caption: Tidal currents, Estuary 3D, depth 0 m, 25 Dec 2026, 03:30 CET',
   )
-  if (process.env.SCREENSHOT_PREVIEW_DIR) {
-    await page.screenshot({
-      path: `${process.env.SCREENSHOT_PREVIEW_DIR}/dialog-same-time-light.png`,
-    })
-  }
 
   // Stepping the dialog's slider updates the dialog status and caption without touching the dashboard or report behind it
   await dialog.getByRole('button', { name: 'Next time step' }).click()
   await expect(dialog.getByTestId('screenshot-time-status')).toHaveText(
     'Map 04:00, report 03:30',
   )
-  if (process.env.SCREENSHOT_PREVIEW_DIR) {
-    await page.screenshot({
-      path: `${process.env.SCREENSHOT_PREVIEW_DIR}/dialog-diff-time-light.png`,
-    })
-  }
   await expect(dialog.getByTestId('screenshot-caption')).toHaveText(
     'Caption: Tidal currents, Estuary 3D, depth 0 m, 25 Dec 2026, 04:00 CET',
   )
@@ -277,9 +271,11 @@ test('starts at the dashboard map and edited report time, focuses the node field
 
   // Add screenshot and verify caption in the report, then verify reopening keeps the last choice
   const addInDialog = dialog.getByRole('button', { name: 'Add screenshot' })
-  await expect(addInDialog).toBeEnabled()
-  await addInDialog.click()
-  await expect(dialog).toBeHidden()
+  // The dialog asks to try again as long as the map is loading
+  await expect(async () => {
+    if (await dialog.isVisible()) await addInDialog.click({ timeout: 1000 })
+    await expect(dialog).toBeHidden({ timeout: 1000 })
+  }).toPass()
   await expect(component.locator('.tiptap')).toContainText(
     'Water level, North basin model, 25 Dec 2026, 03:00 CET',
   )
@@ -287,6 +283,29 @@ test('starts at the dashboard map and edited report time, focuses the node field
   await component.getByRole('button', { name: 'Add screenshot' }).click()
   await expect(dialog).toBeVisible()
   await expect(nodeField).toHaveValue('Water level · North Basin')
+})
+
+test('keeps the time readable in a narrow preview, with the status at the caption', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockFewsEndpoints(page)
+  const component = await mount(story, { density: 'touch' })
+  await component.getByRole('button', { name: 'Edit', exact: true }).click()
+  await component.getByRole('button', { name: 'Add screenshot' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Capture node screenshot' })
+
+  const status = dialog.getByTestId('screenshot-time-status')
+  await expect(status).toHaveText('same time as the report')
+  await expect(
+    dialog.locator('.datetime-slider').getByTestId('screenshot-time-status'),
+  ).toHaveCount(0)
+  // Nothing lies over the time
+  await dialog
+    .locator('.datetime-slider__date-time')
+    .getByText('03:30')
+    .click({ trial: true })
 })
 
 test('changes colour scale range only in the dialog and passes axe checks', async ({
@@ -322,13 +341,8 @@ test('changes colour scale range only in the dialog and passes axe checks', asyn
     .toBe(true)
   // App global store range stays unchanged
   await expect(component.getByTestId('app-colour-range')).toHaveText('0,2')
-  if (process.env.SCREENSHOT_PREVIEW_DIR) {
-    await page.screenshot({
-      path: `${process.env.SCREENSHOT_PREVIEW_DIR}/dialog-colour-dark.png`,
-    })
-  }
 
-  await expectNoViolations(page, '[data-name="ui-dialog"]')
+  await expectNoViolations(page, ownParts)
 })
 
 test('starts at the nearest branch map outside a dashboard, shows elevation captions, and passes axe in touch density', async ({
@@ -355,5 +369,5 @@ test('starts at the nearest branch map outside a dashboard, shows elevation capt
     'Caption: Water level, Highland terrain grid, elevation 0 m, 25 Dec 2026, 03:30 CET',
   )
 
-  await expectNoViolations(page, '[data-name="ui-dialog"]')
+  await expectNoViolations(page, ownParts)
 })

@@ -218,16 +218,7 @@
           style="margin-top: -7px"
         />
       </template>
-      <template v-if="reportTimeComparison" #after-date>
-        <UiChip
-          square
-          :color="reportTimeComparison.isSame ? 'primary' : 'warning'"
-          class="tw:my-auto tw:ms-2 tw:max-w-full tw:min-w-0"
-          data-testid="screenshot-time-status"
-        >
-          <span class="tw:truncate">{{ reportTimeComparison.text }}</span>
-        </UiChip>
-      </template>
+      <template #after-date><slot name="after-date" /></template>
     </DateTimeSlider>
   </MapComponent>
 </template>
@@ -274,14 +265,10 @@ import EnsembleMemberPicker from '@/components/wms/panel/EnsembleMemberPicker.vu
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
-import UiChip from '@/components/ui/chip/UiChip.vue'
-import { useI18n } from 'vue-i18n'
-import { systemTimeAuthority } from '@/services/system-time'
+import { useReportMapTime } from '@/services/useReportMapTime'
 import { provideColourScalesStore } from '@/stores/colourScales'
 import {
-  findNearestDate,
-  formatReportTimeComparison,
-  getElevationKind,
+  isDepthRange,
   type ScreenshotContext,
 } from '@/lib/dynamic-report/screenshotDialog'
 import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
@@ -451,50 +438,15 @@ watch(
   },
 )
 
-const { t } = useI18n()
+// A map with a context of its own is for a report, see NodeScreenshotDialog
 if (props.independentContext) {
-  doFollowNow.value = false
+  useReportMapTime({
+    times: () => props.times,
+    reportTime: () => props.reportTime,
+    selectedDate: selectedDateOfSlider,
+    doFollowNow,
+  })
 }
-const autoSelectedTime = ref<number>()
-const userPickedDate = ref<Date>()
-
-watch(selectedDateOfSlider, (date) => {
-  if (
-    props.independentContext &&
-    date !== undefined &&
-    date.getTime() !== autoSelectedTime.value
-  ) {
-    userPickedDate.value = date
-  }
-})
-
-watch(
-  [() => props.times, () => props.reportTime, () => props.timesDefault],
-  ([times, reportTime, timesDefault]) => {
-    if (!props.independentContext || !times?.length || doFollowNow.value) return
-    const target =
-      userPickedDate.value ??
-      reportTime ??
-      timesDefault ??
-      systemTimeAuthority.now()
-    const nearest = findNearestDate(times, target)
-    if (
-      nearest &&
-      selectedDateOfSlider.value?.getTime() !== nearest.getTime()
-    ) {
-      autoSelectedTime.value = nearest.getTime()
-      selectedDateOfSlider.value = nearest
-    }
-  },
-  { immediate: true },
-)
-
-const reportTimeComparison = computed(() => {
-  if (!props.independentContext || !props.reportTime || !selectedDate.value) {
-    return undefined
-  }
-  return formatReportTimeComparison(selectedDate.value, props.reportTime, t)
-})
 
 const selectedLocationIds = computed(() => props.locationIds?.split(',') ?? [])
 const selectedLocationCategories = useStorage<string[]>(
@@ -515,32 +467,27 @@ useSpatialDisplayShortcuts({
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
-function buildScreenshotContext(): ScreenshotContext | undefined {
+function getScreenshotContext(): ScreenshotContext | undefined {
   const layer = layerOptions.value
   if (!layer?.time) return undefined
   const capabilities = props.layerCapabilities
-  const elevation =
-    capabilities?.elevation && layer.elevation != null
-      ? {
-          value: layer.elevation,
-          unit: elevationUnit.value || capabilities.elevation.unitSymbol || '',
-          kind: getElevationKind(capabilities.elevation),
-        }
-      : undefined
   return {
     source: layer.name,
     layerTitle: capabilities?.title,
     groupTitle: capabilities?.groupTitle,
     moduleInstanceId: capabilities?.keywordList?.[0]?.moduleInstanceId,
-    elevation,
+    elevation:
+      capabilities?.elevation && typeof layer.elevation === 'number'
+        ? {
+            value: layer.elevation,
+            unit: elevationUnit.value,
+            isDepth: isDepthRange(capabilities.elevation),
+          }
+        : undefined,
     validTime: layer.time.toISOString(),
   }
 }
-defineExpose({
-  getScreenshotContext: () => {
-    return buildScreenshotContext()
-  },
-})
+defineExpose({ getScreenshotContext })
 const isLoading = ref(false)
 
 const legendLayerStyles = ref<Style[]>()

@@ -1,13 +1,28 @@
 // @vitest-environment jsdom
-import { createApp, defineComponent, h, nextTick, onMounted, ref } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { createI18n } from 'vue-i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TopologyNode, WebOCDashboard } from '@deltares/fews-pi-requests'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
 import NodeScreenshotDialog from '@/components/reports/dynamic/NodeScreenshotDialog.vue'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
 import { getLayerNameForNode } from '@/lib/topology/displayTabs'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
-import { provideDashboardMap } from '@/services/useDashboardMap'
+import {
+  provideDashboardMap,
+  useRegisterDashboardMap,
+} from '@/services/useDashboardMap'
+import {
+  provideSelectedElevation,
+  useSelectedElevation,
+} from '@/services/useSelectedElevation'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import type { ScreenshotContext } from '@/lib/dynamic-report/screenshotDialog'
 import en from '@/locales/en.json'
@@ -96,6 +111,7 @@ vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
     emits: ['navigate'],
     setup(_props, { slots, emit, expose }) {
       expose({ getScreenshotContext: screenshotContext.get })
+      const elevation = useSelectedElevation()
       return () =>
         h(
           'div',
@@ -103,6 +119,8 @@ vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
             'data-independent-context': String(_props.independentContext),
             'data-report-time': _props.reportTime?.toISOString(),
             'data-location': _props.locationIds,
+            'data-elevation': elevation.value,
+            onClick: () => (elevation.value = 0),
             'data-latitude': _props.latitude,
             'data-longitude': _props.longitude,
           },
@@ -252,15 +270,28 @@ afterEach(() => {
 function mountDialog(options?: {
   initialNodeId?: string
   reportTime?: string
-  dashboard?: WebOCDashboard
+  dashboardMapNodeId?: string
 }) {
   const open = ref(false)
   const captured = vi.fn()
   const host = document.createElement('div')
+  const dashboardElevation = ref(0)
+  const MapPanel = defineComponent({
+    setup() {
+      useRegisterDashboardMap(options?.dashboardMapNodeId)
+      return () => null
+    },
+  })
   const Root = defineComponent({
     setup() {
-      if (options?.dashboard) provideDashboardMap(options.dashboard)
-      return () =>
+      if (options?.dashboardMapNodeId) {
+        provideDashboardMap()
+        const elevation = provideSelectedElevation()
+        watch(dashboardElevation, (value) => (elevation.value = value))
+        watch(elevation, (value) => (dashboardElevation.value = value))
+      }
+      return () => [
+        options?.dashboardMapNodeId ? h(MapPanel) : null,
         h(NodeScreenshotDialog, {
           modelValue: open.value,
           'onUpdate:modelValue': (value: boolean) => {
@@ -273,7 +304,8 @@ function mountDialog(options?: {
               : 'two',
           reportTime: options?.reportTime,
           onCapture: captured,
-        })
+        }),
+      ]
     },
   })
   const app = createApp(Root)
@@ -292,7 +324,15 @@ function mountDialog(options?: {
     )!
   const nodeSelect = () =>
     host.querySelector<HTMLSelectElement>('[data-testid="node-select"]')!
-  return { app, open, captured, host, addButton, nodeSelect }
+  return {
+    app,
+    open,
+    captured,
+    host,
+    addButton,
+    nodeSelect,
+    dashboardElevation,
+  }
 }
 
 describe('node screenshot dialog', () => {
@@ -306,6 +346,24 @@ describe('node screenshot dialog', () => {
       )
       expect(target).toBe(nodeInput)
       expect(target?.getAttribute('aria-label')).toBe('Select node')
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('starts at the depth of the dashboard and does not change it', async () => {
+    const { app, host, addButton, dashboardElevation } = mountDialog({
+      dashboardMapNodeId: 'three',
+    })
+    try {
+      dashboardElevation.value = -10
+      await vi.waitFor(() => expect(addButton().disabled).toBe(false))
+      const display = host.querySelector<HTMLElement>('[data-elevation]')!
+      expect(display.dataset.elevation).toBe('-10')
+      display.click()
+      await nextTick()
+      expect(display.dataset.elevation).toBe('0')
+      expect(dashboardElevation.value).toBe(-10)
     } finally {
       app.unmount()
     }
@@ -326,32 +384,9 @@ describe('node screenshot dialog', () => {
   })
 
   it('shows parent names in the node list and marks the map of the current dashboard', async () => {
-    const dashboard: WebOCDashboard = {
-      id: 'dash',
-      cssTemplate: 'grid.css',
-      groups: [
-        {
-          elements: [
-            {
-              gridTemplateArea: 'map',
-              items: [{ component: 'map', topologyNodeId: 'three' }],
-            },
-            {
-              gridTemplateArea: 'report',
-              items: [
-                {
-                  component: 'dynamic-report-display',
-                  topologyNodeId: 'north-report',
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    }
     const { app, addButton, nodeSelect } = mountDialog({
       initialNodeId: 'north-report',
-      dashboard,
+      dashboardMapNodeId: 'three',
     })
     try {
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
@@ -409,7 +444,7 @@ describe('node screenshot dialog', () => {
       source: 'currents_3d',
       layerTitle: 'Water level',
       moduleInstanceId: 'Estuary 3D',
-      elevation: { value: 0, unit: 'm', kind: 'depth' },
+      elevation: { value: 0, unit: 'm', isDepth: true },
       validTime: '2026-12-25T02:30:00.000Z',
     })
     const { app, host, addButton } = mountDialog({

@@ -31,6 +31,7 @@
           @coordinate-click="onCoordinateClick"
         >
           <template #map><slot name="map" /></template>
+          <template #after-date><slot name="after-date" /></template>
         </SpatialDisplayComponent>
       </div>
       <template #time-series="{ windowActions }">

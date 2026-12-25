@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import {
   collectMapNodes,
-  findNearestDate,
   findNearestMapNodeInBranch,
-  formatReportTimeComparison,
+  formatReportTimeStatus,
   formatScreenshotCaption,
   formatScreenshotNodeLabel,
-  getElevationKind,
+  isDepthRange,
   resolveInitialScreenshotNodeId,
 } from '@/lib/dynamic-report/screenshotDialog'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
@@ -204,41 +203,11 @@ describe('screenshotDialog helpers', () => {
     })
   })
 
-  describe('findNearestDate and formatReportTimeComparison', () => {
-    it('picks the exact or nearest date, breaking ties toward the earlier time', () => {
-      const dates = [
-        new Date('2026-12-25T02:00:00.000Z'),
-        new Date('2026-12-25T03:00:00.000Z'),
-        new Date('2026-12-25T04:00:00.000Z'),
-      ]
-
-      expect(
-        findNearestDate(
-          dates,
-          new Date('2026-12-25T03:00:00.000Z'),
-        )?.toISOString(),
-      ).toBe('2026-12-25T03:00:00.000Z')
-      expect(
-        findNearestDate(
-          dates,
-          new Date('2026-12-25T03:30:00.000Z'),
-        )?.toISOString(),
-      ).toBe('2026-12-25T03:00:00.000Z')
-      expect(
-        findNearestDate(
-          dates,
-          new Date('2026-12-25T03:45:00.000Z'),
-        )?.toISOString(),
-      ).toBe('2026-12-25T04:00:00.000Z')
-      expect(
-        findNearestDate([], new Date('2026-12-25T03:30:00.000Z')),
-      ).toBeUndefined()
-    })
-
+  describe('formatReportTimeStatus', () => {
     it('formats equal and differing map and report times in the display time zone', async () => {
       setDisplayTimeZone('Europe/Berlin')
 
-      const equal = formatReportTimeComparison(
+      const equal = formatReportTimeStatus(
         new Date('2026-12-25T02:30:00.000Z'),
         new Date('2026-12-25T02:30:00.000Z'),
         translate,
@@ -248,7 +217,7 @@ describe('screenshotDialog helpers', () => {
         text: 'same time as the report',
       })
 
-      const differentSameDay = formatReportTimeComparison(
+      const differentSameDay = formatReportTimeStatus(
         new Date('2026-12-25T02:00:00.000Z'),
         new Date('2026-12-25T02:30:00.000Z'),
         translate,
@@ -258,17 +227,19 @@ describe('screenshotDialog helpers', () => {
         text: 'Map 03:00, report 03:30',
       })
 
-      const differentDay = formatReportTimeComparison(
+      const differentDay = formatReportTimeStatus(
         new Date('2026-12-24T17:00:00.000Z'),
         new Date('2026-12-25T02:30:00.000Z'),
         translate,
       )
       expect(differentDay.isSame).toBe(false)
-      expect(differentDay.text).toBe('Map 24 Dec, 18:00, report 25 Dec, 03:30')
+      expect(differentDay.text).toBe(
+        'Map 24 Dec 2026, 18:00, report 25 Dec 2026, 03:30',
+      )
 
       await setI18nLanguage(i18n, 'de')
       expect(
-        formatReportTimeComparison(
+        formatReportTimeStatus(
           new Date('2026-12-25T02:00:00.000Z'),
           new Date('2026-12-25T02:30:00.000Z'),
           translate,
@@ -277,19 +248,19 @@ describe('screenshotDialog helpers', () => {
     })
   })
 
-  describe('getElevationKind and formatScreenshotCaption', () => {
+  describe('isDepthRange and formatScreenshotCaption', () => {
     it('distinguishes depth from elevation and includes the display time zone', async () => {
       setDisplayTimeZone('Europe/Berlin')
 
       expect(
-        getElevationKind({ lowerValue: -20, upperValue: 0, unitSymbol: 'm' }),
-      ).toBe('depth')
+        isDepthRange({ lowerValue: -20, upperValue: 0, unitSymbol: 'm' }),
+      ).toBe(true)
       expect(
-        getElevationKind({ lowerValue: 0, upperValue: 20, units: 'Depth' }),
-      ).toBe('depth')
+        isDepthRange({ lowerValue: 0, upperValue: 20, units: 'Depth' }),
+      ).toBe(true)
       expect(
-        getElevationKind({ lowerValue: 0, upperValue: 500, unitSymbol: 'm' }),
-      ).toBe('elevation')
+        isDepthRange({ lowerValue: 0, upperValue: 500, unitSymbol: 'm' }),
+      ).toBe(false)
 
       const depthCaption = formatScreenshotCaption(
         'Tidal currents',
@@ -297,7 +268,7 @@ describe('screenshotDialog helpers', () => {
           source: 'currents_3d',
           layerTitle: 'Tidal currents',
           moduleInstanceId: 'Estuary 3D',
-          elevation: { value: -0, unit: 'm', kind: 'depth' },
+          elevation: { value: -0, unit: 'm', isDepth: true },
           validTime: '2026-12-25T02:30:00.000Z',
         },
         translate,
@@ -311,7 +282,7 @@ describe('screenshotDialog helpers', () => {
         {
           source: 'pressure_grid',
           layerTitle: 'Regional forecast',
-          elevation: { value: 150, unit: 'm', kind: 'elevation' },
+          elevation: { value: 150, unit: 'm', isDepth: false },
           validTime: '2026-12-25T02:00:00.000Z',
         },
         translate,
@@ -336,12 +307,12 @@ describe('screenshotDialog helpers', () => {
         {
           source: 'currents_3d',
           groupTitle: 'Ästuar 3D',
-          elevation: { value: -5, unit: 'm', kind: 'depth' },
+          elevation: { value: -5, unit: 'm', isDepth: true },
           validTime: '2026-12-25T02:30:00.000Z',
         },
         translate,
       )
-      expect(germanCaption).toContain('Strömung, Ästuar 3D, Tiefe -5 m')
+      expect(germanCaption).toContain('Strömung, Ästuar 3D, Tiefe 5 m')
       expect(germanCaption).toMatch(/MEZ|CET/)
     })
   })

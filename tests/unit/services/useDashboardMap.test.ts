@@ -1,97 +1,62 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
-import type { WebOCDashboard } from '@deltares/fews-pi-requests'
 import {
   provideDashboardMap,
   useDashboardMapNodeId,
   useRegisterDashboardMap,
 } from '@/services/useDashboardMap'
 
+function mount(isDashboard: boolean) {
+  const hasMap = ref(false)
+  const nodeId = ref<string | undefined>('estuary')
+  const MapPanel = defineComponent({
+    setup() {
+      useRegisterDashboardMap(nodeId)
+      return () => null
+    },
+  })
+  const ReportPanel = defineComponent({
+    setup() {
+      const mapNodeId = useDashboardMapNodeId()
+      return () => mapNodeId.value ?? 'none'
+    },
+  })
+  const app = createApp({
+    setup() {
+      if (isDashboard) provideDashboardMap()
+      return () => [h(ReportPanel), hasMap.value ? h(MapPanel) : null]
+    },
+  })
+  const host = document.createElement('div')
+  app.mount(host)
+  return { app, host, hasMap, nodeId }
+}
+
 describe('useDashboardMap', () => {
-  it('returns undefined outside a dashboard', () => {
-    let observed: string | undefined = 'initial'
-    const Probe = defineComponent({
-      setup() {
-        const mapNodeId = useDashboardMapNodeId()
-        return () => {
-          observed = mapNodeId.value
-          return null
-        }
-      },
-    })
-    const app = createApp(Probe)
-    app.mount(document.createElement('div'))
-    expect(observed).toBeUndefined()
+  it('finds the map that is in the dashboard now', async () => {
+    const { app, host, hasMap, nodeId } = mount(true)
+    expect(host.textContent).toBe('none')
+
+    hasMap.value = true
+    await nextTick()
+    expect(host.textContent).toBe('estuary')
+
+    nodeId.value = 'coast'
+    await nextTick()
+    expect(host.textContent).toBe('coast')
+
+    hasMap.value = false
+    await nextTick()
+    expect(host.textContent).toBe('none')
     app.unmount()
   })
 
-  it('reads the configured map panel before mount and tracks mounted map panels dynamically', async () => {
-    const dashboard: WebOCDashboard = {
-      id: 'dash',
-      cssTemplate: 'grid.css',
-      groups: [
-        {
-          elements: [
-            {
-              gridTemplateArea: 'charts',
-              items: [{ component: 'charts', topologyNodeId: 'chart-node' }],
-            },
-            {
-              gridTemplateArea: 'map',
-              items: [{ component: 'map', topologyNodeId: 'configured-map' }],
-            },
-          ],
-        },
-      ],
-    }
-
-    const showMountedMap = ref(false)
-    const mountedNodeId = ref<string | undefined>('live-map-1')
-    let observed: string | undefined
-
-    const MapPanel = defineComponent({
-      setup() {
-        useRegisterDashboardMap(mountedNodeId)
-        return () => h('div')
-      },
-    })
-
-    const ReportProbe = defineComponent({
-      setup() {
-        const mapNodeId = useDashboardMapNodeId()
-        return () => {
-          observed = mapNodeId.value
-          return h('div')
-        }
-      },
-    })
-
-    const Root = defineComponent({
-      setup() {
-        provideDashboardMap(dashboard)
-        return () =>
-          h('div', [showMountedMap.value ? h(MapPanel) : null, h(ReportProbe)])
-      },
-    })
-
-    const app = createApp(Root)
-    app.mount(document.createElement('div'))
-
-    expect(observed).toBe('configured-map')
-
-    showMountedMap.value = true
+  it('finds no map outside a dashboard', async () => {
+    const { app, host, hasMap } = mount(false)
+    hasMap.value = true
     await nextTick()
-    expect(observed).toBe('live-map-1')
-
-    mountedNodeId.value = 'live-map-2'
-    await nextTick()
-    expect(observed).toBe('live-map-2')
-
-    showMountedMap.value = false
-    await nextTick()
-    expect(observed).toBeUndefined()
-
+    expect(host.textContent).toBe('none')
     app.unmount()
   })
 })
