@@ -19,7 +19,7 @@ jobs:
   projects:
     runs-on: ubuntu-latest
     outputs:
-      projects: ${{ steps.select.outputs.projects }}
+      jobs: ${{ steps.select.outputs.jobs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,23 +54,26 @@ jobs:
             patches
             .github/workflows/playwright.yml
           )
-          projects='["app","ui"]'
+          # The tests of the app take the longest, so two jobs share them
+          app='{"name":"app-1","project":"app","shard":"1/2"},{"name":"app-2","project":"app","shard":"2/2"}'
+          ui='{"name":"ui","project":"ui","shard":"1/1"}'
+          jobs="[$app,$ui]"
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             changed=$(git diff --name-only HEAD^1 HEAD -- "${paths[@]}")
             if [ -z "$changed" ]; then
-              projects='["app"]'
+              jobs="[$app]"
             fi
             printf 'Changed files of the ui library:\n%s\n' "${changed:-none}"
           fi
-          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
   test:
     needs: projects
-    name: test (${{ matrix.project }})
+    name: test (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        project: ${{ fromJSON(needs.projects.outputs.projects) }}
+        include: ${{ fromJSON(needs.projects.outputs.jobs) }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
@@ -101,10 +104,10 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run Playwright component tests
-        run: npm run test:component:${{ matrix.project }}
+        run: npm run test:component:${{ matrix.project }} -- --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.name }}
           path: playwright-report/
           retention-days: 30
