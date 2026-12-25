@@ -912,6 +912,17 @@ export const ChartStates = defineComponent({
       return h('div', [
         panel,
         h('output', { 'data-testid': 'action' }, action.value),
+        h(
+          'button',
+          {
+            onClick: () =>
+              (domain.value = [
+                new Date('2026-05-05T00:00:00Z'),
+                new Date('2026-05-06T12:00:00Z'),
+              ]),
+          },
+          'Zoom further',
+        ),
       ])
     }
   },

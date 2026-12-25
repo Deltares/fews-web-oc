@@ -10,6 +10,8 @@
     :style="chartLayoutStyle"
     tabindex="-1"
   >
+    <!-- Its size only changes with the width of the chart -->
+    <div ref="widthProbe"></div>
     <div
       v-if="stateTitle && message"
       class="chart-state-title tw:px-2 tw:font-bold"
@@ -82,28 +84,27 @@
           :action-label="message.actionLabel"
           :loading="message.loading"
           :fitted-label="collapsed && showResetZoom ? resetZoomText : undefined"
+          :fit-key="`${width} ${margin.left} ${margin.right}`"
           @action="message.action?.()"
         >
           <template v-if="showResetZoom" #default="{ compact }">
-            <UiIconButton
-              v-if="compact"
-              icon="mdi-magnify-close"
-              :label="resetZoomLabel ?? $t('charts.resetZoom')"
-              variant="outlined"
-              size="sm"
-              @click="resetZoom"
-            />
+            <!-- One element in both forms, so it keeps the focus -->
             <UiButton
-              v-else
               variant="outlined"
               size="sm"
               prepend-icon="mdi-magnify"
               append-icon="mdi-close"
-              :aria-label="resetZoomLabel"
-              :title="$t('charts.resetZoom')"
+              :aria-label="resetZoomName"
+              :title="compact ? resetZoomName : $t('charts.resetZoom')"
               @click="resetZoom"
             >
-              {{ resetZoomText }}
+              <span
+                data-fitted
+                class="tw:whitespace-nowrap"
+                :class="{ 'tw:sr-only': compact }"
+              >
+                {{ resetZoomText }}
+              </span>
             </UiButton>
           </template>
         </ChartStateMessage>
@@ -206,8 +207,16 @@ const root = useTemplateRef<HTMLElement>('root')
 const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
 const legendContainer = useTemplateRef<HTMLElement>('legendContainer')
 const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
+const widthProbe = useTemplateRef<HTMLElement>('widthProbe')
+const width = ref(0)
 const legendContainerHeight = ref(0)
 const brushContainerHeight = ref(0)
+// Observed high in the tree, so what a new width changes further down is laid
+// out in the same frame, without a ResizeObserver loop
+useResizeObserver(
+  widthProbe,
+  ([entry]) => (width.value = entry.contentRect.width),
+)
 useResizeObserver(
   legendContainer,
   ([entry]) => (legendContainerHeight.value = entry.contentRect.height),
@@ -525,6 +534,9 @@ const visiblePeriod = computed(() =>
 )
 const resetZoomText = computed(
   () => visiblePeriod.value ?? t('charts.resetZoom'),
+)
+const resetZoomName = computed(
+  () => resetZoomLabel.value ?? t('charts.resetZoom'),
 )
 const resetZoomLabel = computed(() =>
   visiblePeriod.value

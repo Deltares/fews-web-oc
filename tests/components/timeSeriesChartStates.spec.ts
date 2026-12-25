@@ -294,7 +294,12 @@ test('reset zoom is shortened to its icon when the row has no room', async ({
   const chart = component.locator('.chart-v5').first()
   const reset = chart.getByRole('button', { name: /^Reset zoom, showing/ })
 
-  await expect(reset).toHaveText('')
+  // The text is hidden, so 1px wide
+  await expect
+    .poll(
+      async () => (await reset.locator('[data-fitted]').boundingBox())!.width,
+    )
+    .toBeLessThanOrEqual(1)
   await expect(reset).toHaveAttribute('title', /^Reset zoom, showing/)
   // The message stays whole
   await expect(
@@ -334,3 +339,98 @@ for (const zoomed of [false, true]) {
     })
   }
 }
+
+/** A low zoomed chart with a message, of which the width can be changed */
+async function mountResizable(
+  mount: (id: string, props: object) => Promise<Locator>,
+  width: number,
+) {
+  const component = await mount(story, {
+    kind: 'unreliable',
+    width,
+    zoomed: true,
+  })
+  const chart = component.locator('.chart-v5').first()
+  const reset = chart.getByRole('button', { name: /^Reset zoom, showing/ })
+  const setWidth = (value: number) =>
+    component
+      .locator('.chart-v5')
+      .first()
+      .evaluate((element, px) => {
+        element.parentElement!.style.width = `${px}px`
+      }, value)
+  // With the period it is over 200px wide
+  const isShortened = async () =>
+    ((await reset.boundingBox())?.width ?? Number.POSITIVE_INFINITY) < 100
+  return { component, chart, reset, setWidth, isShortened }
+}
+
+for (const [name, from, to, before, after] of [
+  ['full to icon', 900, 420, false, true],
+  ['icon to icon', 420, 419, true, true],
+  ['icon to full', 420, 900, true, false],
+] as const) {
+  test(`reset zoom keeps the focus from ${name}`, async ({ mount }) => {
+    const { reset, setWidth, isShortened } = await mountResizable(mount, from)
+    await expect.poll(isShortened).toBe(before)
+    await reset.focus()
+    const element = await reset.elementHandle()
+
+    await setWidth(to)
+
+    await expect.poll(isShortened).toBe(after)
+    await expect(reset).toBeFocused()
+    expect(await element!.evaluate((node) => node.isConnected)).toBe(true)
+  })
+}
+
+test('reset zoom keeps the focus when the zoom changes under it', async ({
+  mount,
+}) => {
+  const { component, reset, isShortened } = await mountResizable(mount, 420)
+  await expect.poll(isShortened).toBe(true)
+  await reset.focus()
+
+  // A click from script, which leaves the focus where it is
+  await component
+    .getByRole('button', { name: 'Zoom further' })
+    .evaluate((button: HTMLElement) => button.click())
+
+  await expect(reset).toHaveAccessibleName(/5 May.*6 May/)
+  await expect(reset).toBeFocused()
+})
+
+test('widening and narrowing past the switch gives no ResizeObserver error', async ({
+  mount,
+  page,
+}) => {
+  const { setWidth, isShortened } = await mountResizable(mount, 420)
+  await expect.poll(isShortened).toBe(true)
+  await page.evaluate(() => {
+    const errors: string[] = []
+    Object.assign(window, { errors })
+    window.addEventListener('error', (event) => errors.push(event.message))
+  })
+
+  for (const [width, shortened] of [
+    [900, false],
+    [420, true],
+    [900, false],
+    [320, true],
+    [900, false],
+    [420, true],
+  ] as const) {
+    await setWidth(width)
+    await expect.poll(isShortened).toBe(shortened)
+    // Errors of this layout are reported before the next frame
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+  }
+
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { errors: string[] }).errors,
+    ),
+  ).toEqual([])
+})
