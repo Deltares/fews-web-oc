@@ -20,7 +20,7 @@
         @pointerenter="hovered = 'previous'"
         @pointerleave="hovered = null"
       >
-        <UiIcon name="mdi-chevron-up" />
+        <UiIcon name="mdi-chevron-up" :size="stepIconSize" />
       </button>
       <button
         v-for="(mark, position) in marks"
@@ -52,7 +52,7 @@
         @pointerenter="hovered = 'next'"
         @pointerleave="hovered = null"
       >
-        <UiIcon name="mdi-chevron-down" />
+        <UiIcon name="mdi-chevron-down" :size="stepIconSize" />
       </button>
       <div
         v-if="card"
@@ -135,7 +135,7 @@ const markClasses = [buttonClasses, 'tw:group tw:h-2 tw:ps-1']
 /** As high as `stepHeight` */
 const stepClasses = [
   buttonClasses,
-  'tw:h-6 tw:justify-center tw:rounded-(--ui-radius-control) tw:text-(--ui-muted)',
+  'tw:h-6 tw:rounded-(--ui-radius-control) tw:text-(--ui-muted)',
   'tw:opacity-0 tw:hover:opacity-100',
   'tw:transition-opacity tw:duration-120 tw:motion-reduce:transition-none',
 ]
@@ -149,6 +149,8 @@ const lineWidths = ['tw:w-5', 'tw:w-3.5', 'tw:w-2.5']
 
 const markHeight = 8
 const stepHeight = 24
+/** The arrow fills the middle half: as wide as a mark, and right above it */
+const stepIconSize = 16
 /** How long the list counts as scrolling after it last moved, in ms */
 const scrollEnd = 1000
 

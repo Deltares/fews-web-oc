@@ -90,6 +90,22 @@ test('buttons to the previous and next section show on hover', async ({
   await expect(next).toHaveCount(0)
 })
 
+test('the arrows are as wide as the marks and in line with them', async ({
+  mount,
+}) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
+  const nav = marksOf(component)
+  const line = (await nav.locator('[data-mark] span').first().boundingBox())!
+  const icons = nav.locator('.mdi')
+  await expect(icons).toHaveCount(2)
+  for (const icon of await icons.all()) {
+    // The arrow is the middle half of its icon
+    const box = (await icon.boundingBox())!
+    expect(box.width / 2).toBe(line.width)
+    expect(box.x + box.width / 4).toBe(line.x)
+  }
+})
+
 test('one tab stop, arrow keys move, Enter scrolls', async ({
   mount,
   page,
