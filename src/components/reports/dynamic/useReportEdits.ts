@@ -109,7 +109,9 @@ export function useReportEdits(
   watch([display, isLoaded], ([current, loaded]) => {
     if (!loaded && current.html) return
     latest.value = current
-    if (!isHeld.value) show(current)
+    // Undone text is not a reason to keep the report of another display
+    const isOtherDisplay = current.displayId !== report.value.displayId
+    if (!isHeld.value || (isOtherDisplay && !hasEdits.value)) show(current)
   })
 
   // ---- Edits ----

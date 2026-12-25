@@ -383,6 +383,28 @@ describe('DynamicReportWorkspace', () => {
     expect(editState()).toBe('Report for 25 Dec 2026, 03:30 UTC')
   })
 
+  it('shows the report of another display when the text is undone', async () => {
+    const { props } = await mount()
+    await typeText()
+    await click('Undo')
+    props.displayId = 'warnings'
+    props.html = '<p>warnings</p>'
+    await flush()
+    expect(shownHtml()).toBe('<p>warnings</p>')
+    expect(notice()).toBe('')
+    expect(editState()).toBeUndefined()
+  })
+
+  it('keeps the edits when the display is another one', async () => {
+    const { props } = await mount()
+    await typeText()
+    props.displayId = 'warnings'
+    props.html = '<p>warnings</p>'
+    await flush()
+    expect(findButton('Undo')).toBeDefined()
+    expect(editState()).toContain(texts.edited)
+  })
+
   it('follows the display in an editor without any typed text', async () => {
     const { props } = await mount()
     await click(texts.editReport)
