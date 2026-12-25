@@ -90,21 +90,93 @@ describe('TableCell', () => {
     expect(cell.querySelector('[data-name="ui-icon"]')).toBeNull()
   })
 
-  it('keeps a mark on a missing value that was edited', () => {
+  const icons = (cell: HTMLElement) =>
+    [...cell.querySelectorAll('[data-name="ui-icon"]')].map((icon) =>
+      icon.getAttribute('aria-label'),
+    )
+  /** What a screen reader gets of the cell: the names of its drawings */
+  const names = (cell: HTMLElement) =>
+    [...cell.querySelectorAll('[aria-label]')].map((element) =>
+      element.getAttribute('aria-label'),
+    )
+
+  it.each([
+    ['COMPLETED', 'UNRELIABLE', 'Unreliable'],
+    ['CORRECTED', 'UNRELIABLE', 'Unreliable'],
+    ['ORIGINAL', 'UNRELIABLE', 'Unreliable'],
+    ['COMPLETED', 'DOUBTFUL', 'Doubtful'],
+  ] as const)(
+    'draws only the dash for a cell without a value that is %s %s',
+    (flagOrigin, flagQuality, flagEdit) => {
+      const cell = mountCell({
+        y: null,
+        flagQuality,
+        flagEdit,
+        flagOrigin,
+        flagColor: 'var(--flag-unreliable-color)',
+      })
+      expect(cell.querySelector('.table-cell__mark')).toBeNull()
+      expect(icons(cell)).toEqual([])
+      // Nobody edited it, and it must not be read as if
+      expect(names(cell)).toEqual(['No value'])
+    },
+  )
+
+  it('draws a pencil and no quality mark when a user emptied the value', () => {
+    const cell = mountCell({
+      y: null,
+      flagQuality: 'UNRELIABLE',
+      flagEdit: 'Unreliable',
+      flagOrigin: 'COMPLETED',
+      flagColor: 'var(--flag-unreliable-color)',
+      user: 'forecaster',
+    })
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
+    expect(names(cell)).toEqual(['Edited', 'No value'])
+  })
+
+  it('draws the comment icon and no quality mark for a comment', () => {
+    const cell = mountCell({
+      y: null,
+      flagQuality: 'UNRELIABLE',
+      flagEdit: 'Unreliable',
+      flagOrigin: 'COMPLETED',
+      comment: 'Sensor replaced',
+    })
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
+    expect(names(cell)).toEqual(['Has a comment', 'No value'])
+  })
+
+  it('draws both icons for a value a user emptied with a comment', () => {
     const cell = mountCell({
       y: null,
       flagQuality: 'UNRELIABLE',
       flagEdit: 'Unreliable',
       flagOrigin: 'CORRECTED',
-      flagColor: 'var(--flag-unreliable-color)',
+      comment: 'Sensor replaced',
+      user: 'forecaster',
     })
-    expect(
-      cell.querySelector<SVGElement>('.table-cell__mark')?.dataset.shape,
-    ).toBe('diamond')
-    expect(
-      cell.querySelector('[data-name="ui-icon"]')?.getAttribute('aria-label'),
-    ).toBe('Edited')
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
+    expect(names(cell)).toEqual(['Has a comment', 'Edited', 'No value'])
   })
+
+  it.each(['COMPLETED', 'CORRECTED', 'ORIGINAL'] as const)(
+    'keeps the mark of a value whose flag is %s, without a pencil',
+    (flagOrigin) => {
+      const cell = mountCell({
+        y: 6.51,
+        flagQuality: 'UNRELIABLE',
+        flagEdit: 'Unreliable',
+        flagOrigin,
+        flagColor: 'var(--flag-unreliable-color)',
+        user: 'forecaster',
+      })
+      expect(
+        cell.querySelector<SVGElement>('.table-cell__mark')?.dataset.shape,
+      ).toBe('diamond')
+      expect(names(cell)).toEqual(['Unreliable'])
+    },
+  )
 
   it('keeps the comment mark on a missing value', () => {
     const cell = mountCell({

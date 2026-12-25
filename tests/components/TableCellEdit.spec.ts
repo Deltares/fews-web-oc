@@ -225,6 +225,28 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     ).toBeVisible()
   })
 
+  test('a value the user just emptied is recognised as an unsaved change', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const saveAll = component.getByRole('button', {
+      name: 'Save all changes',
+      exact: true,
+    })
+    const value = component
+      .getByLabel(/^Value for benchmark-series-0 at /)
+      .first()
+    await expect(value).not.toHaveValue('')
+    await expect(value).not.toHaveClass(/ui-table__input--modified/)
+
+    await value.fill('')
+    await expect(value).toHaveClass(/ui-table__input--modified/)
+    await expect(saveAll).toBeEnabled()
+  })
+
   test('discards the editing session without saving changes', async ({
     mount,
   }) => {

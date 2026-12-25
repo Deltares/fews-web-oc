@@ -16,17 +16,12 @@ export function hasCellValue(datum: Pick<CellDatum, 'y'>): boolean {
 }
 
 /**
- * Whether somebody changed the value: its flag is not of the original data,
- * or the event names a user.
+ * Whether somebody changed the value: the event names a user. The origin of
+ * the flag does not tell: FEWS itself gives a time without a value a flag
+ * that is "completed" or "corrected", without anybody having edited it.
  */
-export function isEditedCell(
-  datum: Pick<CellDatum, 'flagOrigin' | 'user'>,
-): boolean {
-  return (
-    datum.flagOrigin === 'CORRECTED' ||
-    datum.flagOrigin === 'COMPLETED' ||
-    Boolean(datum.user)
-  )
+export function isEditedCell(datum: Pick<CellDatum, 'user'>): boolean {
+  return Boolean(datum.user?.trim())
 }
 
 function getQualityShape(datum: CellDatum): CellMarkShape | undefined {
@@ -40,13 +35,12 @@ function getQualityShape(datum: CellDatum): CellMarkShape | undefined {
  * The flag mark of a cell, so the quality does not depend on colour alone:
  * doubtful is a triangle, unreliable a diamond, reliable has no mark.
  *
- * A cell without a value has no mark: FEWS gives times that have no value yet
- * the flag "unreliable", which says nothing about a value. It keeps its mark
- * when somebody edited it or wrote a comment.
+ * A cell without a value never has one: FEWS gives times that have no value
+ * a flag such as "completed unreliable", which says nothing about a value.
+ * The flag stays in the tooltip of the cell. Such a cell has a pencil when
+ * a user emptied it and a comment icon when it has a comment, see
+ * {@link isEditedCell}.
  */
 export function getCellMarkShape(datum: CellDatum): CellMarkShape | undefined {
-  if (!hasCellValue(datum) && !isEditedCell(datum) && !datum.comment) {
-    return undefined
-  }
-  return getQualityShape(datum)
+  return hasCellValue(datum) ? getQualityShape(datum) : undefined
 }

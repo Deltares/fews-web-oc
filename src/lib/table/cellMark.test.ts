@@ -15,12 +15,10 @@ describe('hasCellValue', () => {
 })
 
 describe('isEditedCell', () => {
-  it('follows the origin of the flag and the user', () => {
-    expect(isEditedCell({ flagOrigin: 'ORIGINAL' })).toBe(false)
+  it('is true when the event names a user', () => {
+    expect(isEditedCell({ user: 'me' })).toBe(true)
     expect(isEditedCell({})).toBe(false)
-    expect(isEditedCell({ flagOrigin: 'CORRECTED' })).toBe(true)
-    expect(isEditedCell({ flagOrigin: 'COMPLETED' })).toBe(true)
-    expect(isEditedCell({ flagOrigin: 'ORIGINAL', user: 'me' })).toBe(true)
+    expect(isEditedCell({ user: ' ' })).toBe(false)
   })
 })
 
@@ -44,31 +42,39 @@ describe('getCellMarkShape', () => {
     ).toBe('circle')
   })
 
-  it('gives a cell without a value no mark', () => {
-    expect(
-      getCellMarkShape({
-        y: null,
-        flagQuality: 'UNRELIABLE',
-        flagOrigin: 'ORIGINAL',
-      }),
-    ).toBeUndefined()
-  })
+  it.each(['ORIGINAL', 'COMPLETED', 'CORRECTED'] as const)(
+    'gives a cell without a value no mark, with a flag that is %s',
+    (flagOrigin) => {
+      for (const flagQuality of ['UNRELIABLE', 'DOUBTFUL'] as const) {
+        expect(
+          getCellMarkShape({ y: null, flagQuality, flagOrigin }),
+        ).toBeUndefined()
+      }
+    },
+  )
 
-  it('keeps the mark of a missing value that was edited or has a comment', () => {
+  it('gives a cell without a value no mark with a user or a comment', () => {
     expect(
-      getCellMarkShape({
-        y: null,
-        flagQuality: 'UNRELIABLE',
-        flagOrigin: 'CORRECTED',
-      }),
-    ).toBe('diamond')
+      getCellMarkShape({ y: null, flagQuality: 'UNRELIABLE', user: 'me' }),
+    ).toBeUndefined()
     expect(
       getCellMarkShape({
         y: null,
         flagQuality: 'DOUBTFUL',
-        flagOrigin: 'ORIGINAL',
         comment: 'sensor replaced',
       }),
-    ).toBe('triangle')
+    ).toBeUndefined()
   })
+
+  it.each(['ORIGINAL', 'COMPLETED', 'CORRECTED'] as const)(
+    'keeps the mark of a value with a flag that is %s',
+    (flagOrigin) => {
+      expect(
+        getCellMarkShape({ y: 1, flagQuality: 'UNRELIABLE', flagOrigin }),
+      ).toBe('diamond')
+      expect(
+        getCellMarkShape({ y: 1, flagQuality: 'DOUBTFUL', flagOrigin }),
+      ).toBe('triangle')
+    },
+  )
 })
