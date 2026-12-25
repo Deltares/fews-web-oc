@@ -12,6 +12,7 @@
     </template>
   </Suspense>
   <Alerts />
+  <UiToastRegion />
   <DownloadDisclaimerDialog />
 </template>
 
@@ -20,6 +21,7 @@ import { computed, onMounted, watch, watchEffect } from 'vue'
 import DefaultLayout from './layouts/DefaultLayout.vue'
 import EmptyLayout from './layouts/EmptyLayout.vue'
 import Alerts from '@/components/general/Alerts.vue'
+import UiToastRegion from '@/components/ui/toast/UiToastRegion.vue'
 import DownloadDisclaimerDialog from '@/components/download/DownloadDisclaimerDialog.vue'
 
 import { useRoute } from 'vue-router'

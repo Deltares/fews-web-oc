@@ -18,6 +18,9 @@
     :state-title="stateTitle"
     :notice="notice"
     :can-show-table="canShowTable"
+    :image-actions="imageActions"
+    :image-title="imageTitle"
+    :image-runs="imageRuns"
     v-model:domain="domain"
     @toggle-maximize="emit('toggle-maximize')"
   >
@@ -57,8 +60,12 @@ function getSvgElement() {
 }
 
 function exportImage(options: TimeSeriesChartExportOptions) {
-  return chart.value?.exportImage(options)
+  return chart.value?.exportImage?.(options)
 }
 
-defineExpose({ getSvgElement, exportImage })
+function getImage() {
+  return chart.value?.getImage?.()
+}
+
+defineExpose({ getSvgElement, exportImage, getImage })
 </script>

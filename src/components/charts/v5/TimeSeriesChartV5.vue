@@ -30,7 +30,7 @@
     >
       <ChartLegend
         :tags="legendTags"
-        :margin="margin"
+        :margin="legendMargin"
         :settings="settings.legend"
         @toggle-line="toggleLine"
       />
@@ -42,15 +42,25 @@
       :settings="settings.legend"
       @toggle-line="toggleLine"
     />
-    <UiIconButton
-      v-if="canMaximize"
-      class="chart-maximize-btn"
-      :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
-      :label="
-        maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
-      "
-      @click="emit('toggle-maximize')"
-    />
+    <div
+      ref="cornerActions"
+      class="chart-corner-actions"
+      :class="{ 'chart-corner-row': hasRightAxis }"
+    >
+      <UiIconButton
+        v-if="canMaximize"
+        class="chart-maximize-btn"
+        :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
+        :label="
+          maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
+        "
+        @click="emit('toggle-maximize')"
+      />
+      <ChartImageActions
+        v-if="imageActions && image.available"
+        :image="image"
+      />
+    </div>
     <div
       v-if="!message && partlyFailed"
       class="tw:flex tw:justify-center tw:px-8"
@@ -131,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -168,7 +179,6 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { getV5LegendTags } from '@/lib/charts/v5/legend'
 import type {
-  TimeSeriesChartExportOptions,
   TimeSeriesChartProps,
   ChartMargin,
 } from '@/lib/charts/types/TimeSeriesChartProps'
@@ -180,6 +190,7 @@ import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
+import { useChartImage } from '@/services/useChartImage'
 import {
   initializeV5ElevationScale,
   initializeV5TimeScale,
@@ -208,6 +219,8 @@ const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
 const legendContainer = useTemplateRef<HTMLElement>('legendContainer')
 const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
 const widthProbe = useTemplateRef<HTMLElement>('widthProbe')
+const cornerActions = useTemplateRef<HTMLElement>('cornerActions')
+const cornerWidth = ref(0)
 const width = ref(0)
 const legendContainerHeight = ref(0)
 const brushContainerHeight = ref(0)
@@ -220,6 +233,10 @@ useResizeObserver(
 useResizeObserver(
   legendContainer,
   ([entry]) => (legendContainerHeight.value = entry.contentRect.height),
+)
+useResizeObserver(
+  cornerActions,
+  ([entry]) => (cornerWidth.value = entry.contentRect.width),
 )
 useResizeObserver(
   brushContainer,
@@ -410,6 +427,16 @@ function getDragZoomModifier(): ModifierKey {
     ? ModifierKey.Shift
     : ModifierKey.None
 }
+
+const hasRightAxis = computed(
+  () => !!props.config.yAxis?.some((axis) => axis.position === 'right'),
+)
+// Keeps the legend clear of a row of buttons above a right value axis
+const legendMargin = computed<ChartMargin>(() => {
+  if (!props.imageActions || !hasRightAxis.value) return margin.value
+  const right = Math.max(margin.value.right ?? 0, cornerWidth.value)
+  return { ...margin.value, right }
+})
 
 const plotWeight = computed(() => props.config.plotWeight)
 
@@ -854,11 +881,36 @@ function getSvgElement() {
   return plot.value?.element ?? null
 }
 
-function exportImage(_options: TimeSeriesChartExportOptions) {
-  return undefined
+// Not of a chart with a message: it has nothing to show in an image
+const image = useChartImage(
+  () => (message.value ? undefined : plot.value),
+  () => {
+    const domain = plot.value?.scales.x?.scale.domain.get()
+    const showsTime = isTimeAxis.value && !!domain
+    return {
+      config: props.config,
+      series: props.series,
+      title: props.imageTitle,
+      runs: props.imageRuns,
+      period: showsTime
+        ? ([new Date(Number(domain[0])), new Date(Number(domain[1]))] as [
+            Date,
+            Date,
+          ])
+        : undefined,
+      profileTime: props.verticalProfile ? props.highlightTime : undefined,
+      selectedTime: props.highlightTime,
+      hasAxisTitles: props.settings.yAxis.yLabel,
+      incomplete: partlyFailed.value,
+    }
+  },
+)
+
+function getImage() {
+  return image
 }
 
-defineExpose({ getSvgElement, exportImage })
+defineExpose({ getSvgElement, getImage })
 </script>
 
 <style scoped>
@@ -1016,10 +1068,20 @@ defineExpose({ getSvgElement, exportImage })
   flex: 0 0 auto;
 }
 
-.chart-maximize-btn {
+/* A column, which fits in the margin of the plot beside the data */
+.chart-corner-actions {
   position: absolute;
   right: 0;
   top: 0;
-  z-index: 1;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Beside a right value axis there is only room above it */
+.chart-corner-actions.chart-corner-row {
+  flex-direction: row;
+  align-items: center;
 }
 </style>

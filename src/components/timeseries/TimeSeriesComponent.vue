@@ -41,6 +41,9 @@
             :can-show-table="canShowTable(subplot)"
             @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
             @show-table="tab = DisplayType.TimeSeriesTable"
+            image-actions
+            :image-title="config.title"
+            :image-runs="runs"
           >
             <template #brush="{ margin: chartMargin }">
               <TimeSeriesChartBrush
@@ -80,6 +83,8 @@
             :maximized="maximizedElevationSubplotId === subplot.id"
             :can-maximize="elevationChartSubplots.length > 1"
             @toggle-maximize="toggleMaximizeSubplot('elevation', subplot.id)"
+            image-actions
+            :image-title="elevationChartConfig.title"
           >
           </TimeSeriesChart>
         </KeepAlive>

@@ -662,6 +662,20 @@
     "step": "Schritt {index} von {count}"
   },
   "charts": {
+    "image": {
+      "copy": "Bild kopieren",
+      "save": "Als PNG speichern",
+      "copied": "Bild kopiert",
+      "copyFailed": "Das Bild konnte nicht kopiert werden. Erlauben Sie den Zugriff auf die Zwischenablage oder verwenden Sie „Als PNG speichern“.",
+      "saveFailed": "Das Bild konnte nicht gespeichert werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+      "location": "Ort: {locations} | Orte: {locations}",
+      "run": "Lauf: {name}, T0 {t0}",
+      "indexedRun": "Lauf [{index}]: {name}, T0 {t0}",
+      "period": "Zeitraum: {start} – {end}",
+      "time": "Zeitpunkt: {time}",
+      "timeZone": "Zeitzone: {zone}",
+      "madeOn": "Erstellt am {date}"
+    },
     "now": "Jetzt",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",

@@ -17,6 +17,7 @@ import {
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import TimeSeriesTable from '@/components/table/TimeSeriesTable.vue'
+import UiToastRegion from '@/components/ui/toast/UiToastRegion.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
@@ -1038,5 +1039,115 @@ export const ValueAxis = defineComponent({
       h('div', { style: { height: '400px', display: 'flex' } }, [
         h(TimeSeriesChartV5, { config, series: { points }, settings }),
       ])
+  },
+})
+
+const LOCATIONS = [
+  'Lock at the northern end of the Example canal',
+  'Example Harbour',
+  'Example Weir',
+]
+
+/** A chart with its buttons to copy it or save it as an image */
+export const ImageExport = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+    count: { type: Number, default: 2 },
+    rightAxis: { type: Boolean, default: false },
+    maximizable: { type: Boolean, default: false },
+    failed: { type: Boolean, default: false },
+    locale: { type: String, default: 'en-GB' },
+  },
+  setup(props) {
+    useStoryEnvironment({
+      get theme() {
+        return props.theme ?? 'light'
+      },
+      get locale() {
+        return props.locale
+      },
+      timeZone: 'Europe/Amsterdam',
+    })
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const group = createChartHandlersGroup()
+    const t0 = new Date(REVIEW_T0)
+    const ids = Array.from({ length: props.count }, (_, i) => `series-${i}`)
+    const resources = Object.fromEntries(
+      ids.map((id, i) => {
+        const resource = makeWaveSeries(REVIEW_START, 186, i * 3, 0.8, i * 0.05)
+        resource.header.unit = 'm'
+        resource.header.location = LOCATIONS[i % LOCATIONS.length]
+        resource.header.forecastDate = i % 2 === 0 ? t0 : undefined
+        return [id, resource]
+      }),
+    )
+    const colors = ['#1565c0', '#8e24aa', '#2e7d32', '#e65100', '#00838f']
+    const config: ChartConfig = {
+      id: 'image',
+      title: 'Water level',
+      xAxis: [
+        {
+          kind: 'time',
+          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
+        },
+      ],
+      yAxis: [
+        { kind: 'value', position: 'left', label: 'Water level (m)' },
+        ...(props.rightAxis
+          ? [
+              {
+                kind: 'value' as const,
+                position: 'right' as const,
+                label: 'Discharge (m3/s)',
+              },
+            ]
+          : []),
+      ],
+      series: ids.map((id, i) => {
+        const line = makeLineSeries(
+          id,
+          `${LOCATIONS[i % LOCATIONS.length]} water level [1] forecast ${i + 1}`,
+          colors[i % colors.length],
+        )
+        if (props.rightAxis && i === 1) line.options.y.axisIndex = 1
+        return line
+      }),
+    }
+    const runs = [{ key: 'run', index: 1, name: 'Example coastal model', t0 }]
+
+    return () =>
+      frame(
+        {
+          theme: props.theme as FrameProps['theme'],
+          density: props.density as FrameProps['density'],
+        },
+        () => [
+          h(
+            'div',
+            {
+              style: canvasStyle(props.theme ?? 'light', props.width, '460px'),
+            },
+            [
+              h(TimeSeriesChartV5, {
+                config,
+                series: resources,
+                group,
+                settings,
+                highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
+                runMarks: [{ id: 'run', time: t0, label: 'T0' }],
+                imageActions: true,
+                imageTitle: 'Water level at the Example canal',
+                imageRuns: runs,
+                canMaximize: props.maximizable,
+                notice: props.failed
+                  ? { type: 'error' as const, text: 'Loading failed.' }
+                  : undefined,
+              }),
+            ],
+          ),
+          h(UiToastRegion),
+        ],
+      )
   },
 })
