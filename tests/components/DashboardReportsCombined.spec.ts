@@ -293,20 +293,32 @@ test.describe('the rows of the report toolbar in a panel', () => {
       await report.scrollIntoViewIfNeeded()
 
       // Not by colour or by what is missing: an icon with a name
-      const mark = report.getByRole('img', { name: 'Not the current report' })
+      // A button like the others of the toolbar, also in its size for touch
+      const mark = report.getByRole('button', {
+        name: 'Not the current report',
+      })
       await expect(mark).toBeVisible()
       await expect(mark.locator('[data-icon="mdi"]')).toBeVisible()
       expect(await isHit(mark)).toBe(true)
+      const markBox = (await mark.boundingBox())!
+      const downloadBox = (await report
+        .getByRole('button', { name: 'Download report' })
+        .boundingBox())!
+      expect(markBox.width).toBe(downloadBox.width)
+      expect(markBox.height).toBe(downloadBox.height)
+      const tooltip = page.locator('[data-name="ui-tooltip"]', {
+        hasText: 'Not the current report',
+      })
+      // A press shows the tooltip, as on a touch screen, and hides it again
+      await mark.click()
+      await expect(tooltip).toBeVisible()
+      await mark.click()
+      await expect(tooltip).toBeHidden()
       // On keyboard focus the tooltip says the same
-      await mark.focus()
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Tab')
       await expect(mark).toBeFocused()
-      await expect(
-        page.locator('[data-name="ui-tooltip"]', {
-          hasText: 'Not the current report',
-        }),
-      ).toBeVisible()
+      await expect(tooltip).toBeVisible()
 
       // Still two rows, with the date and time in full
       const toolbar = report.locator('[data-name="ui-toolbar"]')
