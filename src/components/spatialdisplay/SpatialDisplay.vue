@@ -24,6 +24,7 @@
           :times="times"
           :settings="settings.map"
           :independent-context="independentContext"
+          :report-time="reportTime"
           v-model:elevation="elevation"
           @update:ensemble-selection="ensembleSelection = $event"
           @update:current-time="currentTime = $event"
@@ -77,6 +78,7 @@ import {
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
+import { useRegisterDashboardMap } from '@/services/useDashboardMap'
 import type { NavigateRoute } from '@/lib/router'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
@@ -99,6 +101,7 @@ interface Props {
   topologyNode?: TopologyNode
   settings?: ComponentSettings
   independentContext?: boolean
+  reportTime?: Date
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -291,7 +294,10 @@ const locationThresholdFilter = computed(() => {
   }
 })
 
-if (!props.independentContext) useDateRegistry(() => times.value ?? [])
+if (!props.independentContext) {
+  useDateRegistry(() => times.value ?? [])
+  useRegisterDashboardMap(() => props.topologyNode?.id)
+}
 
 const onlyCoverageLayersAvailable = computed(() => {
   const capabilities = layerCapabilities.value

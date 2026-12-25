@@ -1,23 +1,76 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TopologyNode, WebOCDashboard } from '@deltares/fews-pi-requests'
 import NodeScreenshotDialog from '@/components/reports/dynamic/NodeScreenshotDialog.vue'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
 import { getLayerNameForNode } from '@/lib/topology/displayTabs'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { provideDashboardMap } from '@/services/useDashboardMap'
+import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
+import type { ScreenshotContext } from '@/lib/dynamic-report/screenshotDialog'
+import en from '@/locales/en.json'
 
 const fakeMap = { name: 'map', resize: vi.fn() }
 const mobile = ref(false)
 vi.mock('@/services/useBreakpoints', () => ({
   useBreakpoints: () => ({ mobile }),
 }))
+
+const defaultTopology = (): TopologyNode[] => [
+  { id: 'one', name: 'First', gridDisplaySelection: { plotId: 'layer' } },
+  {
+    id: 'north',
+    name: 'North Basin',
+    topologyNodes: [
+      {
+        id: 'two',
+        name: 'Water level',
+        filterIds: ['filter'],
+      },
+      {
+        id: 'north-report',
+        name: 'Basin report',
+        dynamicReportDisplay: { id: 'report' },
+      },
+    ],
+  },
+  {
+    id: 'south',
+    name: 'South Basin',
+    topologyNodes: [
+      {
+        id: 'three',
+        name: 'Water level',
+        filterIds: ['filter-south'],
+      },
+    ],
+  },
+  {
+    id: 'isolated',
+    name: 'Summary',
+    topologyNodes: [
+      {
+        id: 'summary-report',
+        name: 'Daily summary',
+        dynamicReportDisplay: { id: 'summary' },
+      },
+    ],
+  },
+]
+
+const topologyState = vi.hoisted(() => ({
+  nodes: [] as TopologyNode[],
+}))
+
 const screenshotContext = vi.hoisted(() => ({
-  get: vi.fn(() => ({
+  get: vi.fn<() => ScreenshotContext | undefined>(() => ({
     source: 'rainfall',
     validTime: '2026-11-13T06:00:00.000Z',
   })),
 }))
+
 vi.mock('@/lib/dynamic-report/screenshot', () => ({
   captureNodeScreenshot: vi.fn(),
 }))
@@ -26,10 +79,9 @@ vi.mock('@/lib/topology/displayTabs', () => ({
 }))
 vi.mock('@/stores/topologyNodes', () => ({
   useTopologyNodesStore: () => ({
-    nodes: [
-      { id: 'one', name: 'First', gridDisplaySelection: { plotId: 'layer' } },
-      { id: 'two', name: 'Second', filterIds: ['filter'] },
-    ],
+    get nodes() {
+      return topologyState.nodes
+    },
   }),
 }))
 vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
@@ -39,6 +91,7 @@ vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
       locationIds: String,
       latitude: String,
       longitude: String,
+      reportTime: Date,
     },
     emits: ['navigate'],
     setup(_props, { slots, emit, expose }) {
@@ -48,6 +101,7 @@ vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
           'div',
           {
             'data-independent-context': String(_props.independentContext),
+            'data-report-time': _props.reportTime?.toISOString(),
             'data-location': _props.locationIds,
             'data-latitude': _props.latitude,
             'data-longitude': _props.longitude,
@@ -78,15 +132,23 @@ vi.mock('@/components/map/MapCaptureTarget.vue', () => ({
     },
   }),
 }))
+
+const lastInitialFocus = vi.hoisted(() => ({
+  fn: undefined as (() => HTMLElement | null) | undefined,
+}))
 vi.mock('@/components/ui/dialog/UiDialog.vue', () => ({
   default: defineComponent({
-    setup:
-      (_props, { slots, attrs }) =>
-      () =>
-        h('div', { ...attrs, class: 'capture-dialog' }, [
+    props: ['initialFocus'],
+    setup(props, { slots, attrs }) {
+      return () => {
+        lastInitialFocus.fn = props.initialFocus
+        return h('div', { ...attrs, class: 'capture-dialog' }, [
+          h('button', { type: 'button', 'aria-label': 'Close' }, 'Close'),
           slots.default?.(),
           slots.actions?.(),
-        ]),
+        ])
+      }
+    },
   }),
 }))
 vi.mock('@/components/ui/button/UiButton.vue', () => ({
@@ -99,25 +161,36 @@ vi.mock('@/components/ui/button/UiButton.vue', () => ({
 }))
 vi.mock('@/components/ui/select/UiAutocomplete.vue', () => ({
   default: defineComponent({
-    props: ['items', 'modelValue'],
+    props: ['items', 'modelValue', 'label'],
     emits: ['update:modelValue'],
     setup(props, { emit, attrs }) {
       return () =>
-        h(
-          'select',
-          {
-            ...attrs,
-            value: props.modelValue,
-            onChange: (event: Event) =>
-              emit(
-                'update:modelValue',
-                (event.target as HTMLSelectElement).value,
-              ),
-          },
-          props.items.map((item: { value: string; label: string }) =>
-            h('option', { value: item.value }, item.label),
+        h('div', { 'data-name': 'ui-autocomplete' }, [
+          h('input', {
+            'aria-label': props.label,
+            value:
+              props.items.find(
+                (item: { value: string }) => item.value === props.modelValue,
+              )?.label ?? '',
+            readOnly: true,
+          }),
+          h(
+            'select',
+            {
+              ...attrs,
+              'data-testid': 'node-select',
+              value: props.modelValue,
+              onChange: (event: Event) =>
+                emit(
+                  'update:modelValue',
+                  (event.target as HTMLSelectElement).value,
+                ),
+            },
+            props.items.map((item: { value: string; label: string }) =>
+              h('option', { value: item.value }, item.label),
+            ),
           ),
-        )
+        ])
     },
   }),
 }))
@@ -155,8 +228,20 @@ vi.mock('@/components/ui/alert/UiAlert.vue', () => ({
         h('div', slots.default?.()),
   }),
 }))
+
+beforeEach(() => {
+  vi.stubEnv('TZ', 'UTC')
+  setDisplayTimeZone('UTC')
+  sessionStorage.clear()
+  topologyState.nodes = defaultTopology()
+})
+
 afterEach(() => {
   mobile.value = false
+  lastInitialFocus.fn = undefined
+  setDisplayTimeZone(SYSTEM_TIME_ZONE)
+  sessionStorage.clear()
+  vi.unstubAllEnvs()
   vi.clearAllMocks()
   screenshotContext.get.mockReturnValue({
     source: 'rainfall',
@@ -164,59 +249,68 @@ afterEach(() => {
   })
 })
 
-function mountDialog() {
+function mountDialog(options?: {
+  initialNodeId?: string
+  reportTime?: string
+  dashboard?: WebOCDashboard
+}) {
   const open = ref(false)
   const captured = vi.fn()
   const host = document.createElement('div')
-  const app = createApp({
-    render: () =>
-      h(NodeScreenshotDialog, {
-        modelValue: open.value,
-        'onUpdate:modelValue': (value: boolean) => {
-          open.value = value
-        },
-        settings: getDefaultSettings(),
-        initialNodeId: 'two',
-        onCapture: captured,
-      }),
+  const Root = defineComponent({
+    setup() {
+      if (options?.dashboard) provideDashboardMap(options.dashboard)
+      return () =>
+        h(NodeScreenshotDialog, {
+          modelValue: open.value,
+          'onUpdate:modelValue': (value: boolean) => {
+            open.value = value
+          },
+          settings: getDefaultSettings(),
+          initialNodeId:
+            options && 'initialNodeId' in options
+              ? options.initialNodeId
+              : 'two',
+          reportTime: options?.reportTime,
+          onCapture: captured,
+        })
+    },
   })
+  const app = createApp(Root)
   app.use(
     createI18n({
       legacy: false,
-      locale: 'en',
-      messages: {
-        en: {
-          common: { cancel: 'Cancel' },
-          dynamicReport: {
-            screenshotTitle: 'Capture',
-            screenshotCaption:
-              '{node} - Source data: {source}. Valid time: {validTime} (UTC).',
-            screenshotInstructions:
-              'Choose a node, adjust the map and wait for the legend and chart to load.',
-            selectNode: 'Node',
-            screenshotSize: 'Screenshot size',
-            screenshotSizeSmall: 'Small ({size} px)',
-            screenshotSizeMedium: 'Medium ({size} px)',
-            screenshotSizeLarge: 'Large ({size} px)',
-            screenshotAspectRatio: 'Map aspect ratio',
-            addScreenshot: 'Add',
-            screenshotMapFailed: 'Map failed',
-            screenshotCaptureFailed: 'Capture failed',
-          },
-        },
-      },
+      locale: 'en-GB',
+      messages: { 'en-GB': en },
     }),
   )
   app.mount(host)
   open.value = true
   const addButton = () =>
-    Array.from(host.querySelectorAll('button')).find(
-      (button) => button.textContent === 'Add',
+    Array.from(host.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Add screenshot'),
     )!
-  return { app, open, captured, host, addButton }
+  const nodeSelect = () =>
+    host.querySelector<HTMLSelectElement>('[data-testid="node-select"]')!
+  return { app, open, captured, host, addButton, nodeSelect }
 }
 
 describe('node screenshot dialog', () => {
+  it('focuses the node field on opening rather than the Close button', async () => {
+    const { app, host, addButton } = mountDialog()
+    try {
+      await vi.waitFor(() => expect(addButton().disabled).toBe(false))
+      const target = lastInitialFocus.fn?.()
+      const nodeInput = host.querySelector(
+        '[data-name="ui-autocomplete"] input',
+      )
+      expect(target).toBe(nodeInput)
+      expect(target?.getAttribute('aria-label')).toBe('Select node')
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('uses the full mobile viewport and limits desktop width', async () => {
     const { app, host, addButton } = mountDialog()
     try {
@@ -226,6 +320,114 @@ describe('node screenshot dialog', () => {
       mobile.value = true
       await nextTick()
       expect(dialog.getAttribute('fullscreen')).toBe('true')
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('shows parent names in the node list and marks the map of the current dashboard', async () => {
+    const dashboard: WebOCDashboard = {
+      id: 'dash',
+      cssTemplate: 'grid.css',
+      groups: [
+        {
+          elements: [
+            {
+              gridTemplateArea: 'map',
+              items: [{ component: 'map', topologyNodeId: 'three' }],
+            },
+            {
+              gridTemplateArea: 'report',
+              items: [
+                {
+                  component: 'dynamic-report-display',
+                  topologyNodeId: 'north-report',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const { app, addButton, nodeSelect } = mountDialog({
+      initialNodeId: 'north-report',
+      dashboard,
+    })
+    try {
+      await vi.waitFor(() => expect(addButton().disabled).toBe(false))
+      expect(nodeSelect().value).toBe('three')
+      expect(
+        Array.from(nodeSelect().options, (option) => option.textContent),
+      ).toEqual([
+        'First',
+        'Water level · North Basin',
+        'Water level · South Basin · map of this dashboard',
+      ])
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('picks the nearest map in the same branch, else the session choice, and keeps the last choice after a screenshot', async () => {
+    const blob = new Blob(['map'], { type: 'image/png' })
+    vi.mocked(captureNodeScreenshot).mockResolvedValue(blob)
+
+    // 1. Report node in North Basin picks its sibling map 'two'
+    const first = mountDialog({ initialNodeId: 'north-report' })
+    try {
+      await vi.waitFor(() => expect(first.addButton().disabled).toBe(false))
+      expect(first.nodeSelect().value).toBe('two')
+
+      // Switch to 'three' and capture a screenshot
+      first.nodeSelect().value = 'three'
+      first.nodeSelect().dispatchEvent(new Event('change'))
+      await vi.waitFor(() => expect(first.addButton().disabled).toBe(false))
+      first.addButton().click()
+      await vi.waitFor(() => expect(first.open.value).toBe(false))
+
+      // Reopening after a screenshot keeps 'three' instead of resetting to 'two'
+      first.open.value = true
+      await vi.waitFor(() => expect(first.addButton().disabled).toBe(false))
+      expect(first.nodeSelect().value).toBe('three')
+    } finally {
+      first.app.unmount()
+    }
+
+    // 2. Later in the same session, a report in a branch with no map picks 'three'
+    const second = mountDialog({ initialNodeId: 'summary-report' })
+    try {
+      await vi.waitFor(() => expect(second.addButton().disabled).toBe(false))
+      expect(second.nodeSelect().value).toBe('three')
+    } finally {
+      second.app.unmount()
+    }
+  })
+
+  it('forwards the report time to SpatialDisplay and previews the caption before adding', async () => {
+    setDisplayTimeZone('Europe/Berlin')
+    screenshotContext.get.mockReturnValue({
+      source: 'currents_3d',
+      layerTitle: 'Water level',
+      moduleInstanceId: 'Estuary 3D',
+      elevation: { value: 0, unit: 'm', kind: 'depth' },
+      validTime: '2026-12-25T02:30:00.000Z',
+    })
+    const { app, host, addButton } = mountDialog({
+      initialNodeId: 'two',
+      reportTime: '2026-12-25T02:30:00.000Z',
+    })
+    try {
+      await vi.waitFor(() => expect(addButton().disabled).toBe(false))
+      expect(
+        host
+          .querySelector('[data-independent-context="true"]')
+          ?.getAttribute('data-report-time'),
+      ).toBe('2026-12-25T02:30:00.000Z')
+      expect(
+        host.querySelector('[data-testid="screenshot-caption"]')?.textContent,
+      ).toBe(
+        'Caption: Water level, Estuary 3D, depth 0 m, 25 Dec 2026, 03:30 CET',
+      )
     } finally {
       app.unmount()
     }
@@ -259,7 +461,7 @@ describe('node screenshot dialog', () => {
           expect(preview.style.aspectRatio).toBe('')
         }
         const sizeSelect = host.querySelector<HTMLSelectElement>(
-          'select[aria-label="Screenshot size"]',
+          'select[aria-label="Screenshot size (width × height)"]',
         )!
         expect(
           select.compareDocumentPosition(sizeSelect) &
@@ -286,27 +488,28 @@ describe('node screenshot dialog', () => {
   it('captures the selected node map and closes after success', async () => {
     const blob = new Blob(['map'], { type: 'image/png' })
     vi.mocked(captureNodeScreenshot).mockResolvedValue(blob)
-    const { app, open, captured, host, addButton } = mountDialog()
+    const { app, open, captured, host, addButton, nodeSelect } = mountDialog()
     try {
-      await vi.waitFor(() =>
-        expect(host.querySelector('select')?.value).toBe('two'),
-      )
+      await vi.waitFor(() => expect(nodeSelect().value).toBe('two'))
       await vi.waitFor(() => expect(getLayerNameForNode).toHaveBeenCalled())
       await nextTick()
       expect(
         host.querySelector('[data-independent-context="true"]'),
       ).not.toBeNull()
       expect(host.textContent).toContain(
-        'Choose a node, adjust the map and wait for the legend and chart to load.',
+        en.dynamicReport.screenshotInstructions,
       )
       const add = addButton()
       await vi.waitFor(() => expect(add.disabled).toBe(false))
+      expect(
+        host.querySelector('[data-testid="screenshot-caption"]')?.textContent,
+      ).toBe('Caption: Water level, rainfall, 13 Nov 2026, 06:00 UTC')
       add.click()
       await vi.waitFor(() =>
         expect(captured).toHaveBeenCalledWith(
           blob,
-          'Second',
-          'Second - Source data: rainfall. Valid time: 2026-11-13T06:00:00.000Z (UTC).',
+          'Water level',
+          'Water level, rainfall, 13 Nov 2026, 06:00 UTC',
         ),
       )
       expect(captureNodeScreenshot).toHaveBeenCalledWith(fakeMap, {
@@ -328,7 +531,7 @@ describe('node screenshot dialog', () => {
       try {
         await vi.waitFor(() => expect(addButton().disabled).toBe(false))
         const select = host.querySelector<HTMLSelectElement>(
-          'select[aria-label="Screenshot size"]',
+          'select[aria-label="Screenshot size (width × height)"]',
         )!
         expect(Array.from(select.options, (option) => option.value)).toEqual([
           '640',
@@ -357,14 +560,13 @@ describe('node screenshot dialog', () => {
         finish = resolve
       }),
     )
-    const { app, open, captured, host, addButton } = mountDialog()
+    const { app, open, captured, addButton, nodeSelect } = mountDialog()
     try {
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
       addButton().click()
       await vi.waitFor(() => expect(captureNodeScreenshot).toHaveBeenCalled())
-      const select = host.querySelector('select')!
-      select.value = 'one'
-      select.dispatchEvent(new Event('change'))
+      nodeSelect().value = 'one'
+      nodeSelect().dispatchEvent(new Event('change'))
       finish(new Blob(['map'], { type: 'image/png' }))
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
       expect(captured).not.toHaveBeenCalled()
@@ -384,7 +586,9 @@ describe('node screenshot dialog', () => {
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
       addButton().click()
       await vi.waitFor(() =>
-        expect(host.textContent).toContain('Capture failed'),
+        expect(host.textContent).toContain(
+          en.dynamicReport.screenshotCaptureFailed,
+        ),
       )
       expect(captured).not.toHaveBeenCalled()
       expect(open.value).toBe(true)
@@ -414,7 +618,9 @@ describe('node screenshot dialog', () => {
       })
       finish(new Blob(['map'], { type: 'image/png' }))
       await vi.waitFor(() =>
-        expect(host.textContent).toContain('Capture failed'),
+        expect(host.textContent).toContain(
+          en.dynamicReport.screenshotCaptureFailed,
+        ),
       )
       expect(captured).not.toHaveBeenCalled()
       expect(open.value).toBe(true)
@@ -444,8 +650,8 @@ describe('node screenshot dialog', () => {
       await vi.waitFor(() =>
         expect(captured).toHaveBeenCalledWith(
           blob,
-          'Second',
-          'Second - Source data: rainfall. Valid time: 2026-11-13T06:00:00.000Z (UTC).',
+          'Water level',
+          'Water level, rainfall, 13 Nov 2026, 06:00 UTC',
         ),
       )
       expect(captureNodeScreenshot).toHaveBeenCalledWith(fakeMap, {

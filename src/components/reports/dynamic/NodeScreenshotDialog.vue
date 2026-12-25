@@ -3,13 +3,15 @@
     v-model:open="open"
     :fullscreen="mobile"
     :max-width="1200"
+    :initial-focus="focusNodeField"
     :title="t('dynamicReport.screenshotTitle')"
-    ><div class="capture-content">
+    ><div ref="captureContent" class="capture-content">
       <p class="tw:mb-3">{{ t('dynamicReport.screenshotInstructions') }}</p>
       <UiAutocomplete
-        v-model="selectedNodeId"
+        :model-value="selectedNodeId"
         :items="nodeItems"
         :label="t('dynamicReport.selectNode')"
+        @update:model-value="onSelectNode"
       />
       <div class="tw:flex tw:gap-2 tw:mt-2">
         <UiSelect
@@ -53,6 +55,7 @@
             :topology-node="selectedNode"
             :layer-name="layerName"
             :settings="settings"
+            :report-time="reportDate"
             independent-context
             @navigate="onNavigate"
           >
@@ -62,6 +65,17 @@
           </SpatialDisplay>
         </div>
       </div>
+      <p
+        v-if="previewCaption"
+        class="tw:mt-2 tw:mb-0 tw:text-(--ui-muted)"
+        data-testid="screenshot-caption"
+      >
+        {{
+          t('dynamicReport.screenshotCaptionPreview', {
+            caption: previewCaption,
+          })
+        }}
+      </p>
     </div>
     <template #actions>
       <div class="tw:flex-1" />
@@ -79,38 +93,61 @@
 </template>
 
 <script setup lang="ts">
-import UiSelect from '@/components/ui/select/UiSelect.vue'
+import UiSelect, {
+  type UiSelectValue,
+} from '@/components/ui/select/UiSelect.vue'
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { TopologyNode } from '@deltares/fews-pi-requests'
 import type { Map } from 'maplibre-gl'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
-import { nodeHasMap } from '@/lib/topology/nodes'
 import { getLayerNameForNode } from '@/lib/topology/displayTabs'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
+import {
+  collectMapNodes,
+  formatScreenshotCaption,
+  formatScreenshotNodeLabel,
+  resolveInitialScreenshotNodeId,
+} from '@/lib/dynamic-report/screenshotDialog'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useStorage } from '@vueuse/core'
 import { useBreakpoints } from '@/services/useBreakpoints'
+import { useDashboardMapNodeId } from '@/services/useDashboardMap'
+import { provideMapSync } from '@/services/useMapSync'
+import { provideSelectedElevation } from '@/services/useSelectedElevation'
 
 interface Props {
   settings: ComponentSettings
   initialNodeId?: string
+  reportTime?: string
 }
 const props = defineProps<Props>()
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{
   capture: [image: Blob, label: string, caption: string]
 }>()
+
+// Isolate map movement and vertical slider from any dashboard group behind the dialog.
+provideMapSync()
+provideSelectedElevation()
+
 const { t } = useI18n()
 const { mobile } = useBreakpoints()
 const store = useTopologyNodesStore()
+const dashboardMapNodeId = useDashboardMapNodeId()
+const sessionLastNodeId = useStorage(
+  'weboc-screenshot-last-node-id',
+  '',
+  sessionStorage,
+)
+const lastCapturedNodeId = ref<string>()
+const captureContent = useTemplateRef<HTMLDivElement>('captureContent')
 const preview = useTemplateRef<HTMLDivElement>('preview')
 const previewArea = useTemplateRef<HTMLDivElement>('previewArea')
 const { height: previewAreaHeight } = useElementSize(previewArea)
@@ -143,23 +180,53 @@ const sizePresets = computed(() => {
   }))
 })
 
-const nodes = computed(() => {
-  const result: TopologyNode[] = []
-  function collect(items: TopologyNode[]) {
-    for (const node of items) {
-      if (nodeHasMap(node)) result.push(node)
-      if (node.topologyNodes) collect(node.topologyNodes)
-    }
-  }
-  collect(store.nodes)
-  return result
+const reportDate = computed(() => {
+  if (!props.reportTime) return undefined
+  const date = new Date(props.reportTime)
+  return Number.isNaN(date.getTime()) ? undefined : date
 })
+
+const mapNodeEntries = computed(() => collectMapNodes(store.nodes))
+const nodes = computed(() => mapNodeEntries.value.map((entry) => entry.node))
 const nodeItems = computed(() =>
-  nodes.value.map((node) => ({ label: node.name ?? node.id, value: node.id })),
+  mapNodeEntries.value.map((entry) => ({
+    label: formatScreenshotNodeLabel(entry, {
+      dashboardMapNodeId: dashboardMapNodeId.value,
+      mapOfDashboardLabel: t('dynamicReport.mapOfThisDashboard'),
+    }),
+    value: entry.node.id,
+  })),
 )
 const selectedNode = computed(() =>
   nodes.value.find((node) => node.id === selectedNodeId.value),
 )
+
+const previewCaption = computed(() => {
+  if (!open.value || !selectedNode.value || layerName.value === undefined) {
+    return ''
+  }
+  const context = spatialDisplay.value?.getScreenshotContext()
+  if (!context) return ''
+  return formatScreenshotCaption(
+    selectedNode.value.name ?? selectedNode.value.id,
+    context,
+    t,
+  )
+})
+
+function focusNodeField(): HTMLElement | null {
+  return (
+    captureContent.value?.querySelector<HTMLElement>(
+      '[data-name="ui-autocomplete"] input, input, select',
+    ) ?? null
+  )
+}
+
+function onSelectNode(value: UiSelectValue) {
+  if (typeof value !== 'string') return
+  selectedNodeId.value = value
+  if (value) sessionLastNodeId.value = value
+}
 
 watch(open, (isOpen) => {
   if (!isOpen) {
@@ -168,11 +235,14 @@ watch(open, (isOpen) => {
     return
   }
   error.value = ''
-  selectedNodeId.value = nodes.value.some(
-    (node) => node.id === props.initialNodeId,
-  )
-    ? props.initialNodeId
-    : nodes.value[0]?.id
+  selectedNodeId.value = resolveInitialScreenshotNodeId({
+    roots: store.nodes,
+    mapNodes: nodes.value,
+    dashboardMapNodeId: dashboardMapNodeId.value,
+    initialNodeId: props.initialNodeId,
+    lastCapturedNodeId: lastCapturedNodeId.value,
+    sessionNodeId: sessionLastNodeId.value || undefined,
+  })
 })
 
 let selectionVersion = 0
@@ -218,11 +288,8 @@ async function capture() {
   try {
     const context = spatialDisplay.value?.getScreenshotContext()
     if (!context) throw new Error('The screenshot data layer is not ready')
-    const caption = t('dynamicReport.screenshotCaption', {
-      node: node.name ?? node.id,
-      source: context.source,
-      validTime: context.validTime,
-    })
+    const nodeName = node.name ?? node.id
+    const caption = formatScreenshotCaption(nodeName, context, t)
     const image = await captureNodeScreenshot(currentMap, {
       legend:
         preview.value?.querySelector<HTMLElement>('.colourbar-container') ??
@@ -233,13 +300,17 @@ async function capture() {
       return
     const latestContext = spatialDisplay.value?.getScreenshotContext()
     if (
-      latestContext?.source !== context.source ||
-      latestContext?.validTime !== context.validTime
+      !latestContext ||
+      latestContext.source !== context.source ||
+      latestContext.validTime !== context.validTime ||
+      formatScreenshotCaption(nodeName, latestContext, t) !== caption
     )
       throw new Error(
         'The screenshot data layer or valid time changed during capture',
       )
-    emit('capture', image, node.name ?? node.id, caption)
+    lastCapturedNodeId.value = node.id
+    sessionLastNodeId.value = node.id
+    emit('capture', image, nodeName, caption)
     open.value = false
   } catch (cause) {
     console.error('Failed to capture node screenshot', cause)

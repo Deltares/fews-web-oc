@@ -203,7 +203,7 @@
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
-      :auto-play="settings.wmsLayer.autoPlay"
+      :auto-play="!independentContext && settings.wmsLayer.autoPlay"
     >
       <template #below-track>
         <SnapshotStrip
@@ -223,6 +223,16 @@
           class="tw:mb-1"
           style="margin-top: -7px"
         />
+      </template>
+      <template v-if="reportTimeComparison" #after-date>
+        <UiChip
+          square
+          :color="reportTimeComparison.isSame ? 'primary' : 'warning'"
+          class="tw:my-auto tw:ms-2 tw:max-w-full tw:min-w-0"
+          data-testid="screenshot-time-status"
+        >
+          <span class="tw:truncate">{{ reportTimeComparison.text }}</span>
+        </UiChip>
       </template>
     </DateTimeSlider>
   </MapComponent>
@@ -269,6 +279,16 @@ import EnsembleMemberPicker from '@/components/wms/panel/EnsembleMemberPicker.vu
 import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
+import UiChip from '@/components/ui/chip/UiChip.vue'
+import { useI18n } from 'vue-i18n'
+import { systemTimeAuthority } from '@/services/system-time'
+import { provideColourScalesStore } from '@/stores/colourScales'
+import {
+  findNearestDate,
+  formatReportTimeComparison,
+  getElevationKind,
+  type ScreenshotContext,
+} from '@/lib/dynamic-report/screenshotDialog'
 import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
 import ElevationSlider from '@/components/wms/ElevationSlider.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -344,6 +364,7 @@ interface Props {
   boundingBox?: BoundingBox
   settings: ComponentSettings['map']
   independentContext?: boolean
+  reportTime?: Date
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -436,6 +457,51 @@ watch(
   },
 )
 
+const { t } = useI18n()
+if (props.independentContext) {
+  doFollowNow.value = false
+}
+const autoSelectedTime = ref<number>()
+const userPickedDate = ref<Date>()
+
+watch(selectedDateOfSlider, (date) => {
+  if (
+    props.independentContext &&
+    date !== undefined &&
+    date.getTime() !== autoSelectedTime.value
+  ) {
+    userPickedDate.value = date
+  }
+})
+
+watch(
+  [() => props.times, () => props.reportTime, () => props.timesDefault],
+  ([times, reportTime, timesDefault]) => {
+    if (!props.independentContext || !times?.length || doFollowNow.value) return
+    const target =
+      userPickedDate.value ??
+      reportTime ??
+      timesDefault ??
+      systemTimeAuthority.now()
+    const nearest = findNearestDate(times, target)
+    if (
+      nearest &&
+      selectedDateOfSlider.value?.getTime() !== nearest.getTime()
+    ) {
+      autoSelectedTime.value = nearest.getTime()
+      selectedDateOfSlider.value = nearest
+    }
+  },
+  { immediate: true },
+)
+
+const reportTimeComparison = computed(() => {
+  if (!props.independentContext || !props.reportTime || !selectedDate.value) {
+    return undefined
+  }
+  return formatReportTimeComparison(selectedDate.value, props.reportTime, t)
+})
+
 const selectedLocationIds = computed(() => props.locationIds?.split(',') ?? [])
 const selectedLocationCategories = useStorage<string[]>(
   'weboc-selected-location-categories-v1.0.0',
@@ -455,12 +521,30 @@ useSpatialDisplayShortcuts({
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
+function buildScreenshotContext(): ScreenshotContext | undefined {
+  const layer = layerOptions.value
+  if (!layer?.time) return undefined
+  const capabilities = props.layerCapabilities
+  const elevation =
+    capabilities?.elevation && layer.elevation != null
+      ? {
+          value: layer.elevation,
+          unit: elevationUnit.value || capabilities.elevation.unitSymbol || '',
+          kind: getElevationKind(capabilities.elevation),
+        }
+      : undefined
+  return {
+    source: layer.name,
+    layerTitle: capabilities?.title,
+    groupTitle: capabilities?.groupTitle,
+    moduleInstanceId: capabilities?.keywordList?.[0]?.moduleInstanceId,
+    elevation,
+    validTime: layer.time.toISOString(),
+  }
+}
 defineExpose({
   getScreenshotContext: () => {
-    const layer = layerOptions.value
-    return layer?.time
-      ? { source: layer.name, validTime: layer.time.toISOString() }
-      : undefined
+    return buildScreenshotContext()
   },
 })
 const isLoading = ref(false)
@@ -479,6 +563,7 @@ const layerKind = ref(LayerKind.Static)
 const localPinia = props.independentContext ? createPinia() : undefined
 const parentPinia = getActivePinia()
 const colourScalesStore = useColourScalesStore(localPinia)
+provideColourScalesStore(colourScalesStore)
 if (localPinia) {
   setActivePinia(parentPinia)
   onScopeDispose(() => {

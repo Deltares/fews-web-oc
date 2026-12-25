@@ -7,7 +7,10 @@ import type {
 import {
   effectScope,
   EffectScope,
+  inject,
+  type InjectionKey,
   MaybeRefOrGetter,
+  provide,
   reactive,
   ref,
   toValue,
@@ -162,6 +165,19 @@ const useColourScalesStore = defineStore('colourScales', () => {
     resetRange,
   }
 })
+
+export type ColourScalesStore = ReturnType<typeof useColourScalesStore>
+
+const COLOUR_SCALES_STORE_KEY: InjectionKey<ColourScalesStore> =
+  Symbol('colourScalesStore')
+
+export function provideColourScalesStore(store: ColourScalesStore): void {
+  provide(COLOUR_SCALES_STORE_KEY, store)
+}
+
+export function useScopedColourScalesStore(): ColourScalesStore {
+  return inject(COLOUR_SCALES_STORE_KEY, undefined) ?? useColourScalesStore()
+}
 
 export { useColourScalesStore }
 

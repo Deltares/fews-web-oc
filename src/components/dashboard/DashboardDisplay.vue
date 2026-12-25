@@ -30,6 +30,7 @@ import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { createDateRegistry } from '@deltares/fews-web-oc-composables'
 import { provideSelectedDate } from '@/services/useSelectedDate'
+import { provideDashboardMap } from '@/services/useDashboardMap'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useDynamicCss } from '@/services/useDynamicCss'
 import DashboardGroup from './DashboardGroup.vue'
@@ -63,6 +64,8 @@ function setupDates() {
   provideSelectedDate(selectedDate)
   return createDateRegistry()
 }
+
+provideDashboardMap(() => props.dashboard)
 
 const groups = computed(() => props.dashboard.groups)
 const cssUrl = computed(() =>
