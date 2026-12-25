@@ -67,7 +67,7 @@ export const DisplayLegend = defineComponent({
         request: `timeseries?locationIds=${item.request}`,
       })),
     )
-    const { series } = useTimeSeries(requests, () => ({
+    const { series, loadStatus } = useTimeSeries(requests, () => ({
       startTime: period.value[0],
       endTime: period.value[1],
     }))
@@ -100,6 +100,7 @@ export const DisplayLegend = defineComponent({
               key,
               config: config.value,
               series: series.value,
+              loadStatus: loadStatus.value,
               settings: settings.value,
               group,
               highlightTime: highlightTime.value,

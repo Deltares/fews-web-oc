@@ -66,6 +66,7 @@
     </div>
     <div
       v-if="!message && partlyFailed"
+      ref="failedMessage"
       class="tw:flex tw:justify-center tw:px-8"
     >
       <ChartStateMessage
@@ -226,8 +227,10 @@ const legendContainer = useTemplateRef<HTMLElement>('legendContainer')
 const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
 const widthProbe = useTemplateRef<HTMLElement>('widthProbe')
 const cornerActions = useTemplateRef<HTMLElement>('cornerActions')
+const failedMessage = useTemplateRef<HTMLElement>('failedMessage')
 const cornerWidth = ref(0)
 const cornerHeight = ref(0)
+const failedMessageHeight = ref(0)
 const width = ref(0)
 const legendContainerHeight = ref(0)
 const brushContainerHeight = ref(0)
@@ -240,6 +243,10 @@ useResizeObserver(
 useResizeObserver(
   legendContainer,
   ([entry]) => (legendContainerHeight.value = entry.contentRect.height),
+)
+useResizeObserver(
+  failedMessage,
+  ([entry]) => (failedMessageHeight.value = entry.contentRect.height),
 )
 useResizeObserver(cornerActions, ([entry]) => {
   cornerWidth.value = entry.contentRect.width
@@ -736,8 +743,10 @@ const isLegendCollapsed = computed(
 const legendOverlayStyle = computed<CSSProperties>(() => {
   const { left = 0, right = 0, top = 0, bottom = 0 } = margin.value
   const { placement } = props.settings.legend
+  // The message is above the plot, and the legend lies over both
+  const messageHeight = failedMessage.value ? failedMessageHeight.value : 0
   return {
-    margin: `${top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    margin: `${messageHeight + top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
