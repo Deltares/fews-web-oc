@@ -210,3 +210,127 @@ for (const placement of [
     })
   }
 }
+
+const overlap = (
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) =>
+  a.x < b.x + b.width - 0.5 &&
+  b.x < a.x + a.width - 0.5 &&
+  a.y < b.y + b.height - 0.5 &&
+  b.y < a.y + a.height - 0.5
+
+for (const kind of ['noValues', 'unreliable']) {
+  for (const locale of ['en-GB', 'de']) {
+    for (const placement of ['above chart', 'upper left', 'lower right']) {
+      for (const width of [320, 420, 502, 640, 900]) {
+        test(`nothing overlaps: ${kind}, ${locale}, legend ${placement}, ${width}px`, async ({
+          mount,
+        }) => {
+          const component = await mount(story, {
+            kind,
+            locale,
+            placement,
+            width,
+            zoomed: true,
+          })
+          const chart = component.locator('.chart-v5').first()
+          const message = chart.locator('.chart-state-message')
+          const reset = chart.getByRole('button', {
+            name: /^(Reset zoom|Zoom zurücksetzen)/,
+          })
+          const parts = [
+            message.locator('span').first(),
+            reset,
+            chart.getByRole('button', { name: /^Level first/ }),
+          ]
+          if (kind === 'unreliable') {
+            parts.push(
+              message.getByRole('button', {
+                name: /^(Show as table|Als Tabelle anzeigen)$/,
+              }),
+            )
+          }
+          await expect(chart.locator('.chart-container > svg')).toBeVisible()
+          await expect(reset).toBeVisible()
+
+          // Polled, as the plot follows the height of the message
+          await expect(async () => {
+            const chartBox = (await chart.boundingBox())!
+            const boxes = []
+            for (const part of parts) boxes.push((await part.boundingBox())!)
+            for (const [index, box] of boxes.entries()) {
+              for (const other of boxes.slice(index + 1)) {
+                expect(overlap(box, other)).toBe(false)
+              }
+              expect(box.y).toBeGreaterThanOrEqual(chartBox.y)
+              expect(box.y + box.height).toBeLessThanOrEqual(
+                chartBox.y + chartBox.height,
+              )
+              expect(box.x + box.width).toBeLessThanOrEqual(
+                chartBox.x + chartBox.width,
+              )
+            }
+          }).toPass()
+          // Nothing lies over the buttons
+          for (const button of await message.getByRole('button').all()) {
+            await button.click({ trial: true })
+          }
+          await reset.click({ trial: true })
+        })
+      }
+    }
+  }
+}
+
+test('reset zoom is shortened to its icon when the row has no room', async ({
+  mount,
+}) => {
+  const component = await mount(story, {
+    kind: 'unreliable',
+    width: 420,
+    zoomed: true,
+  })
+  const chart = component.locator('.chart-v5').first()
+  const reset = chart.getByRole('button', { name: /^Reset zoom, showing/ })
+
+  await expect(reset).toHaveText('')
+  await expect(reset).toHaveAttribute('title', /^Reset zoom, showing/)
+  // The message stays whole
+  await expect(
+    chart.getByText('Only unreliable values from 3 to 22 May 2026.'),
+  ).toBeVisible()
+  await reset.click()
+  await expect(reset).toHaveCount(0)
+})
+
+test('reset zoom keeps its period when the row has room', async ({ mount }) => {
+  const component = await mount(story, {
+    kind: 'noValues',
+    width: 900,
+    zoomed: true,
+  })
+  const chart = component.locator('.chart-v5').first()
+
+  await expect(
+    chart.getByRole('button', { name: /^Reset zoom, showing/ }),
+  ).toContainText(/May.*–.*May/)
+})
+
+for (const zoomed of [false, true]) {
+  for (const single of [false, true]) {
+    test(`a chart of words has one message, zoomed ${zoomed}, single ${single}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { kind: 'words', zoomed, single })
+      const chart = component.locator('.chart-v5').first()
+
+      await expect(chart).toContainText('values that are words, not numbers')
+      await expect(chart.locator('.chart-state-message')).toHaveCount(1)
+      await expect(chart).not.toContainText('No values')
+      await expect(
+        chart.getByRole('button', { name: /^Reset zoom/ }),
+      ).toHaveCount(zoomed ? 1 : 0)
+    })
+  }
+}

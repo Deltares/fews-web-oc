@@ -200,6 +200,10 @@ for (const [index, name] of [
     const plot = chart.locator(
       '.chart-container > svg > rect:not([data-layer])',
     )
+    // The plot of a low chart follows on the next frame
+    await expect
+      .poll(async () => (await plot.boundingBox())?.height)
+      .toBeLessThan(100)
     const box = (await plot.boundingBox())!
     const y = box.y + box.height * 0.8
     await page.mouse.move(box.x + box.width * 0.1, y)

@@ -11,7 +11,7 @@
     tabindex="-1"
   >
     <div
-      v-if="stateTitle && (message || emptyState)"
+      v-if="stateTitle && message"
       class="chart-state-title tw:px-2 tw:font-bold"
       :class="{ 'tw:pe-10': canMaximize }"
     >
@@ -19,8 +19,9 @@
     </div>
     <div
       v-if="
-        !message &&
-        (settings.legend.placement === 'above chart' ||
+        !replacesPlot &&
+        (message ||
+          settings.legend.placement === 'above chart' ||
           settings.legend.placement === 'under chart')
       "
       ref="legendContainer"
@@ -33,7 +34,7 @@
       />
     </div>
     <ChartLegendOverlay
-      v-else-if="!message"
+      v-else-if="!replacesPlot"
       :tags="legendTags"
       :margin="margin"
       :settings="settings.legend"
@@ -62,29 +63,53 @@
     </div>
     <div
       class="chart-body"
-      :class="{ 'with-message': message }"
+      :class="{
+        'with-message': replacesPlot,
+        'with-overlay': message?.overPlot,
+      }"
       :style="chartContainerStyle"
     >
       <div ref="chartContainer" class="chart-container"></div>
-      <div v-if="emptyState" class="chart-no-values" :style="plotAreaStyle">
-        <ChartStateMessage
-          :text="emptyText"
-          :action-label="emptyActionLabel"
-          @action="emit('show-table')"
-        />
-      </div>
-      <div v-if="message" class="chart-message">
+      <div
+        v-if="message"
+        :class="message.overPlot ? 'chart-no-values' : 'chart-message'"
+        :style="message.overPlot ? plotAreaStyle : undefined"
+      >
         <ChartStateMessage
           :type="message.type"
           :text="message.text"
           :detail="message.detail"
           :action-label="message.actionLabel"
           :loading="message.loading"
+          :fitted-label="collapsed && showResetZoom ? resetZoomText : undefined"
           @action="message.action?.()"
-        />
+        >
+          <template v-if="showResetZoom" #default="{ compact }">
+            <UiIconButton
+              v-if="compact"
+              icon="mdi-magnify-close"
+              :label="resetZoomLabel ?? $t('charts.resetZoom')"
+              variant="outlined"
+              size="sm"
+              @click="resetZoom"
+            />
+            <UiButton
+              v-else
+              variant="outlined"
+              size="sm"
+              prepend-icon="mdi-magnify"
+              append-icon="mdi-close"
+              :aria-label="resetZoomLabel"
+              :title="$t('charts.resetZoom')"
+              @click="resetZoom"
+            >
+              {{ resetZoomText }}
+            </UiButton>
+          </template>
+        </ChartStateMessage>
       </div>
       <UiButton
-        v-if="showResetZoom"
+        v-else-if="showResetZoom"
         class="chart-reset-zoom"
         :style="resetZoomStyle"
         variant="outlined"
@@ -95,7 +120,7 @@
         :title="$t('charts.resetZoom')"
         @click="resetZoom"
       >
-        {{ visiblePeriod ?? $t('charts.resetZoom') }}
+        {{ resetZoomText }}
       </UiButton>
     </div>
     <div v-show="!collapsed" ref="brushContainer" class="brush-container">
@@ -409,51 +434,9 @@ interface Message {
   actionLabel?: string
   loading?: boolean
   action?: () => void
+  /** Over the axes of the plot, instead of in place of the plot */
+  overPlot?: boolean
 }
-
-/** What is shown in place of the plot */
-const message = computed<Message | undefined>(() => {
-  if (props.notice) {
-    const { retry, ...notice } = props.notice
-    return retry
-      ? { ...notice, actionLabel: t('charts.tryAgain'), action: retry }
-      : notice
-  }
-  if (plotError.value) {
-    // Values that are words are drawn on a band axis, which is not supported
-    if (!props.config.yAxis?.some((axis) => axis.kind === 'band')) {
-      return { type: 'info', text: t('common.chartUnavailable') }
-    }
-    return {
-      type: 'info',
-      text: t('charts.textValues'),
-      ...(props.canShowTable
-        ? {
-            actionLabel: t('charts.showAsTable'),
-            action: () => emit('show-table'),
-          }
-        : {}),
-    }
-  }
-  if (chartState.value.state === 'failed') {
-    return {
-      type: 'error',
-      text: t('charts.loadFailed'),
-      actionLabel: t('charts.tryAgain'),
-      loading: isRetrying.value || chartState.value.isPrevious,
-      action: retry,
-    }
-  }
-  return undefined
-})
-// A chart with a message is low to leave the room to the other charts. Alone it
-// keeps its height, so nothing jumps.
-const collapsed = computed(
-  () =>
-    !!(message.value || emptyState.value) &&
-    !!props.canMaximize &&
-    !props.maximized,
-)
 
 const emptyText = computed<string>((previous) => {
   // Says nothing about a new period before it is loaded
@@ -466,17 +449,57 @@ const emptyText = computed<string>((previous) => {
   }
   return t(`charts.${key}`, formatPeriodEnds(start, end))
 })
-const emptyActionLabel = computed(() =>
-  emptyState.value === 'unreliable' && props.canShowTable
-    ? t('charts.showAsTable')
-    : undefined,
+/** The one message of the chart, the first of these that applies */
+const message = computed<Message | undefined>(() => {
+  if (props.notice) {
+    const { retry, ...notice } = props.notice
+    return retry
+      ? { ...notice, actionLabel: t('charts.tryAgain'), action: retry }
+      : notice
+  }
+  if (chartState.value.state === 'failed') {
+    return {
+      type: 'error',
+      text: t('charts.loadFailed'),
+      actionLabel: t('charts.tryAgain'),
+      loading: isRetrying.value || chartState.value.isPrevious,
+      action: retry,
+    }
+  }
+  const showTable = props.canShowTable
+    ? {
+        actionLabel: t('charts.showAsTable'),
+        action: () => emit('show-table'),
+      }
+    : {}
+  if (plotError.value) {
+    // Values that are words are drawn on a band axis, which is not supported
+    return props.config.yAxis?.some((axis) => axis.kind === 'band')
+      ? { type: 'info', text: t('charts.textValues'), ...showTable }
+      : { type: 'info', text: t('common.chartUnavailable') }
+  }
+  if (emptyState.value) {
+    return {
+      type: 'info',
+      text: emptyText.value,
+      overPlot: true,
+      ...(emptyState.value === 'unreliable' ? showTable : {}),
+    }
+  }
+  return undefined
+})
+const replacesPlot = computed(() => !!message.value && !message.value.overPlot)
+// A chart with a message is low to leave the room to the other charts. Alone it
+// keeps its height, so nothing jumps.
+const collapsed = computed(
+  () => !!message.value && !!props.canMaximize && !props.maximized,
 )
 
 const plotAreaStyle = computed<CSSProperties>(() => ({
-  top: `${margin.value.top ?? 0}px`,
-  right: `${margin.value.right ?? 0}px`,
-  bottom: `${margin.value.bottom ?? 0}px`,
-  left: `${margin.value.left ?? 0}px`,
+  marginTop: `${margin.value.top ?? 0}px`,
+  marginRight: `${margin.value.right ?? 0}px`,
+  marginBottom: `${margin.value.bottom ?? 0}px`,
+  marginLeft: `${margin.value.left ?? 0}px`,
 }))
 
 // Inside the plot, in the corner opposite to a legend that lies on it
@@ -495,13 +518,13 @@ const resetZoomStyle = computed<CSSProperties>(() => {
 const isValueAxisZoomed = ref(false)
 const showResetZoom = computed(
   () =>
-    isTimeAxis.value &&
-    // Not over the message of a low chart, which has no plot
-    !(collapsed.value && message.value) &&
-    (domain.value !== undefined || isValueAxisZoomed.value),
+    isTimeAxis.value && (domain.value !== undefined || isValueAxisZoomed.value),
 )
 const visiblePeriod = computed(() =>
   domain.value ? formatVisiblePeriod(...domain.value) : undefined,
+)
+const resetZoomText = computed(
+  () => visiblePeriod.value ?? t('charts.resetZoom'),
 )
 const resetZoomLabel = computed(() =>
   visiblePeriod.value
@@ -539,8 +562,9 @@ const chartLayoutStyle = computed<CSSProperties>(() => {
 
   const top = margin.value.top ?? 0
   const bottom = margin.value.bottom ?? 0
-  const basis =
-    top + bottom + brushContainerHeight.value + legendContainerHeight.value
+  // The height stays known after a legend in the flow is gone
+  const legendHeight = legendContainer.value ? legendContainerHeight.value : 0
+  const basis = top + bottom + brushContainerHeight.value + legendHeight
   return {
     flexDirection,
     flexBasis: `${basis}px`,
@@ -896,11 +920,23 @@ defineExpose({ getSvgElement, exportImage })
   height: auto;
 }
 
-.chart-no-values {
+/* Grows with its message, so that stays whole */
+.collapsed .chart-body.with-overlay {
+  height: auto;
+  min-height: 8rem;
+}
+
+/* The plot lies under the message and takes the height of the body */
+.with-overlay .chart-container {
   position: absolute;
-  display: grid;
-  place-items: center;
-  overflow: auto;
+  inset: 0;
+}
+
+.chart-no-values {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
   pointer-events: none;
 }
 

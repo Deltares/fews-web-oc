@@ -833,6 +833,7 @@ export const ChartStates = defineComponent({
     single: { type: Boolean, default: false },
     placement: { type: String, default: 'above chart' },
     width: { type: Number, default: 900 },
+    zoomed: { type: Boolean, default: false },
   },
   setup(props) {
     setDisplayTimeZone('UTC')
@@ -841,7 +842,11 @@ export const ChartStates = defineComponent({
     const settings = getDefaultSettings().charts.timeSeriesChart
     settings.legend.placement = props.placement as LegendPlacement
     const action = ref('')
-    const domain = ref<[Date, Date]>()
+    const domain = ref<[Date, Date] | undefined>(
+      props.zoomed
+        ? [new Date('2026-05-04T00:00:00Z'), new Date('2026-05-11T00:00:00Z')]
+        : undefined,
+    )
 
     // Beside the panel, so a single chart is its only child
     return () => {
@@ -854,7 +859,8 @@ export const ChartStates = defineComponent({
       }
       if (props.kind === 'noValues') series.first = levelSeries([])
       if (props.kind === 'unreliable') series.first = levelSeries([1, 2], '6')
-      if (props.kind === 'words') series.first = levelSeries([1, 2])
+      // Words have no number
+      if (props.kind === 'words') series.first = levelSeries([Number.NaN])
       if (props.kind === 'partly') {
         series.first = levelSeries([2, 1, 3])
         first.series[0].dataResources.push('other')
