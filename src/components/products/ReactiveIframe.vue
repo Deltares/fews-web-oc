@@ -4,7 +4,6 @@
     v-if="props.src"
     :key="props.src"
     ref="iframeRef"
-    tabindex="0"
     :title="props.title"
     :src="props.src"
     class="iframe"

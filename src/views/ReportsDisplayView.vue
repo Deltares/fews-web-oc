@@ -11,12 +11,12 @@
       @download="downloadFile"
     />
 
-    <!-- Takes the focus when a button in it has done its work and is removed.
-         The keyboard scrolls it from the frame inside it. -->
+    <!-- In the tab order while there is a report to scroll with the keyboard;
+         otherwise it only takes the focus of a button that is removed -->
     <section
       ref="reportArea"
       :aria-label="frameTitle"
-      tabindex="-1"
+      :tabindex="viewState === 'ready' ? 0 : -1"
       class="report-display-view__canvas tw:relative tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-auto tw:bg-(--ui-surface) tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
     >
       <ReportViewState

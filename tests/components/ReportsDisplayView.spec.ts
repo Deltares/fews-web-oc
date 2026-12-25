@@ -65,21 +65,18 @@ test.describe('ReportsDisplayView', () => {
     })
   }
 
-  test('is scrolled with the keyboard from the report frame', async ({
+  test('can be focused and scrolled with the keyboard', async ({
     mount,
     page,
   }) => {
-    const { component, iframe } = await mountScrolling(mount, page, 'Default')
+    const { component } = await mountScrolling(mount, page, 'Default')
+    const canvas = component.locator('.report-display-view__canvas')
     await component.getByRole('button', { name: 'Download report' }).focus()
     await page.keyboard.press('Tab')
-    await expect(iframe).toBeFocused()
+    await expect(canvas).toBeFocused()
     await page.keyboard.press('PageDown')
     await expect
-      .poll(() =>
-        component
-          .locator('.report-display-view__canvas')
-          .evaluate((el) => el.scrollTop),
-      )
+      .poll(() => canvas.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0)
   })
 
