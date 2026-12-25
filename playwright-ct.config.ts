@@ -5,6 +5,10 @@ import { CT_SERVER_PORT } from './vite.config-ct'
 // component gallery and not, for example, the WebOC dev server on 5173
 const galleryUrl = `http://localhost:${CT_SERVER_PORT}/playwright/gallery/index.html`
 
+// In CI the tests use a build of the gallery. The dev server sends every module
+// as a request of its own, which each test repeats when it loads the gallery.
+const useBuild = !!process.env.CI || !!process.env.CT_BUILD
+
 export default defineConfig({
   testDir: './tests/components',
   testMatch: '**/*.spec.ts',
@@ -20,8 +24,7 @@ export default defineConfig({
     { name: 'app', testIgnore: 'ui/**' },
   ],
   fullyParallel: true,
-  // Parallel workers share one Vite dev server, which then serves each story
-  // several times slower than to a single worker
+  // The workers use every core of the CI runner, so a test can be slow there
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -37,8 +40,11 @@ export default defineConfig({
     reuseContext: true,
   },
   webServer: {
-    command: 'vite --config vite.config-ct.ts',
+    command: useBuild
+      ? 'vite build --config vite.config-ct.ts --logLevel warn && vite preview --config vite.config-ct.ts'
+      : 'vite --config vite.config-ct.ts',
     url: galleryUrl,
+    timeout: 120_000,
     reuseExistingServer: !process.env.CI,
   },
 })

@@ -84,6 +84,10 @@ let app: App | undefined
   props.value = {}
 }
 
+// For the tests of a map screenshot, which has no component of its own
+;(window as any).importScreenshot = () =>
+  import('../../src/lib/dynamic-report/screenshot')
+
 // Playwright sets navigator.webdriver, only show the picker when browsing by hand
 if (!navigator.webdriver) {
   import('./picker').then(({ createStoryPicker }) =>

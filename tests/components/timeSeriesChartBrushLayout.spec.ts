@@ -9,7 +9,8 @@ for (const plotWeight of [undefined, 1]) {
       releaseBrush = resolve
     })
     await page.route(
-      '**/src/components/charts/v5/TimeSeriesChartBrushV5.vue',
+      // The source on the dev server, or its chunk in the built gallery
+      /\/TimeSeriesChartBrushV5(\.vue|-[\w-]+\.js)$/,
       async (route) => {
         await brushReady
         await route.continue()

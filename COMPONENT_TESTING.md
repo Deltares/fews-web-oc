@@ -25,6 +25,18 @@ For Playwright watch mode, use:
 npx playwright test -c playwright-ct.config.ts --watch
 ```
 
+### Run against the built gallery, like CI
+```bash
+CT_BUILD=1 npm run test:component
+```
+CI builds the gallery first (about 10 seconds) and serves the build, because the
+dev server sends hundreds of separate modules to every test. Vue then runs in
+production mode: a component that keeps updating itself is not stopped after 100
+updates, as it is on the dev server.
+
+Do not import source files by their URL in a test (`/src/...`): these only exist
+on the dev server.
+
 ### View the gallery
 Open your browser to `http://localhost:5173/playwright/gallery/index.html` while the dev server is running:
 ```bash
