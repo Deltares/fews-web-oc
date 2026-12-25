@@ -65,9 +65,28 @@
     }
   },
   "reports": {
+    "report": "Report",
+    "analysisTime": "Analysis time",
+    "selectReport": "Select report",
+    "selectAnalysisTime": "Select analysis time",
+    "current": "Current",
     "downloadReport": "Download report",
+    "loadingReport": "Loading report",
     "loadFailed": "Failed to load report",
-    "noReportAvailable": "No report available"
+    "loadErrorTitle": "This report could not be loaded.",
+    "listLoadErrorTitle": "The list of reports could not be loaded.",
+    "analysisTimeLabel": "Analysis time {time}",
+    "tryAgain": "Try again",
+    "noReportAvailable": "No report available",
+    "noLongerAvailableTitle": "This report is no longer available.",
+    "showCurrentReport": "Show current report",
+    "frameTitle": "{name} — {time}",
+    "age": {
+      "lessThanMinute": "< 1 min old",
+      "minutes": "{count} min old",
+      "hours": "{count} h old",
+      "days": "{count} day old | {count} days old"
+    }
   },
   "layout": {
     "more": "More",
