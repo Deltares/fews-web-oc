@@ -332,6 +332,30 @@ test.describe('UiPopover', () => {
     await expect(popover).toBeHidden()
     await expect(component.getByTestId('applied')).toHaveText('Kaub')
   })
+
+  test('stays open while the user works next to it when persistent', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount('ui/popover/UiPopover/Persistent')
+    const activator = component.getByRole('button', { name: 'Filter' })
+    const popover = page.getByRole('dialog', { name: 'Filter locations' })
+    await activator.click()
+    await expect(popover).toBeVisible()
+
+    await component.getByRole('button', { name: 'Clicked 0' }).click()
+    await expect(
+      component.getByRole('button', { name: 'Clicked 1' }),
+    ).toBeFocused()
+    await expect(popover).toBeVisible()
+    await activator.click()
+    await expect(popover).toBeHidden()
+
+    await activator.click()
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await expect(activator).toBeFocused()
+  })
 })
 
 test.describe('UiPopover as a sheet', () => {

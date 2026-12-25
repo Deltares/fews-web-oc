@@ -62,5 +62,29 @@ export const Popovers = popoverStory('popover')
 /** A bottom sheet, as on small touch screens with `presentation="auto"` */
 export const Sheet = popoverStory('sheet')
 
+/** It stays open while the user works in the page next to it */
+export const Persistent = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const count = ref(0)
+    return () =>
+      frame(props as FrameProps, () => [
+        h(
+          UiPopover,
+          { label: 'Filter locations', persistent: true },
+          { activator: filterButton, default: () => 'Stays open' },
+        ),
+        h(
+          'button',
+          {
+            style: 'margin-left: 400px',
+            onClick: () => (count.value += 1),
+          },
+          `Clicked ${count.value}`,
+        ),
+      ])
+  },
+})
+
 /** Light and dark, compact and touch, next to each other */
 export const Matrix = matrixOf(Popovers, Sheet)
