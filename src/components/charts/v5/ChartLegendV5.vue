@@ -87,10 +87,10 @@
         />
       </UiPopover>
     </UiToolbarItems>
-    <!-- All entries with their whole names, only to know how wide they are -->
+    <!-- The entries that are not shown whole, only to know how wide they are -->
     <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
       <ChartLegendEntry
-        v-for="item in legend.items"
+        v-for="item in measuredItems"
         :key="item.id"
         v-bind="entryProps(item)"
         measured
@@ -188,6 +188,12 @@ const visibleCount = computed(() => {
 const shownItems = computed(() =>
   props.legend.items.slice(0, visibleCount.value),
 )
+const measuredItems = computed(() =>
+  props.legend.items.filter(
+    (item, index) =>
+      index >= visibleCount.value || shortened.value.has(item.id),
+  ),
+)
 const hiddenCount = computed(
   () => props.legend.items.length - visibleCount.value,
 )
@@ -242,9 +248,16 @@ function fit() {
   const available = getWidth(list) - Number.parseFloat(style.paddingInlineEnd)
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
-  const measured = [
-    ...measure.value!.querySelectorAll<HTMLElement>('[data-legend-entry]'),
-  ]
+  // A shortened entry is there twice: the last one is whole
+  const elements = new Map(
+    [...root.value!.querySelectorAll<HTMLElement>('[data-legend-entry]')].map(
+      (element) => [element.dataset.legendEntry, element],
+    ),
+  )
+  const measured = props.legend.items.flatMap(
+    ({ id }) => elements.get(id) ?? [],
+  )
+  if (measured.length < props.legend.items.length) return
   const widths = measured.map(getWidth)
   const { count, maxWidth } = fitEntries(widths, {
     moreWidth: getWidth(more),

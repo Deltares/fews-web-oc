@@ -2,7 +2,7 @@
   <span
     v-if="measured"
     :class="buttonClasses('tonal', { size: 'sm' })"
-    data-legend-entry
+    :data-legend-entry="item.id"
   >
     <ChartLegendEntryContent v-bind="content" />
   </span>
@@ -10,14 +10,15 @@
     <template #activator="{ props: trigger }">
       <UiToolbarButton
         v-bind="trigger"
-        class="tw:max-w-full tw:min-w-0! tw:shrink! tw:data-disabled:opacity-100! tw:[&>span]:min-w-0"
+        class="tw:min-w-0! tw:data-disabled:opacity-100! tw:[&>span]:min-w-0"
+        :class="overlay ? 'tw:max-w-full tw:shrink!' : 'tw:shrink-0!'"
         size="sm"
         :variant="overlay || item.hidden ? 'text' : 'tonal'"
         :disabled="!item.interactive"
         :aria-pressed="!item.hidden"
         :aria-label="label"
         :style="maxWidth ? { maxWidth: `${maxWidth}px` } : undefined"
-        data-legend-entry
+        :data-legend-entry="item.id"
         @click="onClick"
         @keydown="onKeydown"
       >
