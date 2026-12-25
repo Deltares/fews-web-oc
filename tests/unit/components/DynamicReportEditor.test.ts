@@ -13,6 +13,7 @@ vi.mock('@/lib/dynamic-report/styles', () => ({
     failedCount: 0,
   })),
   hasDarkRules: () => false,
+  setColorScheme: () => {},
 }))
 
 class TestStyleSheet {

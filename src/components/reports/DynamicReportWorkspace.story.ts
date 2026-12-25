@@ -60,6 +60,10 @@ const heads = {
   dark: `${tableStyle}<style>
     .dark :scope { color: rgb(238, 238, 238); background-color: rgb(20, 30, 40); }
   </style>`,
+  /** Has colours for a browser with the dark colour scheme */
+  darkQuery: `${tableStyle}<style>
+    @media (prefers-color-scheme: dark) { :scope { color: rgb(238, 238, 238); } }
+  </style>`,
   /** Has its own paper */
   ownPaper: `${tableStyle}<style>:scope { background-color: rgb(250, 240, 220); }</style>`,
   missing: `${tableStyle}<link rel="stylesheet" href="css/missing.css">`,

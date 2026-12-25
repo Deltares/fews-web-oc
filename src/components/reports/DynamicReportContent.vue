@@ -41,6 +41,7 @@ import {
 import {
   createDynamicReportStyleSheets,
   hasDarkRules,
+  setColorScheme,
 } from '@/lib/dynamic-report/styles'
 import {
   type DynamicReportNode,
@@ -245,11 +246,13 @@ function createContainer(element: HTMLElement, isIsolated: boolean) {
 function applyTheme(container: HTMLElement) {
   darkModeElement?.classList.toggle('dark', isDark.value)
   shadowHost?.toggleAttribute('data-dark', !isPaper.value)
+  setColorScheme(styleSheets, isDark.value && !isPaper.value ? 'dark' : 'light')
   updateCanvasColor(container)
 }
 
 watch(isDark, () => {
-  const container = darkModeElement?.firstElementChild
+  const container =
+    darkModeElement?.firstElementChild ?? host.value?.firstElementChild
   if (container instanceof HTMLElement) applyTheme(container)
 })
 

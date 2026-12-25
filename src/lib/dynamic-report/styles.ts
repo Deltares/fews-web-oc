@@ -34,10 +34,12 @@ export async function createDynamicReportStyleSheets(
 // of the report itself, such as "td.dark" or ".legend .dark".
 const DARK_ANCESTOR = /(?:^|[\s>+~(,])\.dark(?![\w-])[^,]*[\s>]/
 
+const COLOR_SCHEME_QUERY = /\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/gi
+
 /**
  * Whether the report has its own colours for the dark theme: rules for a
  * report inside an element with the class `dark`, see the documentation of
- * the dynamic report styling.
+ * the dynamic report styling, or for a browser with the dark colour scheme.
  */
 export function hasDarkRules(styleSheets: CSSStyleSheet[]): boolean {
   return styleSheets.some((sheet) =>
@@ -53,10 +55,56 @@ function isDarkRule(rule: CSSRule): boolean {
   ) {
     return true
   }
-  return (
-    'cssRules' in rule &&
-    Array.from(rule.cssRules as CSSRuleList).some(isDarkRule)
+  return isDarkMediaRule(rule) || getNestedRules(rule).some(isDarkRule)
+}
+
+function isDarkMediaRule(rule: CSSRule): boolean {
+  const queries = getMedia(rule)?.mediaText.matchAll(COLOR_SCHEME_QUERY) ?? []
+  return [...queries].some(([, scheme]) => scheme.toLowerCase() === 'dark')
+}
+
+function getNestedRules(rule: CSSRule): CSSRule[] {
+  return 'cssRules' in rule ? Array.from(rule.cssRules as CSSRuleList) : []
+}
+
+function getMedia(rule: CSSRule): MediaList | undefined {
+  return 'media' in rule ? (rule.media as MediaList) : undefined
+}
+
+// The queries for a colour scheme as written in the report
+const originalMedia = new WeakMap<CSSRule, string>()
+
+/**
+ * Let the rules in `@media (prefers-color-scheme: ...)` follow the background
+ * that the report is shown on, instead of the setting of the browser.
+ */
+export function setColorScheme(
+  styleSheets: CSSStyleSheet[],
+  scheme: 'light' | 'dark',
+): void {
+  styleSheets.forEach((sheet) =>
+    Array.from(sheet.cssRules ?? []).forEach((rule) =>
+      setRuleColorScheme(rule, scheme),
+    ),
   )
+}
+
+function setRuleColorScheme(rule: CSSRule, scheme: 'light' | 'dark'): void {
+  const media = getMedia(rule)
+  if (media) {
+    const original = originalMedia.get(rule) ?? media.mediaText
+    originalMedia.set(rule, original)
+    // Conditions that are always true or false, also in a longer query
+    const mediaText = original.replace(
+      COLOR_SCHEME_QUERY,
+      (_, wanted: string) =>
+        wanted.toLowerCase() === scheme
+          ? '(min-width: 0px)'
+          : '(max-width: 0px)',
+    )
+    if (mediaText !== media.mediaText) media.mediaText = mediaText
+  }
+  getNestedRules(rule).forEach((nested) => setRuleColorScheme(nested, scheme))
 }
 
 async function loadStyle(

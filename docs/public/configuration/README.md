@@ -121,7 +121,8 @@ edited temporarily, and node map screenshots can be added to the edited report.
 The edits are not saved to FEWS. An edited report stays at its own time and
 location when the display moves on; the Web OC then asks whether to keep the
 edits or to load the new report. It also asks before the edits are lost by
-opening another node or display, or by closing the browser tab.
+opening another node or display, by closing the browser tab, or in a dashboard
+by an action that shows something else in the panel.
 Chart capture is currently disabled; screenshots contain only the map and its
 colour legend. Choose a map aspect ratio: 16:9 (the default), 4:3,
 1:1, or 3:4. The preview resizes before capture; the map is not stretched or
@@ -319,6 +320,10 @@ area. When the Web OC is in dark mode and the report has rules for it, such as
 `.dark :scope` or `.dark .dynamic-report`, there is no white paper: the report is
 shown on the dark background of the Web OC, with light text by default. Set all
 colours of the report in those rules.
+
+Rules in `@media (prefers-color-scheme: dark)` count as rules for dark mode too.
+In the report view they follow the Web OC, not the browser or operating system:
+they apply only while the Web OC is in dark mode, and not in a print.
 
 With Web OC styling the report can also use the theme colours of the Web OC, such as `rgb(var(--v-theme-primary))` and `rgb(var(--v-theme-surface))`. These follow the Web OC theme, dark mode and the `customStyleSheet` automatically.
 

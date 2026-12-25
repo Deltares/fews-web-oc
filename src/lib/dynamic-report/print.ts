@@ -1,5 +1,9 @@
 import { sanitizeDynamicReport } from './sanitize'
-import { createDynamicReportStyleSheets, resolveCssUrls } from './styles'
+import {
+  createDynamicReportStyleSheets,
+  resolveCssUrls,
+  setColorScheme,
+} from './styles'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 
 export interface PrintResult {
@@ -31,6 +35,8 @@ export async function printDynamicReport(
       tab.CSSStyleSheet,
       false,
     )
+    // A print is on white paper
+    setColorScheme(styleSheets, 'light')
     const target = tab.document
     target.title =
       new DOMParser().parseFromString(html, 'text/html').title || title

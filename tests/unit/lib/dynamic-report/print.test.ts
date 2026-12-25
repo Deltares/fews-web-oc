@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPrintCss, printDynamicReport } from '@/lib/dynamic-report/print'
-import { createDynamicReportStyleSheets } from '@/lib/dynamic-report/styles'
+import {
+  createDynamicReportStyleSheets,
+  setColorScheme,
+} from '@/lib/dynamic-report/styles'
 
 vi.mock('@/lib/dynamic-report/styles', () => ({
   createDynamicReportStyleSheets: vi.fn(async () => ({
@@ -9,6 +12,7 @@ vi.mock('@/lib/dynamic-report/styles', () => ({
     failedCount: 0,
   })),
   resolveCssUrls: (css: string) => css,
+  setColorScheme: vi.fn(),
 }))
 vi.mock('@/lib/fews-config', () => ({
   getResourcesStaticUrl: () => 'https://fews.example/resources/',
@@ -87,6 +91,7 @@ describe('printDynamicReport', () => {
         tab.CSSStyleSheet,
         false,
       )
+      expect(setColorScheme).toHaveBeenLastCalledWith([], 'light')
       expect(tab.print).toHaveBeenCalledOnce()
     } finally {
       application.remove()
