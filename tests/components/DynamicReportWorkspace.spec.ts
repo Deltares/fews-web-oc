@@ -261,6 +261,52 @@ for (const width of [380, 480, 700]) {
   }
 }
 
+test('keeps the report while the cursor is in a value field', async ({
+  mount,
+}) => {
+  const component = await mount(story)
+  const time = component.locator('#report-time')
+  const input = component.getByLabel('Value at')
+  await input.focus()
+  // A step that does not take the focus, as when following the time
+  await component
+    .getByRole('button', { name: 'Automatic step' })
+    .evaluate((button: HTMLElement) => button.click())
+  await expect(component.getByTestId('report-edit-state')).toBeVisible()
+  await expect(time).toHaveText('03:30')
+  await expect(input).toBeFocused()
+  await input.blur()
+  await expect(time).toHaveText('03:40')
+})
+
+test('asks to leave a page with edits in a hidden panel', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount('reports/DynamicReportWorkspace/HiddenOnPage')
+  await typeComment(component, page, 'High ')
+  await component.getByRole('button', { name: 'Hide panel' }).click()
+  await expect(component.getByTestId('panel')).toBeHidden()
+
+  const goAway = component.getByRole('button', { name: 'Go away' })
+  const dialog = page.getByRole('dialog', { name: 'Unsaved changes' })
+  await goAway.click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Leave' }).focus()
+  await expect(dialog.getByRole('button', { name: 'Leave' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(goAway).toBeFocused()
+
+  await goAway.click()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page.getByText('Other page')).toBeVisible()
+  await expect(goAway).toBeEnabled()
+  await goAway.click()
+})
+
 test('the focus stays on a control that changes with the width', async ({
   mount,
   page,
