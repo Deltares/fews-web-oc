@@ -28,10 +28,13 @@ export function createSeriesLookup(
   }
 }
 
+/** The loaded time series, or a lookup of them made once for many series */
+export type SeriesSource = Resources | SeriesLookup | undefined
+
 /** The loaded time series of a series of a chart; undefined until loaded */
 function findResource(
   item: SeriesItem,
-  resources: Resources | SeriesLookup | undefined,
+  resources: SeriesSource,
 ): Series | undefined {
   const lookup =
     typeof resources === 'function' ? resources : createSeriesLookup(resources)
@@ -46,7 +49,7 @@ function findResource(
  */
 export function getSeriesName(
   item: Pick<ChartSeries, 'name' | 'dataResources'>,
-  resources: Resources | SeriesLookup | undefined,
+  resources: SeriesSource,
 ): string {
   const configured = item.name?.trim()
   if (configured) return configured
@@ -69,7 +72,7 @@ function cleanUnit(unit: string | undefined): string {
  */
 export function findSeriesUnit(
   item: Pick<ChartSeries, 'unit' | 'dataResources'>,
-  resources: Resources | SeriesLookup | undefined,
+  resources: SeriesSource,
 ): string | undefined {
   const configured = cleanUnit(item.unit)
   if (configured) return configured
@@ -80,7 +83,7 @@ export function findSeriesUnit(
 /** The unit of a series to show; empty when it has none or it is not known */
 export function getSeriesUnit(
   item: Pick<ChartSeries, 'unit' | 'dataResources'>,
-  resources: Resources | SeriesLookup | undefined,
+  resources: SeriesSource,
 ): string {
   return findSeriesUnit(item, resources) ?? ''
 }
