@@ -29,6 +29,8 @@ const themeState = vi.hoisted(() => ({ name: 'light' as 'light' | 'dark' }))
 const userSettingsState = vi.hoisted(() => ({
   chartColorContrast: 'auto' as 'auto' | 'none',
 }))
+const engineRef = ref<'v4' | 'v5'>('v5')
+const serverTimeRef = ref(false)
 const themeRef = ref<'light' | 'dark'>('light')
 const contrastRef = ref<'auto' | 'none'>('auto')
 
@@ -39,6 +41,16 @@ vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({
     get chartColorContrast() {
       return contrastRef.value
+    },
+    get chartEngine() {
+      return engineRef.value
+    },
+  }),
+}))
+vi.mock('@/stores/systemTime', () => ({
+  useSystemTimeStore: () => ({
+    get hasServerTime() {
+      return serverTimeRef.value
     },
   }),
 }))
@@ -210,6 +222,8 @@ describe('TimeSeriesTable save handling', () => {
   beforeEach(() => {
     themeRef.value = themeState.name
     contrastRef.value = userSettingsState.chartColorContrast
+    engineRef.value = 'v5'
+    serverTimeRef.value = false
     container = document.createElement('div')
     document.body.appendChild(container)
     globalThis.ResizeObserver = class {
@@ -461,5 +475,53 @@ describe('TimeSeriesTable save handling', () => {
     contrastRef.value = 'none'
     await flushPromises()
     expect(accent?.getAttribute('data-accent')).toBe('#000080')
+  })
+
+  async function headerAccent(stroke: string) {
+    const strokeConfig = {
+      ...config,
+      series: [{ ...config.series[0], style: { stroke } }],
+    } as unknown as ChartConfig
+    mountTable(vi.fn(), strokeConfig)
+    await flushPromises()
+    const accent = container.querySelector(
+      '[data-testid="header-accent-editable-series"]',
+    )
+    return () => accent?.getAttribute('data-accent')
+  }
+
+  it('keeps the series colour with the v4 chart engine, whose lines keep it', async () => {
+    themeRef.value = 'dark'
+    engineRef.value = 'v4'
+    const accent = await headerAccent('#000080')
+    expect(accent()).toBe('#000080')
+
+    engineRef.value = 'v5'
+    await flushPromises()
+    expect(accent()).not.toBe('#000080')
+
+    engineRef.value = 'v4'
+    await flushPromises()
+    expect(accent()).toBe('#000080')
+  })
+
+  it('takes the tint of the Now line into account once FEWS has given the time', async () => {
+    document.documentElement.style.setProperty('--ui-primary', '#66c2ff')
+    try {
+      // Just 3:1 on the dark background, so not on the tint of the future
+      themeRef.value = 'dark'
+      const accent = await headerAccent('#5e5e5e')
+      expect(accent()).toBe('#5e5e5e')
+
+      serverTimeRef.value = true
+      await flushPromises()
+      expect(accent()).not.toBe('#5e5e5e')
+
+      engineRef.value = 'v4'
+      await flushPromises()
+      expect(accent()).toBe('#5e5e5e')
+    } finally {
+      document.documentElement.style.removeProperty('--ui-primary')
+    }
   })
 })

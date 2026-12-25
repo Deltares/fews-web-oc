@@ -191,13 +191,68 @@ for (const width of ['780px', '1240px']) {
         })
         problems.push(...found.map((text) => `${text}, now ${nowHours} h`))
       }
-      // Here the library has no room next to the marker of run 1 that is clear
-      // of the Now line, and lets the line run through the label
-      const noRoom =
-        width === '780px' && apart === 6
-          ? ['run-1 crossed by Now, now 3 h']
-          : []
-      expect(problems).toEqual(noRoom)
+      expect(problems).toEqual([])
     })
   }
+}
+
+// The widths and times at which the Now line used to strike T0 through
+for (const [width, hours] of [
+  ['460px', [6, 7, 8]],
+  ['600px', [4, 5]],
+] as const) {
+  test(`on a narrow plot of ${width} Now keeps off the T0 label and dates stay apart`, async ({
+    mount,
+  }) => {
+    for (const nowHours of hours) {
+      const component = await mount(story, {
+        runs: 2,
+        apart: 6,
+        nowHours,
+        width,
+      })
+      const plot = component.locator('.chart-container > svg')
+      await expect(plot.locator('[data-current-time-label]')).toBeVisible()
+      await expect(
+        plot.locator('[data-time-marker-label="run-1"]'),
+      ).toHaveCount(1)
+      // Retried, as the labels are placed again once the Now badge is known
+      await expect
+        .poll(
+          () =>
+            plot.evaluate((svg) => {
+              const now = svg
+                .querySelector('[data-current-time-line]')!
+                .getBoundingClientRect()
+              return [...svg.querySelectorAll('[data-time-marker-label]')]
+                .filter((label) => {
+                  const box = label.getBoundingClientRect()
+                  return (
+                    now.x > box.left &&
+                    now.x < box.right &&
+                    now.top < box.bottom &&
+                    now.bottom > box.top
+                  )
+                })
+                .map((label) => label.textContent)
+            }),
+          { message: `struck through, now ${nowHours} h` },
+        )
+        .toEqual([])
+      // Room between the dates under the plot, at least the 8 px of the library
+      const gaps = await plot.evaluate((svg) => {
+        const bottom = svg
+          .querySelector('[data-layer="grid"]')!
+          .getBoundingClientRect().bottom
+        const boxes = [...svg.querySelectorAll('[data-axis-ticks] text')]
+          .filter((text) => text.textContent)
+          .map((text) => text.getBoundingClientRect())
+          .filter((box) => box.top >= bottom - 1)
+          .sort((a, b) => a.left - b.left)
+        return boxes.slice(1).map((box, i) => box.left - boxes[i].right)
+      })
+      expect(gaps.length).toBeGreaterThan(0)
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8)
+    }
+  })
 }

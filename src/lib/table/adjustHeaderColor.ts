@@ -5,75 +5,13 @@ import {
   type ThemeMode,
 } from '@deltares/fews-web-oc-charts'
 
-const ELEMENT_DEPENDENT_KEYWORDS = new Set([
-  'currentcolor',
-  'inherit',
-  'initial',
-  'unset',
-  'revert',
-  'revert-layer',
-  'accentcolor',
-  'accentcolortext',
-  'activetext',
-  'buttonborder',
-  'buttonface',
-  'buttontext',
-  'canvas',
-  'canvastext',
-  'field',
-  'fieldtext',
-  'graytext',
-  'highlight',
-  'highlighttext',
-  'linktext',
-  'mark',
-  'marktext',
-  'selecteditem',
-  'selecteditemtext',
-  'visitedtext',
-  'activeborder',
-  'activecaption',
-  'appworkspace',
-  'background',
-  'buttonhighlight',
-  'buttonshadow',
-  'captiontext',
-  'inactiveborder',
-  'inactivecaption',
-  'inactivecaptiontext',
-  'infobackground',
-  'infotext',
-  'menu',
-  'menutext',
-  'scrollbar',
-  'threeddarkshadow',
-  'threedface',
-  'threedhighlight',
-  'threedlightshadow',
-  'threedshadow',
-  'window',
-  'windowframe',
-  'windowtext',
-])
-
-function isElementDependentColor(value: string): boolean {
-  const lower = value.toLowerCase()
-  if (lower.includes('var(') || lower.includes('light-dark(')) return true
-  if (ELEMENT_DEPENDENT_KEYWORDS.has(lower)) return true
-  // System colors or currentColor can also appear inside color-mix()
-  return (
-    lower.includes('color-mix(') &&
-    (lower.includes('currentcolor') ||
-      lower.includes('canvas') ||
-      lower.includes('button') ||
-      lower.includes('field') ||
-      lower.includes('highlight'))
-  )
-}
+// Colours that mean the same everywhere. Anything else, such as a variable,
+// a system colour or currentColor, is left to the browser to resolve.
+const LITERAL_COLOR = /^(?:#[\da-f]+|(?:rgb|hsl)a?\([\d\s.,%/+-]+\))$/i
 
 function resolveColorOnElement(value: string, element: Element): string {
   const trimmed = value.trim()
-  if (!trimmed || !isElementDependentColor(trimmed)) return trimmed
+  if (!trimmed || LITERAL_COLOR.test(trimmed)) return trimmed
   if (
     typeof document === 'undefined' ||
     typeof getComputedStyle !== 'function'
@@ -115,6 +53,24 @@ function readResolvedChartProperty(element: Element, property: string): string {
  */
 const PLOT_CURRENT_COLOR = 'var(--fews-chart-foreground, var(--ui-muted))'
 
+/**
+ * The tint a v5 plot draws after the Now line, from where the plot takes it.
+ * The chart containers set the plot accent to `--ui-primary`; without an
+ * opacity the library uses that of the plot.
+ */
+function readFutureTint(element: Element): MarkColorContext['futureTint'] {
+  const color =
+    readResolvedChartProperty(element, '--fews-chart-future-tint') ||
+    readResolvedChartProperty(element, '--ui-primary') ||
+    undefined
+  const opacity = getComputedStyle(element)
+    .getPropertyValue('--fews-chart-future-tint-opacity')
+    .trim()
+  if (!opacity) return { color }
+  const scale = opacity.endsWith('%') ? 100 : 1
+  return { color, opacity: Number.parseFloat(opacity) / scale }
+}
+
 function colorTarget(element: Element | null | undefined): Element | null {
   if (element !== undefined) return element
   return typeof document === 'undefined' ? null : document.documentElement
@@ -123,12 +79,14 @@ function colorTarget(element: Element | null | undefined): Element | null {
 /**
  * Resolves the plot background and tooltip background CSS tokens for
  * `adjustMarkColor` so series colours outside a v5 plot (such as table headers)
- * match the adjusted line colours inside the plot.
+ * match the adjusted line colours inside the plot. `hasFutureTint` says that
+ * the plot tints its background after the Now line.
  */
 export function resolveChartColorContext(
   theme: ThemeMode,
   colorContrast: ColorContrast,
   element?: Element | null,
+  hasFutureTint = false,
 ): MarkColorContext {
   const target = colorTarget(element)
   if (!target) {
@@ -145,6 +103,7 @@ export function resolveChartColorContext(
     background,
     tooltipBackground,
     colorContrast,
+    ...(hasFutureTint && { futureTint: readFutureTint(target) }),
   }
 }
 
