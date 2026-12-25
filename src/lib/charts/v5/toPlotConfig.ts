@@ -367,7 +367,7 @@ function createYAxes(
       grid: showValues && (yAxis.showGrid ?? isPrimary),
       tickCount: showValues ? 6 : 1,
       style: 'classic',
-      whenEmpty: 'blank',
+      whenEmpty: 'blank-always',
       locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
       timeZone: getAxisTimeZone(),
       format: showValues ? undefined : () => '',
