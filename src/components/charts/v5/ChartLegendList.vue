@@ -11,7 +11,12 @@
     orientation="vertical"
     class="tw:flex! tw:items-stretch! tw:gap-0!"
   >
-    <div v-for="item in items" :key="item.id" class="tw:flex tw:items-center">
+    <div
+      v-for="item in items"
+      :key="item.id"
+      class="tw:flex tw:items-center"
+      :data-legend-item="item.id"
+    >
       <UiToolbarButtonBase
         :class="rowClasses"
         :disabled="!item.interactive"

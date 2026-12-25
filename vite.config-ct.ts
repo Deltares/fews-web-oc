@@ -8,7 +8,23 @@ import { resolve, sep } from 'node:path'
 import { cspNonceMeta, devStyleSource } from './vite.shared'
 
 /** Outside the 517x range Vite falls back to when 5173 is in use */
-export const CT_SERVER_PORT = 6173
+const DEFAULT_PORT = 6173
+
+/** The port that is asked for, if any */
+function getRequestedPort(): number | undefined {
+  const value = process.env.CT_SERVER_PORT
+  if (!value) return undefined
+  const port = Number(value)
+  // Not the default instead: the server there can be of another worktree
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`CT_SERVER_PORT is not a port number: "${value}"`)
+  }
+  return port
+}
+
+const requestedPort = getRequestedPort()
+export const CT_SERVER_PORT = requestedPort ?? DEFAULT_PORT
+export const IS_CT_PORT_REQUESTED = requestedPort !== undefined
 
 /**
  * Serve the CSS files in tests/fixtures/dynamic-report/static as FEWS static

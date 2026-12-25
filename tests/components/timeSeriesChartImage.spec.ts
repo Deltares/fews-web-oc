@@ -348,6 +348,21 @@ for (const placement of [
   })
 }
 
+test('the buttons above a right axis cost little height', async ({ mount }) => {
+  const top = async (rightAxis: boolean) => {
+    const component = await openStory(mount, {
+      rightAxis,
+      placement: 'upper right',
+      maximizable: true,
+    })
+    const chart = await component.locator('svg.fews-chart').boundingBox()
+    const plot = component.locator('svg.fews-chart > rect:not([data-layer])')
+    return (await plot.boundingBox())!.y - chart!.y
+  }
+  const without = await top(false)
+  await expect.poll(() => top(true)).toBeLessThanOrEqual(without + 15)
+})
+
 test('the values are in the image once: at the lines or in its legend', async ({
   mount,
   page,
