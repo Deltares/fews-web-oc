@@ -26,6 +26,10 @@ export interface ThresholdLevel {
   unit: string
   /** Whether the range of the axis has to include it */
   scaled: boolean
+  /** The edge of the plot with its text */
+  textAnchor: 'start' | 'end'
+  /** Whether the text may go to the other edge, where there can be more room */
+  textFlip: boolean
   /** The configured thresholds that it is for */
   sources: { item: ChartSeries; threshold: ThresholdLine }[]
 }
@@ -52,6 +56,26 @@ const LEGEND_ID = `group:${encodeURIComponent(LEGEND_GROUP)}`
 const HEADROOM = 0.05
 
 type Scales = ReturnType<typeof getYScales>
+
+/**
+ * With an axis on both sides the text is beside its own one, as nothing else
+ * says which of them the line belongs to.
+ */
+function getTextPlace(
+  scaleId: string,
+  scales: Scales,
+  labelPosition: ThresholdLine['labelPosition'],
+): Pick<ThresholdLevel, 'textAnchor' | 'textFlip'> {
+  const positions = new Map(
+    scales.map(({ id, axis }, index) => [id, getYAxisPosition(axis, index)]),
+  )
+  const hasBothSides = new Set(positions.values()).size > 1
+  const side = hasBothSides ? positions.get(scaleId) : labelPosition
+  return {
+    textAnchor: side === 'left' ? 'start' : 'end',
+    textFlip: !hasBothSides,
+  }
+}
 
 /** The axes for the thresholds of a series: its own one if not configured */
 function getScaleIds(item: ChartSeries, scales: Scales): string[] {
@@ -106,6 +130,7 @@ export function getThresholdLevels(
           name,
           color: color || undefined,
           unit,
+          ...getTextPlace(scaleId, scales, threshold.labelPosition),
           ...other,
           scaled: position < scaledCount || (other?.scaled ?? false),
           sources: [...(other?.sources ?? []), { item, threshold }],
@@ -116,30 +141,52 @@ export function getThresholdLevels(
   return [...levels.values()]
 }
 
+/** Not under the legend, unless the side says which axis the line belongs to */
+function getFreePlace(
+  { textAnchor, textFlip }: ThresholdLevel,
+  legendSide: 'left' | 'right' | undefined,
+): Pick<ThresholdLevel, 'textAnchor' | 'textFlip'> {
+  if (!textFlip || !legendSide) return { textAnchor, textFlip }
+  return {
+    textAnchor: legendSide === 'left' ? 'end' : 'start',
+    textFlip: false,
+  }
+}
+
 /**
  * The lines, which come after the series so they are drawn over bars and areas.
- * Of levels with the same value only the first visible one is drawn.
- * This is the one place for the label in the plot and the outline of a line,
- * once `rule()` has options for them.
+ * Levels with the same value are one line, with the names of the visible ones.
+ * Of texts that would overlap the plot shows that of the highest level; the
+ * legend has all of them.
+ *
+ * `legendSide` is where a legend lies over the plot, which would cover a text.
  */
 export function createThresholdMarks(
   levels: ThresholdLevel[],
   hiddenIds: ReadonlySet<string>,
+  legendSide?: 'left' | 'right',
 ): RuleMark[] {
-  const drawn = new Set<string>()
-  return levels.map(({ id, scaleId, value, name, color }) => {
-    const place = `${scaleId} ${value}`
-    const visible = !hiddenIds.has(id) && !drawn.has(place)
-    if (visible) drawn.add(place)
+  const texts = formatValues(levels)
+  const getPlace = ({ scaleId, value }: ThresholdLevel) => `${scaleId} ${value}`
+  const visible = levels.filter(({ id }) => !hiddenIds.has(id))
+  return levels.map((level, index) => {
+    const together = visible.filter(
+      (other) => getPlace(other) === getPlace(level),
+    )
+    const { id, scaleId, value, name, color, unit } = level
+    const names = together.map((other) => other.name).filter(Boolean)
     return rule({
       id,
       scale: scaleId,
       value,
       stroke: color,
+      outline: true,
+      text: [names.join(' / '), texts[index], unit].filter(Boolean).join(' '),
+      ...getFreePlace(level, legendSide),
       // Only the name in the legend
       label: name || `${value}`,
       legendGroup: LEGEND_GROUP,
-      visible,
+      visible: together[0] === level,
     })
   })
 }
@@ -225,13 +272,24 @@ function formatValues(levels: ThresholdLevel[]): string[] {
 
 type LineSymbol = Extract<LegendEntry['symbol'], { type: 'line' }>
 
-/** The color as in the plot, which can differ from the configured one */
-function toLineSymbol(entry: LegendEntry | undefined): LineSymbol {
-  const symbol = entry?.symbol
+interface LevelSymbols {
+  /** As in the plot, with the outline of a color that is hard to see */
+  own: LegendEntry['symbol']
+  /** Between those of other levels, without room for an outline */
+  inStack: LineSymbol
+}
+
+function getLevelSymbols(entry: LegendEntry | undefined): LevelSymbols {
+  const symbol = entry?.symbol.type === 'rule' ? entry.symbol : undefined
+  const { stroke, outline } = symbol ?? {}
+  const line: LineSymbol = { type: 'line', stroke, strokeWidth: 2 }
+  if (!outline) return { own: line, inStack: line }
   return {
-    type: 'line',
-    stroke: symbol?.type === 'rule' ? symbol.stroke : undefined,
-    strokeWidth: 2,
+    own: {
+      type: 'composite',
+      parts: [{ ...line, stroke: outline, strokeWidth: 4 }, line],
+    },
+    inStack: { ...line, stroke: outline },
   }
 }
 
@@ -291,7 +349,8 @@ export function getThresholdLegendItems(
 
   return getLegendSections(allLevels, groups).map((section) => {
     const groupId = section.group?.id
-    const listed = new Map<string, LegendLevel & { symbol: LineSymbol }>()
+    const listed = new Map<string, LegendLevel>()
+    const lines: LineSymbol[] = []
     const sorted = [...section.levels].sort((a, b) => b.value - a.value)
     for (const { id, name: levelName, unit } of sorted) {
       const value = [texts.get(id), unit].filter(Boolean).join(' ')
@@ -307,18 +366,19 @@ export function getThresholdLegendItems(
       // A level in several groups has a row in each of them
       const rowId = rowIds.has(id) ? `${id}@${groupId}` : id
       rowIds.add(rowId)
+      const { own, inStack } = getLevelSymbols(children.get(id))
+      lines.push(inStack)
       listed.set(key, {
         id: rowId,
         name: levelName,
         value,
-        symbol: toLineSymbol(children.get(id)),
+        symbol: own,
         hidden,
         lineIds: [id],
         groupId,
       })
     }
     const levels = [...listed.values()]
-    const lines = levels.map(({ symbol }) => symbol)
     const itemName = section.group?.name ?? name
     return {
       id: groupId === undefined ? entry.id : `${entry.id}:${groupId}`,
@@ -327,7 +387,7 @@ export function getThresholdLegendItems(
       unit: '',
       symbol:
         lines.length === 1
-          ? lines[0]
+          ? levels[0].symbol
           : // Drawn from the bottom up
             { type: 'stack', parts: lines.slice(-4).reverse() },
       hidden: levels.every(({ hidden }) => hidden),

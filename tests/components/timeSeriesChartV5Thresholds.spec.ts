@@ -96,6 +96,21 @@ async function readLineValues(
     .sort((a, b) => a - b)
 }
 
+/** The texts on the lines that are drawn, from high to low */
+const labels = (page: Page) =>
+  page
+    .locator('[data-rule-label]:not([display="none"])')
+    .evaluateAll((elements) =>
+      elements
+        .map((element) => ({
+          text: element.textContent,
+          ...(element.getBoundingClientRect().toJSON() as DOMRect),
+        }))
+        .sort((a, b) => a.y - b.y),
+    )
+const labelTexts = async (page: Page) =>
+  (await labels(page)).map(({ text }) => text)
+
 const topOf = async (chart: Locator) => (await readAxis(chart)).at(-1)?.value
 
 test('draws each level once over the whole width, at its value', async ({
@@ -139,17 +154,11 @@ for (const [scaling, top] of [
       subplots: [[item(0, { thresholdAxisScaling: scaling })]],
       data: { s0: {} },
     })
-    await expect(lines(page)).toHaveCount(4)
     await expect.poll(() => topOf(charts(page))).toBe(top)
-    // Those outside the range keep their own place, beyond the plot
-    const plot = (await plotOf(page).boundingBox())!
-    const inside = await lines(page).evaluateAll(
-      (elements, y) =>
-        elements.filter((line) => line.getBoundingClientRect().y > y + 1)
-          .length,
-      plot.y,
-    )
-    expect(inside).toBe({ 3: 0, 4.5: 2, 6: 4 }[top])
+    // Those outside the range are not drawn, also not at the edge
+    await expect
+      .poll(() => readLineValues(charts(page)))
+      .toEqual(fourLevels.map(({ value }) => value).filter((v) => v <= top))
     await shoot(page, `scaling-${scaling ?? 'default'}`)
   })
 }
@@ -418,7 +427,7 @@ test('a zoom keeps its range on new data, and can be reset', async ({
   await component.update({ ...props, refresh: 1 })
   await thresholds(page).click()
   await thresholds(page).click()
-  await expect(lines(page)).toHaveCount(4)
+  await expect(lines(page)).toHaveCount(0)
   expect(await topOf(charts(page))).toBe(top)
   await page.getByRole('button', { name: /^Reset zoom/ }).click()
   await expect.poll(() => topOf(charts(page))).toBe(6)
@@ -682,4 +691,101 @@ test('a legend on the plot stays within it, also in a low chart', async ({
       }, `${height}px`)
       .toBeGreaterThanOrEqual(0)
   }
+})
+
+test('the lines have their name, value and exact color', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { subplots: [[item(0)]], data: { s0: {} } })
+  await expect
+    .poll(() => labelTexts(page))
+    .toEqual([
+      'Level four 5.5 m',
+      'Level three 4.5 m',
+      'Level two 4.0 m',
+      'Level one 3.5 m',
+    ])
+  const yellow = page.locator('.chart-container [stroke="#ffff00"]')
+  await expect(yellow).not.toHaveCount(0)
+  await shoot(page, 'labels-light')
+})
+
+test('close levels show the text of the highest, or use the other side', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0)]],
+    data: { s0: { amplitude: 20 } },
+    height: '240px',
+    selected: '2026-12-23T12:00:00Z',
+    runMark: true,
+  })
+  await expect.poll(() => labelTexts(page)).toContain('Level four 5.5 m')
+  const boxes = await labels(page)
+  for (const [index, a] of boxes.entries()) {
+    for (const b of boxes.slice(index + 1)) {
+      const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top
+      expect(apart, `${a.text} and ${b.text}`).toBe(true)
+    }
+  }
+  await shoot(page, 'labels-close-light')
+})
+
+for (const theme of ['light', 'dark']) {
+  test(`with two axes a text is beside its own, ${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    const level = (value: number, label: string, color: string) => ({
+      value,
+      label,
+      color,
+      labelAlignment: 'left',
+    })
+    await mount(story, {
+      subplots: [
+        [
+          item(0, { thresholds: [level(5, 'High', '#ff0000')] }),
+          item(1, {
+            yAxis: right,
+            thresholds: [level(28, 'Discharge', '#ffff00')],
+          }),
+        ],
+      ],
+      data: { s0: {}, s1: { level: 20, amplitude: 5, unit: 'm³/s' } },
+      theme,
+    })
+    await expect
+      .poll(async () => (await labelTexts(page)).toSorted())
+      .toEqual(['Discharge 28 m³/s', 'High 5 m'])
+    const plot = (await plotOf(charts(page)).boundingBox())!
+    const middle = plot.x + plot.width / 2
+    const found = await labels(page)
+    expect(found.find(({ text }) => text === 'High 5 m')!.right).toBeLessThan(
+      middle,
+    )
+    expect(
+      found.find(({ text }) => text?.startsWith('Discharge'))!.left,
+    ).toBeGreaterThan(middle)
+    await shoot(page, `labels-two-axes-${theme}`)
+  })
+}
+
+test('no text is under a legend on the plot', async ({ mount, page }) => {
+  // So close that their texts would use both sides
+  const thresholds = [
+    fourLevels[0],
+    { ...fourLevels[0], value: 3.7, label: 'Level two' },
+  ]
+  await mount(story, {
+    subplots: [[item(0, { thresholds })]],
+    data: { s0: { amplitude: 5 } },
+    placement: 'upper right',
+  })
+  await expect.poll(() => labelTexts(page)).toEqual(['Level two 3.7 m'])
+  const [label] = await labels(page)
+  const legend = (await page.locator('.chart-legend').boundingBox())!
+  expect(label.right).toBeLessThan(legend.x)
 })

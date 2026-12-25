@@ -176,9 +176,27 @@ function buildPlotConfig(
     scales,
     directions,
     axes: createAxes(xAxis, yScales, settings, options, handles, autoscales),
-    marks: [...marks, ...createThresholdMarks(thresholds, hiddenThresholds)],
+    marks: [
+      ...marks,
+      ...createThresholdMarks(
+        thresholds,
+        hiddenThresholds,
+        getLegendSide(settings.legend.placement),
+      ),
+    ],
     plugins: createPlugins(ensembleMarks, options, handles),
   }
+}
+
+/** The side of a legend on the plot; undefined above or under it */
+function getLegendSide(
+  placement: ChartsSettings['timeSeriesChart']['legend']['placement'],
+): 'left' | 'right' | undefined {
+  if (placement === 'above chart' || placement === 'under chart') {
+    return undefined
+  }
+  // Any other text is on the plot, at the side that the legend reads from it
+  return placement.includes('right') ? 'right' : 'left'
 }
 
 /** The axes with visible thresholds, by scale id */

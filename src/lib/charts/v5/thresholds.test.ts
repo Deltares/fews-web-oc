@@ -149,12 +149,73 @@ describe('getThresholdAutoscale', () => {
   })
 })
 
+describe('createThresholdMarks', () => {
+  const getTexts = (levels: ThresholdLevel[], hidden: string[] = []) =>
+    createThresholdMarks(levels, new Set(hidden)).map(
+      ({ text, textAnchor, textFlip }) => [text, textAnchor, textFlip],
+    )
+
+  it('has the name and value, at the configured side', () => {
+    const levels = getLevels({
+      thresholds: [
+        { ...level(1.5, 'Low'), labelAlignment: 'left' },
+        { ...level(2, 'High'), labelAlignment: 'right' },
+        level(3, ''),
+      ],
+    })
+    expect(getTexts(levels.map((item) => ({ ...item, unit: 'm' })))).toEqual([
+      ['Low 1.5 m', 'start', true],
+      ['High 2.0 m', 'end', true],
+      ['3.0 m', 'end', true],
+    ])
+  })
+
+  it('is only at the side of its axis when there are two', () => {
+    const thresholds = [{ ...level(1, 'A'), labelAlignment: 'left' as const }]
+    const levels = getLevels(
+      { thresholds, thresholdAxis: 'both' },
+      { yAxis: right },
+    )
+    expect(getTexts(levels)).toEqual([
+      ['A 1', 'start', false],
+      ['A 1', 'end', false],
+    ])
+  })
+
+  it('is not under a legend on the plot', () => {
+    const levels = getLevels({
+      thresholds: [{ ...level(1, 'A'), labelAlignment: 'right' }],
+    })
+    const [mark] = createThresholdMarks(levels, new Set(), 'right')
+    expect(mark).toMatchObject({ textAnchor: 'start', textFlip: false })
+    // Beside its own axis when there are two
+    const both = getLevels({ thresholds: [level(1)], thresholdAxis: 'both' }, {
+      yAxis: right,
+    } as Item)
+    expect(
+      createThresholdMarks(both, new Set(), 'right').map(
+        ({ textAnchor }) => textAnchor,
+      ),
+    ).toEqual(['start', 'end'])
+  })
+
+  it('has the names of the visible levels with the same value', () => {
+    const levels = getLevels({ thresholds: [level(1, 'A'), level(1, 'B')] })
+    expect(getTexts(levels)[0][0]).toBe('A / B 1')
+    expect(getTexts(levels, [levels[0].id])[1][0]).toBe('B 1')
+  })
+})
+
 describe('getThresholdLegendItems', () => {
-  function getItem(levels: ThresholdLevel[], hidden: string[] = []) {
+  function getItem(
+    levels: ThresholdLevel[],
+    hidden: string[] = [],
+    outline?: string,
+  ) {
     const marks = createThresholdMarks(levels, new Set(hidden))
     const children = marks.map(({ id }, index) => ({
       id,
-      symbol: { type: 'rule', stroke: levels[index].color },
+      symbol: { type: 'rule', stroke: levels[index].color, outline },
       children: [],
     }))
     const entry = { id: 'group:weboc%3Athresholds', children, symbol: {} }
@@ -195,6 +256,18 @@ describe('getThresholdLegendItems', () => {
       '153.49',
       '152.10',
     ])
+  })
+
+  it('shows the outline of a color that is hard to see', () => {
+    const levels = getLevels({ thresholds: [level(1), level(2)] })
+    const item = getItem(levels, [], '#880000')
+    expect(item?.levels?.[0].symbol).toMatchObject({
+      type: 'composite',
+      parts: [{ stroke: '#880000' }, { stroke: '#ff0000' }],
+    })
+    expect(item?.symbol).toMatchObject({
+      parts: [{ stroke: '#880000' }, { stroke: '#880000' }],
+    })
   })
 
   it('lists a level on both axes once, for both lines', () => {
