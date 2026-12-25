@@ -1,14 +1,17 @@
 <template>
   <div v-if="hasLoadedCss" class="display-container tw:p-1 tw:gap-1">
-    <div class="dashboard-container tw:flex-1 tw:gap-1">
-      <DashboardGroup
-        v-for="(group, index) in groups"
-        :key="index"
-        :group="group"
-        :group-index="index"
-        :settings="props.settings"
-        @navigate="emit('navigate', $event)"
-      />
+    <!-- An enlarged panel fills this area; the grid may scroll inside it -->
+    <div class="dashboard-area">
+      <div class="dashboard-container tw:flex-1 tw:gap-1">
+        <DashboardGroup
+          v-for="(group, index) in groups"
+          :key="index"
+          :group="group"
+          :group-index="index"
+          :settings="props.settings"
+          @navigate="emit('navigate', $event)"
+        />
+      </div>
     </div>
     <UiCard
       v-if="sliderEnabled && combinedDates.length > 0"
@@ -74,13 +77,7 @@ const cssUrl = computed(() =>
 )
 const { hasLoadedCss } = useDynamicCss(cssUrl)
 
-const { enlargedPanelId, restore } = provideDashboardPanels(() =>
-  (groups.value ?? []).flatMap((group) =>
-    (group.elements ?? []).map((element) =>
-      (element.items ?? []).map((item) => item.topologyNodeId),
-    ),
-  ),
-)
+const { enlargedPanelId, restore } = provideDashboardPanels()
 
 // Another dashboard starts with all its panels
 watch(() => props.dashboard.id, restore)
@@ -94,6 +91,14 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 </script>
 
 <style scoped>
+.dashboard-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .dashboard-container {
   display: grid;
   width: 100%;

@@ -20,7 +20,7 @@
           :id="panel.headingId"
           ref="heading"
           class="dashboard-panel-title"
-          :title="isTruncated ? panel.name.value : undefined"
+          :class="{ 'dashboard-panel-title--collapsible': collapsible }"
           :tabindex="isTruncated ? 0 : undefined"
           data-testid="dashboard-panel-name"
         >
@@ -51,7 +51,7 @@ import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import { formatDisplayDateParts } from '@/lib/date/formatDisplayDate'
-import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { isSameName, useDashboardPanel } from '@/services/useDashboardPanel'
 
 interface Props {
   /**
@@ -64,12 +64,19 @@ interface Props {
   validTime?: Date | null
   /** The panel width in px from which the time is shown with its date */
   fullTimeFrom?: number
+  /**
+   * For a toolbar that wraps: the name gives way, down to nothing, before the
+   * toolbar needs another row. It stays the name of the panel, and is shown
+   * in full on hover and focus.
+   */
+  collapsible?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   shownName: undefined,
   validTime: undefined,
   fullTimeFrom: 560,
+  collapsible: false,
 })
 
 const panel = useDashboardPanel()
@@ -77,12 +84,8 @@ const panel = useDashboardPanel()
 const t = panel ? useI18n().t : undefined
 if (panel) onScopeDispose(panel.registerHeading())
 
-const normalize = (text: string) => text.trim().toLocaleLowerCase()
-const isNameShownByToolbar = computed(
-  () =>
-    !!panel &&
-    !!props.shownName &&
-    normalize(props.shownName) === normalize(panel.name.value),
+const isNameShownByToolbar = computed(() =>
+  isSameName(props.shownName, panel?.name.value),
 )
 
 // The name gives way first: the full name is then shown on hover and focus
@@ -124,6 +127,14 @@ const isTimeShort = computed(
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Asks for no room of its own, and takes what the row has left, before the
+   spacers of the toolbar */
+.dashboard-panel-title--collapsible {
+  flex: 1000 1 0%;
+  min-width: 0;
+  max-width: max-content;
 }
 
 .dashboard-panel-title:focus-visible {

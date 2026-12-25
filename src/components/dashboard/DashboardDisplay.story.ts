@@ -32,6 +32,11 @@ const nodes = [
     reportDisplay: { reports: [{ moduleInstanceId: 'Bulletin' }] },
   },
   {
+    id: 'bulletin-south',
+    name: 'Bulletin',
+    reportDisplay: { reports: [{ moduleInstanceId: 'Bulletin' }] },
+  },
+  {
     id: 'coast',
     name: 'Coast',
     gridDisplaySelection: { plotId: 'currents' },
@@ -105,12 +110,19 @@ export const Panels = defineComponent({
     width: { type: Number, default: 1100 },
     /** Another dashboard with the same panels, to test a change of dashboard */
     dashboardId: { type: String, default: 'story-dashboard' },
+    /** The name of the node of the chart and the dynamic report */
+    overviewNodeName: { type: String, default: 'River overview' },
     /** The name of the node of the report panel */
     reportNodeName: { type: String, default: 'Bulletin' },
     /** A map in place of the panel without a toolbar */
     map: { type: Boolean, default: false },
     /** The name of the node of the map; its layer is called Currents */
     mapNodeName: { type: String, default: 'Coast' },
+    /**
+     * A second report in place of the panel without a toolbar: of another
+     * node with the same name, under another parent
+     */
+    twinReports: { type: Boolean, default: false },
     layout: { type: String, default: 'framed' },
   },
   setup(props) {
@@ -124,6 +136,7 @@ export const Panels = defineComponent({
     provideHostRefreshContext({ systemTick: ref<Date>() })
     const store = useTopologyNodesStore()
     const names: Record<string, string> = {
+      'river-overview': props.overviewNodeName,
       bulletin: props.reportNodeName,
       coast: props.mapNodeName,
     }
@@ -131,8 +144,18 @@ export const Panels = defineComponent({
       ...node,
       name: names[node.id] ?? node.name,
     }))
-    store.nodes = storyNodes
-    storyNodes.forEach((node) => store._idToNodeMap.set(node.id, node))
+    // Two groups, so that nodes with the same name differ in their parent
+    const groups = [
+      { id: 'north', name: 'North', topologyNodes: storyNodes.slice(0, 2) },
+      { id: 'south', name: 'South', topologyNodes: storyNodes.slice(2) },
+    ]
+    store.nodes = groups
+    for (const group of groups) {
+      for (const node of group.topologyNodes) {
+        store._idToNodeMap.set(node.id, node)
+        store._childIdToParentNodeMap.set(node.id, group)
+      }
+    }
 
     const layoutSetting = useUserSettingsStore().get('ui.layout')
     if (layoutSetting?.type === 'oneOfMultiple') {
@@ -144,6 +167,15 @@ export const Panels = defineComponent({
       const last = groups.at(-1)?.elements?.at(-1)
       if (props.map && last) {
         last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+      }
+      if (props.twinReports && last) {
+        last.items = [
+          {
+            component: 'report',
+            topologyNodeId: 'bulletin-south',
+            componentSettingsId: 'story-settings',
+          },
+        ]
       }
       return { ...dashboard, groups, id: props.dashboardId }
     })

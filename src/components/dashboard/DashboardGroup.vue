@@ -1,29 +1,35 @@
 <template>
-  <UiCard
-    v-for="(element, index) in group.elements"
-    :key="index"
-    :style="
-      isEnlarged(index) ? undefined : { gridArea: element.gridTemplateArea }
-    "
-    class="dashboard-panel tw:flex tw:flex-col"
-    :class="{
-      'dashboard-panel--enlarged': isEnlarged(index),
-      'dashboard-panel--hidden': isHidden(index),
-    }"
-    :inert="isHidden(index)"
-    variant="outlined"
-  >
-    <DashboardItem
-      v-if="element.items"
-      :item="getDashboardItem(element.items)"
-      :siblings="element.items"
-      :panel-id="panelId(index)"
-      :actionEventBus="actionEventBus"
-      :settings="settings"
-      @dashboardAction="onDashboardAction"
-      @navigate="emit('navigate', $event)"
+  <template v-for="(element, index) in group.elements" :key="index">
+    <UiCard
+      :ref="(card) => setCard(index, card)"
+      :style="
+        isEnlarged(index) ? undefined : { gridArea: element.gridTemplateArea }
+      "
+      class="dashboard-panel tw:flex tw:flex-col"
+      :class="{
+        'dashboard-panel--enlarged': isEnlarged(index),
+        'dashboard-panel--hidden': isHidden(index),
+      }"
+      :inert="isHidden(index)"
+      variant="outlined"
+    >
+      <DashboardItem
+        v-if="element.items"
+        :item="getDashboardItem(element.items)"
+        :siblings="element.items"
+        :panel-id="panelId(index)"
+        :actionEventBus="actionEventBus"
+        :settings="settings"
+        @dashboardAction="onDashboardAction"
+        @navigate="emit('navigate', $event)"
+      />
+    </UiCard>
+    <!-- Keeps the place of the enlarged panel in the grid -->
+    <div
+      v-if="isEnlarged(index)"
+      :style="{ gridArea: element.gridTemplateArea, ...placeholderSize }"
     />
-  </UiCard>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -33,7 +39,12 @@ import type {
   WebOCDashboardItem,
   WebOCDashboardGroup,
 } from '@deltares/fews-pi-requests'
-import { ref } from 'vue'
+import {
+  type ComponentPublicInstance,
+  type CSSProperties,
+  ref,
+  watch,
+} from 'vue'
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import type { DashboardActionEventBus } from '@/lib/topology/dashboardActions'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -69,6 +80,29 @@ const isEnlarged = (index: number) =>
 const isHidden = (index: number) =>
   panels?.enlargedPanelId.value !== undefined && !isEnlarged(index)
 
+// The enlarged panel leaves the grid. A placeholder of the size the panel had
+// keeps the rows and columns, and so the other panels, as they were.
+const cards = new Map<number, Element>()
+function setCard(index: number, card: unknown) {
+  const element = (card as ComponentPublicInstance | null)?.$el
+  if (element instanceof Element) cards.set(index, element)
+  else cards.delete(index)
+}
+const placeholderSize = ref<CSSProperties>({})
+watch(
+  () => panels?.enlargedPanelId.value,
+  (enlargedId) => {
+    const index = [...cards.keys()].find((key) => panelId(key) === enlargedId)
+    const box = cards.get(index ?? -1)?.getBoundingClientRect()
+    if (box) {
+      placeholderSize.value = {
+        minWidth: `${box.width}px`,
+        minHeight: `${box.height}px`,
+      }
+    }
+  },
+)
+
 const activeActionId = ref<string>()
 function onDashboardAction(action: SsdActionResult) {
   activeActionId.value = action.actionId
@@ -97,9 +131,11 @@ function getDashboardItem(items: WebOCDashboardItem[]) {
 </script>
 
 <style scoped>
-/* Over the whole grid of the dashboard, on top of the other panels */
+/* Over the area of the dashboard, which does not scroll, on top of the other
+   panels */
 .dashboard-panel--enlarged {
-  grid-area: 1 / 1 / -1 / -1;
+  position: absolute;
+  inset: 0;
   z-index: 1;
 }
 

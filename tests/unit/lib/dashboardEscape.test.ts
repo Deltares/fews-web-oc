@@ -50,6 +50,23 @@ describe('isEscapeUsedElsewhere', () => {
     expect(isEscapeUsedElsewhere(press(add(html)))).toBe(true)
   })
 
+  it.each([
+    '<input type="range" />',
+    '<input type="checkbox" />',
+    '<input type="radio" />',
+    '<input type="button" value="Play" />',
+    '<input type="file" />',
+  ])('leaves Escape on %s, which is not typed in, to the page', (html) => {
+    expect(isEscapeUsedElsewhere(press(add(html)))).toBe(false)
+  })
+
+  it.each(['<input type="text" />', '<input type="number" />'])(
+    'leaves Escape in %s to the field',
+    (html) => {
+      expect(isEscapeUsedElsewhere(press(add(html)))).toBe(true)
+    },
+  )
+
   it('leaves Escape inside an editor to the editor', () => {
     const editor = add('<div contenteditable="true"><p><b>Bold</b></p></div>')
     expect(isEscapeUsedElsewhere(press(editor.querySelector('b')!))).toBe(true)

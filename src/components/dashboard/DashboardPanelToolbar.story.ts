@@ -4,44 +4,9 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
-import {
-  provideDashboardPanel,
-  provideDashboardPanels,
-} from '@/services/useDashboardPanel'
+import { provideDashboardPanel } from '@/services/useDashboardPanel'
 import DashboardPanelActions from './DashboardPanelActions.vue'
 import DashboardPanelTitle from './DashboardPanelTitle.vue'
-
-/** A panel as `DashboardItem` makes it, around the toolbar of the story */
-const StoryPanel = defineComponent({
-  props: {
-    name: { type: String, required: true },
-    width: { type: Number, required: true },
-  },
-  setup(props, { slots }) {
-    const width = toRef(props, 'width')
-    const panel = provideDashboardPanel({
-      panelId: 'story',
-      name: () => props.name,
-      headingId: 'story-panel-heading',
-      width,
-    })
-    return () =>
-      h(
-        'section',
-        {
-          'aria-labelledby': panel.headingId,
-          style: {
-            width: `${props.width}px`,
-            border: 'var(--ui-border-width) solid var(--ui-border)',
-          },
-        },
-        [
-          slots.default?.(),
-          h('output', { 'data-testid': 'enlarged' }, `${panel.enlarged.value}`),
-        ],
-      )
-  },
-})
 
 const editLabel = () => 'Edit'
 
@@ -67,7 +32,13 @@ const toolbarProps = {
 export const Toolbar = defineComponent({
   props: toolbarProps,
   setup(props) {
-    provideDashboardPanels(() => [])
+    // The parts only need the panel; DashboardItem makes the real one
+    provideDashboardPanel({
+      panelId: 'story',
+      description: () => ({ nodeName: props.name, typeName: 'Reports' }),
+      headingId: 'story-panel-heading',
+      width: toRef(props, 'width'),
+    })
     const buttons = () => [
       h(DashboardPanelTitle, {
         shownName: props.shownName,
@@ -86,14 +57,13 @@ export const Toolbar = defineComponent({
       }),
       h(DashboardPanelActions),
     ]
-    const toolbar = () => h(UiToolbar, null, { default: buttons })
-    const panel = () =>
+    const toolbar = () =>
       h(
-        StoryPanel,
-        { name: props.name, width: props.width },
-        { default: toolbar },
+        'div',
+        { style: { width: `${props.width}px` } },
+        h(UiToolbar, null, { default: buttons }),
       )
-    return () => frame(props as FrameProps, panel)
+    return () => frame(props as FrameProps, toolbar)
   },
 })
 

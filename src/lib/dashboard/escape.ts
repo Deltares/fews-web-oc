@@ -1,6 +1,25 @@
+/** Inputs that are operated, not typed in: Escape is not theirs */
+const NOT_TEXT_INPUTS = [
+  'range',
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'image',
+  'file',
+  'color',
+  'hidden',
+]
+  .map((type) => `[type="${type}"]`)
+  .join(', ')
 /** What takes Escape for itself: a text field or an editor */
-const EDITABLE =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+const EDITABLE = [
+  `input:not(${NOT_TEXT_INPUTS})`,
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+].join(', ')
 /** Overlays that close with Escape */
 const OPEN_OVERLAYS = [
   ':popover-open',

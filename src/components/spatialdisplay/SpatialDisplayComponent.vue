@@ -91,9 +91,10 @@
             :shown-name="shownLayerTitle"
             :valid-time="shownLayerTime"
             :full-time-from="840"
+            collapsible
           />
           <!-- Over the map the name is a control like the others -->
-          <ControlChip v-else>
+          <ControlChip v-else class="mapcomponent__panel-title">
             <DashboardPanelTitle
               :shown-name="shownLayerTitle"
               :valid-time="shownLayerTime"
@@ -199,7 +200,7 @@
             @changeLocationIds="onLocationsChange"
           />
         </template>
-        <ControlChip v-if="panel?.canEnlarge && !mapHeader">
+        <ControlChip v-if="panel && !mapHeader">
           <DashboardPanelActions />
         </ControlChip>
       </component>
@@ -347,7 +348,7 @@ import { useSearchContext } from '@/stores/searchContext'
 import ControlChip from '@/components/wms/ControlChip.vue'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
-import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { isSameName, useDashboardPanel } from '@/services/useDashboardPanel'
 
 interface ElevationWithUnitSymbol {
   units?: string
@@ -508,8 +509,7 @@ const shownLayerTime = computed(() =>
 const isPanelTitleVisible = computed(
   () =>
     shownLayerTime.value !== undefined ||
-    shownLayerTitle.value?.trim().toLocaleLowerCase() !==
-      panel?.name.value.trim().toLocaleLowerCase(),
+    !isSameName(shownLayerTitle.value, panel?.name.value),
 )
 
 const legendLayerStyles = ref<Style[]>()
@@ -923,6 +923,11 @@ function onCoordinateMoved(lat: number, lng: number): void {
   position: absolute;
   max-width: calc(100% - var(--ui-control-height) - 12px);
   z-index: 3;
+}
+
+/* A long name of the panel is shortened; a fieldset does not shrink by itself */
+.mapcomponent__controls-container :deep(.mapcomponent__panel-title) {
+  min-width: 0;
 }
 </style>
 
