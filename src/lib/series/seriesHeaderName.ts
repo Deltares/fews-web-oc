@@ -4,19 +4,38 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 type SeriesItem = Pick<ChartSeries, 'dataResources'>
 type Resources = Readonly<Record<string, Series>>
 
+/** Gives the loaded time series of a series of a chart; see {@link createSeriesLookup} */
+export type SeriesLookup = (item: SeriesItem) => Series | undefined
+
+/**
+ * A lookup of the loaded time series of the series of a chart: by the key
+ * of its request, or for a member of an ensemble by the request it came
+ * with. Make it once for many series: without it every series that is not
+ * loaded yet is searched for in all that are.
+ */
+export function createSeriesLookup(
+  resources: Resources | undefined,
+): SeriesLookup {
+  if (!resources) return () => undefined
+  const byRequest = new Map<string, Series>()
+  for (const resource of Object.values(resources)) {
+    const key = resource.ensemble?.requestKey
+    if (key !== undefined && !byRequest.has(key)) byRequest.set(key, resource)
+  }
+  return (item) => {
+    const [key] = item.dataResources
+    return resources[key] ?? byRequest.get(key)
+  }
+}
+
 /** The loaded time series of a series of a chart; undefined until loaded */
 function findResource(
   item: SeriesItem,
-  resources: Resources | undefined,
+  resources: Resources | SeriesLookup | undefined,
 ): Series | undefined {
-  if (!resources) return undefined
-  const [key] = item.dataResources
-  return (
-    resources[key] ??
-    Object.values(resources).find(
-      (candidate) => candidate.ensemble?.requestKey === key,
-    )
-  )
+  const lookup =
+    typeof resources === 'function' ? resources : createSeriesLookup(resources)
+  return lookup(item)
 }
 
 /**
@@ -27,7 +46,7 @@ function findResource(
  */
 export function getSeriesName(
   item: Pick<ChartSeries, 'name' | 'dataResources'>,
-  resources: Resources | undefined,
+  resources: Resources | SeriesLookup | undefined,
 ): string {
   const configured = item.name?.trim()
   if (configured) return configured
@@ -50,7 +69,7 @@ function cleanUnit(unit: string | undefined): string {
  */
 export function findSeriesUnit(
   item: Pick<ChartSeries, 'unit' | 'dataResources'>,
-  resources: Resources | undefined,
+  resources: Resources | SeriesLookup | undefined,
 ): string | undefined {
   const configured = cleanUnit(item.unit)
   if (configured) return configured
@@ -61,7 +80,7 @@ export function findSeriesUnit(
 /** The unit of a series to show; empty when it has none or it is not known */
 export function getSeriesUnit(
   item: Pick<ChartSeries, 'unit' | 'dataResources'>,
-  resources: Resources | undefined,
+  resources: Resources | SeriesLookup | undefined,
 ): string {
   return findSeriesUnit(item, resources) ?? ''
 }

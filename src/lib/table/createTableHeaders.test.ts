@@ -174,7 +174,7 @@ describe('createTableHeaders', () => {
       ).toEqual([undefined, undefined, undefined])
     })
 
-    it('takes a missing time series as no unit when loading is over', () => {
+    it('takes a missing time series as no unit after the first load', () => {
       expect(texts({ a: loaded('m') }, false).map(([group]) => group)).toEqual([
         undefined,
         undefined,

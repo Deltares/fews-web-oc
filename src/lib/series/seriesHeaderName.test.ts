@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import {
+  createSeriesLookup,
   findSeriesUnit,
   getSeriesName,
   getSeriesUnit,
@@ -113,5 +114,42 @@ describe('findSeriesUnit', () => {
 
   it('knows a configured unit without the time series', () => {
     expect(findSeriesUnit({ unit: 'm', dataResources: ['a'] }, {})).toBe('m')
+  })
+})
+
+describe('createSeriesLookup', () => {
+  const resources = {
+    a: withUnit('m'),
+    'b[0]': withUnit('cm', 'b'),
+    'b[1]': withUnit('mm', 'b'),
+  }
+
+  it('finds a time series by the key of its request', () => {
+    const lookup = createSeriesLookup(resources)
+    expect(lookup({ dataResources: ['a'] })).toBe(resources.a)
+  })
+
+  it('finds the first member of an ensemble by its request', () => {
+    const lookup = createSeriesLookup(resources)
+    expect(lookup({ dataResources: ['b'] })).toBe(resources['b[0]'])
+  })
+
+  it('finds nothing for a series that is not loaded, or without series', () => {
+    expect(createSeriesLookup(resources)({ dataResources: ['c'] })).toBe(
+      undefined,
+    )
+    expect(createSeriesLookup(undefined)({ dataResources: ['a'] })).toBe(
+      undefined,
+    )
+  })
+
+  it('gives the same names and units as the series themselves', () => {
+    const lookup = createSeriesLookup(resources)
+    for (const key of ['a', 'b', 'c']) {
+      const item = { name: '', unit: '', dataResources: [key] }
+      expect(getSeriesUnit(item, lookup)).toBe(getSeriesUnit(item, resources))
+      expect(findSeriesUnit(item, lookup)).toBe(findSeriesUnit(item, resources))
+      expect(getSeriesName(item, lookup)).toBe(getSeriesName(item, resources))
+    }
   })
 })

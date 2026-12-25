@@ -1,5 +1,10 @@
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { findSeriesUnit, getSeriesName } from '@/lib/series/seriesHeaderName'
+import {
+  createSeriesLookup,
+  findSeriesUnit,
+  getSeriesName,
+  type SeriesLookup,
+} from '@/lib/series/seriesHeaderName'
 import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { TableHeaders } from './types/TableHeaders'
@@ -11,16 +16,18 @@ import type { TableHeaders } from './types/TableHeaders'
  * {@link groupSeriesNames}.
  *
  * The unit of a series is often only known when its time series is loaded.
- * While the table is loading, a series without a known unit stays in the
- * group its name gives it when the others of that group agree on a unit, so
- * the headers do not split and join again for every answer that arrives.
+ * During the first load of a table, a series without a known unit stays in
+ * the group its name gives it when the others of that group agree on a
+ * unit, so the headers do not split and join again for every answer that
+ * arrives. After that load a series without a time series has no unit,
+ * also during a refresh: the headers then only change with the units.
  */
 export function createTableHeaders(
   chartSeriesArray: ChartSeries[] | undefined,
   seriesIds: string[],
   allowDateSorting: boolean,
-  resources?: Readonly<Record<string, Series>>,
-  isLoading = false,
+  resources?: Readonly<Record<string, Series>> | SeriesLookup,
+  isFirstLoad = false,
 ): TableHeaders[] {
   if (chartSeriesArray === undefined) return []
   const tableHeaders: TableHeaders[] = []
@@ -36,7 +43,7 @@ export function createTableHeaders(
     return chartSeries ? [chartSeries] : []
   })
   const { groups, names } = groupSeriesNames(
-    getNamesWithUnits(series, resources, isLoading),
+    getNamesWithUnits(series, resources, isFirstLoad),
   )
 
   series.forEach((chartSeries, index) => {
@@ -69,17 +76,19 @@ export function createTableHeaders(
 
 function getNamesWithUnits(
   series: ChartSeries[],
-  resources: Readonly<Record<string, Series>> | undefined,
-  isLoading: boolean,
+  resources: Readonly<Record<string, Series>> | SeriesLookup | undefined,
+  isFirstLoad: boolean,
 ) {
+  const lookup =
+    typeof resources === 'function' ? resources : createSeriesLookup(resources)
   const items = series.map((chartSeries) => ({
     // A series without a legend text is called after its values, as in
     // the chart; without that too it is still a column to tell apart
-    name: getSeriesName(chartSeries, resources) || chartSeries.id,
-    unit: findSeriesUnit(chartSeries, resources),
+    name: getSeriesName(chartSeries, lookup) || chartSeries.id,
+    unit: findSeriesUnit(chartSeries, lookup),
   }))
   const isUnknown = items.some((item) => item.unit === undefined)
-  if (!isLoading || !isUnknown) {
+  if (!isFirstLoad || !isUnknown) {
     return items.map((item) => ({ name: item.name, unit: item.unit ?? '' }))
   }
 
