@@ -117,6 +117,25 @@ test('a remote uses the instance of the WebOC', async ({ page, request }) => {
   ).toHaveValue('12')
 })
 
+test('the built WebOC has no inline styles of its own', async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked: string[] = []
+    Object.assign(globalThis, { blocked })
+    document.addEventListener('securitypolicyviolation', (event) =>
+      blocked.push(`${event.effectiveDirective} ${event.sourceFile}`),
+    )
+  })
+  await openWebOC(page)
+  const blocked: string[] = await page.evaluate(() =>
+    Reflect.get(globalThis, 'blocked'),
+  )
+  // Only that of the schematic status display, see Deltares/fews-ssd-requests#110
+  expect(blocked.filter((entry) => entry.startsWith('style-src'))).toHaveLength(
+    1,
+  )
+  await expect(page.locator('html')).toHaveCSS('--v-theme-primary', /106/)
+})
+
 test('a remote follows the theme and the branding', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await openWebOC(page)

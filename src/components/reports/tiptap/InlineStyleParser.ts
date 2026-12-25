@@ -22,7 +22,8 @@ class InlineStyleDOMParser extends DOMParser {
 /**
  * Parses content with a strict `style-src` Content Security Policy. It blocks
  * the `style` attributes in the HTML, so without this the editor would lose
- * colours and alignment, also in the report that is saved.
+ * what ProseMirror reads from `element.style`, such as bold, italic and
+ * underlined text, also in the report that is saved.
  */
 export const InlineStyleParser = Extension.create({
   name: 'inlineStyleParser',

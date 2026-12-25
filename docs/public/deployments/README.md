@@ -194,7 +194,7 @@ The Web OC does not need `'unsafe-inline'` in `style-src`. Without it, the Web O
 
 Check these before you remove `'unsafe-inline'`:
 
-- **`@import` in a `<style>` element** of a report or product does not work. Use a `<link>` to a style sheet instead.
+- **`@import` in a `<style>` element** of a report or product does not work. Use a `<link>` to a style sheet instead. The product editor ignores `@import` with any policy.
 - **Web displays, and other pages in a frame,** that come from a server with the same policy header must work with that policy themselves. Set the header for the Web OC only, not for the FEWS web services behind the same proxy, when such pages have inline styles.
 - **Micro frontends** must load their styles from a style sheet. Build tools or libraries that add `<style>` elements at runtime do not work.
 

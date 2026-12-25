@@ -15,10 +15,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
-import {
-  restoreBlockedStyles,
-  restoreStyleAttributes,
-} from '@/lib/css/blockedStyles'
+import { restoreBlockedStyles } from '@/lib/css/blockedStyles'
 import { setDocumentStyles } from '@/lib/css/documentStyles'
 
 const RESIZE_MESSAGE_TYPE = 'reactive-iframe-resize'
@@ -45,7 +42,9 @@ const RESIZE_OBSERVER_SCRIPT = `(() => {
   sendSize();
 })();`
 
-const IFRAME_STYLE = 'body { margin: 10px; overflow: hidden; }'
+// In a layer, so the styles of the document win
+const IFRAME_STYLE =
+  '@layer reactive-iframe { body { margin: 10px; overflow: hidden; } }'
 
 interface Props {
   src: string
@@ -176,23 +175,6 @@ onBeforeUnmount(() => {
   revokeResizeObserverBlobUrl()
 })
 
-/** Adds our style after the styles in the head, before those in the body */
-function addStyles(contentDoc: Document) {
-  const hasAllowedStyles = Array.from(
-    contentDoc.body.querySelectorAll('style'),
-  ).some((style) => style.sheet)
-  if (hasAllowedStyles || !('adoptedStyleSheets' in contentDoc)) {
-    const styleElement = contentDoc.createElement('style')
-    styleElement.textContent = IFRAME_STYLE
-    contentDoc.head.appendChild(styleElement)
-    return
-  }
-  restoreStyleAttributes(contentDoc)
-  restoreBlockedStyles(contentDoc.head)
-  setDocumentStyles('reactive-iframe', IFRAME_STYLE, contentDoc)
-  restoreBlockedStyles(contentDoc.body)
-}
-
 function onLoad(event: Event) {
   const iframeElement = event.target as HTMLIFrameElement
   const contentDoc = iframeElement.contentDocument
@@ -200,7 +182,8 @@ function onLoad(event: Event) {
     for (const element of documentHead()) {
       contentDoc.head.appendChild(element)
     }
-    addStyles(contentDoc)
+    setDocumentStyles('reactive-iframe', IFRAME_STYLE, contentDoc)
+    restoreBlockedStyles(contentDoc)
   }
 }
 
