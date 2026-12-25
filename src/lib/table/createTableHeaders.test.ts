@@ -115,4 +115,71 @@ describe('createTableHeaders', () => {
       'b',
     ])
   })
+
+  describe('units from the loaded time series', () => {
+    const loaded = (unit: string) => ({ header: { unit } }) as unknown as Series
+    const config = [
+      series('a', 'Level North', ''),
+      series('b', 'Level South', ''),
+      series('c', 'Rainfall', ''),
+    ]
+    const ids = ['a', 'b', 'c']
+    const texts = (resources: Record<string, Series>, isLoading: boolean) =>
+      createTableHeaders(config, ids, false, resources, isLoading)
+        .slice(1)
+        .map((header) => [header.group?.label, header.fullName])
+
+    it('shows the unit of the time series in the group and the full name', () => {
+      expect(
+        texts({ a: loaded('m'), b: loaded('m'), c: loaded('mm') }, false),
+      ).toEqual([
+        ['Level [m]', 'Level North [m]'],
+        ['Level [m]', 'Level South [m]'],
+        [undefined, 'Rainfall [mm]'],
+      ])
+    })
+
+    it('has no brackets for a series without a unit', () => {
+      const headers = texts(
+        { a: loaded('-'), b: loaded('-'), c: loaded('') },
+        false,
+      )
+      expect(headers.map(([group]) => group)).toEqual([
+        'Level',
+        'Level',
+        undefined,
+      ])
+      expect(headers.flat().join(' ')).not.toContain('[')
+    })
+
+    it('keeps a group together while one of its series is still loading', () => {
+      expect(texts({ a: loaded('m') }, true).map(([group]) => group)).toEqual([
+        'Level [m]',
+        'Level [m]',
+        undefined,
+      ])
+      // The series next to it has another name: its unit says nothing here
+      expect(texts({ c: loaded('mm') }, true).map(([group]) => group)).toEqual([
+        'Level',
+        'Level',
+        undefined,
+      ])
+    })
+
+    it('never puts series with different units in one group', () => {
+      expect(
+        texts({ a: loaded('m'), b: loaded('cm') }, true).map(
+          ([group]) => group,
+        ),
+      ).toEqual([undefined, undefined, undefined])
+    })
+
+    it('takes a missing time series as no unit when loading is over', () => {
+      expect(texts({ a: loaded('m') }, false).map(([group]) => group)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ])
+    })
+  })
 })
