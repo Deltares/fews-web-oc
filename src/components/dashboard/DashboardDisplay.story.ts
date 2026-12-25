@@ -54,6 +54,7 @@ const nodes = [
     name: 'Webcam at the weir',
     embedUrl: 'about:blank',
   },
+  { id: 'sea', name: 'Open sea', gridDisplaySelection: { plotId: 'waves' } },
   { id: 'pumps', name: 'Pumping station', scadaPanelId: 'pumps' },
   { id: 'feeds', name: 'Data feeds' },
   {
@@ -136,6 +137,11 @@ const panelsProps = {
    * node with the same name, under another parent
    */
   twinReports: { type: Boolean, default: false },
+  /**
+   * Two maps with other time steps: Currents, every hour, and Waves, every
+   * six hours, in place of the report and the panel without a toolbar
+   */
+  twoMaps: { type: Boolean, default: false },
   /** A schematic in place of the panel without a toolbar */
   schematic: { type: Boolean, default: false },
   /** The system monitor in place of the panel without a toolbar */
@@ -152,6 +158,7 @@ interface PanelsProps extends FrameProps {
   reportNodeName: string
   twinReports: boolean
   map: boolean
+  twoMaps: boolean
   schematic: boolean
   systemMonitor: boolean
   mapNodeName: string
@@ -203,6 +210,11 @@ function usePanelsStory(props: PanelsProps) {
     const last = groups.at(-1)?.elements?.at(-1)
     if (props.map && last) {
       last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+    }
+    const report = groups.at(-1)?.elements?.at(0)
+    if (props.twoMaps && last && report) {
+      last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+      report.items = [{ component: 'map', topologyNodeId: 'sea' }]
     }
     if (props.schematic && last) {
       last.items = [
@@ -269,7 +281,8 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
  * A dashboard and the full displays of its panels, with the routes of the
  * app. The full display of the map is the map itself; of the other panels
  * only the route is shown. `path` is the path to start at, `leafButtons`
- * addresses the nodes together with their parent.
+ * addresses the nodes together with their parent. "Location" is a click on
+ * a location of the map: another entry in the history, the same display.
  */
 export const FullDisplay = defineComponent({
   props: {
@@ -317,9 +330,19 @@ export const FullDisplay = defineComponent({
       })
     const display = () => {
       if (route.value.name === 'TopologyDashboard') return dashboardDisplay()
-      if (route.value.name === 'TopologySpatialDisplay') return mapDisplay()
+      if (isMapRoute()) return mapDisplay()
       return h('p', 'Full display')
     }
+    // With and without a location it is the same map, as in the app
+    const isMapRoute = () =>
+      String(route.value.name).startsWith('TopologySpatialDisplay')
+    const displayKey = () => (isMapRoute() ? 'map' : String(route.value.name))
+    const showLocation = () =>
+      router.push({
+        name: 'TopologySpatialDisplayWithLocation',
+        params: { ...route.value.params, locationIds: 'buoy' },
+        query: route.value.query,
+      })
     const content = () => [
       h('div', { class: 'tw:flex tw:items-center tw:gap-2' }, [
         h(DashboardBackLink, { topologyId: 'story' }),
@@ -329,10 +352,11 @@ export const FullDisplay = defineComponent({
           { onClick: () => router.push({ path: route.value.path }) },
           'Elsewhere',
         ),
+        h('button', { onClick: showLocation }, 'Location'),
         h('output', { 'data-testid': 'route' }, route.value.fullPath),
       ]),
       h('div', layoutAttributes(), [
-        h(Suspense, { key: String(route.value.name) }, { default: display }),
+        h(Suspense, { key: displayKey() }, { default: display }),
       ]),
     ]
     return () =>

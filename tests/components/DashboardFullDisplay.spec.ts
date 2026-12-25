@@ -310,6 +310,79 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(route).toHaveText(`${mapPath}${query()}`)
   })
 
+  test('browser back within the map shows the time of the URL', async ({
+    mount,
+  }) => {
+    const first = new Date(mapTimes[5]).toISOString()
+    const second = new Date(mapTimes[7]).toISOString()
+    const { component, slider, route } = await mountDashboard(mount, {
+      path: `${mapPath}${query(first)}`,
+    })
+    const next = component.getByRole('button', { name: 'Next time step' })
+    await expect(next).toBeVisible()
+    expect(await sliderTime(slider)).toBe(first)
+    // A click on a location: another entry in the history, the same map
+    await component.getByRole('button', { name: 'Location' }).click()
+    const locationPath = `${mapPath}/location/buoy`
+    await expect(route).toHaveText(`${locationPath}${query(first)}`)
+    await next.click()
+    await next.click()
+    await expect(route).toHaveText(`${locationPath}${query(second)}`)
+
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await expect(route).toHaveText(`${mapPath}${query(first)}`)
+    await expect.poll(() => sliderTime(slider)).toBe(first)
+    // And it stays so: the map does not write its former time back
+    await component.page().waitForTimeout(800)
+    await expect(route).toHaveText(`${mapPath}${query(first)}`)
+    expect(await sliderTime(slider)).toBe(first)
+  })
+
+  for (const slowLayer of ['currents', 'waves'] as const) {
+    test(`two maps with other time steps show the time of the URL, ${slowLayer} last`, async ({
+      mount,
+      page,
+    }) => {
+      await page.unrouteAll()
+      await mockDashboardWebService(page, { slowLayer })
+      // The hourly map has this time, the six-hourly map has not
+      const time = new Date(mapTimes[8]).toISOString()
+      const mapRequests = new Map<string, string[]>()
+      page.on('request', (request) => {
+        const url = new URL(request.url())
+        if (!/getmap/i.test(url.search)) return
+        const layer = url.searchParams.get('layers') ?? ''
+        const asked = new Date(url.searchParams.get('time') ?? '')
+        mapRequests.set(layer, [
+          ...(mapRequests.get(layer) ?? []),
+          asked.toISOString(),
+        ])
+      })
+      const { component, slider, route } = await mountDashboard(mount, {
+        path: `${dashboardPath}?time=${time}`,
+        twoMaps: true,
+      })
+      await expect(
+        component.getByRole('region', { name: 'Open sea', exact: true }),
+      ).toBeVisible()
+      // Both layers have answered: the slider has the dates of both
+      await expect(slider).toHaveAttribute('max', '23', {
+        timeout: 10_000,
+      })
+      await expect.poll(() => sliderTime(slider)).toBe(time)
+      await expect(
+        component.getByTestId('slider-requested-unavailable'),
+      ).toHaveCount(0)
+      // The hourly map asks for that time, whatever answered first
+      await expect
+        .poll(() => mapRequests.get('currents')?.at(-1), { timeout: 10_000 })
+        .toBe(time)
+      await page.waitForTimeout(800)
+      expect(await sliderTime(slider)).toBe(time)
+      await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
+    })
+  }
+
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,
   }) => {

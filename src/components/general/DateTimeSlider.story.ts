@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, ref, type PropType } from 'vue'
+import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import DateTimeSlider from './DateTimeSlider.vue'
 
@@ -131,12 +131,18 @@ export const Requested = defineComponent({
     requested: { type: String, default: '2026-12-25T08:00:00.000Z' },
     steps: { type: Array as PropType<number[]>, default: () => [] },
     width: { type: Number, default: 700 },
+    autoPlay: { type: Boolean, default: false },
   },
   setup(props) {
     const selectedDate = ref<Date | undefined>(new Date(props.requested))
     const requestedDate = ref<Date | undefined>(new Date(props.requested))
     const doFollowNow = ref(false)
     const busy = ref(false)
+    // Another time is asked for, such as by the back button of the browser
+    watch(
+      () => props.requested,
+      (requested) => (requestedDate.value = new Date(requested)),
+    )
     const storyDates = computed(() => {
       const hours = new Set<number>()
       for (const step of props.steps) {
@@ -156,6 +162,7 @@ export const Requested = defineComponent({
       h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
         h(DateTimeSlider, {
           dates: storyDates.value,
+          autoPlay: props.autoPlay,
           selectedDate: selectedDate.value,
           'onUpdate:selectedDate': (date: Date) => (selectedDate.value = date),
           doFollowNow: doFollowNow.value,

@@ -9,7 +9,13 @@ import {
   type ComputedRef,
   type Ref,
 } from 'vue'
-import { routeLocationKey, routerKey } from 'vue-router'
+import {
+  routeLocationKey,
+  routerKey,
+  type RouteLocationNormalized,
+  type RouteLocationNormalizedLoaded,
+  type Router,
+} from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import {
   TIME_QUERY,
@@ -83,19 +89,81 @@ export function useDisplayTime(
   })
 
   if (route && router) {
-    const restingTime = refDebounced(time, REST_MS)
-    watch([restingTime, isBusy], ([resting, busy]) => {
-      if (busy || resting !== time.value) return
-      const inUrl = route.query[TIME_QUERY]
-      if (inUrl === undefined || inUrl === resting) return
-      void router.replace({
-        query: withTime(route.query, resting),
-        hash: route.hash,
-      })
+    keepUrlTrue(route, router, time, {
+      selectedDate,
+      doFollowNow,
+      requestedDate,
+      isBusy,
     })
   }
 
   return { selectedDate, doFollowNow, requestedDate, isBusy }
+}
+
+/**
+ * Writes the time of the display to a URL that has a `time`, and takes over
+ * a `time` that someone else puts in the URL.
+ */
+function keepUrlTrue(
+  route: RouteLocationNormalizedLoaded,
+  router: Router,
+  time: ComputedRef<string | undefined>,
+  display: DisplayTime,
+) {
+  // The navigation of someone else that is under way, and the URL of the
+  // own one. An update of the URL now would cancel the other navigation.
+  let pending: RouteLocationNormalized | undefined
+  let ownUrl: string | undefined
+  // The time this display wrote to the URL last
+  let written: unknown = route.query[TIME_QUERY]
+
+  const restingTime = refDebounced(time, REST_MS)
+  function updateUrl() {
+    const resting = restingTime.value
+    if (display.isBusy.value || resting !== time.value || pending) return
+    const inUrl = route.query[TIME_QUERY]
+    if (inUrl === undefined || inUrl === resting) return
+    const target = router.resolve({
+      query: withTime(route.query, resting),
+      hash: route.hash,
+    })
+    ownUrl = target.fullPath
+    written = resting
+    void router.replace(target).finally(() => {
+      if (ownUrl === target.fullPath) ownUrl = undefined
+    })
+  }
+  watch([restingTime, display.isBusy], updateUrl)
+
+  // Another time in the URL that is not from here, such as by the back
+  // button of the browser, is the time that is asked for now
+  function takeOverUrl() {
+    const inUrl = route.query[TIME_QUERY]
+    if (inUrl === written) return
+    written = inUrl
+    const date = timeFromQuery(route.query)
+    if (!date) return
+    display.requestedDate.value = date
+    display.selectedDate.value = date
+    display.doFollowNow.value = false
+  }
+
+  const stops = [
+    router.beforeEach((to) => {
+      if (to.fullPath !== ownUrl) pending = to
+    }),
+    router.afterEach((to) => {
+      if (pending !== to) return
+      pending = undefined
+      takeOverUrl()
+      // An update that was skipped is made up for when the user stays here
+      updateUrl()
+    }),
+    router.onError(() => {
+      pending = undefined
+    }),
+  ]
+  onScopeDispose(() => stops.forEach((stop) => stop()))
 }
 
 /**

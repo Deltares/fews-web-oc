@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type ComputedRef } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import {
   useCurrentDisplayTime,
   useDisplayTime,
@@ -9,6 +9,8 @@ import {
 } from '@/services/useDisplayTime'
 
 const time = '2026-12-25T05:00:00.000Z'
+const later = '2026-12-25T07:00:00.000Z'
+const slowMs = 1000
 
 /** A display, and a link beside it that takes the time of the display along */
 async function mountDisplay(
@@ -31,16 +33,35 @@ async function mountDisplay(
     },
   })
   const app = createApp({ render: () => [h(Display), h(Link)] })
+  let router: Router | undefined
   if (path !== undefined) {
-    const router = createRouter({
+    router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+      routes: [
+        {
+          // A page that takes its time to load
+          path: '/slow',
+          component: { render: () => null },
+          beforeEnter: () =>
+            new Promise<void>((resolve) => setTimeout(resolve, slowMs)),
+        },
+        {
+          // A page the user is asked not to go to, and stays
+          path: '/refused',
+          component: { render: () => null },
+          beforeEnter: () =>
+            new Promise<boolean>((resolve) =>
+              setTimeout(() => resolve(false), slowMs),
+            ),
+        },
+        { path: '/:path(.*)*', component: { render: () => null } },
+      ],
     })
     await router.push(path)
     app.use(router)
   }
   app.mount(document.createElement('div'))
-  return { display, linkTime, unmount: () => app.unmount() }
+  return { display, linkTime, router: router!, unmount: () => app.unmount() }
 }
 
 describe('useDisplayTime', () => {
@@ -126,5 +147,109 @@ describe('useDisplayTime', () => {
     const none = await mountDisplay('/series', false)
     expect(none.linkTime.value).toBeUndefined()
     none.unmount()
+  })
+})
+
+describe('the time in the URL', () => {
+  afterEach(() => vi.useRealTimers())
+
+  /** A display at a time from the URL, where the user then chooses another */
+  async function chooseLater(path = `/map?time=${time}`) {
+    const mounted = await mountDisplay(path)
+    vi.useFakeTimers()
+    mounted.display.requestedDate.value = undefined
+    mounted.display.selectedDate.value = new Date(later)
+    await nextTick()
+    return mounted
+  }
+  const url = (router: Router) => router.currentRoute.value.fullPath
+
+  it('gets the chosen time when the slider rests', async () => {
+    const { router, unmount } = await chooseLater()
+    await vi.advanceTimersByTimeAsync(399)
+    expect(router.currentRoute.value.query.time).toBe(time)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(router.currentRoute.value.query.time).toBe(later)
+    unmount()
+  })
+
+  it('gets no time when it had none', async () => {
+    const { router, unmount } = await chooseLater('/map')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(url(router)).toBe('/map')
+    unmount()
+  })
+
+  it('does not cancel a navigation of the user to a slow page', async () => {
+    const { router, unmount } = await chooseLater()
+    // Within the rest of the slider the user clicks a link
+    await vi.advanceTimersByTimeAsync(100)
+    const navigation = router.push('/slow')
+    // The slider has rested; the page is still loading
+    await vi.advanceTimersByTimeAsync(600)
+    expect(router.currentRoute.value.query.time).toBe(time)
+    await vi.advanceTimersByTimeAsync(slowMs)
+    expect(await navigation).toBeUndefined()
+    expect(url(router)).toBe('/slow')
+    unmount()
+  })
+
+  it('does not cancel a navigation that starts after the slider rested', async () => {
+    const { display, router, unmount } = await chooseLater()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(router.currentRoute.value.query.time).toBe(later)
+    const navigation = router.push('/slow')
+    await vi.advanceTimersByTimeAsync(100)
+    display.selectedDate.value = new Date('2026-12-25T08:00:00Z')
+    await vi.advanceTimersByTimeAsync(slowMs)
+    expect(await navigation).toBeUndefined()
+    expect(url(router)).toBe('/slow')
+    unmount()
+  })
+
+  it('gets the time afterwards when the user stays', async () => {
+    const { router, unmount } = await chooseLater()
+    await vi.advanceTimersByTimeAsync(100)
+    const navigation = router.push('/refused')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(router.currentRoute.value.query.time).toBe(time)
+    await vi.advanceTimersByTimeAsync(slowMs)
+    expect(await navigation).toBeDefined()
+    expect(url(router)).toBe(`/map?time=${later}`)
+    unmount()
+  })
+
+  it('is taken over when the browser goes back within the display', async () => {
+    const { display, router, unmount } = await mountDisplay(`/map?time=${time}`)
+    // The user clicks a location: another entry, the same display
+    await router.push(`/map/location/a?time=${time}`)
+    vi.useFakeTimers()
+    display.requestedDate.value = undefined
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map/location/a?time=${later}`)
+
+    router.back()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(url(router)).toBe(`/map?time=${time}`)
+    expect(display.requestedDate.value).toEqual(new Date(time))
+    expect(display.selectedDate.value).toEqual(new Date(time))
+    expect(display.doFollowNow.value).toBe(false)
+
+    // And forward again, to the time of that entry
+    router.forward()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(url(router)).toBe(`/map/location/a?time=${later}`)
+    expect(display.requestedDate.value).toEqual(new Date(later))
+    unmount()
+  })
+
+  it('does not take its own update for a time from elsewhere', async () => {
+    const { display, router, unmount } = await chooseLater()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(router.currentRoute.value.query.time).toBe(later)
+    // The choice of the user is not turned into a request
+    expect(display.requestedDate.value).toBeUndefined()
+    unmount()
   })
 })

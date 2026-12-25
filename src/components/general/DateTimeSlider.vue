@@ -312,10 +312,7 @@ watch(
     } else if (requestedDate.value) {
       // From the time that was asked for, not from an earlier nearest date:
       // the result does not depend on the order in which the dates arrive
-      const index = findNearestDateIndex(props.dates, requestedDate.value)
-      if (index < 0) return
-      dateIndex.value = index
-      emitSelectedDate()
+      showRequestedDate()
     } else if (props.selectedDate) {
       const oldDate = props.selectedDate
       dateIndex.value = findDateIndex(props.dates, oldDate)
@@ -323,6 +320,19 @@ watch(
   },
   { immediate: true },
 )
+
+// Another time is asked for, such as by the back button of the browser
+watch(requestedDate, () => {
+  if (requestedDate.value && !doFollowNow.value) showRequestedDate()
+})
+
+function showRequestedDate(): void {
+  if (!requestedDate.value) return
+  const index = findNearestDateIndex(props.dates, requestedDate.value)
+  if (index < 0) return
+  dateIndex.value = index
+  emitSelectedDate()
+}
 
 // For when the index stays and the date at it is another one
 function emitSelectedDate(): void {
@@ -542,6 +552,8 @@ function onTouchEnd(): void {
 }
 
 function togglePlay(): void {
+  // To play or to stop is a choice of the user; to play by itself is not
+  requestedDate.value = undefined
   if (playTimeoutTimer.value) {
     stopPlay()
   } else {
@@ -550,7 +562,6 @@ function togglePlay(): void {
 }
 
 function startPlay(): void {
-  requestedDate.value = undefined
   stopFollowNow()
   play()
 }

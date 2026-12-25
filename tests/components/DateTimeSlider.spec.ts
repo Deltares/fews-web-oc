@@ -583,6 +583,28 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByTestId('selected')).toHaveText(at(12))
   })
 
+  test('is kept while the slider plays by itself, until the user stops it', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [1], autoPlay: true })
+    const selected = component.getByTestId('selected')
+    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+    await expect(selected).not.toHaveText(at(8))
+    // Playing by itself is not a choice of the user
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(component.getByTestId('requested')).toHaveText('undefined')
+  })
+
+  test('another time that is asked for moves the slider', async ({ mount }) => {
+    const component = await mount(story, { steps: [1] })
+    await expect(component.getByRole('slider')).toHaveValue('8')
+    await component.update({ steps: [1], requested: at(5) })
+    await expect(component.getByRole('slider')).toHaveValue('5')
+    await expect(component.getByTestId('selected')).toHaveText(at(5))
+    await expect(component.getByTestId('requested')).toHaveText(at(5))
+  })
+
   test('the note gives way in a narrow slider, the buttons stay', async ({
     mount,
   }) => {

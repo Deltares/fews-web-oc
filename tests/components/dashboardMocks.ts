@@ -13,6 +13,35 @@ export const mapTimes = Array.from(
   (_, hour) => `2026-12-25T${String(hour).padStart(2, '0')}:00:00Z`,
 )
 
+function mapLayer(name: string, title: string, times: string[]) {
+  return {
+    name,
+    title,
+    groupName: 'coast',
+    groupTitle: 'Coast',
+    times,
+    firstValueTime: times[0],
+    lastValueTime: times.at(-1),
+    boundingBox: {
+      crs: 'EPSG:3857',
+      minx: '300000',
+      miny: '6700000',
+      maxx: '700000',
+      maxy: '7100000',
+    },
+  }
+}
+
+/** A layer for every hour and one for every six hours */
+const mapLayers = [
+  mapLayer('currents', 'Currents', mapTimes),
+  mapLayer(
+    'waves',
+    'Waves',
+    mapTimes.filter((_, hour) => hour % 6 === 0),
+  ),
+]
+
 const emptyImage = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -30,6 +59,8 @@ export async function mockDashboardWebService(
     chartsToolbar?: boolean
     /** The component settings are answered when this resolves */
     settings?: Promise<void>
+    /** The map layer whose dates arrive late */
+    slowLayer?: 'currents' | 'waves'
   } = {},
 ) {
   const css = options.css ?? dashboardCss
@@ -47,29 +78,14 @@ export async function mockDashboardWebService(
       if (!/getcapabilities/i.test(url)) {
         return route.fulfill({ contentType: 'image/png', body: emptyImage })
       }
-      return route.fulfill({
-        json: {
-          title: 'Story WMS',
-          layers: [
-            {
-              name: 'currents',
-              title: 'Currents',
-              groupName: 'coast',
-              groupTitle: 'Coast',
-              times: mapTimes,
-              firstValueTime: mapTimes[0],
-              lastValueTime: mapTimes.at(-1),
-              boundingBox: {
-                crs: 'EPSG:3857',
-                minx: '300000',
-                miny: '6700000',
-                maxx: '700000',
-                maxy: '7100000',
-              },
-            },
-          ],
-        },
-      })
+      const asked = new URL(url).searchParams.get('layers')
+      const layers = mapLayers.filter(
+        (layer) => asked === null || asked.split(',').includes(layer.name),
+      )
+      if (layers.some((layer) => layer.name === options.slowLayer)) {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+      }
+      return route.fulfill({ json: { title: 'Story WMS', layers } })
     }
     if (url.includes('/ssd')) {
       if (url.includes('GetCapabilities')) {

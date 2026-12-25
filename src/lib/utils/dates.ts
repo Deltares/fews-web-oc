@@ -1,10 +1,4 @@
 /**
- * Finds the index of a target date in an array of dates using bisection.
- * @param dates - The array of dates to search in.
- * @param targetDate - The target date to find the index of.
- * @returns The index of the target date in the array, or the length of the array if the target date is not found.
- */
-/**
  * The index of the date nearest to the target date; of two dates equally
  * near the earlier one. -1 without dates.
  */
@@ -22,6 +16,12 @@ export function findNearestDateIndex(dates: Date[], targetDate: Date): number {
   return nearest
 }
 
+/**
+ * Finds the index of a target date in an array of dates using bisection.
+ * @param dates - The array of dates to search in.
+ * @param targetDate - The target date to find the index of.
+ * @returns The index of the target date in the array, or the length of the array if the target date is not found.
+ */
 export function findDateIndex(dates: Date[], targetDate: Date): number {
   let left = 0
   let right = dates.length - 1
