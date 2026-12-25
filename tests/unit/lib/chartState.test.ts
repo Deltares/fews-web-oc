@@ -12,6 +12,7 @@ function status(patch: Partial<SeriesLoadStatus> = {}): SeriesLoadStatus {
   return {
     keys: ['level', 'flow'],
     pendingKeys: [],
+    reloadingKeys: [],
     failedKeys: [],
     retryingKeys: [],
     refreshing: false,

@@ -1,4 +1,4 @@
-import { computed, effectScope, ref, shallowRef } from 'vue'
+import { computed, effectScope, nextTick, ref, shallowRef } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ActionRequest,
@@ -208,7 +208,7 @@ describe('useTimeSeries conversion cache', () => {
     scope.stop()
   })
 
-  it('evicts cached entries when requests are removed, responses become undefined, or grid flag changes', () => {
+  it('evicts cached entries when requests are removed, responses become undefined, or grid flag changes', async () => {
     const firstResponse = createOrdinaryResponse('1')
     const secondResponse = createOrdinaryResponse('2')
     const responses = shallowRef<Record<string, TimeSeriesResponse>>({
@@ -256,6 +256,10 @@ describe('useTimeSeries conversion cache', () => {
       { key: 'first', request: '/timeseries/grid?id=1' },
       { key: 'second', request: '/timeseries?id=2' },
     ]
+    // Another request, so the response until now does not count
+    await nextTick()
+    expect(result.series.value['first[0]']).toBeUndefined()
+    responses.value = { ...responses.value, first: createOrdinaryResponse('1') }
     expect(result.series.value.first).toBeUndefined()
     expect(result.series.value['first[0]']).toBeDefined()
     expect(result.series.value['first[0]']).not.toBe(reconvertedFirst)

@@ -19,30 +19,70 @@ import {
 import type { TimeSeriesResponse } from '@deltares/fews-pi-requests'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 
-/** Changes exactly when `usePiTimeSeries` asks another URL for a request */
+/** What a request asks, split in which series and over which period */
+interface RequestSignature {
+  data: string
+  /** Period and resolution; the same series can be asked over another one */
+  period: string
+}
+
+const PERIOD_PARAMETERS = ['startTime', 'endTime', 'thinning']
+
 function getRequestSignature(
   request: PiTimeSeriesRequest,
   query: PiTimeSeriesQueryOptions,
-): string {
+): RequestSignature {
   // The URL has whole seconds
   const toSeconds = (date?: Date | null) =>
     date && Math.floor(date.getTime() / 1000)
-  return JSON.stringify([
-    'relativeUrl' in request ? request.relativeUrl : request.filter,
+  const period: unknown[] = [
     toSeconds(query.startTime),
     toSeconds(query.endTime),
     !!query.thinning,
-    !!query.convertDatum,
-    !!query.useDisplayUnits,
-    !!query.onlyHeaders,
-  ])
+  ]
+  let target: unknown
+  if ('relativeUrl' in request) {
+    const url = new URL(request.relativeUrl, 'http://fews.invalid/')
+    for (const name of PERIOD_PARAMETERS) {
+      period.push(url.searchParams.get(name))
+      url.searchParams.delete(name)
+    }
+    url.searchParams.sort()
+    target = url.pathname + url.search
+  } else {
+    const { startTime, endTime, thinning, ...filter } =
+      request.filter as Record<string, unknown>
+    period.push(startTime, endTime, thinning)
+    target = filter
+  }
+  return {
+    // These change the values themselves, so they are other data
+    data: JSON.stringify([
+      target,
+      !!query.convertDatum,
+      !!query.useDisplayUnits,
+      !!query.onlyHeaders,
+    ]),
+    period: JSON.stringify(period),
+  }
+}
+
+function isSameUrl(a?: RequestSignature, b?: RequestSignature): boolean {
+  return !!a && a.data === b?.data && a.period === b?.period
+}
+
+interface LoadedResponse {
+  response: TimeSeriesResponse
+  signature: RequestSignature
 }
 
 /**
  * Tells which requests are pending or failed, and loads failed ones again.
  *
  * `usePiTimeSeries` keeps the previous response of a request when its URL
- * changes, so this remembers for which URL each response and error was.
+ * changes, so this remembers what each response and error was for. A previous
+ * response stays while the same series load over another period, and is never
+ * returned for other series.
  *
  * It can only load all its requests, so failed ones are loaded by a second
  * instance.
@@ -73,22 +113,23 @@ export function useLoadStatus(
     )
   })
 
-  // The URL that each response and error was for. A response and an error stay
-  // the same object while they are loaded again.
-  const responseSignatures = shallowRef(new WeakMap<object, string>())
-  const failures = shallowRef(new Map<string, string>())
-  const recordedErrors = new WeakSet<Error>()
-  // Responses of the second instance, which stay when it loads other requests
-  const recovered = shallowRef(new Map<string, TimeSeriesResponse>())
+  // What is being loaded. It follows the requests only after `usePiTimeSeries`
+  // has cancelled the earlier ones: a response that arrives in between is still
+  // for the previous request.
+  let requested = signatures.value
+  watch(signatures, (value) => (requested = value), { flush: 'post' })
+
+  const loaded = shallowRef(new Map<string, LoadedResponse>())
+  const failures = shallowRef(new Map<string, RequestSignature>())
+  // A response and an error stay the same object while they are loaded again
+  const recorded = new WeakSet<object>()
 
   function recordResponses(responses: [string, TimeSeriesResponse][]) {
     for (const [key, response] of responses) {
-      const signature = signatures.value.get(key)
-      if (signature === undefined || responseSignatures.value.has(response)) {
-        continue
-      }
-      responseSignatures.value.set(response, signature)
-      triggerRef(responseSignatures)
+      const signature = requested.get(key)
+      if (!signature || recorded.has(response)) continue
+      recorded.add(response)
+      loaded.value = new Map(loaded.value).set(key, { response, signature })
       const remaining = new Map(failures.value)
       if (remaining.delete(key)) failures.value = remaining
     }
@@ -96,11 +137,9 @@ export function useLoadStatus(
 
   function recordErrors(entries: Record<string, PiTimeSeriesEntry>) {
     for (const [key, { error }] of Object.entries(entries)) {
-      const signature = signatures.value.get(key)
-      if (signature === undefined || !error || recordedErrors.has(error)) {
-        continue
-      }
-      recordedErrors.add(error)
+      const signature = requested.get(key)
+      if (!signature || !error || recorded.has(error)) continue
+      recorded.add(error)
       failures.value = new Map(failures.value).set(key, signature)
     }
   }
@@ -113,61 +152,62 @@ export function useLoadStatus(
     watch(source.entries, recordErrors, { flush: 'sync', immediate: true })
   }
 
+  // Responses that `usePiTimeSeries` drops are dropped here too
   watch(
-    () => Object.entries(retried.responses.value),
-    (responses) => {
-      const next = new Map(recovered.value)
-      for (const [key, response] of responses) {
-        if (retriedKeys.value.includes(key)) next.set(key, response)
-      }
-      recovered.value = next
+    () => Object.keys(main.responses.value),
+    (current, previous) => {
+      const dropped = previous.filter((key) => !current.includes(key))
+      if (dropped.length === 0) return
+      const next = new Map(loaded.value)
+      for (const key of dropped) next.delete(key)
+      loaded.value = next
     },
     { flush: 'sync' },
   )
 
-  watch(
-    () => JSON.stringify([...signatures.value]),
-    () => {
-      retriedKeys.value = []
-      recovered.value = new Map()
-    },
-  )
-
   const keys = computed(() => requests.value.map(({ key }) => key))
 
-  const isForCurrentUrl = (
-    key: string,
-    response: TimeSeriesResponse | undefined,
-  ) =>
-    !!response &&
-    responseSignatures.value.get(response) === signatures.value.get(key)
-
-  /** The response of the current URL, or else the previous one */
+  /** The latest response for the same series, maybe over another period */
   function getResponse(key: string) {
-    const response = main.responses.value[key]
-    if (isForCurrentUrl(key, response)) return response
-    const retriedResponse = recovered.value.get(key)
-    if (isForCurrentUrl(key, retriedResponse)) return retriedResponse
-    return response ?? retriedResponse
+    const latest = loaded.value.get(key)
+    return latest?.signature.data === signatures.value.get(key)?.data
+      ? latest?.response
+      : undefined
   }
 
-  const isCurrent = (key: string) => isForCurrentUrl(key, getResponse(key))
+  const isCurrent = (key: string) =>
+    isSameUrl(loaded.value.get(key)?.signature, signatures.value.get(key))
 
   // A failed refresh of the same URL keeps its response
   const failedKeys = computed(() =>
     keys.value.filter(
       (key) =>
         !isCurrent(key) &&
-        failures.value.get(key) === signatures.value.get(key),
+        isSameUrl(failures.value.get(key), signatures.value.get(key)),
     ),
   )
 
-  // While another URL is loading the previous response stays visible
+  const pendingKeys = computed(() =>
+    keys.value.filter(
+      (key) => !isCurrent(key) && !failedKeys.value.includes(key),
+    ),
+  )
+
+  /** Whether an earlier answer for the same series is known */
+  function hasAnswered(key: string) {
+    const data = signatures.value.get(key)?.data
+    return (
+      loaded.value.get(key)?.signature.data === data ||
+      failures.value.get(key)?.data === data
+    )
+  }
+
+  // While another period is loading, or failed to, the response stays
   const responses = computed(() => {
     const result: Record<string, TimeSeriesResponse> = {}
     for (const key of keys.value) {
       const response = getResponse(key)
-      if (response && !failedKeys.value.includes(key)) result[key] = response
+      if (response) result[key] = response
     }
     return result
   })
@@ -193,9 +233,8 @@ export function useLoadStatus(
 
   const status = computed<SeriesLoadStatus>(() => ({
     keys: keys.value,
-    pendingKeys: keys.value.filter(
-      (key) => !isCurrent(key) && !failedKeys.value.includes(key),
-    ),
+    pendingKeys: pendingKeys.value,
+    reloadingKeys: pendingKeys.value.filter(hasAnswered),
     failedKeys: failedKeys.value,
     retryingKeys: failedKeys.value.filter(
       (key) =>

@@ -373,9 +373,14 @@ const plotWeight = computed(() => props.config.plotWeight)
 
 const chartState = computed<ChartStateResult>((previous) => {
   if (!props.loadStatus) return { state: 'ok', failedKeys: [] }
+  const configured = configuredDomain()
   return getChartState(props.config, props.series, props.loadStatus, {
     zoomed: domain.value !== undefined,
     previous: previous?.state,
+    period:
+      isTimeAxis.value && configured
+        ? (domain.value ?? (configured as [Date, Date]))
+        : undefined,
   })
 })
 // Also used for the plot configuration, so it cannot depend on the plot error
@@ -435,7 +440,7 @@ const message = computed<Message | undefined>(() => {
       type: 'error',
       text: t('charts.loadFailed'),
       actionLabel: t('charts.tryAgain'),
-      loading: isRetrying.value,
+      loading: isRetrying.value || chartState.value.isPrevious,
       action: retry,
     }
   }
@@ -450,7 +455,9 @@ const collapsed = computed(
     !props.maximized,
 )
 
-const emptyText = computed(() => {
+const emptyText = computed<string>((previous) => {
+  // Says nothing about a new period before it is loaded
+  if (chartState.value.isPrevious && previous) return previous
   const key = emptyState.value === 'unreliable' ? 'onlyUnreliable' : 'noValues'
   const [start, end] = configuredDomain() ?? []
   if (!(start instanceof Date) || !(end instanceof Date)) {

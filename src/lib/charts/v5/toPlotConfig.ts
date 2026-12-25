@@ -41,6 +41,7 @@ import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
+import { withSeriesName } from '@/lib/charts/seriesName'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -395,7 +396,9 @@ function createMarks(
     ensembleMarks: [],
   }
 
-  context.chartSeries = chartSeries.map((item) => withName(item, resources))
+  context.chartSeries = chartSeries.map((item) =>
+    withSeriesName(item, resources),
+  )
   for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
   }
@@ -897,26 +900,6 @@ function markerStyleValue(item: ChartSeries, key: string) {
 function markerStyleNumber(item: ChartSeries, key: string, fallback: number) {
   const value = Number.parseFloat(markerStyleValue(item, key) ?? '')
   return Number.isFinite(value) ? value : fallback
-}
-
-/**
- * A series without a name is called after its values, as it has to be in the
- * legend and tooltip
- */
-function withName(
-  item: ChartSeries,
-  resources: Record<string, Series>,
-): ChartSeries {
-  if (item.visibleInLegend === false || item.name.trim()) return item
-
-  const [key] = item.dataResources
-  const resource =
-    resources[key] ??
-    Object.values(resources).find(
-      (candidate) => candidate.ensemble?.requestKey === key,
-    )
-  const name = resource?.header.name
-  return name ? { ...item, name } : item
 }
 
 /**

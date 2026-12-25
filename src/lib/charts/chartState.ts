@@ -9,6 +9,8 @@ export interface ChartStateResult {
   state: ChartState
   /** The requests of this chart that could not be loaded */
   failedKeys: string[]
+  /** The state is still that of the previous period, while the new one loads */
+  isPrevious?: boolean
 }
 
 /** The request keys of the series that the chart draws */
@@ -18,17 +20,37 @@ function getChartRequestKeys(config: ChartConfig): string[] {
     .flatMap((item) => item.dataResources)
 }
 
-/** A request can give several series: ensemble members and grid points */
-function getValues(series: Record<string, Series>, key: string) {
-  return Object.entries(series)
-    .filter(
-      ([id, resource]) =>
-        id === key ||
-        id.startsWith(`${key}[`) ||
-        resource.ensemble?.requestKey === key,
-    )
-    .flatMap(([, resource]) => resource.data ?? [])
-    .filter((event) => event.y !== null && Number.isFinite(event.y))
+type Values = 'reliable' | 'unreliable' | 'none'
+
+/**
+ * What the series of a request have in a period. It stops at the first reliable
+ * value, as there can be many. A request can give several series: ensemble
+ * members and grid points.
+ */
+function findValues(
+  series: Record<string, Series>,
+  key: string,
+  period?: [Date, Date],
+): Values {
+  let found: Values = 'none'
+  for (const [id, resource] of Object.entries(series)) {
+    const isOfKey =
+      id === key ||
+      id.startsWith(`${key}[`) ||
+      resource.ensemble?.requestKey === key
+    if (!isOfKey) continue
+    for (const event of resource.data ?? []) {
+      if (event.y === null || !Number.isFinite(event.y)) continue
+      if (period && !isInPeriod(event.x, period)) continue
+      if (isReliableData(event)) return 'reliable'
+      found = 'unreliable'
+    }
+  }
+  return found
+}
+
+function isInPeriod(x: Date | number | null, [start, end]: [Date, Date]) {
+  return x !== null && Number(x) >= Number(start) && Number(x) <= Number(end)
 }
 
 /** Whether there is nothing to draw, although loading succeeded */
@@ -43,6 +65,11 @@ export interface ChartStateOptions {
   zoomed: boolean
   /** The state until now */
   previous?: ChartState
+  /**
+   * The visible time period. A series that is not loaded for it only counts
+   * with values within it.
+   */
+  period?: [Date, Date]
 }
 
 /**
@@ -53,22 +80,38 @@ export function getChartState(
   config: ChartConfig,
   series: Record<string, Series>,
   status: SeriesLoadStatus,
-  { zoomed, previous }: ChartStateOptions,
+  { zoomed, previous, period }: ChartStateOptions,
 ): ChartStateResult {
   const keys = [...new Set(getChartRequestKeys(config))].filter((key) =>
     status.keys.includes(key),
   )
   const failedKeys = keys.filter((key) => status.failedKeys.includes(key))
-  const result = (state: ChartState) => ({ state, failedKeys })
+  const result = (state: ChartState, isPrevious?: boolean) => ({
+    state,
+    failedKeys,
+    ...(isPrevious ? { isPrevious } : {}),
+  })
+  if (keys.length === 0) return result('ok')
 
-  const values = keys.flatMap((key) => getValues(series, key))
-  if (keys.length === 0 || values.some(isReliableData)) return result('ok')
+  let hasUnreliable = false
+  for (const key of keys) {
+    const isLoaded =
+      !status.pendingKeys.includes(key) && !failedKeys.includes(key)
+    const values = findValues(series, key, isLoaded ? undefined : period)
+    if (values === 'reliable') return result('ok')
+    hasUnreliable ||= values === 'unreliable'
+  }
 
-  if (keys.some((key) => status.pendingKeys.includes(key))) {
-    return result(zoomed && isEmptyState(previous) ? previous : 'loading')
+  const pending = keys.filter((key) => status.pendingKeys.includes(key))
+  if (pending.length > 0) {
+    // A message stays until the answer for the new period is there
+    const keepsMessage =
+      (previous === 'failed' || isEmptyState(previous)) &&
+      pending.every((key) => status.reloadingKeys.includes(key))
+    return keepsMessage ? result(previous, true) : result('loading')
   }
   if (failedKeys.length > 0) return result('failed')
   if (zoomed && !isEmptyState(previous)) return result('ok')
   if (status.refreshing && previous === 'ok') return result('ok')
-  return result(values.length > 0 ? 'unreliable' : 'noValues')
+  return result(hasUnreliable ? 'unreliable' : 'noValues')
 }

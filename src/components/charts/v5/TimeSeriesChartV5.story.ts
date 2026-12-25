@@ -1,3 +1,8 @@
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import { useTimeSeries } from '@/services/useTimeSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import {
   defineComponent,
@@ -7,6 +12,7 @@ import {
   ref,
   watch,
   watchEffect,
+  computed,
 } from 'vue'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
@@ -902,6 +908,67 @@ export const ChartStates = defineComponent({
         h('output', { 'data-testid': 'action' }, action.value),
       ])
     }
+  },
+})
+
+/**
+ * Two charts with their values loaded from the webservice, of the requests
+ * `first` and `second`, over a period that can be moved
+ */
+export const LiveStates = defineComponent({
+  setup() {
+    setDisplayTimeZone('UTC')
+    provideHostWebserviceContext({
+      getBaseUrl: () => `${location.origin}/story-fews`,
+      getAuthorizationHeaders: async () => new Headers(),
+    })
+    provideHostRefreshContext({ systemTick: ref(undefined) })
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const period = ref(statePeriod)
+    const keys = ['first', 'second']
+    const requests = computed(() =>
+      keys.map((key) => ({ key, request: `timeseries?locationIds=${key}` })),
+    )
+    const { series, loadStatus } = useTimeSeries(requests, () => ({
+      startTime: period.value[0],
+      endTime: period.value[1],
+    }))
+    const nextDay = (date: Date) => new Date(date.getTime() + 86_400_000)
+    const move = () => {
+      const [start, end] = period.value
+      period.value = [nextDay(start), nextDay(end)]
+    }
+
+    return () =>
+      h('div', [
+        h('button', { onClick: move }, 'Next day'),
+        h(
+          'div',
+          {
+            style: {
+              height: '700px',
+              width: '900px',
+              display: 'flex',
+              flexDirection: 'column',
+              containerType: 'size',
+            },
+          },
+          keys.map((key) =>
+            h(TimeSeriesChartV5, {
+              key,
+              config: {
+                ...levelChart(key),
+                xAxis: [{ kind: 'time', domain: period.value }],
+              },
+              series: series.value,
+              settings,
+              loadStatus: loadStatus.value,
+              canMaximize: true,
+            }),
+          ),
+        ),
+      ])
   },
 })
 

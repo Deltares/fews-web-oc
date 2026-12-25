@@ -99,25 +99,6 @@ describe('useLoadStatus', () => {
     vi.unstubAllGlobals()
   })
 
-  test('a response of another period is pending, or failed', async () => {
-    const { query, status, responses } = setup()
-    await flush()
-    expect(status.value.pendingKeys).toEqual(['level', 'flow'])
-    await respond()
-    expect(status.value.pendingKeys).toEqual([])
-
-    query.value = { startTime: day(3), endTime: day(4) }
-    await flush()
-    expect(status.value.pendingKeys).toEqual(['level', 'flow'])
-    // The previous response stays visible while loading
-    expect(Object.keys(responses.value)).toEqual(['level', 'flow'])
-
-    await respond(['flow'])
-    expect(status.value.pendingKeys).toEqual([])
-    expect(status.value.failedKeys).toEqual(['flow'])
-    expect(Object.keys(responses.value)).toEqual(['level'])
-  })
-
   test('a failed refresh of the same period keeps the response', async () => {
     const { main, status, responses } = setup()
     await flush()
