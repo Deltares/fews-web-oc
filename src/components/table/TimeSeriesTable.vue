@@ -727,6 +727,8 @@ let seenPosition: HiddenTablePosition = {
   times: [],
 }
 let isTableHidden = false
+let isShowingAgain = false
+let seenRowHeight = 32
 // Now when the table opened, so it does not creep along with the clock. Set
 // once there are rows and the time of FEWS is known.
 let openedAt: number | undefined
@@ -849,37 +851,49 @@ function isTableDrawn() {
  * move opens as a new one does: a time can have been selected meanwhile.
  */
 async function showTableAgain() {
-  await nextTick()
-  const element = tableScrollElement.value
-  if (!element) return
-  const position = hasUserMovedTable
-    ? getShownScroll(seenPosition, {
-        times: rowTimes.value,
-        rowHeight: virtualItemHeight.value,
-        descending: isDateDescending.value,
-      })
-    : { scrollTop: element.scrollTop, scrollLeft: seenPosition.scrollLeft }
-  // The rows are drawn again in the frames after the table is: until then
-  // it is not high enough to stand where it stood
-  const isHighEnough = () =>
-    element.scrollHeight >= position.scrollTop + element.clientHeight
-  for (let frame = 0; frame < 10 && !isHighEnough(); frame++) {
-    await new Promise((resolve) => requestAnimationFrame(resolve))
+  if (isShowingAgain) return
+  isShowingAgain = true
+  try {
+    await nextTick()
+    const element = tableScrollElement.value
+    if (!element) return
+    // Asked again in every frame: rows can arrive while it waits
+    const getPosition = () =>
+      hasUserMovedTable
+        ? getShownScroll(seenPosition, {
+            times: rowTimes.value,
+            // Rows that are not drawn are measured as nothing
+            rowHeight: virtualItemHeight.value || seenRowHeight,
+            descending: isDateDescending.value,
+          })
+        : { scrollTop: element.scrollTop, scrollLeft: seenPosition.scrollLeft }
+    // The rows are drawn and measured again in the frames after the table
+    // is: until then it is not high enough to stand where it stood
+    const isReady = () =>
+      virtualItemHeight.value > 0 &&
+      element.scrollHeight >= getPosition().scrollTop + element.clientHeight
+    for (let frame = 0; frame < 30 && !isReady(); frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    if (!isTableDrawn()) return
+    const position = getPosition()
+    isTableHidden = false
+    scrollOwn(() => {
+      element.scrollTop = position.scrollTop
+      element.scrollLeft = position.scrollLeft
+    })
+    openAtData()
+    updateSelectedDateVisibility()
+  } finally {
+    isShowingAgain = false
   }
-  if (isTableHidden) return
-  scrollOwn(() => {
-    element.scrollTop = position.scrollTop
-    element.scrollLeft = position.scrollLeft
-  })
-  openAtData()
-  updateSelectedDateVisibility()
 }
 
+// Hidden until it is put back: what scrolls in between is not the user
 function updateTableShown() {
   if (!isTableDrawn()) {
     isTableHidden = true
   } else if (isTableHidden) {
-    isTableHidden = false
     void showTableAgain()
   }
 }
@@ -1264,7 +1278,8 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
   // The user has the table where they want it: rows that are added above
   // their view, by a refresh or by loading more, must not move it
   const element = tableScrollElement.value
-  if (hasUserMovedTable && element) {
+  // Not while it is hidden: it has no position then, and gets one when shown
+  if (hasUserMovedTable && element && !isTableHidden && isTableDrawn()) {
     const shift = getScrollShift({
       previousTimes,
       times: rowTimes.value,
@@ -2285,6 +2300,7 @@ function handleTableScroll() {
   lastScrollTop = scrollTop
   lastScrollLeft = scrollLeft
   seenPosition = { scrollTop, scrollLeft, times: rowTimes.value }
+  if (virtualItemHeight.value > 0) seenRowHeight = virtualItemHeight.value
   // Its own scroll must not load more rows: that would move the table again.
   // It always moves the table; an event without movement is not its own.
   if (isOwnScroll && hasMoved) return

@@ -1,10 +1,4 @@
-import {
-  defineAsyncComponent,
-  defineComponent,
-  h,
-  ref,
-  type Component,
-} from 'vue'
+import { defineComponent, h, ref, shallowRef, type Component } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
 import {
@@ -17,11 +11,6 @@ import { DisplayType, type DisplayConfig } from '@/lib/display/DisplayConfig'
 
 // The table as a display has it: made from the configuration of a display,
 // filled with what the web service answers. All names are made up.
-
-// The stores it imports read the configuration, which the story sets first
-const TimeSeriesComponent = defineAsyncComponent(
-  () => import('@/components/timeseries/TimeSeriesComponent.vue'),
-)
 
 /** The series of the display: its legend text and the key of its request */
 export const displaySeries = [
@@ -79,14 +68,15 @@ export const FromDisplay = defineComponent({
       period: undefined,
       subplots: [timeSeriesDisplayToChartConfig(subplot)],
     }
-    // As in the app: the display is there before its configuration is
+    // The stores the display imports read the configuration that is set
+    // above, so it is loaded here. As in the app, the display is there
+    // before its configuration is.
+    const TimeSeriesComponent = shallowRef<Component>()
     const config = ref<DisplayConfig>()
-    let isLoaded = false
-    const onLoaded = (instance: unknown) => {
-      if (!instance || isLoaded) return
-      isLoaded = true
-      setTimeout(() => (config.value = display))
-    }
+    void import('@/components/timeseries/TimeSeriesComponent.vue').then(
+      (module) => (TimeSeriesComponent.value = module.default),
+    )
+    const onMounted = () => setTimeout(() => (config.value = display))
     const tab = ref(DisplayType.TimeSeriesTable)
     const currentTime = ref<Date>()
 
@@ -96,13 +86,16 @@ export const FromDisplay = defineComponent({
         h(
           'div',
           { style: { height: '420px', width: '700px' } },
-          h(TimeSeriesComponent as Component, {
-            ref: onLoaded,
-            config: config.value,
-            displayType: tab.value,
-            'onUpdate:displayType': (value: DisplayType) => (tab.value = value),
-            currentTime: currentTime.value,
-          }),
+          TimeSeriesComponent.value
+            ? h(TimeSeriesComponent.value, {
+                onVnodeMounted: onMounted,
+                config: config.value,
+                displayType: tab.value,
+                'onUpdate:displayType': (value: DisplayType) =>
+                  (tab.value = value),
+                currentTime: currentTime.value,
+              })
+            : undefined,
         ),
     })
     const router = useRouter()

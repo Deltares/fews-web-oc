@@ -651,27 +651,31 @@ test.describe('a time series table that was hidden and is shown again', () => {
     await expect(row(component, t0)).toBeInViewport()
   })
 
+  // The rows arrive while the table is hidden, or just when it is shown
   for (const sort of ['descending', 'ascending'] as const) {
-    test(`has the same row under the eyes when rows were added meanwhile, ${sort}`, async ({
-      mount,
-    }) => {
-      const component = await mount(story, { sort })
-      await expect(row(component, rowAfterNow)).toBeInViewport()
-      await scrollByUser(component, -160)
-      const top = async () =>
-        (await row(component, rowAfterNow).boundingBox())!.y
-      await expect(row(component, rowAfterNow)).toBeInViewport()
-      const before = await top()
+    for (const wait of [600, 150, 0]) {
+      test(`has the same row under the eyes when rows were added ${wait} ms before it is shown, ${sort}`, async ({
+        mount,
+      }) => {
+        const component = await mount(story, { sort })
+        await expect(row(component, rowAfterNow)).toBeInViewport()
+        await scrollByUser(component, -160)
+        const top = async () =>
+          (await row(component, rowAfterNow).boundingBox())!.y
+        await expect(row(component, rowAfterNow)).toBeInViewport()
+        const before = await top()
 
-      // A day of rows more at both ends: 144 of them above the view
-      await hideAndShow(component, async () => {
-        await component.getByTestId('add-rows').click()
-        await expect(component.getByTestId('refresh-count')).toHaveText('1')
-        await component.page().waitForTimeout(400)
+        // A day of rows more at both ends: 144 of them above the view
+        await hideAndShow(component, async () => {
+          await component.getByTestId('add-rows').click()
+          await expect(component.getByTestId('refresh-count')).toHaveText('1')
+          await component.page().waitForTimeout(wait)
+        })
+        await expect(rowCount(component)).toContainText('1440')
+        await settledScrollTop(component)
+        await expect(row(component, rowAfterNow)).toBeInViewport()
+        expect(await top()).toBe(before)
       })
-      await expect(rowCount(component)).toContainText('1440')
-      await expect(row(component, rowAfterNow)).toBeInViewport()
-      expect(await top()).toBe(before)
-    })
+    }
   }
 })
