@@ -28,8 +28,9 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // Use every core of the CI runner; Playwright's default is half of them
-  workers: process.env.CI ? '100%' : undefined,
+  // More workers than the CI runner has cores: many tests mostly wait, for
+  // frames, animations and timers. Playwright's default is half of the cores.
+  workers: process.env.CI ? '150%' : undefined,
   reporter: process.env.CI
     ? [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
     : 'html',
