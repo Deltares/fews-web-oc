@@ -70,13 +70,13 @@ async function exportChart() {
 }
 
 describe('AnalysisPlotChart export', () => {
-  it('removes the hidden chart when it has no SVG, as a v5 chart', async () => {
+  it('removes the hidden chart when it has no SVG', async () => {
     chart.getSvgElement.mockReturnValue(null)
     await exportChart()
     expect(chart.exportImage).not.toHaveBeenCalled()
   })
 
-  it('removes the hidden chart when the legend cannot be exported', async () => {
+  it('removes the hidden chart when it has no legend to export, as a v5 chart', async () => {
     chart.getSvgElement.mockReturnValue(document.createElement('svg'))
     await exportChart()
     expect(chart.exportImage).toHaveBeenCalled()
