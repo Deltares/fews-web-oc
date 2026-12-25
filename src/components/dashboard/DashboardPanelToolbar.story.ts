@@ -43,6 +43,8 @@ const StoryPanel = defineComponent({
   },
 })
 
+const editLabel = () => 'Edit'
+
 const toolbarProps = {
   ...frameProps,
   /** The width of the panel in px */
@@ -66,29 +68,32 @@ export const Toolbar = defineComponent({
   props: toolbarProps,
   setup(props) {
     provideDashboardPanels(() => [])
-    return () =>
-      frame(props as FrameProps, () =>
-        h(StoryPanel, { name: props.name, width: props.width }, () =>
-          h(UiToolbar, null, () => [
-            h(DashboardPanelTitle, {
-              shownName: props.shownName,
-              validTime: props.validTime,
-              fullTimeFrom: props.fullTimeFrom,
-            }),
-            props.shownName
-              ? h('span', { class: 'tw:truncate tw:px-2' }, props.shownName)
-              : null,
-            h(UiSpacer),
-            h(UiButton, { class: 'tw:shrink-0' }, () => 'Edit'),
-            h(UiIconButton, {
-              icon: 'mdi-download',
-              label: 'Download',
-              class: 'tw:shrink-0',
-            }),
-            h(DashboardPanelActions),
-          ]),
-        ),
+    const buttons = () => [
+      h(DashboardPanelTitle, {
+        shownName: props.shownName,
+        validTime: props.validTime,
+        fullTimeFrom: props.fullTimeFrom,
+      }),
+      props.shownName
+        ? h('span', { class: 'tw:truncate tw:px-2' }, props.shownName)
+        : null,
+      h(UiSpacer),
+      h(UiButton, { class: 'tw:shrink-0' }, { default: editLabel }),
+      h(UiIconButton, {
+        icon: 'mdi-download',
+        label: 'Download',
+        class: 'tw:shrink-0',
+      }),
+      h(DashboardPanelActions),
+    ]
+    const toolbar = () => h(UiToolbar, null, { default: buttons })
+    const panel = () =>
+      h(
+        StoryPanel,
+        { name: props.name, width: props.width },
+        { default: toolbar },
       )
+    return () => frame(props as FrameProps, panel)
   },
 })
 
