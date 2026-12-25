@@ -13,6 +13,9 @@ export const mapTimes = Array.from(
   (_, hour) => `2026-12-25T${String(hour).padStart(2, '0')}:00:00Z`,
 )
 
+/** When the tests start: halfway the times of the map, whatever day it is */
+const startTime = '2026-12-25T10:00:00Z'
+
 function mapLayer(name: string, title: string, times: string[]) {
   return {
     name,
@@ -75,6 +78,9 @@ export async function mockDashboardWebService(
     slowLayer?: 'currents' | 'waves'
   } = {},
 ) {
+  // The map opens at the time nearest to now. On another day that is its last
+  // time, without a next one. The clock runs on: debounced code needs that.
+  await page.clock.install({ time: new Date(startTime) })
   const css = options.css ?? dashboardCss
   const toolBar = (options.chartsToolbar ?? true) ? 'true' : 'false'
   // The style of the base map: an empty map
