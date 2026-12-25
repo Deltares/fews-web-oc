@@ -18,6 +18,18 @@
         :aria-busy="loading"
         @keydown="onTableKeydown"
       >
+        <!--
+          With headers over several columns: the groups of columns, which a
+          header with the scope `colgroup` is the header of
+        -->
+        <template v-if="table.getHeaderGroups().length > 1">
+          <colgroup v-if="selectable" />
+          <colgroup
+            v-for="header in table.getHeaderGroups()[0].headers"
+            :key="header.id"
+            :span="header.colSpan"
+          />
+        </template>
         <thead
           ref="tableHeader"
           class="tw:sticky tw:top-0 tw:z-20 tw:bg-surface"
@@ -54,6 +66,7 @@
               :key="header.id"
               :data-column-id="header.column.id"
               :colspan="header.colSpan"
+              :scope="header.colSpan > 1 ? 'colgroup' : 'col'"
               :aria-sort="
                 sortableColumn(header.column).getIsSorted?.() === 'asc'
                   ? 'ascending'
