@@ -103,17 +103,20 @@ describe('getColumnFormat', () => {
         'a',
       ).markCount,
     ).toBe(2)
+    // Without a value: no quality mark, an icon for a comment and a user
+    const empty = {
+      y: null,
+      flagQuality: 'UNRELIABLE',
+      flagOrigin: 'CORRECTED',
+    } as const
+    expect(getColumnFormat(rows(empty), 'a').markCount).toBe(0)
     expect(
-      getColumnFormat(
-        rows({
-          y: null,
-          flagQuality: 'UNRELIABLE',
-          flagOrigin: 'CORRECTED',
-          comment: 'removed',
-        }),
-        'a',
-      ).markCount,
-    ).toBe(3)
+      getColumnFormat(rows({ ...empty, comment: 'removed' }), 'a').markCount,
+    ).toBe(1)
+    expect(
+      getColumnFormat(rows({ ...empty, comment: 'removed', user: 'me' }), 'a')
+        .markCount,
+    ).toBe(2)
   })
 
   it('handles a series without data', () => {

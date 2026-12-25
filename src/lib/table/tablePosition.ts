@@ -211,3 +211,34 @@ export function getScrollShift(input: ScrollAnchorInput): number {
   )
   return (nextDisplayIndex - displayIndex) * rowHeight
 }
+
+/** Where a table stood when it was hidden, see {@link getShownScroll} */
+export interface HiddenTablePosition {
+  scrollTop: number
+  scrollLeft: number
+  /** The times of its rows then, in the order of the data */
+  times: readonly number[]
+}
+
+/**
+ * Where a table that was hidden stands when it is shown again. A browser
+ * forgets the scroll position of an element that is not drawn; the table is
+ * put back with the same row under the eyes of the user, also when rows
+ * were added or removed above it meanwhile.
+ */
+export function getShownScroll(
+  hidden: HiddenTablePosition,
+  options: { times: readonly number[]; rowHeight: number; descending: boolean },
+): { scrollTop: number; scrollLeft: number } {
+  const shift = getScrollShift({
+    previousTimes: hidden.times,
+    times: options.times,
+    scrollTop: hidden.scrollTop,
+    rowHeight: options.rowHeight,
+    descending: options.descending,
+  })
+  return {
+    scrollTop: Math.max(0, hidden.scrollTop + shift),
+    scrollLeft: hidden.scrollLeft,
+  }
+}

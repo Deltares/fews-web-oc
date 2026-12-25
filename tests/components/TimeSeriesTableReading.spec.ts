@@ -68,23 +68,71 @@ test.describe('cells of the time series table', () => {
     ).toHaveAttribute('data-shape', 'circle')
   })
 
-  test('a missing value that was edited or has a comment keeps a mark', async ({
+  /** The names of what a cell draws, as a screen reader gets them */
+  const names = (locator: Locator) =>
+    locator.evaluate((element) =>
+      [...element.querySelectorAll('[aria-label]')].map((part) =>
+        part.getAttribute('aria-label'),
+      ),
+    )
+
+  test('a cell without a value is only a dash, whatever its flag', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+
+    // Original, completed and corrected unreliable, none with a user
+    for (const index of [3, 8, 9]) {
+      await expect(cell(component, index).locator('svg')).toHaveCount(1)
+      await expect(cell(component, index).locator('i')).toHaveCount(0)
+      expect(await names(cell(component, index))).toEqual(['No value'])
+    }
+
+    // The flag is still in the tooltip of the cell
+    await cell(component, 8).hover()
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Completed unreliable',
+    )
+  })
+
+  test('a cell a user emptied has a pencil, one with a comment its icon', async ({
     mount,
   }) => {
     const component = await mount(`${stories}/QualityFlags`)
 
     const edited = cell(component, 4)
-    await expect(edited.locator('.table-cell__mark')).toHaveAttribute(
-      'data-shape',
-      'diamond',
-    )
     await expect(edited.getByRole('img', { name: 'Edited' })).toBeVisible()
+    expect(await names(edited)).toEqual(['Edited', 'No value'])
 
     const commented = cell(component, 5)
     await expect(commented.locator('.table-cell__dash')).toBeVisible()
-    await expect(
-      commented.getByRole('img', { name: 'Has a comment' }),
-    ).toBeVisible()
+    expect(await names(commented)).toEqual(['Has a comment', 'No value'])
+
+    expect(await names(cell(component, 10))).toEqual([
+      'Has a comment',
+      'Edited',
+      'No value',
+    ])
+    // None of them has a quality mark
+    for (const index of [4, 5, 10]) {
+      await expect(
+        cell(component, index).locator('.table-cell__mark'),
+      ).toHaveCount(0)
+    }
+  })
+
+  test('a value keeps its mark with the flags an empty cell loses it for', async ({
+    mount,
+  }) => {
+    const component = await mount(`${stories}/QualityFlags`)
+
+    for (const index of [11, 12]) {
+      await expect(
+        cell(component, index).locator('.table-cell__mark'),
+      ).toHaveAttribute('data-shape', 'diamond')
+      expect(await names(cell(component, index))).toEqual(['Unreliable'])
+    }
   })
 })
 
@@ -126,12 +174,15 @@ test.describe('copying cells of the time series table', () => {
       '0',
     )
 
-    const values = ['6.42', '6.51', '9.87', '', '', '', '0.2', '6.4']
+    const values = [
+      ...['6.42', '6.51', '9.87', '', '', '', '0.2', '6.4'],
+      ...['', '', '', '5.1', '5.2'],
+    ]
     const expected = (await dates(component)).map((date, row) => [
       date,
       values[row],
     ])
-    expect(expected).toHaveLength(8)
+    expect(expected).toHaveLength(13)
     expect(await copyRows(component)).toEqual(expected)
   })
 

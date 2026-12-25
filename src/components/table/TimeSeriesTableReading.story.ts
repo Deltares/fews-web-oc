@@ -25,6 +25,12 @@ export function useStoryFlags() {
     { flag: '6', source: 'ORIGINAL', quality: 'UNRELIABLE', name: 'Missing' },
     { flag: '7', source: 'CORRECTED', quality: 'UNRELIABLE', name: 'Deleted' },
     {
+      flag: '8',
+      source: 'COMPLETED',
+      quality: 'UNRELIABLE',
+      name: 'Completed unreliable',
+    },
+    {
       flag: '14',
       source: 'ORIGINAL',
       quality: 'RELIABLE',
@@ -73,6 +79,13 @@ const qualityEvents: Omit<SeriesData, 'x'>[] = [
   { y: null, flag: '6', comment: 'Sensor was replaced' },
   { y: 0.2, flag: '14' },
   { y: 6.4, flag: '1', comment: 'Checked by hand', flagSource: 'MAN' },
+  // What FEWS gives a time without a value: nobody edited these
+  { y: null, flag: '8' },
+  { y: null, flag: '7' },
+  { y: null, flag: '8', user: 'forecaster', comment: 'Gauge was dry' },
+  // With a value the same flags keep their mark
+  { y: 5.1, flag: '8' },
+  { y: 5.2, flag: '7', user: 'forecaster' },
 ]
 
 /** Every kind of cell once: reliable, doubtful, unreliable, without a value */
@@ -208,6 +221,8 @@ export const Forecast = defineComponent({
      * of a computer that is a day and a half behind
      */
     lateTime: { type: Boolean, default: false },
+    /** The table asks for more rows near its ends; `load-more-count` counts */
+    loadMore: { type: Boolean, default: false },
   },
   setup(props) {
     useStoryFlags()
@@ -226,6 +241,11 @@ export const Forecast = defineComponent({
       props.selected ? new Date(props.selected) : undefined,
     )
     const refreshCount = ref(0)
+    const loadMoreCount = ref(0)
+    // Like another tab of the display: there, but not drawn
+    const isHidden = ref(false)
+    // Like a panel that is larger when it is shown again
+    const isTaller = ref(false)
 
     // Like a refresh of the display: the same data with a new update time
     function refresh() {
@@ -308,24 +328,41 @@ export const Forecast = defineComponent({
       h(
         'div',
         {
-          style: { height: props.height, width: props.width },
+          style: {
+            height: isTaller.value
+              ? `calc(${props.height} + 200px)`
+              : props.height,
+            width: props.width,
+          },
           'data-density': props.density || undefined,
         },
         [
           isReady.value
-            ? h(TimeSeriesTable, {
-                config: config.value,
-                series: resources.value,
-                settings: {
-                  ...defaultChartSettings.timeSeriesTable,
-                  sortDateTimeColumn: props.sort,
+            ? h(
+                'div',
+                {
+                  'data-testid': 'table-panel',
+                  class: isHidden.value ? 'tw:hidden' : 'tw:contents',
                 },
-                isLoading: false,
-                selectedDate: selectedDate.value,
-                runs: props.t0s.map((t0) => ({ t0: new Date(t0) })),
-                style: { height: 'calc(100% - 28px)' },
-              })
+                h(TimeSeriesTable, {
+                  config: config.value,
+                  series: resources.value,
+                  settings: {
+                    ...defaultChartSettings.timeSeriesTable,
+                    sortDateTimeColumn: props.sort,
+                  },
+                  isLoading: false,
+                  allowLoadMore: props.loadMore,
+                  onLoadMoreData: () => loadMoreCount.value++,
+                  selectedDate: selectedDate.value,
+                  runs: props.t0s.map((t0) => ({ t0: new Date(t0) })),
+                  style: { height: 'calc(100% - 28px)' },
+                }),
+              )
             : null,
+          button('hide', 'Hide', () => (isHidden.value = true)),
+          button('show', 'Show', () => (isHidden.value = false)),
+          button('taller', 'Taller', () => (isTaller.value = true)),
           button('refresh', 'Refresh', refresh),
           button(
             'select-t0',
@@ -337,6 +374,11 @@ export const Forecast = defineComponent({
           button('other-display', 'Other display', otherDisplay),
           button('server-time', 'Server time', setServerTime),
           h('output', { 'data-testid': 'refresh-count' }, refreshCount.value),
+          h(
+            'output',
+            { 'data-testid': 'load-more-count' },
+            loadMoreCount.value,
+          ),
         ],
       )
   },

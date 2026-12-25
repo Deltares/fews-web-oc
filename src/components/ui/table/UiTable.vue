@@ -770,9 +770,12 @@ function measureRow(element: Element | ComponentPublicInstance | null) {
     // Measure after virtual spacers update to avoid clamping scroll mid-patch.
     nextTick(() => {
       if (!element.isConnected) return
-      if (element.dataset.index === '0') {
-        measuredRowHeight.value = element.getBoundingClientRect().height
-      }
+      // A table that is not drawn (`display: none`) has rows without a
+      // height. That says nothing about them: taken as their height, every
+      // row would fit in the view and be rendered when the table is shown.
+      const { height } = element.getBoundingClientRect()
+      if (height === 0) return
+      if (element.dataset.index === '0') measuredRowHeight.value = height
       virtualizer.measure(Number(element.dataset.index))(element)
     })
   }
