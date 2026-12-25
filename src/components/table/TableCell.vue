@@ -1,23 +1,59 @@
 <template>
-  <span v-if="tableSeriesDatum" class="table-cell-with-flag">
-    <div class="circle" :style="flagStyle"></div>
-    <span class="value">
-      {{ tableSeriesDatum.y }}
-    </span>
+  <span
+    v-if="tableSeriesDatum"
+    class="table-cell-with-flag"
+    :class="{ 'table-cell-with-flag--empty': !hasValue }"
+  >
+    <!-- Marks come before the value, so the numbers of a column stay aligned -->
     <UiIcon
-      name="mdi-comment-outline"
       v-if="tableSeriesDatum.comment"
-      class="comment-icon"
+      name="mdi-comment-outline"
+      class="table-cell__icon comment-icon"
+      :label="texts.comment"
     />
+    <UiIcon
+      v-if="!hasValue && isEdited"
+      name="mdi-pencil-outline"
+      class="table-cell__icon"
+      :label="texts.edited"
+    />
+    <template v-if="markShape">
+      <svg
+        class="table-cell__mark"
+        :data-shape="markShape"
+        viewBox="0 0 12 12"
+        aria-hidden="true"
+        :style="{ fill: tableSeriesDatum.flagColor }"
+      >
+        <polygon v-if="markShape === 'triangle'" points="6,1 11.5,11 0.5,11" />
+        <polygon
+          v-else-if="markShape === 'diamond'"
+          points="6,0.5 11.5,6 6,11.5 0.5,6"
+        />
+        <circle v-else cx="6" cy="6" r="5" />
+      </svg>
+      <span class="tw:sr-only">{{ markText }}: </span>
+    </template>
+    <span v-if="hasValue" class="value">{{ tableSeriesDatum.y }}</span>
+    <template v-else>
+      <span class="value table-cell__dash" aria-hidden="true">–</span>
+      <span class="tw:sr-only">{{ texts.noValue }}</span>
+    </template>
   </span>
 </template>
 
 <script setup lang="ts">
+// The flag colours; App.vue has them too, the component gallery has not
+import '@/assets/fews-flags.css'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { TableData, TableSeriesData } from '@/lib/table/tableData'
+import {
+  getCellMarkShape,
+  hasCellValue,
+  isEditedCell,
+} from '@/lib/table/cellMark'
 import { computed, inject } from 'vue'
-import { resolveCSSVariable } from '@/lib/utils/resolveCSSVariable'
-import { flagColorResolverKey } from './flagColorResolver'
+import { defaultTableCellTexts, tableCellTextsKey } from './tableCellTexts'
 
 interface Props {
   id: string
@@ -25,7 +61,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const resolveFlagColor = inject(flagColorResolverKey, resolveCSSVariable)
+const injectedTexts = inject(tableCellTextsKey, undefined)
+const texts = computed(() => injectedTexts?.value ?? defaultTableCellTexts)
 
 function isTableSeriesData(
   item: TableData[keyof TableData],
@@ -43,26 +80,23 @@ const tableSeriesDatum = computed(() => {
   return undefined
 })
 
-const flagStyle = computed(() => {
-  const flagColor = tableSeriesDatum.value?.flagColor
-  return {
-    backgroundColor: flagColor,
-    border:
-      flagColor && resolveFlagColor(flagColor) === 'none' ? 'none' : undefined,
-  }
+// The dash of a cell without a value is only drawn: the data keeps `null`
+const hasValue = computed(
+  () => !!tableSeriesDatum.value && hasCellValue(tableSeriesDatum.value),
+)
+const isEdited = computed(
+  () => !!tableSeriesDatum.value && isEditedCell(tableSeriesDatum.value),
+)
+const markShape = computed(() =>
+  tableSeriesDatum.value ? getCellMarkShape(tableSeriesDatum.value) : undefined,
+)
+const markText = computed(() => {
+  const flagEdit = tableSeriesDatum.value?.flagEdit
+  return flagEdit ? texts.value.quality[flagEdit] : ''
 })
 </script>
 
 <style scoped>
-.circle {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border: 1px solid;
-  border-radius: 50%;
-  margin: auto 2px;
-}
-
 .table-cell-with-flag {
   z-index: -1;
   width: 100%;
@@ -70,9 +104,26 @@ const flagStyle = computed(() => {
   min-width: 80px;
 }
 
-.comment-icon {
+/* The shape tells the quality, the colour is the one of the flag */
+.table-cell__mark {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: auto 3px;
+  overflow: visible;
+  vertical-align: -1px;
+  stroke: currentColor;
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+
+.table-cell__icon {
   margin: 2px;
-  color: #9e9e9e;
+  color: var(--ui-muted);
+}
+
+.table-cell__dash {
+  color: var(--ui-muted);
 }
 
 .value {

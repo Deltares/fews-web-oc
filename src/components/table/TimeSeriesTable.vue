@@ -397,10 +397,7 @@ import {
   type ColumnDef,
   type RowSelectionState,
 } from '@tanstack/vue-table'
-import {
-  createFlagColorResolver,
-  flagColorResolverKey,
-} from './flagColorResolver'
+import { createTableCellTexts, tableCellTextsKey } from './tableCellTexts'
 import {
   getDateWithMinutesOffset,
   getMidpointOfDates,
@@ -414,6 +411,7 @@ import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
 import { useShortcutHint } from '@ui-sdk/vue/shortcuts'
 import { useSystemTimeStore } from '@/stores/systemTime'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   config: ChartConfig
@@ -443,8 +441,8 @@ const configStore = useConfigStore()
 const alertsStore = useAlertsStore()
 const userSettings = useUserSettingsStore()
 const { d } = useDisplayDateFormat()
+const { t } = useI18n()
 const { name: themeName } = useTheme()
-const flagColorResolver = shallowRef(createFlagColorResolver())
 const systemTimeStore = useSystemTimeStore()
 // The headers follow the lines of the chart: only the v5 engine adjusts them
 const isChartV5 = computed(() => userSettings.chartEngine === 'v5')
@@ -459,14 +457,7 @@ const headerColorContext = shallowRef(
   resolveChartColorContext(themeName.value, headerColorContrast.value),
 )
 
-provide(flagColorResolverKey, (color) => flagColorResolver.value(color))
-watch(
-  themeName,
-  () => {
-    flagColorResolver.value = createFlagColorResolver()
-  },
-  { flush: 'post' },
-)
+provide(tableCellTextsKey, createTableCellTexts(t))
 
 const readOnlyMode = ref<boolean>(configStore.general.readonlyMode ?? false)
 
