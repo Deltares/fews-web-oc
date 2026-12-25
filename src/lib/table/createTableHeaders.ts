@@ -3,10 +3,9 @@ import {
   createSeriesLookup,
   findSeriesUnit,
   getSeriesName,
-  type SeriesLookup,
+  type SeriesSource,
 } from '@/lib/series/seriesHeaderName'
 import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
-import type { Series } from '@/lib/timeseries/timeSeries'
 import type { TableHeaders } from './types/TableHeaders'
 
 /**
@@ -26,7 +25,7 @@ export function createTableHeaders(
   chartSeriesArray: ChartSeries[] | undefined,
   seriesIds: string[],
   allowDateSorting: boolean,
-  resources?: Readonly<Record<string, Series>> | SeriesLookup,
+  resources?: SeriesSource,
   isFirstLoad = false,
 ): TableHeaders[] {
   if (chartSeriesArray === undefined) return []
@@ -76,7 +75,7 @@ export function createTableHeaders(
 
 function getNamesWithUnits(
   series: ChartSeries[],
-  resources: Readonly<Record<string, Series>> | SeriesLookup | undefined,
+  resources: SeriesSource,
   isFirstLoad: boolean,
 ) {
   const lookup =
