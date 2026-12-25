@@ -278,6 +278,17 @@ test('has one scroll container for both directions, also in a dashboard', async 
     .toBe(true)
 })
 
+test('is a tab stop only when there is something to scroll', async ({
+  mount,
+}) => {
+  const component = await mount(story, { height: 700 })
+  await expect(component.locator('table')).toBeVisible()
+  await expect(getScroller(component)).not.toHaveAttribute('tabindex')
+  const panel = component.getByTestId('panel')
+  await panel.evaluate((element) => (element.style.height = '300px'))
+  await expect(getScroller(component)).toHaveAttribute('tabindex', '0')
+})
+
 test('Edit is a normal button in a dashboard, Done is filled', async ({
   mount,
 }) => {

@@ -1,13 +1,14 @@
 <template>
   <!-- The one scroll container of the report. It can get the focus to scroll it
-       with the keyboard. -->
+       with the keyboard, when there is something to scroll. -->
   <section
+    ref="root"
     class="dynamic-report-root tw:overflow-auto"
     :class="{ 'v-theme--light': isPaper }"
     :data-theme="isPaper ? 'light' : undefined"
     :style="{ backgroundColor: canvasColor ?? (isPaper ? '#fff' : undefined) }"
     :aria-label="reportName"
-    tabindex="0"
+    :tabindex="isScrollable ? 0 : undefined"
   >
     <!-- Content is managed outside of Vue, Vue nodes are teleported into it -->
     <div ref="host" />
@@ -47,6 +48,7 @@ import {
 } from '@/lib/dynamic-report/nodes'
 import { useDark } from '@/services/useDark'
 import { useI18n } from 'vue-i18n'
+import { useResizeObserver } from '@vueuse/core'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { dynamicReportExtensions } from './dynamic/dynamicReportExtensions'
 import { getEditorContent } from './dynamic/editorHtml'
@@ -81,6 +83,18 @@ defineSlots<{
 }>()
 
 const host = useTemplateRef<HTMLDivElement>('host')
+const root = useTemplateRef<HTMLElement>('root')
+const isScrollable = ref(false)
+useResizeObserver([root, host], updateScrollable)
+
+function updateScrollable() {
+  const element = root.value
+  if (!element) return
+  isScrollable.value =
+    element.scrollWidth > element.clientWidth ||
+    element.scrollHeight > element.clientHeight
+}
+
 const nodes = shallowRef<DynamicReportNode[]>([])
 const editor = shallowRef<Editor>()
 const editorTarget = shallowRef<HTMLElement>()
@@ -320,6 +334,7 @@ watch(
       container.replaceChildren(fragment)
       nodes.value = findDynamicReportNodes(container)
     }
+    updateScrollable()
   },
   { immediate: true },
 )
