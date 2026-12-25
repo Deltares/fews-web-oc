@@ -34,9 +34,18 @@
           class="table-column-header__note"
           :data-note="note.id"
         >
-          <span v-if="note.word" class="table-column-header__note-word">{{
-            note.word
-          }}</span>
+          <span v-if="note.word" class="table-column-header__note-room">
+            <span
+              class="table-column-header__note-box"
+              :data-length="Math.min(note.word.length, 8)"
+              :data-sign="note.sign"
+            >
+              <!-- With a space: what is read and copied is "from 14:00" -->
+              <span class="table-column-header__note-word">{{
+                `${note.word} `
+              }}</span>
+            </span>
+          </span>
           <span class="table-column-header__note-text">{{ note.text }}</span>
         </span>
       </template>
@@ -98,7 +107,6 @@ const lineLength = computed(() => getColumnNameLength(props.title))
   display: flex;
   align-self: stretch;
   justify-content: flex-end;
-  gap: 0.3em;
   min-width: 0;
   color: var(--ui-muted);
   font-size: 0.72rem;
@@ -109,26 +117,147 @@ const lineLength = computed(() => getColumnNameLength(props.title))
 }
 
 /*
-  Takes the room that is left, and no room of its own from the column. A word
-  that does not fit goes to a second line that is not shown, so it is there
-  as a whole or not at all.
+  The room that is left before the time, and no room of its own from the
+  column: the word is shown when it fits there as a whole. Where it does not,
+  its sign is drawn in the place that is kept before the time, so it is still
+  clear whether the time is a start or an end. The word stays what is read.
 */
-.table-column-header__note-word {
-  display: flex;
+.table-column-header__note-room {
+  position: relative;
   flex: 1 1 0;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  justify-content: flex-end;
   width: 0;
   min-width: 0;
   height: 1lh;
-  overflow: hidden;
+  /* The place of the sign, and the space between the word and the time */
+  margin-right: 0.85em;
+  text-align: right;
+  container-type: inline-size;
 }
 
-.table-column-header__note-word::before {
-  width: 0;
-  height: 1lh;
-  content: '';
+.table-column-header__note-word {
+  position: absolute;
+  right: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table-column-header__note-box {
+  display: block;
+  white-space: nowrap;
+}
+
+.table-column-header__note-box::after {
+  position: absolute;
+  left: 100%;
+  width: 0.85em;
+  text-align: left;
+  content: attr(data-sign) / '';
+}
+
+@container (min-width: 0.82em) {
+  [data-length='1'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='1']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 1.44em) {
+  [data-length='2'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='2']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 2.06em) {
+  [data-length='3'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='3']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 2.68em) {
+  [data-length='4'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='4']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 3.3em) {
+  [data-length='5'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='5']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 3.92em) {
+  [data-length='6'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='6']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 4.54em) {
+  [data-length='7'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='7']::after {
+    display: none;
+  }
+}
+
+@container (min-width: 5.16em) {
+  [data-length='8'] > .table-column-header__note-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .table-column-header__note-box[data-length='8']::after {
+    display: none;
+  }
 }
 
 .table-column-header__note-text {

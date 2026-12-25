@@ -1276,6 +1276,7 @@ const headerNotes = computed(() => {
       notes.push({
         id: 'from',
         word: t('timeSeriesTable.valuesFrom'),
+        sign: '≥',
         text: formatNoteTime(range.from),
         full: t('timeSeriesTable.firstValue', {
           time: d(range.from, 'tableDateTime'),
@@ -1286,6 +1287,7 @@ const headerNotes = computed(() => {
       notes.push({
         id: 'to',
         word: t('timeSeriesTable.valuesTo'),
+        sign: '≤',
         text: formatNoteTime(range.to),
         full: t('timeSeriesTable.lastValue', {
           time: d(range.to, 'tableDateTime'),

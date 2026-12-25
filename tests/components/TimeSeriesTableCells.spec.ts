@@ -307,10 +307,10 @@ test.describe('the cells of the table of a display', () => {
         minute: '2-digit',
       }).format(at(index))
     await expect(note(component, 'level-north', 'to')).toHaveText(
-      `to${time(14)}`,
+      `to ${time(14)}`,
     )
     await expect(note(component, 'level-south', 'from')).toHaveText(
-      `from${time(15)}`,
+      `from ${time(15)}`,
     )
     // These start and stop with the table: nothing to say
     await expect(
@@ -318,7 +318,7 @@ test.describe('the cells of the table of a display', () => {
     ).toHaveCount(0)
     // Its last value is on the next day: with the date
     await expect(note(component, 'index', 'to')).toHaveText(
-      `to2 Mar, ${time(27)}`,
+      `to 2 Mar, ${time(27)}`,
     )
     await expect(note(component, 'level-south', 'to')).toHaveCount(0)
 
@@ -619,10 +619,10 @@ test.describe('the kinds of cells of the time series table', () => {
     )
     // Now is on another day than T0: a time alone would not be clear
     await expect(note(component, 'level', 'to')).toHaveText(
-      /^to2 Mar, \d\d:00$/,
+      /^to 2 Mar, \d\d:00$/,
     )
     await expect(note(component, 'forecast', 'from')).toHaveText(
-      /^from2 Mar, \d\d:00$/,
+      /^from 2 Mar, \d\d:00$/,
     )
   })
 
@@ -645,20 +645,28 @@ test.describe('the kinds of cells of the time series table', () => {
     expect(textBox.x + textBox.width).toBeLessThanOrEqual(
       Math.ceil(headerBox.x + headerBox.width),
     )
-    // The word before it is there as a whole or not at all, never cut
-    const word = await fromNote
-      .locator('.table-column-header__note-word')
-      .evaluate((element) => {
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        const text = range.getBoundingClientRect()
-        const box = element.getBoundingClientRect()
+    // The word before it has no room: a sign stands in for it, so it is
+    // still clear that the time is a start. What is read stays the word.
+    const shown = (item: Locator) =>
+      item.locator('.table-column-header__note-box').evaluate((box) => {
+        const word = box.querySelector('.table-column-header__note-word')!
+        const sign = getComputedStyle(box, '::after')
         return {
-          whole: text.left >= box.left - 0.5 && text.bottom <= box.bottom + 0.5,
-          hidden: text.top >= box.bottom - 0.5,
+          word: word.getBoundingClientRect().width > 2,
+          sign: sign.display === 'none' ? '' : sign.content,
         }
       })
-    expect(word.whole || word.hidden).toBe(true)
+    expect(await shown(fromNote)).toEqual({ word: false, sign: '"≥" / ""' })
+    await expect(fromNote).toHaveText('from 2 Mar, 17:00')
+    expect(await shown(note(component, 'simulated', 'to'))).toEqual({
+      word: false,
+      sign: '"≤" / ""',
+    })
+    // With room for it the word is there, and the sign is not
+    expect(await shown(note(component, 'estimate', 'from'))).toEqual({
+      word: true,
+      sign: '',
+    })
     // The note does not make its column wider than the values need
     expect(
       await fromNote.evaluate(
