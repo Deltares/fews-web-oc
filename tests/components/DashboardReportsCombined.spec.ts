@@ -128,7 +128,7 @@ test.describe('the rows of the report toolbar in a panel', () => {
       name: 'long names',
       props: { reportNodeName: longNode },
       options: { reportTitle: longReport },
-      rows: [2, 1, 1],
+      rows: [2, 2, 1],
     },
     {
       name: 'a report that is not current',
@@ -207,10 +207,11 @@ test.describe('the rows of the report toolbar in a panel', () => {
           const range = document.createRange()
           range.selectNodeContents(text)
           // On a row of its own in a narrow panel the mark of the current
-          // report may be shortened, the date, time and time zone never
+          // report may be shortened, but it still shows that there is one:
+          // a report that is not current ends at its time zone
           const full = text.textContent ?? ''
           const mark = full.indexOf('·')
-          const end = whole || mark < 0 ? full.length : mark
+          const end = whole || mark < 0 ? full.length : mark + 3
           range.setStart(text.firstChild ?? text, 0)
           range.setEnd(text.firstChild ?? text, end)
           return {
@@ -219,6 +220,37 @@ test.describe('the rows of the report toolbar in a panel', () => {
           }
         }, width > 380)
         expect(shown.room).toBeGreaterThanOrEqual(Math.floor(shown.needed))
+
+        // The visible name of the panel stays readable: whole when it is
+        // short, and else its first 12 characters at least
+        const name = await report
+          .getByTestId('dashboard-panel-name')
+          .evaluate((heading) => {
+            const style = getComputedStyle(heading)
+            const sample = document.createElement('span')
+            sample.textContent = '0'.repeat(12)
+            sample.style.font = style.font
+            sample.style.position = 'absolute'
+            sample.style.whiteSpace = 'nowrap'
+            document.body.append(sample)
+            const minimum = sample.getBoundingClientRect().width
+            sample.remove()
+            const room =
+              heading.clientWidth -
+              Number.parseFloat(style.paddingLeft) -
+              Number.parseFloat(style.paddingRight)
+            return {
+              isWhole: heading.scrollWidth <= heading.clientWidth,
+              room,
+              minimum,
+            }
+          })
+        if (!name.isWhole) {
+          expect(name.room).toBeGreaterThanOrEqual(Math.floor(name.minimum))
+        }
+        if (!(props as { reportNodeName?: string }).reportNodeName) {
+          expect(name.isWhole).toBe(true)
+        }
 
         // The panel keeps its name and its buttons, whatever is shortened
         await expect(report).toHaveAccessibleName(
