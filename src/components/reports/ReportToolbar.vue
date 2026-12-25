@@ -44,6 +44,25 @@
           <span v-if="!isTight" :class="labelClasses" aria-hidden="true">
             {{ t('reports.analysisTime') }}
           </span>
+          <UiTooltip
+            v-if="isNotCurrent"
+            :text="t('reports.notCurrent')"
+            type="label"
+            toggleable
+          >
+            <template #activator="{ props: tooltipProps }">
+              <span
+                v-bind="tooltipProps"
+                class="report-toolbar__not-current"
+                role="img"
+                tabindex="0"
+                :aria-label="t('reports.notCurrent')"
+                data-testid="report-not-current"
+              >
+                <UiIcon name="mdi-history" color="warning" />
+              </span>
+            </template>
+          </UiTooltip>
           <div
             :class="
               compact ? 'report-toolbar__time-value--compact' : 'tw:contents'
@@ -77,6 +96,25 @@
           <span :class="[labelClasses, isTight && 'tw:sr-only']">{{
             t('reports.analysisTime')
           }}</span>
+          <UiTooltip
+            v-if="isNotCurrent"
+            :text="t('reports.notCurrent')"
+            type="label"
+            toggleable
+          >
+            <template #activator="{ props: tooltipProps }">
+              <span
+                v-bind="tooltipProps"
+                class="report-toolbar__not-current"
+                role="img"
+                tabindex="0"
+                :aria-label="t('reports.notCurrent')"
+                data-testid="report-not-current"
+              >
+                <UiIcon name="mdi-history" color="warning" />
+              </span>
+            </template>
+          </UiTooltip>
           <span class="tw:truncate">{{ timeLabel(item, !isTight) }}</span>
         </div>
       </template>
@@ -98,12 +136,14 @@
 
 <script setup lang="ts">
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { fieldLabelClasses } from '@/components/ui/field/classes'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSelect, {
   type UiSelectValue,
 } from '@/components/ui/select/UiSelect.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import { formatAge } from '@/lib/date/formatAge'
 import { formatAnalysisTime, reportName } from '@/lib/reports/reportLabels'
 import type { ReportSettings } from '@/lib/topology/componentSettings/reportSettings'
@@ -149,6 +189,12 @@ const isTight = computed(
     props.compact &&
     toolbarWidth.value > 0 &&
     toolbarWidth.value < TIGHT_WIDTH_PX,
+)
+
+// A compact toolbar has no room for the age, and an older report shows no
+// mark: it says so itself. Only when the report is known not to be current
+const isNotCurrent = computed(
+  () => props.compact && props.item?.isCurrent === false,
 )
 
 const now = ref(systemTimeAuthority.now())
@@ -238,6 +284,17 @@ function onSelectItem(value: UiSelectValue) {
   overflow: hidden;
   white-space: nowrap;
   visibility: hidden;
+}
+
+.report-toolbar__not-current {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--ui-radius-control);
+}
+
+.report-toolbar__not-current:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 2px;
 }
 
 .report-toolbar__buttons--compact {
