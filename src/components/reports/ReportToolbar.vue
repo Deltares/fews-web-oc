@@ -59,7 +59,7 @@
                 :aria-label="t('reports.notCurrent')"
                 data-testid="report-not-current"
               >
-                <UiIcon name="mdi-history" color="warning" />
+                <UiIcon name="mdi-history" />
               </span>
             </template>
           </UiTooltip>
@@ -111,7 +111,7 @@
                 :aria-label="t('reports.notCurrent')"
                 data-testid="report-not-current"
               >
-                <UiIcon name="mdi-history" color="warning" />
+                <UiIcon name="mdi-history" />
               </span>
             </template>
           </UiTooltip>
