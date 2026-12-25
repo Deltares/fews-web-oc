@@ -46,6 +46,7 @@
           </span>
           <UiSelect
             class="tw:min-w-0"
+            :class="{ 'report-toolbar__time-value--compact': compact }"
             style="--ui-select-width: 22rem"
             :aria-label="t('reports.analysisTime')"
             :items="timeOptions"
@@ -63,7 +64,11 @@
           <span :class="[labelClasses, isTight && 'tw:sr-only']">{{
             t('reports.analysisTime')
           }}</span>
-          <span class="tw:truncate">{{ timeLabel(item, !isTight) }}</span>
+          <span
+            class="tw:truncate"
+            :class="{ 'report-toolbar__time-value--compact': compact }"
+            >{{ timeLabel(item, !isTight) }}</span
+          >
         </div>
       </template>
 
@@ -193,12 +198,17 @@ function onSelectItem(value: UiSelectValue) {
   max-width: 100%;
 }
 
-/* Asks for the room of a date and time, and takes what there is up to its
-   whole text: the date and time are never cut off */
+/* The analysis time asks for the room of a date and time, and takes what
+   there is up to its whole text: the date and time are never cut off */
 .report-toolbar__time--compact {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.report-toolbar__time-value--compact {
   flex: 1 1 13rem;
   width: 13rem;
   min-width: 13rem;
-  max-width: max-content;
+  max-width: 22rem;
 }
 </style>
