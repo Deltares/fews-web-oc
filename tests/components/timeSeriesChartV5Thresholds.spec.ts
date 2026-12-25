@@ -759,11 +759,11 @@ for (const theme of ['light', 'dark']) {
     })
     await expect
       .poll(async () => (await labelTexts(page)).toSorted())
-      .toEqual(['Discharge 28', 'High 5'])
+      .toEqual(['Discharge 28 m³/s', 'High 5 m'])
     const plot = (await plotOf(charts(page)).boundingBox())!
     const middle = plot.x + plot.width / 2
     const found = await labels(page)
-    expect(found.find(({ text }) => text === 'High 5')!.right).toBeLessThan(
+    expect(found.find(({ text }) => text === 'High 5 m')!.right).toBeLessThan(
       middle,
     )
     expect(
@@ -855,4 +855,59 @@ test('in a small chart each level has its text beside T0 and Now', async ({
   await expect
     .poll(() => labelTexts(page))
     .toEqual(['Warning 3.0', 'Alert 2.5', 'Watch 2.0'])
+  await expect(lines(page)).toHaveCount(3)
+})
+
+test('in a small chart two units are in the texts', async ({ mount, page }) => {
+  const warning = (value: number) => [
+    { value, label: 'Warning', color: '#ff0000' },
+  ]
+  await mount(story, {
+    subplots: [
+      [
+        item(0, { thresholds: warning(3) }),
+        item(1, { yAxis: right, thresholds: warning(15.5) }),
+      ],
+    ],
+    data: { s0: {}, s1: { level: 15, amplitude: 5, unit: 'm³/s' } },
+    runs: [88, 89],
+    now: 98,
+    width: '460px',
+    height: '265px',
+  })
+  // After the legend and T0 have their place, which can still take a text away
+  await expect(charts(page).getByText('T0 [2]', { exact: true })).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await labelTexts(page)).toEqual(['Warning 3.0 m', 'Warning 15.5 m³/s'])
+  await shoot(page, 'small-two-units')
+})
+
+test('many series leave the entry of the thresholds in the row', async ({
+  mount,
+  page,
+}) => {
+  const series = Array.from({ length: 40 }, (_, index) => item(index))
+  const data = Object.fromEntries(series.map(({ request }) => [request, {}]))
+  const props = { subplots: [series], data }
+  const component = await mount(story, props)
+  for (const width of ['780px', '460px', '360px']) {
+    await component.update({ ...props, width })
+    await expect(thresholds(page)).toBeVisible()
+    await expect(more(page)).toHaveText(/^\s*\+\d+\s*$/)
+    // All entries that are not in the list only
+    await expect(async () => {
+      const shown = await entries(page).count()
+      const hidden = Number((await more(page).textContent())!.trim())
+      expect(shown + hidden, width).toBe(41)
+      expect(shown, width).toBeGreaterThan(1)
+      const row = (await page.locator('.chart-legend').boundingBox())!
+      const button = (await more(page).boundingBox())!
+      expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width)
+    }).toPass({ timeout: 4000 })
+    await shoot(page, `many-series-${width}`)
+  }
+  await expect(lines(page)).toHaveCount(4)
+  await thresholds(page).click()
+  await expect(lines(page)).toHaveCount(0)
+  await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'false')
 })

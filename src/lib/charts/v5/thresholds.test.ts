@@ -170,6 +170,30 @@ describe('createThresholdMarks', () => {
     ])
   })
 
+  it('has the unit when there is more than one', () => {
+    const [low, high] = getLevels({
+      thresholds: [level(1.5, 'Low'), level(2, 'High')],
+    })
+    const levels = [
+      { ...low, unit: 'm' },
+      { ...high, unit: 'm³/s' },
+    ]
+    const texts = ['Low 1.5 m', 'High 2.0 m³/s']
+    expect(getTexts(levels).map(([text]) => text)).toEqual(texts)
+    // The texts do not change when one is hidden
+    expect(getTexts(levels, [low.id])[1][0]).toBe(texts[1])
+  })
+
+  it('has a colon after a name that ends in a digit', () => {
+    const levels = getLevels({
+      thresholds: [level(3, 'Level 1'), level(4, 'Warning (RP1)')],
+    })
+    expect(getTexts(levels).map(([text]) => text)).toEqual([
+      'Level 1: 3',
+      'Warning (RP1) 4',
+    ])
+  })
+
   it('is only at the side of its axis when there are two', () => {
     const thresholds = [{ ...level(1, 'A'), labelAlignment: 'left' as const }]
     const levels = getLevels(

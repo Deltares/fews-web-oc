@@ -15,5 +15,13 @@ test.describe('Thresholds displayed in graph', () => {
         .filter({ hasText: new RegExp(`^${name} -?\\d+(\\.\\d+)?$`) })
       await expect(label).toBeVisible()
     }
+    await expect(
+      page.locator('.chart-container [data-mark="rule"]:not([display="none"])'),
+    ).toHaveCount(3)
+    await expect(
+      page
+        .locator('.chart-legend button[data-legend-entry]')
+        .filter({ hasText: /^\s*Thresholds\s*$/ }),
+    ).toBeVisible()
   })
 })

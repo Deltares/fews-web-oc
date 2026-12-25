@@ -116,18 +116,60 @@ describe('fitEntries', () => {
   it('shortens a name longer than a row to show those after it', () => {
     expect(fitEntries([50, 900, 40, 50], { ...options, maxRows: 2 })).toEqual({
       count: 4,
+      pinned: 0,
       maxWidth: 100,
     })
     // No more than needed
     expect(fitEntries([50, 900], { ...options, maxRows: 2 })).toEqual({
       count: 2,
+      pinned: 0,
       maxWidth: 200,
     })
   })
 
   it('always shows one, next to the button', () => {
-    expect(fitEntries([500, 500], options)).toEqual({ count: 1, maxWidth: 166 })
-    expect(fitEntries([190, 190], options)).toEqual({ count: 1, maxWidth: 166 })
+    expect(fitEntries([500, 500], options)).toEqual({
+      count: 1,
+      pinned: 0,
+      maxWidth: 166,
+    })
+    expect(fitEntries([190, 190], options)).toEqual({
+      count: 1,
+      pinned: 0,
+      maxWidth: 166,
+    })
+  })
+})
+
+describe('fitEntries with pinned entries', () => {
+  const options = { moreWidth: 30, gap: 0, available: 200, maxRows: 1 }
+  const fit = (widths: number[], pinned: number, more = {}) => {
+    const result = fitEntries(widths, { ...options, pinned, ...more })
+    return [result.count, result.pinned]
+  }
+
+  it('keeps them when the others do not all fit', () => {
+    expect(fit([60, 60, 60, 60, 50], 1)).toEqual([2, 1])
+    expect(fit(Array(40).fill(50), 1, { maxRows: 2 })).toEqual([6, 1])
+    expect(fit([60, 60, 60, 40, 40], 2)).toEqual([1, 2])
+  })
+
+  it('has nothing to keep when all fit', () => {
+    expect(fit([60, 60, 50], 1, { alwaysMore: true })).toEqual([3, 0])
+  })
+
+  it('shows one of the others before all of them', () => {
+    expect(fit([60, 60, 80, 80], 2)).toEqual([1, 1])
+    expect(fit([150, 60, 80], 1)).toEqual([1, 0])
+    expect(fit([60, 60, 300], 1)).toEqual([2, 0])
+  })
+
+  it('shortens a long name beside them', () => {
+    expect(fitEntries([900, 60, 50], { ...options, pinned: 1 })).toEqual({
+      count: 1,
+      pinned: 1,
+      maxWidth: 100,
+    })
   })
 })
 

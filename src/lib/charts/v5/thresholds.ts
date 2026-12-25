@@ -153,6 +153,11 @@ function getFreePlace(
   }
 }
 
+/** Without the colon the value of "Level 1" would read as "1 3.2" */
+function endName(name: string): string {
+  return /\d$/.test(name) ? `${name}:` : name
+}
+
 /**
  * The lines, which come after the series so they are drawn over bars and areas.
  * Levels with the same value are one line, with the names of the visible ones.
@@ -169,11 +174,12 @@ export function createThresholdMarks(
   const texts = formatValues(levels)
   const getPlace = ({ scaleId, value }: ThresholdLevel) => `${scaleId} ${value}`
   const visible = levels.filter(({ id }) => !hiddenIds.has(id))
+  const hasUnits = new Set(levels.map(({ unit }) => unit)).size > 1
   return levels.map((level, index) => {
     const together = visible.filter(
       (other) => getPlace(other) === getPlace(level),
     )
-    const { id, scaleId, value, name, color } = level
+    const { id, scaleId, value, name, color, unit } = level
     const names = together.map((other) => other.name).filter(Boolean)
     return rule({
       id,
@@ -181,9 +187,11 @@ export function createThresholdMarks(
       value,
       stroke: color,
       outline: true,
-      // Short, so it fits beside the texts of T0 and Now. The unit is in the
-      // legend, and often in the title of the axis.
-      text: [names.join(' / '), texts[index]].filter(Boolean).join(' '),
+      // Short, so it fits beside the texts of T0 and Now. One unit for all is
+      // in the legend, and often in the title of the axis.
+      text: [endName(names.join(' / ')), texts[index], hasUnits && unit]
+        .filter(Boolean)
+        .join(' '),
       ...getFreePlace(level, legendSide),
       // Only the name in the legend
       label: name || `${value}`,
