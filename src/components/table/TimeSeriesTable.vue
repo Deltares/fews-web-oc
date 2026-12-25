@@ -24,6 +24,7 @@
       :table="table"
       virtualized
       sticky-first-column
+      fit-columns
       height="100%"
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
@@ -60,6 +61,14 @@
             <template v-if="editedSeriesIds.length > 1">
               <UiButton :disabled="savingSeriesIds.size > 0" @click="stopEdit"
                 >Discard all</UiButton
+              >
+              <span
+                v-if="unsavedTotal"
+                class="table-unsaved-count"
+                data-testid="unsaved-total"
+                >{{
+                  t('timeSeriesTable.notSaved', { count: unsavedTotal })
+                }}</span
               >
               <UiButton
                 variant="filled"
@@ -107,6 +116,7 @@
           :full-name="header.fullName"
           :width="columnWidths.get(header.key)"
           :starts-group="header.startsGroup"
+          :notes="headerNotes.get(header.key)"
           :tab-stop="headerNameTabStop === header.key"
           @focus="focusedHeaderName = header.key"
         />
@@ -159,6 +169,16 @@
       >
         <template v-if="!readOnlyMode">
           <template v-if="isEditingTimeSeries(column.key)">
+            <span
+              v-if="unsavedCounts.get(column.key)"
+              class="table-unsaved-count"
+              data-testid="unsaved-count"
+              >{{
+                t('timeSeriesTable.notSaved', {
+                  count: unsavedCounts.get(column.key),
+                })
+              }}</span
+            >
             <UiButton
               @click="save(column.key)"
               :disabled="!canSaveTimeSeries(column.key)"
@@ -187,7 +207,11 @@
         :key="id"
         #[`header-details-${id}`]
       >
-        <div class="ui-table__editor-group" aria-hidden="true">
+        <div
+          class="ui-table__editor-group"
+          aria-hidden="true"
+          :style="{ gridTemplateColumns: editorColumns.get(id) }"
+        >
           <span>Value</span>
           <span>Quality</span>
           <span>Comment</span>
@@ -228,6 +252,7 @@
           :id="id"
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
+          :columns="editorColumns.get(id)"
           :focused-field="
             isCellInSelection(row.date.getTime(), id) &&
             focusedEditField?.seriesId === id
@@ -246,10 +271,21 @@
           :id="id"
           :item="row"
           @pointerenter="
-            (event: PointerEvent) => onPointerenter(event, row[id])
+            (event: PointerEvent) => onPointerenter(event, row, id)
           "
           @pointerleave="onPointerleave"
         />
+      </template>
+      <!-- Where the loaded rows end is not where the data ends -->
+      <template v-if="edgeNotes.top" #before-rows>
+        <span class="table-edge-note" data-testid="table-edge-top">{{
+          edgeNotes.top
+        }}</span>
+      </template>
+      <template v-if="edgeNotes.bottom" #after-rows>
+        <span class="table-edge-note" data-testid="table-edge-bottom">{{
+          edgeNotes.bottom
+        }}</span>
       </template>
       <template #footer>
         <div
@@ -445,18 +481,37 @@ import {
   provide,
   ref,
   shallowRef,
+  toRaw,
   useId,
   watch,
 } from 'vue'
 import { useTheme } from '@/services/useTheme'
+import { useDensity } from '@/services/useDensity'
 import { watchDebounced } from '@vueuse/core'
 import TableTooltip from './TableTooltip.vue'
 import { hasCellValue } from '@/lib/table/cellMark'
 import TableHeaderName from './TableHeaderName.vue'
 import TableColumnHeader from './TableColumnHeader.vue'
-import { tableCellColumnsKey } from './tableCellColumns'
-import { getColumnWidth, useColumnFormats } from './useColumnFormats'
-import { getTwoLineLength } from '@/lib/table/headerLines'
+import { tableCellColumnsKey, tableCellPlacesKey } from './tableCellColumns'
+import {
+  CellKind,
+  createTableCells,
+  findGap,
+  getFixedStep,
+  getRunPosition,
+  getSeriesRange,
+  type FlagRun,
+  type SeriesCells,
+  type SeriesGap,
+} from '@/lib/table/seriesCells'
+import type { TableHeaderNote } from './tableHeaderNote'
+import {
+  getColumnWidth,
+  getEditorColumns,
+  getValuesWidth,
+  useColumnFormats,
+} from './useColumnFormats'
+import { getColumnNameLength, getTwoLineLength } from '@/lib/table/headerLines'
 import {
   createSeriesLookup,
   getSeriesName,
@@ -495,6 +550,7 @@ import {
   getOpeningRow,
   getScrollShift,
   getShownScroll,
+  getSingleT0,
   type HiddenTablePosition,
   isOtherTable,
 } from '@/lib/table/tablePosition'
@@ -533,6 +589,11 @@ interface Props {
   isLoading: boolean
   isLoadingMore?: boolean
   allowLoadMore?: boolean
+  /**
+   * The sides at which the service has or expects more rows. Without it,
+   * a table that loads more rows expects them at both sides.
+   */
+  canLoadMore?: { before: boolean; after: boolean }
   selectedDate?: Date
   /**
    * The runs of the run line. When they have one T0, the table marks it with
@@ -548,6 +609,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   isLoadingMore: false,
   allowLoadMore: false,
+  canLoadMore: undefined,
 })
 // ⌘ on Apple platforms, Ctrl elsewhere
 const { text: modKey } = useShortcutHint('mod')
@@ -562,6 +624,7 @@ const { d } = useDisplayDateFormat()
 const { t } = useI18n()
 const { name: themeName } = useTheme()
 const systemTimeStore = useSystemTimeStore()
+const { name: densityName } = useDensity()
 // The headers follow the lines of the chart: only the v5 engine adjusts them
 const isChartV5 = computed(() => userSettings.chartEngine === 'v5')
 const headerColorContrast = computed(() =>
@@ -604,8 +667,10 @@ const loadedDateRange = computed(() => {
   return { start: firstRow.date, end: lastRow.date }
 })
 const newTableData = ref<TableData[]>([])
-const changedSeriesIds = computed(() => {
-  const changedIds = new Set<string>()
+/** The number of cells with a change that is not saved, for each series */
+const unsavedCounts = computed(() => {
+  const counts = new Map<string, number>()
+  if (newTableData.value.length === 0) return counts
   const originalRows = new Map(
     tableData.value.map((row) => [row.date.getTime(), row]),
   )
@@ -613,11 +678,38 @@ const changedSeriesIds = computed(() => {
     const originalRow = originalRows.get(row.date.getTime())
     for (const seriesId of editedSeriesIds.value) {
       if (hasEditedSeriesChanges(row, originalRow, seriesId)) {
-        changedIds.add(seriesId)
+        counts.set(seriesId, (counts.get(seriesId) ?? 0) + 1)
       }
     }
   }
-  return changedIds
+  return counts
+})
+/**
+ * The widths of the fields of a series that is edited: the value as wide as
+ * the longest number of the column or one that is typed, the quality as wide
+ * as its longest name, and 20 characters or more for the comment.
+ */
+const editorColumns = computed(() => {
+  const columns = new Map<string, string>()
+  for (const id of editedSeriesIds.value) {
+    let valueLength = columnFormats.value.get(id)?.valueLength ?? 1
+    for (const row of newTableData.value) {
+      const datum = row[id]
+      if (!datum || datum instanceof Date) continue
+      // A field holds a number, or the text that is being typed
+      const typed: unknown = datum.y
+      if (typeof typed !== 'number' && typeof typed !== 'string') continue
+      valueLength = Math.max(valueLength, `${typed}`.length)
+    }
+    columns.set(id, getEditorColumns(valueLength))
+  }
+  return columns
+})
+const changedSeriesIds = computed(() => new Set(unsavedCounts.value.keys()))
+const unsavedTotal = computed(() => {
+  let total = 0
+  for (const count of unsavedCounts.value.values()) total += count
+  return total
 })
 
 function hasEditedSeriesChanges(
@@ -627,7 +719,7 @@ function hasEditedSeriesChanges(
 ) {
   const data = row[seriesId]
   if (!data || data instanceof Date) return false
-  if (row.isNewRow) return data.y !== null && data.y !== undefined
+  if (row.isNewRow) return !isEmptyValue(data.y)
   const originalData = originalRow?.[seriesId]
   if (originalData instanceof Date) return false
   const fields: TableSeriesField[] = ['y', 'flagEdit', 'comment']
@@ -636,8 +728,15 @@ function hasEditedSeriesChanges(
       field in data &&
       (field === 'comment'
         ? (data.comment ?? '') !== (originalData?.comment ?? '')
-        : data[field] !== originalData?.[field]),
+        : !isSameValue(data[field], originalData?.[field])),
   )
+}
+/** A field that was typed in and emptied again holds '', not null */
+function isEmptyValue(value: unknown) {
+  return value === null || value === undefined || value === ''
+}
+function isSameValue(value: unknown, original: unknown) {
+  return value === original || (isEmptyValue(value) && isEmptyValue(original))
 }
 const tableHeaders = ref<TableHeaders[]>([])
 const editableHeaders = computed(() =>
@@ -676,7 +775,10 @@ const headerGroups = computed(() => {
   return [...groups.values()]
 })
 function hasShortName(header: TableHeaders) {
-  return header.fullName !== undefined && header.fullName !== header.title
+  return (
+    (header.fullName !== undefined && header.fullName !== header.title) ||
+    getColumnNameLength(header.title) !== undefined
+  )
 }
 // The names in the header with a tooltip are one tab stop
 const focusedHeaderName = ref<string>()
@@ -731,6 +833,8 @@ let seenPosition: HiddenTablePosition = {
   times: [],
 }
 let isTableHidden = false
+// The height of a row the table stands at its position for
+let positionRowHeight = 0
 // Now when the table opened, so it does not creep along with the clock. Set
 // once there are rows and the time of FEWS is known.
 let openedAt: number | undefined
@@ -856,9 +960,11 @@ function isTableDrawn() {
  */
 async function showTableAgain() {
   await nextTick()
+  if (!isTableDrawn()) return
   const element = tableScrollElement.value
   if (!element || !isTableDrawn()) return
   isTableHidden = false
+  positionRowHeight = virtualItemHeight.value
   const staysInPlace = hasUserMovedTable || isEditing.value
   const position = staysInPlace
     ? getShownScroll(seenPosition, {
@@ -873,6 +979,7 @@ async function showTableAgain() {
   })
   openAtData()
   updateSelectedDateVisibility()
+  endFirstLoad()
 }
 
 // Hidden until it is put back: what scrolls in between is not the user
@@ -950,8 +1057,27 @@ watch(isSystemTimeKnown, (isKnown) => {
   if (isKnown) openAtData()
 })
 // The rows are measured after the table opened, e.g. higher rows for touch:
-// the row it opened at is then somewhere else
-watch(virtualItemHeight, openAtData)
+// the row it opened at is then somewhere else. A table the user has moved
+// keeps the row it stands at.
+watch(virtualItemHeight, (rowHeight) => {
+  const previous = positionRowHeight
+  positionRowHeight = rowHeight
+  const element = tableScrollElement.value
+  const staysInPlace = hasUserMovedTable || isEditing.value
+  if (!staysInPlace || !element || isTableHidden || !isTableDrawn()) {
+    openAtData()
+    return
+  }
+  if (previous <= 0 || rowHeight <= 0 || previous === rowHeight) return
+  const scrollTop = (element.scrollTop / previous) * rowHeight
+  void nextTick(() => scrollOwn(() => (element.scrollTop = scrollTop)))
+})
+// All rows get another height at once with another density
+watch(densityName, () => {
+  requestAnimationFrame(() => {
+    if (!isTableHidden && isTableDrawn()) virtualTable.value?.remeasure()
+  })
+})
 
 watch(
   dateOrder,
@@ -1022,6 +1148,7 @@ provide(
           {
             decimals: columnFormats.value.get(header.key)?.decimals ?? 0,
             startsGroup: header.startsGroup ?? false,
+            width: getValuesWidth(columnFormats.value.get(header.key)),
           },
         ]),
       ),
@@ -1038,6 +1165,174 @@ const columnWidths = computed(
 )
 // Made once for all series, each time a time series arrives
 const seriesLookup = computed(() => createSeriesLookup(props.series))
+
+// The sides at which more rows can come: nothing is certain there yet
+const moreRows = computed(() => ({
+  before: props.allowLoadMore && (props.canLoadMore?.before ?? true),
+  after: props.allowLoadMore && (props.canLoadMore?.after ?? true),
+}))
+const timeSteps = computed(
+  () =>
+    new Map(
+      (props.config?.series ?? []).map((series) => [
+        series.id,
+        getFixedStep(props.series[series.dataResources[0]]?.header.timeStep),
+      ]),
+    ),
+)
+// What each cell is in its series: once for each update of the rows, not
+// for each cell that is drawn
+const tableCells = computed(() =>
+  // The rows as they are: reading every cell through the reactive rows
+  // takes several times as long, and the rows are replaced when they change
+  createTableCells(toRaw(tableData.value), seriesIds.value, timeSteps.value),
+)
+// Where the table stands, for the shape of a run on the first row in view
+const viewScrollTop = ref(0)
+const firstRowInView = computed(() => {
+  const count = tableData.value.length
+  if (count === 0) return -1
+  const top =
+    viewScrollTop.value - (edgeNotes.value.top ? rowHeightInView() : 0)
+  // A row counts as in view when most of it is: its shape can be seen
+  const displayIndex = Math.min(
+    Math.max(Math.ceil(top / rowHeightInView() - 0.3), 0),
+    count - 1,
+  )
+  return isDateDescending.value ? count - 1 - displayIndex : displayIndex
+})
+function rowHeightInView() {
+  return virtualItemHeight.value > 0 ? virtualItemHeight.value : 32
+}
+provide(tableCellPlacesKey, {
+  cells: tableCells,
+  descending: isDateDescending,
+  firstRowInView,
+})
+
+const edgeNotes = computed(() => {
+  if (tableData.value.length === 0) return {}
+  const earlier = moreRows.value.before
+    ? t('timeSeriesTable.earlierNotLoaded')
+    : undefined
+  const later = moreRows.value.after
+    ? t('timeSeriesTable.laterNotLoaded')
+    : undefined
+  return isDateDescending.value
+    ? { top: later, bottom: earlier }
+    : { top: earlier, bottom: later }
+})
+// The note above the rows takes the room of a row. A table the user has
+// moved keeps its rows where they are when it comes or goes.
+watch(
+  () => edgeNotes.value.top !== undefined,
+  (hasNote) => {
+    const element = tableScrollElement.value
+    if (!element || !hasUserMovedTable || isTableHidden) return
+    const scrollTop = element.scrollTop
+    if (scrollTop <= 0) return
+    const shift = hasNote ? rowHeightInView() : -rowHeightInView()
+    void nextTick(() =>
+      scrollOwn(() => (element.scrollTop = Math.max(0, scrollTop + shift))),
+    )
+  },
+)
+
+// The days a time alone is clear for: today, and the day of the one T0
+const todayText = computed(() =>
+  isSystemTimeKnown.value && systemTimeStore.systemTime
+    ? d(systemTimeStore.systemTime, 'mediumDate')
+    : undefined,
+)
+const thisYearText = computed(() =>
+  systemTimeStore.systemTime ? d(systemTimeStore.systemTime, 'year') : '',
+)
+const t0DayText = computed(() => {
+  const t0 = getSingleT0(props.runs)
+  return t0 ? d(t0, 'mediumDate') : undefined
+})
+/**
+ * A time in the header of a column, as short as it is clear: the time alone
+ * on the day that is today and the day of T0, else with its date, and with
+ * the year when that is another one.
+ */
+function formatNoteTime(time: number) {
+  const days = new Set(
+    [todayText.value, t0DayText.value].filter((day) => day !== undefined),
+  )
+  if (days.size === 1 && days.has(d(time, 'mediumDate'))) return d(time, 'time')
+  return d(
+    time,
+    d(time, 'year') === thisYearText.value ? 'shortDateTime' : 'tableDateTime',
+  )
+}
+const allFlaggedTexts = {
+  doubtful: 'timeSeriesTable.allFlagged.doubtful',
+  unreliable: 'timeSeriesTable.allFlagged.unreliable',
+  'persistent-unreliable': 'timeSeriesTable.allFlagged.persistentUnreliable',
+}
+// The series the service has an answer for
+const answeredIds = computed(
+  () =>
+    new Set(
+      (props.config?.series ?? [])
+        .filter((series) => props.series[series.dataResources[0]] !== undefined)
+        .map((series) => series.id),
+    ),
+)
+/**
+ * What the header of a column says of all of its series: where its values
+ * start or stop when that is not where the table does, and a flag that
+ * every value has.
+ */
+const headerNotes = computed(() => {
+  const result = new Map<string, TableHeaderNote[]>()
+  for (const id of seriesIds.value) {
+    const cells = tableCells.value.series.get(id)
+    const range = getSeriesRange(cells, tableData.value, moreRows.value)
+    const notes: TableHeaderNote[] = []
+    // Only of a series that has an answer: one that is still on its way, or
+    // whose request failed, has no values in the table either
+    if (range.isEmpty && !isFirstLoad.value && answeredIds.value.has(id)) {
+      notes.push({
+        id: 'empty',
+        text: t('timeSeriesTable.noValues'),
+        full: t('timeSeriesTable.noValuesLoaded'),
+      })
+    }
+    if (range.from !== undefined) {
+      notes.push({
+        id: 'from',
+        word: t('timeSeriesTable.valuesFrom'),
+        sign: '≥',
+        text: formatNoteTime(range.from),
+        full: t('timeSeriesTable.firstValue', {
+          time: d(range.from, 'tableDateTime'),
+        }),
+      })
+    }
+    if (range.to !== undefined) {
+      notes.push({
+        id: 'to',
+        word: t('timeSeriesTable.valuesTo'),
+        sign: '≤',
+        text: formatNoteTime(range.to),
+        full: t('timeSeriesTable.lastValue', {
+          time: d(range.to, 'tableDateTime'),
+        }),
+      })
+    }
+    if (cells?.allFlagged) {
+      notes.push({
+        id: 'flag',
+        text: t(allFlaggedTexts[cells.allFlagged]),
+        full: t('timeSeriesTable.allFlaggedHint'),
+      })
+    }
+    if (notes.length) result.set(id, notes)
+  }
+  return result
+})
 const seriesUnits = computed(
   () =>
     new Map(
@@ -1050,11 +1345,29 @@ const seriesUnits = computed(
 // The first load of this table is going on: until it is over, a series
 // whose unit is not known yet stays in the group of its name
 const hasLoadedOnce = ref(false)
-const isFirstLoad = computed(() => props.isLoading && !hasLoadedOnce.value)
+const hasStartedLoading = ref(props.isLoading)
+const isFirstLoad = computed(
+  () => hasStartedLoading.value && !hasLoadedOnce.value,
+)
+let hasLoadEnded = false
+/**
+ * The first load is over when loading has ended with the table in view.
+ * Loading also stops when the user leaves the table, for the chart or
+ * another tab, and goes on when they come back: that is still the first.
+ */
+function endFirstLoad() {
+  if (hasLoadEnded && !props.isLoading && !isTableHidden && isTableDrawn()) {
+    hasLoadedOnce.value = true
+  }
+}
 watch(
   () => props.isLoading,
   (isLoading, wasLoading) => {
-    if (wasLoading && !isLoading) hasLoadedOnce.value = true
+    if (isLoading) hasStartedLoading.value = true
+    if (!wasLoading || isLoading) return
+    hasLoadEnded = true
+    // After the page is drawn: a table that was left is hidden by then
+    requestAnimationFrame(endFirstLoad)
   },
   { flush: 'sync' },
 )
@@ -1150,6 +1463,8 @@ watch(
       hasUserMovedTable = false
       openedAt = undefined
       hasLoadedOnce.value = false
+      hasStartedLoading.value = props.isLoading
+      hasLoadEnded = false
     }
     updateTableHeaders()
   },
@@ -1288,14 +1603,18 @@ async function updateTableData(pageUpdate?: PaginatedTimeSeriesPageUpdate) {
       descending: isDateDescending.value,
     })
     if (shift !== 0) {
+      // From where it stood: with fewer rows the browser has moved the
+      // table up already when the rows are drawn
+      const scrollTop = element.scrollTop + shift
       await nextTick()
-      element.scrollTop += shift
+      scrollOwn(() => (element.scrollTop = scrollTop))
     }
   }
 
   await nextTick()
   selectDateRow()
   openAtData()
+  endFirstLoad()
 
   isWaitingForTableUpdate.value = props.isLoading
 }
@@ -1317,6 +1636,7 @@ onMounted(async () => {
       tableLineWidth.value = width ? `${width}px` : undefined
       updateTableShown()
       updateSelectedDateVisibility()
+      endFirstLoad()
     })
     const resizeTargets = [
       tableContainer.value,
@@ -1354,29 +1674,75 @@ onUnmounted(() => {
   if (ownScrollFrame !== undefined) cancelAnimationFrame(ownScrollFrame)
 })
 
-function showTooltip(
-  element: HTMLElement,
-  item: Partial<TableSeriesData>,
-  source: TooltipSource,
-) {
-  if (!item.tooltip) return
-  hideTooltip()
-  activator.value = element
-  tooltipSource = source
-  tooltip.value = true
-  const seriesId =
-    element.closest<HTMLElement>('td[data-column-id]')?.dataset.columnId
-  tooltipItem.value = {
+/**
+ * What the tooltip of a cell tells: the value, flag, source, comment and
+ * user of its event, its place in a run of the same flag, and for a gap from
+ * when to when a value is missing. Undefined for a cell with nothing to
+ * tell, such as one outside the range of its series without an event.
+ */
+function getCellTooltip(row: TableData, seriesId: string) {
+  const datum = row[seriesId]
+  const item: Partial<TableSeriesData> =
+    datum === undefined || datum instanceof Date ? {} : datum
+  const series = tableCells.value.series.get(seriesId)
+  const index = tableCells.value.rowOfTime.get(row.date.getTime())
+  const kind =
+    series && index !== undefined ? series.kinds[index] : CellKind.Blank
+  const gap =
+    series && index !== undefined && kind === CellKind.Gap
+      ? findGap(series, index)
+      : undefined
+  if (!gap && !item.tooltip) return undefined
+  const run =
+    series && index !== undefined && kind === CellKind.Value
+      ? series.runs[series.runOfRow[index]]
+      : undefined
+  return {
     // The number as FEWS sent it: the cell can show it with more zeros
     value: hasCellValue(item) ? String(item.y) : undefined,
-    unit: seriesId === undefined ? undefined : seriesUnits.value.get(seriesId),
+    unit: seriesUnits.value.get(seriesId),
+    noValue: gap ? t('timeSeriesTable.noValue') : undefined,
+    gap: gap && gap.count > 1 ? getGapText(gap) : undefined,
     flag: item.flag,
     flagName: store.getFlagName(item.flag ?? ''),
+    run: series && run && run.count > 1 ? getRunText(series, run, index!) : '',
     flagSource: store.getFlagSourceName(item.flagSource),
     flagColor: item.flagColor,
     user: item.user,
     comment: item.comment,
   }
+}
+
+function getGapText(gap: SeriesGap) {
+  const range = t('timeSeriesTable.gapRange', {
+    from: d(gap.from, 'tableDateTime'),
+    to: d(gap.to, 'tableDateTime'),
+  })
+  return `${range}, ${t('timeSeriesTable.gapTimes', gap.count)}`
+}
+
+/** "3 of 12 in this run", counted as the table shows the run */
+function getRunText(series: SeriesCells, run: FlagRun, index: number) {
+  const fromStart = getRunPosition(series, run, index)
+  return t('timeSeriesTable.runPosition', {
+    position: isDateDescending.value ? run.count - fromStart + 1 : fromStart,
+    count: run.count,
+  })
+}
+
+function showTooltip(
+  element: HTMLElement,
+  row: TableData,
+  seriesId: string,
+  source: TooltipSource,
+) {
+  const content = getCellTooltip(row, seriesId)
+  if (!content) return
+  hideTooltip()
+  activator.value = element
+  tooltipSource = source
+  tooltip.value = true
+  tooltipItem.value = content
   if (source === 'keyboard') element.setAttribute('aria-describedby', tooltipId)
 }
 
@@ -1391,9 +1757,9 @@ function hideTooltip(source?: TooltipSource) {
 
 // A tap also sends emulated mouse events, so mouseenter would open the tooltip
 // on every tap; pointer events tell a finger from a mouse.
-function onPointerenter(event: PointerEvent, item: TableData[string]) {
-  if (event.pointerType === 'touch' || item instanceof Date) return
-  showTooltip(event.currentTarget as HTMLElement, item, 'mouse')
+function onPointerenter(event: PointerEvent, row: TableData, id: string) {
+  if (event.pointerType === 'touch') return
+  showTooltip(event.currentTarget as HTMLElement, row, id, 'mouse')
 }
 
 function onPointerleave(event: PointerEvent) {
@@ -1408,18 +1774,23 @@ function getTooltipCell(target: EventTarget | null) {
   if (!element || !seriesId || !rowId) return
 
   const time = new Date(rowId).getTime()
-  const row = tableData.value.find((row) => row.date.getTime() === time)
-  const item = row?.[seriesId]
-  if (!row || !item || item instanceof Date || !item.tooltip) return
+  const index = tableCells.value.rowOfTime.get(time)
+  const row = index === undefined ? undefined : tableData.value[index]
+  if (!row || !getCellTooltip(row, seriesId)) return
   if (isEditing.value && canEditItem(row, seriesId)) return
-  return { element, item }
+  return { element, row, seriesId }
 }
 
 let pressedCell: ReturnType<typeof getTooltipCell>
 const longPress = createLongPress({
   open: () => {
     if (pressedCell) {
-      showTooltip(pressedCell.element, pressedCell.item, 'touch')
+      showTooltip(
+        pressedCell.element,
+        pressedCell.row,
+        pressedCell.seriesId,
+        'touch',
+      )
     }
   },
   close: () => hideTooltip('touch'),
@@ -1440,7 +1811,7 @@ function onFocusin(event: FocusEvent) {
     cell?.element === event.target &&
     cell.element.matches(':focus-visible')
   ) {
-    showTooltip(cell.element, cell.item, 'keyboard')
+    showTooltip(cell.element, cell.row, cell.seriesId, 'keyboard')
   }
 }
 
@@ -1491,14 +1862,22 @@ function canSaveTimeSeries(seriesId: string) {
   )
 }
 
+/**
+ * What is saved of a series: the cells with a change, as they are counted
+ * near Save. A cell that was touched and has what it had, or a new row that
+ * was left empty, is not sent.
+ */
 function getModifiedTimeSeriesData(seriesId: string) {
-  const newModifiedData = newTableData.value.filter((item) => {
-    const data = item[seriesId] as Partial<TableSeriesData>
-    return (
-      data !== undefined &&
-      !(item.isNewRow && (data.y === null || data.y === undefined))
-    )
-  })
+  const originalRows = new Map(
+    tableData.value.map((row) => [row.date.getTime(), row]),
+  )
+  const newModifiedData = newTableData.value.filter((item) =>
+    hasEditedSeriesChanges(
+      item,
+      originalRows.get(item.date.getTime()),
+      seriesId,
+    ),
+  )
   return tableDataToTimeSeries(newModifiedData, [seriesId])
 }
 
@@ -2296,10 +2675,17 @@ function handleTableScroll() {
   updateSelectedDateVisibility()
   const scrollTop = tableScrollElement.value?.scrollTop ?? 0
   const scrollLeft = tableScrollElement.value?.scrollLeft ?? 0
+  viewScrollTop.value = scrollTop
   const hasMoved = scrollTop !== lastScrollTop || scrollLeft !== lastScrollLeft
   lastScrollTop = scrollTop
   lastScrollLeft = scrollLeft
-  seenPosition = { scrollTop, scrollLeft, times: rowTimes.value }
+  seenPosition = {
+    scrollTop,
+    scrollLeft,
+    times: rowTimes.value,
+    rowHeight: virtualItemHeight.value,
+  }
+  if (positionRowHeight <= 0) positionRowHeight = virtualItemHeight.value
   // Its own scroll must not load more rows: that would move the table again.
   // It always moves the table; an event without movement is not its own.
   if (isOwnScroll && hasMoved) return
@@ -2348,6 +2734,11 @@ function handleTableScroll() {
   vertical-align: bottom;
 }
 
+/* The room after the last column is part of that row too */
+.table-view :deep(thead tr:first-child:not(:last-child)::after) {
+  border-bottom-width: 0;
+}
+
 /* A line where a group of columns starts, and after it */
 .table-view
   :deep(thead tr:first-child:not(:last-child) th[colspan]:not([colspan='1'])),
@@ -2361,6 +2752,31 @@ function handleTableScroll() {
 .table-view :deep(th:has(.table-column-header--starts-group)),
 .table-view :deep(td:has(.table-cell--starts-group)) {
   border-left: var(--ui-border-width) solid var(--ui-border);
+}
+
+/* The box the marks of a cell are placed in: its line, shape and corner */
+.table-view :deep(td.ui-table__cell:not(.ui-table__sticky-cell)) {
+  position: relative;
+}
+
+/* Stays in view while the table scrolls sideways */
+.table-edge-note {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--table-line-width, 100%);
+  padding-inline: var(--ui-control-px);
+  color: var(--ui-muted);
+  font-size: calc(var(--ui-font-size) - 1px);
+  text-align: center;
+}
+
+.table-unsaved-count {
+  color: var(--ui-on-surface);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .table-container {

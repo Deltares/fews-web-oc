@@ -247,6 +247,163 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(saveAll).toBeEnabled()
   })
 
+  test('a value typed into an empty cell and taken out again is no change', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/EditableEmptyCell')
+    await component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series' })
+      .getByRole('button', { name: /^Edit / })
+      .click()
+    const value = component.getByPlaceholder('value')
+    await expect(value).toHaveValue('')
+    const save = component.getByRole('button', { name: 'Save', exact: true })
+
+    await value.fill('5')
+    await expect(value).toHaveClass(/ui-table__input--modified/)
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '1 not saved',
+    )
+    await expect(save).toBeEnabled()
+
+    await value.fill('')
+    await expect(value).not.toHaveClass(/ui-table__input--modified/)
+    await expect(component.getByTestId('unsaved-count')).toHaveCount(0)
+    await expect(save).toBeDisabled()
+  })
+
+  for (const viewportWidth of [1920, 1366]) {
+    test(`the fields of a cell show what is in them at ${viewportWidth}px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewportWidth, height: 600 })
+      const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+      await component
+        .getByRole('button', { name: 'Edit data', exact: true })
+        .click()
+      const value = component
+        .getByLabel(/^Value for benchmark-series-0 at /)
+        .first()
+      const quality = component
+        .getByLabel(/^Flag quality for benchmark-series-0 at /)
+        .first()
+      const comment = component
+        .getByLabel(/^Comment for benchmark-series-0 at /)
+        .first()
+      const widthOf = (id: string) =>
+        component
+          .locator(`thead th[data-column-id="${id}"]`)
+          .last()
+          .evaluate((header) => header.getBoundingClientRect().width)
+      const others = ['benchmark-series-1', 'benchmark-series-2']
+      const before = await Promise.all(others.map(widthOf))
+
+      // A number that is longer than those of the column, and the longest
+      // name of a quality
+      await value.fill('-12345.678')
+      await quality.selectOption('Persistent Unreliable')
+      const sizes = await value.evaluate((input) => {
+        const group = input.closest('.table-cell-editable')!
+        const select = group.querySelector('select')!
+        const text = group.querySelectorAll('input')[1]
+        const context = document.createElement('canvas').getContext('2d')!
+        const measure = (element: Element, value: string) => {
+          context.font = getComputedStyle(element).font
+          return context.measureText(value).width
+        }
+        const style = getComputedStyle(select)
+        return {
+          isValueCut: input.scrollWidth > input.clientWidth,
+          // The room in the list, without its padding and its arrow
+          qualityRoom:
+            select.clientWidth -
+            Number.parseFloat(style.paddingLeft) -
+            Number.parseFloat(style.paddingRight) -
+            16,
+          qualityText: measure(select, 'Persistent Unreliable'),
+          commentRoom: text.clientWidth - 14,
+          commentText: measure(text, '0'.repeat(20)),
+        }
+      })
+      expect(sizes.isValueCut).toBe(false)
+      expect(sizes.qualityRoom).toBeGreaterThanOrEqual(sizes.qualityText)
+      expect(sizes.commentRoom).toBeGreaterThanOrEqual(sizes.commentText - 1)
+      await expect(comment).toBeVisible()
+      // The other columns are as wide as they were
+      expect(await Promise.all(others.map(widthOf))).toEqual(before)
+    })
+  }
+
+  test('a change that is not saved has a bar and a bold number, and is counted', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const values = component.getByLabel(/^Value for benchmark-series-0 at /)
+    const first = values.first()
+    await expect(component.getByTestId('unsaved-count')).toHaveCount(0)
+    await expect(component.getByTestId('unsaved-total')).toHaveCount(0)
+    const weight = (input: typeof first) =>
+      input.evaluate((element) => getComputedStyle(element).fontWeight)
+    expect(await weight(first)).toBe('400')
+
+    await first.fill('101')
+    await expect(first).toHaveClass(/ui-table__input--modified/)
+    expect(await weight(first)).toBe('700')
+    // A bar over the full height of the cell, flush with its left edge
+    const bar = await first.evaluate((element) => {
+      const group = element.closest('.table-cell-editable')!
+      const style = getComputedStyle(group, '::before')
+      const cell = group.closest('td')!
+      return {
+        width: style.width,
+        left: style.left,
+        height: Math.round(Number.parseFloat(style.height)),
+        cellHeight: Math.round(cell.clientHeight),
+        isColoured: style.backgroundColor !== 'rgba(0, 0, 0, 0)',
+      }
+    })
+    expect(bar.width).toBe('4px')
+    expect(bar.left).toBe('0px')
+    expect(bar.height).toBe(bar.cellHeight)
+    expect(bar.isColoured).toBe(true)
+    // A cell that is not changed has no bar
+    expect(
+      await values
+        .nth(1)
+        .evaluate(
+          (element) =>
+            getComputedStyle(
+              element.closest('.table-cell-editable')!,
+              '::before',
+            ).content,
+        ),
+    ).toBe('none')
+
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '1 not saved',
+    )
+    await expect(component.getByTestId('unsaved-total')).toHaveText(
+      '1 not saved',
+    )
+    await values.nth(1).fill('102')
+    await component
+      .getByLabel(/^Comment for benchmark-series-1 at /)
+      .first()
+      .fill('Checked')
+    await expect(component.getByTestId('unsaved-count')).toHaveText([
+      '2 not saved',
+      '1 not saved',
+    ])
+    await expect(component.getByTestId('unsaved-total')).toHaveText(
+      '3 not saved',
+    )
+  })
+
   test('discards the editing session without saving changes', async ({
     mount,
   }) => {
@@ -430,6 +587,43 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         }),
       ],
     })
+  })
+
+  test('saves the cells with a change, not those that were only touched', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const { header } = await insertRow(component)
+    // A new row: a value is typed in and taken out again
+    const added = component
+      .locator('tr:has(input[type=datetime-local])')
+      .getByPlaceholder('value')
+    await added.fill('5')
+    await added.fill('')
+    // The rows that were there, in the order of the table
+    const values = component
+      .locator('tbody tr:not(:has(input[type=datetime-local]))')
+      .getByLabel(/^Value for benchmark-series-0 at /)
+    await expect(values).toHaveCount(3)
+    const before = await values.evaluateAll((inputs) =>
+      inputs.map((input) => (input as HTMLInputElement).value),
+    )
+    // Changed, changed and typed back, and emptied
+    await values.nth(0).fill('42')
+    await values.nth(1).fill('77')
+    await values.nth(1).fill(before[1])
+    await values.nth(2).fill('')
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '2 not saved',
+    )
+
+    await header.getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = JSON.parse(
+      (await component.getByTestId('saved-data').textContent()) ?? '{}',
+    )['benchmark-series-0'] as { value: string }[]
+    // The new value, and the cell that had a value and has none now;
+    // not the new row that is empty, nor the value that was typed back
+    expect(saved.map((event) => event.value).sort()).toEqual(['', '42'])
   })
 
   test('keeps staged edits when changing the date after entering a value', async ({

@@ -811,6 +811,24 @@
     "loadedRange": "Loaded date range",
     "jumps": "Go to a time",
     "loadingMore": "Loading more data",
-    "updating": "Updating table"
+    "updating": "Updating table",
+    "gapRange": "from {from} to {to}",
+    "gapTimes": "{count} time | {count} times",
+    "runPosition": "{position} of {count} in this run",
+    "valuesFrom": "from",
+    "valuesTo": "to",
+    "firstValue": "First value: {time}",
+    "lastValue": "Last value: {time}",
+    "noValues": "no values",
+    "noValuesLoaded": "No values in the loaded rows",
+    "allFlagged": {
+      "doubtful": "all doubtful",
+      "unreliable": "all unreliable",
+      "persistentUnreliable": "all persistent unreliable"
+    },
+    "allFlaggedHint": "Every value in the loaded rows has this flag",
+    "earlierNotLoaded": "Earlier rows not loaded",
+    "laterNotLoaded": "Later rows not loaded",
+    "notSaved": "{count} not saved"
   }
 }

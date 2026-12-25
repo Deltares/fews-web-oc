@@ -22,4 +22,6 @@ export interface UiTableHandle {
     index: number,
     align?: 'auto' | 'center' | 'end' | 'start',
   ) => void
+  /** Measures the height of the rows again, after all of them changed */
+  remeasure: () => void
 }

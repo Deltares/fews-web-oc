@@ -19,13 +19,13 @@ function name(component: Locator, id: string) {
   )
 }
 
-/** The values of a column as they are drawn: with their zeros, or a dash */
+/** The values of a column as they are drawn: with their zeros; "–" for a gap */
 function values(component: Locator, id: string) {
   return component
     .locator(`tbody tr[data-row-id] td[data-column-id="${id}"]`)
     .evaluateAll((cells) =>
       cells.map((cell) => {
-        if (cell.querySelector('.table-cell__dash')) return '–'
+        if (cell.querySelector('.table-cell__gap')) return '–'
         const value = cell.querySelector<HTMLElement>('.value')
         return (
           (value?.textContent?.trim() ?? '') + (value?.dataset.padding ?? '')
@@ -144,7 +144,8 @@ test.describe('columns of the time series table', () => {
     await expect(name(component, 'level')).toHaveText(
       'Discharge River North Level [m]',
     )
-    await expect(header(component, 'level').getByRole('button')).toHaveCount(0)
+    // Too long for one line: two lines, with the name as its tooltip
+    await expect(header(component, 'level').getByRole('button')).toHaveCount(1)
     // Without a unit, and without a name
     await expect(name(component, 'rain')).toHaveText('Rainfall')
     await expect(name(component, 'nameless')).toHaveText('nameless')
@@ -279,7 +280,30 @@ test.describe('columns of the time series table', () => {
 
     for (const [index, id] of ['g0-c0', 'g0-c1'].entries()) {
       await expect(name(component, id)).toHaveText(columnNames[index])
-      expect(await isTextInCell(name(component, id))).toBe(true)
+      // Two lines at most, inside the header; what does not fit is cut off
+      const box = await name(component, id).evaluate((element) => {
+        const cell = element.closest('th')!.getBoundingClientRect()
+        const own = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return {
+          isInCell:
+            own.left >= cell.left - 1 &&
+            own.right <= cell.right + 1 &&
+            own.top >= cell.top - 1 &&
+            own.bottom <= cell.bottom + 1,
+          lines: (own.height - 2) / Number.parseFloat(style.lineHeight),
+          overflow: style.overflow,
+        }
+      })
+      expect(box.isInCell).toBe(true)
+      expect(box.lines).toBeLessThanOrEqual(2.1)
+      expect(box.overflow).toBe('hidden')
+      // The whole name is in the tooltip
+      await name(component, id).hover()
+      await expect(
+        page.getByRole('tooltip').filter({ hasText: columnNames[index] }),
+      ).toBeVisible()
+      await page.mouse.move(0, 0)
     }
   })
 
@@ -342,7 +366,8 @@ test.describe('columns of the time series table', () => {
       '1e-7',
       '2.5',
       '1.5e+21',
-      '–',
+      // After its last value: nothing was expected
+      '',
     ])
     expect(await values(component, 'rain')).toEqual([
       '0',
@@ -413,6 +438,112 @@ test.describe('columns of the time series table', () => {
       .evaluate((element) => (element.scrollLeft = element.scrollWidth))
     await expect(header(component, 'station-40')).toBeInViewport()
     expect((await date.boundingBox())!.x).toBe(left)
+  })
+
+  test('the columns are as wide as they need, the room left is at the right', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 480 })
+    const component = await mount(columns, {
+      groupNames: ['Flow'],
+      columnNames: ['North', 'South'],
+    })
+    await expect(
+      component.locator('tbody tr[data-row-id]').first(),
+    ).toBeVisible()
+
+    const sizes = await component
+      .locator('.ui-table__viewport')
+      .evaluate((view) => {
+        const headerRows = [...view.querySelectorAll('thead tr')]
+        const headers = [...headerRows.at(-1)!.children]
+        const row = view.querySelector('tbody tr[data-row-id]')!
+        const cell = row.querySelector('td')!
+        const table = view.querySelector('table')!
+        // The room that is left is drawn at the end of each row
+        const rest = getComputedStyle(row, '::after')
+        const headerRest = getComputedStyle(headerRows.at(-1)!, '::after')
+        const groupRest = getComputedStyle(headerRows[0], '::after')
+        return {
+          widths: headers.map((item) =>
+            Math.round(item.getBoundingClientRect().width),
+          ),
+          scrolls: view.scrollWidth > view.clientWidth,
+          tableWidth: Math.round(table.getBoundingClientRect().width),
+          viewWidth: view.clientWidth,
+          display: rest.display,
+          // The lines and colours of a row and of the header go on in it
+          sameLine: rest.borderBottom === getComputedStyle(cell).borderBottom,
+          sameColour:
+            rest.backgroundColor === getComputedStyle(cell).backgroundColor,
+          sameHeader:
+            headerRest.backgroundColor ===
+            getComputedStyle(headers[0]).backgroundColor,
+          // No line at its side that would make it look like a column
+          sideLines: rest.borderLeftWidth + rest.borderRightWidth,
+          // Nor a loose line under it in the row of the groups
+          groupLine: groupRest.borderBottomWidth,
+        }
+      })
+    const [date, north, south] = sizes.widths
+    expect(sizes.widths).toHaveLength(3)
+    expect(date).toBeLessThan(200)
+    expect(north).toBeLessThan(110)
+    expect(south).toBeLessThan(110)
+    expect(sizes.scrolls).toBe(false)
+    expect(sizes.tableWidth).toBe(sizes.viewWidth)
+    expect(sizes.display).toBe('table-cell')
+    expect(sizes.sameLine).toBe(true)
+    expect(sizes.sameColour).toBe(true)
+    expect(sizes.sameHeader).toBe(true)
+    expect(sizes.sideLines).toBe('0px0px')
+    expect(sizes.groupLine).toBe('0px')
+    // It is no column: for assistive technology a row has its real cells
+    const dataRow = component.locator('tbody tr[data-row-id]').first()
+    expect(
+      (await dataRow.getByRole('cell').count()) +
+        (await dataRow.getByRole('gridcell').count()) +
+        (await dataRow.getByRole('rowheader').count()),
+    ).toBe(3)
+    for (const headerRow of await component.locator('thead tr').all()) {
+      await expect(headerRow.getByRole('columnheader')).toHaveCount(
+        await headerRow.locator('th').count(),
+      )
+    }
+    const tree = await dataRow.ariaSnapshot()
+    expect(tree.match(/cell/g)).toHaveLength(3)
+  })
+
+  test('columns that need more than the table has scroll sideways', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 480 })
+    const component = await mount(columns, {
+      groupNames: ['Flow', 'Level', 'Rain', 'Tide'],
+      columnNames: Array.from({ length: 10 }, (_, index) => `S${index}`),
+    })
+    await expect(
+      component.locator('tbody tr[data-row-id]').first(),
+    ).toBeVisible()
+    const sizes = await component
+      .locator('.ui-table__viewport')
+      .evaluate((view) => {
+        const table = view.querySelector('table')!
+        const last = [...view.querySelectorAll('thead tr:last-child th')].at(
+          -1,
+        )!
+        return {
+          scrolls: view.scrollWidth > view.clientWidth,
+          // Nothing is left after the last column
+          rest:
+            table.getBoundingClientRect().right -
+            last.getBoundingClientRect().right,
+        }
+      })
+    expect(sizes.scrolls).toBe(true)
+    expect(Math.round(sizes.rest)).toBe(0)
   })
 
   test('a table without data shows its columns', async ({ mount }) => {

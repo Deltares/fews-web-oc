@@ -24,7 +24,8 @@ export const displaySeries = [
  * A display with a chart and a table, on the tab of the table. The test
  * answers the requests for the time series; `Chart` and `Table` switch the
  * tab, `Select time` selects a time as a click in the chart does and
- * `Refresh` loads the data again as the clock of the app does.
+ * `Refresh` loads the data again as the clock of the app does. `One more
+ * series` changes the display to one with the series `level-east` added.
  */
 export const FromDisplay = defineComponent({
   props: {
@@ -43,8 +44,10 @@ export const FromDisplay = defineComponent({
     const systemTick = ref<Date>()
     provideHostRefreshContext({ systemTick })
 
-    const subplot: TimeSeriesDisplaySubplot = {
-      items: displaySeries.map(({ key, legend }) => ({
+    const createSubplot = (
+      series: typeof displaySeries,
+    ): TimeSeriesDisplaySubplot => ({
+      items: series.map(({ key, legend }) => ({
         request: key,
         legend,
         type: 'line',
@@ -55,8 +58,8 @@ export const FromDisplay = defineComponent({
         visibleInTable: true,
         yAxis: { axisPosition: 'left', axisLabel: '' },
       })),
-    }
-    const display: DisplayConfig = {
+    })
+    const createDisplay = (series: typeof displaySeries): DisplayConfig => ({
       id: 'display',
       nodeId: 'node',
       plotId: 'plot',
@@ -64,13 +67,14 @@ export const FromDisplay = defineComponent({
       title: 'Display',
       forecastLegend: undefined,
       class: '',
-      requests: displaySeries.map(({ key }) => ({
+      requests: series.map(({ key }) => ({
         key,
         request: `rest/fewspiservice/v1/timeseries?series=${key}`,
       })),
       period: undefined,
-      subplots: [timeSeriesDisplayToChartConfig(subplot)],
-    }
+      subplots: [timeSeriesDisplayToChartConfig(createSubplot(series))],
+    })
+    const display = createDisplay(displaySeries)
     // The stores the display imports read the configuration that is set
     // above, so it is loaded here. As in the app, the display is there
     // before its configuration is.
@@ -116,6 +120,15 @@ export const FromDisplay = defineComponent({
         () => (currentTime.value = new Date(props.selectTime)),
       ),
       button('refresh', 'Refresh', () => (systemTick.value = new Date())),
+      button(
+        'more-series',
+        'One more series',
+        () =>
+          (config.value = createDisplay([
+            ...displaySeries,
+            { key: 'level-east', legend: 'Level East' },
+          ])),
+      ),
       h(RouterView),
     ]
   },

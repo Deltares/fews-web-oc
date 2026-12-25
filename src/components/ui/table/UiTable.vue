@@ -13,7 +13,10 @@
     >
       <table
         class="ui-table tw:w-full tw:text-left"
-        :class="{ 'ui-table--selectable': selectable }"
+        :class="{
+          'ui-table--selectable': selectable,
+          'ui-table--fit': fitColumns,
+        }"
         :aria-label="ariaLabel ?? t('ui.table.label')"
         :aria-busy="loading"
         @keydown="onTableKeydown"
@@ -147,17 +150,24 @@
         <tbody>
           <tr v-if="rows.length === 0">
             <td
-              :colspan="columnCount"
+              :colspan="spanCount"
               class="tw:px-3 tw:py-4 tw:text-center tw:text-muted"
             >
               <slot name="empty">{{ t('ui.table.empty') }}</slot>
             </td>
           </tr>
           <template v-else>
+            <!--
+              A note above or below the rows, such as that more rows can be
+              loaded there. Not a row of the data: no index, not selectable.
+            -->
+            <tr v-if="$slots['before-rows']" class="ui-table__note">
+              <td :colspan="spanCount"><slot name="before-rows" /></td>
+            </tr>
             <template v-for="{ row, index, gap } in renderedRows" :key="row.id">
               <tr v-if="gap > 0" inert>
                 <td
-                  :colspan="columnCount"
+                  :colspan="spanCount"
                   class="ui-table__spacer"
                   :style="{ height: `${gap}px` }"
                 />
@@ -227,10 +237,13 @@
             </template>
             <tr v-if="bottomPadding > 0" inert>
               <td
-                :colspan="columnCount"
+                :colspan="spanCount"
                 class="ui-table__spacer"
                 :style="{ height: `${bottomPadding}px` }"
               />
+            </tr>
+            <tr v-if="$slots['after-rows']" class="ui-table__note">
+              <td :colspan="spanCount"><slot name="after-rows" /></td>
             </tr>
           </template>
         </tbody>
@@ -308,12 +321,18 @@ const props = withDefaults(
     ariaLabel?: string
     loading?: boolean
     cellSelected?: (row: TData, columnId: string) => boolean
+    /**
+     * Columns as wide as their content needs, with the room that is left at
+     * the right of the last column. Without it the columns share that room.
+     */
+    fitColumns?: boolean
   }>(),
   {
     virtualized: false,
     stickyFirstColumn: false,
     selectable: false,
     ariaLabel: undefined,
+    fitColumns: false,
   },
 )
 
@@ -349,6 +368,9 @@ const firstColumnId = computed(() => columns.value[0]?.id)
 const columnCount = computed(
   () => columns.value.length + (props.selectable ? 1 : 0),
 )
+// What a cell over the full width spans: the columns and, with
+// `fitColumns`, the drawn cell for the room that is left
+const spanCount = computed(() => columnCount.value + (props.fitColumns ? 1 : 0))
 const tableSelection = computed(() => {
   const table: Table<TFeatures, TData> &
     Partial<Table_RowSelection<TFeatures, TData>> = props.table
@@ -794,7 +816,19 @@ function scrollToIndex(
   }
 }
 
-defineExpose({ scrollElement, scrollToIndex, rowHeight })
+/**
+ * Measures the height of the rows again. A row is measured when it is drawn;
+ * when all rows change at once, by another density, the rows that are not
+ * drawn would keep the old height.
+ */
+function remeasure() {
+  const height = scrollElement.value
+    ?.querySelector('tr[data-index]')
+    ?.getBoundingClientRect().height
+  if (height) measuredRowHeight.value = height
+}
+
+defineExpose({ scrollElement, scrollToIndex, rowHeight, remeasure })
 </script>
 
 <style scoped>
@@ -1090,6 +1124,41 @@ defineExpose({ scrollElement, scrollToIndex, rowHeight })
 .ui-table__spacer {
   padding: 0;
   border: 0;
+}
+
+/*
+ * With `fitColumns`: a drawn cell at the end of each row takes all the room
+ * the columns do not need, so they are as narrow as their content. It is
+ * not in the document: no cell for assistive technology, nothing to copy.
+ * The lines and the colours of a row and of the header go on in it.
+ */
+.ui-table--fit thead > tr::after,
+.ui-table--fit .ui-table__row::after {
+  display: table-cell;
+  width: 100%;
+  content: '';
+}
+
+.ui-table--fit thead > tr::after {
+  border-bottom: var(--ui-border-width) solid var(--ui-border);
+  background: var(--ui-table-header-bg);
+}
+
+.ui-table--fit .ui-table__row::after {
+  border-bottom: var(--ui-border-width) solid var(--ui-table-row-border);
+  background: var(--ui-table-cell-bg, var(--ui-surface));
+}
+
+.ui-table--fit .ui-table__row--selected::after {
+  border-bottom-color: var(--ui-table-selected-row-border);
+}
+
+/* As high as a row, so the rows keep their rhythm */
+.ui-table__note > td {
+  height: var(--ui-table-row-height, var(--ui-control-height));
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--ui-surface);
 }
 
 .ui-table-panel__footer {

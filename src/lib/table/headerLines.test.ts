@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { getBreakParts, getTwoLineLength } from './headerLines'
+import {
+  columnNameLineLength,
+  getBreakParts,
+  getColumnNameLength,
+  getTwoLineLength,
+} from './headerLines'
 
 describe('getTwoLineLength', () => {
   it('is the longest of two lines that are broken where they are shortest', () => {
@@ -41,5 +46,30 @@ describe('getBreakParts', () => {
 
   it('has no empty part at the end', () => {
     expect(getBreakParts('FLOW_')).toEqual(['FLOW_'])
+  })
+})
+
+describe('getColumnNameLength', () => {
+  it('leaves a name that fits one line on one line', () => {
+    expect(getColumnNameLength('Level North [m]')).toBeUndefined()
+    expect(
+      getColumnNameLength('x'.repeat(columnNameLineLength)),
+    ).toBeUndefined()
+  })
+
+  it('gives a longer name the width two lines of it need', () => {
+    // "Chlorophyll-a Middle" / "Channel North [mg/l]"
+    expect(
+      getColumnNameLength('Chlorophyll-a Middle Channel North [mg/l]'),
+    ).toBe(20)
+  })
+
+  it('never gives a line more than the limit, however long the name is', () => {
+    expect(
+      getColumnNameLength(
+        'A very long name of a station at the northern end of the estuary [m]',
+      ),
+    ).toBe(columnNameLineLength)
+    expect(getColumnNameLength('x'.repeat(60))).toBe(columnNameLineLength)
   })
 })

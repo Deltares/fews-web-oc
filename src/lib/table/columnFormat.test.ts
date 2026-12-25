@@ -91,32 +91,75 @@ describe('getColumnFormat', () => {
     expect(more).toMatchObject({ decimals: 4, valueLength: 8 })
   })
 
-  it('counts the marks before a value', () => {
-    expect(getColumnFormat(rows({ y: 1 }), 'a').markCount).toBe(0)
+  it('tells the marks that need room before a value', () => {
+    const marks = (...cells: Parameters<typeof rows>) => {
+      const { hasFlagMark, hasEditMark } = getColumnFormat(rows(...cells), 'a')
+      return { hasFlagMark, hasEditMark }
+    }
+    const none = { hasFlagMark: false, hasEditMark: false }
+    expect(marks({ y: 1 })).toEqual(none)
     expect(
-      getColumnFormat(
-        rows(
-          { y: 1, flagQuality: 'DOUBTFUL' },
-          { y: 2, flagQuality: 'UNRELIABLE', comment: 'checked' },
-          { y: null, flagQuality: 'UNRELIABLE' },
-        ),
-        'a',
-      ).markCount,
-    ).toBe(2)
-    // Without a value: no quality mark, an icon for a comment and a user
+      marks(
+        { y: 1, flagQuality: 'DOUBTFUL' },
+        // A comment is a corner of the cell and needs no room
+        { y: 2, flagQuality: 'UNRELIABLE', comment: 'checked' },
+        { y: null, flagQuality: 'UNRELIABLE' },
+      ),
+    ).toEqual({ hasFlagMark: true, hasEditMark: false })
+    // The shape of a flag and the pencil of a change by a user
+    expect(marks({ y: 2, flagQuality: 'UNRELIABLE', user: 'me' })).toEqual({
+      hasFlagMark: true,
+      hasEditMark: true,
+    })
+    expect(marks({ y: 2, user: 'me' })).toEqual({
+      hasFlagMark: false,
+      hasEditMark: true,
+    })
+    // Without a value: no quality mark, a pencil for a user
     const empty = {
       y: null,
       flagQuality: 'UNRELIABLE',
       flagOrigin: 'CORRECTED',
     } as const
-    expect(getColumnFormat(rows(empty), 'a').markCount).toBe(0)
+    expect(marks(empty)).toEqual(none)
+    expect(marks({ ...empty, comment: 'removed' })).toEqual(none)
+    expect(marks({ ...empty, comment: 'removed', user: 'me' })).toEqual({
+      hasFlagMark: false,
+      hasEditMark: true,
+    })
+  })
+
+  it('tells the shortest value with the mark of a flag', () => {
+    const format = getColumnFormat(
+      rows(
+        { y: 1234.5, flagQuality: 'UNRELIABLE' },
+        { y: 5.1, flagQuality: 'UNRELIABLE' },
+        // Without a flag: its length does not count
+        { y: 0.25 },
+        { y: 77.5, flagQuality: 'DOUBTFUL' },
+      ),
+      'a',
+    )
+    expect(format).toMatchObject({ wholeLength: 4, shortestFlaggedLength: 1 })
     expect(
-      getColumnFormat(rows({ ...empty, comment: 'removed' }), 'a').markCount,
+      getColumnFormat(rows({ y: 1 }), 'a').shortestFlaggedLength,
+    ).toBeUndefined()
+    // It only gets shorter with other rows
+    expect(
+      getColumnFormat(rows({ y: 12.5, flagQuality: 'DOUBTFUL' }), 'a', format)
+        .shortestFlaggedLength,
     ).toBe(1)
-    expect(
-      getColumnFormat(rows({ ...empty, comment: 'removed', user: 'me' }), 'a')
-        .markCount,
-    ).toBe(2)
+  })
+
+  it('keeps the room of a mark when other rows have none', () => {
+    const flagged = getColumnFormat(
+      rows({ y: 1, flagQuality: 'DOUBTFUL', user: 'me' }),
+      'a',
+    )
+    expect(getColumnFormat(rows({ y: 1 }), 'a', flagged)).toMatchObject({
+      hasFlagMark: true,
+      hasEditMark: true,
+    })
   })
 
   it('handles a series without data', () => {

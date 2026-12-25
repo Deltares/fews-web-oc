@@ -183,6 +183,59 @@ test.describe('the table of a display', () => {
     await expect(groupNames(component)).toHaveText(['Level[m]'])
   })
 
+  test('keeps the group in one piece when the tab is left during the first load', async ({
+    mount,
+    page,
+  }) => {
+    let release = () => {}
+    const hold = new Promise<void>((resolve) => (release = resolve))
+    await answerRequests(page, hold, 'level-south')
+    const component = await mount(story)
+    await expect(groupNames(component)).toHaveText(['Level[m]'])
+    await expect(name(component, 'level-south')).toHaveText('South')
+
+    // Every name the header of the level without an answer has from now on
+    await page.evaluate(() => {
+      const seen = new Set<string>()
+      ;(window as unknown as { seenNames: Set<string> }).seenNames = seen
+      const read = () => {
+        const header = [
+          ...document.querySelectorAll(
+            'thead th[data-column-id="level-south"]',
+          ),
+        ].at(-1)
+        const text = header
+          ?.querySelector('.table-header-name, .table-column-header__name')
+          ?.textContent?.trim()
+        if (text) seen.add(text)
+      }
+      new MutationObserver(read).observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      })
+    })
+
+    // To the chart and back while one series has not answered yet
+    await component.getByTestId('chart').click()
+    await expect(viewport(component)).toBeHidden()
+    await page.waitForTimeout(300)
+    await component.getByTestId('table').click()
+    await expect(viewport(component)).toBeVisible()
+    await page.waitForTimeout(1500)
+    await expect(groupNames(component)).toHaveText(['Level[m]'])
+
+    release()
+    await expect(
+      component.locator('tbody td[data-column-id="level-south"] .value'),
+    ).not.toHaveCount(0)
+    await expect(groupNames(component)).toHaveText(['Level[m]'])
+    const seen = await page.evaluate(() => [
+      ...(window as unknown as { seenNames: Set<string> }).seenNames,
+    ])
+    expect(seen.filter((text) => text !== 'South')).toEqual([])
+  })
+
   test('stands where the user left it after going to the chart and back', async ({
     mount,
     page,
