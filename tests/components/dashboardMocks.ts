@@ -59,6 +59,12 @@ export async function mockDashboardWebService(
     chartsToolbar?: boolean
     /** The component settings are answered when this resolves */
     settings?: Promise<void>
+    /** The settings of the report panels; the defaults without it */
+    reportSettings?: Record<string, boolean>
+    /** What the list of reports answers: an error, or no reports */
+    reports?: 'error' | 'none'
+    /** The dynamic report is for a time: one for every hour of the day */
+    reportTimes?: boolean
     /** The map layer whose dates arrive late */
     slowLayer?: 'currents' | 'waves'
   } = {},
@@ -163,12 +169,28 @@ export async function mockDashboardWebService(
       })
     }
     if (url.includes('/dynamicreportdisplays')) {
+      const dimension = {
+        name: 'time',
+        period: `${mapTimes[0]}/${mapTimes.at(-1)}/PT1H`,
+      }
       return url.includes('capabilities')
-        ? route.fulfill({ json: { dynamicReportDisplayCapabilities: {} } })
+        ? route.fulfill({
+            json: {
+              dynamicReportDisplayCapabilities: options.reportTimes
+                ? { dimension }
+                : {},
+            },
+          })
         : route.fulfill({
             contentType: 'text/html',
             body: '<h1>Overview</h1><p>All rivers are below the first level.</p>',
           })
+    }
+    if (url.includes('/reports') && options.reports === 'error') {
+      return route.fulfill({ status: 500, body: 'no reports today' })
+    }
+    if (url.includes('/reports') && options.reports === 'none') {
+      return route.fulfill({ json: { reports: [] } })
     }
     if (url.includes('/reports')) {
       return route.fulfill({
@@ -202,6 +224,7 @@ export async function mockDashboardWebService(
       json: {
         permissions: [],
         webOCComponentSettings: {
+          ...(options.reportSettings ? { report: options.reportSettings } : {}),
           charts: {
             general: { toolBar },
             timeSeriesChart: { enabled: false },

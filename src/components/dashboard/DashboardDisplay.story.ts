@@ -142,6 +142,11 @@ const panelsProps = {
    * six hours, in place of the report and the panel without a toolbar
    */
   twoMaps: { type: Boolean, default: false },
+  /**
+   * A schematic in place of the chart, and the panel of the dynamic report
+   * shows an embedded page instead after the action "swap" of the schematic
+   */
+  swap: { type: Boolean, default: false },
   /** A schematic in place of the panel without a toolbar */
   schematic: { type: Boolean, default: false },
   /** The system monitor in place of the panel without a toolbar */
@@ -158,6 +163,7 @@ interface PanelsProps extends FrameProps {
   reportNodeName: string
   twinReports: boolean
   map: boolean
+  swap: boolean
   twoMaps: boolean
   schematic: boolean
   systemMonitor: boolean
@@ -215,6 +221,22 @@ function usePanelsStory(props: PanelsProps) {
     if (props.twoMaps && last && report) {
       last.items = [{ component: 'map', topologyNodeId: 'coast' }]
       report.items = [{ component: 'map', topologyNodeId: 'sea' }]
+    }
+    // An action reaches the panels of its own group: the schematic takes the
+    // place of the chart, next to the dynamic report
+    const [chart, dynamicReport] = groups.at(0)?.elements ?? []
+    if (props.swap && chart && dynamicReport?.items) {
+      chart.items = [
+        { component: 'schematic-status-display', topologyNodeId: 'pumps' },
+      ]
+      dynamicReport.items = [
+        { ...dynamicReport.items[0], actionIds: ['report'] },
+        {
+          component: 'embed-url',
+          topologyNodeId: 'webcam',
+          actionIds: ['swap'],
+        },
+      ]
     }
     if (props.schematic && last) {
       last.items = [

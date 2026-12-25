@@ -1,5 +1,6 @@
 import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
+import { dateChangesByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import DateTimeSlider from './DateTimeSlider.vue'
 
 // Hourly dates over two weeks
@@ -138,6 +139,7 @@ export const Requested = defineComponent({
     const requestedDate = ref<Date | undefined>(new Date(props.requested))
     const doFollowNow = ref(false)
     const busy = ref(false)
+    const changesAtStart = dateChangesByHand.value
     // Another time is asked for, such as by the back button of the browser
     watch(
       () => props.requested,
@@ -177,6 +179,12 @@ export const Requested = defineComponent({
         output('selected', selectedDate.value),
         output('requested', requestedDate.value),
         output('busy', busy.value),
+        // How often the user chose another date by hand
+        h(
+          'output',
+          { 'data-testid': 'by-hand' },
+          String(dateChangesByHand.value - changesAtStart),
+        ),
       ])
   },
 })

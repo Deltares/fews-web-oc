@@ -642,6 +642,58 @@ test.describe('a time that was asked for', () => {
     expect(new Date(first ?? '').getUTCHours()).toBe(9)
   })
 
+  test('only a choice of the user counts as a change by hand, and forgets the time that was asked for', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { steps: [] })
+    const byHand = component.getByTestId('by-hand')
+    const requested = component.getByTestId('requested')
+    const selected = component.getByTestId('selected')
+    const ask = async (hour: number) => {
+      await component.update({ steps: [1], requested: at(hour) })
+      await expect(selected).toHaveText(at(hour))
+      await expect(requested).toHaveText(at(hour))
+    }
+    // Dates that arrive and a time that is asked for are not by hand
+    await ask(8)
+    await ask(5)
+    await expect(byHand).toHaveText('0')
+
+    // The step buttons
+    await component.getByRole('button', { name: 'Next time step' }).click()
+    await expect(selected).toHaveText(at(6))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('1')
+    await ask(10)
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    await expect(selected).toHaveText(at(9))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('2')
+
+    // The slider
+    await ask(12)
+    await component.getByRole('slider').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(selected).toHaveText(at(13))
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('3')
+
+    // To play forgets the time; the steps of the animation are not by hand
+    await ask(3)
+    await component.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(requested).toHaveText('undefined')
+    await expect(selected).not.toHaveText(at(3))
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(byHand).toHaveText('3')
+
+    // To follow the current time forgets it too, and is not a date by hand
+    await ask(4)
+    await component.getByRole('button', { name: /^Follow/ }).click()
+    await expect(requested).toHaveText('undefined')
+    await expect(byHand).toHaveText('3')
+  })
+
   test('another time that is asked for moves the slider', async ({ mount }) => {
     const component = await mount(story, { steps: [1] })
     await expect(component.getByRole('slider')).toHaveValue('8')
