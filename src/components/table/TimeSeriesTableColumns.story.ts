@@ -145,10 +145,25 @@ export const Columns = defineComponent({
       default: 'mixed',
     },
     width: { type: String, default: '100%' },
+    /** Instead of a kind: groups with these names, each with `columnNames` */
+    groupNames: { type: Array as PropType<string[]>, default: undefined },
+    columnNames: {
+      type: Array as PropType<string[]>,
+      default: () => ['Q1', 'Q2'],
+    },
   },
   setup(props) {
     useStoryFlags()
-    const columns = kinds[props.kind]
+    const columns: StoryColumn[] = props.groupNames
+      ? props.groupNames.flatMap((group, groupIndex) =>
+          props.columnNames.map((column, index) => ({
+            id: `g${groupIndex}-c${index}`,
+            name: `${group} ${column}`,
+            unit: 'm3/s',
+            values: [1.2, 1.25, 1.3],
+          })),
+        )
+      : kinds[props.kind]
     const config: ChartConfig = {
       id: 'columns',
       title: 'Columns',

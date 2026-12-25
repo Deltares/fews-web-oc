@@ -216,6 +216,73 @@ test.describe('columns of the time series table', () => {
     }
   })
 
+  // Names as in many configurations: an id in capitals, without spaces
+  const longNames = {
+    'capitals without spaces': 'DISCHARGE_WEIRCOMPLEX_NORTHCHANNEL_UPPER',
+    '60 characters':
+      'DISCHARGE_WEIRCOMPLEX_NORTHCHANNEL_UPPER_REACH_GAUGE_STATION',
+    'wide letters': 'WWWWMMMMWWWWMMMMWWWWMMMMWWWWMMMMWWWW',
+    'capitals with spaces': 'DISCHARGE WEIR COMPLEX NORTH CHANNEL UPPER',
+    lowercase: 'discharge_weircomplex_northchannel_upper',
+  }
+  for (const [kind, longName] of Object.entries(longNames)) {
+    test(`a name is drawn inside its own header: ${kind}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 520, height: 400 })
+      const groupNames = [`${longName}_A`, `${longName}_B`]
+      const component = await mount(columns, { groupNames, width: '500px' })
+
+      const groups = component.locator('thead .table-header-name--group')
+      await expect(groups).toHaveCount(2)
+      for (const [index, groupName] of groupNames.entries()) {
+        const group = groups.nth(index)
+        expect(await isTextInCell(group)).toBe(true)
+        // A break adds nothing to the name, to what is read or to a copy
+        await expect(group).toHaveAccessibleName(`${groupName} [m3/s]`)
+        const texts = await group.evaluate((element) => {
+          const selection = globalThis.getSelection()!
+          selection.selectAllChildren(element)
+          const copied = selection.toString()
+          selection.removeAllRanges()
+          return {
+            copied,
+            title: element.querySelector('.table-header-name__text')!
+              .textContent,
+          }
+        })
+        expect(texts.title).toBe(groupName)
+        // As before: the name and the unit, nothing between or inside them
+        expect(texts.copied).toBe(`${groupName}[m3/s]`)
+      }
+      for (const id of ['g0-c0', 'g0-c1', 'g1-c0', 'g1-c1']) {
+        expect(await isTextInCell(name(component, id))).toBe(true)
+      }
+    })
+  }
+
+  test('a long name of a column is drawn inside its own header', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 520, height: 400 })
+    const columnNames = [
+      'UPPER_SENSOR_WWWWMMMMWWWWMMMM_1',
+      'LOWER_SENSOR_WWWWMMMMWWWWMMMM_2',
+    ]
+    const component = await mount(columns, {
+      groupNames: ['FLOW_A', 'FLOW_B'],
+      columnNames,
+      width: '500px',
+    })
+
+    for (const [index, id] of ['g0-c0', 'g0-c1'].entries()) {
+      await expect(name(component, id)).toHaveText(columnNames[index])
+      expect(await isTextInCell(name(component, id))).toBe(true)
+    }
+  })
+
   test('a remark that all series of a group have is only in the full name', async ({
     mount,
     page,

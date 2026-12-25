@@ -16,3 +16,12 @@ export function getTwoLineLength(text: string): number {
   }
   return shortest
 }
+
+/**
+ * The parts of a text between the places where a long word may be broken:
+ * after `_`, `-`, `.` and `/`. Joined they are the text again, so a break
+ * adds no character.
+ */
+export function getBreakParts(text: string): string[] {
+  return text.split(/(?<=[_\-./])(?=.)/)
+}

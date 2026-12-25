@@ -22,7 +22,12 @@
         @keydown="onKeydown"
         @focus="emit('focus')"
       >
-        <span class="table-header-name__text">{{ title }}</span>
+        <!-- A long word may break after "_", "-", "." or "/": no character is added -->
+        <span class="table-header-name__text"
+          ><template v-for="(part, index) in parts" :key="index"
+            ><wbr v-if="index" />{{ part }}</template
+          ></span
+        >
         <span v-if="suffix" class="table-header-name__suffix">{{
           suffix
         }}</span>
@@ -32,9 +37,11 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import { getBreakParts } from '@/lib/table/headerLines'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     /** Shown after the title and never cut off: the unit of a group */
@@ -54,6 +61,8 @@ withDefaults(
 )
 
 const emit = defineEmits<{ focus: [] }>()
+
+const parts = computed(() => getBreakParts(props.title))
 
 /** The name the key goes to; null for a key that does not move */
 function getNextName(key: string, names: HTMLElement[], index: number) {
@@ -120,10 +129,18 @@ function onKeydown(event: KeyboardEvent) {
   line-height: 1.2;
   text-align: left;
   white-space: normal;
+  /*
+   * The width of the group is an estimate. A word that is wider breaks, so
+   * a name is never drawn over the next group, whatever its characters.
+   */
+  overflow-wrap: anywhere;
 }
 
+/* One piece, unless it alone is wider than the group */
 .table-header-name--group .table-header-name__suffix {
+  display: inline-block;
+  max-width: 100%;
   margin-left: 0.25em;
-  white-space: nowrap;
+  vertical-align: bottom;
 }
 </style>
