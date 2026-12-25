@@ -1,4 +1,5 @@
-import type { ComputedRef, InjectionKey } from 'vue'
+import type { ComputedRef, InjectionKey, Ref } from 'vue'
+import type { TableCells } from '@/lib/table/seriesCells'
 
 /** What a cell needs to know of its column */
 export interface TableCellColumn {
@@ -16,3 +17,16 @@ export interface TableCellColumn {
 export const tableCellColumnsKey: InjectionKey<
   ComputedRef<ReadonlyMap<string, TableCellColumn>>
 > = Symbol('tableCellColumns')
+
+/** What a cell needs to know of its place in its series and in the view */
+export interface TableCellPlaces {
+  /** Made by the table once for each update of its rows */
+  cells: Readonly<Ref<TableCells>>
+  /** The latest row is the first one shown */
+  descending: Readonly<Ref<boolean>>
+  /** The row at the top of the view, counted in date order */
+  firstRowInView: Readonly<Ref<number>>
+}
+
+export const tableCellPlacesKey: InjectionKey<TableCellPlaces> =
+  Symbol('tableCellPlaces')

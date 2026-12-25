@@ -68,7 +68,7 @@ export interface ColumnFormat {
   rawLength: number
   /** The number of characters of the longest value as it is shown */
   valueLength: number
-  /** The most marks a cell has before its value: flag, comment, edited */
+  /** The most marks a cell has next to its value: flag shape, edited */
   markCount: number
 }
 
@@ -82,12 +82,15 @@ export const emptyColumnFormat: ColumnFormat = {
 
 type CellDatum = Exclude<TableData[string], Date>
 
-/** The marks a cell has before its value: flag shape, comment, edited */
-function countMarks(datum: CellDatum, hasValue: boolean): number {
+/**
+ * The marks of a cell that need room next to its value: the shape of a flag
+ * at the left edge and the pencil of a change. A comment is a corner of the
+ * cell and needs none.
+ */
+function countMarks(datum: CellDatum): number {
   let marks = 0
   if (getCellMarkShape(datum)) marks++
-  if (datum.comment) marks++
-  if (!hasValue && isEditedCell(datum)) marks++
+  if (isEditedCell(datum)) marks++
   return marks
 }
 
@@ -122,7 +125,7 @@ export function getColumnFormat(
     if (!datum || datum instanceof Date) continue
 
     const hasValue = hasCellValue(datum)
-    markCount = Math.max(markCount, countMarks(datum, hasValue))
+    markCount = Math.max(markCount, countMarks(datum))
     if (!hasValue) continue
 
     const value = measureValue(datum.y as number, limit)

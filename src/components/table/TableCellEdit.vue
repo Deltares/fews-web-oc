@@ -1,5 +1,8 @@
 <template>
-  <div class="table-cell-editable ui-table__editor-group">
+  <div
+    class="table-cell-editable ui-table__editor-group"
+    :class="{ 'table-cell-editable--modified': modified }"
+  >
     <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
     <input
       :id="valueInputId"
@@ -124,3 +127,25 @@ function editItem(field: TableSeriesField) {
   emit('update:item', updatedItem, field)
 }
 </script>
+
+<style scoped>
+/*
+ * A change that is not saved: a bar over the full height of the cell, flush
+ * with its left edge, and a bold number. The line of a run of flags is
+ * thinner, has the colour of its flag and stands away from the edge.
+ */
+.table-cell-editable--modified::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--ui-primary);
+  pointer-events: none;
+}
+
+.table-cell-editable--modified .ui-table__input--modified {
+  font-weight: 700;
+}
+</style>

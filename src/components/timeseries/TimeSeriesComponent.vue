@@ -110,6 +110,7 @@
           :page-update="tablePageUpdate"
           :is-loading="isLoadingTableSeries"
           :is-loading-more="isLoadingMoreTableSeries"
+          :can-load-more="canLoadMoreTableSeries"
           :save-changes="onDataChange"
           class="single"
           @change="refreshTableTimeSeries()"
@@ -399,6 +400,7 @@ const {
   loading: isTableLoading,
   refreshing: isTableRefreshing,
   isLoadingMore: isLoadingMoreTableSeries,
+  canLoadMore: canLoadMoreTableSeries,
   pageUpdate: tablePageUpdate,
   loadMore: loadMoreTableSeries,
   requestRefresh: refreshTableTimeSeries,

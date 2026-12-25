@@ -40,6 +40,6 @@ export function useColumnFormats(
 /** The room in a cell for the longest value of a column and its marks */
 export function getColumnWidth(format: ColumnFormat | undefined): string {
   if (!format) return '1ch'
-  // A mark is a shape of 11px or an icon, with its margins
-  return `calc(${format.valueLength}ch + ${format.markCount * 20}px)`
+  // A mark is a drawing of 11px with the room around it
+  return `calc(${format.valueLength}ch + ${format.markCount * 16}px)`
 }

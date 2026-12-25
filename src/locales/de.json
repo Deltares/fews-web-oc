@@ -809,6 +809,24 @@
     "loadedRange": "Geladener Zeitraum",
     "jumps": "Zu einer Zeit gehen",
     "loadingMore": "Weitere Daten werden geladen",
-    "updating": "Tabelle wird aktualisiert"
+    "updating": "Tabelle wird aktualisiert",
+    "gapRange": "von {from} bis {to}",
+    "gapTimes": "{count} Zeitpunkt | {count} Zeitpunkte",
+    "runPosition": "{position} von {count} in dieser Folge",
+    "valuesFrom": "ab",
+    "valuesTo": "bis",
+    "firstValue": "Erster Wert: {time}",
+    "lastValue": "Letzter Wert: {time}",
+    "noValues": "keine Werte",
+    "noValuesLoaded": "Keine Werte in den geladenen Zeilen",
+    "allFlagged": {
+      "doubtful": "alle zweifelhaft",
+      "unreliable": "alle unzuverlässig",
+      "persistentUnreliable": "alle dauerhaft unzuverlässig"
+    },
+    "allFlaggedHint": "Jeder Wert in den geladenen Zeilen hat diese Kennzeichnung",
+    "earlierNotLoaded": "Frühere Zeilen nicht geladen",
+    "laterNotLoaded": "Spätere Zeilen nicht geladen",
+    "notSaved": "{count} nicht gespeichert"
   }
 }

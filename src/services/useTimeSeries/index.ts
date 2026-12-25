@@ -262,6 +262,11 @@ export interface UsePaginatedTimeSeriesReturn extends UseTimeSeriesReturn {
   beforeStartTimeCount: Readonly<Ref<number>>
   afterEndTimeCount: Readonly<Ref<number>>
   isLoadingMore: Readonly<Ref<boolean>>
+  /**
+   * The sides at which there are or can be more events: false once loading
+   * more at that side brought nothing new
+   */
+  canLoadMore: Readonly<Ref<{ before: boolean; after: boolean }>>
   loadMore: (direction: 'before' | 'after') => void
 }
 
@@ -282,7 +287,7 @@ export function usePaginatedTimeSeries(
   const afterEndTimeCount = ref(0)
   const isLoadingMore = ref(false)
   const pageUpdate = ref<PaginatedTimeSeriesPageUpdate>()
-  const exhausted = { before: false, after: false }
+  const canLoadMore = ref({ before: true, after: true })
   let pendingPage:
     | {
         direction: 'before' | 'after'
@@ -326,8 +331,7 @@ export function usePaginatedTimeSeries(
   watch(
     [() => toValue(requests), () => toValue(options)],
     () => {
-      exhausted.before = false
-      exhausted.after = false
+      canLoadMore.value = { before: true, after: true }
       pendingPage = undefined
       isLoadingMore.value = false
       beforeStartTimeCount.value = 0
@@ -362,7 +366,10 @@ export function usePaginatedTimeSeries(
           )
         },
       )
-      exhausted[direction] = !hasAdditionalEvents
+      canLoadMore.value = {
+        ...canLoadMore.value,
+        [direction]: hasAdditionalEvents,
+      }
     }
     if (hasSuccessfulResponse) {
       pageUpdate.value = {
@@ -380,7 +387,7 @@ export function usePaginatedTimeSeries(
       loading.value ||
       refreshing.value ||
       isLoadingMore.value ||
-      exhausted[direction]
+      !canLoadMore.value[direction]
     ) {
       return
     }
@@ -409,6 +416,7 @@ export function usePaginatedTimeSeries(
     beforeStartTimeCount,
     afterEndTimeCount,
     isLoadingMore,
+    canLoadMore,
     loadMore,
   }
 }

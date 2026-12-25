@@ -12,7 +12,7 @@ function cell(component: Locator, row: number, series = 'level') {
 }
 
 test.describe('cells of the time series table', () => {
-  test('a cell without a value is a muted dash without a flag mark', async ({
+  test('a time without a value between two values is a muted box without a flag mark', async ({
     mount,
     page,
   }) => {
@@ -23,23 +23,30 @@ test.describe('cells of the time series table', () => {
     await expect(reliable.locator('.table-cell__mark')).toHaveCount(0)
 
     const empty = cell(component, 3)
-    const dash = empty.getByRole('img', { name: 'No value' })
-    await expect(dash).toBeVisible()
-    // The dash is a drawing with a width, the cell has no text
-    const box = (await dash.boundingBox())!
-    expect(box.width).toBeGreaterThanOrEqual(6)
-    expect(box.height).toBeGreaterThanOrEqual(6)
+    const gap = empty.getByRole('img', { name: 'No value' })
+    await expect(gap).toBeVisible()
+    // The box is a drawing with a size, the cell has no text
+    const box = (await gap.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(20)
+    expect(box.height).toBeGreaterThanOrEqual(10)
     await expect(empty).toHaveText('')
     await expect(empty.locator('.table-cell__mark')).toHaveCount(0)
+    await expect(empty.locator('.table-cell__run')).toHaveCount(0)
     const colours = await empty.evaluate((element) => ({
-      dash: getComputedStyle(element.querySelector('.table-cell__dash')!).color,
+      gap: getComputedStyle(element.querySelector('.table-cell__gap')!)
+        .borderTopColor,
       text: getComputedStyle(element).color,
     }))
-    expect(colours.dash).not.toBe(colours.text)
+    expect(colours.gap).not.toBe(colours.text)
 
-    // The flag stays in the tooltip of the cell
+    // The tooltip tells what is missing, from when to when, and the flag
     await empty.hover()
-    await expect(page.getByRole('tooltip')).toContainText('Missing')
+    const tooltip = page.getByRole('tooltip')
+    await expect(tooltip).toContainText('No value')
+    await expect(tooltip).toContainText(
+      /from 1 Mar 2025, \d\d:30 to 1 Mar 2025, \d\d:50, 3 times/,
+    )
+    await expect(tooltip).toContainText('Missing')
   })
 
   test('a value with a flag has the flag colour and a shape per quality', async ({
@@ -76,7 +83,7 @@ test.describe('cells of the time series table', () => {
       ),
     )
 
-  test('a cell without a value is only a dash, whatever its flag', async ({
+  test('a time without a value is only the box, whatever its flag', async ({
     mount,
     page,
   }) => {
@@ -84,8 +91,10 @@ test.describe('cells of the time series table', () => {
 
     // Original, completed and corrected unreliable, none with a user
     for (const index of [3, 8, 9]) {
-      await expect(cell(component, index).locator('svg')).toHaveCount(1)
-      await expect(cell(component, index).locator('i')).toHaveCount(0)
+      await expect(
+        cell(component, index).locator('.table-cell__gap'),
+      ).toHaveCount(1)
+      await expect(cell(component, index).locator('svg, i')).toHaveCount(0)
       expect(await names(cell(component, index))).toEqual(['No value'])
     }
 
@@ -96,7 +105,7 @@ test.describe('cells of the time series table', () => {
     )
   })
 
-  test('a cell a user emptied has a pencil, one with a comment its icon', async ({
+  test('a cell a user emptied has a pencil, one with a comment its corner', async ({
     mount,
   }) => {
     const component = await mount(`${stories}/QualityFlags`)
@@ -106,7 +115,8 @@ test.describe('cells of the time series table', () => {
     expect(await names(edited)).toEqual(['Edited', 'No value'])
 
     const commented = cell(component, 5)
-    await expect(commented.locator('.table-cell__dash')).toBeVisible()
+    await expect(commented.locator('.table-cell__gap')).toBeVisible()
+    await expect(commented.locator('.table-cell__comment')).toBeVisible()
     expect(await names(commented)).toEqual(['Has a comment', 'No value'])
 
     expect(await names(cell(component, 10))).toEqual([
@@ -127,12 +137,21 @@ test.describe('cells of the time series table', () => {
   }) => {
     const component = await mount(`${stories}/QualityFlags`)
 
+    // Two unreliable values after each other: one shape, a line on both
+    await expect(
+      cell(component, 11).locator('.table-cell__mark'),
+    ).toHaveAttribute('data-shape', 'diamond')
+    await expect(cell(component, 12).locator('.table-cell__mark')).toHaveCount(
+      0,
+    )
     for (const index of [11, 12]) {
       await expect(
-        cell(component, index).locator('.table-cell__mark'),
-      ).toHaveAttribute('data-shape', 'diamond')
-      expect(await names(cell(component, index))).toEqual(['Unreliable'])
+        cell(component, index).locator('.table-cell__run'),
+      ).toHaveCount(1)
     }
+    expect(await names(cell(component, 11))).toEqual(['Unreliable'])
+    // The second one was changed by a user: a value has the pencil too
+    expect(await names(cell(component, 12))).toEqual(['Unreliable', 'Edited'])
   })
 })
 

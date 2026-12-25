@@ -247,6 +247,74 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(saveAll).toBeEnabled()
   })
 
+  test('a change that is not saved has a bar and a bold number, and is counted', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const values = component.getByLabel(/^Value for benchmark-series-0 at /)
+    const first = values.first()
+    await expect(component.getByTestId('unsaved-count')).toHaveCount(0)
+    await expect(component.getByTestId('unsaved-total')).toHaveCount(0)
+    const weight = (input: typeof first) =>
+      input.evaluate((element) => getComputedStyle(element).fontWeight)
+    expect(await weight(first)).toBe('400')
+
+    await first.fill('101')
+    await expect(first).toHaveClass(/ui-table__input--modified/)
+    expect(await weight(first)).toBe('700')
+    // A bar over the full height of the cell, flush with its left edge
+    const bar = await first.evaluate((element) => {
+      const group = element.closest('.table-cell-editable')!
+      const style = getComputedStyle(group, '::before')
+      const cell = group.closest('td')!
+      return {
+        width: style.width,
+        left: style.left,
+        height: Math.round(Number.parseFloat(style.height)),
+        cellHeight: Math.round(cell.clientHeight),
+        isColoured: style.backgroundColor !== 'rgba(0, 0, 0, 0)',
+      }
+    })
+    expect(bar.width).toBe('4px')
+    expect(bar.left).toBe('0px')
+    expect(bar.height).toBe(bar.cellHeight)
+    expect(bar.isColoured).toBe(true)
+    // A cell that is not changed has no bar
+    expect(
+      await values
+        .nth(1)
+        .evaluate(
+          (element) =>
+            getComputedStyle(
+              element.closest('.table-cell-editable')!,
+              '::before',
+            ).content,
+        ),
+    ).toBe('none')
+
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '1 not saved',
+    )
+    await expect(component.getByTestId('unsaved-total')).toHaveText(
+      '1 not saved',
+    )
+    await values.nth(1).fill('102')
+    await component
+      .getByLabel(/^Comment for benchmark-series-1 at /)
+      .first()
+      .fill('Checked')
+    await expect(component.getByTestId('unsaved-count')).toHaveText([
+      '2 not saved',
+      '1 not saved',
+    ])
+    await expect(component.getByTestId('unsaved-total')).toHaveText(
+      '3 not saved',
+    )
+  })
+
   test('discards the editing session without saving changes', async ({
     mount,
   }) => {

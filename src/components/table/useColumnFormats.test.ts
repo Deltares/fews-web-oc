@@ -54,7 +54,7 @@ describe('useColumnFormats', () => {
 })
 
 describe('getColumnWidth', () => {
-  it('has room for the longest value and the marks before it', () => {
+  it('has room for the longest value and the marks next to it', () => {
     expect(
       getColumnWidth({
         decimals: 3,
@@ -63,7 +63,7 @@ describe('getColumnWidth', () => {
         valueLength: 8,
         markCount: 2,
       }),
-    ).toBe('calc(8ch + 40px)')
+    ).toBe('calc(8ch + 32px)')
   })
 
   it('is one character without a format', () => {

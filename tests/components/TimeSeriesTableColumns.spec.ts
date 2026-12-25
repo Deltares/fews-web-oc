@@ -19,13 +19,13 @@ function name(component: Locator, id: string) {
   )
 }
 
-/** The values of a column as they are drawn: with their zeros, or a dash */
+/** The values of a column as they are drawn: with their zeros; "–" for a gap */
 function values(component: Locator, id: string) {
   return component
     .locator(`tbody tr[data-row-id] td[data-column-id="${id}"]`)
     .evaluateAll((cells) =>
       cells.map((cell) => {
-        if (cell.querySelector('.table-cell__dash')) return '–'
+        if (cell.querySelector('.table-cell__gap')) return '–'
         const value = cell.querySelector<HTMLElement>('.value')
         return (
           (value?.textContent?.trim() ?? '') + (value?.dataset.padding ?? '')
@@ -342,7 +342,8 @@ test.describe('columns of the time series table', () => {
       '1e-7',
       '2.5',
       '1.5e+21',
-      '–',
+      // After its last value: nothing was expected
+      '',
     ])
     expect(await values(component, 'rain')).toEqual([
       '0',

@@ -91,19 +91,28 @@ describe('getColumnFormat', () => {
     expect(more).toMatchObject({ decimals: 4, valueLength: 8 })
   })
 
-  it('counts the marks before a value', () => {
+  it('counts the marks that need room next to a value', () => {
     expect(getColumnFormat(rows({ y: 1 }), 'a').markCount).toBe(0)
     expect(
       getColumnFormat(
         rows(
           { y: 1, flagQuality: 'DOUBTFUL' },
+          // A comment is a corner of the cell and needs no room
           { y: 2, flagQuality: 'UNRELIABLE', comment: 'checked' },
           { y: null, flagQuality: 'UNRELIABLE' },
         ),
         'a',
       ).markCount,
+    ).toBe(1)
+    // The shape of a flag and the pencil of a change by a user
+    expect(
+      getColumnFormat(
+        rows({ y: 2, flagQuality: 'UNRELIABLE', user: 'me' }),
+        'a',
+      ).markCount,
     ).toBe(2)
-    // Without a value: no quality mark, an icon for a comment and a user
+    expect(getColumnFormat(rows({ y: 2, user: 'me' }), 'a').markCount).toBe(1)
+    // Without a value: no quality mark, a pencil for a user
     const empty = {
       y: null,
       flagQuality: 'UNRELIABLE',
@@ -112,11 +121,11 @@ describe('getColumnFormat', () => {
     expect(getColumnFormat(rows(empty), 'a').markCount).toBe(0)
     expect(
       getColumnFormat(rows({ ...empty, comment: 'removed' }), 'a').markCount,
-    ).toBe(1)
+    ).toBe(0)
     expect(
       getColumnFormat(rows({ ...empty, comment: 'removed', user: 'me' }), 'a')
         .markCount,
-    ).toBe(2)
+    ).toBe(1)
   })
 
   it('handles a series without data', () => {
