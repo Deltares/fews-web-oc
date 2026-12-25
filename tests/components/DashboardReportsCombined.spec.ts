@@ -611,6 +611,58 @@ test.describe('a report with edits in a panel behind an enlarged one', () => {
     )
   })
 
+  test('the full display still opens after the back button was pressed while the question was open', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page)
+    // With a map, so that the dashboard has a time slider
+    const component = await mount('dashboard/DashboardDisplay/Routed', {
+      map: true,
+    })
+    const route = component.getByTestId('route')
+    const report = component.locator('[data-testid="dashboard-panel"]', {
+      has: page.locator(`h2:text-is("${names.dynamicReport}")`),
+    })
+    // A time chosen by hand: the dashboard has a time to leave behind
+    await component.getByRole('button', { name: 'Next time step' }).click()
+    await report.getByRole('button', { name: 'Edit', exact: true }).click()
+    const editor = report.locator('[contenteditable="true"]')
+    await editor.click()
+    await page.keyboard.type('Checked by hand. ')
+    await expect(report.getByTestId('report-edit-state')).toBeVisible()
+
+    const question = page.getByRole('dialog')
+    const fullDisplay = component.getByRole('button', {
+      name: 'Open River overview · Charts in full display',
+      exact: true,
+    })
+    await fullDisplay.click()
+    await expect(question).toBeVisible()
+    // The back button behind the question, and the user stays
+    await component
+      .getByRole('button', { name: 'Browser back' })
+      .evaluate((button: HTMLElement) => button.click())
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(question).toBeHidden()
+    await expect(route).toHaveText(dashboardPath)
+    await expect(editor).toContainText('Checked by hand.')
+
+    // The full display still opens, with the time of the dashboard
+    await fullDisplay.click()
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: 'Leave' }).click()
+    await expect(page.getByText('Other page')).toBeVisible()
+    await expect(route).toHaveText(
+      /^\/topology\/story\/node\/river-overview\/series\/plot-1\?dashboard=story-dashboard-node&time=2026-/,
+    )
+    // And back in the dashboard, at that time
+    await component.getByRole('button', { name: 'Browser back' }).click()
+    await expect(route).toHaveText(new RegExp(`^${dashboardPath}\\?time=2026-`))
+    await expect(fullDisplay).toBeVisible()
+  })
+
   test('the link leaves when the user says so', async ({ mount, page }) => {
     await mockDashboardWebService(page)
     const component = await mount('dashboard/DashboardDisplay/Routed')

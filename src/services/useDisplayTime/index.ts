@@ -148,6 +148,9 @@ function keepUrlTrue(
     const inUrl = route.query[TIME_QUERY]
     if (inUrl === written) return
     written = inUrl
+    // The time that is shown already, such as one the user chose before
+    // going to another node and back: not a request
+    if (inUrl === time.value) return
     const date = timeFromQuery(route.query)
     if (!date) return
     display.requestedDate.value = date

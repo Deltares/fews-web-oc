@@ -457,7 +457,8 @@ export const FullDisplay = defineComponent({
 /**
  * A dashboard as a page of the router, with the routes of the app: the
  * displays in its panels are asked before the page is left, as in the app.
- * "Go away" is a link to another page.
+ * "Go away" is a link to another page, "Browser back" the back button of
+ * the browser.
  */
 export const Routed = defineComponent({
   props: panelsProps,
@@ -504,6 +505,7 @@ export const Routed = defineComponent({
       })
     const content = () => [
       h('button', { onClick: () => router.push('/other') }, 'Go away'),
+      h('button', { onClick: () => router.back() }, 'Browser back'),
       h(
         'output',
         { 'data-testid': 'route' },

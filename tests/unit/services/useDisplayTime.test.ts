@@ -357,4 +357,36 @@ describe('another node in the same view', () => {
     expect(display.selectedDate.value).toEqual(new Date(later))
     unmount()
   })
+
+  it('keeps a time chosen by hand through back and forward between nodes', async () => {
+    const { display, router, unmount } = await mountDisplay(
+      `${node('a', 'map')}?time=${time}`,
+    )
+    const url = () => router.currentRoute.value.fullPath
+    vi.useFakeTimers()
+    // The user chooses another time, and the URL follows
+    display.requestedDate.value = undefined
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
+
+    await router.push(node('b', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.selectedDate.value).toEqual(new Date(later))
+
+    // Back: the time of the URL is the time that is shown, not a request
+    router.back()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
+    expect(display.requestedDate.value).toBeUndefined()
+
+    // Forward: still the time the user chose
+    router.forward()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(node('b', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.selectedDate.value).toEqual(new Date(later))
+    vi.useRealTimers()
+    unmount()
+  })
 })
