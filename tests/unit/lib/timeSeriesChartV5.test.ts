@@ -688,6 +688,8 @@ describe('v5 static chart config', () => {
     ).toEqual([
       [0, 0, 1],
       [0, 1000, 2],
+      // Nothing is drawn, but a tooltip finds that there is no value
+      [1000, 3000, Number.NaN],
       [3000, 6000, 4],
     ])
 

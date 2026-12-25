@@ -288,7 +288,7 @@ function makeLineSeries(id: string, name: string, stroke: string, unit = 'm') {
   }
 }
 
-function useStoryEnvironment(props: {
+export function useStoryEnvironment(props: {
   theme: string
   locale?: string
   timeZone?: string
@@ -1053,6 +1053,8 @@ export const ImageExport = defineComponent({
   props: {
     ...frameProps,
     width: { type: String, default: '780px' },
+    /** Of each chart, in pixels */
+    height: { type: Number, default: 460 },
     count: { type: Number, default: 2 },
     rightAxis: { type: Boolean, default: false },
     maximizable: { type: Boolean, default: false },
@@ -1164,7 +1166,7 @@ export const ImageExport = defineComponent({
               style: canvasStyle(
                 props.theme ?? 'light',
                 props.width,
-                `${props.charts * 460}px`,
+                `${props.charts * props.height}px`,
               ),
             },
             Array.from({ length: props.charts }, () =>

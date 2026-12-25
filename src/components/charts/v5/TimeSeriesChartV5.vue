@@ -20,28 +20,30 @@
       {{ stateTitle }}
     </div>
     <div
-      v-if="
-        !replacesPlot &&
-        (message ||
-          settings.legend.placement === 'above chart' ||
-          settings.legend.placement === 'under chart')
-      "
+      v-if="!replacesPlot"
       ref="legendContainer"
+      :class="{ 'chart-legend-overlay': isLegendOverlay }"
     >
-      <ChartLegend
-        :tags="legendTags"
-        :margin="legendMargin"
-        :settings="settings.legend"
-        @toggle-line="toggleLine"
+      <ChartLegendV5
+        :class="{ 'chart-controls': isLegendOverlay }"
+        :style="isLegendOverlay ? legendOverlayStyle : undefined"
+        :legend="legend"
+        :values="legendValues"
+        :value-rooms="valueRooms"
+        :reserve-values="showLegendValues"
+        :show-values="isTimeInView"
+        :time="highlightMs"
+        :max-rows="legendRows"
+        :width="width"
+        :overlay="isLegendOverlay"
+        :collapsed="isLegendCollapsed"
+        :corner-width="
+          settings.legend.placement === 'above chart' ? cornerWidth : 0
+        "
+        @toggle="toggleLine"
+        @isolate="plot?.legend.isolate($event, 'external')"
       />
     </div>
-    <ChartLegendOverlay
-      v-else-if="!replacesPlot"
-      :tags="legendTags"
-      :margin="margin"
-      :settings="settings.legend"
-      @toggle-line="toggleLine"
-    />
     <div
       ref="cornerActions"
       class="chart-corner-actions"
@@ -100,40 +102,23 @@
         >
           <template v-if="showResetZoom" #default="{ compact }">
             <!-- One element in both forms, so it keeps the focus -->
-            <UiButton
-              variant="outlined"
-              size="sm"
-              prepend-icon="mdi-magnify"
-              append-icon="mdi-close"
-              :aria-label="resetZoomName"
-              :title="compact ? resetZoomName : $t('charts.resetZoom')"
+            <ResetZoomButton
+              :period="visiblePeriod"
+              :compact="compact"
               @click="resetZoom"
-            >
-              <span
-                data-fitted
-                class="tw:whitespace-nowrap"
-                :class="{ 'tw:sr-only': compact }"
-              >
-                {{ resetZoomText }}
-              </span>
-            </UiButton>
+            />
           </template>
         </ChartStateMessage>
       </div>
-      <UiButton
+      <ResetZoomButton
         v-else-if="showResetZoom"
+        ref="plotResetZoom"
         class="chart-reset-zoom"
         :style="resetZoomStyle"
-        variant="outlined"
-        size="sm"
-        prepend-icon="mdi-magnify"
-        append-icon="mdi-close"
-        :aria-label="resetZoomLabel"
-        :title="$t('charts.resetZoom')"
+        :period="visiblePeriod"
+        :compact="isResetZoomCompact"
         @click="resetZoom"
-      >
-        {{ resetZoomText }}
-      </UiButton>
+      />
     </div>
     <div v-show="!collapsed" ref="brushContainer" class="brush-container">
       <slot name="brush" :margin />
@@ -144,7 +129,6 @@
 <script setup lang="ts">
 import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
-import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -171,8 +155,10 @@ import {
   tooltip,
   zoom,
 } from '@deltares/fews-web-oc-charts'
-import ChartLegend from '@/components/charts/ChartLegend.vue'
-import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
+import { getFullButtonWidth } from '@/components/charts/fittedButton'
+import { getNumberOfLines } from '@/components/charts/useChartLegend'
+import ChartLegendV5 from './ChartLegendV5.vue'
+import ResetZoomButton from './ResetZoomButton.vue'
 import {
   getChartState,
   isEmptyState,
@@ -182,20 +168,27 @@ import {
   formatPeriodEnds,
   formatVisiblePeriod,
 } from '@/lib/charts/formatPeriod'
-import type { Tag } from '@/lib/charts/tags'
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
-import { getV5LegendTags } from '@/lib/charts/v5/legend'
+import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
+import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
+import { isCrowdedPlot, isSmallPlot } from '@/lib/charts/v5/plotSize'
+import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
   ChartMargin,
 } from '@/lib/charts/types/TimeSeriesChartProps'
+import {
+  createTooltipFormatters,
+  createTooltipRows,
+} from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useDensity } from '@/services/useDensity'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import { useChartImage } from '@/services/useChartImage'
@@ -257,7 +250,9 @@ const systemTimeStore = useSystemTimeStore()
 const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
-const legendTags = ref<Tag[]>([])
+const plotSize = ref({ width: 0, height: 0 })
+const isPlotSmall = ref(false)
+const isPlotCrowded = ref(false)
 
 function getXAxis() {
   return props.config.xAxis?.find((candidate) =>
@@ -335,7 +330,6 @@ function createFormatEndedAt() {
   return (endedAt: number) =>
     formatCrossSectionEndedAt(
       endedAt,
-      // Only asked for when a time is selected
       crossSectionInteraction.value.get() ?? endedAt,
       d,
     )
@@ -353,30 +347,40 @@ const timeMarkersInteraction = timeMarkers({
   markers: getTimeMarkers(),
 })
 const crossSectionInteraction = crossSectionSelect(
-  props.highlightTime?.getTime() ?? 0,
+  props.highlightTime?.getTime(),
   undefined,
   {
     x: 'x',
-    marks: props.highlightTime ? 'all' : 'none',
+    marks: 'all',
     draggable: false,
     missing: 'ended',
     labelColor: 'neutral',
     formatEndedAt: createFormatEndedAt(),
   },
 )
+function getTooltipOptions() {
+  return isTimeAxis.value
+    ? { layout: 'columns' as const, ...createTooltipFormatters(t, d) }
+    : { layout: 'inline' as const, formatHeader: undefined }
+}
+
 const tooltipInteraction = tooltip({
   axis: props.verticalProfile ? 'y' : 'x',
   position: props.verticalProfile ? 'top' : 'right',
-  crosshair: crosshairInteraction,
   // A row for each series, also one without a value at the pointer
   missing: 'show',
+  ...createTooltipRows(t),
+  ...getTooltipOptions(),
+  crosshair: crosshairInteraction,
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
       : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
-    return axis === valueAxis ? getUnitForMark(mark.id) : ''
+    return axis === valueAxis && mark.id
+      ? getMarkUnit(findMarkSource(mark.id, props.config, props.series))
+      : ''
   },
 })
 const baseInteractions = [
@@ -440,14 +444,6 @@ function getDragZoomModifier(): ModifierKey {
 
 const chartName = computed(() => getChartName(props.config, props.imageTitle))
 const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
-const showsImageActions = computed(() => !!props.imageActions && !message.value)
-// Keeps the legend clear of the buttons
-const legendMargin = computed<ChartMargin>(() => {
-  if (!showsImageActions.value) return margin.value
-  // The legend ends 8px further to the right than its margin says
-  const right = Math.max(margin.value.right ?? 0, cornerWidth.value + 8)
-  return { ...margin.value, right }
-})
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
 
@@ -558,6 +554,9 @@ const plotAreaStyle = computed<CSSProperties>(() => ({
   marginLeft: `${margin.value.left ?? 0}px`,
 }))
 
+/** Between the edge of the plot and what lies on it */
+const PLOT_INSET = 4
+
 // Inside the plot, in the corner opposite to a legend that lies on it
 const resetZoomStyle = computed<CSSProperties>(() => {
   const { placement } = props.settings.legend
@@ -565,16 +564,18 @@ const resetZoomStyle = computed<CSSProperties>(() => {
   const atLeft = placement === 'upper right' || placement === 'lower right'
   const { top = 0, right = 0, bottom = 0, left = 0 } = margin.value
   return {
-    ...(atBottom ? { bottom: `${bottom + 4}px` } : { top: `${top + 4}px` }),
-    ...(atLeft ? { left: `${left + 4}px` } : { right: `${right + 4}px` }),
-    maxWidth: `calc(100% - ${left + right + 8}px)`,
+    ...(atBottom
+      ? { bottom: `${bottom + PLOT_INSET}px` }
+      : { top: `${top + PLOT_INSET}px` }),
+    ...(atLeft
+      ? { left: `${left + PLOT_INSET}px` }
+      : { right: `${right + PLOT_INSET}px` }),
   }
 })
 
-const isValueAxisZoomed = ref(false)
+const isZoomed = ref(false)
 const showResetZoom = computed(
-  () =>
-    isTimeAxis.value && (domain.value !== undefined || isValueAxisZoomed.value),
+  () => isTimeAxis.value && (domain.value !== undefined || isZoomed.value),
 )
 const visiblePeriod = computed(() =>
   domain.value ? formatVisiblePeriod(...domain.value) : undefined,
@@ -582,30 +583,26 @@ const visiblePeriod = computed(() =>
 const resetZoomText = computed(
   () => visiblePeriod.value ?? t('charts.resetZoom'),
 )
-const resetZoomName = computed(
-  () => resetZoomLabel.value ?? t('charts.resetZoom'),
-)
-const resetZoomLabel = computed(() =>
-  visiblePeriod.value
-    ? t('charts.resetZoomOfPeriod', { period: visiblePeriod.value })
-    : undefined,
-)
+const plotResetZoom =
+  useTemplateRef<InstanceType<typeof ResetZoomButton>>('plotResetZoom')
+const isResetZoomCompact = ref(false)
 
-function getValueScales() {
-  return Object.entries(plot.value?.scales ?? {})
-    .filter(([id]) => id.startsWith('y'))
-    .map(([, binding]) => binding.scale)
-}
-
-function updateValueAxisZoom() {
-  isValueAxisZoomed.value = getValueScales().some(
-    (scale) => scale.options.get().explicit.domain !== undefined,
-  )
-}
+watch(
+  () => [plotResetZoom.value, resetZoomText.value, width.value, margin.value],
+  () => {
+    const button = plotResetZoom.value?.$el as HTMLElement | undefined
+    if (!button) return
+    const { left = 0, right = 0 } = margin.value
+    isResetZoomCompact.value =
+      getFullButtonWidth(button, isResetZoomCompact.value) >
+      width.value - left - right - 2 * PLOT_INSET
+  },
+  { flush: 'post' },
+)
 
 function resetZoom() {
-  for (const scale of getValueScales()) scale.update({ domain: undefined })
-  isValueAxisZoomed.value = false
+  zoomInteraction.reset()
+  // A zoom that was set by the application is not one of the interaction
   domain.value = undefined
   // The button disappears, so the focus would be lost
   root.value?.focus({ preventScroll: true })
@@ -622,7 +619,10 @@ const chartLayoutStyle = computed<CSSProperties>(() => {
   const top = margin.value.top ?? 0
   const bottom = margin.value.bottom ?? 0
   // The height stays known after a legend in the flow is gone
-  const legendHeight = legendContainer.value ? legendContainerHeight.value : 0
+  const legendHeight =
+    legendContainer.value && !isLegendOverlay.value
+      ? legendContainerHeight.value
+      : 0
   const basis = top + bottom + brushContainerHeight.value + legendHeight
   return {
     flexDirection,
@@ -665,7 +665,6 @@ function getPlotConfig() {
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
-      hideValues: !!emptyState.value,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
     },
@@ -673,6 +672,85 @@ function getPlotConfig() {
   )
 }
 const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
+
+const highlightMs = computed(() =>
+  isTimeAxis.value ? props.highlightTime?.getTime() : undefined,
+)
+const {
+  legend,
+  values: legendValues,
+  valueRooms,
+  isTimeInView,
+  labelCount,
+  getValueText,
+} = usePlotLegend(plot, {
+  config: () => props.config,
+  series: () => props.series,
+  forecastLegend: () => props.forecastLegend,
+  time: () => highlightMs.value,
+  selection: crossSectionInteraction,
+})
+const isLegendOverlay = computed(
+  () =>
+    !message.value &&
+    !['above chart', 'under chart'].includes(props.settings.legend.placement),
+)
+const legendRows = computed(() =>
+  getNumberOfLines(legend.value.items.length, props.settings.legend),
+)
+const RESET_ZOOM_ROOM = 40
+/** The height for a legend on the plot, clear of the button to reset the zoom */
+const legendOverlayHeight = computed(
+  () =>
+    plotSize.value.height - 16 - (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
+)
+const { name: density } = useDensity()
+const isLegendCollapsed = computed(
+  () =>
+    isLegendOverlay.value &&
+    (legend.value.items.length > legendRows.value ||
+      getOverlayLegendHeight(legend.value, density.value) >
+        legendOverlayHeight.value),
+)
+const legendOverlayStyle = computed<CSSProperties>(() => {
+  const { left = 0, right = 0, top = 0, bottom = 0 } = margin.value
+  const { placement } = props.settings.legend
+  return {
+    margin: `${top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    justifySelf: placement.includes('right') ? 'end' : 'start',
+    alignSelf: placement.includes('lower') ? 'end' : 'start',
+  }
+})
+watch(
+  [() => plotSize.value.height, labelCount],
+  ([height, count]) => {
+    if (height === 0) return
+    isPlotCrowded.value = isCrowdedPlot(height, count, isPlotCrowded.value)
+  },
+  { immediate: true },
+)
+// The values are at one place: in the legend when the plot is too small for the
+// labels, else at the lines. A series that is not in the legend keeps its label.
+// A legend that is only a button has them in its popover, which is still better
+// than labels over each other.
+const showLegendValues = computed(
+  () =>
+    (isPlotCrowded.value || (isPlotSmall.value && !isLegendCollapsed.value)) &&
+    highlightMs.value !== undefined &&
+    !message.value &&
+    legendRows.value > 0 &&
+    props.config.series.every(
+      (item) =>
+        item.visibleInLegend !== false ||
+        item.visibleInPlot === false ||
+        item.type === 'dummy',
+    ),
+)
+watch(
+  showLegendValues,
+  (inLegend) => crossSectionInteraction.update({ showLabels: !inLegend }),
+  { immediate: true },
+)
 
 watch(
   [locale, getAxisTimeZone],
@@ -745,6 +823,8 @@ watch(
   },
 )
 
+watch(isTimeAxis, () => tooltipInteraction.update(getTooltipOptions()))
+
 watch(domain, (nextDomain) => {
   if (!isTimeAxis.value || !chartGroup.v5) return
   if (nextDomain) {
@@ -758,41 +838,25 @@ watch(() => props.config, initializeSharedScale)
 
 watch(
   () => props.highlightTime,
-  (highlightTime) => {
-    crossSectionInteraction.update({
-      marks: highlightTime ? 'all' : 'none',
-    })
-    if (highlightTime) {
-      crossSectionInteraction.setValue(highlightTime.getTime())
-    }
-  },
-  { immediate: true },
+  (highlightTime) => crossSectionInteraction.setValue(highlightTime?.getTime()),
 )
 
 watch(
   plot,
   (currentPlot, _previousPlot, onCleanup) => {
     if (!currentPlot) {
-      legendTags.value = []
-      isValueAxisZoomed.value = false
+      isZoomed.value = false
       return
     }
 
     const controller = new AbortController()
     onCleanup(() => controller.abort())
 
-    const updateLegend = (entries = currentPlot.legend.entries.get()) => {
-      legendTags.value = getV5LegendTags(entries, props.forecastLegend)
-    }
-
-    updateLegend()
-    updateValueAxisZoom()
-    currentPlot.on('domainchange', updateValueAxisZoom, {
-      signal: controller.signal,
-    })
-    currentPlot.on('legendchange', ({ entries }) => updateLegend(entries), {
-      signal: controller.signal,
-    })
+    currentPlot.subscribe(
+      zoomInteraction.state,
+      ({ zoomed }) => (isZoomed.value = zoomed),
+      { signal: controller.signal, immediate: true },
+    )
     currentPlot.on(
       'domainchange',
       ({ scale, domain: nextDomain, source, explicit }) => {
@@ -828,6 +892,14 @@ watch(
       currentPlot.regions,
       (regions) => {
         const size = currentPlot.size.get()
+        plotSize.value = {
+          width: regions.plot.width,
+          height: regions.plot.height,
+        }
+        // Without a size it is not shown, e.g. next to a maximized chart
+        if (regions.plot.height > 0 && regions.plot.width > 0) {
+          isPlotSmall.value = isSmallPlot(regions.plot, isPlotSmall.value)
+        }
         margin.value = {
           left: regions.plot.x,
           top: regions.plot.y,
@@ -844,51 +916,9 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => props.forecastLegend,
-  () => {
-    if (plot.value) {
-      legendTags.value = getV5LegendTags(
-        plot.value.legend.entries.get(),
-        props.forecastLegend,
-      )
-    }
-  },
-)
-
-function getUnitForMark(markId: string | undefined) {
-  if (!markId) return ''
-
-  for (const [index, item] of props.config.series.entries()) {
-    const markIdPrefix = `${index}:${item.id}`
-    const resourceIndex =
-      markId === markIdPrefix
-        ? 0
-        : item.dataResources.findIndex(
-            (_, resourceIndex) => markId === `${markIdPrefix}:${resourceIndex}`,
-          )
-    if (resourceIndex === -1) continue
-
-    const resourceId = item.dataResources[resourceIndex]
-    const resource =
-      props.series[resourceId] ??
-      Object.values(props.series).find(
-        (candidate) => candidate.ensemble?.requestKey === resourceId,
-      )
-    return item.unit || resource?.header.unit || ''
-  }
-
-  return ''
-}
-
-function toggleLine(tag: Tag, event: MouseEvent | KeyboardEvent) {
-  if (!tag.interactive || !plot.value) return
-
-  if (event.altKey) {
-    plot.value.legend.isolate(tag.id, 'external')
-  } else {
-    plot.value.legend.setVisible(tag.id, !tag.disabled, 'external')
-  }
+function toggleLine(id: string) {
+  const item = legend.value.items.find((candidate) => candidate.id === id)
+  if (item) plot.value?.legend.setVisible(id, item.hidden, 'external')
 }
 
 function getSvgElement() {
@@ -914,6 +944,7 @@ const image = useChartImage(
           ])
         : undefined,
       selectedTime: props.highlightTime,
+      getValueText: (id) => getValueText(id, !showLegendValues.value),
       hasAxisTitles: props.settings.yAxis.yLabel,
       incomplete: partlyFailed.value,
     }
@@ -1083,6 +1114,20 @@ defineExpose({ getSvgElement, getImage })
   position: absolute;
   z-index: 1;
   background-color: var(--ui-surface);
+}
+
+.chart-legend-overlay {
+  position: absolute;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.chart-controls {
+  z-index: 10;
+  min-width: 0;
+  pointer-events: auto;
 }
 
 .chart-container {

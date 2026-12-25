@@ -9,9 +9,18 @@ import type {
   PlotImageLegendItem,
 } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
-import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
-import { getLegendSymbol, isNamedEntry } from '@/lib/charts/v5/legend'
+import {
+  findMarkSource,
+  getMarkUnit,
+  toMarkId,
+  type MarkSource,
+} from '@/lib/charts/v5/chartMarks'
+import {
+  getLegendSymbol,
+  getMarkEntries,
+  isNamedEntry,
+} from '@/lib/charts/v5/legend'
 import { getTimeZoneShortName } from '@/components/ui/date-time/conversion'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
@@ -22,7 +31,7 @@ import {
   getRunIndex,
   type DisplayRun,
 } from '@/lib/runs/displayRuns'
-import { withSeriesName } from '@/lib/charts/seriesName'
+import { getSeriesName } from '@/lib/series/seriesHeaderName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
 type Translate = (
@@ -45,6 +54,11 @@ export interface PlotImageContext {
   /** The period of the time axis as shown, also when zoomed */
   period?: [Date, Date]
   selectedTime?: Date
+  /**
+   * What a legend entry has at the selected time, or why it has no value;
+   * undefined when the plot has a label for that
+   */
+  getValueText?: (entryId: string) => string | undefined
   /** Whether the axis titles are drawn, which can name the unit */
   hasAxisTitles: boolean
   /** Some series of the chart could not be loaded */
@@ -53,10 +67,7 @@ export interface PlotImageContext {
   locale: string
 }
 
-interface VisibleSeries {
-  item: ChartSeries
-  resources: Series[]
-}
+type VisibleSeries = MarkSource
 
 // More than this make the image mostly text
 const MAX_LOCATIONS = 5
@@ -65,38 +76,15 @@ const MAX_LEGEND_ENTRIES = 40
 const MANY_SERIES = 20
 const MAX_NAMES_OF_RUN = 3
 
-const LAYER = '::layer:'
-
-/** The id of the mark of a legend entry, or of the layer of stacked bars */
-function toMarkId(entryId: string): string {
-  const layer = entryId.lastIndexOf(LAYER)
-  return layer === -1
-    ? entryId
-    : decodeURIComponent(entryId.slice(layer + LAYER.length))
-}
-
-/** The series and loaded values behind a mark, from its id "index:id[:n]" */
+/** The series behind a mark, with the name it has in the legend */
 function findSeries(
   markId: string,
-  config: ChartConfig,
-  series: Record<string, Series>,
+  { config, series }: PlotImageContext,
 ): VisibleSeries | undefined {
-  const index = Number.parseInt(markId, 10)
-  const item = config.series[index]
-  const prefix = `${index}:${item?.id}`
-  if (!item || (markId !== prefix && !markId.startsWith(`${prefix}:`))) return
-
-  const suffix = markId.slice(prefix.length + 1)
-  const ids = suffix ? [item.dataResources[Number(suffix)]] : item.dataResources
-  const resources = ids.flatMap((id) => {
-    const resource =
-      series[id] ??
-      Object.values(series).find(
-        (candidate) => candidate.ensemble?.requestKey === id,
-      )
-    return resource ? [resource] : []
-  })
-  return { item: withSeriesName(item, series), resources }
+  const source = findMarkSource(markId, config, series)
+  if (!source || source.item.visibleInLegend === false) return source
+  const name = getSeriesName(source.item, series)
+  return { ...source, item: { ...source.item, name } }
 }
 
 function unique(values: (string | undefined)[]): string[] {
@@ -231,11 +219,7 @@ function getUnitCaption(
   visible: VisibleSeries[],
   { config, hasAxisTitles }: PlotImageContext,
 ): string | undefined {
-  const units = unique(
-    visible.map(
-      ({ item, resources }) => item.unit || resources[0]?.header.unit,
-    ),
-  )
+  const units = unique(visible.map(getMarkUnit))
   const titles = hasAxisTitles ? (config.yAxis ?? []) : []
   const missing = units.filter(
     (unit) =>
@@ -304,8 +288,8 @@ export function getPlotImageText(
   context: PlotImageContext,
   t: Translate,
 ): PlotImageText {
-  const { config, series, period, locale } = context
-  const found = context.visibleIds.map((id) => findSeries(id, config, series))
+  const { config, period, locale } = context
+  const found = context.visibleIds.map((id) => findSeries(id, context))
   const visible = found.flatMap((item) => item ?? [])
   // The time the values of a vertical profile are of
   const profileTime = visible
@@ -342,15 +326,12 @@ export function getPlotImageText(
   }
 }
 
-/** The marks behind the visible entries; marks of one name are one entry */
+/** The marks behind the visible entries */
 export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
   return entries
+    .flatMap(getMarkEntries)
     .filter((entry) => entry.visibility !== 'hidden')
-    .flatMap((entry) =>
-      entry.children.length
-        ? getVisibleMarkIds(entry.children)
-        : toMarkId(entry.id),
-    )
+    .map((entry) => toMarkId(entry.id))
 }
 
 function getShownEntries(entries: readonly LegendEntry[]) {
@@ -359,15 +340,25 @@ function getShownEntries(entries: readonly LegendEntry[]) {
   )
 }
 
-/** The visible series with their full names, and how many are left out */
+/**
+ * The visible series with their full names, and how many are left out. With
+ * the values that the plot does not show: see `getValueText` in the context.
+ */
 export function getPlotImageLegend(
   entries: readonly LegendEntry[],
   t: Translate,
+  getValueText?: PlotImageContext['getValueText'],
 ): PlotImageLegendItem[] {
   const shown = getShownEntries(entries)
   const items: PlotImageLegendItem[] = shown
     .slice(0, MAX_LEGEND_ENTRIES)
-    .map((entry) => ({ label: entry.label, symbol: getLegendSymbol(entry) }))
+    .map((entry) => {
+      const value = getValueText?.(entry.id)
+      return {
+        label: value ? `${entry.label}: ${value}` : entry.label,
+        symbol: getLegendSymbol(entry),
+      }
+    })
   const more = shown.length - MAX_LEGEND_ENTRIES
   if (more > 0) {
     items.push({ label: t('charts.image.moreSeries', { count: more }) })

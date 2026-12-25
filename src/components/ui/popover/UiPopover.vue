@@ -1,5 +1,10 @@
 <template>
-  <Popover v-model:open="open" :modal="modal" :presentation="presentation">
+  <Popover
+    v-model:open="open"
+    :modal="modal"
+    :presentation="presentation"
+    @open-change="onOpenChange"
+  >
     <PopoverTrigger>
       <template #render="{ props: triggerProps }">
         <slot name="activator" :props="triggerProps" />
@@ -45,7 +50,7 @@ import {
 } from '@ui-sdk/vue/popover'
 import { popoverClasses } from './classes'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title?: string
     /** The accessible name when there is no title */
@@ -58,6 +63,11 @@ withDefaults(
     /** `sheet` is a bottom sheet; `auto` one on small touch screens */
     presentation?: 'popover' | 'sheet' | 'auto'
     initialFocus?: 'content' | HTMLElement | (() => HTMLElement | null)
+    /**
+     * It stays open while the user works next to it: only Escape, its
+     * activator and its own buttons close it
+     */
+    persistent?: boolean
     /** A CSS length; 24rem by default, never wider than the window */
     maxWidth?: string
   }>(),
@@ -71,11 +81,24 @@ withDefaults(
     modal: undefined,
     presentation: 'popover',
     initialFocus: undefined,
+    persistent: false,
     maxWidth: undefined,
   },
 )
 
 const open = defineModel<boolean>('open', { default: false })
+
+// What happens next to the popover, not in it
+const outsideReasons = new Set(['outside-press', 'focus-out', 'window-blur'])
+
+function onOpenChange(
+  next: boolean,
+  details: { reason: string; cancel: () => void },
+) {
+  if (props.persistent && !next && outsideReasons.has(details.reason)) {
+    details.cancel()
+  }
+}
 
 function close() {
   open.value = false

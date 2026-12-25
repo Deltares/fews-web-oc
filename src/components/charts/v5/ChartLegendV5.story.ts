@@ -1,0 +1,116 @@
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
+import { computed, defineComponent, h, ref, type PropType } from 'vue'
+import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
+import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
+import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { useTimeSeries } from '@/services/useTimeSeries'
+import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
+import { useStoryEnvironment } from './TimeSeriesChartV5.story'
+
+/**
+ * A chart as in the app: a display configuration, with the values of its
+ * requests from the webservice. So the units are only in those answers.
+ */
+export const DisplayLegend = defineComponent({
+  props: {
+    ...frameProps,
+    items: {
+      type: Array as PropType<TimeSeriesDisplaySubplotItem[]>,
+      default: () => [],
+    },
+    period: {
+      type: Array as unknown as PropType<[string, string]>,
+      default: () => ['2026-12-20T00:00:00Z', '2026-12-27T00:00:00Z'],
+    },
+    /** The selected time; empty without one */
+    selected: { type: String, default: '' },
+    width: { type: String, default: '780px' },
+    height: { type: String, default: '430px' },
+    placement: { type: String, default: 'above chart' },
+    maxLines: { type: String, default: '2' },
+    canMaximize: { type: Boolean, default: false },
+    /** The number of charts, all of the same series */
+    charts: { type: Number, default: 1 },
+    locale: { type: String, default: 'en-GB' },
+    timeZone: { type: String, default: 'UTC' },
+    forecastLegend: { type: String, default: undefined },
+  },
+  setup(props) {
+    useStoryEnvironment(props)
+    provideHostWebserviceContext({
+      getBaseUrl: () => `${location.origin}/story-fews`,
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref(undefined) })
+    const group = createChartHandlersGroup()
+    const domain = ref<[Date, Date]>()
+
+    const period = computed<[Date, Date]>(() => [
+      new Date(props.period[0]),
+      new Date(props.period[1]),
+    ])
+    const config = computed(() => ({
+      ...timeSeriesDisplayToChartConfig({ items: props.items }),
+      xAxis: [{ kind: 'time' as const, domain: period.value }],
+    }))
+    const highlightTime = computed(() =>
+      props.selected ? new Date(props.selected) : undefined,
+    )
+    const requests = computed(() =>
+      props.items.map((item) => ({
+        key: item.request!,
+        request: `timeseries?locationIds=${item.request}`,
+      })),
+    )
+    const { series } = useTimeSeries(requests, () => ({
+      startTime: period.value[0],
+      endTime: period.value[1],
+    }))
+    const settings = computed(() => {
+      const defaults = getDefaultSettings().charts.timeSeriesChart
+      return {
+        ...defaults,
+        legend: {
+          ...defaults.legend,
+          placement: props.placement,
+          maxNumberOfLines: props.maxLines,
+        } as typeof defaults.legend,
+      }
+    })
+
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              width: props.width,
+              height: props.height,
+            },
+          },
+          Array.from({ length: props.charts }, (_, key) =>
+            h(TimeSeriesChartV5, {
+              key,
+              config: config.value,
+              series: series.value,
+              settings: settings.value,
+              group,
+              highlightTime: highlightTime.value,
+              forecastLegend: props.forecastLegend,
+              canMaximize: props.canMaximize,
+              domain: domain.value,
+              'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                (domain.value = value),
+            }),
+          ),
+        ),
+      )
+  },
+})

@@ -12,17 +12,21 @@ export interface ChartLegendProps {
     | ChartsSettings['verticalProfileChart']['legend']
 }
 
+/** The configured number of lines of a legend with `count` entries */
+export function getNumberOfLines(
+  count: number,
+  { minNumberOfLines, maxNumberOfLines }: ChartLegendProps['settings'],
+): number {
+  const min = minNumberOfLines === 'All' ? count : Number(minNumberOfLines)
+  const max =
+    maxNumberOfLines === 'All' ? Math.max(count, min) : Number(maxNumberOfLines)
+  return count >= max ? max : min
+}
+
 export function useChartLegend(props: ChartLegendProps, chipHeight: number) {
-  const numberOfLines = computed(() => {
-    const count = props.tags.length
-    const { minNumberOfLines, maxNumberOfLines } = props.settings
-    const min = minNumberOfLines === 'All' ? count : Number(minNumberOfLines)
-    const max =
-      maxNumberOfLines === 'All'
-        ? Math.max(count, min)
-        : Number(maxNumberOfLines)
-    return count >= max ? max : min
-  })
+  const numberOfLines = computed(() =>
+    getNumberOfLines(props.tags.length, props.settings),
+  )
   const height = computed(() => numberOfLines.value * chipHeight)
   const controls = useTemplateRef<HTMLElement>('controls')
   onClickOutside(controls, onOutsideClick)

@@ -40,8 +40,14 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
-import { withSeriesName } from '@/lib/charts/seriesName'
+import { getSeriesName } from '@/lib/series/seriesHeaderName'
+import {
+  getBarRows,
+  getBarSeries,
+  getStackedBarRows,
+  getValuesByTime,
+} from './barRows'
+import { getYScaleId, getYScales, type YScale } from './yScales'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -59,19 +65,12 @@ export interface ToPlotConfigOptions {
   align?: AlignGroup
   autoMargins?: boolean
   isBrush?: boolean
-  /** Leave out the numbers of the value axes, of a chart without values */
-  hideValues?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
   /** Room to keep free for the buttons in the top right corner of the chart */
   corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
-}
-
-type YScale = {
-  id: string
-  axis: ChartAxis
 }
 
 type PlotMark = BandMark | BarMark | EnsembleMark | SeriesMark | LineMark
@@ -227,21 +226,6 @@ export function getV5PlotMargins(
   return margins
 }
 
-function getYScales(axes: ChartAxis[] = []): YScale[] {
-  const configured = axes.filter((candidate) =>
-    ['left', 'right'].includes(candidate.position ?? 'left'),
-  )
-  const defaults =
-    configured.length > 0
-      ? configured
-      : [{ kind: 'value', position: 'left' } satisfies ChartAxis]
-
-  return defaults.map((axis, index) => ({
-    id: `y${index}`,
-    axis,
-  }))
-}
-
 function toNumberRange(
   range: readonly unknown[] | undefined,
 ): [number, number] | undefined {
@@ -258,10 +242,12 @@ function createScale(
   // A configured domain is the default domain, not a zoom, so a zoom reset
   // shows it again. A zoom is the explicit domain; the handle cache clears it
   // when the zoom is left out again.
+  // Without either, the axis of a chart without values stays blank.
   const configuredDomain = toNumberRange(axisConfig.domain)
+  const defaultDomain = configuredDomain ?? axisConfig.defaultDomain
   const zoom = toNumberRange(zoomDomain)
   const common = {
-    defaultDomain: configuredDomain ?? axisConfig.defaultDomain ?? [0, 1],
+    ...(defaultDomain ? { defaultDomain } : {}),
     ...(configuredDomain ? { autoscale: 'fixed' as const } : {}),
     ...(zoom ? { domain: zoom } : {}),
     includeZero: axisConfig.includeZero ?? false,
@@ -356,21 +342,20 @@ function createYAxes(
     getYAxisPosition(axis, index),
   )
   const hasLeftAxis = positions.includes('left')
-  const showValues = settings.yAxis.yTicks && !options.hideValues
+  const showValues = settings.yAxis.yTicks
   return yScales.map(({ id, axis: yAxis }, index) => {
     const position = positions[index]
     const isPrimary = position === 'left' || (!hasLeftAxis && index === 0)
     return handles.use(`axis:${id}`, axis, id, {
       position,
-      label:
-        settings.yAxis.yLabel && !options.hideValues ? (yAxis.label ?? '') : '',
+      label: settings.yAxis.yLabel ? (yAxis.label ?? '') : '',
       unit: yAxis.unit ?? '',
       grid: showValues && (yAxis.showGrid ?? isPrimary),
       tickCount: showValues ? 6 : 1,
       style: 'classic',
+      whenEmpty: 'blank-always',
       locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
       timeZone: getAxisTimeZone(),
-      // Always set, as the handle is reused when values arrive
       format: showValues ? undefined : () => '',
     })
   })
@@ -409,8 +394,11 @@ function createMarks(
     ensembleMarks: [],
   }
 
+  // Series that are left out of the legend stay without a name
   context.chartSeries = chartSeries.map((item) =>
-    withSeriesName(item, resources),
+    item.visibleInLegend === false
+      ? item
+      : { ...item, name: getSeriesName(item, resources) || item.id },
   )
   for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
@@ -427,7 +415,7 @@ function createMarksForItem(
   const { resources, yScales, handles, verticalProfile } = context
   if (item.visibleInPlot === false || item.type === 'dummy') return []
   const markId = `${seriesIndex}:${item.id}`
-  const yScale = yScales[item.options.y.axisIndex]?.id ?? 'y0'
+  const yScale = getYScaleId(item, yScales)
 
   if (
     !verticalProfile &&
@@ -485,11 +473,9 @@ function createEnsembleMark(
   )
   if (members.length === 0) return undefined
 
-  const values = members.map(([, resource]) => {
-    const byTime = new Map<number, number>()
-    addDataToMap(byTime, resource.data ?? [])
-    return byTime
-  })
+  const values = members.map(([, resource]) =>
+    getValuesByTime(resource.data ?? []),
+  )
   const x = [...new Set(values.flatMap((data) => [...data.keys()]))].sort(
     (a, b) => a - b,
   )
@@ -561,19 +547,14 @@ function createBarMark(
 ): BarMark | undefined {
   const { chartSeries, resources, yScales, handles, stackedBarAxes } = context
   if (stackedBarAxes.has(yScale)) return undefined
-  const barSeries = chartSeries.filter(
-    (candidate) =>
-      candidate.type === 'bar' &&
-      candidate.visibleInPlot !== false &&
-      (yScales[candidate.options.y.axisIndex]?.id ?? 'y0') === yScale &&
-      resources[candidate.dataResources[0]]?.data !== undefined,
-  )
+  const barSeries = getBarSeries(chartSeries, yScale, yScales, resources)
   if (barSeries.length > 1) {
     stackedBarAxes.add(yScale)
     return createStackedBarMark(barSeries, yScale, context)
   }
-  const rows = getBarData(item, resources)
-  if (!rows) return undefined
+  const bars = getBarRows(item, resources)
+  if (!bars) return undefined
+  const rows = { ...bars }
   const data = handles.use(`table:${markId}`, createBarStore, { rows })
   return handles.use(`mark:${markId}`, bar, data.store, {
     id: markId,
@@ -602,7 +583,7 @@ function createStackedBarMark(
   { chartSeries, resources, yScales, handles }: MarkContext,
 ): BarMark {
   const stackId = `stack:${yScale}:${barSeries.map((series) => series.id).join(':')}`
-  const rows = getStackedBarData(barSeries, resources)
+  const rows = getStackedBarRows(barSeries, resources)
   const data = handles.use(`table:${stackId}`, createBarStore, { rows })
   return handles.use(`mark:${stackId}`, bar, data.store, {
     id: `${yScales.find(({ id }) => id === yScale)?.axis.label || 'Stacked bars'} (${yScale})`,
@@ -749,10 +730,8 @@ function getPairedData(
   const second = resources[secondId]?.data
   if (!first || !second) return undefined
 
-  const firstByTime = new Map<number, number>()
-  const secondByTime = new Map<number, number>()
-  addDataToMap(firstByTime, first)
-  addDataToMap(secondByTime, second)
+  const firstByTime = getValuesByTime(first)
+  const secondByTime = getValuesByTime(second)
   const x = [...new Set([...firstByTime.keys(), ...secondByTime.keys()])].sort(
     (a, b) => a - b,
   )
@@ -775,67 +754,6 @@ function getPairedData(
           [Math.min(low, high), Math.max(low, high)]
     }),
   }
-}
-
-function addDataToMap(map: Map<number, number>, data: SeriesData[]) {
-  for (const event of data) {
-    if (event.x === null) continue
-    const time = event.x instanceof Date ? event.x.getTime() : event.x
-    if (!Number.isFinite(time)) continue
-    map.set(
-      time,
-      event.y === null || !Number.isFinite(event.y) || !isReliableData(event)
-        ? Number.NaN
-        : event.y,
-    )
-  }
-}
-
-function getBarData(item: ChartSeries, resources: Record<string, Series>) {
-  const resource = resources[item.dataResources[0]]
-  if (!resource?.data) return undefined
-  const timedRows = resource.data.filter(
-    (event) =>
-      event.x !== null &&
-      Number.isFinite(event.x instanceof Date ? event.x.getTime() : event.x),
-  )
-  const times = timedRows.map((event) =>
-    event.x instanceof Date ? event.x.getTime() : event.x!,
-  )
-  const x: number[] = []
-  const start: number[] = []
-  const y: number[] = []
-  for (const [index, event] of timedRows.entries()) {
-    if (event.y === null || !Number.isFinite(event.y) || !isReliableData(event))
-      continue
-    x.push(times[index])
-    // FEWS bars represent the interval ending at the sample timestamp.
-    start.push(times[index - 1] ?? times[index])
-    y.push(event.y)
-  }
-  return { x, start, y }
-}
-
-function getStackedBarData(
-  items: ChartSeries[],
-  resources: Record<string, Series>,
-): TableInput {
-  const values = items.map((item) => {
-    const byTime = new Map<number, number>()
-    addDataToMap(byTime, resources[item.dataResources[0]].data ?? [])
-    return byTime
-  })
-  const x = [...new Set(values.flatMap((byTime) => [...byTime.keys()]))].sort(
-    (a, b) => a - b,
-  )
-  const rows: Record<string, number[]> = {
-    x,
-    start: x.map((time, index) => x[index - 1] ?? time),
-  }
-  for (const [index, byTime] of values.entries()) {
-    rows[`y${index}`] = x.map((time) => byTime.get(time) ?? Number.NaN)
-  }
-  return rows
 }
 
 function createEnsembleStore({

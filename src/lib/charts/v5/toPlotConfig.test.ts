@@ -351,13 +351,13 @@ describe('toPlotConfig x scale without a shared time scale', () => {
 })
 
 describe('series without a name', () => {
-  const series = (visibleInLegend: boolean): ChartConfig => ({
+  const series = (visibleInLegend: boolean, name: string): ChartConfig => ({
     id: 'test',
     title: '',
     series: [
       {
         id: 'level',
-        name: '',
+        name,
         type: 'line',
         dataResources: ['level'],
         unit: 'm',
@@ -375,14 +375,14 @@ describe('series without a name', () => {
   const resource = new Series(new SeriesUrlRequest('test', '/level'))
   resource.header.name = 'Station - H (model)'
 
-  function labels(visibleInLegend: boolean) {
+  function labels(visibleInLegend: boolean, name = '', header = resource) {
     const store = createSeries({ x: [0], y: [1] })
     const config = toPlotConfig(
-      series(visibleInLegend),
+      series(visibleInLegend, name),
       { level: store },
       defaultChartSettings.timeSeriesChart,
       {},
-      { level: resource },
+      { level: header },
     )
     return config.marks?.map(
       (mark) => (mark as SeriesMark).options.get().resolved.label,
@@ -392,5 +392,12 @@ describe('series without a name', () => {
   it('is called after its values, unless it is left out of the legend', () => {
     expect(labels(true)).toEqual(['Station - H (model)'])
     expect(labels(false)).toEqual([' '])
+  })
+
+  it('has the same name as in the table', () => {
+    expect(labels(true, '  ')).toEqual(['Station - H (model)'])
+    expect(labels(true, ' Level ')).toEqual(['Level'])
+    const unnamed = new Series(new SeriesUrlRequest('test', '/level'))
+    expect(labels(true, '', unnamed)).toEqual(['level'])
   })
 })

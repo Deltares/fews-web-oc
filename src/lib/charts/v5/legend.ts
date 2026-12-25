@@ -1,27 +1,27 @@
-import {
-  createLegendSwatch,
-  type LegendEntry,
-} from '@deltares/fews-web-oc-charts'
-import { getMatchingIndexedString, type Tag } from '@/lib/charts/tags'
+import type { LegendEntry } from '@deltares/fews-web-oc-charts'
+import { getMatchingIndexedString } from '@/lib/charts/tags'
+import { groupSeriesNames } from '@/lib/series/seriesNameGroups'
 
-export function getV5LegendTags(
-  entries: readonly LegendEntry[],
-  forecastLegend?: string,
-): Tag[] {
-  const serializer = new XMLSerializer()
+export interface LegendItem {
+  id: string
+  /** The name of the series as in the table */
+  name: string
+  /** What tells it apart below the title of the legend; else the name */
+  shortName: string
+  unit: string
+  symbol: LegendEntry['symbol']
+  hidden: boolean
+  interactive: boolean
+  /** The run of the series */
+  runText?: string
+  /** The marks and layers that the item is for */
+  markIds: string[]
+}
 
-  const named = entries.filter(isNamedEntry)
-
-  return named.map((entry) => ({
-    id: entry.id,
-    name: entry.label,
-    disabled: entry.visibility === 'hidden',
-    legendSvg: serializer.serializeToString(
-      createLegendSwatch(getLegendSymbol(entry)),
-    ),
-    tooltip: getMatchingIndexedString(entry.label, forecastLegend),
-    interactive: !entry.disabled,
-  }))
+export interface ChartLegendModel {
+  /** What all names start with, with the unit; undefined without that */
+  title?: string
+  items: LegendItem[]
 }
 
 /** A mark without a label gets its id, which is not a name for the user */
@@ -32,4 +32,161 @@ export function isNamedEntry(entry: LegendEntry): boolean {
 export function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
   const child = entry.children[0]
   return child ? getLegendSymbol(child) : entry.symbol
+}
+
+/** The entries of the marks behind an entry; marks of one name are one entry */
+export function getMarkEntries(entry: LegendEntry): LegendEntry[] {
+  return entry.children.length > 0
+    ? entry.children.flatMap(getMarkEntries)
+    : [entry]
+}
+
+/** The unit when all marks have the same one */
+function getSharedUnit(ids: string[], getUnit: (markId: string) => string) {
+  const [unit = '', ...others] = new Set(ids.map(getUnit))
+  return others.length > 0 ? '' : unit
+}
+
+export function getChartLegend(
+  entries: readonly LegendEntry[],
+  getUnit: (markId: string) => string,
+  forecastLegend?: string,
+): ChartLegendModel {
+  const items = entries.filter(isNamedEntry).map((entry) => {
+    const markIds = getMarkEntries(entry).map(({ id }) => id)
+    return {
+      id: entry.id,
+      name: entry.label,
+      shortName: entry.label,
+      unit: getSharedUnit(markIds, getUnit),
+      symbol: getLegendSymbol(entry),
+      hidden: entry.visibility === 'hidden',
+      interactive: !entry.disabled,
+      runText: getMatchingIndexedString(entry.label, forecastLegend),
+      markIds,
+    }
+  })
+
+  // A title that is wrong for some of the series is no title
+  const { groups, names } = groupSeriesNames(items)
+  const title = groups.length === 1 ? groups[0].label : undefined
+  if (title === undefined) return { items }
+  return {
+    title,
+    items: items.map((item, index) => ({
+      ...item,
+      shortName: names[index].shortName,
+    })),
+  }
+}
+
+const MAX_TAIL_LENGTH = 24
+
+/**
+ * Splits a name in a part that can be cut off and an end that stays visible,
+ * as the end tells a forecast from a hindcast. A remark or unit in brackets
+ * belongs to the word before it.
+ */
+export function splitName(name: string): { start: string; end: string } {
+  const words = name.trim().split(/\s+/)
+  let index = words.length - 1
+  while (index > 0 && /^[[(].*[\])]$/.test(words[index])) index--
+  const end = words.slice(index).join(' ')
+  if (index <= 0 || end.length > MAX_TAIL_LENGTH)
+    return { start: name, end: '' }
+  return { start: words.slice(0, index).join(' '), end }
+}
+
+export interface FitOptions {
+  /** The width of the button for the other entries */
+  moreWidth: number
+  gap: number
+  available: number
+  maxRows: number
+  /** The button is there also when all entries fit */
+  alwaysMore?: boolean
+}
+
+function countRows(widths: number[], { gap, available }: FitOptions) {
+  let rows = 1
+  let used = 0
+  for (const width of widths) {
+    if (used > 0 && used + gap + width > available) {
+      rows++
+      used = width
+    } else {
+      used += (used > 0 ? gap : 0) + width
+    }
+  }
+  return rows
+}
+
+export interface FittingEntries {
+  /** The number of entries that are shown */
+  count: number
+  /** The width of the entries that do not fit in a row as they are */
+  maxWidth: number
+}
+
+/** The parts of a row that a name longer than the row can get */
+const LONG_NAME_SIZES = [1, 0.75, 0.5]
+
+/**
+ * How many entries are shown: whole ones, followed by the button if needed.
+ * Only one that is wider than a row is shortened, and no more than needed to
+ * show the most entries.
+ */
+export function fitEntries(
+  widths: number[],
+  options: FitOptions,
+): FittingEntries {
+  const { moreWidth, gap, available, maxRows, alwaysMore } = options
+  // One is always shown, next to the button
+  const besideMore = Math.max(0, available - moreWidth - gap)
+  const countFor = (maxWidth: number) => {
+    const sizes = widths.map((width) =>
+      width > available ? Math.min(width, maxWidth) : width,
+    )
+    const fits = (count: number, more: boolean) =>
+      countRows(
+        [...sizes.slice(0, count), ...(more ? [moreWidth] : [])],
+        options,
+      ) <= maxRows
+    if (fits(sizes.length, !!alwaysMore)) return sizes.length
+    let count = sizes.length - 1
+    while (count > 0 && !fits(count, true)) count--
+    return count
+  }
+
+  let best: FittingEntries = { count: 0, maxWidth: besideMore }
+  const sizes = LONG_NAME_SIZES.map((size) => Math.floor(size * available))
+  for (const maxWidth of [...sizes, besideMore].sort((a, b) => b - a)) {
+    const count = countFor(maxWidth)
+    if (count > best.count) best = { count, maxWidth }
+  }
+  return { ...best, count: Math.max(best.count, Math.min(1, widths.length)) }
+}
+
+/** The first words of a name that fit with an ellipsis; undefined without any */
+export function shortenAtWord(
+  name: string,
+  room: number,
+  measure: (text: string) => number,
+): string | undefined {
+  const words = name.split(' ')
+  for (let count = words.length - 1; count > 0; count--) {
+    const text = words.slice(0, count).join(' ')
+    if (measure(`${text}…`) <= room) return text
+  }
+  return undefined
+}
+
+const ROW_HEIGHTS = { compact: 24, comfortable: 32, touch: 32 }
+
+/** The height of a legend on the plot: a list with a title */
+export function getOverlayLegendHeight(
+  { title, items }: ChartLegendModel,
+  density: keyof typeof ROW_HEIGHTS,
+): number {
+  return (items.length + (title === undefined ? 0 : 1)) * ROW_HEIGHTS[density]
 }

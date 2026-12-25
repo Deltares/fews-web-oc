@@ -282,6 +282,106 @@ for (const placement of [
   })
 }
 
+/** What of the legend, the buttons in the corner and reset zoom overlaps */
+const overlapping = (component: Locator) =>
+  component.locator('.chart-v5').evaluate((chart) => {
+    const parts = {
+      legend: '.chart-legend [data-legend-entry], .chart-legend-title span',
+      more: '[data-legend-more]',
+      corner: '.chart-corner-actions button',
+      reset: '.chart-reset-zoom',
+    }
+    const all = Object.entries(parts).flatMap(([part, selector]) =>
+      Array.from(chart.querySelectorAll(selector))
+        .filter((element) => !element.closest('[aria-hidden="true"]'))
+        .map((element) => ({ part, box: element.getBoundingClientRect() })),
+    )
+    return all.flatMap(({ part, box: a }, index) =>
+      all
+        .slice(index + 1)
+        .flatMap(({ part: other, box: b }) =>
+          part !== other &&
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+            ? [`${part} and ${other}`]
+            : [],
+        ),
+    )
+  })
+
+for (const placement of [
+  'above chart',
+  'under chart',
+  'upper left',
+  'upper right',
+  'lower left',
+  'lower right',
+]) {
+  test(`legend, buttons and reset zoom are clear of each other on a small chart, ${placement}`, async ({
+    mount,
+  }) => {
+    for (const [width, height] of [
+      ['780px', 460],
+      ['780px', 230],
+      ['320px', 460],
+      ['320px', 230],
+    ]) {
+      for (const rightAxis of [false, true]) {
+        const component = await openStory(mount, {
+          placement,
+          width,
+          height,
+          rightAxis,
+          count: 8,
+          zoomed: true,
+          maximizable: true,
+        })
+        await expect(
+          component.getByRole('button', { name: /Reset zoom/ }),
+        ).toBeVisible()
+        await expect(component.locator('[data-legend-more]')).toBeVisible()
+        await expect(actionsButton(component)).toBeVisible()
+        const message = `${width}, ${height}px, right axis ${rightAxis}`
+        await expect.poll(() => overlapping(component), { message }).toEqual([])
+      }
+    }
+  })
+}
+
+test('the values are in the image once: at the lines or in its legend', async ({
+  mount,
+  page,
+}) => {
+  const value = String.raw`-?\d+\.\d+`
+  for (const [height, isSmall] of [
+    [460, false],
+    [230, true],
+  ] as const) {
+    const component = await openStory(mount, { height, count: 3 })
+    // On screen the names are shortened below a title; one is hidden
+    const entries = component.locator('.chart-legend [data-legend-entry]')
+    await entries.nth(1).click()
+    await expect(entries.nth(1)).toHaveAttribute('aria-pressed', 'false')
+    const valueLabels = component.locator('[data-cross-section-label]')
+    await expect(valueLabels).toHaveCount(isSmall ? 0 : 2)
+    const labels = await valueLabels.allTextContents()
+    await page.evaluate(() => Object.assign(window, { svg: undefined }))
+    await recordSvg(page)
+
+    await save(page, component)
+
+    await expect.poll(() => imageText(page)).toContain('forecast 1')
+    const text = await imageText(page)
+    expect(text).toMatch(/water level \[1\] forecast 3/)
+    expect(text).not.toContain('forecast 2')
+    expect(text).not.toContain('+')
+    const inLegend = text.match(new RegExp(`forecast \\d: ${value} m`, 'g'))
+    expect(inLegend ?? []).toHaveLength(isSmall ? 2 : 0)
+    // Those at the lines are the same as on screen
+    for (const label of labels) expect(text).toContain(` ${label} `)
+  }
+})
+
 test.describe('a vertical profile', () => {
   test.use({ timezoneId: 'UTC' })
 

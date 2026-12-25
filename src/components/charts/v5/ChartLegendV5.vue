@@ -1,0 +1,327 @@
+<template>
+  <div
+    v-if="legend.items.length > 0 && maxRows > 0"
+    ref="root"
+    class="chart-legend"
+    :class="
+      overlay
+        ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
+        : 'tw:relative tw:px-2 tw:py-0.5'
+    "
+    :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
+  >
+    <div
+      v-if="legend.title && !collapsed"
+      class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
+      :class="{ 'tw:px-2': overlay }"
+      :title="legend.title"
+    >
+      <span class="tw:truncate">{{ title.start }}</span
+      ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span>
+    </div>
+    <UiToolbarItems
+      ref="list"
+      :label="legend.title ?? t('charts.legend')"
+      :orientation="overlay ? 'vertical' : 'horizontal'"
+      class="tw:flex! tw:min-w-0 tw:gap-1!"
+      :class="overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap'"
+    >
+      <ChartLegendEntry
+        v-for="item in shownItems"
+        :key="item.id"
+        v-bind="{
+          ...entryProps(item),
+          ...(overlay ? {} : shortened.get(item.id)),
+        }"
+        :overlay="overlay"
+        @toggle="emit('toggle', item.id)"
+        @isolate="emit('isolate', item.id)"
+      />
+      <UiPopover
+        v-if="hasMore"
+        v-model:open="open"
+        :label="legend.title ?? t('charts.legend')"
+        max-width="32rem"
+        persistent
+      >
+        <template #activator="{ props: trigger }">
+          <UiToolbarButton
+            v-if="collapsed"
+            v-bind="trigger"
+            size="sm"
+            prepend-icon="mdi-format-list-bulleted"
+            data-legend-more
+          >
+            {{ t('charts.legend') }}
+            <span class="tw:text-muted tw:tabular-nums">{{ countLabel }}</span>
+          </UiToolbarButton>
+          <UiToolbarButton
+            v-else-if="hiddenCount === 0"
+            v-bind="trigger"
+            size="sm"
+            variant="outlined"
+            icon="mdi-format-list-bulleted"
+            :label="t('charts.showAllSeries')"
+            data-legend-more
+          />
+          <UiToolbarButton
+            v-else
+            v-bind="trigger"
+            size="sm"
+            variant="outlined"
+            :aria-label="t('charts.moreSeries', { count: hiddenCount })"
+            data-legend-more
+            >+{{ hiddenCount }}</UiToolbarButton
+          >
+        </template>
+        <ChartLegendList
+          :items="legend.items"
+          :values="values"
+          :time="time"
+          :touch="isTouch"
+          @toggle="emit('toggle', $event)"
+          @isolate="emit('isolate', $event)"
+        />
+      </UiPopover>
+    </UiToolbarItems>
+    <!-- The entries that are not shown whole, only to know how wide they are -->
+    <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
+      <ChartLegendEntry
+        v-for="item in measuredItems"
+        :key="item.id"
+        v-bind="entryProps(item)"
+        measured
+      />
+      <span
+        :class="buttonClasses('outlined', { size: 'sm' })"
+        data-legend-more-size
+        >+{{ legend.items.length }}</span
+      >
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The legend of a chart: the shared part of the names as title, and as many
+ * whole entries as there is room for. The others are in a popover with all
+ * series. Over the plot it is a list, or a button when that would be too high.
+ */
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { buttonClasses } from '@/components/ui/button/variants'
+import { UiPopover } from '@/components/ui/popover'
+import { UiToolbarButton, UiToolbarItems } from '@/components/ui/toolbar'
+import {
+  fitEntries,
+  shortenAtWord,
+  splitName,
+  type ChartLegendModel,
+  type LegendItem,
+} from '@/lib/charts/v5/legend'
+import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
+import { useInputModality } from '@/services/useBreakpoints'
+import { useDensity } from '@/services/useDensity'
+import { getWidth } from '../fittedButton'
+import ChartLegendEntry from './ChartLegendEntry.vue'
+import ChartLegendList from './ChartLegendList.vue'
+
+const props = defineProps<{
+  legend: ChartLegendModel
+  /** At the selected time; undefined without one */
+  values?: Map<string, LegendValue>
+  /** The room for the widest value of each item */
+  valueRooms: Map<string, ValueRoom>
+  /** Keeps room for the values in the entries, as the plot has none */
+  reserveValues?: boolean
+  /** Whether the selected time is in view; else that room is empty */
+  showValues?: boolean
+  time?: number
+  maxRows: number
+  /** Changes with the width of the legend */
+  width: number
+  /** On the plot instead of next to it */
+  overlay?: boolean
+  /** Only a button, over a plot without room for the entries */
+  collapsed?: boolean
+  /** The width of the buttons in the corner that it leaves room for */
+  cornerWidth?: number
+}>()
+
+const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()
+
+const { t } = useI18n()
+const { name: density, isTouch: isTouchDensity } = useDensity()
+const { coarsePointer } = useInputModality()
+
+const root = useTemplateRef<HTMLElement>('root')
+const measure = useTemplateRef<HTMLElement>('measure')
+const open = ref(false)
+const fittingCount = ref(Infinity)
+/** For the entries with a name that is longer than a row */
+const shortened = ref(
+  new Map<string, { maxWidth: number; shortened?: string }>(),
+)
+
+const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
+/** Without an Alt key the popover is the way to show only one series */
+const alwaysMore = computed(
+  () =>
+    isTouch.value &&
+    props.legend.items.filter((item) => item.interactive).length > 1,
+)
+const visibleCount = computed(() => {
+  const { length } = props.legend.items
+  if (props.overlay) return props.collapsed ? 0 : length
+  return Math.min(fittingCount.value, length)
+})
+const shownItems = computed(() =>
+  props.legend.items.slice(0, visibleCount.value),
+)
+const measuredItems = computed(() =>
+  props.legend.items.filter(
+    (item, index) =>
+      index >= visibleCount.value || shortened.value.has(item.id),
+  ),
+)
+const hiddenCount = computed(
+  () => props.legend.items.length - visibleCount.value,
+)
+const hasMore = computed(() => hiddenCount.value > 0 || alwaysMore.value)
+const title = computed(() => splitName(props.legend.title ?? ''))
+const countLabel = computed(() => {
+  const total = props.legend.items.length
+  const visible = props.legend.items.filter((item) => !item.hidden).length
+  return visible === total ? `${total}` : `${visible}/${total}`
+})
+function getRoom(item: LegendItem, unit: string): ValueRoom | undefined {
+  const room = props.valueRooms.get(item.id) ?? []
+  if (!props.reserveValues || room.length === 0) return undefined
+  return unit ? [...room, [` ${unit}`]] : room
+}
+
+function entryProps(item: LegendItem) {
+  // The title has the unit when there is one
+  const unit = props.legend.title === undefined ? item.unit : ''
+  return {
+    item,
+    value: props.showValues ? props.values?.get(item.id) : undefined,
+    unit,
+    room: getRoom(item, unit),
+  }
+}
+
+const canvas = document.createElement('canvas').getContext('2d')
+
+/** The start of the name in an entry that gets less than its own width */
+function shorten(entry: HTMLElement, maxWidth: number) {
+  const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
+  const text = name.textContent
+  if (!canvas) return undefined
+  const { font, letterSpacing } = getComputedStyle(name)
+  canvas.font = font
+  canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  const rest = getWidth(entry) - getWidth(name)
+  // A pixel more, as the canvas can round otherwise than the page
+  return shortenAtWord(
+    text,
+    maxWidth - rest - 1,
+    (part) => canvas.measureText(part).width,
+  )
+}
+
+function fit() {
+  const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
+  const more = measure.value?.querySelector('[data-legend-more-size]')
+  if (!list || !more) return
+  const style = getComputedStyle(list)
+  const available = getWidth(list) - Number.parseFloat(style.paddingInlineEnd)
+  // Not laid out, e.g. next to a maximized chart
+  if (available <= 0) return
+  // A shortened entry is there twice: the last one is whole
+  const elements = new Map(
+    [...root.value!.querySelectorAll<HTMLElement>('[data-legend-entry]')].map(
+      (element) => [element.dataset.legendEntry, element],
+    ),
+  )
+  const measured = props.legend.items.flatMap(
+    ({ id }) => elements.get(id) ?? [],
+  )
+  if (measured.length < props.legend.items.length) return
+  const widths = measured.map(getWidth)
+  const { count, maxWidth } = fitEntries(widths, {
+    moreWidth: getWidth(more),
+    gap: Number.parseFloat(style.columnGap) || 0,
+    available,
+    maxRows: props.maxRows,
+    alwaysMore: alwaysMore.value,
+  })
+  fittingCount.value = count
+  // Also the only entry, when it leaves no room for the button on its row
+  const limit = count === 1 && count < widths.length ? maxWidth : available
+  shortened.value = new Map(
+    widths
+      .slice(0, count)
+      .flatMap((width, index) =>
+        width > limit
+          ? [
+              [
+                props.legend.items[index].id,
+                { maxWidth, shortened: shorten(measured[index], maxWidth) },
+              ] as const,
+            ]
+          : [],
+      ),
+  )
+}
+
+onMounted(() => {
+  fit()
+  document.fonts?.addEventListener('loadingdone', fit)
+})
+onBeforeUnmount(() => document.fonts?.removeEventListener('loadingdone', fit))
+
+// Not the values: their room is that of the longest one
+watch(
+  () => [
+    props.legend.title,
+    ...props.legend.items.flatMap((item) => [
+      item.id,
+      item.shortName,
+      item.unit,
+    ]),
+    ...[...props.valueRooms.values()].flat(2),
+    props.reserveValues,
+    props.maxRows,
+    props.width,
+    props.cornerWidth,
+    props.overlay,
+    density.value,
+    alwaysMore.value,
+  ],
+  fit,
+  { flush: 'post' },
+)
+</script>
+
+<style scoped>
+.measure {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.overlay {
+  max-width: 100%;
+  overflow: hidden;
+}
+</style>
