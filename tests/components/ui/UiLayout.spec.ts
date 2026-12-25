@@ -118,6 +118,16 @@ test.describe('UiNavigationDrawer', () => {
     await expect(nav).toHaveCSS('width', '48px')
   })
 
+  test('rail: a mouse click does not keep it open', async ({ mount, page }) => {
+    const component = await mount('ui/drawer/UiNavigationDrawer/Rail')
+    const nav = component.getByRole('navigation', { name: 'Main' })
+    await component.getByRole('button', { name: 'Map' }).click()
+    await expect(nav).toHaveCSS('width', '200px')
+    const main = (await component.getByTestId('main').boundingBox())!
+    await page.mouse.move(main.x + 200, main.y + 100)
+    await expect(nav).toHaveCSS('width', '48px')
+  })
+
   test('temporary: a modal drawer that closes with Escape', async ({
     mount,
     page,

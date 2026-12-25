@@ -1,4 +1,12 @@
-import { defineComponent, h, onUnmounted, ref, watch, watchEffect } from 'vue'
+import {
+  defineComponent,
+  h,
+  nextTick,
+  onUnmounted,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import TimeSeriesTable from '@/components/table/TimeSeriesTable.vue'
@@ -180,6 +188,12 @@ export const FailingChart = defineComponent({
     ]
     const display = ref(0)
 
+    async function switchBriefly() {
+      display.value = 1 - display.value
+      await nextTick()
+      display.value = 1 - display.value
+    }
+
     return () =>
       h('div', [
         h(
@@ -187,6 +201,7 @@ export const FailingChart = defineComponent({
           { onClick: () => (display.value = 1 - display.value) },
           'Open other display',
         ),
+        h('button', { onClick: switchBriefly }, 'Switch within one frame'),
         h('output', `display ${display.value + 1}`),
         h(
           'div',

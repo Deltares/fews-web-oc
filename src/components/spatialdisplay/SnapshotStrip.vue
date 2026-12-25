@@ -418,18 +418,18 @@ function formatInDisplayTimeZone(time: Date, format: string): string {
 }
 
 function formatSnapshotDay(time: Date): string {
-  return formatInDisplayTimeZone(time, 'dd LLL')
+  return d(time, 'day')
 }
 
 function formatSnapshotTime(time: Date): string {
   return d(time, 'time')
 }
 
-const snapshotChipFormats: Record<DateBoundaryUnit, string> = {
+// A day is written as in the day labels, see formatSnapshotDay
+const snapshotChipFormats: Record<Exclude<DateBoundaryUnit, 'day'>, string> = {
   second: ':ss',
   minute: 'HH:mm',
   hour: 'HH:mm',
-  day: 'dd LLL',
   month: 'LLL',
   year: 'yyyy',
 }
@@ -438,10 +438,10 @@ function formatSnapshotChip(time: Date): string {
   if (toDisplayDateTime(time).millisecond) {
     return formatInDisplayTimeZone(time, '.SSS')
   }
-  return formatInDisplayTimeZone(
-    time,
-    snapshotChipFormats[getDateBoundaryUnit(time)],
-  )
+  const unit = getDateBoundaryUnit(time)
+  return unit === 'day'
+    ? formatSnapshotDay(time)
+    : formatInDisplayTimeZone(time, snapshotChipFormats[unit])
 }
 
 function onSnapshotScroll(): void {

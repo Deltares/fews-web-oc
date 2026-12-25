@@ -39,7 +39,7 @@ const panelBase = [
 
 export const drawerSpaceClasses = [
   'tw:relative tw:h-full tw:shrink-0 tw:overflow-hidden tw:data-expanded:overflow-visible tw:data-[location=end]:order-last',
-  'tw:transition-[width] tw:duration-200 tw:motion-reduce:transition-none',
+  'tw:transition-[width] tw:duration-200 tw:motion-reduce:transition-none tw:data-instant:transition-none',
 ].join(' ')
 
 export const drawerPanelClasses = [
@@ -48,6 +48,7 @@ export const drawerPanelClasses = [
   'tw:in-data-[location=start]:start-0 tw:in-data-[location=start]:border-e-(length:--ui-border-width)',
   'tw:in-data-[location=end]:end-0 tw:in-data-[location=end]:border-s-(length:--ui-border-width)',
   'tw:transition-[width,visibility,box-shadow] tw:duration-200 tw:motion-reduce:transition-none',
+  'tw:in-data-instant:transition-none',
   'tw:in-data-closed:invisible tw:in-data-expanded:shadow-(--ui-shadow)',
 ].join(' ')
 

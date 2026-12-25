@@ -38,7 +38,7 @@
                 v-if="commitHash !== ''"
                 prepend-icon="mdi-package-variant-closed"
               >
-                {{ buildDate }}
+                {{ formatDisplayDate(buildDate, 'dateTime') }}
               </UiChip>
             </div>
           </div>
@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
@@ -135,7 +136,7 @@ const webServiceUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
 const version = ref(packageVersion)
 const commitHash = __GIT_TAG__ ? '' : __GIT_HASH__
-const buildDate = new Date(__BUILD_DATE__).toISOString()
+const buildDate = new Date(__BUILD_DATE__)
 
 const webServiceVersion = ref<Version>({
   implementation: '',

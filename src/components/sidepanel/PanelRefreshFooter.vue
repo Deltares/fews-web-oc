@@ -17,7 +17,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiFooter from '@/components/ui/layout/UiFooter.vue'
-import { toDisplayLocaleString } from '@/lib/date/timeZone'
+import { toHumanReadableDateTime } from '@/lib/date'
 
 const props = defineProps<{
   timestamp: number | null
@@ -28,8 +28,7 @@ const emit = defineEmits<{ refresh: [] }>()
 const { t } = useI18n()
 const status = computed(() =>
   t('sidePanel.lastUpdated', {
-    time:
-      props.timestamp === null ? '—' : toDisplayLocaleString(props.timestamp),
+    time: toHumanReadableDateTime(props.timestamp),
   }),
 )
 </script>

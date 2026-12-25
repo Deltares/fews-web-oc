@@ -9,7 +9,7 @@
     @pointerdown.capture="escaped = false"
   >
     <ResizablePanel
-      :min-size="both ? `${minMain}px` : undefined"
+      :min-size="both ? `${mainLimit}px` : undefined"
       class="tw:relative tw:overflow-hidden"
       :class="open && expanded && 'tw:hidden'"
     >
@@ -47,12 +47,21 @@
  * size, with `%` its share. While there is no room for the size the split
  * shows less, but keeps the choice.
  *
+ * The main content keeps `preferredMain` when the side then still has its
+ * `minSide`, for content that needs that room; else only `minMain` counts.
+ *
  * `open` shows the side; `expanded` gives it all the room, for small screens
  * and to maximize it. Both slots always render, so give the side a `v-if`
  * when its content must go with it.
  */
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { useElementSize, useEventListener } from '@vueuse/core'
+import {
+  computed,
+  ref,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
+import { unrefElement, useElementSize, useEventListener } from '@vueuse/core'
 import {
   Resizable,
   ResizableHandle,
@@ -61,7 +70,12 @@ import {
   type ResizableLayoutCommitDetails,
 } from '@ui-sdk/vue/resizable'
 import SlotScope from './SlotScope.vue'
-import { chosenSize, sidePercentage, sizeOfPercentage } from './splitView'
+import {
+  chosenSize,
+  leastMain,
+  sidePercentage,
+  sizeOfPercentage,
+} from './splitView'
 
 const props = withDefaults(
   defineProps<{
@@ -75,8 +89,16 @@ const props = withDefaults(
     /** In px */
     minMain?: number
     minSide?: number
+    preferredMain?: number
   }>(),
-  { unit: 'px', open: true, expanded: false, minMain: 240, minSide: 280 },
+  {
+    unit: 'px',
+    open: true,
+    expanded: false,
+    minMain: 240,
+    minSide: 280,
+    preferredMain: undefined,
+  },
 )
 const size = defineModel<number | null>('size', { default: null })
 
@@ -99,16 +121,38 @@ const splitGripClasses = [
 
 const both = computed(() => props.open && !props.expanded)
 
-const { width } = useElementSize(useTemplateRef('root'))
+const root = useTemplateRef<ComponentPublicInstance>('root')
+const { width } = useElementSize(root)
+
+/**
+ * Measures now instead of when the browser reports the new size. For a parent
+ * that changes the width of the split together with its side: the content then
+ * resizes once.
+ */
+function measure() {
+  const element = unrefElement(root)
+  if (element) width.value = element.getBoundingClientRect().width
+}
+defineExpose({ measure })
+
 /** What the panels share: all but the 1px of the handle */
 const space = computed(() => Math.max(0, width.value - (both.value ? 1 : 0)))
+
+const mainLimit = computed(() =>
+  leastMain({
+    space: space.value,
+    minMain: props.minMain,
+    minSide: props.minSide,
+    preferredMain: props.preferredMain,
+  }),
+)
 
 const settled = computed(() =>
   sidePercentage({
     space: space.value,
     size: chosenSize(size.value, props.defaultSize),
     unit: props.unit,
-    minMain: props.minMain,
+    minMain: mainLimit.value,
     minSide: props.minSide,
   }),
 )

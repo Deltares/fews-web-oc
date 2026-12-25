@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   convertJSDateToFewsPiParameter,
   toDateAbsDifferenceString,
@@ -184,19 +184,47 @@ describe('convertJSDateToFewsPiParameter', () => {
 describe('human-readable dates in a display time zone', () => {
   const date = new Date('2026-01-01T03:04:05Z')
 
+  // The short form depends on the current year
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-01-02T00:00:00Z') }))
+  afterEach(() => vi.useRealTimers())
+
   test('UTC', () => {
     setDisplayTimeZone('UTC')
-    expect(toHumanReadableDate(date)).toBe('01/01/2026')
-    expect(toHumanReadableDateTime(date)).toBe('01/01/2026, 03:04:05')
+    expect(toHumanReadableDate(date)).toBe('1 Jan 2026')
+    expect(toHumanReadableDateTime(date)).toBe('1 Jan 2026, 03:04:05')
     expect(toHumanReadableTime(date)).toBe('03:04')
-    expect(toShortHumanReadableDate(date)).toBe('01 Jan, 03:04')
+    expect(toShortHumanReadableDate(date)).toBe('1 Jan, 03:04')
   })
 
   test('America/New_York', () => {
     setDisplayTimeZone('America/New_York')
-    expect(toHumanReadableDate(date)).toBe('31/12/2025')
-    expect(toHumanReadableDateTime(date)).toBe('31/12/2025, 22:04:05')
+    expect(toHumanReadableDate(date)).toBe('31 Dec 2025')
+    expect(toHumanReadableDateTime(date)).toBe('31 Dec 2025, 22:04:05')
     expect(toHumanReadableTime(date)).toBe('22:04')
-    expect(toShortHumanReadableDate(date)).toBe('31 Dec, 22:04')
+    expect(toShortHumanReadableDate(date)).toBe('31 Dec 2025, 22:04')
+  })
+})
+
+describe('toShortHumanReadableDate', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    setDisplayTimeZone('system')
+  })
+
+  test('leaves out the year only in the current year', () => {
+    setDisplayTimeZone('Europe/Amsterdam')
+    vi.useFakeTimers({ now: new Date('2026-06-01T00:00:00Z') })
+    expect(toShortHumanReadableDate('2026-03-01T12:00:00Z')).toBe(
+      '1 Mar, 13:00',
+    )
+    expect(toShortHumanReadableDate('2025-03-01T12:00:00Z')).toBe(
+      '1 Mar 2025, 13:00',
+    )
+    // Already in 2026 in the display time zone
+    expect(toShortHumanReadableDate('2025-12-31T23:30:00Z')).toBe(
+      '1 Jan, 00:30',
+    )
+    expect(toShortHumanReadableDate(undefined)).toBe('—')
+    expect(toShortHumanReadableDate('invalid')).toBe('Invalid Date')
   })
 })

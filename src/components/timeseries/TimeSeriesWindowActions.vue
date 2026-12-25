@@ -1,5 +1,22 @@
 <template>
   <UiIconButton
+    v-if="display?.iconOnly"
+    size="sm"
+    data-time-series-switch="display"
+    :icon="display.icon"
+    :label="display.label"
+    @click="emit('showDisplay')"
+  />
+  <UiButton
+    v-else-if="display"
+    size="sm"
+    class="tw:shrink-0"
+    data-time-series-switch="display"
+    :prepend-icon="display.icon"
+    @click="emit('showDisplay')"
+    >{{ display.label }}</UiButton
+  >
+  <UiIconButton
     v-if="canMaximize"
     size="sm"
     :label="maximized ? t('timeSeries.restore') : t('timeSeries.maximize')"
@@ -16,11 +33,21 @@
 
 <script setup lang="ts">
 /** The buttons at the end of the toolbar of a window in `TimeSeriesSplit` */
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{ canMaximize: boolean; maximized: boolean }>()
-const emit = defineEmits<{ toggleMaximize: []; close: [] }>()
+defineProps<{
+  canMaximize: boolean
+  maximized: boolean
+  /** The display that the window replaces, for the button that shows it */
+  display?: { label: string; icon: string; iconOnly: boolean }
+}>()
+const emit = defineEmits<{
+  toggleMaximize: []
+  showDisplay: []
+  close: []
+}>()
 
 const { t } = useI18n()
 </script>

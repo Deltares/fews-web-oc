@@ -439,6 +439,7 @@
     "layerInformation": "Layerinformationen",
     "animateStreamlines": "Stromlinien animieren",
     "colourScale": "Farbskala",
+    "mapLegend": "Kartenlegende",
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
     "accumulation": "Akkumulation",
@@ -519,10 +520,13 @@
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",
+    "display": "Anzeige",
+    "map": "Karte",
     "maximize": "Zeitreihen maximieren",
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
-    "searchPlots": "Diagramme suchen"
+    "searchPlots": "Diagramme suchen",
+    "title": "Zeitreihen"
   },
   "share": {
     "shareAs": "Teilen als",
