@@ -683,6 +683,8 @@
       "tooLarge": "The image is too large for this browser. Hide series or make the window smaller, and try again."
     },
     "now": "Now",
+    "endedAt": "ended {time}",
+    "noValue": "no value",
     "legend": "Legend",
     "expandLegend": "Expand legend",
     "collapseLegend": "Collapse legend",

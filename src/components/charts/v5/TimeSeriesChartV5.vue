@@ -190,6 +190,7 @@ import type {
   TimeSeriesChartProps,
   ChartMargin,
 } from '@/lib/charts/types/TimeSeriesChartProps'
+import { createTooltipFormatters } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
@@ -363,11 +364,18 @@ const crossSectionInteraction = crossSectionSelect(
     formatEndedAt: createFormatEndedAt(),
   },
 )
+function getTooltipOptions() {
+  return isTimeAxis.value
+    ? { layout: 'columns' as const, ...createTooltipFormatters(t, d) }
+    : { layout: 'inline' as const, formatHeader: undefined }
+}
+
 const tooltipInteraction = tooltip({
   axis: props.verticalProfile ? 'y' : 'x',
   position: props.verticalProfile ? 'top' : 'right',
   // A row for each series, also one without a value at the pointer
   missing: 'show',
+  ...getTooltipOptions(),
   crosshair: crosshairInteraction,
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
@@ -729,6 +737,8 @@ watch(
     })
   },
 )
+
+watch(isTimeAxis, () => tooltipInteraction.update(getTooltipOptions()))
 
 watch(domain, (nextDomain) => {
   if (!isTimeAxis.value || !chartGroup.v5) return

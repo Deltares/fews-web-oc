@@ -683,6 +683,8 @@
       "tooLarge": "Das Bild ist für diesen Browser zu groß. Blenden Sie Zeitreihen aus oder verkleinern Sie das Fenster und versuchen Sie es erneut."
     },
     "now": "Jetzt",
+    "endedAt": "beendet {time}",
+    "noValue": "kein Wert",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",
