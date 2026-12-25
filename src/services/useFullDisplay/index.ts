@@ -57,6 +57,10 @@ export function useOpenFullDisplay() {
     const stop = router.beforeResolve((next, from) => {
       if (next.fullPath !== target || from.fullPath !== start) return
       if (left === start) return
+      // The back or forward button of the browser can lead to the same
+      // place while a question is open. The browser is at that entry
+      // already then, and it is not the one to correct.
+      if (router.options.history.location !== start) return
       router.options.history.replace(left)
       corrected = true
     })

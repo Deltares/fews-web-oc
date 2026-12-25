@@ -123,6 +123,11 @@ function keepUrlTrue(
   let ownUrl: string | undefined
   // The time this display wrote to the URL last
   let written: unknown = route.query[TIME_QUERY]
+  // The times in a URL that the user chose here by hand. The back button
+  // of the browser brings one back as the time of the URL, and it is still
+  // a time the user chose then. Never emptied: the entries of the history
+  // they are in stay as well.
+  const chosen = new Set<unknown>()
 
   const restingTime = refDebounced(time, REST_MS)
   function updateUrl() {
@@ -136,6 +141,7 @@ function keepUrlTrue(
     })
     ownUrl = target.fullPath
     written = resting
+    if (!display.requestedDate.value) chosen.add(resting)
     void router.replace(target).finally(() => {
       if (ownUrl === target.fullPath) ownUrl = undefined
     })
@@ -150,7 +156,10 @@ function keepUrlTrue(
     written = inUrl
     // The time that is shown already, such as one the user chose before
     // going to another node and back: not a request
-    if (inUrl === time.value) return
+    if (inUrl === time.value) {
+      if (!display.requestedDate.value) chosen.add(inUrl)
+      return
+    }
     const date = timeFromQuery(route.query)
     if (!date) return
     display.requestedDate.value = date
@@ -170,8 +179,11 @@ function keepUrlTrue(
     node = next
     if (to.query[TIME_QUERY] !== undefined) return
     written = undefined
-    if (display.requestedDate.value === undefined) return
+    const requested = display.requestedDate.value
+    if (requested === undefined) return
     display.requestedDate.value = undefined
+    // Chosen by hand before, and brought back by the browser: it stays
+    if (chosen.has(timeToQuery(requested, false))) return
     display.doFollowNow.value = true
   }
 
