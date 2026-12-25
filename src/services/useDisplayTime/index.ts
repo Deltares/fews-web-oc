@@ -58,6 +58,11 @@ export interface DisplayTime {
  * the slider rests, the URL gets that time, and it loses the time when the
  * display follows the current time again. A URL without `time` gets none.
  *
+ * The time of the URL belongs to the node: when the user goes on to another
+ * node without `time` in its URL, it is forgotten and the display follows
+ * the current time again. On the same node the time stays when `time`
+ * disappears from the URL.
+ *
  * @param ownsTime false for a display that gets its time from a parent, such
  * as a panel of a dashboard: it neither reads the URL nor reports its time.
  * @param fallbackDate the date to start at without a time in the URL.
@@ -150,6 +155,23 @@ function keepUrlTrue(
     display.doFollowNow.value = false
   }
 
+  // The view of a display is used again for the next node. Without a time
+  // in its URL that node is opened as from anywhere else: the time that was
+  // asked for in the URL of the node before is forgotten, and the display
+  // follows the current time again. A time the user chose by hand stays, as
+  // it does without a time in the URL.
+  let node = nodeOf(route)
+  function forgetOnAnotherNode(to: RouteLocationNormalized) {
+    const next = nodeOf(to)
+    if (next === undefined || next === node) return
+    node = next
+    if (to.query[TIME_QUERY] !== undefined) return
+    written = undefined
+    if (display.requestedDate.value === undefined) return
+    display.requestedDate.value = undefined
+    display.doFollowNow.value = true
+  }
+
   const stops = [
     router.beforeEach((to) => {
       if (to.fullPath !== ownUrl) pending = to
@@ -163,6 +185,7 @@ function keepUrlTrue(
       )
       if (pending !== to && !isDuplicate) return
       pending = undefined
+      if (!failure) forgetOnAnotherNode(to)
       takeOverUrl()
       // An update that was skipped is made up for when the user stays here
       updateUrl()
@@ -172,6 +195,13 @@ function keepUrlTrue(
     }),
   ]
   onScopeDispose(() => stops.forEach((stop) => stop()))
+}
+
+/** The node a route shows; undefined for a route that is not of a node. */
+function nodeOf(route: RouteLocationNormalized): string | undefined {
+  const nodeId = [route.params.nodeId].flat().filter(Boolean)
+  if (nodeId.length === 0) return undefined
+  return [route.params.topologyId, ...nodeId].flat().join('/')
 }
 
 /**

@@ -23,6 +23,12 @@ import DashboardBackLink from './DashboardBackLink.vue'
 const DashboardDisplay = defineAsyncComponent(
   () => import('./DashboardDisplay.vue'),
 )
+const DynamicReportDisplayView = defineAsyncComponent(
+  () => import('@/views/DynamicReportDisplayView.vue'),
+)
+const SchematicStatusDisplay = defineAsyncComponent(
+  () => import('@/components/ssd/SchematicStatusDisplay.vue'),
+)
 const SpatialDisplay = defineAsyncComponent(
   () => import('@/components/spatialdisplay/SpatialDisplay.vue'),
 )
@@ -62,6 +68,13 @@ const nodes = [
     name: 'Story dashboard',
     dashboardPanels: [{ id: 'story-dashboard' }],
   },
+  // A second node for each display with a time slider of its own
+  {
+    id: 'river-south',
+    name: 'Southern rivers',
+    dynamicReportDisplay: { id: 'overview-report' },
+  },
+  { id: 'pumps-south', name: 'Southern pumps', scadaPanelId: 'pumps' },
 ] as TopologyNode[]
 
 /**
@@ -304,6 +317,7 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
   { path: `${nodePath}/series/:plotId?`, name: 'TopologyTimeSeries' },
   { path: `${nodePath}/reports`, name: 'TopologyReports' },
   { path: `${nodePath}/dynamicreport`, name: 'TopologyDynamicReports' },
+  { path: `${nodePath}/ssd/:panelId?`, name: 'TopologySchematicStatusDisplay' },
   { path: `${nodePath}/map/:layerName?`, name: 'TopologySpatialDisplay' },
   {
     path: `${nodePath}/map/:layerName?/location/:locationIds`,
@@ -314,9 +328,12 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
 /**
  * A dashboard and the full displays of its panels, with the routes of the
  * app. The full display of the map is the map itself; of the other panels
- * only the route is shown. `path` is the path to start at, `leafButtons`
+ * only the route is shown, or with `realDisplays` the dynamic report and the
+ * schematic themselves. `path` is the path to start at, `leafButtons`
  * addresses the nodes together with their parent. "Location" is a click on
  * a location of the map: another entry in the history, the same display.
+ * "Other node" is a click in the navigation: another node with the same
+ * display, without a query, in the view that is there.
  */
 export const FullDisplay = defineComponent({
   props: {
@@ -324,6 +341,7 @@ export const FullDisplay = defineComponent({
     map: { type: Boolean, default: true },
     path: { type: String, default: undefined },
     leafButtons: { type: Boolean, default: false },
+    realDisplays: { type: Boolean, default: false },
   },
   setup(props) {
     const { shownDashboard, layoutAttributes } = usePanelsStory(
@@ -360,12 +378,48 @@ export const FullDisplay = defineComponent({
     const mapDisplay = () =>
       h(SpatialDisplay, {
         layerName: [route.value.params.layerName].flat()[0],
-        topologyNode: useTopologyNodesStore().getNodeById('coast'),
+        topologyNode:
+          shownNode() ?? useTopologyNodesStore().getNodeById('coast'),
       })
+    const shownNode = () => {
+      const nodeId = [route.value.params.nodeId].flat().at(-1)
+      return nodeId ? useTopologyNodesStore().getNodeById(nodeId) : undefined
+    }
+    const realDisplay = () => {
+      const node = shownNode()
+      if (!props.realDisplays || !node) return undefined
+      if (route.value.name === 'TopologyDynamicReports') {
+        return h(DynamicReportDisplayView, { topologyNode: node })
+      }
+      if (route.value.name === 'TopologySchematicStatusDisplay') {
+        return h(SchematicStatusDisplay, {
+          panelId: node.scadaPanelId,
+          groupId: node.id,
+        })
+      }
+      return undefined
+    }
+    // The node with the same display that the navigation leads to
+    const otherNodes: Record<string, { nodeId: string; layerName?: string }> = {
+      TopologyDashboard: { nodeId: 'other-dashboard-node' },
+      TopologySpatialDisplay: { nodeId: 'sea', layerName: 'waves' },
+      TopologyDynamicReports: { nodeId: 'river-south' },
+      TopologySchematicStatusDisplay: { nodeId: 'pumps-south' },
+    }
+    const showOtherNode = () => {
+      const name = String(route.value.name)
+      const other = otherNodes[name]
+      if (!other) return
+      const { nodeId, ...params } = other
+      return router.push({
+        name,
+        params: { topologyId: 'story', nodeId: [nodeId], ...params },
+      })
+    }
     const display = () => {
       if (route.value.name === 'TopologyDashboard') return dashboardDisplay()
       if (isMapRoute()) return mapDisplay()
-      return h('p', 'Full display')
+      return realDisplay() ?? h('p', 'Full display')
     }
     // With and without a location it is the same map, as in the app
     const isMapRoute = () =>
@@ -381,12 +435,14 @@ export const FullDisplay = defineComponent({
       h('div', { class: 'tw:flex tw:items-center tw:gap-2' }, [
         h(DashboardBackLink, { topologyId: 'story' }),
         h('button', { onClick: () => router.back() }, 'Browser back'),
+        h('button', { onClick: () => router.forward() }, 'Browser forward'),
         h(
           'button',
           { onClick: () => router.push({ path: route.value.path }) },
           'Elsewhere',
         ),
         h('button', { onClick: showLocation }, 'Location'),
+        h('button', { onClick: showOtherNode }, 'Other node'),
         h('output', { 'data-testid': 'route' }, route.value.fullPath),
       ]),
       h('div', layoutAttributes(), [

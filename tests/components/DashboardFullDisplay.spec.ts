@@ -411,6 +411,73 @@ test.describe('the full display of a dashboard panel', () => {
     })
   }
 
+  // The view of a display is used again for the next node
+  const node = '/topology/story/node'
+  for (const { name, from, to, options, storyProps } of [
+    {
+      name: 'map',
+      from: mapPath,
+      to: `${node}/sea/map/waves`,
+      options: {},
+      storyProps: {},
+    },
+    {
+      name: 'dashboard',
+      from: dashboardPath,
+      to: `${node}/other-dashboard-node/dashboard`,
+      options: {},
+      storyProps: {},
+    },
+    {
+      name: 'dynamic report',
+      from: `${node}/river-overview/dynamicreport`,
+      to: `${node}/river-south/dynamicreport`,
+      options: { reportTimes: true },
+      storyProps: { realDisplays: true },
+    },
+    {
+      name: 'schematic',
+      from: `${node}/pumps/ssd/pumps`,
+      to: `${node}/pumps-south/ssd`,
+      options: {},
+      storyProps: { realDisplays: true },
+    },
+  ]) {
+    test(`another node without a time in the URL follows the current time, also after browser back: ${name}`, async ({
+      mount,
+      page,
+    }) => {
+      await mockDashboardWebService(page, options)
+      const time = new Date(mapTimes[5]).toISOString()
+      const { component, follow, route } = await mountDashboard(mount, {
+        ...storyProps,
+        path: `${from}?time=${time}`,
+      })
+      const notAvailable = component.getByTestId('slider-requested-unavailable')
+      const otherNode = component.getByRole('button', { name: 'Other node' })
+      const back = component.getByRole('button', { name: 'Browser back' })
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+
+      // A click in the navigation: no time in the URL, so none is shown
+      await otherNode.click()
+      await expect(route).toHaveText(to)
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(notAvailable).toHaveCount(0)
+
+      // The entry before has its time, and the entry after has none
+      await back.click()
+      await expect(route).toHaveText(`${from}?time=${time}`)
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+      await component.getByRole('button', { name: 'Browser forward' }).click()
+      await expect(route).toHaveText(to)
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(notAvailable).toHaveCount(0)
+      // And it stays without one
+      await page.waitForTimeout(600)
+      await expect(route).toHaveText(to)
+    })
+  }
+
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,
   }) => {

@@ -60,6 +60,12 @@ async function mountDisplay(
           component: { render: () => null },
           beforeEnter: (_to, from) => from.fullPath,
         },
+        {
+          // A display of a node, as in the app: the view is used again for
+          // the next node
+          path: '/topology/:topologyId/node/:nodeId+/:display(map|dashboard|dynamicreport|ssd)/:rest*',
+          component: { render: () => null },
+        },
         { path: '/:path(.*)*', component: { render: () => null } },
       ],
     })
@@ -270,6 +276,85 @@ describe('the time in the URL', () => {
     expect(router.currentRoute.value.query.time).toBe(later)
     // The choice of the user is not turned into a request
     expect(display.requestedDate.value).toBeUndefined()
+    unmount()
+  })
+})
+
+describe('another node in the same view', () => {
+  const node = (id: string, display: string, rest = '') =>
+    `/topology/main/node/${id}/${display}${rest}`
+  // Each with what its own routes add within a node
+  const displays = [
+    { display: 'map', within: '/currents/location/buoy' },
+    { display: 'dashboard', within: '' },
+    { display: 'dynamicreport', within: '' },
+    { display: 'ssd', within: '/pumps/object/pump-1' },
+  ]
+
+  for (const { display: name, within } of displays) {
+    it(`forgets the time of the URL and follows the current time again, ${name}`, async () => {
+      const { display, linkTime, router, unmount } = await mountDisplay(
+        `${node('a', name)}?time=${time}`,
+      )
+      expect(display.doFollowNow.value).toBe(false)
+
+      // The sidebar: another node, without a time
+      await router.push(node('b', name))
+      expect(display.requestedDate.value).toBeUndefined()
+      expect(display.doFollowNow.value).toBe(true)
+      expect(linkTime.value).toBeUndefined()
+      expect(router.currentRoute.value.query.time).toBeUndefined()
+
+      // Back with the browser: the time of that entry again
+      router.back()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe(
+          `${node('a', name)}?time=${time}`,
+        ),
+      )
+      await vi.waitFor(() =>
+        expect(display.requestedDate.value).toEqual(new Date(time)),
+      )
+      expect(display.doFollowNow.value).toBe(false)
+
+      // And forward to the node without a time: forgotten again
+      router.forward()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe(node('b', name)),
+      )
+      await vi.waitFor(() => expect(display.doFollowNow.value).toBe(true))
+      expect(display.requestedDate.value).toBeUndefined()
+      unmount()
+    })
+
+    it(`keeps the time when it disappears from the URL on the same node, ${name}`, async () => {
+      const { display, router, unmount } = await mountDisplay(
+        `${node('a', name)}?time=${time}`,
+      )
+      await router.push(node('a', name, within))
+      expect(display.requestedDate.value).toEqual(new Date(time))
+      expect(display.doFollowNow.value).toBe(false)
+      unmount()
+    })
+  }
+
+  it('takes over the time of the other node when its URL has one', async () => {
+    const { display, router, unmount } = await mountDisplay(
+      `${node('a', 'map')}?time=${time}`,
+    )
+    await router.push(`${node('b', 'map')}?time=${later}`)
+    expect(display.requestedDate.value).toEqual(new Date(later))
+    expect(display.doFollowNow.value).toBe(false)
+    unmount()
+  })
+
+  it('keeps a time the user chose by hand, as without a time in the URL', async () => {
+    const { display, router, unmount } = await mountDisplay(node('a', 'map'))
+    display.doFollowNow.value = false
+    display.selectedDate.value = new Date(later)
+    await router.push(node('b', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.selectedDate.value).toEqual(new Date(later))
     unmount()
   })
 })
