@@ -692,6 +692,8 @@
     "moreRows": "und {count} weitere",
     "moreSeries": "+{count}, alle Reihen anzeigen",
     "showAllSeries": "Alle Reihen anzeigen",
+    "showSeriesAndThresholds": "Alle Reihen und Schwellenwerte anzeigen",
+    "thresholds": "Schwellenwerte",
     "series": "Reihen",
     "only": "Nur",
     "onlySeries": "Nur {name}",

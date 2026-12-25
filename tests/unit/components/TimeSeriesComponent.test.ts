@@ -8,7 +8,7 @@ import {
   type PropType,
 } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
+import type { ActionRequest, TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { DisplayType, type DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => ({
   tableSeries: undefined as unknown as ReturnType<
     typeof ref<Record<string, Series>>
   >,
+  chartEngine: 'v4',
+  /** What each use of the time series asks */
+  requests: [] as (() => ActionRequest[])[],
+  paginatedRequests: [] as (() => ActionRequest[])[],
   postTimeSeriesEdit: vi.fn(),
   refreshTableTimeSeries: vi.fn(),
   pauseTableRefresh: vi.fn(),
@@ -98,6 +102,7 @@ vi.mock('@/stores/systemTime', () => ({
 vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({
     get: () => ({ value: false }),
+    chartEngine: mocks.chartEngine,
   }),
 }))
 vi.mock('@/services/useChartHandlers', () => ({
@@ -123,26 +128,32 @@ vi.mock('@/services/useEnsembleChartConfig', () => ({
 }))
 vi.mock('@/services/useTimeSeries/index.ts', () => ({
   postTimeSeriesEdit: mocks.postTimeSeriesEdit,
-  useTimeSeries: () => ({
-    series: mocks.chartSeries,
-    loading: ref(false),
-    refreshing: ref(false),
-    loadingKeys: ref([]),
-    requestRefresh: vi.fn(),
-    pauseRefresh: vi.fn(),
-    resumeRefresh: vi.fn(),
-  }),
-  usePaginatedTimeSeries: () => ({
-    series: mocks.tableSeries,
-    loading: ref(false),
-    refreshing: ref(false),
-    isLoadingMore: ref(false),
-    pageUpdate: ref(undefined),
-    loadMore: mocks.loadMoreTableSeries,
-    requestRefresh: mocks.refreshTableTimeSeries,
-    pauseRefresh: mocks.pauseTableRefresh,
-    resumeRefresh: mocks.resumeTableRefresh,
-  }),
+  useTimeSeries: (requests: () => ActionRequest[]) => {
+    mocks.requests.push(requests)
+    return {
+      series: mocks.chartSeries,
+      loading: ref(false),
+      refreshing: ref(false),
+      loadingKeys: ref([]),
+      requestRefresh: vi.fn(),
+      pauseRefresh: vi.fn(),
+      resumeRefresh: vi.fn(),
+    }
+  },
+  usePaginatedTimeSeries: (requests: () => ActionRequest[]) => {
+    mocks.paginatedRequests.push(requests)
+    return {
+      series: mocks.tableSeries,
+      loading: ref(false),
+      refreshing: ref(false),
+      isLoadingMore: ref(false),
+      pageUpdate: ref(undefined),
+      loadMore: mocks.loadMoreTableSeries,
+      requestRefresh: mocks.refreshTableTimeSeries,
+      pauseRefresh: mocks.pauseTableRefresh,
+      resumeRefresh: mocks.resumeTableRefresh,
+    }
+  },
 }))
 
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
@@ -350,5 +361,57 @@ describe('TimeSeriesComponent table save', () => {
     ).rejects.toThrow('Network error')
 
     expect(mocks.refreshTableTimeSeries).not.toHaveBeenCalled()
+  })
+})
+
+describe('TimeSeriesComponent requests', () => {
+  function getRequests(chartEngine: string) {
+    mocks.chartEngine = chartEngine
+    mocks.requests = []
+    mocks.paginatedRequests = []
+    mocks.chartSeries = ref({})
+    mocks.tableSeries = ref({})
+    const request = 'timeseries?locationIds=a'
+    const requests = [{ key: 'series-1', request }]
+    const app = createApp(TimeSeriesComponent, {
+      config: {
+        requests,
+        subplots: [
+          {
+            id: 'chart',
+            title: '',
+            series: [
+              {
+                id: 'series-1',
+                dataResources: ['series-1'],
+                thresholds: [{ value: 1, description: 'High' }],
+              },
+            ],
+          },
+        ],
+      } as unknown as DisplayConfig,
+      displayType: DisplayType.TimeSeriesTable,
+    })
+    app.mount(document.createElement('div'))
+    const toUrls = (list: (() => ActionRequest[])[]) =>
+      list.flatMap((get) => get().map((item) => item.request))
+    const result = {
+      charts: toUrls(mocks.requests),
+      table: toUrls(mocks.paginatedRequests),
+    }
+    app.unmount()
+    return { request, ...result }
+  }
+
+  it('asks the thresholds for the chart only, not for the brush or the table', () => {
+    const { request, charts, table } = getRequests('v5')
+    // The vertical profiles have no requests here
+    expect(charts).toEqual([`${request}&showThresholds=true`, request])
+    expect(table).toEqual([request])
+  })
+
+  it('does not ask them for the v4 charts', () => {
+    const { request, charts } = getRequests('v4')
+    expect(charts).toEqual([request, request])
   })
 })

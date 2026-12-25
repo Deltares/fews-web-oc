@@ -692,6 +692,8 @@
     "moreRows": "and {count} more",
     "moreSeries": "+{count}, show all series",
     "showAllSeries": "Show all series",
+    "showSeriesAndThresholds": "Show all series and threshold levels",
+    "thresholds": "Thresholds",
     "series": "Series",
     "only": "Only",
     "onlySeries": "Only {name}",

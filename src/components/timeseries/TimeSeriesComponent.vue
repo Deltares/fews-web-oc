@@ -221,6 +221,7 @@ import {
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
+import { getRequestsWithThresholds } from '@/lib/charts/v5/thresholdGroups'
 import { useEnsembleChartConfig } from '@/services/useEnsembleChartConfig'
 
 interface Props {
@@ -386,7 +387,10 @@ const {
   loading: isChartLoading,
   loadStatus: chartLoadStatus,
 } = useTimeSeries(
-  () => props.config.requests,
+  () =>
+    userSettings.chartEngine === 'v5'
+      ? getRequestsWithThresholds(props.config)
+      : props.config.requests,
   chartOptions,
   () => tab.value === DisplayType.TimeSeriesChart,
 )

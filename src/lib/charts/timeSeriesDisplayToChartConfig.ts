@@ -168,6 +168,7 @@ function getChartSeries(
     options: getChartOptions(seriesType, items[0], config),
     style: getChartStyle(seriesType, items[0]),
     thresholds: getThresholdLinesFromItem(items[0], config),
+    thresholdAxis: items[0].thresholdAxis,
     thresholdAxisScaling: items[0].thresholdAxisScaling,
   }
 }

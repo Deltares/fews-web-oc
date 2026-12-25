@@ -61,7 +61,11 @@
             size="sm"
             variant="outlined"
             icon="mdi-format-list-bulleted"
-            :label="t('charts.showAllSeries')"
+            :label="
+              hasLevels
+                ? t('charts.showSeriesAndThresholds')
+                : t('charts.showAllSeries')
+            "
             data-legend-more
           />
           <UiToolbarButton
@@ -165,7 +169,7 @@ const { coarsePointer } = useInputModality()
 const root = useTemplateRef<HTMLElement>('root')
 const measure = useTemplateRef<HTMLElement>('measure')
 const open = ref(false)
-const fittingCount = ref(Infinity)
+const fitting = ref({ count: Infinity, pinned: 0 })
 /** For the entries with a name that is longer than a row */
 const shortened = ref(
   new Map<string, { maxWidth: number; shortened?: string }>(),
@@ -173,27 +177,33 @@ const shortened = ref(
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
 /** Without an Alt key the popover is the way to show only one series */
+const hasLevels = computed(() => props.legend.items.some((item) => item.levels))
+/** Also the only place with the levels of the thresholds */
 const alwaysMore = computed(
   () =>
-    isTouch.value &&
-    props.legend.items.filter((item) => item.interactive).length > 1,
+    hasLevels.value ||
+    (isTouch.value &&
+      props.legend.items.filter((item) => item.interactive).length > 1),
 )
-const visibleCount = computed(() => {
-  const { length } = props.legend.items
-  if (props.overlay) return props.collapsed ? 0 : length
-  return Math.min(fittingCount.value, length)
+const shownItems = computed(() => {
+  const { items } = props.legend
+  if (props.overlay) return props.collapsed ? [] : items
+  const { count, pinned } = fitting.value
+  return items.filter(
+    (_, index) => index < count || index >= items.length - pinned,
+  )
 })
-const shownItems = computed(() =>
-  props.legend.items.slice(0, visibleCount.value),
+/** Changes only when other entries are shown */
+const shownIds = computed(() =>
+  JSON.stringify(shownItems.value.map(({ id }) => id)),
 )
 const measuredItems = computed(() =>
   props.legend.items.filter(
-    (item, index) =>
-      index >= visibleCount.value || shortened.value.has(item.id),
+    (item) => !shownItems.value.includes(item) || shortened.value.has(item.id),
   ),
 )
 const hiddenCount = computed(
-  () => props.legend.items.length - visibleCount.value,
+  () => props.legend.items.length - shownItems.value.length,
 )
 const hasMore = computed(() => hiddenCount.value > 0 || alwaysMore.value)
 const title = computed(() => splitName(props.legend.title ?? ''))
@@ -238,7 +248,7 @@ function restoreFocus(id?: string) {
 
 // Before the update, as an element that is removed has lost its focus after it
 watch(
-  [visibleCount, hasMore, () => props.collapsed],
+  [shownIds, hasMore, () => props.collapsed],
   async () => {
     const active = document.activeElement
     // The popover is in this element too
@@ -293,16 +303,22 @@ function fit() {
   )
   if (measured.length < props.legend.items.length) return
   const widths = measured.map(getWidth)
-  const { count, maxWidth } = fitEntries(widths, {
+  const { items } = props.legend
+  // The thresholds, which are after the series, can be hidden without the list
+  const pinnable =
+    items.length - 1 - items.findLastIndex((item) => !item.levels)
+  const { count, pinned, maxWidth } = fitEntries(widths, {
     moreWidth: getWidth(more),
     gap: Number.parseFloat(style.columnGap) || 0,
     available,
     maxRows: props.maxRows,
     alwaysMore: alwaysMore.value,
+    pinned: pinnable,
   })
-  fittingCount.value = count
+  fitting.value = { count, pinned }
   // Also the only entry, when it leaves no room for the button on its row
-  const limit = count === 1 && count < widths.length ? maxWidth : available
+  const isAlone = count === 1 && pinned === 0 && count < widths.length
+  const limit = isAlone ? maxWidth : available
   shortened.value = new Map(
     widths
       .slice(0, count)
@@ -360,5 +376,7 @@ watch(
 .overlay {
   max-width: 100%;
   overflow: hidden;
+  /* Inside the buttons, else it is cut off */
+  --ui-ring-offset: calc(-1 * var(--ui-ring-width));
 }
 </style>
