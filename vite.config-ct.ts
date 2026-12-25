@@ -46,12 +46,17 @@ function fewsStaticResources(): Plugin {
   }
 }
 
-/** Lets the browser keep the files of the built gallery between the tests */
-function cacheBuiltAssets(): Plugin {
+/**
+ * Serves the built gallery with little work for each test: the browser keeps
+ * its files, and they are not compressed.
+ */
+function serveBuiltAssets(): Plugin {
   return {
-    name: 'cache-built-assets',
+    name: 'serve-built-assets',
     configurePreviewServer: (server) =>
       void server.middlewares.use((req, res, next) => {
+        // Vite preview compresses each response again, also on localhost
+        delete req.headers['accept-encoding']
         if (req.url?.startsWith('/assets/')) {
           // Vite preview sets no-cache itself, after this
           const setHeader = res.setHeader.bind(res)
@@ -94,10 +99,26 @@ export default defineConfig({
   // The built gallery, see `webServer` in playwright-ct.config.ts
   build: {
     outDir: 'dist-ct',
-    // Only served from this machine: a fast build with readable stack traces
-    minify: false,
     reportCompressedSize: false,
-    rolldownOptions: { input: 'playwright/gallery/index.html' },
+    rolldownOptions: {
+      input: 'playwright/gallery/index.html',
+      output: {
+        // Every file that a page loads costs time in each test, so put what
+        // most stories use in one file. With a lower count this file includes
+        // MapLibre, and its styles then apply to stories without a map.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'shared',
+              test: /\.(js|mjs|ts|vue)$/,
+              minShareCount: 25,
+            },
+          ],
+        },
+        // Otherwise modules in the shared file run before what they import
+        strictExecutionOrder: true,
+      },
+    },
   },
   preview: {
     port: CT_SERVER_PORT,
@@ -106,7 +127,7 @@ export default defineConfig({
   },
   plugins: [
     fewsStaticResources(),
-    cacheBuiltAssets(),
+    serveBuiltAssets(),
     cspNonceMeta(),
     tailwindcss(),
     vue({
