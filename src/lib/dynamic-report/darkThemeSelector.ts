@@ -2,7 +2,8 @@
 // report, unless it has ":scope" or "&", which are the element with the report.
 const SCOPE = /:scope(?![\w-])|&/
 // Not part of the report as it is shown in the Web OC
-const PAGE = /^(?:html|body)(?![\w-])|:(?:root|host)(?![\w-])/
+const PAGE_ELEMENT = /^(?:html|body)(?![\w-])/
+const PAGE_PSEUDO_CLASS = /:(?:root|host)(?![\w-])/
 
 /**
  * Whether a selector is for the dark theme: it has the class `dark` on the
@@ -34,7 +35,8 @@ export function canMatchInReport(selectorList: string): boolean {
 
 function isPage(compound: string): boolean {
   // Not in brackets, such as ":not(:root)"
-  return PAGE.test(compound.split('(')[0])
+  const [name] = compound.split('(')
+  return PAGE_ELEMENT.test(name) || PAGE_PSEUDO_CLASS.test(name)
 }
 
 /** The elements of a selector, without the ">" between them */
