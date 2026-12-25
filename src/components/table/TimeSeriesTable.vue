@@ -500,7 +500,11 @@ import {
   type SeriesGap,
 } from '@/lib/table/seriesCells'
 import type { TableHeaderNote } from './tableHeaderNote'
-import { getColumnWidth, useColumnFormats } from './useColumnFormats'
+import {
+  getColumnWidth,
+  getValuesWidth,
+  useColumnFormats,
+} from './useColumnFormats'
 import { getColumnNameLength, getTwoLineLength } from '@/lib/table/headerLines'
 import {
   createSeriesLookup,
@@ -1117,6 +1121,7 @@ provide(
           {
             decimals: columnFormats.value.get(header.key)?.decimals ?? 0,
             startsGroup: header.startsGroup ?? false,
+            width: getValuesWidth(columnFormats.value.get(header.key)),
           },
         ]),
       ),

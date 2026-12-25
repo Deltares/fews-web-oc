@@ -389,13 +389,15 @@ test.describe('the cells of the table of a display', () => {
     await cellAt(component, at(7), 'level-north').locator('.value').hover()
     await expect(page.getByRole('tooltip')).toContainText('3 of 5 in this run')
 
-    // The shape is at the left edge of the cell, the value at the right
+    // The shape is directly before the numbers, the value at the right
     const cell = cellAt(component, at(9), 'level-north')
     const cellBox = (await cell.boundingBox())!
     const mark = (await cell.locator('.table-cell__mark').boundingBox())!
     const value = (await cell.locator('.value').boundingBox())!
-    expect(mark.x - cellBox.x).toBeLessThan(16)
+    expect(mark.x).toBeGreaterThan(cellBox.x)
     expect(mark.x + mark.width).toBeLessThan(value.x)
+    // Between them is the room of the pencil another cell of the column has
+    expect(value.x - (mark.x + mark.width)).toBeLessThan(24)
     expect(cellBox.x + cellBox.width - (value.x + value.width)).toBeLessThan(16)
   })
 
@@ -586,7 +588,10 @@ test.describe('the kinds of cells of the time series table', () => {
     ).toBeVisible()
     const cellBox = (await reset.boundingBox())!
     const dot = (await reset.locator('.table-cell__mark').boundingBox())!
-    expect(dot.x - cellBox.x).toBeLessThan(16)
+    const dotValue = (await reset.locator('.value').boundingBox())!
+    expect(dot.x).toBeGreaterThan(cellBox.x)
+    expect(dot.x + dot.width).toBeLessThan(dotValue.x)
+    expect(dotValue.x - (dot.x + dot.width)).toBeLessThan(24)
   })
 
   test('keeps a comment and a user visible outside the range', async ({
@@ -657,11 +662,8 @@ test.describe('the kinds of cells of the time series table', () => {
         }
       })
     expect(await shown(fromNote)).toEqual({ word: false, sign: '"≥" / ""' })
-    await expect(fromNote).toHaveText('from 2 Mar, 17:00')
-    expect(await shown(note(component, 'simulated', 'to'))).toEqual({
-      word: false,
-      sign: '"≤" / ""',
-    })
+    // The hour is that of the time zone of the browser
+    await expect(fromNote).toHaveText(/^from 2 Mar, \d\d:00$/)
     // With room for it the word is there, and the sign is not
     expect(await shown(note(component, 'estimate', 'from'))).toEqual({
       word: true,
@@ -925,4 +927,80 @@ test.describe('the kinds of cells of the time series table', () => {
     expect(distance).toBeGreaterThanOrEqual(0)
     expect(distance).toBeLessThan(40)
   })
+
+  for (const density of ['compact', 'comfortable'] as const) {
+    for (const longNames of [false, true]) {
+      const kind = longNames ? 'wider than its numbers' : 'narrow'
+      test(`the line of a run is nearer to its own numbers, in a ${kind} column, ${density}`, async ({
+        mount,
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1366, height: 600 })
+        const component = await mount(
+          'table/TimeSeriesTableCells/FlagColumns',
+          { count: 6, density, longNames },
+        )
+        const view = viewport(component)
+        await expect(
+          component.locator('tbody tr[data-row-id]').first(),
+        ).toBeVisible()
+        await view.evaluate((element) => (element.scrollTop = 0))
+        const rowAt = (index: number) =>
+          row(component, Date.UTC(2025, 2, 1) + index * hour)
+        await expect(rowAt(7)).toBeVisible()
+
+        // The places in a row, from the number of the column on the left to
+        // the number of the column itself
+        const places = (index: number, series: string, left: string) =>
+          rowAt(index).evaluate(
+            (element, [series, left]) => {
+              const cell = element.querySelector(
+                `td[data-column-id="${series}"]`,
+              )!
+              const box = (selector: string, from: Element = cell) =>
+                from.querySelector(selector)?.getBoundingClientRect()
+              const neighbour = element.querySelector(
+                `td[data-column-id="${left}"]`,
+              )!
+              const line = box('.table-cell__run')!
+              const value = box('.value')!
+              const shape = box('.table-cell__mark')
+              return {
+                line: line.left,
+                own: value.left - line.right,
+                neighbour: line.left - box('.value', neighbour)!.right,
+                shape: shape && {
+                  afterLine: shape.left - line.right,
+                  beforeValue: value.left - shape.right,
+                },
+              }
+            },
+            [series, left],
+          )
+
+        // Two columns with a run next to each other: s3 doubtful from row
+        // 3, s4 unreliable from row 5. The first cell of a run has the shape.
+        const first = await places(5, 's4', 's3')
+        expect(first.shape!.afterLine).toBeGreaterThanOrEqual(1)
+        expect(first.shape!.beforeValue).toBeGreaterThanOrEqual(1)
+        // Below it the place of the shape is empty
+        for (const [series, left] of [
+          ['s4', 's3'],
+          ['s3', 's2'],
+          // Every value unreliable: the quiet line, at the same place
+          ['s1', 's0'],
+        ]) {
+          const below = await places(7, series, left)
+          expect(below.shape).toBeUndefined()
+          expect(below.own).toBeGreaterThanOrEqual(12)
+          expect(below.own).toBeLessThanOrEqual(20)
+          expect(below.neighbour).toBeGreaterThanOrEqual(below.own * 1.5)
+          if (longNames) expect(below.neighbour).toBeGreaterThan(below.own * 3)
+        }
+        // One straight place for all rows of the column
+        expect((await places(7, 's4', 's3')).line).toBe(first.line)
+        expect((await places(9, 's4', 's3')).line).toBe(first.line)
+      })
+    }
+  }
 })

@@ -68,8 +68,13 @@ export interface ColumnFormat {
   rawLength: number
   /** The number of characters of the longest value as it is shown */
   valueLength: number
-  /** The most marks a cell has next to its value: flag shape, edited */
-  markCount: number
+  /**
+   * A value has the mark of a flag: its line and shape need room. A comment
+   * is a corner of the cell and needs none.
+   */
+  hasFlagMark: boolean
+  /** A cell has the pencil of a saved change, which needs room */
+  hasEditMark: boolean
 }
 
 export const emptyColumnFormat: ColumnFormat = {
@@ -77,21 +82,8 @@ export const emptyColumnFormat: ColumnFormat = {
   wholeLength: 1,
   rawLength: 0,
   valueLength: 1,
-  markCount: 0,
-}
-
-type CellDatum = Exclude<TableData[string], Date>
-
-/**
- * The marks of a cell that need room next to its value: the shape of a flag
- * at the left edge and the pencil of a change. A comment is a corner of the
- * cell and needs none.
- */
-function countMarks(datum: CellDatum): number {
-  let marks = 0
-  if (getCellMarkShape(datum)) marks++
-  if (isEditedCell(datum)) marks++
-  return marks
+  hasFlagMark: false,
+  hasEditMark: false,
 }
 
 /** The lengths of one value: of its whole part, or of the value as it is */
@@ -118,14 +110,16 @@ export function getColumnFormat(
   previous: ColumnFormat = emptyColumnFormat,
   limit = maxColumnDecimals,
 ): ColumnFormat {
-  let { decimals, wholeLength, rawLength, markCount } = previous
+  let { decimals, wholeLength, rawLength } = previous
+  let { hasFlagMark, hasEditMark } = previous
 
   for (const row of rows) {
     const datum = row[seriesId]
     if (!datum || datum instanceof Date) continue
 
     const hasValue = hasCellValue(datum)
-    markCount = Math.max(markCount, countMarks(datum))
+    hasFlagMark ||= getCellMarkShape(datum) !== undefined
+    hasEditMark ||= isEditedCell(datum)
     if (!hasValue) continue
 
     const value = measureValue(datum.y as number, limit)
@@ -141,6 +135,7 @@ export function getColumnFormat(
     wholeLength,
     rawLength,
     valueLength: Math.max(rawLength, paddedLength),
-    markCount,
+    hasFlagMark,
+    hasEditMark,
   }
 }

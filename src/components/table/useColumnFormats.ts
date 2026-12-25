@@ -37,9 +37,40 @@ export function useColumnFormats(
   return formats
 }
 
-/** The room in a cell for the longest value of a column and its marks */
+/**
+ * The room of the marks before the numbers of a column, in px. From left to
+ * right: the line of a run (3), the shape of its flag (11) with a little
+ * room on both sides, the pencil of a saved change, the number.
+ */
+const flagRoom = 17
+const editRoom = 16
+/**
+ * The room a column with flags has before its line, so the line is clearly
+ * nearer to its own numbers than to those of the column on its left. More
+ * with pencils, which stand between the line and the number.
+ */
+const flagLead = 12
+
+function getMarkRoom(format: ColumnFormat) {
+  return (
+    (format.hasFlagMark ? flagRoom : 0) + (format.hasEditMark ? editRoom : 0)
+  )
+}
+
+/**
+ * The room for the longest value of a column with the marks before it: the
+ * line and the shape of a flag stand at its left, at one place for all rows.
+ */
+export function getValuesWidth(format: ColumnFormat | undefined): string {
+  if (!format) return '1ch'
+  return `calc(${format.valueLength}ch + ${getMarkRoom(format)}px)`
+}
+
+/** The room in a cell for the values of a column, see {@link getValuesWidth} */
 export function getColumnWidth(format: ColumnFormat | undefined): string {
   if (!format) return '1ch'
-  // A mark is a drawing of 11px with the room around it
-  return `calc(${format.valueLength}ch + ${format.markCount * 16}px)`
+  const lead = format.hasFlagMark
+    ? flagLead + (format.hasEditMark ? editRoom : 0)
+    : 0
+  return `calc(${format.valueLength}ch + ${getMarkRoom(format) + lead}px)`
 }

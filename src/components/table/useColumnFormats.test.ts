@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { TableData } from '@/lib/table/tableData'
-import { getColumnWidth, useColumnFormats } from './useColumnFormats'
+import {
+  getColumnWidth,
+  getValuesWidth,
+  useColumnFormats,
+} from './useColumnFormats'
 
 function rows(id: string, values: number[]): TableData[] {
   return values.map((y, index) => ({
@@ -54,19 +58,41 @@ describe('useColumnFormats', () => {
 })
 
 describe('getColumnWidth', () => {
-  it('has room for the longest value and the marks next to it', () => {
-    expect(
-      getColumnWidth({
-        decimals: 3,
-        wholeLength: 4,
-        rawLength: 0,
-        valueLength: 8,
-        markCount: 2,
-      }),
-    ).toBe('calc(8ch + 32px)')
+  const format = {
+    decimals: 3,
+    wholeLength: 4,
+    rawLength: 0,
+    valueLength: 8,
+    hasFlagMark: false,
+    hasEditMark: false,
+  }
+
+  it('is the room of the longest value in a column without marks', () => {
+    expect(getColumnWidth(format)).toBe('calc(8ch + 0px)')
+    expect(getValuesWidth(format)).toBe('calc(8ch + 0px)')
+  })
+
+  it('has room for the line and shape of a flag, and some before the line', () => {
+    const flagged = { ...format, hasFlagMark: true }
+    // The marks stand directly before the numbers
+    expect(getValuesWidth(flagged)).toBe('calc(8ch + 17px)')
+    // The room before them keeps the line apart from the column on its left
+    expect(getColumnWidth(flagged)).toBe('calc(8ch + 29px)')
+  })
+
+  it('has room for the pencil of a saved change', () => {
+    const edited = { ...format, hasEditMark: true }
+    expect(getValuesWidth(edited)).toBe('calc(8ch + 16px)')
+    expect(getColumnWidth(edited)).toBe('calc(8ch + 16px)')
+    // With a flag too the pencil is between the line and the number: the
+    // line gets as much more room before it
+    const both = { ...edited, hasFlagMark: true }
+    expect(getValuesWidth(both)).toBe('calc(8ch + 33px)')
+    expect(getColumnWidth(both)).toBe('calc(8ch + 61px)')
   })
 
   it('is one character without a format', () => {
     expect(getColumnWidth(undefined)).toBe('1ch')
+    expect(getValuesWidth(undefined)).toBe('1ch')
   })
 })

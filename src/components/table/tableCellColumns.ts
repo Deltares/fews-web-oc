@@ -7,6 +7,11 @@ export interface TableCellColumn {
   decimals: number
   /** The column is the first of a group, or the first after one */
   startsGroup: boolean
+  /**
+   * The room for the longest value of the column and its marks, as a CSS
+   * width: the marks of a flag stand at its left, next to the numbers
+   */
+  width?: string
 }
 
 /**

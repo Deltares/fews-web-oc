@@ -5,7 +5,12 @@
     readers: copying cells gives the values as they are. A cell outside the
     range of its series has nothing, and no name either.
   -->
-  <span v-if="cell" class="table-cell-with-flag" :class="cell.groupClass">
+  <span
+    v-if="cell"
+    class="table-cell-with-flag"
+    :class="cell.groupClass"
+    :style="cell.valuesStyle"
+  >
     <!-- Most cells have no mark: one block, so those cells are fewer nodes -->
     <template v-if="cell.hasMarks">
       <!--
@@ -129,6 +134,11 @@ const cell = computed(() => {
     datum,
     texts,
     groupClass: column?.startsGroup ? 'table-cell--starts-group' : undefined,
+    // Only a cell with a mark of a flag needs to know where the numbers are
+    valuesStyle:
+      column?.width && (runKind || isReset)
+        ? { '--table-cell-values': column.width }
+        : undefined,
     hasValue,
     isGap,
     row,
@@ -193,10 +203,13 @@ const hasShape = computed(() => {
 }
 
 /*
- * The marks of a flag are at the left edge of the cell, so the value keeps
- * the right edge for itself: the line of a run and, next to it, the shape.
- * Their place is that of the cell, which the table makes the box they are
- * positioned in.
+ * The marks of a flag are at the left, so the value keeps the right edge
+ * for itself: the line of a run and, next to it, the shape. Their place is
+ * that of the cell, which the table makes the box they are positioned in.
+ *
+ * In a table they stand directly before the numbers of the column, at the
+ * left of the room its longest value needs: one straight place for all rows,
+ * also in a column that its header makes wider than its numbers.
  */
 .table-cell__run {
   position: absolute;
@@ -206,6 +219,16 @@ const hasShape = computed(() => {
   width: 0;
   border-left: 3px solid var(--table-flag-line);
   pointer-events: none;
+}
+
+[style*='--table-cell-values'] > .table-cell__run {
+  right: calc(var(--ui-control-px) + var(--table-cell-values) - 3px);
+  left: auto;
+}
+
+[style*='--table-cell-values'] > .table-cell__mark {
+  right: calc(var(--ui-control-px) + var(--table-cell-values) - 15px);
+  left: auto;
 }
 
 /* Doubtful is dashed, unreliable solid: told apart without colour */

@@ -1,4 +1,4 @@
-import { defineComponent, h, ref, type PropType } from 'vue'
+import { defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -212,10 +212,11 @@ export const SixCases = defineComponent({
 })
 
 /**
- * `count` series with short names, as narrow as their numbers. Of every six
- * the second is all unreliable, the fourth has a run of doubtful values and
- * the fifth a single unreliable one: how a mark stands next to the column
- * on its left.
+ * `count` series with short names, as narrow as their numbers, or with
+ * `longNames` wider than them. Of every six the second is all unreliable,
+ * the fourth has a run of doubtful values and the fifth, next to it, a run
+ * of unreliable ones: how a mark stands between its own numbers and those
+ * of the column on its left.
  */
 export const FlagColumns = defineComponent({
   props: {
@@ -224,15 +225,17 @@ export const FlagColumns = defineComponent({
       type: String as PropType<'compact' | 'comfortable'>,
       default: 'compact',
     },
+    longNames: { type: Boolean, default: false },
     width: { type: String, default: '100%' },
   },
   setup(props) {
     useStoryFlags()
     setDensitySetting(props.density)
+    onUnmounted(() => setDensitySetting('auto'))
     const flagOf = (column: number, row: number) => {
       if (column % 6 === 1) return '6'
       if (column % 6 === 3 && row >= 3 && row <= 8) return '3'
-      if (column % 6 === 4 && row === 5) return '6'
+      if (column % 6 === 4 && row >= 5 && row <= 9) return '6'
       return '0'
     }
     const ids = Array.from({ length: props.count }, (_, index) => `s${index}`)
@@ -240,7 +243,12 @@ export const FlagColumns = defineComponent({
       id: 'flag-columns',
       title: 'Flag columns',
       series: ids.map((id, index) =>
-        storySeries(id, `S${index + 1}`, 'm', colours[index % colours.length]),
+        storySeries(
+          id,
+          props.longNames ? `${index + 1} Northern station` : `S${index + 1}`,
+          'm',
+          colours[index % colours.length],
+        ),
       ),
     }
     const series: Record<string, Series> = {}

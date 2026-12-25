@@ -91,41 +91,53 @@ describe('getColumnFormat', () => {
     expect(more).toMatchObject({ decimals: 4, valueLength: 8 })
   })
 
-  it('counts the marks that need room next to a value', () => {
-    expect(getColumnFormat(rows({ y: 1 }), 'a').markCount).toBe(0)
+  it('tells the marks that need room before a value', () => {
+    const marks = (...cells: Parameters<typeof rows>) => {
+      const { hasFlagMark, hasEditMark } = getColumnFormat(rows(...cells), 'a')
+      return { hasFlagMark, hasEditMark }
+    }
+    const none = { hasFlagMark: false, hasEditMark: false }
+    expect(marks({ y: 1 })).toEqual(none)
     expect(
-      getColumnFormat(
-        rows(
-          { y: 1, flagQuality: 'DOUBTFUL' },
-          // A comment is a corner of the cell and needs no room
-          { y: 2, flagQuality: 'UNRELIABLE', comment: 'checked' },
-          { y: null, flagQuality: 'UNRELIABLE' },
-        ),
-        'a',
-      ).markCount,
-    ).toBe(1)
+      marks(
+        { y: 1, flagQuality: 'DOUBTFUL' },
+        // A comment is a corner of the cell and needs no room
+        { y: 2, flagQuality: 'UNRELIABLE', comment: 'checked' },
+        { y: null, flagQuality: 'UNRELIABLE' },
+      ),
+    ).toEqual({ hasFlagMark: true, hasEditMark: false })
     // The shape of a flag and the pencil of a change by a user
-    expect(
-      getColumnFormat(
-        rows({ y: 2, flagQuality: 'UNRELIABLE', user: 'me' }),
-        'a',
-      ).markCount,
-    ).toBe(2)
-    expect(getColumnFormat(rows({ y: 2, user: 'me' }), 'a').markCount).toBe(1)
+    expect(marks({ y: 2, flagQuality: 'UNRELIABLE', user: 'me' })).toEqual({
+      hasFlagMark: true,
+      hasEditMark: true,
+    })
+    expect(marks({ y: 2, user: 'me' })).toEqual({
+      hasFlagMark: false,
+      hasEditMark: true,
+    })
     // Without a value: no quality mark, a pencil for a user
     const empty = {
       y: null,
       flagQuality: 'UNRELIABLE',
       flagOrigin: 'CORRECTED',
     } as const
-    expect(getColumnFormat(rows(empty), 'a').markCount).toBe(0)
-    expect(
-      getColumnFormat(rows({ ...empty, comment: 'removed' }), 'a').markCount,
-    ).toBe(0)
-    expect(
-      getColumnFormat(rows({ ...empty, comment: 'removed', user: 'me' }), 'a')
-        .markCount,
-    ).toBe(1)
+    expect(marks(empty)).toEqual(none)
+    expect(marks({ ...empty, comment: 'removed' })).toEqual(none)
+    expect(marks({ ...empty, comment: 'removed', user: 'me' })).toEqual({
+      hasFlagMark: false,
+      hasEditMark: true,
+    })
+  })
+
+  it('keeps the room of a mark when other rows have none', () => {
+    const flagged = getColumnFormat(
+      rows({ y: 1, flagQuality: 'DOUBTFUL', user: 'me' }),
+      'a',
+    )
+    expect(getColumnFormat(rows({ y: 1 }), 'a', flagged)).toMatchObject({
+      hasFlagMark: true,
+      hasEditMark: true,
+    })
   })
 
   it('handles a series without data', () => {
