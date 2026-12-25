@@ -40,7 +40,7 @@ import { splitName, type LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import ChartLegendEntryContent from './ChartLegendEntryContent.vue'
 import { useLegendActions } from './useLegendActions'
-import { useLegendValueText } from './useLegendValueText'
+import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
 
 const props = defineProps<{
   item: LegendItem

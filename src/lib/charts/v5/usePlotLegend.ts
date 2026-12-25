@@ -7,6 +7,7 @@ import type {
 import { computed, shallowRef, watch, type ShallowRef } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import { useLegendValueText } from './useLegendValueText'
 import { getDrawnBars } from './barRows'
 import { findMarkSource, getMarkUnit } from './chartMarks'
 import { getChartLegend } from './legend'
@@ -32,6 +33,7 @@ export function usePlotLegend(
   plot: Readonly<ShallowRef<Plot | undefined>>,
   options: PlotLegendOptions,
 ) {
+  const formatValue = useLegendValueText()
   const entries = shallowRef<readonly LegendEntry[]>([])
   const samples = shallowRef<readonly CrossSectionSample[]>([])
   const digits = shallowRef<Record<string, number>>({})
@@ -101,16 +103,26 @@ export function usePlotLegend(
     return item && bars.value.get(item)
   }
 
+  /** By item: its lines and points, which can each have a value label */
+  const labelledMarks = computed(
+    () =>
+      new Map(
+        legend.value.items.map(({ id, markIds }) => [
+          id,
+          markIds.filter((markId) => getSource(markId)?.isLine),
+        ]),
+      ),
+  )
+
   /**
-   * The lines and points that are not hidden: each can have a value label. Not
-   * those with a value now, as that number changes with the selected time.
+   * Of the series that are not hidden. Not only of those with a value now, as
+   * that number changes with the selected time.
    */
   const labelCount = computed(
     () =>
       legend.value.items
         .filter(({ hidden }) => !hidden)
-        .flatMap(({ markIds }) => markIds)
-        .filter((id) => getSource(id)?.isLine).length,
+        .flatMap(({ id }) => labelledMarks.value.get(id) ?? []).length,
   )
 
   /** By item; undefined without a selected time */
@@ -154,5 +166,14 @@ export function usePlotLegend(
       ),
   )
 
-  return { legend, values, valueRooms, isTimeInView, labelCount }
+  /** The value of an item or why it has none, unless it has a label for that */
+  function getValueText(id: string, hasLabels: boolean): string | undefined {
+    const item = legend.value.items.find((candidate) => candidate.id === id)
+    const value = values.value?.get(id)
+    if (!item || !value || !isTimeInView.value) return undefined
+    if (hasLabels && labelledMarks.value.get(id)?.length) return undefined
+    return formatValue(value, item.unit)
+  }
+
+  return { legend, values, valueRooms, isTimeInView, labelCount, getValueText }
 }

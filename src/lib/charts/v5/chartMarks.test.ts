@@ -36,7 +36,7 @@ describe('findMarkSource', () => {
   })
 
   it('finds the series of a layer of stacked bars', () => {
-    const id = `bars::layer:${encodeURIComponent('0:b')}`
+    const id = `bars::layer:${encodeURIComponent('1:b')}`
     expect(find(id)?.resources).toEqual([series.b])
   })
 

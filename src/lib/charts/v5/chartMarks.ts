@@ -20,28 +20,21 @@ function getResources(id: string, resources: Record<string, Series>) {
   )
 }
 
+/** The id of a mark, or of the layer of stacked bars: "index:id[:n]" */
+export function toMarkId(entryId: string): string {
+  const layer = entryId.lastIndexOf(LAYER)
+  return layer === -1
+    ? entryId
+    : decodeURIComponent(entryId.slice(layer + LAYER.length))
+}
+
 /** The series of a mark, or of a layer of stacked bars, of `toPlotConfig` */
 export function findMarkSource(
-  markId: string,
+  entryId: string,
   config: ChartConfig,
   resources: Record<string, Series>,
 ): MarkSource | undefined {
-  const layerStart = markId.lastIndexOf(LAYER)
-  if (layerStart !== -1) {
-    const layer = decodeURIComponent(markId.slice(layerStart + LAYER.length))
-    const id = layer.slice(layer.indexOf(':') + 1)
-    const item = config.series.find(
-      (series) => series.type === 'bar' && series.id === id,
-    )
-    return (
-      item && {
-        item,
-        resources: getResources(item.dataResources[0], resources),
-        isLine: false,
-      }
-    )
-  }
-
+  const markId = toMarkId(entryId)
   for (const [index, item] of config.series.entries()) {
     const prefix = `${index}:${item.id}`
     const ids =

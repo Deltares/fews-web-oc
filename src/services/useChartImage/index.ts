@@ -66,7 +66,8 @@ export function useChartImage(
       title,
       lines,
       unit,
-      legend: (all: typeof entries) => getPlotImageLegend(all, translate),
+      legend: (all: typeof entries) =>
+        getPlotImageLegend(all, translate, context.getValueText),
       width: getImageWidth(currentPlot.size.get().width, entries),
     }
     const style = getComputedStyle(currentPlot.element)

@@ -8,11 +8,12 @@
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
         : 'tw:relative tw:px-2 tw:py-0.5'
     "
+    :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
   >
     <div
       v-if="legend.title && !collapsed"
       class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
-      :class="overlay ? 'tw:px-2' : { 'tw:pe-9': reserveCorner }"
+      :class="{ 'tw:px-2': overlay }"
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
@@ -23,11 +24,7 @@
       :label="legend.title ?? t('charts.legend')"
       :orientation="overlay ? 'vertical' : 'horizontal'"
       class="tw:flex! tw:min-w-0 tw:gap-1!"
-      :class="
-        overlay
-          ? 'tw:items-start! tw:gap-0!'
-          : ['tw:flex-wrap', { 'tw:pe-8': reserveCorner && !legend.title }]
-      "
+      :class="overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap'"
     >
       <ChartLegendEntry
         v-for="item in shownItems"
@@ -154,8 +151,8 @@ const props = defineProps<{
   overlay?: boolean
   /** Only a button, over a plot without room for the entries */
   collapsed?: boolean
-  /** Leaves room for a button in the corner */
-  reserveCorner?: boolean
+  /** The width of the buttons in the corner that it leaves room for */
+  cornerWidth?: number
 }>()
 
 const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()
@@ -304,7 +301,7 @@ watch(
     props.reserveValues,
     props.maxRows,
     props.width,
-    props.reserveCorner,
+    props.cornerWidth,
     props.overlay,
     density.value,
     alwaysMore.value,

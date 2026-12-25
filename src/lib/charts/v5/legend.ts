@@ -34,10 +34,11 @@ export function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
   return child ? getLegendSymbol(child) : entry.symbol
 }
 
-function getMarkIds(entry: LegendEntry): string[] {
+/** The entries of the marks behind an entry; marks of one name are one entry */
+export function getMarkEntries(entry: LegendEntry): LegendEntry[] {
   return entry.children.length > 0
-    ? entry.children.flatMap(getMarkIds)
-    : [entry.id]
+    ? entry.children.flatMap(getMarkEntries)
+    : [entry]
 }
 
 /** The unit when all marks have the same one */
@@ -51,23 +52,20 @@ export function getChartLegend(
   getUnit: (markId: string) => string,
   forecastLegend?: string,
 ): ChartLegendModel {
-  // A mark without a label gets its id, which is not a name for the user
-  const items = entries
-    .filter((entry) => entry.label.trim() && entry.label !== entry.id)
-    .map((entry) => {
-      const markIds = getMarkIds(entry)
-      return {
-        id: entry.id,
-        name: entry.label,
-        shortName: entry.label,
-        unit: getSharedUnit(markIds, getUnit),
-        symbol: getLegendSymbol(entry),
-        hidden: entry.visibility === 'hidden',
-        interactive: !entry.disabled,
-        runText: getMatchingIndexedString(entry.label, forecastLegend),
-        markIds,
-      }
-    })
+  const items = entries.filter(isNamedEntry).map((entry) => {
+    const markIds = getMarkEntries(entry).map(({ id }) => id)
+    return {
+      id: entry.id,
+      name: entry.label,
+      shortName: entry.label,
+      unit: getSharedUnit(markIds, getUnit),
+      symbol: getLegendSymbol(entry),
+      hidden: entry.visibility === 'hidden',
+      interactive: !entry.disabled,
+      runText: getMatchingIndexedString(entry.label, forecastLegend),
+      markIds,
+    }
+  })
 
   // A title that is wrong for some of the series is no title
   const { groups, names } = groupSeriesNames(items)

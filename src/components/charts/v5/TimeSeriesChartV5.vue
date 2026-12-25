@@ -37,8 +37,8 @@
         :width="width"
         :overlay="isLegendOverlay"
         :collapsed="isLegendCollapsed"
-        :reserve-corner="
-          canMaximize && !message && settings.legend.placement === 'above chart'
+        :corner-width="
+          settings.legend.placement === 'above chart' ? cornerWidth : 0
         "
         @toggle="toggleLine"
         @isolate="plot?.legend.isolate($event, 'external')"
@@ -444,14 +444,6 @@ function getDragZoomModifier(): ModifierKey {
 
 const chartName = computed(() => getChartName(props.config, props.imageTitle))
 const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
-const showsImageActions = computed(() => !!props.imageActions && !message.value)
-// Keeps the legend clear of the buttons
-const legendMargin = computed<ChartMargin>(() => {
-  if (!showsImageActions.value) return margin.value
-  // The legend ends 8px further to the right than its margin says
-  const right = Math.max(margin.value.right ?? 0, cornerWidth.value + 8)
-  return { ...margin.value, right }
-})
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
 
@@ -690,6 +682,7 @@ const {
   valueRooms,
   isTimeInView,
   labelCount,
+  getValueText,
 } = usePlotLegend(plot, {
   config: () => props.config,
   series: () => props.series,
@@ -951,6 +944,7 @@ const image = useChartImage(
           ])
         : undefined,
       selectedTime: props.highlightTime,
+      getValueText: (id) => getValueText(id, !showLegendValues.value),
       hasAxisTitles: props.settings.yAxis.yLabel,
       incomplete: partlyFailed.value,
     }

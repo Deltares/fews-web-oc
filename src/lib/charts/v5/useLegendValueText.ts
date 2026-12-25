@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import type { LegendValue } from '@/lib/charts/v5/legendValues'
+import type { LegendValue } from './legendValues'
 
 /** The value of a series at the selected time, or why there is none */
 export function useLegendValueText() {

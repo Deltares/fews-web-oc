@@ -72,7 +72,7 @@ import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue } from '@/lib/charts/v5/legendValues'
 import SeriesSwatch from './SeriesSwatch.vue'
 import { useLegendActions } from './useLegendActions'
-import { useLegendValueText } from './useLegendValueText'
+import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
 
 const props = defineProps<{
   items: LegendItem[]
