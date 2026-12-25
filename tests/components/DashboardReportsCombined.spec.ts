@@ -196,8 +196,9 @@ test.describe('the rows of the report toolbar in a panel', () => {
         const height = (await toolbar.boundingBox())!.height
         expect(height).toBeLessThanOrEqual(rows[index] === 1 ? 44 : 72)
 
-        // The date and time of the analysis are not cut off
-        await expect(time).toContainText('25 Dec 2026, 01:00')
+        // The date and time of the analysis, in the time zone of the browser,
+        // are not cut off
+        await expect(time).toContainText(/25 Dec 2026, \d{2}:00 \S+/)
         const shown = await time.evaluate((element, whole) => {
           const text =
             [...element.querySelectorAll('*')].find(
@@ -326,7 +327,7 @@ test.describe('the rows of the report toolbar in a panel', () => {
       const time = report
         .getByRole('combobox', { name: 'Analysis time' })
         .or(report.getByTestId('report-analysis-time'))
-      await expect(time).toContainText('25 Dec 2026, 01:00 CET')
+      await expect(time).toContainText(/25 Dec 2026, \d{2}:00 \S+$/)
       const text = time.getByText('25 Dec 2026', { exact: false }).last()
       expect(
         await text.evaluate(
