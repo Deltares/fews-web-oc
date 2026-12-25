@@ -318,9 +318,9 @@ const id = useId()
 const exportControl = `${id}-export`
 const screenshotControl = `${id}-screenshot`
 watch(isNarrow, async () => {
-  const control = document.activeElement
-    ?.closest('[data-control]')
-    ?.getAttribute('data-control')
+  const control =
+    document.activeElement?.closest<HTMLElement>('[data-control]')?.dataset
+      .control
   if (control !== exportControl && control !== screenshotControl) return
   await nextTick()
   document.querySelector<HTMLElement>(`[data-control="${control}"]`)?.focus()
