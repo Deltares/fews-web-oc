@@ -252,8 +252,8 @@ test('traces the hovered ensemble member in the v5 chart', async ({
     await expect(members.first()).toHaveAttribute('d', /^M.+L/)
   }
   const point = await members.first().evaluate((element: SVGPathElement) => {
-    const middle = element.getPointAtLength(element.getTotalLength() / 2)
-    return new DOMPoint(middle.x, middle.y).matrixTransform(
+    const quarter = element.getPointAtLength(element.getTotalLength() / 4)
+    return new DOMPoint(quarter.x, quarter.y).matrixTransform(
       element.getScreenCTM()!,
     )
   })

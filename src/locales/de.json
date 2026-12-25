@@ -459,6 +459,7 @@
     "layerInformation": "Layerinformationen",
     "animateStreamlines": "Stromlinien animieren",
     "colourScale": "Farbskala",
+    "mapLegend": "Kartenlegende",
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
     "accumulation": "Akkumulation",
@@ -522,6 +523,20 @@
     "noExpectedRuntime": "Keine erwartete Laufzeit",
     "expectedTimeRemaining": "Verbleibende erwartete Zeit",
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
+  },
+  "runLine": {
+    "label": "Vorhersageläufe",
+    "t0": "T0 {date}",
+    "t0Mark": "T0",
+    "minutes": "{n} Min.",
+    "hours": "{n} Std.",
+    "days": "{n} T.",
+    "old": "{age} alt",
+    "ahead": "in {age}",
+    "moreRuns": "+{count} Lauf | +{count} Läufe",
+    "allRuns": "Läufe in dieser Anzeige",
+    "newerRunInProgress": "Neuerer Lauf in Arbeit",
+    "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",
@@ -630,6 +645,7 @@
     "step": "Schritt {index} von {count}"
   },
   "charts": {
+    "now": "Jetzt",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",

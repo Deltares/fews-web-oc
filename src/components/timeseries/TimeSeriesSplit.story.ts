@@ -10,6 +10,27 @@ import {
 import TimeSeriesSplit from './TimeSeriesSplit.vue'
 import TimeSeriesWindowActions from './TimeSeriesWindowActions.vue'
 
+interface TimeSeriesSlotProps {
+  windowActions: InstanceType<typeof TimeSeriesWindowActions>['$props']
+}
+
+function timeSeriesWindow(
+  location: string,
+  windowActions: TimeSeriesSlotProps['windowActions'],
+  onClose: () => void,
+) {
+  return h(
+    WindowComponent,
+    { title: location },
+    {
+      'toolbar-append': () =>
+        h(TimeSeriesWindowActions, { ...windowActions, onClose }),
+      default: () =>
+        h('div', { 'data-testid': 'window' }, [`Series of ${location}`]),
+    },
+  )
+}
+
 /** A display with the time series of a location; narrow, it shows one of them */
 export const Split = defineComponent({
   props: {
@@ -25,6 +46,7 @@ export const Split = defineComponent({
         { onClick: () => (location.value = id) },
         () => `Select ${id}`,
       )
+    const close = () => (location.value = undefined)
     location.value = 'Weir'
     return () =>
       frame(props as FrameProps, () => [
@@ -45,29 +67,9 @@ export const Split = defineComponent({
             },
             {
               default: () => h('div', { 'data-testid': 'display' }, 'Rivers'),
-              'time-series': ({
-                windowActions,
-              }: {
-                windowActions: InstanceType<
-                  typeof TimeSeriesWindowActions
-                >['$props']
-              }) =>
+              'time-series': ({ windowActions }: TimeSeriesSlotProps) =>
                 location.value &&
-                h(
-                  WindowComponent,
-                  { title: location.value },
-                  {
-                    'toolbar-append': () =>
-                      h(TimeSeriesWindowActions, {
-                        ...windowActions,
-                        onClose: () => (location.value = undefined),
-                      }),
-                    default: () =>
-                      h('div', { 'data-testid': 'window' }, [
-                        `Series of ${location.value}`,
-                      ]),
-                  },
-                ),
+                timeSeriesWindow(location.value, windowActions, close),
             },
           ),
         ),

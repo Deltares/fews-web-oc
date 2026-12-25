@@ -49,7 +49,7 @@ const chartEngines = {
   v5: {
     chart: '.chart-v5',
     xTicks: '[data-scale="x0"] [data-axis-ticks] text',
-    canvas: '.chart-container > svg > rect',
+    canvas: '.chart-container > svg > rect:not([data-layer])',
     curve: '.chart-container svg path[data-mark="line"]',
     // v5 zooms further per wheel step; stay above the minimum refetch range
     wheelDelta: -100,

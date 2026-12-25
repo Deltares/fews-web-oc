@@ -1,0 +1,139 @@
+<template>
+  <div
+    :aria-busy="runs.length === 0"
+    class="tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
+    data-testid="run-line"
+  >
+    <RunLineRow
+      :runs="runs"
+      :now="now"
+      :newer-run="newerRun"
+      :level="level"
+      :show-index="showIndex"
+      @open-task-overview="emit('open-task-overview')"
+    />
+    <!--
+      A copy that nobody sees or reads, to find out what fits. The row that
+      is shown only changes when another level fits, so its list stays open
+      and focus stays where it is.
+    -->
+    <div
+      ref="probe"
+      aria-hidden="true"
+      inert
+      class="tw:invisible tw:absolute tw:inset-x-0 tw:top-0 tw:h-0 tw:overflow-hidden"
+    >
+      <RunLineRow
+        :runs="runs"
+        :now="now"
+        :newer-run="newerRun"
+        :level="probeLevel"
+        :show-index="showIndex"
+        :class="isFitting ? '' : 'tw:w-max'"
+        probe
+      />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * One line that says which runs a time series window shows: name of the
+ * workflow or model, T0, age and whether the run is current. Shows the
+ * newest and the oldest run; the others are in a list behind "+2 runs". The
+ * button to the list says when a run in it is not current.
+ *
+ * The line shows as much as fits. A copy of the row that is not shown
+ * starts with everything and takes one step back as long as its content is
+ * wider than the line, see `RunLineLevel`. A row and its entries cut off
+ * what does not fit, so parts are never drawn over each other; the steps
+ * back see to it that nothing is cut off.
+ *
+ * Without runs it keeps its height, so the window does not move when the
+ * runs arrive.
+ */
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
+import type { DisplayRun } from '@/lib/runs/displayRuns'
+import RunLineRow from './RunLineRow.vue'
+import { RunLineLevel as Level } from './runLineLevel'
+
+const props = defineProps<{
+  /** The newest first */
+  runs: DisplayRun[]
+  now: Date
+  /** A newer run of a shown workflow that has not finished */
+  newerRun?: { hint: string } | null
+  /**
+   * The display has series of more than one run, also when the line shows
+   * one of them. That one then keeps its index, so it is not read as the
+   * only run.
+   */
+  severalRuns?: boolean
+}>()
+const emit = defineEmits<{ 'open-task-overview': [] }>()
+
+const { locale } = useI18n()
+const showIndex = computed(() => props.severalRuns || props.runs.length > 1)
+
+const probe = useTemplateRef<HTMLElement>('probe')
+const probeRow = () => probe.value?.firstElementChild as HTMLElement | null
+const level = ref<number>(Level.Full)
+const probeLevel = ref<number>(Level.Full)
+// While measuring the copy is as wide as the line. In between it is as wide
+// as all of its content, to see when the width of a text changes.
+const isFitting = ref(false)
+let contentWidth = -1
+
+let fits = 0
+/** Finds the first level at which the content is not wider than the line. */
+async function fit(): Promise<void> {
+  const current = ++fits
+  isFitting.value = true
+  let fitting: number = Level.Wrap
+  for (let next: number = Level.Full; next <= Level.Wrap; next++) {
+    probeLevel.value = next
+    await nextTick()
+    const element = probeRow()
+    // A later call took over, or the line is gone
+    if (current !== fits || !element) return
+    if (!isTooWide(element)) {
+      fitting = next
+      break
+    }
+  }
+  level.value = fitting
+  probeLevel.value = Level.Full
+  isFitting.value = false
+  await nextTick()
+  if (current === fits) contentWidth = probeRow()?.offsetWidth ?? -1
+}
+
+/** The row, or an entry that had to give way to the rest of the row. */
+function isTooWide(element: HTMLElement): boolean {
+  const entries = element.querySelectorAll(':scope > [data-run-entry]')
+  return [element, ...entries].some(
+    (part) => part.scrollWidth > part.clientWidth,
+  )
+}
+
+let width = -1
+useResizeObserver(probe, ([entry]) => {
+  if (entry.contentRect.width === width) return
+  width = entry.contentRect.width
+  void fit()
+})
+// The width of the content: another font that arrives late, another density
+useResizeObserver(probeRow, () => {
+  if (isFitting.value || probeRow()?.offsetWidth === contentWidth) return
+  void fit()
+})
+watch([() => props.runs, () => props.now, () => props.newerRun, locale], fit, {
+  flush: 'post',
+})
+onMounted(() => {
+  void fit()
+  void document.fonts?.ready.then(fit)
+})
+</script>

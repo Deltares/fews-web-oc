@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { systemTimeAuthority } from '@/services/system-time'
 import {
   createV5ChartGroup,
   initializeV5ElevationScale,
@@ -194,4 +195,22 @@ describe('v5 chart group synchronization', () => {
 
     expect(group.timeScale.domain.get()).toEqual([1000, 5000])
   })
+
+  it('initializes and ticks its shared clock from FEWS systemTimeAuthority', () => {
+    let fewsNow = Date.UTC(2026, 11, 24, 15, 0)
+    vi.spyOn(systemTimeAuthority, 'now').mockImplementation(
+      () => new Date(fewsNow),
+    )
+
+    const group = createV5ChartGroup()
+    expect(group.clock.time.get()).toBe(fewsNow)
+
+    fewsNow = Date.UTC(2026, 11, 24, 15, 30)
+    group.clock.tick()
+    expect(group.clock.time.get()).toBe(fewsNow)
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })

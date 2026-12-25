@@ -1,11 +1,30 @@
-import { defineComponent, h, ref } from 'vue'
+import {
+  defineComponent,
+  h,
+  nextTick,
+  onUnmounted,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
+import TimeSeriesTable from '@/components/table/TimeSeriesTable.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
+import { setDisplayTimeZone } from '@/lib/date/timeZone'
+import { cssStyleFromFewsLine } from '@/lib/charts/styles'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
+import { configManager } from '@/services/application-config'
+import { systemTimeAuthority } from '@/services/system-time'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { setThemeSetting } from '@/services/useTheme'
+import { useSystemTimeStore } from '@/stores/systemTime'
+import { useUserSettingsStore } from '@/stores/userSettings'
+import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
 export const SharedElevation = defineComponent({
   props: {
@@ -169,6 +188,12 @@ export const FailingChart = defineComponent({
     ]
     const display = ref(0)
 
+    async function switchBriefly() {
+      display.value = 1 - display.value
+      await nextTick()
+      display.value = 1 - display.value
+    }
+
     return () =>
       h('div', [
         h(
@@ -176,6 +201,7 @@ export const FailingChart = defineComponent({
           { onClick: () => (display.value = 1 - display.value) },
           'Open other display',
         ),
+        h('button', { onClick: switchBriefly }, 'Switch within one frame'),
         h('output', `display ${display.value + 1}`),
         h(
           'div',
@@ -199,5 +225,548 @@ export const FailingChart = defineComponent({
           }),
         ),
       ])
+  },
+})
+
+const HOUR = 3_600_000
+const REVIEW_START = Date.UTC(2026, 11, 20, 0, 0)
+const REVIEW_END = Date.UTC(2026, 11, 27, 18, 0)
+const REVIEW_T0 = Date.UTC(2026, 11, 24, 1, 0)
+
+function makeWaveSeries(
+  from: number,
+  hours: number,
+  phase: number,
+  amplitude = 0.85,
+  offset = 0.25,
+  gapRange?: [number, number],
+) {
+  const resource = new Series(new SeriesUrlRequest('story', '/wave'))
+  resource.data = Array.from({ length: hours }, (_, hour) => {
+    const inGap =
+      gapRange !== undefined && hour >= gapRange[0] && hour <= gapRange[1]
+    return {
+      x: new Date(from + hour * HOUR),
+      y: inGap
+        ? null
+        : Number(
+            (
+              Math.sin((hour + phase) * 0.52) * amplitude +
+              Math.cos((hour + phase) * 0.14) * 0.35 +
+              offset
+            ).toFixed(2),
+          ),
+      flag: '0',
+    }
+  })
+  return resource
+}
+
+function makeLineSeries(id: string, name: string, stroke: string, unit = 'm') {
+  return {
+    id,
+    name,
+    type: 'line' as const,
+    dataResources: [id],
+    options: {
+      x: { key: 'x', axisIndex: 0 },
+      y: { key: 'y', axisIndex: 0 },
+    },
+    unit,
+    style: { stroke, 'stroke-width': '1.5' },
+    visibleInLegend: true,
+    visibleInPlot: true,
+    visibleInTable: true,
+  }
+}
+
+function useStoryEnvironment(props: {
+  theme: string
+  locale?: string
+  timeZone?: string
+  colorContrast?: string
+}) {
+  const userSettings = useUserSettingsStore()
+  const previousContrast = userSettings.get('charts.colorContrast')?.value
+  const previousLocale = i18n.global.locale.value
+
+  watchEffect(() => {
+    setThemeSetting(props.theme === 'dark' ? 'dark' : 'light')
+  })
+
+  watch(
+    () => props.timeZone,
+    (zone) => {
+      setDisplayTimeZone(zone ?? 'UTC')
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => props.locale,
+    (nextLocale) => {
+      if (nextLocale) {
+        void setI18nLanguage(i18n, nextLocale)
+      }
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => props.colorContrast,
+    (contrast) => {
+      if (!contrast) return
+      const setting = userSettings.get('charts.colorContrast')
+      if (setting?.type === 'oneOfMultiple') {
+        userSettings.add({ ...setting, value: contrast })
+      }
+    },
+    { immediate: true },
+  )
+
+  onUnmounted(() => {
+    setThemeSetting('auto')
+    setDisplayTimeZone('system')
+    if (props.locale && previousLocale !== i18n.global.locale.value) {
+      void setI18nLanguage(i18n, previousLocale)
+    }
+    if (props.colorContrast && previousContrast !== undefined) {
+      const setting = userSettings.get('charts.colorContrast')
+      if (setting?.type === 'oneOfMultiple') {
+        userSettings.add({ ...setting, value: String(previousContrast) })
+      }
+    }
+  })
+}
+
+function canvasStyle(theme: string, width: string, height = '430px') {
+  return {
+    '--canvas-fill': theme === 'dark' ? 'rgb(54, 54, 54)' : '#ffffff',
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: '8px',
+    width,
+    height,
+  }
+}
+
+/**
+ * R1-01 Now line, T0 mark (timeMarkers), R1-03 ended series and R1-04 neutral
+ * labels together in light and dark themes.
+ */
+export const NowAndEnded = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+    /** Hours after T0 for FEWS system time ("Now") */
+    nowOffsetHours: { type: Number, default: 18 },
+    /** Hours after T0 for the chosen cross-section time */
+    selectedOffsetHours: { type: Number, default: 29 },
+    withRunMarks: { type: Boolean, default: true },
+    withBrush: { type: Boolean, default: false },
+    withGapSeries: { type: Boolean, default: false },
+    secondChart: { type: Boolean, default: false },
+    verticalProfile: { type: Boolean, default: false },
+    locale: { type: String, default: 'en-GB' },
+    timeZone: { type: String, default: 'UTC' },
+    colorContrast: { type: String, default: 'auto' },
+    /** False leaves the system time to the store, as in the app */
+    fixedSystemTime: { type: Boolean, default: true },
+  },
+  setup(props) {
+    useStoryEnvironment(props)
+    // Before the store, which asks for the system time when it is created
+    if (!props.fixedSystemTime) {
+      configManager.update({
+        VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+      })
+    }
+    const systemTimeStore = useSystemTimeStore()
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const chartRef = ref<InstanceType<typeof TimeSeriesChartV5> | null>(null)
+
+    const syncFewsClock = (hoursAfterT0: number) => {
+      if (!props.fixedSystemTime) return
+      const fewsNow = new Date(REVIEW_T0 + hoursAfterT0 * HOUR)
+      systemTimeAuthority.setFallbackRunningNow(fewsNow)
+      systemTimeStore.systemTime = fewsNow
+      systemTimeStore.hasServerTime = true
+    }
+
+    watch(() => props.nowOffsetHours, syncFewsClock, { immediate: true })
+
+    const baseSeries = [
+      makeLineSeries(
+        'outfall-forecast',
+        'H North Pier [1] Forecast',
+        '#000080',
+      ),
+      makeLineSeries('intake-forecast', 'H South Pier [1] Forecast', '#8e63b5'),
+      makeLineSeries(
+        'outfall-hindcast',
+        'H North Pier [1] Hindcast',
+        '#b71c1c',
+      ),
+      makeLineSeries('intake-hindcast', 'H South Pier [1] Hindcast', '#1e88e5'),
+    ]
+    const gapSeries = makeLineSeries('gauge-gap', 'H Harbour Gauge', '#2e7d32')
+
+    const resources: Record<string, Series> = {
+      'outfall-forecast': makeWaveSeries(REVIEW_T0, 52, 1, 1.1, 0.35),
+      'intake-forecast': makeWaveSeries(REVIEW_T0, 52, 1.05, 1.12, 0.37),
+      'outfall-hindcast': makeWaveSeries(REVIEW_START, 98, 0, 0.8, 0.15),
+      'intake-hindcast': makeWaveSeries(REVIEW_START, 98, 0, 0.8, 0.15),
+      'gauge-gap': makeWaveSeries(REVIEW_START, 140, 2, 0.6, 0.4, [110, 130]),
+    }
+
+    const fullDomain: [Date, Date] = [
+      new Date(REVIEW_START),
+      new Date(REVIEW_END),
+    ]
+
+    return () => {
+      const seriesList = props.withGapSeries
+        ? [...baseSeries, gapSeries]
+        : baseSeries
+      const config: ChartConfig = {
+        id: 'harbour-levels',
+        title: '',
+        xAxis: [
+          {
+            kind: props.verticalProfile ? 'value' : 'time',
+            domain: props.verticalProfile ? [0, 10] : fullDomain,
+          },
+        ],
+        yAxis: [{ kind: 'value', label: 'Water level', unit: 'm' }],
+        series: seriesList,
+      }
+      const runMarks: ChartRunMark[] = props.withRunMarks
+        ? [{ id: 'run-1', time: new Date(REVIEW_T0), label: 'T0' }]
+        : []
+      const highlightTime = props.verticalProfile
+        ? undefined
+        : new Date(REVIEW_T0 + props.selectedOffsetHours * HOUR)
+
+      const renderChart = (id: string, isPrimary: boolean) =>
+        h(
+          TimeSeriesChartV5,
+          {
+            ref: isPrimary ? chartRef : undefined,
+            config: { ...config, id },
+            series: resources,
+            group,
+            settings,
+            highlightTime,
+            runMarks,
+            verticalProfile: props.verticalProfile,
+          },
+          props.withBrush && isPrimary
+            ? {
+                brush: () =>
+                  h(TimeSeriesChartBrushV5, {
+                    config: { ...config, id: `${id}-brush` },
+                    series: resources,
+                    settings,
+                    fullDomain,
+                    group,
+                  }),
+              }
+            : undefined,
+        )
+
+      return frame(props as FrameProps, () =>
+        h(
+          'div',
+          {
+            style: canvasStyle(
+              props.theme,
+              props.width,
+              props.secondChart ? '700px' : '430px',
+            ),
+          },
+          [
+            renderChart('harbour-levels-1', true),
+            ...(props.secondChart
+              ? [renderChart('harbour-levels-2', false)]
+              : []),
+          ],
+        ),
+      )
+    }
+  },
+})
+
+/**
+ * R1-04 Dark theme contrast with many series, showing chart lines, legend
+ * swatches, neutral cross-section labels and table header accents together.
+ */
+export const DarkContrastManySeries = defineComponent({
+  props: {
+    ...frameProps,
+    theme: { type: String, default: 'dark' },
+    width: { type: String, default: '780px' },
+    colorContrast: { type: String, default: 'auto' },
+    showTable: { type: Boolean, default: true },
+    /** The first series has the FEWS default colour, the second is black */
+    defaultColors: { type: Boolean, default: false },
+  },
+  setup(props) {
+    useStoryEnvironment(props)
+    const systemTimeStore = useSystemTimeStore()
+    const fewsNow = new Date(REVIEW_T0 + 18 * HOUR)
+    systemTimeAuthority.setFallbackRunningNow(fewsNow)
+    systemTimeStore.systemTime = fewsNow
+    systemTimeStore.hasServerTime = true
+
+    const group = createChartHandlersGroup()
+    const defaultSettings = getDefaultSettings().charts
+    const seriesSpecs = [
+      [
+        'wq-1',
+        'Quality North Basin [1] Forecast',
+        '#000080',
+        REVIEW_T0,
+        52,
+        0.2,
+      ],
+      [
+        'wq-2',
+        'Quality South Basin [1] Forecast',
+        '#4b0082',
+        REVIEW_T0,
+        52,
+        0.9,
+      ],
+      ['wq-3', 'Quality East Quay [1] Forecast', '#8b0000', REVIEW_T0, 52, 1.6],
+      ['wq-4', 'Quality West Quay [1] Forecast', '#006400', REVIEW_T0, 52, 2.3],
+      [
+        'wq-5',
+        'Quality North Basin [1] Hindcast',
+        '#191970',
+        REVIEW_START,
+        98,
+        0.4,
+      ],
+      [
+        'wq-6',
+        'Quality South Basin [1] Hindcast',
+        '#2e7d32',
+        REVIEW_START,
+        98,
+        1.1,
+      ],
+      [
+        'wq-7',
+        'Quality East Quay [1] Hindcast',
+        '#1565c0',
+        REVIEW_START,
+        98,
+        1.8,
+      ],
+      [
+        'wq-8',
+        'Quality West Quay [1] Hindcast',
+        '#6a1b9a',
+        REVIEW_START,
+        98,
+        2.5,
+      ],
+    ] as const
+
+    const resources: Record<string, Series> = {}
+    const chartSeries = seriesSpecs.map(
+      ([id, name, color, from, hours, phase], index) => {
+        const resource = makeWaveSeries(from, hours, phase, 2.2, 5.5)
+        resource.header = {
+          ...resource.header,
+          location: id,
+          parameter: 'WQ',
+          unit: 'mg/l',
+          timeStep: { unit: 'hour' },
+        }
+        resources[id] = resource
+        const series = makeLineSeries(id, name, color, 'mg/l')
+        if (props.defaultColors && index < 2) {
+          series.style = cssStyleFromFewsLine({
+            color: index === 0 ? undefined : '#000000',
+          }) as typeof series.style
+        }
+        return series
+      },
+    )
+
+    const config: ChartConfig = {
+      id: 'water-quality',
+      title: '',
+      xAxis: [
+        {
+          kind: 'time',
+          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
+        },
+      ],
+      yAxis: [{ kind: 'value', label: 'Water quality index', unit: 'mg/l' }],
+      series: chartSeries,
+    }
+    const highlightTime = new Date(REVIEW_T0 + 19 * HOUR)
+
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          {
+            style: canvasStyle(
+              props.theme,
+              props.width,
+              props.showTable ? '680px' : '430px',
+            ),
+          },
+          [
+            h(
+              'div',
+              {
+                style: {
+                  flex: '1 1 420px',
+                  minHeight: '360px',
+                  display: 'flex',
+                },
+              },
+              h(TimeSeriesChartV5, {
+                config,
+                series: resources,
+                group,
+                settings: defaultSettings.timeSeriesChart,
+                highlightTime,
+                runMarks: [
+                  { id: 'run-1', time: new Date(REVIEW_T0), label: 'T0' },
+                ],
+              }),
+            ),
+            ...(props.showTable
+              ? [
+                  h(
+                    'div',
+                    {
+                      style: {
+                        height: '220px',
+                        minHeight: '180px',
+                        display: 'flex',
+                      },
+                    },
+                    h(TimeSeriesTable, {
+                      config,
+                      series: resources,
+                      settings: defaultSettings.timeSeriesTable,
+                      selectedDate: highlightTime,
+                      isLoading: false,
+                    }),
+                  ),
+                ]
+              : []),
+          ],
+        ),
+      )
+  },
+})
+
+/** Empty series (no data) in light and dark themes with Now and T0. */
+export const NoData = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+  },
+  setup(props) {
+    useStoryEnvironment(props)
+    const systemTimeStore = useSystemTimeStore()
+    const fewsNow = new Date(REVIEW_T0 + 18 * HOUR)
+    systemTimeAuthority.setFallbackRunningNow(fewsNow)
+    systemTimeStore.systemTime = fewsNow
+    systemTimeStore.hasServerTime = true
+
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const empty = new Series(new SeriesUrlRequest('story', '/empty'))
+    empty.data = []
+
+    const config: ChartConfig = {
+      id: 'empty-chart',
+      title: '',
+      xAxis: [
+        {
+          kind: 'time',
+          domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
+        },
+      ],
+      yAxis: [{ kind: 'value', label: 'Discharge', unit: 'm3/s' }],
+      series: [
+        makeLineSeries('empty', 'Discharge Station A', '#000080', 'm3/s'),
+      ],
+    }
+
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          { style: canvasStyle(props.theme, props.width, '360px') },
+          h(TimeSeriesChartV5, {
+            config,
+            series: { empty },
+            group,
+            settings,
+            highlightTime: new Date(REVIEW_T0 + 24 * HOUR),
+            runMarks: [{ id: 'run-1', time: new Date(REVIEW_T0), label: 'T0' }],
+          }),
+        ),
+      )
+  },
+})
+
+/** A colour that is none, as a FEWS configuration can give, next to a good one */
+export const UnusableColor = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '780px' },
+    color: { type: String, default: 'notacolor' },
+    colorContrast: { type: String, default: 'auto' },
+  },
+  setup(props) {
+    useStoryEnvironment(props)
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const resources = {
+      good: makeWaveSeries(REVIEW_START, 140, 0),
+      bad: makeWaveSeries(REVIEW_START, 140, 6),
+    }
+
+    return () => {
+      const bad = makeLineSeries('bad', 'Unusable colour', '#000000')
+      bad.style = cssStyleFromFewsLine({
+        color: props.color,
+      }) as typeof bad.style
+      const config: ChartConfig = {
+        id: 'unusable-color',
+        title: '',
+        xAxis: [
+          {
+            kind: 'time',
+            domain: [new Date(REVIEW_START), new Date(REVIEW_END)],
+          },
+        ],
+        yAxis: [{ kind: 'value', label: 'Water level', unit: 'm' }],
+        series: [makeLineSeries('good', 'Good colour', '#1e88e5'), bad],
+      }
+      return frame(props as FrameProps, () =>
+        h(
+          'div',
+          { style: canvasStyle(props.theme, props.width, '360px') },
+          h(TimeSeriesChartV5, {
+            config,
+            series: resources,
+            group,
+            settings,
+          }),
+        ),
+      )
+    }
   },
 })

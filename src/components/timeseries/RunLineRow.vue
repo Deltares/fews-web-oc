@@ -1,0 +1,201 @@
+<template>
+  <div
+    ref="row"
+    tabindex="-1"
+    class="tw:flex tw:min-h-(--ui-item-height) tw:items-center tw:overflow-hidden tw:px-2 tw:outline-none"
+    :class="[
+      level >= Level.Compact ? 'tw:gap-x-1' : 'tw:gap-x-3',
+      level >= Level.Wrap ? 'tw:flex-wrap' : '',
+    ]"
+    :data-level="probe ? undefined : level"
+  >
+    <!-- Says what the line is about to someone who cannot see where it is -->
+    <span class="tw:sr-only">{{ t('runLine.label') }}</span>
+    <RunLineEntry
+      v-if="newest"
+      :run="newest"
+      :now="now"
+      :show-index="showIndex"
+      :name="nameRoom"
+      :status-text="level < Level.Icons"
+      :compact="level >= Level.Compact"
+      :multiline="level >= Level.Wrap"
+      :probe="probe"
+    />
+    <!--
+      With less room the oldest run is short: it still says how old it is
+      and whether it is current, so "Current" of the newest run is not read
+      as all there is
+    -->
+    <RunLineEntry
+      v-if="oldest && level < Level.List"
+      :run="oldest"
+      :now="now"
+      show-index
+      :short="level >= Level.Short"
+      :name="nameRoom"
+      :probe="probe"
+      :test-id="
+        level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'
+      "
+    />
+    <template v-if="listCount > 0">
+      <!-- The copy for measuring has the button without its list -->
+      <UiButton
+        v-if="probe"
+        variant="text"
+        size="sm"
+        class="tw:shrink-0"
+        :aria-label="moreLabel"
+      >
+        <RunLineMore
+          :text="moreShown"
+          :warning="listHasNonCurrent"
+          :warning-text="level < Level.Icons"
+          probe
+        />
+      </UiButton>
+      <UiPopover v-else v-model:open="isListOpen" :title="t('runLine.allRuns')">
+        <template #activator="{ props: activator }">
+          <UiButton
+            v-bind="activator"
+            variant="text"
+            size="sm"
+            class="tw:shrink-0"
+            :aria-label="moreLabel"
+            data-testid="run-line-more"
+          >
+            <RunLineMore
+              :text="moreShown"
+              :warning="listHasNonCurrent"
+              :warning-text="level < Level.Icons"
+            />
+          </UiButton>
+        </template>
+        <ul class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0">
+          <li v-for="run in runsByIndex" :key="run.key">
+            <RunLineEntry :run="run" :now="now" show-index wrap />
+          </li>
+        </ul>
+      </UiPopover>
+    </template>
+    <UiButton
+      v-if="newerRun"
+      variant="text"
+      size="sm"
+      prepend-icon="mdi-cog-sync-outline"
+      class="tw:ms-auto tw:shrink-0 tw:text-primary!"
+      :aria-label="t('runLine.newerRunInProgress')"
+      :title="newerRun.hint"
+      :data-testid="probe ? undefined : 'run-line-newer'"
+      @click="emit('open-task-overview')"
+    >
+      <span v-if="level < Level.LinkIcon">
+        {{ t('runLine.newerRunInProgress') }}
+      </span>
+    </UiButton>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The content of the run line at one level of detail, see `RunLineLevel`.
+ * The run line shows one row, and has a second one that nobody sees or
+ * reads to find the level that fits.
+ */
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiPopover from '@/components/ui/popover/UiPopover.vue'
+import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
+import RunLineEntry from './RunLineEntry.vue'
+import RunLineMore from './RunLineMore.vue'
+import { RunLineLevel as Level } from './runLineLevel'
+
+const props = defineProps<{
+  /** The newest first */
+  runs: DisplayRun[]
+  now: Date
+  /** A newer run of a shown workflow that has not finished */
+  newerRun?: { hint: string } | null
+  level: number
+  /** The run index of the series names, also for a single run */
+  showIndex: boolean
+  /** The copy for measuring: no list, and nothing that tests look for */
+  probe?: boolean
+}>()
+const emit = defineEmits<{ 'open-task-overview': [] }>()
+
+const { t } = useI18n()
+const selection = computed(() => selectShownRuns(props.runs))
+const newest = computed(() => selection.value.shown.at(0))
+const oldest = computed(() => selection.value.shown.at(1))
+
+const nameRoom = computed(() => {
+  if (props.level >= Level.NoNames) return 'hidden'
+  return props.level >= Level.ShortNames ? 'short' : 'full'
+})
+
+// The runs that are only in the list
+const listCount = computed(() => {
+  const inLine = oldest.value && props.level < Level.List ? 2 : 1
+  return Math.max(props.runs.length - inLine, 0)
+})
+// A run that is not in the line and is not current is said on the button
+// to the list, so "Current" of the newest run is not read as all there is
+const listHasNonCurrent = computed(() =>
+  props.runs.some(
+    (run) =>
+      run.isCurrent === false &&
+      run !== newest.value &&
+      (run !== oldest.value || props.level >= Level.List),
+  ),
+)
+const moreText = computed(() =>
+  t('runLine.moreRuns', { count: listCount.value }),
+)
+const moreShown = computed(() =>
+  props.level >= Level.Compact ? `+${listCount.value}` : moreText.value,
+)
+// The name of the button, also when it shows less than this
+const moreLabel = computed(() =>
+  listHasNonCurrent.value
+    ? `${moreText.value}, ${t('workflow.nonCurrent')}`
+    : moreText.value,
+)
+const runsByIndex = computed(() =>
+  props.runs.toSorted((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity)),
+)
+
+// With more room the oldest run is in the line again, and the button to the
+// list of two runs goes. Focus that was on it or in its list stays in the
+// line, in place of nowhere.
+const row = useTemplateRef<HTMLElement>('row')
+const isListOpen = ref(false)
+let hadFocus = false
+watch(
+  () => listCount.value > 0,
+  (hasList) => {
+    hadFocus =
+      !hasList &&
+      (isListOpen.value || !!row.value?.contains(document.activeElement))
+  },
+)
+watch(
+  () => listCount.value > 0,
+  async (hasList) => {
+    if (hasList || !hadFocus || props.probe) return
+    isListOpen.value = false
+    await nextTick()
+    keepFocus()
+    // The list gives focus back to its button, which is gone by now
+    requestAnimationFrame(keepFocus)
+  },
+  { flush: 'post' },
+)
+
+function keepFocus(): void {
+  const active = document.activeElement
+  if (!active || active === document.body) row.value?.focus()
+}
+</script>

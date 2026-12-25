@@ -35,6 +35,16 @@ function useConfiguredSources(): ComputedRef<StatusSource[]> {
   })
 }
 
+// A button does not warn about what is not there for this user, nor about
+// a login that may just have to be renewed. The panel says both.
+function buttonSince(failure: RequestFailure | undefined) {
+  return failure?.refused || failure?.pending ? undefined : failure?.since
+}
+
+function describe(...parts: (string | undefined)[]): string | undefined {
+  return parts.filter(Boolean).join('. ') || undefined
+}
+
 /**
  * Keeps the status of the side panels up to date in the background, for the
  * marks on their buttons.
@@ -123,16 +133,6 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
         ...unavailable,
       ),
     }
-  }
-
-  // A button does not warn about what is not there for this user, nor about
-  // a login that may just have to be renewed. The panel says both.
-  function buttonSince(failure: RequestFailure | undefined) {
-    return failure?.refused || failure?.pending ? undefined : failure?.since
-  }
-
-  function describe(...parts: (string | undefined)[]): string | undefined {
-    return parts.filter(Boolean).join('. ') || undefined
   }
 
   return function statusOf(type: SidePanelType): SidePanelStatus | undefined {
