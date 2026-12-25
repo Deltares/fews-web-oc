@@ -7,13 +7,13 @@ for (const story of ['Display', 'SidePanel']) {
     const marks = component
       .getByRole('navigation', { name: 'Days' })
       .getByRole('button')
-    await expect(marks).toHaveCount(5)
+    await expect(marks).toHaveCount(4)
 
-    await marks.nth(2).hover()
+    await marks.nth(1).hover()
     await expect(
       component.locator('[data-name="ui-scroll-marks-label"]'),
-    ).toHaveText(/12 Jan 2026/)
-    await marks.nth(2).click()
+    ).toHaveText(/^Mon,? 12 Jan.* · 8 logs$/)
+    await marks.nth(1).click()
     await expect(
       list.getByText('12 Jan 2026', { exact: true }),
     ).toBeInViewport()

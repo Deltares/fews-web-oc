@@ -25,6 +25,9 @@ vi.mock('@/components/logdisplay/LogTypeFilter.vue', stub)
 vi.mock('@/components/tasks/PeriodFilterControl.vue', stub)
 vi.mock('@/components/sidepanel/PanelRefreshFooter.vue', stub)
 vi.mock('@/components/ui/virtual/UiVirtualList.vue', stub)
+vi.mock('@/components/ui/scroll-marks', () => ({
+  UiScrollMarks: stub().default,
+}))
 vi.mock('@/components/ui/toolbar/UiToolbar.vue', stub)
 vi.mock('@/components/ui/field/UiTextField.vue', stub)
 vi.mock('@/components/ui/field/UiNumberField.vue', stub)

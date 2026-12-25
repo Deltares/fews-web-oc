@@ -29,6 +29,7 @@ const expected = {
   shortDateTime: ['3 Jan, 00:04', '3. Jan., 00:04'],
   mediumDate: ['3 Jan 2026', '3. Jan. 2026'],
   weekdayDate: ['Sat, 3 Jan 2026', 'Sa., 3. Jan. 2026'],
+  weekdayDay: ['Sat 3 Jan', 'Sa., 3. Jan.'],
   tableDateTime: ['3 Jan 2026, 00:04', '3. Jan. 2026, 00:04'],
   day: ['3 Jan', '3. Jan.'],
   month: ['Jan', 'Jan'],

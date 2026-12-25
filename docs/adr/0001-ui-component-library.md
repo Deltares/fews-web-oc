@@ -953,13 +953,18 @@ The three `UiList` variants (open risk 3):
   `UiTree virtual` render only the options or rows in view; they need a
   `height` or `max-height`.
 - **Scroll marks.** `UiScrollMarks` (`ui/scroll-marks`) puts marks on the
-  scrollbar of a long list where its sections start: the days of a log, the
-  first letters of a list of names. Hover or keyboard focus shows the label, a
-  press scrolls there. ui-sdk.dev has no such component, and its virtualizer
-  only tells the position of rendered rows: `offsetOf` of `useVirtualizer`
-  adds up the measured and estimated heights. A mark too close to the one
-  before it is left out. Marks are neutral (`muted`), so that a `color` on a
-  section can point out a special one, such as an error.
+  outer half of the scrollbar of a long list where its sections start: the
+  days of a log, the first letters of a list of names. Hover or keyboard focus
+  shows the label, a press scrolls there and points out the row. ui-sdk.dev
+  has no such component, and its virtualizer only tells the position of
+  rendered rows: `offsetOf` of `useVirtualizer` adds up the measured and
+  estimated heights. Marks keep 24px apart, to leave room to drag the
+  scrollbar; `priority` tells which go first. They are neutral (`muted`) and
+  faint at rest, deliberately below 3:1: they add to the scrollbar and are
+  clear once the list is hovered, scrolled or focused. A `color` on a section
+  can point out a special one, such as an error. On touch the marks only show,
+  as targets of 44px would cover the list; there the section at the top of the
+  view is named while scrolling.
 - **Tree.** `UiTree` (ui-sdk.dev `Tree`, in place of `v-treeview` and nested
   `v-list-group`s): `v-model:value`, `v-model:expanded`, `v-model:checked`;
   `mode` none/single/multiple; `checkable` with a mixed state on branches

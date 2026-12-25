@@ -17,17 +17,34 @@ function renderRow({ item }: { item: Row }) {
     : h(UiListItem, { title: item.title, onClick: () => {} })
 }
 
+interface Group {
+  title: string
+  count: number
+  color?: UiIconColor
+  priority?: number
+}
+
 /** A list with headings, and marks where these are */
-function storyOf(
-  label: string,
-  groups: { title: string; count: number; color?: UiIconColor }[],
-) {
+function storyOf(label: string, groups: Group[]) {
   const rows = groups.flatMap<Row>(({ title, count, color }) => [
     { title, heading: true, color },
     ...Array.from({ length: count }, (_, i) => ({ title: `Item ${i + 1}` })),
   ])
+  const counts = Object.fromEntries(groups.map((g) => [g.title, g.count]))
+  const priorities = Object.fromEntries(
+    groups.map((g) => [g.title, g.priority]),
+  )
   const sections = rows.flatMap(({ title, heading, color }, index) =>
-    heading ? { index, label: title, color } : [],
+    heading
+      ? {
+          id: title,
+          index,
+          label: title,
+          detail: `${counts[title]} items`,
+          color,
+          priority: priorities[title],
+        }
+      : [],
   )
   return defineComponent({
     props: frameProps,
@@ -73,10 +90,14 @@ export const Letters = storyOf('Locations', [
   { title: 'Z', count: 2 },
 ])
 
-/** More sections than there is room for */
+/** More sections than there is room for; every 50th goes first */
 export const Many = storyOf(
   'Log',
-  Array.from({ length: 200 }, (_, i) => ({ title: `Day ${i + 1}`, count: 3 })),
+  Array.from({ length: 200 }, (_, i) => ({
+    title: `Day ${i + 1}`,
+    count: 3,
+    priority: i % 50 === 0 ? 1 : 0,
+  })),
 )
 
 /** Everything fits: no scrollbar, so no marks */

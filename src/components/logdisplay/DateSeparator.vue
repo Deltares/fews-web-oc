@@ -15,7 +15,7 @@ interface Props {
   date: string
 }
 
-const dayLabel = useDayLabel()
+const { dayLabel } = useDayLabel()
 const props = defineProps<Props>()
 
 const formattedDate = computed(() => dayLabel(props.date))
