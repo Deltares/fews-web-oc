@@ -47,7 +47,7 @@ describe('TableCell', () => {
       flagColor: 'var(--flag-reliable-color)',
     })
     expect(cell.querySelector('.value')?.textContent).toBe('6.42')
-    expect(cell.querySelector('svg')).toBeNull()
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
   })
 
   it.each([
@@ -62,7 +62,7 @@ describe('TableCell', () => {
         flagEdit,
         flagColor: 'var(--flag-test-color)',
       })
-      const mark = cell.querySelector<SVGElement>('svg')
+      const mark = cell.querySelector<SVGElement>('.table-cell__mark')
       expect(mark?.dataset.shape).toBe(shape)
       expect(mark?.style.fill).toBe('var(--flag-test-color)')
       expect(mark?.getAttribute('role')).toBe('img')
@@ -80,9 +80,10 @@ describe('TableCell', () => {
       flagOrigin: 'ORIGINAL',
       flagColor: 'var(--flag-unreliable-color)',
     })
-    expect(cell.querySelector('svg')).toBeNull()
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
     const dash = cell.querySelector('.table-cell__dash')
-    // The dash is drawn by the style sheet: the cell has no text to copy
+    // The dash is a drawing: the cell has no text to copy
+    expect(dash?.tagName.toLowerCase()).toBe('svg')
     expect(dash?.getAttribute('role')).toBe('img')
     expect(dash?.getAttribute('aria-label')).toBe('No value')
     expect(cell.textContent).toBe('')
@@ -97,7 +98,9 @@ describe('TableCell', () => {
       flagOrigin: 'CORRECTED',
       flagColor: 'var(--flag-unreliable-color)',
     })
-    expect(cell.querySelector<SVGElement>('svg')?.dataset.shape).toBe('diamond')
+    expect(
+      cell.querySelector<SVGElement>('.table-cell__mark')?.dataset.shape,
+    ).toBe('diamond')
     expect(
       cell.querySelector('[data-name="ui-icon"]')?.getAttribute('aria-label'),
     ).toBe('Edited')
@@ -111,7 +114,7 @@ describe('TableCell', () => {
       flagOrigin: 'ORIGINAL',
       comment: 'Sensor replaced',
     })
-    expect(cell.querySelector('svg')).toBeNull()
+    expect(cell.querySelector('.table-cell__mark')).toBeNull()
     expect(
       cell.querySelector('.comment-icon')?.getAttribute('aria-label'),
     ).toBe('Has a comment')

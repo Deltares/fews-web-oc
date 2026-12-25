@@ -20,19 +20,17 @@ test.describe('cells of the time series table', () => {
 
     const reliable = cell(component, 0)
     await expect(reliable.locator('.value')).toHaveText('6.42')
-    await expect(reliable.locator('svg')).toHaveCount(0)
+    await expect(reliable.locator('.table-cell__mark')).toHaveCount(0)
 
     const empty = cell(component, 3)
     const dash = empty.getByRole('img', { name: 'No value' })
     await expect(dash).toBeVisible()
-    // The dash is drawn, the cell has no text
-    expect(
-      await dash.evaluate(
-        (element) => getComputedStyle(element, '::before').content,
-      ),
-    ).toBe('"–"')
+    // The dash is a drawing with a width, the cell has no text
+    const box = (await dash.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(6)
+    expect(box.height).toBeGreaterThanOrEqual(6)
     await expect(empty).toHaveText('')
-    await expect(empty.locator('svg')).toHaveCount(0)
+    await expect(empty.locator('.table-cell__mark')).toHaveCount(0)
     const colours = await empty.evaluate((element) => ({
       dash: getComputedStyle(element.querySelector('.table-cell__dash')!).color,
       text: getComputedStyle(element).color,
@@ -49,7 +47,7 @@ test.describe('cells of the time series table', () => {
   }) => {
     const component = await mount(`${stories}/QualityFlags`)
 
-    const doubtful = cell(component, 1).locator('svg')
+    const doubtful = cell(component, 1).locator('.table-cell__mark')
     await expect(doubtful).toHaveAttribute('data-shape', 'triangle')
     await expect(doubtful).toHaveCSS('fill', 'rgb(255, 200, 0)')
     await expect(cell(component, 1).getByRole('img')).toHaveAccessibleName(
@@ -57,7 +55,7 @@ test.describe('cells of the time series table', () => {
     )
     await expect(cell(component, 1)).toHaveText('6.51')
 
-    const unreliable = cell(component, 2).locator('svg')
+    const unreliable = cell(component, 2).locator('.table-cell__mark')
     await expect(unreliable).toHaveAttribute('data-shape', 'diamond')
     await expect(unreliable).toHaveCSS('fill', 'rgb(255, 255, 0)')
     await expect(cell(component, 2).getByRole('img')).toHaveAccessibleName(
@@ -65,10 +63,9 @@ test.describe('cells of the time series table', () => {
     )
     await expect(cell(component, 2)).toHaveText('9.87')
 
-    await expect(cell(component, 6).locator('svg')).toHaveAttribute(
-      'data-shape',
-      'circle',
-    )
+    await expect(
+      cell(component, 6).locator('.table-cell__mark'),
+    ).toHaveAttribute('data-shape', 'circle')
   })
 
   test('a missing value that was edited or has a comment keeps a mark', async ({
@@ -77,7 +74,10 @@ test.describe('cells of the time series table', () => {
     const component = await mount(`${stories}/QualityFlags`)
 
     const edited = cell(component, 4)
-    await expect(edited.locator('svg')).toHaveAttribute('data-shape', 'diamond')
+    await expect(edited.locator('.table-cell__mark')).toHaveAttribute(
+      'data-shape',
+      'diamond',
+    )
     await expect(edited.getByRole('img', { name: 'Edited' })).toBeVisible()
 
     const commented = cell(component, 5)

@@ -46,12 +46,15 @@
       :data-padding="cell.padding || undefined"
       >{{ cell.datum.y }}</span
     >
-    <span
+    <svg
       v-else
-      class="value table-cell__dash"
+      class="table-cell__dash"
+      viewBox="0 0 8 12"
       role="img"
       :aria-label="cell.texts.noValue"
-    />
+    >
+      <line x1="0.5" y1="7" x2="7.5" y2="7" />
+    </svg>
   </span>
 </template>
 
@@ -138,12 +141,16 @@ const cell = computed(() => {
   color: var(--ui-muted);
 }
 
+/* A drawing of a dash: it has a name and is not text */
 .table-cell__dash {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.825em;
+  min-width: 10px;
   color: var(--ui-muted);
-}
-
-.table-cell__dash::before {
-  content: '–';
+  vertical-align: -1px;
+  stroke: currentColor;
+  stroke-width: 1px;
 }
 
 .value[data-padding]::after {

@@ -16,7 +16,7 @@
       :data-label="label"
   /></span>
   <!-- For screen readers: "from T0 13:00" -->
-  <span v-if="note" class="table-date-note" role="img" :aria-label="note" />
+  <svg v-if="note" class="table-date-note" role="img" :aria-label="note" />
   <template v-for="group in groups" :key="group.edge">
     <span
       class="table-time-line"
@@ -169,10 +169,6 @@ const groups = computed(() =>
   transform: translateY(-50%);
 }
 
-.table-time-line__label {
-  display: inline-block;
-}
-
 .table-time-line__label ~ .table-time-line__label {
   margin-left: 2px;
 }
@@ -189,6 +185,7 @@ const groups = computed(() =>
 }
 
 .table-time-line__label {
+  display: inline-block;
   border-radius: var(--ui-radius-control);
   background: var(--ui-on-surface);
   color: var(--ui-surface);
