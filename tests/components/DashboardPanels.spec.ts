@@ -206,7 +206,12 @@ test.describe('the panels of a dashboard', () => {
 
   test('every panel is a region with a name of its own', async ({ mount }) => {
     const { component, panel } = await mountDashboard(mount)
-    await expect(component.getByRole('region')).toHaveCount(4)
+    // A report has a region of its own inside its panel
+    const panels = component.locator('[data-testid="dashboard-panel"]')
+    await expect(panels).toHaveCount(4)
+    for (const region of await panels.all()) {
+      await expect(region).toHaveRole('region')
+    }
     // Two panels show the same node: they also say what they show of it
     for (const name of [panelNames.chart, panelNames.dynamicReport]) {
       await expect(
@@ -241,7 +246,7 @@ test.describe('the panels of a dashboard', () => {
     await expect(twins.enlarge('North · Bulletin · Reports')).toHaveCount(1)
     await expect(twins.enlarge('South · Bulletin · Reports')).toHaveCount(1)
     const names = await twins.component
-      .getByRole('region')
+      .locator('[data-testid="dashboard-panel"]')
       .evaluateAll((regions) =>
         regions.map(
           (region) =>
