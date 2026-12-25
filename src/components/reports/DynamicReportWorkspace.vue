@@ -5,6 +5,7 @@
       <UiToolbar
         v-if="
           hasEdits ||
+          isBehind ||
           (showToolbar &&
             (report.html || $slots['toolbar-start'] || toolbarTarget))
         "
@@ -26,8 +27,8 @@
             )
           }}
         </UiButton>
-        <template v-if="hasEdits">
-          <UiButton @click="isDiscardDialogOpen = true">
+        <template v-if="hasEdits || isBehind">
+          <UiButton v-if="hasEdits" @click="isDiscardDialogOpen = true">
             {{ t('dynamicReport.discardChanges') }}
           </UiButton>
           <span
@@ -61,12 +62,14 @@
         <div class="tw:ms-auto tw:flex tw:flex-wrap tw:items-center">
           <UiIconButton
             v-if="isEditing && isNarrow"
+            :data-control="screenshotControl"
             icon="mdi-camera"
             :label="t('dynamicReport.addScreenshot')"
             @click="showScreenshotDialog = true"
           />
           <UiButton
             v-else-if="isEditing"
+            :data-control="screenshotControl"
             prepend-icon="mdi-camera"
             @click="showScreenshotDialog = true"
           >
@@ -74,11 +77,14 @@
           </UiButton>
           <template v-if="showExport && report.html">
             <UiMenu v-if="isNarrow">
-              <UiMenuTrigger :disabled="!isUsable">
+              <UiMenuTrigger
+                :disabled="!isUsable"
+                :data-control="exportControl"
+              >
                 {{ t('dynamicReport.export') }}
                 <UiIcon name="mdi-chevron-down" />
               </UiMenuTrigger>
-              <UiMenuContent>
+              <UiMenuContent :data-control="exportControl">
                 <UiMenuItem
                   v-for="item in exportItems"
                   :key="item.label"
@@ -94,6 +100,7 @@
                 v-for="item in exportItems"
                 :key="item.label"
                 :disabled="!isUsable"
+                :data-control="exportControl"
                 :prepend-icon="item.icon"
                 @click="item.action"
               >
@@ -118,10 +125,16 @@
     >
       <template #actions>
         <UiButton variant="outlined" @click="keepEdits">
-          {{ t('dynamicReport.keepEdits') }}
+          {{ t(hasEdits ? 'dynamicReport.keepEdits' : 'common.close') }}
         </UiButton>
         <UiButton @click="discardEdits">
-          {{ t('dynamicReport.discardAndUpdate') }}
+          {{
+            t(
+              hasEdits
+                ? 'dynamicReport.discardAndUpdate'
+                : 'dynamicReport.updateReport',
+            )
+          }}
         </UiButton>
       </template>
     </ReportNotice>
@@ -155,7 +168,11 @@
         @styles-loaded="(failedCount) => (isStyleMissing = failedCount > 0)"
       >
         <template #node="{ node }">
-          <TimeSeriesValueInput :node="node" @change="setValue" />
+          <TimeSeriesValueInput
+            :node="node"
+            @change="setValue"
+            @leave="showLatest"
+          />
         </template>
       </DynamicReportContent>
     </div>
@@ -205,7 +222,7 @@ import {
   UiMenuItem,
   UiMenuTrigger,
 } from '@/components/ui/menu'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -214,6 +231,7 @@ import { getDynamicReportFileName } from '@/lib/download/downloadDynamicReport'
 import { clickDownloadBlob } from '@/lib/download/downloadFiles'
 import { printDynamicReport } from '@/lib/dynamic-report/print'
 import { useSelectedDate } from '@/services/useSelectedDate'
+import { discardUnsavedWork, useUnsavedWork } from '@/services/useUnsavedWork'
 import ConfirmModal from './ConfirmModal.vue'
 import DynamicReportContent from './DynamicReportContent.vue'
 import ReportNotice from './ReportNotice.vue'
@@ -261,6 +279,7 @@ const {
   setValue,
   startEditing,
   stopEditing,
+  showLatest,
   discard,
   getHtml,
 } = useReportEdits(
@@ -273,6 +292,7 @@ const {
   }),
   () => props.canEdit,
 )
+useUnsavedWork(() => hasEdits.value, discard)
 // A report with edits can be used while the display loads another one
 const isUsable = computed(() => props.canEdit || hasEdits.value)
 
@@ -292,6 +312,19 @@ const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
 const isNarrow = computed(
   () => toolbarWidth.value > 0 && toolbarWidth.value < NARROW_WIDTH_PX,
 )
+// A control has another form in a narrow toolbar. Its other form gets the
+// focus, which would be lost when the control goes away.
+const id = useId()
+const exportControl = `${id}-export`
+const screenshotControl = `${id}-screenshot`
+watch(isNarrow, async () => {
+  const control = document.activeElement
+    ?.closest('[data-control]')
+    ?.getAttribute('data-control')
+  if (control !== exportControl && control !== screenshotControl) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-control="${control}"]`)?.focus()
+})
 // The formatting toolbar floats above the report. In a narrow panel it has
 // more rows.
 const { height: formattingHeight } = useElementSize(
@@ -350,16 +383,26 @@ function describe({ locationId, locationName, time }: Partial<ReportVersion>) {
 
 const editState = computed(() => {
   const description = describe(report.value)
+  if (!hasEdits.value) {
+    return t('dynamicReport.reportFor', {
+      report: description || t('dynamicReport.noTime'),
+    })
+  }
   return description
     ? t('dynamicReport.editedFor', { report: description })
     : t('dynamicReport.edited')
 })
 
 const displayMovedText = computed(() =>
-  t('dynamicReport.displayMoved', {
-    display: describe(props) || t('dynamicReport.noTime'),
-    report: describe(report.value) || t('dynamicReport.noTime'),
-  }),
+  t(
+    hasEdits.value
+      ? 'dynamicReport.displayMoved'
+      : 'dynamicReport.displayMovedUnedited',
+    {
+      display: describe(props) || t('dynamicReport.noTime'),
+      report: describe(report.value) || t('dynamicReport.noTime'),
+    },
+  ),
 )
 
 async function keepEdits() {
@@ -384,7 +427,8 @@ function focusElement(component: { $el: unknown } | null) {
 }
 
 async function leave() {
-  discard()
+  // Other reports on the page, as in a dashboard, do not ask again
+  discardUnsavedWork()
   // A redirect asks the guard again, which should know there are no edits
   await nextTick()
   guard.value?.allowNavigation()

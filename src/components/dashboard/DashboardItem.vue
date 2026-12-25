@@ -9,6 +9,7 @@
     @navigate="onNavigate"
     @dashboardAction="emit('dashboardAction', $event)"
   />
+  <UnsavedWorkQuestion ref="unsavedWorkQuestion" />
 </template>
 
 <script setup lang="ts">
@@ -31,7 +32,14 @@ import { configManager } from '@/services/application-config'
 import { useComponentSettings } from '@/services/useComponentSettings'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { getTopologyNodeIcon } from '@/lib/topology/nodes'
-import { type Component, ref, shallowRef, watch } from 'vue'
+import {
+  type Component,
+  ref,
+  shallowRef,
+  toRaw,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import type { RouteParamsGeneric } from 'vue-router'
 import type {
   DashboardActionEventBus,
@@ -40,6 +48,9 @@ import type {
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import type { NavigateRoute } from '@/lib/router'
 import { provideChartHandlers } from '@/services/useChartHandlers'
+import { provideUnsavedWorkOwner } from '@/services/useUnsavedWork'
+import UnsavedWorkQuestion from '@/components/reports/UnsavedWorkQuestion.vue'
+import { isEqual } from 'lodash-es'
 
 interface ComponentItem {
   title: string
@@ -61,6 +72,7 @@ const props = defineProps<Props>()
 
 // Charts, including map popups, synchronize only within this dashboard item.
 provideChartHandlers()
+provideUnsavedWorkOwner(() => props.item)
 
 interface Emits {
   dashboardAction: [result: SsdActionResult]
@@ -146,11 +158,11 @@ function onNavigate(to: NavigateRoute) {
       const locationIds = to.params?.locationIds
 
       if (hasChartSibling && locationIds) {
-        emitChartLocationAction(locationIds)
         delete to.params?.locationIds
+        dashboardNavigateTo(to, () => emitChartLocationAction(locationIds))
+      } else {
+        dashboardNavigateTo(to)
       }
-
-      dashboardNavigateTo(to)
       break
     }
     case 'SpatialDisplay':
@@ -168,13 +180,22 @@ function onNavigate(to: NavigateRoute) {
   }
 }
 
-function dashboardNavigateTo(to: NavigateRoute) {
-  const layerName = to.params?.layerName ?? routeParams.value.layerName
+const unsavedWorkQuestion = useTemplateRef('unsavedWorkQuestion')
 
-  routeParams.value = {
-    layerName,
-    ...to.params,
-  }
+function dashboardNavigateTo(to: NavigateRoute, onNavigated?: () => void) {
+  const layerName = to.params?.layerName ?? routeParams.value.layerName
+  const params = { layerName, ...to.params }
+
+  // Another layer does not change what is open in this panel. Anything else,
+  // such as closing the time series window, can remove a report with edits.
+  const isOnlyLayerChanged = isEqual(
+    { ...params, layerName: undefined },
+    { ...toRaw(routeParams.value), layerName: undefined },
+  )
+  unsavedWorkQuestion.value?.ask(isOnlyLayerChanged ? [] : [props.item], () => {
+    routeParams.value = params
+    onNavigated?.()
+  })
 }
 
 function emitChartLocationAction(locationIds: string[] | string) {

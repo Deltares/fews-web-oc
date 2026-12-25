@@ -84,14 +84,19 @@ describe('DynamicReportWorkspace', () => {
     showExport: true,
   })
 
-  async function mount(overrides: Partial<ReturnType<typeof initial>> = {}) {
+  async function mount(
+    overrides: Partial<ReturnType<typeof initial>> = {},
+    reportCount = 1,
+  ) {
     const props = reactive({ ...initial(), ...overrides })
     const Page = defineComponent({
       setup: () => () =>
-        h(DynamicReportWorkspace, {
-          ...props,
-          settings: getDefaultSettings(),
-        }),
+        Array.from({ length: reportCount }, () =>
+          h(DynamicReportWorkspace, {
+            ...props,
+            settings: getDefaultSettings(),
+          }),
+        ),
     })
     const router = createRouter({
       history: createMemoryHistory(),
@@ -146,10 +151,11 @@ describe('DynamicReportWorkspace', () => {
     await click('Type')
   }
 
-  async function typeValue(value: string) {
+  async function typeValue(value: string, { isDone = false } = {}) {
     const input = container.querySelector('input')!
     input.value = value
     input.dispatchEvent(new Event('input'))
+    if (isDone) input.dispatchEvent(new Event('blur'))
     await flush()
   }
 
@@ -305,6 +311,63 @@ describe('DynamicReportWorkspace', () => {
     expect(editState()).toContain('03:30')
   })
 
+  it('shows the report of the display when the last value is typed back', async () => {
+    const { props } = await mount({ html: VALUE_REPORT })
+    await typeValue('2', { isDone: true })
+    await moveTo(props, '03:40', { byHand: true })
+    await click(texts.keepEdits)
+
+    // The value can pass the original one while typing
+    await typeValue('1.5')
+    expect(shownHtml()).toBe(VALUE_REPORT)
+    expect(editState()).toBe('Report for 25 Dec 2026, 03:30 UTC')
+    await typeValue('1.52')
+    expect(editState()).toContain(texts.edited)
+
+    await typeValue('1.5', { isDone: true })
+    expect(shownHtml()).toBe('<p>report 03:40</p>')
+    expect(editState()).toBeUndefined()
+    expect(notice()).toBe('')
+  })
+
+  it('says which report is in the editor after the text is undone', async () => {
+    const { props } = await mount()
+    await typeText()
+    await moveTo(props, '03:40')
+    await click(texts.keepEdits)
+    await click('Undo')
+    expect(editState()).toBe('Report for 25 Dec 2026, 03:30 UTC')
+    expect(findButton(texts.discardChanges)).toBeUndefined()
+
+    await click(texts.showDisplayMoved)
+    expect(notice()).toContain('This report is for 25 Dec 2026, 03:30')
+    await click(texts.updateReport)
+    expect(shownHtml()).toBe('<p>report 03:40</p>')
+    expect(editState()).toBeUndefined()
+    expect(notice()).toBe('')
+  })
+
+  it('shows the latest report when the editor closes after the text is undone', async () => {
+    const { props } = await mount()
+    await typeText()
+    await moveTo(props, '03:40')
+    await click('Undo')
+    await click(texts.applyEditsReport)
+    expect(shownHtml()).toBe('<p>report 03:40</p>')
+  })
+
+  it('says that the display moved when the next report has the same content', async () => {
+    const { props } = await mount({ html: VALUE_REPORT })
+    props.time = '2026-12-25T03:40:00.000Z'
+    props.canEdit = false
+    await flush()
+    await typeValue('2')
+    props.canEdit = true
+    await flush()
+    expect(notice()).toContain('03:40')
+    expect(editState()).toContain('03:30')
+  })
+
   it('exports the edited report with its own time, and it stays not saved to FEWS', async () => {
     const { props } = await mount()
     await typeText()
@@ -354,6 +417,22 @@ describe('DynamicReportWorkspace', () => {
     await navigation
     expect(router.currentRoute.value.path).toBe('/node/3')
     expect(editState()).toBeUndefined()
+  })
+
+  it('asks once when two reports on the page have edits', async () => {
+    const { router } = await mount({ html: VALUE_REPORT }, 2)
+    const inputs = container.querySelectorAll('input')
+    expect(inputs).toHaveLength(2)
+    inputs.forEach((input) => {
+      input.value = '2'
+      input.dispatchEvent(new Event('input'))
+    })
+    await flush()
+    const navigation = router.push('/other')
+    await flush()
+    await click(en.common.leave)
+    await navigation
+    expect(router.currentRoute.value.path).toBe('/other')
   })
 
   it('leaves without a question when there are no edits', async () => {

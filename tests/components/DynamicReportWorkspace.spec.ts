@@ -20,6 +20,7 @@ const getScroller = (component: Locator) =>
 /** Type in the comment of the report */
 async function typeComment(component: Locator, page: Page, text: string) {
   await component.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(component.locator('.tiptap')).toBeFocused()
   await component.locator('.tiptap #comment').click()
   await page.keyboard.type(text)
   await expect(component.locator('#comment')).toContainText(text)
@@ -148,6 +149,33 @@ test.describe('paper', () => {
     expect(await colors(component)).toEqual(paper)
   })
 
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in a browser with the ${colorScheme} colour scheme`, () => {
+      test.use({ colorScheme })
+
+      test('a report with a rule for it is on paper in light theme', async ({
+        mount,
+      }) => {
+        const component = await mount(story, { kind: 'darkQuery' })
+        expect(await colors(component)).toEqual(paper)
+      })
+
+      test('a report with a rule for it is dark in dark theme', async ({
+        mount,
+      }) => {
+        const component = await mount(story, {
+          theme: 'dark',
+          kind: 'darkQuery',
+        })
+        expect(await colors(component)).toMatchObject({
+          area: 'rgba(0, 0, 0, 0)',
+          scheme: 'dark',
+          text: 'rgb(238, 238, 238)',
+        })
+      })
+    })
+  }
+
   test('a report can change the paper of the whole area', async ({ mount }) => {
     const component = await mount(story, { theme: 'dark', kind: 'ownPaper' })
     expect(await colors(component)).toEqual({
@@ -232,6 +260,80 @@ for (const width of [380, 480, 700]) {
     })
   }
 }
+
+test('the focus stays on a control that changes with the width', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, { width: 480, dashboard: true })
+  const resize = (width: number) =>
+    component
+      .getByTestId('panel')
+      .evaluate((panel, value) => (panel.style.width = `${value}px`), width)
+  const button = (name: string) =>
+    component.getByRole('button', { name, exact: true })
+
+  await button('Export').focus()
+  await resize(800)
+  await expect(button('Save as HTML')).toBeFocused()
+  await button('Print or save as PDF').focus()
+  await resize(480)
+  await expect(button('Export')).toBeFocused()
+
+  // Also from the open menu
+  await button('Export').click()
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  await resize(800)
+  await expect(button('Save as HTML')).toBeFocused()
+
+  await button('Edit').click()
+  await button('Add screenshot').focus()
+  await resize(480)
+  await expect(button('Add screenshot')).toBeFocused()
+  await resize(800)
+  await expect(button('Add screenshot')).toBeFocused()
+
+  // Other controls keep the focus
+  await button('Done').focus()
+  await resize(480)
+  await expect(button('Export')).toBeVisible()
+  await expect(button('Done')).toBeFocused()
+})
+
+test('fills the cells of a table with a pasted one, and goes on with Tab', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story)
+  await component.getByRole('button', { name: 'Edit', exact: true }).click()
+  const lastHeader = component.locator('.tiptap th').last()
+  await lastHeader.click()
+  // The editor knows where the cursor is after typing
+  await page.keyboard.type('!')
+  await expect(lastHeader).toContainText('!')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('First ')
+  await expect(component.locator('tbody td').first()).toContainText('First ')
+  await expect(component.locator('thead tr')).toHaveCount(1)
+
+  await component.locator('.tiptap').evaluate((editor) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData(
+      'text/html',
+      '<table><tbody><tr><td>New 1</td><td>New 2</td></tr></tbody></table>',
+    )
+    editor.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  await expect(component.locator('table')).toHaveCount(1)
+  await expect(component.locator('tbody td').first()).toHaveText('New 1')
+  await expect(component.locator('tbody td').nth(1)).toHaveText('New 2')
+})
 
 test('has one scroll container for both directions, also in a dashboard', async ({
   mount,

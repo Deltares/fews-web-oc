@@ -63,17 +63,20 @@ export function useReportEdits(
   )
 
   // ---- Changes of the display ----
-  const isHeldBack = ref(false)
   const isNoticeClosed = ref(false)
-  /** The report has edits and is not the one of the display any more */
+  /**
+   * The report stays while the display is at another time or location, because
+   * of its edits or because it had edits, and there is a newer one
+   */
   const isBehind = computed(
-    () => isHeldBack.value && !isForSameTarget(display(), report.value),
+    () =>
+      !isForSameTarget(display(), report.value) &&
+      (hasEdits.value || latest.value !== report.value),
   )
   let lastDateChangeByHand = dateChangesByHand.value
 
   function show(version: ReportVersion) {
     report.value = version
-    isHeldBack.value = false
     isNoticeClosed.value = false
     if (!version.html) isEditing.value = false
   }
@@ -89,9 +92,6 @@ export function useReportEdits(
       lastDateChangeByHand = dateChangesByHand.value
       // Do not ask again at each step of an animation or of the current time
       if (isByHand) isNoticeClosed.value = false
-    }
-    if (hasEdits.value && !isForSameTarget(current, report.value)) {
-      isHeldBack.value = true
     }
   })
 
@@ -127,7 +127,16 @@ export function useReportEdits(
 
   function stopEditing() {
     isEditing.value = false
-    if (!hasEdits.value) show(latest.value)
+    showLatest()
+  }
+
+  /**
+   * Show the last report if there are no edits to keep. Not while the user is
+   * typing: a value can be equal to the one of the report for a moment.
+   */
+  function showLatest() {
+    if (isEditing.value || hasEdits.value) return
+    if (latest.value !== report.value) show(latest.value)
   }
 
   /** Remove the edits and show the last report */
@@ -157,6 +166,7 @@ export function useReportEdits(
     setValue,
     startEditing,
     stopEditing,
+    showLatest,
     discard,
     getHtml,
   }

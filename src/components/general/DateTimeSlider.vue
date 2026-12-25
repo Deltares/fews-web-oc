@@ -383,8 +383,6 @@ function tickPosition(index: number): string {
 }
 
 function toggleFollowNow(): void {
-  // Following jumps to the current time at once, which the user asked for
-  if (!doFollowNow.value) changeByHand(setDateToNow)
   doFollowNow.value = !doFollowNow.value
 }
 
