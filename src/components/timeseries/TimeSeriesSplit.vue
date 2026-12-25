@@ -19,12 +19,18 @@
               @click="switchTo('window')"
               >{{ t('timeSeries.title') }}</UiButton
             >
+            <slot name="display-actions" />
           </template>
         </UiToolbar>
-        <div class="tw:min-h-0 tw:flex-1"><slot /></div>
+        <div class="tw:min-h-0 tw:flex-1"><slot :covered="covered" /></div>
       </div>
       <template #side>
-        <slot name="time-series" :window-actions="windowActions" />
+        <slot
+          name="time-series"
+          :window-actions="windowActions"
+          :shown="!showsDisplay"
+          :covers="covered"
+        />
       </template>
     </UiSplitView>
   </div>
@@ -40,6 +46,17 @@
  * The share of the window is the same for all displays and stored in this
  * browser. Bind `window-actions` to `TimeSeriesWindowActions` in the toolbar
  * of the window.
+ *
+ * While the display has taken the place of the window, the window stays
+ * mounted but cannot be reached: `shown` is false then. Buttons that have to
+ * be there at all times go in `display-actions` as well, at the end of the
+ * toolbar of the display.
+ *
+ * The other way round, the window can take the place of the display, in a
+ * narrow space or when it is maximized: `covered` (default slot) and `covers`
+ * (window) are true then. The display stays mounted but cannot be reached,
+ * so buttons of its own that have to be there at all times go in the toolbar
+ * of the window then.
  */
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
@@ -75,6 +92,11 @@ const preferred = ref<'window' | 'display'>('window')
 const showsDisplay = computed(
   () => props.open && narrow.value && preferred.value === 'display',
 )
+const maximized = ref(false)
+/** The window has taken the place of the display */
+const covered = computed(
+  () => props.open && !showsDisplay.value && (narrow.value || maximized.value),
+)
 watch([() => props.open, () => props.selection], () => {
   preferred.value = 'window'
 })
@@ -89,7 +111,6 @@ async function switchTo(target: 'window' | 'display') {
     ?.focus()
 }
 
-const maximized = ref(false)
 watch(
   () => props.open,
   (open) => {

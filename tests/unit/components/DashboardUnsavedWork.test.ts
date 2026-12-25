@@ -9,7 +9,11 @@ import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import en from '@/locales/en.json'
 
 vi.mock('@/services/useComponentSettings', () => ({
-  useComponentSettings: () => ({ componentSettings: ref({}) }),
+  // isReady: the panel waits for it before it shows its corner buttons
+  useComponentSettings: () => ({
+    componentSettings: ref({}),
+    isReady: ref(true),
+  }),
 }))
 
 // The panels: a schematic with actions, a report and a map. The report, and

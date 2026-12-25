@@ -1,21 +1,36 @@
 <template>
-  <UiCard
-    v-for="(element, index) in group.elements"
-    :key="index"
-    :style="{ gridArea: element.gridTemplateArea }"
-    class="tw:flex tw:flex-col"
-    variant="outlined"
-  >
-    <DashboardItem
-      v-if="element.items"
-      :item="getDashboardItem(element.items, activeActionId)"
-      :siblings="element.items"
-      :actionEventBus="actionEventBus"
-      :settings="settings"
-      @dashboardAction="onDashboardAction($event, group.elements)"
-      @navigate="emit('navigate', $event)"
+  <template v-for="(element, index) in group.elements" :key="index">
+    <UiCard
+      :ref="(card) => setCard(index, card)"
+      :style="
+        isEnlarged(index) ? undefined : { gridArea: element.gridTemplateArea }
+      "
+      class="dashboard-panel tw:flex tw:flex-col"
+      :class="{
+        'dashboard-panel--enlarged': isEnlarged(index),
+        'dashboard-panel--hidden': isHidden(index),
+      }"
+      :inert="isHidden(index)"
+      variant="outlined"
+    >
+      <DashboardItem
+        v-if="element.items"
+        :item="getDashboardItem(element.items, activeActionId)"
+        :siblings="element.items"
+        :panel-id="panelId(index)"
+        :actionEventBus="actionEventBus"
+        :settings="settings"
+        @dashboardAction="onDashboardAction($event, group.elements)"
+        @navigate="emit('navigate', $event)"
+      />
+    </UiCard>
+    <!-- Keeps the place of the enlarged panel in the grid -->
+    <div
+      v-if="isEnlarged(index)"
+      :style="{ gridArea: element.gridTemplateArea, ...placeholderSize }"
     />
-  </UiCard>
+  </template>
+  <!-- Renders a dialog only, no element in the grid -->
   <UnsavedWorkQuestion ref="unsavedWorkQuestion" />
 </template>
 
@@ -27,7 +42,16 @@ import type {
   WebOCDashboardItem,
   WebOCDashboardGroup,
 } from '@deltares/fews-pi-requests'
-import { ref, useTemplateRef } from 'vue'
+import {
+  type ComponentPublicInstance,
+  type CSSProperties,
+  computed,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import {
   hasActionParamsForItem,
@@ -36,14 +60,17 @@ import {
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { provideMapSync } from '@/services/useMapSync'
 import { provideSelectedElevation } from '@/services/useSelectedElevation'
+import { useDashboardPanels } from '@/services/useDashboardPanel'
 import type { NavigateRoute } from '@/lib/router'
 
 interface Props {
   group: WebOCDashboardGroup
+  /** The position of the group in the dashboard, for the ids of its panels */
+  groupIndex?: number
   settings?: ComponentSettings
 }
 
-defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { groupIndex: 0 })
 
 interface Emits {
   navigate: [to: NavigateRoute]
@@ -53,6 +80,55 @@ const emit = defineEmits<Emits>()
 // Provide group level shared state
 provideMapSync()
 provideSelectedElevation()
+
+const panels = useDashboardPanels()
+const panelId = (index: number) => `${props.groupIndex}-${index}`
+const isEnlarged = (index: number) =>
+  panels?.enlargedPanelId.value === panelId(index)
+// A hidden panel keeps its place and size: charts and maps do not lay out
+// again for a width of 0, and are as they were when the panels come back
+const isHidden = (index: number) =>
+  panels?.enlargedPanelId.value !== undefined && !isEnlarged(index)
+
+// The enlarged panel leaves the grid. A placeholder of the size the panel had
+// keeps the rows and columns, and so the other panels, as they were. The
+// size is a share of the grid, so that it follows when the dashboard resizes.
+const cards = new Map<number, Element>()
+function setCard(index: number, card: unknown) {
+  const element = (card as ComponentPublicInstance | null)?.$el
+  if (element instanceof Element) cards.set(index, element)
+  else cards.delete(index)
+}
+const grid = shallowRef<HTMLElement | null>(null)
+const gridSize = ref({ width: 0, height: 0 })
+const placeholderShare = ref({ width: 0, height: 0 })
+const placeholderSize = computed<CSSProperties>(() => ({
+  minWidth: `${placeholderShare.value.width * gridSize.value.width}px`,
+  minHeight: `${placeholderShare.value.height * gridSize.value.height}px`,
+}))
+function measureGrid() {
+  const box = grid.value?.getBoundingClientRect()
+  if (box) gridSize.value = { width: box.width, height: box.height }
+}
+useResizeObserver(grid, measureGrid)
+watch(
+  () => panels?.enlargedPanelId.value,
+  (enlargedId) => {
+    const index = [...cards.keys()].find((key) => panelId(key) === enlargedId)
+    const card = cards.get(index ?? -1)
+    const container = card?.parentElement
+    if (!card || !container) return
+    const box = card.getBoundingClientRect()
+    const gridBox = container.getBoundingClientRect()
+    if (gridBox.width === 0 || gridBox.height === 0) return
+    placeholderShare.value = {
+      width: box.width / gridBox.width,
+      height: box.height / gridBox.height,
+    }
+    grid.value = container as HTMLElement
+    measureGrid()
+  },
+)
 
 const activeActionId = ref<string>()
 const unsavedWorkQuestion = useTemplateRef('unsavedWorkQuestion')
@@ -97,3 +173,22 @@ function getDashboardItem(items: WebOCDashboardItem[], _actionId?: string) {
   return foundItem ?? items[0]
 }
 </script>
+
+<style scoped>
+/* Over the area of the dashboard, which does not scroll, on top of the other
+   panels */
+.dashboard-panel--enlarged {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.dashboard-panel--hidden {
+  visibility: hidden;
+}
+
+/* Out of sight is not a reason to keep spinners and transitions running */
+.dashboard-panel--hidden :deep(*) {
+  animation-play-state: paused;
+}
+</style>

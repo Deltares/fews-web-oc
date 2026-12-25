@@ -18,6 +18,7 @@
             class="tw:flex tw:w-full"
           />
           <template v-else>
+            <slot name="toolbar-prepend" />
             <template v-if="displayTypeItems.length > 1">
               <UiSegmentedControl
                 class="tw:shrink-0"

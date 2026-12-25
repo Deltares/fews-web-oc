@@ -47,7 +47,8 @@
             @click="isNoticeClosed = false"
           />
         </template>
-        <slot name="toolbar-start" />
+        <!-- showsReportTime: the toolbar says for which time the report is -->
+        <slot name="toolbar-start" :shows-report-time="hasEdits || isBehind" />
         <UiTooltip
           v-if="report.html"
           :text="t('dynamicReport.unsavedReport')"
