@@ -379,6 +379,79 @@ test.describe('the panels of a dashboard', () => {
     })
   }
 
+  // In the narrow dashboard the enlarged panel has no room for both either
+  for (const width of [1100, 560]) {
+    test(`a schematic that is shown in place of its chart keeps one set of buttons, ${width} px wide`, async ({
+      mount,
+    }) => {
+      const { component, panel } = await mountDashboard(mount, {
+        schematic: true,
+        width,
+      })
+      const schematic = panel(panelNames.schematic)
+      const corner = schematic.locator('.dashboard-panel-corner')
+      const buttons = schematic.getByTestId('dashboard-panel-enlarge')
+      /** The buttons of the panel that are there, and can all be clicked */
+      const expectOneSet = async () => {
+        await expect(buttons).toHaveCount(1)
+        await expect(corner).toHaveCount(0)
+        const toolbar = schematic.locator('[data-name="ui-toolbar"]', {
+          has: component.page().getByTestId('dashboard-panel-enlarge'),
+        })
+        await expect(toolbar).toHaveCount(1)
+        // Once the layout has settled after a change of size
+        for (const control of await toolbar.getByRole('button').all()) {
+          await expect.poll(() => isHit(control)).toBe(true)
+        }
+      }
+      await expect(corner).toBeVisible()
+      await schematic.locator('schematic-status-display').evaluate((element) =>
+        element.dispatchEvent(
+          new CustomEvent('action', {
+            detail: {
+              panelId: 'pumps',
+              objectId: 'pump-1',
+              results: [{ type: 'PI', requests: [] }],
+            },
+          }),
+        ),
+      )
+      const close = schematic.getByRole('button', { name: 'Close time series' })
+      await expect(close).toBeVisible()
+      await expectOneSet()
+
+      // Too narrow for both: the schematic takes the place of the chart
+      await schematic.getByRole('button', { name: 'Display' }).click()
+      const showChart = schematic.getByRole('button', {
+        name: 'Time series',
+        exact: true,
+      })
+      await expect(showChart).toBeVisible()
+      await expectOneSet()
+
+      await buttons.click()
+      await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(3)
+      await expect(
+        schematic.getByRole('button', {
+          name: `Restore ${panelNames.schematic}`,
+        }),
+      ).toBeVisible()
+      await expectOneSet()
+      await buttons.click()
+      await expect(component.locator('.dashboard-panel--hidden')).toHaveCount(0)
+      await expect(showChart).toBeVisible()
+      await expectOneSet()
+
+      await showChart.click()
+      await expect(close).toBeVisible()
+      await expectOneSet()
+      await close.click()
+      await expect(close).toHaveCount(0)
+      await expect(corner).toBeVisible()
+      await expect(buttons).toHaveCount(1)
+    })
+  }
+
   test('the system monitor has the button in its title row, clear of the table', async ({
     mount,
   }) => {
