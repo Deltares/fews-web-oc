@@ -18,11 +18,13 @@
       @navigate="onNavigate"
       @dashboardAction="emit('dashboardAction', $event)"
     />
-    <!-- A display without a toolbar has the buttons of the panel in a corner -->
+    <!-- A display that does not show the buttons of the panel itself has
+         them in a corner -->
     <DashboardPanelActions
       v-if="hasCornerActions"
       class="dashboard-panel-corner"
       size="sm"
+      corner
       :class="{ 'dashboard-panel-corner--bottom': item.component === 'charts' }"
     />
   </section>
@@ -187,7 +189,7 @@ onMounted(checkDisplayLoaded)
 // to come would make the buttons flash
 const hasCornerActions = computed(
   () =>
-    isDisplayLoaded.value && isSettingsReady.value && !panel.hasHeading.value,
+    isDisplayLoaded.value && isSettingsReady.value && !panel.hasActions.value,
 )
 
 async function convertItemToComponentItem(

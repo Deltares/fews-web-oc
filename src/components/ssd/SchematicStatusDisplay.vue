@@ -29,6 +29,8 @@
                 v-bind="windowActions"
                 @close="closeTimeSeriesDisplay"
               />
+              <!-- In a dashboard panel: not in the corner, over these buttons -->
+              <DashboardPanelActions />
             </template>
           </SSDTimeSeriesDisplay>
         </div>
@@ -58,6 +60,7 @@ import {
 } from '@/lib/topology/componentSettings'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useSelectedDate } from '@/services/useSelectedDate'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { convertJSDateToFewsPiParameter, isInDatesRange } from '@/lib/date'
 import { getNodeIdFromSelectTopologyNodeActionResult } from '@/lib/ssd/selectTopologyNode'

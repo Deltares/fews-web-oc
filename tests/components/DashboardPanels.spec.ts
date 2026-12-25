@@ -175,6 +175,8 @@ const panelNames = {
   dynamicReport: 'River overview · Dynamic report',
   report: 'Bulletin',
   embedded: 'Webcam at the weir',
+  schematic: 'Pumping station',
+  systemMonitor: 'Data feeds',
 }
 
 test.describe('the panels of a dashboard', () => {
@@ -309,6 +311,99 @@ test.describe('the panels of a dashboard', () => {
     expect(buttons.x + buttons.width).toBeGreaterThan(
       region.x + region.width - 8,
     )
+  })
+
+  /** Whether a click in the middle of the element would reach it */
+  const isHit = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2)
+      return element.contains(hit)
+    })
+
+  for (const width of [1100, 1700]) {
+    test(`the buttons of a schematic are in the toolbar of its chart while that is open, ${width} px wide`, async ({
+      mount,
+      page,
+    }) => {
+      // Wide, the chart is next to the schematic; else in its place
+      await page.setViewportSize({ width: width + 100, height: 720 })
+      const { component, panel, enlarge } = await mountDashboard(mount, {
+        schematic: true,
+        width,
+      })
+      const schematic = panel(panelNames.schematic)
+      const corner = schematic.locator('.dashboard-panel-corner')
+      await expect(corner).toBeVisible()
+
+      // What a click on an object of the schematic sends
+      await schematic.locator('schematic-status-display').evaluate((element) =>
+        element.dispatchEvent(
+          new CustomEvent('action', {
+            detail: {
+              panelId: 'pumps',
+              objectId: 'pump-1',
+              results: [{ type: 'PI', requests: [] }],
+            },
+          }),
+        ),
+      )
+      const close = schematic.getByRole('button', {
+        name: 'Close time series',
+      })
+      await expect(close).toBeVisible()
+      await expect(corner).toHaveCount(0)
+      const button = enlarge(panelNames.schematic)
+      await expect(button).toHaveCount(1)
+      // In the toolbar of the chart, after its own buttons
+      const toolbar = schematic.locator('[data-name="ui-toolbar"]').last()
+      await expect(toolbar.getByTestId('dashboard-panel-enlarge')).toBeVisible()
+      const closeBox = await box(close)
+      expect((await box(button)).x).toBeGreaterThanOrEqual(
+        closeBox.x + closeBox.width,
+      )
+      // Nothing lies over a button of the toolbar
+      for (const control of await toolbar.getByRole('button').all()) {
+        expect(await isHit(control)).toBe(true)
+      }
+
+      await close.click()
+      await expect(close).toHaveCount(0)
+      await expect(corner).toBeVisible()
+      await expect(
+        component.getByTestId('dashboard-panel-enlarge'),
+      ).toHaveCount(4)
+    })
+  }
+
+  test('the system monitor has the button in its title row, clear of the table', async ({
+    mount,
+  }) => {
+    const { panel, enlarge, restore } = await mountDashboard(mount, {
+      systemMonitor: true,
+    })
+    const monitor = panel(panelNames.systemMonitor)
+    await expect(
+      monitor.getByRole('cell', { name: 'Rainfall', exact: true }),
+    ).toBeVisible()
+    await expect(monitor.locator('.dashboard-panel-corner')).toHaveCount(0)
+    const button = enlarge(panelNames.systemMonitor)
+    await expect(button).toHaveCount(1)
+    const buttonBox = await box(button)
+    const title = await box(monitor.getByText('Import/Export Status'))
+    expect(buttonBox.y).toBeLessThan(title.y + title.height)
+    expect(buttonBox.y + buttonBox.height).toBeGreaterThan(title.y)
+    const table = await box(monitor.getByRole('table'))
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(table.y)
+
+    // Every column header can be reached, also the last ones
+    await button.click()
+    await expect(restore(panelNames.systemMonitor)).toBeFocused()
+    for (const name of ['Files successful', 'Failed files']) {
+      const header = monitor.getByRole('columnheader', { name })
+      await expect(header).toBeVisible()
+      expect(await isHit(header)).toBe(true)
+    }
   })
 
   test('the corner buttons do not flash while the settings load', async ({
@@ -521,6 +616,42 @@ test.describe('the panels of a dashboard', () => {
       expect(await boxes()).toEqual(before)
     })
   }
+
+  test('the hidden panels keep their share when the dashboard shrinks under an enlarged panel', async ({
+    mount,
+  }) => {
+    const { component, enlarge, restore } = await mountDashboard(mount)
+    const widths = () =>
+      component
+        .locator('[data-testid="dashboard-panel"]')
+        .evaluateAll((panels) =>
+          panels.map((panel) =>
+            Math.round(panel.getBoundingClientRect().width),
+          ),
+        )
+    await component.update({ width: 600 })
+    await expect.poll(async () => (await widths())[0]).toBeLessThan(320)
+    const narrow = await widths()
+    await component.update({ width: 1100 })
+    await expect.poll(async () => (await widths())[0]).toBeGreaterThan(500)
+
+    await enlarge(panelNames.report).click()
+    await expect(restore(panelNames.report)).toBeFocused()
+    await component.update({ width: 600 })
+    // The other panels are as wide as without an enlarged panel
+    // The other panels are as wide as without an enlarged panel, but for the
+    // gap of the grid, which does not shrink with it
+    const difference = async () => {
+      const now = await widths()
+      return Math.max(
+        ...[0, 1, 3].map((index) => Math.abs(now[index] - narrow[index])),
+      )
+    }
+    await expect.poll(difference).toBeLessThan(3)
+
+    await restore(panelNames.report).click()
+    await expect.poll(widths).toEqual(narrow)
+  })
 
   test('Escape restores the panels while the time slider has the focus', async ({
     mount,

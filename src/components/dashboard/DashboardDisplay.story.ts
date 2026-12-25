@@ -46,6 +46,8 @@ const nodes = [
     name: 'Webcam at the weir',
     embedUrl: 'about:blank',
   },
+  { id: 'pumps', name: 'Pumping station', scadaPanelId: 'pumps' },
+  { id: 'feeds', name: 'Data feeds' },
 ] as TopologyNode[]
 
 /**
@@ -123,6 +125,10 @@ export const Panels = defineComponent({
      * node with the same name, under another parent
      */
     twinReports: { type: Boolean, default: false },
+    /** A schematic in place of the panel without a toolbar */
+    schematic: { type: Boolean, default: false },
+    /** The system monitor in place of the panel without a toolbar */
+    systemMonitor: { type: Boolean, default: false },
     layout: { type: String, default: 'framed' },
   },
   setup(props) {
@@ -167,6 +173,14 @@ export const Panels = defineComponent({
       const last = groups.at(-1)?.elements?.at(-1)
       if (props.map && last) {
         last.items = [{ component: 'map', topologyNodeId: 'coast' }]
+      }
+      if (props.schematic && last) {
+        last.items = [
+          { component: 'schematic-status-display', topologyNodeId: 'pumps' },
+        ]
+      }
+      if (props.systemMonitor && last) {
+        last.items = [{ component: 'system-monitor', topologyNodeId: 'feeds' }]
       }
       if (props.twinReports && last) {
         last.items = [

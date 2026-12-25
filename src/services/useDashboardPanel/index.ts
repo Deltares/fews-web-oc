@@ -43,6 +43,10 @@ export interface DashboardPanel {
   hasHeading: ComputedRef<boolean>
   /** A toolbar that shows the heading registers it; call the result to undo */
   registerHeading: () => () => void
+  /** Whether the display shows the buttons of the panel itself */
+  hasActions: ComputedRef<boolean>
+  /** A display that shows the buttons registers them; call the result to undo */
+  registerActions: () => () => void
   /** The width of the panel in px */
   width: Readonly<Ref<number>>
   /** The panel fills the dashboard area */
@@ -172,6 +176,16 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
   // A panel on its own is a dashboard of one panel
   const panels = useDashboardPanels() ?? createDashboardPanels().panels
   const headings = ref(0)
+  const actions = ref(0)
+  // Counts what is registered; the result undoes it, once
+  const register = (count: Ref<number>) => () => {
+    count.value += 1
+    let registered = true
+    return () => {
+      if (registered) count.value -= 1
+      registered = false
+    }
+  }
   const panelId = computed(() => toValue(options.panelId))
   const enlargedId = computed(() => panels.enlargedPanelId.value)
 
@@ -186,14 +200,9 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
     name: computed(() => panels.nameOf(panelId.value)),
     headingId: options.headingId,
     hasHeading: computed(() => headings.value > 0),
-    registerHeading: () => {
-      headings.value += 1
-      let registered = true
-      return () => {
-        if (registered) headings.value -= 1
-        registered = false
-      }
-    },
+    registerHeading: register(headings),
+    hasActions: computed(() => actions.value > 0),
+    registerActions: register(actions),
     width: options.width,
     enlarged: computed(() => enlargedId.value === panelId.value),
     hidden: computed(
