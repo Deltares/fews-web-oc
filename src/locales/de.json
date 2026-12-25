@@ -684,6 +684,7 @@
     },
     "now": "Jetzt",
     "endedAt": "beendet {time}",
+    "startsAt": "beginnt {time}",
     "noValue": "kein Wert",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",

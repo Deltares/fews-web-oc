@@ -684,6 +684,7 @@
     },
     "now": "Now",
     "endedAt": "ended {time}",
+    "startsAt": "starts {time}",
     "noValue": "no value",
     "legend": "Legend",
     "expandLegend": "Expand legend",

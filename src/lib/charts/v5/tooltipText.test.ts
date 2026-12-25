@@ -45,9 +45,14 @@ describe('createTooltipFormatters', () => {
     )
   })
 
-  it('says that there is no value in a gap and before the start', () => {
-    expect(missing({ state: 'gap', lastX: 3 })).toBe('charts.noValue')
-    expect(missing({ state: 'notStarted' })).toBe('charts.noValue')
+  it('says when a series starts, without its first value', () => {
+    expect(missing({ state: 'notStarted', nextX: 9 })).toBe(
+      'charts.startsAt shortDateTime(9)',
+    )
+  })
+
+  it('says that there is no value in a gap', () => {
+    expect(missing({ state: 'gap', lastX: 3, nextX: 9 })).toBe('charts.noValue')
   })
 
   it('has no row for a series without a name', () => {
