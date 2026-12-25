@@ -367,5 +367,7 @@ watch(
 .overlay {
   max-width: 100%;
   overflow: hidden;
+  /* Inside the buttons, else it is cut off */
+  --ui-ring-offset: calc(-1 * var(--ui-ring-width));
 }
 </style>

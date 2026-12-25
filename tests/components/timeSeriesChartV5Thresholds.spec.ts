@@ -789,3 +789,26 @@ test('no text is under a legend on the plot', async ({ mount, page }) => {
   const legend = (await page.locator('.chart-legend').boundingBox())!
   expect(label.right).toBeLessThan(legend.x)
 })
+
+for (const placement of ['upper left', 'upper right', 'lower right']) {
+  test(`in a low chart no text is under a legend, ${placement}`, async ({
+    mount,
+    page,
+  }) => {
+    const props = { subplots: [[item(0)]], data: { s0: {} }, placement }
+    const component = await mount(story, props)
+    for (const height of [150, 190, 240]) {
+      await component.update({ ...props, height: `${height}px` })
+      await expect(async () => {
+        const legend = (await page.locator('.chart-legend').boundingBox())!
+        const found = await labels(page)
+        expect(found.map(({ text }) => text)).toContain('Level four 5.5 m')
+        for (const { text, left, right } of found) {
+          const apart = right <= legend.x || left >= legend.x + legend.width
+          expect(apart, `${text} at ${height}px`).toBe(true)
+        }
+      }).toPass({ timeout: 4000 })
+      await shoot(page, `low-${placement}-${height}`)
+    }
+  })
+}
