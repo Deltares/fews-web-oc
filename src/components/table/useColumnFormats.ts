@@ -69,8 +69,7 @@ export function getValuesWidth(format: ColumnFormat | undefined): string {
 /** The room in a cell for the values of a column, see {@link getValuesWidth} */
 export function getColumnWidth(format: ColumnFormat | undefined): string {
   if (!format) return '1ch'
-  const lead = format.hasFlagMark
-    ? flagLead + (format.hasEditMark ? editRoom : 0)
-    : 0
+  let lead = 0
+  if (format.hasFlagMark) lead = flagLead + (format.hasEditMark ? editRoom : 0)
   return `calc(${format.valueLength}ch + ${getMarkRoom(format) + lead}px)`
 }
