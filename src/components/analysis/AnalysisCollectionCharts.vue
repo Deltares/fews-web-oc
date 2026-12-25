@@ -8,6 +8,7 @@
         :subplot="chart.subplot"
         :series
         :brushSeries
+        :loadStatus
         :fullBrushDomain
         :group="chartGroup"
         :settings
@@ -56,6 +57,7 @@ import AnalysisAsyncChart from './AnalysisAsyncChart.vue'
 import AnalysisUnsupportedChart from './AnalysisUnsupportedChart.vue'
 import type { Chart, Collection, CollectionEmits } from '@/lib/analysis'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useChartHandlers } from '@/services/useChartHandlers'
 
@@ -63,6 +65,7 @@ interface Props {
   series: Record<string, Series>
   brushSeries: Record<string, Series>
   fullBrushDomain: [Date, Date]
+  loadStatus?: SeriesLoadStatus
   settings: ComponentSettings
   startTime: Date
   endTime: Date

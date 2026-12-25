@@ -14,6 +14,7 @@ vi.mock('@deltares/fews-web-oc-composables', () => ({
 }))
 
 import { useTimeSeries } from '@/services/useTimeSeries'
+import { answerKeys } from './keyedEntries'
 
 function createOrdinaryResponse(value: string): TimeSeriesResponse {
   return {
@@ -77,8 +78,7 @@ function createElevationResponse(): TimeSeriesResponse {
 function mockPiTimeSeries(
   responses: ReturnType<typeof shallowRef<Record<string, TimeSeriesResponse>>>,
 ) {
-  mocks.usePiTimeSeries.mockReturnValue({
-    entries: ref({}),
+  const mocked = {
     responses,
     loading: computed(() => false),
     refreshing: computed(() => false),
@@ -86,7 +86,10 @@ function mockPiTimeSeries(
     requestRefresh: vi.fn(),
     pauseRefresh: vi.fn(),
     resumeRefresh: vi.fn(),
-  })
+  }
+  mocks.usePiTimeSeries.mockImplementation((options) =>
+    answerKeys(options, mocked),
+  )
 }
 
 describe('useTimeSeries conversion cache', () => {

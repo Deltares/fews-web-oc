@@ -1,28 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('a maximized v5 chart keeps its plot width when the browser reports the hidden chart late', async ({
-  mount,
-  page,
-}) => {
-  // The chart library pauses a hidden plot in an IntersectionObserver callback.
-  // On a busy computer that comes after the next frames; make that certain.
-  await page.addInitScript(() => {
-    const Native = window.IntersectionObserver
-    window.IntersectionObserver = class extends Native {
-      constructor(
-        callback: IntersectionObserverCallback,
-        options?: IntersectionObserverInit,
-      ) {
-        super(async (entries, observer) => {
-          for (let frame = 0; frame < 10; frame++) {
-            await new Promise(requestAnimationFrame)
-          }
-          callback(entries, observer)
-        }, options)
-      }
-    }
-  })
-  await page.reload()
+async function routeTwoCharts(page: Page) {
   await page.route('**/test-fews/**', (route) =>
     route.fulfill({ json: { permissions: [] } }),
   )
@@ -50,6 +28,7 @@ test('a maximized v5 chart keeps its plot width when the browser reports the hid
                       color: '#000000',
                       legend: `Level ${index}`,
                       visibleInLegend: true,
+                      legend: `Level ${index}`,
                       visibleInPlot: true,
                       yAxis: { axisPosition: 'left', axisLabel: 'Level' },
                     },
@@ -89,6 +68,32 @@ test('a maximized v5 chart keeps its plot width when the browser reports the hid
       },
     }),
   )
+}
+
+test('a maximized v5 chart keeps its plot width when the browser reports the hidden chart late', async ({
+  mount,
+  page,
+}) => {
+  // The chart library pauses a hidden plot in an IntersectionObserver callback.
+  // On a busy computer that comes after the next frames; make that certain.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver
+    window.IntersectionObserver = class extends Native {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        super(async (entries, observer) => {
+          for (let frame = 0; frame < 10; frame++) {
+            await new Promise(requestAnimationFrame)
+          }
+          callback(entries, observer)
+        }, options)
+      }
+    }
+  })
+  await page.reload()
+  await routeTwoCharts(page)
 
   const component = await mount('timeseries/TimeSeriesDisplay/SelectionMenu', {
     showCharts: true,
@@ -108,7 +113,10 @@ test('a maximized v5 chart keeps its plot width when the browser reports the hid
   const { width, height } = await plotSize(0)
 
   await charts.first().hover()
-  await charts.first().getByRole('button', { name: 'Maximize chart' }).click()
+  await charts
+    .first()
+    .getByRole('button', { name: 'Show only this chart' })
+    .click()
   await expect(charts.nth(1)).toBeHidden()
   await expect
     .poll(async () => (await plotSize(0)).height)
@@ -121,8 +129,73 @@ test('a maximized v5 chart keeps its plot width when the browser reports the hid
   })
   expect((await plotSize(0)).width).toBe(width)
 
-  await charts.first().getByRole('button', { name: 'Restore chart' }).click()
+  await charts.first().getByRole('button', { name: 'Show all charts' }).click()
   await expect(charts.nth(1)).toBeVisible()
   await expect.poll(() => plotSize(0)).toEqual({ width, height })
   await expect.poll(() => plotSize(1)).toEqual({ width, height })
+})
+
+test('Escape shows all charts again, after an open menu', async ({
+  mount,
+  page,
+}) => {
+  await routeTwoCharts(page)
+  // With a second display there is a plot selection, a popover to close
+  await page.route('**/topology/actions**', async (route) => {
+    const response = {
+      requests: [{ key: 'level', request: '/timeseries?test=1' }],
+      config: {
+        timeSeriesDisplay: {
+          title: 'Two charts',
+          plotId: 'plot-1',
+          index: 0,
+          subplots: [0, 1].map((index) => ({
+            items: [
+              {
+                request: 'level',
+                type: 'line',
+                lineStyle: 'solid',
+                color: '#000000',
+                legend: `Level ${index}`,
+                visibleInLegend: true,
+                visibleInPlot: true,
+                yAxis: { axisPosition: 'left', axisLabel: 'Level' },
+              },
+            ],
+          })),
+        },
+      },
+    }
+    const other = structuredClone(response)
+    other.config.timeSeriesDisplay.plotId = 'plot-2'
+    other.config.timeSeriesDisplay.title = 'Other display'
+    await route.fulfill({ json: { results: [response, other] } })
+  })
+  const component = await mount('timeseries/TimeSeriesDisplay/SelectionMenu', {
+    showCharts: true,
+    engine: 'v5',
+  })
+  const charts = component.locator('.chart-v5')
+  await expect(charts).toHaveCount(2)
+  const button = charts
+    .first()
+    .getByRole('button', { name: 'Show only this chart' })
+  await button.click()
+  const showAll = charts
+    .first()
+    .getByRole('button', { name: 'Show all charts' })
+  await expect(showAll).toBeFocused()
+  await expect(charts.nth(1)).toBeHidden()
+
+  // The open plot selection takes the first Escape
+  await component.getByRole('button', { name: 'Two charts' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(charts.nth(1)).toBeHidden()
+
+  await showAll.focus()
+  await page.keyboard.press('Escape')
+  await expect(charts.nth(1)).toBeVisible()
+  await expect(button).toBeFocused()
 })

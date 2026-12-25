@@ -7,26 +7,29 @@
         @update:model-value="updateTitle"
       />
       <UiSpacer />
-      <UiMenu>
+      <template v-if="actions.length <= 2">
+        <UiIconButton
+          v-for="action in actions"
+          :key="action.label"
+          size="sm"
+          :icon="action.icon"
+          :label="action.label"
+          @click="action.run"
+        />
+      </template>
+      <UiMenu v-else>
         <UiMenuTrigger aria-label="Chart actions">
           <UiIcon name="mdi-dots-horizontal" />
         </UiMenuTrigger>
         <UiMenuContent>
-          <UiMenuItem value="Edit" @select="emit('edit')">
-            <UiIcon name="mdi-pencil" />
-            Edit
-          </UiMenuItem>
-          <UiMenuItem value="Download" @select="emit('download')">
-            <UiIcon name="mdi-download" />
-            Download
-          </UiMenuItem>
-          <UiMenuItem value="Save as Image" @select="emit('saveAsImage')">
-            <UiIcon name="mdi-image" />
-            Save as Image
-          </UiMenuItem>
-          <UiMenuItem value="Remove" @select="emit('remove')">
-            <UiIcon name="mdi-delete" />
-            Remove
+          <UiMenuItem
+            v-for="action in actions"
+            :key="action.label"
+            :value="action.label"
+            @select="action.run"
+          >
+            <UiIcon :name="action.icon" />
+            {{ action.label }}
           </UiMenuItem>
         </UiMenuContent>
       </UiMenu>
@@ -44,7 +47,9 @@ import { UiMenu } from '@/components/ui/menu'
 import UiCardTitle from '@/components/ui/card/UiCardTitle.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import EditableTitle from '@/components/general/EditableTitle.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { Chart } from '@/lib/analysis'
+import { computed } from 'vue'
 
 interface Props {
   chart: Chart
@@ -60,13 +65,41 @@ const emit = defineEmits<{
   saveAsImage: []
 }>()
 
+// Only plots can be edited, downloaded and saved as an image
+const actions = computed(() => {
+  const isPlot =
+    props.chart.type === 'filter' || props.chart.type === 'correlation'
+  return [
+    {
+      icon: 'mdi-pencil',
+      label: 'Edit',
+      run: () => emit('edit'),
+      hidden: !isPlot,
+    },
+    {
+      icon: 'mdi-download',
+      label: 'Download',
+      run: () => emit('download'),
+      hidden: !isPlot,
+    },
+    {
+      icon: 'mdi-image',
+      label: 'Save as Image',
+      run: () => emit('saveAsImage'),
+      hidden: !isPlot,
+    },
+    { icon: 'mdi-delete', label: 'Remove', run: () => emit('remove') },
+  ].filter((action) => !action.hidden)
+})
+
 function updateTitle(title: string) {
   emit('update:chart', { ...props.chart, title })
 }
 </script>
 
 <style scoped>
-:deep(.chart-container) {
+:deep(.chart-v5:not(.collapsed) .chart-body),
+:deep(.chart-with-chips .chart-container) {
   min-height: 332px;
 }
 </style>

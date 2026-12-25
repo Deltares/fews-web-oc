@@ -444,7 +444,7 @@ describe('DynamicReportPanel', () => {
     ['en', en],
     ['de', de],
   ] as const)(
-    'opens report export from the localized dot menu in %s and restores the toolbar on close',
+    'opens report export from the localized toolbar button in %s and restores the toolbar on close',
     async (locale, messages) => {
       getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
       const settings = structuredClone(getDefaultSettings())
@@ -460,27 +460,12 @@ describe('DynamicReportPanel', () => {
       app.use(createI18n({ legacy: false, locale, messages: { en, de } }))
       app.mount(container)
       await flushPromises()
-      expect(
-        container.querySelector(
-          '.window-toolbar [aria-label="Time series actions"]',
-        ),
-      ).not.toBeNull()
+      const exportSelector = `.window-toolbar [aria-label="${messages.dynamicReport.exportReport}..."]`
+      const action = container.querySelector<HTMLButtonElement>(exportSelector)
+      expect(action).not.toBeNull()
       expect(container.textContent).not.toContain(
         messages.dynamicReport.editReport,
       )
-
-      container
-        .querySelector<HTMLButtonElement>('[aria-label="Time series actions"]')!
-        .click()
-      await flushPromises()
-      const action = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-      ).find(
-        (item) =>
-          item.textContent?.trim() ===
-          messages.dynamicReport.exportReport + '...',
-      )
-      expect(action).toBeDefined()
       action!.click()
       await flushPromises()
       const exportArea = container.querySelector('.report-export-main')!
@@ -493,9 +478,7 @@ describe('DynamicReportPanel', () => {
       expect(toolbar.textContent).not.toContain(
         messages.dynamicReport.exportReport,
       )
-      expect(
-        toolbar.querySelector('[aria-label="Time series actions"]'),
-      ).toBeNull()
+      expect(container.querySelector(exportSelector)).toBeNull()
       expect(
         container.querySelector('.window-content')?.textContent,
       ).not.toContain(messages.dynamicReport.editReport)
@@ -507,11 +490,7 @@ describe('DynamicReportPanel', () => {
       close.click()
       await flushPromises()
       expect(container.querySelector('.report-export-main')).toBeNull()
-      expect(
-        container.querySelector(
-          '.window-toolbar [aria-label="Time series actions"]',
-        ),
-      ).not.toBeNull()
+      expect(container.querySelector(exportSelector)).not.toBeNull()
       expect(container.textContent).not.toContain(
         messages.dynamicReport.editReport,
       )
@@ -519,7 +498,7 @@ describe('DynamicReportPanel', () => {
   )
 
   it.each(['prop', 'setting'])(
-    'hides the dot-menu export action when disabled by %s',
+    'hides the export button when disabled by %s',
     async (source) => {
       getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
       const settings = structuredClone(getDefaultSettings())
@@ -538,7 +517,11 @@ describe('DynamicReportPanel', () => {
       app.mount(container)
       await flushPromises()
 
-      expect(container.textContent).not.toContain(en.dynamicReport.exportReport)
+      expect(
+        container.querySelector(
+          `[aria-label="${en.dynamicReport.exportReport}..."]`,
+        ),
+      ).toBeNull()
       expect(container.textContent).not.toContain(en.dynamicReport.editReport)
     },
   )
@@ -744,12 +727,8 @@ describe('DynamicReportPanel', () => {
     app.mount(container)
     await flushPromises()
     container
-      .querySelector<HTMLButtonElement>('[aria-label="Time series actions"]')!
-      .click()
-    await flushPromises()
-    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-      .find((item) =>
-        item.textContent?.includes(en.dynamicReport.exportReport),
+      .querySelector<HTMLButtonElement>(
+        `[aria-label="${en.dynamicReport.exportReport}..."]`,
       )!
       .click()
     await flushPromises()

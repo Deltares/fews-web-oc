@@ -16,14 +16,16 @@ const chartEngines: Record<
     chart: '.chart-with-chips',
     canvas: '.chart-container svg .canvas > rect',
     brushSelection: '.brush .selection',
-    svgHeight: (count) => (count <= 2 ? 358 : 216),
+    // One chart fills the container, which is wider than high
+    svgHeight: (count) => (count === 1 ? 784 : count === 2 ? 358 : 216),
   },
   v5: {
     chart: '.chart-v5',
     canvas: '.chart-container > svg > rect:not([data-layer])',
     brushSelection: '[data-layer="brush"] [data-brush-selection]',
     // Beyond three charts the v5 plots shrink to their 160px minimum height
-    svgHeight: (count) => (count <= 2 ? 358 : count === 3 ? 216 : 160),
+    svgHeight: (count) =>
+      count === 1 ? 784 : count === 2 ? 358 : count === 3 ? 216 : 160,
   },
 }
 
@@ -52,6 +54,23 @@ async function mountChartStory(page: Page, story: string, engine: Engine) {
   )
   return page.getByTestId('chart-container')
 }
+
+/**
+ * The height rule before one chart could fill its container. The v4 chart was
+ * never lower than 400px, the v5 chart never higher than its container.
+ */
+function previousHeight(engine: Engine, height: number) {
+  const limit = Math.max(height / 2, 400)
+  return engine === 'v4' ? limit : Math.min(height, limit)
+}
+
+const panels = [
+  { name: 'a wide maximized panel', width: 1170, height: 700 },
+  { name: 'a narrow and tall panel', width: 502, height: 620 },
+  { name: 'a low dashboard panel', width: 600, height: 280 },
+  { name: 'a tall panel', width: 900, height: 1200 },
+  { name: 'a very narrow panel', width: 360, height: 1000 },
+]
 
 for (const engine of ['v4', 'v5'] as const) {
   const selectors = chartEngines[engine]
@@ -93,6 +112,92 @@ for (const engine of ['v4', 'v5'] as const) {
         .toBe(count > 3)
     })
   }
+
+  for (const { name, width, height } of panels) {
+    test(`one ${engine} chart fills ${name}, not higher than wide`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mount(
+        'components/charts/TimeSeriesChart/OneChart',
+        { engine, width, height },
+      )
+      const chart = component.locator(selectors.chart)
+      const chartHeight = () =>
+        chart.evaluate((element) =>
+          Math.round(element.getBoundingClientRect().height),
+        )
+      const expected = Math.max(
+        previousHeight(engine, height),
+        Math.min(height, width),
+      )
+
+      await expect.poll(chartHeight).toBe(expected)
+      // It stays there: no resize loop
+      const heights = await chart.evaluate(async (element) => {
+        const seen = new Set<number>()
+        for (let frame = 0; frame < 30; frame++) {
+          await new Promise(requestAnimationFrame)
+          seen.add(Math.round(element.getBoundingClientRect().height))
+        }
+        return [...seen]
+      })
+      expect(heights).toEqual([expected])
+      await expect(
+        page.getByRole('button', { name: 'Show only this chart' }),
+      ).toHaveCount(0)
+    })
+  }
+
+  test(`one ${engine} chart follows the size of its panel`, async ({
+    mount,
+  }) => {
+    const story = 'components/charts/TimeSeriesChart/OneChart'
+    const component = await mount(story, { engine, width: 1170, height: 700 })
+    const chartHeight = () =>
+      component
+        .locator(selectors.chart)
+        .evaluate((element) =>
+          Math.round(element.getBoundingClientRect().height),
+        )
+    await expect.poll(chartHeight).toBe(700)
+    await component.update({ engine, width: 450, height: 700 })
+    await expect.poll(chartHeight).toBe(450)
+  })
+
+  test(`two ${engine} charts stay equal in a tall panel`, async ({ mount }) => {
+    const component = await mount(
+      'components/charts/TimeSeriesChart/TwoCharts',
+      { engine, width: 1170, height: 1000 },
+    )
+    await expect
+      .poll(() =>
+        component
+          .locator(selectors.chart)
+          .evaluateAll((elements) =>
+            elements.map((element) =>
+              Math.round(element.getBoundingClientRect().height),
+            ),
+          ),
+      )
+      .toEqual([500, 500])
+  })
+
+  test(`one weighted ${engine} chart fills its panel`, async ({ mount }) => {
+    const component = await mount(
+      'components/charts/TimeSeriesChart/OneWeightedChart',
+      { engine, width: 900, height: 700 },
+    )
+    await expect
+      .poll(() =>
+        component
+          .locator(selectors.chart)
+          .evaluate((element) =>
+            Math.round(element.getBoundingClientRect().height),
+          ),
+      )
+      .toBe(700)
+  })
 
   for (const withBrush of [false, true]) {
     test(`${engine} canvas heights follow plot weights 1, 2, 2, 1 in an 861px container${withBrush ? ' with brushes' : ''}`, async ({

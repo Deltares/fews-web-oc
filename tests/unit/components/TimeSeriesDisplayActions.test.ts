@@ -18,8 +18,6 @@ vi.mock('@/stores/userSettings', () => ({
   }),
 }))
 
-HTMLElement.prototype.scrollIntoView ??= vi.fn()
-
 describe('TimeSeriesDisplayActions', () => {
   let app: App | undefined
 
@@ -39,14 +37,20 @@ describe('TimeSeriesDisplayActions', () => {
     app = createApp(TimeSeriesDisplayActions, {
       currentTime: new Date(Number.NaN),
       dynamicReport,
-      settings: defaultChartSettings,
+      settings: {
+        ...defaultChartSettings,
+        dynamicReportDisplay: { enabled: true },
+      },
     })
 
     expect(() => app?.mount(container)).not.toThrow()
-    container.querySelector('button')!.click()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // Without a menu for one or two actions
+    expect(container.querySelector('[role="menu"]')).toBeNull()
+    const button = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="dynamicReport.exportReport..."]',
+    )!
     expect(
-      document.querySelector('[role="menuitem"][aria-disabled="true"]'),
-    ).not.toBeNull()
+      button.disabled || button.getAttribute('aria-disabled') === 'true',
+    ).toBe(true)
   })
 })

@@ -13,6 +13,11 @@
     :group
     :settings
     :maximized
+    :can-maximize="canMaximize"
+    :load-status="loadStatus"
+    :state-title="stateTitle"
+    :notice="notice"
+    :can-show-table="canShowTable"
     v-model:domain="domain"
     @toggle-maximize="emit('toggle-maximize')"
   >

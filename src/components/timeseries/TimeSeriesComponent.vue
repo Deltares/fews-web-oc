@@ -1,5 +1,9 @@
 <template>
-  <div class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col">
+  <div
+    ref="root"
+    data-name="time-series-component"
+    class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col"
+  >
     <RunLine
       v-if="showRunLine && isRunLineTab"
       :runs="runs"
@@ -12,7 +16,7 @@
       <UiWindowItem
         v-if="settings.timeSeriesChart.enabled"
         :value="DisplayType.TimeSeriesChart"
-        class="tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
+        class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
       >
         <KeepAlive>
           <TimeSeriesChart
@@ -31,7 +35,12 @@
             :forecastLegend="forecastLegend"
             :run-marks="runMarks"
             :maximized="maximizedChartSubplotId === subplot.id"
+            :can-maximize="subplots.length > 1"
+            :load-status="chartLoadStatus"
+            :state-title="getStateTitle(subplot)"
+            :can-show-table="canShowTable(subplot)"
             @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
+            @show-table="tab = DisplayType.TimeSeriesTable"
           >
             <template #brush="{ margin: chartMargin }">
               <TimeSeriesChartBrush
@@ -69,6 +78,7 @@
             :group="chartGroup"
             :settings="settings.verticalProfileChart"
             :maximized="maximizedElevationSubplotId === subplot.id"
+            :can-maximize="elevationChartSubplots.length > 1"
             @toggle-maximize="toggleMaximizeSubplot('elevation', subplot.id)"
           >
           </TimeSeriesChart>
@@ -154,7 +164,7 @@
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
@@ -180,7 +190,8 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { onBeforeRouteUpdate, onBeforeRouteLeave } from 'vue-router'
-import { until } from '@vueuse/core'
+import { until, useEventListener } from '@vueuse/core'
+import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import { useSelectedDate } from '@/services/useSelectedDate'
 import {
   getDefaultSettings,
@@ -356,7 +367,11 @@ const tableOptions = computed<PiTimeSeriesQueryOptions>(() => ({
 }))
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { series: chartSeries, loading: isChartLoading } = useTimeSeries(
+const {
+  series: chartSeries,
+  loading: isChartLoading,
+  loadStatus: chartLoadStatus,
+} = useTimeSeries(
   () => props.config.requests,
   chartOptions,
   () => tab.value === DisplayType.TimeSeriesChart,
@@ -481,11 +496,54 @@ const elevationChartSubplots = computed(() => {
   }
 })
 
-// Clear a maximized id once its subplot no longer exists in the (possibly new) list.
+function getStateTitle(subplot: ChartConfig): string {
+  if (subplots.value.length === 1) return props.config.title
+  return (subplot.yAxis ?? []).flatMap((axis) => axis.label || []).join(', ')
+}
+
+function canShowTable(subplot: ChartConfig): boolean {
+  return (
+    props.settings.timeSeriesTable.enabled &&
+    subplot.series.some((series) => series.visibleInTable)
+  )
+}
+
+// Escape shows all charts again, unless something else on the page uses the
+// key. Before the listeners of e.g. a dashboard, so one press goes back one
+// step.
+const root = useTemplateRef<HTMLElement>('root')
+useEventListener(
+  document,
+  'keydown',
+  (event: KeyboardEvent) => {
+    let maximized
+    if (tab.value === DisplayType.TimeSeriesChart) {
+      maximized = maximizedChartSubplotId
+    } else if (tab.value === DisplayType.ElevationChart) {
+      maximized = maximizedElevationSubplotId
+    }
+    if (!maximized?.value || isEscapeUsedElsewhere(event)) return
+    if (!root.value?.checkVisibility()) return
+    // The focus is in the charts of another window
+    const owner = (event.target as Element | null)?.closest?.(
+      '[data-name="time-series-component"]',
+    )
+    if (owner && owner !== root.value) return
+    event.preventDefault()
+    maximized.value = null
+  },
+  { capture: true },
+)
+
+// Clear a maximized id once its subplot no longer exists in the (possibly new)
+// list, or is the only one.
 watch(subplots, (newSubplots) => {
   if (
     maximizedChartSubplotId.value !== null &&
-    !newSubplots.some((subplot) => subplot.id === maximizedChartSubplotId.value)
+    (newSubplots.length < 2 ||
+      !newSubplots.some(
+        (subplot) => subplot.id === maximizedChartSubplotId.value,
+      ))
   ) {
     maximizedChartSubplotId.value = null
   }
@@ -494,9 +552,10 @@ watch(subplots, (newSubplots) => {
 watch(elevationChartSubplots, (newSubplots) => {
   if (
     maximizedElevationSubplotId.value !== null &&
-    !newSubplots.some(
-      (subplot) => subplot.id === maximizedElevationSubplotId.value,
-    )
+    (newSubplots.length < 2 ||
+      !newSubplots.some(
+        (subplot) => subplot.id === maximizedElevationSubplotId.value,
+      ))
   ) {
     maximizedElevationSubplotId.value = null
   }

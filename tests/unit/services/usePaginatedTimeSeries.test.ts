@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   usePiTimeSeries: vi.fn(),
 }))
 
+import { answerKeys, requestKeyOf } from './keyedEntries'
+
 vi.mock('@deltares/fews-web-oc-composables', () => ({
   usePiTimeSeries: mocks.usePiTimeSeries,
 }))
@@ -16,6 +18,14 @@ import {
 } from '../../../src/services/useTimeSeries'
 import { useEnsembleChartConfig } from '@/services/useEnsembleChartConfig'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+
+function mockComposable(
+  mocked: Parameters<typeof answerKeys>[1] & Record<string, unknown>,
+) {
+  mocks.usePiTimeSeries.mockImplementation((options) =>
+    answerKeys(options, mocked),
+  )
+}
 
 describe.each([
   { name: 'useTimeSeries', useSeries: useTimeSeries },
@@ -29,8 +39,7 @@ describe.each([
     const requestRefresh = vi.fn()
     const pauseRefresh = vi.fn()
     const resumeRefresh = vi.fn()
-    mocks.usePiTimeSeries.mockReturnValue({
-      entries: ref({}),
+    mockComposable({
       responses: ref({}),
       loading: computed(() => false),
       refreshing: computed(() => false),
@@ -49,8 +58,15 @@ describe.each([
     const scope = effectScope()
     const result = scope.run(() => useSeries(requests, options, enabled))!
     const piOptions = mocks.usePiTimeSeries.mock.calls[0][0]
+    const piRequests = () =>
+      toValue(piOptions.requests).map(
+        (request: { key: string; relativeUrl: string }) => ({
+          ...request,
+          key: requestKeyOf(request.key),
+        }),
+      )
 
-    expect(toValue(piOptions.requests)).toEqual([
+    expect(piRequests()).toEqual([
       { key: 'series', relativeUrl: 'timeseries?existing=value#fragment' },
       { key: 'series#1', relativeUrl: 'timeseries?other=value' },
       { key: 'request-2', relativeUrl: 'timeseries?fallback=true' },
@@ -64,7 +80,7 @@ describe.each([
     enabled.value = true
     requests.value = [{ key: 'updated', request: 'timeseries?updated=true' }]
     expect(toValue(piOptions.enabled)).toBe(true)
-    expect(toValue(piOptions.requests)).toEqual([
+    expect(piRequests()).toEqual([
       { key: 'updated', relativeUrl: 'timeseries?updated=true' },
     ])
     scope.stop()
@@ -85,8 +101,7 @@ describe.each([
         { date: '2025-01-01', time: '00:01:00', value: '-999', flag: '9' },
       ],
     }
-    mocks.usePiTimeSeries.mockReturnValue({
-      entries: ref({}),
+    mockComposable({
       responses: ref({
         ordinary: { timeSeries: [timeSeries] },
         grid: { timeSeries: [timeSeries, timeSeries, { events: [] }] },
@@ -146,8 +161,7 @@ describe.each([
           })),
         },
       })
-      mocks.usePiTimeSeries.mockReturnValue({
-        entries: ref({}),
+      mockComposable({
         responses,
         loading: ref(false),
         refreshing: ref(false),

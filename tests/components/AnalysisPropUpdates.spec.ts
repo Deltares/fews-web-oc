@@ -93,6 +93,14 @@ test('chart actions open from the keyboard and dismiss with Escape', async ({
   await expect(trigger).toBeFocused()
 })
 
+test('a chart with one action has a button and no menu', async ({ mount }) => {
+  const component = await mount('analysis/AnalysisPropUpdates/ProductCard')
+  await expect(component.getByRole('button', { name: 'Remove' })).toBeVisible()
+  await expect(
+    component.getByRole('button', { name: 'Chart actions' }),
+  ).toHaveCount(0)
+})
+
 test('choosing a marker closes the picker and keeps the editor open', async ({
   mount,
   page,

@@ -1,4 +1,10 @@
 import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import { useTimeSeries } from '@/services/useTimeSeries'
+import type { ChartsSettings } from '@/lib/topology/componentSettings'
+import {
   defineComponent,
   h,
   nextTick,
@@ -6,6 +12,7 @@ import {
   ref,
   watch,
   watchEffect,
+  computed,
 } from 'vue'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
@@ -768,5 +775,268 @@ export const UnusableColor = defineComponent({
         ),
       )
     }
+  },
+})
+
+type LegendPlacement = ChartsSettings['timeSeriesChart']['legend']['placement']
+
+function levelSeries(values: number[], flag: '0' | '6' = '0') {
+  const resource = new Series(new SeriesUrlRequest('story', '/level'))
+  resource.data = values.map((y, hour) => ({
+    x: new Date(Date.UTC(2026, 4, 3, hour * 12)),
+    y,
+    flag,
+  }))
+  return resource
+}
+
+const statePeriod: [Date, Date] = [
+  new Date('2026-05-03T00:00:00Z'),
+  new Date('2026-05-22T12:00:00Z'),
+]
+
+function levelChart(id: string, kind: 'band' | 'value' = 'value'): ChartConfig {
+  return {
+    id,
+    title: '',
+    xAxis: [{ kind: 'time', domain: statePeriod }],
+    yAxis: [{ kind, label: 'Water level (m)' }],
+    series: [
+      {
+        id,
+        name: `Level ${id}`,
+        type: kind === 'band' ? 'horizontalColorCode' : 'line',
+        dataResources: [id],
+        unit: 'm',
+        options: {
+          x: { key: 'x', axisIndex: 0 },
+          y: { key: 'y', axisIndex: 0 },
+        },
+        style: { stroke: 'black' },
+        visibleInLegend: true,
+        visibleInPlot: true,
+        visibleInTable: true,
+      },
+    ],
+  }
+}
+
+/**
+ * Two charts of a panel, or one when `single`, of which the first has a state:
+ * `noValues`, `unreliable`, `failed`, `partly` (one of two requests failed),
+ * `loading` or `words`
+ */
+export const ChartStates = defineComponent({
+  props: {
+    kind: { type: String, default: 'noValues' },
+    locale: { type: String, default: 'en-GB' },
+    single: { type: Boolean, default: false },
+    placement: { type: String, default: 'above chart' },
+    width: { type: Number, default: 900 },
+    zoomed: { type: Boolean, default: false },
+  },
+  setup(props) {
+    setDisplayTimeZone('UTC')
+    void setI18nLanguage(i18n, props.locale)
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = props.placement as LegendPlacement
+    const action = ref('')
+    const domain = ref<[Date, Date] | undefined>(
+      props.zoomed
+        ? [new Date('2026-05-04T00:00:00Z'), new Date('2026-05-11T00:00:00Z')]
+        : undefined,
+    )
+
+    // Beside the panel, so a single chart is its only child
+    return () => {
+      const first = levelChart(
+        'first',
+        props.kind === 'words' ? 'band' : 'value',
+      )
+      const series: Record<string, Series> = {
+        second: levelSeries([1, 3, 2, 4]),
+      }
+      if (props.kind === 'noValues') series.first = levelSeries([])
+      if (props.kind === 'unreliable') series.first = levelSeries([1, 2], '6')
+      // Words have no number
+      if (props.kind === 'words') series.first = levelSeries([Number.NaN])
+      if (props.kind === 'partly') {
+        series.first = levelSeries([2, 1, 3])
+        first.series[0].dataResources.push('other')
+      }
+      const failed = { failed: ['first'], partly: ['other'] }[
+        props.kind as 'failed' | 'partly'
+      ]
+      const loadStatus = {
+        keys: ['first', 'second', 'other'],
+        pendingKeys: props.kind === 'loading' ? ['first'] : [],
+        dataKeys: {},
+        failedKeys: failed ?? [],
+        retryingKeys: [],
+        retry: (keys: string[]) => (action.value = `retry ${keys.join()}`),
+      }
+
+      const panel = h(
+        'div',
+        {
+          style: {
+            height: '700px',
+            width: `${props.width}px`,
+            display: 'flex',
+            flexDirection: 'column',
+            containerType: 'size',
+          },
+        },
+        [
+          ...(props.single ? [first] : [first, levelChart('second')]).map(
+            (config) =>
+              h(TimeSeriesChartV5, {
+                key: config.id,
+                config,
+                series,
+                settings,
+                group,
+                loadStatus,
+                canShowTable: true,
+                canMaximize: !props.single,
+                stateTitle: config.id === 'first' ? 'Level at a station' : '',
+                domain: domain.value,
+                'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                  (domain.value = value),
+                onShowTable: () => (action.value = 'table'),
+              }),
+          ),
+        ],
+      )
+      return h('div', [
+        panel,
+        h('output', { 'data-testid': 'action' }, action.value),
+        h(
+          'button',
+          {
+            onClick: () =>
+              (domain.value = [
+                new Date('2026-05-05T00:00:00Z'),
+                new Date('2026-05-06T12:00:00Z'),
+              ]),
+          },
+          'Zoom further',
+        ),
+      ])
+    }
+  },
+})
+
+/**
+ * Two charts with their values loaded from the webservice, of the requests
+ * `first` and `second`, over a period that can be moved, zoomed and refreshed
+ */
+export const LiveStates = defineComponent({
+  setup() {
+    setDisplayTimeZone('UTC')
+    provideHostWebserviceContext({
+      getBaseUrl: () => `${location.origin}/story-fews`,
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref(undefined) })
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const period = ref(statePeriod)
+    const keys = ['first', 'second']
+    const domain = ref<[Date, Date]>()
+    const place = ref('')
+    const requests = computed(() =>
+      keys.map((key) => ({
+        key,
+        request: `timeseries?locationIds=${key}${place.value}`,
+      })),
+    )
+    const { series, loadStatus, requestRefresh } = useTimeSeries(
+      requests,
+      () => {
+        const [startTime, endTime] = domain.value ?? period.value
+        return { startTime, endTime }
+      },
+    )
+    const nextDay = (date: Date) => new Date(date.getTime() + 86_400_000)
+    const move = () => {
+      const [start, end] = period.value
+      period.value = [nextDay(start), nextDay(end)]
+    }
+
+    return () =>
+      h('div', [
+        h('button', { onClick: move }, 'Next day'),
+        h(
+          'button',
+          {
+            onClick: () =>
+              (domain.value = [
+                new Date('2026-05-04T00:00:00Z'),
+                new Date('2026-05-11T00:00:00Z'),
+              ]),
+          },
+          'Zoom in',
+        ),
+        h(
+          'button',
+          { onClick: () => (place.value = '-other') },
+          'Other location',
+        ),
+        h('button', { onClick: () => requestRefresh() }, 'Refresh'),
+        h(
+          'output',
+          { 'data-testid': 'domain' },
+          domain.value?.map((date) => date.toISOString()).join(' '),
+        ),
+        h(
+          'div',
+          {
+            style: {
+              height: '700px',
+              width: '900px',
+              display: 'flex',
+              flexDirection: 'column',
+              containerType: 'size',
+            },
+          },
+          keys.map((key) =>
+            h(TimeSeriesChartV5, {
+              key,
+              config: {
+                ...levelChart(key),
+                xAxis: [{ kind: 'time', domain: period.value }],
+              },
+              series: series.value,
+              settings,
+              loadStatus: loadStatus.value,
+              canMaximize: true,
+              domain: domain.value,
+              'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                (domain.value = value),
+            }),
+          ),
+        ),
+      ])
+  },
+})
+
+/** Values against values, as in a correlation chart */
+export const ValueAxis = defineComponent({
+  setup() {
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const points = levelSeries([])
+    points.data = [1, 2, 3].map((x) => ({ x, y: 2 * x, flag: '0' }))
+    const config = levelChart('points')
+    config.xAxis = [{ kind: 'value', label: 'Level upstream' }]
+    config.series[0].name = ''
+    config.series[0].visibleInLegend = false
+
+    return () =>
+      h('div', { style: { height: '400px', display: 'flex' } }, [
+        h(TimeSeriesChartV5, { config, series: { points }, settings }),
+      ])
   },
 })

@@ -30,6 +30,7 @@
       @toggle-line="toggleLine"
     />
     <UiIconButton
+      v-if="canMaximize"
       class="chart-maximize-btn"
       :icon="maximized ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
       :label="
@@ -668,8 +669,12 @@ function getChartLayoutStyle() {
   max-width: none;
 }
 
+/*
+ * A single chart fills its panel, but is not higher than it is wide, and never
+ * lower than half of the panel or 400px
+ */
 .chart-with-chips:only-child {
-  --plot-height: max(50%, 400px);
+  --plot-height: max(50%, 400px, min(100%, 100cqw));
 }
 
 .chart-with-chips:first-child:nth-last-child(2),

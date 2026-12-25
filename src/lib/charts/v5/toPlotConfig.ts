@@ -41,6 +41,7 @@ import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
+import { withSeriesName } from '@/lib/charts/seriesName'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -58,6 +59,8 @@ export interface ToPlotConfigOptions {
   align?: AlignGroup
   autoMargins?: boolean
   isBrush?: boolean
+  /** Leave out the numbers of the value axes, of a chart without values */
+  hideValues?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
@@ -346,19 +349,22 @@ function createYAxes(
     getYAxisPosition(axis, index),
   )
   const hasLeftAxis = positions.includes('left')
+  const showValues = settings.yAxis.yTicks && !options.hideValues
   return yScales.map(({ id, axis: yAxis }, index) => {
     const position = positions[index]
     const isPrimary = position === 'left' || (!hasLeftAxis && index === 0)
     return handles.use(`axis:${id}`, axis, id, {
       position,
-      label: settings.yAxis.yLabel ? (yAxis.label ?? '') : '',
+      label:
+        settings.yAxis.yLabel && !options.hideValues ? (yAxis.label ?? '') : '',
       unit: yAxis.unit ?? '',
-      grid: settings.yAxis.yTicks && (yAxis.showGrid ?? isPrimary),
-      tickCount: settings.yAxis.yTicks ? 6 : 1,
+      grid: showValues && (yAxis.showGrid ?? isPrimary),
+      tickCount: showValues ? 6 : 1,
       style: 'classic',
       locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
       timeZone: getAxisTimeZone(),
-      ...(!settings.yAxis.yTicks ? { format: () => '' } : {}),
+      // Always set, as the handle is reused when values arrive
+      format: showValues ? undefined : () => '',
     })
   })
 }
@@ -390,7 +396,10 @@ function createMarks(
     ensembleMarks: [],
   }
 
-  for (const [seriesIndex, item] of chartSeries.entries()) {
+  context.chartSeries = chartSeries.map((item) =>
+    withSeriesName(item, resources),
+  )
+  for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
   }
 
@@ -649,7 +658,7 @@ function createSeriesOptions(
     id,
     x: 'x',
     y: yScale,
-    label: item.visibleInLegend === false ? '' : item.name,
+    label: seriesLabel(item),
     legendGroup:
       item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
     visible: true,
@@ -891,6 +900,15 @@ function markerStyleValue(item: ChartSeries, key: string) {
 function markerStyleNumber(item: ChartSeries, key: string, fallback: number) {
   const value = Number.parseFloat(markerStyleValue(item, key) ?? '')
   return Number.isFinite(value) ? value : fallback
+}
+
+/**
+ * Without a name the library shows the id of the mark, e.g. in the tooltip, so
+ * a series without a name gets a space
+ */
+function seriesLabel(item: ChartSeries) {
+  if (!item.name.trim()) return ' '
+  return item.visibleInLegend === false ? '' : item.name
 }
 
 function nonEmptyLabel(label: string) {

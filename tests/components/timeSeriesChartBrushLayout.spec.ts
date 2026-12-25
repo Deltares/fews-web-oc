@@ -35,7 +35,9 @@ for (const plotWeight of [undefined, 1]) {
         })
       }, plotWeight)
       const placeholder = page.locator('.brush-chart-placeholder')
-      const mainChart = page.locator('.chart-v5 > .chart-container')
+      const mainChart = page.locator(
+        '.chart-v5 > .chart-body > .chart-container',
+      )
       await expect(placeholder).toHaveCSS('height', '60px')
       await expect(mainChart.locator('svg')).toBeVisible()
       await expect(placeholder.locator('svg')).toHaveCount(0)

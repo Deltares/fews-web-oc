@@ -104,9 +104,16 @@ export const ChartCard = stateful(
   {
     id: 'chart-1',
     title: 'Original title',
-    type: 'product',
-    product: {},
+    type: 'filter',
   } as Chart,
+  (chart) => chart.title,
+)
+
+/** A chart with one action, which needs no menu */
+export const ProductCard = stateful(
+  AnalysisChartCard,
+  'chart',
+  { id: 'chart-2', title: 'Report', type: 'product', product: {} } as Chart,
   (chart) => chart.title,
 )
 

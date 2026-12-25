@@ -1,20 +1,14 @@
 <template>
-  <UiMenu v-if="displayActionItems.length">
-    <UiMenuTrigger aria-label="Time series actions">
-      <UiIcon name="mdi-dots-horizontal" size="1.25em" />
-    </UiMenuTrigger>
-    <UiMenuContent>
-      <UiMenuItem
-        v-for="item in displayActionItems"
-        :key="item.label"
-        @select="item.action"
-        :value="item.label"
-        :disabled="item.disabled"
-      >
-        <UiIcon :name="item.icon" />{{ item.label }}
-      </UiMenuItem>
-    </UiMenuContent>
-  </UiMenu>
+  <!-- At most two, so they need no menu -->
+  <UiIconButton
+    v-for="item in displayActionItems"
+    :key="item.label"
+    size="sm"
+    :icon="item.icon"
+    :label="item.label"
+    :disabled="item.disabled"
+    @click="item.action"
+  />
   <TimeSeriesFileDownloadComponent
     v-model="showDownloadDialog"
     :config="displayConfig"
@@ -24,13 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  UiMenu,
-  UiMenuContent,
-  UiMenuItem,
-  UiMenuTrigger,
-} from '@/components/ui/menu'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
