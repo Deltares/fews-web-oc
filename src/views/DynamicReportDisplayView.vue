@@ -4,27 +4,30 @@
       :html="reportHtml"
       :display-id="topologyNode?.dynamicReportDisplay?.id"
       :location-id="filter.locationId"
-      :time="filter.time"
+      :location-name="selectedLocation?.name"
+      :time="hasTimeDimension ? filter.time : undefined"
       :initial-node-id="topologyNode?.id"
       :settings="settings"
       :can-edit="!isLoading && isReady && !error"
       :show-export="
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
-      class="tw:flex-1"
-      :class="{ 'dynamic-report-display--panel': panel }"
+      class="tw:min-h-0 tw:flex-1"
     >
       <template
         v-if="locations.length || settings.report.downloadReport || panel"
-        #toolbar-start
+        #toolbar-start="{ showsReportTime }"
       >
         <!-- Before the buttons of the workspace, which come first in its
-             toolbar -->
+             toolbar. The workspace says for which time a report with edits
+             is; the title does not say it again. -->
         <div
           v-if="panel"
           class="tw:order-first tw:flex tw:max-w-full tw:min-w-0 tw:shrink-[100] tw:items-center"
         >
-          <DashboardPanelTitle :valid-time="reportTime" />
+          <DashboardPanelTitle
+            :valid-time="showsReportTime ? undefined : reportTime"
+          />
         </div>
         <UiAutocomplete
           v-if="locations.length > 1"
@@ -139,6 +142,11 @@ const { reportHtml, capabilities, isReady, isLoading, error } =
     filter,
   )
 
+// Another time does not make another report without this dimension
+const hasTimeDimension = computed(
+  () => capabilities.value?.dimension?.name === 'time',
+)
+
 // The time of the report that is shown, not of the one that is loading. A
 // report without a time dimension is not for a time.
 const panel = useDashboardPanel()
@@ -146,8 +154,8 @@ const reportTime = ref<Date>()
 watch([reportHtml, isLoading], ([html, loading]) => {
   if (loading) return
   const time = filter.value.time
-  const hasTime = capabilities.value?.dimension?.name === 'time'
-  reportTime.value = html && time && hasTime ? new Date(time) : undefined
+  reportTime.value =
+    html && time && hasTimeDimension.value ? new Date(time) : undefined
 })
 
 const locations = computed(() => {
@@ -171,11 +179,3 @@ watch(locations, (newLocations) => {
   }
 })
 </script>
-
-<style scoped>
-/* A narrow dashboard panel has no room for all buttons in one row: they take
-   a second row instead of being cut off */
-.dynamic-report-display--panel :deep([data-name='ui-toolbar']) {
-  flex-wrap: wrap;
-}
-</style>

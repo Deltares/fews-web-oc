@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPrintCss, printDynamicReport } from '@/lib/dynamic-report/print'
-import { createDynamicReportStyleSheets } from '@/lib/dynamic-report/styles'
+import {
+  createDynamicReportStyleSheets,
+  setColorScheme,
+} from '@/lib/dynamic-report/styles'
 
 vi.mock('@/lib/dynamic-report/styles', () => ({
-  createDynamicReportStyleSheets: vi.fn(async () => []),
+  createDynamicReportStyleSheets: vi.fn(async () => ({
+    styleSheets: [],
+    failedCount: 0,
+  })),
   resolveCssUrls: (css: string) => css,
+  setColorScheme: vi.fn(),
 }))
 vi.mock('@/lib/fews-config', () => ({
   getResourcesStaticUrl: () => 'https://fews.example/resources/',
@@ -84,6 +91,7 @@ describe('printDynamicReport', () => {
         tab.CSSStyleSheet,
         false,
       )
+      expect(setColorScheme).toHaveBeenLastCalledWith([], 'light')
       expect(tab.print).toHaveBeenCalledOnce()
     } finally {
       application.remove()
@@ -120,9 +128,10 @@ describe('printDynamicReport', () => {
     const open = vi
       .spyOn(window, 'open')
       .mockReturnValue(tab as unknown as Window)
-    vi.mocked(createDynamicReportStyleSheets).mockResolvedValueOnce([
-      {} as CSSStyleSheet,
-    ])
+    vi.mocked(createDynamicReportStyleSheets).mockResolvedValueOnce({
+      styleSheets: [{} as CSSStyleSheet],
+      failedCount: 0,
+    })
     const result = printDynamicReport(
       '<meta name="fews-dynamic-report-styling" content="isolated"><style media="print">@page { @top-left { content: "Governorate: Kafr El Sheikh"; } @bottom-center { content: "Page " counter(page); } }</style><p>Edited report</p><script>alert(1)</script>',
       'Report',
@@ -152,24 +161,32 @@ describe('printDynamicReport', () => {
     expect(tab.close).not.toHaveBeenCalled()
   })
 
-  it('closes the tab and reports missing report styles', async () => {
+  it('prints a report without a style sheet that failed, and says so', async () => {
+    const target = document.implementation.createHTMLDocument()
+    Object.defineProperty(target, 'fonts', {
+      value: { ready: Promise.resolve() },
+    })
     const tab = {
+      document: target,
       CSSStyleSheet: class {},
+      closed: false,
+      focus: vi.fn(),
+      print: vi.fn(),
       close: vi.fn(),
     }
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    vi.mocked(createDynamicReportStyleSheets).mockResolvedValueOnce({
+      styleSheets: [],
+      failedCount: 1,
+    })
     await expect(
       printDynamicReport(
-        '<style>p {color: red}</style><p>report</p>',
+        '<link rel="stylesheet" href="css/report.css"><p>report</p>',
         'Report',
       ),
-    ).rejects.toThrow('Could not load all report styles')
-    expect(createDynamicReportStyleSheets).toHaveBeenLastCalledWith(
-      [{ type: 'inline', css: 'p {color: red}' }],
-      tab.CSSStyleSheet,
-      false,
-    )
-    expect(tab.close).toHaveBeenCalledOnce()
+    ).resolves.toEqual({ isStyleMissing: true })
+    expect(tab.print).toHaveBeenCalledOnce()
+    expect(tab.close).not.toHaveBeenCalled()
   })
 
   it('does not print when the user closes the tab during style loading', async () => {

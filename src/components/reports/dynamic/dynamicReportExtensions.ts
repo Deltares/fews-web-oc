@@ -4,6 +4,12 @@ import { DynamicReportInput } from './dynamicReportInput'
 import { ReportReadonly } from './reportReadonly'
 import { ReportCaret } from './reportCaret'
 import { Extension, Mark, Node } from '@tiptap/core'
+import {
+  ReportTable,
+  ReportTableCaption,
+  ReportTableSection,
+} from './reportTable'
+import { IMPLICIT_PARAGRAPH_ATTRIBUTE } from '@/lib/dynamic-report/edits'
 
 const ReportSpan = Mark.create({
   name: 'reportSpan',
@@ -32,7 +38,14 @@ const ReportAttributes = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ['reportSpan', 'reportHeader', 'article', 'small'],
+        types: [
+          'reportSpan',
+          'reportHeader',
+          'reportTableSection',
+          'reportTableCaption',
+          'article',
+          'small',
+        ],
         attributes: {
           class: { default: null },
           style: { default: null },
@@ -56,6 +69,19 @@ const ReportAttributes = Extension.create({
         },
       },
       {
+        types: ['paragraph'],
+        attributes: {
+          // Only paragraphs in the HTML of the report are parsed
+          implicit: {
+            default: true,
+            parseHTML: (element: HTMLElement) =>
+              element.hasAttribute(IMPLICIT_PARAGRAPH_ATTRIBUTE),
+            renderHTML: (attributes) =>
+              attributes.implicit ? { [IMPLICIT_PARAGRAPH_ATTRIBUTE]: '' } : {},
+          },
+        },
+      },
+      {
         types: ['tableHeader'],
         attributes: {
           scope: {
@@ -70,8 +96,11 @@ const ReportAttributes = Extension.create({
 
 export const dynamicReportExtensions = [
   ...extensions.filter(
-    (extension) => extension.name !== 'image' && extension.name !== 'header',
+    (extension) => !['image', 'header', 'table'].includes(extension.name),
   ),
+  ReportTable,
+  ReportTableSection,
+  ReportTableCaption,
   CustomImage.configure({
     inline: true,
     allowBase64: true,
