@@ -7,6 +7,7 @@ import type {
 import { computed, shallowRef, watch, type ShallowRef } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import { getDrawnBars } from './barRows'
 import { findMarkSource, getMarkUnit } from './chartMarks'
 import { getChartLegend } from './legend'
 import {
@@ -93,6 +94,25 @@ export function usePlotLegend(
     ),
   )
 
+  // Not again when the time or the legend changes
+  const bars = computed(() => getDrawnBars(options.config(), options.series()))
+  const getBars = (markId: string) => {
+    const item = getSource(markId)?.item
+    return item && bars.value.get(item)
+  }
+
+  /**
+   * The lines and points that are not hidden: each can have a value label. Not
+   * those with a value now, as that number changes with the selected time.
+   */
+  const labelCount = computed(
+    () =>
+      legend.value.items
+        .filter(({ hidden }) => !hidden)
+        .flatMap(({ markIds }) => markIds)
+        .filter((id) => getSource(id)?.isLine).length,
+  )
+
   /** By item; undefined without a selected time */
   const values = computed(() => {
     const time = options.time()
@@ -108,6 +128,7 @@ export function usePlotLegend(
         time,
         samples: samplesById,
         getSource,
+        getBars,
         getDigits,
       })
       if (value) result.set(id, value)
@@ -133,5 +154,5 @@ export function usePlotLegend(
       ),
   )
 
-  return { legend, values, valueRooms, isTimeInView }
+  return { legend, values, valueRooms, isTimeInView, labelCount }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { MarkSource } from './chartMarks'
+import { getBarRows } from './barRows'
 import { getLegendValue, getValueRoom, getValueDigits } from './legendValues'
 
 type Values = [time: number, value: number | null][]
@@ -55,11 +56,18 @@ const sources: Record<string, MarkSource> = {
 }
 const getSource = (id: string) => sources[id]
 const getDigits = () => 1
+const getBars = (id: string) => {
+  const { item, resources } = sources[id] ?? {}
+  return item?.type === 'bar'
+    ? getBarRows({ ...item, dataResources: ['0'] }, { 0: resources[0] })
+    : undefined
+}
 
 const value = (ids: string[], time: number, samples: object[] = []) =>
   getLegendValue(ids, {
     time,
     getSource,
+    getBars,
     getDigits,
     samples: new Map(
       (samples as CrossSectionSample[]).map((sample) => [sample.id, sample]),
@@ -90,12 +98,14 @@ describe('getLegendValue', () => {
     expect(value(['unknown'], 20)).toBeUndefined()
   })
 
-  it('has the nearest value of a bar, between its first and last one', () => {
+  it('has the value of the bar that is drawn at the time', () => {
     expect(value(['bar'], 9)).toEqual({ state: 'notStarted', time: 10 })
     expect(value(['bar'], 10)).toEqual({ state: 'value', text: '1.0' })
-    expect(value(['bar'], 14)).toEqual({ state: 'value', text: '1.0' })
-    expect(value(['bar'], 16)).toEqual({ state: 'value', text: '2.0' })
+    expect(value(['bar'], 11)).toEqual({ state: 'value', text: '2.0' })
+    expect(value(['bar'], 20)).toEqual({ state: 'value', text: '2.0' })
+    expect(value(['bar'], 21)).toEqual({ state: 'missing' })
     expect(value(['bar'], 30)).toEqual({ state: 'missing' })
+    expect(value(['bar'], 31)).toEqual({ state: 'value', text: '4.0' })
     expect(value(['bar'], 40)).toEqual({ state: 'value', text: '4.0' })
     expect(value(['bar'], 41)).toEqual({ state: 'ended', time: 40 })
     expect(value(['emptyBar'], 10)).toEqual({ state: 'missing' })

@@ -1,7 +1,8 @@
 import type { CrossSectionSample } from '@deltares/fews-web-oc-charts'
-import { bisector, precisionFixed } from 'd3'
+import { bisector, max, min, precisionFixed } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
+import { findBarRow, type BarRows } from './barRows'
 import type { MarkSource } from './chartMarks'
 
 /** What a series has at the selected time */
@@ -16,6 +17,8 @@ export interface LegendValueContext {
   /** What the plot has at that time, by mark id: the visible lines and points */
   samples: ReadonlyMap<string | undefined, CrossSectionSample>
   getSource: (markId: string) => MarkSource | undefined
+  /** The bars that are drawn for a mark; undefined for another mark */
+  getBars: (markId: string) => BarRows | undefined
   getDigits: (axisIndex: number) => number
 }
 
@@ -70,33 +73,62 @@ function getExtent(data: SeriesData[]): Extent {
 const { center } = bisector<SeriesData, number>((event) => Number(event.x))
 
 /**
- * The value of what the plot has no samples of: bars, areas between two series
- * and ensembles. By the same rules: the nearest of the times of the series
- * counts, and there is none before its first and after its last value.
+ * The state at a time from the first and last time with a value: none before
+ * and after those, else that of `getValue`
  */
-function getOtherValue(
-  { item, resources }: MarkSource,
-  { time, getDigits }: LegendValueContext,
+function getStateBetween(
+  time: number,
+  first: number | undefined,
+  last: number | undefined,
+  getValue: () => LegendValue | undefined,
+): LegendValue | undefined {
+  if (first === undefined || last === undefined) return { state: 'missing' }
+  if (time < first) return { state: 'notStarted', time: first }
+  if (time > last) return { state: 'ended', time: last }
+  return getValue()
+}
+
+/** The value of the bar that is drawn at the selected time */
+function getBarValue(
+  bars: BarRows,
+  time: number,
+  digits: number,
+): LegendValue | undefined {
+  const row = findBarRow(bars, time)
+  const y = row === undefined ? Number.NaN : bars.y[row]
+  if (Number.isFinite(y)) return { state: 'value', text: y.toFixed(digits) }
+  const first = bars.y.findIndex(Number.isFinite)
+  const last = bars.y.findLastIndex(Number.isFinite)
+  return getStateBetween(time, bars.x[first], bars.x[last], () => ({
+    state: 'missing',
+  }))
+}
+
+/**
+ * Why an area between two series or an ensemble has no value. With values it
+ * has nothing to show, as it has not one value.
+ */
+function getSpreadState(
+  { resources }: MarkSource,
+  time: number,
 ): LegendValue | undefined {
   const data = resources.flatMap((resource) =>
     resource.data ? [resource.data] : [],
   )
   if (data.length === 0) return undefined
-  const extent = data.map(getExtent).filter(({ first }) => first !== undefined)
-  if (extent.length === 0) return { state: 'missing' }
-  const first = Math.min(...extent.map((each) => each.first!))
-  const last = Math.max(...extent.map((each) => each.last!))
-  if (time < first) return { state: 'notStarted', time: first }
-  if (time > last) return { state: 'ended', time: last }
-
-  const values = data
-    .map((events) => events[center(events, time)])
-    .filter((event) => event && isValue(event))
-  if (values.length === 0) return { state: 'missing' }
-  // An area and an ensemble have no single value to show
-  if (resources.length > 1 || resources[0].ensemble) return undefined
-  const digits = getDigits(item.options.y.axisIndex)
-  return { state: 'value', text: values[0].y!.toFixed(digits) }
+  const all = data.map(getExtent)
+  return getStateBetween(
+    time,
+    min(all, ({ first }) => first),
+    max(all, ({ last }) => last),
+    () =>
+      data.some((events) => {
+        const event = events[center(events, time)]
+        return event && isValue(event)
+      })
+        ? undefined
+        : { state: 'missing' },
+  )
 }
 
 function toLegendValue({
@@ -118,7 +150,16 @@ function getMarkValue(
   const sample = context.samples.get(markId)
   if (sample) return toLegendValue(sample)
   const source = context.getSource(markId)
-  return source && !source.isLine ? getOtherValue(source, context) : undefined
+  // The plot says nothing about a hidden line
+  if (!source || source.isLine) return undefined
+  const bars = context.getBars(markId)
+  return bars
+    ? getBarValue(
+        bars,
+        context.time,
+        context.getDigits(source.item.options.y.axisIndex),
+      )
+    : getSpreadState(source, context.time)
 }
 
 /** The value of a legend item, which can be for more than one mark */
@@ -169,10 +210,12 @@ export function getValueRoom(
       continue
     }
     const digits = getDigits(source.item.options.y.axisIndex)
-    const { min, max } = getExtent(data)
-    const texts = Number.isFinite(min)
+    const extent = getExtent(data)
+    const texts = Number.isFinite(extent.min)
       ? // Any number in between has as many digits at most
-        [min, max].map((value) => value.toFixed(digits).replaceAll(/\d/g, '0'))
+        [extent.min, extent.max].map((value) =>
+          value.toFixed(digits).replaceAll(/\d/g, '0'),
+        )
       : []
     parts.set(data, [...new Set(['–', ...texts])])
   }
