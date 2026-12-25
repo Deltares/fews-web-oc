@@ -15,9 +15,13 @@ import { getLegendSymbol, isNamedEntry } from '@/lib/charts/v5/legend'
 import { getTimeZoneShortName } from '@/components/ui/date-time/conversion'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
-import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
-import { getNameIndexes } from '@/lib/runs/runIndex'
+import {
+  countRunIndexes,
+  getLegendRunIndexes,
+  getRunIndex,
+  type DisplayRun,
+} from '@/lib/runs/displayRuns'
 import { withSeriesName } from '@/lib/charts/seriesName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
@@ -34,6 +38,8 @@ export interface PlotImageContext {
   title?: string
   /** The runs of the display; only those of visible series are named */
   runs?: DisplayRun[]
+  /** Says which numbers in series names are run numbers */
+  forecastLegend?: string
   /** Ids of the marks that are visible, in the legend or not */
   visibleIds: string[]
   /** The period of the time axis as shown, also when zoomed */
@@ -98,18 +104,27 @@ function unique(values: (string | undefined)[]): string[] {
 }
 
 /**
- * The run of a series, by its task run or the run number in its name. Never
- * by the forecast date alone, which observed series can have too.
+ * The run of a series, by its task run, or else by the run number the app
+ * reads in its name. Without a task run its loaded values must also be of the
+ * T0 of that run: an observed series can have such a number in its name.
  */
-function findRun(item: ChartSeries, runs: DisplayRun[]) {
+function findRun(
+  { item, resources }: VisibleSeries,
+  runs: DisplayRun[],
+  legendIndexes: Set<number>,
+) {
   if (item.taskRunId) {
     return runs.find((run) => run.taskRunId === item.taskRunId)
   }
-  // The backend writes the run number after the name
-  const index = getNameIndexes(item.name).at(-1)
-  return index === undefined
-    ? undefined
-    : runs.find((run) => run.index === index)
+  const index = getRunIndex(item, legendIndexes)
+  if (index === undefined || resources.length === 0) return undefined
+  return runs.find(
+    (run) =>
+      run.index === index &&
+      resources.every(
+        ({ header }) => header.forecastDate?.getTime() === run.t0.getTime(),
+      ),
+  )
 }
 
 /**
@@ -120,15 +135,20 @@ function findRun(item: ChartSeries, runs: DisplayRun[]) {
 function getRunLines(
   visible: VisibleSeries[],
   unknownSeries: boolean,
-  { runs = [], locale }: PlotImageContext,
+  { config, runs = [], forecastLegend, locale }: PlotImageContext,
   t: Translate,
 ): { lines: string[]; runs: DisplayRun[] } {
+  const legendIndexes = getLegendRunIndexes(forecastLegend)
+  // As in the plot, where T0 has its number when there are more runs
+  const severalRuns =
+    runs.length > 1 || countRunIndexes(config.series, forecastLegend) > 1
   const namesOfRun = new Map<DisplayRun, string[]>()
   const withoutRun: string[] = []
-  for (const { item } of visible) {
-    const run = findRun(item, runs)
-    if (!run) withoutRun.push(item.name)
-    else namesOfRun.set(run, [...(namesOfRun.get(run) ?? []), item.name])
+  for (const series of visible) {
+    const { name } = series.item
+    const run = findRun(series, runs, legendIndexes)
+    if (!run) withoutRun.push(name)
+    else namesOfRun.set(run, [...(namesOfRun.get(run) ?? []), name])
   }
   const shown = runs.filter((run) => namesOfRun.has(run))
   const forAll = shown.length === 1 && !withoutRun.length && !unknownSeries
@@ -145,7 +165,15 @@ function getRunLines(
         ? `${text}, ${t('workflow.nonCurrent')}`
         : text
     }
-    if (forAll) return line('charts.image.run')
+    if (forAll) {
+      return line(
+        severalRuns && run.index !== undefined
+          ? 'charts.image.indexedRun'
+          : 'charts.image.run',
+      )
+    }
+    // A series without a name cannot be told from the others
+    if (namesOfRun.get(run)!.includes('')) return []
 
     const names = unique(namesOfRun.get(run)!)
     const others = [

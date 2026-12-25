@@ -906,6 +906,7 @@ const image = useChartImage(
       series: props.series,
       title: props.imageTitle,
       runs: props.imageRuns,
+      forecastLegend: props.forecastLegend,
       period: showsTime
         ? ([new Date(Number(domain[0])), new Date(Number(domain[1]))] as [
             Date,

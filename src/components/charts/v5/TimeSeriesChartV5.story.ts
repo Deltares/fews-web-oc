@@ -1097,13 +1097,22 @@ export const ImageExport = defineComponent({
     /** 0 for an observed series, else the number of its run */
     const runOf = (i: number) =>
       props.observed && i % 2 === 1 ? 0 : (i % props.runCount) + 1
+    const runs = Array.from({ length: props.runCount }, (_, i) => ({
+      key: `run-${i}`,
+      index: i + 1,
+      name: ['Example coastal model', 'Example river model'][i % 2],
+      t0: new Date(t0.getTime() - i * 24 * HOUR),
+    }))
+    const forecastLegend = runs
+      .map((run) => `${run.name}: [${run.index}]`)
+      .join('\n')
     const ids = Array.from({ length: props.count }, (_, i) => `series-${i}`)
     const resources = Object.fromEntries(
       ids.map((id, i) => {
         const resource = makeWaveSeries(REVIEW_START, 186, i * 3, 0.8, i * 0.05)
         resource.header.unit = 'm'
         resource.header.location = LOCATIONS[i % LOCATIONS.length]
-        resource.header.forecastDate = runOf(i) ? t0 : undefined
+        resource.header.forecastDate = runs[runOf(i) - 1]?.t0
         return [id, resource]
       }),
     )
@@ -1141,12 +1150,6 @@ export const ImageExport = defineComponent({
         return props.stacked && i > 0 ? { ...line, type: 'bar' as const } : line
       }),
     }
-    const runs = Array.from({ length: props.runCount }, (_, i) => ({
-      key: `run-${i}`,
-      index: i + 1,
-      name: ['Example coastal model', 'Example river model'][i % 2],
-      t0: new Date(t0.getTime() - i * 24 * HOUR),
-    }))
 
     return () =>
       frame(
@@ -1172,7 +1175,12 @@ export const ImageExport = defineComponent({
                 settings,
                 domain,
                 highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
-                runMarks: [{ id: 'run', time: t0, label: 'T0' }],
+                forecastLegend,
+                runMarks: runs.map((run) => ({
+                  id: run.key,
+                  time: run.t0,
+                  label: runs.length > 1 ? `T0 [${run.index}]` : 'T0',
+                })),
                 imageActions: true,
                 imageTitle: 'Water level at the Example canal',
                 imageRuns: runs,

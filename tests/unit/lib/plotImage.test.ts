@@ -11,7 +11,8 @@ import {
   getVisibleMarkIds,
   type PlotImageContext,
 } from '@/lib/charts/v5/plotImage'
-import type { DisplayRun } from '@/lib/runs/displayRuns'
+import { getDisplayRuns, type DisplayRun } from '@/lib/runs/displayRuns'
+import type { TaskRun } from '@/lib/taskruns'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
@@ -56,7 +57,8 @@ const runs: DisplayRun[] = [
 function context(extra: Partial<PlotImageContext> = {}): PlotImageContext {
   return {
     config,
-    series: { a: resource('Harbour'), b: resource('Weir') },
+    series: { a: t0Of(resource('Harbour')), b: t0Of(resource('Weir')) },
+    forecastLegend: 'Coast: [1]\nRiver: [2]',
     visibleIds: ['0:a'],
     runs,
     hasAxisTitles: true,
@@ -86,7 +88,7 @@ describe('getPlotImageText', () => {
     const text = getPlotImageText(context(), t)
 
     expect(text.lines[0]).toBe('charts.image.location|Harbour')
-    expect(text.lines[1]).toMatch(/^charts\.image\.run\|1\|Coast\|/)
+    expect(text.lines[1]).toMatch(/^charts\.image\.indexedRun\|1\|Coast\|/)
     expect(text.unit).toBe('m')
     expect(text.title).toBe('Water level')
   })
@@ -382,5 +384,79 @@ describe('getImageFileName for other names', () => {
       charts.map((one) => getChartImageTitle(one, charts, 'Lock')),
     ).toEqual(['Lock – Level', 'Lock – Flow 2', 'Lock – Flow 3'])
     expect(getChartImageTitle(charts[0], [charts[0]], 'Lock')).toBe('Lock')
+  })
+})
+
+describe('a number in the name of an observed series', () => {
+  const forecast = { ...item('a', 'Level [1]'), taskRunId: 'task' }
+  const observed = item('b', 'Pump [1] observed')
+  const series = {
+    a: t0Of(resource('Harbour')),
+    b: resource('Weir'),
+  }
+
+  for (const forecastLegend of [undefined, 'Coast: [1]']) {
+    const legend = forecastLegend ? 'with' : 'without'
+    const linesOf = (visibleIds: string[]) => {
+      const display = [forecast, observed]
+      const displayRuns = getDisplayRuns({
+        series: display,
+        resources: series,
+        taskRuns: [
+          {
+            taskRunId: 'task',
+            workflowId: 'Coast',
+            timeZeroTimestamp: t0.getTime(),
+            isCurrent: true,
+          } as TaskRun,
+        ],
+        taskRunIds: ['task'],
+        forecastLegend,
+      })
+      expect(displayRuns).toHaveLength(1)
+      const text = getPlotImageText(
+        context({
+          config: { ...config, series: display },
+          series,
+          runs: displayRuns,
+          forecastLegend,
+          visibleIds,
+        }),
+        t,
+      )
+      return runLines(text.lines)
+    }
+
+    it(`does not make it part of the run, ${legend} a forecast legend`, () => {
+      expect(linesOf(['0:a', '1:b'])).toEqual([
+        expect.not.stringMatching(/^charts\.image\.run\|/),
+      ])
+      expect(linesOf(['1:b'])).toEqual([])
+    })
+  }
+})
+
+describe('the number and name of a run', () => {
+  it('numbers the only visible run when the display has more', () => {
+    const text = getPlotImageText(context({ visibleIds: ['1:b'] }), t)
+
+    expect(runLines(text.lines)).toEqual([
+      expect.stringMatching(/^charts\.image\.indexedRun\|2\|River\|/),
+    ])
+  })
+
+  it('leaves the run out when a series of it has no name', () => {
+    const run = { ...runs[0], index: undefined, taskRunId: 'task' }
+    const unnamed = { ...item('a', ''), taskRunId: 'task' }
+    const text = getPlotImageText(
+      context({
+        config: { ...config, series: [unnamed, item('b', 'Observed')] },
+        visibleIds: ['0:a', '1:b'],
+        runs: [run],
+      }),
+      t,
+    )
+
+    expect(runLines(text.lines)).toEqual([])
   })
 })
