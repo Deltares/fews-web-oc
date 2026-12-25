@@ -1,4 +1,8 @@
 <template>
+  <div v-show="props.value" class="table-tooltip__value">
+    <UiIcon name="mdi-numeric" size="1.5em" />
+    {{ props.value }} {{ props.unit }}
+  </div>
   <div v-show="props.flag">
     <UiIcon
       name="mdi-flag-variant"
@@ -22,6 +26,9 @@
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 interface Props {
+  /** The value as it was received, without the zeros the column adds */
+  value?: string
+  unit?: string
   flag?: string
   flagName?: string
   flagSource?: string
@@ -31,6 +38,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  value: '',
+  unit: '',
   flag: '',
   flagName: '',
   flagSource: '',
@@ -38,3 +47,9 @@ const props = withDefaults(defineProps<Props>(), {
   comment: '',
 })
 </script>
+
+<style scoped>
+.table-tooltip__value {
+  font-variant-numeric: tabular-nums;
+}
+</style>

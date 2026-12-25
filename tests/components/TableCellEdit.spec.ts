@@ -160,7 +160,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .filter({ hasText: 'Editable series 1' })
     await expect(header).toHaveCSS('background-color', 'rgb(238, 242, 255)')
     await expect(header).toHaveCSS('color', 'rgb(23, 37, 84)')
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
     const rows = component.locator('tbody tr[data-row-id]')
     await rows.nth(1).locator('td[data-column-id="date"]').click()
     await rows
@@ -259,7 +259,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const header = component
         .getByRole('columnheader')
         .filter({ hasText: 'Editable series' })
-      await header.getByRole('button').click()
+      await header.getByRole('button', { name: /^Edit / }).click()
       await expect(component.getByPlaceholder('value')).toBeVisible()
       await expect
         .poll(async () => {
@@ -318,7 +318,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
 
     const before = component.getByRole('button', {
       name: 'Insert row before selected row',
@@ -370,7 +370,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
     await component
       .locator('tbody tr[data-row-id] td[data-column-id="date"]')
       .first()
@@ -643,7 +643,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await component
         .getByRole('columnheader')
         .filter({ hasText: 'Editable series' })
-        .getByRole('button')
+        .getByRole('button', { name: /^Edit / })
         .click()
       await expect(
         component.getByTestId('table-status-activity'),
@@ -671,7 +671,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const hints = component.getByTestId('table-status-activity')
     const selectModifier = await getSaveModifier(component)
     await expect(hints.locator('kbd')).toHaveCount(0)
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
     await expect(hints).toContainText('Tab / Enter: move fields')
     await expect(hints).not.toContainText('save column')
     await expect(hints.locator('kbd')).toHaveText([
@@ -721,7 +721,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
 
     const rows = component.locator('tbody tr[data-row-id]')
     const selectedRows = component.locator('tbody tr[aria-selected="true"]')
@@ -770,7 +770,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
 
     const rows = component.locator('tbody tr[data-row-id]')
     const selectedRow = rows.nth(2)
@@ -802,7 +802,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const header = component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
 
     const rows = component.locator('tbody tr[data-row-id]')
     await expect.poll(() => rows.count()).toBeGreaterThan(5)
@@ -912,7 +912,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const rows = component.locator('tbody tr[data-row-id]')
@@ -941,7 +941,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const rows = component.locator('tbody tr[data-row-id]')
@@ -994,7 +994,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const header = component
         .getByRole('columnheader')
         .filter({ hasText: 'Editable series 1' })
-      await header.getByRole('button').click()
+      await header.getByRole('button', { name: /^Edit / }).click()
       const otherRow = component
         .locator(`tbody tr[data-row-id]:not([data-row-id="${selectedDate}"])`)
         .first()
@@ -1027,7 +1027,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       await component
         .getByRole('columnheader')
         .filter({ hasText: title })
-        .getByRole('button')
+        .getByRole('button', { name: /^Edit / })
         .click()
     }
 
@@ -1082,8 +1082,8 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const secondHeader = component
         .getByRole('columnheader')
         .filter({ hasText: 'Editable series 2' })
-      await firstHeader.getByRole('button').click()
-      await secondHeader.getByRole('button').click()
+      await firstHeader.getByRole('button', { name: /^Edit / }).click()
+      await secondHeader.getByRole('button', { name: /^Edit / }).click()
 
       const firstRow = component.locator('tbody tr[data-row-id]').first()
       const firstValue = firstRow.getByPlaceholder('value').nth(0)
@@ -1157,7 +1157,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       const header = component
         .getByRole('columnheader')
         .filter({ hasText: title })
-      await header.getByRole('button').click()
+      await header.getByRole('button', { name: /^Edit / }).click()
       const saveButton = header.getByRole('button', {
         name: 'Save',
         exact: true,
@@ -1195,7 +1195,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
     const value = component.getByPlaceholder('value')
     await value.fill('18.5')
@@ -1213,7 +1213,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const rows = component.locator('tbody tr[data-row-id]')
@@ -1236,7 +1236,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const rows = component.locator('tbody tr[data-row-id]')
@@ -1272,7 +1272,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
     const rows = component.locator('tbody tr[data-row-id]')
     const firstValue = rows.first().getByPlaceholder('value')
@@ -1298,7 +1298,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const rows = component.locator('tbody tr[data-row-id]')
@@ -1335,7 +1335,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
 
     const renderedRows = component.locator('tbody tr[data-row-id]')
@@ -1376,7 +1376,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
 
     await expect.poll(() => rows.count()).toBeGreaterThan(0)
     await expect(secondColumnEditors).toHaveCount(0)
-    await secondHeader.getByRole('button').click()
+    await secondHeader.getByRole('button', { name: /^Edit / }).click()
 
     await expect(secondColumnEditors.first()).toBeVisible()
     await expect(
@@ -1403,7 +1403,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
 
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
     await expect(component.getByPlaceholder('value')).toHaveCount(
       await visibleRows.count(),
     )
@@ -1424,7 +1424,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       true,
     )
 
-    await header.getByRole('button').click()
+    await header.getByRole('button', { name: /^Edit / }).click()
     await expect(component.getByPlaceholder('value').first()).toHaveValue(
       originalValue!.trim(),
     )
@@ -1581,7 +1581,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await component
       .getByRole('columnheader')
       .filter({ hasText: 'Editable series 1' })
-      .getByRole('button')
+      .getByRole('button', { name: /^Edit / })
       .click()
     const scrollContainer = component.locator('.ui-table__viewport')
     await scrollContainer.evaluate((element) => {
@@ -1692,7 +1692,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         await component
           .getByRole('columnheader')
           .filter({ hasText: `Editable series ${column}` })
-          .getByRole('button')
+          .getByRole('button', { name: /^Edit / })
           .click()
         await expect
           .poll(() => component.getByPlaceholder('value').count())

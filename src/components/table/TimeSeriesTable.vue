@@ -82,6 +82,67 @@
         </div>
       </template>
       <template
+        v-for="group in headerGroups"
+        :key="group.id"
+        #[`header-${group.id}`]
+      >
+        <TableHeaderName
+          group
+          :title="group.title"
+          :suffix="group.suffix"
+          :full-name="group.label"
+          :tab-stop="headerNameTabStop === group.id"
+          @focus="focusedHeaderName = group.id"
+        />
+      </template>
+      <template
+        v-for="header in seriesHeaders"
+        :key="header.key"
+        #[`header-${header.key}`]
+      >
+        <span
+          class="table-column-header"
+          :class="{ 'table-column-header--starts-group': header.startsGroup }"
+        >
+          <TableHeaderName
+            v-if="hasShortName(header)"
+            :title="header.title"
+            :full-name="header.fullName ?? header.title"
+            :tab-stop="headerNameTabStop === header.key"
+            @focus="focusedHeaderName = header.key"
+          />
+          <span v-else class="table-column-header__name">{{
+            header.title
+          }}</span>
+          <!-- Not shown: keeps the column as wide as its longest value -->
+          <span
+            class="table-column-sizer"
+            aria-hidden="true"
+            :style="{ width: columnWidths.get(header.key) }"
+          />
+          <!-- And the first column also has room for the labels of the lines -->
+          <template v-if="header.key === seriesHeaders[0].key">
+            <span
+              v-for="(labels, index) in timeLabelSets"
+              :key="index"
+              class="table-column-sizer"
+              aria-hidden="true"
+            >
+              <span
+                v-for="label in labels"
+                :key="label"
+                class="table-column-sizer__label"
+                >{{ label }}</span
+              >
+              <span
+                class="table-column-sizer__value"
+                :style="{ width: columnWidths.get(header.key) }"
+              />
+            </span>
+          </template>
+        </span>
+      </template>
+      <template
         v-if="isEditing && nonEquidistantSeries.length"
         #header-actions-date
       >
@@ -145,7 +206,7 @@
           <UiButton
             v-else
             @click="toggleEditTimeSeries(column.key)"
-            :aria-label="`Edit ${column.title}`"
+            :aria-label="`Edit ${column.fullName ?? column.title}`"
           >
             <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
             Edit
@@ -211,6 +272,8 @@
           v-show="!(isEditing && canEditItem(row, id))"
           :id="id"
           :item="row"
+          :decimals="columnFormats.get(id)?.decimals"
+          :starts-group="groupStartIds.has(id)"
           @pointerenter="
             (event: PointerEvent) => onPointerenter(event, row[id])
           "
@@ -423,6 +486,9 @@ import {
 import { useTheme } from '@/services/useTheme'
 import { watchDebounced } from '@vueuse/core'
 import TableTooltip from './TableTooltip.vue'
+import { hasCellValue } from '@/lib/table/cellMark'
+import TableHeaderName from './TableHeaderName.vue'
+import { getColumnWidth, useColumnFormats } from './useColumnFormats'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { getUniqueSeriesIds } from '@/lib/charts/getUniqueSeriesIds'
@@ -597,6 +663,53 @@ const tableHeaders = ref<TableHeaders[]>([])
 const editableHeaders = computed(() =>
   tableHeaders.value.filter((header) => header.editable),
 )
+const seriesHeaders = computed(() =>
+  tableHeaders.value.filter((header) => header.key !== 'date'),
+)
+/** The headers over the columns of series that share the start of their name */
+const headerGroups = computed(() => {
+  const groups = new Map<
+    string,
+    { id: string; label: string; title: string; suffix: string }
+  >()
+  for (const { group } of seriesHeaders.value) {
+    if (!group || groups.has(group.id)) continue
+    // The unit follows the name; it stays when the name is cut off
+    const hasSuffix =
+      group.label.length > group.title.length &&
+      group.label.startsWith(group.title)
+    groups.set(group.id, {
+      id: group.id,
+      label: group.label,
+      title: hasSuffix ? group.title : group.label,
+      suffix: hasSuffix ? group.label.slice(group.title.length).trim() : '',
+    })
+  }
+  return [...groups.values()]
+})
+const groupStartIds = computed(
+  () =>
+    new Set(
+      seriesHeaders.value
+        .filter((header) => header.startsGroup)
+        .map((header) => header.key),
+    ),
+)
+function hasShortName(header: TableHeaders) {
+  return header.fullName !== undefined && header.fullName !== header.title
+}
+// The names in the header with a tooltip are one tab stop
+const focusedHeaderName = ref<string>()
+const headerNameTabStop = computed(() => {
+  const ids = [
+    ...headerGroups.value.map((group) => group.id),
+    ...seriesHeaders.value.filter(hasShortName).map((header) => header.key),
+  ]
+  return focusedHeaderName.value !== undefined &&
+    ids.includes(focusedHeaderName.value)
+    ? focusedHeaderName.value
+    : ids[0]
+})
 const tableContainer = ref<HTMLElement | null>(null)
 watch(
   [themeName, headerColorContrast, tableContainer, hasFutureTint],
@@ -685,6 +798,7 @@ const rowTimes = computed(() =>
 const {
   lines: timeLines,
   rowTexts: timeRowTexts,
+  labelSets: timeLabelSets,
   targets: timeTargets,
 } = useTableTimes({
   times: rowTimes,
@@ -803,8 +917,9 @@ const features = tableFeatures({
   ...sortableTableFeatures,
   rowSelectionFeature,
 })
-const columns = computed<ColumnDef<typeof features, TableData>[]>(() =>
-  tableHeaders.value.map((header) => ({
+type TableColumn = ColumnDef<typeof features, TableData>
+function createColumn(header: TableHeaders): TableColumn {
+  return {
     id: header.key,
     header: header.title,
     accessorFn: (row) => row[header.key],
@@ -820,7 +935,46 @@ const columns = computed<ColumnDef<typeof features, TableData>[]>(() =>
         ),
       },
     },
-  })),
+  }
+}
+const columns = computed<TableColumn[]>(() => {
+  const result: TableColumn[] = []
+  const groupColumns = new Map<string, TableColumn[]>()
+  for (const header of tableHeaders.value) {
+    const column = createColumn(header)
+    if (!header.group) {
+      result.push(column)
+      continue
+    }
+    let members = groupColumns.get(header.group.id)
+    if (!members) {
+      members = []
+      groupColumns.set(header.group.id, members)
+      result.push({
+        id: header.group.id,
+        header: header.group.label,
+        columns: members,
+      })
+    }
+    members.push(column)
+  }
+  return result
+})
+const columnFormats = useColumnFormats(tableData, seriesIds)
+const columnWidths = computed(
+  () =>
+    new Map(
+      seriesIds.value.map((id) => [
+        id,
+        getColumnWidth(columnFormats.value.get(id)),
+      ]),
+    ),
+)
+const seriesUnits = computed(
+  () =>
+    new Map(
+      (props.config?.series ?? []).map((series) => [series.id, series.unit]),
+    ),
 )
 const sorting = computed(() =>
   sortBy.value.map(({ key, order }) => ({ id: key, desc: order === 'desc' })),
@@ -1102,7 +1256,12 @@ function showTooltip(
   activator.value = element
   tooltipSource = source
   tooltip.value = true
+  const seriesId =
+    element.closest<HTMLElement>('td[data-column-id]')?.dataset.columnId
   tooltipItem.value = {
+    // The number as FEWS sent it: the cell can show it with more zeros
+    value: hasCellValue(item) ? String(item.y) : undefined,
+    unit: seriesId === undefined ? undefined : seriesUnits.value.get(seriesId),
     flag: item.flag,
     flagName: store.getFlagName(item.flag ?? ''),
     flagSource: store.getFlagSourceName(item.flagSource),
@@ -2063,6 +2222,60 @@ function handleTableScroll() {
 </script>
 
 <style scoped>
+/* The row of the groups is low and belongs to the headers under it */
+.table-view :deep(thead tr:first-child:not(:last-child) th) {
+  height: 1.5rem;
+  border-bottom-width: 0;
+}
+
+/* A line where a group of columns starts, and after it */
+.table-view
+  :deep(thead tr:first-child:not(:last-child) th[colspan]:not([colspan='1'])),
+.table-view
+  :deep(
+    thead
+      tr:first-child:not(:last-child)
+      th[colspan]:not([colspan='1'])
+      + th[colspan='1']
+  ),
+.table-view :deep(th:has(.table-column-header--starts-group)),
+.table-view :deep(td:has(.table-cell--starts-group)) {
+  border-left: var(--ui-border-width) solid var(--ui-border);
+}
+
+.table-column-header {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+/* As wide as the values of the cells, which have their own font */
+.table-column-sizer {
+  display: flex;
+  flex: none;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: var(--ui-font-size);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-column-sizer__value {
+  flex: none;
+}
+
+/* The same room as a label of TableTimeLines */
+.table-column-sizer__label {
+  flex: none;
+  margin-right: 2px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
 .table-container {
   position: relative;
   display: flex;

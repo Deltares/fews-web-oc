@@ -116,6 +116,18 @@ export function useTableTimes(options: TableTimesOptions) {
     return texts
   })
 
+  /**
+   * The labels of each row with a line: those of lines at the same row are
+   * next to each other. For the room they need in the first column.
+   */
+  const labelSets = computed<string[][]>(() => {
+    const byRow = new Map<string, string[]>()
+    for (const line of lines.value) {
+      byRow.set(line.rowId, [...(byRow.get(line.rowId) ?? []), line.label])
+    }
+    return [...byRow.values()]
+  })
+
   const targets = computed<TableTimeTarget[]>(() => {
     const times = toValue(options.times)
     const selectedDate = toValue(options.selectedDate)
@@ -145,5 +157,5 @@ export function useTableTimes(options: TableTimesOptions) {
     return result
   })
 
-  return { t0, now, lines, rowTexts, targets }
+  return { t0, now, lines, rowTexts, labelSets, targets }
 }

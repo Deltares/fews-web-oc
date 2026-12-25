@@ -2,7 +2,10 @@
   <span
     v-if="tableSeriesDatum"
     class="table-cell-with-flag"
-    :class="{ 'table-cell-with-flag--empty': !hasValue }"
+    :class="{
+      'table-cell-with-flag--empty': !hasValue,
+      'table-cell--starts-group': startsGroup,
+    }"
   >
     <!-- Marks come before the value, so the numbers of a column stay aligned -->
     <UiIcon
@@ -34,7 +37,7 @@
       </svg>
       <span class="tw:sr-only">{{ markText }}: </span>
     </template>
-    <span v-if="hasValue" class="value">{{ tableSeriesDatum.y }}</span>
+    <span v-if="hasValue" class="value">{{ valueText }}</span>
     <template v-else>
       <span class="value table-cell__dash" aria-hidden="true">–</span>
       <span class="tw:sr-only">{{ texts.noValue }}</span>
@@ -52,15 +55,23 @@ import {
   hasCellValue,
   isEditedCell,
 } from '@/lib/table/cellMark'
+import { formatColumnValue } from '@/lib/table/columnFormat'
 import { computed, inject } from 'vue'
 import { defaultTableCellTexts, tableCellTextsKey } from './tableCellTexts'
 
 interface Props {
   id: string
   item: TableData
+  /** The decimals of the column: values with fewer get zeros */
+  decimals?: number
+  /** The column is the first of a group, or the first after one */
+  startsGroup?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  decimals: undefined,
+  startsGroup: false,
+})
 const injectedTexts = inject(tableCellTextsKey, undefined)
 const texts = computed(() => injectedTexts?.value ?? defaultTableCellTexts)
 
@@ -84,6 +95,13 @@ const tableSeriesDatum = computed(() => {
 const hasValue = computed(
   () => !!tableSeriesDatum.value && hasCellValue(tableSeriesDatum.value),
 )
+// Zeros are added to the text, the value itself is never rounded
+const valueText = computed(() => {
+  const value = tableSeriesDatum.value?.y
+  return typeof value === 'number' && props.decimals !== undefined
+    ? formatColumnValue(value, props.decimals)
+    : value
+})
 const isEdited = computed(
   () => !!tableSeriesDatum.value && isEditedCell(tableSeriesDatum.value),
 )
@@ -101,7 +119,7 @@ const markText = computed(() => {
   z-index: -1;
   width: 100%;
   display: inline-block;
-  min-width: 80px;
+  white-space: nowrap;
 }
 
 /* The shape tells the quality, the colour is the one of the flag */

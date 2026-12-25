@@ -74,7 +74,8 @@ export function createTableData(
 
       const hasFlag = event.flag !== undefined
       const hasComment = event.comment !== undefined
-      const showTooltip = hasFlag || hasComment
+      // A value has a tooltip too: it gives the number as FEWS sent it
+      const showTooltip = hasFlag || hasComment || event.y !== null
 
       const columnEvent: TableSeriesData = {
         ...event,
