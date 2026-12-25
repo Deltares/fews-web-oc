@@ -559,6 +559,12 @@ function convertTimeSeriesResultToSeries(
   series.header.parameter = header.parameterId
   series.header.location = header.stationName
   series.header.source = header.moduleInstanceId
+  if (header.forecastDate) {
+    series.header.forecastDate = convertFewsPiDateTimeToJsDate(
+      header.forecastDate,
+      timeZone,
+    )
+  }
   series.start = convertFewsPiDateTimeToJsDate(header.startDate, timeZone)
   series.end = convertFewsPiDateTimeToJsDate(header.endDate, timeZone)
   if (timeSeries.events) {

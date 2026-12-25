@@ -367,8 +367,7 @@
     "id": "charts.colorContrast",
     "type": "oneOfMultiple",
     "label": "Color contrast (v5 only)",
-    "value": "none",
-    "disabled": true,
+    "value": "auto",
     "items": [
       {
         "value": "auto",

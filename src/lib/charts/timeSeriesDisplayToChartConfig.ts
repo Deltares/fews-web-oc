@@ -162,6 +162,7 @@ function getChartSeries(
     visibleInPlot: items[0].visibleInPlot,
     visibleInTable: items[0].visibleInTable,
     locationId: items[0].locationId,
+    taskRunId: items[0].taskRunId,
     classBreaks: items[0].classBreaks,
     barMargin: items[0].barMargin,
     options: getChartOptions(seriesType, items[0], config),

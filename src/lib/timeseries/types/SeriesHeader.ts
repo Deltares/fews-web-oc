@@ -9,4 +9,6 @@ export interface SeriesHeader {
   timeStep?: TimeStep
   version?: string
   timeZone?: string
+  /** T0 of the run that made the series; also set for some hindcast series */
+  forecastDate?: Date
 }

@@ -134,6 +134,7 @@ import { appBarMenuItemsKey } from '@/layouts/appBarMenu'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useConfiguredSidePanel } from '@/services/useConfiguredSidePanel'
 import { useLogDisplay } from '@/services/useLogDisplay'
+import { provideSidePanelControl } from '@/services/useSidePanelControl'
 import {
   useSidePanelStack,
   type OpenSidePanel,
@@ -302,6 +303,12 @@ function openSidePanel(type: SidePanelType): void {
   if (!findSidePanel(type)?.persistent) menuSidePanelType.value = type
   openPanel(type)
 }
+
+// Displays can open a panel, e.g. the task overview from a time series window
+provideSidePanelControl(
+  () => enabledSidePanels.value.map((sidePanel) => sidePanel.type),
+  openSidePanel,
+)
 
 function toggleSidePanel(type: SidePanelType): void {
   if (rootPanelType.value === type) {

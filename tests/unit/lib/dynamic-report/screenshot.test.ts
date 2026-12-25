@@ -178,6 +178,73 @@ describe('captureNodeScreenshot', () => {
     )
   })
 
+  it('draws the plate behind the legend', async () => {
+    const { map, mapCanvas } = setupMap()
+    vi.spyOn(mapCanvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 800, 600),
+    )
+    const legend = document.createElement('div')
+    legend.style.backgroundColor = 'rgb(255, 255, 255)'
+    legend.style.border = '1px solid rgb(0, 0, 0)'
+    legend.innerHTML = '<figcaption>Depth [m]</figcaption><svg></svg>'
+    vi.spyOn(legend, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(5, 530, 200, 60),
+    )
+    await captureNodeScreenshot(map, { legend })
+
+    const svg = vi.mocked(convertSvgElementToImage).mock.calls[0][0]
+    const plate = svg.querySelector('rect')!
+    expect(plate.getAttribute('fill')).toBe('rgb(255, 255, 255)')
+    expect(plate.getAttribute('stroke')).toBe('rgb(0, 0, 0)')
+    expect(plate.getAttribute('width')).toBe('199')
+    expect(svg.textContent).toContain('Depth [m]')
+  })
+
+  it('draws all of a scrolled legend that is taller than the map', async () => {
+    const { map, mapCanvas, drawImage } = setupMap(400, 300)
+    vi.spyOn(mapCanvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 400, 300),
+    )
+    const legend = document.createElement('div')
+    legend.style.maxHeight = '100px'
+    legend.innerHTML = Array.from(
+      { length: 24 },
+      (_, i) => `<div class="legend-label">Class ${i + 1}</div>`,
+    ).join('')
+    document.body.append(legend)
+    Object.defineProperties(legend, {
+      scrollHeight: { value: 600 },
+      clientHeight: { value: 100 },
+    })
+    vi.spyOn(legend, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(5, 150, 200, 100),
+    )
+    // The copy at full height has no layout in jsdom
+    const rects = vi
+      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => new DOMRect(0, 0, 200, 600))
+    const original = document.body.innerHTML
+
+    await captureNodeScreenshot(map, { legend })
+
+    const svg = vi.mocked(convertSvgElementToImage).mock.calls[0][0]
+    expect(svg.textContent).toContain('Class 1')
+    expect(svg.textContent).toContain('Class 24')
+    expect(svg.getAttribute('viewBox')).toBe('0 0 200 600')
+    // Scaled to the height of the map
+    expect(drawImage).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Image),
+      5,
+      0,
+      100,
+      300,
+    )
+    expect(document.body.innerHTML).toBe(original)
+    rects.mockRestore()
+    legend.remove()
+  })
+
   it('reports a legend that is not ready rather than silently omitting it', async () => {
     const { map } = setupMap()
     const legend = document.createElement('div')

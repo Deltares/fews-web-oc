@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from 'vitest'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import { createPlot, type PlotConfig } from '@deltares/fews-web-oc-charts'
 import { usePlot } from '@/lib/charts/v5/usePlot'
@@ -11,6 +19,8 @@ function createFakePlot(container: HTMLElement) {
   return {
     element,
     setConfig: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     destroy: vi.fn(() => element.remove()),
   }
 }
@@ -36,6 +46,7 @@ async function mountUsePlot() {
 
 describe('usePlot', () => {
   const log = vi.spyOn(console, 'error')
+  let clientWidth: MockInstance<() => number> | undefined
 
   beforeEach(() => {
     log.mockImplementation(() => {})
@@ -45,7 +56,12 @@ describe('usePlot', () => {
     )
   })
 
-  afterEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    clientWidth?.mockRestore()
+    clientWidth = undefined
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+  })
 
   test('returns an error from building the config and recovers', async () => {
     const { plot, error, failConfig, container } = await mountUsePlot()
@@ -61,6 +77,38 @@ describe('usePlot', () => {
     await nextTick()
     expect(error.value).toBeUndefined()
     expect(container.childElementCount).toBe(1)
+  })
+
+  test('pauses a plot while its container has no size', async () => {
+    const observers = new Set<{ callback: () => void }>()
+    const resize = () => observers.forEach(({ callback }) => callback())
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(readonly callback: () => void) {}
+        observe() {
+          observers.add(this)
+        }
+        disconnect() {
+          observers.delete(this)
+        }
+      },
+    )
+    clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+
+    // Created in a hidden container
+    clientWidth.mockReturnValue(0)
+    const { plot } = await mountUsePlot()
+    expect(plot.value!.pause).toHaveBeenCalledTimes(1)
+    expect(plot.value!.resume).not.toHaveBeenCalled()
+
+    clientWidth.mockReturnValue(100)
+    resize()
+    expect(plot.value!.resume).toHaveBeenCalledTimes(1)
+
+    clientWidth.mockReturnValue(0)
+    resize()
+    expect(plot.value!.pause).toHaveBeenCalledTimes(2)
   })
 
   test('destroys a plot that fails to update', async () => {

@@ -6,6 +6,7 @@ import {
   onUnmounted,
   ref,
 } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { configManager } from '@/services/application-config'
@@ -81,6 +82,8 @@ const dates = [30, 40, 50].map(
 export const Report = defineComponent({
   props: {
     kind: { type: String, default: 'plain' },
+    /** More styles of the report */
+    css: { type: String, default: '' },
     theme: { type: String, default: 'light' },
     width: { type: Number, default: 1000 },
     height: { type: Number, default: 420 },
@@ -103,7 +106,10 @@ export const Report = defineComponent({
     const workspace = () =>
       h(DynamicReportWorkspace, {
         class: props.dashboard ? 'tw:overflow-auto tw:flex-1' : undefined,
-        html: createReport(time.value, heads[props.kind as keyof typeof heads]),
+        html: createReport(
+          time.value,
+          `${heads[props.kind as keyof typeof heads]}<style>${props.css}</style>`,
+        ),
         displayId: 'forecast',
         time: time.value,
         settings,
@@ -141,5 +147,38 @@ export const Report = defineComponent({
           'onUpdate:selectedDate': (date: Date) => (selectedDate.value = date),
         }),
       ])
+  },
+})
+
+/**
+ * A page with a report in a panel that is hidden, like the panels of a
+ * dashboard behind the one that is enlarged.
+ */
+export const HiddenOnPage = defineComponent({
+  setup() {
+    const isHidden = ref(false)
+    const router = useRouter()
+    // A plain function would be a lazy loaded page for the router
+    const Page = defineComponent({
+      setup: () => () =>
+        h(
+          'div',
+          {
+            inert: isHidden.value,
+            style: { visibility: isHidden.value ? 'hidden' : 'visible' },
+          },
+          h(Report, { height: 300 }),
+        ),
+    })
+    const Other = defineComponent({ setup: () => () => h('p', 'Other page') })
+    router.addRoute({ path: '/report', component: Page })
+    router.addRoute({ path: '/other', component: Other })
+    void router.push('/report')
+
+    return () => [
+      h('button', { onClick: () => (isHidden.value = true) }, 'Hide panel'),
+      h('button', { onClick: () => router.push('/other') }, 'Go away'),
+      h(RouterView),
+    ]
   },
 })

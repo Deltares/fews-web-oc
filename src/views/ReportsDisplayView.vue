@@ -125,6 +125,7 @@ const {
 const { resolved, chosen, select, showCurrent } = useReportSelection(reports, {
   syncUrl: props.syncQuery ?? route?.name === 'TopologyReports',
   itemSelectable: () => props.settings.report.nonCurrentReports,
+  node: () => props.topologyNode?.id,
 })
 // The full display of a panel opens with the report the user chose in it
 if (panel) {
