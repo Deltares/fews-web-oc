@@ -1,0 +1,241 @@
+import {
+  computed,
+  defineComponent,
+  h,
+  ref,
+  useTemplateRef,
+  type VNode,
+} from 'vue'
+import ElevationSlider from './ElevationSlider.vue'
+import MapLegend from './MapLegend.vue'
+import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
+import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
+
+const colours = [
+  '#ffffff',
+  '#40e0ff',
+  '#0000ff',
+  '#ffff00',
+  '#ee2222',
+  '#aa44aa',
+  '#000000',
+]
+
+function gradient(values: number[]) {
+  return values.map((lowerValue, i) => ({
+    lowerValue,
+    color: colours[i % colours.length],
+    label: String(lowerValue),
+  }))
+}
+
+const classes = [
+  { lowerValue: 0, color: '#40e0ff', label: 'No flooding' },
+  { lowerValue: 1, color: '#ffff00', label: 'Minor flooding of low fields' },
+  {
+    lowerValue: 2,
+    color: '#ee2222',
+    label: 'Major flooding of roads, houses and other infrastructure',
+  },
+]
+
+interface StoryProps extends FrameProps {
+  /** Width of the map in pixels */
+  width?: number
+}
+
+const storyProps = {
+  ...frameProps,
+  width: { type: Number, default: 640 },
+}
+
+/**
+ * A map of the given width with a scale bar where MapLibre draws it: in a
+ * container next to the legend, as in MapComponent.
+ */
+function onMap(
+  props: StoryProps,
+  legend: Record<string, unknown>,
+  slider?: VNode,
+  height = 260,
+) {
+  return frame(props, () =>
+    h(
+      'div',
+      {
+        'data-testid': 'map',
+        style: `position: relative; height: ${height}px; width: ${props.width}px; max-width: 100%; background: linear-gradient(120deg, #2c4a2c, #4f6b3a 40%, #1d3f6e)`,
+      },
+      [
+        h(
+          'div',
+          {
+            class: 'maplibregl-ctrl-bottom-right',
+            style: 'position: absolute; right: 0; bottom: 0; display: flex',
+          },
+          h(
+            'div',
+            {
+              'data-testid': 'scale',
+              style:
+                'width: 100px; margin: 0 10px 10px 0; padding: 0 4px; border: 1px solid; border-top: 0; background: rgb(255 255 255 / 0.75); color: #000; font-size: 0.75rem',
+            },
+            '50 km',
+          ),
+        ),
+        h('div', [h(MapLegend, legend as any)]),
+        slider,
+        // Like the controls at the top of the map
+        h('div', {
+          class: 'mapcomponent__controls-container',
+          style: 'position: absolute; top: 0; left: 0; height: 56px',
+        }),
+      ],
+    ),
+  )
+}
+
+const story = (legend: Record<string, unknown>) =>
+  Object.assign((props: StoryProps) => onMap(props, legend), {
+    props: storyProps,
+  })
+
+export const Gradient = story({
+  title: 'Currents [m/s]',
+  colourMap: gradient([0, 0.2, 0.8, 1, 1.2, 1.5, 2]),
+})
+
+export const LongLabels = story({
+  title:
+    'Maximum significant wave height above mean sea level including swell and surge [m]',
+  colourMap: gradient([
+    0.00001, 0.00002, 0.00005, 0.0001, 0.0002, 0.0005, 0.001, 0.002,
+  ]),
+})
+
+export const Classes = story({
+  title: 'Flood probability for the coming ten days',
+  colourMap: classes,
+  useGradients: false,
+})
+
+/** Any values and title, to check the value sets of tests/e2e/map */
+export const Values = Object.assign(
+  (props: StoryProps & { title: string; values: number[] }) =>
+    onMap(props, {
+      title: props.title,
+      colourMap: gradient(props.values),
+    }),
+  { props: { ...storyProps, title: String, values: Array } },
+)
+
+export const NoisyValues = story({
+  title: 'Depth [m]',
+  colourMap: gradient([0.10000000000000003, 123456789.00000001]),
+})
+
+export const Steps = story({
+  title: 'Depth [m]',
+  colourMap: gradient([0, 1, 1, 2]),
+})
+
+/**
+ * A map with an elevation slider, placed as in SpatialDisplayComponent: with
+ * the date time slider below, the legend is 72px and the slider 127px up.
+ */
+function withElevation(legend: Record<string, unknown>) {
+  return defineComponent({
+    props: { ...storyProps, classes: Number, height: Number },
+    setup(props) {
+      const slider =
+        useTemplateRef<InstanceType<typeof ElevationSlider>>('slider')
+      const placement = ref<SliderPlacement>()
+      const style = computed(() =>
+        placement.value
+          ? {
+              bottom: `${placement.value.bottom}px`,
+              '--elevation-slider-height': `${placement.value.track}px`,
+            }
+          : { bottom: '127px' },
+      )
+      return () =>
+        onMap(
+          props as StoryProps,
+          {
+            ...legend,
+            ...(props.classes && { colourMap: numberedClasses(props.classes) }),
+            bottom: '72px',
+            slider: { element: slider.value?.$el, base: '127px' },
+            onPlaceSlider: (value?: SliderPlacement) =>
+              (placement.value = value),
+          },
+          h(ElevationSlider, {
+            ref: 'slider',
+            minValue: -50,
+            maxValue: 0,
+            modelValue: -50,
+            unit: 'm',
+            style: style.value,
+          }),
+          props.height ?? 500,
+        )
+    },
+  })
+}
+
+function numberedClasses(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    lowerValue: i,
+    color: colours[i % colours.length],
+    label: `Class ${i + 1}: flooding of low fields and roads`,
+  }))
+}
+
+/** Classes with a colour each, to find them in a map screenshot */
+export const DistinctClasses = Object.assign(
+  (props: StoryProps & { classes: number }) =>
+    onMap(
+      props,
+      {
+        title: 'Flood probability',
+        useGradients: false,
+        bottom: '72px',
+        colourMap: numberedClasses(props.classes).map((entry, i) => ({
+          ...entry,
+          color: `rgb(${i * 10}, 90, 200)`,
+        })),
+      },
+      undefined,
+      430,
+    ),
+  { props: { ...storyProps, classes: Number } },
+)
+
+export const ShortClassesWithElevation = withElevation({
+  title: 'Risk',
+  colourMap: ['Low', 'High'].map((label, i) => ({
+    lowerValue: i,
+    color: colours[i + 1],
+    label,
+  })),
+  useGradients: false,
+})
+
+export const GradientWithElevation = withElevation({
+  title: 'Currents [m/s]',
+  colourMap: gradient([0, 0.2, 0.8, 1, 1.2, 1.5, 2]),
+})
+
+export const LongWithElevation = withElevation({
+  title:
+    'Maximum significant wave height above mean sea level including swell and surge [m]',
+  colourMap: gradient([0.00001, 0.00002, 0.00005, 0.0001]),
+})
+
+export const ClassesWithElevation = withElevation({
+  title: 'Flood probability for the coming ten days',
+  colourMap: classes,
+  useGradients: false,
+})
+
+export const NoData = story({ title: 'Currents [m/s]', colourMap: [] })

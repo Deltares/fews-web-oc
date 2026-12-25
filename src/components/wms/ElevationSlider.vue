@@ -295,7 +295,7 @@ watchEffect(() => {
 }
 
 .elevation-slider :deep([data-slot='slider-control']) {
-  height: 200px;
+  height: var(--elevation-slider-height, 200px);
 }
 .elevation-slider :deep([data-slot='slider-thumb']) {
   background: white;

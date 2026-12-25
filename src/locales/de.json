@@ -439,6 +439,7 @@
     "layerInformation": "Layerinformationen",
     "animateStreamlines": "Stromlinien animieren",
     "colourScale": "Farbskala",
+    "mapLegend": "Kartenlegende",
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
     "accumulation": "Akkumulation",

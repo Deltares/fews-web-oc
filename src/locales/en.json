@@ -439,6 +439,7 @@
     "layerInformation": "Layer information",
     "animateStreamlines": "Animate streamlines",
     "colourScale": "Colour scale",
+    "mapLegend": "Map legend",
     "resetColourScaleRange": "Reset current colour scale range",
     "opacityOf": "Opacity of {layer}",
     "accumulation": "Accumulation",
