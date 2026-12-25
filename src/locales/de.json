@@ -504,6 +504,20 @@
     "expectedTimeRemaining": "Verbleibende erwartete Zeit",
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
   },
+  "runLine": {
+    "label": "Vorhersageläufe",
+    "t0": "T0 {date}",
+    "t0Mark": "T0",
+    "minutes": "{n} Min.",
+    "hours": "{n} Std.",
+    "days": "{n} T.",
+    "old": "{age} alt",
+    "ahead": "in {age}",
+    "moreRuns": "+{count} Lauf | +{count} Läufe",
+    "allRuns": "Läufe in dieser Anzeige",
+    "newerRunInProgress": "Neuerer Lauf in Arbeit",
+    "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."
+  },
   "timeSeries": {
     "close": "Zeitreihen schließen",
     "display": "Anzeige",
