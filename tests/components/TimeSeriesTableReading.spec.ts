@@ -33,8 +33,7 @@ test.describe('cells of the time series table', () => {
     await expect(empty.locator('.table-cell__mark')).toHaveCount(0)
     await expect(empty.locator('.table-cell__run')).toHaveCount(0)
     const colours = await empty.evaluate((element) => ({
-      gap: getComputedStyle(element.querySelector('.table-cell__gap')!)
-        .borderTopColor,
+      gap: getComputedStyle(element.querySelector('.table-cell__gap')!).stroke,
       text: getComputedStyle(element).color,
     }))
     expect(colours.gap).not.toBe(colours.text)
@@ -94,7 +93,9 @@ test.describe('cells of the time series table', () => {
       await expect(
         cell(component, index).locator('.table-cell__gap'),
       ).toHaveCount(1)
-      await expect(cell(component, index).locator('svg, i')).toHaveCount(0)
+      await expect(
+        cell(component, index).locator('svg:not(.table-cell__gap), i'),
+      ).toHaveCount(0)
       expect(await names(cell(component, index))).toEqual(['No value'])
     }
 

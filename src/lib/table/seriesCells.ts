@@ -133,6 +133,82 @@ function checkStep(
   return step
 }
 
+/** The values of the series: where they are, and whether a user made any */
+function markValues(
+  rows: readonly TableData[],
+  id: string,
+  cells: SeriesCells,
+) {
+  for (let index = 0; index < rows.length; index++) {
+    const datum = getDatum(rows[index], id)
+    if (datum === undefined) continue
+    if (datum.user?.trim()) cells.hasUsers = true
+    if (!hasCellValue(datum)) continue
+    cells.kinds[index] = CellKind.Value
+    if (cells.firstValue < 0) cells.firstValue = index
+    cells.lastValue = index
+  }
+}
+
+/** What is open while the rows between the first and last value are read */
+interface Reading {
+  cells: SeriesCells
+  step: number | undefined
+  run?: FlagRun
+  gap?: SeriesGap
+  previousValueTime: number
+  valueCount: number
+  sharedKind?: RunKind
+}
+
+/** A value ends the gap before it, and goes on with a run or starts one */
+function readValue(
+  reading: Reading,
+  datum: Partial<TableSeriesData>,
+  index: number,
+  time: number,
+) {
+  const { cells, step, gap } = reading
+  // With a fixed step every time between the two values was due
+  if (gap && step !== undefined) {
+    gap.from = reading.previousValueTime + step
+    gap.to = time - step
+    gap.count = (time - reading.previousValueTime) / step - 1
+  }
+  reading.gap = undefined
+  reading.previousValueTime = time
+
+  const kind = getRunKind(datum)
+  if (kind || datum.flagEdit === 'Accumulation Reset') cells.hasShapes = true
+  if (reading.valueCount === 0) reading.sharedKind = kind
+  else if (reading.sharedKind !== kind) reading.sharedKind = undefined
+  reading.valueCount++
+
+  if (reading.run && reading.run.kind === kind) {
+    reading.run.end = index
+    reading.run.count++
+  } else if (kind) {
+    reading.run = { kind, start: index, end: index, count: 1 }
+    cells.runs.push(reading.run)
+  } else {
+    reading.run = undefined
+  }
+}
+
+/** A time without a value ends the run, and goes on with a gap or starts one */
+function readGap(reading: Reading, index: number, time: number) {
+  reading.cells.kinds[index] = CellKind.Gap
+  reading.run = undefined
+  if (reading.gap) {
+    reading.gap.end = index
+    reading.gap.to = time
+    reading.gap.count++
+  } else {
+    reading.gap = { start: index, end: index, from: time, to: time, count: 1 }
+    reading.cells.gaps.push(reading.gap)
+  }
+}
+
 function createSeriesCells(
   rows: readonly TableData[],
   id: string,
@@ -151,76 +227,35 @@ function createSeriesCells(
     hasShapes: false,
     hasUsers: false,
   }
-  for (let index = 0; index < count; index++) {
-    const datum = getDatum(rows[index], id)
-    if (datum === undefined) continue
-    if (datum.user?.trim()) cells.hasUsers = true
-    if (!hasCellValue(datum)) continue
-    kinds[index] = CellKind.Value
-    if (cells.firstValue < 0) cells.firstValue = index
-    cells.lastValue = index
-  }
+  markValues(rows, id, cells)
   if (cells.firstValue < 0) return cells
 
   const step = checkStep(rows, id, timeStep)
   const firstTime = rows[cells.firstValue].date.getTime()
-  let run: FlagRun | undefined
-  let gap: SeriesGap | undefined
-  let previousValueTime = firstTime
-  let valueCount = 0
-  let sharedKind: RunKind | undefined
-
+  const reading: Reading = {
+    cells,
+    step,
+    previousValueTime: firstTime,
+    valueCount: 0,
+  }
   for (let index = cells.firstValue; index <= cells.lastValue; index++) {
     const datum = getDatum(rows[index], id)
     const time = rows[index].date.getTime()
-    if (kinds[index] === CellKind.Value) {
-      if (gap) {
-        // With a fixed step every time between the two values was due
-        if (step !== undefined) {
-          gap.from = previousValueTime + step
-          gap.to = time - step
-          gap.count = (time - previousValueTime) / step - 1
-        }
-        gap = undefined
-      }
-      previousValueTime = time
-      const kind = getRunKind(datum!)
-      if (kind || datum!.flagEdit === 'Accumulation Reset') {
-        cells.hasShapes = true
-      }
-      if (valueCount === 0) sharedKind = kind
-      else if (sharedKind !== kind) sharedKind = undefined
-      valueCount++
-      if (run && run.kind === kind) {
-        run.end = index
-        run.count++
-      } else if (kind) {
-        run = { kind, start: index, end: index, count: 1 }
-        cells.runs.push(run)
-      } else {
-        run = undefined
-      }
+    if (datum !== undefined && kinds[index] === CellKind.Value) {
+      readValue(reading, datum, index, time)
       continue
     }
     // An event without a value, or a time that was due and has no event
     const isDue = step !== undefined && (time - firstTime) % step === 0
-    if (datum === undefined && !isDue) continue
-    kinds[index] = CellKind.Gap
-    run = undefined
-    if (gap) {
-      gap.end = index
-      gap.to = time
-      gap.count++
-    } else {
-      gap = { start: index, end: index, from: time, to: time, count: 1 }
-      cells.gaps.push(gap)
-    }
+    if (datum !== undefined || isDue) readGap(reading, index, time)
   }
 
   cells.runs.forEach((item, runIndex) => {
     runOfRow.fill(runIndex, item.start, item.end + 1)
   })
-  if (valueCount > 1 && sharedKind) cells.allFlagged = sharedKind
+  if (reading.valueCount > 1 && reading.sharedKind) {
+    cells.allFlagged = reading.sharedKind
+  }
   return cells
 }
 

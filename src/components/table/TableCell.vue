@@ -39,12 +39,15 @@
         <circle v-else cx="6" cy="6" r="5" />
       </svg>
       <!-- A corner of the cell: it takes no room from the value -->
-      <span
+      <svg
         v-if="cell.hasComment"
         class="table-cell__comment"
+        viewBox="0 0 9 9"
         role="img"
         :aria-label="cell.texts.comment"
-      />
+      >
+        <polygon points="0,0 9,0 9,9" />
+      </svg>
       <svg
         v-if="cell.isEdited"
         class="table-cell__pencil"
@@ -62,12 +65,15 @@
       :data-padding="cell.padding || undefined"
       >{{ cell.datum.y }}</span
     >
-    <span
+    <svg
       v-else-if="cell.isGap"
       class="table-cell__gap"
+      viewBox="0 0 30 12"
       role="img"
       :aria-label="cell.texts.noValue"
-    />
+    >
+      <rect x="0.75" y="0.75" width="28.5" height="10.5" rx="2" />
+    </svg>
   </span>
 </template>
 
@@ -104,12 +110,7 @@ const cell = computed(() => {
   const datum: Partial<TableSeriesData> = item?.y === undefined ? noDatum : item
   const hasValue = hasCellValue(datum)
 
-  const series = places?.cells.value.series.get(props.id)
-  const row = series
-    ? places?.cells.value.rowOfTime.get(props.item.date.getTime())
-    : undefined
-  const run =
-    series && row !== undefined ? series.runs[series.runOfRow[row]] : undefined
+  const { series, row, run } = getPlace()
   // A cell on its own, without a table: what its event tells
   const ownRun = series || !hasValue ? undefined : getRunKind(datum)
   const isGap =
@@ -147,6 +148,16 @@ const cell = computed(() => {
         : '',
   }
 })
+
+/** The cell in its series: the row of the model and the run it is in */
+function getPlace() {
+  const cells = places?.cells.value
+  const series = cells?.series.get(props.id)
+  if (!cells || !series) return {}
+  const row = cells.rowOfTime.get(props.item.date.getTime())
+  if (row === undefined) return { series }
+  return { series, row, run: series.runs[series.runOfRow[row]] }
+}
 
 function getShape(run: string | undefined, isReset: boolean) {
   if (run === 'doubtful') return 'triangle'
@@ -253,8 +264,10 @@ const hasShape = computed(() => {
   position: absolute;
   top: 0;
   right: 0;
-  border-top: 9px solid var(--ui-primary);
-  border-left: 9px solid transparent;
+  width: 9px;
+  height: 9px;
+  fill: var(--ui-primary);
+  pointer-events: none;
 }
 
 /* Before the value, which stays at the right edge */
@@ -275,14 +288,14 @@ const hasShape = computed(() => {
 /* A drawing of an empty place: it has a name and is not text */
 .table-cell__gap {
   display: inline-block;
-  box-sizing: border-box;
   width: 30px;
   max-width: 100%;
   height: 12px;
-  border: 1.5px dashed
-    color-mix(in srgb, var(--ui-muted) 75%, var(--ui-on-surface));
-  border-radius: 2px;
   vertical-align: -1px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--ui-muted) 75%, var(--ui-on-surface));
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 2;
 }
 
 .value[data-padding]::after {
