@@ -11,7 +11,7 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ThresholdLine } from '@/lib/charts/types/ThresholdLine'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { findMarkSource, getMarkUnit } from './chartMarks'
+import { findMarkSource, findMarkUnit } from './chartMarks'
 import type { LegendItem } from './legend'
 import type { LevelGroups, ThresholdGroup } from './thresholdGroups'
 import { getYAxisPosition, getYScaleId, getYScales } from './yScales'
@@ -23,7 +23,8 @@ export interface ThresholdLevel {
   value: number
   name: string
   color?: string
-  unit: string
+  /** Empty for a series without one, undefined while it is not known */
+  unit: string | undefined
   /** Whether the range of the axis has to include it */
   scaled: boolean
   /** The edge of the plot with its text */
@@ -54,6 +55,10 @@ const LEGEND_ID = `group:${encodeURIComponent(LEGEND_GROUP)}`
 
 /** The part of the range between a threshold and the edge of the plot */
 const HEADROOM = 0.05
+
+const LINE_WIDTH = 2
+/** The part of a line with its own color, between the two of the outline */
+const CORE_WIDTH = LINE_WIDTH / 3
 
 type Scales = ReturnType<typeof getYScales>
 
@@ -114,7 +119,7 @@ export function getThresholdLevels(
       thresholds,
       item.thresholdAxisScaling,
     ).length
-    const unit = getMarkUnit(
+    const unit = findMarkUnit(
       findMarkSource(`${index}:${item.id}`, config, resources),
     )
     for (const scaleId of getScaleIds(item, scales)) {
@@ -129,9 +134,10 @@ export function getThresholdLevels(
           value,
           name,
           color: color || undefined,
-          unit,
           ...getTextPlace(scaleId, scales, threshold.labelPosition),
           ...other,
+          // Another series with this level can be loaded earlier
+          unit: other?.unit ?? unit,
           scaled: position < scaledCount || (other?.scaled ?? false),
           sources: [...(other?.sources ?? []), { item, threshold }],
         })
@@ -161,7 +167,7 @@ function endName(name: string): string {
 /**
  * The lines, which come after the series so they are drawn over bars and areas.
  * Levels with the same value are one line, with the names of the visible ones.
- * Of texts that would overlap the plot shows that of the highest level; the
+ * When there is no free place for all texts, the highest levels have theirs; the
  * legend has all of them.
  *
  * `legendSide` is where a legend lies over the plot, which would cover a text.
@@ -174,7 +180,8 @@ export function createThresholdMarks(
   const texts = formatValues(levels)
   const getPlace = ({ scaleId, value }: ThresholdLevel) => `${scaleId} ${value}`
   const visible = levels.filter(({ id }) => !hiddenIds.has(id))
-  const hasUnits = new Set(levels.map(({ unit }) => unit)).size > 1
+  const units = new Set(levels.map(({ unit }) => unit))
+  units.delete(undefined)
   return levels.map((level, index) => {
     const together = visible.filter(
       (other) => getPlace(other) === getPlace(level),
@@ -186,10 +193,11 @@ export function createThresholdMarks(
       scale: scaleId,
       value,
       stroke: color,
+      strokeWidth: LINE_WIDTH,
       outline: true,
       // Short, so it fits beside the texts of T0 and Now. One unit for all is
       // in the legend, and often in the title of the axis.
-      text: [endName(names.join(' / ')), texts[index], hasUnits && unit]
+      text: [endName(names.join(' / ')), texts[index], units.size > 1 && unit]
         .filter(Boolean)
         .join(' '),
       ...getFreePlace(level, legendSide),
@@ -292,12 +300,15 @@ interface LevelSymbols {
 function getLevelSymbols(entry: LegendEntry | undefined): LevelSymbols {
   const symbol = entry?.symbol.type === 'rule' ? entry.symbol : undefined
   const { stroke, outline } = symbol ?? {}
-  const line: LineSymbol = { type: 'line', stroke, strokeWidth: 2 }
+  const line: LineSymbol = { type: 'line', stroke, strokeWidth: LINE_WIDTH }
   if (!outline) return { own: line, inStack: line }
   return {
     own: {
       type: 'composite',
-      parts: [{ ...line, stroke: outline, strokeWidth: 4 }, line],
+      parts: [
+        { ...line, stroke: outline },
+        { ...line, strokeWidth: CORE_WIDTH },
+      ],
     },
     inStack: { ...line, stroke: outline },
   }

@@ -150,13 +150,15 @@ export function fitEntries(
 ): FittingEntries {
   const all = fitBeforePinned(widths, 0, options)
   if (all.count === widths.length) return all
-  for (let count = pinned; count > 0; count--) {
+  // Without other entries these are as any other
+  const most = pinned < widths.length ? pinned : 0
+  for (let count = most; count > 0; count--) {
     const isTooWide = widths
       .slice(-count)
       .some((width) => width > options.available)
     if (isTooWide) continue
     const fitting = fitBeforePinned(widths, count, options)
-    if (fitting.count > 0 || count === widths.length) return fitting
+    if (fitting.count > 0) return fitting
   }
   return { ...all, count: Math.max(all.count, Math.min(1, widths.length)) }
 }

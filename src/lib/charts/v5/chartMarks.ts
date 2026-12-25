@@ -1,6 +1,6 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getSeriesUnit } from '@/lib/series/seriesHeaderName'
+import { findSeriesUnit } from '@/lib/series/seriesHeaderName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
 export interface MarkSource {
@@ -59,5 +59,12 @@ export function findMarkSource(
 
 /** The unit of a mark, by the same rule as in the table */
 export function getMarkUnit(source: MarkSource | undefined): string {
-  return source ? getSeriesUnit(source.item, () => source.resources[0]) : ''
+  return findMarkUnit(source) ?? ''
+}
+
+/** Undefined as long as it is not known, because no series is loaded */
+export function findMarkUnit(
+  source: MarkSource | undefined,
+): string | undefined {
+  return source && findSeriesUnit(source.item, () => source.resources[0])
 }

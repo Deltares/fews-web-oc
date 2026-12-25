@@ -131,7 +131,8 @@ test('draws each level once over the whole width, at its value', async ({
   for (const line of await lines(page).all()) {
     const { x, width } = (await line.boundingBox())!
     expect(Math.abs(x - plot.x)).toBeLessThan(1.5)
-    expect(Math.abs(width - plot.width)).toBeLessThan(2)
+    // With half of the line at both ends
+    expect(Math.abs(width - plot.width)).toBeLessThan(3)
   }
   await expect(page.locator('.chart-legend-title')).toHaveText(
     'Water level Station [m]',
@@ -784,10 +785,13 @@ test('no text is under a legend on the plot', async ({ mount, page }) => {
     data: { s0: { amplitude: 5 } },
     placement: 'upper right',
   })
-  await expect.poll(() => labelTexts(page)).toEqual(['Level two 3.7'])
-  const [label] = await labels(page)
+  await expect
+    .poll(() => labelTexts(page))
+    .toEqual(['Level two 3.7', 'Level one 3.5'])
   const legend = (await page.locator('.chart-legend').boundingBox())!
-  expect(label.right).toBeLessThan(legend.x)
+  for (const { text, right } of await labels(page)) {
+    expect(right, text!).toBeLessThan(legend.x)
+  }
 })
 
 for (const placement of ['upper left', 'upper right', 'lower right']) {
@@ -910,4 +914,117 @@ test('many series leave the entry of the thresholds in the row', async ({
   await thresholds(page).click()
   await expect(lines(page)).toHaveCount(0)
   await expect(thresholds(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+/** Whether the names are drawn over all lines */
+const areNamesOnTop = (page: Page) =>
+  charts(page)
+    .locator('.chart-container > svg')
+    .evaluate((svg) => {
+      const layer = svg.querySelector('[data-layer="rule-labels"]')
+      const drawn = svg.querySelectorAll('[data-mark="rule"]')
+      return (
+        !!layer &&
+        drawn.length > 0 &&
+        [...drawn].every(
+          (line) =>
+            line.compareDocumentPosition(layer) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      )
+    })
+
+test('names are over the lines again after hiding and showing', async ({
+  mount,
+  page,
+}) => {
+  const header = headerOf({ 0: 'river', 1: 'river', 2: 'dike', 3: 'dike' })
+  const props = { subplots: [[item(0)]], data: { s0: {} } }
+  const component = await mount(story, props)
+  const all = ['Level four 5.5', 'Level three 4.5', 'Level two 4.0']
+  all.push('Level one 3.5')
+  const expectAsAtFirst = async () => {
+    await expect.poll(() => labelTexts(page)).toEqual(all)
+    expect(await areNamesOnTop(page)).toBe(true)
+  }
+  await expectAsAtFirst()
+
+  // All of them
+  await thresholds(page).click()
+  await expect.poll(() => labelTexts(page)).toEqual([])
+  await thresholds(page).click()
+  await expect(lines(page)).toHaveCount(4)
+  await shoot(page, 'shown-again')
+  await expectAsAtFirst()
+
+  // One level
+  await more(page).click()
+  await levels(page).first().click()
+  await expect.poll(() => labelTexts(page)).toEqual(all.slice(1))
+  await levels(page).first().click()
+  await expectAsAtFirst()
+  await page.keyboard.press('Escape')
+
+  // One group
+  await component.update({ ...props, data: { s0: { header } } })
+  const dike = entries(page).filter({ hasText: 'Levels of the dike' })
+  await dike.click()
+  await expect.poll(() => labelTexts(page)).toEqual(all.slice(2))
+  await dike.click()
+  await expectAsAtFirst()
+})
+
+const threeLevels = [
+  { value: 2, label: 'Watch', color: '#b8a01c' },
+  { value: 2.5, label: 'Alert', color: '#ff8000' },
+  { value: 3, label: 'Warning', color: '#ff0000' },
+]
+
+test('in a low chart the highest level has its name between T0 at both edges', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0, { thresholds: threeLevels })]],
+    data: { s0: { level: 1.1, amplitude: 2.1 } },
+    runs: [10, 158],
+    width: '600px',
+    height: '190px',
+  })
+  const svg = charts(page).locator('.chart-container > svg')
+  await expect(svg.getByText('T0 [1]', { exact: true })).toBeVisible()
+  await expect(svg.getByText('T0 [2]', { exact: true })).toBeVisible()
+  const plot = (await plotOf(charts(page)).boundingBox())!
+  await shoot(page, 'low-runs-at-edges')
+  await page.waitForTimeout(300)
+  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([500, 95])
+  expect(await labelTexts(page)).toContain('Warning 3.0')
+})
+
+test('the name of a level at the top is on its own line', async ({
+  mount,
+  page,
+}) => {
+  const thresholds = [
+    { value: 2.75, label: 'Alert', color: '#ff8000' },
+    { value: 2.98, label: 'Warning', color: '#ff0000' },
+  ]
+  await mount(story, {
+    subplots: [
+      [item(0, { thresholds, thresholdAxisScaling: 'no thresholds' })],
+    ],
+    data: { s0: {} },
+    height: '190px',
+  })
+  await expect(lines(page)).toHaveCount(2)
+  await shoot(page, 'level-at-top')
+  await page.waitForTimeout(300)
+  const label = (await labels(page)).find(({ text }) => text === 'Warning 2.98')
+  expect(label).toBeDefined()
+  const center = label!.y + label!.height / 2
+  const [alert, warning] = await lines(page).evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().y),
+  )
+  expect(warning).toBeLessThan(alert)
+  expect(Math.abs(center - warning)).toBeLessThan(Math.abs(center - alert))
 })
