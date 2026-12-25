@@ -45,6 +45,8 @@ export class Series {
   end?: Date
   lastUpdated?: Date
   domains?: Domains[]
+  /** The time the values of a vertical profile are of */
+  profileTime?: Date
   missingValue?: string
   ensemble?: {
     requestKey: string

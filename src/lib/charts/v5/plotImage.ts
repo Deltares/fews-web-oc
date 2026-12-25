@@ -17,7 +17,8 @@ import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
-import { findRunIndex } from '@/lib/runs/runIndex'
+import { getNameIndexes } from '@/lib/runs/runIndex'
+import { withSeriesName } from '@/lib/charts/seriesName'
 import type { Series } from '@/lib/timeseries/timeSeries'
 
 type Translate = (
@@ -37,8 +38,6 @@ export interface PlotImageContext {
   visibleIds: string[]
   /** The period of the time axis as shown, also when zoomed */
   period?: [Date, Date]
-  /** The time of a vertical profile */
-  profileTime?: Date
   selectedTime?: Date
   /** Whether the axis titles are drawn, which can name the unit */
   hasAxisTitles: boolean
@@ -51,6 +50,23 @@ export interface PlotImageContext {
 interface VisibleSeries {
   item: ChartSeries
   resources: Series[]
+}
+
+// More than this make the image mostly text
+const MAX_LOCATIONS = 5
+const MAX_LEGEND_ENTRIES = 40
+// From here the legend is long, so the image gets wider and lower
+const MANY_SERIES = 20
+const MAX_NAMES_OF_RUN = 3
+
+const LAYER = '::layer:'
+
+/** The id of the mark of a legend entry, or of the layer of stacked bars */
+function toMarkId(entryId: string): string {
+  const layer = entryId.lastIndexOf(LAYER)
+  return layer === -1
+    ? entryId
+    : decodeURIComponent(entryId.slice(layer + LAYER.length))
 }
 
 /** The series and loaded values behind a mark, from its id "index:id[:n]" */
@@ -74,61 +90,111 @@ function findSeries(
       )
     return resource ? [resource] : []
   })
-  return { item, resources }
+  return { item: withSeriesName(item, series), resources }
 }
 
 function unique(values: (string | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => !!value))]
 }
 
-/** The runs that visible series are of */
-function getVisibleRuns(
-  visible: VisibleSeries[],
-  runs: DisplayRun[],
-): DisplayRun[] {
-  const indexes = new Set(runs.flatMap((run) => run.index ?? []))
-  return runs.filter((run) =>
-    visible.some(({ item, resources }) => {
-      if (item.taskRunId) return item.taskRunId === run.taskRunId
-      const index = findRunIndex(item.name, indexes)
-      if (index !== undefined) return index === run.index
-      return resources.some(
-        ({ header }) => header.forecastDate?.getTime() === run.t0.getTime(),
-      )
-    }),
-  )
+/**
+ * The run of a series, by its task run or the run number in its name. Never
+ * by the forecast date alone, which observed series can have too.
+ */
+function findRun(item: ChartSeries, runs: DisplayRun[]) {
+  if (item.taskRunId) {
+    return runs.find((run) => run.taskRunId === item.taskRunId)
+  }
+  // The backend writes the run number after the name
+  const index = getNameIndexes(item.name).at(-1)
+  return index === undefined
+    ? undefined
+    : runs.find((run) => run.index === index)
 }
 
+/**
+ * A line per run of the visible series. A run is only named on its own when
+ * all series are of it; else by its number or the names of its series, and
+ * left out when neither says clearly which series are meant.
+ */
 function getRunLines(
-  runs: DisplayRun[],
+  visible: VisibleSeries[],
+  unknownSeries: boolean,
+  { runs = [], locale }: PlotImageContext,
   t: Translate,
-  locale: string,
-): string[] {
-  const line = (run: DisplayRun, key: string) =>
-    t(key, {
-      index: run.index,
-      name: run.name,
-      t0: formatRunDate(run.t0, locale),
-    })
-  if (runs.length === 1) return [line(runs[0], 'charts.image.run')]
-  // Without a number there is no telling which series is of which run
-  if (runs.some((run) => run.index === undefined)) return []
-  return runs.map((run) => line(run, 'charts.image.indexedRun'))
+): { lines: string[]; runs: DisplayRun[] } {
+  const namesOfRun = new Map<DisplayRun, string[]>()
+  const withoutRun: string[] = []
+  for (const { item } of visible) {
+    const run = findRun(item, runs)
+    if (!run) withoutRun.push(item.name)
+    else namesOfRun.set(run, [...(namesOfRun.get(run) ?? []), item.name])
+  }
+  const shown = runs.filter((run) => namesOfRun.has(run))
+  const forAll = shown.length === 1 && !withoutRun.length && !unknownSeries
+
+  const lines = shown.flatMap((run) => {
+    const line = (key: string, series?: string) => {
+      const text = t(key, {
+        index: run.index,
+        series,
+        name: run.name,
+        t0: formatRunDate(run.t0, locale),
+      })
+      return run.isCurrent === false
+        ? `${text}, ${t('workflow.nonCurrent')}`
+        : text
+    }
+    if (forAll) return line('charts.image.run')
+
+    const names = unique(namesOfRun.get(run)!)
+    const others = [
+      ...withoutRun,
+      ...shown.flatMap((other) =>
+        other === run ? [] : namesOfRun.get(other)!,
+      ),
+    ]
+    const number = `[${run.index}]`
+    if (
+      run.index !== undefined &&
+      names.every((name) => name.includes(number)) &&
+      !others.some((name) => name.includes(number))
+    ) {
+      return line('charts.image.indexedRun')
+    }
+    if (
+      names.length > MAX_NAMES_OF_RUN ||
+      names.some((name) => others.includes(name))
+    ) {
+      return []
+    }
+    return line('charts.image.seriesRun', names.join(', '))
+  })
+  return { lines, runs: shown }
 }
 
 function formatDateTime(date: Date, locale: string) {
   return formatDisplayDate(date, 'tableDateTime', locale)
 }
 
-/** "CET (Europe/Amsterdam)"; only the name when the period spans two offsets */
+const WEEK = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * "CET (Europe/Amsterdam)", or "CET / CEST (…)" when the clock changes in the
+ * period
+ */
 function formatTimeZone([start, end]: [Date, Date], locale: string) {
   const zone = getAxisTimeZone()
-  const short = (date: Date) =>
-    getTimeZoneShortName(date, getDisplayTimeZone(), locale)
-  const name = short(start)
-  return name && name === short(end) && name !== zone
-    ? `${name} (${zone})`
-    : zone
+  const names = new Set<string>()
+  // No zone keeps a change shorter than a week
+  for (let time = start.getTime(); names.size < 2; time += WEEK) {
+    const date = new Date(Math.min(time, end.getTime()))
+    const name = getTimeZoneShortName(date, getDisplayTimeZone(), locale)
+    if (name) names.add(name)
+    if (date.getTime() === end.getTime()) break
+  }
+  const short = [...names].join(' / ')
+  return short && short !== zone ? `${short} (${zone})` : zone
 }
 
 /** The unit of the visible series, when no axis title says it */
@@ -157,7 +223,51 @@ export interface PlotImageText {
   title: string
   lines: string[]
   unit?: string
+  /** The runs of visible series */
   runs: DisplayRun[]
+  /** The time of a vertical profile */
+  profileTime?: Date
+}
+
+/** The title, or else the labels of the value axes, which tell charts apart */
+export function getChartName(config: ChartConfig, title?: string): string {
+  const labels = unique((config.yAxis ?? []).map((axis) => axis.label))
+  return title || config.title || labels.join(', ')
+}
+
+/**
+ * The name of one of the charts of a display, different from that of the
+ * others, for its image and file
+ */
+export function getChartImageTitle(
+  subplot: ChartConfig,
+  subplots: ChartConfig[],
+  title: string,
+): string {
+  if (subplots.length < 2) return title
+  const label = (config: ChartConfig) =>
+    unique((config.yAxis ?? []).map((axis) => axis.label)).join(', ')
+  const own = label(subplot)
+  const isUnique = subplots.filter((other) => label(other) === own).length < 2
+  const name =
+    own && isUnique
+      ? own
+      : `${own} ${subplots.indexOf(subplot) + 1}`.trimStart()
+  return [title, name].filter(Boolean).join(' – ')
+}
+
+function getLocationLine(visible: VisibleSeries[], t: Translate) {
+  const locations = unique(
+    visible.flatMap(({ resources }) =>
+      resources.map(({ header }) => header.location),
+    ),
+  )
+  if (!locations.length) return []
+  const shown = locations.slice(0, MAX_LOCATIONS).join(', ')
+  const more = locations.length - MAX_LOCATIONS
+  const text =
+    more > 0 ? `${shown}, ${t('charts.image.more', { count: more })}` : shown
+  return t('charts.image.location', { locations: text }, locations.length)
 }
 
 /** The texts of the image. A line without its data is left out. */
@@ -165,27 +275,18 @@ export function getPlotImageText(
   context: PlotImageContext,
   t: Translate,
 ): PlotImageText {
-  const { config, series, period, profileTime, locale } = context
-  const visible = context.visibleIds.flatMap(
-    (id) => findSeries(id, config, series) ?? [],
-  )
-  const locations = unique(
-    visible.flatMap(({ resources }) =>
-      resources.map(({ header }) => header.location),
-    ),
-  )
-  const runs = profileTime ? [] : getVisibleRuns(visible, context.runs ?? [])
-  const lines: string[] = []
-  if (locations.length) {
-    lines.push(
-      t(
-        'charts.image.location',
-        { locations: locations.join(', ') },
-        locations.length,
-      ),
-    )
-  }
-  lines.push(...getRunLines(runs, t, locale))
+  const { config, series, period, locale } = context
+  const found = context.visibleIds.map((id) => findSeries(id, config, series))
+  const visible = found.flatMap((item) => item ?? [])
+  // The time the values of a vertical profile are of
+  const profileTime = visible
+    .flatMap(({ resources }) => resources)
+    .find((resource) => resource.profileTime)?.profileTime
+  const runs = profileTime
+    ? { lines: [], runs: [] }
+    : getRunLines(visible, found.includes(undefined), context, t)
+
+  const lines = [getLocationLine(visible, t), runs.lines].flat()
   if (period) {
     const [start, end] = period.map((date) => formatDateTime(date, locale))
     lines.push(
@@ -203,12 +304,12 @@ export function getPlotImageText(
     t('charts.image.madeOn', { date: formatRunDate(context.now, locale) }),
   )
 
-  const axisLabels = unique((config.yAxis ?? []).map((axis) => axis.label))
   return {
-    title: context.title || config.title || axisLabels.join(', '),
+    title: getChartName(config, context.title),
     lines,
     unit: getUnitCaption(visible, context),
-    runs,
+    runs: runs.runs,
+    profileTime,
   }
 }
 
@@ -217,20 +318,56 @@ export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
   return entries
     .filter((entry) => entry.visibility !== 'hidden')
     .flatMap((entry) =>
-      entry.children.length ? getVisibleMarkIds(entry.children) : entry.id,
+      entry.children.length
+        ? getVisibleMarkIds(entry.children)
+        : toMarkId(entry.id),
     )
 }
 
-/** The visible series with their full names */
+function getShownEntries(entries: readonly LegendEntry[]) {
+  return entries.filter(
+    (entry) => isNamedEntry(entry) && entry.visibility !== 'hidden',
+  )
+}
+
+/** The visible series with their full names, and how many are left out */
 export function getPlotImageLegend(
   entries: readonly LegendEntry[],
+  t: Translate,
 ): PlotImageLegendItem[] {
-  return entries
-    .filter((entry) => isNamedEntry(entry) && entry.visibility !== 'hidden')
+  const shown = getShownEntries(entries)
+  const items: PlotImageLegendItem[] = shown
+    .slice(0, MAX_LEGEND_ENTRIES)
     .map((entry) => ({ label: entry.label, symbol: getLegendSymbol(entry) }))
+  const more = shown.length - MAX_LEGEND_ENTRIES
+  if (more > 0) {
+    items.push({ label: t('charts.image.moreSeries', { count: more }) })
+  }
+  return items
+}
+
+/** The width of the image of a plot of `plotWidth` */
+export function getImageWidth(
+  plotWidth: number,
+  entries: readonly LegendEntry[],
+): number {
+  const minimum = getShownEntries(entries).length > MANY_SERIES ? 1200 : 640
+  return Math.max(Math.ceil(plotWidth), minimum)
 }
 
 const MAX_NAME_LENGTH = 120
+// Names that Windows keeps for devices, also with an extension
+const RESERVED_NAME = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i
+
+/** Cuts off at a whole character, also of an emoji of several code points */
+function truncate(text: string, length: number): string {
+  let result = ''
+  for (const { segment } of new Intl.Segmenter().segment(text)) {
+    if (result.length + segment.length > length) break
+    result += segment
+  }
+  return result
+}
 
 /** Windows does not allow a name that starts or ends with a dot or space */
 function trimDotsAndSpaces(text: string): string {
@@ -247,12 +384,12 @@ export function getImageFileName(title: string, date?: Date): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ')
     .replace(/\s+/g, ' ')
-    .slice(0, MAX_NAME_LENGTH)
-  const name = trimDotsAndSpaces(cleaned)
+  const name = trimDotsAndSpaces(truncate(cleaned, MAX_NAME_LENGTH))
   const time = date
     ? toDisplayDateTime(date).toFormat('yyyy-MM-dd HHmm')
     : undefined
-  return `${[name || 'chart', time].filter(Boolean).join(' ')}.png`
+  const base = RESERVED_NAME.test(name) ? `_${name}` : name || 'chart'
+  return `${[base, time].filter(Boolean).join(' ')}.png`
 }
 
 const unquote = (family: string) => family.trim().replace(/^["']|["']$/g, '')

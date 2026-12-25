@@ -14,6 +14,7 @@
           size="sm"
           :icon="action.icon"
           :label="action.label"
+          :disabled="action.disabled"
           @click="action.run"
         />
       </template>
@@ -26,6 +27,7 @@
             v-for="action in actions"
             :key="action.label"
             :value="action.label"
+            :disabled="action.disabled"
             @select="action.run"
           >
             <UiIcon :name="action.icon" />
@@ -57,6 +59,8 @@ interface Props {
   /** Whether the chart can be saved and copied as an image */
   saveImage?: boolean
   copyImage?: boolean
+  /** Whether an image is being made */
+  imageBusy?: boolean
 }
 
 const props = defineProps<Props>()
@@ -92,12 +96,14 @@ const actions = computed(() => {
       icon: 'mdi-content-copy',
       label: t('charts.image.copy'),
       run: () => emit('copyImage'),
+      disabled: props.imageBusy,
       hidden: !isPlot || !props.copyImage,
     },
     {
       icon: 'mdi-image-outline',
       label: t('charts.image.save'),
       run: () => emit('saveAsImage'),
+      disabled: props.imageBusy,
       hidden: !isPlot || !props.saveImage,
     },
     { icon: 'mdi-delete', label: 'Remove', run: () => emit('remove') },

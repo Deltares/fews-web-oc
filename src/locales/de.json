@@ -666,7 +666,7 @@
       "copy": "Bild kopieren",
       "save": "Als PNG speichern",
       "copied": "Bild kopiert",
-      "copyFailed": "Das Bild konnte nicht kopiert werden. Erlauben Sie den Zugriff auf die Zwischenablage oder verwenden Sie „Als PNG speichern“.",
+      "copyFailed": "Das Bild konnte nicht kopiert werden. Verwenden Sie stattdessen „Als PNG speichern“.",
       "saveFailed": "Das Bild konnte nicht gespeichert werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
       "location": "Ort: {locations} | Orte: {locations}",
       "run": "Lauf: {name}, T0 {t0}",
@@ -674,7 +674,13 @@
       "period": "Zeitraum: {start} – {end}",
       "time": "Zeitpunkt: {time}",
       "timeZone": "Zeitzone: {zone}",
-      "madeOn": "Erstellt am {date}"
+      "madeOn": "Erstellt am {date}",
+      "moreActions": "Weitere Aktionen für {title}",
+      "more": "+ {count} weitere",
+      "moreSeries": "+ {count} weitere Zeitreihen",
+      "seriesRun": "Lauf von {series}: {name}, T0 {t0}",
+      "copyNotAllowed": "Der Browser hat den Zugriff auf die Zwischenablage nicht erlaubt. Erlauben Sie ihn für diese Seite oder verwenden Sie „Als PNG speichern“.",
+      "tooLarge": "Das Bild ist für diesen Browser zu groß. Blenden Sie Zeitreihen aus oder verkleinern Sie das Fenster und versuchen Sie es erneut."
     },
     "now": "Jetzt",
     "legend": "Legende",

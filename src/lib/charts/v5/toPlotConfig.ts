@@ -63,6 +63,8 @@ export interface ToPlotConfigOptions {
   hideValues?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
+  /** Room to keep free for the buttons in the top right corner of the chart */
+  corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
 }
@@ -187,7 +189,7 @@ export function getV5PlotMargins(
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
   options: Pick<
     ToPlotConfigOptions,
-    'verticalProfile' | 'isBrush' | 'hasTimeLabels'
+    'verticalProfile' | 'isBrush' | 'hasTimeLabels' | 'corner'
   > = {},
 ): NonNullable<PlotConfig['margins']> {
   const margins = {
@@ -215,6 +217,11 @@ export function getV5PlotMargins(
     // The T0 mark and the Now badge stand side by side above the plot: at the
     // chart font size of 14.4 px, T0 needs 26.4 px
     margins.top = Math.max(margins.top, 27)
+  }
+
+  if (options.corner) {
+    margins.right = Math.max(margins.right, options.corner.width)
+    margins.top += options.corner.height
   }
 
   return margins
@@ -367,6 +374,12 @@ function createYAxes(
       format: showValues ? undefined : () => '',
     })
   })
+}
+
+export function hasRightYAxis(axes: ChartAxis[] | undefined): boolean {
+  return getYScales(axes).some(
+    ({ axis }, index) => getYAxisPosition(axis, index) === 'right',
+  )
 }
 
 function getYAxisPosition(yAxis: ChartAxis, index: number): 'left' | 'right' {
@@ -557,7 +570,7 @@ function createBarMark(
   )
   if (barSeries.length > 1) {
     stackedBarAxes.add(yScale)
-    return createStackedBarMark(barSeries, yScale, resources, yScales, handles)
+    return createStackedBarMark(barSeries, yScale, context)
   }
   const rows = getBarData(item, resources)
   if (!rows) return undefined
@@ -586,9 +599,7 @@ function createBarMark(
 function createStackedBarMark(
   barSeries: ChartSeries[],
   yScale: string,
-  resources: Record<string, Series>,
-  yScales: YScale[],
-  handles: HandleCache,
+  { chartSeries, resources, yScales, handles }: MarkContext,
 ): BarMark {
   const stackId = `stack:${yScale}:${barSeries.map((series) => series.id).join(':')}`
   const rows = getStackedBarData(barSeries, resources)
@@ -602,7 +613,8 @@ function createStackedBarMark(
     interval: { start: 'start', end: 'x' },
     layout: 'stacked',
     layers: barSeries.map((series, index) => ({
-      id: `${index}:${series.id}`,
+      // As the ids of other marks: the place in the chart, then the series
+      id: `${chartSeries.indexOf(series)}:${series.id}`,
       y: `y${index}`,
       label: series.visibleInLegend === false ? undefined : series.name,
       fill: styleValue(series, 'fill'),

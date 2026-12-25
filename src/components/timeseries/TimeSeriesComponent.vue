@@ -42,7 +42,7 @@
             @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
             @show-table="tab = DisplayType.TimeSeriesTable"
             image-actions
-            :image-title="config.title"
+            :image-title="getChartImageTitle(subplot, subplots, config.title)"
             :image-runs="runs"
           >
             <template #brush="{ margin: chartMargin }">
@@ -84,7 +84,13 @@
             :can-maximize="elevationChartSubplots.length > 1"
             @toggle-maximize="toggleMaximizeSubplot('elevation', subplot.id)"
             image-actions
-            :image-title="elevationChartConfig.title"
+            :image-title="
+              getChartImageTitle(
+                subplot,
+                elevationChartSubplots,
+                elevationChartConfig.title,
+              )
+            "
           >
           </TimeSeriesChart>
         </KeepAlive>
@@ -172,6 +178,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
+import { getChartImageTitle } from '@/lib/charts/v5/plotImage'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'

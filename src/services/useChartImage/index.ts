@@ -6,14 +6,12 @@ import {
   canCopyImage,
   getImageFileName,
   getImageFonts,
+  getImageWidth,
   getVisibleMarkIds,
   getPlotImageLegend,
   getPlotImageText,
   type PlotImageContext,
 } from '@/lib/charts/v5/plotImage'
-
-// Readable in a document, also of a chart in a narrow panel
-const MIN_WIDTH = 640
 
 export interface ChartImage {
   /** Whether the chart shows something that can be copied or saved */
@@ -23,6 +21,16 @@ export interface ChartImage {
   /** Call straight from a click, without awaiting anything first */
   copy(): void
   save(): void
+}
+
+/** What to tell the user, for the errors they can do something about */
+function getFailure(action: 'copy' | 'save', error: unknown): string {
+  // The charts library throws this for a canvas the browser cannot make
+  if (error instanceof RangeError) return 'charts.image.tooLarge'
+  if ((error as Error | undefined)?.name === 'NotAllowedError') {
+    return 'charts.image.copyNotAllowed'
+  }
+  return `charts.image.${action}Failed`
 }
 
 /** Copy and save of a v5 chart as a PNG image */
@@ -39,24 +47,27 @@ export function useChartImage(
     const context = getContext()
     const now = new Date()
     const entries = currentPlot.legend.entries.get()
-    const { title, lines, unit, runs } = getPlotImageText(
+    const translate: Parameters<typeof getPlotImageText>[1] = (
+      key,
+      named,
+      plural,
+    ) =>
+      plural === undefined ? t(key, named ?? {}) : t(key, named ?? {}, plural)
+    const { title, lines, unit, runs, profileTime } = getPlotImageText(
       {
         ...context,
         visibleIds: getVisibleMarkIds(entries),
         now,
         locale: locale.value,
       },
-      (key, named, plural) =>
-        plural === undefined
-          ? t(key, named ?? {})
-          : t(key, named ?? {}, plural),
+      translate,
     )
     const options = {
       title,
       lines,
       unit,
-      legend: getPlotImageLegend,
-      width: Math.max(Math.ceil(currentPlot.size.get().width), MIN_WIDTH),
+      legend: (all: typeof entries) => getPlotImageLegend(all, translate),
+      width: getImageWidth(currentPlot.size.get().width, entries),
     }
     const style = getComputedStyle(currentPlot.element)
     const fonts = getImageFonts(
@@ -67,8 +78,10 @@ export function useChartImage(
     const blob = plotToPng(currentPlot, { ...options, fonts }).catch(() =>
       plotToPng(currentPlot, options),
     )
-    const t0 = runs[0]?.t0 ?? context.profileTime ?? context.selectedTime
-    return { blob, fileName: getImageFileName(title, t0) }
+    // The T0 of one run; with more it would name the file after one of them
+    const t0 = runs.length === 1 ? runs[0].t0 : undefined
+    const time = profileTime ?? t0 ?? context.selectedTime
+    return { blob, fileName: getImageFileName(title, time) }
   }
 
   async function run(
@@ -83,7 +96,7 @@ export function useChartImage(
       if (action === 'copy') toast.success(t('charts.image.copied'))
     } catch (error) {
       console.error(error)
-      toast.error(t(`charts.image.${action}Failed`), { duration: 10_000 })
+      toast.error(t(getFailure(action, error)), { duration: 10_000 })
     } finally {
       busy.value = undefined
     }
@@ -91,11 +104,18 @@ export function useChartImage(
 
   function copy() {
     // No await before the write: Safari only allows it within the click
-    void run('copy', (currentPlot) => {
+    void run('copy', async (currentPlot) => {
       const { blob } = render(currentPlot)
-      return navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': blob }),
-      ])
+      // The clipboard reports a failed drawing as a failure of its own
+      let drawingError: unknown
+      blob.catch((error) => (drawingError = error))
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': blob }),
+        ])
+      } catch (error) {
+        throw drawingError ?? error
+      }
     })
   }
 

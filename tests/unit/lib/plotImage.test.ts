@@ -1,15 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import {
+  getChartImageTitle,
   getImageFileName,
+  getImageWidth,
   getPlotImageLegend,
   getPlotImageText,
   getVisibleMarkIds,
   type PlotImageContext,
 } from '@/lib/charts/v5/plotImage'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
+import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 
@@ -64,7 +67,17 @@ function context(extra: Partial<PlotImageContext> = {}): PlotImageContext {
 }
 
 const t = (key: string, named: Record<string, unknown> = {}) =>
-  [key, ...Object.values(named)].join('|')
+  [key, ...Object.values(named).filter((value) => value !== undefined)].join(
+    '|',
+  )
+
+const t0Of = (series: Series, date = t0) => {
+  series.header.forecastDate = date
+  return series
+}
+
+const runLines = (lines: string[]) =>
+  lines.filter((line) => /run|Run|nonCurrent/.test(line))
 
 const keys = (lines: string[]) => lines.map((line) => line.split('|')[0])
 
@@ -94,18 +107,24 @@ describe('getPlotImageText', () => {
     expect(text.unit).toBeUndefined()
   })
 
-  it('has the period with its time zone, and no run for a profile', () => {
+  it('has the period with its time zone', () => {
     const period: [Date, Date] = [t0, new Date('2026-12-25T01:00:00Z')]
     expect(keys(getPlotImageText(context({ period }), t).lines)).toEqual(
       expect.arrayContaining(['charts.image.period', 'charts.image.timeZone']),
     )
-    expect(
-      keys(getPlotImageText(context({ profileTime: t0 }), t).lines),
-    ).toEqual([
+  })
+
+  it('has the time of a vertical profile, and no run', () => {
+    const profile = resource('Harbour')
+    profile.profileTime = t0
+    const text = getPlotImageText(context({ series: { a: profile } }), t)
+
+    expect(keys(text.lines)).toEqual([
       'charts.image.location',
       'charts.image.time',
       'charts.image.madeOn',
     ])
+    expect(text.profileTime).toBe(t0)
   })
 
   it('does not repeat a unit that an axis title names', () => {
@@ -121,6 +140,172 @@ describe('getPlotImageText', () => {
       getPlotImageText(context({ config: titled, hasAxisTitles: false }), t)
         .unit,
     ).toBe('m')
+  })
+})
+
+describe('the run lines', () => {
+  const both = { visibleIds: ['0:a', '1:b'] }
+  const series = (first: ChartSeries, second: ChartSeries) => ({
+    ...config,
+    series: [first, second],
+  })
+
+  it('numbers a run when another series has no known run', () => {
+    // Run 2 was left out, e.g. without a T0
+    const text = getPlotImageText(context({ ...both, runs: [runs[0]] }), t)
+
+    expect(runLines(text.lines)).toEqual([
+      expect.stringMatching(/^charts\.image\.indexedRun\|1\|Coast\|/),
+    ])
+  })
+
+  it('numbers the run of a forecast next to an observed series', () => {
+    const text = getPlotImageText(
+      context({
+        ...both,
+        config: series(item('a', 'Level [1]'), item('b', 'Observed level')),
+        runs: [runs[0]],
+      }),
+      t,
+    )
+
+    expect(runLines(text.lines)).toEqual([
+      expect.stringMatching(/^charts\.image\.indexedRun\|1\|/),
+    ])
+  })
+
+  it('names the series of a run that has no number', () => {
+    const run = { ...runs[0], index: undefined, taskRunId: 'task' }
+    const forecast = { ...item('a', 'Forecast level'), taskRunId: 'task' }
+    const text = getPlotImageText(
+      context({
+        ...both,
+        config: series(forecast, item('b', 'Observed level')),
+        runs: [run],
+      }),
+      t,
+    )
+
+    expect(runLines(text.lines)).toEqual([
+      expect.stringMatching(/^charts\.image\.seriesRun\|Forecast level\|/),
+    ])
+  })
+
+  it('leaves the run out when series cannot be told apart', () => {
+    const run = { ...runs[0], index: undefined, taskRunId: 'task' }
+    const forecast = { ...item('a', 'Level'), taskRunId: 'task' }
+    const text = getPlotImageText(
+      context({
+        ...both,
+        config: series(forecast, item('b', 'Level')),
+        runs: [run],
+      }),
+      t,
+    )
+
+    expect(runLines(text.lines)).toEqual([])
+  })
+
+  it('does not take a forecast date for a run', () => {
+    const text = getPlotImageText(
+      context({
+        config: series(item('a', 'Observed level'), item('b', 'Other')),
+        series: { a: t0Of(resource()) },
+        runs: [runs[0]],
+      }),
+      t,
+    )
+
+    expect(runLines(text.lines)).toEqual([])
+    expect(text.runs).toEqual([])
+  })
+
+  it('knows the series of the layers of stacked bars', () => {
+    const entry = (id: string) =>
+      ({
+        id,
+        label: id,
+        visibility: 'visible',
+        children: [],
+      }) as unknown as LegendEntry
+    const ids = getVisibleMarkIds([
+      entry('0:a:0'),
+      entry(`Flow (y0)::layer:${encodeURIComponent('1:b')}`),
+    ])
+    const text = getPlotImageText(context({ visibleIds: ids }), t)
+
+    expect(ids).toEqual(['0:a:0', '1:b'])
+    expect(runLines(text.lines)).toHaveLength(2)
+    expect(text.lines[0]).toBe('charts.image.location|Harbour, Weir')
+  })
+
+  it('says that a run is not current', () => {
+    const text = getPlotImageText(
+      context({ runs: [{ ...runs[0], isCurrent: false }] }),
+      t,
+    )
+
+    expect(runLines(text.lines)[0]).toMatch(/, workflow\.nonCurrent$/)
+  })
+})
+
+describe('the time zone line', () => {
+  afterEach(() => setDisplayTimeZone('system'))
+
+  it('names both times when the clock changes twice in the period', () => {
+    setDisplayTimeZone('Europe/Amsterdam')
+    const period: [Date, Date] = [
+      new Date('2026-01-01T00:00:00Z'),
+      new Date('2026-12-31T00:00:00Z'),
+    ]
+    const text = getPlotImageText(context({ period }), t)
+
+    expect(text.lines).toContain(
+      'charts.image.timeZone|CET / CEST (Europe/Amsterdam)',
+    )
+  })
+})
+
+describe('an image of many series', () => {
+  const entries = Array.from({ length: 60 }, (_, index) => ({
+    id: `${index}`,
+    label: `Series ${index}`,
+    visibility: index < 50 ? 'visible' : 'hidden',
+    children: [],
+    symbol: {},
+  })) as unknown as LegendEntry[]
+
+  it('has 40 legend entries and counts the other visible ones', () => {
+    const legend = getPlotImageLegend(entries, t)
+
+    expect(legend).toHaveLength(41)
+    expect(legend.at(-1)).toEqual({ label: 'charts.image.moreSeries|10' })
+  })
+
+  it('is wider', () => {
+    expect(getImageWidth(300, entries.slice(0, 20))).toBe(640)
+    expect(getImageWidth(300, entries.slice(0, 21))).toBe(1200)
+    expect(getImageWidth(1500, entries)).toBe(1500)
+  })
+
+  it('has five locations and counts the others', () => {
+    const many = Array.from({ length: 8 }, (_, index) =>
+      item(`s${index}`, `Series ${index}`),
+    )
+    const text = getPlotImageText(
+      context({
+        config: { ...config, series: many },
+        series: Object.fromEntries(
+          many.map(({ id }) => [id, resource(`At ${id}`)]),
+        ),
+        visibleIds: many.map(({ id }, index) => `${index}:${id}`),
+      }),
+      t,
+    )
+
+    expect(text.lines[0]).toBe(
+      'charts.image.location|At s0, At s1, At s2, At s3, At s4, charts.image.more|3',
+    )
   })
 })
 
@@ -151,7 +336,7 @@ describe('legend of the image', () => {
 
   it('has the visible marks and the named visible entries', () => {
     expect(getVisibleMarkIds(entries)).toEqual(['0:a', '3:c'])
-    expect(getPlotImageLegend(entries).map((item) => item.label)).toEqual([
+    expect(getPlotImageLegend(entries, t).map((item) => item.label)).toEqual([
       'Level',
     ])
   })
@@ -170,5 +355,32 @@ describe('getImageFileName', () => {
 
   it('is not longer than a file name can be', () => {
     expect(getImageFileName('a'.repeat(400)).length).toBeLessThan(130)
+  })
+})
+
+describe('getImageFileName for other names', () => {
+  it('does not cut an emoji in half', () => {
+    const name = getImageFileName(`${'a'.repeat(118)}👩‍🔬`)
+
+    expect(name).toBe(`${'a'.repeat(118)}.png`)
+  })
+
+  it('avoids the names that Windows reserves', () => {
+    expect(getImageFileName('CON')).toBe('_CON.png')
+    expect(getImageFileName('nul.backup')).toBe('_nul.backup.png')
+    expect(getImageFileName('Console')).toBe('Console.png')
+  })
+
+  it('differs between the charts of one display', () => {
+    const chart = (label: string): ChartConfig => ({
+      ...config,
+      yAxis: [{ kind: 'value', label }],
+    })
+    const charts = [chart('Level'), chart('Flow'), chart('Flow')]
+
+    expect(
+      charts.map((one) => getChartImageTitle(one, charts, 'Lock')),
+    ).toEqual(['Lock – Level', 'Lock – Flow 2', 'Lock – Flow 3'])
+    expect(getChartImageTitle(charts[0], [charts[0]], 'Lock')).toBe('Lock')
   })
 })

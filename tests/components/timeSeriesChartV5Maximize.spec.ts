@@ -188,7 +188,9 @@ test('Escape shows all charts again, after an open menu', async ({
   await expect(charts.nth(1)).toBeHidden()
 
   // The open plot selection takes the first Escape
-  await component.getByRole('button', { name: 'Two charts' }).click()
+  await component
+    .getByRole('button', { name: 'Two charts', exact: true })
+    .click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()

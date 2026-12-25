@@ -1057,6 +1057,15 @@ export const ImageExport = defineComponent({
     rightAxis: { type: Boolean, default: false },
     maximizable: { type: Boolean, default: false },
     failed: { type: Boolean, default: false },
+    placement: { type: String, default: 'above chart' },
+    charts: { type: Number, default: 1 },
+    zoomed: { type: Boolean, default: false },
+    /** Hours before the end of the period of T0; Now is 6 hours later */
+    t0BeforeEnd: { type: Number, default: 90 },
+    /** Every second series is observed: no run */
+    observed: { type: Boolean, default: false },
+    runCount: { type: Number, default: 1 },
+    stacked: { type: Boolean, default: false },
     locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
@@ -1069,16 +1078,32 @@ export const ImageExport = defineComponent({
       },
       timeZone: 'Europe/Amsterdam',
     })
-    const settings = getDefaultSettings().charts.timeSeriesChart
+    const defaults = getDefaultSettings().charts.timeSeriesChart
+    const settings = {
+      ...defaults,
+      legend: {
+        ...defaults.legend,
+        placement: props.placement as typeof defaults.legend.placement,
+      },
+    }
     const group = createChartHandlersGroup()
-    const t0 = new Date(REVIEW_T0)
+    const t0 = new Date(REVIEW_END - props.t0BeforeEnd * HOUR)
+    const now = new Date(t0.getTime() + 6 * HOUR)
+    systemTimeAuthority.setFallbackRunningNow(now)
+    useSystemTimeStore().systemTime = now
+    const domain: [Date, Date] | undefined = props.zoomed
+      ? [new Date(REVIEW_START + 24 * HOUR), new Date(REVIEW_END)]
+      : undefined
+    /** 0 for an observed series, else the number of its run */
+    const runOf = (i: number) =>
+      props.observed && i % 2 === 1 ? 0 : (i % props.runCount) + 1
     const ids = Array.from({ length: props.count }, (_, i) => `series-${i}`)
     const resources = Object.fromEntries(
       ids.map((id, i) => {
         const resource = makeWaveSeries(REVIEW_START, 186, i * 3, 0.8, i * 0.05)
         resource.header.unit = 'm'
         resource.header.location = LOCATIONS[i % LOCATIONS.length]
-        resource.header.forecastDate = i % 2 === 0 ? t0 : undefined
+        resource.header.forecastDate = runOf(i) ? t0 : undefined
         return [id, resource]
       }),
     )
@@ -1107,14 +1132,21 @@ export const ImageExport = defineComponent({
       series: ids.map((id, i) => {
         const line = makeLineSeries(
           id,
-          `${LOCATIONS[i % LOCATIONS.length]} water level [1] forecast ${i + 1}`,
+          runOf(i)
+            ? `${LOCATIONS[i % LOCATIONS.length]} water level [${runOf(i)}] forecast ${i + 1}`
+            : `${LOCATIONS[i % LOCATIONS.length]} observed water level ${i + 1}`,
           colors[i % colors.length],
         )
         if (props.rightAxis && i === 1) line.options.y.axisIndex = 1
-        return line
+        return props.stacked && i > 0 ? { ...line, type: 'bar' as const } : line
       }),
     }
-    const runs = [{ key: 'run', index: 1, name: 'Example coastal model', t0 }]
+    const runs = Array.from({ length: props.runCount }, (_, i) => ({
+      key: `run-${i}`,
+      index: i + 1,
+      name: ['Example coastal model', 'Example river model'][i % 2],
+      t0: new Date(t0.getTime() - i * 24 * HOUR),
+    }))
 
     return () =>
       frame(
@@ -1126,24 +1158,31 @@ export const ImageExport = defineComponent({
           h(
             'div',
             {
-              style: canvasStyle(props.theme ?? 'light', props.width, '460px'),
+              style: canvasStyle(
+                props.theme ?? 'light',
+                props.width,
+                `${props.charts * 460}px`,
+              ),
             },
             [
-              h(TimeSeriesChartV5, {
-                config,
-                series: resources,
-                group,
-                settings,
-                highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
-                runMarks: [{ id: 'run', time: t0, label: 'T0' }],
-                imageActions: true,
-                imageTitle: 'Water level at the Example canal',
-                imageRuns: runs,
-                canMaximize: props.maximizable,
-                notice: props.failed
-                  ? { type: 'error' as const, text: 'Loading failed.' }
-                  : undefined,
-              }),
+              ...Array.from({ length: props.charts }, () =>
+                h(TimeSeriesChartV5, {
+                  config,
+                  series: resources,
+                  group,
+                  settings,
+                  domain,
+                  highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
+                  runMarks: [{ id: 'run', time: t0, label: 'T0' }],
+                  imageActions: true,
+                  imageTitle: 'Water level at the Example canal',
+                  imageRuns: runs,
+                  canMaximize: props.maximizable || props.charts > 1,
+                  notice: props.failed
+                    ? { type: 'error' as const, text: 'Loading failed.' }
+                    : undefined,
+                }),
+              ),
             ],
           ),
           h(UiToastRegion),

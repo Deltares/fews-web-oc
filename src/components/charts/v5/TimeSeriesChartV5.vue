@@ -47,6 +47,11 @@
       class="chart-corner-actions"
       :class="{ 'chart-corner-row': hasRightAxis }"
     >
+      <ChartImageActions
+        v-if="imageActions && image.available"
+        :image="image"
+        :title="chartName"
+      />
       <UiIconButton
         v-if="canMaximize"
         class="chart-maximize-btn"
@@ -55,10 +60,6 @@
           maximized ? $t('common.restoreChart') : $t('common.maximizeChart')
         "
         @click="emit('toggle-maximize')"
-      />
-      <ChartImageActions
-        v-if="imageActions && image.available"
-        :image="image"
       />
     </div>
     <div
@@ -147,7 +148,14 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import { computed, ref, useTemplateRef, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
@@ -182,7 +190,7 @@ import type {
   TimeSeriesChartProps,
   ChartMargin,
 } from '@/lib/charts/types/TimeSeriesChartProps'
-import { toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
+import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -191,6 +199,7 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import { useChartImage } from '@/services/useChartImage'
+import { getChartName } from '@/lib/charts/v5/plotImage'
 import {
   initializeV5ElevationScale,
   initializeV5TimeScale,
@@ -221,6 +230,7 @@ const brushContainer = useTemplateRef<HTMLElement>('brushContainer')
 const widthProbe = useTemplateRef<HTMLElement>('widthProbe')
 const cornerActions = useTemplateRef<HTMLElement>('cornerActions')
 const cornerWidth = ref(0)
+const cornerHeight = ref(0)
 const width = ref(0)
 const legendContainerHeight = ref(0)
 const brushContainerHeight = ref(0)
@@ -234,10 +244,10 @@ useResizeObserver(
   legendContainer,
   ([entry]) => (legendContainerHeight.value = entry.contentRect.height),
 )
-useResizeObserver(
-  cornerActions,
-  ([entry]) => (cornerWidth.value = entry.contentRect.width),
-)
+useResizeObserver(cornerActions, ([entry]) => {
+  cornerWidth.value = entry.contentRect.width
+  cornerHeight.value = entry.contentRect.height
+})
 useResizeObserver(
   brushContainer,
   ([entry]) => (brushContainerHeight.value = entry.contentRect.height),
@@ -428,15 +438,18 @@ function getDragZoomModifier(): ModifierKey {
     : ModifierKey.None
 }
 
-const hasRightAxis = computed(
-  () => !!props.config.yAxis?.some((axis) => axis.position === 'right'),
-)
-// Keeps the legend clear of a row of buttons above a right value axis
+const chartName = computed(() => getChartName(props.config, props.imageTitle))
+const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
+const showsImageActions = computed(() => !!props.imageActions && !message.value)
+// Keeps the legend clear of the buttons
 const legendMargin = computed<ChartMargin>(() => {
-  if (!props.imageActions || !hasRightAxis.value) return margin.value
-  const right = Math.max(margin.value.right ?? 0, cornerWidth.value)
+  if (!showsImageActions.value) return margin.value
+  // The legend ends 8px further to the right than its margin says
+  const right = Math.max(margin.value.right ?? 0, cornerWidth.value + 8)
   return { ...margin.value, right }
 })
+// Room in the plot for the buttons, set below once the plot is drawn
+const cornerRoom = shallowRef<{ width: number; height: number }>()
 
 const plotWeight = computed(() => props.config.plotWeight)
 
@@ -648,6 +661,7 @@ function getPlotConfig() {
       verticalProfile: props.verticalProfile,
       plugins: getInteractions(),
       hasTimeLabels: hasTimeLabels.value,
+      corner: cornerRoom.value,
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
@@ -898,12 +912,34 @@ const image = useChartImage(
             Date,
           ])
         : undefined,
-      profileTime: props.verticalProfile ? props.highlightTime : undefined,
       selectedTime: props.highlightTime,
       hasAxisTitles: props.settings.yAxis.yLabel,
       incomplete: partlyFailed.value,
     }
   },
+)
+
+// Without a right value axis the buttons stand beside the plot, else above it,
+// partly in the row of a legend above the chart. Kept as it is while the plot
+// cannot be drawn: another plot config would clear the error of the drawing,
+// which hides the buttons, which would change the config again.
+watch(
+  () => {
+    if (!props.imageActions || !image.available) return undefined
+    const legendHeight =
+      props.settings.legend.placement === 'above chart' && legendContainer.value
+        ? legendContainerHeight.value
+        : 0
+    return hasRightAxis.value
+      ? { width: 0, height: Math.max(0, cornerHeight.value - legendHeight) }
+      : { width: cornerWidth.value, height: 0 }
+  },
+  (room) => {
+    if (!room) return
+    const { width, height } = cornerRoom.value ?? {}
+    if (room.width !== width || room.height !== height) cornerRoom.value = room
+  },
+  { flush: 'post' },
 )
 
 function getImage() {
@@ -1081,7 +1117,7 @@ defineExpose({ getSvgElement, getImage })
 
 /* Beside a right value axis there is only room above it */
 .chart-corner-actions.chart-corner-row {
-  flex-direction: row;
+  flex-direction: row-reverse;
   align-items: center;
 }
 </style>

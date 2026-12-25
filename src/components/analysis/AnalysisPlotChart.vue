@@ -5,6 +5,7 @@
     @edit="editing = true"
     :save-image="!isV5 || !!chartImage?.available"
     :copy-image="!!chartImage?.available && chartImage.canCopy"
+    :image-busy="!!chartImage?.busy"
     @save-as-image="saveImage"
     @copy-image="chartImage?.copy()"
   >
