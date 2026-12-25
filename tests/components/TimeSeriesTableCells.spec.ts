@@ -880,4 +880,49 @@ test.describe('the kinds of cells of the time series table', () => {
       await component.getByTestId('compact').click()
     }
   })
+
+  test('keeps the widths of its columns while marks scroll in and out of view', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 440 })
+    const component = await mount('table/TimeSeriesTableCells/FlagColumns', {
+      count: 6,
+    })
+    await expect(
+      component.locator('tbody tr[data-row-id]').first(),
+    ).toBeVisible()
+    const view = viewport(component)
+    const widths = () =>
+      view.evaluate((element) =>
+        [...element.querySelectorAll('thead th')].map(
+          (header) => header.getBoundingClientRect().width,
+        ),
+      )
+    const marks = () => component.locator('.table-cell__mark').count()
+
+    // At the start of the table the runs with a shape are in view
+    await view.evaluate((element) => (element.scrollTop = 0))
+    await expect.poll(marks).toBeGreaterThan(0)
+    const atStart = await widths()
+    await view.evaluate((element) => (element.scrollTop = element.scrollHeight))
+    await expect.poll(marks).toBe(0)
+    expect(await widths()).toEqual(atStart)
+    // A column is as narrow as its numbers and their marks: the mark of a
+    // flag is within 40 px of its own number
+    await view.evaluate((element) => (element.scrollTop = 0))
+    await expect.poll(marks).toBeGreaterThan(0)
+    const distance = await component
+      .locator('.table-cell__mark')
+      .first()
+      .evaluate((mark) => {
+        const value = mark.closest('td')!.querySelector('.value')!
+        return (
+          value.getBoundingClientRect().left -
+          mark.getBoundingClientRect().right
+        )
+      })
+    expect(distance).toBeGreaterThanOrEqual(0)
+    expect(distance).toBeLessThan(40)
+  })
 })

@@ -210,3 +210,63 @@ export const SixCases = defineComponent({
       ])
   },
 })
+
+/**
+ * `count` series with short names, as narrow as their numbers. Of every six
+ * the second is all unreliable, the fourth has a run of doubtful values and
+ * the fifth a single unreliable one: how a mark stands next to the column
+ * on its left.
+ */
+export const FlagColumns = defineComponent({
+  props: {
+    count: { type: Number, default: 6 },
+    density: {
+      type: String as PropType<'compact' | 'comfortable'>,
+      default: 'compact',
+    },
+    width: { type: String, default: '100%' },
+  },
+  setup(props) {
+    useStoryFlags()
+    setDensitySetting(props.density)
+    const flagOf = (column: number, row: number) => {
+      if (column % 6 === 1) return '6'
+      if (column % 6 === 3 && row >= 3 && row <= 8) return '3'
+      if (column % 6 === 4 && row === 5) return '6'
+      return '0'
+    }
+    const ids = Array.from({ length: props.count }, (_, index) => `s${index}`)
+    const config: ChartConfig = {
+      id: 'flag-columns',
+      title: 'Flag columns',
+      series: ids.map((id, index) =>
+        storySeries(id, `S${index + 1}`, 'm', colours[index % colours.length]),
+      ),
+    }
+    const series: Record<string, Series> = {}
+    ids.forEach((id, column) => {
+      series[id] = storyResource(
+        id,
+        Array.from({ length: 48 }, (_, row) => ({
+          x: new Date(cellsStart + row * hour),
+          y: Math.round((1 + column / 10 + row / 100) * 100) / 100,
+          flag: flagOf(column, row),
+        })),
+      )
+      series[id].header.unit = 'm'
+    })
+    return () =>
+      h('div', { style: { height: '420px', width: props.width } }, [
+        h(TimeSeriesTable, {
+          config,
+          series,
+          settings: {
+            ...defaultChartSettings.timeSeriesTable,
+            sortDateTimeColumn: 'ascending',
+          },
+          isLoading: false,
+          style: { height: '100%' },
+        }),
+      ])
+  },
+})
