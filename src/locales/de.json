@@ -568,6 +568,7 @@
   "logDisplay": {
     "deleteMessage": "Nachricht löschen",
     "deleteConfirmation": "Diese Nachricht löschen?",
+    "logCount": "{count} Meldung | {count} Meldungen",
     "manual": {
       "anonymousUser": "Anonymer Benutzer"
     },

@@ -31,6 +31,7 @@ const matrices = [
   'menu/UiMenu',
   'popover/UiPopover',
   'progress/UiProgress',
+  'scroll-marks/UiScrollMarks',
   'segmented/UiSegmentedControl',
   'select/UiSelect',
   'skeleton/UiSkeleton',

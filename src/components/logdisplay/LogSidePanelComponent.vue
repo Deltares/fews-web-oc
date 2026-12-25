@@ -51,7 +51,7 @@
     </div>
     <UiVirtualList
       ref="virtualScroll"
-      class="tw:w-full tw:px-1 tw:pb-1"
+      class="tw:w-full tw:ps-6 tw:pe-1 tw:pb-1"
       :items="groupedByTaskRunId"
       :item-height="50"
       @scroll="scheduleHideFilter"
@@ -74,6 +74,11 @@
         />
       </template>
     </UiVirtualList>
+    <UiScrollMarks
+      aria-label="Days"
+      :sections="daySections"
+      :list="virtualScroll"
+    />
   </div>
   <div v-if="noteGroup" class="tw:p-2">
     <NewLogMessage :noteGroup="noteGroup" @newNote="refreshLogs" />
@@ -86,12 +91,13 @@
 </template>
 
 <script setup lang="ts">
+import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSheet from '@/components/ui/card/UiSheet.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import LogItem from '@/components/logdisplay/LogItem.vue'
 import LogLevelFilter from '@/components/logdisplay/LogLevelFilter.vue'
 import LogTypeFilter from '@/components/logdisplay/LogTypeFilter.vue'
@@ -108,6 +114,7 @@ import { useCurrentUser } from '@/services/useCurrentUser'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { RelativePeriod } from '@/lib/period/types.ts'
+import { useDaySections } from '@/components/logdisplay/useDaySections'
 import { useLogActions } from '@/components/logdisplay/useLogActions'
 import {
   ForecasterNoteGroup,
@@ -205,6 +212,9 @@ const customFilter = (log: LogMessage) =>
 
 const { logMessages, isLoading, lastUpdatedTimestamp, groupedByTaskRunId } =
   useLogDisplayLogs(baseUrl, debouncedFilters, customFilter, false)
+
+const virtualScroll = useTemplateRef('virtualScroll')
+const daySections = useDaySections(groupedByTaskRunId)
 
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 

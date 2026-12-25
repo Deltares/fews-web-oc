@@ -1,0 +1,341 @@
+<template>
+  <div
+    v-if="marks.length > 0"
+    ref="root"
+    data-name="ui-scroll-marks"
+    class="tw:pointer-events-none tw:absolute tw:inset-0 tw:z-20"
+  >
+    <nav
+      :aria-label="ariaLabel ?? t('ui.scrollMarks.label')"
+      class="tw:absolute tw:start-0 tw:top-1/2 tw:flex tw:w-6 tw:-translate-y-1/2 tw:flex-col"
+      @keydown="onKeydown"
+      @wheel="onWheel"
+    >
+      <button
+        type="button"
+        tabindex="-1"
+        :aria-label="previousLabel"
+        :class="[stepClasses, stepState(previous)]"
+        @click="previous && jumpTo(previous)"
+        @pointerenter="hovered = 'previous'"
+        @pointerleave="hovered = null"
+      >
+        <UiIcon name="mdi-chevron-up" :size="stepIconSize" />
+      </button>
+      <button
+        v-for="(mark, position) in marks"
+        :key="mark.id"
+        type="button"
+        data-mark
+        :data-in-view="inView.has(mark.id) ? '' : undefined"
+        :aria-label="textOf(mark)"
+        :aria-current="mark.id === currentMark?.id ? 'true' : undefined"
+        :tabindex="position === tabStop ? 0 : -1"
+        :class="[markClasses, !touch && 'tw:pointer-events-auto']"
+        @click="onClick(mark, $event)"
+        @pointerenter="hovered = position"
+        @pointerleave="hovered = null"
+        @focus="onFocus(mark, $event)"
+        @blur="onBlur"
+      >
+        <span
+          :class="[lineClasses, lineWidth(position)]"
+          :style="{ background: `var(--ui-${mark.color ?? 'muted'})` }"
+        />
+      </button>
+      <button
+        type="button"
+        tabindex="-1"
+        :aria-label="nextLabel"
+        :class="[stepClasses, stepState(next)]"
+        @click="next && jumpTo(next)"
+        @pointerenter="hovered = 'next'"
+        @pointerleave="hovered = null"
+      >
+        <UiIcon name="mdi-chevron-down" :size="stepIconSize" />
+      </button>
+      <div
+        v-if="card"
+        data-name="ui-scroll-marks-label"
+        aria-hidden="true"
+        :class="[
+          tooltipClasses,
+          'tw:absolute tw:start-full tw:ms-1 tw:-translate-y-1/2 tw:whitespace-nowrap',
+        ]"
+        :style="{ top: `${card.top}px` }"
+      >
+        <div>{{ card.title }}</div>
+        <div v-if="card.detail" class="tw:opacity-80">{{ card.detail }}</div>
+      </div>
+    </nav>
+    <div
+      v-if="touch && current"
+      data-name="ui-scroll-marks-current"
+      aria-hidden="true"
+      class="tw:absolute tw:inset-x-0 tw:top-2 tw:flex tw:justify-center tw:transition-opacity tw:duration-150 tw:motion-reduce:transition-none"
+      :class="scrolling ? 'tw:opacity-100' : 'tw:opacity-0'"
+    >
+      <span :class="tooltipClasses">{{ current.label }}</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * Marks in the margin of a long list, one for each of its sections: the days
+ * of a log, the letters of a list of names. They are grouped together, halfway
+ * the height of the list, and those of the sections in view stand out. A mark
+ * grows on hover and keyboard focus, with the two on either side, shows its
+ * label, and scrolls to its section when pressed. Above and below the marks
+ * are buttons to the previous and next section, which show on hover.
+ *
+ * On touch the marks only show: there the section at the top of the view is
+ * named while the list scrolls.
+ *
+ * Put it next to the list in a positioned element of the same size, pass it
+ * the ref of the UiVirtualList, and give the list a start padding of 24px
+ * (`tw:ps-6`) for the marks. The marks are one tab stop; the arrow keys, Home
+ * and End move between them.
+ */
+import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useInputModality } from '@/services/useBreakpoints'
+import { focusRingClasses } from '../button/variants'
+import { useUiI18n } from '../config'
+import UiIcon from '../icon/UiIcon.vue'
+import { rovingIndex } from '../list/roving'
+import { tooltipClasses } from '../tooltip/classes'
+import { highlightRow } from './highlight'
+import {
+  marksInView,
+  pickMarks,
+  sectionAfter,
+  sectionAt,
+  sectionBefore,
+  type UiScrollMarksList,
+  type UiScrollSection,
+} from './marks'
+
+const props = defineProps<{
+  /** Sorted by index */
+  sections: readonly UiScrollSection[]
+  list?: UiScrollMarksList | null
+  ariaLabel?: string
+}>()
+
+const { t } = useUiI18n()
+
+const buttonClasses = [
+  'tw:flex tw:w-full tw:shrink-0 tw:cursor-pointer tw:items-center',
+  'tw:border-0 tw:bg-transparent tw:p-0 tw:outline-none',
+  focusRingClasses(),
+]
+/** As high as `markHeight` */
+const markClasses = [buttonClasses, 'tw:group tw:h-2 tw:ps-1']
+/** As high as `stepHeight` */
+const stepClasses = [
+  buttonClasses,
+  'tw:h-6 tw:rounded-(--ui-radius-control) tw:text-(--ui-muted)',
+  'tw:opacity-0 tw:hover:opacity-100',
+  'tw:transition-opacity tw:duration-120 tw:motion-reduce:transition-none',
+]
+const lineClasses = [
+  'tw:pointer-events-none tw:block tw:h-0.5 tw:shrink-0 tw:opacity-40',
+  'tw:group-data-in-view:opacity-100 tw:group-hover:opacity-100 tw:group-focus-visible:opacity-100',
+  'tw:transition-[width,opacity] tw:duration-120 tw:motion-reduce:transition-none',
+]
+/** By the number of marks from the one that is pointed at */
+const lineWidths = ['tw:w-5', 'tw:w-3.5', 'tw:w-2.5']
+
+const markHeight = 8
+const stepHeight = 24
+/** The arrow fills the middle half: as wide as a mark, and right above it */
+const stepIconSize = 16
+/** How long the list counts as scrolling after it last moved, in ms */
+const scrollEnd = 1000
+
+const scroller = computed(() => props.list?.scroller)
+const height = ref(0)
+useResizeObserver(scroller, () => {
+  height.value = scroller.value?.clientHeight ?? 0
+})
+
+/** The mark with focus stays while others change: focus must not be lost */
+const focused = ref<string | null>(null)
+const marks = computed(() => {
+  // Without anything to scroll, or with one section, there is nowhere to go
+  if (!props.list || height.value <= 0 || props.list.size <= height.value)
+    return []
+  if (props.sections.length < 2) return []
+  const max = Math.floor((height.value - 2 * stepHeight) / markHeight)
+  return pickMarks(props.sections, Math.max(max, 0), focused.value)
+})
+
+function textOf(section: UiScrollSection): string {
+  return section.detail ? `${section.label} · ${section.detail}` : section.label
+}
+
+const scrollTop = ref(0)
+const scrolling = ref(false)
+let scrollTimer: ReturnType<typeof setTimeout> | undefined
+useEventListener(
+  scroller,
+  'scroll',
+  () => {
+    scrollTop.value = scroller.value?.scrollTop ?? 0
+    scrolling.value = true
+    clearTimeout(scrollTimer)
+    scrollTimer = setTimeout(() => (scrolling.value = false), scrollEnd)
+  },
+  { passive: true },
+)
+onBeforeUnmount(() => clearTimeout(scrollTimer))
+
+const current = computed(
+  () => props.list && sectionAt(props.sections, props.list, scrollTop.value),
+)
+const currentMark = computed(
+  () => props.list && sectionAt(marks.value, props.list, scrollTop.value),
+)
+const inView = computed(() =>
+  props.list
+    ? marksInView(marks.value, props.list, scrollTop.value, height.value)
+    : new Set<string>(),
+)
+const previous = computed(
+  () =>
+    props.list && sectionBefore(props.sections, props.list, scrollTop.value),
+)
+const next = computed(() => {
+  // At the end the list can't scroll further
+  if (!props.list || scrollTop.value + height.value >= props.list.size - 1)
+    return undefined
+  return sectionAfter(props.sections, props.list, scrollTop.value)
+})
+
+const previousLabel = computed(() =>
+  t('ui.scrollMarks.previous', { label: previous.value?.label ?? '' }),
+)
+const nextLabel = computed(() =>
+  t('ui.scrollMarks.next', { label: next.value?.label ?? '' }),
+)
+
+function stepState(target: UiScrollSection | null | undefined) {
+  if (!target) return 'tw:invisible'
+  return !touch.value && 'tw:pointer-events-auto'
+}
+
+const root = useTemplateRef('root')
+const container = computed(() => root.value?.parentElement)
+
+// Follows the pointer in use, for devices that have both
+const { coarsePointer } = useInputModality()
+const usedTouch = ref<boolean>()
+const touch = computed(() => usedTouch.value ?? coarsePointer.value)
+useEventListener(
+  container,
+  ['pointerdown', 'pointermove'],
+  (event: PointerEvent) => {
+    usedTouch.value = event.pointerType === 'touch'
+  },
+  { passive: true },
+)
+
+/** The position of a mark, or one of the buttons around them */
+const hovered = ref<number | 'previous' | 'next' | null>(null)
+const focusVisible = ref(false)
+const pointedAt = computed(() => {
+  if (hovered.value !== null) return hovered.value
+  if (!focusVisible.value) return null
+  return marks.value.findIndex((mark) => mark.id === focused.value)
+})
+
+function lineWidth(position: number): string {
+  if (typeof pointedAt.value !== 'number' || pointedAt.value < 0)
+    return 'tw:w-2'
+  return lineWidths[Math.abs(position - pointedAt.value)] ?? 'tw:w-2'
+}
+
+const card = computed(() => {
+  const marksHeight = marks.value.length * markHeight
+  if (pointedAt.value === 'previous') {
+    return (
+      previous.value && {
+        title: previousLabel.value,
+        detail: previous.value.detail,
+        top: stepHeight / 2,
+      }
+    )
+  }
+  if (pointedAt.value === 'next') {
+    return (
+      next.value && {
+        title: nextLabel.value,
+        detail: next.value.detail,
+        top: stepHeight * 1.5 + marksHeight,
+      }
+    )
+  }
+  const mark = marks.value[pointedAt.value ?? -1]
+  return (
+    mark && {
+      title: mark.label,
+      detail: mark.detail,
+      top: stepHeight + ((pointedAt.value ?? 0) + 0.5) * markHeight,
+    }
+  )
+})
+
+const lastFocused = ref<string | null>(null)
+const tabStop = computed(() => {
+  const positionOf = (id?: string | null) =>
+    marks.value.findIndex((mark) => mark.id === id)
+  const last = positionOf(lastFocused.value)
+  return last >= 0 ? last : Math.max(0, positionOf(currentMark.value?.id))
+})
+
+function onFocus(mark: UiScrollSection, event: FocusEvent) {
+  lastFocused.value = mark.id
+  focused.value = mark.id
+  focusVisible.value = (event.target as HTMLElement).matches(':focus-visible')
+}
+
+function onBlur() {
+  focused.value = null
+  focusVisible.value = false
+}
+
+let stopHighlight: (() => void) | undefined
+onBeforeUnmount(() => stopHighlight?.())
+
+function jumpTo(section: UiScrollSection) {
+  props.list?.scrollToIndex(section.index, { align: 'start' })
+  stopHighlight?.()
+  if (scroller.value) {
+    stopHighlight = highlightRow(scroller.value, section.index)
+  }
+}
+
+function onClick(mark: UiScrollSection, event: MouseEvent) {
+  // The first touch on a device that also has a mouse; a key has no detail
+  if (touch.value && event.detail > 0) return
+  jumpTo(mark)
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  const position = rovingIndex(tabStop.value, marks.value.length, event.key)
+  if (position === null) return
+  event.preventDefault()
+  root.value?.querySelectorAll<HTMLElement>('[data-mark]')[position]?.focus()
+}
+
+// The marks lie over the scroller, not in it. A wheel may count in lines or
+// pages instead of pixels.
+function onWheel(event: WheelEvent) {
+  let unit = 1
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) unit = 16
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) unit = height.value
+  props.list?.scrollBy(event.deltaY * unit)
+}
+</script>

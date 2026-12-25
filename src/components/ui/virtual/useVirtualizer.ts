@@ -5,6 +5,7 @@ import {
   onUpdated,
   ref,
   shallowRef,
+  triggerRef,
   watch,
   type CSSProperties,
   type Ref,
@@ -15,6 +16,7 @@ import {
   type VirtualAlign,
   type VirtualItem,
 } from '@ui-sdk/core'
+import { useEventListener } from '@vueuse/core'
 
 export type { VirtualItem }
 
@@ -153,9 +155,40 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
       : snapshot.value.filter((row) => row.index < count)
   })
   const size = ref(virtualizer.size())
+  // The virtualizer only tells the position of the rows it renders. Keep the
+  // sizes it measured, to know that of the others too.
+  const sizes = shallowRef(new Map<string, number>())
+  function rowKey(index: number): string {
+    return options.key?.(index) ?? String(index)
+  }
+  function rememberSizes() {
+    const count = options.count()
+    let changed = false
+    for (const row of virtualizer.items()) {
+      if (row.index >= count) continue
+      const key = rowKey(row.index)
+      if ((sizes.value.get(key) ?? options.estimate()) === row.size) continue
+      sizes.value.set(key, row.size)
+      changed = true
+    }
+    if (changed) triggerRef(sizes)
+  }
+  /** Where each row starts; only computed when it is used */
+  const offsets = computed(() => {
+    const known = sizes.value
+    const count = options.count()
+    const estimate = options.estimate()
+    const starts = new Float64Array(count)
+    for (let i = 1; i < count; i++) {
+      starts[i] = starts[i - 1] + (known.get(rowKey(i - 1)) ?? estimate)
+    }
+    return starts
+  })
+
   const unsubscribe = virtualizer.subscribe(() => {
     snapshot.value = virtualizer.items()
     size.value = virtualizer.size()
+    rememberSizes()
   })
 
   function rowIndex(target: EventTarget | null): number | null {
@@ -198,6 +231,7 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   // rows in view were already measured at that height. Read the size again.
   function syncSize() {
     size.value = virtualizer.size()
+    rememberSizes()
   }
 
   watch(
@@ -257,6 +291,7 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
 
   watch(options.estimate, () => {
     virtualizer.reset()
+    sizes.value = new Map()
     // reset() forgets every measured size, and a row is measured again only
     // when it resizes: measure the rendered rows now. Skip rows past a count
     // that shrank in the same tick, their item is gone.
@@ -268,10 +303,35 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   })
 
   onBeforeUnmount(() => {
+    cancelAnimationFrame(settleFrame)
     unsubscribe()
     for (const { stop } of measured.values()) stop()
     measured.clear()
   })
+
+  // Near the end of the list, rows that turn out higher than the estimate make
+  // room to scroll further, which the virtualizer doesn't use: the row of a
+  // jump then stays below the top. Scroll again once the rows are measured.
+  let settleFrame = 0
+  function settleAtStart(index: number, frames = 5) {
+    settleFrame = requestAnimationFrame(() => {
+      const el = scroller.value
+      if (!el) return
+      const row = virtualizer.items().find((item) => item.index === index)
+      const room = virtualizer.size() - el.clientHeight - el.scrollTop
+      if (row && row.start - el.scrollTop > 1 && room > 1) {
+        virtualizer.scrollToIndex(index, { align: 'start' })
+      }
+      if (frames > 1) settleAtStart(index, frames - 1)
+    })
+  }
+
+  // The user scrolls: leave the list there
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    useEventListener(scroller, type, () => cancelAnimationFrame(settleFrame), {
+      passive: true,
+    })
+  }
 
   function scrollToIndex(
     index: number,
@@ -280,7 +340,9 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
       behavior,
     }: { align?: VirtualAlign; behavior?: ScrollBehavior } = {},
   ) {
+    cancelAnimationFrame(settleFrame)
     virtualizer.scrollToIndex(index, { align, behavior })
+    if (align === 'start' && behavior !== 'smooth') settleAtStart(index)
   }
 
   return {
@@ -291,8 +353,15 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     },
     rows,
     size,
+    /** Where a row starts, rendered or not: estimated until it is measured */
+    offsetOf: (index: number) => offsets.value[index] ?? 0,
     measure,
     scrollToIndex,
+    /** Scrolls by a number of px, for the user: it ends a jump */
+    scrollBy: (top: number) => {
+      cancelAnimationFrame(settleFrame)
+      scroller.value?.scrollBy({ top })
+    },
     refresh: () => {
       virtualizer.refresh()
       syncSize()

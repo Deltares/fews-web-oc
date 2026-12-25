@@ -8,34 +8,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { DateTime } from 'luxon'
-import { toDisplayDateTime } from '@/lib/date/timeZone'
-import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
+import { useDayLabel } from './useDayLabel'
 
 interface Props {
   /** A day in the display time zone, as yyyy-MM-dd. */
   date: string
 }
 
-const { d } = useDisplayDateFormat()
+const { dayLabel } = useDayLabel()
 const props = defineProps<Props>()
 
-const formattedDate = computed(() => {
-  const today = toDisplayDateTime(Date.now())
-
-  if (props.date === today.toISODate()) {
-    return 'Today'
-  }
-
-  if (props.date === today.minus({ days: 1 }).toISODate()) {
-    return 'Yesterday'
-  }
-
-  return d(
-    DateTime.fromISO(props.date, { zone: today.zone }).toMillis(),
-    'mediumDate',
-  )
-})
+const formattedDate = computed(() => dayLabel(props.date))
 </script>
 
 <style scoped>

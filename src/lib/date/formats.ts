@@ -18,6 +18,7 @@ export const displayDateFormats = {
   shortDateTime: { day: 'numeric', month: 'short', ...time },
   mediumDate: date,
   weekdayDate: { ...date, weekday: 'short' },
+  weekdayDay: { day: 'numeric', month: 'short', weekday: 'short' },
   tableDateTime: dateTime,
   day: { day: 'numeric', month: 'short' },
   month: { month: 'short' },
