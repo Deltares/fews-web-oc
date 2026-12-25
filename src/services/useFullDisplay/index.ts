@@ -28,7 +28,7 @@ export function useOpenFullDisplay() {
       dashboardNodeId.length > 1
         ? topologyNodesStore.getParentNodeById(request.panel.node.id)?.id
         : undefined
-    const topologyId = [route.params.topologyId].flat()[0] || undefined
+    const topologyId = [route.params.topologyId].flat().find(Boolean)
     const to = fullDisplayRoute({
       panel: request.panel,
       topologyId,

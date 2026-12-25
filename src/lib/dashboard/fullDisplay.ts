@@ -209,19 +209,24 @@ export function timeToQuery(
   return date.toISOString()
 }
 
+function without(query: LocationQuery, names: string[]): LocationQuery {
+  return Object.fromEntries(
+    Object.entries(query).filter(([name]) => !names.includes(name)),
+  )
+}
+
 /** The query without the time, and with the given time if there is one. */
 export function withTime(
   query: LocationQuery,
   time: string | undefined,
 ): LocationQuery {
-  const { [TIME_QUERY]: _time, ...rest } = query
+  const rest = without(query, [TIME_QUERY])
   return time ? { ...rest, [TIME_QUERY]: time } : rest
 }
 
 /** The query for a navigation that leaves the full display for another node. */
 export function withoutDashboardReturn(query: LocationQuery): LocationQuery {
-  const { [DASHBOARD_QUERY]: _dashboard, [TIME_QUERY]: _time, ...rest } = query
-  return rest
+  return without(query, [DASHBOARD_QUERY, TIME_QUERY])
 }
 
 /** The route back to the dashboard a full display was opened from. */

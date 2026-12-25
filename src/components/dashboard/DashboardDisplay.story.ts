@@ -267,7 +267,7 @@ export const FullDisplay = defineComponent({
       })
     const mapDisplay = () =>
       h(SpatialDisplay, {
-        layerName: `${route.value.params.layerName}`,
+        layerName: [route.value.params.layerName].flat()[0],
         topologyNode: useTopologyNodesStore().getNodeById('coast'),
       })
     const display = () => {
