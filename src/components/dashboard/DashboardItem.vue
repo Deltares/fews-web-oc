@@ -1,14 +1,24 @@
 <template>
-  <component
-    v-if="componentItem"
-    class="tw:overflow-auto tw:flex-1"
-    :is="componentItem.component"
-    v-bind="componentItem.componentProps"
-    :topologyNode="componentItem.topologyNode"
-    :settings="componentSettings"
-    @navigate="onNavigate"
-    @dashboardAction="emit('dashboardAction', $event)"
-  />
+  <!-- The toolbar of the display shows the name as a heading; a display
+       without a toolbar has the name as its label only -->
+  <section
+    ref="region"
+    class="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-1 tw:flex-col"
+    :aria-labelledby="panel.hasHeading.value ? headingId : undefined"
+    :aria-label="panel.hasHeading.value ? undefined : panelName"
+    data-testid="dashboard-panel"
+  >
+    <component
+      v-if="componentItem"
+      class="tw:overflow-auto tw:flex-1"
+      :is="componentItem.component"
+      v-bind="componentItem.componentProps"
+      :topologyNode="componentItem.topologyNode"
+      :settings="componentSettings"
+      @navigate="onNavigate"
+      @dashboardAction="emit('dashboardAction', $event)"
+    />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -31,7 +41,17 @@ import { configManager } from '@/services/application-config'
 import { useComponentSettings } from '@/services/useComponentSettings'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { getTopologyNodeIcon } from '@/lib/topology/nodes'
-import { type Component, ref, shallowRef, watch } from 'vue'
+import {
+  type Component,
+  computed,
+  ref,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
 import type { RouteParamsGeneric } from 'vue-router'
 import type {
   DashboardActionEventBus,
@@ -40,6 +60,10 @@ import type {
 import type { SsdActionResult } from '@deltares/fews-ssd-requests'
 import type { NavigateRoute } from '@/lib/router'
 import { provideChartHandlers } from '@/services/useChartHandlers'
+import {
+  provideDashboardPanel,
+  useDashboardPanels,
+} from '@/services/useDashboardPanel'
 
 interface ComponentItem {
   title: string
@@ -55,6 +79,8 @@ interface Props {
   siblings: WebOCDashboardItem[]
   actionEventBus: DashboardActionEventBus
   settings?: ComponentSettings
+  /** Unique in the dashboard; a panel without it cannot be enlarged */
+  panelId?: string
 }
 
 const props = defineProps<Props>()
@@ -71,6 +97,34 @@ const emit = defineEmits<Emits>()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const topologyNodesStore = useTopologyNodesStore()
 const routeParams = ref<RouteParamsGeneric>({})
+
+const { t, te } = useI18n()
+const panels = useDashboardPanels()
+const headingId = useId()
+const region = useTemplateRef<HTMLElement>('region')
+const { width: panelWidth } = useElementSize(region)
+
+const panelTypeTitle = computed(() => {
+  const key = `dashboard.panelType.${props.item.component}`
+  return te(key) ? t(key) : componentTypeToTitleMap[props.item.component]
+})
+// The node names the panel. Panels that show the same node also say what
+// they show of it, so each panel has a name of its own.
+const panelName = computed(() => {
+  const nodeId = props.item.topologyNodeId
+  const nodeName = topologyNodesStore.getNodeById(nodeId)?.name
+  if (!nodeName) return panelTypeTitle.value
+  return panels?.isSharedNode(nodeId)
+    ? `${nodeName} · ${panelTypeTitle.value}`
+    : nodeName
+})
+
+const panel = provideDashboardPanel({
+  panelId: () => props.panelId,
+  name: panelName,
+  headingId,
+  width: panelWidth,
+})
 
 const actionParams = ref<DashboardActionParams>({})
 watch(

@@ -12,11 +12,20 @@
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
       class="tw:flex-1"
+      :class="{ 'dynamic-report-display--panel': panel }"
     >
       <template
-        v-if="locations.length || settings.report.downloadReport"
+        v-if="locations.length || settings.report.downloadReport || panel"
         #toolbar-start
       >
+        <!-- Before the buttons of the workspace, which come first in its
+             toolbar -->
+        <div
+          v-if="panel"
+          class="tw:order-first tw:flex tw:max-w-full tw:min-w-0 tw:shrink-[100] tw:items-center"
+        >
+          <DashboardPanelTitle :valid-time="reportTime" />
+        </div>
         <UiAutocomplete
           v-if="locations.length > 1"
           :aria-label="t('search.searchForLocations')"
@@ -36,6 +45,9 @@
         /><span v-else-if="locations.length" class="tw:mx-5">{{
           selectedLocation?.name
         }}</span>
+      </template>
+      <template v-if="panel" #toolbar-end>
+        <DashboardPanelActions />
       </template>
       <template #empty>
         <span v-if="error" class="tw:mx-auto tw:mt-2">{{
@@ -87,6 +99,9 @@ import { toDateArray } from '@/lib/date'
 import { useSelectedDate } from '@/services/useSelectedDate'
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useI18n } from 'vue-i18n'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 type SelectableLocation = NonNullable<
   DynamicReportDisplayCapabilitiesResponse['dynamicReportDisplayCapabilities']['selectableLocations']
 >[number]
@@ -124,6 +139,17 @@ const { reportHtml, capabilities, isReady, isLoading, error } =
     filter,
   )
 
+// The time of the report that is shown, not of the one that is loading. A
+// report without a time dimension is not for a time.
+const panel = useDashboardPanel()
+const reportTime = ref<Date>()
+watch([reportHtml, isLoading], ([html, loading]) => {
+  if (loading) return
+  const time = filter.value.time
+  const hasTime = capabilities.value?.dimension?.name === 'time'
+  reportTime.value = html && time && hasTime ? new Date(time) : undefined
+})
+
 const locations = computed(() => {
   return capabilities.value?.selectableLocations ?? []
 })
@@ -145,3 +171,11 @@ watch(locations, (newLocations) => {
   }
 })
 </script>
+
+<style scoped>
+/* A narrow dashboard panel has no room for all buttons in one row: they take
+   a second row instead of being cut off */
+.dynamic-report-display--panel :deep([data-name='ui-toolbar']) {
+  flex-wrap: wrap;
+}
+</style>

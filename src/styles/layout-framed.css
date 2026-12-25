@@ -272,6 +272,12 @@
   border-end-start-radius: 0;
 }
 
+/* The buttons of a dashboard panel, after the map credits and tools */
+.spatial-map-header .spatial-map-header__panel-actions {
+  order: 2;
+  padding-inline-end: 4px;
+}
+
 /* The map credits and tools, at the end of the map toolbar */
 .map-toolbar-tools {
   order: 1;

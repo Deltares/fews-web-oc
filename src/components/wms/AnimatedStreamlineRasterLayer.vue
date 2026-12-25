@@ -51,9 +51,12 @@ interface Props {
   streamlineOptions?: StreamlineLayerOptionsFews
   layerId: string
   enableDoubleClick?: boolean
+  /** Stops drawing while the map is out of sight, such as behind a panel */
+  paused?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
   enableDoubleClick: false,
+  paused: false,
 })
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 const emit = defineEmits(['doubleclick'])
@@ -71,6 +74,18 @@ onMounted(() => {
 onUnmounted(() => {
   removeHooksFromMapObject()
 })
+
+// A layer that is not drawn asks for no new frames, so the animation stops
+// and goes on where it was
+function applyPaused() {
+  if (!map?.getLayer(props.layerId)) return
+  map.setLayoutProperty(
+    props.layerId,
+    'visibility',
+    props.paused ? 'none' : 'visible',
+  )
+}
+watch(() => props.paused, applyPaused)
 
 watch(
   () => props.enableDoubleClick,
@@ -193,6 +208,7 @@ function setupLayer(): WMSStreamlineLayer {
   // Make sure we are at the appropriate time, elevation and color scale range
   // after the visualiser has been added to the map.
   layer.once('add', async () => {
+    applyPaused()
     if (!layer || !props.layerOptions) return
     await layer.initialise(
       props.layerOptions.time,

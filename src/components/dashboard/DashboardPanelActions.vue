@@ -1,0 +1,44 @@
+<template>
+  <div v-if="panel?.canEnlarge" class="dashboard-panel-actions">
+    <UiIconButton
+      :icon="isEnlarged ? 'mdi-window-restore' : 'mdi-window-maximize'"
+      :label="label"
+      data-testid="dashboard-panel-enlarge"
+      @click="panel.toggleEnlarged()"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The buttons of a dashboard panel. Put it at the end of the toolbar of a
+ * display; outside a dashboard it renders nothing.
+ */
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
+
+const panel = useDashboardPanel()
+const isEnlarged = computed(() => panel?.enlarged.value ?? false)
+// Outside a dashboard there is nothing to show or to translate
+const t = panel ? useI18n().t : undefined
+const label = computed(() => {
+  if (!panel || !t) return ''
+  const name = panel.name.value
+  return isEnlarged.value
+    ? t('dashboard.restorePanel', { name })
+    : t('dashboard.enlargePanel', { name })
+})
+</script>
+
+<style scoped>
+/* The buttons stay whole when the toolbar is too narrow for all of it */
+.dashboard-panel-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  margin-inline-start: auto;
+}
+</style>

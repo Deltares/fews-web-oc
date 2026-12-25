@@ -6,6 +6,12 @@
     :settings="settings.charts"
     :dynamicReport="null"
   >
+    <template #toolbar-prepend>
+      <DashboardPanelTitle :shown-name="displayConfig?.title" />
+    </template>
+    <template #toolbar-append>
+      <DashboardPanelActions />
+    </template>
     <template #toolbar-title>
       <UiPopover
         v-if="displays && displays.length > 1"
@@ -89,6 +95,8 @@ import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router'

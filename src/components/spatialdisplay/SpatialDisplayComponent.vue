@@ -30,6 +30,7 @@
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
+      :paused="panel?.hidden.value"
       @doubleclick="onCoordinateClick"
     />
     <div
@@ -84,6 +85,22 @@
         :is="mapHeader ? 'div' : MapThemeProvider"
         class="mapcomponent__controls-container"
       >
+        <template v-if="panel">
+          <DashboardPanelTitle
+            v-if="mapHeader || !isPanelTitleVisible"
+            :shown-name="shownLayerTitle"
+            :valid-time="shownLayerTime"
+            :full-time-from="840"
+          />
+          <!-- Over the map the name is a control like the others -->
+          <ControlChip v-else>
+            <DashboardPanelTitle
+              :shown-name="shownLayerTitle"
+              :valid-time="shownLayerTime"
+              :full-time-from="840"
+            />
+          </ControlChip>
+        </template>
         <BoundingBoxControl
           v-if="workflowsStore.isDrawingBoundingBox"
           v-model:active="workflowsStore.isDrawingBoundingBox"
@@ -182,7 +199,14 @@
             @changeLocationIds="onLocationsChange"
           />
         </template>
+        <ControlChip v-if="panel?.canEnlarge && !mapHeader">
+          <DashboardPanelActions />
+        </ControlChip>
       </component>
+    </Teleport>
+    <!-- At the end of the map toolbar, after the map tools -->
+    <Teleport v-if="panel && mapHeader" :to="mapHeader">
+      <DashboardPanelActions class="spatial-map-header__panel-actions" />
     </Teleport>
     <ElevationSlider
       v-if="layerHasElevation"
@@ -320,6 +344,10 @@ import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
 import { useSearchContext } from '@/stores/searchContext'
+import ControlChip from '@/components/wms/ControlChip.vue'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 
 interface ElevationWithUnitSymbol {
   units?: string
@@ -464,6 +492,25 @@ defineExpose({
   },
 })
 const isLoading = ref(false)
+
+// The map of a dashboard panel says which panel it is. A map with a context
+// of its own, such as the one for a screenshot, is not the panel.
+const panel = props.independentContext ? null : useDashboardPanel()
+const shownLayerTitle = computed(() =>
+  showLayer.value ? props.layerCapabilities?.title : undefined,
+)
+// The time of the layer on the map; without a layer there is no time to show
+const shownLayerTime = computed(() =>
+  showLayer.value ? layerOptions.value?.time : undefined,
+)
+
+// Nothing to see when the layer already shows the name and has no time
+const isPanelTitleVisible = computed(
+  () =>
+    shownLayerTime.value !== undefined ||
+    shownLayerTitle.value?.trim().toLocaleLowerCase() !==
+      panel?.name.value.trim().toLocaleLowerCase(),
+)
 
 const legendLayerStyles = ref<Style[]>()
 const userSettings = useUserSettingsStore()

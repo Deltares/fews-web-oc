@@ -5,6 +5,7 @@
         v-for="(group, index) in groups"
         :key="index"
         :group="group"
+        :group-index="index"
         :settings="props.settings"
         @navigate="emit('navigate', $event)"
       />
@@ -25,13 +26,16 @@
 <script setup lang="ts">
 import UiCard from '@/components/ui/card/UiCard.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { createDateRegistry } from '@deltares/fews-web-oc-composables'
 import { provideSelectedDate } from '@/services/useSelectedDate'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useDynamicCss } from '@/services/useDynamicCss'
+import { provideDashboardPanels } from '@/services/useDashboardPanel'
+import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import DashboardGroup from './DashboardGroup.vue'
 import type { NavigateRoute } from '@/lib/router'
 
@@ -69,6 +73,24 @@ const cssUrl = computed(() =>
   getResourcesStaticUrl(props.dashboard.cssTemplate),
 )
 const { hasLoadedCss } = useDynamicCss(cssUrl)
+
+const { enlargedPanelId, restore } = provideDashboardPanels(() =>
+  (groups.value ?? []).flatMap((group) =>
+    (group.elements ?? []).map((element) =>
+      (element.items ?? []).map((item) => item.topologyNodeId),
+    ),
+  ),
+)
+
+// Another dashboard starts with all its panels
+watch(() => props.dashboard.id, restore)
+
+// Escape restores the panels, unless something else on the page uses the key
+useEventListener(document, 'keydown', (event: KeyboardEvent) => {
+  if (enlargedPanelId.value === undefined) return
+  if (isEscapeUsedElsewhere(event)) return
+  restore()
+})
 </script>
 
 <style scoped>

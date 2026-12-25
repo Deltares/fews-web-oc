@@ -1,6 +1,13 @@
 <template>
   <div class="tw:flex tw:relative tw:flex-col tw:h-full tw:w-full">
     <UiToolbar v-if="showToolbar">
+      <DashboardPanelTitle
+        :shown-name="
+          settings.report.reportName && reports?.length === 1
+            ? reportToTitle(reports[0])
+            : undefined
+        "
+      />
       <template v-if="settings.report.reportName">
         <div v-if="!reports?.length" class="tw:ml-5">No reports available</div>
         <div v-else-if="reports?.length === 1" class="tw:ml-5">
@@ -58,7 +65,9 @@
         icon="mdi-download"
         label="Download Report"
         @click="downloadFile"
-    /></UiToolbar>
+      />
+      <DashboardPanelActions />
+    </UiToolbar>
     <div
       class="report-display-view__canvas tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-y-auto"
     >
@@ -90,6 +99,8 @@ import {
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
+import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import { getReportUrl, useReport } from '@/services/useReport'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
