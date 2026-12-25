@@ -47,20 +47,16 @@
           <UiTooltip
             v-if="isNotCurrent"
             :text="t('reports.notCurrent')"
-            type="label"
             toggleable
           >
             <template #activator="{ props: tooltipProps }">
-              <span
+              <UiIconButton
                 v-bind="tooltipProps"
-                class="report-toolbar__not-current"
-                role="img"
-                tabindex="0"
-                :aria-label="t('reports.notCurrent')"
+                icon="mdi-history"
+                :tooltip="false"
+                :label="t('reports.notCurrent')"
                 data-testid="report-not-current"
-              >
-                <UiIcon name="mdi-history" />
-              </span>
+              />
             </template>
           </UiTooltip>
           <div
@@ -99,20 +95,16 @@
           <UiTooltip
             v-if="isNotCurrent"
             :text="t('reports.notCurrent')"
-            type="label"
             toggleable
           >
             <template #activator="{ props: tooltipProps }">
-              <span
+              <UiIconButton
                 v-bind="tooltipProps"
-                class="report-toolbar__not-current"
-                role="img"
-                tabindex="0"
-                :aria-label="t('reports.notCurrent')"
+                icon="mdi-history"
+                :tooltip="false"
+                :label="t('reports.notCurrent')"
                 data-testid="report-not-current"
-              >
-                <UiIcon name="mdi-history" />
-              </span>
+              />
             </template>
           </UiTooltip>
           <span class="tw:truncate">{{ timeLabel(item, !isTight) }}</span>
@@ -136,7 +128,6 @@
 
 <script setup lang="ts">
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { fieldLabelClasses } from '@/components/ui/field/classes'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSelect, {
@@ -284,17 +275,6 @@ function onSelectItem(value: UiSelectValue) {
   overflow: hidden;
   white-space: nowrap;
   visibility: hidden;
-}
-
-.report-toolbar__not-current {
-  display: inline-flex;
-  flex: none;
-  border-radius: var(--ui-radius-control);
-}
-
-.report-toolbar__not-current:focus-visible {
-  outline: 2px solid var(--ui-ring);
-  outline-offset: 2px;
 }
 
 .report-toolbar__buttons--compact {
