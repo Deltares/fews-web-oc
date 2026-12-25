@@ -111,23 +111,28 @@
       />
     </UiWindowItem>
   </UiWindow>
-  <UiDialog
-    v-model:open="confirmationDialog"
-    persistent
-    :closable="false"
-    :max-width="500"
-    title="Unsaved Changes"
-    description="You have unsaved changes. Are you sure you want to leave?"
-  >
-    <template #actions>
-      <UiButton variant="text" @click="onConfirmationCancel">Cancel</UiButton>
-      <UiButton
-        class="tw:bg-error! tw:text-on-error!"
-        @click="onConfirmationLeave"
-        >Leave</UiButton
-      >
-    </template>
-  </UiDialog>
+  <!-- In the page and not in its place: the chart can be in a dashboard
+       panel that is hidden behind an enlarged one, where the question could
+       not be seen or answered while it blocks the rest -->
+  <Teleport to="body">
+    <UiDialog
+      v-model:open="confirmationDialog"
+      persistent
+      :closable="false"
+      :max-width="500"
+      title="Unsaved Changes"
+      description="You have unsaved changes. Are you sure you want to leave?"
+    >
+      <template #actions>
+        <UiButton variant="text" @click="onConfirmationCancel">Cancel</UiButton>
+        <UiButton
+          class="tw:bg-error! tw:text-on-error!"
+          @click="onConfirmationLeave"
+          >Leave</UiButton
+        >
+      </template>
+    </UiDialog>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
