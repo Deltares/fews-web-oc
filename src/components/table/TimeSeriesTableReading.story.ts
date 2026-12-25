@@ -244,6 +244,8 @@ export const Forecast = defineComponent({
     const loadMoreCount = ref(0)
     // Like another tab of the display: there, but not drawn
     const isHidden = ref(false)
+    // Like a panel that is larger when it is shown again
+    const isTaller = ref(false)
 
     // Like a refresh of the display: the same data with a new update time
     function refresh() {
@@ -326,7 +328,12 @@ export const Forecast = defineComponent({
       h(
         'div',
         {
-          style: { height: props.height, width: props.width },
+          style: {
+            height: isTaller.value
+              ? `calc(${props.height} + 200px)`
+              : props.height,
+            width: props.width,
+          },
           'data-density': props.density || undefined,
         },
         [
@@ -355,6 +362,7 @@ export const Forecast = defineComponent({
             : null,
           button('hide', 'Hide', () => (isHidden.value = true)),
           button('show', 'Show', () => (isHidden.value = false)),
+          button('taller', 'Taller', () => (isTaller.value = true)),
           button('refresh', 'Refresh', refresh),
           button(
             'select-t0',

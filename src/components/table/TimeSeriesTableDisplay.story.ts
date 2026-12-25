@@ -23,7 +23,8 @@ export const displaySeries = [
 /**
  * A display with a chart and a table, on the tab of the table. The test
  * answers the requests for the time series; `Chart` and `Table` switch the
- * tab, `Select time` selects a time as a click in the chart does.
+ * tab, `Select time` selects a time as a click in the chart does and
+ * `Refresh` loads the data again as the clock of the app does.
  */
 export const FromDisplay = defineComponent({
   props: {
@@ -38,7 +39,9 @@ export const FromDisplay = defineComponent({
       getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),
       getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
-    provideHostRefreshContext({ systemTick: ref<Date>() })
+    // What tells the displays of the app to load their data again
+    const systemTick = ref<Date>()
+    provideHostRefreshContext({ systemTick })
 
     const subplot: TimeSeriesDisplaySubplot = {
       items: displaySeries.map(({ key, legend }) => ({
@@ -112,6 +115,7 @@ export const FromDisplay = defineComponent({
         'Select time',
         () => (currentTime.value = new Date(props.selectTime)),
       ),
+      button('refresh', 'Refresh', () => (systemTick.value = new Date())),
       h(RouterView),
     ]
   },

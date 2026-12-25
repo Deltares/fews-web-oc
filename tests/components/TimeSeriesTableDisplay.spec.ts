@@ -52,8 +52,21 @@ function timeSeriesAnswer(key: string) {
   }
 }
 
-/** Answers the web service; `hold` keeps the answer of a series back */
-async function answerRequests(page: Page, hold?: Promise<void>, held?: string) {
+interface Answers {
+  /** Answers wait for this; all of them, or that of one series */
+  hold?: Promise<void>
+  held?: string
+  /** A series the web service has an error for */
+  failing?: string
+}
+
+/** Answers the web service; what it does can be changed while the test runs */
+async function answerRequests(
+  page: Page,
+  hold?: Promise<void>,
+  held?: string,
+): Promise<Answers> {
+  const answers: Answers = { hold, held }
   await page.route('**/test-fews/**', async (route) => {
     const url = new URL(route.request().url())
     const key = url.searchParams.get('series')
@@ -63,9 +76,11 @@ async function answerRequests(page: Page, hold?: Promise<void>, held?: string) {
     if (!url.pathname.endsWith('/timeseries') || !key) {
       return route.fulfill({ json: {} })
     }
-    if (key === held || held === 'all') await hold
+    if (key === answers.held || answers.held === 'all') await answers.hold
+    if (key === answers.failing) return route.fulfill({ status: 500 })
     return route.fulfill({ json: timeSeriesAnswer(key) })
   })
+  return answers
 }
 
 function groupNames(component: Locator) {
@@ -101,6 +116,13 @@ async function settledScrollTop(component: Locator) {
     })
     .toBe(true)
   return previous
+}
+
+/** Waits until the table stands at a position: it is put back after it is shown */
+function expectScrollTop(component: Locator, expected: number) {
+  return expect
+    .poll(() => viewport(component).evaluate((element) => element.scrollTop))
+    .toBe(expected)
 }
 
 function row(component: Locator, time: number) {
@@ -177,8 +199,8 @@ test.describe('the table of a display', () => {
     await component.getByTestId('chart').click()
     await expect(viewport(component)).toBeHidden()
     await component.getByTestId('table').click()
+    await expectScrollTop(component, opened)
     await expect(row(component, last)).toBeInViewport()
-    expect(await settledScrollTop(component)).toBe(opened)
 
     // Moved by the user: it stands where they left it
     await component.locator('thead').hover()
@@ -190,7 +212,7 @@ test.describe('the table of a display', () => {
     await expect(viewport(component)).toBeHidden()
     await component.getByTestId('table').click()
     await expect(viewport(component)).toBeVisible()
-    expect(await settledScrollTop(component)).toBe(left)
+    await expectScrollTop(component, left)
   })
 
   test('opens at a time that was selected while the chart was shown', async ({
@@ -230,5 +252,51 @@ test.describe('the table of a display', () => {
     await component.getByTestId('table').click()
     await expect(row(component, rowAfterNow)).toBeInViewport()
     await expect(component.getByText('No rows')).toHaveCount(0)
+  })
+
+  test('keeps its headers when a refresh brings the same units', async ({
+    mount,
+    page,
+  }) => {
+    const answers = await answerRequests(page)
+    // One of the two levels has no answer, now and at every refresh
+    answers.failing = 'level-south'
+    const component = await mount(story)
+    await expect(
+      component.locator('tbody td[data-column-id="level-north"] .value'),
+    ).not.toHaveCount(0)
+
+    // The first load is over: the level without an answer has no unit
+    const names = () =>
+      Promise.all(
+        ['level-north', 'level-south', 'rainfall'].map((key) =>
+          name(component, key).textContent(),
+        ),
+      )
+    const loaded = ['Level North [m]', 'Level South', 'Rainfall [mm]']
+    await expect.poll(names).toEqual(loaded)
+    await expect(groupNames(component)).toHaveCount(0)
+    const height = (await component.locator('thead').boundingBox())!.height
+
+    // While a refresh is going on, and after it
+    let release = () => {}
+    answers.hold = new Promise<void>((resolve) => (release = resolve))
+    answers.held = 'all'
+    const requested = page.waitForRequest(/timeseries\?series=level-north/)
+    await component.getByTestId('refresh').click()
+    await requested
+    await page.waitForTimeout(500)
+    expect(await names()).toEqual(loaded)
+    await expect(groupNames(component)).toHaveCount(0)
+    expect((await component.locator('thead').boundingBox())!.height).toBe(
+      height,
+    )
+
+    const answered = page.waitForResponse(/timeseries\?series=rainfall/)
+    release()
+    await answered
+    await page.waitForTimeout(500)
+    expect(await names()).toEqual(loaded)
+    await expect(groupNames(component)).toHaveCount(0)
   })
 })

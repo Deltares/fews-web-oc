@@ -596,7 +596,53 @@ async function hideAndShow(
   await meanwhile?.()
   await component.getByTestId('show').click()
   await expect(component.locator('.ui-table__viewport')).toBeVisible()
-  return settledScrollTop(component)
+}
+
+/** Waits until the table stands at a position: it is put back after it is shown */
+function expectScrollTop(component: Locator, expected: number) {
+  return expect.poll(() => scrollTop(component)).toBe(expected)
+}
+
+/** The rows that are in the page; a virtual table has only those in view */
+function renderedRows(component: Locator) {
+  return component.locator('tbody tr[data-row-id]')
+}
+
+interface TableSeen {
+  addedRows: number
+  framesAtTop: number
+}
+
+/**
+ * Watches the table from now on: the rows that are put in the page, and for
+ * how many frames it stood at its first row while it could be seen
+ */
+async function watchTable(component: Locator) {
+  const viewport = component.locator('.ui-table__viewport')
+  await viewport.evaluate((element) => {
+    const seen: TableSeen = { addedRows: 0, framesAtTop: 0 }
+    Object.assign(globalThis, { tableSeen: seen })
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const node of change.addedNodes) {
+          if (node instanceof HTMLElement && node.dataset.rowId) {
+            seen.addedRows++
+          }
+        }
+      }
+    }).observe(element, { childList: true, subtree: true })
+    const frame = () => {
+      if (element.clientHeight > 0 && element.scrollTop === 0) {
+        seen.framesAtTop++
+      }
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
+  return () =>
+    viewport.evaluate(
+      () => (globalThis as unknown as { tableSeen: TableSeen }).tableSeen,
+    )
 }
 
 test.describe('a time series table that was hidden and is shown again', () => {
@@ -610,7 +656,8 @@ test.describe('a time series table that was hidden and is shown again', () => {
     expect(left).toBeGreaterThan(0)
     const loaded = await component.getByTestId('load-more-count').textContent()
 
-    expect(await hideAndShow(component)).toBe(before)
+    await hideAndShow(component)
+    await expectScrollTop(component, before)
     expect(await scrollLeft(component)).toBe(left)
     await expect(row(component, rowAfterNow)).toHaveCount(0)
     // Standing at 0 for a moment did not ask for older or newer rows
@@ -619,7 +666,8 @@ test.describe('a time series table that was hidden and is shown again', () => {
     // And it is still the table of the user: a refresh leaves it there
     await component.getByTestId('refresh').click()
     await expect(component.getByTestId('refresh-count')).toHaveText('1')
-    expect(await settledScrollTop(component)).toBe(before)
+    await component.page().waitForTimeout(700)
+    await expectScrollTop(component, before)
   })
 
   test('opens at Now again when the user had not moved it', async ({
@@ -629,13 +677,66 @@ test.describe('a time series table that was hidden and is shown again', () => {
     await expect(row(component, rowAfterNow)).toBeInViewport()
     const before = await settledScrollTop(component)
 
-    expect(await hideAndShow(component)).toBe(before)
+    await hideAndShow(component)
+    await expectScrollTop(component, before)
     await expect(row(component, rowAfterNow)).toBeInViewport()
     await expect(line(component, 'now')).toBeInViewport()
     await expect(component.getByTestId('load-more-count')).toHaveText('0')
 
-    // Not moved by the user: a time that is selected now still moves it
-    expect(await hideAndShow(component)).toBe(before)
+    // Still not moved by the user: it opens there once more
+    await hideAndShow(component)
+    await expectScrollTop(component, before)
+  })
+
+  test('stays where it is while it is being edited', async ({ mount }) => {
+    const component = await mount(story, { editable: true })
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    const before = await settledScrollTop(component)
+    expect(before).toBeGreaterThan(0)
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    await expect(component.getByPlaceholder('value').first()).toBeVisible()
+    const editing = await settledScrollTop(component)
+    expect(editing).toBeGreaterThan(0)
+
+    await hideAndShow(component)
+    await expectScrollTop(component, editing)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+  })
+
+  test('puts only the rows in view in the page when it is shown', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    const before = await scrollByUser(component, -1000)
+    const inView = await renderedRows(component).count()
+    expect(inView).toBeLessThan(60)
+
+    const seen = await watchTable(component)
+    await hideAndShow(component)
+    await component.page().waitForTimeout(800)
+    // Not all 1152 of them: a row that is not drawn has no height to go by
+    expect((await seen()).addedRows).toBeLessThanOrEqual(2 * inView)
+    await expectScrollTop(component, before)
+    await expect(renderedRows(component)).toHaveCount(inView)
+  })
+
+  test('stands at its last row at once in a panel that got taller', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { sort: 'ascending' })
+    await expect(row(component, rowAfterNow)).toBeInViewport()
+    await scrollByUser(component, 100_000)
+    await expect(row(component, lastRow)).toBeInViewport()
+
+    const seen = await watchTable(component)
+    await hideAndShow(component, () => component.getByTestId('taller').click())
+    await expect(row(component, lastRow)).toBeInViewport()
+    // Where it stood no longer exists: it does not wait there for it
+    expect((await seen()).framesAtTop).toBeLessThanOrEqual(5)
+    await expect(row(component, firstRow)).toHaveCount(0)
   })
 
   test('opens at a time that was selected while it was hidden', async ({
@@ -672,9 +773,8 @@ test.describe('a time series table that was hidden and is shown again', () => {
           await component.page().waitForTimeout(wait)
         })
         await expect(rowCount(component)).toContainText('1440')
-        await settledScrollTop(component)
         await expect(row(component, rowAfterNow)).toBeInViewport()
-        expect(await top()).toBe(before)
+        await expect.poll(top).toBe(before)
       })
     }
   }
