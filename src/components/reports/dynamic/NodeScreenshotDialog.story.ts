@@ -17,7 +17,7 @@ import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
-import type { TopologyNode } from '@deltares/fews-pi-requests'
+import type { TopologyNode, WebOCDashboard } from '@deltares/fews-pi-requests'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { configManager } from '@/services/application-config'
@@ -49,6 +49,16 @@ const topology: TopologyNode[] = [
         id: 'regional-wind',
         name: 'Wind speed',
         gridDisplaySelection: { plotId: 'wind_hourly' },
+      },
+      {
+        id: 'surface-drift',
+        name: 'Surface drift',
+        gridDisplaySelection: { plotId: 'drift' },
+      },
+      {
+        id: 'old-survey',
+        name: 'Old survey',
+        gridDisplaySelection: { plotId: 'survey' },
       },
     ],
   },
@@ -91,6 +101,12 @@ const topology: TopologyNode[] = [
     ],
   },
 ]
+
+const dashboardConfig: WebOCDashboard = {
+  id: 'estuary-dashboard',
+  cssTemplate: 'dashboard.css',
+  groups: [],
+}
 
 /** Stands for the map panel of the dashboard */
 const DashboardMapPanel = defineComponent({
@@ -174,7 +190,7 @@ export const ScreenshotWorkspace = defineComponent({
     const selectedDate = ref<Date>(dashboardDates[1])
     if (props.dashboard) {
       provideSelectedDate(selectedDate)
-      provideDashboardMap()
+      provideDashboardMap(dashboardConfig)
     }
 
     const reportIsoTime = computed(() => selectedDate.value.toISOString())

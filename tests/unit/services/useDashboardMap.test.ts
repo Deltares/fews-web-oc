@@ -1,62 +1,88 @@
 // @vitest-environment jsdom
-import { createApp, defineComponent, h, nextTick, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { WebOCDashboard } from '@deltares/fews-pi-requests'
 import {
   provideDashboardMap,
-  useDashboardMapNodeId,
+  useDashboardMapNodeIds,
   useRegisterDashboardMap,
 } from '@/services/useDashboardMap'
 
-function mount(isDashboard: boolean) {
-  const hasMap = ref(false)
-  const nodeId = ref<string | undefined>('estuary')
+const map = (topologyNodeId: string) => ({ component: 'map', topologyNodeId })
+const dashboard = {
+  id: 'dashboard',
+  cssTemplate: 'grid.css',
+  groups: [
+    {
+      elements: [
+        { gridTemplateArea: 'a', items: [map('estuary'), map('harbour')] },
+        { gridTemplateArea: 'b', items: [map('coast')] },
+      ],
+    },
+  ],
+} as WebOCDashboard
+
+describe('useDashboardMap', () => {
+  let unmount = () => {}
+  afterEach(() => unmount())
+
   const MapPanel = defineComponent({
-    setup() {
-      useRegisterDashboardMap(nodeId)
+    props: { nodeId: String },
+    setup(props) {
+      useRegisterDashboardMap(() => props.nodeId)
       return () => null
     },
   })
   const ReportPanel = defineComponent({
     setup() {
-      const mapNodeId = useDashboardMapNodeId()
-      return () => mapNodeId.value ?? 'none'
+      const nodeIds = useDashboardMapNodeIds()
+      return () => nodeIds.value.join()
     },
   })
-  const app = createApp({
-    setup() {
-      if (isDashboard) provideDashboardMap()
-      return () => [h(ReportPanel), hasMap.value ? h(MapPanel) : null]
-    },
-  })
-  const host = document.createElement('div')
-  app.mount(host)
-  return { app, host, hasMap, nodeId }
-}
 
-describe('useDashboardMap', () => {
-  it('finds the map that is in the dashboard now', async () => {
-    const { app, host, hasMap, nodeId } = mount(true)
-    expect(host.textContent).toBe('none')
+  function mount(isDashboard = true) {
+    const shown = reactive<string[]>([])
+    const app = createApp({
+      setup() {
+        if (isDashboard) provideDashboardMap(dashboard)
+        return () => [
+          h(ReportPanel),
+          ...shown.map((nodeId, index) => h(MapPanel, { nodeId, key: index })),
+        ]
+      },
+    })
+    const host = document.createElement('div')
+    app.mount(host)
+    unmount = () => app.unmount()
+    return { host, shown }
+  }
 
-    hasMap.value = true
-    await nextTick()
-    expect(host.textContent).toBe('estuary')
+  it('finds the maps that are shown now, in the order of the panels', async () => {
+    const { host, shown } = mount()
+    expect(host.textContent).toBe('')
 
-    nodeId.value = 'coast'
+    shown.push('coast')
     await nextTick()
     expect(host.textContent).toBe('coast')
 
-    hasMap.value = false
+    // Shown later, but in the first panel
+    shown.push('estuary')
     await nextTick()
-    expect(host.textContent).toBe('none')
-    app.unmount()
+    expect(host.textContent).toBe('estuary,coast')
+
+    // Another map takes the place of the first
+    shown.pop()
+    await nextTick()
+    expect(host.textContent).toBe('coast')
+    shown.push('harbour')
+    await nextTick()
+    expect(host.textContent).toBe('harbour,coast')
   })
 
   it('finds no map outside a dashboard', async () => {
-    const { app, host, hasMap } = mount(false)
-    hasMap.value = true
+    const { host, shown } = mount(false)
+    shown.push('estuary')
     await nextTick()
-    expect(host.textContent).toBe('none')
-    app.unmount()
+    expect(host.textContent).toBe('')
   })
 })

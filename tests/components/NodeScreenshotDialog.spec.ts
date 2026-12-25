@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { crc32, deflateSync } from 'node:zlib'
 import { expectNoViolations } from './axe'
 
 const story = 'reports/dynamic/NodeScreenshotDialog/ScreenshotWorkspace'
@@ -7,11 +8,70 @@ const story = 'reports/dynamic/NodeScreenshotDialog/ScreenshotWorkspace'
 const ownParts =
   '.capture-content > :not(.preview-area), [data-testid="screenshot-time-status"], [data-name="ui-dialog-actions"]'
 
-// 1x1 opaque blue PNG so MapLibre and canvas screenshot capture succeed offline
-const ONE_PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==',
-  'base64',
-)
+/** One opaque pixel, so MapLibre and the canvas capture succeed offline */
+function createPng(rgb: number[]) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const frame = Buffer.alloc(8 + body.length)
+    frame.writeUInt32BE(data.length, 0)
+    body.copy(frame, 4)
+    frame.writeUInt32BE(crc32(body), 4 + body.length)
+    return frame
+  }
+  // 1 x 1 pixel, 8 bits, RGB
+  const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from([0, ...rgb]))),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+/** The velocities of 2 x 2 pixels as FEWS sends them for streamlines */
+function createVelocityTiff() {
+  const velocityScale = [2 / 255, 2 / 255, 0]
+  const velocityOffset = [-1, -1, 0, 0, 0, 0]
+  const tiff = Buffer.alloc(300)
+  const [bitsAt, pixelsAt, doublesAt] = [200, 208, 220]
+  let entryAt = 10
+  const addEntry = (
+    tag: number,
+    type: number,
+    count: number,
+    value: number,
+  ) => {
+    tiff.writeUInt16LE(tag, entryAt)
+    tiff.writeUInt16LE(type, entryAt + 2)
+    tiff.writeUInt32LE(count, entryAt + 4)
+    tiff.writeUInt32LE(value, entryAt + 8)
+    entryAt += 12
+  }
+  const [short, long, double] = [3, 4, 12]
+  tiff.write('II*\0')
+  tiff.writeUInt32LE(8, 4)
+  tiff.writeUInt16LE(11, 8)
+  addEntry(256, short, 1, 2) // Width
+  addEntry(257, short, 1, 2) // Height
+  addEntry(258, short, 3, bitsAt)
+  addEntry(259, short, 1, 1) // No compression
+  addEntry(262, short, 1, 2) // RGB
+  addEntry(273, long, 1, pixelsAt)
+  addEntry(277, short, 1, 3) // Samples per pixel
+  addEntry(278, short, 1, 2) // Rows per strip
+  addEntry(279, long, 1, 12) // Bytes of the pixels
+  addEntry(33550, double, 3, doublesAt)
+  addEntry(33922, double, 6, doublesAt + 24)
+  ;[8, 8, 8].forEach((bits, i) => tiff.writeUInt16LE(bits, bitsAt + 2 * i))
+  tiff.fill(200, pixelsAt, pixelsAt + 12)
+  ;[...velocityScale, ...velocityOffset].forEach((value, i) =>
+    tiff.writeDoubleLE(value, doublesAt + 8 * i),
+  )
+  return tiff
+}
+
+const RED = [255, 0, 0]
+const BLUE = [0, 0, 255]
 
 const BOUNDING_BOX = {
   crs: 'EPSG:3857',
@@ -93,9 +153,48 @@ const LAYERS = [
     lastValueTime: '2026-12-25T02:30:00Z',
     styles: [{ name: 'water_level', title: 'Water level' }],
   },
+  {
+    name: 'drift',
+    title: 'Surface drift model',
+    boundingBox: BOUNDING_BOX,
+    onlyGrids: true,
+    animatedVectors: { coordinateSystem: 'EPSG:3857', numberOfParticles: 10 },
+    times: ['2026-12-25T02:00:00Z', '2026-12-25T02:30:00Z'],
+    timesDefault: '2026-12-25T02:30:00Z',
+    firstValueTime: '2026-12-25T02:00:00Z',
+    lastValueTime: '2026-12-25T02:30:00Z',
+    styles: [{ name: 'drift_speed', title: 'Drift speed' }],
+  },
+  {
+    name: 'survey',
+    title: 'Survey without values',
+    boundingBox: BOUNDING_BOX,
+    onlyGrids: true,
+    times: [],
+    styles: [{ name: 'survey', title: 'Survey' }],
+  },
 ]
 
-async function mockFewsEndpoints(page: Page, legendRequests: string[] = []) {
+/** Keeps the answers to some requests back until they are released */
+function createHold() {
+  let release = () => {}
+  let isHeld: (query: URLSearchParams) => boolean = () => false
+  let released = Promise.resolve()
+  return {
+    hold(match: typeof isHeld) {
+      isHeld = match
+      released = new Promise((resolve) => (release = resolve))
+    },
+    release: () => release(),
+    wait: (query: URLSearchParams) => (isHeld(query) ? released : undefined),
+  }
+}
+
+async function mockFewsEndpoints(
+  page: Page,
+  legendRequests: string[] = [],
+  held = createHold(),
+) {
   await page.route('**/test-fews/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/basemap.json')) {
@@ -137,6 +236,7 @@ async function mockFewsEndpoints(page: Page, legendRequests: string[] = []) {
     }
 
     const wmsRequest = url.searchParams.get('request')
+    await held.wait(url.searchParams)
     if (wmsRequest === 'GetCapabilities') {
       const layerType = url.searchParams.get('layerType')
       if (layerType === 'static') {
@@ -172,9 +272,16 @@ async function mockFewsEndpoints(page: Page, legendRequests: string[] = []) {
     }
 
     if (wmsRequest === 'GetMap') {
+      if (url.searchParams.get('format') === 'image/tiff') {
+        return route.fulfill({
+          contentType: 'image/tiff',
+          body: createVelocityTiff(),
+        })
+      }
+      const isLater = url.searchParams.get('time')?.includes('T03:00')
       return route.fulfill({
         contentType: 'image/png',
-        body: ONE_PIXEL_PNG,
+        body: createPng(isLater ? BLUE : RED),
       })
     }
 
@@ -232,7 +339,7 @@ test('starts at the dashboard map and edited report time, focuses the node field
     'same time as the report',
   )
   await expect(dialog.getByTestId('screenshot-caption')).toHaveText(
-    'Caption: Tidal currents, Estuary 3D, depth 0 m, 25 Dec 2026, 03:30 CET',
+    'Caption: Tidal currents, Estuary 3D, level 0 m, 25 Dec 2026, 03:30 CET',
   )
 
   // Stepping the dialog's slider updates the dialog status and caption without touching the dashboard or report behind it
@@ -241,7 +348,7 @@ test('starts at the dashboard map and edited report time, focuses the node field
     'Map 04:00, report 03:30',
   )
   await expect(dialog.getByTestId('screenshot-caption')).toHaveText(
-    'Caption: Tidal currents, Estuary 3D, depth 0 m, 25 Dec 2026, 04:00 CET',
+    'Caption: Tidal currents, Estuary 3D, level 0 m, 25 Dec 2026, 04:00 CET',
   )
   await expect(component.getByTestId('dashboard-time')).toHaveText(
     '2026-12-25T02:40:00.000Z',
@@ -271,11 +378,8 @@ test('starts at the dashboard map and edited report time, focuses the node field
 
   // Add screenshot and verify caption in the report, then verify reopening keeps the last choice
   const addInDialog = dialog.getByRole('button', { name: 'Add screenshot' })
-  // The dialog asks to try again as long as the map is loading
-  await expect(async () => {
-    if (await dialog.isVisible()) await addInDialog.click({ timeout: 1000 })
-    await expect(dialog).toBeHidden({ timeout: 1000 })
-  }).toPass()
+  await addInDialog.click()
+  await expect(dialog).toBeHidden()
   await expect(component.locator('.tiptap')).toContainText(
     'Water level, North basin model, 25 Dec 2026, 03:00 CET',
   )
@@ -322,7 +426,7 @@ test('changes colour scale range only in the dialog and passes axe checks', asyn
   await component.getByRole('button', { name: 'Add screenshot' }).click()
   const dialog = page.getByRole('dialog', { name: 'Capture node screenshot' })
   await expect(dialog.getByTestId('screenshot-caption')).toContainText(
-    'Tidal currents, Estuary 3D, depth 0 m',
+    'Tidal currents, Estuary 3D, level 0 m',
   )
 
   // Open layer information in the dialog and adjust Min/Max
@@ -345,7 +449,7 @@ test('changes colour scale range only in the dialog and passes axe checks', asyn
   await expectNoViolations(page, ownParts)
 })
 
-test('starts at the nearest branch map outside a dashboard, shows elevation captions, and passes axe in touch density', async ({
+test('starts at the nearest branch map outside a dashboard, shows the level in the caption, and passes axe in touch density', async ({
   mount,
   page,
 }) => {
@@ -366,8 +470,174 @@ test('starts at the nearest branch map outside a dashboard, shows elevation capt
   await nodeField.fill('South Basin')
   await page.getByRole('option', { name: 'Water level · South Basin' }).click()
   await expect(dialog.getByTestId('screenshot-caption')).toHaveText(
-    'Caption: Water level, Highland terrain grid, elevation 0 m, 25 Dec 2026, 03:30 CET',
+    'Caption: Water level, Highland terrain grid, level 0 m, 25 Dec 2026, 03:30 CET',
   )
 
   await expectNoViolations(page, ownParts)
+})
+
+async function openDialog(
+  page: Page,
+  mount: (story: string) => Promise<Locator>,
+) {
+  const component = await mount(story)
+  await component.getByRole('button', { name: 'Edit', exact: true }).click()
+  await component.getByRole('button', { name: 'Add screenshot' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Capture node screenshot' })
+  return {
+    component,
+    dialog,
+    nodeField: dialog.getByRole('combobox', { name: 'Select node' }),
+    caption: dialog.getByTestId('screenshot-caption'),
+    blocker: dialog.getByTestId('screenshot-blocker'),
+    add: dialog.getByRole('button', { name: 'Add screenshot' }),
+  }
+}
+
+test('waits for the picture of the time in the caption', async ({
+  mount,
+  page,
+}) => {
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { component, dialog, caption, blocker, add } = await openDialog(
+    page,
+    mount,
+  )
+  await expect(add).toBeEnabled()
+  await expect(blocker).toBeEmpty()
+
+  // Add right after a step, before the new picture is even requested
+  held.hold(
+    (query) =>
+      query.get('request') === 'GetMap' &&
+      !!query.get('time')?.includes('T03:00'),
+  )
+  await dialog
+    .getByRole('button', { name: 'Next time step' })
+    .evaluate((next: HTMLElement) => {
+      next.click()
+      const buttons = next.closest('dialog, [role="dialog"]')!
+      return new Promise((resolve) =>
+        requestAnimationFrame(() => {
+          buttons
+            .querySelector<HTMLElement>('.mdi-camera')!
+            .closest('button')!
+            .click()
+          resolve(undefined)
+        }),
+      )
+    })
+  await expect(caption).toContainText('04:00 CET')
+  await expect(add).toBeDisabled()
+  await expect(blocker).toHaveText(
+    'Waiting until the map shows the data of the caption.',
+  )
+  await expect(add).toHaveAccessibleDescription(
+    'Waiting until the map shows the data of the caption.',
+  )
+  await expect(
+    component.locator('.tiptap img[data-report-screenshot]'),
+  ).toHaveCount(0)
+  await expectNoViolations(page, ownParts)
+
+  held.release()
+  await expect(blocker).toBeEmpty()
+  await add.click()
+  await expect(dialog).toBeHidden()
+  await expect(component.locator('.tiptap')).toContainText('04:00 CET')
+  const pixel = await component
+    .locator('.tiptap img[data-report-screenshot]')
+    .evaluate(async (image: HTMLImageElement) => {
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(
+        canvas.width / 2,
+        canvas.height / 2,
+        1,
+        1,
+      )
+      return [...data.slice(0, 3)]
+    })
+  // The colour of 04:00
+  expect(pixel).toEqual(BLUE)
+})
+
+test('waits for streamlines, which load outside the map', async ({
+  mount,
+  page,
+}) => {
+  // The animation is slow to draw without a graphics card
+  await page.setViewportSize({ width: 480, height: 480 })
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { dialog, nodeField, caption, blocker, add } = await openDialog(
+    page,
+    mount,
+  )
+  await expect(add).toBeEnabled()
+  held.hold(
+    (query) =>
+      query.get('request') === 'GetMap' && query.get('layers') === 'drift',
+  )
+  await nodeField.fill('Surface drift')
+  await page.getByRole('option', { name: 'Surface drift' }).click()
+  await expect(caption).toContainText('03:30 CET')
+  await expect(blocker).toHaveText(
+    'Waiting until the map shows the data of the caption.',
+  )
+  await expect(add).toBeDisabled()
+  held.release()
+  await expect(add).toBeEnabled()
+
+  await dialog.getByRole('button', { name: 'Previous time step' }).click()
+  await expect(caption).toContainText('03:00 CET')
+  await expect(add).toBeEnabled()
+})
+
+test('shows no caption while the layer is not known yet', async ({
+  mount,
+  page,
+}) => {
+  const held = createHold()
+  await mockFewsEndpoints(page, [], held)
+  const { nodeField, caption, add } = await openDialog(page, mount)
+  await expect(caption).toContainText('Estuary 3D')
+  await expect(add).toBeEnabled()
+
+  held.hold(
+    (query) =>
+      query.get('request') === 'GetCapabilities' &&
+      query.get('layers') === 'north_level',
+  )
+  await nodeField.fill('North Basin')
+  await page.getByRole('option', { name: 'Water level · North Basin' }).click()
+  await expect(page.getByTestId('screenshot-blocker')).not.toBeEmpty()
+  await expect(caption).toHaveCount(0)
+  await expect(add).toBeDisabled()
+
+  held.release()
+  await expect(caption).toHaveText(
+    'Caption: Water level, North basin model, 25 Dec 2026, 03:00 CET',
+  )
+  await expect(add).toBeEnabled()
+})
+
+test('says that a layer without times cannot be added', async ({
+  mount,
+  page,
+}) => {
+  await mockFewsEndpoints(page)
+  const { nodeField, caption, blocker, add } = await openDialog(page, mount)
+  await nodeField.fill('Old survey')
+  await page.getByRole('option', { name: 'Old survey' }).click()
+  await expect(blocker).toHaveText(
+    'This layer has no times, so it cannot be added.',
+  )
+  await expect(add).toBeDisabled()
+  await expect(caption).toHaveCount(0)
 })

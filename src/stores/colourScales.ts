@@ -33,6 +33,8 @@ export interface ColourScale {
   range: Range
   initialRange: Range
   requestRange?: string
+  /** The requested range that the colour map is for */
+  legendRange?: string
   isInitialRange: boolean
   colourMap: ColourMap
   useGradients: boolean
@@ -152,6 +154,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
       watch(newLegendGraphic, () => {
         if (newLegendGraphic.value?.legend === undefined) return
         scale.colourMap = newLegendGraphic.value.legend
+        scale.legendRange = scale.requestRange
       })
     })
   }

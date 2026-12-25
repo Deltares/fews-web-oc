@@ -87,12 +87,20 @@
       </div>
     </div>
     <template #actions>
-      <div class="tw:flex-1" />
+      <output
+        class="tw:flex-1 tw:text-(--ui-muted)"
+        data-testid="screenshot-blocker"
+      >
+        <span :id="blockerId">{{
+          shownBlocker ? t(blockerTexts[shownBlocker]) : ''
+        }}</span>
+      </output>
       <UiButton @click="open = false">{{ t('common.cancel') }}</UiButton>
       <UiButton
         variant="filled"
         prepend-icon="mdi-camera"
-        :disabled="!map || busy"
+        :disabled="!canCapture"
+        :aria-describedby="blockerId"
         :loading="busy"
         @click="capture"
         >{{ t('dynamicReport.addScreenshot') }}</UiButton
@@ -109,7 +117,15 @@ import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Map } from 'maplibre-gl'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
@@ -127,9 +143,10 @@ import SpatialDisplay from '@/components/spatialdisplay/SpatialDisplay.vue'
 import ReportTimeChip from './ReportTimeChip.vue'
 import MapCaptureTarget from '@/components/map/MapCaptureTarget.vue'
 import type { NavigateRoute } from '@/lib/router'
-import { useElementSize, useStorage } from '@vueuse/core'
+import { refDebounced, useElementSize, useStorage } from '@vueuse/core'
+import { isEqual } from 'lodash-es'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { useDashboardMapNodeId } from '@/services/useDashboardMap'
+import { useDashboardMapNodeIds } from '@/services/useDashboardMap'
 import { provideMapSync } from '@/services/useMapSync'
 import {
   provideSelectedElevation,
@@ -159,7 +176,7 @@ provideMapSync()
 const { t } = useI18n()
 const { mobile } = useBreakpoints()
 const store = useTopologyNodesStore()
-const dashboardMapNodeId = useDashboardMapNodeId()
+const dashboardMapNodeIds = useDashboardMapNodeIds()
 const sessionLastNodeId = useStorage(
   'weboc-screenshot-last-node-id',
   '',
@@ -210,7 +227,7 @@ const nodes = computed(() => mapNodeEntries.value.map((entry) => entry.node))
 const nodeItems = computed(() =>
   mapNodeEntries.value.map((entry) => ({
     label: formatScreenshotNodeLabel(entry, {
-      dashboardMapNodeId: dashboardMapNodeId.value,
+      dashboardMapNodeIds: dashboardMapNodeIds.value,
       mapOfDashboardLabel: t('dynamicReport.mapOfThisDashboard'),
     }),
     value: entry.node.id,
@@ -220,9 +237,21 @@ const selectedNode = computed(() =>
   nodes.value.find((node) => node.id === selectedNodeId.value),
 )
 
-const previewContext = computed(() =>
-  spatialDisplay.value?.getScreenshotContext(),
+const screenshotState = computed(() =>
+  spatialDisplay.value?.getScreenshotState(),
 )
+// Quick steps in time do not make the reason flicker
+const shownBlocker = refDebounced(
+  computed(() => (map.value ? screenshotState.value?.blocker : undefined)),
+  500,
+)
+const blockerTexts = {
+  loading: 'dynamicReport.screenshotBlockedLoading',
+  noTimes: 'dynamicReport.screenshotBlockedNoTimes',
+  hidden: 'dynamicReport.screenshotBlockedHidden',
+}
+const blockerId = useId()
+const previewContext = computed(() => screenshotState.value?.context)
 const previewCaption = computed(() => {
   const context = previewContext.value
   if (!selectedNode.value || !context) return ''
@@ -268,7 +297,7 @@ watch(open, (isOpen) => {
   selectedNodeId.value = resolveInitialScreenshotNodeId({
     roots: store.nodes,
     mapNodes: nodes.value,
-    dashboardMapNodeId: dashboardMapNodeId.value,
+    dashboardMapNodeIds: dashboardMapNodeIds.value,
     initialNodeId: props.initialNodeId,
     lastCapturedNodeId: lastCapturedNodeId.value,
     sessionNodeId: sessionLastNodeId.value || undefined,
@@ -307,17 +336,24 @@ function onNavigate(route: NavigateRoute) {
   if (typeof params?.layerName === 'string') layerName.value = params.layerName
 }
 
+const canCapture = computed(
+  () =>
+    !!map.value &&
+    !busy.value &&
+    !!previewContext.value &&
+    !screenshotState.value?.blocker,
+)
+
 async function capture() {
   const currentMap = map.value
   const node = selectedNode.value
-  if (!currentMap || !node) return
+  const context = previewContext.value
+  if (!canCapture.value || !currentMap || !node || !context) return
   const version = selectionVersion
   const selectedWidth = screenshotWidth.value
   busy.value = true
   error.value = ''
   try {
-    const context = spatialDisplay.value?.getScreenshotContext()
-    if (!context) throw new Error('The screenshot data layer is not ready')
     const nodeName = node.name ?? node.id
     const caption = formatScreenshotCaption(nodeName, context, t)
     const image = await captureNodeScreenshot(currentMap, {
@@ -325,18 +361,12 @@ async function capture() {
         preview.value?.querySelector<HTMLElement>('.colourbar-container') ??
         undefined,
       width: selectedWidth,
+      isCurrent: () =>
+        !screenshotState.value?.blocker &&
+        isEqual(previewContext.value, context),
     })
     if (version !== selectionVersion || currentMap !== map.value || !open.value)
       return
-    const latestContext = spatialDisplay.value?.getScreenshotContext()
-    if (
-      latestContext?.source !== context.source ||
-      latestContext.validTime !== context.validTime ||
-      formatScreenshotCaption(nodeName, latestContext, t) !== caption
-    )
-      throw new Error(
-        'The screenshot data layer or valid time changed during capture',
-      )
     lastCapturedNodeId.value = node.id
     emit('capture', image, nodeName, caption)
     open.value = false

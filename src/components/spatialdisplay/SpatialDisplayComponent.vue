@@ -21,11 +21,13 @@
       :sourceId="mapIds.wms.source"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
+      @drawn="drawnLayer = $event"
     />
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${layerOptions.name}`"
+      :key="`streamline-layer-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      @drawn="drawnLayer = $event"
       :layerOptions="layerOptions"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
@@ -234,6 +236,7 @@ import {
   watch,
   watchEffect,
   onScopeDispose,
+  shallowRef,
   useTemplateRef,
 } from 'vue'
 import {
@@ -266,11 +269,7 @@ import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
 import { useSpatialDisplayShortcuts } from '@/services/useShortcut/spatialDisplay'
 import ColourPanel from '@/components/wms/panel/ColourPanel.vue'
 import { useReportMapTime } from '@/services/useReportMapTime'
-import { provideColourScalesStore } from '@/stores/colourScales'
-import {
-  isDepthRange,
-  type ScreenshotContext,
-} from '@/lib/dynamic-report/screenshotDialog'
+import { useScreenshotState } from '@/services/useScreenshotState'
 import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
 import ElevationSlider from '@/components/wms/ElevationSlider.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -294,7 +293,10 @@ import type {
   TimeSeriesGridMaxValuesFilter,
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
-import { useColourScalesStore } from '@/stores/colourScales'
+import {
+  provideColourScalesStore,
+  useColourScalesStore,
+} from '@/stores/colourScales'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { styleToId } from '@/lib/legend'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -467,27 +469,7 @@ useSpatialDisplayShortcuts({
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
-function getScreenshotContext(): ScreenshotContext | undefined {
-  const layer = layerOptions.value
-  if (!layer?.time) return undefined
-  const capabilities = props.layerCapabilities
-  return {
-    source: layer.name,
-    layerTitle: capabilities?.title,
-    groupTitle: capabilities?.groupTitle,
-    moduleInstanceId: capabilities?.keywordList?.[0]?.moduleInstanceId,
-    elevation:
-      capabilities?.elevation && typeof layer.elevation === 'number'
-        ? {
-            value: layer.elevation,
-            unit: elevationUnit.value,
-            isDepth: isDepthRange(capabilities.elevation),
-          }
-        : undefined,
-    validTime: layer.time.toISOString(),
-  }
-}
-defineExpose({ getScreenshotContext })
+const drawnLayer = shallowRef<AnimatedRasterLayerOptions>()
 const isLoading = ref(false)
 
 const legendLayerStyles = ref<Style[]>()
@@ -515,6 +497,20 @@ if (localPinia) {
 const currentColourScaleIds = ref<string[]>([])
 const { currentScale: currentColourScale, currentScales: currentColourScales } =
   useColourScales(currentColourScaleIds, () => colourScalesStore.scales)
+
+const screenshotState = useScreenshotState({
+  layerName: () => props.layerName,
+  capabilities: () => props.layerCapabilities,
+  times: () => props.times,
+  isLayerShown: showLayer,
+  requested: layerOptions,
+  chosen: getChosenLayerOptions,
+  drawn: drawnLayer,
+  isStreamline: () => layerKind.value === LayerKind.Streamline,
+  colourScale: currentColourScale,
+  ensembles,
+})
+defineExpose({ getScreenshotState: () => screenshotState.value })
 
 const workflowsStore = useWorkflowsStore()
 
@@ -795,12 +791,15 @@ watch(selectedDate, () => {
 })
 
 function setLayerOptions(): void {
+  layerOptions.value = getChosenLayerOptions()
+}
+
+function getChosenLayerOptions(): AnimatedRasterLayerOptions | undefined {
   if (!props.layerName || !selectedDate.value || !props.layerCapabilities) {
-    layerOptions.value = undefined
-    return
+    return undefined
   }
 
-  layerOptions.value = {
+  return {
     name: props.layerName,
     time: selectedDate.value,
     aggregationLabel: doShowAggregated.value

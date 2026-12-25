@@ -116,7 +116,7 @@ interface Emits {
 const emit = defineEmits<Emits>()
 const spatialDisplay = ref<InstanceType<typeof SpatialDisplayComponent>>()
 defineExpose({
-  getScreenshotContext: () => spatialDisplay.value?.getScreenshotContext(),
+  getScreenshotState: () => spatialDisplay.value?.getScreenshotState(),
 })
 
 const taskRunId = ref<string>()

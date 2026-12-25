@@ -7,8 +7,8 @@ import {
   formatReportTimeStatus,
   formatScreenshotCaption,
   formatScreenshotNodeLabel,
-  isDepthRange,
   resolveInitialScreenshotNodeId,
+  type ScreenshotContext,
 } from '@/lib/dynamic-report/screenshotDialog'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
@@ -72,14 +72,14 @@ describe('screenshotDialog helpers', () => {
 
       const labels = entries.map((entry) =>
         formatScreenshotNodeLabel(entry, {
-          dashboardMapNodeId: 'north-level',
+          dashboardMapNodeIds: ['north-level', 'south-level'],
           mapOfDashboardLabel: 'map of this dashboard',
         }),
       )
       expect(labels).toEqual([
         'Wind',
         'Water level · North Basin · map of this dashboard',
-        'Water level · South Basin',
+        'Water level · South Basin · map of this dashboard',
       ])
     })
   })
@@ -115,11 +115,22 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
-          dashboardMapNodeId: 'offshore-waves',
+          dashboardMapNodeIds: ['offshore-waves', 'air-pressure'],
           initialNodeId: 'estuary-currents',
           sessionNodeId: 'air-pressure',
         }),
       ).toBe('offshore-waves')
+    })
+
+    it("prefers the map of the report's own node of several maps", () => {
+      expect(
+        resolveInitialScreenshotNodeId({
+          roots: topology,
+          mapNodes,
+          dashboardMapNodeIds: ['offshore-waves', 'estuary-currents'],
+          initialNodeId: 'estuary-currents',
+        }),
+      ).toBe('estuary-currents')
     })
 
     it('picks the node itself when not in a dashboard and the node has a map', () => {
@@ -127,6 +138,7 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
+          dashboardMapNodeIds: [],
           initialNodeId: 'marine-overview',
           sessionNodeId: 'air-pressure',
         }),
@@ -141,6 +153,7 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
+          dashboardMapNodeIds: [],
           initialNodeId: 'estuary-report',
           sessionNodeId: 'air-pressure',
         }),
@@ -175,6 +188,7 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
+          dashboardMapNodeIds: [],
           initialNodeId: 'daily-summary',
           sessionNodeId: 'offshore-waves',
         }),
@@ -184,6 +198,7 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
+          dashboardMapNodeIds: [],
           initialNodeId: 'daily-summary',
         }),
       ).toBe('air-pressure')
@@ -194,7 +209,7 @@ describe('screenshotDialog helpers', () => {
         resolveInitialScreenshotNodeId({
           roots: topology,
           mapNodes,
-          dashboardMapNodeId: 'estuary-currents',
+          dashboardMapNodeIds: ['estuary-currents'],
           initialNodeId: 'estuary-report',
           lastCapturedNodeId: 'offshore-waves',
           sessionNodeId: 'air-pressure',
@@ -248,72 +263,68 @@ describe('screenshotDialog helpers', () => {
     })
   })
 
-  describe('isDepthRange and formatScreenshotCaption', () => {
-    it('distinguishes depth from elevation and includes the display time zone', async () => {
-      setDisplayTimeZone('Europe/Berlin')
-
-      expect(
-        isDepthRange({ lowerValue: -20, upperValue: 0, unitSymbol: 'm' }),
-      ).toBe(true)
-      expect(
-        isDepthRange({ lowerValue: 0, upperValue: 20, units: 'Depth' }),
-      ).toBe(true)
-      expect(
-        isDepthRange({ lowerValue: 0, upperValue: 500, unitSymbol: 'm' }),
-      ).toBe(false)
-
-      const depthCaption = formatScreenshotCaption(
+  describe('formatScreenshotCaption', () => {
+    const context = {
+      source: 'currents_3d',
+      layerTitle: 'Tidal currents',
+      moduleInstanceId: 'Estuary 3D',
+      validTime: '2026-12-25T02:30:00.000Z',
+    }
+    const caption = (more: Partial<ScreenshotContext> = {}) =>
+      formatScreenshotCaption(
         'Tidal currents',
-        {
-          source: 'currents_3d',
-          layerTitle: 'Tidal currents',
-          moduleInstanceId: 'Estuary 3D',
-          elevation: { value: -0, unit: 'm', isDepth: true },
-          validTime: '2026-12-25T02:30:00.000Z',
-        },
+        { ...context, ...more },
         translate,
       )
-      expect(depthCaption).toBe(
-        'Tidal currents, Estuary 3D, depth 0 m, 25 Dec 2026, 03:30 CET',
-      )
 
-      const elevationCaption = formatScreenshotCaption(
-        'Air pressure',
-        {
-          source: 'pressure_grid',
-          layerTitle: 'Regional forecast',
-          elevation: { value: 150, unit: 'm', isDepth: false },
-          validTime: '2026-12-25T02:00:00.000Z',
-        },
-        translate,
-      )
-      expect(elevationCaption).toBe(
-        'Air pressure, Regional forecast, elevation 150 m, 25 Dec 2026, 03:00 CET',
-      )
+    beforeEach(() => setDisplayTimeZone('Europe/Berlin'))
 
-      const plainCaption = formatScreenshotCaption(
-        'Rainfall',
-        {
-          source: 'radar_1h',
-          validTime: '2026-12-25T02:00:00.000Z',
-        },
-        translate,
+    it('names the node, the source and the time in the display time zone', () => {
+      expect(caption()).toBe(
+        'Tidal currents, Estuary 3D, 25 Dec 2026, 03:30 CET',
       )
-      expect(plainCaption).toBe('Rainfall, radar_1h, 25 Dec 2026, 03:00 CET')
+      expect(
+        caption({ layerTitle: undefined, moduleInstanceId: undefined }),
+      ).toBe('Tidal currents, currents_3d, 25 Dec 2026, 03:30 CET')
+      expect(caption({ layerTitle: 'Regional model' })).toContain(
+        'Tidal currents, Regional model, 25',
+      )
+    })
 
+    it.each([
+      [{ value: -5, unit: 'm', isDepth: false }, 'level -5 m'],
+      [{ value: 5, unit: 'm', isDepth: true }, 'depth 5 m'],
+      [{ value: -0, unit: 'm', isDepth: true }, 'depth 0 m'],
+      [{ value: -2.5, unit: 'm', isDepth: false }, 'level -2.5 m'],
+      [{ value: 0.995, isDepth: false }, 'level 0.995'],
+      [{ value: 1000, unit: 'hPa', isDepth: false }, 'level 1000 hPa'],
+    ])('writes the elevation %o as %s', (elevation, text) => {
+      expect(caption({ elevation })).toContain(`, ${text}, 25 Dec`)
+    })
+
+    it('names what the user chose instead of the default', () => {
+      expect(
+        caption({
+          aggregation: '3 hours',
+          ensembleMember: '7',
+          taskRun: {
+            name: 'Morning run',
+            timeZero: Date.parse('2026-12-25T00:00:00Z'),
+          },
+        }),
+      ).toContain(
+        'aggregation 3 hours, ensemble member 7, task run Morning run 25 Dec 2026, 01:00 CET, 25 Dec',
+      )
+      expect(caption({ aggregation: null })).toContain(', not aggregated,')
+    })
+
+    it('uses the notation of the language', async () => {
       await setI18nLanguage(i18n, 'de')
-      const germanCaption = formatScreenshotCaption(
-        'Strömung',
-        {
-          source: 'currents_3d',
-          groupTitle: 'Ästuar 3D',
-          elevation: { value: -5, unit: 'm', isDepth: true },
-          validTime: '2026-12-25T02:30:00.000Z',
-        },
-        translate,
-      )
-      expect(germanCaption).toContain('Strömung, Ästuar 3D, Tiefe 5 m')
-      expect(germanCaption).toMatch(/MEZ|CET/)
+      const text = caption({
+        elevation: { value: -2.5, unit: 'm', isDepth: false },
+      })
+      expect(text).toContain('Niveau -2,5 m')
+      expect(text).toMatch(/MEZ|CET/)
     })
   })
 })

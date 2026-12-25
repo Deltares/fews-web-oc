@@ -1,11 +1,12 @@
 <template></template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
 import { toMercator } from '@turf/projection'
 import {
   Coordinates,
   type ErrorEvent as MapLibreErrorEvent,
+  type ImageSource,
   ImageSourceSpecification,
   LngLat,
   LngLatBounds,
@@ -52,7 +53,11 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 
-const emit = defineEmits(['doubleclick'])
+const emit = defineEmits<{
+  doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
+  /** The layer that the map draws now, undefined while it loads another */
+  drawn: [layer?: AnimatedRasterLayerOptions]
+}>()
 
 const { map } = useMap()
 
@@ -61,6 +66,7 @@ const wmsUrl = `${baseUrl}/wms`
 const wmsProvider = new WMSProvider(wmsUrl)
 
 const sourceOptions = ref<ImageSourceSpecification>()
+let sourceLayer: AnimatedRasterLayerOptions | undefined
 
 onMounted(() => {
   isLoading.value = true
@@ -69,6 +75,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   isLoading.value = false
+  emit('drawn')
   removeHooksFromMapObject()
 })
 
@@ -84,6 +91,7 @@ const debouncedUpdate = debounce(updateSource, 100)
 
 function onMapMoveStart(): void {
   debouncedUpdate.cancel()
+  emit('drawn')
 }
 
 function onMapMoveEnd(): void {
@@ -107,6 +115,15 @@ function onDoubleClick(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
 function onStartLoading(e: MapSourceDataEvent | MapStyleDataEvent): void {
   if (e.dataType === 'source' && e.sourceId === props.sourceId) {
     isLoading.value = true
+  }
+}
+
+// An image source sends its metadata when it has a new image, not on failure
+function onNewImage(e: MapSourceDataEvent): void {
+  if (e.sourceId !== props.sourceId || e.sourceDataType !== 'metadata') return
+  const image = map?.getSource<ImageSource>(props.sourceId)
+  if (image?.url === sourceOptions.value?.url && !map?.isMoving()) {
+    emit('drawn', sourceLayer)
   }
 }
 
@@ -136,6 +153,7 @@ function addHooksToMapObject() {
   }
   map?.on('dataloading', onStartLoading)
   map?.on('sourcedata', onEndLoading)
+  map?.on('sourcedata', onNewImage)
   map?.on('error', onError)
 }
 
@@ -146,6 +164,7 @@ function removeHooksFromMapObject(): void {
   map?.off('dblclick', onDoubleClick)
   map?.off('dataloading', onStartLoading)
   map?.off('sourcedata', onEndLoading)
+  map?.off('sourcedata', onNewImage)
   map?.off('error', onError)
 }
 
@@ -188,6 +207,8 @@ watch(() => props.layer, debouncedUpdate, { immediate: true })
 function updateSource() {
   if (!map || map.isMoving()) return
 
+  emit('drawn')
+  sourceLayer = toRaw(props.layer)
   sourceOptions.value = getImageSourceOptions()
 }
 

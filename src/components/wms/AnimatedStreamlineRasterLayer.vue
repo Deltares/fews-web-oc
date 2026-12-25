@@ -9,7 +9,7 @@ import {
   TrailParticleShape,
 } from '@deltares/webgl-streamline-visualizer'
 import { useMap } from '@/services/useMap'
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted, toRaw, watch } from 'vue'
 
 import { configManager } from '@/services/application-config'
 import { type AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -56,7 +56,15 @@ const props = withDefaults(defineProps<Props>(), {
   enableDoubleClick: false,
 })
 const isLoading = defineModel<boolean>('isLoading', { default: false })
-const emit = defineEmits(['doubleclick'])
+const emit = defineEmits<{
+  doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
+  /**
+   * The layer that the map draws now, undefined while it loads. Results of the
+   * visualiser come in any order, so this only holds for a component that is
+   * made anew for other layer options.
+   */
+  drawn: [layer?: AnimatedRasterLayerOptions]
+}>()
 
 const { map } = useMap()
 
@@ -69,6 +77,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  emit('drawn')
   removeHooksFromMapObject()
 })
 
@@ -179,16 +188,32 @@ addUpdateWatcher(
 )
 
 function setupLayer(): WMSStreamlineLayer {
+  const transformRequest = createTransformRequestFn()
+  // The visualiser takes the nearest time that it knows, maybe another one
+  let loadedTime: string | null = null
   const options: WMSStreamlineLayerOptions = {
     ...mergeOptions(props.layerOptions, props.streamlineOptions),
-    transformRequest: createTransformRequestFn(),
+    transformRequest: (request: Request) => {
+      const query = new URL(request.url).searchParams
+      if (query.get('request') === 'GetMap') loadedTime = query.get('time')
+      return transformRequest(request)
+    },
     downsampleFactorWMS: 2,
   }
 
   // Create and initialise new streamline layer.
   layer = new WMSStreamlineLayer(props.layerId, options)
-  layer.on('start-loading', () => (isLoading.value = true))
-  layer.on('end-loading', () => (isLoading.value = false))
+  layer.on('start-loading', () => {
+    isLoading.value = true
+    emit('drawn')
+  })
+  layer.on('end-loading', () => {
+    isLoading.value = false
+    const isRequestedTime =
+      loadedTime !== null &&
+      Date.parse(loadedTime) === props.layerOptions.time?.getTime()
+    if (isRequestedTime) emit('drawn', toRaw(props.layerOptions))
+  })
 
   // Make sure we are at the appropriate time, elevation and color scale range
   // after the visualiser has been added to the map.

@@ -1,6 +1,6 @@
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import type { Layer } from '@deltares/fews-wms-requests'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
+import { i18n } from '@/plugins/i18n'
 import { nodeHasMap } from '@/lib/topology/nodes'
 
 export interface MapNodeEntry {
@@ -11,6 +11,7 @@ export interface MapNodeEntry {
 export interface ScreenshotElevation {
   value: number
   unit?: string
+  /** The configuration names the levels depths */
   isDepth: boolean
 }
 
@@ -20,7 +21,20 @@ export interface ScreenshotContext {
   groupTitle?: string
   moduleInstanceId?: string
   elevation?: ScreenshotElevation
+  /** Not the default aggregation; null without one */
+  aggregation?: string | null
+  /** Not the default ensemble member */
+  ensembleMember?: string
+  taskRun?: { name: string; timeZero?: number }
   validTime: string
+}
+
+/** Why a picture cannot be taken now */
+export type ScreenshotBlocker = 'loading' | 'noTimes' | 'hidden'
+
+export interface ScreenshotState {
+  context?: ScreenshotContext
+  blocker?: ScreenshotBlocker
 }
 
 export interface ReportTimeStatus {
@@ -47,16 +61,15 @@ export function collectMapNodes(roots: TopologyNode[]): MapNodeEntry[] {
 
 export function formatScreenshotNodeLabel(
   entry: MapNodeEntry,
-  options: { dashboardMapNodeId?: string; mapOfDashboardLabel: string },
+  options: { dashboardMapNodeIds: string[]; mapOfDashboardLabel: string },
 ): string {
   const nodeName = entry.node.name ?? entry.node.id
   const parentName = entry.parent
     ? (entry.parent.name ?? entry.parent.id)
     : undefined
-  const dashboardTag =
-    entry.node.id === options.dashboardMapNodeId
-      ? options.mapOfDashboardLabel
-      : undefined
+  const dashboardTag = options.dashboardMapNodeIds.includes(entry.node.id)
+    ? options.mapOfDashboardLabel
+    : undefined
   return [nodeName, parentName, dashboardTag].filter(Boolean).join(' · ')
 }
 
@@ -123,7 +136,7 @@ export function findNearestMapNodeInBranch(
 export function resolveInitialScreenshotNodeId(options: {
   roots: TopologyNode[]
   mapNodes: TopologyNode[]
-  dashboardMapNodeId?: string
+  dashboardMapNodeIds: string[]
   initialNodeId?: string
   lastCapturedNodeId?: string
   sessionNodeId?: string
@@ -132,7 +145,14 @@ export function resolveInitialScreenshotNodeId(options: {
     Boolean(id && options.mapNodes.some((node) => node.id === id))
 
   if (hasMap(options.lastCapturedNodeId)) return options.lastCapturedNodeId
-  if (hasMap(options.dashboardMapNodeId)) return options.dashboardMapNodeId
+  // The map of the node of the report goes before the other maps
+  const dashboardMaps = options.dashboardMapNodeIds.filter(hasMap)
+  if (dashboardMaps.length > 0) {
+    return (
+      dashboardMaps.find((id) => id === options.initialNodeId) ??
+      dashboardMaps[0]
+    )
+  }
 
   const nearest = options.initialNodeId
     ? findNearestMapNodeInBranch(options.roots, options.initialNodeId)
@@ -173,14 +193,6 @@ function hasSeconds(date: Date): boolean {
   return date.getTime() % 60_000 !== 0
 }
 
-/** Whether the levels of a layer are below its zero level, or named depth */
-export function isDepthRange(
-  elevation: NonNullable<Layer['elevation']>,
-): boolean {
-  if (/depth/i.test(elevation.units ?? '')) return true
-  return (elevation.upperValue ?? 0) <= 0 && (elevation.lowerValue ?? 0) < 0
-}
-
 /**
  * The first name that adds something to the name of the node. The id of the
  * layer is only for a layer without a title.
@@ -198,20 +210,50 @@ function resolveLayerOrSource(
   ].find((name) => name?.trim() && normalize(name) !== normalize(nodeName))
 }
 
-// A depth of 5 m is at level -5 m of the layer
+// As the elevation slider shows it: with its sign, which depends on the axis
 function formatElevation(
   { value, unit, isDepth }: ScreenshotElevation,
   t: TranslateFn,
 ): string {
-  const rounded = Math.round((isDepth ? Math.abs(value) : value) * 100) / 100
-  // Adding 0 makes 0 of -0
-  const text = [String(rounded + 0), unit?.trim()].filter(Boolean).join(' ')
+  const number = new Intl.NumberFormat(i18n.global.locale.value, {
+    maximumFractionDigits: 3,
+    signDisplay: 'negative',
+    useGrouping: false,
+  }).format(value)
   return t(
-    isDepth
-      ? 'dynamicReport.screenshotDepth'
-      : 'dynamicReport.screenshotElevation',
-    { value: text },
+    isDepth ? 'dynamicReport.screenshotDepth' : 'dynamicReport.screenshotLevel',
+    { value: [number, unit?.trim()].filter(Boolean).join(' ') },
   )
+}
+
+/** What the user chose in the dialog instead of the default */
+function formatChoices(
+  { aggregation, ensembleMember, taskRun }: ScreenshotContext,
+  t: TranslateFn,
+): (string | undefined)[] {
+  return [
+    aggregation === null
+      ? t('dynamicReport.screenshotNotAggregated')
+      : undefined,
+    aggregation
+      ? t('dynamicReport.screenshotAggregation', { value: aggregation })
+      : undefined,
+    ensembleMember
+      ? t('dynamicReport.screenshotEnsembleMember', { value: ensembleMember })
+      : undefined,
+    taskRun
+      ? t('dynamicReport.screenshotTaskRun', {
+          value: [
+            taskRun.name,
+            taskRun.timeZero === undefined
+              ? undefined
+              : formatDisplayDate(taskRun.timeZero, 'dateTimeZone'),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        })
+      : undefined,
+  ]
 }
 
 /** Node, layer or source, level and valid time in the display time zone */
@@ -225,6 +267,7 @@ export function formatScreenshotCaption(
     nodeName,
     resolveLayerOrSource(nodeName, context),
     context.elevation ? formatElevation(context.elevation, t) : undefined,
+    ...formatChoices(context, t),
     formatDisplayDate(
       validTime,
       hasSeconds(validTime) ? 'dateTimeSecondsZone' : 'dateTimeZone',

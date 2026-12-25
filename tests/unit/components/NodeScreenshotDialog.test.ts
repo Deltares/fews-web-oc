@@ -24,7 +24,10 @@ import {
   useSelectedElevation,
 } from '@/services/useSelectedElevation'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
-import type { ScreenshotContext } from '@/lib/dynamic-report/screenshotDialog'
+import type {
+  ScreenshotBlocker,
+  ScreenshotContext,
+} from '@/lib/dynamic-report/screenshotDialog'
 import en from '@/locales/en.json'
 
 const fakeMap = { name: 'map', resize: vi.fn() }
@@ -80,6 +83,7 @@ const topologyState = vi.hoisted(() => ({
 }))
 
 const screenshotContext = vi.hoisted(() => ({
+  blocker: undefined as ScreenshotBlocker | undefined,
   get: vi.fn<() => ScreenshotContext | undefined>(() => ({
     source: 'rainfall',
     validTime: '2026-11-13T06:00:00.000Z',
@@ -110,7 +114,12 @@ vi.mock('@/components/spatialdisplay/SpatialDisplay.vue', () => ({
     },
     emits: ['navigate'],
     setup(_props, { slots, emit, expose }) {
-      expose({ getScreenshotContext: screenshotContext.get })
+      expose({
+        getScreenshotState: () => ({
+          context: screenshotContext.get(),
+          blocker: screenshotContext.blocker,
+        }),
+      })
       const elevation = useSelectedElevation()
       return () =>
         h(
@@ -257,6 +266,7 @@ beforeEach(() => {
 afterEach(() => {
   mobile.value = false
   lastInitialFocus.fn = undefined
+  screenshotContext.blocker = undefined
   setDisplayTimeZone(SYSTEM_TIME_ZONE)
   sessionStorage.clear()
   vi.unstubAllEnvs()
@@ -285,7 +295,7 @@ function mountDialog(options?: {
   const Root = defineComponent({
     setup() {
       if (options?.dashboardMapNodeId) {
-        provideDashboardMap()
+        provideDashboardMap({ id: 'dash', cssTemplate: 'grid.css', groups: [] })
         const elevation = provideSelectedElevation()
         watch(dashboardElevation, (value) => (elevation.value = value))
         watch(elevation, (value) => (dashboardElevation.value = value))
@@ -416,6 +426,7 @@ describe('node screenshot dialog', () => {
       // Switch to 'three' and capture a screenshot
       first.nodeSelect().value = 'three'
       first.nodeSelect().dispatchEvent(new Event('change'))
+      await new Promise((resolve) => setTimeout(resolve))
       await vi.waitFor(() => expect(first.addButton().disabled).toBe(false))
       first.addButton().click()
       await vi.waitFor(() => expect(first.open.value).toBe(false))
@@ -549,6 +560,7 @@ describe('node screenshot dialog', () => {
       )
       expect(captureNodeScreenshot).toHaveBeenCalledWith(fakeMap, {
         legend: expect.any(HTMLElement),
+        isCurrent: expect.any(Function),
         width: 1920,
       })
       expect(open.value).toBe(false)
@@ -580,6 +592,7 @@ describe('node screenshot dialog', () => {
         await vi.waitFor(() => expect(captured).toHaveBeenCalled())
         expect(captureNodeScreenshot).toHaveBeenCalledWith(fakeMap, {
           legend: expect.any(HTMLElement),
+          isCurrent: expect.any(Function),
           width: size,
         })
       } finally {
@@ -634,34 +647,35 @@ describe('node screenshot dialog', () => {
     }
   })
 
-  it('does not insert a screenshot with a stale valid time', async () => {
-    let finish!: (image: Blob) => void
-    vi.mocked(captureNodeScreenshot).mockReturnValueOnce(
-      new Promise((resolve) => {
-        finish = resolve
-      }),
-    )
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { app, open, captured, host, addButton } = mountDialog()
+  it('tells the capture when the map no longer shows the caption', async () => {
+    vi.mocked(captureNodeScreenshot).mockReturnValueOnce(new Promise(() => {}))
+    const { app, addButton } = mountDialog()
     try {
       await vi.waitFor(() => expect(addButton().disabled).toBe(false))
       addButton().click()
       await vi.waitFor(() => expect(captureNodeScreenshot).toHaveBeenCalled())
-      screenshotContext.get.mockReturnValue({
-        source: 'rainfall',
-        validTime: '2026-11-13T07:00:00.000Z',
-      })
-      finish(new Blob(['map'], { type: 'image/png' }))
-      await vi.waitFor(() =>
-        expect(host.textContent).toContain(
-          en.dynamicReport.screenshotCaptureFailed,
-        ),
-      )
-      expect(captured).not.toHaveBeenCalled()
-      expect(open.value).toBe(true)
+      const { isCurrent } = vi.mocked(captureNodeScreenshot).mock.lastCall![1]!
+      expect(isCurrent!()).toBe(true)
     } finally {
       app.unmount()
-      log.mockRestore()
+    }
+  })
+
+  it.each([
+    ['loading', en.dynamicReport.screenshotBlockedLoading],
+    ['noTimes', en.dynamicReport.screenshotBlockedNoTimes],
+    ['hidden', en.dynamicReport.screenshotBlockedHidden],
+  ] as const)('cannot add while %s and says why', async (blocker, text) => {
+    screenshotContext.blocker = blocker
+    const { app, host, addButton } = mountDialog()
+    try {
+      const reason = () =>
+        host.querySelector('[data-testid="screenshot-blocker"] span')!
+      await vi.waitFor(() => expect(reason().textContent).toBe(text))
+      expect(addButton().disabled).toBe(true)
+      expect(addButton().getAttribute('aria-describedby')).toBe(reason().id)
+    } finally {
+      app.unmount()
     }
   })
 
@@ -691,6 +705,7 @@ describe('node screenshot dialog', () => {
       )
       expect(captureNodeScreenshot).toHaveBeenCalledWith(fakeMap, {
         legend: expect.any(HTMLElement),
+        isCurrent: expect.any(Function),
         width: 1920,
       })
     } finally {
