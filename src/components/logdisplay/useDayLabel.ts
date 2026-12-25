@@ -2,14 +2,14 @@ import { DateTime } from 'luxon'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 
+function relativeDay(date: string, today: DateTime): string | undefined {
+  if (date === today.toISODate()) return 'Today'
+  if (date === today.minus({ days: 1 }).toISODate()) return 'Yesterday'
+}
+
 /** The texts for a day in the display time zone, given as yyyy-MM-dd */
 export function useDayLabel() {
   const { d } = useDisplayDateFormat()
-
-  function relativeDay(date: string, today: DateTime): string | undefined {
-    if (date === today.toISODate()) return 'Today'
-    if (date === today.minus({ days: 1 }).toISODate()) return 'Yesterday'
-  }
 
   /** Today, Yesterday or 12 Jan 2026 */
   function dayLabel(date: string): string {
