@@ -20,7 +20,7 @@ const chartEngines: Record<
   },
   v5: {
     chart: '.chart-v5',
-    canvas: '.chart-container > svg > rect',
+    canvas: '.chart-container > svg > rect:not([data-layer])',
     brushSelection: '[data-layer="brush"] [data-brush-selection]',
     // Beyond three charts the v5 plots shrink to their 160px minimum height
     svgHeight: (count) => (count <= 2 ? 358 : count === 3 ? 216 : 160),

@@ -1,9 +1,11 @@
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { i18n } from '@/plugins/i18n'
+import { systemTimeAuthority } from '@/services/system-time'
 import {
   alignGroup,
   effect,
   linearScale,
+  sharedClock,
   sharedPointer,
   sharedSelection,
   timeScale,
@@ -24,6 +26,7 @@ export function createV5ChartGroup(): V5ChartGroup {
     elevationPointer: sharedPointer({ by: 'y' }),
     align: alignGroup(),
     selection: sharedSelection(),
+    clock: sharedClock({ now: () => systemTimeAuthority.now().getTime() }),
     timeScaleInitialized: false,
     brushTimeScaleInitialized: false,
     elevationScaleInitialized: false,

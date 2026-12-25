@@ -3,8 +3,18 @@ import {
   expect as baseExpect,
   type Page,
   type Route,
+  type Locator,
 } from '@playwright/test'
 import { expectNoViolations } from './axe'
+
+/** Retries, as the time marker plugin draws new nodes when the plot changes */
+async function boxOf(locator: Locator) {
+  let box: Awaited<ReturnType<Locator['boundingBox']>> = null
+  await expect
+    .poll(async () => (box = await locator.boundingBox()))
+    .not.toBeNull()
+  return box!
+}
 
 const story = 'timeseries/TimeSeriesWindow/RunWindow'
 // The window loads its charts and its data after it is mounted, which can
@@ -150,14 +160,13 @@ test('the window says which run the chart shows and marks T0', async ({
   expect(chart.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 1)
   expect(lineBox.width).toBeCloseTo(toolbar.width, 0)
 
-  const mark = component.getByTestId('chart-t0-mark')
+  const plotSvg = component.locator('.chart-container > svg')
+  const mark = plotSvg.locator('[data-time-marker]')
   await expect(mark).toHaveCount(1)
-  await expect(mark.locator('text')).toHaveText('T0')
+  await expect(plotSvg.locator('[data-time-marker-label]')).toHaveText('T0')
   // T0 is the middle of the period of the display
-  const plot = (await component
-    .locator('.chart-container > svg')
-    .boundingBox())!
-  const x = (await mark.locator('line').boundingBox())!.x
+  const plot = (await plotSvg.boundingBox())!
+  const x = (await boxOf(mark.locator('line'))).x
   expect(x).toBeGreaterThan(plot.x + plot.width * 0.4)
   expect(x).toBeLessThan(plot.x + plot.width * 0.65)
 
@@ -221,7 +230,9 @@ test('says no status when the task runs of the display cannot be read', async ({
   await expect(entry).toHaveText(
     /^Coastal model\s*·\s*T0 \d\d \w+ \d{4}, \d\d:00 \S+\s*·\s*18 h old$/,
   )
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(1)
   await expect
     .poll(() => requests.filter((r) => r.startsWith('taskruns')).length)
     .toBeGreaterThan(0)
@@ -241,7 +252,9 @@ test('series of a newer run than the display names: no line and no mark', async 
     component.locator('.chart-container svg path[data-mark="line"]').first(),
   ).toBeVisible()
   await expect(runLine(page)).toHaveCount(0)
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(0)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(0)
   await expect(component).not.toContainText('18 h old')
 })
 
@@ -257,7 +270,9 @@ test('requests that name the task run: the run of the display is certain', async
   await expect(runLine(page).getByTestId('run-line-entry')).toHaveText(
     /^Coastal model.*18 h old\s*·\s*Current$/,
   )
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(1)
 })
 
 test('the only run in the line keeps its index when the display has more', async ({
@@ -271,7 +286,7 @@ test('the only run in the line keeps its index when the display has more', async
   await expect(entry).toHaveCount(1)
   await expect(entry).toHaveText(/^\s*\[1\]\s*Coastal model.*18 h old/)
   await expect(
-    component.getByTestId('chart-t0-mark').locator('text'),
+    component.locator('.chart-container > svg [data-time-marker-label]'),
   ).toHaveText('T0 [1]')
 })
 
@@ -284,7 +299,9 @@ test('a run without task run has the module as name and no status', async ({
   await expect(runLine(page).getByTestId('run-line-entry')).toHaveText(
     /^Coastal_forecast, Coastal_hindcast\s*·\s*T0 .*·\s*18 h old$/,
   )
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(1)
   expect(requests.filter((r) => r.startsWith('taskruns'))).toEqual([])
 })
 
@@ -336,7 +353,9 @@ test('a display without runs has no line and no mark', async ({
     component.locator('.chart-container svg path[data-mark="line"]').first(),
   ).toBeVisible()
   await expect(runLine(page)).toHaveCount(0)
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(0)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(0)
   expect(requests.filter((r) => r.startsWith('taskruns'))).toEqual([])
 })
 
@@ -379,7 +398,9 @@ test('a run that the display names is in the line before its series', async ({
   const chart = component.locator('.chart-v5')
   const before = (await chart.boundingBox())!
   release()
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(1)
   expect((await chart.boundingBox())!.y).toBe(before.y)
 })
 
@@ -428,12 +449,20 @@ test('several plots have one line, also when one of them cannot be drawn', async
     'Coastal model',
   )
   // T0 is marked in the chart that is drawn, not over the message
-  await expect(component.getByTestId('chart-t0-mark')).toHaveCount(1)
-  const mark = (await component.getByTestId('chart-t0-mark').boundingBox())!
+  await expect(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  ).toHaveCount(1)
+  const mark = await boxOf(
+    component.locator('.chart-container > svg [data-time-marker]'),
+  )
   const message = (await component
     .getByText('This chart cannot be shown.')
     .boundingBox())!
   expect(mark.y).toBeGreaterThanOrEqual(message.y + message.height)
+  const label = await boxOf(
+    component.locator('.chart-container > svg [data-time-marker-label]'),
+  )
+  expect(label.y).toBeGreaterThanOrEqual(message.y + message.height)
   expect(errors).toEqual([])
   if (shots) await component.screenshot({ path: `${shots}/window-error.png` })
 })

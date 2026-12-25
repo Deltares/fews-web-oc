@@ -25,8 +25,22 @@ vi.mock('@/stores/alerts', () => ({
   }),
 }))
 
+const themeState = vi.hoisted(() => ({ name: 'light' as 'light' | 'dark' }))
+const userSettingsState = vi.hoisted(() => ({
+  chartColorContrast: 'auto' as 'auto' | 'none',
+}))
+const themeRef = ref<'light' | 'dark'>('light')
+const contrastRef = ref<'auto' | 'none'>('auto')
+
 vi.mock('@/services/useTheme', () => ({
-  useTheme: () => ({ name: ref('light') }),
+  useTheme: () => ({ name: themeRef }),
+}))
+vi.mock('@/stores/userSettings', () => ({
+  useUserSettingsStore: () => ({
+    get chartColorContrast() {
+      return contrastRef.value
+    },
+  }),
 }))
 vi.mock('@/components/ui/table/UiTable.vue', () => ({
   default: defineComponent({
@@ -40,6 +54,18 @@ vi.mock('@/components/ui/table/UiTable.vue', () => ({
       return () =>
         h('div', [
           slots.toolbar?.(),
+          props.table
+            .getAllLeafColumns()
+            .map(
+              (column: {
+                id: string
+                columnDef: { meta?: { ui?: { accent?: string } } }
+              }) =>
+                h('span', {
+                  'data-testid': `header-accent-${column.id}`,
+                  'data-accent': column.columnDef.meta?.ui?.accent ?? '',
+                }),
+            ),
           slotNames('header-actions-').map((name) => slots[name]?.()),
           props.table
             .getRowModel()
@@ -182,6 +208,8 @@ describe('TimeSeriesTable save handling', () => {
   let container: HTMLDivElement
 
   beforeEach(() => {
+    themeRef.value = themeState.name
+    contrastRef.value = userSettingsState.chartColorContrast
     container = document.createElement('div')
     document.body.appendChild(container)
     globalThis.ResizeObserver = class {
@@ -405,5 +433,33 @@ describe('TimeSeriesTable save handling', () => {
     expect(saveChanges.mock.calls[1][0]['editable-series'][0].value).toBe('42')
     expect(emittedChanges).toHaveLength(1)
     expect(editingStates).toEqual([true, false])
+  })
+
+  it('adjusts series header accent colours in dark theme according to colorContrast', async () => {
+    themeRef.value = 'dark'
+    contrastRef.value = 'auto'
+    const darkSeriesConfig = {
+      ...config,
+      series: [
+        {
+          ...config.series[0],
+          style: { stroke: '#000080' },
+        },
+      ],
+    } as unknown as ChartConfig
+
+    mountTable(vi.fn(), darkSeriesConfig)
+    await flushPromises()
+
+    const accent = container.querySelector(
+      '[data-testid="header-accent-editable-series"]',
+    )
+    const adjusted = accent?.getAttribute('data-accent')
+    expect(adjusted).toBeTruthy()
+    expect(adjusted).not.toBe('#000080')
+
+    contrastRef.value = 'none'
+    await flushPromises()
+    expect(accent?.getAttribute('data-accent')).toBe('#000080')
   })
 })

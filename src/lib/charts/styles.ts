@@ -1,22 +1,49 @@
 import { SvgPropertiesHyphen } from 'csstype'
 import type { ChartMarker, ChartMarkerShape } from './types/ChartMarker'
 
-/**
- * Converts a hexadecimal color code to its RGB representation.
- * @param hex - The hexadecimal color code to convert.
- * @param alpha - Optional alpha value for the RGBA representation.
- * @returns The RGB or RGBA representation of the color code.
- */
-function hexToRGB(hex: string, alpha?: string | number) {
-  const r = Number.parseInt(hex.slice(1, 3), 16),
-    g = Number.parseInt(hex.slice(3, 5), 16),
-    b = Number.parseInt(hex.slice(5, 7), 16)
+const HEX6_RE = /^#[\da-f]{6}$/i
+const HEX3_RE = /^#[\da-f]{3}$/i
 
-  if (alpha) {
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`
-  } else {
-    return `rgb(${r}, ${g}, ${b})`
+/**
+ * Converts a FEWS color (typically `#rrggbb`, or a named CSS color) to an RGB/RGBA
+ * string with optional alpha without producing `NaN` channels for non-hex names.
+ */
+function hexToRGB(color: string, alpha?: string | number) {
+  // Black and unusable colours stay opaque
+  if (color === 'currentColor') return color
+  const numericAlpha = alpha === undefined ? undefined : Number(alpha)
+  if (HEX6_RE.test(color)) {
+    const r = Number.parseInt(color.slice(1, 3), 16)
+    const g = Number.parseInt(color.slice(3, 5), 16)
+    const b = Number.parseInt(color.slice(5, 7), 16)
+    return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`
   }
+  if (HEX3_RE.test(color)) {
+    const r = Number.parseInt(color[1] + color[1], 16)
+    const g = Number.parseInt(color[2] + color[2], 16)
+    const b = Number.parseInt(color[3] + color[3], 16)
+    return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`
+  }
+  if (
+    numericAlpha !== undefined &&
+    Number.isFinite(numericAlpha) &&
+    numericAlpha < 1
+  ) {
+    return `color-mix(in srgb, ${color} ${Math.round(numericAlpha * 100)}%, transparent)`
+  }
+  return color
+}
+
+/**
+ * The FEWS colour to draw with. Black is the default colour and follows the
+ * text colour. So does a value that is not a colour: the chart library refuses
+ * it, which would leave the whole chart unavailable.
+ */
+function fewsColor(color: string | undefined): string {
+  if (color === undefined || color === '#000000') return 'currentColor'
+  const unusable =
+    typeof CSS !== 'undefined' && CSS.supports?.('color', color) === false
+  return unusable ? 'currentColor' : color
 }
 
 /**
@@ -69,10 +96,7 @@ export function cssStyleFromFewsLine(item: {
     }
   }
   const alpha = item.opaquenessPercentage ? item.opaquenessPercentage / 100 : 1
-  style.stroke =
-    item.color === undefined || item.color === '#000000'
-      ? 'currentColor'
-      : hexToRGB(item.color, alpha)
+  style.stroke = hexToRGB(fewsColor(item.color), alpha)
   return style
 }
 
@@ -107,10 +131,7 @@ export function cssStyleFromFewsArea(item: {
     }
   }
   const alpha = item.opaquenessPercentage ? item.opaquenessPercentage / 100 : 1
-  style.fill =
-    item.color === undefined || item.color === '#000000'
-      ? 'currentColor'
-      : hexToRGB(item.color, alpha)
+  style.fill = hexToRGB(fewsColor(item.color), alpha)
   return style
 }
 
@@ -175,10 +196,7 @@ export function cssStyleFromFewsMarker(item: {
   markerStyle?: string
   color?: string
 }): SvgPropertiesHyphen {
-  const color =
-    item.color === undefined || item.color === '#000000'
-      ? 'currentColor'
-      : item.color
+  const color = fewsColor(item.color)
   const style: SvgPropertiesHyphen = {
     stroke: color,
     fill: color,

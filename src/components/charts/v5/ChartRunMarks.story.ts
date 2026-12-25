@@ -1,4 +1,4 @@
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, onUnmounted, watchEffect } from 'vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
@@ -6,6 +6,9 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { setThemeSetting } from '@/services/useTheme'
+import { systemTimeAuthority } from '@/services/system-time'
+import { useSystemTimeStore } from '@/stores/systemTime'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
 const HOUR = 3_600_000
@@ -49,8 +52,26 @@ export const Marks = defineComponent({
     close: { type: Boolean, default: false },
     verticalProfile: { type: Boolean, default: false },
     width: { type: String, default: '780px' },
+    /** Hours between the two runs */
+    apart: { type: Number, default: 18 },
+    /** FEWS time in hours after T0; without it there is no Now line */
+    nowHours: { type: Number, default: undefined },
   },
   setup(props) {
+    watchEffect(() => {
+      setThemeSetting(props.theme === 'dark' ? 'dark' : 'light')
+    })
+    onUnmounted(() => setThemeSetting('auto'))
+
+    const systemTimeStore = useSystemTimeStore()
+    watchEffect(() => {
+      if (props.nowHours === undefined) return
+      const now = new Date(T0 + props.nowHours * HOUR)
+      systemTimeAuthority.setFallbackRunningNow(now)
+      systemTimeStore.systemTime = now
+      systemTimeStore.hasServerTime = true
+    })
+
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
     const config: ChartConfig = {
@@ -74,10 +95,14 @@ export const Marks = defineComponent({
     }
     return () => {
       const runMarks: ChartRunMark[] = [
-        { id: 'run-1', time: new Date(T0), label: 'T0' },
+        {
+          id: 'run-1',
+          time: new Date(T0),
+          label: props.nowHours === undefined ? 'T0' : 'T0 [1]',
+        },
         {
           id: 'run-2',
-          time: new Date(T0 - (props.close ? 1 : 18) * HOUR),
+          time: new Date(T0 - (props.close ? 1 : props.apart) * HOUR),
           label: 'T0 [2]',
         },
         // Outside the period: not drawn

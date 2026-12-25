@@ -98,7 +98,7 @@ test('a maximized v5 chart keeps its plot width when the browser reports the hid
   const plotSize = (index: number) =>
     charts
       .nth(index)
-      .locator('.chart-container > svg > rect')
+      .locator('.chart-container > svg > rect:not([data-layer])')
       .evaluate((rect) => ({
         width: Number(rect.getAttribute('width')),
         height: Number(rect.getAttribute('height')),
