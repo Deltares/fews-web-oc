@@ -124,6 +124,7 @@ const {
 const { resolved, select, showCurrent } = useReportSelection(reports, {
   syncUrl: props.syncQuery ?? route?.name === 'TopologyReports',
   itemSelectable: () => props.settings.report.nonCurrentReports,
+  node: () => props.topologyNode?.id,
 })
 const selectedReport = computed(() =>
   resolved.value.status === 'empty' ? undefined : resolved.value.report,

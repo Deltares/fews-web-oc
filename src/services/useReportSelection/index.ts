@@ -8,7 +8,7 @@ import {
   type ResolvedReportSelection,
 } from '@/lib/router/reportQuery'
 import type { Report } from '@deltares/fews-pi-requests'
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
 interface Options {
@@ -16,6 +16,8 @@ interface Options {
   syncUrl: boolean
   /** Whether an analysis time can be chosen, or only the current one */
   itemSelectable: () => boolean
+  /** The topology node shown, which a choice kept here belongs to */
+  node: () => string | undefined
 }
 
 /**
@@ -30,11 +32,15 @@ export function useReportSelection(
   const route = inject(routeLocationKey, undefined)
   const router = inject(routerKey, undefined)
 
-  const localSelection = ref<ReportQuerySelection>()
-  // A new list of reports starts without a choice
-  watch(reports, (list) => {
-    if (!list) localSelection.value = undefined
-  })
+  const localChoice = ref<{
+    node: string | undefined
+    selection: ReportQuerySelection | undefined
+  }>()
+
+  function localSelection() {
+    const choice = localChoice.value
+    return choice?.node === options.node() ? choice?.selection : undefined
+  }
 
   /** Without a choice of time, only the report counts: it opens as current */
   function allowed(selection: ReportQuerySelection | undefined) {
@@ -43,9 +49,7 @@ export function useReportSelection(
   }
 
   const selection = computed(() =>
-    allowed(
-      options.syncUrl ? readReportQuery(route?.query) : localSelection.value,
-    ),
+    allowed(options.syncUrl ? readReportQuery(route?.query) : localSelection()),
   )
   const resolved = computed<ResolvedReportSelection>(() =>
     reports.value
@@ -60,7 +64,7 @@ export function useReportSelection(
         hash: route.hash,
       })
     } else {
-      localSelection.value = next
+      localChoice.value = { node: options.node(), selection: next }
     }
   }
 

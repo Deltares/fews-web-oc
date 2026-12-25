@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, test, vi } from 'vitest'
 import { createApp, ref, shallowRef } from 'vue'
+import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Report } from '@deltares/fews-pi-requests'
+import { useReports } from '@/services/useReports'
 import { useReportSelection } from '@/services/useReportSelection'
+
+vi.mock('@/lib/requests/transformRequest', () => ({
+  createTransformRequestFn: () => async (request: Request) => request,
+}))
 
 const report = (moduleInstanceId: string): Report => ({
   moduleInstanceId,
@@ -32,6 +38,7 @@ async function setup(path: string, itemSelectable = true) {
       selection = useReportSelection(shallowRef([first, second]), {
         syncUrl: true,
         itemSelectable: () => selectable.value,
+        node: () => 'basin',
       })
       return () => null
     },
@@ -85,4 +92,54 @@ describe('useReportSelection', () => {
     )
     expect(router.currentRoute.value.query).toEqual({ report: 'Second' })
   })
+})
+
+/** A report panel on a dashboard, whose node an action can change */
+function setupPanel() {
+  vi.spyOn(PiWebserviceProvider.prototype, 'getReports').mockResolvedValue({
+    reports: [first],
+  })
+  const node = ref({ id: 'basin', reportIds: ['First'] })
+  let selection!: ReturnType<typeof useReportSelection>
+  const app = createApp({
+    setup() {
+      const { reports } = useReports(
+        'https://example.test',
+        () => node.value.reportIds,
+      )
+      selection = useReportSelection(reports, {
+        syncUrl: false,
+        itemSelectable: () => true,
+        node: () => node.value.id,
+      })
+      return () => null
+    },
+  })
+  app.mount(document.createElement('div'))
+
+  return { node, selection, app }
+}
+
+describe('useReportSelection on a dashboard', () => {
+  test.each([
+    ['without reports', [], { status: 'empty' }],
+    ['with the same reports', ['First'], { item: first.items[0] }],
+  ])(
+    'does not use the choice of one node for a node %s',
+    async (_, reportIds, expected) => {
+      const { node, selection, app } = setupPanel()
+      await vi.waitFor(() =>
+        expect(selection.resolved.value.status).toBe('found'),
+      )
+      selection.select(first, first.items[1])
+      expect(selection.resolved.value).toMatchObject({ item: first.items[1] })
+
+      node.value = { id: 'delta', reportIds }
+
+      await vi.waitFor(() =>
+        expect(selection.resolved.value).toMatchObject(expected),
+      )
+      app.unmount()
+    },
+  )
 })
