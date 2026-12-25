@@ -4,6 +4,8 @@
     <div
       v-if="settings.reportName && reports.length === 1 && report"
       class="tw:min-w-0 tw:truncate tw:px-3 tw:font-semibold"
+      :class="{ 'report-toolbar__name--compact': compact }"
+      :title="compact ? reportName(report) : undefined"
     >
       {{ reportName(report) }}
     </div>
@@ -27,17 +29,17 @@
 
     <UiSpacer />
 
-    <!-- In a tight toolbar one group that stays on a row; else its parts are
-         parts of the toolbar themselves -->
+    <!-- In a compact toolbar one group that stays on a row; else its parts
+         are parts of the toolbar themselves -->
     <div
-      :class="isTight ? 'report-toolbar__end--tight' : 'tw:contents'"
+      :class="compact ? 'report-toolbar__end--compact' : 'tw:contents'"
       data-testid="report-toolbar-end"
     >
       <template v-if="settings.analysisTimes">
         <div
           v-if="settings.nonCurrentReports && items.length"
           class="tw:flex tw:min-w-0 tw:items-center tw:gap-2"
-          :class="{ 'report-toolbar__time--tight': isTight }"
+          :class="{ 'report-toolbar__time--compact': compact }"
         >
           <span v-if="!isTight" :class="labelClasses" aria-hidden="true">
             {{ t('reports.analysisTime') }}
@@ -55,7 +57,7 @@
         <div
           v-else-if="!settings.nonCurrentReports && item"
           class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:me-2"
-          :class="{ 'report-toolbar__time--tight': isTight }"
+          :class="{ 'report-toolbar__time--compact': compact }"
           data-testid="report-analysis-time"
         >
           <span :class="[labelClasses, isTight && 'tw:sr-only']">{{
@@ -101,9 +103,10 @@ interface Props {
   report?: Report
   item?: ReportItem
   /**
-   * For a small space, such as a dashboard panel: in a narrow toolbar the
-   * analysis time takes the room of its date and time only, so that the
-   * toolbar needs fewer rows
+   * For a small space, such as a dashboard panel: the toolbar needs fewer
+   * rows. The names are shortened before a row is added, the analysis time
+   * asks for the room of its date and time only, and it stays on a row with
+   * the buttons after it.
    */
   compact?: boolean
 }
@@ -119,8 +122,8 @@ const { t } = useI18n()
 
 const labelClasses = [fieldLabelClasses, 'tw:shrink-0 tw:whitespace-nowrap']
 
-// Below this width of a compact toolbar, the name, the analysis time with its
-// label and age, and the buttons do not fit in one row
+// Below this width a compact toolbar leaves out the label and the age of the
+// analysis time; the label stays the name of the control
 const TIGHT_WIDTH_PX = 720
 const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
 const isTight = computed(
@@ -153,13 +156,12 @@ const timeOptions = computed(() =>
 )
 
 function timeLabel(item: ReportItem, withAge: boolean) {
-  return [
-    formatAnalysisTime(item.timeZero),
-    withAge ? formatAge(item.timeZero, now.value, t) : undefined,
-    item.isCurrent ? t('reports.current') : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const time = formatAnalysisTime(item.timeZero)
+  const age = withAge ? formatAge(item.timeZero, now.value, t) : undefined
+  const current = item.isCurrent ? t('reports.current') : undefined
+  // In a compact toolbar the end can be cut off: the age goes first
+  const parts = props.compact ? [time, current, age] : [time, age, current]
+  return parts.filter(Boolean).join(' · ')
 }
 
 function onSelectReport(value: UiSelectValue) {
@@ -174,11 +176,17 @@ function onSelectItem(value: UiSelectValue) {
 </script>
 
 <style scoped>
-/* The analysis time and the buttons after it stay on one row, and take the
-   room the row has left before the spacer does */
-.report-toolbar__end--tight {
+/* What a compact toolbar gives its room to, in this order: the name of the
+   panel, the name of the report, the analysis time beyond its date and time */
+.report-toolbar__name--compact {
+  flex: 500 1 8rem;
+  max-width: max-content;
+}
+
+/* The analysis time and the buttons after it stay on one row */
+.report-toolbar__end--compact {
   display: flex;
-  flex: 500 1 auto;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
@@ -187,7 +195,7 @@ function onSelectItem(value: UiSelectValue) {
 
 /* Asks for the room of a date and time, and takes what there is up to its
    whole text: the date and time are never cut off */
-.report-toolbar__time--tight {
+.report-toolbar__time--compact {
   flex: 1 1 13rem;
   width: 13rem;
   min-width: 13rem;
