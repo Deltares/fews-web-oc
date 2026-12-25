@@ -40,7 +40,10 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { ChartsSettings } from '@/lib/topology/componentSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getSeriesName } from '@/lib/series/seriesHeaderName'
+import {
+  createSeriesLookup,
+  getSeriesName,
+} from '@/lib/series/seriesHeaderName'
 import {
   getBarRows,
   getBarSeries,
@@ -395,10 +398,11 @@ function createMarks(
   }
 
   // Series that are left out of the legend stay without a name
+  const lookup = createSeriesLookup(resources)
   context.chartSeries = chartSeries.map((item) =>
     item.visibleInLegend === false
       ? item
-      : { ...item, name: getSeriesName(item, resources) || item.id },
+      : { ...item, name: getSeriesName(item, lookup) || item.id },
   )
   for (const [seriesIndex, item] of context.chartSeries.entries()) {
     marks.push(...createMarksForItem(item, seriesIndex, context))
