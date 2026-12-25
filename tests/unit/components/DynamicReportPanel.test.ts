@@ -33,7 +33,7 @@ vi.mock('@/lib/download/downloadFiles', () => ({
   clickDownloadBlob: downloadBlob,
 }))
 vi.mock('@/lib/dynamic-report/print', () => ({
-  printDynamicReport: vi.fn(async () => {}),
+  printDynamicReport: vi.fn(async () => ({ isStyleMissing: false })),
 }))
 
 vi.mock('@deltares/fews-pi-requests', () => ({
@@ -101,7 +101,7 @@ vi.mock('@/components/timeseries/TimeSeriesComponent.vue', () => ({
 vi.mock('@/components/reports/DynamicReportContent.vue', () => ({
   default: defineComponent({
     props: ['html', 'editable', 'initialEditorHtml'],
-    emits: ['update'],
+    emits: ['update', 'styles-loaded'],
     setup(props, { expose, emit }) {
       expose({
         insertScreenshot,
@@ -418,7 +418,7 @@ describe('DynamicReportPanel', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 
-  it('shows the original report outside export mode and restores local edits when reopened', async () => {
+  it('keeps showing local edits with their toolbar outside export mode', async () => {
     const toolbarTarget = document.createElement('div')
     getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
     const props = mountPanel({ config: config() })
@@ -431,13 +431,8 @@ describe('DynamicReportPanel', () => {
 
     props.exportMode = false
     await flushPromises()
-    expect(toolbarTarget.textContent).toBe('')
-    expect(container.querySelector('.report')?.textContent).toContain(
-      '<p>report</p>',
-    )
-    expect(container.querySelector('.report')?.textContent).not.toContain(
-      'edited',
-    )
+    expect(toolbarTarget.textContent).toContain(en.dynamicReport.edited)
+    expect(container.querySelector('.report')?.textContent).toContain('edited')
 
     props.exportMode = true
     await flushPromises()
@@ -716,23 +711,61 @@ describe('DynamicReportPanel', () => {
     expect(container.querySelector('.report')?.textContent).toContain('edited')
   })
 
-  it('clears temporary edits when the selected report location changes even if the HTML is identical', async () => {
+  it('keeps an editor without edits open for the report of another location', async () => {
     getDynamicReportDisplay.mockResolvedValue('<p>same report</p>')
     const props = mountPanel({ config: { ...config(), locationId: 'a' } })
     await flushPromises()
-    const edit = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === en.dynamicReport.editReport,
-    )!
-    edit.click()
-    await flushPromises()
-    expect(container.textContent).toContain(en.dynamicReport.applyEditsReport)
+    await click(en.dynamicReport.editReport)
     props.config = { ...config(), locationId: 'b' }
     await flushPromises()
-    expect(container.textContent).not.toContain(
-      en.dynamicReport.applyEditsReport,
+    expect(container.textContent).toContain(en.dynamicReport.applyEditsReport)
+    expect(container.textContent).not.toContain(en.dynamicReport.edited)
+
+    await click(en.dynamicReport.saveHtml)
+    expect(downloadBlob).toHaveBeenCalledWith(
+      expect.any(Blob),
+      'display-b.html',
     )
-    expect(container.querySelector('.report')?.textContent).toContain(
-      'same report',
-    )
+  })
+
+  it('keeps edits when the export of a time series window is closed', async () => {
+    getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
+    const settings = structuredClone(getDefaultSettings())
+    settings.charts.dynamicReportDisplay.enabled = true
+    app = createApp({
+      render: () =>
+        h(TimeSeriesWindowComponent, {
+          settings: settings.charts,
+          reportSettings: settings,
+          dynamicReport: config(),
+        }),
+    })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
+    app.mount(container)
+    await flushPromises()
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Time series actions"]')!
+      .click()
+    await flushPromises()
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find((item) =>
+        item.textContent?.includes(en.dynamicReport.exportReport),
+      )!
+      .click()
+    await flushPromises()
+    await click(en.dynamicReport.editReport)
+    await click('Change')
+    container
+      .querySelector<HTMLButtonElement>(
+        `[aria-label="${en.dynamicReport.closeExport}"]`,
+      )!
+      .click()
+    await flushPromises()
+
+    expect(container.querySelector('.report-export-main')).toBeNull()
+    const content = container.querySelector('.window-content')!
+    expect(content.textContent).toContain(en.dynamicReport.edited)
+    expect(content.textContent).toContain(en.dynamicReport.discardChanges)
+    expect(content.querySelector('.report')?.textContent).toContain('edited')
   })
 })

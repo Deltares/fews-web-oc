@@ -1,26 +1,54 @@
 <template>
   <div class="tw:flex tw:flex-col tw:h-full tw:w-full">
     <Teleport :to="toolbarTarget ?? 'body'" :disabled="!toolbarTarget">
+      <!-- A report with edits always has its toolbar, which says so -->
       <UiToolbar
-        v-if="showToolbar && (html || $slots['toolbar-start'] || toolbarTarget)"
+        v-if="
+          hasEdits ||
+          (showToolbar &&
+            (report.html || $slots['toolbar-start'] || toolbarTarget))
+        "
+        ref="toolbar"
+        class="tw:flex-wrap"
       >
         <UiButton
-          v-if="html"
-          variant="filled"
-          :disabled="!canEdit"
-          @click="editing ? (editing = false) : startEditing()"
+          v-if="report.html"
+          ref="editButton"
+          :variant="isEditing || !isInDashboard ? 'filled' : 'text'"
+          :disabled="!isEditing && !isUsable"
+          @click="isEditing ? stopEditing() : startEditing()"
         >
           {{
             t(
-              editing
+              isEditing
                 ? 'dynamicReport.applyEditsReport'
                 : 'dynamicReport.editReport',
             )
           }}
         </UiButton>
+        <template v-if="hasEdits">
+          <UiButton @click="isDiscardDialogOpen = true">
+            {{ t('dynamicReport.discardChanges') }}
+          </UiButton>
+          <span
+            class="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-1 tw:rounded-control tw:bg-(--ui-active) tw:px-2 tw:py-1"
+            :class="{ 'tw:order-last tw:basis-full': isNarrow }"
+            data-testid="report-edit-state"
+          >
+            <UiIcon name="mdi-pencil" size="sm" />
+            <span class="tw:min-w-0">{{ editState }}</span>
+          </span>
+          <UiIconButton
+            v-if="isBehind && isNoticeClosed"
+            ref="noticeButton"
+            icon="mdi-clock-alert-outline"
+            :label="t('dynamicReport.showDisplayMoved')"
+            @click="isNoticeClosed = false"
+          />
+        </template>
         <slot name="toolbar-start" />
         <UiTooltip
-          v-if="html"
+          v-if="report.html"
           :text="t('dynamicReport.unsavedReport')"
           toggleable
           ><template #activator="{ props: tooltipProps }"
@@ -30,76 +58,136 @@
               :tooltip="false"
               :label="t('dynamicReport.unsavedReport')" /></template
         ></UiTooltip>
-        <div class="tw:flex-1" />
-        <template v-if="editing">
+        <div class="tw:ms-auto tw:flex tw:flex-wrap tw:items-center">
+          <UiIconButton
+            v-if="isEditing && isNarrow"
+            icon="mdi-camera"
+            :label="t('dynamicReport.addScreenshot')"
+            @click="showScreenshotDialog = true"
+          />
           <UiButton
+            v-else-if="isEditing"
             prepend-icon="mdi-camera"
             @click="showScreenshotDialog = true"
           >
             {{ t('dynamicReport.addScreenshot') }}
           </UiButton>
-        </template>
-        <template v-if="showExport && html">
-          <UiButton
-            :disabled="!canEdit"
-            prepend-icon="mdi-file-code-outline"
-            @click="saveAsHtml"
-          >
-            {{ t('dynamicReport.saveHtml') }}
-          </UiButton>
-          <UiButton
-            :disabled="!canEdit"
-            prepend-icon="mdi-printer"
-            @click="saveAsPdf"
-          >
-            {{ t('dynamicReport.savePdf') }}
-          </UiButton>
-        </template>
-        <slot name="toolbar-end" />
-        <UiIconButton
-          v-if="toolbarTarget"
-          icon="mdi-close"
-          :label="t('dynamicReport.closeExport')"
-          @click="emit('close-export')"
-        />
+          <template v-if="showExport && report.html">
+            <UiMenu v-if="isNarrow">
+              <UiMenuTrigger :disabled="!isUsable">
+                {{ t('dynamicReport.export') }}
+                <UiIcon name="mdi-chevron-down" />
+              </UiMenuTrigger>
+              <UiMenuContent>
+                <UiMenuItem
+                  v-for="item in exportItems"
+                  :key="item.label"
+                  :value="item.label"
+                  @select="item.action"
+                >
+                  <UiIcon :name="item.icon" />{{ item.label }}
+                </UiMenuItem>
+              </UiMenuContent>
+            </UiMenu>
+            <template v-else>
+              <UiButton
+                v-for="item in exportItems"
+                :key="item.label"
+                :disabled="!isUsable"
+                :prepend-icon="item.icon"
+                @click="item.action"
+              >
+                {{ item.label }}
+              </UiButton>
+            </template>
+          </template>
+          <slot name="toolbar-end" />
+          <UiIconButton
+            v-if="toolbarTarget"
+            icon="mdi-close"
+            :label="t('dynamicReport.closeExport')"
+            @click="emit('close-export')"
+          />
+        </div>
       </UiToolbar>
     </Teleport>
+    <ReportNotice
+      :show="isBehind && !isNoticeClosed"
+      icon="mdi-clock-alert-outline"
+      :text="displayMovedText"
+    >
+      <template #actions>
+        <UiButton variant="outlined" @click="keepEdits">
+          {{ t('dynamicReport.keepEdits') }}
+        </UiButton>
+        <UiButton @click="discardEdits">
+          {{ t('dynamicReport.discardAndUpdate') }}
+        </UiButton>
+      </template>
+    </ReportNotice>
+    <ReportNotice
+      :show="!!report.html && isStyleMissing"
+      icon="mdi-alert-outline"
+      :text="t('dynamicReport.styleSheetFailed')"
+    />
     <div
-      v-if="html"
+      v-if="report.html"
       class="dynamic-report-editor-area tw:flex tw:flex-col tw:flex-1"
     >
       <div
-        v-if="editing && reportContent?.editor"
+        v-if="isEditing && reportContent?.editor"
+        ref="formattingToolbar"
         class="dynamic-report-formatting-toolbar tw:bg-(--ui-surface) tw:shadow-(--ui-shadow-raised) tw:rounded tw:p-1"
       >
         <BaseMenu :editor="reportContent.editor" />
       </div>
       <DynamicReportContent
-        v-if="html"
         ref="reportContent"
-        :html="displayHtml"
-        :style-html="html"
-        :initial-editor-html="editedHtml || undefined"
-        :editable="editing"
+        :key="contentKey"
+        :html="shownHtml"
+        :style-html="report.html"
+        :initial-editor-html="editedBody"
+        :editable="isEditing"
         :node-css="timeSeriesValueInputCss"
-        class="tw:flex-1"
-        :class="{ 'dynamic-report-with-formatting': editing }"
-        @update="onDocumentUpdate"
+        class="tw:flex-1 tw:min-h-0"
+        :style="isEditing ? { paddingTop: `${formattingSpace}px` } : undefined"
+        @update="setBody"
+        @styles-loaded="(failedCount) => (isStyleMissing = failedCount > 0)"
       >
         <template #node="{ node }">
-          <TimeSeriesValueInput :node="node" @change="onEdit" />
+          <TimeSeriesValueInput :node="node" @change="setValue" />
         </template>
       </DynamicReportContent>
     </div>
     <UiAlert v-if="screenshotError" type="error">{{ screenshotError }}</UiAlert>
     <UiAlert v-if="printError" type="error">{{ printError }}</UiAlert>
-    <slot v-if="!html" name="empty" />
+    <slot v-if="!report.html" name="empty" />
     <NodeScreenshotDialog
-      v-if="editing"
+      v-if="isEditing"
       v-model="showScreenshotDialog"
       :settings="settings"
       :initial-node-id="initialNodeId"
       @capture="onScreenshot"
+    />
+    <UnsavedChangesGuard
+      ref="guard"
+      :when="hasEdits"
+      guard-leave
+      @confirm="isLeaveDialogOpen = true"
+    />
+    <ConfirmModal
+      v-model="isLeaveDialogOpen"
+      :title="t('common.unsavedChanges')"
+      :message="t('common.unsavedChangesExitWarning')"
+      @confirm="leave"
+      @cancel="guard?.cancelNavigation()"
+    />
+    <ConfirmModal
+      v-model="isDiscardDialogOpen"
+      :title="t('dynamicReport.discardTitle')"
+      :message="t('dynamicReport.discardWarning')"
+      :confirm-text="t('dynamicReport.discardChanges')"
+      @confirm="discardEdits"
     />
   </div>
 </template>
@@ -110,163 +198,231 @@ import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
-import { computed, ref, watch } from 'vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import {
+  UiMenu,
+  UiMenuContent,
+  UiMenuItem,
+  UiMenuTrigger,
+} from '@/components/ui/menu'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
-import { type DynamicReportEdit, getEditKey } from '@/lib/dynamic-report/nodes'
-import { sanitizeDynamicReport } from '@/lib/dynamic-report/sanitize'
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDynamicReportFileName } from '@/lib/download/downloadDynamicReport'
 import { clickDownloadBlob } from '@/lib/download/downloadFiles'
 import { printDynamicReport } from '@/lib/dynamic-report/print'
+import { useSelectedDate } from '@/services/useSelectedDate'
+import ConfirmModal from './ConfirmModal.vue'
 import DynamicReportContent from './DynamicReportContent.vue'
+import ReportNotice from './ReportNotice.vue'
+import UnsavedChangesGuard from './UnsavedChangesGuard.vue'
 import BaseMenu from './tiptap/BaseMenu.vue'
 import TimeSeriesValueInput from './dynamic/TimeSeriesValueInput.vue'
 import NodeScreenshotDialog from './dynamic/NodeScreenshotDialog.vue'
 import timeSeriesValueInputCss from './dynamic/timeSeriesValueInput.css?inline'
+import { useReportEdits, type ReportVersion } from './dynamic/useReportEdits'
 
 interface Props {
   html: string
   displayId?: string
   locationId?: string
+  /** Shown to the user instead of the id */
+  locationName?: string
   time?: string
   initialNodeId?: string
   settings: ComponentSettings
+  /** The report is loaded for this time and location */
   canEdit: boolean
   showExport?: boolean
   showToolbar?: boolean
   toolbarTarget?: HTMLElement
 }
 
+// Below this width of the toolbar, two export buttons do not fit next to the
+// other controls
+const NARROW_WIDTH_PX = 560
+
 const props = withDefaults(defineProps<Props>(), { showToolbar: true })
 const emit = defineEmits<{ 'close-export': [] }>()
 const { t } = useI18n()
-const edits = ref(new Map<string, DynamicReportEdit>())
-const editing = ref(false)
-const editedHtml = ref('')
+
+const {
+  report,
+  shownHtml,
+  contentKey,
+  editedBody,
+  isEditing,
+  hasEdits,
+  isBehind,
+  isNoticeClosed,
+  setBody,
+  setValue,
+  startEditing,
+  stopEditing,
+  discard,
+  getHtml,
+} = useReportEdits(
+  () => ({
+    html: props.html,
+    displayId: props.displayId,
+    locationId: props.locationId,
+    locationName: props.locationName,
+    time: props.time,
+  }),
+  () => props.canEdit,
+)
+// A report with edits can be used while the display loads another one
+const isUsable = computed(() => props.canEdit || hasEdits.value)
+
 const showScreenshotDialog = ref(false)
 const screenshotError = ref('')
 const printError = ref('')
-const reportContent = ref<InstanceType<typeof DynamicReportContent>>()
+const isStyleMissing = ref(false)
+const isDiscardDialogOpen = ref(false)
+const isLeaveDialogOpen = ref(false)
+
+const reportContent = useTemplateRef('reportContent')
+const guard = useTemplateRef('guard')
+const editButton = useTemplateRef('editButton')
+const noticeButton = useTemplateRef('noticeButton')
+
+const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
+const isNarrow = computed(
+  () => toolbarWidth.value > 0 && toolbarWidth.value < NARROW_WIDTH_PX,
+)
+// The formatting toolbar floats above the report. In a narrow panel it has
+// more rows.
+const { height: formattingHeight } = useElementSize(
+  useTemplateRef('formattingToolbar'),
+  undefined,
+  { box: 'border-box' },
+)
+const formattingSpace = computed(() =>
+  Math.max(64, formattingHeight.value + 24),
+)
+// A dashboard provides the date to its panels, they have no slider
+const { dateTimeSliderEnabled } = useSelectedDate(undefined)
+const isInDashboard = computed(() => !dateTimeSliderEnabled.value)
+
+const exportItems = computed(() => [
+  {
+    icon: 'mdi-file-code-outline',
+    label: t('dynamicReport.saveHtml'),
+    action: saveAsHtml,
+  },
+  {
+    icon: 'mdi-printer',
+    label: t('dynamicReport.savePdf'),
+    action: saveAsPdf,
+  },
+])
+
+watch(report, () => {
+  screenshotError.value = ''
+  printError.value = ''
+})
+
+watch(isEditing, () => {
+  showScreenshotDialog.value = false
+})
 
 watch(
   () => props.showToolbar,
   (visible) => {
-    if (!visible) {
-      editing.value = false
-      showScreenshotDialog.value = false
-    }
+    if (!visible && isEditing.value) stopEditing()
   },
 )
 
-function buildReportHtml(): string {
-  if (!editedHtml.value) return props.html
-  const document = new DOMParser().parseFromString(props.html, 'text/html')
-  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
-  if (sanitizedHtml) {
-    document.body.replaceChildren(sanitizedHtml.fragment)
-  }
-  return document.documentElement.outerHTML
-}
-
-const displayHtml = computed(() =>
-  !props.showToolbar || editing.value ? props.html : buildReportHtml(),
+// ---- Texts about a report with edits ----
+const isOtherLocation = computed(
+  () => props.locationId !== report.value.locationId,
 )
 
-let reportVersion = 0
-watch(
-  [
-    () => props.html,
-    () => props.displayId,
-    () => props.locationId,
-    () => props.time,
-  ],
-  () => {
-    reportVersion++
-    edits.value.clear()
-    editedHtml.value = ''
-    editing.value = false
-    showScreenshotDialog.value = false
-    screenshotError.value = ''
-    printError.value = ''
-  },
-  { flush: 'sync' },
-)
-
-function startEditing() {
-  const content = document.createElement('div')
-  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
-  if (sanitizedHtml) {
-    content.appendChild(sanitizedHtml.fragment)
-  }
-  content
-    .querySelectorAll<HTMLElement>('[data-input-type]')
-    .forEach((element) => {
-      const { timeSeriesIndex, time } = element.dataset
-      if (!timeSeriesIndex || !time) return
-      const edit = edits.value.get(getEditKey({ timeSeriesIndex, time }))
-      if (edit) element.textContent = edit.value
-    })
-  editedHtml.value = content.innerHTML
-  editing.value = true
+function describe({ locationId, locationName, time }: Partial<ReportVersion>) {
+  const location = isOtherLocation.value
+    ? (locationName ?? locationId)
+    : undefined
+  const date = time ? formatDisplayDate(time, 'dateTimeZone') : undefined
+  return [location, date].filter(Boolean).join(', ')
 }
 
-function onDocumentUpdate(html: string) {
-  if (!editing.value) return
-  editedHtml.value = html
-  edits.value.clear()
-  const content = document.createElement('div')
-  const sanitizedHtml = sanitizeDynamicReport(editedHtml.value)
-  if (sanitizedHtml) {
-    content.appendChild(sanitizedHtml.fragment)
+const editState = computed(() => {
+  const description = describe(report.value)
+  return description
+    ? t('dynamicReport.editedFor', { report: description })
+    : t('dynamicReport.edited')
+})
+
+const displayMovedText = computed(() =>
+  t('dynamicReport.displayMoved', {
+    display: describe(props) || t('dynamicReport.noTime'),
+    report: describe(report.value) || t('dynamicReport.noTime'),
+  }),
+)
+
+async function keepEdits() {
+  isNoticeClosed.value = true
+  await nextTick()
+  // The pressed button is gone, continue where the user was
+  if (reportContent.value?.editor) {
+    reportContent.value.editor.commands.focus()
+  } else {
+    focusElement(noticeButton.value)
   }
-  content
-    .querySelectorAll<HTMLElement>('[data-input-type]')
-    .forEach((element) => {
-      const { timeSeriesIndex, time } = element.dataset
-      if (!timeSeriesIndex || !time) return
-      const edit = {
-        timeSeriesIndex,
-        time,
-        value: element.textContent?.trim() ?? '',
-      }
-      edits.value.set(getEditKey(edit), edit)
-    })
+}
+
+async function discardEdits() {
+  discard()
+  await nextTick()
+  focusElement(editButton.value)
+}
+
+function focusElement(component: { $el: unknown } | null) {
+  if (component?.$el instanceof HTMLElement) component.$el.focus()
+}
+
+async function leave() {
+  discard()
+  // A redirect asks the guard again, which should know there are no edits
+  await nextTick()
+  guard.value?.allowNavigation()
 }
 
 async function onScreenshot(image: Blob, label: string, caption?: string) {
-  const version = reportVersion
+  const currentReport = report.value
   screenshotError.value = ''
   try {
     if (!reportContent.value) throw new Error('The report editor is not ready')
     await reportContent.value.insertScreenshot(image, label, caption)
   } catch (cause) {
     console.error('Failed to insert screenshot into dynamic report', cause)
-    if (version === reportVersion) {
+    if (currentReport === report.value) {
       screenshotError.value = t('dynamicReport.screenshotInsertFailed')
     }
   }
 }
 
-function onEdit(edit: DynamicReportEdit) {
-  edits.value.set(getEditKey(edit), edit)
-}
-
 function saveAsHtml() {
-  const fileName = `${getDynamicReportFileName(props)}.html`
-  clickDownloadBlob(
-    new Blob([buildReportHtml()], { type: 'text/html' }),
-    fileName,
-  )
+  const fileName = `${getDynamicReportFileName(report.value)}.html`
+  clickDownloadBlob(new Blob([getHtml()], { type: 'text/html' }), fileName)
 }
 
 async function saveAsPdf() {
-  const version = reportVersion
+  const currentReport = report.value
   printError.value = ''
   try {
-    await printDynamicReport(buildReportHtml(), getDynamicReportFileName(props))
+    const result = await printDynamicReport(
+      getHtml(),
+      getDynamicReportFileName(currentReport),
+    )
+    if (result.isStyleMissing && currentReport === report.value) {
+      isStyleMissing.value = true
+    }
   } catch (cause) {
     console.error('Failed to print dynamic report', cause)
-    if (version === reportVersion) {
+    if (currentReport === report.value) {
       printError.value = t('dynamicReport.printFailed')
     }
   }
@@ -288,9 +444,5 @@ async function saveAsPdf() {
   max-width: calc(100% - 16px);
   overflow-x: auto;
   white-space: nowrap;
-}
-
-.dynamic-report-root.dynamic-report-with-formatting {
-  padding-top: 64px;
 }
 </style>

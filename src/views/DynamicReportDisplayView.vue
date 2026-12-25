@@ -4,14 +4,15 @@
       :html="reportHtml"
       :display-id="topologyNode?.dynamicReportDisplay?.id"
       :location-id="filter.locationId"
-      :time="filter.time"
+      :location-name="selectedLocation?.name"
+      :time="hasTimeDimension ? filter.time : undefined"
       :initial-node-id="topologyNode?.id"
       :settings="settings"
       :can-edit="!isLoading && isReady && !error"
       :show-export="
         settings.report.downloadReport && !!topologyNode?.dynamicReportDisplay
       "
-      class="tw:flex-1"
+      class="tw:min-h-0 tw:flex-1"
     >
       <template
         v-if="locations.length || settings.report.downloadReport"
@@ -123,6 +124,11 @@ const { reportHtml, capabilities, isReady, isLoading, error } =
     () => props.topologyNode?.dynamicReportDisplay?.id,
     filter,
   )
+
+// Another time does not make another report without this dimension
+const hasTimeDimension = computed(
+  () => capabilities.value?.dimension?.name === 'time',
+)
 
 const locations = computed(() => {
   return capabilities.value?.selectableLocations ?? []
