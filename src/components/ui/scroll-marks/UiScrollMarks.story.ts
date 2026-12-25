@@ -63,9 +63,9 @@ function storyOf(label: string, groups: Group[]) {
                 UiVirtualList<Row>,
                 {
                   ref: list as never,
+                  class: 'tw:ps-6',
                   items: rows,
-                  // Not the real height of any row: the marks move to their
-                  // place as rows are measured
+                  // Not the real height of any row, as in a log
                   itemHeight: 30,
                   height: '100%',
                   nav: true,

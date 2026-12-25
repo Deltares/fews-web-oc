@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  placeMarks,
+  marksInView,
+  pickMarks,
+  sectionAfter,
   sectionAt,
+  sectionBefore,
   type UiScrollSection,
 } from '@/components/ui/scroll-marks/marks'
 
@@ -14,39 +17,54 @@ const section = (index: number, priority?: number): UiScrollSection => ({
 const sections = [0, 50, 52, 90].map((index) => section(index))
 const list = { size: 1000, offsetOf: (index: number) => index * 10 }
 
-describe('placeMarks', () => {
-  it('puts the marks at their share of the scrollbar, none at the top', () => {
-    expect(
-      placeMarks(sections, list, 200, 4).map(({ index, top }) => [index, top]),
-    ).toEqual([
-      [50, 100],
-      [52, 104],
-      [90, 180],
-    ])
+const indexes = (marks: readonly UiScrollSection[]) =>
+  marks.map(({ index }) => index)
+
+describe('pickMarks', () => {
+  it('has a mark for every section when they fit', () => {
+    expect(indexes(pickMarks(sections, 4))).toEqual([0, 50, 52, 90])
   })
 
-  it('leaves out marks too close to another', () => {
-    const kept = (gap: number, keep?: string) =>
-      placeMarks(sections, list, 200, gap, keep).map(({ index }) => index)
-    expect(kept(8)).toEqual([50, 90])
-    expect(kept(8, 'row-52')).toEqual([52, 90])
-    expect(kept(150, 'row-52')).toEqual([52])
-    expect(kept(8, 'gone')).toEqual([50, 90])
+  it('spreads the marks when not all fit', () => {
+    const days = Array.from({ length: 10 }, (_, i) => section(i))
+    expect(indexes(pickMarks(days, 5))).toEqual([0, 2, 4, 6, 8])
+    expect(indexes(pickMarks(days, 0))).toEqual([])
   })
 
-  it('places marks with a higher priority first', () => {
-    const days = [10, 11, 12, 13, 14].map((i) => section(i, i === 12 ? 1 : 0))
-    expect(placeMarks(days, list, 200, 4).map(({ index }) => index)).toEqual([
-      10, 12, 14,
-    ])
-    expect(placeMarks(days, list, 200, 6).map(({ index }) => index)).toEqual([
-      12,
-    ])
+  it('picks the mark to keep first, then those with a higher priority', () => {
+    const days = Array.from({ length: 10 }, (_, i) =>
+      section(i, i % 4 === 3 ? 1 : 0),
+    )
+    expect(indexes(pickMarks(days, 2))).toEqual([3, 7])
+    expect(indexes(pickMarks(days, 3))).toEqual([0, 3, 7])
+    expect(indexes(pickMarks(days, 3, 'row-9'))).toEqual([3, 7, 9])
+    expect(indexes(pickMarks(days, 1, 'row-9'))).toEqual([9])
+    expect(indexes(pickMarks(days, 2, 'gone'))).toEqual([3, 7])
   })
+})
 
-  it('has no marks when there is nothing to scroll', () => {
-    expect(placeMarks(sections, list, 1000, 8)).toEqual([])
-    expect(placeMarks(sections, list, 0, 8)).toEqual([])
+describe('marksInView', () => {
+  it('has the marks of which a part is in view, up to the next', () => {
+    const inView = (scrollTop: number) => [
+      ...marksInView(sections, list, scrollTop, 200),
+    ]
+    expect(inView(0)).toEqual(['row-0'])
+    expect(inView(310)).toEqual(['row-0', 'row-50'])
+    expect(inView(500)).toEqual(['row-50', 'row-52'])
+    expect(inView(800)).toEqual(['row-52', 'row-90'])
+  })
+})
+
+describe('sectionBefore and sectionAfter', () => {
+  it('finds the start of a section nearest to the top of the view', () => {
+    const around = (scrollTop: number) => [
+      sectionBefore(sections, list, scrollTop)?.index,
+      sectionAfter(sections, list, scrollTop)?.index,
+    ]
+    expect(around(0)).toEqual([undefined, 50])
+    expect(around(499.5)).toEqual([0, 52])
+    expect(around(510)).toEqual([50, 52])
+    expect(around(950)).toEqual([90, undefined])
   })
 })
 

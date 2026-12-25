@@ -91,7 +91,7 @@
         <div v-if="groupedByTaskRunId.length" class="logs-list">
           <UiVirtualList
             ref="logList"
-            class="tw:min-w-0 tw:flex-1"
+            class="tw:min-w-0 tw:flex-1 tw:ps-6 tw:md:pe-6"
             :items="groupedByTaskRunId"
             :item-height="50"
           >

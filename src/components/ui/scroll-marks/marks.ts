@@ -31,51 +31,54 @@ export interface UiScrollMarksList {
   scrollBy: (top: number) => void
 }
 
-export interface UiScrollMark extends UiScrollSection {
-  /** The distance from the top of the scrollbar, in px */
-  top: number
-}
-
 /**
- * The marks for the sections, at their place along a scrollbar of `height` px
- * and at least `gap` px apart, so that each can be pressed and room is left to
- * drag the scrollbar. When not all fit, the mark with the id `keep` goes
- * first, then those with a higher priority.
- *
- * A section at the very top of the list gets no mark, and without anything to
- * scroll there are none.
+ * At most `max` of the sections, in their order. The one with the id `keep`
+ * goes first, then those with a higher priority; of a priority that does not
+ * fit as a whole, an even spread is taken.
  */
-export function placeMarks(
+export function pickMarks(
   sections: readonly UiScrollSection[],
-  list: Pick<UiScrollMarksList, 'size' | 'offsetOf'>,
-  height: number,
-  gap: number,
+  max: number,
   keep?: string | null,
-): UiScrollMark[] {
-  if (height <= 0 || list.size <= height) return []
+): UiScrollSection[] {
+  if (sections.length <= max) return [...sections]
   const rank = (section: UiScrollSection) =>
     section.id === keep ? Infinity : (section.priority ?? 0)
-  const candidates = sections
-    .filter((section) => section.index > 0)
-    .map((section) => ({
-      ...section,
-      top: (list.offsetOf(section.index) / list.size) * height,
-    }))
-    .sort((a, b) => compare(rank(b), rank(a)) || a.index - b.index)
-
-  const marks: UiScrollMark[] = []
-  for (const mark of candidates) {
-    if (marks.every((other) => Math.abs(other.top - mark.top) >= gap)) {
-      marks.push(mark)
+  const marks: UiScrollSection[] = []
+  for (const key of [...new Set(sections.map(rank))].sort(descending)) {
+    const group = sections.filter((section) => rank(section) === key)
+    const count = Math.min(group.length, max - marks.length)
+    for (let i = 0; i < count; i++) {
+      marks.push(group[Math.floor((i * group.length) / count)])
     }
   }
   return marks.sort((a, b) => a.index - b.index)
 }
 
 // Not a difference: that of two infinite ranks is no number
-function compare(a: number, b: number): number {
+function descending(a: number, b: number): number {
   if (a === b) return 0
-  return a < b ? -1 : 1
+  return a < b ? 1 : -1
+}
+
+/** The ids of the marks of which a part is in view, up to the next mark */
+export function marksInView(
+  marks: readonly UiScrollSection[],
+  list: Pick<UiScrollMarksList, 'size' | 'offsetOf'>,
+  scrollTop: number,
+  height: number,
+): Set<string> {
+  const startOf = (position: number) =>
+    position < marks.length ? list.offsetOf(marks[position].index) : list.size
+  return new Set(
+    marks
+      .filter(
+        (_, position) =>
+          startOf(position) < scrollTop + height &&
+          startOf(position + 1) > scrollTop + 1,
+      )
+      .map(({ id }) => id),
+  )
 }
 
 /** The section at `scrollTop`, the top of the view */
@@ -87,5 +90,27 @@ export function sectionAt(
   // A jump may end a fraction of a pixel before the row
   return sections.findLast(
     (section) => list.offsetOf(section.index) <= scrollTop + 1,
+  )
+}
+
+/** The nearest section that starts above the top of the view */
+export function sectionBefore(
+  sections: readonly UiScrollSection[],
+  list: Pick<UiScrollMarksList, 'offsetOf'>,
+  scrollTop: number,
+): UiScrollSection | undefined {
+  return sections.findLast(
+    (section) => list.offsetOf(section.index) < scrollTop - 1,
+  )
+}
+
+/** The nearest section that starts below the top of the view */
+export function sectionAfter(
+  sections: readonly UiScrollSection[],
+  list: Pick<UiScrollMarksList, 'offsetOf'>,
+  scrollTop: number,
+): UiScrollSection | undefined {
+  return sections.find(
+    (section) => list.offsetOf(section.index) > scrollTop + 1,
   )
 }

@@ -9,11 +9,11 @@ const scrollerOf = (component: Locator) =>
 
 test('hover shows the label, a press scrolls there', async ({ mount }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  const mark = marksOf(component).getByRole('button', { name: 'D' })
-  await expect(marksOf(component).getByRole('button')).toHaveCount(4)
+  const mark = marksOf(component).getByRole('button', { name: 'D ·' })
+  await expect(marksOf(component).locator('[data-mark]')).toHaveCount(5)
   await expect(labelOf(component)).toBeHidden()
   await mark.hover()
-  await expect(labelOf(component)).toHaveText('D · 60 items')
+  await expect(labelOf(component)).toHaveText('D60 items')
   await mark.click()
   // The text is a few px below the top of its row
   const heading = scrollerOf(component).getByText('D', { exact: true })
@@ -25,25 +25,69 @@ test('hover shows the label, a press scrolls there', async ({ mount }) => {
   await expect(labelOf(component)).toBeHidden()
 })
 
-test('the marks are where the sections are along the scrollbar', async ({
+test('the marks are grouped in the margin, halfway the height', async ({
   mount,
 }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  const scroller = scrollerOf(component)
-  const mark = marksOf(component).getByRole('button', { name: 'K' })
-  await mark.click()
-  await expect(scroller.getByText('K', { exact: true })).toBeInViewport()
-  // The thumb starts at the mark
-  await expect
-    .poll(async () => {
-      const box = (await scroller.boundingBox())!
-      const line = (await mark.boundingBox())!
-      const thumb = await scroller.evaluate(
-        (el) => (el.scrollTop / el.scrollHeight) * el.clientHeight,
+  const marks = marksOf(component).locator('[data-mark]')
+  await expect(marks).toHaveCount(5)
+  const list = (await scrollerOf(component).boundingBox())!
+  const first = (await marks.first().boundingBox())!
+  const last = (await marks.last().boundingBox())!
+  expect(first.x).toBeCloseTo(list.x, 0)
+  expect(last.y - first.y).toBe(4 * 8)
+  expect((first.y + last.y + last.height) / 2).toBeCloseTo(
+    list.y + list.height / 2,
+    0,
+  )
+  // The rows start after the marks
+  const row = scrollerOf(component).locator('[data-index="1"]')
+  expect((await row.boundingBox())!.x).toBeGreaterThanOrEqual(
+    first.x + first.width,
+  )
+})
+
+test('a mark grows on hover, with the two on either side', async ({
+  mount,
+}) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Many')
+  const marks = marksOf(component).locator('[data-mark]')
+  const widths = () =>
+    marks
+      .locator('span')
+      .evaluateAll((lines) =>
+        lines.slice(7, 14).map((line) => line.getBoundingClientRect().width),
       )
-      return Math.abs(line.y + line.height / 2 - box.y - thumb)
-    })
-    .toBeLessThan(2)
+  await expect.poll(widths).toEqual([8, 8, 8, 8, 8, 8, 8])
+  await marks.nth(10).hover()
+  await expect.poll(widths).toEqual([8, 10, 14, 20, 14, 10, 8])
+})
+
+test('buttons to the previous and next section show on hover', async ({
+  mount,
+}) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
+  const next = marksOf(component).getByRole('button', { name: /^Next/ })
+  const previous = marksOf(component).getByRole('button', { name: /^Previous/ })
+  const currentMark = marksOf(component).locator('[aria-current]')
+  // Nothing before the first
+  await expect(previous).toHaveCount(0)
+  await expect(next).toHaveCSS('opacity', '0')
+  await next.hover()
+  await expect(next).toHaveCSS('opacity', '1')
+  await expect(labelOf(component)).toHaveText('Next: B10 items')
+  await next.click()
+  await expect(currentMark).toHaveAttribute('aria-label', 'B · 10 items')
+  await expect(labelOf(component)).toHaveText('Next: D60 items')
+  await next.click()
+  await expect(currentMark).toHaveAttribute('aria-label', 'D · 60 items')
+  await previous.hover()
+  await expect(labelOf(component)).toHaveText('Previous: B10 items')
+  await previous.click()
+  await expect(currentMark).toHaveAttribute('aria-label', 'B · 10 items')
+  // Nothing to scroll to at the end
+  await marksOf(component).getByRole('button', { name: 'Z ·' }).click()
+  await expect(next).toHaveCount(0)
 })
 
 test('one tab stop, arrow keys move, Enter scrolls', async ({
@@ -52,12 +96,12 @@ test('one tab stop, arrow keys move, Enter scrolls', async ({
 }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
   const button = (name: string) =>
-    marksOf(component).getByRole('button', { name })
+    marksOf(component).locator(`[data-mark][aria-label^="${name} ·"]`)
   await expect(marksOf(component).locator('[tabindex="0"]')).toHaveCount(1)
   await button('B').focus()
   await page.keyboard.press('ArrowDown')
   await expect(button('D')).toBeFocused()
-  await expect(labelOf(component)).toHaveText('D · 60 items')
+  await expect(labelOf(component)).toHaveText('D60 items')
   await page.keyboard.press('Enter')
   await expect(
     scrollerOf(component).getByText('D', { exact: true }),
@@ -68,7 +112,7 @@ test('one tab stop, arrow keys move, Enter scrolls', async ({
 
 test('the wheel over a mark scrolls the list', async ({ mount, page }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  await marksOf(component).getByRole('button', { name: 'B' }).hover()
+  await marksOf(component).getByRole('button', { name: 'B ·' }).hover()
   await page.mouse.wheel(0, 300)
   await expect
     .poll(() => scrollerOf(component).evaluate((el) => el.scrollTop))
@@ -79,8 +123,8 @@ test('leaves out marks without room, and all without a scrollbar', async ({
   mount,
 }) => {
   const many = await mount('ui/scroll-marks/UiScrollMarks/Many')
-  await expect(marksOf(many).getByRole('button').first()).toBeVisible()
-  expect(await marksOf(many).getByRole('button').count()).toBeLessThan(18)
+  await expect(marksOf(many).locator('[data-mark]').first()).toBeVisible()
+  expect(await marksOf(many).locator('[data-mark]').count()).toBe(43)
   const short = await mount('ui/scroll-marks/UiScrollMarks/Short')
   await expect(short.getByText('B', { exact: true })).toBeVisible()
   await expect(marksOf(short)).toHaveCount(0)
@@ -89,14 +133,16 @@ test('leaves out marks without room, and all without a scrollbar', async ({
 test('a mark is neutral unless its section has a colour', async ({ mount }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
   const line = (name: string) =>
-    marksOf(component).getByRole('button', { name }).locator('span')
+    marksOf(component)
+      .locator(`[data-mark][aria-label^="${name} ·"]`)
+      .locator('span')
   await expect(line('B')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)')
   await expect(line('K')).toHaveCSS('background-color', 'rgb(176, 0, 32)')
 })
 
 test('keeps the focus on a mark while others move', async ({ mount, page }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Many')
-  const mark = marksOf(component).getByRole('button').nth(9)
+  const mark = marksOf(component).locator('[data-mark]').nth(9)
   const name = (await mark.getAttribute('aria-label'))!.split(' · ')[0]
   await mark.focus()
   await page.keyboard.press('Enter')
@@ -123,7 +169,7 @@ test('keeps the focus on a mark while others move', async ({ mount, page }) => {
 for (const target of ['list', 'mark']) {
   test(`a wheel over the ${target} ends a jump`, async ({ mount }) => {
     const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-    await expect(marksOf(component).getByRole('button')).toHaveCount(4)
+    await expect(marksOf(component).locator('[data-mark]')).toHaveCount(5)
     const [before, after] = await scrollerOf(component).evaluate(
       async (scroller, target) => {
         const frame = () => new Promise(requestAnimationFrame)
@@ -150,52 +196,28 @@ for (const target of ['list', 'mark']) {
   })
 }
 
-test('lies on the outer half of the scrollbar and grows on hover', async ({
-  mount,
-}) => {
-  const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  const mark = marksOf(component).getByRole('button', { name: 'D' })
-  const line = mark.locator('span')
-  const width = async () => (await line.boundingBox())!.width
-  // Scrollbars take no width here: 12px is used
-  expect((await mark.boundingBox())!.width).toBe(6)
-  expect(await width()).toBe(6)
-  await mark.hover()
-  await expect.poll(width).toBe(12)
-  await expect(line).toHaveCSS('height', '2px')
-})
-
-test('is faint until the list is used', async ({ mount, page }) => {
-  await page.mouse.move(0, 0)
-  const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  const line = marksOf(component).getByRole('button').first().locator('span')
-  await expect(line).toHaveCSS('opacity', '0.5')
-  await expect(line).toHaveCSS('height', '1px')
-  await scrollerOf(component).hover()
-  await expect(line).toHaveCSS('opacity', '1')
-  await page.mouse.move(1000, 700)
-  await expect(line).toHaveCSS('opacity', '0.5')
-  await scrollerOf(component).evaluate((el) => el.scrollTo(0, 50))
-  await expect(line).toHaveCSS('opacity', '1')
-  await expect(line).toHaveCSS('opacity', '0.5')
-})
-
-test('marks the section at the top of the view', async ({ mount }) => {
+test('the marks of the sections in view stand out', async ({ mount }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
   const marks = marksOf(component)
-  await expect(marks.getByRole('button')).toHaveCount(4)
-  // At the top is A, which has no mark
-  await expect(marks.locator('[aria-current]')).toHaveCount(0)
-  await marks.getByRole('button', { name: 'D' }).click()
+  const inView = () =>
+    marks
+      .locator('[data-in-view]')
+      .evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')![0]))
+  await expect.poll(inView).toEqual(['A'])
+  const line = marks.locator('[data-mark] span')
+  await expect(line.nth(0)).toHaveCSS('opacity', '1')
+  await expect(line.nth(3)).toHaveCSS('opacity', '0.4')
+  await marks.getByRole('button', { name: 'B ·' }).click()
+  await expect.poll(inView).toEqual(['B', 'D'])
   await expect(marks.locator('[aria-current]')).toHaveAttribute(
     'aria-label',
-    'D · 60 items',
+    'B · 10 items',
   )
 })
 
 test('points out the row of a jump', async ({ mount }) => {
   const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
-  await marksOf(component).getByRole('button', { name: 'Z' }).click()
+  await marksOf(component).getByRole('button', { name: 'Z ·' }).click()
   const row = scrollerOf(component).locator('[data-index="134"]')
   await expect(row).toContainText('Z')
   await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -224,7 +246,7 @@ test.describe('with a touch screen', () => {
     await expect(name).toHaveCSS('opacity', '0')
 
     const box = (await marksOf(component)
-      .getByRole('button', { name: 'D' })
+      .getByRole('button', { name: 'D ·' })
       .boundingBox())!
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0)

@@ -51,7 +51,7 @@
     </div>
     <UiVirtualList
       ref="virtualScroll"
-      class="tw:w-full tw:px-1 tw:pb-1"
+      class="tw:w-full tw:ps-6 tw:pe-1 tw:pb-1"
       :items="groupedByTaskRunId"
       :item-height="50"
       @scroll="scheduleHideFilter"
