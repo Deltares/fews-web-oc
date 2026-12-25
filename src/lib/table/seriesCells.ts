@@ -113,9 +113,13 @@ function getDatum(row: TableData, id: string) {
 }
 
 /**
- * The step when the times of the series are on it, counted from its first
- * time. A step of a day is not as long as the others when the clock changes;
- * the times then do not fit and nothing is said about times without an event.
+ * The step when the series itself shows it: its times are on the step,
+ * counted from its first time, and most of its events are one step after
+ * the one before. A header can name a finer step than the series has, such
+ * as an hour for values every three hours: the times between them were then
+ * never due. A step of a day is not as long as the others when the clock
+ * changes; the times then do not fit. In doubt nothing is said about times
+ * without an event.
  */
 function checkStep(
   rows: readonly TableData[],
@@ -124,13 +128,21 @@ function checkStep(
 ) {
   if (step === undefined) return undefined
   let first: number | undefined
+  let previous: number | undefined
+  let intervals = 0
+  let singleSteps = 0
   for (const row of rows) {
     if (getDatum(row, id) === undefined) continue
     const time = row.date.getTime()
     first ??= time
     if ((time - first) % step !== 0) return undefined
+    if (previous !== undefined) {
+      intervals++
+      if (time - previous === step) singleSteps++
+    }
+    previous = time
   }
-  return step
+  return singleSteps * 2 > intervals ? step : undefined
 }
 
 /** The values of the series: where they are, and whether a user made any */

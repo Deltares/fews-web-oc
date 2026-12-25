@@ -174,12 +174,12 @@ describe('a gap', () => {
   it('is a time that was due and has no event, for a fixed step', () => {
     const { of } = cellsOf(
       {
-        a: [1, undefined, undefined, 4, 5],
-        other: [0, 0, 0, 0, 0],
+        a: [1, undefined, undefined, 4, 5, 6, 7],
+        other: [0, 0, 0, 0, 0, 0, 0],
       },
       { a: hour },
     )
-    expect(kindsOf(of('a'))).toBe('vggvv')
+    expect(kindsOf(of('a'))).toBe('vggvvvv')
     expect(of('a').gaps[0]).toMatchObject({ count: 2, from: start + hour })
   })
 
@@ -187,23 +187,14 @@ describe('a gap', () => {
     const { of } = cellsOf(
       {
         // Every three hours, in a table of hours: the value at 06:00 is missing
-        slow: [
-          1,
-          undefined,
-          undefined,
-          2,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          4,
-        ],
-        fast: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        slow: Array.from({ length: 16 }, (_, index) =>
+          index % 3 === 0 && index !== 6 ? index : undefined,
+        ),
+        fast: Array.from({ length: 16 }, () => 0),
       },
       { slow: 3 * hour, fast: hour },
     )
-    expect(kindsOf(of('slow'))).toBe('v..v..g..v')
+    expect(kindsOf(of('slow'))).toBe('v..v..g..v..v..v')
     expect(of('slow').gaps).toEqual([
       {
         start: 6,
@@ -213,7 +204,7 @@ describe('a gap', () => {
         count: 1,
       },
     ])
-    expect(kindsOf(of('fast'))).toBe('vvvvvvvvvv')
+    expect(kindsOf(of('fast'))).toBe('v'.repeat(16))
   })
 
   it('counts the times that were due, also those without a row', () => {
@@ -223,9 +214,9 @@ describe('a gap', () => {
     expect(kindsOf(of('a'))).toBe('vvvv')
     expect(of('a').gaps).toEqual([])
     // With one of them as an event without a value, the gap is all three
-    const withEvent = [0, 1, 3, 5, 6].map((index) => start + index * hour)
+    const withEvent = [0, 1, 3, 5, 6, 7].map((index) => start + index * hour)
     const { of: ofEvent } = cellsOf(
-      { a: [1, 2, null, 6, 7] },
+      { a: [1, 2, null, 6, 7, 8] },
       { a: hour },
       withEvent,
     )
@@ -291,23 +282,77 @@ describe('a gap', () => {
   it('is told for a step of a day while the clock does not change', () => {
     const day = 24 * hour
     const { of } = cellsOf(
-      { daily: [1, undefined, 3], other: [0, 0, 0] },
+      { daily: [1, undefined, 3, 4, 5], other: [0, 0, 0, 0, 0] },
       { daily: day },
-      [0, day, 2 * day].map((time) => start + time),
+      [0, 1, 2, 3, 4].map((index) => start + index * day),
     )
-    expect(kindsOf(of('daily'))).toBe('vgv')
+    expect(kindsOf(of('daily'))).toBe('vgvvv')
   })
 
   it('counts from the first time of a series whose step has an offset', () => {
     // Every six hours at 03:00, 09:00, ... in a table of hours
-    const cells: Cell[] = Array.from({ length: 16 }, (_, index) =>
+    const cells: Cell[] = Array.from({ length: 34 }, (_, index) =>
       index % 6 === 3 && index !== 9 ? index : undefined,
     )
     const { of } = cellsOf(
-      { a: cells, other: Array.from({ length: 16 }, () => 0) },
+      { a: cells, other: Array.from({ length: 34 }, () => 0) },
       { a: 6 * hour },
     )
-    expect(kindsOf(of('a'))).toBe('...v.....g.....v')
+    expect(kindsOf(of('a'))).toBe('...v.....g.....v.....v.....v.....v')
+  })
+
+  it('is not a time between the values when the header names a finer step', () => {
+    // The header says an hour, the values are there every three hours
+    const everyThird = Array.from({ length: 13 }, (_, index) =>
+      index % 3 === 0 ? index : undefined,
+    )
+    const { of } = cellsOf(
+      { a: everyThird, other: Array.from({ length: 13 }, () => 0) },
+      { a: hour, other: hour },
+    )
+    expect(kindsOf(of('a'))).toBe('v..v..v..v..v')
+    expect(of('a').gaps).toEqual([])
+
+    // The header says 15 minutes, the values are there every hour
+    const quarter = hour / 4
+    const times = Array.from(
+      { length: 17 },
+      (_, index) => start + index * quarter,
+    )
+    const hourly = Array.from({ length: 17 }, (_, index) =>
+      index % 4 === 0 ? index : undefined,
+    )
+    const { of: ofQuarter } = cellsOf(
+      { a: hourly, other: Array.from({ length: 17 }, () => 0) },
+      { a: quarter, other: quarter },
+      times,
+    )
+    expect(kindsOf(ofQuarter('a'))).toBe('v...v...v...v...v')
+    expect(ofQuarter('a').gaps).toEqual([])
+  })
+
+  it('is still told in a series with several of them', () => {
+    // Hourly, with the events of four hours missing in three places
+    const missing = new Set([3, 9, 10, 15])
+    const { of } = cellsOf(
+      {
+        a: Array.from({ length: 20 }, (_, index) =>
+          missing.has(index) ? undefined : index,
+        ),
+        other: Array.from({ length: 20 }, () => 0),
+      },
+      { a: hour },
+    )
+    expect(kindsOf(of('a'))).toBe('vvvgvvvvvggvvvvgvvvv')
+    expect(of('a').gaps.map((gap) => gap.count)).toEqual([1, 2, 1])
+  })
+
+  it('is not told when a series has too few events to show its step', () => {
+    const { of } = cellsOf(
+      { a: [1, undefined, 3], other: [0, 0, 0] },
+      { a: hour },
+    )
+    expect(kindsOf(of('a'))).toBe('v.v')
   })
 
   it('appears when more rows are loaded and a value comes after it', () => {
