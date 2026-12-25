@@ -54,32 +54,56 @@ describe('userSettings store – restoreDefaults', () => {
     vi.unstubAllGlobals()
   })
 
-  it('defaults to v5 without color contrast while hiding both settings', () => {
+  it('defaults to v5 with automatic color contrast visible while hiding the engine setting', () => {
     const store = useUserSettingsStore()
 
     expect(store.chartEngine).toBe('v5')
-    expect(store.chartColorContrast).toBe('none')
+    expect(store.chartColorContrast).toBe('auto')
     const chartSettings = store.listByGroup('Charts').map((item) => item.id)
     expect(chartSettings).not.toContain('charts.engine')
-    expect(chartSettings).not.toContain('charts.colorContrast')
+    expect(chartSettings).toContain('charts.colorContrast')
   })
 
-  it('lets the FEWS config enable the engine setting and color contrast', async () => {
-    mockFewsConfigFile({
-      settings: [
-        { id: 'charts.engine', value: 'v4', enabled: true },
-        { id: 'charts.colorContrast', value: 'auto', enabled: true },
-      ],
-    })
+  it('keeps a stored user choice and honours FEWS config overrides for color contrast', async () => {
+    mockFewsConfigFile({ settings: [] })
+    storeLocalSettings([{ id: 'charts.colorContrast', value: 'none' }])
 
     const store = useUserSettingsStore()
     await store.initializeWithWebResources()
 
+    expect(store.chartColorContrast).toBe('none')
+    expect(store.listByGroup('Charts').map((item) => item.id)).toContain(
+      'charts.colorContrast',
+    )
+
+    mockFewsConfigFile({
+      settings: [
+        { id: 'charts.engine', value: 'v4', enabled: true },
+        { id: 'charts.colorContrast', value: 'none', enabled: false },
+      ],
+    })
+
+    await store.initializeWithWebResources()
+
     expect(store.chartEngine).toBe('v4')
-    expect(store.chartColorContrast).toBe('auto')
+    expect(store.chartColorContrast).toBe('none')
     const chartSettings = store.listByGroup('Charts').map((item) => item.id)
     expect(chartSettings).toContain('charts.engine')
-    expect(chartSettings).toContain('charts.colorContrast')
+    expect(chartSettings).not.toContain('charts.colorContrast')
+  })
+
+  it('lets the FEWS config change the default of color contrast while keeping stored user choices', async () => {
+    mockFewsConfigFile({
+      settings: [{ id: 'charts.colorContrast', value: 'none' }],
+    })
+
+    const store = useUserSettingsStore()
+    await store.initializeWithWebResources()
+    expect(store.chartColorContrast).toBe('none')
+
+    storeLocalSettings([{ id: 'charts.colorContrast', value: 'auto' }])
+    await store.initializeWithWebResources()
+    expect(store.chartColorContrast).toBe('auto')
   })
 
   it('restores values from the FEWS config, discarding user changes', async () => {

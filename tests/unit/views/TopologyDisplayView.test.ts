@@ -18,9 +18,14 @@ vi.mock('@/components/DisplayTabs.vue', () => Stub)
 vi.mock('@/components/topology/TopologySidebar.vue', () => Stub)
 vi.mock('@/components/topology/TopologySidePanel.vue', () => Stub)
 
+const routing = vi.hoisted(() => ({
+  query: {} as Record<string, string>,
+  replace: vi.fn(),
+  push: vi.fn(),
+}))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: {}, params: {} }),
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRoute: () => ({ query: routing.query, params: {} }),
+  useRouter: () => routing,
   onBeforeRouteUpdate: vi.fn(),
 }))
 vi.mock('@/services/application-config', () => ({
@@ -138,5 +143,52 @@ describe('TopologyDisplayView warning levels', () => {
     expect(store.thresholds?.id).toBe('node-1')
     expect(store.selectedWarningLevelIds).toEqual([])
     expect(nodeRequests()).toBe(2)
+  })
+})
+
+describe('TopologyDisplayView navigation', () => {
+  afterEach(() => resetHostWebserviceContext())
+
+  it('does not take the report selection to another display', async () => {
+    provideHostWebserviceContext({
+      getBaseUrl: () => 'https://example.test/FewsWebServices',
+      getAuthorizationHeaders: async () => new Headers(),
+    })
+    provideHostRefreshContext({ systemTick: ref<Date>() })
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getTopologyThresholds',
+    ).mockResolvedValue({ topologyNodes: [] })
+    routing.query = { sidePanel: 'share', report: 'Basin', taskRunId: 'run-1' }
+
+    const Display = {
+      emits: ['navigate'],
+      setup(_: unknown, { emit }: { emit: (e: string, to: object) => void }) {
+        emit('navigate', { name: 'SystemMonitor' })
+        emit('navigate', { name: 'TimeSeriesDisplay' })
+        return () => null
+      },
+    }
+    const app = createApp({
+      render: () =>
+        h(Suspense, null, {
+          default: () => h(TopologyDisplayView, { nodeId: 'node-1' }),
+        }),
+    })
+    app.use(createPinia())
+    app.component('RouterView', (_, { slots }) =>
+      slots.default?.({ Component: Display }),
+    )
+    app.mount(document.createElement('div'))
+    await settle()
+
+    const calls = [...routing.push.mock.calls, ...routing.replace.mock.calls]
+    expect(calls.length).toBeGreaterThan(0)
+    for (const [location] of calls) {
+      expect(location.query).toEqual({ sidePanel: 'share' })
+    }
+
+    app.unmount()
+    resetHostRefreshContext()
   })
 })

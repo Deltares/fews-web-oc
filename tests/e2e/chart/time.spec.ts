@@ -28,7 +28,11 @@ async function openCharts(page: Page) {
 
 /** The plot area of the first chart */
 async function plotArea(page: Page) {
-  const box = await plots(page).first().locator(':scope > rect').boundingBox()
+  // Not the tint of the future, which is a layer with a name
+  const box = await plots(page)
+    .first()
+    .locator(':scope > rect:not([data-layer])')
+    .boundingBox()
   if (!box) throw new Error('Plot area not found or not visible')
   return box
 }

@@ -17,6 +17,8 @@ export interface DisplayConfig {
   index: number | undefined
   title: string
   forecastLegend: string | undefined
+  /** Task runs of the actions response the display came with */
+  taskRunIds?: string[]
   class: string
   requests: ActionRequest[]
   period: ActionPeriod | undefined

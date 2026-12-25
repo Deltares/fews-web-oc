@@ -45,6 +45,14 @@ export function useReportEdits(
   const hasEdits = computed(
     () => editedBody.value !== undefined || values.value.size > 0,
   )
+  // Text was typed since the editor opened, also if it is undone by now. The
+  // editor then stays, so it can still be redone.
+  const isTouched = ref(false)
+  const isValueFocused = ref(false)
+  /** The report stays, also when there is a newer one */
+  const isHeld = computed(
+    () => hasEdits.value || isTouched.value || isValueFocused.value,
+  )
   // Changes when the content has to be shown anew, without what was typed
   const contentKey = ref(0)
 
@@ -65,8 +73,8 @@ export function useReportEdits(
   // ---- Changes of the display ----
   const isNoticeClosed = ref(false)
   /**
-   * The report stays while the display is at another time or location, because
-   * of its edits or because it had edits, and there is a newer one
+   * The report stays while the display is at another time or location. Without
+   * edits this counts from when the newer report has arrived.
    */
   const isBehind = computed(
     () =>
@@ -78,6 +86,8 @@ export function useReportEdits(
   function show(version: ReportVersion) {
     report.value = version
     isNoticeClosed.value = false
+    isTouched.value = false
+    isValueFocused.value = false
     if (!version.html) isEditing.value = false
   }
 
@@ -99,12 +109,15 @@ export function useReportEdits(
   watch([display, isLoaded], ([current, loaded]) => {
     if (!loaded && current.html) return
     latest.value = current
-    if (!hasEdits.value) show(current)
+    // Undone text is not a reason to keep the report of another display
+    const isOtherDisplay = current.displayId !== report.value.displayId
+    if (!isHeld.value || (isOtherDisplay && !hasEdits.value)) show(current)
   })
 
   // ---- Edits ----
   function setBody(html: string) {
     editedBody.value = html === unchangedBody.value ? undefined : html
+    if (editedBody.value !== undefined) isTouched.value = true
   }
 
   function setValue(edit: DynamicReportEdit) {
@@ -122,21 +135,27 @@ export function useReportEdits(
       values.value.clear()
       setBody(getEditorHtml(html))
     }
+    isValueFocused.value = false
     isEditing.value = true
   }
 
   function stopEditing() {
     isEditing.value = false
+    isTouched.value = false
     showLatest()
   }
 
   /**
-   * Show the last report if there are no edits to keep. Not while the user is
-   * typing: a value can be equal to the one of the report for a moment.
+   * Whether the user is in a value field. The report stays in the meantime: a
+   * value can be equal to the one of the report for a moment while typing.
    */
+  function setValueFocused(isFocused: boolean) {
+    isValueFocused.value = isFocused
+    if (!isFocused) showLatest()
+  }
+
   function showLatest() {
-    if (isEditing.value || hasEdits.value) return
-    if (latest.value !== report.value) show(latest.value)
+    if (!isHeld.value && latest.value !== report.value) show(latest.value)
   }
 
   /** Remove the edits and show the last report */
@@ -166,7 +185,7 @@ export function useReportEdits(
     setValue,
     startEditing,
     stopEditing,
-    showLatest,
+    setValueFocused,
     discard,
     getHtml,
   }

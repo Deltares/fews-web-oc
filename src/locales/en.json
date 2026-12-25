@@ -65,9 +65,28 @@
     }
   },
   "reports": {
+    "report": "Report",
+    "analysisTime": "Analysis time",
+    "selectReport": "Select report",
+    "selectAnalysisTime": "Select analysis time",
+    "current": "Current",
     "downloadReport": "Download report",
+    "loadingReport": "Loading report",
     "loadFailed": "Failed to load report",
-    "noReportAvailable": "No report available"
+    "loadErrorTitle": "This report could not be loaded.",
+    "listLoadErrorTitle": "The list of reports could not be loaded.",
+    "analysisTimeLabel": "Analysis time {time}",
+    "tryAgain": "Try again",
+    "noReportAvailable": "No report available",
+    "noLongerAvailableTitle": "This report is no longer available.",
+    "showCurrentReport": "Show current report",
+    "frameTitle": "{name} — {time}",
+    "age": {
+      "lessThanMinute": "< 1 min old",
+      "minutes": "{count} min old",
+      "hours": "{count} h old",
+      "days": "{count} day old | {count} days old"
+    }
   },
   "layout": {
     "more": "More",
@@ -439,6 +458,7 @@
     "layerInformation": "Layer information",
     "animateStreamlines": "Animate streamlines",
     "colourScale": "Colour scale",
+    "mapLegend": "Map legend",
     "resetColourScaleRange": "Reset current colour scale range",
     "opacityOf": "Opacity of {layer}",
     "accumulation": "Accumulation",
@@ -502,6 +522,20 @@
     "noExpectedRuntime": "No expected runtime",
     "expectedTimeRemaining": "Expected time remaining",
     "overranExpectedTimeBy": "Overran expected time by"
+  },
+  "runLine": {
+    "label": "Forecast runs",
+    "t0": "T0 {date}",
+    "t0Mark": "T0",
+    "minutes": "{n} min",
+    "hours": "{n} h",
+    "days": "{n} d",
+    "old": "{age} old",
+    "ahead": "in {age}",
+    "moreRuns": "+{count} run | +{count} runs",
+    "allRuns": "Runs in this display",
+    "newerRunInProgress": "Newer run in progress",
+    "newerRunInProgressHint": "{name}, T0 {date}. Open the task overview."
   },
   "timeSeries": {
     "close": "Close time series",
@@ -615,6 +649,7 @@
     "step": "Step {index} of {count}"
   },
   "charts": {
+    "now": "Now",
     "legend": "Legend",
     "expandLegend": "Expand legend",
     "collapseLegend": "Collapse legend",

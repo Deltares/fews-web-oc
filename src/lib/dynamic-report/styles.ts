@@ -1,5 +1,6 @@
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { canMatchInReport, isDarkThemeSelector } from './darkThemeSelector'
 import { type DynamicReportStyle, scopeCss } from './sanitize'
 
 export interface DynamicReportStyleSheets {
@@ -30,32 +31,34 @@ export async function createDynamicReportStyleSheets(
   }
 }
 
-// "dark" on an ancestor of what is styled, like ".dark :scope". Not a class
-// of the report itself, such as "td.dark" or ".legend .dark".
-const DARK_ANCESTOR = /(?:^|[\s>+~(,])\.dark(?![\w-])[^,]*[\s>]/
-
 const COLOR_SCHEME_QUERY = /\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/gi
 
 /**
  * Whether the report has its own colours for the dark theme: rules for a
  * report inside an element with the class `dark`, see the documentation of
  * the dynamic report styling, or for a browser with the dark colour scheme.
+ * Only rules that can match: a report without paper has to be readable.
  */
 export function hasDarkRules(styleSheets: CSSStyleSheet[]): boolean {
   return styleSheets.some((sheet) =>
-    Array.from(sheet.cssRules ?? []).some(isDarkRule),
+    Array.from(sheet.cssRules ?? []).some((rule) => isDarkRule(rule)),
   )
 }
 
-function isDarkRule(rule: CSSRule): boolean {
-  if (
-    'selectorText' in rule &&
-    typeof rule.selectorText === 'string' &&
-    DARK_ANCESTOR.test(rule.selectorText)
-  ) {
-    return true
+/** @param isInQuery Whether the rule is in a media query for dark */
+function isDarkRule(rule: CSSRule, isInQuery = false): boolean {
+  const nested = getNestedRules(rule)
+  if (!('selectorText' in rule) || typeof rule.selectorText !== 'string') {
+    const isDark = isInQuery || isDarkMediaRule(rule)
+    return nested.some((child) => isDarkRule(child, isDark))
   }
-  return isDarkMediaRule(rule) || getNestedRules(rule).some(isDarkRule)
+  if (!canMatchInReport(rule.selectorText)) return false
+  return (
+    isInQuery ||
+    isDarkThemeSelector(rule.selectorText) ||
+    // A query in a rule can have declarations without a selector
+    nested.some((child) => isDarkMediaRule(child) || isDarkRule(child))
+  )
 }
 
 function isDarkMediaRule(rule: CSSRule): boolean {

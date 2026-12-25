@@ -65,9 +65,28 @@
     }
   },
   "reports": {
+    "report": "Bericht",
+    "analysisTime": "Analysezeit",
+    "selectReport": "Bericht auswählen",
+    "selectAnalysisTime": "Analysezeit auswählen",
+    "current": "Aktuell",
     "downloadReport": "Bericht herunterladen",
+    "loadingReport": "Bericht wird geladen",
     "loadFailed": "Bericht konnte nicht geladen werden",
-    "noReportAvailable": "Kein Bericht verfügbar"
+    "loadErrorTitle": "Dieser Bericht konnte nicht geladen werden.",
+    "listLoadErrorTitle": "Die Berichtsliste konnte nicht geladen werden.",
+    "analysisTimeLabel": "Analysezeit {time}",
+    "tryAgain": "Erneut versuchen",
+    "noReportAvailable": "Kein Bericht verfügbar",
+    "noLongerAvailableTitle": "Dieser Bericht ist nicht mehr verfügbar.",
+    "showCurrentReport": "Aktuellen Bericht anzeigen",
+    "frameTitle": "{name} – {time}",
+    "age": {
+      "lessThanMinute": "< 1 Min. alt",
+      "minutes": "{count} Min. alt",
+      "hours": "{count} Std. alt",
+      "days": "{count} Tag alt | {count} Tage alt"
+    }
   },
   "layout": {
     "more": "Mehr",
@@ -439,6 +458,7 @@
     "layerInformation": "Layerinformationen",
     "animateStreamlines": "Stromlinien animieren",
     "colourScale": "Farbskala",
+    "mapLegend": "Kartenlegende",
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
     "accumulation": "Akkumulation",
@@ -502,6 +522,20 @@
     "noExpectedRuntime": "Keine erwartete Laufzeit",
     "expectedTimeRemaining": "Verbleibende erwartete Zeit",
     "overranExpectedTimeBy": "Erwartete Zeit überschritten um"
+  },
+  "runLine": {
+    "label": "Vorhersageläufe",
+    "t0": "T0 {date}",
+    "t0Mark": "T0",
+    "minutes": "{n} Min.",
+    "hours": "{n} Std.",
+    "days": "{n} T.",
+    "old": "{age} alt",
+    "ahead": "in {age}",
+    "moreRuns": "+{count} Lauf | +{count} Läufe",
+    "allRuns": "Läufe in dieser Anzeige",
+    "newerRunInProgress": "Neuerer Lauf in Arbeit",
+    "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",
@@ -615,6 +649,7 @@
     "step": "Schritt {index} von {count}"
   },
   "charts": {
+    "now": "Jetzt",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",

@@ -58,6 +58,8 @@ export interface ToPlotConfigOptions {
   align?: AlignGroup
   autoMargins?: boolean
   isBrush?: boolean
+  /** The chart has a Now line or T0 mark in its period */
+  hasTimeLabels?: boolean
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
 }
@@ -180,7 +182,10 @@ function createPlugins(
 export function getV5PlotMargins(
   settings:
     ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
-  options: Pick<ToPlotConfigOptions, 'verticalProfile' | 'isBrush'> = {},
+  options: Pick<
+    ToPlotConfigOptions,
+    'verticalProfile' | 'isBrush' | 'hasTimeLabels'
+  > = {},
 ): NonNullable<PlotConfig['margins']> {
   const margins = {
     top: 25,
@@ -203,6 +208,10 @@ export function getV5PlotMargins(
   if (options.isBrush) {
     margins.top = 5
     margins.bottom = 25
+  } else if (options.hasTimeLabels && !options.verticalProfile) {
+    // The T0 mark and the Now badge stand side by side above the plot: at the
+    // chart font size of 14.4 px, T0 needs 26.4 px
+    margins.top = Math.max(margins.top, 27)
   }
 
   return margins

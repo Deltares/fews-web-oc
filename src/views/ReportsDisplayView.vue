@@ -1,107 +1,85 @@
 <template>
   <div class="tw:flex tw:relative tw:flex-col tw:h-full tw:w-full">
-    <UiToolbar v-if="showToolbar">
-      <template v-if="settings.report.reportName">
-        <div v-if="!reports?.length" class="tw:ml-5">No reports available</div>
-        <div v-else-if="reports?.length === 1" class="tw:ml-5">
-          {{ reportToTitle(reports[0]) }}
-        </div>
-        <UiSelect
-          v-else
-          label="Report"
-          :model-value="selectedReport?.moduleInstanceId"
-          :items="
-            reports.map((item) => ({
-              value: item.moduleInstanceId,
-              label: reportToTitle(item),
-            }))
-          "
-          @update:model-value="
-            (value) =>
-              (selectedReport = reports?.find(
-                (item) => item.moduleInstanceId === value,
-              ))
-          "
-      /></template>
-      <UiSpacer />
-      <template v-if="settings.report.analysisTimes">
-        <template
-          v-if="!settings.report.nonCurrentReports && selectedReportItem"
-        >
-          <div class="tw:flex tw:flex-col tw:mr-3">
-            <small> Analysis time </small>
-            <div>{{ reportItemToTitle(selectedReportItem) }}</div>
-          </div>
-        </template>
-        <UiSelect
-          v-else-if="reportItems.length"
-          label="Analysis time"
-          :model-value="
-            selectedReportItem ? reportItemToId(selectedReportItem) : null
-          "
-          :items="
-            reportItems.map((item) => ({
-              value: reportItemToId(item),
-              label:
-                reportItemToTitle(item) + (item.isCurrent ? ' (Current)' : ''),
-            }))
-          "
-          @update:model-value="
-            (value) =>
-              (selectedReportItem = reportItems.find(
-                (item) => reportItemToId(item) === value,
-              ))
-          "
-      /></template>
-      <UiIconButton
-        v-if="selectedReportItem && settings.report.downloadReport"
-        icon="mdi-download"
-        label="Download Report"
-        @click="downloadFile"
-    /></UiToolbar>
-    <div
-      class="report-display-view__canvas tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-y-auto"
+    <ReportToolbar
+      v-if="showToolbar"
+      :settings="settings.report"
+      :reports="reports ?? []"
+      :report="selectedReport"
+      :item="selectedItem"
+      @select-report="select"
+      @select-item="(item) => selectedReport && select(selectedReport, item)"
+      @download="downloadFile"
+    />
+
+    <!-- In the tab order while there is a report to scroll with the keyboard;
+         otherwise it only takes the focus of a button that is removed -->
+    <section
+      ref="reportArea"
+      :aria-label="frameTitle"
+      :tabindex="viewState === 'ready' ? 0 : -1"
+      class="report-display-view__canvas tw:relative tw:min-h-0 tw:flex-1 tw:w-full tw:overflow-auto tw:bg-(--ui-surface) tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
     >
+      <ReportViewState
+        :state="viewState"
+        :analysis-time="analysisTime"
+        :can-show-current="resolved.status === 'missing' && resolved.hasCurrent"
+        @retry="retry"
+        @show-current="onShowCurrent"
+      />
       <ReactiveIframe
+        v-if="viewState === 'ready'"
         :src="src"
+        :title="frameTitle"
         class="report-display-view__item tw:w-full"
-      ></ReactiveIframe>
-    </div>
+      />
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import UiSelect from '@/components/ui/select/UiSelect.vue'
-import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
-import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
-
-import { useReports } from '@/services/useReports'
-import {
-  type ReportItem,
-  type Report,
-  type TopologyNode,
-} from '@deltares/fews-pi-requests'
-import { computed, ref, watch } from 'vue'
-import { configManager } from '@/services/application-config'
+import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import ReportToolbar from '@/components/reports/ReportToolbar.vue'
+import ReportViewState, {
+  type ReportViewStatus,
+} from '@/components/reports/ReportViewState.vue'
 import { downloadFileWithXhr } from '@/lib/download'
+import { buildReportFileName } from '@/lib/reports/reportFileName'
+import { formatAnalysisTime, reportName } from '@/lib/reports/reportLabels'
+import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import {
   type ComponentSettings,
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
-import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import { configManager } from '@/services/application-config'
 import { getReportUrl, useReport } from '@/services/useReport'
-import { getRequestHeaders } from '@/lib/requests/transformRequest'
-import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
+import { useReports } from '@/services/useReports'
+import { useReportSelection } from '@/services/useReportSelection'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { routeLocationKey } from 'vue-router'
 
 interface Props {
   topologyNode?: TopologyNode
   settings?: ComponentSettings
+  /** Keep the selection in the URL; the default on the reports page */
+  syncQuery?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   settings: () => getDefaultSettings(),
+  syncQuery: undefined,
 })
+
+const { t } = useI18n()
+const route = inject(routeLocationKey, undefined)
 
 const showToolbar = computed(
   () =>
@@ -110,78 +88,113 @@ const showToolbar = computed(
     props.settings.report.downloadReport,
 )
 
-const moduleInstanceIds = computed(() => {
-  return (
-    props.topologyNode?.reportDisplay?.reports.map((r) => r.moduleInstanceId) ??
-    []
-  )
-})
-
-const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { reports } = useReports(baseUrl, moduleInstanceIds)
-
-const selectedReport = ref<Report>()
-const reportItems = computed(() => {
-  return selectedReport.value?.items ?? []
-})
-
-const src = computed(() => {
-  if (!reportHtml.value) return ''
-  const blob = new Blob([reportHtml.value], { type: 'text/html' })
-  const url = globalThis.URL.createObjectURL(blob)
-  return url
-})
-
-const selectedReportItem = ref<ReportItem>()
-watch(reports, () => {
-  if (reports.value?.length) {
-    selectedReport.value =
-      reports.value.find((r) => r.items.find((i) => i.isCurrent)) ??
-      reports.value[0]
-  } else {
-    selectedReport.value = undefined
-  }
-})
-
-watch(selectedReport, () => {
-  const items = selectedReport.value?.items
-  if (items?.length) {
-    selectedReportItem.value = items.find((i) => i.isCurrent) ?? items[0]
-  } else {
-    selectedReportItem.value = undefined
-  }
-})
-
-const { reportHtml } = useReport(
-  baseUrl,
-  () => selectedReportItem.value?.moduleInstanceId,
-  () => selectedReportItem.value?.taskRunId,
-  () => selectedReportItem.value?.reportId,
+// Unknown until the topology node has been loaded
+const moduleInstanceIds = computed(
+  () =>
+    props.topologyNode &&
+    (props.topologyNode.reportDisplay?.reports.map((r) => r.moduleInstanceId) ??
+      []),
 )
 
-function reportItemToId(item: ReportItem) {
-  return `${item.moduleInstanceId} - ${item.taskRunId} - ${item.reportId}`
+const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+const {
+  reports,
+  error: reportsError,
+  reload: reloadReports,
+} = useReports(baseUrl, moduleInstanceIds)
+
+const { resolved, select, showCurrent } = useReportSelection(reports, {
+  syncUrl: props.syncQuery ?? route?.name === 'TopologyReports',
+  itemSelectable: () => props.settings.report.nonCurrentReports,
+  node: () => props.topologyNode?.id,
+})
+const selectedReport = computed(() =>
+  resolved.value.status === 'empty' ? undefined : resolved.value.report,
+)
+const selectedItem = computed(() =>
+  resolved.value.status === 'found' ? resolved.value.item : undefined,
+)
+
+const {
+  reportHtml,
+  isLoading: isReportLoading,
+  error: reportError,
+  reload: reloadReport,
+} = useReport(baseUrl, selectedItem)
+
+const src = ref('')
+
+function revokeSrc() {
+  if (src.value) {
+    globalThis.URL.revokeObjectURL(src.value)
+    src.value = ''
+  }
 }
 
-function reportItemToTitle(item: ReportItem) {
-  return formatDisplayDateOrText(item.timeZero, 'dateTime')
+watch(
+  reportHtml,
+  (html) => {
+    revokeSrc()
+    if (!html) return
+    const blob = new Blob([html], { type: 'text/html' })
+    src.value = globalThis.URL.createObjectURL(blob)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(revokeSrc)
+
+const viewState = computed<ReportViewStatus>(() => {
+  if (reportsError.value) return 'reports-error'
+  if (!reports.value) return 'loading'
+  if (resolved.value.status === 'missing') return 'missing'
+  if (!selectedItem.value) return 'empty'
+  if (reportError.value) return 'report-error'
+  if (isReportLoading.value) return 'loading'
+  return src.value ? 'ready' : 'empty'
+})
+
+/** Of the selected report, or of the one a link asked for */
+const analysisTime = computed(() => {
+  const time =
+    resolved.value.status === 'missing'
+      ? resolved.value.requested.analysisTime
+      : selectedItem.value?.timeZero
+  return time ? formatAnalysisTime(time) : undefined
+})
+
+const frameTitle = computed(() => {
+  const name = selectedReport.value
+    ? reportName(selectedReport.value)
+    : t('reports.report')
+  return selectedItem.value
+    ? t('reports.frameTitle', { name, time: analysisTime.value })
+    : name
+})
+
+const reportArea = useTemplateRef<HTMLElement>('reportArea')
+
+function retry() {
+  reportArea.value?.focus()
+  void (viewState.value === 'reports-error' ? reloadReports() : reloadReport())
 }
 
-function reportToTitle(item: Report) {
-  return item.moduleInstanceName ?? item.moduleInstanceId
+function onShowCurrent() {
+  reportArea.value?.focus()
+  showCurrent(selectedReport.value)
 }
 
 async function downloadFile() {
-  const report = selectedReportItem.value
-  if (!report) return
+  const item = selectedItem.value
+  if (!item) return
 
   const url = getReportUrl(baseUrl, {
-    moduleInstanceId: report.moduleInstanceId,
-    taskRunId: report.taskRunId,
-    reportId: report.reportId,
+    moduleInstanceId: item.moduleInstanceId,
+    taskRunId: item.taskRunId,
+    reportId: item.reportId,
   })
 
-  const fileName = `${report.timeZero}-${report.moduleInstanceId}`
+  const fileName = buildReportFileName(item, selectedReport.value?.mimeType)
   const headers = await getRequestHeaders()
   await downloadFileWithXhr(url, fileName, headers)
 }

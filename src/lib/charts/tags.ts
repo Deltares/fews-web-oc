@@ -1,3 +1,4 @@
+import { findLegendLine } from '@/lib/runs/runIndex'
 import { getSeriesByLegend } from '../legend'
 import type { ChartConfig } from './types/ChartConfig'
 import type { ChartSeries } from './types/ChartSeries'
@@ -12,13 +13,12 @@ export interface Tag {
   seriesIds?: string[]
 }
 
+/**
+ * The line of the forecast legend for the run of a series. Finds the run
+ * index in the name like the run line does, see `findLegendLine`.
+ */
 export function getMatchingIndexedString(item: string, text?: string) {
-  if (!text) return
-
-  const match = /\[(\d+)\]/.exec(item)?.[0]
-  if (!match) return
-
-  return text.split('\n').find((line) => line.includes(match))
+  return findLegendLine(item, text)
 }
 
 export function getSeriesTags(
