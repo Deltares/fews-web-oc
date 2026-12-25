@@ -185,15 +185,16 @@ const WEEK = 7 * 24 * 60 * 60 * 1000
  */
 function formatTimeZone([start, end]: [Date, Date], locale: string) {
   const zone = getAxisTimeZone()
-  const names = new Set<string>()
   // No zone keeps a change shorter than a week
-  for (let time = start.getTime(); names.size < 2; time += WEEK) {
-    const date = new Date(Math.min(time, end.getTime()))
-    const name = getTimeZoneShortName(date, getDisplayTimeZone(), locale)
-    if (name) names.add(name)
-    if (date.getTime() === end.getTime()) break
-  }
-  const short = [...names].join(' / ')
+  const weeks = Math.ceil((end.getTime() - start.getTime()) / WEEK)
+  const samples = Array.from(
+    { length: weeks },
+    (_, week) => new Date(start.getTime() + week * WEEK),
+  )
+  const names = [...samples, end].map((date) =>
+    getTimeZoneShortName(date, getDisplayTimeZone(), locale),
+  )
+  const short = unique(names).slice(0, 2).join(' / ')
   return short && short !== zone ? `${short} (${zone})` : zone
 }
 

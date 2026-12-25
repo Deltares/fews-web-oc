@@ -1164,26 +1164,24 @@ export const ImageExport = defineComponent({
                 `${props.charts * 460}px`,
               ),
             },
-            [
-              ...Array.from({ length: props.charts }, () =>
-                h(TimeSeriesChartV5, {
-                  config,
-                  series: resources,
-                  group,
-                  settings,
-                  domain,
-                  highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
-                  runMarks: [{ id: 'run', time: t0, label: 'T0' }],
-                  imageActions: true,
-                  imageTitle: 'Water level at the Example canal',
-                  imageRuns: runs,
-                  canMaximize: props.maximizable || props.charts > 1,
-                  notice: props.failed
-                    ? { type: 'error' as const, text: 'Loading failed.' }
-                    : undefined,
-                }),
-              ),
-            ],
+            Array.from({ length: props.charts }, () =>
+              h(TimeSeriesChartV5, {
+                config,
+                series: resources,
+                group,
+                settings,
+                domain,
+                highlightTime: new Date(REVIEW_T0 + 29 * HOUR),
+                runMarks: [{ id: 'run', time: t0, label: 'T0' }],
+                imageActions: true,
+                imageTitle: 'Water level at the Example canal',
+                imageRuns: runs,
+                canMaximize: props.maximizable || props.charts > 1,
+                notice: props.failed
+                  ? { type: 'error' as const, text: 'Loading failed.' }
+                  : undefined,
+              }),
+            ),
           ),
           h(UiToastRegion),
         ],
