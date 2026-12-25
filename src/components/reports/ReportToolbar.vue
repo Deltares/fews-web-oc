@@ -29,8 +29,8 @@
 
     <UiSpacer />
 
-    <!-- In a compact toolbar one group that stays on a row; else its parts
-         are parts of the toolbar themselves -->
+    <!-- In a compact toolbar the analysis time and the buttons are groups
+         that stay whole; else their parts are parts of the toolbar -->
     <div
       :class="compact ? 'report-toolbar__end--compact' : 'tw:contents'"
       data-testid="report-toolbar-end"
@@ -44,16 +44,29 @@
           <span v-if="!isTight" :class="labelClasses" aria-hidden="true">
             {{ t('reports.analysisTime') }}
           </span>
-          <UiSelect
-            class="tw:min-w-0"
-            :class="{ 'report-toolbar__time-value--compact': compact }"
-            style="--ui-select-width: 22rem"
-            :aria-label="t('reports.analysisTime')"
-            :items="timeOptions"
-            :placeholder="t('reports.selectAnalysisTime')"
-            :model-value="item ? String(items.indexOf(item)) : null"
-            @update:model-value="onSelectItem"
-          />
+          <div
+            :class="
+              compact ? 'report-toolbar__time-value--compact' : 'tw:contents'
+            "
+          >
+            <!-- As wide as the chosen time, to give the select that room -->
+            <span
+              v-if="compact"
+              class="report-toolbar__time-sizer"
+              aria-hidden="true"
+              >{{ item ? timeLabel(item, !isTight) : '' }}</span
+            >
+            <UiSelect
+              class="tw:min-w-0"
+              :class="{ 'report-toolbar__time-select--compact': compact }"
+              :style="`--ui-select-width: ${compact ? '100%' : '22rem'}`"
+              :aria-label="t('reports.analysisTime')"
+              :items="timeOptions"
+              :placeholder="t('reports.selectAnalysisTime')"
+              :model-value="item ? String(items.indexOf(item)) : null"
+              @update:model-value="onSelectItem"
+            />
+          </div>
         </div>
         <div
           v-else-if="!settings.nonCurrentReports && item"
@@ -64,21 +77,21 @@
           <span :class="[labelClasses, isTight && 'tw:sr-only']">{{
             t('reports.analysisTime')
           }}</span>
-          <span
-            class="tw:truncate"
-            :class="{ 'report-toolbar__time-value--compact': compact }"
-            >{{ timeLabel(item, !isTight) }}</span
-          >
+          <span class="tw:truncate">{{ timeLabel(item, !isTight) }}</span>
         </div>
       </template>
 
-      <UiIconButton
-        v-if="settings.downloadReport && item"
-        icon="mdi-download"
-        :label="t('reports.downloadReport')"
-        @click="emit('download')"
-      />
-      <slot name="append" />
+      <div
+        :class="compact ? 'report-toolbar__buttons--compact' : 'tw:contents'"
+      >
+        <UiIconButton
+          v-if="settings.downloadReport && item"
+          icon="mdi-download"
+          :label="t('reports.downloadReport')"
+          @click="emit('download')"
+        />
+        <slot name="append" />
+      </div>
     </div>
   </UiToolbar>
 </template>
@@ -181,34 +194,56 @@ function onSelectItem(value: UiSelectValue) {
 </script>
 
 <style scoped>
-/* What a compact toolbar gives its room to, in this order: the name of the
-   panel, the name of the report, the analysis time beyond its date and time */
+/* What a compact toolbar gives its room to, in this order: the analysis time
+   with its buttons, the name of the report, the name of the panel */
 .report-toolbar__name--compact {
-  flex: 500 1 8rem;
+  flex: 500 1 6rem;
   max-width: max-content;
 }
 
 /* The analysis time and the buttons after it stay on one row */
 .report-toolbar__end--compact {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
+  gap: var(--ui-control-gap);
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
   max-width: 100%;
 }
 
-/* The analysis time asks for the room of a date and time, and takes what
-   there is up to its whole text: the date and time are never cut off */
 .report-toolbar__time--compact {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+}
+
+/* The select is as wide as its text needs: the date, the time and the mark
+   of the current report are not cut off while the row has the room; on a
+   narrower row the end of the text goes first */
+.report-toolbar__time-value--compact {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
-.report-toolbar__time-value--compact {
-  flex: 1 1 13rem;
-  width: 13rem;
-  min-width: 13rem;
-  max-width: 22rem;
+.report-toolbar__time-sizer,
+.report-toolbar__time-select--compact {
+  grid-area: 1 / 1;
+}
+
+/* With the room of the padding and the arrow of the select */
+.report-toolbar__time-sizer {
+  height: 0;
+  padding-inline: 0 3rem;
+  overflow: hidden;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.report-toolbar__buttons--compact {
+  display: flex;
+  flex: none;
+  gap: var(--ui-control-gap);
+  align-items: center;
 }
 </style>
