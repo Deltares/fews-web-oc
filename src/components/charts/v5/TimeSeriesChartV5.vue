@@ -335,7 +335,6 @@ function createFormatEndedAt() {
   return (endedAt: number) =>
     formatCrossSectionEndedAt(
       endedAt,
-      // Only asked for when a time is selected
       crossSectionInteraction.value.get() ?? endedAt,
       d,
     )
@@ -353,11 +352,11 @@ const timeMarkersInteraction = timeMarkers({
   markers: getTimeMarkers(),
 })
 const crossSectionInteraction = crossSectionSelect(
-  props.highlightTime?.getTime() ?? 0,
+  props.highlightTime?.getTime(),
   undefined,
   {
     x: 'x',
-    marks: props.highlightTime ? 'all' : 'none',
+    marks: 'all',
     draggable: false,
     missing: 'ended',
     labelColor: 'neutral',
@@ -367,9 +366,9 @@ const crossSectionInteraction = crossSectionSelect(
 const tooltipInteraction = tooltip({
   axis: props.verticalProfile ? 'y' : 'x',
   position: props.verticalProfile ? 'top' : 'right',
-  crosshair: crosshairInteraction,
   // A row for each series, also one without a value at the pointer
   missing: 'show',
+  crosshair: crosshairInteraction,
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
@@ -571,10 +570,9 @@ const resetZoomStyle = computed<CSSProperties>(() => {
   }
 })
 
-const isValueAxisZoomed = ref(false)
+const isZoomed = ref(false)
 const showResetZoom = computed(
-  () =>
-    isTimeAxis.value && (domain.value !== undefined || isValueAxisZoomed.value),
+  () => isTimeAxis.value && (domain.value !== undefined || isZoomed.value),
 )
 const visiblePeriod = computed(() =>
   domain.value ? formatVisiblePeriod(...domain.value) : undefined,
@@ -591,21 +589,9 @@ const resetZoomLabel = computed(() =>
     : undefined,
 )
 
-function getValueScales() {
-  return Object.entries(plot.value?.scales ?? {})
-    .filter(([id]) => id.startsWith('y'))
-    .map(([, binding]) => binding.scale)
-}
-
-function updateValueAxisZoom() {
-  isValueAxisZoomed.value = getValueScales().some(
-    (scale) => scale.options.get().explicit.domain !== undefined,
-  )
-}
-
 function resetZoom() {
-  for (const scale of getValueScales()) scale.update({ domain: undefined })
-  isValueAxisZoomed.value = false
+  zoomInteraction.reset()
+  // A zoom that was set by the application is not one of the interaction
   domain.value = undefined
   // The button disappears, so the focus would be lost
   root.value?.focus({ preventScroll: true })
@@ -665,7 +651,6 @@ function getPlotConfig() {
       crosshair: crosshairInteraction,
       handles,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
-      hideValues: !!emptyState.value,
       sharedElevationScale: chartGroup.v5?.elevationScale,
       align: props.verticalProfile ? undefined : chartGroup.v5?.align,
     },
@@ -758,15 +743,7 @@ watch(() => props.config, initializeSharedScale)
 
 watch(
   () => props.highlightTime,
-  (highlightTime) => {
-    crossSectionInteraction.update({
-      marks: highlightTime ? 'all' : 'none',
-    })
-    if (highlightTime) {
-      crossSectionInteraction.setValue(highlightTime.getTime())
-    }
-  },
-  { immediate: true },
+  (highlightTime) => crossSectionInteraction.setValue(highlightTime?.getTime()),
 )
 
 watch(
@@ -774,7 +751,7 @@ watch(
   (currentPlot, _previousPlot, onCleanup) => {
     if (!currentPlot) {
       legendTags.value = []
-      isValueAxisZoomed.value = false
+      isZoomed.value = false
       return
     }
 
@@ -786,10 +763,11 @@ watch(
     }
 
     updateLegend()
-    updateValueAxisZoom()
-    currentPlot.on('domainchange', updateValueAxisZoom, {
-      signal: controller.signal,
-    })
+    currentPlot.subscribe(
+      zoomInteraction.state,
+      ({ zoomed }) => (isZoomed.value = zoomed),
+      { signal: controller.signal, immediate: true },
+    )
     currentPlot.on('legendchange', ({ entries }) => updateLegend(entries), {
       signal: controller.signal,
     })

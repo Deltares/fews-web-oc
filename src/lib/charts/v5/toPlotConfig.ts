@@ -59,8 +59,6 @@ export interface ToPlotConfigOptions {
   align?: AlignGroup
   autoMargins?: boolean
   isBrush?: boolean
-  /** Leave out the numbers of the value axes, of a chart without values */
-  hideValues?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
   /** Room to keep free for the buttons in the top right corner of the chart */
@@ -258,10 +256,12 @@ function createScale(
   // A configured domain is the default domain, not a zoom, so a zoom reset
   // shows it again. A zoom is the explicit domain; the handle cache clears it
   // when the zoom is left out again.
+  // Without either, the axis of a chart without values stays blank.
   const configuredDomain = toNumberRange(axisConfig.domain)
+  const defaultDomain = configuredDomain ?? axisConfig.defaultDomain
   const zoom = toNumberRange(zoomDomain)
   const common = {
-    defaultDomain: configuredDomain ?? axisConfig.defaultDomain ?? [0, 1],
+    ...(defaultDomain ? { defaultDomain } : {}),
     ...(configuredDomain ? { autoscale: 'fixed' as const } : {}),
     ...(zoom ? { domain: zoom } : {}),
     includeZero: axisConfig.includeZero ?? false,
@@ -356,21 +356,20 @@ function createYAxes(
     getYAxisPosition(axis, index),
   )
   const hasLeftAxis = positions.includes('left')
-  const showValues = settings.yAxis.yTicks && !options.hideValues
+  const showValues = settings.yAxis.yTicks
   return yScales.map(({ id, axis: yAxis }, index) => {
     const position = positions[index]
     const isPrimary = position === 'left' || (!hasLeftAxis && index === 0)
     return handles.use(`axis:${id}`, axis, id, {
       position,
-      label:
-        settings.yAxis.yLabel && !options.hideValues ? (yAxis.label ?? '') : '',
+      label: settings.yAxis.yLabel ? (yAxis.label ?? '') : '',
       unit: yAxis.unit ?? '',
       grid: showValues && (yAxis.showGrid ?? isPrimary),
       tickCount: showValues ? 6 : 1,
       style: 'classic',
+      whenEmpty: 'blank',
       locale: yAxis.locale ?? options.locale ?? i18n.global.locale.value,
       timeZone: getAxisTimeZone(),
-      // Always set, as the handle is reused when values arrive
       format: showValues ? undefined : () => '',
     })
   })
