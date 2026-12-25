@@ -172,7 +172,10 @@ test('sets chart max height based on the number of chart siblings', async ({
   const charts = component.locator('.chart-with-chips')
 
   await expect(charts).toHaveCount(1)
-  await expect(charts.first()).toHaveCSS('max-height', 'max(50%, 400px)')
+  await expect(charts.first()).toHaveCSS(
+    'max-height',
+    'max(50%, 400px, min(100%, 1280px))',
+  )
 
   await component.update({ chartCount: 2 })
 
@@ -196,7 +199,10 @@ test('sets chart max height based on the number of chart siblings', async ({
   await component.update({ chartCount: 1 })
 
   await expect(charts).toHaveCount(1)
-  await expect(charts.first()).toHaveCSS('max-height', 'max(50%, 400px)')
+  await expect(charts.first()).toHaveCSS(
+    'max-height',
+    'max(50%, 400px, min(100%, 1280px))',
+  )
 })
 
 test('vertical profile charts are not limited by the regular chart heights', async ({

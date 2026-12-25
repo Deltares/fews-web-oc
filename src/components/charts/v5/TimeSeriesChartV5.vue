@@ -11,6 +11,13 @@
     tabindex="-1"
   >
     <div
+      v-if="stateTitle && (message || noValues)"
+      class="chart-state-title tw:px-2 tw:font-bold"
+      :class="{ 'tw:pe-10': canMaximize }"
+    >
+      {{ stateTitle }}
+    </div>
+    <div
       v-if="
         !message &&
         (settings.legend.placement === 'above chart' ||
@@ -42,13 +49,6 @@
       @click="emit('toggle-maximize')"
     />
     <div
-      v-if="stateTitle && (message || noValues)"
-      class="chart-state-title tw:px-2 tw:font-bold"
-      :class="{ 'tw:pe-10': canMaximize }"
-    >
-      {{ stateTitle }}
-    </div>
-    <div
       v-if="!message && partlyFailed"
       class="tw:flex tw:justify-center tw:px-8"
     >
@@ -60,11 +60,7 @@
         @action="retry"
       />
     </div>
-    <div
-      v-show="!message"
-      class="chart-body"
-      :style="chartContainerStyle"
-    >
+    <div v-show="!message" class="chart-body" :style="chartContainerStyle">
       <div ref="chartContainer" class="chart-container"></div>
       <div v-if="noValues" class="chart-no-values" :style="plotAreaStyle">
         <ChartStateMessage :text="noValuesText" />
@@ -113,7 +109,6 @@ import {
   ModifierKey,
   handleCache,
   type DomainChangeSource,
-  type LayoutChangeDetail,
   type TimeMarker,
   crosshair,
   crossSectionSelect,
@@ -371,8 +366,9 @@ const chartState = computed<ChartStateResult>((previous) => {
     previous: previous?.state,
   })
 })
+// Also used for the plot configuration, so it cannot depend on the plot error
 const noValues = computed(
-  () => !message.value && chartState.value.state === 'noValues',
+  () => !props.notice && chartState.value.state === 'noValues',
 )
 const partlyFailed = computed(
   () =>
@@ -702,22 +698,23 @@ watch(
       })
       onCleanup(stopWatchingReset)
     }
-    const updateMargin = ({ size, regions }: LayoutChangeDetail) => {
-      margin.value = {
-        left: regions.plot.x,
-        top: regions.plot.y,
-        right: Math.max(0, size.width - regions.plot.x - regions.plot.width),
-        bottom: Math.max(0, size.height - regions.plot.y - regions.plot.height),
-      }
-    }
-    updateMargin({
-      size: currentPlot.size.get(),
-      regions: currentPlot.regions.get(),
-      previous: undefined,
-    })
-    currentPlot.on('layoutchange', updateMargin, {
-      signal: controller.signal,
-    })
+    // The signal, as the layoutchange event can miss the first layout
+    currentPlot.subscribe(
+      currentPlot.regions,
+      (regions) => {
+        const size = currentPlot.size.get()
+        margin.value = {
+          left: regions.plot.x,
+          top: regions.plot.y,
+          right: Math.max(0, size.width - regions.plot.x - regions.plot.width),
+          bottom: Math.max(
+            0,
+            size.height - regions.plot.y - regions.plot.height,
+          ),
+        }
+      },
+      { signal: controller.signal },
+    )
   },
   { immediate: true },
 )
@@ -827,9 +824,10 @@ defineExpose({ getSvgElement, exportImage })
 
 /* A chart with a message is low and leaves the room to the other charts */
 .chart-v5.collapsed {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   height: auto;
-  min-height: 0;
+  /* Not squeezed below the message */
+  min-height: auto;
   max-height: none;
 }
 
@@ -867,7 +865,9 @@ defineExpose({ getSvgElement, exportImage })
   min-height: 4rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--ui-border);
-  margin: 0.25rem 0.5rem;
+  /* Clear of the button to show only this chart */
+  margin: 0.25rem 2.5rem;
+  background-color: var(--canvas-fill);
 }
 
 .chart-reset-zoom {

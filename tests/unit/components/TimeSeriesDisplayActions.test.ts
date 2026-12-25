@@ -37,7 +37,10 @@ describe('TimeSeriesDisplayActions', () => {
     app = createApp(TimeSeriesDisplayActions, {
       currentTime: new Date(Number.NaN),
       dynamicReport,
-      settings: defaultChartSettings,
+      settings: {
+        ...defaultChartSettings,
+        dynamicReportDisplay: { enabled: true },
+      },
     })
 
     expect(() => app?.mount(container)).not.toThrow()

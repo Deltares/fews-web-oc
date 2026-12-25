@@ -54,7 +54,7 @@ test('a long title is cut off and keeps the actions in the window', async ({
     .locator('[data-name="ui-toolbar"]')
     .boundingBox())!
   const actions = (await component
-    .getByRole('button', { name: 'Time series actions' })
+    .getByRole('button', { name: 'Download time series' })
     .boundingBox())!
   expect(actions.x + actions.width).toBeLessThanOrEqual(bar.x + bar.width)
   await expect(component.getByRole('radio')).toHaveCount(4)

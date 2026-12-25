@@ -8,7 +8,7 @@ test('shows a message for a chart that fails and keeps the display working', asy
   page.on('pageerror', (error) => errors.push(error.message))
   const component = await mount('charts/v5/TimeSeriesChartV5/FailingChart')
   const charts = component.locator('.chart-v5 .chart-container > svg')
-  const message = component.getByText('This chart cannot be shown.')
+  const message = component.getByText('values that are words, not numbers')
   const brushes = component.locator('.brush-chart-container')
 
   await expect(message).toHaveCount(1)

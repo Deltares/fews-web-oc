@@ -22,7 +22,7 @@ test.describe('Maximize individual chart', () => {
     await charts.first().hover()
     const maximizeBtn = charts
       .first()
-      .getByRole('button', { name: 'Maximize chart' })
+      .getByRole('button', { name: 'Show only this chart' })
     await expect(maximizeBtn).toBeVisible()
 
     // Click maximize
@@ -45,13 +45,16 @@ test.describe('Maximize individual chart', () => {
 
     // Maximize the first chart
     await charts.first().hover()
-    await charts.first().getByRole('button', { name: 'Maximize chart' }).click()
+    await charts
+      .first()
+      .getByRole('button', { name: 'Show only this chart' })
+      .click()
 
     // Restore via the restore button
     await charts.first().hover()
     const restoreBtn = charts
       .first()
-      .getByRole('button', { name: 'Restore chart' })
+      .getByRole('button', { name: 'Show all charts' })
     await expect(restoreBtn).toBeVisible()
     await restoreBtn.click()
 

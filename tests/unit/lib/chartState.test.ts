@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { getChartState } from '@/lib/charts/chartState'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import type { Series } from '@/lib/timeseries/timeSeries'
+
+const config = {
+  series: [{ dataResources: ['level'] }, { dataResources: ['flow'] }],
+} as ChartConfig
+
+function status(patch: Partial<SeriesLoadStatus> = {}): SeriesLoadStatus {
+  return {
+    keys: ['level', 'flow'],
+    pendingKeys: [],
+    failedKeys: [],
+    retryingKeys: [],
+    refreshing: false,
+    retry: () => {},
+    ...patch,
+  }
+}
+
+function series(values: Record<string, (number | null)[]>) {
+  return Object.fromEntries(
+    Object.entries(values).map(([id, data]) => [
+      id,
+      { data: data.map((y) => ({ x: 0, y })) },
+    ]),
+  ) as unknown as Record<string, Series>
+}
+
+describe('getChartState', () => {
+  const state = (
+    values: Record<string, (number | null)[]>,
+    patch?: Partial<SeriesLoadStatus>,
+    options = { zoomed: false } as Parameters<typeof getChartState>[3],
+  ) => getChartState(config, series(values), status(patch), options).state
+
+  it('has values when one series has one', () => {
+    expect(state({ level: [null], flow: [null, 1] })).toBe('ok')
+  })
+
+  it('finds the values of ensemble members and grid points', () => {
+    expect(state({ 'level[0]': [1] })).toBe('ok')
+  })
+
+  it('has no values when all series are loaded and empty', () => {
+    expect(state({ level: [null], flow: [] })).toBe('noValues')
+  })
+
+  it('waits for pending requests', () => {
+    expect(state({ level: [] }, { pendingKeys: ['flow'] })).toBe('loading')
+  })
+
+  it('tells that a request failed, also next to loaded values', () => {
+    expect(state({}, { failedKeys: ['flow'] })).toBe('failed')
+    expect(
+      getChartState(
+        config,
+        series({ level: [1] }),
+        status({ failedKeys: ['flow'] }),
+        { zoomed: false },
+      ),
+    ).toEqual({ state: 'ok', failedKeys: ['flow'] })
+  })
+
+  it('does not change because of a zoom or a refresh', () => {
+    const empty = { level: [] }
+    expect(state(empty, {}, { zoomed: true, previous: 'ok' })).toBe('ok')
+    expect(state(empty, {}, { zoomed: true, previous: 'noValues' })).toBe(
+      'noValues',
+    )
+    expect(
+      state(empty, { refreshing: true }, { zoomed: false, previous: 'ok' }),
+    ).toBe('ok')
+  })
+
+  it('has no state for series that are not requested', () => {
+    expect(state({}, { keys: [] })).toBe('ok')
+  })
+})

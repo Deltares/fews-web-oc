@@ -268,6 +268,9 @@ function createChartStory(
   return defineComponent({
     props: {
       engine: { type: String, default: undefined },
+      /** Another size than that of the story */
+      width: { type: Number, default: undefined },
+      height: { type: Number, default: undefined },
     },
     setup(props) {
       if (props.engine) useStoryChartEngine(props.engine)
@@ -291,8 +294,8 @@ function createChartStory(
           {
             'data-testid': 'chart-container',
             style: {
-              height: `${containerHeight}px`,
-              width: '100%',
+              height: `${props.height ?? containerHeight}px`,
+              width: props.width ? `${props.width}px` : '100%',
               display: 'flex',
               flexDirection: 'column',
               overflowY: 'auto',
@@ -336,6 +339,7 @@ export const TwoCharts = createChartStory(2)
 export const ThreeCharts = createChartStory(3)
 export const FourCharts = createChartStory(4)
 export const FiveCharts = createChartStory(5)
+export const OneWeightedChart = createChartStory(1, 852, [2])
 export const FourWeightedCharts = createChartStory(4, 861, [1, 2, 2, 1])
 export const ThreeCompactWeightedCharts = createChartStory(3, 195, [1, 1, 1])
 export const FourWeightedChartsWithBrush = createChartStory(

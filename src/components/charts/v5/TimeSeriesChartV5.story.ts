@@ -770,3 +770,143 @@ export const UnusableColor = defineComponent({
     }
   },
 })
+
+function levelSeries(values: number[]) {
+  const resource = new Series(new SeriesUrlRequest('story', '/level'))
+  resource.data = values.map((y, hour) => ({
+    x: new Date(Date.UTC(2026, 4, 3, hour * 12)),
+    y,
+    flag: '0',
+  }))
+  return resource
+}
+
+const statePeriod: [Date, Date] = [
+  new Date('2026-05-03T00:00:00Z'),
+  new Date('2026-05-22T12:00:00Z'),
+]
+
+function levelChart(id: string, kind: 'band' | 'value' = 'value'): ChartConfig {
+  return {
+    id,
+    title: '',
+    xAxis: [{ kind: 'time', domain: statePeriod }],
+    yAxis: [{ kind, label: 'Water level (m)' }],
+    series: [
+      {
+        id,
+        name: `Level ${id}`,
+        type: kind === 'band' ? 'horizontalColorCode' : 'line',
+        dataResources: [id],
+        unit: 'm',
+        options: {
+          x: { key: 'x', axisIndex: 0 },
+          y: { key: 'y', axisIndex: 0 },
+        },
+        style: { stroke: 'black' },
+        visibleInLegend: true,
+        visibleInPlot: true,
+        visibleInTable: true,
+      },
+    ],
+  }
+}
+
+/**
+ * Two charts of a panel, of which the first has a state: `noValues`, `failed`,
+ * `partly` (one of two requests failed), `loading` or `words`
+ */
+export const ChartStates = defineComponent({
+  props: {
+    kind: { type: String, default: 'noValues' },
+    locale: { type: String, default: 'en-GB' },
+  },
+  setup(props) {
+    setDisplayTimeZone('UTC')
+    void setI18nLanguage(i18n, props.locale)
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const action = ref('')
+    const domain = ref<[Date, Date]>()
+
+    return () => {
+      const first = levelChart(
+        'first',
+        props.kind === 'words' ? 'band' : 'value',
+      )
+      const series: Record<string, Series> = {
+        second: levelSeries([1, 3, 2, 4]),
+      }
+      if (props.kind === 'noValues') series.first = levelSeries([])
+      if (props.kind === 'words') series.first = levelSeries([1, 2])
+      if (props.kind === 'partly') {
+        series.first = levelSeries([2, 1, 3])
+        first.series[0].dataResources.push('other')
+      }
+      const failed = { failed: ['first'], partly: ['other'] }[
+        props.kind as 'failed' | 'partly'
+      ]
+      const loadStatus = {
+        keys: ['first', 'second', 'other'],
+        pendingKeys: props.kind === 'loading' ? ['first'] : [],
+        failedKeys: failed ?? [],
+        retryingKeys: [],
+        refreshing: false,
+        retry: (keys: string[]) => (action.value = `retry ${keys.join()}`),
+      }
+
+      return h(
+        'div',
+        {
+          style: {
+            height: '700px',
+            width: '900px',
+            display: 'flex',
+            flexDirection: 'column',
+            containerType: 'size',
+          },
+        },
+        [
+          ...[first, levelChart('second')].map((config) =>
+            h(TimeSeriesChartV5, {
+              key: config.id,
+              config,
+              series,
+              settings,
+              group,
+              loadStatus,
+              canShowTable: true,
+              canMaximize: true,
+              stateTitle: config.id === 'first' ? 'Level at a station' : '',
+              domain: domain.value,
+              'onUpdate:domain': (value: [Date, Date] | undefined) =>
+                (domain.value = value),
+              onShowTable: () => (action.value = 'table'),
+            }),
+          ),
+          h('output', { 'data-testid': 'action' }, action.value),
+        ],
+      )
+    }
+  },
+})
+
+/** Values against values, as in a correlation chart */
+export const ValueAxis = defineComponent({
+  setup() {
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const points = levelSeries([])
+    points.data = [1, 2, 3].map((x) => ({ x, y: 2 * x, flag: '0' }))
+    const config = levelChart('points')
+    config.xAxis = [{ kind: 'value', label: 'Level upstream' }]
+    config.series[0].name = ''
+    config.series[0].visibleInLegend = false
+
+    return () =>
+      h('div', { style: { height: '400px', display: 'flex' } }, [
+        h(TimeSeriesChartV5, { config, series: { points }, settings }),
+      ])
+  },
+})

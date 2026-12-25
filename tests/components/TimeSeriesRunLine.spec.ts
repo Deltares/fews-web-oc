@@ -440,9 +440,9 @@ test('several plots have one line, also when one of them cannot be drawn', async
   page.on('pageerror', (error) => errors.push(error.message))
   await mockWebService(page)
   const component = await mount(story, { failingChart: true })
-  await expect(component.getByText('This chart cannot be shown.')).toHaveCount(
-    1,
-  )
+  await expect(
+    component.getByText('values that are words, not numbers'),
+  ).toHaveCount(1)
   await expect(component.locator('.chart-v5')).toHaveCount(2)
   await expect(runLine(page)).toHaveCount(1)
   await expect(runLine(page).getByTestId('run-line-entry')).toContainText(
@@ -456,7 +456,7 @@ test('several plots have one line, also when one of them cannot be drawn', async
     component.locator('.chart-container > svg [data-time-marker]'),
   )
   const message = (await component
-    .getByText('This chart cannot be shown.')
+    .getByText('values that are words, not numbers')
     .boundingBox())!
   expect(mark.y).toBeGreaterThanOrEqual(message.y + message.height)
   const label = await boxOf(

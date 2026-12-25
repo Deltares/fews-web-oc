@@ -277,14 +277,14 @@ for (const [engine, selectors] of Object.entries(chartEngines)) {
       await charts.first().hover()
       await charts
         .first()
-        .getByRole('button', { name: 'Maximize chart' })
+        .getByRole('button', { name: 'Show only this chart' })
         .click()
       await expect(charts.first()).toHaveClass(/maximized/)
       await expect(charts.nth(1)).toBeHidden()
       await interact()
       await charts
         .first()
-        .getByRole('button', { name: 'Restore chart' })
+        .getByRole('button', { name: 'Show all charts' })
         .click()
       await expect(charts.nth(1)).toBeVisible()
       await expect(charts.nth(1).locator(selectors.xTicks)).toHaveText(
@@ -293,11 +293,14 @@ for (const [engine, selectors] of Object.entries(chartEngines)) {
       await charts.nth(1).hover()
       await charts
         .nth(1)
-        .getByRole('button', { name: 'Maximize chart' })
+        .getByRole('button', { name: 'Show only this chart' })
         .click()
       await expect(charts.first()).toBeHidden()
       await expect(charts.nth(1)).toHaveClass(/maximized/)
-      await charts.nth(1).getByRole('button', { name: 'Restore chart' }).click()
+      await charts
+        .nth(1)
+        .getByRole('button', { name: 'Show all charts' })
+        .click()
       await expect(charts.first()).toBeVisible()
     })
   }

@@ -22,16 +22,14 @@ cases.forEach(({ name, url }) => {
   test.describe(`Download Time Series with ${name}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(base + url)
-      const actionmenu = page.getByRole('button', {
-        name: 'Time series actions',
-      })
-      // Wait for the action menu to be visible
-      await expect(actionmenu).toBeVisible()
-      await actionmenu.click()
+      // Wait for the download button to be visible
+      await expect(
+        page.getByRole('button', { name: 'Download time series' }),
+      ).toBeVisible()
     })
 
     test('Should download in CSV format', async ({ page }) => {
-      await page.getByText('Download time series').click()
+      await page.getByRole('button', { name: 'Download time series' }).click()
 
       // Select the requested file format
       const fileType = page.getByRole('combobox', { name: 'File type' })
@@ -64,7 +62,7 @@ cases.forEach(({ name, url }) => {
     })
 
     test('Should download in JSON format', async ({ page }) => {
-      await page.getByText('Download time series').click()
+      await page.getByRole('button', { name: 'Download time series' }).click()
 
       // Select the requested file format
       const fileType = page.getByRole('combobox', { name: 'File type' })
@@ -125,7 +123,7 @@ cases.forEach(({ name, url }) => {
     })
 
     test('Should download in XML format', async ({ page }) => {
-      await page.getByText('Download time series').click()
+      await page.getByRole('button', { name: 'Download time series' }).click()
 
       // Select XML format instead of default CSV
       const fileType = page.getByRole('combobox', { name: 'File type' })
