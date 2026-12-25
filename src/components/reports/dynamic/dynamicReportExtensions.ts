@@ -4,7 +4,11 @@ import { DynamicReportInput } from './dynamicReportInput'
 import { ReportReadonly } from './reportReadonly'
 import { ReportCaret } from './reportCaret'
 import { Extension, Mark, Node } from '@tiptap/core'
-import { Table } from '@tiptap/extension-table'
+import {
+  ReportTable,
+  ReportTableCaption,
+  ReportTableSection,
+} from './reportTable'
 import { IMPLICIT_PARAGRAPH_ATTRIBUTE } from '@/lib/dynamic-report/edits'
 
 const ReportSpan = Mark.create({
@@ -29,48 +33,6 @@ const ReportHeader = Node.create({
   },
 })
 
-/**
- * The table of Tiptap puts all rows in one <tbody>, so the rules of a report
- * for its <thead> no longer apply. Here a table has sections, and each section
- * has the role of a table for the commands and selection of cells.
- */
-const ReportTable = Node.create({
-  name: 'table',
-  group: 'block',
-  content: 'reportTableSection+',
-  isolating: true,
-  parseHTML() {
-    return [{ tag: 'table' }]
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ['table', HTMLAttributes, 0]
-  },
-})
-
-const ReportTableSection = Table.extend({
-  name: 'reportTableSection',
-  group: '',
-  content: 'tableRow*',
-  addAttributes() {
-    return {
-      section: {
-        default: 'tbody',
-        parseHTML: (element) => element.tagName.toLowerCase(),
-        rendered: false,
-      },
-    }
-  },
-  parseHTML() {
-    return [{ tag: 'thead' }, { tag: 'tbody' }, { tag: 'tfoot' }]
-  },
-  renderHTML({ node, HTMLAttributes }) {
-    return [node.attrs.section, HTMLAttributes, 0]
-  },
-  addNodeView() {
-    return null
-  },
-})
-
 const ReportAttributes = Extension.create({
   name: 'reportAttributes',
   addGlobalAttributes() {
@@ -80,6 +42,7 @@ const ReportAttributes = Extension.create({
           'reportSpan',
           'reportHeader',
           'reportTableSection',
+          'reportTableCaption',
           'article',
           'small',
         ],
@@ -137,6 +100,7 @@ export const dynamicReportExtensions = [
   ),
   ReportTable,
   ReportTableSection,
+  ReportTableCaption,
   CustomImage.configure({
     inline: true,
     allowBase64: true,

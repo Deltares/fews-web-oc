@@ -23,6 +23,15 @@ describe('the report after the editor', () => {
     )
   })
 
+  it('keeps a table with a caption as one table', () => {
+    const table =
+      '<table><caption class="title">Water levels</caption>' +
+      '<thead><tr><th>Station</th></tr></thead>' +
+      '<tbody><tr><td>A</td></tr></tbody></table>'
+    const { body } = edit(table)
+    expect(body.innerHTML.replace(/ (colspan|rowspan)="1"/g, '')).toBe(table)
+  })
+
   it('keeps paragraphs of the report but adds none around other text', () => {
     const { body } = edit(
       '<div>text</div><table><tbody><tr><td>1</td><td><p>2</p></td></tr></tbody></table>',
