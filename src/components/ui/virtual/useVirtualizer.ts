@@ -357,6 +357,11 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     offsetOf: (index: number) => offsets.value[index] ?? 0,
     measure,
     scrollToIndex,
+    /** Scrolls by a number of px, for the user: it ends a jump */
+    scrollBy: (top: number) => {
+      cancelAnimationFrame(settleFrame)
+      scroller.value?.scrollBy({ top })
+    },
     refresh: () => {
       virtualizer.refresh()
       syncSize()

@@ -1,4 +1,5 @@
 import { defineComponent, h, ref } from 'vue'
+import type { UiIconColor } from '../icon/icon'
 import { UiListItem } from '../list/index'
 import { UiVirtualList } from '../virtual/index'
 import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
@@ -7,7 +8,7 @@ import { UiScrollMarks, type UiScrollMarksList } from './index'
 interface Row {
   title: string
   heading?: boolean
-  color?: string
+  color?: UiIconColor
 }
 
 function renderRow({ item }: { item: Row }) {
@@ -19,7 +20,7 @@ function renderRow({ item }: { item: Row }) {
 /** A list with headings, and marks where these are */
 function storyOf(
   label: string,
-  groups: { title: string; count: number; color?: string }[],
+  groups: { title: string; count: number; color?: UiIconColor }[],
 ) {
   const rows = groups.flatMap<Row>(({ title, count, color }) => [
     { title, heading: true, color },

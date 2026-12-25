@@ -313,7 +313,8 @@ const {
   flex: 1;
   min-height: 0;
 }
-.logs-container > :not(.logs-list) > * {
+.logs-container > :not(.logs-list) > *,
+.logs-list > [data-name='ui-virtual-list'] > :deep(*) {
   width: min(100%, 1100px);
   margin-inline: auto;
 }

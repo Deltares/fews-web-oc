@@ -81,7 +81,7 @@ test('leaves out marks without room, and all without a scrollbar', async ({
 }) => {
   const many = await mount('ui/scroll-marks/UiScrollMarks/Many')
   await expect(marksOf(many).getByRole('button').first()).toBeVisible()
-  expect(await marksOf(many).getByRole('button').count()).toBeLessThan(51)
+  expect(await marksOf(many).getByRole('button').count()).toBeLessThan(18)
   const short = await mount('ui/scroll-marks/UiScrollMarks/Short')
   await expect(short.getByText('B', { exact: true })).toBeVisible()
   await expect(marksOf(short)).toHaveCount(0)
@@ -94,3 +94,56 @@ test('a mark is neutral unless its section has a colour', async ({ mount }) => {
   await expect(line('A')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)')
   await expect(line('K')).toHaveCSS('background-color', 'rgb(176, 0, 32)')
 })
+
+test('keeps the focus on a mark while others move', async ({ mount, page }) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Many')
+  const mark = marksOf(component).getByRole('button').nth(9)
+  const name = (await mark.getAttribute('aria-label'))!
+  await mark.focus()
+  await page.keyboard.press('Enter')
+  await expect(
+    scrollerOf(component).getByText(name, { exact: true }),
+  ).toBeInViewport()
+  // Another height leaves out other marks
+  for (let height = 390; height >= 300; height -= 10) {
+    await marksOf(component).evaluate((el, height) => {
+      el.parentElement!.style.height = `${height}px`
+      return new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      )
+    }, height)
+    await expect(
+      marksOf(component).getByRole('button', { name, exact: true }),
+    ).toBeFocused()
+  }
+})
+
+for (const target of ['list', 'mark']) {
+  test(`a wheel over the ${target} ends a jump`, async ({ mount }) => {
+    const component = await mount('ui/scroll-marks/UiScrollMarks/Letters')
+    await expect(marksOf(component).getByRole('button')).toHaveCount(5)
+    const [before, after] = await scrollerOf(component).evaluate(
+      async (scroller, target) => {
+        const frame = () => new Promise(requestAnimationFrame)
+        const mark = document.querySelector<HTMLElement>(
+          'button[aria-label="K"]',
+        )!
+        mark.click()
+        await frame()
+        const wheel = new WheelEvent('wheel', { deltaY: -300, bubbles: true })
+        if (target === 'mark') mark.dispatchEvent(wheel)
+        else {
+          scroller.dispatchEvent(wheel)
+          scroller.scrollBy(0, -300)
+        }
+        const before = scroller.scrollTop
+        for (let i = 0; i < 10; i++) await frame()
+        return [before, scroller.scrollTop]
+      },
+      target,
+    )
+    expect(before).toBeGreaterThan(300)
+    // Rows above that are measured may still move the view a little
+    expect(Math.abs(after - before)).toBeLessThan(150)
+  })
+}

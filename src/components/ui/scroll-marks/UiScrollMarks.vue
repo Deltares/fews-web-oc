@@ -11,17 +11,17 @@
   >
     <button
       v-for="(mark, position) in marks"
-      :key="mark.index"
+      :key="mark.label"
       type="button"
       :aria-label="mark.label"
       :tabindex="position === tabStop ? 0 : -1"
       :class="markClasses"
       :style="{ top: `${buttonTop(mark)}px`, height: `${markHeight}px` }"
       @click="list?.scrollToIndex(mark.index, { align: 'start' })"
-      @pointerenter="hovered = mark.index"
+      @pointerenter="hovered = mark.label"
       @pointerleave="hovered = null"
       @focus="onFocus(mark, $event)"
-      @blur="focused = null"
+      @blur="onBlur"
     >
       <span
         class="tw:block tw:h-0.5 tw:w-full tw:group-hover:h-1"
@@ -83,6 +83,8 @@ const markClasses = [
 
 /** The height to press, around the thin line that shows */
 const markHeight = 8
+/** Leaves room between the marks to press and drag the scrollbar */
+const markGap = 24
 /** For scrollbars that lie over the content and take no width */
 const overlayBarWidth = 12
 
@@ -102,9 +104,17 @@ useResizeObserver(
   },
 )
 
+/** The mark with focus stays while others move: focus must not be lost */
+const focused = ref<string | null>(null)
 const marks = computed(() =>
   props.list
-    ? placeMarks(props.sections, props.list, height.value, markHeight)
+    ? placeMarks(
+        props.sections,
+        props.list,
+        height.value,
+        markGap,
+        focused.value,
+      )
     : [],
 )
 
@@ -114,25 +124,30 @@ function buttonTop(mark: UiScrollMark): number {
 }
 
 const root = useTemplateRef('root')
-const hovered = ref<number | null>(null)
-const focused = ref<number | null>(null)
+const hovered = ref<string | null>(null)
+const focusVisible = ref(false)
 const labelled = computed(() => {
-  const index = hovered.value ?? focused.value
-  return marks.value.find((mark) => mark.index === index)
+  const label = hovered.value ?? (focusVisible.value ? focused.value : null)
+  return marks.value.find((mark) => mark.label === label)
 })
 
-const lastFocused = ref<number | null>(null)
+const lastFocused = ref<string | null>(null)
 const tabStop = computed(() =>
   Math.max(
     0,
-    marks.value.findIndex((mark) => mark.index === lastFocused.value),
+    marks.value.findIndex((mark) => mark.label === lastFocused.value),
   ),
 )
 
 function onFocus(mark: UiScrollMark, event: FocusEvent) {
-  lastFocused.value = mark.index
-  const button = event.target as HTMLElement
-  focused.value = button.matches(':focus-visible') ? mark.index : null
+  lastFocused.value = mark.label
+  focused.value = mark.label
+  focusVisible.value = (event.target as HTMLElement).matches(':focus-visible')
+}
+
+function onBlur() {
+  focused.value = null
+  focusVisible.value = false
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -149,6 +164,6 @@ function onWheel(event: WheelEvent) {
   let unit = 1
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) unit = 16
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) unit = height.value
-  props.list?.scroller?.scrollBy({ top: event.deltaY * unit })
+  props.list?.scrollBy(event.deltaY * unit)
 }
 </script>

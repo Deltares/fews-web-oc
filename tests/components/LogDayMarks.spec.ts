@@ -30,3 +30,16 @@ for (const story of ['Display', 'SidePanel']) {
       .toBeLessThan(6)
   })
 }
+
+test('Display: the logs are at most 1100px wide', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1700, height: 800 })
+  const component = await mount('components/logdisplay/LogDayMarks/Display')
+  const rows = component.locator('[data-name="ui-virtual-list"] > *')
+  await expect(rows).toHaveCSS('width', '1100px')
+  // The marks stay at the edge, on the scrollbar
+  const list = component.locator('[data-name="ui-virtual-list"]')
+  const mark = component.getByRole('navigation', { name: 'Days' })
+  const listBox = (await list.boundingBox())!
+  const markBox = (await mark.boundingBox())!
+  expect(markBox.x + markBox.width).toBeCloseTo(listBox.x + listBox.width, 0)
+})

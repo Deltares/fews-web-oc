@@ -30,7 +30,7 @@ it('makes a section of every date separator', () => {
   app.mount(document.createElement('div'))
 
   expect(sections.value.map(({ index }) => index)).toEqual([0, 2])
-  expect(sections.value[0].label).toContain('Jan 14, 2026')
+  expect(sections.value[0].label).toBe('Jan 14, 2026')
   items.value = items.value.slice(1)
   expect(sections.value.map(({ index }) => index)).toEqual([1])
   app.unmount()
