@@ -920,6 +920,28 @@ for (const [height, count] of [
   })
 }
 
+test('a legend on a low plot is a button when it covers much of it', async ({
+  mount,
+  page,
+}) => {
+  const isButton = async (count: number, height: string) => {
+    const items = await display(page, many(count))
+    await mount(story, { items, height, placement: 'upper right' })
+    await expect(page.locator('.chart-legend button').first()).toBeVisible()
+    const legend = await box(page.locator('.chart-legend'))
+    const plot = await box(plotOf(page))
+    await page.unrouteAll()
+    // One row is fine on any plot
+    if (count > 1 && plot.height < 200) {
+      expect(legend.height).toBeLessThanOrEqual(34)
+    }
+    return (await more(page).count()) === 1
+  }
+  expect(await isButton(1, '190px')).toBe(false)
+  expect(await isButton(2, '190px')).toBe(true)
+  expect(await isButton(2, '430px')).toBe(false)
+})
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 420, height: 800 } })
 
