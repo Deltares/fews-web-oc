@@ -13,7 +13,10 @@
     >
       <table
         class="ui-table tw:w-full tw:text-left"
-        :class="{ 'ui-table--selectable': selectable }"
+        :class="{
+          'ui-table--selectable': selectable,
+          'ui-table--fit': fitColumns,
+        }"
         :aria-label="ariaLabel ?? t('ui.table.label')"
         :aria-busy="loading"
         @keydown="onTableKeydown"
@@ -29,7 +32,6 @@
             :key="header.id"
             :span="header.colSpan"
           />
-          <colgroup v-if="fitColumns" />
         </template>
         <thead
           ref="tableHeader"
@@ -143,15 +145,6 @@
                 />
               </div>
             </th>
-            <!--
-              The room the columns do not need: part of the table, and an
-              not a cell or a header for assistive technology
-            -->
-            <th
-              v-if="fitColumns"
-              class="ui-table__header ui-table__filler"
-              role="presentation"
-            />
           </tr>
         </thead>
         <tbody>
@@ -240,11 +233,6 @@
                     <FlexRender :cell="cell" />
                   </slot>
                 </td>
-                <td
-                  v-if="fitColumns"
-                  class="ui-table__cell ui-table__filler"
-                  role="presentation"
-                />
               </tr>
             </template>
             <tr v-if="bottomPadding > 0" inert>
@@ -380,7 +368,8 @@ const firstColumnId = computed(() => columns.value[0]?.id)
 const columnCount = computed(
   () => columns.value.length + (props.selectable ? 1 : 0),
 )
-// The cells a row has: its columns and, with them, the one for spare room
+// What a cell over the full width spans: the columns and, with
+// `fitColumns`, the drawn cell for the room that is left
 const spanCount = computed(() => columnCount.value + (props.fitColumns ? 1 : 0))
 const tableSelection = computed(() => {
   const table: Table<TFeatures, TData> &
@@ -1138,16 +1127,30 @@ defineExpose({ scrollElement, scrollToIndex, rowHeight, remeasure })
 }
 
 /*
- * Takes all the room the columns do not need, so they are as narrow as
- * their content. A cell of the table: the lines and the colours of a row
- * go on to the edge.
+ * With `fitColumns`: a drawn cell at the end of each row takes all the room
+ * the columns do not need, so they are as narrow as their content. It is
+ * not in the document: no cell for assistive technology, nothing to copy.
+ * The lines and the colours of a row and of the header go on in it.
  */
-.ui-table__filler {
+.ui-table--fit thead > tr::after,
+.ui-table--fit .ui-table__row::after {
+  display: table-cell;
   width: 100%;
-  min-width: 0;
-  padding: 0;
-  /* Not part of what is copied from the table */
-  user-select: none;
+  content: '';
+}
+
+.ui-table--fit thead > tr::after {
+  border-bottom: var(--ui-border-width) solid var(--ui-border);
+  background: var(--ui-table-header-bg);
+}
+
+.ui-table--fit .ui-table__row::after {
+  border-bottom: var(--ui-border-width) solid var(--ui-table-row-border);
+  background: var(--ui-table-cell-bg, var(--ui-surface));
+}
+
+.ui-table--fit .ui-table__row--selected::after {
+  border-bottom-color: var(--ui-table-selected-row-border);
 }
 
 /* As high as a row, so the rows keep their rhythm */

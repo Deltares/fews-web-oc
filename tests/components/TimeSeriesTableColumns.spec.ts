@@ -330,7 +330,6 @@ test.describe('columns of the time series table', () => {
     )
     await expect(header(component, 'upstream')).toHaveAttribute('scope', 'col')
     await expect(header(component, 'level')).toHaveAttribute('scope', 'col')
-    // The last one is the room the columns do not need
     // The groups of columns that the scope refers to: date, group, singles
     expect(
       await component
@@ -338,7 +337,7 @@ test.describe('columns of the time series table', () => {
         .evaluateAll((groups) =>
           groups.map((group) => (group as HTMLTableColElement).span),
         ),
-    ).toEqual([1, 2, 1, 1, 1, 1, 2, 1])
+    ).toEqual([1, 2, 1, 1, 1, 1, 2])
     await expect(
       component.getByRole('columnheader', {
         name: 'Discharge River North [m3/s]',
@@ -457,41 +456,49 @@ test.describe('columns of the time series table', () => {
     const sizes = await component
       .locator('.ui-table__viewport')
       .evaluate((view) => {
-        const headers = [...view.querySelectorAll('thead tr:last-child > *')]
-        const box = (element: Element) => element.getBoundingClientRect()
-        const filler = view.querySelector('tbody td.ui-table__filler')!
-        const headerFiller = view.querySelector('thead .ui-table__filler')!
-        const cell = view.querySelector('tbody td.ui-table__cell')!
+        const headerRows = [...view.querySelectorAll('thead tr')]
+        const headers = [...headerRows.at(-1)!.children]
+        const row = view.querySelector('tbody tr[data-row-id]')!
+        const cell = row.querySelector('td')!
+        const table = view.querySelector('table')!
+        // The room that is left is drawn at the end of each row
+        const rest = getComputedStyle(row, '::after')
+        const headerRest = getComputedStyle(headerRows.at(-1)!, '::after')
+        const groupRest = getComputedStyle(headerRows[0], '::after')
         return {
-          widths: headers.map((item) => Math.round(box(item).width)),
+          widths: headers.map((item) =>
+            Math.round(item.getBoundingClientRect().width),
+          ),
           scrolls: view.scrollWidth > view.clientWidth,
-          fillerRight: Math.round(box(filler).right),
-          viewRight: Math.round(box(view).left + view.clientWidth),
+          tableWidth: Math.round(table.getBoundingClientRect().width),
+          viewWidth: view.clientWidth,
+          display: rest.display,
           // The lines and colours of a row and of the header go on in it
-          sameLine:
-            getComputedStyle(filler).borderBottom ===
-            getComputedStyle(cell).borderBottom,
+          sameLine: rest.borderBottom === getComputedStyle(cell).borderBottom,
+          sameColour:
+            rest.backgroundColor === getComputedStyle(cell).backgroundColor,
           sameHeader:
-            getComputedStyle(headerFiller).backgroundColor ===
+            headerRest.backgroundColor ===
             getComputedStyle(headers[0]).backgroundColor,
           // No line at its side that would make it look like a column
-          sideLines:
-            getComputedStyle(filler).borderLeftWidth +
-            getComputedStyle(filler).borderRightWidth +
-            getComputedStyle(filler).boxShadow,
+          sideLines: rest.borderLeftWidth + rest.borderRightWidth,
+          // Nor a loose line under it in the row of the groups
+          groupLine: groupRest.borderBottomWidth,
         }
       })
-    const [date, north, south, rest] = sizes.widths
+    const [date, north, south] = sizes.widths
+    expect(sizes.widths).toHaveLength(3)
     expect(date).toBeLessThan(200)
     expect(north).toBeLessThan(110)
     expect(south).toBeLessThan(110)
-    expect(rest).toBeGreaterThan(800)
     expect(sizes.scrolls).toBe(false)
-    expect(sizes.fillerRight).toBe(sizes.viewRight)
+    expect(sizes.tableWidth).toBe(sizes.viewWidth)
+    expect(sizes.display).toBe('table-cell')
     expect(sizes.sameLine).toBe(true)
+    expect(sizes.sameColour).toBe(true)
     expect(sizes.sameHeader).toBe(true)
-    expect(sizes.sideLines).toBe('0px0pxnone')
-    // It is no column: not a header, and not in what is read
+    expect(sizes.sideLines).toBe('0px0px')
+    expect(sizes.groupLine).toBe('0px')
     // It is no column: for assistive technology a row has its real cells
     const dataRow = component.locator('tbody tr[data-row-id]').first()
     expect(
@@ -501,21 +508,11 @@ test.describe('columns of the time series table', () => {
     ).toBe(3)
     for (const headerRow of await component.locator('thead tr').all()) {
       await expect(headerRow.getByRole('columnheader')).toHaveCount(
-        await headerRow.locator('th:not(.ui-table__filler)').count(),
+        await headerRow.locator('th').count(),
       )
-      expect(
-        (await headerRow.getByRole('cell').count()) +
-          (await headerRow.getByRole('gridcell').count()),
-      ).toBe(0)
     }
-    // In the row of the groups it has no line under it, as the headers
-    expect(
-      await component
-        .locator('thead tr')
-        .first()
-        .locator('.ui-table__filler')
-        .evaluate((element) => getComputedStyle(element).borderBottomWidth),
-    ).toBe('0px')
+    const tree = await dataRow.ariaSnapshot()
+    expect(tree.match(/cell/g)).toHaveLength(3)
   })
 
   test('columns that need more than the table has scroll sideways', async ({
@@ -532,14 +529,21 @@ test.describe('columns of the time series table', () => {
     ).toBeVisible()
     const sizes = await component
       .locator('.ui-table__viewport')
-      .evaluate((view) => ({
-        scrolls: view.scrollWidth > view.clientWidth,
-        filler: view
-          .querySelector('tbody td.ui-table__filler')!
-          .getBoundingClientRect().width,
-      }))
+      .evaluate((view) => {
+        const table = view.querySelector('table')!
+        const last = [...view.querySelectorAll('thead tr:last-child th')].at(
+          -1,
+        )!
+        return {
+          scrolls: view.scrollWidth > view.clientWidth,
+          // Nothing is left after the last column
+          rest:
+            table.getBoundingClientRect().right -
+            last.getBoundingClientRect().right,
+        }
+      })
     expect(sizes.scrolls).toBe(true)
-    expect(sizes.filler).toBe(0)
+    expect(Math.round(sizes.rest)).toBe(0)
   })
 
   test('a table without data shows its columns', async ({ mount }) => {

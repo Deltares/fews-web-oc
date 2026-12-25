@@ -696,9 +696,10 @@ const editorColumns = computed(() => {
     for (const row of newTableData.value) {
       const datum = row[id]
       if (!datum || datum instanceof Date) continue
+      // A field holds a number, or the text that is being typed
       const typed: unknown = datum.y
-      if (typed === null || typed === undefined) continue
-      valueLength = Math.max(valueLength, String(typed).length)
+      if (typeof typed !== 'number' && typeof typed !== 'string') continue
+      valueLength = Math.max(valueLength, `${typed}`.length)
     }
     columns.set(id, getEditorColumns(valueLength))
   }
@@ -2731,6 +2732,11 @@ function handleTableScroll() {
   border-bottom-width: 0;
   white-space: normal;
   vertical-align: bottom;
+}
+
+/* The room after the last column is part of that row too */
+.table-view :deep(thead tr:first-child:not(:last-child)::after) {
+  border-bottom-width: 0;
 }
 
 /* A line where a group of columns starts, and after it */
