@@ -1003,4 +1003,51 @@ test.describe('the kinds of cells of the time series table', () => {
       })
     }
   }
+
+  for (const density of ['compact', 'comfortable'] as const) {
+    test(`a short flagged number is nearer to its line than the column on the left, ${density}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1366, height: 600 })
+      const component = await mount('table/TimeSeriesTableCells/FlagColumns', {
+        count: 6,
+        density,
+        mixedLengths: true,
+      })
+      await expect(
+        component.locator('tbody tr[data-row-id]').first(),
+      ).toBeVisible()
+      await viewport(component).evaluate((element) => (element.scrollTop = 0))
+      const rowAt = (index: number) =>
+        row(component, Date.UTC(2025, 2, 1) + index * hour)
+      await expect(rowAt(7)).toBeVisible()
+      const places = (index: number) =>
+        rowAt(index).evaluate((element) => {
+          const box = (series: string, selector: string) =>
+            element
+              .querySelector(`td[data-column-id="${series}"] ${selector}`)!
+              .getBoundingClientRect()
+          const line = box('s4', '.table-cell__run')
+          return {
+            text: element.querySelector('td[data-column-id="s4"] .value')!
+              .textContent,
+            line: line.left,
+            own: box('s4', '.value').left - line.right,
+            neighbour: line.left - box('s3', '.value').right,
+          }
+        })
+      // 5.10 and 1234.50 in one run: the line is at one place, the long
+      // number does not touch it and the short one is still nearer to it
+      // than the number of the column on the left
+      const short = await places(6)
+      const long = await places(7)
+      expect(short.text).toBe('5.1')
+      expect(long.text).toBe('1234.5')
+      expect(long.line).toBe(short.line)
+      expect(long.own).toBeGreaterThanOrEqual(12)
+      expect(short.own).toBeGreaterThan(long.own + 15)
+      expect(short.neighbour).toBeGreaterThanOrEqual(short.own * 1.25)
+    })
+  }
 })

@@ -129,6 +129,28 @@ describe('getColumnFormat', () => {
     })
   })
 
+  it('tells the shortest value with the mark of a flag', () => {
+    const format = getColumnFormat(
+      rows(
+        { y: 1234.5, flagQuality: 'UNRELIABLE' },
+        { y: 5.1, flagQuality: 'UNRELIABLE' },
+        // Without a flag: its length does not count
+        { y: 0.25 },
+        { y: 77.5, flagQuality: 'DOUBTFUL' },
+      ),
+      'a',
+    )
+    expect(format).toMatchObject({ wholeLength: 4, shortestFlaggedLength: 1 })
+    expect(
+      getColumnFormat(rows({ y: 1 }), 'a').shortestFlaggedLength,
+    ).toBeUndefined()
+    // It only gets shorter with other rows
+    expect(
+      getColumnFormat(rows({ y: 12.5, flagQuality: 'DOUBTFUL' }), 'a', format)
+        .shortestFlaggedLength,
+    ).toBe(1)
+  })
+
   it('keeps the room of a mark when other rows have none', () => {
     const flagged = getColumnFormat(
       rows({ y: 1, flagQuality: 'DOUBTFUL', user: 'me' }),

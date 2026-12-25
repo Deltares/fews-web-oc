@@ -73,6 +73,12 @@ export interface ColumnFormat {
    * is a corner of the cell and needs none.
    */
   hasFlagMark: boolean
+  /**
+   * The fewest characters before the decimal point of a value with the mark
+   * of a flag: such a value is that much shorter than the longest one, and
+   * that much further from the line of its flag. Undefined without one.
+   */
+  shortestFlaggedLength?: number
   /** A cell has the pencil of a saved change, which needs room */
   hasEditMark: boolean
 }
@@ -111,14 +117,15 @@ export function getColumnFormat(
   limit = maxColumnDecimals,
 ): ColumnFormat {
   let { decimals, wholeLength, rawLength } = previous
-  let { hasFlagMark, hasEditMark } = previous
+  let { hasFlagMark, hasEditMark, shortestFlaggedLength } = previous
 
   for (const row of rows) {
     const datum = row[seriesId]
     if (!datum || datum instanceof Date) continue
 
     const hasValue = hasCellValue(datum)
-    hasFlagMark ||= getCellMarkShape(datum) !== undefined
+    const isFlagged = getCellMarkShape(datum) !== undefined
+    hasFlagMark ||= isFlagged
     hasEditMark ||= isEditedCell(datum)
     if (!hasValue) continue
 
@@ -126,6 +133,13 @@ export function getColumnFormat(
     decimals = Math.max(decimals, value.decimals)
     wholeLength = Math.max(wholeLength, value.wholeLength)
     rawLength = Math.max(rawLength, value.rawLength)
+    // Of the values that are padded to the decimals of the column
+    if (isFlagged && value.rawLength === 0) {
+      shortestFlaggedLength = Math.min(
+        shortestFlaggedLength ?? value.wholeLength,
+        value.wholeLength,
+      )
+    }
   }
 
   // With decimals also their point
@@ -137,5 +151,6 @@ export function getColumnFormat(
     valueLength: Math.max(rawLength, paddedLength),
     hasFlagMark,
     hasEditMark,
+    shortestFlaggedLength,
   }
 }

@@ -66,12 +66,29 @@ export function getValuesWidth(format: ColumnFormat | undefined): string {
   return `calc(${format.valueLength}ch + ${getMarkRoom(format)}px)`
 }
 
-/** The room in a cell for the values of a column, see {@link getValuesWidth} */
+/** The most room a short value with a flag adds before the line, in px */
+const maxShortLead = 24
+
+/**
+ * The room in a cell for the values of a column, see {@link getValuesWidth},
+ * with the room before the line of a flag. That room grows with the
+ * characters the shortest value with a flag has fewer than the longest
+ * value: such a value is further from the line, and the column on the left
+ * must still be further. One very short value does not make the column
+ * wide: no more than {@link maxShortLead}.
+ */
 export function getColumnWidth(format: ColumnFormat | undefined): string {
   if (!format) return '1ch'
   let lead = 0
   if (format.hasFlagMark) lead = flagLead + (format.hasEditMark ? editRoom : 0)
-  return `calc(${format.valueLength}ch + ${getMarkRoom(format) + lead}px)`
+  const width = `${format.valueLength}ch + ${getMarkRoom(format) + lead}px`
+  const shorter =
+    format.shortestFlaggedLength === undefined
+      ? 0
+      : format.wholeLength - format.shortestFlaggedLength
+  return shorter > 0
+    ? `calc(${width} + min(${shorter}ch, ${maxShortLead}px))`
+    : `calc(${width})`
 }
 
 /** The longest name in the list of qualities of an edit field */

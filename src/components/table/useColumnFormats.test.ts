@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue'
 import type { TableData } from '@/lib/table/tableData'
 import {
   getColumnWidth,
+  getEditorColumns,
   getValuesWidth,
   useColumnFormats,
 } from './useColumnFormats'
@@ -89,6 +90,29 @@ describe('getColumnWidth', () => {
     const both = { ...edited, hasFlagMark: true }
     expect(getValuesWidth(both)).toBe('calc(8ch + 33px)')
     expect(getColumnWidth(both)).toBe('calc(8ch + 61px)')
+  })
+
+  it('has more room before the line for a flagged value that is shorter', () => {
+    const flagged = { ...format, hasFlagMark: true }
+    // The longest value has 4 characters before the point
+    expect(getColumnWidth({ ...flagged, shortestFlaggedLength: 4 })).toBe(
+      'calc(8ch + 29px)',
+    )
+    expect(getColumnWidth({ ...flagged, shortestFlaggedLength: 1 })).toBe(
+      'calc(8ch + 29px + min(3ch, 24px))',
+    )
+    // The marks stay directly before the room of the longest value
+    expect(getValuesWidth({ ...flagged, shortestFlaggedLength: 1 })).toBe(
+      'calc(8ch + 17px)',
+    )
+  })
+
+  it('gives the fields of an edited cell the room they need', () => {
+    expect(getEditorColumns(10)).toBe(
+      'calc(11ch + 16px) calc(16.8ch + 40px) minmax(20ch, 1fr)',
+    )
+    // A value field is never narrower than a short number needs
+    expect(getEditorColumns(1)).toMatch(/^calc\(6ch \+ 16px\) /)
   })
 
   it('is one character without a format', () => {

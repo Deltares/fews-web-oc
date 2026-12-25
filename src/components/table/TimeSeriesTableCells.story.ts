@@ -226,6 +226,8 @@ export const FlagColumns = defineComponent({
       default: 'compact',
     },
     longNames: { type: Boolean, default: false },
+    /** The fifth series has 5.10 and 1234.50 in its run of flags */
+    mixedLengths: { type: Boolean, default: false },
     width: { type: String, default: '100%' },
   },
   setup(props) {
@@ -237,6 +239,13 @@ export const FlagColumns = defineComponent({
       if (column % 6 === 3 && row >= 3 && row <= 8) return '3'
       if (column % 6 === 4 && row >= 5 && row <= 9) return '6'
       return '0'
+    }
+    const valueOf = (column: number, row: number) => {
+      if (props.mixedLengths && column === 4) {
+        if (row === 6) return 5.1
+        if (row === 7) return 1234.5
+      }
+      return Math.round((1 + column / 10 + row / 100) * 100) / 100
     }
     const ids = Array.from({ length: props.count }, (_, index) => `s${index}`)
     const config: ChartConfig = {
@@ -257,7 +266,7 @@ export const FlagColumns = defineComponent({
         id,
         Array.from({ length: 48 }, (_, row) => ({
           x: new Date(cellsStart + row * hour),
-          y: Math.round((1 + column / 10 + row / 100) * 100) / 100,
+          y: valueOf(column, row),
           flag: flagOf(column, row),
         })),
       )
