@@ -1,5 +1,5 @@
 <template>
-  <UiToolbar class="tw:flex-wrap tw:py-1 tw:pe-2">
+  <UiToolbar ref="toolbar" class="tw:flex-wrap tw:py-1 tw:pe-2">
     <slot name="prepend" />
     <div
       v-if="settings.reportName && reports.length === 1 && report"
@@ -27,40 +27,52 @@
 
     <UiSpacer />
 
-    <template v-if="settings.analysisTimes">
-      <div
-        v-if="settings.nonCurrentReports && items.length"
-        class="tw:flex tw:min-w-0 tw:items-center tw:gap-2"
-      >
-        <span :class="labelClasses" aria-hidden="true">
-          {{ t('reports.analysisTime') }}
-        </span>
-        <UiSelect
-          class="tw:min-w-0"
-          style="--ui-select-width: 22rem"
-          :aria-label="t('reports.analysisTime')"
-          :items="timeOptions"
-          :placeholder="t('reports.selectAnalysisTime')"
-          :model-value="item ? String(items.indexOf(item)) : null"
-          @update:model-value="onSelectItem"
-        />
-      </div>
-      <div
-        v-else-if="!settings.nonCurrentReports && item"
-        class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:me-2"
-      >
-        <span :class="labelClasses">{{ t('reports.analysisTime') }}</span>
-        <span class="tw:truncate">{{ timeLabel(item, true) }}</span>
-      </div>
-    </template>
+    <!-- In a tight toolbar one group that stays on a row; else its parts are
+         parts of the toolbar themselves -->
+    <div
+      :class="isTight ? 'report-toolbar__end--tight' : 'tw:contents'"
+      data-testid="report-toolbar-end"
+    >
+      <template v-if="settings.analysisTimes">
+        <div
+          v-if="settings.nonCurrentReports && items.length"
+          class="tw:flex tw:min-w-0 tw:items-center tw:gap-2"
+          :class="{ 'report-toolbar__time--tight': isTight }"
+        >
+          <span v-if="!isTight" :class="labelClasses" aria-hidden="true">
+            {{ t('reports.analysisTime') }}
+          </span>
+          <UiSelect
+            class="tw:min-w-0"
+            style="--ui-select-width: 22rem"
+            :aria-label="t('reports.analysisTime')"
+            :items="timeOptions"
+            :placeholder="t('reports.selectAnalysisTime')"
+            :model-value="item ? String(items.indexOf(item)) : null"
+            @update:model-value="onSelectItem"
+          />
+        </div>
+        <div
+          v-else-if="!settings.nonCurrentReports && item"
+          class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:me-2"
+          :class="{ 'report-toolbar__time--tight': isTight }"
+          data-testid="report-analysis-time"
+        >
+          <span :class="[labelClasses, isTight && 'tw:sr-only']">{{
+            t('reports.analysisTime')
+          }}</span>
+          <span class="tw:truncate">{{ timeLabel(item, !isTight) }}</span>
+        </div>
+      </template>
 
-    <UiIconButton
-      v-if="settings.downloadReport && item"
-      icon="mdi-download"
-      :label="t('reports.downloadReport')"
-      @click="emit('download')"
-    />
-    <slot name="append" />
+      <UiIconButton
+        v-if="settings.downloadReport && item"
+        icon="mdi-download"
+        :label="t('reports.downloadReport')"
+        @click="emit('download')"
+      />
+      <slot name="append" />
+    </div>
   </UiToolbar>
 </template>
 
@@ -77,8 +89,8 @@ import { formatAnalysisTime, reportName } from '@/lib/reports/reportLabels'
 import type { ReportSettings } from '@/lib/topology/componentSettings/reportSettings'
 import { systemTimeAuthority } from '@/services/system-time'
 import type { Report, ReportItem } from '@deltares/fews-pi-requests'
-import { useIntervalFn } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { useElementSize, useIntervalFn } from '@vueuse/core'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const AGE_REFRESH_MS = 30_000
@@ -88,6 +100,12 @@ interface Props {
   reports: Report[]
   report?: Report
   item?: ReportItem
+  /**
+   * For a small space, such as a dashboard panel: in a narrow toolbar the
+   * analysis time takes the room of its date and time only, so that the
+   * toolbar needs fewer rows
+   */
+  compact?: boolean
 }
 
 const props = defineProps<Props>()
@@ -100,6 +118,17 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const labelClasses = [fieldLabelClasses, 'tw:shrink-0 tw:whitespace-nowrap']
+
+// Below this width of a compact toolbar, the name, the analysis time with its
+// label and age, and the buttons do not fit in one row
+const TIGHT_WIDTH_PX = 720
+const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
+const isTight = computed(
+  () =>
+    props.compact &&
+    toolbarWidth.value > 0 &&
+    toolbarWidth.value < TIGHT_WIDTH_PX,
+)
 
 const now = ref(systemTimeAuthority.now())
 useIntervalFn(() => {
@@ -119,7 +148,7 @@ const reportOptions = computed(() =>
 const timeOptions = computed(() =>
   items.value.map((item, index) => ({
     value: String(index),
-    label: timeLabel(item, item === props.item),
+    label: timeLabel(item, item === props.item && !isTight.value),
   })),
 )
 
@@ -143,3 +172,25 @@ function onSelectItem(value: UiSelectValue) {
   if (item) emit('selectItem', item)
 }
 </script>
+
+<style scoped>
+/* The analysis time and the buttons after it stay on one row, and take the
+   room the row has left before the spacer does */
+.report-toolbar__end--tight {
+  display: flex;
+  flex: 500 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Asks for the room of a date and time, and takes what there is up to its
+   whole text: the date and time are never cut off */
+.report-toolbar__time--tight {
+  flex: 1 1 13rem;
+  width: 13rem;
+  min-width: 13rem;
+  max-width: max-content;
+}
+</style>

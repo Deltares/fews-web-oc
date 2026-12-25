@@ -8,12 +8,14 @@
       :reports="reports ?? []"
       :report="selectedReport"
       :item="selectedItem"
+      :compact="!!panel"
       @select-report="select"
       @select-item="(item) => selectedReport && select(selectedReport, item)"
       @download="downloadFile"
     >
       <template #prepend>
-        <DashboardPanelTitle :shown-name="shownReportName" />
+        <!-- The name gives way before the toolbar needs another row -->
+        <DashboardPanelTitle :shown-name="shownReportName" collapsible />
       </template>
       <template #append><DashboardPanelActions /></template>
     </ReportToolbar>
