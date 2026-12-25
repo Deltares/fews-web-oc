@@ -526,6 +526,43 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     })
   })
 
+  test('saves the cells with a change, not those that were only touched', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const { header } = await insertRow(component)
+    // A new row: a value is typed in and taken out again
+    const added = component
+      .locator('tr:has(input[type=datetime-local])')
+      .getByPlaceholder('value')
+    await added.fill('5')
+    await added.fill('')
+    // The rows that were there, in the order of the table
+    const values = component
+      .locator('tbody tr:not(:has(input[type=datetime-local]))')
+      .getByLabel(/^Value for benchmark-series-0 at /)
+    await expect(values).toHaveCount(3)
+    const before = await values.evaluateAll((inputs) =>
+      inputs.map((input) => (input as HTMLInputElement).value),
+    )
+    // Changed, changed and typed back, and emptied
+    await values.nth(0).fill('42')
+    await values.nth(1).fill('77')
+    await values.nth(1).fill(before[1])
+    await values.nth(2).fill('')
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '2 not saved',
+    )
+
+    await header.getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = JSON.parse(
+      (await component.getByTestId('saved-data').textContent()) ?? '{}',
+    )['benchmark-series-0'] as { value: string }[]
+    // The new value, and the cell that had a value and has none now;
+    // not the new row that is empty, nor the value that was typed back
+    expect(saved.map((event) => event.value).sort()).toEqual(['', '42'])
+  })
+
   test('keeps staged edits when changing the date after entering a value', async ({
     mount,
   }) => {

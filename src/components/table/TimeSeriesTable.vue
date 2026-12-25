@@ -1835,14 +1835,22 @@ function canSaveTimeSeries(seriesId: string) {
   )
 }
 
+/**
+ * What is saved of a series: the cells with a change, as they are counted
+ * near Save. A cell that was touched and has what it had, or a new row that
+ * was left empty, is not sent.
+ */
 function getModifiedTimeSeriesData(seriesId: string) {
-  const newModifiedData = newTableData.value.filter((item) => {
-    const data = item[seriesId] as Partial<TableSeriesData>
-    return (
-      data !== undefined &&
-      !(item.isNewRow && (data.y === null || data.y === undefined))
-    )
-  })
+  const originalRows = new Map(
+    tableData.value.map((row) => [row.date.getTime(), row]),
+  )
+  const newModifiedData = newTableData.value.filter((item) =>
+    hasEditedSeriesChanges(
+      item,
+      originalRows.get(item.date.getTime()),
+      seriesId,
+    ),
+  )
   return tableDataToTimeSeries(newModifiedData, [seriesId])
 }
 
