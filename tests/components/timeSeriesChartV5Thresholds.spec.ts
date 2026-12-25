@@ -701,10 +701,10 @@ test('the lines have their name, value and exact color', async ({
   await expect
     .poll(() => labelTexts(page))
     .toEqual([
-      'Level four 5.5 m',
-      'Level three 4.5 m',
-      'Level two 4.0 m',
-      'Level one 3.5 m',
+      'Level four 5.5',
+      'Level three 4.5',
+      'Level two 4.0',
+      'Level one 3.5',
     ])
   const yellow = page.locator('.chart-container [stroke="#ffff00"]')
   await expect(yellow).not.toHaveCount(0)
@@ -722,7 +722,7 @@ test('close levels show the text of the highest, or use the other side', async (
     selected: '2026-12-23T12:00:00Z',
     runMark: true,
   })
-  await expect.poll(() => labelTexts(page)).toContain('Level four 5.5 m')
+  await expect.poll(() => labelTexts(page)).toContain('Level four 5.5')
   const boxes = await labels(page)
   for (const [index, a] of boxes.entries()) {
     for (const b of boxes.slice(index + 1)) {
@@ -759,11 +759,11 @@ for (const theme of ['light', 'dark']) {
     })
     await expect
       .poll(async () => (await labelTexts(page)).toSorted())
-      .toEqual(['Discharge 28 m³/s', 'High 5 m'])
+      .toEqual(['Discharge 28', 'High 5'])
     const plot = (await plotOf(charts(page)).boundingBox())!
     const middle = plot.x + plot.width / 2
     const found = await labels(page)
-    expect(found.find(({ text }) => text === 'High 5 m')!.right).toBeLessThan(
+    expect(found.find(({ text }) => text === 'High 5')!.right).toBeLessThan(
       middle,
     )
     expect(
@@ -784,7 +784,7 @@ test('no text is under a legend on the plot', async ({ mount, page }) => {
     data: { s0: { amplitude: 5 } },
     placement: 'upper right',
   })
-  await expect.poll(() => labelTexts(page)).toEqual(['Level two 3.7 m'])
+  await expect.poll(() => labelTexts(page)).toEqual(['Level two 3.7'])
   const [label] = await labels(page)
   const legend = (await page.locator('.chart-legend').boundingBox())!
   expect(label.right).toBeLessThan(legend.x)
@@ -802,7 +802,7 @@ for (const placement of ['upper left', 'upper right', 'lower right']) {
       await expect(async () => {
         const legend = (await page.locator('.chart-legend').boundingBox())!
         const found = await labels(page)
-        expect(found.map(({ text }) => text)).toContain('Level four 5.5 m')
+        expect(found.map(({ text }) => text)).toContain('Level four 5.5')
         for (const { text, left, right } of found) {
           const apart = right <= legend.x || left >= legend.x + legend.width
           expect(apart, `${text} at ${height}px`).toBe(true)
@@ -812,3 +812,47 @@ for (const placement of ['upper left', 'upper right', 'lower right']) {
     }
   })
 }
+
+test('in a small chart each level has its text beside T0 and Now', async ({
+  mount,
+  page,
+}) => {
+  const level = (value: number, label: string, color: string) => ({
+    value,
+    label,
+    color,
+    labelAlignment: 'right',
+  })
+  const axisLabel = 'Water level (m + reference level)'
+  await mount(story, {
+    subplots: [
+      [
+        item(0, {
+          yAxis: { axisPosition: 'left', axisLabel },
+          thresholds: [
+            level(2, 'Watch', '#b8a01c'),
+            level(2.5, 'Alert', '#ff8000'),
+            level(3, 'Warning', '#ff0000'),
+          ],
+        }),
+      ],
+    ],
+    // From -1 to just above the highest level
+    data: { s0: { level: 1.1, amplitude: 2.1, unit: 'm + reference level' } },
+    runs: [88, 89],
+    now: 98,
+    width: '460px',
+    height: '265px',
+  })
+  // The labels of the case, which leave no room in the middle
+  const svg = charts(page).locator('.chart-container > svg')
+  for (const text of ['T0 [1]', 'T0 [2]', 'Now']) {
+    await expect(svg.getByText(text, { exact: true })).toBeVisible()
+  }
+  const plot = (await plotOf(charts(page)).boundingBox())!
+  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([360, 170])
+  await shoot(page, 'small-with-runs')
+  await expect
+    .poll(() => labelTexts(page))
+    .toEqual(['Warning 3.0', 'Alert 2.5', 'Watch 2.0'])
+})

@@ -173,7 +173,7 @@ export function createThresholdMarks(
     const together = visible.filter(
       (other) => getPlace(other) === getPlace(level),
     )
-    const { id, scaleId, value, name, color, unit } = level
+    const { id, scaleId, value, name, color } = level
     const names = together.map((other) => other.name).filter(Boolean)
     return rule({
       id,
@@ -181,7 +181,9 @@ export function createThresholdMarks(
       value,
       stroke: color,
       outline: true,
-      text: [names.join(' / '), texts[index], unit].filter(Boolean).join(' '),
+      // Short, so it fits beside the texts of T0 and Now. The unit is in the
+      // legend, and often in the title of the axis.
+      text: [names.join(' / '), texts[index]].filter(Boolean).join(' '),
       ...getFreePlace(level, legendSide),
       // Only the name in the legend
       label: name || `${value}`,

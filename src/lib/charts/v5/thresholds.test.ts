@@ -155,7 +155,7 @@ describe('createThresholdMarks', () => {
       ({ text, textAnchor, textFlip }) => [text, textAnchor, textFlip],
     )
 
-  it('has the name and value, at the configured side', () => {
+  it('has the name and value without the unit, at the configured side', () => {
     const levels = getLevels({
       thresholds: [
         { ...level(1.5, 'Low'), labelAlignment: 'left' },
@@ -164,9 +164,9 @@ describe('createThresholdMarks', () => {
       ],
     })
     expect(getTexts(levels.map((item) => ({ ...item, unit: 'm' })))).toEqual([
-      ['Low 1.5 m', 'start', true],
-      ['High 2.0 m', 'end', true],
-      ['3.0 m', 'end', true],
+      ['Low 1.5', 'start', true],
+      ['High 2.0', 'end', true],
+      ['3.0', 'end', true],
     ])
   })
 

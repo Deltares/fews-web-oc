@@ -9,7 +9,9 @@ import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { systemTimeAuthority } from '@/services/system-time'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { useSystemTimeStore } from '@/stores/systemTime'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import { useStoryEnvironment } from './TimeSeriesChartV5.story'
@@ -64,6 +66,10 @@ export const Thresholds = defineComponent({
     refresh: { type: Number, default: 0 },
     selected: { type: String, default: '' },
     runMark: { type: Boolean, default: false },
+    /** The T0 of each run, in hours after the start */
+    runs: { type: Array as PropType<number[]>, default: () => [] },
+    /** The time of the system, in hours after the start */
+    now: { type: Number, default: undefined },
     brush: { type: Boolean, default: false },
     /** With the menu to save the chart as an image */
     image: { type: Boolean, default: false },
@@ -129,9 +135,23 @@ export const Thresholds = defineComponent({
         placement: props.placement,
       } as typeof defaults.legend,
     }))
-    const runMarks: ChartRunMark[] = [
-      { id: 'run', time: new Date(START + 84 * HOUR), label: 'T0' },
-    ]
+    const runMarks = computed<ChartRunMark[]>(() => [
+      ...(props.runMark
+        ? [{ id: 'run', time: new Date(START + 84 * HOUR), label: 'T0' }]
+        : []),
+      ...props.runs.map((hour, index) => ({
+        id: `run-${index + 1}`,
+        time: new Date(START + hour * HOUR),
+        label: `T0 [${index + 1}]`,
+      })),
+    ])
+    if (props.now !== undefined) {
+      const now = new Date(START + props.now * HOUR)
+      systemTimeAuthority.setFallbackRunningNow(now)
+      const store = useSystemTimeStore()
+      store.systemTime = now
+      store.hasServerTime = true
+    }
 
     return () =>
       frame(props as FrameProps, () =>
@@ -169,7 +189,7 @@ export const Thresholds = defineComponent({
                 highlightTime: props.selected
                   ? new Date(props.selected)
                   : undefined,
-                runMarks: props.runMark ? runMarks : [],
+                runMarks: runMarks.value,
               },
               props.brush
                 ? {

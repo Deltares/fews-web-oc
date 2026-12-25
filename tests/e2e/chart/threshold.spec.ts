@@ -12,7 +12,7 @@ test.describe('Thresholds displayed in graph', () => {
       // The name with the value
       const label = page
         .locator('[data-rule-label]')
-        .filter({ hasText: new RegExp(`^${name} -?\\d`) })
+        .filter({ hasText: new RegExp(`^${name} -?\\d+(\\.\\d+)?$`) })
       await expect(label).toBeVisible()
     }
   })
