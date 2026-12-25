@@ -202,6 +202,114 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
   })
 
+  test('open and straight back gives the time the dashboard had, not the nearest date', async ({
+    mount,
+  }) => {
+    // Between two dates of the dashboard
+    const time = '2026-12-25T08:30:00.000Z'
+    const { component, open, route, slider, backLink } = await mountDashboard(
+      mount,
+      { path: `${dashboardPath}?time=${time}` },
+    )
+    await expect(open(names.map)).toBeVisible()
+    expect(await sliderTime(slider)).toBe(new Date(mapTimes[8]).toISOString())
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toBeVisible()
+
+    await open(names.map).click()
+    await expect(route).toHaveText(`${mapPath}${query(time)}`)
+    await expect(component.getByRole('slider')).toHaveValue('8')
+    await backLink.click()
+    await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
+  })
+
+  test('a time out of range: slider, map and way back agree', async ({
+    mount,
+    page,
+  }) => {
+    const time = '2026-12-20T00:00:00.000Z'
+    const requests: string[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (/getmap/i.test(url.search)) {
+        requests.push(url.searchParams.get('time') ?? '')
+      }
+    })
+    const { component, slider, backLink, route } = await mountDashboard(mount, {
+      path: `${mapPath}${query(time)}`,
+    })
+    // The first date of the map, and the map asks for that date
+    await expect(slider).toHaveValue('0')
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveText(/^Requested time 20 Dec 2026, .* is not available here$/)
+    await expect
+      .poll(() => requests.length, { timeout: 10_000 })
+      .toBeGreaterThan(0)
+    expect(
+      requests.every(
+        (value) =>
+          new Date(value).getTime() === new Date(mapTimes[0]).getTime(),
+      ),
+    ).toBe(true)
+    // The way back keeps what was asked for
+    await backLink.click()
+    await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
+  })
+
+  test('a time in the URL stays true, and a URL without one gets none', async ({
+    mount,
+    page,
+  }) => {
+    const time = new Date(mapTimes[5]).toISOString()
+    const { component, slider, follow, route } = await mountDashboard(mount, {
+      path: `${mapPath}${query(time)}`,
+    })
+    const next = component.getByRole('button', { name: 'Next time step' })
+    const routes: string[] = []
+    await route.evaluate((element) => {
+      const seen: string[] = []
+      ;(globalThis as any).storyRoutes = seen
+      new MutationObserver(() => seen.push(element.textContent ?? '')).observe(
+        element,
+        { childList: true, characterData: true, subtree: true },
+      )
+    })
+
+    // Chosen with the keyboard: the URL follows when the slider rests, and
+    // the focus stays where it is
+    await next.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect(route).toHaveText(
+      `${mapPath}${query(new Date(mapTimes[7]).toISOString())}`,
+    )
+    await expect(next).toBeFocused()
+    routes.push(...(await page.evaluate(() => (globalThis as any).storyRoutes)))
+    // Once, not for each step
+    expect(routes).toHaveLength(1)
+
+    // Not while it plays; when it stops
+    await component.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect.poll(() => slider.inputValue()).not.toBe('7')
+    await expect(route).toHaveText(
+      `${mapPath}${query(new Date(mapTimes[7]).toISOString())}`,
+    )
+    await component.getByRole('button', { name: 'Pause' }).click()
+    const stopped = await sliderTime(slider)
+    await expect(route).toHaveText(`${mapPath}${query(stopped)}`)
+
+    // Following the current time has no time in the URL
+    await follow.click()
+    await expect(route).toHaveText(`${mapPath}${query()}`)
+    // And the URL gets none when a time is chosen again
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    await page.waitForTimeout(800)
+    await expect(route).toHaveText(`${mapPath}${query()}`)
+  })
+
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,
   }) => {

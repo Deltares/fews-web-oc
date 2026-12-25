@@ -58,6 +58,7 @@ describe('useDisplayTime', () => {
     )
     expect(display.doFollowNow.value).toBe(false)
     expect(display.selectedDate.value).toEqual(new Date(time))
+    expect(display.requestedDate.value).toEqual(new Date(time))
     expect(linkTime.value).toBe(time)
     unmount()
   })
@@ -78,6 +79,12 @@ describe('useDisplayTime', () => {
     const { display, linkTime, unmount } = await mountDisplay(
       `/map?time=${time}`,
     )
+    // The display shows the nearest date it has: links keep what was asked
+    display.selectedDate.value = new Date('2026-12-25T06:00:00Z')
+    await nextTick()
+    expect(linkTime.value).toBe(time)
+    // The user chooses a time, as the slider reports it
+    display.requestedDate.value = undefined
     display.selectedDate.value = new Date('2026-12-25T07:00:00Z')
     await nextTick()
     expect(linkTime.value).toBe('2026-12-25T07:00:00.000Z')

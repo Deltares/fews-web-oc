@@ -140,6 +140,7 @@
     "signOut": "Abmelden"
   },
   "timeControl": {
+    "requestedUnavailable": "Angefragte Zeit {time} ist hier nicht verfügbar",
     "browserTime": "Browser Zeit",
     "browserTimeZone": "Zeitzone des Browsers",
     "days": "Tage",

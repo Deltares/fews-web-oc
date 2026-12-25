@@ -62,6 +62,8 @@
       v-if="dateTimeSliderEnabled && times?.length"
       v-model:selectedDate="selectedDateOfSlider"
       v-model:doFollowNow="doFollowNow"
+      v-model:requestedDate="requestedDate"
+      v-model:busy="isTimeBusy"
       :dates="times"
     >
       <template #below-track>
@@ -124,9 +126,12 @@ const { t } = useI18n()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const selectedLocation = ref<SelectableLocation>()
 // A report with a time slider of its own starts at the time of the URL
-const { selectedDate: selectedDateOfSlider, doFollowNow } = useDisplayTime(
-  !hasProvidedSelectedDate(),
-)
+const {
+  selectedDate: selectedDateOfSlider,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(!hasProvidedSelectedDate())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 

@@ -21,6 +21,8 @@
       <DateTimeSlider
         v-model:selectedDate="selectedDate"
         v-model:doFollowNow="doFollowNow"
+        v-model:requestedDate="requestedDate"
+        v-model:busy="isTimeBusy"
         :dates="combinedDates"
       />
     </UiCard>
@@ -62,7 +64,12 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 // The dashboard starts at the time of the URL, see useDisplayTime
-const { selectedDate, doFollowNow } = useDisplayTime(true)
+const {
+  selectedDate,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(true)
 const { combinedDates } = setupDates()
 const sliderEnabled = true
 
@@ -89,7 +96,11 @@ const { hasLoadedCss } = useDynamicCss(cssUrl)
 const { enlargedPanelId, restore } = provideDashboardPanels((panel) =>
   emit('fullDisplay', {
     panel,
-    time: timeToQuery(selectedDate.value, doFollowNow.value),
+    // As it was asked for, when the user did not choose another time
+    time: timeToQuery(
+      requestedDate.value ?? selectedDate.value,
+      doFollowNow.value,
+    ),
   }),
 )
 

@@ -1,4 +1,4 @@
-import { defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import DateTimeSlider from './DateTimeSlider.vue'
 
@@ -120,3 +120,56 @@ export const Stateful = defineComponent({
 })
 
 export const NoDates = () => h(DateTimeSlider, { dates: [] })
+
+/**
+ * A time that was asked for from outside, such as the time in the URL, while
+ * the dates of the display arrive. `steps` are the hours between the dates
+ * of each source that has answered so far, on a made-up day.
+ */
+export const Requested = defineComponent({
+  props: {
+    requested: { type: String, default: '2026-12-25T08:00:00.000Z' },
+    steps: { type: Array as PropType<number[]>, default: () => [] },
+    width: { type: Number, default: 700 },
+  },
+  setup(props) {
+    const selectedDate = ref<Date | undefined>(new Date(props.requested))
+    const requestedDate = ref<Date | undefined>(new Date(props.requested))
+    const doFollowNow = ref(false)
+    const busy = ref(false)
+    const storyDates = computed(() => {
+      const hours = new Set<number>()
+      for (const step of props.steps) {
+        for (let hour = 0; hour < 24; hour += step) hours.add(hour)
+      }
+      return [...hours]
+        .sort((first, second) => first - second)
+        .map((hour) => new Date(Date.UTC(2026, 11, 25, hour)))
+    })
+    const output = (name: string, value: Date | boolean | undefined) =>
+      h(
+        'output',
+        { 'data-testid': name },
+        value instanceof Date ? value.toISOString() : String(value),
+      )
+    return () =>
+      h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
+        h(DateTimeSlider, {
+          dates: storyDates.value,
+          selectedDate: selectedDate.value,
+          'onUpdate:selectedDate': (date: Date) => (selectedDate.value = date),
+          doFollowNow: doFollowNow.value,
+          'onUpdate:doFollowNow': (value: boolean) =>
+            (doFollowNow.value = value),
+          requestedDate: requestedDate.value,
+          'onUpdate:requestedDate': (date: Date | undefined) =>
+            (requestedDate.value = date),
+          busy: busy.value,
+          'onUpdate:busy': (value: boolean) => (busy.value = value),
+        }),
+        output('selected', selectedDate.value),
+        output('requested', requestedDate.value),
+        output('busy', busy.value),
+      ])
+  },
+})

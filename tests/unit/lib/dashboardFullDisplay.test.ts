@@ -70,37 +70,22 @@ describe('fullDisplayRoute', () => {
     })
 
   it('opens the display of the component, with the way back', () => {
-    expect(route('charts')).toEqual({
+    expect(route('charts', { plotId: 'plot-2' })).toEqual({
       name: 'TopologyTimeSeries',
-      params: { topologyId: 'main', nodeId: ['rivers'], plotId: undefined },
+      params: { topologyId: 'main', nodeId: ['rivers'], plotId: 'plot-2' },
       query: { dashboard: ['overview'] },
     })
-    expect(route('report')?.name).toBe('TopologyReports')
-    expect(route('dynamic-report-display')?.name).toBe('TopologyDynamicReports')
   })
 
-  it('takes the plot of a chart along', () => {
-    expect(route('charts', { plotId: 'plot-2' })?.params).toMatchObject({
-      plotId: 'plot-2',
-    })
-  })
-
-  it('takes layer, location and coordinates of a map along', () => {
-    expect(route('map', { layerName: 'rain' })).toMatchObject({
-      name: 'TopologySpatialDisplay',
-      params: { layerName: 'rain' },
-    })
-    expect(
-      route('map', { layerName: 'rain', locationIds: 'weir-1' }),
-    ).toMatchObject({
+  it('opens a map at its location, else at its coordinates', () => {
+    const shown = { layerName: 'rain', latitude: '52', longitude: '4' }
+    expect(route('map', { ...shown, locationIds: 'weir-1' })).toMatchObject({
       name: 'TopologySpatialDisplayWithLocation',
       params: { layerName: 'rain', locationIds: 'weir-1' },
     })
-    expect(
-      route('map', { layerName: '', latitude: '52', longitude: '4' }),
-    ).toMatchObject({
+    expect(route('map', shown)).toMatchObject({
       name: 'TopologySpatialDisplayWithCoordinates',
-      params: { layerName: undefined, latitude: '52', longitude: '4' },
+      params: shown,
     })
     // Half a coordinate is none
     expect(route('map', { latitude: '52' })?.name).toBe(

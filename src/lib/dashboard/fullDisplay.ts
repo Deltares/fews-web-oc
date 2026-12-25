@@ -57,6 +57,7 @@ export function shownFromProps(props: object | undefined): FullDisplayShown {
 export interface FullDisplayPanel {
   component: ComponentType
   node: TopologyNode
+  /** From `shownFromProps`, which leaves out what is empty */
   shown?: FullDisplayShown
 }
 
@@ -67,35 +68,24 @@ export interface FullDisplayRequest {
   time?: string
 }
 
-type NodeCheck = (node: TopologyNode) => boolean
-
-// The components with a full display of their own, and when a node has it
-const fullDisplayChecks: Partial<Record<ComponentType, NodeCheck>> = {
-  charts: nodeHasCharts,
-  map: nodeHasMap,
-  report: nodeHasReports,
-  'dynamic-report-display': nodeHasDynamicReportDisplay,
-  'schematic-status-display': nodeHasSchematicStatusDisplay,
+interface DisplayRoute {
+  name: string
+  params: Record<string, string | undefined>
 }
 
-/** Whether the node has a full display that matches the component. */
-export function hasFullDisplay(
-  component: ComponentType,
-  node: TopologyNode | undefined,
-): node is TopologyNode {
-  if (!node) return false
-  return fullDisplayChecks[component]?.(node) ?? false
+interface FullDisplay {
+  /** Whether the node has this display */
+  has: (node: TopologyNode) => boolean
+  /** The route of the display, with what it can take over from the panel */
+  route: (shown: FullDisplayShown, node: TopologyNode) => DisplayRoute
 }
 
-function filled(value: string | undefined): string | undefined {
-  return value === undefined || value === '' ? undefined : value
-}
-
-function mapRoute(shown: FullDisplayShown) {
-  const layerName = filled(shown.layerName)
-  const locationIds = filled(shown.locationIds)
-  const latitude = filled(shown.latitude)
-  const longitude = filled(shown.longitude)
+function mapRoute({
+  layerName,
+  locationIds,
+  latitude,
+  longitude,
+}: FullDisplayShown): DisplayRoute {
   if (locationIds) {
     return {
       name: 'TopologySpatialDisplayWithLocation',
@@ -111,33 +101,40 @@ function mapRoute(shown: FullDisplayShown) {
   return { name: 'TopologySpatialDisplay', params: { layerName } }
 }
 
-function schematicRoute(node: TopologyNode, shown: FullDisplayShown) {
-  const panelId = node.scadaPanelId
-  const objectId = filled(shown.objectId)
-  return objectId
-    ? { name: 'TopologySSDTimeSeriesDisplay', params: { panelId, objectId } }
-    : { name: 'TopologySchematicStatusDisplay', params: { panelId } }
+// The components with a full display of their own
+const fullDisplays: Partial<Record<ComponentType, FullDisplay>> = {
+  charts: {
+    has: nodeHasCharts,
+    route: ({ plotId }) => ({ name: 'TopologyTimeSeries', params: { plotId } }),
+  },
+  map: { has: nodeHasMap, route: mapRoute },
+  report: {
+    has: nodeHasReports,
+    route: () => ({ name: 'TopologyReports', params: {} }),
+  },
+  'dynamic-report-display': {
+    has: nodeHasDynamicReportDisplay,
+    route: () => ({ name: 'TopologyDynamicReports', params: {} }),
+  },
+  'schematic-status-display': {
+    has: nodeHasSchematicStatusDisplay,
+    route: ({ objectId }, { scadaPanelId: panelId }) =>
+      objectId
+        ? {
+            name: 'TopologySSDTimeSeriesDisplay',
+            params: { panelId, objectId },
+          }
+        : { name: 'TopologySchematicStatusDisplay', params: { panelId } },
+  },
 }
 
-function displayRoute(panel: FullDisplayPanel) {
-  const shown = panel.shown ?? {}
-  switch (panel.component) {
-    case 'charts':
-      return {
-        name: 'TopologyTimeSeries',
-        params: { plotId: filled(shown.plotId) },
-      }
-    case 'map':
-      return mapRoute(shown)
-    case 'report':
-      return { name: 'TopologyReports', params: {} }
-    case 'dynamic-report-display':
-      return { name: 'TopologyDynamicReports', params: {} }
-    case 'schematic-status-display':
-      return schematicRoute(panel.node, shown)
-    default:
-      return undefined
-  }
+/** Whether the node has a full display that matches the component. */
+export function hasFullDisplay(
+  component: ComponentType,
+  node: TopologyNode | undefined,
+): node is TopologyNode {
+  if (!node) return false
+  return fullDisplays[component]?.has(node) ?? false
 }
 
 export interface FullDisplayOptions {
@@ -161,7 +158,10 @@ export function fullDisplayRoute(
 ): RouteLocationNamedRaw | undefined {
   const { panel } = options
   if (!hasFullDisplay(panel.component, panel.node)) return undefined
-  const route = displayRoute(panel)
+  const route = fullDisplays[panel.component]?.route(
+    panel.shown ?? {},
+    panel.node,
+  )
   if (!route) return undefined
 
   const nodeId = options.parentNodeId

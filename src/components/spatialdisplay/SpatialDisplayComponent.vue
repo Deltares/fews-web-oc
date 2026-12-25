@@ -225,6 +225,8 @@
       :dates="times ?? []"
       :now="timesDefault"
       v-model:doFollowNow="doFollowNow"
+      v-model:requestedDate="requestedDate"
+      v-model:busy="isTimeBusy"
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
@@ -417,9 +419,12 @@ const {
 watch(ensembleSelection, () => setLayerOptions())
 
 // A map with a time slider of its own starts at the time of the URL
-const { selectedDate: selectedDateOfSlider, doFollowNow } = useDisplayTime(
-  !props.independentContext && !hasProvidedSelectedDate(),
-)
+const {
+  selectedDate: selectedDateOfSlider,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(!props.independentContext && !hasProvidedSelectedDate())
 if (taskRunId.value !== undefined) doFollowNow.value = false
 // Set follow now to false when a task run is selected because taskRun data is typically historical data,
 // so it doesn't make sense to follow now.
@@ -447,6 +452,7 @@ const { selectedDate, dateTimeSliderEnabled } = useSelectedDate(
 const showTimeSnapshotFrames = ref(false)
 
 function onSnapshotSelectTime(date: Date): void {
+  requestedDate.value = undefined
   doFollowNow.value = false
   selectedDateOfSlider.value = date
 }

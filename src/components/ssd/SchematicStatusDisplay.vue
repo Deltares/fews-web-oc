@@ -14,6 +14,8 @@
           v-if="dateTimeSliderEnabled"
           v-model:selectedDate="selectedDateOfSlider"
           v-model:doFollowNow="doFollowNow"
+          v-model:requestedDate="requestedDate"
+          v-model:busy="isTimeBusy"
           :dates="dates"
         />
       </div>
@@ -108,10 +110,12 @@ const { capabilities, dates } = useSsdCapabilities(baseUrl, () => props.panelId)
 useDateRegistry(dates)
 
 // A display with a time slider of its own starts at the time of the URL
-const { selectedDate: selectedDateOfSlider, doFollowNow } = useDisplayTime(
-  !hasProvidedSelectedDate(),
-  new Date(),
-)
+const {
+  selectedDate: selectedDateOfSlider,
+  doFollowNow,
+  requestedDate,
+  isBusy: isTimeBusy,
+} = useDisplayTime(!hasProvidedSelectedDate(), new Date())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 
