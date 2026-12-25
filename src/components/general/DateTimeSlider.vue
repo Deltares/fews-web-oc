@@ -305,11 +305,15 @@ watch(
 // member of the new dates array.
 watch(
   () => props.dates,
-  () => {
+  (_dates, formerDates) => {
+    // While it plays the slider goes on from the date it is at: the dates
+    // are also renewed every minute, and the animation would start again
+    const keepsPlaying =
+      playTimeoutTimer.value !== undefined && (formerDates?.length ?? 0) > 0
     if (doFollowNow.value) {
       setDateToNow()
       emitSelectedDate()
-    } else if (requestedDate.value) {
+    } else if (requestedDate.value && !keepsPlaying) {
       // From the time that was asked for, not from an earlier nearest date:
       // the result does not depend on the order in which the dates arrive
       showRequestedDate()

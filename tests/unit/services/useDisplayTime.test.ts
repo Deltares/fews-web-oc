@@ -54,6 +54,12 @@ async function mountDisplay(
               setTimeout(() => resolve(false), slowMs),
             ),
         },
+        {
+          // A page that sends the user back to where they are
+          path: '/back-again',
+          component: { render: () => null },
+          beforeEnter: (_to, from) => from.fullPath,
+        },
         { path: '/:path(.*)*', component: { render: () => null } },
       ],
     })
@@ -216,6 +222,20 @@ describe('the time in the URL', () => {
     await vi.advanceTimersByTimeAsync(slowMs)
     expect(await navigation).toBeDefined()
     expect(url(router)).toBe(`/map?time=${later}`)
+    unmount()
+  })
+
+  it('gets the time after a redirect back to where the user is', async () => {
+    const { display, router, unmount } = await chooseLater()
+    await vi.advanceTimersByTimeAsync(100)
+    await router.push('/back-again')
+    expect(url(router)).toBe(`/map?time=${time}`)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    // And the updates after it
+    display.selectedDate.value = new Date('2026-12-25T08:00:00Z')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe('/map?time=2026-12-25T08:00:00.000Z')
     unmount()
   })
 

@@ -421,7 +421,9 @@ test.describe('the panels of a dashboard', () => {
       await expectOneSet()
 
       // Too narrow for both: the schematic takes the place of the chart
-      await schematic.getByRole('button', { name: 'Display' }).click()
+      await schematic
+        .getByRole('button', { name: 'Display', exact: true })
+        .click()
       const showChart = schematic.getByRole('button', {
         name: 'Time series',
         exact: true,

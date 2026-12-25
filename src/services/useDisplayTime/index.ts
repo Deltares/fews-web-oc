@@ -10,6 +10,8 @@ import {
   type Ref,
 } from 'vue'
 import {
+  isNavigationFailure,
+  NavigationFailureType,
   routeLocationKey,
   routerKey,
   type RouteLocationNormalized,
@@ -152,8 +154,14 @@ function keepUrlTrue(
     router.beforeEach((to) => {
       if (to.fullPath !== ownUrl) pending = to
     }),
-    router.afterEach((to) => {
-      if (pending !== to) return
+    router.afterEach((to, _from, failure) => {
+      // A redirect back to where the user is ends as a duplicate, with
+      // another target than the navigation started with
+      const isDuplicate = isNavigationFailure(
+        failure,
+        NavigationFailureType.duplicated,
+      )
+      if (pending !== to && !isDuplicate) return
       pending = undefined
       takeOverUrl()
       // An update that was skipped is made up for when the user stays here

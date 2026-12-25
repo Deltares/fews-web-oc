@@ -596,6 +596,52 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByTestId('requested')).toHaveText('undefined')
   })
 
+  test('goes on from where it is when the dates are renewed while it plays', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [1], autoPlay: true })
+    const hour = async () =>
+      new Date(
+        (await component.getByTestId('selected').textContent()) ?? '',
+      ).getUTCHours()
+    await expect.poll(hour).toBeGreaterThan(9)
+    // The same dates again, as after each sync of the system time
+    await component.update({ steps: [1, 6], autoPlay: true })
+    const hours: number[] = []
+    for (let count = 0; count < 12; count++) {
+      hours.push(await hour())
+      await component.page().waitForTimeout(100)
+    }
+    // Not back to 08:00, which was asked for
+    expect(Math.min(...hours)).toBeGreaterThan(9)
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
+  })
+
+  test('starts at the time that was asked for when it plays before its dates arrive', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { steps: [], autoPlay: true })
+    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+    const seen = await component
+      .getByTestId('selected')
+      .evaluateHandle((element) => {
+        const texts: string[] = []
+        new MutationObserver(() =>
+          texts.push(element.textContent ?? ''),
+        ).observe(element, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+        return texts
+      })
+    await component.update({ steps: [1], autoPlay: true })
+    await expect(component.getByTestId('selected')).not.toHaveText(at(8))
+    // From 08:00 on, not from the first date
+    const first = (await seen.jsonValue()).find((text) => text !== at(8))
+    expect(new Date(first ?? '').getUTCHours()).toBe(9)
+  })
+
   test('another time that is asked for moves the slider', async ({ mount }) => {
     const component = await mount(story, { steps: [1] })
     await expect(component.getByRole('slider')).toHaveValue('8')
