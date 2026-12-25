@@ -65,6 +65,8 @@ export const Thresholds = defineComponent({
     selected: { type: String, default: '' },
     runMark: { type: Boolean, default: false },
     brush: { type: Boolean, default: false },
+    /** With the menu to save the chart as an image */
+    image: { type: Boolean, default: false },
     width: { type: String, default: '780px' },
     height: { type: String, default: '430px' },
     placement: { type: String, default: 'above chart' },
@@ -161,6 +163,8 @@ export const Thresholds = defineComponent({
                 ...chart,
                 key,
                 loadStatus: loadStatus.value,
+                imageActions: props.image,
+                imageTitle: 'Made-up station',
                 canMaximize: configs.value.length > 1,
                 highlightTime: props.selected
                   ? new Date(props.selected)

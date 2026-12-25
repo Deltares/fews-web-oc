@@ -609,3 +609,53 @@ test('two levels with the same value are one line', async ({ mount, page }) => {
   await levels(page).filter({ hasText: 'Level two' }).click()
   await expect(lines(page)).toHaveCount(0)
 })
+
+for (const theme of ['light', 'dark']) {
+  test(`the image has the lines and their levels, from the ${theme} theme`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, {
+      subplots: [[item(0)]],
+      data: { s0: { header: headerOf({ 0: 'river', 1: 'dike' }) } },
+      image: true,
+      theme,
+    })
+    await more(page).click()
+    await levels(page).filter({ hasText: 'Level four' }).click()
+    await page.keyboard.press('Escape')
+    await expect(lines(page)).toHaveCount(3)
+    await page.evaluate(() => {
+      const create = URL.createObjectURL.bind(URL)
+      URL.createObjectURL = (object: Blob) => {
+        if (object.type.startsWith('image/svg')) {
+          void object.text().then((svg) => Object.assign(window, { svg }))
+        }
+        return create(object)
+      }
+    })
+    await page.getByRole('button', { name: /^More actions for / }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Save as PNG' }).click()
+    const file = await download
+    if (shots) await file.saveAs(`${shots}/image-from-${theme}.png`)
+
+    const texts = await page.evaluate(() => {
+      const { svg } = window as unknown as { svg: string }
+      const root = new DOMParser().parseFromString(svg, 'image/svg+xml')
+      return Array.from(root.querySelectorAll('text'), (text) =>
+        text.textContent?.trim(),
+      )
+    })
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        'Water level Station 1',
+        'Level three: 4.5 m',
+        'Level two: 4.0 m',
+        'Level one: 3.5 m',
+      ]),
+    )
+    expect(texts.join()).not.toContain('Level four')
+    expect(texts.join()).not.toContain('weboc')
+  })
+}

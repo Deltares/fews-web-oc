@@ -147,6 +147,7 @@ import {
   ModifierKey,
   handleCache,
   type DomainChangeSource,
+  type LegendEntry,
   type TimeMarker,
   crosshair,
   crossSectionSelect,
@@ -666,6 +667,8 @@ const thresholds = useThresholds({
   pendingKeys: () => props.loadStatus?.pendingKeys ?? [],
   enabled: () => !props.verticalProfile,
 })
+const getThresholdItems = (entries: readonly LegendEntry[]) =>
+  thresholds.getLegendItems(entries, t('charts.thresholds'))
 const handles = handleCache()
 function getPlotConfig() {
   return toPlotConfig(
@@ -710,8 +713,7 @@ const {
   series: () => props.series,
   forecastLegend: () => props.forecastLegend,
   time: () => highlightMs.value,
-  getThresholdItems: (entries) =>
-    thresholds.getLegendItems(entries, t('charts.thresholds')),
+  getThresholdItems,
   selection: crossSectionInteraction,
 })
 const isLegendOverlay = computed(
@@ -1010,6 +1012,7 @@ const image = useChartImage(
         : undefined,
       selectedTime: props.highlightTime,
       getValueText: (id) => getValueText(id, !showLegendValues.value),
+      getThresholdItems,
       hasAxisTitles: props.settings.yAxis.yLabel,
       incomplete: partlyFailed.value,
     }

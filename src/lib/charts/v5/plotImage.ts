@@ -20,7 +20,9 @@ import {
   getLegendSymbol,
   getMarkEntries,
   isNamedEntry,
+  type LegendItem,
 } from '@/lib/charts/v5/legend'
+import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
 import { getTimeZoneShortName } from '@/components/ui/date-time/conversion'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
@@ -59,6 +61,8 @@ export interface PlotImageContext {
    * undefined when the plot has a label for that
    */
   getValueText?: (entryId: string) => string | undefined
+  /** The thresholds in the legend, with the colors of these entries */
+  getThresholdItems?: (entries: readonly LegendEntry[]) => LegendItem[]
   /** Whether the axis titles are drawn, which can name the unit */
   hasAxisTitles: boolean
   /** Some series of the chart could not be loaded */
@@ -326,9 +330,10 @@ export function getPlotImageText(
   }
 }
 
-/** The marks behind the visible entries */
+/** The marks of the series behind the visible entries */
 export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
   return entries
+    .filter((entry) => !isThresholdEntry(entry))
     .flatMap(getMarkEntries)
     .filter((entry) => entry.visibility !== 'hidden')
     .map((entry) => toMarkId(entry.id))
@@ -336,18 +341,40 @@ export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
 
 function getShownEntries(entries: readonly LegendEntry[]) {
   return entries.filter(
-    (entry) => isNamedEntry(entry) && entry.visibility !== 'hidden',
+    (entry) =>
+      isNamedEntry(entry) &&
+      !isThresholdEntry(entry) &&
+      entry.visibility !== 'hidden',
   )
+}
+
+/** Each visible level, as an image has no list to open */
+function getThresholdLegend(items: LegendItem[]): PlotImageLegendItem[] {
+  const levels = new Map(
+    items
+      .flatMap((item) => item.levels ?? [])
+      .filter(({ hidden }) => !hidden)
+      // Once when it is in several groups
+      .map((level) => [level.lineIds.join(), level]),
+  )
+  return [...levels.values()].map(({ name, value, symbol }) => ({
+    label: name ? `${name}: ${value}` : value,
+    symbol,
+  }))
 }
 
 /**
  * The visible series with their full names, and how many are left out. With
  * the values that the plot does not show: see `getValueText` in the context.
+ * The levels of the thresholds come last.
  */
 export function getPlotImageLegend(
   entries: readonly LegendEntry[],
   t: Translate,
-  getValueText?: PlotImageContext['getValueText'],
+  {
+    getValueText,
+    getThresholdItems,
+  }: Pick<PlotImageContext, 'getValueText' | 'getThresholdItems'> = {},
 ): PlotImageLegendItem[] {
   const shown = getShownEntries(entries)
   const items: PlotImageLegendItem[] = shown
@@ -363,7 +390,7 @@ export function getPlotImageLegend(
   if (more > 0) {
     items.push({ label: t('charts.image.moreSeries', { count: more }) })
   }
-  return items
+  return [...items, ...getThresholdLegend(getThresholdItems?.(entries) ?? [])]
 }
 
 /** The width of the image of a plot of `plotWidth` */
