@@ -100,6 +100,8 @@ export default defineConfig({
   build: {
     outDir: 'dist-ct',
     reportCompressedSize: false,
+    // Minified CSS draws a few pixels differently from the screenshots
+    cssMinify: false,
     rolldownOptions: {
       input: 'playwright/gallery/index.html',
       output: {
