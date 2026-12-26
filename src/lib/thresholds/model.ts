@@ -17,6 +17,8 @@ export interface Crossing {
   severity: number
   /** Address of the icon of the level, empty without one */
   icon: string
+  /** The same icon as FEWS names it, as in the locations request */
+  iconName?: string
   color?: string
   /** The peak, not the start or end of the crossing */
   maxValue?: number
@@ -89,6 +91,9 @@ export function toNodeThresholds(
       levelName: level?.name || raw.warningLevelName || undefined,
       severity: raw.severity,
       icon: raw.icon ? iconUrl(raw.icon) : (level?.icon ?? ''),
+      iconName:
+        raw.icon ||
+        node.levelThresholdWarningLevels?.find((l) => l.id === level?.id)?.icon,
       color: raw.color,
       maxValue: raw.maxValue,
       maxValueTime: raw.maxValueTime,

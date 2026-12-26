@@ -1,0 +1,360 @@
+// @vitest-environment jsdom
+import {
+  PiWebserviceProvider,
+  type Location,
+  type TopologyThresholdNode,
+} from '@deltares/fews-pi-requests'
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+  resetHostRefreshContext,
+  resetHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import type { Feature, FeatureCollection, Point } from 'geojson'
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
+import { effectScope, nextTick, ref, type EffectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getLocationCategory } from '@/lib/map/locations'
+import { useFilterLocations } from '@/services/useFilterLocations'
+import { useMapThresholds } from '@/services/useMapThresholds'
+import { useWarningLevelsStore } from '@/stores/warningLevels'
+
+vi.mock('@/lib/fews-config', () => ({
+  getResourcesIconsUrl: (resource: string) =>
+    `https://example.test/${resource}`,
+}))
+
+const levels = [
+  { id: 'none', name: 'None', severity: 0, icon: 'none.svg' },
+  { id: 'low', name: 'Low', severity: 1, icon: 'low.svg' },
+  { id: 'high', name: 'High', severity: 2, icon: 'high.svg' },
+  { id: 'same', name: 'Same', severity: 2, icon: 'same.svg' },
+  { id: 'plain', name: 'Plain', severity: 3 },
+]
+
+type Crossings = [locationId: string, levelId: string][]
+
+/** A location as the locations request gives it, crossing the level or not */
+function location(id: string, levelId?: string): Feature<Point, Location> {
+  const level = levels.find((level) => level.id === levelId)
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [5, 52] },
+    properties: {
+      locationId: id,
+      iconName: 'gauge.svg',
+      ...(level && {
+        thresholdSeverity: level.severity,
+        ...(level.icon && { thresholdIconName: level.icon }),
+      }),
+    } as Location,
+  }
+}
+
+let locationsAnswer: Feature<Point, Location>[]
+let crossingsAnswer: Crossings
+let failing: 'thresholds' | 'locations' | undefined
+let pinia: Pinia
+let scope: EffectScope
+let systemTick = ref<Date>()
+const getLocations = vi.fn()
+
+beforeEach(() => {
+  failing = undefined
+  getLocations.mockReset()
+  getLocations.mockImplementation(async () => {
+    if (failing === 'locations') throw new Error('no locations')
+    return structuredClone({
+      type: 'FeatureCollection',
+      features: locationsAnswer,
+    })
+  })
+  vi.spyOn(PiWebserviceProvider.prototype, 'getLocations').mockImplementation(
+    getLocations,
+  )
+  vi.spyOn(
+    PiWebserviceProvider.prototype,
+    'getTopologyThresholds',
+  ).mockImplementation(async () => {
+    if (failing === 'thresholds') throw new Error('no thresholds')
+    const node = {
+      id: 'node',
+      filterLocationsCount: new Set(crossingsAnswer.map(([id]) => id)).size,
+      levelThresholdWarningLevels: levels,
+      levelThresholdCrossings: crossingsAnswer.map(([locationId, levelId]) => ({
+        locationId,
+        parameterId: 'H',
+        warningLevelId: levelId,
+        severity: levels.find((level) => level.id === levelId)!.severity,
+      })),
+    } as unknown as TopologyThresholdNode
+    return { topologyNodes: [node] }
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  provideHostWebserviceContext({
+    getBaseUrl: () => 'https://example.test/FewsWebServices',
+    getAuthorizationHeaders: async () => new Headers(),
+  })
+  systemTick = ref<Date>()
+  provideHostRefreshContext({ systemTick })
+  pinia = createPinia()
+  setActivePinia(pinia)
+  scope = effectScope()
+})
+
+afterEach(() => {
+  scope.stop()
+  disposePinia(pinia)
+  resetHostWebserviceContext()
+  resetHostRefreshContext()
+  vi.restoreAllMocks()
+})
+
+async function flush() {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve))
+    await nextTick()
+  }
+}
+
+async function refreshOverview(crossings: Crossings) {
+  crossingsAnswer = crossings
+  systemTick.value = new Date((systemTick.value?.getTime() ?? 0) + 60_000)
+  await flush()
+}
+
+async function setup(
+  locations: Feature<Point, Location>[],
+  crossings: Crossings,
+  mapNodeId: string | null = 'node',
+) {
+  locationsAnswer = locations
+  crossingsAnswer = crossings
+  const store = useWarningLevelsStore()
+  store.setTopologyNodeId('node')
+  const map = scope.run(() => {
+    const filter = useFilterLocations('https://example.test', ['filter'])
+    const thresholds = useMapThresholds({
+      geojson: filter.geojson,
+      isComplete: () => !filter.isLoading.value && !filter.error.value,
+      nodeId: () => mapNodeId ?? undefined,
+      refreshLocations: () => void filter.refresh(),
+    })
+    return { ...thresholds, answer: filter.geojson }
+  })!
+  await flush()
+
+  const marker = (id: string) => {
+    const { properties } = map.geojson.value.features.find(
+      (f) => f.properties.locationId === id,
+    )!
+    return properties.thresholdIconName ?? properties.iconName
+  }
+  const shown = () => map.thresholdFilter.value?.locationIds
+  return { ...map, store, marker, shown }
+}
+
+describe('the markers follow the overview', () => {
+  it('changes with a new and with an ended crossing', async () => {
+    const map = await setup(
+      [location('a', 'low'), location('b')],
+      [['a', 'low']],
+    )
+    expect(map.marker('a')).toBe('low.svg')
+    expect(map.marker('b')).toBe('gauge.svg')
+
+    await refreshOverview([['b', 'high']])
+
+    expect(map.marker('a')).toBe('gauge.svg')
+    expect(map.marker('b')).toBe('high.svg')
+    // Nothing is unknown to the map, so the locations are not asked again
+    expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the highest crossing of a location', async () => {
+    const map = await setup(
+      [location('a')],
+      [
+        ['a', 'low'],
+        ['a', 'high'],
+      ],
+    )
+    expect(map.marker('a')).toBe('high.svg')
+  })
+
+  it('keeps the icon of the location for a level without an icon', async () => {
+    const map = await setup([location('a', 'low')], [['a', 'plain']])
+    expect(map.marker('a')).toBe('gauge.svg')
+    map.store.selectedWarningLevelIds = ['plain']
+    expect(map.marker('a')).toBe('gauge.svg')
+  })
+
+  it('names an icon the same with and without a level filter', async () => {
+    const map = await setup([location('a', 'low')], [['a', 'low']])
+    const category = () => getLocationCategory(map.geojson.value.features[0])
+    const before = category()
+
+    map.store.selectedWarningLevelIds = ['low']
+    expect(category()).toBe(before)
+    map.store.selectedWarningLevelIds = []
+    expect(category()).toBe(before)
+    expect(before).toBe('gauge.svg-low.svg')
+  })
+
+  it('keeps the last icons when a refresh of the overview fails', async () => {
+    const map = await setup([location('a')], [['a', 'high']])
+    failing = 'thresholds'
+    await refreshOverview([])
+    expect(map.marker('a')).toBe('high.svg')
+  })
+
+  it('keeps the icons of the locations request without an overview', async () => {
+    failing = 'thresholds'
+    const map = await setup([location('a', 'low')], [])
+    expect(map.marker('a')).toBe('low.svg')
+  })
+
+  it('does not send the same features again', async () => {
+    const ids = Array.from({ length: 5000 }, (_, i) => `location-${i}`)
+    const crossings: Crossings = ids.slice(0, 500).map((id) => [id, 'high'])
+    const map = await setup(
+      ids.map((id) => location(id)),
+      crossings,
+    )
+    map.store.selectedWarningLevelIds = ['high']
+    const geojson = map.geojson.value
+    const filter = map.thresholdFilter.value
+    expect(filter?.locationIds).toHaveLength(500)
+
+    const start = performance.now()
+    await refreshOverview([...crossings])
+    expect(map.geojson.value).toBe(geojson)
+    expect(map.thresholdFilter.value).toBe(filter)
+    console.info(
+      `Refresh of 5000 locations without a change: ${Math.round(performance.now() - start)} ms`,
+    )
+
+    await refreshOverview(crossings.slice(1))
+    expect(map.geojson.value).not.toBe(geojson)
+  })
+})
+
+describe('the level filter', () => {
+  it('tells levels of equal severity apart', async () => {
+    const map = await setup(
+      [location('a'), location('b')],
+      [
+        ['a', 'high'],
+        ['b', 'same'],
+      ],
+    )
+    map.store.selectedWarningLevelIds = ['same']
+    expect(map.shown()).toEqual(['b'])
+  })
+
+  it('does not count a location without a threshold as not crossed', async () => {
+    const map = await setup(
+      [location('a'), location('b', 'none')],
+      [['a', 'high']],
+    )
+    map.store.selectedWarningLevelIds = ['none']
+    // Only the one FEWS itself gives severity 0
+    expect(map.shown()).toEqual(['b'])
+  })
+
+  it.each(['other', null])(
+    'is not taken over by a map of another node or of none: %s',
+    async (nodeId) => {
+      const map = await setup(
+        [location('a', 'low'), location('b')],
+        [['b', 'high']],
+        nodeId,
+      )
+      map.store.selectedWarningLevelIds = ['high']
+      expect(map.shown()).toBeUndefined()
+      expect(map.geojson.value).toBe(map.answer.value)
+    },
+  )
+})
+
+describe('an overview that names a location the map does not have', () => {
+  const locations = [location('a', 'low'), location('b', 'high'), location('c')]
+
+  it('keeps the colour of a location it does not list', async () => {
+    const map = await setup(locations, [
+      ['unknown', 'high'],
+      ['c', 'low'],
+    ])
+    expect(map.marker('a')).toBe('low.svg')
+    expect(map.marker('b')).toBe('high.svg')
+    expect(map.marker('c')).toBe('low.svg')
+    expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+
+  it('matches those locations by severity in the level filter', async () => {
+    const map = await setup(locations, [
+      ['unknown', 'high'],
+      ['a', 'low'],
+    ])
+    map.store.selectedWarningLevelIds = ['high']
+    // Not a, which the overview lists with another level
+    expect(map.shown()).toEqual(['b'])
+  })
+
+  it('asks the locations again only when the crossings change', async () => {
+    const map = await setup(locations, [['unknown', 'high']])
+    await refreshOverview([['unknown', 'high']])
+    expect(getLocations).toHaveBeenCalledTimes(1)
+
+    const answer = map.answer.value
+    await refreshOverview([['unknown', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(2)
+    // The same answer is not a new one
+    expect(map.answer.value).toBe(answer)
+
+    locationsAnswer = [location('a'), location('b', 'high'), location('c')]
+    await refreshOverview([['unknown', 'high']])
+    expect(getLocations).toHaveBeenCalledTimes(3)
+    expect(map.marker('a')).toBe('gauge.svg')
+  })
+
+  it('keeps the locations when asking again fails', async () => {
+    const map = await setup(locations, [['unknown', 'high']])
+    const answer = map.answer.value
+    failing = 'locations'
+    await refreshOverview([['unknown', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(2)
+    expect(map.answer.value).toBe(answer)
+    expect(map.marker('b')).toBe('high.svg')
+  })
+
+  it('keeps the locations while asking again, one request at a time', async () => {
+    const map = await setup(locations, [['unknown', 'high']])
+    const answers: (() => void)[] = []
+    getLocations.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answers.push(() =>
+            resolve({ type: 'FeatureCollection', features: [location('a')] }),
+          ),
+        ),
+    )
+    await refreshOverview([['unknown', 'low']])
+    await refreshOverview([['unknown', 'same']])
+    expect(answers).toHaveLength(1)
+    expect(map.answer.value.features).toHaveLength(3)
+
+    answers[0]()
+    await flush()
+    expect(answers).toHaveLength(2)
+    answers[1]()
+    await flush()
+    expect(map.answer.value.features).toHaveLength(1)
+  })
+
+  it('lets the overview decide once each of its ids is on the map', async () => {
+    const map = await setup(locations, [['a', 'low']])
+    expect(map.marker('b')).toBe('gauge.svg')
+    expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+})

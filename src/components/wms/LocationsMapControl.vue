@@ -34,10 +34,10 @@
                 :isDark="isDark"
               />
               <UiIcon
-                v-else-if="category.thresholdIconName ?? category.iconName"
+                v-else-if="category.thresholdIconName || category.iconName"
                 :name="
                   toResourceIcon(
-                    category.thresholdIconName ?? category.iconName ?? '',
+                    category.thresholdIconName || category.iconName || '',
                   )
                 "
                 :size="16"
@@ -309,7 +309,7 @@ function buildTree(location: Location): TreeNode {
   return {
     id: location.locationId,
     title: location.locationName ?? '',
-    iconName: location.thresholdIconName ?? location.iconName,
+    iconName: location.thresholdIconName || location.iconName,
     children,
   }
 }

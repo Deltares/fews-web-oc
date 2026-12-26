@@ -529,7 +529,7 @@ describe('location map interactions', () => {
 
     props.selectedLocationCategories = ['undefined-station']
     await nextTick()
-    props.thresholdFilter = { severities: [1], crossingLocationIds: ['child'] }
+    props.thresholdFilter = { locationIds: ['child'] }
     await nextTick()
 
     expect(sourceOptions()).toBe(options)
@@ -543,7 +543,7 @@ describe('location map interactions', () => {
     ]) {
       const filter = JSON.stringify(getFilter(layerId))
       expect(filter).toContain('undefined-station')
-      expect(filter).toContain('thresholdSeverity')
+      expect(filter).toContain('["literal",["child"]]')
     }
   })
 

@@ -13,6 +13,11 @@ export interface UseFilterLocationsReturn {
   geojson: ShallowRef<FeatureCollection<Geometry, Location>>
   isReady: Ref<boolean>
   isLoading: Ref<boolean>
+  /**
+   * Asks for the same locations again. The present ones stay until there is a
+   * complete answer that differs.
+   */
+  refresh: () => Promise<void>
 }
 
 const emptyFeatureCollection: FeatureCollection<Geometry, Location> = {
@@ -43,6 +48,56 @@ export function useFilterLocations(
     isLoading.value = hasFilters
   }
 
+  function setResult(result: FeatureCollection<Geometry, Location>) {
+    geojson.value = result
+    locations.value = convertGeoJsonToFewsPiLocation(result)
+  }
+
+  // At most one refresh at a time, and one to follow it
+  let refreshing: AbortController | undefined
+  let isAskedAgain = false
+
+  async function refresh() {
+    const ids = toValue(filterIds)
+    if (!isReady.value || ids.length === 0) return
+    if (refreshing) {
+      isAskedAgain = true
+      return
+    }
+    const own = new AbortController()
+    refreshing = own
+    do {
+      isAskedAgain = false
+      try {
+        let hasFailed = false
+        const result = await fetchLocationsAsGeoJson(
+          baseUrl,
+          ids,
+          toValue(filterOptions),
+          own,
+          () => (hasFailed = true),
+        )
+        if (own.signal.aborted) return
+        // Not a new object for the same answer, which would redraw the map
+        if (
+          !hasFailed &&
+          JSON.stringify(result) !== JSON.stringify(geojson.value)
+        ) {
+          error.value = undefined
+          setResult(result)
+        }
+      } catch {
+        if (own.signal.aborted) return
+      }
+    } while (isAskedAgain)
+    refreshing = undefined
+  }
+
+  function cancelRefresh() {
+    refreshing?.abort()
+    refreshing = undefined
+  }
+
   async function loadLocations(
     ids: string[],
     options: Partial<LocationsFilter> | undefined,
@@ -55,11 +110,11 @@ export function useFilterLocations(
         ids,
         options,
         controller,
+        () => (error.value = 'error-loading'),
       )
       if (signal.aborted) return
 
-      geojson.value = result
-      locations.value = convertGeoJsonToFewsPiLocation(result)
+      setResult(result)
     } catch {
       if (!signal.aborted) error.value = 'error-loading'
     } finally {
@@ -76,7 +131,10 @@ export function useFilterLocations(
       const ids = toValue(filterIds)
       const options = toValue(filterOptions)
       const controller = new AbortController()
-      onCleanup(() => controller.abort())
+      onCleanup(() => {
+        controller.abort()
+        cancelRefresh()
+      })
 
       resetState(ids.length > 0)
       if (ids.length === 0) return
@@ -91,5 +149,6 @@ export function useFilterLocations(
     isReady,
     isLoading,
     error,
+    refresh,
   }
 }

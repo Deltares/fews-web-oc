@@ -90,12 +90,8 @@ import { useRegisterDashboardMap } from '@/services/useDashboardMap'
 import type { NavigateRoute } from '@/lib/router'
 import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
-import { useWarningLevelsStore } from '@/stores/warningLevels'
+import { useMapThresholds } from '@/services/useMapThresholds'
 import { useLocationNamesStore } from '@/stores/locationNames'
-import {
-  applyThresholdCrossingsToFeatures,
-  filterLocationsByThresholds,
-} from '@/lib/thresholds/utils'
 import { roundCoordinateToString } from '@/lib/coordinates'
 
 const SpatialTimeSeriesDisplay = defineAsyncComponent(
@@ -141,7 +137,6 @@ watch(
   },
 )
 
-const warningLevelsStore = useWarningLevelsStore()
 const locationNamesStore = useLocationNamesStore()
 const userSettings = useUserSettingsStore()
 
@@ -193,11 +188,13 @@ const groupId = computed(
   () => props.topologyNode?.gridDisplaySelection?.groupId,
 )
 
-const { locations, geojson } = useFilterLocations(
-  baseUrl,
-  filterIds,
-  filterOptions,
-)
+const {
+  locations,
+  geojson,
+  isLoading: isLoadingLocations,
+  error: locationsError,
+  refresh: refreshLocations,
+} = useFilterLocations(baseUrl, filterIds, filterOptions)
 watch(locations, (newLocations) => {
   locationNamesStore.addLocationNames(newLocations ?? [])
 })
@@ -266,47 +263,22 @@ const resolvedSettings = computed<ComponentSettings>(() => {
   }
 })
 
-const selectedCrossings = computed(() => {
-  return warningLevelsStore.selectedCrossings.filter(
-    (crossing, index, self) =>
-      index === self.findIndex((c) => c.locationId === crossing.locationId),
-  )
+const {
+  geojson: thresholdGeojson,
+  locations: thresholdLocations,
+  thresholdFilter: locationThresholdFilter,
+} = useMapThresholds({
+  geojson,
+  isComplete: () => !isLoadingLocations.value && !locationsError.value,
+  // A map for a report follows neither the overview nor its level filter
+  nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
+  refreshLocations: () => void refreshLocations(),
 })
-const selectedSeverities = computed(() =>
-  warningLevelsStore.selectedWarningLevels.map((level) => level.severity),
-)
 const filteredLocations = computed(() => {
-  if (warningLevelsStore.selectedWarningLevelIds.length === 0) {
-    return locations.value
-  }
-  return filterLocationsByThresholds(
-    locations.value,
-    selectedSeverities.value,
-    selectedCrossings.value,
-  )
-})
-const thresholdGeojson = computed(() => {
-  if (warningLevelsStore.selectedWarningLevelIds.length === 0) {
-    return geojson.value
-  }
-  return {
-    ...geojson.value,
-    features: applyThresholdCrossingsToFeatures(
-      geojson.value.features,
-      selectedCrossings.value,
-    ),
-  }
-})
-const locationThresholdFilter = computed(() => {
-  if (warningLevelsStore.selectedWarningLevelIds.length === 0) {
-    return undefined
-  }
-  return {
-    severities: selectedSeverities.value,
-    crossingLocationIds: selectedCrossings.value.map(
-      (crossing) => crossing.locationId,
-    ),
-  }
+  const ids = locationThresholdFilter.value?.locationIds
+  if (!ids) return thresholdLocations.value
+  const shown = new Set(ids)
+  return thresholdLocations.value.filter((l) => shown.has(l.locationId))
 })
 
 if (!props.independentContext) {
@@ -400,11 +372,15 @@ function closeTimeSeriesDisplay(): void {
   emit('navigate', { name: 'SpatialDisplay' })
 }
 
-watch(locations, () => {
+watch(locations, (current, previous) => {
+  const ids = new Set(current?.map((l) => l.locationId))
+  const before = new Set(previous?.map((l) => l.locationId))
+  // A selection FEWS did not list before either, as an id of the overview can
+  // be, stays open when the same locations are loaded again
   if (
     props.locationIds
       ?.split(',')
-      .some((id) => !locations.value?.map((l) => l.locationId).includes(id))
+      .some((id) => !ids.has(id) && !(before.size && !before.has(id)))
   ) {
     closeTimeSeriesDisplay()
   }

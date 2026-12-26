@@ -15,6 +15,8 @@ import { createTransformRequestFn } from '../requests/transformRequest'
  *
  * @param provider FEWS PI Webservices provider.
  * @param filterIds List of filterIds for which to fetch locations as GeoJSON.
+ * @param onFailure Called when the request of a filter failed, so the result
+ * misses its locations.
  * @returns GeoJSON result with locations for all specified filterIds.
  */
 export async function fetchLocationsAsGeoJson(
@@ -22,6 +24,7 @@ export async function fetchLocationsAsGeoJson(
   filterIds: string[],
   filterOptions?: Partial<LocationsFilter>,
   controller?: AbortController,
+  onFailure?: () => void,
 ): Promise<FeatureCollection<Geometry, Location>> {
   controller?.signal.throwIfAborted()
   // Fetch GeoJSON for all filterIds.
@@ -45,6 +48,7 @@ export async function fetchLocationsAsGeoJson(
 
   if (error) {
     console.error('Error fetching locations:', error)
+    onFailure?.()
   }
 
   // Merge them into a single GeoJSON, keeping the first occurrence of each location.
