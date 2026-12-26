@@ -123,9 +123,18 @@ function measure() {
   )
   const measureButton = buttons.find((b) => b.matches(MEASURE))
 
+  // The locations bar takes the room that is left, so it says what it needs
+  const bar = layers?.querySelector<HTMLElement>('[data-wanted-width]')
+  const others = chips.filter(
+    (el) => el !== bar && !el.querySelector('[data-locations-bar]'),
+  )
+
   const layout = getMapToolbarLayout({
     available: header.clientWidth,
-    layerControls: chips.reduce((sum, el) => sum + el.offsetWidth + GAP, 16),
+    layerControls: others.reduce(
+      (sum, el) => sum + el.offsetWidth + GAP,
+      16 + Number(bar?.dataset.wantedWidth ?? 0),
+    ),
     tools: buttons.length * buttonSize + controls.length * GAP,
     label: measureButton
       ? textWidth(t('wms.measure'), `500 14px ${fontFamily}`) + 18
@@ -153,7 +162,12 @@ function scheduleMeasure() {
   frame = requestAnimationFrame(measure)
 }
 
-const changes = { childList: true, subtree: true, characterData: true }
+const changes = {
+  childList: true,
+  subtree: true,
+  characterData: true,
+  attributeFilter: ['data-wanted-width'],
+}
 useResizeObserver(() => props.target, scheduleMeasure)
 useMutationObserver(() => props.target, scheduleMeasure, changes)
 useMutationObserver(corner, scheduleMeasure, changes)

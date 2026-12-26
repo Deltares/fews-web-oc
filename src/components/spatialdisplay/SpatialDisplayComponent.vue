@@ -543,7 +543,12 @@ const hiddenKindsHere = computed<string[]>({
     props.settings.locationsLayer.locationSearchEnabled
       ? hiddenKinds.value
       : [],
-  set: (kinds) => (hiddenKinds.value = kinds),
+  // It is of all maps, so one without the control leaves it alone
+  set: (kinds) => {
+    if (props.settings.locationsLayer.locationSearchEnabled) {
+      hiddenKinds.value = kinds
+    }
+  },
 })
 // Without the locations there is no icon to explain
 const crossedLevels = computed(() =>

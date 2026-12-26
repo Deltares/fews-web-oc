@@ -24,11 +24,13 @@ import type { NavigateRoute } from '@/lib/router/types'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import { useSearchContext } from '@/stores/searchContext'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
 import SpatialDisplay from './SpatialDisplay.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/assets/maplibre-override.css'
+import '@/styles/layout-framed.css'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 
 // The same worker as the app, see src/main.ts
@@ -53,6 +55,8 @@ interface StoryLocation {
   icon?: string
   label?: string
   level?: string
+  /** A location with a parent is only drawn where there is room */
+  parent?: string
   geometry: GeoJSON.Geometry
 }
 
@@ -101,6 +105,33 @@ const mixed: StoryLocation[] = [
   { name: 'Harbour', icon: 'gauge.svg', level: 'extreme', geometry: point(40) },
 ]
 
+/** Pairs of locations with a parent, each with room for only one of the two */
+const crowded: StoryLocation[] = [
+  { name: 'Dam', icon: 'mill.svg', geometry: point(3) },
+  { name: 'Gate', icon: 'weir.svg', parent: 'dam', geometry: point(4) },
+  {
+    name: 'Sluice',
+    icon: 'weir.svg',
+    parent: 'dam',
+    level: 'watch',
+    geometry: point(4.01),
+  },
+  {
+    name: 'Quay',
+    icon: 'gauge.svg',
+    parent: 'dam',
+    level: 'watch',
+    geometry: point(5),
+  },
+  {
+    name: 'Pier',
+    icon: 'gauge.svg',
+    parent: 'dam',
+    level: 'extreme',
+    geometry: point(5.01),
+  },
+]
+
 const withLabels = (locations: StoryLocation[]) =>
   locations.map((location) => ({
     ...location,
@@ -127,22 +158,25 @@ const toId = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 
 /** As the locations request of FEWS gives them */
 function toFeatures(locations: StoryLocation[]) {
-  return locations.map(({ name, icon, label, level: levelId, geometry }) => {
-    const level = levels.find(({ id }) => id === levelId)
-    return {
-      type: 'Feature',
-      geometry,
-      properties: {
-        locationId: toId(name),
-        locationName: name,
-        shortName: name,
-        ...(icon && { iconName: icon }),
-        ...(label && { iconLabel: label }),
-        ...(level && { thresholdSeverity: level.severity }),
-        ...(level?.icon && { thresholdIconName: level.icon }),
-      },
-    }
-  })
+  return locations.map(
+    ({ name, icon, label, level: levelId, parent, geometry }) => {
+      const level = levels.find(({ id }) => id === levelId)
+      return {
+        type: 'Feature',
+        geometry,
+        properties: {
+          locationId: toId(name),
+          locationName: name,
+          shortName: name,
+          ...(icon && { iconName: icon }),
+          ...(label && { iconLabel: label }),
+          ...(parent && { parentLocationId: parent }),
+          ...(level && { thresholdSeverity: level.severity }),
+          ...(level?.icon && { thresholdIconName: level.icon }),
+        },
+      }
+    },
+  )
 }
 
 /** The thresholds answer: `ahead` adds a crossing that the locations lack */
@@ -178,7 +212,7 @@ MapLibreMap.prototype.addLayer = function (...args) {
   return addLayer.apply(this, args)
 }
 
-function mockRequests(locations: StoryLocation[]) {
+function mockRequests(locations: StoryLocation[], countOnly: boolean) {
   provideHostWebserviceContext({
     getBaseUrl: () => storyServiceUrl,
     getAuthorizationHeaders: () => Promise.resolve(new Headers()),
@@ -195,7 +229,18 @@ function mockRequests(locations: StoryLocation[]) {
     if (url.pathname.endsWith('/style.json')) {
       const glyphs = `${window.location.origin}/glyphs/{fontstack}/{range}`
       return Promise.resolve(
-        Response.json({ version: 8, sources: {}, layers: [], glyphs }),
+        Response.json({
+          version: 8,
+          sources: {
+            credits: {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+              attribution: '© Map data contributors © Map style makers',
+            },
+          },
+          layers: [{ id: 'credits', type: 'line', source: 'credits' }],
+          glyphs,
+        }),
       )
     }
     if (url.pathname.startsWith('/glyphs/')) {
@@ -223,7 +268,17 @@ function mockRequests(locations: StoryLocation[]) {
     }
     if (url.pathname.endsWith('/topology/thresholds')) {
       return Promise.resolve(
-        Response.json({ topologyNodes: [thresholds(locations, ahead)] }),
+        Response.json({
+          topologyNodes: [
+            countOnly
+              ? {
+                  ...thresholds(locations, ahead),
+                  filterLocationsCount: 2,
+                  levelThresholdCrossings: undefined,
+                }
+              : thresholds(locations, ahead),
+          ],
+        }),
       )
     }
     if (url.pathname.endsWith('/parameters')) {
@@ -240,10 +295,20 @@ const Scenario = defineComponent({
     locations: { type: Array as PropType<StoryLocation[]>, required: true },
     /** From where the locations are on the map */
     minZoom: { type: Number, default: 0 },
+    framed: Boolean,
+    countOnly: Boolean,
   },
   setup(props) {
     ahead = undefined
-    const systemTick = mockRequests(props.locations)
+    const systemTick = mockRequests(props.locations, props.countOnly)
+    const userSettings = useUserSettingsStore()
+    const layout = userSettings.get('ui.layout')
+    if (layout?.type === 'oneOfMultiple') {
+      userSettings.add({
+        ...layout,
+        value: props.framed ? 'framed' : 'classic',
+      })
+    }
 
     useTopologyNodesStore().nodes = [node]
     useLocationNamesStore().addLocationNames(
@@ -292,14 +357,26 @@ const Scenario = defineComponent({
       frame(props as unknown as FrameProps, () => [
         // The panel is below the map on a narrow screen
         h('div', { style: 'display: flex; flex-wrap: wrap' }, [
-          h('div', { style: 'flex: 1 0 320px; height: 420px' }, [
-            h(SpatialDisplay, {
-              topologyNode: node,
-              locationIds: locationIds.value,
-              settings: settings.value,
-              onNavigate: (to: NavigateRoute) => (route.value = to),
-            }),
-          ]),
+          h(
+            'div',
+            {
+              class: props.framed ? 'weboc-layout' : undefined,
+              'data-layout': props.framed ? 'framed' : undefined,
+              'data-testid': 'map-host',
+              // As wide as a test makes it, with the toolbar
+              style: props.framed
+                ? 'flex: none; width: 900px; height: 420px'
+                : 'flex: 1 0 320px; min-width: 0; height: 420px',
+            },
+            [
+              h(SpatialDisplay, {
+                topologyNode: node,
+                locationIds: locationIds.value,
+                settings: settings.value,
+                onNavigate: (to: NavigateRoute) => (route.value = to),
+              }),
+            ],
+          ),
           h(
             'aside',
             {
@@ -375,6 +452,18 @@ export const Filters = withRouter(() =>
 
 export const ZoomRange = withRouter(() =>
   h(Scenario, { locations: few, minZoom: 12 }),
+)
+
+/** With the toolbar above the map, which has the credits as well */
+export const Toolbar = withRouter(() =>
+  h(Scenario, { locations: withLabels(mixed), framed: true }),
+)
+
+export const Crowded = withRouter(() => h(Scenario, { locations: crowded }))
+
+/** FEWS counts the locations, but does not send their crossings */
+export const CountOnly = withRouter(() =>
+  h(Scenario, { locations: few.slice(2), countOnly: true }),
 )
 
 export const ManyLocations = withRouter(() => h(Scenario, { locations: many }))

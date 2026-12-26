@@ -113,11 +113,12 @@ function hasIdOf(locationIds: string[]): ExpressionSpecification {
   ]
 }
 
-const isCrossing: ExpressionSpecification = [
-  '>',
-  ['to-number', ['get', 'thresholdSeverity'], 0],
+const severity: ExpressionSpecification = [
+  'to-number',
+  ['get', 'thresholdSeverity'],
   0,
 ]
+const isCrossing: ExpressionSpecification = ['>', severity, 0]
 
 type Value = string | number | ExpressionSpecification
 
@@ -169,10 +170,23 @@ export const drawOrder = (
     ? ['+', ['get', 'sortKey'], byEmphasis(emphasizedIds, ABOVE_ALL, 0, 0)]
     : ['get', 'sortKey']
 
-/** Of icons that do not overlap: the first one gets the place */
+/**
+ * Of icons that do not overlap: the first one gets the place. That is always
+ * the highest crossing, also when it is not of a selected level: the label of
+ * the map does not know about an icon that has no room.
+ */
 export const placementOrder = (
   emphasizedIds: string[] | undefined,
-): ExpressionSpecification => ['*', -1, drawOrder(emphasizedIds)]
+): ExpressionSpecification => [
+  '-',
+  0,
+  [
+    '+',
+    // Above all sort keys and matches
+    ['*', ['max', severity, 0], 2 * ABOVE_ALL],
+    drawOrder(emphasizedIds),
+  ],
+]
 
 /** Whether a location is one that is set apart; each one without a level */
 export function isEmphasized(

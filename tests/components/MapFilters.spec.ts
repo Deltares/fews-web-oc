@@ -439,17 +439,6 @@ test.describe('the bar', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mount(story)
-    await page.waitForFunction(() => 'storyMap' in window)
-    await page.evaluate(() => {
-      const map = (window as unknown as StoryWindow).storyMap
-      const data = { type: 'FeatureCollection' as const, features: [] }
-      map.addSource('credits', {
-        type: 'geojson',
-        data,
-        attribution: '© The makers of this base map',
-      })
-      map.addLayer({ id: 'credits', type: 'line', source: 'credits' })
-    })
     await chip(page, 'Warning').click()
     await expect(label(page)).toBeVisible()
 
@@ -465,7 +454,7 @@ test.describe('the bar', () => {
     )
 
     await button.click()
-    await expect(text).toHaveText('© The makers of this base map')
+    await expect(text).toHaveText('© Map data contributors © Map style makers')
     // Nothing lies over any part of it
     expect(
       await text.evaluate((element) => {
@@ -501,5 +490,80 @@ test.describe('the bar', () => {
       await expect(label(page)).toBeVisible()
       await expectNoViolations(page)
     })
+  }
+})
+
+test('a map without the control leaves the kinds that were switched off', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await kind(page, 'Weirs').click()
+  const toggle = page.getByRole('button', { name: 'Toggle the control' })
+  await toggle.click()
+  await expect(kinds(page)).toHaveCount(0)
+  await chip(page, 'Warning').click()
+  await overview(page).getByRole('switch').click()
+  await label(page).click()
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(label(page)).toHaveCount(0)
+  await toggle.click()
+  await expect(kind(page, 'Weirs')).toHaveAttribute('aria-pressed', 'false')
+  await expect(kind(page, 'Gauges')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a crossing gets the place of a location without one, whatever the level', async ({
+  mount,
+  page,
+}) => {
+  await mount('spatialdisplay/SpatialDisplay/Crowded')
+  await lookAt(page, [4.25, 52], 7)
+  const highest = ['dam', 'pier', 'sluice']
+  await expect.poll(() => getDrawn(page)).toEqual(highest)
+
+  // Gate matches this level, and Sluice, which crosses, does not
+  await chip(page, 'No precipitation').click()
+  await expect(chip(page, 'No precipitation')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.waitForTimeout(700)
+  expect(await getDrawn(page)).toEqual(highest)
+
+  // Quay matches this one, and Pier has a higher crossing
+  await chip(page, 'No precipitation').click()
+  await chip(page, 'Watch').click()
+  await page.waitForTimeout(700)
+  expect(await getDrawn(page)).toEqual(highest)
+})
+
+test('the kinds in the toolbar do not depend on what was there before', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 700 })
+  await mount('spatialdisplay/SpatialDisplay/Toolbar')
+  await expect(page.locator('.map-toolbar-tools')).toBeVisible()
+  await expect(chip(page, 'Warning')).toBeVisible()
+  const resize = async (width: number) => {
+    await page
+      .getByTestId('map-host')
+      .evaluate((host, width) => (host.style.width = `${width}px`), width)
+    await page.waitForTimeout(150)
+  }
+  // There is room for the kinds when the credits of the map are a button
+  for (const width of [420, 460, 500, 520]) {
+    for (const start of [900, 360]) {
+      await resize(start)
+      await resize(width)
+      const from = `${width}px, from ${start}px`
+      expect(await kinds(page).count(), from).toBe(4)
+      await chip(page, 'Warning').click()
+      await expect(label(page)).toBeVisible()
+      await chip(page, 'Warning').click()
+      await expect(label(page)).toHaveCount(0)
+      await page.waitForTimeout(150)
+      expect(await kinds(page).count(), `${from}, cleared`).toBe(4)
+    }
   }
 })

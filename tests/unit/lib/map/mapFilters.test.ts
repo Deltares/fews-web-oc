@@ -115,6 +115,16 @@ describe('what the filters leave out of the map', () => {
     expect(isMapFiltered(calm)).toBe(false)
   })
 
+  it('tells the crossings that only the zoom hides from the others', () => {
+    const near = { minZoom: 10 }
+    const status = getStatus({ hiddenKinds: ['weirs'] }, [
+      location('a', { ...near, kind: 'weirs' }),
+      location('b', near),
+    ])
+    expect(status.outsideZoom).toEqual(['a', 'b'])
+    expect(status.onlyOutsideZoom).toEqual(['b'])
+  })
+
   it('does not count a selected location, which is always drawn', () => {
     const status = getStatus({
       showLocations: false,

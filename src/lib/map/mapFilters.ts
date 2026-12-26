@@ -53,6 +53,8 @@ export interface MapFilterStatus {
   kinds: { id: string; crossings: number }[]
   locationsOff?: { crossings: number }
   outsideZoom: string[]
+  /** Those of `outsideZoom` that no other filter hides */
+  onlyOutsideZoom: string[]
 }
 
 export function getMapFilterStatus(
@@ -64,15 +66,17 @@ export function getMapFilterStatus(
   const ofLevels = filters.levelLocationIds && new Set(filters.levelLocationIds)
   const isInZoom = ({ minZoom, maxZoom }: FilteredLocation) =>
     filters.zoom >= minZoom && filters.zoom <= maxZoom
+  const passesFilters = (location: FilteredLocation) =>
+    filters.showLocations &&
+    !hiddenKinds.has(location.kind) &&
+    !(filters.hideOthers && ofLevels && !ofLevels.has(location.id))
   const isDrawn = (location: FilteredLocation) =>
-    selected.has(location.id) ||
-    (filters.showLocations &&
-      !hiddenKinds.has(location.kind) &&
-      isInZoom(location) &&
-      !(filters.hideOthers && ofLevels && !ofLevels.has(location.id)))
+    selected.has(location.id) || (passesFilters(location) && isInZoom(location))
 
   const crossings = locations.filter((location) => location.isCrossing)
   const hidden = crossings.filter((location) => !isDrawn(location))
+
+  const outsideZoom = hidden.filter((location) => !isInZoom(location))
 
   const kinds = new Map<string, number>()
   if (hiddenKinds.size > 0) {
@@ -91,9 +95,8 @@ export function getMapFilterStatus(
     locationsOff: filters.showLocations
       ? undefined
       : { crossings: hidden.length },
-    outsideZoom: hidden
-      .filter((location) => !isInZoom(location))
-      .map((location) => location.id),
+    outsideZoom: outsideZoom.map(({ id }) => id),
+    onlyOutsideZoom: outsideZoom.filter(passesFilters).map(({ id }) => id),
   }
 }
 

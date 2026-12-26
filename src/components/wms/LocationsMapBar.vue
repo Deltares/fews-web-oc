@@ -28,7 +28,12 @@
     @focusLost="focusBar"
   />
   <!-- Finds the row, and has the height of a small control as its width -->
-  <span ref="probe" class="locations-map-bar__probe" aria-hidden="true" />
+  <span
+    ref="probe"
+    class="locations-map-bar__probe"
+    aria-hidden="true"
+    :data-wanted-width="wantedWidth"
+  />
 </template>
 
 <script setup lang="ts">
@@ -62,6 +67,7 @@ import {
 } from '@/lib/map'
 import {
   getFilterBarLayout,
+  SHORT_LABEL,
   type FilterBarLayout,
 } from '@/lib/map/filterBarLayout'
 import { getFilterTexts, getLevelText } from '@/lib/map/filterText'
@@ -161,7 +167,11 @@ function showKind(id: string) {
 function zoomToCrossing() {
   const center = map?.getCenter()
   if (!center) return
-  const outside = new Set(status.value.outsideZoom)
+  // Rather one that no other filter still hides
+  const { outsideZoom, onlyOutsideZoom } = status.value
+  const outside = new Set(
+    onlyOutsideZoom.length ? onlyOutsideZoom : outsideZoom,
+  )
   const distance = ({ lon, lat }: Location) =>
     Math.hypot(Number(lon) - center.lng, Number(lat) - center.lat) || 0
   const [nearest] = props.locations
@@ -190,6 +200,12 @@ const probe = useTemplateRef<HTMLElement>('probe')
 const row = shallowRef<HTMLElement | null>(null)
 const neighbours = shallowRef<HTMLElement[]>([])
 const smallSize = ref(0)
+/**
+ * What the toolbar keeps free for the bar: the kinds as icons and a short
+ * label. The same with and without a filter, so that what else is in the
+ * toolbar does not depend on what the user did before.
+ */
+const wantedWidth = ref(0)
 
 const selectionText = computed(
   () =>
@@ -276,6 +292,10 @@ function measure() {
       ? textWidth(selectionText.value, font) + 10
       : 0,
   }
+  if (!hasLocations.value) wantedWidth.value = 0
+  else if (props.controls) {
+    wantedWidth.value = control + widths.kinds + SHORT_LABEL
+  } else wantedWidth.value = isFiltered.value ? SHORT_LABEL : 0
   const least = control + MENU_ICON + (labels.at(-1) ?? 0)
   // When the others leave no room it is on a row of its own
   const available = inner - others >= least ? inner - others : inner
@@ -301,7 +321,14 @@ useResizeObserver(
 useResizeObserver(() => row.value?.offsetParent as HTMLElement, measure)
 useMutationObserver(row, measure, { childList: true })
 watch(
-  [labelForms, isFiltered, namedKinds, selectionText, () => props.controls],
+  [
+    labelForms,
+    isFiltered,
+    namedKinds,
+    selectionText,
+    hasLocations,
+    () => props.controls,
+  ],
   measure,
   { flush: 'post' },
 )
