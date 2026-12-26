@@ -1,12 +1,12 @@
 <template>
-  <ControlChip v-if="numberOfTaskRuns > 0">
+  <ControlChip v-if="taskRuns.length > 0">
     <UiIconButton
       :icon="
         taskRunId ? 'mdi-chart-box-multiple' : 'mdi-chart-box-multiple-outline'
       "
       :label="t('wms.showTaskRuns')"
       :aria-pressed="!!taskRunId"
-      @click="toggleTaskRunId"
+      @click="emit('toggle')"
     />
     <template v-if="taskRunId">
       <UiDivider vertical />
@@ -59,10 +59,14 @@ import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import TaskRunControlItem from '@/components/wms/TaskRunControlItem.vue'
 import { useTaskRunsStore } from '@/stores/taskRuns'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const taskRunId = defineModel<string>('taskRunId')
+const emit = defineEmits<{
+  /** Off, or on again, see useTaskRunSelection */
+  toggle: []
+}>()
 
 const { t } = useI18n()
 const showMenu = ref(false)
@@ -76,47 +80,8 @@ const selectedTaskRun = computed(() =>
   taskRunsStore.getTaskRunById(taskRunId.value),
 )
 
-const numberOfTaskRuns = computed(() => taskRuns.value.length)
-
-watch(numberOfTaskRuns, (newNumberOfTaskRuns, oldNumberOfTaskRuns) => {
-  if (newNumberOfTaskRuns > 0 && oldNumberOfTaskRuns == 0) {
-    taskRunId.value = taskRuns.value[0].taskRunId
-  }
-})
-
-watch(
-  taskRuns,
-  (newRuns) => {
-    if (
-      taskRunId.value &&
-      !newRuns.some((taskRun) => taskRun.taskRunId === taskRunId.value)
-    ) {
-      taskRunId.value = newRuns[0]?.taskRunId
-    }
-  },
-  { deep: true },
-)
-
 function selectTaskRun(id: string): void {
   taskRunId.value = id
   showMenu.value = false
-}
-
-let lastSelectedTaskRunId: string | undefined = undefined
-
-function toggleTaskRunId() {
-  if (taskRunId.value === undefined) {
-    if (
-      lastSelectedTaskRunId &&
-      taskRuns.value.some((t) => t.taskRunId === lastSelectedTaskRunId)
-    ) {
-      taskRunId.value = lastSelectedTaskRunId
-    } else {
-      taskRunId.value = taskRuns.value[0]?.taskRunId
-    }
-  } else {
-    lastSelectedTaskRunId = taskRunId.value
-    taskRunId.value = undefined
-  }
 }
 </script>

@@ -151,7 +151,15 @@ test('the mark is readable on a narrow dark screen', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mount(story, { theme: 'dark' })
-  await weirs(page).click()
+  // On a phone the kinds are behind the button of the locations
+  await page
+    .getByRole('button', { name: 'Kinds and selected locations' })
+    .click()
+  await page
+    .getByRole('list', { name: 'Locations legend' })
+    .getByRole('button', { name: 'weir' })
+    .click()
+  await page.keyboard.press('Escape')
 
   await expect(offMap(page).getByText('not on map')).toBeInViewport()
   expect(await analyze(page)).toEqual([])

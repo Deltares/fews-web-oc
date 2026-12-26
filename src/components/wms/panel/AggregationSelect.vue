@@ -16,7 +16,7 @@
               class="tw:pe-1 tw:normal-case"
               @keydown="onKeydown"
             >
-              <UiIcon name="mdi-clock-end" />
+              <UiIcon name="mdi-clock-end" class="aggregation-select__icon" />
               <template v-if="selected?.icon && !selected.shortLabel">
                 <UiIcon :name="selected.icon" size="sm" />
                 <span class="tw:sr-only">{{ selected.label }}</span>

@@ -6,6 +6,7 @@
     :label="label"
     side="bottom"
     align="start"
+    :initial-focus="initialFocus"
   >
     <template #activator="{ props: activatorProps }">
       <slot name="activator" :props="activatorProps" :open="open" />
@@ -37,9 +38,14 @@ interface Props {
   label: string
   /** Width of the popover: px, or a CSS length */
   width?: number | string
+  /** What gets the focus when it opens, instead of its first control */
+  initialFocus?: () => HTMLElement | null
 }
 
-const props = withDefaults(defineProps<Props>(), { width: 280 })
+const props = withDefaults(defineProps<Props>(), {
+  width: 280,
+  initialFocus: undefined,
+})
 
 const open = defineModel<boolean>('open', { default: false })
 

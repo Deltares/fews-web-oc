@@ -1,6 +1,6 @@
 <template>
   <div class="overlay-panel">
-    <div :class="listSubheaderClasses">{{ t('wms.layers') }}</div>
+    <div :class="listSubheaderClasses">{{ title ?? t('wms.layers') }}</div>
     <SortableRoot
       v-slot="{ state }"
       :value="keys"
@@ -83,6 +83,8 @@ const { t } = useI18n()
 interface Props {
   layer: Layer | undefined
   capabilities: GetCapabilitiesResponse | undefined
+  /** For where the list is one of more in a panel */
+  title?: string
 }
 
 const props = defineProps<Props>()

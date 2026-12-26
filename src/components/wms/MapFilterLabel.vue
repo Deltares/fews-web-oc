@@ -1,7 +1,10 @@
 <template>
   <ControlChip
     class="map-filter-label"
-    :class="{ 'map-filter-label--warning': status.hiddenCrossings > 0 }"
+    :class="{
+      'map-filter-label--warning': status.hiddenCrossings > 0,
+      'map-filter-label--line': line,
+    }"
     data-locations-bar
   >
     <MapControlPanel v-model:open="open" :label="t('mapFilters.title')">
@@ -18,7 +21,9 @@
             :name="status.hiddenCrossings > 0 ? 'mdi-alert' : 'mdi-filter'"
             :size="16"
           />
-          <span v-if="text" class="tw:tabular-nums">{{ text }}</span>
+          <span v-if="text" class="map-filter-label__text tw:tabular-nums">{{
+            text
+          }}</span>
         </UiButton>
       </template>
       <div ref="panel" class="map-filter-label__panel">
@@ -104,6 +109,15 @@
         </UiButton>
       </div>
     </MapControlPanel>
+    <UiButton
+      v-if="line && status.hiddenCrossings > 0"
+      size="sm"
+      class="map-filter-label__show"
+      :aria-label="t('mapFilters.showAll')"
+      @click="act(() => emit('showAll'))"
+    >
+      {{ t('mapFilters.show') }}
+    </UiButton>
     <UiIconButton
       v-if="clearable"
       icon="mdi-close"
@@ -140,6 +154,8 @@ interface Props {
   levelText: string
   /** Whether there is room for the button that clears the level */
   clearable: boolean
+  /** On a line of its own, with room for the button that shows all again */
+  line?: boolean
   kindNames: ReadonlyMap<string, string>
 }
 
@@ -151,8 +167,6 @@ const emit = defineEmits<{
   showLocations: []
   zoom: []
   showAll: []
-  /** The label had the focus and is gone with what it was about */
-  focusLost: []
 }>()
 
 const { t } = useI18n()
@@ -179,8 +193,8 @@ async function act(undo: () => void) {
   const next =
     panel.value?.querySelector<HTMLElement>('button') ??
     (activator.value?.$el as HTMLElement | undefined)
+  // Without one the label is gone, see LocationsMapBar
   if (next?.isConnected) next.focus()
-  else emit('focusLost')
 }
 </script>
 
@@ -208,6 +222,36 @@ async function act(undo: () => void) {
 .map-filter-label__button,
 .map-filter-label__clear {
   height: var(--ui-control-height);
+}
+
+.map-filter-label__show {
+  height: var(--ui-control-height);
+  color: var(--ui-on-surface);
+  font-weight: 700;
+}
+
+/* The text is never cut off: it takes more lines, and Show goes below it when
+   not even its longest word fits next to that */
+:global(.map-filter-label--line) {
+  flex-wrap: wrap;
+}
+
+.map-filter-label--line .map-filter-label__button {
+  flex: 1 1 0;
+  min-width: min-content;
+  height: auto;
+  min-height: var(--ui-control-height);
+  padding-block: 4px;
+}
+
+.map-filter-label--line .map-filter-label__text {
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+}
+
+.map-filter-label--line .map-filter-label__show {
+  margin-inline-start: auto;
 }
 
 .map-filter-label__panel {

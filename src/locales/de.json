@@ -305,6 +305,7 @@
     "title": "Filter auf der Karte",
     "kinds": "Arten von Messstellen",
     "kindsMenu": "Arten und ausgewählte Messstellen",
+    "locations": "Messstellen",
     "level": "Stufe {names}",
     "levels": "{count} Stufe | {count} Stufen",
     "shown": "{shown} von {total}",
@@ -470,6 +471,13 @@
           },
           "showCoordinates": {
             "label": "Mauskoordinaten anzeigen"
+          },
+          "phoneControls": {
+            "label": "Kartenbedienung auf dem Smartphone",
+            "options": {
+              "button": "Eine Schaltfläche",
+              "row": "Verschiebbare Zeile"
+            }
           }
         }
       },
@@ -559,6 +567,7 @@
     "timeRange": "Zeitbereich",
     "unnamedLayer": "Unbenannter Layer",
     "showLayer": "Layer anzeigen",
+    "layerOff": "Layer aus",
     "layerInformation": "Layerinformationen",
     "animateStreamlines": "Stromlinien animieren",
     "colourScale": "Farbskala",
@@ -737,6 +746,10 @@
     "member": "Ensemblemitglied",
     "hoverSummary": "{value}{unit} · Mitglied {member} · Min–Max {minimum}–{maximum}",
     "membersRange": "Mitglieder {range}",
+    "memberName": "Mitglied {member}",
+    "memberOf": "Mitglied {member} von {count}",
+    "memberShort": "M {member}",
+    "memberOfShort": "M {member}/{count}",
     "previousNextMember": "vorheriges/nächstes Mitglied"
   },
   "dynamicReport": {

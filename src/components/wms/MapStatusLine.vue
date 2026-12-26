@@ -122,6 +122,7 @@ onUpdated(() => {
 
 .map-status-line__plate {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 3px 8px;
@@ -132,6 +133,15 @@ onUpdated(() => {
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   pointer-events: auto;
+}
+
+/* The button goes below the text when that would become too narrow beside it */
+.map-status-line__plate > output {
+  flex: 1 1 9em;
+}
+
+.map-status-line__plate > button {
+  margin-inline-start: auto;
 }
 
 .map-status-line__plate--failed {

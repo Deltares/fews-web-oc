@@ -14,7 +14,7 @@
             ref="trigger"
             :aria-label="`${t('ensembles.member')} #${selectedMemberId ?? ''}`"
             @keydown="onTriggerKeydown"
-            @wheel="onWheel"
+            @wheel="onTriggerWheel"
           >
             <span
               class="tw:text-start tw:tabular-nums"
@@ -94,6 +94,8 @@ const MAX_COLUMNS = 10
 
 interface Props {
   ensembles: Ensemble[]
+  /** In a row that slides, which a sideways wheel then moves */
+  sliding?: boolean
 }
 const props = defineProps<Props>()
 
@@ -198,6 +200,12 @@ function getWheelDelta(event: WheelEvent): number {
   return event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
     ? delta
     : delta * WHEEL_STEP_DISTANCE
+}
+
+function onTriggerWheel(event: WheelEvent): void {
+  const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  if (props.sliding && isSideways) return
+  void onWheel(event)
 }
 
 async function onWheel(event: WheelEvent): Promise<void> {
