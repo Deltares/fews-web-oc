@@ -52,7 +52,7 @@ test('R1-01 & T0: solid Now line with future tint, T0 side by side above the plo
     await chosenLine.evaluate((el) => getComputedStyle(el).strokeDasharray),
   ).not.toBe('none')
 
-  // T0 and Now badges sit above the plot top edge and do not overlap
+  // T0 and Now are in the row above the plot and do not overlap
   const lineBox = (await nowLine.boundingBox())!
   const nowBox = (await nowLabel.boundingBox())!
   const t0Box = (await t0Label.boundingBox())!
@@ -60,8 +60,9 @@ test('R1-01 & T0: solid Now line with future tint, T0 side by side above the plo
     .locator('[data-cross-section-callout]')
     .boundingBox())!
 
-  expect(nowBox.y + nowBox.height).toBeLessThanOrEqual(lineBox.y + 1)
-  expect(t0Box.y + t0Box.height).toBeLessThanOrEqual(lineBox.y + 1)
+  const top = (await svg.locator('[data-layer="grid"]').boundingBox())!.y
+  expect(nowBox.y + nowBox.height).toBeLessThanOrEqual(top + 1)
+  expect(t0Box.y + t0Box.height).toBeLessThanOrEqual(top + 1)
   expect(boxesOverlap(nowBox, t0Box)).toBe(false)
   expect(boxesOverlap(nowBox, calloutBox)).toBe(false)
 
@@ -71,7 +72,7 @@ test('R1-01 & T0: solid Now line with future tint, T0 side by side above the plo
   expect(tintBox.width).toBeGreaterThan(20)
 })
 
-test('R1-01: localises Now badge to Jetzt in German and hides line outside the period', async ({
+test('R1-01: localises Now to Jetzt in German and hides line outside the period', async ({
   mount,
 }) => {
   const component = await mount(nowStory, { locale: 'de' })
@@ -315,52 +316,46 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-test('keeps the chart text at the size of the axes, with room for T0 and Now', async ({
+test('T0 and Now are smaller than the other chart text, with room above the plot', async ({
   mount,
 }) => {
   const component = await mount(nowStory)
   const svg = component.locator('.chart-container > svg')
-  for (const label of [
-    '[data-current-time-label] text',
-    '[data-time-marker-label]',
-    '[data-cross-section-callout] text',
+  for (const [label, size] of [
+    ['[data-current-time-label] text', '12px'],
+    ['[data-time-marker-label]', '12px'],
+    ['[data-cross-section-callout] text', '14.4px'],
   ]) {
-    await expect(svg.locator(label).first()).toHaveCSS('font-size', '14.4px')
+    await expect(svg.locator(label).first()).toHaveCSS('font-size', size)
   }
   // Both labels stand above the plot, not inside it
-  const line = (await svg.locator('[data-current-time-line]').boundingBox())!
+  const plot = (await svg.locator('[data-layer="grid"]').boundingBox())!
   for (const label of [
     '[data-current-time-label]',
     '[data-time-marker-label]',
   ]) {
     const box = (await svg.locator(label).boundingBox())!
-    expect(box.y + box.height).toBeLessThanOrEqual(line.y + 1)
+    expect(box.y + box.height).toBeLessThanOrEqual(plot.y + 1)
   }
 })
 
-test('reserves the top margin only for a Now line or T0 mark in the period', async ({
-  mount,
-}) => {
-  const component = await mount(nowStory, { withRunMarks: false })
-  const svg = component.locator('.chart-container > svg')
-  const plotTop = async () =>
-    (await svg.locator('[data-current-time-line]').boundingBox())!.y -
-    (await svg.boundingBox())!.y
-  const withNow = await plotTop()
-  expect(Math.round(withNow)).toBe(27)
-
-  // Now outside the period, decided when the chart is made
-  const without = await mount(nowStory, {
-    withRunMarks: false,
-    nowOffsetHours: 200,
-  })
-  await expect
-    .poll(async () => {
-      const chart = without.locator('.chart-container > svg')
-      const grid = (await chart.locator('[data-layer="grid"]').boundingBox())!
-      return Math.round(grid.y - (await chart.boundingBox())!.y)
+test('a Now line needs no more height above the plot', async ({ mount }) => {
+  const plotTop = async (nowOffsetHours: number) => {
+    const component = await mount(nowStory, {
+      withRunMarks: false,
+      nowOffsetHours,
     })
-    .toBeLessThan(27)
+    const chart = component.locator('.chart-container > svg')
+    await expect(chart.locator('[data-current-time-label]')).toBeVisible({
+      visible: nowOffsetHours < 100,
+    })
+    const plot = chart.locator('> rect:not([data-layer])')
+    const top = (await plot.boundingBox())!.y
+    return Math.round(top - (await chart.boundingBox())!.y)
+  }
+  expect(await plotTop(18)).toBe(20)
+  // Now outside the period
+  expect(await plotTop(200)).toBeGreaterThanOrEqual(20)
 })
 
 test('shows no Now line when the system time request fails', async ({

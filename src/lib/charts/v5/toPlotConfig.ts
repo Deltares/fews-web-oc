@@ -266,7 +266,10 @@ export function getV5PlotMargins(
     margins.left = 70
     margins.right = 30
   }
-  if (!settings.yAxis.yLabel) {
+  const hasTimeLabels = options.hasTimeLabels && !options.verticalProfile
+  if (!settings.yAxis.yLabel || hasTimeLabels) {
+    // Now and T0 are in the row of the axis titles: at 12 px they need 16 px,
+    // and the titles at 14.4 px need 20 px. The rest is as in the v4 charts.
     margins.top = 20
   }
   if (settings.legend.placement.includes('under')) {
@@ -276,10 +279,6 @@ export function getV5PlotMargins(
   if (options.isBrush) {
     margins.top = 5
     margins.bottom = 25
-  } else if (options.hasTimeLabels && !options.verticalProfile) {
-    // The T0 mark and the Now badge stand side by side above the plot: at the
-    // chart font size of 14.4 px, T0 needs 26.4 px
-    margins.top = Math.max(margins.top, 27)
   }
 
   if (options.corner) {

@@ -195,7 +195,7 @@ import {
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
-import { useMarkerLabels } from '@/lib/charts/v5/useMarkerLabels'
+import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -362,10 +362,12 @@ const currentTimeInteraction = currentTime({
   text: t('charts.now'),
   label: 'none',
   futureTint: true,
+  style: 'plain',
 })
 const timeMarkersInteraction = timeMarkers({
   x: 'x',
   markers: getTimeMarkers(),
+  style: 'plain',
 })
 const crossSectionInteraction = crossSectionSelect(
   props.highlightTime?.getTime(),
@@ -799,7 +801,7 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
-useMarkerLabels(
+useCoveredTimeLabels(
   () => plot.value?.element,
   () =>
     isLegendOverlay.value
@@ -1310,9 +1312,11 @@ defineExpose({ getSvgElement, getImage })
   --fews-chart-grid: var(--ui-border);
   --fews-chart-foreground: var(--ui-muted);
   --fews-chart-accent: var(--ui-primary);
-  --fews-chart-time-marker-color: var(--ui-on-surface);
+  --fews-chart-time-marker-color: var(--ui-muted);
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
+  /* Now and T0, as on the time slider of the map */
+  --fews-chart-time-label-font-size: 12px;
   flex: 1 1 100%;
   min-height: 0;
   min-width: 0;

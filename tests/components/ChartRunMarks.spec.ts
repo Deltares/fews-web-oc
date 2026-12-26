@@ -12,7 +12,7 @@ async function boxOf(locator: Locator) {
   return box!
 }
 
-test('marks T0 with a label at the top of the plot and a dotted line inside the plot SVG', async ({
+test('marks T0 with a label above the plot and a dashed line inside the plot SVG', async ({
   mount,
 }) => {
   const component = await mount(story)
@@ -61,10 +61,10 @@ test('keeps non-overlapping labels when two runs are close', async ({
   const plot = component.locator('.chart-container > svg')
   const marks = plot.locator('[data-time-marker]')
   const labels = plot.locator('[data-time-marker-label]')
-  // Both runs keep their line and triangle
+  // Both runs keep their line, without a triangle
   await expect(marks).toHaveCount(2)
   await expect(marks.locator('line')).toHaveCount(2)
-  await expect(marks.locator('polygon')).toHaveCount(2)
+  await expect(marks.locator('polygon')).toHaveCount(0)
   // Both labels are shown, the newest run first, without touching
   await expect(labels).toHaveText(['T0', 'T0 [2]'])
   const [first, second] = await labels.evaluateAll((nodes) =>
@@ -83,7 +83,6 @@ test('follows the plot when the window changes size', async ({ mount }) => {
   const component = await mount(story, { width: '780px' })
   const marker = component.locator('.chart-container > svg [data-time-marker]')
   const line = marker.locator('line')
-  await expect(marker).toBeVisible()
   const before = (await boxOf(line)).x
   await component
     .locator('.chart-v5')
@@ -99,13 +98,17 @@ test('does not mark T0 in a vertical profile', async ({ mount }) => {
   ).toHaveCount(0)
 })
 
-test('the dark theme draws the mark in the text colour', async ({ mount }) => {
+test('the dark theme draws T0 in the muted text colour', async ({ mount }) => {
   const component = await mount(story, { theme: 'dark' })
   const plot = component.locator('.chart-container > svg')
   const mark = plot.locator('[data-time-marker]')
-  await expect(mark).toBeVisible()
+  const muted = 'rgba(255, 255, 255, 0.7)'
   // Retried, as the plugin draws new nodes when the plot changes
-  await expect(mark.locator('polygon')).toHaveCSS('fill', 'rgb(255, 255, 255)')
+  await expect(mark.locator('line')).toHaveCSS('stroke', muted)
+  await expect(plot.locator('[data-time-marker-label]')).toHaveCSS(
+    'fill',
+    muted,
+  )
   if (shots) await component.screenshot({ path: `${shots}/chart-dark.png` })
 })
 
@@ -133,7 +136,7 @@ for (const width of ['780px', '1240px']) {
           plot.locator('[data-time-marker-label="run-1"]'),
         ).toHaveCount(1)
         // Wait until the chart has moved to this time, and then a few frames:
-        // the first one places the labels before the Now badge is known
+        // the first one places the labels before that of Now is known
         const nowLine = plot.locator('[data-current-time-line]')
         await expect
           .poll(async () => (await boxOf(nowLine)).x)
@@ -155,7 +158,7 @@ for (const width of ['780px', '1240px']) {
           const markers = [...svg.querySelectorAll('[data-time-marker]')].map(
             (mark) => ({
               id: mark.getAttribute('data-time-marker'),
-              parts: [...mark.querySelectorAll('polygon, line')].map(rect),
+              parts: [...mark.querySelectorAll('line')].map(rect),
             }),
           )
           const markerLines = [
@@ -213,10 +216,8 @@ for (const [width, hours] of [
       })
       const plot = component.locator('.chart-container > svg')
       await expect(plot.locator('[data-current-time-label]')).toBeVisible()
-      await expect(
-        plot.locator('[data-time-marker-label="run-1"]'),
-      ).toHaveCount(1)
-      // Retried, as the labels are placed again once the Now badge is known
+      // T0 of the newest run is left out when it has no room between the lines.
+      // Retried, as the labels are placed again once that of Now is known
       await expect
         .poll(
           () =>
@@ -258,11 +259,11 @@ for (const [width, hours] of [
 }
 
 for (const width of ['390px', '600px', '900px']) {
-  test(`the legend on the plot does not lie over T0 at ${width}`, async ({
+  test(`the legend on the plot does not lie partly over T0 at ${width}`, async ({
     mount,
-    page,
   }) => {
     const problems: string[] = []
+    let shown = 0
     // A list, and a button in a chart with many series and in a low chart
     for (const [height, seriesCount] of [
       ['420px', 2],
@@ -270,7 +271,7 @@ for (const width of ['390px', '600px', '900px']) {
       ['190px', 5],
     ] as const) {
       for (const nowHours of [undefined, 2]) {
-        for (const t0Hours of [2, 6, 12]) {
+        for (const t0Hours of [2, 6, 12, 48]) {
           const component = await mount(story, {
             legend: 'upper left',
             width,
@@ -292,30 +293,36 @@ for (const width of ['390px', '600px', '900px']) {
                 element.getBoundingClientRect(),
               )
             const element = root.querySelector('[data-time-marker-label]')
-            if (element?.getAttribute('visibility') === 'hidden') {
-              return ['no room']
-            }
-            const [label] = boxesOf('[data-time-marker-label]')
+            // Left out between the axis and Now
+            if (!element) return { isShown: false, problems: [] }
+            const label = element.getBoundingClientRect()
             const [line] = boxesOf('[data-time-marker] line')
             const isOver = (box: DOMRect) =>
               label.left < box.right &&
               box.left < label.right &&
               label.top < box.bottom &&
               box.top < label.bottom
-            return [
-              ...(boxesOf('.chart-legend').some(isOver) ? ['legend'] : []),
+            const isOverLegend = boxesOf('.chart-legend').some(isOver)
+            if (element.getAttribute('visibility') === 'hidden') {
+              const problems = isOverLegend ? [] : ['hidden without a reason']
+              return { isShown: false, problems }
+            }
+            const problems = [
+              ...(isOverLegend ? ['legend'] : []),
               ...(boxesOf(
                 '[data-current-time-label], [data-cross-section-entry]',
               ).some(isOver)
                 ? ['another label']
                 : []),
-              ...(Math.max(line.x - label.right, label.left - line.x) > 40
+              ...(Math.max(line.x - label.right, label.left - line.x) > 8
                 ? ['far from its line']
                 : []),
             ]
+            return { isShown: true, problems }
           })
+          if (found.isShown) shown++
           problems.push(
-            ...found.map(
+            ...found.problems.map(
               (text) =>
                 `${text}: ${height}, ${seriesCount} series, now ${nowHours}, T0 at ${t0Hours} h`,
             ),
@@ -329,6 +336,6 @@ for (const width of ['390px', '600px', '900px']) {
       }
     }
     expect(problems).toEqual([])
-    await expect(page.locator('[data-time-marker-label]')).toBeVisible()
+    expect(shown).toBeGreaterThan(0)
   })
 }
