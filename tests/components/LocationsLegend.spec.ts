@@ -19,13 +19,13 @@ test('legend labels align without an extra icon-dependent gap', async ({
   })
   const component = page.locator('#root')
   const labels = component.locator('.locations-legend__title')
-  await expect(labels).toHaveText(['Stations', 'Points', 'Areas'])
+  await expect(labels).toHaveText(['Stations', 'Points', 'Areas', 'Lines'])
 
   const positions = await component
-    .locator('.locations-legend__group')
+    .locator('.locations-legend__kind')
     .evaluateAll((rows) =>
       rows.map((row) => {
-        const icon = row.querySelector('.location-icon')!
+        const icon = row.querySelector('.locations-legend__icon')!
         const label = row.querySelector('.locations-legend__title')!
         return {
           left: label.getBoundingClientRect().left,
@@ -36,7 +36,7 @@ test('legend labels align without an extra icon-dependent gap', async ({
       }),
     )
 
-  expect(positions).toHaveLength(3)
+  expect(positions).toHaveLength(4)
   for (const position of positions) {
     expect(position.left).toBeCloseTo(positions[0].left, 1)
     expect(position.gap).toBeCloseTo(8, 1)
