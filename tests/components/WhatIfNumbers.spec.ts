@@ -122,3 +122,35 @@ for (const { locale, right, wrong, message } of [
     expect(sent).toMatch(/"?members"?[^,}]*[:=]"?4000\b/)
   })
 }
+
+for (const locale of ['en-GB', 'de']) {
+  test(`a number edited in place is sent as shown, in ${locale}`, async ({
+    mount,
+    page,
+  }) => {
+    const posted = await mockWebservice(page)
+    const component = await mount('tasksdisplay/WhatIfDisplay/Default', {
+      locale,
+    })
+    const members = component.getByRole('textbox', { name: 'Members*' })
+    const level = component.getByRole('textbox', { name: 'Level*' })
+    await expect(level).toHaveValue(locale === 'de' ? '2,5' : '2.5')
+    for (const [input, digit] of [
+      [members, '4'],
+      [level, '7'],
+    ] as const) {
+      await input.click()
+      await input.press('Home')
+      await input.press('Delete')
+      await input.press(digit)
+    }
+    await expect(members).toHaveValue('4000')
+    await expect(level).toHaveValue(locale === 'de' ? '7,5' : '7.5')
+
+    await component.getByRole('button', { name: 'Submit' }).click()
+    await expect.poll(() => posted.length).toBe(1)
+    const sent = String(posted[0].text)
+    expect(sent).toMatch(/"?level"?[^,}]*[:=]"?7\.5\b/)
+    expect(sent).toMatch(/"?members"?[^,}]*[:=]"?4000\b/)
+  })
+}

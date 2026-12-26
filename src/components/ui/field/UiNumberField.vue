@@ -10,7 +10,7 @@
     :style="rootStyle"
   >
     <NumberInput
-      :value="shownValue"
+      :value="steppedValue"
       data-name="ui-number-field"
       :min="min"
       :max="max"
@@ -45,14 +45,20 @@
         </NumberInputDecrement>
         <!--
           ui-sdk drops the characters it does not know from typed text and
-          rounds the number to the step. So the field reads the text itself,
-          and these events do not reach ui-sdk.
+          rounds the number to the step. So the field reads the text itself.
+          ui-sdk writes its own text to the input whenever its state changes:
+          it gets every typed text, to have nothing else to write, and does
+          not hear of the end of an edit while the typed text stays.
+          Vue can update between two listeners of an event, so the field takes
+          the text before ui-sdk has the event, and the value after it.
         -->
         <span
           class="tw:contents"
           @beforeinput.capture.stop
-          @input.capture.stop="onInput"
+          @input.capture="takeText"
+          @input="takeValue"
           @keydown.capture="onKeydown"
+          @focusout.capture="keepTypedText"
         >
           <NumberInputControl
             v-bind="inputAttrs"
@@ -63,6 +69,7 @@
               <!-- A native input; its id and label are in the props of ui-sdk -->
               <component
                 :is="'input'"
+                ref="inputRef"
                 v-bind="controlProps"
                 :value="shownText"
               />
@@ -100,7 +107,7 @@
  * numberText.ts) stays in the field with an error, and the value goes back to
  * what it was. A typed number is not rounded to the step.
  */
-import { computed, ref, useAttrs, watch, type StyleValue } from 'vue'
+import { computed, nextTick, ref, useAttrs, watch, type StyleValue } from 'vue'
 import { useUiI18n } from '../config'
 import {
   NumberInput,
@@ -111,6 +118,7 @@ import {
   type NumberInputValueChangeReason,
 } from '@ui-sdk/vue/number-input'
 import type { ChangeDetails } from '@ui-sdk/core'
+import { parseNumber } from '@ui-sdk/core/number'
 import UiIcon from '../icon/UiIcon.vue'
 import {
   fieldControlBoxClasses,
@@ -209,6 +217,9 @@ const textFormat = computed(() =>
 
 /** The text while it is edited, or null when the field shows the value */
 const typed = ref<string | null>(null)
+const inputRef = ref<HTMLInputElement | null>(null)
+/** The value ui-sdk has during an edit */
+const editedValue = ref<number | null>(null)
 /** Leaving the field shows the error, not every step towards a number */
 const isErrorShown = ref(false)
 let valueBeforeEdit: number | null = null
@@ -216,6 +227,9 @@ let lastEmitted: number | null = null
 
 const shownValue = computed(() =>
   Number.isFinite(model.value) ? model.value : null,
+)
+const steppedValue = computed(() =>
+  typed.value === null ? shownValue.value : editedValue.value,
 )
 const shownText = computed(
   () =>
@@ -228,6 +242,10 @@ const isUnreadable = computed(
     textFormat.value.read(typed.value).kind === 'invalid',
 )
 const unreadableError = computed(() => {
+  const input = textFormat.value.read(typed.value ?? '')
+  if (input.kind === 'invalid' && input.hasTooManyDigits) {
+    return t('ui.numberField.tooManyDigits')
+  }
   const { wholeNumbers, write } = textFormat.value
   return wholeNumbers
     ? t('ui.numberField.notWholeNumber', { example: write(1234) })
@@ -246,12 +264,47 @@ function toRange(value: number): number {
   )
 }
 
-function onInput(event: Event) {
-  if (typed.value === null) valueBeforeEdit = model.value
-  typed.value = (event.target as HTMLInputElement).value
+/** Ends an edit; ui-sdk replaces the typed text when it leaves the input */
+function showValue() {
+  if (typed.value === null) return
+  typed.value = null
+  void nextTick(() => {
+    if (typed.value === null) {
+      inputRef.value?.dispatchEvent(new FocusEvent('focusout'))
+    }
+  })
+}
 
+function keepTypedText(event: Event) {
+  if (typed.value !== null) event.stopPropagation()
+}
+
+/**
+ * Gives ui-sdk the value of the text, for its steps and buttons. With a value
+ * that it reads differently from the text, it would replace the text.
+ */
+function setEditedValue(text: string, value: number | null) {
+  const locale = props.locale ?? appLocale.value
+  if (value === null || parseNumber(text, locale, props.format) === value) {
+    editedValue.value = value
+  }
+}
+
+function takeText(event: Event) {
+  if (typed.value === null) {
+    valueBeforeEdit = model.value
+    editedValue.value = shownValue.value
+  }
+  typed.value = (event.target as HTMLInputElement).value
+}
+
+function takeValue() {
+  if (typed.value === null) return
   const input = textFormat.value.read(typed.value)
-  if (input.kind !== 'invalid') isErrorShown.value = false
+  if (input.kind !== 'invalid') {
+    isErrorShown.value = false
+    setEditedValue(typed.value, input.kind === 'number' ? input.value : null)
+  }
   if (input.kind === 'empty') setValue(null)
   else if (input.kind === 'invalid') {
     if (props.asTyped) setValue(Number.NaN)
@@ -271,7 +324,7 @@ function commit() {
   }
   if (input.kind === 'empty') {
     setValue(null)
-    typed.value = null
+    showValue()
     return
   }
   const value = props.asTyped ? input.value : toRange(input.value)
@@ -281,7 +334,7 @@ function commit() {
   // The format can have fewer decimals than were typed: keep those in sight
   const written = read(write(value))
   const isWritten = written.kind === 'number' && written.value === value
-  if (isWritten || input.value !== value) typed.value = null
+  if (isWritten || input.value !== value) showValue()
 }
 
 /**
@@ -298,7 +351,10 @@ function canStepFromText(): boolean {
 const stepKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'])
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && !event.isComposing) commit()
+  if (event.key === 'Enter') {
+    if (!event.isComposing) commit()
+    keepTypedText(event)
+  }
   // At a limit ui-sdk has no step to report
   if (stepKeys.has(event.key) && !canStepFromText()) {
     event.preventDefault()
@@ -311,6 +367,10 @@ function onStep(
   value: number | null,
   details: ChangeDetails<NumberInputValueChangeReason>,
 ) {
+  if (details.reason === 'input-change' || details.reason === 'input-commit') {
+    details.cancel()
+    return
+  }
   if (details.reason === 'reset' || details.reason === 'restore') {
     typed.value = null
     setValue(value)
@@ -331,12 +391,12 @@ function onLeave() {
 }
 
 watch(model, (value) => {
-  if (!Object.is(value, lastEmitted)) typed.value = null
+  if (!Object.is(value, lastEmitted)) showValue()
 })
 // The same text can be another number in another language
 watch(
   () => props.locale ?? appLocale.value,
-  () => (typed.value = null),
+  () => showValue(),
 )
 watch(typed, (text) => {
   if (text === null) isErrorShown.value = false
@@ -354,7 +414,7 @@ const {
     isUnreadable.value ? [unreadableError.value] : props.errors,
   validateOn: () => props.validateOn,
   onReset: () => {
-    typed.value = null
+    showValue()
     model.value = null
   },
 })

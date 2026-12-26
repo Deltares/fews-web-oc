@@ -1125,8 +1125,10 @@ Form controls, shared field wrapper and validation in
   at all, and nothing else (`field/numberText.ts`). Other text stays in the
   field with an error, and the value goes back to what it was. A step is only
   for stepping. A number out of range goes to the limit when the field is
-  left. With `asTyped`, for a caller that validates (the number control of
-  JSON Forms), it is passed on as typed, and unreadable text gives `NaN`.
+  left. A number with more digits than can be stored exactly is an error.
+  ui-sdk gets every typed text, or it would write its own text over it.
+  With `asTyped`, for a caller that validates (the number control of JSON
+  Forms), the number is passed on as typed, and unreadable text gives `NaN`.
   Use `:format="{ maximumFractionDigits: 0 }"` for whole numbers.
 
 ### Date/time inputs and pickers (#2424)

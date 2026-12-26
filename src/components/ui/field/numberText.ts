@@ -4,7 +4,10 @@
  * them, or none at all. Any other text is not a number; nothing is guessed.
  */
 export type NumberText =
-  { kind: 'empty' } | { kind: 'number'; value: number } | { kind: 'invalid' }
+  | { kind: 'empty' }
+  | { kind: 'number'; value: number }
+  /** Too many digits is a number, but not one that can be stored exactly */
+  | { kind: 'invalid'; hasTooManyDigits?: boolean }
 
 export interface NumberTextFormat {
   read: (text: string) => NumberText
@@ -26,6 +29,14 @@ function normalize(text: string): string {
     .replaceAll('\u2212', '-')
     .replaceAll('\u2019', "'")
     .trim()
+}
+
+/** The digits without the zeros around them, so 0.120 gives 12 */
+function significantDigits(number: string): string {
+  const digits = number.replaceAll(/\D/g, '').replace(/^0+/, '')
+  let end = digits.length
+  while (digits[end - 1] === '0') end--
+  return digits.slice(0, end)
 }
 
 export function createNumberTextFormat(
@@ -113,9 +124,13 @@ export function createNumberTextFormat(
     const value = Number(
       `${sign}${integerDigits || '0'}.${fraction || '0'}${isPercent ? 'e-2' : ''}`,
     )
-    return Number.isFinite(value)
+    if (!Number.isFinite(value)) return { kind: 'invalid' }
+    // 9007199254740993 would be stored as 9007199254740992
+    const stored = String(value).split('e')[0]
+    return significantDigits(stored) ===
+      significantDigits(`${integerDigits}.${fraction ?? ''}`)
       ? { kind: 'number', value }
-      : { kind: 'invalid' }
+      : { kind: 'invalid', hasTooManyDigits: true }
   }
 
   return { read, write: (value) => formatter.format(value), wholeNumbers }

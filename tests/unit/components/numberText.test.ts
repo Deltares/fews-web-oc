@@ -97,3 +97,23 @@ test('a field for whole numbers has no decimal sign', () => {
   expect(read('12,5', 'de', whole)).toBe('invalid')
   expect(read('1.234', 'de', whole)).toBe(1234)
 })
+
+test('a number that can not be stored exactly is not another number', () => {
+  const plainText = createNumberTextFormat('en-GB', plain)
+  for (const text of ['9007199254740993', '0.12345678901234567891']) {
+    expect(plainText.read(text)).toEqual({
+      kind: 'invalid',
+      hasTooManyDigits: true,
+    })
+  }
+  for (const [text, value] of [
+    ['9007199254740992', 9007199254740992],
+    ['100000000000000000000000', 1e23],
+    ['0.0000001', 1e-7],
+    ['0.30000000000000004', 0.1 + 0.2],
+    ['-001.500', -1.5],
+    ['000', 0],
+  ] as const) {
+    expect(plainText.read(text)).toEqual({ kind: 'number', value })
+  }
+})

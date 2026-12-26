@@ -443,12 +443,21 @@ function describeStored(value: ScenarioValue | undefined): string {
   return typeof value === 'string' ? `, "${value}" is not` : ''
 }
 
-/** With room for the rounding of decimals: 0.3 is a multiple of 0.1 */
+/** Counts in the decimals as written, where 0.3 is a multiple of 0.1 */
 function isMultipleOf(value: number, step: number): boolean {
-  const ratio = value / step
-  return (
-    Math.abs(ratio - Math.round(ratio)) <= 1e-9 * Math.max(1, Math.abs(ratio))
-  )
+  const [a, b] = [toDecimal(value), toDecimal(step)]
+  const decimals = Math.max(a.decimals, b.decimals)
+  const scale = (n: typeof a) => n.digits * 10n ** BigInt(decimals - n.decimals)
+  return scale(a) % scale(b) === 0n
+}
+
+function toDecimal(value: number): { digits: bigint; decimals: number } {
+  const [mantissa, exponent = '0'] = String(value).split('e')
+  const [integer, fraction = ''] = mantissa.split('.')
+  return {
+    digits: BigInt(integer + fraction),
+    decimals: fraction.length - Number(exponent),
+  }
 }
 
 function getDateTimeErrors(

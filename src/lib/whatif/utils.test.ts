@@ -242,7 +242,7 @@ describe('getErrorsForProperties', () => {
       expect(messageOf(Number.NaN, 'number')).toBe('"Level" must be a number')
     })
 
-    it('checks the step, with room for the rounding of decimals', () => {
+    it('checks the step exactly, also for large numbers', () => {
       const schema = {
         type: 'object' as const,
         properties: {
@@ -256,7 +256,11 @@ describe('getErrorsForProperties', () => {
       expect(messagesOf(0.3)).toEqual([])
       expect(messagesOf(-1.1)).toEqual([])
       expect(messagesOf(0)).toEqual([])
-      expect(messagesOf(0.35)).toEqual(['"Level" must be a multiple of 0.1'])
+      expect(messagesOf(600000000.3)).toEqual([])
+      expect(messagesOf(1e21)).toEqual([])
+      for (const level of [0.35, 600000000.35, 0.1000000000001, 1e-7]) {
+        expect(messagesOf(level)).toEqual(['"Level" must be a multiple of 0.1'])
+      }
     })
 
     it.each(['', '   ', undefined])(
