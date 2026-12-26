@@ -71,8 +71,8 @@ describe('kinds of locations', () => {
 
   it('never gives two kinds the same name', () => {
     expect(getNames([point, {}], [area, {}])).toEqual([
-      'Other (points)',
       'Other (areas)',
+      'Other (points)',
     ])
     // File names that read the same
     const names = getNames(
