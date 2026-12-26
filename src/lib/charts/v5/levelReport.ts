@@ -132,8 +132,9 @@ function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   }
 }
 
-const isDrawn = ({ visibleInPlot, type }: ChartSeries) =>
-  visibleInPlot !== false && type !== 'dummy'
+/** The previous run has a comparison of its own */
+const isDrawn = ({ visibleInPlot, type, isPreviousRun }: ChartSeries) =>
+  visibleInPlot !== false && type !== 'dummy' && !isPreviousRun
 
 /** A line and its points can be two items for the same values */
 function getUnique(items: ChartSeries[]): ChartSeries[] {
