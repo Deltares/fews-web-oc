@@ -280,3 +280,28 @@ export const Arrays = form(arraySchema, arrayUiSchema, {
   tags: ['rain'],
   day: '2024-03-01',
 })
+
+const numberValuesSchema: JsonSchema7 = {
+  type: 'object',
+  properties: {
+    hex: { type: 'number', title: 'Hex', minimum: 20 },
+    blankRequired: { type: 'number', title: 'Blank required', minimum: 1 },
+    blankOptional: { type: 'number', title: 'Blank optional', minimum: 1 },
+    zero: { type: 'number', title: 'Zero', minimum: 0 },
+    negative: { type: 'number', title: 'Negative', minimum: -10 },
+    numericText: { type: 'number', title: 'Numeric text' },
+    nonInteger: { type: 'integer', title: 'Non-integer', maximum: 10 },
+  },
+  required: ['hex', 'blankRequired', 'zero', 'negative', 'numericText'],
+}
+
+/** Initial number values from a scenario: blank text, non-numbers, 0 and negative text */
+export const NumberValues = form(numberValuesSchema, undefined, {
+  hex: '0x10',
+  blankRequired: '   ',
+  blankOptional: '   ',
+  zero: 0,
+  negative: '-2.5',
+  numericText: ' 12.5 ',
+  nonInteger: 11.5,
+})

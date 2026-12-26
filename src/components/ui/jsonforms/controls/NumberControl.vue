@@ -29,6 +29,7 @@ import {
   type ControlProps,
 } from '@jsonforms/vue'
 import { computed } from 'vue'
+import { readValueInput } from '@/lib/input/valueInput'
 import UiNumberField from '../../field/UiNumberField.vue'
 import { useControlField } from '../control'
 
@@ -53,9 +54,12 @@ const format = computed<Intl.NumberFormatOptions>(() => ({
 
 const value = computed<number | null>(() => {
   const data = control.value.data
-  if (data === undefined || data === null || data === '') return null
-  const number = Number(data)
-  return Number.isNaN(number) ? null : number
+  if (typeof data === 'number') return Number.isFinite(data) ? data : null
+  if (typeof data === 'string') {
+    const input = readValueInput(data)
+    return input.kind === 'number' ? input.value : null
+  }
+  return null
 })
 
 function onChange(number: number | null) {

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { getControlPath } from '@jsonforms/core'
-import { convertPropertiesToFewsPi, getErrorsForProperties } from './utils'
+import type {
+  WhatIfScenarioDescriptor,
+  WhatIfTemplate,
+} from '@deltares/fews-pi-requests'
+import {
+  convertPropertiesToFewsPi,
+  generateJsonSchema,
+  getErrorsForProperties,
+  getJsonDataFromProperties,
+} from './utils'
 import type { PartialWhatIfTemplateProperty } from './types'
 
 describe('convertPropertiesToFewsPi', () => {
@@ -114,19 +123,24 @@ describe('getErrorsForProperties', () => {
   })
 
   describe('a number that came as text', () => {
-    const schemaOf = (type: 'number' | 'integer', required = true) => ({
+    const schemaOf = (
+      type: 'number' | 'integer',
+      required = true,
+      limits: { minimum?: number; maximum?: number } = { minimum: 1 },
+    ) => ({
       type: 'object' as const,
-      properties: { level: { type, title: 'Level', minimum: 1 } },
+      properties: { level: { type, title: 'Level', ...limits } },
       required: required ? ['level'] : [],
     })
     const keywordsOf = (
-      value: string | number,
+      value: string | number | undefined,
       type: 'number' | 'integer' = 'number',
       required = true,
+      limits: { minimum?: number; maximum?: number } = { minimum: 1 },
     ) =>
       getErrorsForProperties(
         { level: value },
-        schemaOf(type, required),
+        schemaOf(type, required, limits),
         referenceTime,
       ).map((error) => error.keyword)
 
@@ -134,16 +148,80 @@ describe('getErrorsForProperties', () => {
       expect(keywordsOf(value)).toEqual([])
     })
 
-    it.each(['12,5', '1.000,5', '0x10', 'Infinity', '12abc', '1 000'])(
-      'does not take %j as a number',
+    it('takes leading-point decimal text as a number', () => {
+      expect(keywordsOf('.5', 'number', true, { minimum: 0 })).toEqual([])
+      expect(keywordsOf('.5', 'number', true, { minimum: 1 })).toEqual([
+        'minimum',
+      ])
+    })
+
+    it.each([0, '0'])(
+      'accepts %j as a number and checks limits against 0',
       (value) => {
-        expect(keywordsOf(value)).toContain('type')
+        expect(keywordsOf(value, 'number', true, { minimum: 0 })).toEqual([])
+        expect(keywordsOf(value, 'integer', true, { minimum: 0 })).toEqual([])
+        expect(keywordsOf(value, 'number', true, { minimum: 1 })).toEqual([
+          'minimum',
+        ])
       },
     )
 
-    it('does not take infinity or what is no number as a number', () => {
-      expect(keywordsOf(Number.POSITIVE_INFINITY)).toContain('type')
-      expect(keywordsOf(Number.NaN)).toContain('type')
+    it.each([-5, -0.5, '-5', '-0.5', ' -2.25 '])(
+      'accepts negative number %j and checks its limits',
+      (value) => {
+        expect(
+          keywordsOf(value, 'number', true, { minimum: -10, maximum: 0 }),
+        ).toEqual([])
+        expect(keywordsOf(value, 'number', true, { minimum: 0 })).toEqual([
+          'minimum',
+        ])
+      },
+    )
+
+    it('checks limits on numeric text', () => {
+      expect(keywordsOf('12.5', 'number', true, { maximum: 10 })).toEqual([
+        'maximum',
+      ])
+      expect(keywordsOf('11.5', 'integer', true, { maximum: 10 })).toEqual([
+        'type',
+        'maximum',
+      ])
+      expect(keywordsOf('-2.5', 'integer', true, { minimum: 0 })).toEqual([
+        'type',
+        'minimum',
+      ])
+    })
+
+    it.each(['12,5', '1.000,5', '0x10', 'Infinity', '12abc', '1 000'])(
+      'does not take %j as a number',
+      (value) => {
+        expect(keywordsOf(value)).toEqual(['type'])
+      },
+    )
+
+    it('reports only the type error and no range error when text is not a number', () => {
+      expect(keywordsOf('0x10', 'number', true, { minimum: 20 })).toEqual([
+        'type',
+      ])
+      expect(keywordsOf('0x10', 'integer', true, { minimum: 20 })).toEqual([
+        'type',
+        'type',
+      ])
+      expect(
+        keywordsOf('Infinity', 'number', true, { minimum: 1, maximum: 10 }),
+      ).toEqual(['type'])
+      expect(
+        keywordsOf('-Infinity', 'number', true, { minimum: 1, maximum: 10 }),
+      ).toEqual(['type'])
+      expect(
+        keywordsOf(Number.POSITIVE_INFINITY, 'number', true, { maximum: 10 }),
+      ).toEqual(['type'])
+      expect(
+        keywordsOf(Number.NEGATIVE_INFINITY, 'number', true, { minimum: 1 }),
+      ).toEqual(['type'])
+      expect(keywordsOf(Number.NaN, 'number', true, { minimum: 1 })).toEqual([
+        'type',
+      ])
     })
 
     it('does not take "0x10" as an integer', () => {
@@ -151,8 +229,8 @@ describe('getErrorsForProperties', () => {
       expect(keywordsOf('16', 'integer')).toEqual([])
     })
 
-    it.each(['', '   '])(
-      'takes blank text %j as an empty field: missing when required',
+    it.each(['', '   ', undefined])(
+      'takes %j as an empty field: missing when required',
       (value) => {
         // Not the number 0, which would be below the minimum
         expect(keywordsOf(value)).toEqual(['required'])
@@ -160,8 +238,8 @@ describe('getErrorsForProperties', () => {
       },
     )
 
-    it.each(['', '   '])(
-      'has no error for blank text %j when the property is not required',
+    it.each(['', '   ', undefined])(
+      'has no error for %j when the property is not required',
       (value) => {
         expect(keywordsOf(value, 'number', false)).toEqual([])
         expect(keywordsOf(value, 'integer', false)).toEqual([])
@@ -177,6 +255,81 @@ describe('getErrorsForProperties', () => {
       expect(
         getErrorsForProperties({ name: '' }, schema, referenceTime),
       ).toEqual([])
+    })
+  })
+
+  it('keeps valid scenarios with defaults (including 0) and optional empty fields unchanged in the sent payload', () => {
+    const templateProperties = [
+      {
+        id: 'offset',
+        type: 'number',
+        name: 'Offset',
+        defaultValue: 0,
+        minValue: 0,
+      },
+      {
+        id: 'delta',
+        type: 'number',
+        name: 'Delta',
+        defaultValue: -1.5,
+        minValue: -10,
+      },
+      {
+        id: 'count',
+        type: 'integer',
+        name: 'Count',
+        defaultValue: 0,
+        minValue: 0,
+      },
+      {
+        id: 'optionalText',
+        type: 'number',
+        name: 'Optional text',
+        minValue: 1,
+      },
+      {
+        id: 'optionalMissing',
+        type: 'number',
+        name: 'Optional missing',
+        minValue: 1,
+      },
+      {
+        id: 'start',
+        type: 'dateTime',
+        name: 'Start',
+        defaultValue: '2024-03-01T00:00:00Z',
+      },
+    ] as unknown as NonNullable<WhatIfTemplate['properties']>
+    const scenarioProperties = [
+      { id: 'delta', type: 'number', value: '-2.5' },
+      { id: 'optionalText', type: 'number', value: '' },
+    ] as unknown as NonNullable<WhatIfScenarioDescriptor['properties']>
+
+    const generated = generateJsonSchema(templateProperties)
+    const schema = {
+      ...generated,
+      required: ['offset', 'delta', 'count', 'start'],
+    }
+    const data = getJsonDataFromProperties(
+      templateProperties,
+      scenarioProperties,
+    )
+    expect(data).toEqual({
+      offset: 0,
+      delta: '-2.5',
+      count: 0,
+      optionalText: '',
+      optionalMissing: undefined,
+      start: '2024-03-01T00:00:00Z',
+    })
+    expect(getErrorsForProperties(data, schema, referenceTime)).toEqual([])
+    expect(convertPropertiesToFewsPi(data, templateProperties)).toEqual({
+      offset: 0,
+      delta: '-2.5',
+      count: 0,
+      optionalText: '',
+      optionalMissing: undefined,
+      start: '2024-03-01T00:00:00Z',
     })
   })
 

@@ -386,20 +386,23 @@ function getNumberErrors(
   title: string,
   property: ExtendedJsonSchema7,
 ): ErrorObject[] {
+  const num = readNumber(String(value))
+  if (num === undefined) {
+    return [
+      {
+        keyword: 'type',
+        instancePath: path,
+        schemaPath: `${schemaPathOf(path)}/type`,
+        params: { type: 'number' },
+        message: `"${title}" must be a number`,
+      },
+    ]
+  }
+
   const errors: ErrorObject[] = []
-  const num = value as number
   const min = property.minimum
   const max = property.maximum
 
-  if (!isNumber(String(value))) {
-    errors.push({
-      keyword: 'type',
-      instancePath: path,
-      schemaPath: `${schemaPathOf(path)}/type`,
-      params: { type: 'number' },
-      message: `"${title}" must be a number`,
-    })
-  }
   if (min !== undefined && num < min) {
     errors.push({
       keyword: 'minimum',
@@ -503,10 +506,6 @@ function isBlankNumber(
 function readNumber(value: string): number | undefined {
   const input = readValueInput(value)
   return input.kind === 'number' ? input.value : undefined
-}
-
-function isNumber(value: string) {
-  return readNumber(value) !== undefined
 }
 
 function isInteger(value: string) {

@@ -247,3 +247,69 @@ test('edits arrays, multi-select enums, dates and times', async ({
     component.getByRole('textbox', { name: 'Remarks' }),
   ).toBeVisible()
 })
+
+test('initial blank and non-number text stay empty, show errors and keep the data', async ({
+  mount,
+}) => {
+  const component = await mount('ui/jsonforms/JsonForms/NumberValues')
+
+  const hex = component.getByRole('textbox', { name: 'Hex*' })
+  await expect(hex).toHaveValue('')
+  await expect(hex).toHaveAttribute('aria-invalid', 'true')
+  await expect(hex).toHaveAccessibleDescription('"Hex" must be a number')
+
+  const blankRequired = component.getByRole('textbox', {
+    name: 'Blank required*',
+  })
+  await expect(blankRequired).toHaveValue('')
+  await expect(blankRequired).toHaveAttribute('aria-invalid', 'true')
+  await expect(blankRequired).toHaveAccessibleDescription(
+    '"Blank required" is a required property',
+  )
+
+  const blankOptional = component.getByRole('textbox', {
+    name: 'Blank optional',
+  })
+  await expect(blankOptional).toHaveValue('')
+  await expect(blankOptional).not.toHaveAttribute('aria-invalid', 'true')
+
+  const zero = component.getByRole('textbox', { name: 'Zero*' })
+  await expect(zero).toHaveValue('0')
+  await expect(zero).not.toHaveAttribute('aria-invalid', 'true')
+
+  const negative = component.getByRole('textbox', { name: 'Negative*' })
+  await expect(negative).toHaveValue('-2.5')
+  await expect(negative).not.toHaveAttribute('aria-invalid', 'true')
+
+  const numericText = component.getByRole('textbox', { name: 'Numeric text*' })
+  await expect(numericText).toHaveValue('12.5')
+  await expect(numericText).not.toHaveAttribute('aria-invalid', 'true')
+
+  const nonInteger = component.getByRole('textbox', { name: 'Non-integer' })
+  await expect(nonInteger).toHaveAttribute('aria-invalid', 'true')
+  await expect(nonInteger).toHaveAccessibleDescription(
+    /"Non-integer" must be an integer.*"Non-integer" must be less than or equal to 10/,
+  )
+
+  // Opening the scenario does not change its data by itself
+  expect(await data(component)).toEqual({
+    hex: '0x10',
+    blankRequired: '   ',
+    blankOptional: '   ',
+    zero: 0,
+    negative: '-2.5',
+    numericText: ' 12.5 ',
+    nonInteger: 11.5,
+  })
+
+  // Focusing and leaving an empty invalid field does not change it either
+  await hex.focus()
+  await hex.blur()
+  expect((await data(component)).hex).toBe('0x10')
+
+  // Correcting the value updates the data and clears the error
+  await hex.fill('25')
+  await hex.blur()
+  await expect(hex).not.toHaveAttribute('aria-invalid', 'true')
+  await expect.poll(async () => (await data(component)).hex).toBe(25)
+})
