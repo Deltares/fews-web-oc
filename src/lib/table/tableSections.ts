@@ -105,13 +105,11 @@ function addProblem(
     sections,
     descending ? problem.start : problem.end,
   )
-  const step = descending ? -1 : 1
   const until = descending ? problem.from : problem.to
-  for (
-    let index = shownFirst + step;
-    index !== shownLast + step;
-    index += step
-  ) {
+  const first = Math.min(shownFirst, shownLast)
+  const last = Math.max(shownFirst, shownLast)
+  for (let index = first; index <= last; index++) {
+    if (index === shownFirst) continue
     sections[index].runsOn.push({ kind: problem.kind, until })
   }
 }

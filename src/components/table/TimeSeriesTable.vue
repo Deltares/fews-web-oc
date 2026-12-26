@@ -181,17 +181,16 @@
                 })
               }}</span
             >
-            <span
+            <output
               v-if="rowsWithoutValue.get(column.key)"
               class="table-unsaved-count"
               data-testid="rows-without-value"
-              role="status"
               >{{
                 t(
                   'timeSeriesTable.rowsWithoutValue',
                   rowsWithoutValue.get(column.key) ?? 0,
                 )
-              }}</span
+              }}</output
             >
             <UiButton
               @click="save(column.key)"
