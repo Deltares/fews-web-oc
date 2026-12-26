@@ -235,6 +235,7 @@
                 ref="ensembleMemberPicker"
                 v-model="ensembleSelection"
                 :ensembles="ensembles"
+                sliding
               />
             </ControlChip>
           </template>

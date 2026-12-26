@@ -176,34 +176,69 @@ test.describe('a sliding row', () => {
       return storyMap.getCenter().toString()
     })
 
-  test('slides under a finger or a wheel, without the map or the layer', async ({
-    mount,
-    page,
-  }) => {
-    await mount(story, slidingRow)
-    await expect(others(page)).toHaveAttribute('data-more-after', 'true')
-    const before = await layer(page).boundingBox()
-    await page.waitForFunction(() => 'storyMap' in window)
-    const center = await getCenter(page)
-
+  /** Drags a finger over the row, from its end to the left */
+  async function swipe(page: Page, distance: number) {
     const box = (await others(page).boundingBox())!
+    const x = box.x + box.width - 10
+    const y = box.y + box.height / 2
     const session = await page.context().newCDPSession(page)
-    await session.send('Input.synthesizeScrollGesture', {
-      x: Math.round(box.x + box.width - 10),
-      y: Math.round(box.y + box.height / 2),
-      xDistance: -80,
-      gestureSourceType: 'touch',
-    })
-    await expect.poll(() => getScroll(page)).toBeGreaterThan(50)
-    // Also at its end, where there is nothing left to slide
-    await others(page).hover()
-    await page.mouse.wheel(600, 0)
-    await page.mouse.wheel(600, 0)
-    await expect(others(page)).not.toHaveAttribute('data-more-after')
-    await expect(others(page)).toHaveAttribute('data-more-before', 'true')
-    await page.waitForTimeout(200)
-    expect(await getCenter(page)).toBe(center)
-    expect(await layer(page).boundingBox()).toEqual(before)
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x - dx, y }],
+      })
+    await send('touchStart')
+    for (let step = 1; step <= 10; step++) {
+      await send('touchMove', (distance * step) / 10)
+    }
+    await send('touchEnd')
+    await session.detach()
+  }
+
+  const slides = {
+    'a finger': (page: Page) => swipe(page, 200),
+    'a wheel': async (page: Page) => {
+      await others(page).hover()
+      await page.mouse.wheel(200, 0)
+    },
+  }
+
+  test.describe('under', () => {
+    test.use({ hasTouch: true })
+
+    for (const [name, slide] of Object.entries(slides)) {
+      test(`${name} slides to its end, without the map or the layer`, async ({
+        mount,
+        page,
+      }) => {
+        await mount(story, slidingRow)
+        await expect(others(page)).toHaveAttribute('data-more-after', 'true')
+        const before = await layer(page).boundingBox()
+        await page.waitForFunction(() => 'storyMap' in window)
+        const center = await getCenter(page)
+
+        await slide(page)
+        await expect.poll(() => getScroll(page)).toBeGreaterThan(0)
+        await expect(others(page)).toHaveAttribute('data-more-before', 'true')
+        // How often depends on the width of the texts
+        await expect(async () => {
+          await slide(page)
+          await expect(others(page)).not.toHaveAttribute('data-more-after', {
+            timeout: 1000,
+          })
+        }).toPass()
+
+        // Also at its end, where there is nothing left to slide
+        await slide(page)
+        await page.waitForTimeout(200)
+        expect(await getCenter(page)).toBe(center)
+        expect(await layer(page).boundingBox()).toEqual(before)
+        // The picker of the member steps with a wheel, but not a sideways one
+        await expect(
+          others(page).getByRole('button', { name: 'Member #1' }),
+        ).toBeVisible()
+      })
+    }
   })
 
   test('brings a control with the focus into view', async ({ mount, page }) => {
