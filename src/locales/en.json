@@ -221,6 +221,7 @@
     "loading": "Loading thresholds",
     "notAvailable": "Thresholds not available",
     "retry": "Try again",
+    "noNode": "No node selected",
     "notUpdated": "Not updated since {time}",
     "checked": "checked {time}",
     "noCrossingsReported": "FEWS reports no crossings for \"{node}\"",

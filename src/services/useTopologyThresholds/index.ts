@@ -16,10 +16,11 @@ import {
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 
 /**
+ * `idle`: nothing is asked, so no answer will come either.
  * `loading` and `failed`: there is no answer for what is asked. `ready`: the
  * data is an answer of FEWS, which may be out of date (see `stale`).
  */
-export type ThresholdsStatus = 'loading' | 'failed' | 'ready'
+export type ThresholdsStatus = 'idle' | 'loading' | 'failed' | 'ready'
 
 export function useTopologyThresholds(
   filter: () => TopologyThresholdFilter | undefined,
@@ -101,6 +102,7 @@ export function useTopologyThresholds(
   onScopeDispose(cancel)
 
   const status = computed<ThresholdsStatus>(() => {
+    if (key.value === undefined) return 'idle'
     if (answer.value) return 'ready'
     return failed.value ? 'failed' : 'loading'
   })

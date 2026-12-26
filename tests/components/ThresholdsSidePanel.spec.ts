@@ -271,6 +271,43 @@ test('crossings below a node with locations of its own are shown', async ({
   await expect(aside).not.toContainText('0 locations')
 })
 
+test('crossings below are shown too when FEWS sends levels of the node', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('ParentWithLevels'))
+  const aside = await open(page)
+  await expect(aside).toContainText('FEWS reports no crossings for "Trunk"')
+  await expect(aside.getByRole('treeitem', { name: /Shoot/ })).toContainText(
+    '2 locations with crossings',
+  )
+  await expect(aside).not.toContainText('0 locations with')
+})
+
+test('says when the crossings below are out of date', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Parent'))
+  const aside = await open(page)
+  await expect(aside.getByRole('treeitem', { name: /Twig/ })).toBeVisible()
+  await expect(aside).not.toContainText('Not updated since')
+  await page.getByRole('button', { name: 'Refresh fails' }).click()
+  // The node itself, and the nodes below
+  await expect(aside.getByText('Not updated since')).toHaveCount(2)
+  await expect(aside.getByRole('treeitem', { name: /Twig/ })).toBeVisible()
+})
+
+test('without a node nothing is loading', async ({ mount, page }) => {
+  await mount(story('NoNode'))
+  await expect(mark(page)).toHaveAttribute('data-mark', '–')
+  await expect(button(page)).toHaveAccessibleDescription('No node selected')
+  const aside = await open(page)
+  await showThisNode(aside)
+  await expect(aside).toContainText('No node selected')
+  await expect(aside).not.toContainText('Loading')
+})
+
 test('a count of nodes that are not in the menu is said', async ({
   mount,
   page,

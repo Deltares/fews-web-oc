@@ -221,6 +221,7 @@
     "loading": "Schwellenwerte werden geladen",
     "notAvailable": "Schwellenwerte nicht verfügbar",
     "retry": "Erneut versuchen",
+    "noNode": "Kein Knoten ausgewählt",
     "notUpdated": "Nicht aktualisiert seit {time}",
     "checked": "geprüft {time}",
     "noCrossingsReported": "FEWS meldet keine Überschreitungen für \"{node}\"",

@@ -58,6 +58,11 @@
   </template>
 
   <ThresholdsNotice
+    v-else-if="request.status === 'idle'"
+    :text="t('thresholds.noNode')"
+  />
+
+  <ThresholdsNotice
     v-else-if="request.status !== 'ready'"
     :text="
       request.status === 'loading'
@@ -197,6 +202,13 @@
         :busy="allNodes.retrying"
         @retry="allNodes.retry()"
       />
+      <ThresholdsNotice
+        v-else-if="isQuietParent && allNodes.stale"
+        :text="notUpdated(allNodes.checkedAt)"
+        retry
+        :busy="allNodes.retrying"
+        @retry="allNodes.retry()"
+      />
       <div v-if="showBelow" class="tw:flex-1 tw:min-h-0 tw:overflow-auto">
         <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
           {{ t('thresholds.crossingsBelow') }}
@@ -209,7 +221,7 @@
       </div>
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
-        v-if="!showBelow"
+        v-if="rows.length || !showBelow"
         ref="virtualScroll"
         :aria-label="t('thresholds.activeThresholdCrossings')"
         class="scroll-container tw:flex-1"
@@ -355,16 +367,19 @@ const belowNodes = computed(() => {
   return crossingNodeTree(item?.children ?? [], counts.value, canOpen).nodes
 })
 
-// Below a node with locations of its own where nothing is crossed
+// A node with nodes below where no level is crossed at its own locations, also
+// when FEWS does send its levels
+const isQuietParent = computed(
+  () =>
+    store.locationCount === 0 && !!props.topologyNode?.topologyNodes?.length,
+)
+
 const showBelow = computed(
-  () => store.kind === 'nothing' && belowNodes.value.length > 0,
+  () => isQuietParent.value && belowNodes.value.length > 0,
 )
 
 const belowUnknown = computed(
-  () =>
-    store.kind === 'nothing' &&
-    !!props.topologyNode?.topologyNodes?.length &&
-    allNodes.value.status !== 'ready',
+  () => isQuietParent.value && allNodes.value.status !== 'ready',
 )
 
 // What FEWS counts for a node of which no node below with a count is listed

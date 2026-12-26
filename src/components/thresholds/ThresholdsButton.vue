@@ -87,6 +87,7 @@ const { t } = useI18n()
 // "…" loading, "?" failed, "–" no number, "4 ?" out of date
 const mark = computed(() => {
   const { status, stale } = store.request
+  if (status === 'idle') return '–'
   if (status === 'loading') return '…'
   if (status === 'failed') return '?'
   const count = store.locationCount ?? '–'
@@ -100,6 +101,7 @@ const count = computed(() =>
 
 const description = computed(() => {
   const { status, stale, checkedAt } = store.request
+  if (status === 'idle') return t('thresholds.noNode')
   if (status === 'loading') return t('thresholds.loading')
   if (status === 'failed') return t('thresholds.notAvailable')
   const locations = store.locationCount

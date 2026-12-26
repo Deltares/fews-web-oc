@@ -56,10 +56,13 @@ vi.mock('@/stores/topologyNodes', () => ({
   useTopologyNodesStore: () => ({
     nodes: [],
     fetch: async () => {},
-    getNodeById: (id: string) => ({ id }),
+    getNodeById: (id: string) =>
+      topology.ids.value.includes(id) ? { id } : undefined,
     getSubNodesForIds: () => [],
   }),
 }))
+
+const topology = vi.hoisted(() => ({ ids: { value: [] as string[] } }))
 
 async function settle() {
   await new Promise((resolve) => setTimeout(resolve))
@@ -70,8 +73,11 @@ describe('TopologyDisplayView warning levels', () => {
   let pinia: Pinia
   let app: App | undefined
   const layoutKey = ref('initial')
+  const nodeId = ref('node-1')
 
   beforeEach(() => {
+    topology.ids = ref(['node-1'])
+    nodeId.value = 'node-1'
     provideHostWebserviceContext({
       getBaseUrl: () => 'https://example.test/FewsWebServices',
       getAuthorizationHeaders: async () => new Headers(),
@@ -100,7 +106,13 @@ describe('TopologyDisplayView warning levels', () => {
     const Layout = {
       render: () =>
         h(Suspense, null, {
-          default: () => h(TopologyDisplayView, { nodeId: 'node-1' }),
+          default: () =>
+            h(TopologyDisplayView, {
+              nodeId: nodeId.value,
+              // These teleport to the page around the view
+              hasAppBar: false,
+              hasSideBar: false,
+            }),
         }),
     }
     app = createApp({
@@ -143,6 +155,26 @@ describe('TopologyDisplayView warning levels', () => {
     expect(store.thresholds?.id).toBe('node-1')
     expect(store.selectedWarningLevelIds).toEqual([])
     expect(nodeRequests()).toBe(2)
+  })
+
+  it('keeps nothing of the node before for one that is not there', async () => {
+    const { store } = await mountView()
+    nodeId.value = 'gone'
+    await settle()
+    expect(store.nodeId).toBeUndefined()
+    expect(store.thresholds).toBeUndefined()
+    expect(store.crossings).toEqual([])
+    expect(store.request.status).toBe('idle')
+    expect(store.selectedWarningLevelIds).toEqual([])
+  })
+
+  it('asks for the node when the topology arrives later', async () => {
+    const { store } = await mountView()
+    nodeId.value = 'late'
+    await settle()
+    expect(store.nodeId).toBeUndefined()
+    topology.ids.value = ['node-1', 'late']
+    await vi.waitFor(() => expect(store.thresholds?.id).toBe('late'))
   })
 })
 
