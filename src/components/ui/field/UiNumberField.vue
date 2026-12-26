@@ -60,7 +60,12 @@
             @blur="onLeave"
           >
             <template #render="{ props: controlProps }">
-              <input v-bind="controlProps" :value="shownText" />
+              <!-- A native input; its id and label are in the props of ui-sdk -->
+              <component
+                :is="'input'"
+                v-bind="controlProps"
+                :value="shownText"
+              />
             </template>
           </NumberInputControl>
         </span>
