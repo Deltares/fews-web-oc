@@ -146,6 +146,7 @@
           <template v-if="showLayerControls" #layer>
             <InformationPanel
               v-if="layerCapabilities"
+              ref="informationPanel"
               :layerName="layerName"
               :groupId="groupId"
               :isLoading="isLoading"
@@ -159,6 +160,7 @@
               <template v-if="canSelectEnsemble">
                 <UiDivider />
                 <EnsemblesPanel
+                  data-layer-setting="member"
                   v-model="ensembleSelection"
                   :ensembles="ensembles"
                 />
@@ -166,6 +168,7 @@
               <template v-if="aggregations.length > 0">
                 <UiDivider />
                 <AggregationPanel
+                  data-layer-setting="period"
                   v-model="selectedAggregationLabel"
                   v-model:active="doShowAggregated"
                   :items="aggregations"
@@ -625,12 +628,6 @@ const { doShowAggregated, selectedAggregationLabel, aggregations } =
 
 watch([doShowAggregated, selectedAggregationLabel], () => setLayerOptions())
 
-useSpatialDisplayShortcuts({
-  aggregation: useTemplateRef('aggregationSelect'),
-  ensemble: useTemplateRef('ensembleMemberPicker'),
-  layerSelects: useTemplateRef<HTMLElement>('layerSelects'),
-})
-
 const layerOptions = ref<AnimatedRasterLayerOptions>()
 const drawnLayer = shallowRef<AnimatedRasterLayerOptions>()
 const hasDrawFailed = ref(false)
@@ -757,6 +754,37 @@ const layerSummary = computed(() => {
     },
     (key, named) => t(key, named ?? {}),
   )
+})
+
+const aggregationSelect = useTemplateRef('aggregationSelect')
+const ensembleMemberPicker = useTemplateRef('ensembleMemberPicker')
+const informationPanel = useTemplateRef('informationPanel')
+
+/** With one button these are in its sheet */
+function inLayerSheet(selector: string) {
+  return { focus: () => informationPanel.value?.openAt(selector) }
+}
+
+useSpatialDisplayShortcuts({
+  aggregation: computed(() => {
+    if (!isLayerOneButton.value) return aggregationSelect.value
+    const isShown =
+      showLayer.value && doShowAggregated.value && aggregations.value.length > 0
+    return isShown
+      ? inLayerSheet(
+          '[data-layer-setting="period"] [aria-checked="true"][role="radio"]',
+        )
+      : null
+  }),
+  ensemble: computed(() => {
+    if (!isLayerOneButton.value) return ensembleMemberPicker.value
+    return showLayer.value && canSelectEnsemble.value
+      ? inLayerSheet(
+          '[data-layer-setting="member"] .member-input :is(input, button)',
+        )
+      : null
+  }),
+  layerSelects: useTemplateRef<HTMLElement>('layerSelects'),
 })
 
 const { baseMap, mapStyle } = useBaseMap()

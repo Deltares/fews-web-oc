@@ -12,7 +12,12 @@
       <UiDivider v-if="!phone" vertical />
       <slot name="chip-prepend" />
 
-      <MapControlPanel :label="t('wms.layerInformation')" :width="320">
+      <MapControlPanel
+        v-model:open="isOpen"
+        :label="t('wms.layerInformation')"
+        :width="320"
+        :initial-focus="focusSelector ? findFocus : undefined"
+      >
         <template #activator="{ props: activatorProps, open }">
           <UiButton
             v-bind="activatorProps"
@@ -94,7 +99,7 @@
           </span>
           <span :class="listSubtitleClasses">{{ formattedTimeRange }}</span>
         </InformationPanelRow>
-        <slot></slot>
+        <div ref="settings" class="tw:contents"><slot></slot></div>
       </MapControlPanel>
 
       <template v-if="showLayer">
@@ -107,7 +112,7 @@
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import ControlChip from '@/components/wms/ControlChip.vue'
 import MapControlPanel from '@/components/map/MapControlPanel.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -151,6 +156,25 @@ interface Emits {
   changeLayer: [string]
 }
 const emit = defineEmits<Emits>()
+
+const isOpen = ref(false)
+const settings = useTemplateRef<HTMLElement>('settings')
+const focusSelector = ref<string>()
+watch(isOpen, (open) => {
+  if (!open) focusSelector.value = undefined
+})
+
+function findFocus(): HTMLElement | null {
+  return settings.value?.querySelector(focusSelector.value ?? '') ?? null
+}
+
+defineExpose({
+  /** Opens the panel, with the focus on what the selector finds in its slot */
+  openAt: (selector: string) => {
+    focusSelector.value = selector
+    isOpen.value = true
+  },
+})
 
 const title = computed(() => props.layerCapabilities?.title ?? '')
 const completelyMissing = computed(
