@@ -2,7 +2,9 @@ import type { TimeSeriesThreshold, TimeStep } from '@deltares/fews-pi-requests'
 
 export interface SeriesHeader {
   name?: string
+  /** The name of the location, which others can have too */
   location?: string
+  locationId?: string
   parameter?: string
   source?: string
   unit?: string

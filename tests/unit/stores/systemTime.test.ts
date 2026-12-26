@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import { useSystemTimeStore } from '@/stores/systemTime'
 
 let backendTime = new Date('2026-10-29T12:00:00Z')
@@ -32,6 +33,7 @@ describe('useSystemTimeStore', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    setDisplayTimeZone(SYSTEM_TIME_ZONE)
   })
 
   it('moves a preset period with the system time on each sync', async () => {
@@ -107,5 +109,44 @@ describe('useSystemTimeStore', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(store.syncError).toBe('no answer')
     expect(store.hasServerTime).toBe(true)
+  })
+
+  it('selects whole days, and the period that was there before', async () => {
+    setDisplayTimeZone('UTC')
+    const store = useSystemTimeStore()
+    await flush()
+    const preset = { start: { days: -1 }, end: { hours: 6 } }
+    store.selectPeriod({ interval: preset })
+    await flush()
+    const before = store.getSelectedPeriod()
+
+    store.selectDays(['2026-10-01', '2026-10-03'])
+    await flush()
+    expect(store.selectedInterval).toBe('custom')
+    expect(store.startTime).toEqual(new Date('2026-10-01T00:00:00Z'))
+    expect(store.endTime).toEqual(new Date('2026-10-03T23:59:59.999Z'))
+    expect(store.periodSelectionCount).toBe(2)
+
+    // The same days, also in another display time zone
+    setDisplayTimeZone('Etc/GMT-1')
+    await flush()
+    expect(store.startTime).toEqual(new Date('2026-09-30T23:00:00Z'))
+    setDisplayTimeZone('UTC')
+
+    const days = store.getSelectedPeriod()
+    store.selectPeriod(before)
+    await flush()
+    expect(store.selectedInterval).toEqual(preset)
+    expect(store.startTime).toEqual(new Date('2026-10-28T12:00:00Z'))
+    expect(store.periodSelectionCount).toBe(3)
+
+    store.selectPeriod(days)
+    await flush()
+    expect(store.startTime).toEqual(new Date('2026-10-01T00:00:00Z'))
+
+    store.selectPeriod({ interval: 'default' })
+    await flush()
+    expect(store.startTime).toBeUndefined()
+    expect(store.endTime).toBeUndefined()
   })
 })

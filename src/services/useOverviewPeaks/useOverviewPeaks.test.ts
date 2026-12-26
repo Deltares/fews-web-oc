@@ -1,0 +1,163 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref, type EffectScope } from 'vue'
+import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
+import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
+import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import type { Series } from '@/lib/timeseries/timeSeries'
+import { useSystemTimeStore } from '@/stores/systemTime'
+import { useOverviewPeaks } from '.'
+
+const crossing = (options: object = {}) => ({
+  locationId: 'north',
+  parameterId: 'H',
+  severity: 1,
+  maxValue: 4,
+  maxValueTime: '2026-01-05T08:00:00Z',
+  ...options,
+})
+
+const mocks = vi.hoisted(() => ({
+  node: { id: 'node', levelThresholdCrossings: [] as object[] },
+  nodeId: 'node',
+}))
+vi.mock('@/stores/warningLevels', () => ({
+  useWarningLevelsStore: () => ({
+    thresholds: mocks.node,
+    nodeId: mocks.nodeId,
+  }),
+}))
+vi.mock('@/stores/parameters', () => ({
+  useParametersStore: () => ({ parameters: [{ id: 'H', name: 'Level' }] }),
+}))
+vi.mock('@/services/system-time', () => ({
+  systemTimeAuthority: {
+    syncFromBackend: () => new Promise(() => {}),
+    now: () => new Date('2026-01-02T00:00:00Z'),
+  },
+}))
+
+const day = (value: number) => new Date(Date.UTC(2026, 0, value))
+const chart = timeSeriesDisplayToChartConfig({
+  items: [
+    {
+      request: 'a',
+      type: 'line',
+      lineStyle: 'solid',
+      yAxis: { axisPosition: 'left' },
+    },
+  ] as TimeSeriesDisplaySubplotItem[],
+})
+
+const createStatus = (pendingKeys: string[] = []): SeriesLoadStatus => ({
+  keys: ['a'],
+  pendingKeys,
+  failedKeys: [],
+  retryingKeys: [],
+  dataKeys: {},
+  retry: () => undefined,
+})
+
+describe('useOverviewPeaks', () => {
+  let scope: EffectScope
+
+  function setup() {
+    const viewKey = ref('view')
+    const status = ref(createStatus())
+    const store = useSystemTimeStore()
+    const peaks = scope.run(() =>
+      useOverviewPeaks({
+        viewKey,
+        charts: [chart],
+        series: {
+          a: {
+            header: { parameter: 'H', locationId: 'north' },
+            data: [{ x: day(1), y: 1, flag: '0' }],
+          } as unknown as Series,
+        },
+        status,
+        period: () => [store.startTime ?? day(1), store.endTime ?? day(3)],
+        visible: undefined,
+      }),
+    )!
+    return { viewKey, status, store, peaks }
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    setDisplayTimeZone('UTC')
+    scope = effectScope()
+    mocks.nodeId = 'node'
+    mocks.node.levelThresholdCrossings = [crossing()]
+  })
+  afterEach(() => {
+    scope.stop()
+    setDisplayTimeZone(SYSTEM_TIME_ZONE)
+  })
+
+  it('extends the period up to the day after the peak, and back', () => {
+    const { store, peaks } = setup()
+    peaks.extendPeriod(peaks.messages.value[0])
+    expect(store.customDays).toEqual(['2026-01-01', '2026-01-06'])
+    expect(peaks.extension.value).toMatchObject({
+      side: 'after',
+      previousEdge: day(3),
+    })
+    peaks.restorePeriod()
+    expect(store.selectedInterval).toBe('default')
+    expect(peaks.extension.value).toBeUndefined()
+  })
+
+  it('goes back at once after two extensions', () => {
+    mocks.node.levelThresholdCrossings = [
+      crossing({ severity: 2 }),
+      crossing({ maxValueTime: '2026-01-09T00:00:00Z' }),
+    ]
+    const { store, peaks } = setup()
+    peaks.extendPeriod(peaks.messages.value[0])
+    const later = peaks.messages.value.find(({ place }) => place === 'after')!
+    peaks.extendPeriod(later)
+    expect(store.customDays).toEqual(['2026-01-01', '2026-01-10'])
+    expect(peaks.extension.value?.previousEdge).toEqual(day(3))
+    peaks.restorePeriod()
+    expect(store.selectedInterval).toBe('default')
+  })
+
+  it.each(['view', 'scope'])('goes back when the %s goes', async (what) => {
+    const { store, peaks, viewKey } = setup()
+    peaks.extendPeriod(peaks.messages.value[0])
+    if (what === 'view') viewKey.value = 'another'
+    else scope.stop()
+    await nextTick()
+    expect(store.selectedInterval).toBe('default')
+  })
+
+  it('leaves a period alone that the user selected after it', async () => {
+    const { store, peaks, viewKey } = setup()
+    peaks.extendPeriod(peaks.messages.value[0])
+    store.selectDays(['2026-01-02', '2026-01-08'])
+    expect(peaks.extension.value).toBeUndefined()
+    viewKey.value = 'another'
+    await nextTick()
+    expect(store.customDays).toEqual(['2026-01-02', '2026-01-08'])
+  })
+
+  it('keeps what it said while the same values load again', () => {
+    mocks.node.levelThresholdCrossings = [
+      crossing({ maxValueTime: '2026-01-02T00:00:00Z' }),
+    ]
+    const { status, peaks } = setup()
+    status.value = createStatus(['a'])
+    expect(peaks.messages.value).toEqual([])
+    status.value = createStatus()
+    expect(peaks.messages.value[0].place).toBe('noValue')
+    status.value = createStatus(['a'])
+    expect(peaks.messages.value[0].place).toBe('noValue')
+  })
+
+  it('does not use the overview of an earlier node', () => {
+    mocks.nodeId = 'another'
+    expect(setup().peaks.messages.value).toEqual([])
+  })
+})

@@ -777,6 +777,17 @@
         "otherLevels": "{count} Reihe ohne diesen Schwellenwert, nicht verglichen | {count} Reihen ohne diesen Schwellenwert, nicht verglichen"
       },
       "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen."
+    },
+    "peak": {
+      "before": "Übersicht: {name}max. {value} am {time}, vor dem Beginn dieses Diagramms.",
+      "after": "Übersicht: {name}max. {value} am {time}, nach dem Ende dieses Diagramms.",
+      "noValue": "Übersicht: {name}max. {value} am {time}. Keine Reihe in diesem Diagramm hat diesen Wert.",
+      "showFrom": "Ab {day} anzeigen",
+      "showUntil": "Bis {day} anzeigen",
+      "extendedFrom": "Zeitraum erweitert, beginnt am {day}.",
+      "extendedUntil": "Zeitraum erweitert bis {day}.",
+      "back": "Zurück zum {day}",
+      "others": "{count} weiterer Wert der Übersicht, der nicht in diesem Diagramm ist | {count} weitere Werte der Übersicht, die nicht in diesem Diagramm sind"
     }
   },
   "taskStatus": {

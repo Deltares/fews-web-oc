@@ -778,6 +778,17 @@
         "otherLevels": "{count} series without this level, not compared | {count} series without this level, not compared"
       },
       "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier."
+    },
+    "peak": {
+      "before": "Overview: {name}max {value} on {time}, before the start of this chart.",
+      "after": "Overview: {name}max {value} on {time}, after the end of this chart.",
+      "noValue": "Overview: {name}max {value} on {time}. No series in this chart has this value.",
+      "showFrom": "Show from {day}",
+      "showUntil": "Show until {day}",
+      "extendedFrom": "Period extended to start on {day}.",
+      "extendedUntil": "Period extended to {day}.",
+      "back": "Back to {day}",
+      "others": "{count} more value from the overview that is not in this chart | {count} more values from the overview that are not in this chart"
     }
   },
   "taskStatus": {

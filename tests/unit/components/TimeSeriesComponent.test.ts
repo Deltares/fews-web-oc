@@ -99,6 +99,9 @@ vi.mock('@/stores/systemTime', () => ({
     periodSelectionCount: 0,
   }),
 }))
+vi.mock('@/stores/warningLevels', () => ({
+  useWarningLevelsStore: () => ({ thresholds: undefined, nodeId: undefined }),
+}))
 vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({
     get: () => ({ value: false }),
