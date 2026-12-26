@@ -35,6 +35,7 @@
         <figcaption v-if="title" class="map-legend__title">
           {{ title }}
         </figcaption>
+        <p v-if="caption" class="map-legend__caption">{{ caption }}</p>
         <ColourBar
           v-if="useGradients"
           :colourMap="colourMap"
@@ -100,6 +101,8 @@ import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
 
 interface Props {
   title?: string
+  /** What else the layer draws, such as lines that move */
+  caption?: string
   colourMap?: ColourMap
   /** The threshold levels that are crossed on the map, highest first */
   levels?: ThresholdKeyLevel[]
@@ -118,6 +121,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   title: '',
+  caption: undefined,
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -422,6 +426,13 @@ const barLabel = computed(
 .map-legend__title {
   margin: 0 0 2px;
   padding-inline: 8px;
+}
+
+.map-legend__caption {
+  margin: 0 0 2px;
+  padding-inline: 8px;
+  color: var(--ui-muted);
+  font-size: 0.85em;
 }
 
 .map-legend__plate :deep(.legend-grid) {

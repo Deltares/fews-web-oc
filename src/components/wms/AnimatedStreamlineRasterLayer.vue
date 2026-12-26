@@ -51,7 +51,10 @@ interface Props {
   streamlineOptions?: StreamlineLayerOptionsFews
   layerId: string
   enableDoubleClick?: boolean
-  /** Stops drawing while the map is out of sight, such as behind a panel */
+  /**
+   * Stops drawing while the map is out of sight, such as behind a panel, or
+   * while the lines are not what was asked for
+   */
   paused?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
@@ -61,19 +64,18 @@ const props = withDefaults(defineProps<Props>(), {
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
-  /**
-   * The layer that the map draws now, undefined while it loads. Results of the
-   * visualiser come in any order, so this only holds for a component that is
-   * made anew for other layer options.
-   */
+  /** The layer that the map draws now, undefined while it loads */
   drawn: [layer?: AnimatedRasterLayerOptions]
   /** The velocities, or what is needed for them, could not be loaded */
-  failed: []
+  failed: [layer: AnimatedRasterLayerOptions]
 }>()
 
 const { map } = useMap()
 
 let layer: WMSStreamlineLayer | null = null
+/** The time of the last request for velocities, undefined before the first */
+let loadedTime: number | undefined
+let isUpdating = false
 
 useLayer(props.layerId, setupLayer())
 
@@ -206,18 +208,44 @@ addUpdateWatcher(
 function onFailed(message: string, error: unknown) {
   console.error(message, error)
   isLoading.value = false
-  emit('failed')
+  emit('failed', toRaw(props.layerOptions))
+}
+
+/** Says that the map draws what was asked for, when no request is under way */
+function reportDrawn() {
+  if (isUpdating || loadedTime === undefined) return
+  // The visualiser takes the nearest time that it knows, maybe another one
+  if (loadedTime === props.layerOptions.time?.getTime()) {
+    emit('drawn', toRaw(props.layerOptions))
+  } else {
+    emit('failed', toRaw(props.layerOptions))
+  }
+}
+
+// Not all options need other velocities, such as the range of the colours
+watch(
+  () => props.layerOptions,
+  async () => {
+    if (!(await layer?.waitForInitialisation())) return
+    await afterOtherUpdates()
+    if (layer && layer['boundingBoxWMS'] !== null) reportDrawn()
+  },
+)
+
+/** The options are given to the visualiser one by one */
+function afterOtherUpdates() {
+  return new Promise((resolve) => setTimeout(resolve))
 }
 
 function setupLayer(): WMSStreamlineLayer {
   const transformRequest = createTransformRequestFn()
-  // The visualiser takes the nearest time that it knows, maybe another one
-  let loadedTime: string | null = null
   const options: WMSStreamlineLayerOptions = {
     ...mergeOptions(props.layerOptions, props.streamlineOptions),
     transformRequest: (request: Request) => {
       const query = new URL(request.url).searchParams
-      if (query.get('request') === 'GetMap') loadedTime = query.get('time')
+      if (query.get('request') === 'GetMap') {
+        loadedTime = Date.parse(query.get('time') ?? '')
+      }
       return transformRequest(request)
     },
     downsampleFactorWMS: 2,
@@ -229,15 +257,7 @@ function setupLayer(): WMSStreamlineLayer {
     isLoading.value = true
     emit('drawn')
   })
-  layer.on('end-loading', () => {
-    isLoading.value = false
-    const isRequestedTime =
-      loadedTime !== null &&
-      Date.parse(loadedTime) === props.layerOptions.time?.getTime()
-    if (isRequestedTime) emit('drawn', toRaw(props.layerOptions))
-    else emit('failed')
-  })
-  reportFailedVelocities(layer)
+  updateOneByOne(layer)
 
   // Make sure we are at the appropriate time, elevation and color scale range
   // after the visualiser has been added to the map.
@@ -262,18 +282,38 @@ function setupLayer(): WMSStreamlineLayer {
 }
 
 /**
- * The visualiser only logs that a request for velocities failed, also after the
- * map moved. It has no event for it, so this looks whether it has an area to
- * draw after each request.
+ * The visualiser draws the answers in the order in which they arrive, so an
+ * earlier time could replace a later one. With one request at a time the last
+ * answer is always the last choice.
+ *
+ * It also only logs that a request failed and has no event for it, so this
+ * looks whether it has an area to draw after each request.
  */
-function reportFailedVelocities(layer: WMSStreamlineLayer) {
+function updateOneByOne(layer: WMSStreamlineLayer) {
   const update = layer['updateVelocityField'].bind(layer)
+  let isOutdated = false
+  let needsReset = false
   layer['updateVelocityField'] = async (doReset: boolean) => {
-    await update(doReset)
-    if (layer['boundingBoxWMS'] === null && !map?.isMoving()) {
-      isLoading.value = false
-      emit('failed')
+    isOutdated = true
+    needsReset ||= doReset
+    if (isUpdating) return
+    isUpdating = true
+    try {
+      while (isOutdated) {
+        await afterOtherUpdates()
+        const reset = needsReset
+        isOutdated = needsReset = false
+        await update(reset)
+      }
+    } finally {
+      isUpdating = false
     }
+    // Moving again: the visualiser asks for the new area afterwards
+    if (map?.isMoving()) return
+    isLoading.value = false
+    if (layer['boundingBoxWMS'] === null) {
+      emit('failed', toRaw(props.layerOptions))
+    } else reportDrawn()
   }
 }
 

@@ -5,7 +5,7 @@
     class="weboc-pane-header spatial-map-header"
   />
   <MapComponent
-    :bounds="bounds"
+    :bounds="startBox"
     :map-style="mapStyle"
     :layer-name="layerName"
     :layer-capabilities="layerCapabilities"
@@ -15,14 +15,17 @@
     <AnimatedRasterLayer
       v-if="layerKind === LayerKind.Static && showLayer && layerOptions"
       v-model:isLoading="isLoading"
+      ref="rasterLayer"
       :layer="layerOptions"
+      :opacity="pictureOpacity"
       :key="`layer-${layerOptions.name}`"
       :layerId="mapIds.wms.layer"
       :sourceId="mapIds.wms.source"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
       @drawn="onDrawn"
-      @failed="hasDrawFailed = true"
+      @request="onRequest"
+      @failed="onFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
          a request for the capabilities, the legend and the velocities, but
@@ -30,14 +33,14 @@
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      :key="`streamline-layer-${retries}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
       @drawn="onDrawn"
-      @failed="hasDrawFailed = true"
+      @failed="onFailed"
       :layerOptions="layerOptions"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
-      :paused="panel?.hidden.value"
+      :paused="panel?.hidden.value || isPictureHidden"
       @doubleclick="onCoordinateClick"
     />
     <MapThemeProvider
@@ -48,6 +51,7 @@
         v-model:selectedLevels="warningLevelsStore.selectedWarningLevelIds"
         :colourMap="currentColourScale?.colourMap"
         :title="currentColourScale?.title"
+        :caption="streamlinesCaption"
         :useGradients="currentColourScale?.useGradients"
         :levels="crossedLevels"
         :canSelectLevels="thresholdKey?.canSelect"
@@ -88,6 +92,26 @@
       :key="overlay.id"
       :overlay="overlay"
     />
+    <MapExtentControl
+      ref="extentControl"
+      :viewId="nodeId ?? layerName"
+      :nodeBox="nodeBox"
+      :layerBox="layerBox"
+      :isLayerLoading="layerState === 'loading'"
+      :geojson="geojson"
+      @hint="extentHint = $event"
+    />
+    <MapThemeProvider v-if="!independentContext" class="tw:contents">
+      <MapStatusLine
+        :status="pictureStatus"
+        :hint="showLayer && !hasNoData ? extentHint : undefined"
+        :top="statusTop"
+        :quiet="isAnyTimeBusy"
+        :isRetrying="isLayerRequested"
+        @retry="onRetry"
+        @zoomToLayer="extentControl?.zoomToLayer()"
+      />
+    </MapThemeProvider>
     <MapToolsControl :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
@@ -98,6 +122,7 @@
     <Teleport :to="mapHeader" :disabled="!mapHeader">
       <component
         :is="mapHeader ? 'div' : MapThemeProvider"
+        ref="controls"
         class="mapcomponent__controls-container"
       >
         <template v-if="panel">
@@ -249,6 +274,7 @@
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
+      :pictureDate="picture?.time"
       :auto-play="!independentContext && settings.wmsLayer.autoPlay"
     >
       <template #below-track>
@@ -287,6 +313,7 @@ import {
   watchEffect,
   onScopeDispose,
   shallowRef,
+  type ComponentPublicInstance,
   useTemplateRef,
 } from 'vue'
 import {
@@ -333,7 +360,6 @@ import debounce from 'lodash-es/debounce'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import {
   LngLat,
-  type LngLatBounds,
   type MapLayerMouseEvent,
   type MapLayerTouchEvent,
 } from 'maplibre-gl'
@@ -364,6 +390,7 @@ import OverlayLayer from '@/components/wms/OverlayLayer.vue'
 import { useColourScales } from '@/services/useColourScales'
 import {
   hasProvidedSelectedDate,
+  useIsProvidedDateBusy,
   useSelectedDate,
 } from '@/services/useSelectedDate'
 import { useDisplayTime } from '@/services/useDisplayTime'
@@ -379,6 +406,13 @@ import { useAggregations } from '@/services/useAggregations'
 import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
+import MapExtentControl from '@/components/map/MapExtentControl.vue'
+import MapStatusLine from '@/components/wms/MapStatusLine.vue'
+import { toValidBox, type ExtentHint } from '@/lib/map/extent'
+import type { LayerState } from '@/lib/map/pictureStatus'
+import { useMapPicture } from '@/services/useMapPicture'
+import { unrefElement, useElementSize } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
 import { useSearchContext } from '@/stores/searchContext'
 import ControlChip from '@/components/wms/ControlChip.vue'
@@ -398,6 +432,12 @@ interface Props {
   times?: Date[]
   timesDefault?: Date
   layerCapabilities?: Layer
+  layerState?: LayerState
+  /** The capabilities of the layer are asked for now */
+  isLayerRequested?: boolean
+  /** The node has a grid, also when the name of its layer is not known */
+  expectsLayer?: boolean
+  nodeId?: string
   elevation?: number
   locations?: Location[]
   geojson: FeatureCollection<Geometry, Location>
@@ -423,6 +463,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   layerName: '',
+  layerState: 'ready',
   filterIds: () => [],
 })
 
@@ -434,7 +475,10 @@ const emit = defineEmits([
   'update:ensembleSelection',
   'update:currentTime',
   'locationsDrawn',
+  'retryLayer',
 ])
+
+const { t } = useI18n()
 
 const { mobile } = useBreakpoints()
 
@@ -516,6 +560,8 @@ const showDateTimeSlider = computed(() => {
 watch(
   () => props.times,
   (times) => {
+    // The chosen time is still there when a next try succeeds
+    if (props.layerState === 'failed') return
     if (!times || times.length === 0) {
       selectedDateOfSlider.value = undefined
     }
@@ -575,12 +621,6 @@ useSpatialDisplayShortcuts({
 })
 
 const layerOptions = ref<AnimatedRasterLayerOptions>()
-const drawnLayer = shallowRef<AnimatedRasterLayerOptions>()
-const hasDrawFailed = ref(false)
-function onDrawn(layer?: AnimatedRasterLayerOptions) {
-  drawnLayer.value = layer
-  hasDrawFailed.value = false
-}
 const isLoading = ref(false)
 
 // The map of a dashboard panel says which panel it is. A map with a context
@@ -591,7 +631,9 @@ const shownLayerTitle = computed(() =>
 )
 // The time of the layer on the map; without a layer there is no time to show
 const shownLayerTime = computed(() =>
-  showLayer.value ? layerOptions.value?.time : undefined,
+  showLayer.value
+    ? (picture.value?.time ?? layerOptions.value?.time)
+    : undefined,
 )
 
 // Nothing to see when the layer already shows the name and has no time
@@ -611,6 +653,82 @@ const framed = computed(
 
 const showLayer = ref<boolean>(true)
 const layerKind = ref(LayerKind.Static)
+
+const isProvidedDateBusy = useIsProvidedDateBusy()
+const isAnyTimeBusy = computed(
+  () => isTimeBusy.value || isProvidedDateBusy.value,
+)
+const {
+  drawn: drawnLayer,
+  picture,
+  hasFailed: hasDrawFailed,
+  status: pictureStatus,
+  opacity: pictureOpacity,
+  isHidden: isPictureHidden,
+  onDrawn,
+  onRequest,
+  onFailed,
+  showNow: showPictureStatusNow,
+} = useMapPicture({
+  layerState: () => props.layerState,
+  capabilities: () => props.layerCapabilities,
+  times: () => props.times,
+  expectsLayer: () => props.expectsLayer || props.layerName !== '',
+  isLayerShown: showLayer,
+  requested: layerOptions,
+  isLoading,
+  isTimeBusy: isAnyTimeBusy,
+  drawnAs: layerKind,
+  isForReport: props.independentContext,
+})
+const hasNoData = computed(
+  () => props.layerCapabilities?.completelyMissing || !props.times?.length,
+)
+
+const rasterLayer = useTemplateRef('rasterLayer')
+/** The streamlines start anew, with all that they need */
+const retries = ref(0)
+/** Asks once more for what failed */
+function onRetry() {
+  if (pictureStatus.value?.kind === 'layerFailed') {
+    emit('retryLayer')
+    return
+  }
+  if (layerKind.value === LayerKind.Streamline) retries.value++
+  else rasterLayer.value?.retry()
+  showPictureStatusNow()
+}
+
+// The line with the status is below the controls, or below the header with them
+const controls = useTemplateRef<HTMLElement | ComponentPublicInstance>(
+  'controls',
+)
+const { height: controlsHeight } = useElementSize(
+  () =>
+    mapHeader.value ??
+    (unrefElement(controls.value) as HTMLElement | undefined),
+  undefined,
+  { box: 'border-box' },
+)
+const statusTop = computed(() =>
+  // The controls have that space around them
+  mapHeader.value
+    ? `${controlsHeight.value + 8}px`
+    : `${Math.max(controlsHeight.value, 8)}px`,
+)
+
+const extentControl = useTemplateRef('extentControl')
+const extentHint = ref<ExtentHint>()
+
+const streamlinesCaption = computed(() => {
+  const { title, animatedVectors } = props.layerCapabilities ?? {}
+  const isMoving = showLayer.value && layerKind.value === LayerKind.Streamline
+  // Nothing moves in a picture
+  if (!isMoving || !title || props.independentContext) return undefined
+  return animatedVectors?.particleType === 'wave-crest'
+    ? t('wms.movingCrests', { layer: title })
+    : t('wms.movingLines', { layer: title })
+})
 
 const localPinia = props.independentContext ? createPinia() : undefined
 const parentPinia = getActivePinia()
@@ -966,21 +1084,16 @@ const { capabilities: staticCapabilities } = useWmsCapabilities(baseUrl, {
   layerType: 'static',
 })
 
-const bounds = ref<LngLatBounds>()
-watch(
-  () => props.boundingBox,
-  (newBoundingBox) => {
-    if (!newBoundingBox) return
+const nodeBox = computed(() => toBox(props.boundingBox))
+const layerBox = computed(() => toBox(props.layerCapabilities?.boundingBox))
+// Where the map opens; the control for the extent moves it from there
+const startBox = nodeBox.value
 
-    const newBounds = convertBoundingBoxToLngLatBounds(newBoundingBox)
-
-    const boundsChanged = bounds.value?.toString() !== newBounds.toString()
-    if (boundsChanged) {
-      bounds.value = newBounds
-    }
-  },
-  { immediate: true },
-)
+function toBox(boundingBox: BoundingBox | undefined) {
+  return boundingBox
+    ? toValidBox(convertBoundingBoxToLngLatBounds(boundingBox))
+    : undefined
+}
 
 function onCoordinateClick(
   event: MapLayerMouseEvent | MapLayerTouchEvent,

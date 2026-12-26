@@ -24,6 +24,11 @@
             @locations-drawn="setDrawnLocations"
             @changeLayer="onLayerChange"
             :layer-capabilities="layerCapabilities"
+            :layer-state="layerState"
+            :is-layer-requested="loading"
+            :expects-layer="!!topologyNode?.gridDisplaySelection"
+            :node-id="topologyNode?.id"
+            @retry-layer="refreshLayer"
             :bounding-box="boundingBox"
             :times="times"
             :settings="settings.map"
@@ -48,6 +53,7 @@
           <SpatialTimeSeriesDisplay
             :layerName="layerName"
             :locationIds="locationIds"
+            :locationFilterId="locationFilterId"
             :latitude="latitude"
             :longitude="longitude"
             :topologyNode="topologyNode"
@@ -166,7 +172,13 @@ const filterOptions = computed(() => {
 })
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { layerCapabilities, times, loading } = useWmsLayerCapabilities(
+const {
+  layerCapabilities,
+  times,
+  loading,
+  state: layerState,
+  refresh: refreshLayer,
+} = useWmsLayerCapabilities(
   baseUrl,
   () => props.layerName,
   taskRunId,
@@ -200,9 +212,18 @@ const {
   error: locationsError,
   answeredAt: locationsAnsweredAt,
   refresh: refreshLocations,
+  getFilterId,
 } = useFilterLocations(baseUrl, filterIds, filterOptions)
 watch(locations, (newLocations) => {
   locationNamesStore.addLocationNames(newLocations ?? [])
+})
+
+// An id of the overview is not always one that the filters have
+const locationFilterId = computed(() => {
+  const locationId = props.locationIds?.split(',')[0]
+  return locationId && locations.value.length > 0
+    ? getFilterId(locationId)
+    : undefined
 })
 
 const selectedLocations = computed<Location[] | undefined>(() => {

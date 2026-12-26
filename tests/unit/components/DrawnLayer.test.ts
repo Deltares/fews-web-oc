@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createApp, h, nextTick, shallowRef, type Component } from 'vue'
+import { createApp, h, shallowRef, type Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnimatedRasterLayer, {
   type AnimatedRasterLayerOptions,
@@ -16,6 +16,9 @@ const fake = vi.hoisted(() => {
     isMoving: false,
     url: '',
     hasVelocities: true,
+    /** What the visualiser asks for */
+    time: '03:30',
+    requests: [] as { time: string; answer: () => void }[],
     update: undefined as (() => Promise<void>) | undefined,
     initialise: () => Promise.resolve(),
     transformRequest: undefined as ((request: Request) => unknown) | undefined,
@@ -75,6 +78,12 @@ vi.mock('@deltares/webgl-streamline-visualizer', () => ({
     initialise = () => fake.initialise()
     setPaused = () => {}
     async updateVelocityField() {
+      fire(fake.visualiser, 'start-loading')
+      const { time } = fake
+      fake.transformRequest?.(
+        new Request(`http://test/?request=GetMap&time=2026-12-25T${time}:00Z`),
+      )
+      await new Promise<void>((answer) => fake.requests.push({ time, answer }))
       this.boundingBoxWMS = fake.hasVelocities ? [0, 0, 1, 1] : null
     }
     waitForInitialisation = () => Promise.resolve(false)
@@ -107,6 +116,9 @@ function mountLayer(component: Component, prop: 'layer' | 'layerOptions') {
 beforeEach(() => {
   vi.useFakeTimers()
   fake.isMoving = false
+  fake.hasVelocities = true
+  fake.time = '03:30'
+  fake.requests.length = 0
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -148,6 +160,7 @@ describe('AnimatedRasterLayer', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { app, failed } = mountLayer(AnimatedRasterLayer, 'layer')
     const error = new Error('500')
+    await vi.advanceTimersByTimeAsync(100)
     fire(fake.map, 'error', { sourceId: 'overlay', error })
     fire(fake.map, 'error', { sourceId: 'source', error: new Error('abort') })
     expect(failed).not.toHaveBeenCalled()
@@ -174,43 +187,95 @@ describe('AnimatedRasterLayer', () => {
   })
 })
 
+describe('a request for a picture', () => {
+  it('says whether it is the one on the map, except when asked again', async () => {
+    const layer = shallowRef(at('03:30'))
+    const request = vi.fn()
+    const component = shallowRef<InstanceType<typeof AnimatedRasterLayer>>()
+    const app = createApp(() =>
+      h(AnimatedRasterLayer, {
+        ref: component,
+        layer: layer.value,
+        layerId: 'layer',
+        sourceId: 'source',
+        onRequest: request,
+      }),
+    )
+    app.mount(document.createElement('div'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(request).toHaveBeenLastCalledWith(false)
+    fake.url = urlAt('03:30')
+    fire(fake.map, 'sourcedata', {
+      sourceId: 'source',
+      sourceDataType: 'metadata',
+    })
+
+    layer.value = at('03:30')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(request).toHaveBeenLastCalledWith(true)
+    component.value?.retry()
+    expect(request).toHaveBeenLastCalledWith(false)
+    expect(request).toHaveBeenCalledTimes(3)
+    app.unmount()
+  })
+})
+
 describe('AnimatedStreamlineRasterLayer', () => {
-  function load(time: string) {
-    fire(fake.visualiser, 'start-loading')
-    fake.transformRequest?.(
-      new Request(`http://test/?request=GetMap&time=2026-12-25T${time}:00Z`),
-    )
-    fake.transformRequest?.(
-      new Request('http://test/?request=GetLegendGraphic'),
-    )
-  }
+  const wait = () => vi.advanceTimersByTimeAsync(0)
 
   it('says what the map draws once its velocities have arrived', async () => {
     const { app, layer, drawn } = mountLayer(
       AnimatedStreamlineRasterLayer,
       'layerOptions',
     )
-    load('03:30')
-    await nextTick()
+    void fake.update?.()
+    await wait()
     expect(drawn.value).toBeUndefined()
-    fire(fake.visualiser, 'end-loading')
+    fake.requests[0].answer()
+    await wait()
     expect(drawn.value).toBe(layer.value)
     app.unmount()
     expect(drawn.value).toBeUndefined()
   })
 
   it('says that the velocities failed, which the visualiser only logs', async () => {
-    const { app, failed } = mountLayer(
+    const { app, layer, failed } = mountLayer(
       AnimatedStreamlineRasterLayer,
       'layerOptions',
     )
-    await fake.update?.()
-    expect(failed).not.toHaveBeenCalled()
     fake.hasVelocities = false
-    await fake.update?.()
-    expect(failed).toHaveBeenCalledOnce()
+    void fake.update?.()
+    await wait()
+    expect(failed).not.toHaveBeenCalled()
+    fake.requests[0].answer()
+    await wait()
+    expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
     app.unmount()
-    fake.hasVelocities = true
+  })
+
+  it('asks for a later time after the earlier one has been answered', async () => {
+    const { app, layer, drawn } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    void fake.update?.()
+    await wait()
+    for (const time of ['04:00', '04:30']) {
+      layer.value = at(time)
+      fake.time = time
+      void fake.update?.()
+      await wait()
+    }
+    expect(fake.requests).toHaveLength(1)
+
+    fake.requests[0].answer()
+    await wait()
+    expect(drawn.value).toBeUndefined()
+    expect(fake.requests.map(({ time }) => time)).toEqual(['03:30', '04:30'])
+    fake.requests[1].answer()
+    await wait()
+    expect(drawn.value).toBe(layer.value)
+    app.unmount()
   })
 
   it('says that the start failed', async () => {
@@ -226,14 +291,18 @@ describe('AnimatedStreamlineRasterLayer', () => {
     app.unmount()
   })
 
-  it('does not count another time that the visualiser chose', () => {
-    const { app, drawn } = mountLayer(
+  it('does not count another time that the visualiser chose', async () => {
+    const { app, drawn, failed } = mountLayer(
       AnimatedStreamlineRasterLayer,
       'layerOptions',
     )
-    load('03:00')
-    fire(fake.visualiser, 'end-loading')
+    fake.time = '03:00'
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await wait()
     expect(drawn.value).toBeUndefined()
+    expect(failed).toHaveBeenCalledOnce()
     app.unmount()
   })
 })

@@ -1,0 +1,305 @@
+import { storyServiceUrl } from '@/components/sidepanel/thresholdsStoryService'
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
+import { defineComponent, h, ref, type PropType } from 'vue'
+import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+
+import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
+import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { provideMapSync } from '@/services/useMapSync'
+import { useUserSettingsStore } from '@/stores/userSettings'
+import { useSystemTimeStore } from '@/stores/systemTime'
+import SpatialDisplay from './SpatialDisplay.vue'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@/assets/maplibre-override.css'
+import '@/styles/layout-framed.css'
+
+// The same worker as the app, see src/main.ts
+setWorkerUrl(workerUrl)
+
+type Answer = 'ok' | 'wait' | 'fail'
+
+/** What the made-up web service answers, for the buttons and for tests */
+const service = {
+  pictures: 'ok' as Answer,
+  layers: 'ok' as Answer,
+  /** The times of the pictures that were asked for, or the area */
+  requests: [] as { request: string; time: string | null; bbox: string }[],
+  /** Answers all that waits */
+  release: () => {},
+  maps: [] as MapLibreMap[],
+}
+let waiting: (() => void)[] = []
+service.release = () => {
+  waiting.splice(0).forEach((answer) => answer())
+}
+
+const { addLayer } = MapLibreMap.prototype
+MapLibreMap.prototype.addLayer = function (...args) {
+  if (!service.maps.includes(this)) service.maps.push(this)
+  return addLayer.apply(this, args)
+}
+
+const hours = Array.from(
+  { length: 24 },
+  (_, hour) => `2026-12-26T${String(hour).padStart(2, '0')}:00:00Z`,
+)
+/** Around the reach, in the metres of the map */
+const reach = {
+  crs: 'EPSG:3857' as const,
+  minx: '400000',
+  miny: '6700000',
+  maxx: '700000',
+  maxy: '6900000',
+}
+const layerOf = (name: string, title: string, more = {}) => ({
+  name,
+  title,
+  groupName: 'sky',
+  groupTitle: 'Sky',
+  onlyGrids: true,
+  times: hours,
+  firstValueTime: hours[0],
+  lastValueTime: hours.at(-1),
+  keywordList: [{ forecastTime: hours[0] }],
+  boundingBox: reach,
+  ...more,
+})
+const layers = [
+  layerOf('rain', 'Rain'),
+  layerOf('snow', 'Snow'),
+  layerOf('fog', 'Fog', { completelyMissing: true }),
+  layerOf('pond', 'Pond', {
+    boundingBox: { ...reach, maxx: '402000', miny: '6898000' },
+  }),
+  layerOf('wind', 'Wind', { animatedVectors: { particleType: 'default' } }),
+]
+
+/** A shower that moves with the hours */
+async function draw(url: URL): Promise<Response> {
+  const width = Number(url.searchParams.get('width'))
+  const height = Number(url.searchParams.get('height'))
+  const canvas = new OffscreenCanvas(width, height)
+  const context = canvas.getContext('2d')!
+  const hour = new Date(url.searchParams.get('time') ?? '').getUTCHours()
+  const x = width * (0.2 + (hour / 24) * 0.6)
+  for (const [radius, colour] of [
+    [0.3, '#addfff'],
+    [0.2, '#5a7dff'],
+    [0.1, '#0000ff'],
+  ] as const) {
+    context.fillStyle = colour
+    context.beginPath()
+    context.arc(x, height / 2, height * radius, 0, 2 * Math.PI)
+    context.fill()
+  }
+  const image = await canvas.convertToBlob()
+  return new Response(image, { headers: { 'Content-Type': 'image/png' } })
+}
+
+function answerWith(
+  kind: Answer,
+  answer: () => Response | Promise<Response>,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const failed = () => new Response('', { status: 500 })
+  if (kind !== 'wait') {
+    return Promise.resolve(kind === 'ok' ? answer() : failed())
+  }
+  return new Promise((resolve, reject) => {
+    waiting.push(() => resolve(answer()))
+    signal?.addEventListener('abort', () =>
+      reject(new DOMException('Aborted', 'AbortError')),
+    )
+  })
+}
+
+function mockRequests(locations: [number, number][]) {
+  service.pictures = 'ok'
+  service.layers = 'ok'
+  service.requests = []
+  service.maps = []
+  waiting = []
+  Object.assign(window, { storyService: service })
+
+  provideHostWebserviceContext({
+    getBaseUrl: () => storyServiceUrl,
+    getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+  })
+  provideHostRefreshContext({ systemTick: ref<Date>() })
+  const originalFetch = window.fetch.bind(window)
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : undefined
+    const url = new URL(request?.url ?? String(input), window.location.origin)
+    if (url.pathname.endsWith('/style.json')) {
+      return Promise.resolve(
+        Response.json({
+          version: 8,
+          sources: {},
+          layers: [
+            {
+              id: 'land',
+              type: 'background',
+              paint: { 'background-color': '#e9eaea' },
+            },
+          ],
+        }),
+      )
+    }
+    if (!url.pathname.includes('/test-fews/')) return originalFetch(input, init)
+
+    const query = url.searchParams
+    const wms = query.get('request')
+    const signal = init?.signal ?? request?.signal
+    if (wms) {
+      service.requests.push({
+        request: wms,
+        time: query.get('time'),
+        bbox: query.get('bbox') ?? '',
+      })
+    }
+    if (wms === 'GetMap') {
+      return answerWith(service.pictures, () => draw(url), signal)
+    }
+    if (wms === 'GetLegendGraphic') {
+      return Promise.resolve(
+        Response.json({
+          title: 'Classic',
+          unit: 'mm',
+          legend: [
+            { lowerValue: 0, color: '#ffffff' },
+            { lowerValue: 5, color: '#5a7dff' },
+            { lowerValue: 30, color: '#0000ff' },
+          ],
+        }),
+      )
+    }
+    if (wms === 'GetCapabilities') {
+      if (query.get('layerType') === 'static') {
+        return Promise.resolve(Response.json({ layers: [], groups: [] }))
+      }
+      const name = query.get('layers')
+      const asked = layers.filter((layer) => !name || layer.name === name)
+      const answer = () => Response.json({ title: 'Story', layers: asked })
+      return answerWith(name ? service.layers : 'ok', answer, signal)
+    }
+    if (url.pathname.endsWith('/locations')) {
+      return Promise.resolve(
+        Response.json({
+          type: 'FeatureCollection',
+          features: locations.map((coordinates, index) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates },
+            properties: {
+              locationId: `gauge-${index}`,
+              locationName: `Gauge ${index}`,
+            },
+          })),
+        }),
+      )
+    }
+    return Promise.resolve(Response.json({}))
+  }) as typeof window.fetch
+}
+
+const nodeBoxes = {
+  basin: { ...reach, minx: '200000', maxx: '900000', miny: '6600000' },
+  far: { ...reach, minx: '9000000', maxx: '9400000' },
+}
+
+/** A map of a node, with buttons for what its web service answers */
+export const Default = defineComponent({
+  props: {
+    ...frameProps,
+    layer: { type: String, default: 'rain' },
+    box: { type: String as PropType<keyof typeof nodeBoxes>, default: '' },
+    locations: {
+      type: Array as PropType<[number, number][]>,
+      default: () => [],
+    },
+    framed: Boolean,
+    /** So many maps that move together */
+    maps: { type: Number, default: 1 },
+    height: { type: Number, default: 420 },
+  },
+  setup(props) {
+    mockRequests(props.locations)
+    useSystemTimeStore()
+    const userSettings = useUserSettingsStore()
+    userSettings.preferredLayerKind = null
+    const layout = userSettings.get('ui.layout')
+    if (layout?.type === 'oneOfMultiple') {
+      userSettings.add({
+        ...layout,
+        value: props.framed ? 'framed' : 'classic',
+      })
+    }
+    provideMapSync()
+
+    const layerName = ref(props.layer)
+    const box = ref<string>(props.box)
+    const nodeId = ref('reach')
+    const settings = getDefaultSettings()
+    const getNode = (): TopologyNode => ({
+      id: nodeId.value,
+      name: 'Reach',
+      ...(props.locations.length > 0 && { filterIds: ['gauges'] }),
+      ...(layerName.value && {
+        gridDisplaySelection: { plotId: layerName.value },
+      }),
+      boundingBox: nodeBoxes[box.value as keyof typeof nodeBoxes],
+    })
+    const choices: [string, () => void][] = [
+      ['Pictures come', () => (service.pictures = 'ok')],
+      ['Pictures wait', () => (service.pictures = 'wait')],
+      ['Pictures fail', () => (service.pictures = 'fail')],
+      ['Layers fail', () => (service.layers = 'fail')],
+      ['Layers come', () => (service.layers = 'ok')],
+      ['Answer now', () => service.release()],
+      ...layers.map(({ name, title }): [string, () => void] => [
+        `Layer ${title}`,
+        () => (layerName.value = name),
+      ]),
+      [
+        'Far node',
+        () => {
+          nodeId.value = 'far'
+          box.value = 'far'
+        },
+      ],
+    ]
+
+    return () =>
+      frame(props as unknown as FrameProps, () => [
+        h(
+          'div',
+          {
+            class: props.framed ? 'weboc-layout' : undefined,
+            'data-layout': props.framed ? 'framed' : undefined,
+            'data-testid': 'map-host',
+            style: `display: flex; height: ${props.height}px`,
+          },
+          Array.from({ length: props.maps }, (_, key) =>
+            h('div', { key, style: 'flex: 1; min-width: 0' }, [
+              h(SpatialDisplay, {
+                topologyNode: getNode(),
+                layerName: layerName.value,
+                settings,
+              }),
+            ]),
+          ),
+        ),
+        h(
+          'div',
+          {
+            style: 'display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px',
+          },
+          choices.map(([name, onClick]) => h('button', { onClick }, name)),
+        ),
+      ])
+  },
+})
