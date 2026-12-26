@@ -1,11 +1,14 @@
 <template>
   <section class="point-readout" :aria-label="t('pointValue.title')">
-    <p
-      class="point-readout__main"
-      :class="{ 'point-readout__main--value': text.isValue }"
-      data-testid="point-value"
-    >
-      {{ text.main }}
+    <p class="point-readout__main" data-testid="point-value">
+      <template v-if="text.value">
+        <span class="point-readout__number">{{ text.value.number }}</span>
+        {{ ' ' }}
+        <span v-if="text.value.unit" class="point-readout__part">{{
+          text.value.unit
+        }}</span>
+      </template>
+      <template v-else>{{ text.main }}</template>
     </p>
     <UiIconButton
       icon="mdi-close"
@@ -18,7 +21,7 @@
       <template v-if="text.details.length === 0">&nbsp;</template>
       <template v-for="(detail, index) in text.details" :key="index">
         <template v-if="index > 0">{{ ' · ' }}</template>
-        <span>{{ detail }}</span>
+        <span class="point-readout__part">{{ detail }}</span>
       </template>
     </p>
     <div class="point-readout__foot">
@@ -66,8 +69,8 @@ const { t } = useI18n()
   gap: 0 8px;
   align-items: center;
   padding-bottom: 2px;
-  /* Between words, never within a number */
-  overflow-wrap: break-word;
+  /* Between words, never within one */
+  overflow-wrap: normal;
 }
 
 .point-readout p {
@@ -89,7 +92,7 @@ const { t } = useI18n()
   font-variant-numeric: tabular-nums;
 }
 
-.point-readout__main--value {
+.point-readout__number {
   white-space: nowrap;
 }
 
@@ -103,7 +106,7 @@ const { t } = useI18n()
 }
 
 /* A part goes to the next line as a whole, when it fits there */
-.point-readout__details > span {
+.point-readout__part {
   display: inline-block;
   max-width: 100%;
 }

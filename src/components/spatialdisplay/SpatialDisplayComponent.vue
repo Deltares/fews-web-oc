@@ -69,6 +69,8 @@
         :slider="legendSlider"
         @placeSlider="sliderPlacement = $event"
         :hasReadout="!!pointText"
+        :isReadoutPending="isPointPending"
+        :readoutSubject="pointSubject"
         :mark="pointMark"
       >
         <template v-if="pointText" #readout>
@@ -1480,6 +1482,7 @@ const {
   formerPoint,
   state: pointState,
   text: pointText,
+  isPending: isPointPending,
   mark: pointMark,
   canRead: canReadPoint,
   pick: pickPoint,
@@ -1506,6 +1509,9 @@ const {
       : undefined,
   scaleUnit: () => currentColourScale.value?.unit,
 })
+const pointSubject = computed(() =>
+  [props.layerName, point.value?.lng, point.value?.lat].join(),
+)
 const mapTools = useTemplateRef('mapTools')
 
 function openPointChart(): void {

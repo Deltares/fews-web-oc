@@ -8,8 +8,8 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 export interface PointText {
   /** The value with its unit, or why there is none */
   main: string
-  /** It is a number, not a reason */
-  isValue: boolean
+  /** The parts of `main`, when that is a value and not a reason */
+  value?: { number: string; unit?: string }
   /** What the value is of */
   details: string[]
   place: string
@@ -29,7 +29,9 @@ function getPeriod(state: PointState, t: Translate): string[] {
   }
   const { query } = state
   if (!query) return []
-  const kind = state.status === 'value' ? state.kind : query.kind
+  // Whether FEWS has what a sum needs is only known from its answer
+  const asked = query.kind === 'sum' ? 'step' : query.kind
+  const kind = ('kind' in state && state.kind) || asked
   const time = formatDisplayDate(query.time, 'shortDateTime')
   if (kind === 'step') return [t('pointValue.at', { time })]
   if (kind === 'stepOnly' || !query.start) {
@@ -58,8 +60,10 @@ export function getPointText(
   t: Translate,
 ): PointText {
   let main = '…'
+  let value: PointText['value']
   if (state.status === 'value') {
-    main = [formatPointValue(state.value), state.unit].filter(Boolean).join(' ')
+    value = { number: formatPointValue(state.value), unit: state.unit }
+    main = [value.number, value.unit].filter(Boolean).join(' ')
   } else if (state.status !== 'waiting') {
     main = t(`pointValue.${state.status}`)
   }
@@ -71,7 +75,7 @@ export function getPointText(
   const isKnown = state.status !== 'waiting' && state.status !== 'reading'
   return {
     main,
-    isValue: state.status === 'value',
+    value,
     details,
     place,
     spoken: isKnown ? [main, ...details, place].join(', ') : '',

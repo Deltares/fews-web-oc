@@ -234,6 +234,16 @@ describe('the value at a point', () => {
     'kg m⁻² s⁻¹',
     'l/s',
     'mm/m',
+    'W/m2',
+    'W/m²',
+    'W m-2',
+    'W m⁻²',
+    'kW/m2',
+    'MW/m2',
+    'Watt/m2',
+    'cumecs',
+    'cms',
+    'cfs',
   ])('does not add up a rate in %s', (units) => {
     const response = answer({ hours: range(6, 30), units })
     expect(read(day(30), response)).toMatchObject({
@@ -261,6 +271,13 @@ describe('the value at a point', () => {
     'kg m^-2',
     'kg m⁻²',
     'mg l-1',
+    'Wh/m2',
+    'kWh/m2',
+    'W h/m2',
+    'W h m-2',
+    'J/m2',
+    'MJ m-2',
+    'cm',
   ])('adds up %s', (units) => {
     const response = answer({ hours: range(7, 30), units })
     expect(read(day(30), response)).toMatchObject({ kind: 'sum' })

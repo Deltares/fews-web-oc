@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import { findUsefulBox } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
-import { getPointText } from '@/lib/map/pointText'
+import { getPointText, type PointText } from '@/lib/map/pointText'
 import type { GridPoint, PictureInfo } from '@/lib/map/pointValue'
 import { usePointValue, type PointState } from '@/services/usePointValue'
 
@@ -80,10 +80,18 @@ export function usePointReadout(options: Options) {
     return toValue(options.hasNoData) ? { status: 'none' } : valueState.value
   })
 
-  const text = computed(() =>
-    state.value && point.value
-      ? getPointText(state.value, point.value, toValue(options.member), t)
-      : undefined,
+  const text = computed<PointText | undefined>((former) => {
+    if (!state.value || !point.value) return undefined
+    const member = toValue(options.member)
+    const next = getPointText(state.value, point.value, member, t)
+    // Another point or time is read first. So this is newer data with the same
+    // value, which is not told again
+    const isSame = next.value && former?.value && next.main === former.main
+    return isSame ? { ...next, spoken: former.spoken } : next
+  })
+  /** The next text is still to come */
+  const isPending = computed(() =>
+    ['waiting', 'reading'].includes(state.value?.status ?? ''),
   )
 
   /** The value, when it is what the colours are of */
@@ -95,7 +103,17 @@ export function usePointReadout(options: Options) {
     return kind === 'stepOnly' || isOtherUnit ? undefined : value
   })
 
-  return { point, formerPoint, state, text, mark, canRead, pick, retry }
+  return {
+    point,
+    formerPoint,
+    state,
+    text,
+    isPending,
+    mark,
+    canRead,
+    pick,
+    retry,
+  }
 }
 
 function isInBox(box: LngLatBounds, { lng, lat }: GridPoint): boolean {

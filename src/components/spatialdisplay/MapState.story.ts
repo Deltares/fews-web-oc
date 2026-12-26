@@ -31,10 +31,15 @@ const service = {
   layers: 'ok' as Answer,
   /** The values at a point */
   values: 'ok' as Answer,
+  /** What newer data adds to them */
+  added: 0,
+  unit: 'mm',
   /** The queries for them */
   valueQueries: [] as Record<string, string>[],
   /** The times of the pictures that were asked for, or the area */
   requests: [] as { request: string; time: string | null; bbox: string }[],
+  /** Of newer data */
+  lastValueTime: undefined as string | undefined,
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
@@ -152,12 +157,15 @@ function valuesAt(query: URLSearchParams): Response {
     .map((time) => ({
       date: time.toISOString().slice(0, 10),
       time: time.toISOString().slice(11, 19),
-      value: time.getUTCHours() === 12 ? '-999' : `${time.getUTCHours() / 2}`,
+      value:
+        time.getUTCHours() === 12
+          ? '-999'
+          : `${time.getUTCHours() / 2 + service.added}`,
       flag: '0',
     }))
   const header = {
     missVal: '-999',
-    units: 'mm',
+    units: service.unit,
     timeStep: { unit: 'second', multiplier: '3600' },
     ensembleMemberId: query.get('ensembleMemberId') ?? undefined,
   }
@@ -208,7 +216,11 @@ async function answerWms(
     const times = query.has('onlyHeaders') ? undefined : service.visualiserTimes
     const asked = layers
       .filter((layer) => !name || layer.name === name)
-      .map((layer) => (times ? { ...layer, times } : layer))
+      .map((layer) => ({
+        ...layer,
+        ...(times && { times }),
+        lastValueTime: service.lastValueTime ?? layer.lastValueTime,
+      }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     return answerWith(name ? service.layers : 'ok', answer, signal)
   }
@@ -221,6 +233,9 @@ function mockRequests(locations: [number, number][]) {
   service.requests = []
   service.values = 'ok'
   service.valueQueries = []
+  service.added = 0
+  service.unit = 'mm'
+  service.lastValueTime = undefined
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -309,7 +324,7 @@ export const Default = defineComponent({
   setup(props) {
     mockRequests(props.locations)
     void setI18nLanguage(i18n, props.locale)
-    useSystemTimeStore()
+    const systemTime = useSystemTimeStore()
     const userSettings = useUserSettingsStore()
     userSettings.preferredLayerKind = null
     const layout = userSettings.get('ui.layout')
@@ -351,6 +366,13 @@ export const Default = defineComponent({
       ['Values wait', () => (service.values = 'wait')],
       ['Values fail', () => (service.values = 'fail')],
       ['Answer now', () => service.release()],
+      [
+        'Newer data',
+        () => {
+          service.lastValueTime = '2026-12-27T00:00:00Z'
+          systemTime.lastSyncedAt = new Date()
+        },
+      ],
       ...layers.map(({ name, title }): [string, () => void] => [
         `Layer ${title}`,
         () => (layerName.value = name),
