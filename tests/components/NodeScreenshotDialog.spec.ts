@@ -758,3 +758,124 @@ test('leaves the search and the period for tasks of the page alone', async ({
   await expect(dialog).toBeHidden()
   await expect(pageContext).toHaveText(before)
 })
+
+test('has the threshold levels with their icons and names in the picture, above the colours', async ({
+  mount,
+  page,
+}) => {
+  await mockFewsEndpoints(page)
+  // The choice of the user for the map of the page is not for a picture
+  await page.addInitScript(() => {
+    // Not on the blank page before the gallery
+    if (location.protocol === 'about:') return
+    sessionStorage.setItem('weboc-map-threshold-key-v1.0.0', 'folded')
+  })
+  await page.route('**/test-fews/**/locations?*', (route) =>
+    route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [4, 51.6] },
+            properties: {
+              locationId: 'quay',
+              locationName: 'Quay',
+              shortName: 'Quay',
+              iconName: 'gauge.svg',
+              thresholdSeverity: 2,
+              thresholdIconName: 'warning.svg',
+            },
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/test-fews/**/topology/thresholds?*', (route) =>
+    route.fulfill({
+      json: {
+        topologyNodes: [
+          {
+            id: 'south-level',
+            levelThresholdWarningLevels: [
+              {
+                id: 'warning',
+                name: 'Warning',
+                severity: 2,
+                icon: 'warning.svg',
+              },
+            ],
+            levelThresholdCrossings: [
+              {
+                locationId: 'quay',
+                parameterId: 'H',
+                warningLevelId: 'warning',
+                severity: 2,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/test-fews/**/*.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" fill="#12fe34"/></svg>',
+    }),
+  )
+  const component = await mount(story, { initialNodeId: 'south-level' })
+  await component.getByRole('button', { name: 'Edit', exact: true }).click()
+  await component.getByRole('button', { name: 'Add screenshot' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Capture node screenshot' })
+  const nodeField = dialog.getByRole('combobox', { name: 'Select node' })
+  await nodeField.fill('South Basin')
+  await page.getByRole('option', { name: 'Water level · South Basin' }).click()
+
+  const legend = dialog.getByRole('figure', { name: 'Map legend' })
+  await expect(legend.getByText('Threshold levels')).toBeVisible()
+  await expect(legend.getByRole('listitem')).toHaveText(/Warning\s*·\s*1 loc\./)
+  await expect(legend.getByText('Current speed')).toBeVisible()
+  await expect(legend.getByRole('button')).toHaveCount(0)
+  const area = await legend.evaluate((element) => {
+    const map = element.closest('.preview')!.querySelector('canvas')!
+    const [own, all] = [element, map].map((e) => e.getBoundingClientRect())
+    return {
+      left: (own.left - all.left) / all.width,
+      top: (own.top - all.top) / all.height,
+      width: own.width / all.width,
+      height: own.height / all.height,
+    }
+  })
+
+  await dialog.getByRole('button', { name: 'Add screenshot' }).click()
+  await expect(dialog).toBeHidden()
+  const image = component.locator('.tiptap img[data-report-screenshot]')
+  await expect(image).toBeVisible()
+  // The icon has a colour that nothing else on the map has
+  const found = await image.evaluate(async (element, area) => {
+    const picture = element as HTMLImageElement
+    await picture.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = picture.naturalWidth
+    canvas.height = picture.naturalHeight
+    const context = canvas.getContext('2d')!
+    context.drawImage(picture, 0, 0)
+    const { data } = context.getImageData(
+      area.left * canvas.width,
+      area.top * canvas.height,
+      area.width * canvas.width,
+      area.height * canvas.height,
+    )
+    let icon = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const isIcon =
+        Math.abs(data[i] - 0x12) < 4 &&
+        Math.abs(data[i + 1] - 0xfe) < 4 &&
+        Math.abs(data[i + 2] - 0x34) < 4
+      if (isIcon) icon += 1
+    }
+    return icon
+  }, area)
+  expect(found).toBeGreaterThan(100)
+})

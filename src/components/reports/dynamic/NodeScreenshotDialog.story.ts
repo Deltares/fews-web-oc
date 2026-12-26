@@ -98,6 +98,7 @@ const topology: TopologyNode[] = [
         id: 'south-level',
         name: 'Water level',
         gridDisplaySelection: { plotId: 'south_level' },
+        filterIds: ['gauges'],
       },
     ],
   },
