@@ -22,7 +22,12 @@
       @keydown="onKeydown"
     >
       <!-- First, so that it is in view when the legend scrolls -->
-      <div v-if="hasReadout" ref="readout" class="map-legend__readout">
+      <div
+        v-if="hasReadout"
+        ref="readout"
+        class="map-legend__readout"
+        :style="{ minHeight: heldHeight && `${heldHeight}px` }"
+      >
         <slot name="readout" />
       </div>
       <ThresholdKey
@@ -189,6 +194,10 @@ interface Props {
   swatches?: LegendSwatch[]
   /** The slot `readout` has the value at a point */
   hasReadout?: boolean
+  /** Its text is still to come */
+  isReadoutPending?: boolean
+  /** The layer and the point that it is of */
+  readoutSubject?: string
   /** That value, when it is on the colour scale */
   mark?: number
   /** What the colours do not show at this time */
@@ -219,6 +228,7 @@ const props = withDefaults(defineProps<Props>(), {
   title: '',
   heading: undefined,
   swatches: () => [],
+  readoutSubject: undefined,
   mark: undefined,
   note: '',
   age: '',
@@ -440,6 +450,19 @@ watch(
   () => props.hasReadout,
   () => plate.value?.scrollTo({ top: 0 }),
   { flush: 'post' },
+)
+// Until the next answer the readout keeps the height of the last one, as the
+// texts in between are shorter. Before the update, so with the last answer
+const heldHeight = ref<number>()
+watch(
+  [() => props.isReadoutPending, () => props.readoutSubject, mapWidth],
+  ([isPending, ...place], [wasPending, ...formerPlace]) => {
+    const isElsewhere = place.some((part, i) => part !== formerPlace[i])
+    if (!isPending || isElsewhere) heldHeight.value = undefined
+    else if (!wasPending) {
+      heldHeight.value = readout.value?.getBoundingClientRect().height
+    }
+  },
 )
 /** All but the levels */
 const otherHeight = computed(

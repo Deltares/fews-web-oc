@@ -8,6 +8,9 @@ interface StoryService {
   requests: { request: string }[]
   maps: MapLibreMap[]
   valueQueries: Record<string, string>[]
+  /** What newer data adds to the values */
+  added: number
+  unit: string
 }
 type StoryWindow = Window & { storyService: StoryService }
 
@@ -277,6 +280,143 @@ test('the legend keeps its height at each step', async ({ mount, page }) => {
   expect(new Set(heights).size).toBe(1)
 })
 
+test('the legend keeps its height while it reads, on a narrow phone in German', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await mount(story, { layer: 'total', locale: 'de-DE' })
+  await page.waitForTimeout(1500)
+  const map = page.getByRole('region', { name: /^(Map|Karte)$/ })
+  const getHeight = async () =>
+    (await page.locator('.map-legend__plate').boundingBox())!.height
+  await map.click({ position: { x: 150, y: 150 } })
+  await expect(value(page)).toHaveText('22.5 mm')
+  const setService = (unit: string) =>
+    page.evaluate((unit) => {
+      ;(window as unknown as StoryWindow).storyService.unit = unit
+    }, unit)
+  // The next answer is higher than the texts in between
+  for (const unit of ['mm', 'mm water equivalent']) {
+    await setService(unit)
+    const height = await getHeight()
+    await press(page, 'Pictures wait')
+    await press(page, 'Values wait')
+    await page.getByRole('button', { name: 'Nächster Zeitschritt' }).click()
+    await expect(value(page)).toHaveText('…')
+    expect(await getHeight()).toBe(height)
+    await press(page, 'Pictures come')
+    await press(page, 'Answer now')
+    await expect(value(page)).toHaveText('Wird gelesen …')
+    expect(await getHeight()).toBe(height)
+    await press(page, 'Values come')
+    await press(page, 'Answer now')
+    await expect(value(page)).toContainText(unit)
+  }
+  const height = await getHeight()
+
+  // Another point has a height of its own
+  await press(page, 'Values wait')
+  await map.click({ position: { x: 230, y: 150 } })
+  await expect(value(page)).toHaveText('Wird gelesen …')
+  await expect.poll(getHeight).toBeLessThan(height)
+
+  // So has a map of another width
+  await press(page, 'Values come')
+  await press(page, 'Answer now')
+  await expect(value(page)).toContainText('water')
+  const atPoint = await getHeight()
+  await press(page, 'Values wait')
+  await page.getByRole('button', { name: 'Nächster Zeitschritt' }).click()
+  await expect(value(page)).toHaveText('Wird gelesen …')
+  expect(await getHeight()).toBe(atPoint)
+  await page.setViewportSize({ width: 390, height: 640 })
+  await expect.poll(getHeight).toBeLessThan(atPoint)
+})
+
+test('a long unit goes to the next line, and is not cut', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await mount(story, { layer: 'total', locale: 'de-DE' })
+  await page.waitForTimeout(1500)
+  await page.evaluate(() => {
+    ;(window as unknown as StoryWindow).storyService.unit =
+      'mm water equivalent of the snow'
+  })
+  await page
+    .getByRole('region', { name: /^(Map|Karte)$/ })
+    .click({ position: { x: 150, y: 150 } })
+  await expect(value(page)).toHaveText('22.5 mm water equivalent of the snow')
+  const { isCut, wordLines } = await value(page).evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const wordLines: number[] = []
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text
+      for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
+        const range = document.createRange()
+        range.setStart(node, index)
+        range.setEnd(node, index + word.length)
+        wordLines.push(range.getClientRects().length)
+      }
+    }
+    return { isCut: element.scrollWidth > element.clientWidth, wordLines }
+  })
+  expect(isCut).toBe(false)
+  expect(wordLines).toEqual(Array(7).fill(1))
+})
+
+test('follows newer data without going blank, and tells only another value', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await isDrawn(page)
+  await clickMap(page)
+  await expect(value(page)).toHaveText('5 mm')
+  // All that is shown and told from here on
+  await page.evaluate(() => {
+    const seen: string[] = []
+    const told: string[] = []
+    Object.assign(window, { seen, told })
+    const follow = (selector: string, texts: string[]) => {
+      const element = document.querySelector(selector)!
+      new MutationObserver(() =>
+        texts.push(element.textContent!.replace(/\s+/g, ' ').trim()),
+      ).observe(element, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+    }
+    follow('[data-testid="point-value"]', seen)
+    follow('[aria-live="polite"].tw\\:sr-only', told)
+  })
+  const getTexts = () =>
+    page.evaluate(() => {
+      const { seen, told } = window as unknown as Record<string, string[]>
+      return { seen, told }
+    })
+  const setService = (added: number) =>
+    page.evaluate((added) => {
+      ;(window as unknown as StoryWindow).storyService.added = added
+    }, added)
+
+  // Newer data with another value
+  await setService(1)
+  await press(page, 'Values wait')
+  await press(page, 'Newer data')
+  await expect.poll(async () => (await getQueries(page)).length).toBe(2)
+  await expect(value(page)).toHaveText('5 mm')
+  expect(await getTexts()).toEqual({ seen: [], told: [] })
+  await press(page, 'Answer now')
+  await expect(value(page)).toHaveText('6 mm')
+  const { seen, told } = await getTexts()
+  expect(new Set(seen)).toEqual(new Set(['6 mm']))
+  expect(told).toEqual([expect.stringMatching(/^6 mm, /)])
+})
+
 test('a long value stays on one line on the narrowest phone, in German', async ({
   mount,
   page,
@@ -292,8 +432,6 @@ test('a long value stays on one line on the narrowest phone, in German', async (
     page.getByRole('button', { name: 'Diagramm öffnen' }),
   ).toBeVisible()
   const { lines, isCut, below } = await value(page).evaluate((element) => {
-    const text = document.createRange()
-    text.selectNodeContents(element)
     const plate = element.closest('.map-legend__plate')!
     const button = element
       .closest('section')!
@@ -302,7 +440,10 @@ test('a long value stays on one line on the narrowest phone, in German', async (
       .closest('section')!
       .querySelector('.point-readout__place')!
     return {
-      lines: text.getClientRects().length,
+      lines: Math.round(
+        element.clientHeight /
+          Number.parseFloat(getComputedStyle(element).lineHeight),
+      ),
       isCut: plate.scrollWidth > plate.clientWidth,
       below:
         button.getBoundingClientRect().top >=

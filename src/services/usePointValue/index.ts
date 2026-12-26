@@ -68,6 +68,8 @@ export function usePointValue(options: Options) {
   const point = shallowRef<GridPoint>()
   const answer = shallowRef<{
     key: string
+    subject: string
+    query: PointQuery
     result: PointResult | { status: 'failed' }
   }>()
 
@@ -78,16 +80,28 @@ export function usePointValue(options: Options) {
     // Newer data can have other values for the same time
     const { runStart, dataVersion } = toValue(options.info)
     const key = [query?.filter, query?.kind, runStart, dataVersion]
-    return { query, key: JSON.stringify(key) }
+    // The same without the data: a sum from the run starts later in a newer one
+    const subject = [
+      { ...query?.filter, startTime: undefined },
+      picture.aggregationLabel,
+    ]
+    return {
+      query,
+      key: JSON.stringify(key),
+      subject: JSON.stringify(subject),
+    }
   })
 
   const state = computed<PointState | undefined>(() => {
     if (!point.value) return undefined
     const isBusy = toValue(options.isBusy)
     if (!asked.value) return { status: 'waiting', isBusy }
-    const { query, key } = asked.value
+    const { query, subject } = asked.value
     if (!query) return { status: 'none' }
-    if (answer.value?.key === key) return { ...answer.value.result, query }
+    // Of older data it stays until the answer of the newer data is there
+    if (answer.value?.subject === subject) {
+      return { ...answer.value.result, query: answer.value.query }
+    }
     return isBusy ? { status: 'waiting', isBusy } : { status: 'reading', query }
   })
 
@@ -99,7 +113,7 @@ export function usePointValue(options: Options) {
     controller = undefined
   }
 
-  async function read(query: PointQuery, key: string) {
+  async function read(query: PointQuery, key: string, subject: string) {
     const own = new AbortController()
     controller = own
     const provider = new PiWebserviceProvider(
@@ -116,7 +130,7 @@ export function usePointValue(options: Options) {
     }
     // An answer that is late never replaces a newer one
     if (own.signal.aborted) return
-    answer.value = { key, result }
+    answer.value = { key, subject, query, result }
   }
 
   watch(
@@ -124,20 +138,21 @@ export function usePointValue(options: Options) {
     ([key, isBusy, newPoint], [formerKey, , formerPoint]) => {
       if (key === formerKey && controller && !isBusy) return
       cancel()
-      const query = asked.value?.query
-      if (!key || !query || isBusy || answer.value?.key === key) return
+      const { query, subject } = asked.value ?? {}
+      if (!key || !query || !subject || isBusy || answer.value?.key === key)
+        return
       const delay = newPoint === formerPoint ? REST_MS : 0
-      timer = setTimeout(() => void read(query, key), delay)
+      timer = setTimeout(() => void read(query, key, subject), delay)
     },
   )
   onScopeDispose(cancel)
 
   function retry() {
-    const { query, key } = asked.value ?? {}
-    if (!query || !key) return
+    const { query, key, subject } = asked.value ?? {}
+    if (!query || !key || !subject) return
     cancel()
     answer.value = undefined
-    void read(query, key)
+    void read(query, key, subject)
   }
 
   return { point, state, retry }

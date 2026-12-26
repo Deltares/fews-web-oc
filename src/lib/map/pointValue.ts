@@ -109,8 +109,10 @@ export type PointResult =
       /** Of a sum: the steps with a value, and those of the whole period */
       steps?: { found: number; expected: number }
     }
-  /** `several`: FEWS does not say which of its series is on the map */
-  | { status: 'none' | 'several' }
+  /** The kind only of a sum whose steps are all without a value */
+  | { status: 'none'; kind?: 'sum' }
+  /** FEWS does not say which of its series is on the map */
+  | { status: 'several' }
 
 const STEP_UNITS: Record<string, number> = {
   second: 1000,
@@ -136,16 +138,24 @@ const PER_AREA = [
   /\b(?:ha|l) ?\^?(?:[-−]1|⁻¹)/gi,
 ]
 
+/** A flow without a division in its unit */
+const FLOW = /^(?:cumecs?|cusecs?|cms|cfs)$/i
+/** A power, as W or kW; not an energy, as Wh or "W h" */
+const POWER = /^[kmgt]?w(?:atts?)?\b(?![ .·*]*(?:h|s)\b)/i
+
 /**
- * A unit with another division, such as mm/h, "mm per hour" or mm h-1: adding
- * up the steps of a rate is no sum. An amount per area, as kg/m2, is one.
+ * A flow, a power or a unit with another division, such as mm/h, "mm per hour"
+ * or mm h-1: adding up the steps of a rate is no sum. An amount per area, as
+ * kg/m2, is one.
  */
 function isRate(unit = ''): boolean {
   const rest = PER_AREA.reduce(
     (text, part) => text.replace(part, ''),
     unit.trim(),
   )
-  return /[/⁻]|\bper\b|[a-z] ?\^?[-−]\d/i.test(rest)
+  return [FLOW, POWER, /[/⁻]|\bper\b|[a-z] ?\^?[-−]\d/i].some((rate) =>
+    rate.test(rest.trim()),
+  )
 }
 
 /** How many steps the period has; undefined when they do not fill it */
@@ -206,7 +216,7 @@ export function readPointValue(
       const steps = values.filter(
         (step) => step.time > start && step.time <= time,
       )
-      if (steps.length === 0) return { status: 'none' }
+      if (steps.length === 0) return { status: 'none', kind: 'sum' }
       return {
         status: 'value',
         kind: 'sum',
