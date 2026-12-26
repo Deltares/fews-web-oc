@@ -764,11 +764,24 @@
       "untilLastValue": "bis zum letzten Wert, {time}",
       "untilPeriodEnd": "bis Ende der geladenen Daten",
       "more": "+{count} später",
+      "again": "wieder ab {time} {until}",
+      "lastFrom": "zuletzt ab {time} {until}",
       "max": "max. {value} am {time}",
       "gaps": "mit Lücken in den Werten",
       "below": "{count} Reihe bleibt darunter | {count} Reihen bleiben darunter",
       "belowOthers": "{count} andere Reihe bleibt darunter | {count} andere Reihen bleiben darunter",
       "notAbove": "{count} Reihe erreicht den Wert, liegt aber nicht darüber | {count} Reihen erreichen den Wert, liegen aber nicht darüber",
+      "valuesFrom": "keine Werte vor {time}",
+      "valuesUntil": "keine Werte nach {time}",
+      "partly": "{names}: {state} vom ersten Wert, {from}, bis zum letzten Wert, {until}",
+      "partlyFrom": "{names}: {state} ab dem ersten Wert, {from}",
+      "partlyUntil": "{names}: {state} bis zum letzten Wert, {until}",
+      "partlyMore": "{count} weitere Reihe nicht darüber, mit Werten nur für einen Teil des Zeitraums | {count} weitere Reihen nicht darüber, mit Werten nur für einen Teil des Zeitraums",
+      "isBelow": "darunter",
+      "isNotAbove": "erreicht, aber nicht darüber",
+      "withoutLevels": "In FEWS kein Schwellenwert für: {names}",
+      "moreNames": "{count} weitere Reihe ohne Schwellenwert | {count} weitere Reihen ohne Schwellenwert",
+      "fewerNames": "Weniger Reihen ohne Schwellenwert",
       "leftOut": {
         "loading": "{count} Reihe lädt noch | {count} Reihen laden noch",
         "failed": "{count} Reihe konnte nicht geladen werden | {count} Reihen konnten nicht geladen werden",
@@ -778,7 +791,7 @@
         "area": "{count} Fläche nicht verglichen | {count} Flächen nicht verglichen",
         "otherLevels": "{count} Reihe ohne diesen Schwellenwert, nicht verglichen | {count} Reihen ohne diesen Schwellenwert, nicht verglichen"
       },
-      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen.",
+      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen, und kurze Spitzen können fehlen.",
       "seasons": "Jahreszeiten von Schwellenwerten werden nicht berücksichtigt."
     },
     "peak": {

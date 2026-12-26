@@ -765,11 +765,24 @@
       "untilLastValue": "until its last value, {time}",
       "untilPeriodEnd": "until the end of the loaded data",
       "more": "+{count} later",
+      "again": "again from {time} {until}",
+      "lastFrom": "the last from {time} {until}",
       "max": "max {value} on {time}",
       "gaps": "with gaps in the values",
       "below": "{count} series stays below | {count} series stay below",
       "belowOthers": "{count} other series stays below | {count} other series stay below",
       "notAbove": "{count} series reaches it but is not above | {count} series reach it but are not above",
+      "valuesFrom": "no values before {time}",
+      "valuesUntil": "no values after {time}",
+      "partly": "{names}: {state} from its first value, {from}, until its last value, {until}",
+      "partlyFrom": "{names}: {state} from its first value, {from}",
+      "partlyUntil": "{names}: {state} until its last value, {until}",
+      "partlyMore": "{count} more series not above, with values for a part of the period only | {count} more series not above, with values for a part of the period only",
+      "isBelow": "below",
+      "isNotAbove": "reaches it but not above",
+      "withoutLevels": "No level set in FEWS for: {names}",
+      "moreNames": "{count} more series without a level | {count} more series without a level",
+      "fewerNames": "Fewer series without a level",
       "leftOut": {
         "loading": "{count} series still loading | {count} series still loading",
         "failed": "{count} series could not be loaded | {count} series could not be loaded",
@@ -779,7 +792,7 @@
         "area": "{count} area not compared | {count} areas not compared",
         "otherLevels": "{count} series without this level, not compared | {count} series without this level, not compared"
       },
-      "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier.",
+      "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier, and short peaks can be missing.",
       "seasons": "Seasons of thresholds are not taken into account."
     },
     "peak": {

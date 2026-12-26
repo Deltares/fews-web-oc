@@ -15,7 +15,7 @@ describe('scanLevel', () => {
       passages: 1,
       start: 2,
       end: 4,
-      startStep: 1,
+      lastStart: 2,
       startsAbove: false,
       endsAbove: false,
       max: 9,
@@ -23,8 +23,8 @@ describe('scanLevel', () => {
       isBelow: false,
       hasGaps: false,
       first: 0,
-      second: 1,
       last: 5,
+      longestStep: 1,
     })
   })
 

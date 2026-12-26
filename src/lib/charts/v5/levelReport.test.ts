@@ -16,6 +16,8 @@ interface Options {
   values?: (number | null)[]
   /** The hour of the first value */
   from?: number
+  /** The time step of the header in hours, false without a fixed one */
+  timeStep?: number | false
   /** Hours between the values */
   step?: number
   thresholds?: typeof levels
@@ -40,7 +42,12 @@ function report(items: Options[], period: [number, number] | undefined) {
   items.forEach(({ values = [], from = 0, step = 1, ...item }, index) => {
     if (item.noResource) return
     const series = {
-      header: { timeStep: { unit: 'hour' } },
+      header: {
+        timeStep:
+          item.timeStep === false
+            ? { times: '00:00' }
+            : { unit: 'second', multiplier: `${3600 * (item.timeStep ?? 1)}` },
+      },
       data: values.map((y, position) => ({
         x: new Date((from + position * step) * HOUR),
         y,
@@ -149,7 +156,7 @@ describe('getLevelReport', () => {
     ['noValues', { noResource: true }],
     ['hidden', { values: [1, 1], hidden: true }],
     ['ensemble', { values: [1, 1], members: 3 }],
-    ['otherLevels', { values: [1, 1], thresholds: [] }],
+    ['otherLevels', { values: [1, 1], thresholds: [levels[1]] }],
   ])('never says below of a series that is %s', (reason, options) => {
     const level = lowest([{ values: [1, 1] }, options], [0, 1])
     expect(level).toMatchObject({
@@ -168,8 +175,99 @@ describe('getLevelReport', () => {
 
   it('keeps a value equal to the level and missing values apart', () => {
     expect(
-      lowest([{ values: [1, 5] }, { values: [1, null, 1] }], [0, 2]),
+      lowest([{ values: [1, 5, 1] }, { values: [1, null, 1] }], [0, 2]),
     ).toMatchObject({ below: 1, notAbove: 1, hasGaps: true })
+  })
+
+  it('says below only as far as the values of a series go', () => {
+    const missing = (count: number) => new Array<null>(count).fill(null)
+    // A last value that is almost the level, and nothing after it
+    const row = lowest(
+      [
+        { values: [1, 2, 3, 4, 4.9, ...missing(236)] },
+        { values: [1, 2, 3, 4, 4] },
+        { values: [...missing(200), ...new Array<number>(41).fill(1)] },
+        { values: [1, 5], from: 10 },
+        { values: new Array<number>(241).fill(1) },
+      ],
+      [0, 240],
+    )
+    expect(row).toMatchObject({ above: [], below: 1, notAbove: 0 })
+    expect(row.partly).toEqual([
+      { names: ['[1]', '[2]'], isBelow: true, hasGaps: false, until: 4 * HOUR },
+      { names: ['[3]'], isBelow: true, hasGaps: false, from: 200 * HOUR },
+      {
+        names: ['[4]'],
+        isBelow: false,
+        hasGaps: false,
+        from: 10 * HOUR,
+        until: 11 * HOUR,
+      },
+    ])
+  })
+
+  it('names series that end at the same time together', () => {
+    expect(
+      lowest([{ values: [1, 1] }, { values: [2, 2] }], [0, 9]).partly,
+    ).toMatchObject([{ names: ['[1]', '[2]'], until: HOUR }])
+  })
+
+  it('takes a value within a time step from the period as its edge', () => {
+    expect(lowest([{ values: [1, 1], from: 0.5 }], [0, 2])).toMatchObject({
+      below: 1,
+      partly: [],
+    })
+    // Nothing is known without a fixed time step
+    expect(
+      lowest([{ values: [1, 1], from: 0.5, timeStep: false }], [0, 2]),
+    ).toMatchObject({ below: 0, partly: [{ names: ['[1]'] }] })
+  })
+
+  it('does not take the distance of the first values as the time step', () => {
+    const missing = new Array<null>(99).fill(null)
+    const late = lowest(
+      [{ values: [6, ...missing, ...new Array<number>(21).fill(6)] }],
+      [0, 220],
+    )
+    expect(late.above[0]).toMatchObject({
+      isFromPeriodStart: true,
+      isUntilPeriodEnd: false,
+      last: 120 * HOUR,
+    })
+    const daily = lowest([{ values: [6, 6], from: 48, step: 48 }], [0, 140])
+    expect(daily.above[0]).toMatchObject({
+      isFromPeriodStart: false,
+      isUntilPeriodEnd: false,
+    })
+  })
+
+  it('has the start of the last time above when a series ends above', () => {
+    expect(
+      lowest([{ values: [1, 6, 1, 1, 7, 8] }], [0, 5]).above[0],
+    ).toMatchObject({
+      passages: 2,
+      end: HOUR,
+      lastStart: 4 * HOUR,
+      endsAbove: true,
+      isUntilPeriodEnd: true,
+    })
+  })
+
+  it('says until when a series that is no longer above has values', () => {
+    const [above] = lowest([{ values: [1, 6, 1, 1], from: 3 }], [0, 240]).above
+    expect(above).toMatchObject({ valuesFrom: 3 * HOUR, valuesUntil: 6 * HOUR })
+    const [whole] = lowest([{ values: [1, 6, 1, 1] }], [0, 3]).above
+    expect(whole.valuesFrom).toBeUndefined()
+    expect(whole.valuesUntil).toBeUndefined()
+  })
+
+  it('names a series without any level once, not for each level', () => {
+    const result = report(
+      [{ values: [1, 1] }, { values: [9, 9], thresholds: [] }],
+      [0, 1],
+    )
+    expect(result.withoutLevels).toEqual(['[2]'])
+    expect(result.levels.map(({ leftOut }) => leftOut)).toEqual([{}, {}])
   })
 
   it('has no levels without thresholds', () => {
@@ -179,6 +277,10 @@ describe('getLevelReport', () => {
   it('says how much earlier a start can be with fewer values than there are', () => {
     expect(report([{ values: [1, 6] }], [0, 1]).imprecision).toBeUndefined()
     expect(report([{ values: [1, 6], step: 12 }], [0, 12]).imprecision).toBe(
+      11 * HOUR,
+    )
+    // Also when nothing is above, as a short peak can be left out
+    expect(report([{ values: [1, 1], step: 12 }], [0, 12]).imprecision).toBe(
       11 * HOUR,
     )
   })

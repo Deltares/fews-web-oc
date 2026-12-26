@@ -18,14 +18,18 @@ export interface LevelScan {
   maxTime: number
   /** All values are below, so none is equal to the level either */
   isBelow: boolean
-  /** Values are missing or unreliable between the first and the last one */
+  /** The start of the last of these times above */
+  lastStart?: number
+  /**
+   * Values are missing or unreliable between the first and the last one. Before
+   * and after those nothing is known: `first` and `last` say so.
+   */
   hasGaps: boolean
-  /** The times of the first, second and last value */
+  /** The times of the first and last value */
   first: number
-  second?: number
   last: number
-  /** The time between the value before the start and the start */
-  startStep?: number
+  /** The longest time from one step to the next, also of missing values */
+  longestStep: number
 }
 
 /** The times and values, NaN for one that is missing or unreliable */
@@ -61,16 +65,17 @@ const createScan = (time: number, value: number): LevelScan => ({
   hasGaps: false,
   first: time,
   last: time,
+  longestStep: 0,
 })
 
 /** Adds the start of a time above; the start and end are of the first one */
 function startPassage(result: LevelScan, time: number) {
   result.passages++
+  result.lastStart = time
   if (result.passages > 1) return
   result.start = time
   // The scan has no other value yet when this is the first one
-  if (time === result.first) result.startsAbove = true
-  else result.startStep = time - result.last
+  result.startsAbove = time === result.first
 }
 
 function addValue(
@@ -94,24 +99,23 @@ function addValue(
 
 function scan({ times, values }: Values, level: number): LevelScan | undefined {
   let result: LevelScan | undefined
-  let wasMissing = false
+  let isMissing = false
+  let hasGaps = false
+  let longestStep = 0
   for (let index = 0; index < times.length; index++) {
+    const time = times[index]
     const value = values[index]
+    if (index > 0) longestStep = Math.max(longestStep, time - times[index - 1])
     if (Number.isNaN(value)) {
-      wasMissing = true
+      isMissing = true
       continue
     }
-    const time = times[index]
-    if (result) {
-      result.second ??= time
-      result.hasGaps ||= wasMissing
-    } else {
-      result = createScan(time, value)
-    }
+    if (result && isMissing) hasGaps = true
+    isMissing = false
+    result ??= createScan(time, value)
     addValue(result, time, value, level)
-    wasMissing = false
   }
-  return result
+  return result && { ...result, hasGaps, longestStep }
 }
 
 // By the values themselves, which are another array after each answer

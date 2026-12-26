@@ -20,6 +20,10 @@ export interface SeriesAbove extends LevelScan {
   isFromPeriodStart: boolean
   /** Above until the period ends, not only until its own last value */
   isUntilPeriodEnd: boolean
+  /** It has values for a part of the period: not above, but only from here */
+  valuesFrom?: number
+  /** Not above at the end, but only until here */
+  valuesUntil?: number
 }
 
 /** Why a series is not compared with a level, although the chart has it */
@@ -30,8 +34,20 @@ export type LeftOut =
   | 'loading'
   | 'failed'
   | 'noValues'
-  /** The level is not one of the series */
+  /** It has levels of its own, but not this one */
   | 'otherLevels'
+
+/** Series that are not above, but have values for a part of the period only */
+export interface SeriesPartly {
+  names: string[]
+  /** Some of the values are equal to the level: not above, but not below */
+  isBelow: boolean
+  hasGaps: boolean
+  /** The time of the first value, when that is after the start of the period */
+  from?: number
+  /** The time of the last value, when that is before the end of the period */
+  until?: number
+}
 
 export interface LevelPassages {
   id: string
@@ -40,11 +56,13 @@ export interface LevelPassages {
   value: string
   /** By the time that they come above, the first one first */
   above: SeriesAbove[]
-  /** The number of series with all values below */
+  /** The number of series that are below for the whole period */
   below: number
   /** The number of those not above, of which a value is equal to the level */
   notAbove: number
-  /** Some of the series that are not above have gaps in their values */
+  /** Those that say nothing of a part of the period */
+  partly: SeriesPartly[]
+  /** Some of those with values for the whole period have gaps in them */
   hasGaps: boolean
   leftOut: Partial<Record<LeftOut, number>>
 }
@@ -53,9 +71,11 @@ export interface LevelReport {
   /** The period of the values, when it is known */
   period?: [Date, Date]
   levels: LevelPassages[]
+  /** The names of the series for which FEWS has no level at all */
+  withoutLevels: string[]
   /**
    * The chart has fewer values than there are, as for a long period: a start
-   * can be this much earlier, in milliseconds
+   * can be this much earlier, in milliseconds, and a short peak can be missing
    */
   imprecision?: number
 }
@@ -71,7 +91,7 @@ export interface LevelReportOptions {
 }
 
 /** The length of a time step in milliseconds, undefined when it is not fixed */
-function getTimeStep({ header }: Series): number | undefined {
+export function getTimeStep({ header }: Series): number | undefined {
   const seconds: Record<string, number> = {
     second: 1,
     minute: 60,
@@ -81,9 +101,17 @@ function getTimeStep({ header }: Series): number | undefined {
   }
   const { timeStep } = header
   if (!timeStep || !('unit' in timeStep)) return undefined
-  const { unit, multiplier = 1 } = timeStep
-  const step = seconds[unit]
-  return step && 1000 * step * Number(multiplier)
+  const {
+    unit,
+    multiplier = 1,
+    divider = 1,
+  } = timeStep as {
+    unit: string
+    multiplier?: number | string
+    divider?: number | string
+  }
+  const step = (1000 * seconds[unit] * Number(multiplier)) / Number(divider)
+  return Number.isFinite(step) ? step : undefined
 }
 
 /** The item of the legend with the marks of a series of the chart */
@@ -109,25 +137,49 @@ function getUnique(items: ChartSeries[]): ChartSeries[] {
   ]
 }
 
-function toSeriesAbove(
-  scan: LevelScan,
+/**
+ * Whether the values of a series cover the start and end of the period. The
+ * first and last value can be less than a time step from it; without a fixed
+ * time step nothing is known of the time next to a value.
+ */
+function getCoverage(
+  { first, last }: LevelScan,
+  step = 0,
   period: [Date, Date] | undefined,
-): Pick<SeriesAbove, 'isFromPeriodStart' | 'isUntilPeriodEnd'> {
-  // The first value of a series can be up to a step after the start
-  const step = scan.second === undefined ? 0 : scan.second - scan.first
+) {
   const [start, end] = period?.map(Number) ?? []
+  const isNear = (distance: number) => distance <= 0 || distance < step
   return {
-    isFromPeriodStart: scan.startsAbove && scan.first <= start + step,
-    isUntilPeriodEnd:
-      scan.endsAbove && scan.passages === 1 && scan.last >= end - step,
+    start: start !== undefined && isNear(first - start),
+    end: end !== undefined && isNear(end - last),
   }
+}
+
+function addPartly(
+  partly: SeriesPartly[],
+  name: string,
+  { isBelow, hasGaps, first, last }: LevelScan,
+  coverage: ReturnType<typeof getCoverage>,
+) {
+  const from = coverage.start ? undefined : first
+  const until = coverage.end ? undefined : last
+  const same = partly.find(
+    (other) =>
+      other.isBelow === isBelow &&
+      other.hasGaps === hasGaps &&
+      other.from === from &&
+      other.until === until,
+  )
+  if (same) same.names.push(name)
+  else partly.push({ names: [name], isBelow, hasGaps, from, until })
 }
 
 /**
  * Which series are above each visible level, when, and by how much, only from
  * values that are loaded and drawn. A level is compared with the series that it
  * is configured for, as only those have its unit and datum. Every other series
- * is counted with the reason, so that nothing is left to be read as "below".
+ * is counted or named with the reason, so that nothing is left to be read as
+ * "below".
  */
 export function getLevelReport({
   config,
@@ -141,6 +193,14 @@ export function getLevelReport({
   const lookup = createSeriesLookup(resources)
   const drawn = getUnique(config.series.filter(isDrawn))
   const byLine = new Map(levels.map((level) => [level.id, level]))
+  const keysWithLevels = new Set(
+    levels
+      .flatMap(({ sources }) => sources)
+      .map(({ item }) => item.dataResources.join()),
+  )
+  const hasLevels = (item: ChartSeries) =>
+    keysWithLevels.has(item.dataResources.join())
+  const withLevels = drawn.filter(hasLevels)
   let imprecision = 0
 
   function getReason(item: ChartSeries): LeftOut | undefined {
@@ -154,30 +214,31 @@ export function getLevelReport({
     return loaded.length === 0 ? 'noValues' : undefined
   }
 
-  /** How much earlier it can be above when the chart has not all time steps */
-  function addImprecision(resource: Series, { hasGaps, startStep }: LevelScan) {
-    const step = getTimeStep(resource)
-    // More than a missing step: the step before the start has no value
-    if (!step || !startStep || hasGaps) return
-    imprecision = Math.max(imprecision, startStep - step)
-  }
+  const getName = (item: ChartSeries) =>
+    findLegendItem(item)?.shortName || getSeriesName(item, lookup) || item.id
 
   function addScan(result: LevelPassages, item: ChartSeries, scan: LevelScan) {
-    if (scan.passages === 0) {
-      result[scan.isBelow ? 'below' : 'notAbove']++
-      result.hasGaps ||= scan.hasGaps
+    const step = getTimeStep(resources[item.dataResources[0]])
+    if (step) imprecision = Math.max(imprecision, scan.longestStep - step)
+    const coverage = getCoverage(scan, step, period)
+    if (scan.passages > 0) {
+      result.above.push({
+        ...scan,
+        isFromPeriodStart: scan.startsAbove && coverage.start,
+        isUntilPeriodEnd: scan.endsAbove && coverage.end,
+        valuesFrom: scan.startsAbove || coverage.start ? undefined : scan.first,
+        valuesUntil: scan.endsAbove || coverage.end ? undefined : scan.last,
+        id: `${config.series.indexOf(item)}:${item.id}`,
+        name: getName(item),
+      })
       return
     }
-    result.above.push({
-      ...scan,
-      ...toSeriesAbove(scan, period),
-      id: `${config.series.indexOf(item)}:${item.id}`,
-      name:
-        findLegendItem(item)?.shortName ||
-        getSeriesName(item, lookup) ||
-        item.id,
-    })
-    addImprecision(resources[item.dataResources[0]], scan)
+    if (coverage.start && coverage.end) {
+      result.hasGaps ||= scan.hasGaps
+      result[scan.isBelow ? 'below' : 'notAbove']++
+    } else {
+      addPartly(result.partly, getName(item), scan, coverage)
+    }
   }
 
   function getPassages({
@@ -200,13 +261,14 @@ export function getLevelReport({
       above: [],
       below: 0,
       notAbove: 0,
+      partly: [],
       hasGaps: false,
       leftOut: {},
     }
     const leaveOut = (reason: LeftOut) => {
       result.leftOut[reason] = (result.leftOut[reason] ?? 0) + 1
     }
-    for (const item of drawn) {
+    for (const item of withLevels) {
       const isConfigured = configured.has(item.dataResources.join())
       const reason = isConfigured ? getReason(item) : 'otherLevels'
       const scan = reason
@@ -229,6 +291,7 @@ export function getLevelReport({
   return {
     period,
     levels: [...rows.values()].map(getPassages),
+    withoutLevels: drawn.filter((item) => !hasLevels(item)).map(getName),
     ...(imprecision > 0 ? { imprecision } : {}),
   }
 }
