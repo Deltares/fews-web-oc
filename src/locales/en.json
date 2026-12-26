@@ -779,7 +779,8 @@
         "area": "{count} area not compared | {count} areas not compared",
         "otherLevels": "{count} series without this level, not compared | {count} series without this level, not compared"
       },
-      "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier."
+      "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier.",
+      "seasons": "Seasons of thresholds are not taken into account."
     },
     "peak": {
       "before": "Overview: {name}max {value} on {time}, before the start of this chart.",

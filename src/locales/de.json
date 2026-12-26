@@ -778,7 +778,8 @@
         "area": "{count} Fläche nicht verglichen | {count} Flächen nicht verglichen",
         "otherLevels": "{count} Reihe ohne diesen Schwellenwert, nicht verglichen | {count} Reihen ohne diesen Schwellenwert, nicht verglichen"
       },
-      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen."
+      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen.",
+      "seasons": "Jahreszeiten von Schwellenwerten werden nicht berücksichtigt."
     },
     "peak": {
       "before": "Übersicht: {name}max. {value} am {time}, vor dem Beginn dieses Diagramms.",
