@@ -149,4 +149,38 @@ describe('useSystemTimeStore', () => {
     expect(store.startTime).toBeUndefined()
     expect(store.endTime).toBeUndefined()
   })
+  it('starts a custom period with the whole days of the preset', async () => {
+    setDisplayTimeZone('UTC')
+    const store = useSystemTimeStore()
+    await flush()
+    store.selectDays(['2026-01-01', '2026-01-03'])
+    store.selectedInterval = { start: { days: -7 } }
+    await flush()
+    // Not the days of the earlier custom period in another zone
+    setDisplayTimeZone('Etc/GMT-1')
+    await flush()
+    setDisplayTimeZone('UTC')
+    store.selectedInterval = 'custom'
+    await flush()
+    expect(store.customDays).toEqual(['2026-10-22', '2026-10-29'])
+    expect(store.startTime).toEqual(new Date('2026-10-22T00:00:00Z'))
+    expect(store.endTime).toEqual(new Date('2026-10-29T23:59:59.999Z'))
+  })
+
+  it('goes back to a custom period without days', async () => {
+    const store = useSystemTimeStore()
+    await flush()
+    store.selectedInterval = 'custom'
+    await flush()
+    expect(store.customDays).toBeUndefined()
+    const owner = Symbol('chart')
+    store.extendPeriod(owner, ['2026-10-01', '2026-10-03'])
+    expect(store.isExtendedBy(owner)).toBe(true)
+    store.restorePeriod()
+    await flush()
+    expect(store.selectedInterval).toBe('custom')
+    expect(store.customDays).toBeUndefined()
+    expect(store.startTime).toBeUndefined()
+    expect(store.endTime).toBeUndefined()
+  })
 })
