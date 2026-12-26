@@ -650,6 +650,9 @@ theme maps its dark palette to the same roles).
   `ui/table/fields.css` own editor borders, sizing and focus states. Callers
   provide column metadata and content slots, not `:deep` overrides for the
   renderer. Keep caller CSS limited to domain content layout.
+  `sort-locked` keeps the order of the rows and disables the sort buttons,
+  as while rows are edited; turning sorting off in the TanStack table leaves
+  rows that change unsorted.
 - **Limits**: `data-elevation='raised'` does not bring back the shadows of
   `flat`; Roboto (`material3`) Segoe UI (`fluent`) and RijksSans
   (`rijkshuisstijl`, licensed; a branding `font.url` without `family` loads

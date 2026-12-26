@@ -26,6 +26,7 @@
       sticky-first-column
       fit-columns
       :marks-room="hasMarksRoom"
+      :sort-locked="isEditing"
       height="100%"
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
@@ -180,6 +181,18 @@
                 })
               }}</span
             >
+            <span
+              v-if="rowsWithoutValue.get(column.key)"
+              class="table-unsaved-count"
+              data-testid="rows-without-value"
+              role="status"
+              >{{
+                t(
+                  'timeSeriesTable.rowsWithoutValue',
+                  rowsWithoutValue.get(column.key) ?? 0,
+                )
+              }}</span
+            >
             <UiButton
               @click="save(column.key)"
               :disabled="!canSaveTimeSeries(column.key)"
@@ -253,6 +266,7 @@
           :id="id"
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
+          :value-missing="isValueMissing(getEditableItem(row), id)"
           :columns="editorColumns.get(id)"
           :focused-field="
             isCellInSelection(row.date.getTime(), id) &&
@@ -734,6 +748,31 @@ const editorColumns = computed(() => {
     columns.set(id, getEditorColumns(valueLength))
   }
   return columns
+})
+/**
+ * A new row with a comment or a flag for a series and no value is not
+ * saved: FEWS has no event without a value at a time of its own. The row
+ * and the header of the column say so.
+ */
+function isValueMissing(row: TableData, seriesId: string) {
+  if (!row.isNewRow) return false
+  const data = row[seriesId]
+  if (!data || data instanceof Date) return false
+  return (
+    isEmptyValue(data.y) && (!!data.comment?.trim() || data.flagEdit != null)
+  )
+}
+const rowsWithoutValue = computed(() => {
+  const counts = new Map<string, number>()
+  for (const row of newTableData.value) {
+    if (!row.isNewRow) continue
+    for (const seriesId of editedSeriesIds.value) {
+      if (isValueMissing(row, seriesId)) {
+        counts.set(seriesId, (counts.get(seriesId) ?? 0) + 1)
+      }
+    }
+  }
+  return counts
 })
 const changedSeriesIds = computed(() => new Set(unsavedCounts.value.keys()))
 const unsavedTotal = computed(() => {
@@ -1558,12 +1597,14 @@ const table = useTable<typeof features, TableData>({
   columns,
   data: tableData,
   getRowId: (row) => row.date.toISOString(),
-  enableSorting: computed(() => !isEditing.value),
   state: computed(() => ({
     sorting: sorting.value,
     rowSelection: rowSelection.value,
   })),
   onSortingChange: (updater) => {
+    // While editing the order stays: the table locks its sort buttons. The
+    // rows stay sorted, also when a row is inserted.
+    if (isEditing.value) return
     sortBy.value = functionalUpdate(updater, sorting.value).map(
       ({ id, desc }) => ({ key: id, order: desc ? 'desc' : 'asc' }),
     )
@@ -2075,10 +2116,67 @@ async function persistChanges(
   }
 }
 
+const qualityOfFlagEdit: Partial<
+  Record<
+    NonNullable<TableSeriesData['flagEdit']>,
+    TableSeriesData['flagQuality']
+  >
+> = {
+  Reliable: 'RELIABLE',
+  Doubtful: 'DOUBTFUL',
+  Unreliable: 'UNRELIABLE',
+  'Persistent Unreliable': 'UNRELIABLE',
+}
+
+/** What a cell has after its change is saved */
+function getSavedCell(
+  edited: Partial<TableSeriesData>,
+  original: Partial<TableSeriesData> | undefined,
+): Partial<TableSeriesData> {
+  const saved = { ...original, ...edited }
+  // A field holds a number, or the text that was typed
+  const value: unknown = edited.y
+  saved.y = isEmptyValue(value) ? null : Number(value)
+  const quality =
+    edited.flagEdit && edited.flagEdit !== original?.flagEdit
+      ? qualityOfFlagEdit[edited.flagEdit]
+      : undefined
+  if (quality) saved.flagQuality = quality
+  return saved
+}
+
+/**
+ * The rows get what was saved of the series. The web service gives it only
+ * with the next refresh; until then a series that is no longer edited would
+ * show its old values, and typing one of them back would count as no change.
+ */
+function applySavedChanges(savedSeriesIds: readonly string[]) {
+  const { rowOfTime } = tableCells.value
+  const rows = toRaw(tableData.value)
+  let hasChange = false
+  for (const edited of newTableData.value) {
+    const row = rows[rowOfTime.get(edited.date.getTime()) ?? -1]
+    if (!row) continue
+    for (const seriesId of savedSeriesIds) {
+      if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
+      const data = edited[seriesId]
+      const original = row[seriesId]
+      if (!data || data instanceof Date) continue
+      row[seriesId] = getSavedCell(
+        data,
+        original instanceof Date ? undefined : original,
+      )
+      hasChange = true
+    }
+  }
+  if (hasChange) tableData.value = [...rows]
+}
+
 async function save(seriesId: string) {
   if (!canSaveTimeSeries(seriesId)) return
   const changes = getModifiedTimeSeriesData(seriesId)
   if (!(await persistChanges(changes, [seriesId]))) return
+  applySavedChanges([seriesId])
   stopEditTimeSeries(seriesId)
   emit('change', changes)
 }
@@ -2091,6 +2189,7 @@ async function saveAllChanges() {
   }
   // Unchanged series are locked too, as their edit state is closed afterwards
   if (!(await persistChanges(changes, [...editedSeriesIds.value]))) return
+  applySavedChanges([...changedSeriesIds.value])
   stopEdit()
   emit('change', changes)
 }

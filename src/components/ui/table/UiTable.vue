@@ -97,7 +97,10 @@
                     <button
                       v-if="hasSorting(header.column)"
                       type="button"
-                      :disabled="!sortableColumn(header.column).getCanSort?.()"
+                      :disabled="
+                        sortLocked ||
+                        !sortableColumn(header.column).getCanSort?.()
+                      "
                       class="ui-table__sort-button tw:inline-flex tw:items-center tw:gap-2 tw:text-inherit"
                       @click="
                         sortableColumn(
@@ -351,6 +354,12 @@ const props = withDefaults(
      */
     fitColumns?: boolean
     /**
+     * The rows keep the order they have and the user can't change it, as
+     * while rows are edited. Not by turning sorting off in the table: the
+     * rows are then no longer sorted when they change.
+     */
+    sortLocked?: boolean
+    /**
      * A margin of 24px left of the table for the marks of the slot `marks`,
      * while there are marks
      */
@@ -362,6 +371,7 @@ const props = withDefaults(
     selectable: false,
     ariaLabel: undefined,
     fitColumns: false,
+    sortLocked: false,
     marksRoom: false,
   },
 )

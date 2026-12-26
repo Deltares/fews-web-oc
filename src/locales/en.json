@@ -832,6 +832,8 @@
     "earlierNotLoaded": "Earlier rows not loaded",
     "laterNotLoaded": "Later rows not loaded",
     "notSaved": "{count} not saved",
+    "rowsWithoutValue": "{count} row without a value is not saved | {count} rows without a value are not saved",
+    "valueNeeded": "Without a value this row is not saved",
     "toCheck": {
       "label": "Cells to check",
       "count": "{count} to check",

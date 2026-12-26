@@ -832,6 +832,8 @@
     "earlierNotLoaded": "Frühere Zeilen nicht geladen",
     "laterNotLoaded": "Spätere Zeilen nicht geladen",
     "notSaved": "{count} nicht gespeichert",
+    "rowsWithoutValue": "{count} Zeile ohne Wert wird nicht gespeichert | {count} Zeilen ohne Wert werden nicht gespeichert",
+    "valueNeeded": "Ohne Wert wird diese Zeile nicht gespeichert",
     "toCheck": {
       "label": "Zu prüfende Zellen",
       "count": "{count} zu prüfen",
