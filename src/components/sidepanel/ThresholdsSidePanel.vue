@@ -181,7 +181,11 @@
         {{ t('thresholds.activeThresholdCrossings') }}
       </h3>
       <p v-else-if="store.crossings.length" class="tw:m-0 tw:px-3 tw:py-2">
-        {{ t('thresholds.noneSelected') }}
+        {{
+          isOnlyUncrossed
+            ? t('thresholds.uncrossedOnMap')
+            : t('thresholds.noneSelected')
+        }}
       </p>
       <output v-else class="tw:block tw:px-3 tw:py-2">
         {{
@@ -344,6 +348,13 @@ const rows = computed(() =>
 // Severity 0 is not a crossing, and not counted
 const shownCount = computed(
   () => rows.value.filter((group) => group.some((c) => c.severity > 0)).length,
+)
+
+// A level of severity 0 has no rows: FEWS only counts its locations
+const isOnlyUncrossed = computed(
+  () =>
+    store.selectedWarningLevelIds.length > 0 &&
+    store.selectedWarningLevels.every((level) => level.severity === 0),
 )
 
 function isOffMap(locationId: string): boolean {

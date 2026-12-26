@@ -51,6 +51,23 @@ test('a level without locations keeps the control, and search all of them', asyn
   )
 })
 
+test('a level of severity 0 says what the map shows instead of rows', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await chip(page, 'No precipitation').click()
+
+  await expect(overview(page)).toContainText(
+    'The map shows the locations without a crossing. FEWS does not list them here.',
+  )
+  await expect(overview(page)).toContainText('0 of 2 locations')
+
+  await chip(page, 'Watch').click()
+  await expect(overview(page)).not.toContainText('without a crossing')
+  await expect(overview(page)).toContainText('1 of 2 locations')
+})
+
 test('the selected location is on the map with the locations switched off', async ({
   mount,
   page,

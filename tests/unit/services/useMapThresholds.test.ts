@@ -26,6 +26,7 @@ vi.mock('@/lib/fews-config', () => ({
 
 const levels = [
   { id: 'none', name: 'None', severity: 0, icon: 'none.svg' },
+  { id: 'dry', name: 'Dry', severity: 0 },
   { id: 'low', name: 'Low', severity: 1, icon: 'low.svg' },
   { id: 'high', name: 'High', severity: 2, icon: 'high.svg' },
   { id: 'same', name: 'Same', severity: 2, icon: 'same.svg' },
@@ -252,14 +253,35 @@ describe('the level filter', () => {
     expect(map.shown()).toEqual(['b'])
   })
 
-  it('does not count a location without a threshold as not crossed', async () => {
-    const map = await setup(
-      [location('a'), location('b', 'none')],
-      [['a', 'high']],
-    )
+  // a crosses high, b crosses low, c has no threshold, d has severity 0
+  const locations = [
+    location('a', 'high'),
+    location('b'),
+    location('c'),
+    location('d', 'none'),
+  ]
+  const crossings: Crossings = [
+    ['a', 'high'],
+    ['b', 'low'],
+  ]
+
+  it.each([
+    ['alone', ['none'], ['c', 'd']],
+    ['with another level', ['none', 'low'], ['b', 'c', 'd']],
+    ['twice', ['none', 'dry'], ['c', 'd']],
+  ])(
+    'shows the locations without a crossing for severity 0 %s',
+    async (_name, selected, expected) => {
+      const map = await setup(locations, crossings)
+      map.store.selectedWarningLevelIds = selected
+      expect(map.shown()).toEqual(expected)
+    },
+  )
+
+  it('leaves out an ended crossing that the locations still have', async () => {
+    const map = await setup(locations, [['b', 'low']])
     map.store.selectedWarningLevelIds = ['none']
-    // Only the one FEWS itself gives severity 0
-    expect(map.shown()).toEqual(['b'])
+    expect(map.shown()).toEqual(['a', 'c', 'd'])
   })
 
   it.each(['other', null])(
@@ -289,6 +311,16 @@ describe('an overview that names a location the map does not have', () => {
     expect(map.marker('b')).toBe('high.svg')
     expect(map.marker('c')).toBe('low.svg')
     expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not show a crossing location of either answer for severity 0', async () => {
+    // a is listed, b only crosses according to the locations request
+    const map = await setup(locations, [
+      ['unknown', 'high'],
+      ['a', 'low'],
+    ])
+    map.store.selectedWarningLevelIds = ['none']
+    expect(map.shown()).toEqual(['c'])
   })
 
   it('matches those locations by severity in the level filter', async () => {

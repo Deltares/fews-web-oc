@@ -33,6 +33,7 @@ const levels = [
   { id: 'watch', name: 'Watch', severity: 1, icon: 'watch.svg' },
   { id: 'warning', name: 'Warning', severity: 2, icon: 'warning.svg' },
   { id: 'extreme', name: 'Extreme', severity: 3, icon: 'extreme.svg' },
+  { id: 'dry', name: 'No precipitation', severity: 0, icon: 'dry.svg' },
 ]
 
 const names = ['Bridge', 'Weir', 'Lock', 'Mill']

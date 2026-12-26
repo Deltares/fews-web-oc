@@ -78,10 +78,11 @@ export function applyCrossingsToFeatures(
 }
 
 /**
- * The locations that cross one of the selected levels, by level id. Severity is
- * only compared where there is no level id: for a location the overview does
- * not list while it is not complete, and for a severity 0 that FEWS gives the
- * location itself. A location without a severity matches no level.
+ * The locations of the selected levels. Those that cross one, by level id:
+ * severity is only compared for a location the overview does not list while it
+ * is not complete. A selected level of severity 0 adds the locations without a
+ * crossing. FEWS does not say which locations it counts for such a level, so
+ * they need not be the same.
  */
 export function locationsOfLevels(
   features: LocationFeature[],
@@ -91,17 +92,24 @@ export function locationsOfLevels(
 ): string[] {
   const ids = new Set(levels.map((level) => level.id))
   const severities = new Set(levels.map((level) => level.severity))
-  const listed = new Map<string, boolean>()
-  for (const { locationId, levelId } of crossings) {
-    listed.set(locationId, !!listed.get(locationId) || ids.has(levelId))
+  const listed = new Map<string, { isSelected: boolean; crosses: boolean }>()
+  for (const { locationId, levelId, severity } of crossings) {
+    const location = listed.get(locationId)
+    listed.set(locationId, {
+      isSelected: !!location?.isSelected || ids.has(levelId),
+      crosses: !!location?.crosses || severity > 0,
+    })
   }
-  return features.flatMap(({ properties }) => {
-    const { locationId, thresholdSeverity } = properties
-    const matches =
-      listed.get(locationId) ??
-      (thresholdSeverity !== undefined &&
-        (!overviewDecides || thresholdSeverity === 0) &&
-        severities.has(thresholdSeverity))
-    return matches ? [locationId] : []
-  })
+  const isShown = ({ locationId, thresholdSeverity = 0 }: Location) => {
+    const location = listed.get(locationId)
+    if (location?.isSelected) return true
+    // What the locations request says, where the overview cannot say
+    const crosses =
+      location?.crosses ?? (!overviewDecides && thresholdSeverity > 0)
+    if (!crosses) return severities.has(0)
+    return !location && severities.has(thresholdSeverity)
+  }
+  return features.flatMap(({ properties }) =>
+    isShown(properties) ? [properties.locationId] : [],
+  )
 }
