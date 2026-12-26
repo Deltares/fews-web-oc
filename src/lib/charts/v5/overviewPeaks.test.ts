@@ -231,15 +231,46 @@ describe('getPeakPlace', () => {
     const of = (step: number) => ({
       a: toSeries('H_fc', [1, 2], 'north', step),
     })
-    const place = (step: number, converted = false) =>
+    const place = (step: number, isComparable = true) =>
       getPeakPlace(peak, {
         ...options,
         resources: of(step),
-        isConverted: converted,
+        isComparable,
       })
     expect(place(1000)).toBe('noValue')
     expect(place(6000)).toBeUndefined()
-    expect(place(1000, true)).toBeUndefined()
+    expect(place(1000, false)).toBeUndefined()
+  })
+
+  it('looks through the values once, not for each range that is shown', () => {
+    let reads = 0
+    const series = toSeries('H_fc', [1])
+    const event = {
+      x: day('03'),
+      flag: '0',
+      get y() {
+        reads++
+        return 1
+      },
+    }
+    const resources = {
+      a: { ...series, data: [event] } as unknown as Series,
+    }
+    const place = (end: string) =>
+      getPeakPlace(peak, {
+        charts: [toChart('a')],
+        resources,
+        period: [day('01'), day('05')],
+        visible: [day('01'), day(end)],
+        status: { ...status, keys: ['a'] },
+      })
+    expect(place('04')).toBe('noValue')
+    const first = reads
+    expect(place('05')).toBe('noValue')
+    expect(reads).toBe(first)
+    // Another answer is looked through again
+    resources.a = toSeries('H_fc', [4.5])
+    expect(place('05')).toBeUndefined()
   })
 
   it('is in a chart that the user moved to it', () => {

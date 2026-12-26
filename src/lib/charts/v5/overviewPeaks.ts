@@ -3,6 +3,7 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getResources } from './chartMarks'
 import { getTimeStep } from './levelReport'
 import type { Crossing } from '@/lib/thresholds/model'
@@ -120,21 +121,65 @@ const MIN_DECIMALS = 2
 const countDecimals = (value: number) =>
   `${value}`.split('e')[0].split('.')[1]?.length ?? 0
 
+/** Half a unit of the last decimal; a little more, as 0.005 is not exact */
+const toTolerance = (decimals: number) => 0.5 * 10 ** -decimals * (1 + 1e-6)
+const MAX_TOLERANCE = toTolerance(MIN_DECIMALS)
+
 /** Equal, apart from the rounding of the one with the fewest decimals */
 export function isSamePeakValue(a: number, b: number): boolean {
+  const difference = Math.abs(a - b)
+  // First, as counting the decimals is slow for all values of a chart
+  if (difference > MAX_TOLERANCE) return false
   const decimals = Math.max(
     MIN_DECIMALS,
     Math.min(countDecimals(a), countDecimals(b)),
   )
-  // A little more, as 0.005 has no exact number
-  return Math.abs(a - b) <= 0.5 * 10 ** -decimals * (1 + 1e-6)
+  return difference <= toTolerance(decimals)
+}
+
+interface KnownData {
+  hasValue: Map<number, boolean>
+  longestStep?: number
+}
+
+// What was looked up in the values themselves, which are another array after
+// each answer: the place of a peak is asked again for each step of a pan
+const knownData = new WeakMap<SeriesData[], KnownData>()
+
+function getKnownData(data: SeriesData[]): KnownData {
+  let known = knownData.get(data)
+  if (!known) {
+    known = { hasValue: new Map() }
+    knownData.set(data, known)
+  }
+  return known
 }
 
 /** Whether a value is there at any time, also an unreliable or hidden one */
-function hasValue(series: Series, value: number): boolean {
-  return !!series.data?.some(
-    ({ y }) => y !== null && Number.isFinite(y) && isSamePeakValue(y, value),
-  )
+function hasValue({ data }: Series, value: number): boolean {
+  if (!data) return false
+  const known = getKnownData(data).hasValue
+  let isFound = known.get(value)
+  if (isFound === undefined) {
+    isFound = data.some(
+      ({ y }) => y !== null && Number.isFinite(y) && isSamePeakValue(y, value),
+    )
+    known.set(value, isFound)
+  }
+  return isFound
+}
+
+function getLongestStep(data: SeriesData[]): number {
+  const known = getKnownData(data)
+  if (known.longestStep === undefined) {
+    let longest = 0
+    for (let index = 1; index < data.length; index++) {
+      const step = Number(data[index].x) - Number(data[index - 1].x)
+      longest = Math.max(longest, step)
+    }
+    known.longestStep = longest
+  }
+  return known.longestStep
 }
 
 /**
@@ -143,9 +188,7 @@ function hasValue(series: Series, value: number): boolean {
  */
 function hasEachTimeStep(series: Series): boolean {
   const step = getTimeStep(series)
-  if (!step) return false
-  const times = (series.data ?? []).map(({ x }) => Number(x))
-  return times.every((time, i) => i === 0 || time - times[i - 1] <= step)
+  return !!step && getLongestStep(series.data ?? []) <= step
 }
 
 /**
@@ -174,8 +217,8 @@ export interface PeakPlaceOptions {
   /** The range that the user zoomed or moved to */
   visible?: [Date, Date]
   status: SeriesLoadStatus
-  /** The chart can have another datum or unit than the peak */
-  isConverted?: boolean
+  /** The chart has the datum and unit of the peak, as far as is known */
+  isComparable?: boolean
 }
 
 const isWithin = (time: number, [start, end]: [Date, Date]) =>
@@ -184,8 +227,8 @@ const isWithin = (time: number, [start, end]: [Date, Date]) =>
 /**
  * Where the peak is, or undefined when these charts have it. `unknown` as long
  * as not all values around the peak are loaded: nothing can be said then. Also
- * undefined when the chart cannot tell, as it leaves values out or converts
- * them.
+ * undefined when the chart cannot tell, as it leaves values out or can have
+ * another datum or unit.
  */
 export function getPeakPlace(
   peak: OverviewPeak,
@@ -195,7 +238,7 @@ export function getPeakPlace(
     period,
     visible,
     status,
-    isConverted = false,
+    isComparable = true,
   }: PeakPlaceOptions,
 ): PeakPlace | 'unknown' | undefined {
   const isShown = !!visible && isWithin(peak.time, visible)
@@ -205,7 +248,7 @@ export function getPeakPlace(
   const keys = charts.flatMap(({ series }) =>
     series.filter(isDrawn).flatMap(({ dataResources }) => dataResources),
   )
-  if (isConverted) return undefined
+  if (!isComparable) return undefined
   const loaded = keys.flatMap((key) => getResources(key, resources))
   if (loaded.some((series) => hasValue(series, peak.value))) return undefined
   const isLoaded =

@@ -126,7 +126,8 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
         period,
         visible,
         status,
-        isConverted: converted,
+        // The unit of a parameter that is not loaded is not known
+        isComparable: !!parameter && !converted,
       })
       if (!place) continue
       const key = `${peak.id} ${period.map(Number)}`

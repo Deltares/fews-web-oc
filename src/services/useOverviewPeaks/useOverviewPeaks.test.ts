@@ -22,6 +22,7 @@ const crossing = (options: object = {}) => ({
 
 const mocks = vi.hoisted(() => ({
   crossings: [] as object[],
+  parameters: undefined as object[] | undefined,
   request: {} as { stale?: boolean; checkedAt?: Date },
 }))
 vi.mock('@/stores/warningLevels', () => ({
@@ -35,7 +36,7 @@ vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({ convertDatum: false, useDisplayUnits: true }),
 }))
 vi.mock('@/stores/parameters', () => ({
-  useParametersStore: () => ({ parameters: [{ id: 'H', name: 'Level' }] }),
+  useParametersStore: () => ({ parameters: mocks.parameters }),
 }))
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
@@ -99,6 +100,7 @@ describe('useOverviewPeaks', () => {
     setDisplayTimeZone('UTC')
     scope = effectScope()
     mocks.request = {}
+    mocks.parameters = [{ id: 'H', name: 'Level' }]
     mocks.crossings = [crossing()]
   })
   afterEach(() => {
@@ -193,6 +195,16 @@ describe('useOverviewPeaks', () => {
     expect(peaks.messages.value[0].place).toBe('noValue')
     status.value = createStatus(['a'])
     expect(peaks.messages.value[0].place).toBe('noValue')
+  })
+
+  it('does not say that a value is missing without its parameter', () => {
+    // Not loaded yet, or the request failed: its unit is not known
+    mocks.parameters = undefined
+    mocks.crossings = [crossing({ maxValueTime: '2026-01-02T00:00:00Z' })]
+    expect(setup().peaks.messages.value).toEqual([])
+    // A peak outside the period is not compared with any value
+    mocks.crossings = [crossing()]
+    expect(setup().peaks.messages.value[0].place).toBe('after')
   })
 
   it('says since when the overview is not updated', () => {
