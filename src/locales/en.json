@@ -594,6 +594,7 @@
     "sumFrom": "sum from {time}",
     "averageFrom": "average from {time}",
     "noDataColour": "No data",
+    "legendFailed": "Legend not loaded",
     "aboveScale": "Above the scale",
     "belowScale": "Below the scale",
     "belowRange": "Below {value}",

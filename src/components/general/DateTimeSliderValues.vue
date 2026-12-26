@@ -94,6 +94,9 @@ const viewboxHeight = 10
 const blocks = computed(() => {
   // There are no colours without a colour scale
   if (!props.colourScale) return []
+  // Nor while the colours are still of another range than the picture
+  const { legendRange, requestRange } = props.colourScale
+  if (legendRange !== requestRange) return []
 
   // Create colour scale based on the current WMS colour map.
   const domain = props.colourScale.colourMap.map((entry) => entry.lowerValue)

@@ -63,6 +63,8 @@ const useColourScalesStore = defineStore('colourScales', () => {
   >()
   // Answers of before the scales were cleared are of other settings
   let generation = 0
+  /** The display units of the scales */
+  let units: boolean | undefined
   /** The range each scale waits for the legend of */
   const loading = new Map<ColourScale, string | undefined>()
 
@@ -105,6 +107,10 @@ const useColourScalesStore = defineStore('colourScales', () => {
     layerName: string,
     useDisplayUnits: boolean,
   ) {
+    // Scales of other units go, once: each map asks for its own after that
+    if (units !== undefined && units !== useDisplayUnits) clearScales()
+    units = useDisplayUnits
+
     const styleId = styleToId(style)
     const id = getScaleId(layerName, style)
     if (id in scales.value || processingScaleIds.value.includes(id)) {

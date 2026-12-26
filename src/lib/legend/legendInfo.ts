@@ -88,7 +88,8 @@ function isNoData(
 /** The first number of a label; "1,000" can be read in two ways */
 function firstNumbers(label: string): { value: number; step: number }[] {
   const text = label.replace(/\u2212/g, '-').replace(/(\d) (?=\d{3}\b)/g, '$1')
-  const [first] = text.match(/-?(?:\d+(?:[.,]\d+)*|\.\d+)(?:e[-+]?\d+)?/i) ?? []
+  const [first] =
+    /-?(?:\d+(?:[.,]\d+)*|\.\d+)(?:e[-+]?\d+)?/i.exec(text) ?? []
   if (!first) return []
   return [first.replace(',', '.'), first.replace(/[.,](?=\d{3})/g, '')].map(
     (number) => ({

@@ -57,25 +57,42 @@
           }}</span>
         </component>
         <p v-if="caption" class="map-legend__caption">{{ caption }}</p>
-        <ColourBar
-          v-if="useGradients"
-          :colourMap="colourMap"
-          :layout="layout"
-          :lineHeight="lineHeight"
-          :label="barLabel"
-        />
-        <ColourLegendTable v-else :colourMap="colourMap" />
-        <ul v-if="swatches.length" class="map-legend__swatches">
-          <li v-for="swatch in swatches" :key="swatch.label">
-            <span
-              class="map-legend__swatch"
-              aria-hidden="true"
-              :style="{ backgroundColor: swatch.color }"
-            />
-            {{ swatch.label }}
-          </li>
-        </ul>
-        <div v-if="note" class="map-legend__note">{{ note }}</div>
+        <div v-if="pending === 'failed'" class="map-legend__failed">
+          <UiIcon
+            name="mdi-alert-circle-outline"
+            size="sm"
+            class="tw:text-(--ui-error)"
+          />
+          <output>{{ t('wms.legendFailed') }}</output>
+          <UiButton size="sm" variant="outlined" @click="emit('retry')">{{
+            t('mapStatus.retry')
+          }}</UiButton>
+        </div>
+        <!-- Unseen while loading, so that the legend keeps its size -->
+        <div
+          v-else
+          :class="{ 'map-legend__scale--loading': pending === 'loading' }"
+        >
+          <ColourBar
+            v-if="useGradients"
+            :colourMap="colourMap"
+            :layout="layout"
+            :lineHeight="lineHeight"
+            :label="barLabel"
+          />
+          <ColourLegendTable v-else :colourMap="colourMap" />
+          <ul v-if="swatches.length" class="map-legend__swatches">
+            <li v-for="swatch in swatches" :key="swatch.label">
+              <span
+                class="map-legend__swatch"
+                aria-hidden="true"
+                :style="{ backgroundColor: swatch.color }"
+              />
+              {{ swatch.label }}
+            </li>
+          </ul>
+          <div v-if="note" class="map-legend__note">{{ note }}</div>
+        </div>
       </div>
       <!-- In the label font, to measure the labels -->
       <span ref="probe" class="map-legend__probe" aria-hidden="true">
@@ -109,6 +126,8 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useElementSize, useStorage } from '@vueuse/core'
 import type { ColourMap } from '@deltares/fews-wms-requests'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import ColourBar from '@/components/wms/ColourBar.vue'
 import ThresholdKey from '@/components/wms/ThresholdKey.vue'
 import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
@@ -147,6 +166,8 @@ interface Props {
   note?: string
   /** How old the data is, for a map that says it nowhere else */
   age?: string
+  /** The colours are not yet, or could not be, those of the picture */
+  pending?: 'loading' | 'failed'
   /** What else the layer draws, such as lines that move */
   caption?: string
   colourMap?: ColourMap
@@ -172,6 +193,7 @@ const props = withDefaults(defineProps<Props>(), {
   note: '',
   age: '',
   caption: undefined,
+  pending: undefined,
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -183,6 +205,7 @@ const selectedLevels = defineModel<string[]>('selectedLevels', {
 })
 
 const emit = defineEmits<{
+  retry: []
   /** Where the slider goes, nothing when it can stay at its base */
   placeSlider: [placement: SliderPlacement | undefined]
 }>()
@@ -526,15 +549,17 @@ const barLabel = computed(
 
 .map-legend__heading {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
   font-weight: 600;
 }
 
-/* With little room the name gives way first, then the period goes to a second
-   line. The unit is never cut */
+/* With little room the name gives way first; when even a short name and the
+   period do not fit on one line, the period goes to a second line and the name
+   has the first. The unit is never cut */
 .map-legend__quantity {
-  flex: 0 1000 auto;
-  min-width: 4ch;
+  flex: 1 1 8ch;
+  max-width: max-content;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -542,7 +567,7 @@ const barLabel = computed(
 
 .map-legend__details {
   flex: 0 1 auto;
-  min-width: min-content;
+  max-width: 100%;
   white-space: pre-wrap;
 }
 
@@ -588,6 +613,19 @@ const barLabel = computed(
 .map-legend__note {
   padding-inline: 8px;
   font-weight: 600;
+}
+
+.map-legend__scale--loading {
+  visibility: hidden;
+}
+
+.map-legend__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
+  padding-inline: 8px;
 }
 
 .map-legend__caption {

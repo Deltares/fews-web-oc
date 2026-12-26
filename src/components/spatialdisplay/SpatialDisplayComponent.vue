@@ -55,6 +55,8 @@
         :swatches="legendSwatches"
         :note="legendNote"
         :age="legendAge"
+        :pending="legendPending"
+        @retry="retryLegend"
         :caption="streamlinesCaption"
         :useGradients="currentColourScale?.useGradients"
         :levels="crossedLevels"
@@ -889,7 +891,7 @@ watch(
 watch(
   () => userSettings.useDisplayUnits,
   () => {
-    colourScalesStore.clearScales()
+    // The store drops the scales of the former units
     addScalesForStyles(legendLayerStyles.value ?? [])
   },
 )
@@ -1006,11 +1008,11 @@ const legendHeading = computed(() => {
   const item = aggregations.value.find(({ id }) => id === label)
   const scale = currentColourScale.value
   if (!props.layerCapabilities || !scale) return undefined
-  // Without the start of a run, FEWS says nothing about where a sum starts
+  // Without the start of a run, FEWS says nothing about where a sum starts.
+  // Not item.startDate: that follows the slider, ahead of the picture
   const run = runStart.value
   const shown = shownDate.value
-  const start =
-    run && shown && run < shown ? (item?.startDate ?? undefined) : undefined
+  const start = run && shown && run < shown ? run : undefined
   return getLegendHeading(
     {
       quantity: props.layerCapabilities.title,
@@ -1043,6 +1045,18 @@ function isSameDisplayDay(first: Date, second: Date): boolean {
 }
 
 // The highest values of the layer are of all members and of no elevation
+// Colours of another range than the picture has would mislead
+const legendPending = computed(() => {
+  const scale = currentColourScale.value
+  if (!scale || scale.legendRange === scale.requestRange) return undefined
+  return scale.hasLegendFailed ? 'failed' : 'loading'
+})
+
+function retryLegend(): void {
+  const id = currentColourScale.value?.id
+  if (id) void colourScalesStore.loadLegend(id, { again: true })
+}
+
 const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''

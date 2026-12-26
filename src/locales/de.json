@@ -593,6 +593,7 @@
     "sumFrom": "Summe ab {time}",
     "averageFrom": "Mittel ab {time}",
     "noDataColour": "Keine Daten",
+    "legendFailed": "Legende nicht geladen",
     "aboveScale": "Über der Skala",
     "belowScale": "Unter der Skala",
     "belowRange": "Unter {value}",
