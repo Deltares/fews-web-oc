@@ -47,6 +47,7 @@ describe('useScreenshotState', () => {
       hasDrawFailed: ref(false),
       isStreamline: ref(false),
       colourScale: ref<ColourScale>(),
+      areLevelsLoading: ref(false),
       ensembles: shallowRef<Ensemble[]>([]),
     }
     return { ...options, state: useScreenshotState(options) }
@@ -100,6 +101,14 @@ describe('useScreenshotState', () => {
     colourScale.value.hasLegendFailed = true
     expect(state.value.blocker).toBe('legendFailed')
     colourScale.value.legendRange = '0,5'
+    expect(state.value.blocker).toBeUndefined()
+  })
+
+  it('waits for the names of the threshold levels', () => {
+    const { state, areLevelsLoading } = setup()
+    areLevelsLoading.value = true
+    expect(state.value.blocker).toBe('loading')
+    areLevelsLoading.value = false
     expect(state.value.blocker).toBeUndefined()
   })
 

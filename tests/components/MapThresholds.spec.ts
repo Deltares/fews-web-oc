@@ -3,20 +3,23 @@ import { analyze } from './axe'
 
 const story = 'spatialdisplay/SpatialDisplay/Thresholds'
 
-// Every icon has the name of its group, so they are told apart by their order:
-// the kinds of Bridge (watch), Weir (warning) and Lock and Mill (no crossing)
+// The kinds of Bridge (watch), of Mill (no crossing), and of Weir (warning)
+// and Lock (no crossing)
 const kinds = (page: Page) =>
-  page.locator('.locations-map-control__categories button')
+  page.getByRole('group', { name: 'Kinds of locations' }).getByRole('button')
+const weirs = (page: Page) => kinds(page).and(page.getByLabel('weir'))
 const row = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(name) })
 const offMap = (page: Page) =>
   page.getByRole('listitem').filter({ hasText: 'not on map' })
 const chip = (page: Page, level: string) =>
-  page.getByRole('button', { name: new RegExp(`^Level: ${level}`) })
+  page
+    .getByRole('complementary')
+    .getByRole('button', { name: new RegExp(`^Level: ${level}`) })
 const overview = (page: Page) => page.getByRole('complementary')
 const marker = (page: Page) => page.locator('.maplibregl-marker')
 
-test('an icon switched off stays off when a level is chosen and cleared', async ({
+test('a kind switched off stays off when a level is chosen and cleared', async ({
   mount,
   page,
 }) => {
@@ -24,13 +27,13 @@ test('an icon switched off stays off when a level is chosen and cleared', async 
   await expect(kinds(page)).toHaveCount(3)
   await expect(offMap(page)).toHaveCount(0)
 
-  await kinds(page).nth(1).click()
+  await weirs(page).click()
   await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
 
   for (let click = 0; click < 2; click++) {
     await chip(page, 'Warning').click()
     await expect(kinds(page)).toHaveCount(3)
-    await expect(kinds(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
+    await expect(weirs(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
   }
 })
@@ -84,22 +87,24 @@ test('the selected location is on the map with the locations switched off', asyn
   await expect(offMap(page)).toHaveText(/Bridge\s*not on map/)
 })
 
-test('a new crossing moves its location to the kind that is switched off', async ({
+test('a new crossing of a kind that is switched off is reported', async ({
   mount,
   page,
 }) => {
   await mount(story)
-  // The icon of a warning, which only Weir has at first
-  await kinds(page).nth(1).click()
+  await weirs(page).click()
 
   await page.getByRole('button', { name: 'New crossing' }).click()
 
-  // Lock now has that icon too, so it is switched off with it
+  // Lock is a weir too
   await expect(overview(page)).toContainText('3 locations')
   await expect(offMap(page)).toHaveText([/Weir/, /Lock/])
+  await expect(
+    page.getByRole('button', { name: '2 crossings hidden' }),
+  ).toBeVisible()
 })
 
-test('every icon switched off shows no location', async ({ mount, page }) => {
+test('every kind switched off shows no location', async ({ mount, page }) => {
   await mount(story)
   await expect(kinds(page)).toHaveCount(3)
   for (const kind of await kinds(page).all()) await kind.click()
@@ -107,12 +112,11 @@ test('every icon switched off shows no location', async ({ mount, page }) => {
   await expect(offMap(page)).toHaveCount(2)
 })
 
-test('a new kind of crossing is shown while the control is away', async ({
+test('a new crossing is shown while the control is away', async ({
   mount,
   page,
 }) => {
   await mount(story)
-  // Remembers the kinds there are
   await expect(kinds(page)).toHaveCount(3)
   await page.getByRole('button', { name: 'Draw a box' }).click()
   await expect(kinds(page)).toHaveCount(0)
@@ -128,7 +132,7 @@ test('a node without the control hides no kind, and keeps the choice', async ({
   page,
 }) => {
   await mount(story)
-  await kinds(page).nth(1).click()
+  await weirs(page).click()
   await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
   const toggle = page.getByRole('button', { name: 'Toggle the control' })
 
@@ -137,7 +141,7 @@ test('a node without the control hides no kind, and keeps the choice', async ({
   await expect(offMap(page)).toHaveCount(0)
 
   await toggle.click()
-  await expect(kinds(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
+  await expect(weirs(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
 })
 
@@ -147,7 +151,7 @@ test('the mark is readable on a narrow dark screen', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mount(story, { theme: 'dark' })
-  await kinds(page).nth(1).click()
+  await weirs(page).click()
 
   await expect(offMap(page).getByText('not on map')).toBeInViewport()
   expect(await analyze(page)).toEqual([])

@@ -192,18 +192,53 @@ async function createLegendImage(
   }
   // A report cannot be scrolled, so it needs the whole legend
   const expanded = legend.scrollHeight > legend.clientHeight
+  const icons = await loadIcons(legend)
   const { svg, width, height } = expanded
-    ? drawFullLegend(legend, bounds.width)
-    : drawLegend(legend)
+    ? drawFullLegend(legend, bounds.width, icons)
+    : drawLegend(legend, icons)
   const image = await convertSvgElementToImage(svg, [width, height])
   return { image, width, height, expanded }
+}
+
+/** The images of the legend as data, by their address */
+type Icons = Map<string, string>
+
+/** An image in a picture cannot load anything, so its icons go into it */
+async function loadIcons(legend: HTMLElement): Promise<Icons> {
+  const sources = new Set(
+    [...legend.querySelectorAll('img')].map(({ src }) => src),
+  )
+  const icons: Icons = new Map()
+  await Promise.all(
+    [...sources].map(async (src) => {
+      try {
+        icons.set(src, await toDataUrl(src))
+      } catch (error) {
+        // The name of the level is next to it
+        console.warn('An icon of the map legend is not in the picture', error)
+      }
+    }),
+  )
+  return icons
+}
+
+async function toDataUrl(src: string): Promise<string> {
+  const response = await fetch(src)
+  if (!response.ok) throw new Error('Could not load an icon of the map legend')
+  const blob = await response.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error as Error)
+    reader.readAsDataURL(blob)
+  })
 }
 
 /**
  * Draws a copy of the legend at its full height. The copy is outside the page
  * and removed at once, so the legend on screen does not change.
  */
-function drawFullLegend(legend: HTMLElement, width: number) {
+function drawFullLegend(legend: HTMLElement, width: number, icons: Icons) {
   const copy = legend.cloneNode(true) as HTMLElement
   copy.setAttribute('aria-hidden', 'true')
   Object.assign(copy.style, {
@@ -221,13 +256,13 @@ function drawFullLegend(legend: HTMLElement, width: number) {
   const parent = legend.parentElement ?? document.body
   parent.append(copy)
   try {
-    return drawLegend(copy)
+    return drawLegend(copy, icons)
   } finally {
     copy.remove()
   }
 }
 
-function drawLegend(legend: HTMLElement) {
+function drawLegend(legend: HTMLElement, icons: Icons) {
   const bounds = legend.getBoundingClientRect()
   const { width, height } = bounds
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg')
@@ -235,6 +270,14 @@ function drawLegend(legend: HTMLElement) {
   appendPlate(svg, legend, width, height)
   for (const source of legend.querySelectorAll('svg')) {
     appendSvg(svg, source, bounds, width, height)
+  }
+  for (const part of legend.querySelectorAll<HTMLElement>(
+    '[data-legend-part]',
+  )) {
+    appendLine(svg, part, bounds)
+  }
+  for (const image of legend.querySelectorAll('img')) {
+    appendIcon(svg, image, bounds, icons.get(image.src))
   }
   for (const element of legend.querySelectorAll<HTMLElement>(
     '.box, .legend-label, figcaption, p',
@@ -329,6 +372,44 @@ function appendSvg(
   clone.setAttribute('width', String(rect.width || width))
   clone.setAttribute('height', String(rect.height || height))
   svg.appendChild(clone)
+}
+
+/** The line above the second part of the legend */
+function appendLine(
+  svg: SVGSVGElement,
+  element: HTMLElement,
+  bounds: DOMRect,
+): void {
+  const style = getComputedStyle(element)
+  const size = Number.parseFloat(style.borderTopWidth) || 0
+  if (!size) return
+  const rect = element.getBoundingClientRect()
+  const line = document.createElementNS(SVG_NAMESPACE, 'rect')
+  line.setAttribute('x', String(rect.left - bounds.left))
+  line.setAttribute('y', String(rect.top - bounds.top))
+  line.setAttribute('width', String(rect.width))
+  line.setAttribute('height', String(size))
+  line.setAttribute('fill', style.borderTopColor)
+  svg.appendChild(line)
+}
+
+function appendIcon(
+  svg: SVGSVGElement,
+  element: HTMLImageElement,
+  bounds: DOMRect,
+  data: string | undefined,
+): void {
+  if (!data) return
+  const rect = element.getBoundingClientRect()
+  const image = document.createElementNS(SVG_NAMESPACE, 'image')
+  image.setAttribute('x', String(rect.left - bounds.left))
+  image.setAttribute('y', String(rect.top - bounds.top))
+  image.setAttribute('width', String(rect.width))
+  image.setAttribute('height', String(rect.height))
+  image.setAttribute('href', data)
+  // The edge that shows a light icon on a light plate
+  image.style.filter = getComputedStyle(element).filter
+  svg.appendChild(image)
 }
 
 function appendBox(

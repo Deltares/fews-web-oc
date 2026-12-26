@@ -22,11 +22,7 @@
     <MaintainLayerOrder />
     <MapTheme />
     <!-- Fade duration is set to 100ms instead of 0ms to avoid flickering -->
-    <mgl-attribution-control
-      v-if="showAttribution"
-      position="top-right"
-      :compact="true"
-    />
+    <MapCredits v-if="showAttribution" />
     <mgl-navigation-control
       v-if="showNavigation && showNavigationSetting"
       position="top-right"
@@ -53,7 +49,6 @@ import SyncMap from '@/components/map/SyncMap.vue'
 import MaintainLayerOrder from '@/components/map/MaintainLayerOrder.vue'
 import NetCdfDownloadControl from '@/components/map/NetCdfDownloadControl.vue'
 import {
-  MglAttributionControl,
   MglGeolocateControl,
   MglMap,
   MglNavigationControl,
@@ -72,6 +67,7 @@ import { transformStyle } from '@/lib/map'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { useLayerOrder } from '@/services/useLayerOrder'
 import CoordinatesDisplay from '@/components/map/CoordinatesDisplay.vue'
+import MapCredits from '@/components/map/MapCredits.vue'
 import MapTheme from '@/components/map/MapTheme.vue'
 
 interface Props {

@@ -11,6 +11,7 @@ export const mapIds = {
       circle: getLayerId('location-circle'),
       symbol: getLayerId('location-symbol'),
       childSymbol: getLayerId('location-child-symbol'),
+      mark: getLayerId('location-mark'),
       text: getLayerId('location-text'),
       fill: getLayerId('location-fill'),
       line: getLayerId('location-line'),

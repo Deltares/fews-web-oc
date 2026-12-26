@@ -116,6 +116,7 @@ function mountLayer(onDrawn?: (ids: ReadonlySet<string>) => void) {
     selectedLocationIds: ['child'],
     hiddenLocationCategories: [] as string[],
     thresholdFilter: undefined as LocationThresholdFilter | undefined,
+    hideOthers: false,
     settings: { ...defaultMapSettings.locationsLayer, singleClickAction: true },
     showLocations: true,
   })
@@ -436,15 +437,15 @@ describe('location map interactions', () => {
     expect(isNonPointGeometry({ type: 'Point', coordinates: [] })).toBe(false)
   })
 
-  it('uses a thinner line width for non-point outlines', () => {
+  it('draws an area with a thin outline and a line a bit wider', () => {
     mountLayer()
 
     expect(getPaint(mapIds.location.layer.line)).toMatchObject({
-      'line-width': 0.5,
+      'line-width': ['case', ['==', ['geometry-type'], 'LineString'], 1.5, 0.5],
     })
   })
 
-  it('groups categories by icon label and gives thresholds only to points', () => {
+  it('groups by icon label and geometry, not by the level that is crossed', () => {
     const feature = (
       geometry: Geometry,
       properties: Partial<Location> = {},
@@ -486,8 +487,7 @@ describe('location map interactions', () => {
       getLocationCategory(polygonWithDifferentLabel),
     )
     expect(getLocationCategory(polygon)).not.toBe(getLocationCategory(point))
-    expect(getLocationCategory(point)).toBe('Warnings-high')
-    expect(getLocationCategory(point)).not.toBe(
+    expect(getLocationCategory(point)).toBe(
       getLocationCategory(pointWithDifferentThreshold),
     )
     expect(getLocationCategory(unlabeledPolygon)).toBe(
@@ -534,6 +534,7 @@ describe('location map interactions', () => {
     props.hiddenLocationCategories = ['undefined-station']
     await nextTick()
     props.thresholdFilter = { locationIds: ['child'] }
+    props.hideOthers = true
     await nextTick()
 
     expect(sourceOptions()).toBe(options)
@@ -547,13 +548,48 @@ describe('location map interactions', () => {
     ]) {
       const filter = JSON.stringify(getFilter(layerId))
       expect(filter).toContain('undefined-station')
-      expect(filter).toContain('["literal",["child"]]')
+      expect(filter).toContain('["child"],true,false')
     }
+  })
+
+  it('dims the others of a level without a change of the source or filters', async () => {
+    const props = mountLayer()
+    props.selectedLocationIds = []
+    await nextTick()
+    const options = sourceOptions()
+    const layerIds = [
+      mapIds.location.layer.circle,
+      mapIds.location.layer.symbol,
+      mapIds.location.layer.childSymbol,
+      mapIds.location.layer.fill,
+      mapIds.location.layer.line,
+    ]
+    const filters = layerIds.map((id) => JSON.stringify(getFilter(id)))
+
+    props.thresholdFilter = { locationIds: ['child'] }
+    await nextTick()
+
+    expect(sourceOptions()).toBe(options)
+    expect(layerIds.map((id) => JSON.stringify(getFilter(id)))).toEqual(filters)
+    expect(
+      JSON.stringify(getPaint(mapIds.location.layer.childSymbol)),
+    ).toContain('["child"]')
+    // On a light map
+    expect(
+      getPaint(mapIds.location.layer.childSymbol)?.['icon-opacity'],
+    ).toEqual(expect.arrayContaining([1, 0.5, 0.2]))
+    // The others have no name
+    expect(JSON.stringify(getFilter(mapIds.location.layer.text))).toContain(
+      '["child"],true,false',
+    )
   })
 
   it.each([
     ['its kind', { hiddenLocationCategories: ['undefined-station'] }],
-    ['the level filter', { thresholdFilter: { locationIds: [] } }],
+    [
+      'the level filter',
+      { thresholdFilter: { locationIds: [] }, hideOthers: true },
+    ],
     ['the locations switched off', { showLocations: false }],
     [
       'its zoom range',

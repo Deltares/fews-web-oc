@@ -17,6 +17,7 @@
     :source="source"
     :isDark="isDark"
     :visibilityFilter="visibilityFilter"
+    :emphasizedIds="emphasizedIds"
   />
 
   <LocationsCircleLayer
@@ -24,7 +25,9 @@
     :layerId="mapIds.location.layer.circle"
     :sourceId="mapIds.location.source"
     :source="source"
+    :isDark="isDark"
     :visibilityFilter="visibilityFilter"
+    :emphasizedIds="emphasizedIds"
   />
 
   <LocationsSymbolLayer
@@ -36,6 +39,7 @@
     :selectedLocationIds="selectedChildLocationIds"
     :visibilityFilter="visibilityFilter"
     :showNames="showNames"
+    :emphasizedIds="emphasizedIds"
   />
   <LocationsSymbolLayer
     v-if="hasLayers"
@@ -47,6 +51,17 @@
     :selectedLocationIds="selectedChildLocationIds"
     :visibilityFilter="visibilityFilter"
     :showNames="showNames"
+    :emphasizedIds="emphasizedIds"
+  />
+
+  <LocationsMarkLayer
+    v-if="hasLayers && emphasizedIds"
+    :layerId="mapIds.location.layer.mark"
+    :sourceId="mapIds.location.source"
+    :source="source"
+    :isDark="isDark"
+    :visibilityFilter="visibilityFilter"
+    :emphasizedIds="emphasizedIds"
   />
 
   <LocationsTextLayer
@@ -59,6 +74,7 @@
     :namedFirstIds="selectedPointIds"
     :visibilityFilter="visibilityFilter"
     :showNames="showNames"
+    :emphasizedIds="emphasizedIds"
   />
 
   <LocationsMarkers
@@ -73,6 +89,7 @@ import LocationsLineLayer from '@/components/wms/locations/LocationsLineLayer.vu
 import LocationsCircleLayer from '@/components/wms/locations/LocationsCircleLayer.vue'
 import LocationsSymbolLayer from '@/components/wms/locations/LocationsSymbolLayer.vue'
 import LocationsTextLayer from '@/components/wms/locations/LocationsTextLayer.vue'
+import LocationsMarkLayer from '@/components/wms/locations/LocationsMarkLayer.vue'
 import LocationsMarkers from '@/components/wms/locations/LocationsMarkers.vue'
 import type { FeatureCollection, Geometry } from 'geojson'
 import type { Location } from '@deltares/fews-pi-requests'
@@ -109,7 +126,10 @@ interface Props {
   locationsGeoJson?: FeatureCollection<Geometry, Location>
   selectedLocationIds?: string[]
   hiddenLocationCategories?: string[]
+  /** The locations of the selected levels; the others are dimmed */
   thresholdFilter?: LocationThresholdFilter
+  /** The others are left out instead */
+  hideOthers?: boolean
   showLocations?: boolean
   settings?: DeepRequiredMapSettings['locationsLayer']
 }
@@ -172,11 +192,12 @@ const sourceGeojson = computed<typeof allGeojson.value>((previous) => {
     : { ...allGeojson.value, features }
 })
 
+const hidingFilter = computed(() =>
+  props.hideOthers ? props.thresholdFilter : undefined,
+)
+
 const passesFilters = computed(() =>
-  createLocationVisibility(
-    props.hiddenLocationCategories,
-    props.thresholdFilter,
-  ),
+  createLocationVisibility(props.hiddenLocationCategories, hidingFilter.value),
 )
 
 // Only those a filter hides: the layer filters stay as they are on a selection
@@ -196,11 +217,22 @@ const keptLocationIds = computed<string[]>((previous) => {
 const visibilityFilter = computed(() =>
   getLocationVisibilityFilter(
     props.hiddenLocationCategories,
-    props.thresholdFilter,
+    hidingFilter.value,
     keptLocationIds.value,
     props.showLocations,
   ),
 )
+
+// The selected locations are not dimmed. As above, a selection that changes
+// nothing keeps the list, since the order of the icons depends on it.
+const emphasizedIds = computed<string[] | undefined>((previous) => {
+  if (!props.thresholdFilter) return undefined
+  const { locationIds } = props.thresholdFilter
+  const matches = new Set(locationIds)
+  const others = props.selectedLocationIds.filter((id) => !matches.has(id))
+  const ids = [...locationIds, ...others]
+  return isSameList(previous, ids) ? previous : ids
+})
 
 const visibleGeojson = computed(() => {
   const kept = new Set(keptLocationIds.value)
@@ -315,8 +347,15 @@ function clickHandler(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
       layers,
     })
     if (!features.length) return
-    // Sort by properties.sortKey and the order of the layers
+    // Points before the areas around them, and of the points one that is not
+    // dimmed; then by the order of the layers and properties.sortKey
+    const emphasized = emphasizedIds.value && new Set(emphasizedIds.value)
+    const rank = ({ geometry, properties }: MapGeoJSONFeature) => {
+      if (geometry.type !== 'Point') return 2
+      return emphasized?.has(properties.locationId) === false ? 1 : 0
+    }
     features.sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b)
       const aLayerIndex = layers.indexOf(a.layer.id)
       const bLayerIndex = layers.indexOf(b.layer.id)
       if (aLayerIndex !== bLayerIndex) {

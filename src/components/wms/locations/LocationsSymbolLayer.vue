@@ -6,7 +6,13 @@ import type {
   Source,
   SymbolLayerSpecification,
 } from 'maplibre-gl'
-import { shouldBehaveLikeChildFilter } from '@/lib/map'
+import {
+  byEmphasis,
+  drawOrder,
+  iconOpacity,
+  placementOrder,
+  shouldBehaveLikeChildFilter,
+} from '@/lib/map'
 import { computed } from 'vue'
 import { useLayer } from '@/services/useLayer'
 
@@ -19,6 +25,8 @@ interface Props {
   selectedLocationIds: string[]
   visibilityFilter: ExpressionSpecification
   showNames: boolean
+  /** Those of the selected levels; none without a level */
+  emphasizedIds?: string[]
 }
 
 const props = defineProps<Props>()
@@ -31,19 +39,28 @@ const filter = computed<SymbolLayerSpecification['filter']>(() => [
   props.visibilityFilter,
 ])
 
-const baseLayout: SymbolLayerSpecification['layout'] = {
+const baseLayout = computed<SymbolLayerSpecification['layout']>(() => ({
   'icon-image': ['get', 'webocIcon'],
-  'symbol-sort-key': ['get', 'sortKey'],
-}
+  'icon-size': byEmphasis(props.emphasizedIds, 1, 0.8, 0.7),
+}))
 
 // This symbol layer is for the child locations and can't overlap other symbols.
 // It also contains its own text since we never want to show the text of the
 // child layer without the icon.
 const childLayout = computed<SymbolLayerSpecification['layout']>(() => ({
-  ...baseLayout,
+  ...baseLayout.value,
+  // Where there is room for one, a crossing goes before a location without
+  'symbol-sort-key': placementOrder(props.emphasizedIds),
   'icon-overlap': 'never',
   'text-optional': true,
-  'text-field': props.showNames ? ['get', 'locationName'] : '',
+  'text-field': props.showNames
+    ? byEmphasis<string | ExpressionSpecification>(
+        props.emphasizedIds,
+        ['get', 'locationName'],
+        '',
+        '',
+      )
+    : '',
   'text-size': 12,
   'text-overlap': 'never',
   'text-justify': 'auto',
@@ -52,17 +69,19 @@ const childLayout = computed<SymbolLayerSpecification['layout']>(() => ({
   'text-offset': [-0.5, 0],
 }))
 
-const parentLayout: SymbolLayerSpecification['layout'] = {
-  ...baseLayout,
+const parentLayout = computed<SymbolLayerSpecification['layout']>(() => ({
+  ...baseLayout.value,
+  'symbol-sort-key': drawOrder(props.emphasizedIds),
   'icon-overlap': 'always',
-}
+}))
 
 const layout = computed<SymbolLayerSpecification['layout']>(() => {
-  return props.child ? childLayout.value : parentLayout
+  return props.child ? childLayout.value : parentLayout.value
 })
 
 const paint = computed<SymbolLayerSpecification['paint']>(() => {
   return {
+    'icon-opacity': iconOpacity(props.emphasizedIds, props.isDark),
     'text-color': props.isDark ? 'rgb(255,255,255)' : 'rgb(0,0,0)',
     'text-halo-color': props.isDark ? 'rgb(0,0,0)' : 'rgb(255,255,255)',
     'text-halo-width': 1,

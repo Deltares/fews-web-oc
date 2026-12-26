@@ -19,7 +19,7 @@ export interface LocationWithIconLabel extends Location {
   iconLabel?: string
 }
 
-/** Which locations remain visible for the selected warning levels. */
+/** The locations of the selected warning levels. */
 export interface LocationThresholdFilter {
   locationIds: string[]
 }
@@ -78,15 +78,134 @@ function getEffectiveZoomLevel(
   return zoomSetting.level
 }
 
+export function getZoomRange(
+  location: Location,
+  settings: {
+    minZoom: LocationsLayerZoomSettings
+    maxZoom: LocationsLayerZoomSettings
+  },
+): { minZoom: number; maxZoom: number } {
+  return {
+    minZoom: getEffectiveZoomLevel(location, settings.minZoom),
+    maxZoom: getEffectiveZoomLevel(location, settings.maxZoom),
+  }
+}
+
 export function isLocationVisibleAtZoom(
   location: Location,
   zoom: number,
   minZoom: LocationsLayerZoomSettings,
   maxZoom: LocationsLayerZoomSettings,
 ): boolean {
-  const effectiveMinZoom = getEffectiveZoomLevel(location, minZoom)
-  const effectiveMaxZoom = getEffectiveZoomLevel(location, maxZoom)
-  return zoom >= effectiveMinZoom && zoom <= effectiveMaxZoom
+  const range = getZoomRange(location, { minZoom, maxZoom })
+  return zoom >= range.minZoom && zoom <= range.maxZoom
+}
+
+/** Looks an id up at once, where `in` compares it with each of thousands */
+function hasIdOf(locationIds: string[]): ExpressionSpecification {
+  if (locationIds.length === 0) return ['literal', false]
+  return [
+    'match',
+    ['get', 'locationId'],
+    [...new Set(locationIds)],
+    true,
+    false,
+  ]
+}
+
+const severity: ExpressionSpecification = [
+  'to-number',
+  ['get', 'thresholdSeverity'],
+  0,
+]
+const isCrossing: ExpressionSpecification = ['>', severity, 0]
+
+type Value = string | number | ExpressionSpecification
+
+/**
+ * A layer property that sets the locations of the selected levels apart. Of the
+ * others, those with a crossing have a value of their own. Without
+ * `emphasizedIds` no level is selected, and each location has the first value.
+ */
+export function byEmphasis<T extends Value>(
+  emphasizedIds: string[] | undefined,
+  emphasized: T,
+  crossing: T,
+  other: T,
+): T | ExpressionSpecification {
+  if (!emphasizedIds) return emphasized
+  return [
+    'case',
+    hasIdOf(emphasizedIds),
+    emphasized,
+    isCrossing,
+    crossing,
+    other,
+  ] as ExpressionSpecification
+}
+
+/** The opacity of locations while others are set apart */
+export const locationOpacity = (
+  emphasizedIds: string[] | undefined,
+  other = 0.3,
+) => byEmphasis(emphasizedIds, 1, 0.5, other)
+
+/**
+ * That of icons. Where these overlap it adds up, and on a light map they are
+ * often black, so there it is lower.
+ */
+export const iconOpacity = (
+  emphasizedIds: string[] | undefined,
+  isDark: boolean,
+) => locationOpacity(emphasizedIds, isDark ? 0.3 : 0.2)
+
+/** More than the highest sort key, so that the matches come after all others */
+const ABOVE_ALL = 1e9
+
+/** Of icons that overlap: the last one is drawn on top */
+export const drawOrder = (
+  emphasizedIds: string[] | undefined,
+): ExpressionSpecification =>
+  emphasizedIds
+    ? ['+', ['get', 'sortKey'], byEmphasis(emphasizedIds, ABOVE_ALL, 0, 0)]
+    : ['get', 'sortKey']
+
+/**
+ * Of icons that do not overlap: the first one gets the place. That is always
+ * the highest crossing, also when it is not of a selected level: the label of
+ * the map does not know about an icon that has no room.
+ */
+export const placementOrder = (
+  emphasizedIds: string[] | undefined,
+): ExpressionSpecification => [
+  '-',
+  0,
+  [
+    '+',
+    // Above all sort keys and matches
+    ['*', ['max', severity, 0], 2 * ABOVE_ALL],
+    drawOrder(emphasizedIds),
+  ],
+]
+
+/** Whether a location is one that is set apart; each one without a level */
+export function isEmphasized(
+  emphasizedIds: string[] | undefined,
+): ExpressionSpecification {
+  return emphasizedIds ? hasIdOf(emphasizedIds) : ['literal', true]
+}
+
+/**
+ * The locations to mark: they cross a selected level, but have no icon of that
+ * level to tell it by.
+ */
+export function needsMark(emphasizedIds: string[]): ExpressionSpecification {
+  return [
+    'all',
+    hasIdOf(emphasizedIds),
+    isCrossing,
+    ['==', ['to-string', ['get', 'thresholdIconName']], ''],
+  ]
 }
 
 /**
@@ -96,6 +215,9 @@ export function isLocationVisibleAtZoom(
  *
  * Only a category that is switched off hides: one that has not been seen is
  * visible, whether or not the locations control is there to list it.
+ *
+ * The `thresholdFilter` is only for a map that hides the other locations; one
+ * that dims them has none here, see `byEmphasis`.
  *
  * `keptLocationIds` are drawn whatever the filters say: the selected locations
  * that a filter would hide. With `showLocations` off they are the only ones.
@@ -121,11 +243,7 @@ export function getLocationVisibilityFilter(
     ])
   }
   if (thresholdFilter) {
-    conditions.push([
-      'in',
-      ['get', 'locationId'],
-      ['literal', [...thresholdFilter.locationIds]],
-    ])
+    conditions.push(hasIdOf(thresholdFilter.locationIds))
   }
   const passes: ExpressionSpecification = ['all', ...conditions]
   return keptLocationIds.length > 0 && conditions.length > 0
@@ -225,10 +343,6 @@ export function isPointGeometry(geometry: Geometry | undefined): boolean {
   return geometry?.type === 'Point' || geometry?.type === 'MultiPoint'
 }
 
-export interface LocationWithIconLabel extends Location {
-  iconLabel?: string
-}
-
 export function getLocationGroupName(location: {
   iconLabel?: string
   iconName?: string
@@ -236,17 +350,14 @@ export function getLocationGroupName(location: {
   return location.iconLabel ?? location.iconName
 }
 
+/**
+ * The kind of a location: its group, and whether it is a point. The level it
+ * crosses is no part of it, so a kind that is switched off stays off.
+ */
 export function getLocationCategory(
   feature: Feature<Geometry, LocationWithIconLabel>,
 ): string {
-  const isPoint = isPointGeometry(feature.geometry)
-  if (!isPoint) {
-    const groupName = JSON.stringify(
-      getLocationGroupName(feature.properties) ?? null,
-    )
-    return `__non_point_location_group__:${groupName}`
-  }
-  const activeIcon =
-    feature.properties.thresholdIconName || feature.properties.iconName
-  return `${getLocationGroupName(feature.properties)}-${activeIcon}`
+  const type = isPointGeometry(feature.geometry) ? 'point' : 'non_point'
+  const groupName = getLocationGroupName(feature.properties) ?? null
+  return `__${type}_location_group__:${JSON.stringify(groupName)}`
 }

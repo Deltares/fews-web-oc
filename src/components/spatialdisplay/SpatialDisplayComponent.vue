@@ -40,11 +40,19 @@
       :paused="panel?.hidden.value"
       @doubleclick="onCoordinateClick"
     />
-    <MapThemeProvider v-if="currentColourScale" class="tw:contents">
+    <MapThemeProvider
+      v-if="currentColourScale || crossedLevels.length"
+      class="tw:contents"
+    >
       <MapLegend
-        :colourMap="currentColourScale.colourMap"
-        :title="currentColourScale.title"
-        :useGradients="currentColourScale.useGradients"
+        v-model:selectedLevels="warningLevelsStore.selectedWarningLevelIds"
+        :colourMap="currentColourScale?.colourMap"
+        :title="currentColourScale?.title"
+        :useGradients="currentColourScale?.useGradients"
+        :levels="crossedLevels"
+        :canSelectLevels="thresholdKey?.canSelect"
+        :hiddenKinds="hiddenKindsHere"
+        :isPicture="independentContext"
         :bottom="offsetBottomControls"
         :slider="legendSlider"
         @placeSlider="sliderPlacement = $event"
@@ -59,11 +67,17 @@
       :showLocations="showLocationsLayer"
       :locationsGeoJson="geojson"
       :selectedLocationIds="selectedLocationIds"
-      :hiddenLocationCategories="hiddenLocationCategories"
+      :hiddenLocationCategories="hiddenKindsHere"
       :thresholdFilter="locationThresholdFilter"
+      :hideOthers="warningLevelsStore.hideOthers"
       :settings="settings.locationsLayer"
       @click="onLocationClick"
       @drawn="emit('locationsDrawn', $event)"
+    />
+    <ShowOnMap
+      :request="shownByBar ?? shownLocation"
+      :geojson="geojson"
+      :settings="settings.locationsLayer"
     />
     <CoordinateSelectorMarker
       v-if="workflowsStore.isSelectingCoordinate"
@@ -188,20 +202,22 @@
             </template>
           </InformationPanel>
           <TaskRunControl v-model:taskRunId="taskRunId" />
-          <LocationsMapControl
-            v-if="settings.locationsLayer.locationSearchEnabled"
-            v-model:showLocations="showLocationsLayer"
-            width="50vw"
-            max-width="250"
-            :locations="locations"
-            :geojson="geojson"
-            :locationToChildrenMap="locationToChildrenMap"
-            :selectedLocationIds="selectedLocationIds"
-            v-model:selectedLocationCategories="selectedLocationCategories"
-            v-model:knownLocationCategories="knownLocationCategories"
-            @changeLocationIds="onLocationsChange"
-          />
         </template>
+        <!-- What a filter hides is said at all times -->
+        <LocationsMapBar
+          v-model:showLocations="showLocationsLayer"
+          v-model:hiddenKinds="hiddenKindsHere"
+          :controls="showLocationsControl"
+          :locations="locations"
+          :geojson="geojson"
+          :kinds="locationKinds"
+          :selectedLocationIds="selectedLocationIds"
+          :thresholdFilter="locationThresholdFilter"
+          :thresholdKey="thresholdKey"
+          :settings="settings.locationsLayer"
+          @changeLocationIds="onLocationsChange"
+          @show="shownByBar = { locationId: $event }"
+        />
         <ControlChip v-if="panel && !mapHeader && !hidePanelActions">
           <DashboardPanelActions />
         </ControlChip>
@@ -279,7 +295,6 @@ import {
   getActivePinia,
   setActivePinia,
 } from 'pinia'
-import { useStorage } from '@vueuse/core'
 import {
   convertBoundingBoxToLngLatBounds,
   useWmsCapabilities,
@@ -290,7 +305,8 @@ import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
-import LocationsMapControl from '@/components/wms/LocationsMapControl.vue'
+import LocationsMapBar from '@/components/wms/LocationsMapBar.vue'
+import ShowOnMap from '@/components/wms/ShowOnMap.vue'
 import LocationsLayer from '@/components/wms/LocationsLayer.vue'
 import SelectedCoordinateLayer from '@/components/wms/SelectedCoordinateLayer.vue'
 import InformationPanel from '@/components/wms/panel/InformationPanel.vue'
@@ -333,12 +349,16 @@ import {
 } from '@/stores/colourScales'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { styleToId } from '@/lib/legend'
+import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
+import type { ShowOnMapRequest } from '@/services/useShowOnMap'
+import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
 import CoordinateSelectorMarker from '@/components/wms/CoordinateSelectorMarker.vue'
 import CoordinateSelectorControl from '@/components/map/CoordinateSelectorControl.vue'
 import MapThemeProvider from '@/components/map/MapThemeProvider.vue'
 import { FeatureCollection, Geometry } from 'geojson'
 import type { LocationThresholdFilter } from '@/lib/map'
+import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'
 import { useColourScales } from '@/services/useColourScales'
@@ -350,7 +370,7 @@ import { useDisplayTime } from '@/services/useDisplayTime'
 import { useBaseMap } from '@/services/useBaseMap'
 import { isInDatesRange } from '@/lib/date'
 import { roundCoordinateToString } from '@/lib/coordinates'
-import { getLocationWithChilds, mapIds } from '@/lib/map'
+import { getLocationKinds, getLocationWithChilds, mapIds } from '@/lib/map'
 import { createLocationToChildrenMap } from '@/lib/topology/locations'
 import { configManager } from '@/services/application-config'
 import { useSelectedElevation } from '@/services/useSelectedElevation'
@@ -382,6 +402,10 @@ interface Props {
   locations?: Location[]
   geojson: FeatureCollection<Geometry, Location>
   locationThresholdFilter?: LocationThresholdFilter
+  /** The threshold levels of the node, with the icons they have on the map */
+  thresholdKey?: ThresholdKey
+  /** The location the user asked for elsewhere, as in the overview */
+  shownLocation?: ShowOnMapRequest
   locationIds?: string
   latitude?: string
   longitude?: string
@@ -509,25 +533,35 @@ if (props.independentContext) {
 }
 
 const selectedLocationIds = computed(() => props.locationIds?.split(',') ?? [])
-const selectedLocationCategories = useStorage<string[]>(
-  'weboc-selected-location-categories-v1.0.0',
-  [],
-  sessionStorage,
-)
-const knownLocationCategories = useStorage<string[]>(
-  'weboc-known-location-categories-v1.0.0',
-  [],
-  sessionStorage,
-)
-// Kept here: the locations control is not always on the map
-const hiddenLocationCategories = computed(() => {
+const warningLevelsStore = useWarningLevelsStore()
+
+const locationKinds = computed(() => getLocationKinds(props.geojson))
+const hiddenKinds = useHiddenLocationKinds(locationKinds)
+const hiddenKindsHere = computed<string[]>({
   // Without the control there is no way to show a kind again
-  if (!props.settings.locationsLayer.locationSearchEnabled) return []
-  const selected = new Set(selectedLocationCategories.value)
-  return knownLocationCategories.value.filter(
-    (category) => !selected.has(category),
-  )
+  get: () =>
+    props.settings.locationsLayer.locationSearchEnabled
+      ? hiddenKinds.value
+      : [],
+  // It is of all maps, so one without the control leaves it alone
+  set: (kinds) => {
+    if (props.settings.locationsLayer.locationSearchEnabled) {
+      hiddenKinds.value = kinds
+    }
+  },
 })
+// Without the locations there is no icon to explain
+const crossedLevels = computed(() =>
+  showLocationsLayer.value
+    ? (props.thresholdKey?.levels.filter(({ isCrossed }) => isCrossed) ?? [])
+    : [],
+)
+/** Asked from the map bar; the next one from elsewhere takes its place */
+const shownByBar = shallowRef<ShowOnMapRequest>()
+watch(
+  () => props.shownLocation,
+  () => (shownByBar.value = undefined),
+)
 
 const { doShowAggregated, selectedAggregationLabel, aggregations } =
   useAggregations(selectedDate, () => props.layerCapabilities)
@@ -604,6 +638,7 @@ const screenshotState = useScreenshotState({
   hasDrawFailed,
   isStreamline: () => layerKind.value === LayerKind.Streamline,
   colourScale: currentColourScale,
+  areLevelsLoading: () => !!props.thresholdKey?.isLoading,
   ensembles,
 })
 defineExpose({ getScreenshotState: () => screenshotState.value })
@@ -616,6 +651,13 @@ watch(
   (show) => {
     showLocationsLayer.value = show
   },
+)
+
+const showLocationsControl = computed(
+  () =>
+    props.settings.locationsLayer.locationSearchEnabled &&
+    !workflowsStore.isDrawingBoundingBox &&
+    !workflowsStore.isSelectingCoordinate,
 )
 
 const { baseMap, mapStyle } = useBaseMap()

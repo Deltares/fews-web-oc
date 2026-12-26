@@ -8,6 +8,14 @@
       stroke-width="1"
       stroke-linejoin="round"
     />
+    <polyline
+      v-if="hasLineFeatures"
+      points="2,13 6,6 10,10 14,3"
+      fill="none"
+      :stroke="isDark ? 'white' : 'black'"
+      stroke-width="1.5"
+      stroke-linejoin="round"
+    />
     <circle
       v-if="hasPointFeatures"
       cx="8"
@@ -24,6 +32,7 @@
 interface Props {
   hasPointFeatures: boolean
   hasNonPointFeatures: boolean
+  hasLineFeatures?: boolean
   isDark: boolean
 }
 

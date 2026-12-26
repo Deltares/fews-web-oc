@@ -8,6 +8,7 @@ import {
 } from 'vue'
 import ElevationSlider from './ElevationSlider.vue'
 import MapLegend from './MapLegend.vue'
+import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
 import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
@@ -245,3 +246,124 @@ export const ClassesWithElevation = withElevation({
 })
 
 export const NoData = story({ title: 'Currents [m/s]', colourMap: [] })
+
+// The threshold levels, above the colours of the grid layer
+
+const triangle = (colour: string, turn = 0) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path fill="${colour}" transform="rotate(${turn} 12 12)" d="M12 2 22 21H2Z"/></svg>`,
+  )}`
+
+function level(
+  severity: number,
+  name: string,
+  count: number | undefined,
+  ...icons: (string | undefined)[]
+): ThresholdKeyLevel {
+  return {
+    id: `level-${severity}`,
+    name,
+    severity,
+    count,
+    isCrossed: true,
+    isListed: count !== undefined,
+    marks: (icons.length ? icons : [undefined]).map((icon, index) => ({
+      icon,
+      kindIds: [`kind-${index}`],
+    })),
+  }
+}
+
+const levelSets: Record<string, ThresholdKeyLevel[]> = {
+  few: [
+    level(3, 'Extreme', 2, triangle('#c00000')),
+    level(2, 'Warning', 5, triangle('#e87000')),
+    level(1, 'Watch', 12, triangle('#1a55d6')),
+  ],
+  eight: [8, 7, 6, 5, 4, 3, 2, 1].map((severity) =>
+    level(
+      severity,
+      `Alert ${'I'.repeat(severity)}`,
+      severity,
+      triangle(`hsl(${240 - severity * 30} 90% 40%)`),
+    ),
+  ),
+  longNames: [
+    level(
+      2,
+      'Water level above the crest of the summer dikes',
+      5,
+      triangle('#c00000'),
+    ),
+    level(1, 'Fields along the river are flooded', 12, triangle('#1a55d6')),
+  ],
+  numbers: [
+    level(2, '2', 5, triangle('#c00000')),
+    level(1, '1', 12, triangle('#1a55d6')),
+  ],
+  noNames: [
+    level(2, '', undefined, triangle('#c00000')),
+    level(1, '', undefined, triangle('#1a55d6')),
+  ],
+  noIcons: [level(2, 'Warning', 5), level(1, 'Watch', 12)],
+  perKind: [
+    level(
+      2,
+      'Warning',
+      5,
+      triangle('#c00000'),
+      triangle('#c00000', 180),
+      triangle('#c00000', 90),
+      triangle('#c00000', 270),
+    ),
+    level(1, 'Watch', 12, triangle('#1a55d6'), triangle('#1a55d6', 180)),
+  ],
+}
+
+/** The levels on a map, with the colours of a grid layer or without them */
+export const Levels = defineComponent({
+  props: {
+    ...storyProps,
+    levels: { type: String, default: 'few' },
+    /** `gradient`, `classes` or `none` */
+    colours: { type: String, default: 'none' },
+    height: { type: Number, default: 420 },
+    /** As above a time slider */
+    bottom: { type: String, default: '0px' },
+    canSelect: { type: Boolean, default: true },
+    hiddenKinds: { type: Array, default: () => [] },
+    isPicture: Boolean,
+  },
+  setup(props) {
+    const selected = ref<string[]>([])
+    const colours: Record<string, Record<string, unknown>> = {
+      gradient: {
+        title: 'Currents [m/s]',
+        colourMap: gradient([0, 0.2, 0.8, 1, 1.2, 1.5, 2]),
+      },
+      classes: {
+        title: 'Flood probability for the coming ten days',
+        colourMap: classes,
+        useGradients: false,
+      },
+    }
+    return () => [
+      onMap(
+        props as StoryProps,
+        {
+          ...colours[props.colours],
+          levels: levelSets[props.levels],
+          selectedLevels: selected.value,
+          'onUpdate:selectedLevels': (ids: string[]) => (selected.value = ids),
+          canSelectLevels: props.canSelect,
+          hiddenKinds: props.hiddenKinds,
+          isPicture: props.isPicture,
+          bottom: props.bottom,
+        },
+        undefined,
+        props.height,
+      ),
+      h('output', { 'data-testid': 'selected' }, selected.value.join()),
+    ]
+  },
+})

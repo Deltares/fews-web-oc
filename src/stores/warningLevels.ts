@@ -7,6 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { useStorage } from '@vueuse/core'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
@@ -16,6 +17,7 @@ import {
   compareLevels,
   highestCrossings,
   nodeThresholdsKind,
+  toWarningLevels,
 } from '@/lib/thresholds/overview'
 import { toNodeCrossingCounts, toNodeThresholds } from '@/lib/thresholds/model'
 
@@ -27,6 +29,18 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
   const allNodesRequested = ref(false)
   /** What the user chose to see, if anything */
   const scopeChoice = ref<'node' | 'all'>()
+  /**
+   * Whether the map leaves out the locations of other levels instead of dimming
+   * them, for the rest of the session
+   */
+  const hideOthers = useStorage(
+    'weboc-map-hide-others-v1.0.0',
+    false,
+    sessionStorage,
+    { writeDefaults: false },
+  )
+  /** The location whose row was last pressed, for the map to show */
+  const shownOnMap = shallowRef<{ locationId: string }>()
   /** The nodes at the top of the menu */
   const menuNodes = shallowRef<TopologyNode[]>([])
 
@@ -88,39 +102,9 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     crossings.value.find((crossing) => crossing.severity > 0),
   )
 
-  const warningLevels = computed<WarningLevel[]>(() => {
-    const countFor = (id: string) =>
-      highest.value.filter((crossing) => crossing.levelId === id).length
-
-    const levels: WarningLevel[] = (thresholds.value?.levels ?? []).map(
-      (level) => {
-        // For warning levels with severity 0 we have no crossings
-        if (level.severity > 0) {
-          return { ...level, locationCount: countFor(level.id) }
-        }
-        const aggregated = level.aggregatedCount ?? -1
-        return {
-          ...level,
-          locationCount: aggregated >= 0 ? aggregated : undefined,
-        }
-      },
-    )
-
-    // Levels that are crossed but not listed, so the levels add up to the total
-    for (const crossing of highest.value) {
-      const id = crossing.levelId
-      if (levels.some((level) => level.id === id)) continue
-      levels.push({
-        id,
-        name: crossing.levelName ?? '',
-        severity: crossing.severity,
-        icon: crossing.icon || undefined,
-        locationCount: countFor(id),
-      })
-    }
-
-    return levels.sort((a, b) => b.severity - a.severity)
-  })
+  const warningLevels = computed<WarningLevel[]>(() =>
+    toWarningLevels(thresholds.value),
+  )
 
   /**
    * All crossings of the locations that cross one of the selected levels, also
@@ -195,7 +179,31 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     else drawnByMap.delete(map)
   }
 
+  const filteredMaps = shallowReactive(new Set<symbol>())
+
+  /** A map follows the selected levels; a dashboard has maps that do not */
+  const isMapFiltered = computed(
+    () => filteredMaps.size > 0 && selectedWarningLevelIds.value.length > 0,
+  )
+
+  function addFilteredMap(map: symbol) {
+    filteredMaps.add(map)
+  }
+
+  function removeFilteredMap(map: symbol) {
+    filteredMaps.delete(map)
+  }
+
+  function showOnMap(locationId: string | undefined) {
+    shownOnMap.value = locationId === undefined ? undefined : { locationId }
+  }
+
+  function clearLevels() {
+    selectedWarningLevelIds.value = []
+  }
+
   function setTopologyNodeId(id: string | undefined) {
+    if (id !== nodeId.value) shownOnMap.value = undefined
     nodeId.value = id
   }
 
@@ -225,6 +233,13 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     menuNodes,
     locationsOnMap,
     setLocationsOnMap,
+    hideOthers,
+    isMapFiltered,
+    addFilteredMap,
+    removeFilteredMap,
+    clearLevels,
+    shownOnMap,
+    showOnMap,
     setTopologyNodeId,
     setAllNodesRequested,
     setMenuNodes,

@@ -22,9 +22,6 @@ import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 type LocationFeature = GeoJSON.Feature<GeoJSON.Geometry, Location>
 
-/** The signature of an overview that only counts the crossings */
-const COUNT_ONLY = 'count'
-
 interface Options {
   /** The answer of the locations request */
   geojson: MaybeRefOrGetter<FeatureCollection<Geometry, Location>>
@@ -35,6 +32,8 @@ interface Options {
   answeredAt: MaybeRefOrGetter<ReadonlyMap<string, number>>
   /** The node of the map; none for a map that follows no overview */
   nodeId: MaybeRefOrGetter<string | undefined>
+  /** Whether the map also follows the level filter; not one of a dashboard */
+  followsLevels?: boolean
   /** Asks for the locations again, keeping the present ones until then */
   refreshLocations: () => Promise<boolean>
 }
@@ -50,6 +49,10 @@ export function useMapThresholds(options: Options) {
     const nodeId = toValue(options.nodeId)
     return nodeId !== undefined && nodeId === store.nodeId
   })
+
+  const followsLevels = computed(
+    () => follows.value && options.followsLevels !== false,
+  )
 
   const isEachOnMap = computed(
     () =>
@@ -136,7 +139,7 @@ export function useMapThresholds(options: Options) {
   const thresholdFilter = computed<LocationThresholdFilter | undefined>(
     (previous) => {
       if (
-        !follows.value ||
+        !followsLevels.value ||
         store.selectedWarningLevelIds.length === 0 ||
         store.request.status !== 'ready'
       ) {
@@ -162,7 +165,8 @@ export function useMapThresholds(options: Options) {
       store.locationCount === undefined,
   )
   const crossingsNow = () => {
-    if (isCountOnly.value) return COUNT_ONLY
+    // Another count is another set of crossings
+    if (isCountOnly.value) return `count ${store.thresholds?.locationCount}`
     if (store.locationCount === undefined) return undefined
     return crossingsSignature(store.crossings)
   }
@@ -204,7 +208,7 @@ export function useMapThresholds(options: Options) {
     // have each of them
     const isKnown =
       seen?.nodeId === crossed.nodeId
-        ? isEachOnMap.value && value !== COUNT_ONLY
+        ? isEachOnMap.value && !isCountOnly.value
         : isEachOnMap.value || !isOutdated()
     if (isKnown) seen = crossed
     else if (seen?.nodeId !== crossed.nodeId || seen.signature !== value) {
@@ -245,13 +249,33 @@ export function useMapThresholds(options: Options) {
     },
     { immediate: true },
   )
+  watch(
+    followsLevels,
+    (isFollowing) => {
+      if (isFollowing) store.addFilteredMap(map)
+      else store.removeFilteredMap(map)
+    },
+    { immediate: true },
+  )
   onScopeDispose(() => {
+    store.removeFilteredMap(map)
     if (isReported) store.setLocationsOnMap(map, undefined)
   })
+
+  /** The location of the row that was pressed in the overview */
+  const shownLocation = computed(() =>
+    follows.value ? store.shownOnMap : undefined,
+  )
 
   function setDrawnLocations(locationIds: ReadonlySet<string> | undefined) {
     drawn.value = locationIds
   }
 
-  return { geojson, locations, thresholdFilter, setDrawnLocations }
+  return {
+    geojson,
+    locations,
+    thresholdFilter,
+    shownLocation,
+    setDrawnLocations,
+  }
 }
