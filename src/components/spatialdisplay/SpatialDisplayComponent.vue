@@ -752,6 +752,22 @@ watch(
   { immediate: true },
 )
 
+// The legend of the range that the map is drawn with. Asked again when the
+// capabilities are renewed
+watch(
+  [
+    () => currentColourScale.value?.id,
+    () => currentColourScale.value?.requestRange,
+    () => props.layerCapabilities?.styles,
+  ],
+  ([id, , styles], [formerId, , formerStyles]) => {
+    if (!id) return
+    const again = id === formerId && styles !== formerStyles
+    void colourScalesStore.loadLegend(id, { again })
+  },
+  { immediate: true },
+)
+
 watch(
   () => userSettings.useDisplayUnits,
   () => {
@@ -768,16 +784,7 @@ function legendLayerName(): string {
 function addScalesForStyles(styles: Style[]): void {
   const layerName = legendLayerName()
   styles.forEach((style) => {
-    colourScalesStore.addScale(
-      style,
-      layerName,
-      userSettings.useDisplayUnits,
-      // Only the scales of the layer on the map are asked for again
-      () =>
-        legendLayerName() === layerName
-          ? (props.layerCapabilities?.styles ?? [{ title: layerName }])
-          : [],
-    )
+    colourScalesStore.addScale(style, layerName, userSettings.useDisplayUnits)
   })
 }
 

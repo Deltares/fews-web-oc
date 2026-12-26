@@ -53,7 +53,6 @@ describe('the first line of the legend', () => {
   it('leaves out what is not known', () => {
     expect(getLegendHeading({ quantity: 'Depth' }, t)).toEqual({
       quantity: 'Depth',
-      details: '',
     })
   })
 })
@@ -125,6 +124,56 @@ it('knows labels that are of another scale than the values', () => {
     hasOtherLabelScale([{ lowerValue: 1, color: '#000000', label: 'Dry' }]),
   ).toBe(false)
   expect(getExceededTop(otherScale, 26)).toBeUndefined()
+})
+
+it('reads the first number of a label', () => {
+  const top = (lowerValue: number, label: string) => [
+    { lowerValue, color: '#000000', label },
+  ]
+  expect(hasOtherLabelScale(top(15, '100 mm/15 min'))).toBe(true)
+  for (const [value, label] of [
+    [10, '10-20'],
+    [1000, '1,000'],
+    [1000, '1 000'],
+    [0.125, '0.1'],
+    [33.333, '33'],
+    [-5, '\u22125'],
+  ] as const) {
+    expect(hasOtherLabelScale(top(value, label)), label).toBe(false)
+  }
+})
+
+it('names no number of another scale outside the list', () => {
+  const colours = {
+    belowRangeColor: '#112233',
+    aboveRangeColor: '#445566',
+  }
+  expect(getOutsideSwatches(otherScale, colours, t)).toEqual([
+    { color: '#112233', label: 'Below the scale' },
+    { color: '#445566', label: 'Above the scale' },
+  ])
+  // A list that ends in ">= 100" covers all that is above it
+  const classes = otherScale.map((entry) => ({
+    ...entry,
+    colorSmoothing: false,
+  }))
+  expect(getOutsideSwatches(classes, colours, t)).toEqual([
+    { color: '#112233', label: 'Below the scale' },
+  ])
+})
+
+it('knows a class for no data in another language by value and colour', () => {
+  const listed = [
+    { lowerValue: -999, color: '#736f6e', label: 'Kein Wert' },
+    ...scale,
+  ]
+  expect(
+    getOutsideSwatches(
+      listed,
+      { missingValueColor: '#736F6E', belowRangeColor: '#000000' },
+      t,
+    ),
+  ).toEqual([{ color: '#000000', label: 'Below 0' }])
 })
 
 describe('values above the scale', () => {

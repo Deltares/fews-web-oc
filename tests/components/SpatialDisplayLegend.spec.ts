@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import type { ColourScalesStore } from '@/stores/colourScales'
 
 const story = 'spatialdisplay/SpatialDisplayLegend/Layers'
 
@@ -47,4 +48,52 @@ test('says the age of a forecast in the legend when the slider cannot', async ({
   await expect(page.getByRole('figure', { name: 'Map legend' })).toContainText(
     /Seasonal \(max 30\)\s+· \d+ d old/,
   )
+})
+
+const requests = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { storyRequests: string[] }).storyRequests,
+  )
+
+/** As the colour panel does it, in the store of the map */
+const setRange = (page: Page, layer: string, min: number, max: number) =>
+  page.evaluate(
+    ([id, min, max]) =>
+      (
+        window as unknown as { storyStore: ColourScalesStore }
+      ).storyStore.setRange(id as string, { min: +min, max: +max }),
+    [`${layer}|seasonal`, min, max],
+  )
+
+test('shows the legend of the range that the map is drawn with', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, { layer: 'rain' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
+  await expect(legend).toContainText('Rain')
+  await setRange(page, 'rain', 0, 60)
+  await expect(legend).toContainText('60')
+
+  // A layer that is opened later with the same range
+  await component.update({ layer: 'run' })
+  await expect(legend).toContainText('Run total')
+  await expect(legend).toContainText('60')
+  expect(await requests(page)).toContain('run 0,60')
+
+  // And back, after the range changed meanwhile
+  await setRange(page, 'run', 0, 80)
+  await component.update({ layer: 'rain' })
+  await expect(legend).toContainText('80')
+  expect(await requests(page)).toContain('rain 0,80')
+})
+
+test('puts the date on the start of a sum in a picture for a report', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { layer: 'run', report: true })
+  await expect(
+    page.getByTitle(/^Run total · sum from 1 Mar 2025 \d\d:\d\d · mm$/),
+  ).toBeVisible()
 })

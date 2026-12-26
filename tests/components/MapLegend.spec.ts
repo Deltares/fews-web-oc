@@ -467,3 +467,22 @@ test('keeps the swatches of a list of classes apart from the outside ones', asyn
     .evaluate((element) => getComputedStyle(element).borderColor)
   expect(border).not.toBe('rgb(0, 0, 0)')
 })
+
+for (const [width, lang] of [
+  [320, 'en'],
+  [320, 'de'],
+  [340, 'de'],
+  [360, 'en'],
+] as const) {
+  test(`never cuts the unit, ${lang} at ${width}px`, async ({ page }) => {
+    await mount(page, lang === 'en' ? 'LongHeading' : 'LongHeadingGerman', {
+      width,
+    })
+    const plate = (await page.getByRole('figure').boundingBox())!
+    const unit = (await page
+      .getByText('mm/15 min', { exact: true })
+      .boundingBox())!
+    expect(unit.x).toBeGreaterThanOrEqual(plate.x)
+    expect(unit.x + unit.width).toBeLessThanOrEqual(plate.x + plate.width)
+  })
+}

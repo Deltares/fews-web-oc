@@ -435,6 +435,8 @@ watch(
     if (selectedDate === undefined) return
     let index = findDateIndex(props.dates, selectedDate)
     if (index === dateIndex.value) return
+    // A time that was chosen elsewhere, such as a snapshot, ends playing
+    stopPlay()
     dateIndex.value = index
   },
 )
@@ -475,7 +477,9 @@ watch(
 
 // Another time is asked for, such as by the back button of the browser
 watch(requestedDate, () => {
-  if (requestedDate.value && !doFollowNow.value) showRequestedDate()
+  if (!requestedDate.value || doFollowNow.value) return
+  stopPlay()
+  showRequestedDate()
 })
 
 function showRequestedDate(): void {

@@ -40,9 +40,10 @@
           <span v-if="heading.quantity" class="map-legend__quantity">{{
             heading.quantity
           }}</span>
-          <span v-if="heading.details" class="map-legend__details">{{
-            heading.quantity ? ` · ${heading.details}` : heading.details
-          }}</span>
+          <span class="map-legend__details">
+            <span>{{ beforeUnit }}</span>
+            <span class="map-legend__unit">{{ heading.unit }}</span>
+          </span>
         </figcaption>
         <component
           :is="heading ? 'div' : 'figcaption'"
@@ -265,6 +266,14 @@ const ageLineWidth = computed(() =>
       ) + 16
     : 0,
 )
+/** The period, with what separates it from the name and the unit */
+const beforeUnit = computed(() => {
+  const { quantity, period, unit } = props.heading ?? {}
+  const text = [period, unit ? '' : undefined]
+    .filter((part) => part !== undefined)
+    .join(' · ')
+  return quantity && (period || unit) ? ` · ${text}` : text
+})
 /** The gradient legend is as wide as its bar, or its texts when longer */
 const coloursWidth = computed(() => {
   const headingWidth = headingLine.value
@@ -513,18 +522,28 @@ const barLabel = computed(
 
 .map-legend__heading {
   display: flex;
+  align-items: flex-start;
   font-weight: 600;
-  white-space: pre;
 }
 
+/* With little room the name gives way first, then the period goes to a second
+   line. The unit is never cut */
 .map-legend__quantity {
-  min-width: 0;
+  flex: 0 1000 auto;
+  min-width: 4ch;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .map-legend__details {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: min-content;
+  white-space: pre-wrap;
+}
+
+.map-legend__unit {
+  white-space: nowrap;
 }
 
 .map-legend__title--below,

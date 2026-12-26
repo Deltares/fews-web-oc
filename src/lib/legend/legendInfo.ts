@@ -31,8 +31,9 @@ export interface LegendHeadingInput {
 export interface LegendHeading {
   /** What the colours are of; shortened when there is little room */
   quantity?: string
-  /** The period and the unit, which are always whole */
-  details: string
+  period?: string
+  /** Never cut off */
+  unit?: string
 }
 
 /** "Precipitation · sum over 1 d · mm": only the parts that are known */
@@ -49,11 +50,11 @@ export function getLegendHeading(
       period = t(`wms.${kind}From`, { time: aggregation.startDate })
     }
   }
-  return { quantity, details: [period, unit].filter(Boolean).join(' · ') }
+  return { quantity, period, unit }
 }
 
-export function headingText({ quantity, details }: LegendHeading): string {
-  return [quantity, details].filter(Boolean).join(' · ')
+export function headingText({ quantity, period, unit }: LegendHeading): string {
+  return [quantity, period, unit].filter(Boolean).join(' · ')
 }
 
 export interface LegendSwatch {
@@ -74,30 +75,51 @@ function visibleColour(colour: string | undefined): string | undefined {
   return match[1].toLowerCase()
 }
 
-function isNoData(label: string | undefined): boolean {
-  return /no[ -]?data|missing/i.test(label ?? '')
+/** A class for no data, by its label or else by its value and colour */
+function isNoData(
+  { label, lowerValue, color }: ColourMap[number],
+  missingValueColor?: string,
+): boolean {
+  if (/no[ -]?data|keine daten|missing/i.test(label ?? '')) return true
+  const missing = visibleColour(missingValueColor)
+  return lowerValue <= -999 && !!missing && visibleColour(color) === missing
+}
+
+/** The first number of a label; "1,000" can be read in two ways */
+function firstNumbers(label: string): { value: number; step: number }[] {
+  const text = label.replace(/\u2212/g, '-').replace(/(\d) (?=\d{3}\b)/g, '$1')
+  const [first] = text.match(/-?(?:\d+(?:[.,]\d+)*|\.\d+)(?:e[-+]?\d+)?/i) ?? []
+  if (!first) return []
+  return [first.replace(',', '.'), first.replace(/[.,](?=\d{3})/g, '')].map(
+    (number) => ({
+      value: Number(number),
+      // A label can be rounded to the digits it shows
+      step: 10 ** -(/\.(\d+)/.exec(number)?.[1].length ?? 0),
+    }),
+  )
 }
 
 /**
  * Whether the labels name other values than the colours are at, such as
  * "100" in mm/hr at 25 mm in 15 minutes. Judged by the highest class, which
- * names its limit in every list of numbers.
+ * names its limit first in every list of numbers.
  */
 export function hasOtherLabelScale(colourMap: ColourMap): boolean {
   const top = getTopEntry(colourMap)
-  const numbers = top?.label?.match(/-?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?/gi)
-  if (!top || !numbers) return false
-  const tolerance = Math.abs(top.lowerValue) * 0.01 + 1e-9
-  return !numbers
-    .flatMap((text) => [text.replace(',', '.'), text.replace(',', '')])
-    .some((text) => Math.abs(Number(text) - top.lowerValue) <= tolerance)
+  const numbers = firstNumbers(top?.label ?? '')
+  if (!top || !numbers.length) return false
+  const margin = Math.abs(top.lowerValue) * 0.01 + 1e-9
+  return !numbers.some(({ value, step }) => {
+    const rounding = value === 0 ? 0 : Math.min(step / 2, Math.abs(value) / 4)
+    return Math.abs(value - top.lowerValue) <= Math.max(margin, rounding)
+  })
 }
 
 /** The highest class of the scale; a class for no data is not one of it */
 function getTopEntry(colourMap: ColourMap): ColourMap[number] | undefined {
   return colourMap.reduce<ColourMap[number] | undefined>(
     (top, entry) =>
-      !isNoData(entry.label) && (!top || entry.lowerValue > top.lowerValue)
+      !isNoData(entry) && (!top || entry.lowerValue > top.lowerValue)
         ? entry
         : top,
     undefined,
@@ -115,8 +137,11 @@ export function getOutsideSwatches(
 ): LegendSwatch[] {
   if (colourMap.length === 0) return []
   const listed = new Set(colourMap.map(({ color }) => visibleColour(color)))
+  const hasNoData = colourMap.some((entry) =>
+    isNoData(entry, colours.missingValueColor),
+  )
   const values = colourMap
-    .filter(({ label }) => !isNoData(label))
+    .filter((entry) => !isNoData(entry, colours.missingValueColor))
     .map(({ lowerValue }) => lowerValue)
   const swatches: LegendSwatch[] = []
   const add = (color: string | undefined, label: string) => {
@@ -124,17 +149,31 @@ export function getOutsideSwatches(
   }
   // Only the list itself can say that a colour means no data: white for 0 and
   // for no data reads as dry
-  if (!colourMap.some(({ label }) => isNoData(label))) {
-    add(colours.missingValueColor, t('wms.noDataColour'))
+  if (!hasNoData) add(colours.missingValueColor, t('wms.noDataColour'))
+  if (!values.length) return swatches
+
+  // A number of another scale than the labels would mislead
+  const isOtherScale = hasOtherLabelScale(colourMap)
+  const isClassList = colourMap.some((entry) => entry.colorSmoothing === false)
+  // A last class such as ">= 100" is all that is above
+  const isTopOpen =
+    isClassList && /^\s*[>\u2265]/.test(getTopEntry(colourMap)?.label ?? '')
+
+  if (!listed.has(visibleColour(colours.belowRangeColor))) {
+    add(
+      colours.belowRangeColor,
+      isOtherScale
+        ? t('wms.belowScale')
+        : t('wms.belowRange', { value: Math.min(...values) }),
+    )
   }
-  const outside: [string | undefined, string, number][] = [
-    [colours.belowRangeColor, 'wms.belowRange', Math.min(...values)],
-    [colours.aboveRangeColor, 'wms.aboveRange', Math.max(...values)],
-  ]
-  for (const [color, key, value] of outside) {
-    if (values.length && !listed.has(visibleColour(color))) {
-      add(color, t(key, { value }))
-    }
+  if (!isTopOpen && !listed.has(visibleColour(colours.aboveRangeColor))) {
+    add(
+      colours.aboveRangeColor,
+      isOtherScale
+        ? t('wms.aboveScale')
+        : t('wms.aboveRange', { value: Math.max(...values) }),
+    )
   }
   return swatches
 }

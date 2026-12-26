@@ -23,7 +23,6 @@ vi.mock('@/services/useWms', () => ({
       { lowerValue: 10, color: '#ff0000' },
     ],
   })),
-  useWmsLegend: vi.fn(() => ref(undefined)),
 }))
 
 describe('ColourPanel store scoping', () => {
@@ -53,8 +52,8 @@ describe('ColourPanel store scoping', () => {
     setActivePinia(appPinia)
 
     const style = { name: 'water_level', title: 'Water level' }
-    await appStore.addScale(style, 'estuary_level', true, [style])
-    await dialogStore.addScale(style, 'estuary_level', true, [style])
+    await appStore.addScale(style, 'estuary_level', true)
+    await dialogStore.addScale(style, 'estuary_level', true)
 
     const selectedDialogScale = ref<ColourScale | undefined>(
       dialogStore.scales['estuary_level|water_level'],

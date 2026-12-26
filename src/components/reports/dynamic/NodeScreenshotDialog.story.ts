@@ -204,9 +204,7 @@ export const ScreenshotWorkspace = defineComponent({
     const appColourStore = useColourScalesStore()
     const currentsStyle = { name: 'currents_speed', title: 'Current speed' }
     onMounted(() => {
-      void appColourStore.addScale(currentsStyle, 'currents_3d', true, [
-        currentsStyle,
-      ])
+      void appColourStore.addScale(currentsStyle, 'currents_3d', true)
     })
 
     onUnmounted(() => {

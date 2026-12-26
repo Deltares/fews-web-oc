@@ -10,6 +10,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Layer } from '@deltares/fews-wms-requests'
 
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { useColourScalesStore } from '@/stores/colourScales'
 import SpatialDisplayComponent from './SpatialDisplayComponent.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -39,7 +40,7 @@ const layers: Record<
 }
 
 /** A scale, or classes whose labels are in another unit than the values */
-function legend(layer: string) {
+function legend(layer: string, [min, max] = [0, 30]) {
   const entry = (lowerValue: number, color: string, label: string) => ({
     lowerValue,
     color,
@@ -51,10 +52,14 @@ function legend(layer: string) {
       { ...entry(25, '#0000ff', '>= 100'), colorSmoothing: false },
     ]
   }
-  return [entry(0, '#addfff', '0'), entry(30, '#0000ff', '30')]
+  return [
+    entry(min, '#addfff', String(min)),
+    entry(max, '#0000ff', String(max)),
+  ]
 }
 
 function mockRequests() {
+  const asked = ((window as any).storyRequests ??= [] as string[])
   provideHostWebserviceContext({
     getBaseUrl: () => storyServiceUrl,
     getAuthorizationHeaders: () => Promise.resolve(new Headers()),
@@ -69,11 +74,16 @@ function mockRequests() {
     const request = url.searchParams.get('request')?.toLowerCase()
     if (request === 'getlegendgraphic') {
       const layer = url.searchParams.get('layers')!
+      const range = url.searchParams.get('colorscalerange')
+      asked.push([layer, range].filter(Boolean).join(' '))
       return Promise.resolve(
         Response.json({
           title: 'Seasonal (max 30)',
           unit: layers[layer].unit,
-          legend: legend(layer),
+          legend: legend(
+            layer,
+            range?.split(',').map(Number) as [number, number] | undefined,
+          ),
         }),
       )
     }
@@ -102,10 +112,17 @@ function mockRequests() {
   }) as typeof window.fetch
 }
 
+const layerProps = {
+  layer: { type: String, default: 'rain' },
+  /** A map for a picture in a report */
+  report: Boolean,
+}
+
 const Scenario = defineComponent({
-  props: { layer: { type: String, default: 'rain' } },
+  props: layerProps,
   setup(props) {
     mockRequests()
+    Object.assign(window, { storyStore: useColourScalesStore() })
     const capabilities = computed(() => {
       const { title, labels, run } = layers[props.layer]
       return {
@@ -126,6 +143,7 @@ const Scenario = defineComponent({
           times,
           geojson: { type: 'FeatureCollection', features: [] },
           settings: getDefaultSettings().map,
+          independentContext: props.report,
         }),
       ])
   },
@@ -133,7 +151,7 @@ const Scenario = defineComponent({
 
 /** The map of one of the layers; SpatialDisplayComponent reads the route */
 export const Layers = defineComponent({
-  props: { layer: { type: String, default: 'rain' } },
+  props: layerProps,
   setup(props) {
     const app = getCurrentInstance()!.appContext.app
     if (!app.config.globalProperties.$router) {
@@ -144,6 +162,6 @@ export const Layers = defineComponent({
         }),
       )
     }
-    return () => h(Scenario, { layer: props.layer })
+    return () => h(Scenario, { ...props })
   },
 })

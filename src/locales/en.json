@@ -566,6 +566,8 @@
     "sumFrom": "sum from {time}",
     "averageFrom": "average from {time}",
     "noDataColour": "No data",
+    "aboveScale": "Above the scale",
+    "belowScale": "Below the scale",
     "belowRange": "Below {value}",
     "aboveRange": "Above {value}",
     "valuesAbove": "Values above {value} at this time"
