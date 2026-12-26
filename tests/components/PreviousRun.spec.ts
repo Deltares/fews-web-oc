@@ -247,7 +247,7 @@ test('asks nothing before it is switched on, and shows both runs with T0', async
     'Both runs stay below 900 Extreme in this time.',
   )
   await expect(note(page)).toContainText(
-    'Highest: this run 500 m3/s on 31 Dec, 12:00; previous run 420 m3/s on 2 Jan, 12:00 (this run 80 m3/s higher, 2 d earlier)',
+    'Highest in this time: this run 500 m3/s on 31 Dec, 12:00; previous run 420 m3/s on 2 Jan, 12:00 (this run 80 m3/s higher, 2 d earlier)',
   )
   await expect(dashed(page)).not.toHaveCount(0)
   await expect(legendNames(page)).toContainText('T0 26 Dec, 08:00')
@@ -268,7 +268,7 @@ test('hides, names and zooms as any other series', async ({ mount, page }) => {
   const requests = await mockWebService(page)
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   const plot = page.locator('.chart-container > svg')
   const box = (await plot.boundingBox())!
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -306,7 +306,7 @@ test('has another series when the user chooses it', async ({ mount, page }) => {
   await mockWebService(page)
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   await note(page).getByRole('combobox').click()
   await page.getByRole('option', { name: 'Level north [1]' }).click()
   await expect(note(page)).toContainText(
@@ -384,7 +384,7 @@ test('tries again after a failure', async ({ mount, page }) => {
   fails = false
   await note(page).getByRole('button', { name: 'Try again' }).focus()
   await page.keyboard.press('Enter')
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   // The button is gone, but not the place of the user on the page
   await expect(note(page)).toBeFocused()
 })
@@ -406,6 +406,25 @@ async function zoom(page: Page) {
   }).toPass()
 }
 
+test('leaves room for the time axis in a low window', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page)
+  await mount(story, { width: '390px', height: '400px' })
+  await button(page).click()
+  await expect(note(page)).toContainText('Highest in this time')
+  await expect
+    .poll(async () => {
+      const plot = await page.locator('.chart-container > svg').boundingBox()
+      const text = await note(page).boundingBox()
+      return text!.y - (plot!.y + plot!.height)
+    })
+    .toBeGreaterThanOrEqual(0)
+  // The rest of the text can be reached with the keyboard
+  await expect(note(page)).toHaveAttribute('tabindex', '0')
+})
+
 test('says that this run could not be loaded, not the previous one', async ({
   mount,
   page,
@@ -419,7 +438,7 @@ test('says that this run could not be loaded, not the previous one', async ({
   })
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   fails = true
   await zoom(page)
   await expect(note(page)).toContainText(
@@ -427,7 +446,7 @@ test('says that this run could not be loaded, not the previous one', async ({
   )
   fails = false
   await note(page).getByRole('button', { name: 'Try again' }).click()
-  await expect(note(page)).toContainText('Highest: this run')
+  await expect(note(page)).toContainText('Highest in this time: this run')
 })
 
 test('says that the chart has a newer run than its display', async ({
@@ -438,7 +457,7 @@ test('says that the chart has a newer run than its display', async ({
   await mockWebService(page, { forecastT0: () => forecastT0 })
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   forecastT0 = T0.new
   await zoom(page)
   await expect(note(page)).toContainText('values of a newer run')
@@ -477,7 +496,7 @@ test('finds the previous run in the display of a node', async ({
   const requests = await mockWebService(page)
   await mount(story, { node: true })
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   const actions = requests.filter((request) => request.startsWith('actions'))
   expect(actions).toHaveLength(1)
   expect(actions[0]).toContain('nodeId=coast')
@@ -499,7 +518,7 @@ test('keeps the text of the switch while there is room', async ({
     // On is not only another colour: it has a check mark too
     await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(2)
     expect((await button(page).boundingBox())!.x).toBe(off.x)
-    await expect(note(page)).toContainText('Highest: this run 500')
+    await expect(note(page)).toContainText('Highest in this time: this run 500')
     if (shots)
       await page.screenshot({ path: `${shots}/switch-600-${theme}.png` })
   }
@@ -574,7 +593,7 @@ test('the current run becomes the previous one after a new run', async ({
   await page.getByRole('button', { name: 'Ask again' }).click()
   await expect(note(page)).toContainText('previous run, T0 26 Dec, 08:00')
   await expect(note(page)).toContainText(
-    'Highest: this run 480 m3/s on 31 Dec, 12:00; previous run 500 m3/s on 31 Dec, 12:00 (this run 20 m3/s lower, at the same time)',
+    'Highest in this time: this run 480 m3/s on 31 Dec, 12:00; previous run 500 m3/s on 31 Dec, 12:00 (this run 20 m3/s lower, at the same time)',
   )
 })
 
@@ -602,7 +621,7 @@ test('fits on a phone', async ({ mount, page }) => {
   await mockWebService(page)
   await mount(story, { theme: 'dark', width: '100%' })
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: this run 500')
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
   const box = (await note(page).boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(390)
   expect(

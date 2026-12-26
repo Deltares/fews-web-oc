@@ -32,6 +32,7 @@ export const Window = defineComponent({
   props: {
     ...frameProps,
     width: { type: String, default: '900px' },
+    height: { type: String, default: '560px' },
     engine: { type: String, default: 'v5' },
     /** The display of a node in place of that of a filter */
     node: { type: Boolean, default: false },
@@ -72,7 +73,7 @@ export const Window = defineComponent({
       frame(props as FrameProps, () => [
         button('Other location', () => (locationIds.value = 'south')),
         button('Ask again', () => refreshes.value++),
-        h('div', { style: { height: '560px', width: props.width } }, [
+        h('div', { style: { height: props.height, width: props.width } }, [
           displayConfig.value &&
             h(TimeSeriesWindowComponent, {
               settings,

@@ -1,11 +1,13 @@
 <template>
-  <!-- It can scroll when there are many levels, so the keyboard has to get there -->
+  <!-- It can scroll when there are many levels, so the keyboard has to get there.
+       In a low window it leaves the lowest chart, its legend and the run line
+       their 15.5rem, as the time axis is out of view otherwise -->
   <section
     ref="note"
     :tabindex="isScrollable ? 0 : -1"
     :aria-label="t('previousRun.show')"
     :aria-busy="state.type === 'loading'"
-    class="tw:max-h-2/5 tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
+    class="tw:max-h-[min(40%,max(4rem,100%-15.5rem))] tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
     data-testid="previous-run-note"
   >
     <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
