@@ -795,11 +795,15 @@
       "seasons": "Jahreszeiten von Schwellenwerten werden nicht berücksichtigt."
     },
     "peak": {
-      "before": "Übersicht: {name}max. {value} am {time}, vor dem Beginn dieses Diagramms.",
-      "after": "Übersicht: {name}max. {value} am {time}, nach dem Ende dieses Diagramms.",
-      "noValue": "Übersicht: {name}max. {value} am {time}. Keine Reihe in diesem Diagramm hat diesen Wert.",
+      "max": "max. {value}",
+      "maxOnly": "max.",
+      "before": "Übersicht: {peak} am {time}, vor diesem Diagramm.",
+      "after": "Übersicht: {peak} am {time}, nach diesem Diagramm.",
+      "noValue": "Übersicht: {peak} am {time}, in keiner Reihe des Diagramms.",
       "showFrom": "Ab {day} anzeigen",
       "showUntil": "Bis {day} anzeigen",
+      "showFromShort": "Ab {day}",
+      "showUntilShort": "Bis {day}",
       "extendedFrom": "Zeitraum erweitert, beginnt am {day}.",
       "extendedUntil": "Zeitraum erweitert bis {day}.",
       "back": "Zurück zum {day}",

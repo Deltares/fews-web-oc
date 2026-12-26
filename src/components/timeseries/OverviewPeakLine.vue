@@ -2,15 +2,20 @@
   <div
     v-if="first || extension"
     ref="root"
-    class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:border-b tw:border-border tw:bg-surface tw:px-2 tw:py-0.5 tw:text-(length:--ui-font-size) tw:text-on-surface"
+    class="tw:@container tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:px-2 tw:py-0.5 tw:text-(length:--ui-font-size) tw:text-on-surface"
     data-testid="overview-peak-line"
   >
-    <div
-      class="tw:flex tw:min-w-0 tw:flex-[1_1_15rem] tw:items-center tw:gap-2"
-    >
-      <UiIcon name="mdi-information-outline" size="sm" class="tw:shrink-0" />
-      <output>
-        <template v-if="extension">{{ extensionText }} </template>
+    <div class="tw:flex tw:items-center tw:gap-2 tw:@max-md:gap-1">
+      <UiIcon
+        name="mdi-information-outline"
+        size="sm"
+        class="tw:shrink-0 tw:@max-md:hidden"
+      />
+      <output class="tw:min-w-0 tw:leading-tight">
+        <!-- The way back says it too when there is little room -->
+        <span v-if="extension" :class="{ 'tw:@max-md:sr-only': first }"
+          >{{ extensionText }}
+        </span>
         <template v-if="first">{{ getText(first) }}</template>
       </output>
       <UiTooltip v-if="others.length > 0" toggleable type="description">
@@ -27,24 +32,29 @@
           {{ getText(message) }}
         </div>
       </UiTooltip>
-    </div>
-    <div class="tw:ms-auto tw:flex tw:flex-wrap tw:gap-1">
-      <UiButton
-        v-if="first && first.place !== 'noValue'"
-        variant="outlined"
-        size="sm"
-        @click="run(() => emit('extend', first!))"
-        >{{ getExtendLabel(first) }}</UiButton
+      <div
+        class="tw:ms-auto tw:flex tw:shrink-0 tw:gap-1 tw:@max-md:flex-col tw:@max-md:items-end"
       >
-      <UiButton
-        v-if="extension"
-        variant="outlined"
-        size="sm"
-        @click="run(() => emit('restore'))"
-        >{{
-          t('charts.peak.back', { day: d(extension.previousEdge, 'day') })
-        }}</UiButton
-      >
+        <UiButton
+          v-if="first && first.place !== 'noValue'"
+          variant="outlined"
+          size="sm"
+          :aria-label="getExtendLabel(first)"
+          @click="run(() => emit('extend', first!))"
+        >
+          <span class="tw:@max-md:hidden">{{ getExtendLabel(first) }}</span>
+          <span class="tw:@md:hidden">{{ getExtendLabel(first, true) }}</span>
+        </UiButton>
+        <UiButton
+          v-if="extension"
+          variant="outlined"
+          size="sm"
+          @click="run(() => emit('restore'))"
+          >{{
+            t('charts.peak.back', { day: d(extension.previousEdge, 'day') })
+          }}</UiButton
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -63,7 +73,7 @@ import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type { PeakMessage, PeriodExtension } from '@/services/useOverviewPeaks'
 
 const props = defineProps<{
-  /** The highest level first */
+  /** In the order of the overview */
   messages: PeakMessage[]
   /** The longer period that the user chose here */
   extension?: PeriodExtension
@@ -85,17 +95,20 @@ const extensionText = computed(() => {
   return t(`charts.peak.${key}`, { day: d(day, 'day') })
 })
 
-function getText({ peak, place, parameterName }: PeakMessage): string {
-  const values = {
-    name: parameterName ? `${parameterName}, ` : '',
-    value: peak.value,
+function getText(message: PeakMessage): string {
+  const { peak, place, parameterName, isConverted } = message
+  const max = isConverted
+    ? t('charts.peak.maxOnly')
+    : t('charts.peak.max', { value: peak.value })
+  return t(`charts.peak.${place}`, {
+    peak: [parameterName, max].filter(Boolean).join(', '),
     time: d(peak.time, 'shortDateTime'),
-  }
-  return t(`charts.peak.${place}`, values)
+  })
 }
 
-function getExtendLabel(message: PeakMessage): string {
-  const key = message.place === 'before' ? 'showFrom' : 'showUntil'
+function getExtendLabel(message: PeakMessage, isShort = false): string {
+  const side = message.place === 'before' ? 'From' : 'Until'
+  const key = `show${side}${isShort ? 'Short' : ''}`
   return t(`charts.peak.${key}`, { day: d(props.getEdgeDay(message), 'day') })
 }
 

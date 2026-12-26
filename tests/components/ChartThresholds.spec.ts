@@ -158,7 +158,7 @@ test.describe('a peak of the overview outside the chart', () => {
     await mockWebService(page)
     await mount(story)
     await expect(line(page)).toContainText(
-      /Overview: max 4\.54 on .*3.*8:00.*, after the end of this chart\./,
+      /Overview: max 4\.54 on .*3.*8:00.*, after this chart\./,
     )
     await shoot(page, 'R4-02-after')
     await button(page, /^Show until/).click()
@@ -167,13 +167,13 @@ test.describe('a peak of the overview outside the chart', () => {
     await expect(button(page, /^Back to/)).toBeFocused()
     await shoot(page, 'R4-02-extended')
     await button(page, /^Back to/).click()
-    await expect(line(page)).toContainText('after the end of this chart')
+    await expect(line(page)).toContainText('after this chart')
   })
   test('can be before the start', async ({ mount, page }) => {
     const maxValueTime = '2025-12-20T08:00:00Z'
     await mockWebService(page, { crossings: [crossing({ maxValueTime })] })
     await mount(story)
-    await expect(line(page)).toContainText('before the start of this chart')
+    await expect(line(page)).toContainText('before this chart')
     await button(page, 'Show from 19 Dec').click()
     await expect(line(page)).toContainText(
       'Period extended to start on 19 Dec.',
@@ -223,7 +223,7 @@ test.describe('a peak of the overview outside the chart', () => {
     await expect(line(page)).toHaveCount(0)
     answer()
     await expect(line(page)).toHaveText(
-      'Overview: max 4.54 on 29 Dec, 08:00. No series in this chart has this value.',
+      "Overview: max 4.54 on 29 Dec, 08:00, not in this chart's series.",
     )
     await expect(line(page).getByRole('button')).toHaveCount(0)
     await shoot(page, 'R4-02-no-value')
@@ -289,6 +289,8 @@ test.describe('a peak of the overview outside the chart', () => {
     await shoot(page, 'R4-02-several-390-dark')
     const box = (await line(page).boundingBox())!
     expect(box.width).toBeLessThanOrEqual(390)
+    // At most two lines of text
+    expect(box.height).toBeLessThanOrEqual(44)
     await expectNoViolations(page, '[data-testid="overview-peak-line"]')
   })
 })
@@ -330,17 +332,20 @@ test.describe('the levels from the series in the chart', () => {
     await openLevels(page)
     const one = levelOf(page, 'Level one')
     await expect(one.getByRole('listitem')).toHaveText([
-      /twice: above from 28 Dec, 02:00 until 28 Dec, 04:00, \+1.*, max 4\.25 on 28 Dec, 02:00$/,
+      /twice: above from 28 Dec, 02:00 until 28 Dec, 04:00, \+1 later, max 4\.25 on 28 Dec, 02:00$/,
       /rising: above from 29 Dec, 13:00 until the end.*, max 3\.5 on 29 Dec, 13:00$/,
     ])
     // The ensemble is above, so the list has to say that it does not look at it
-    const left =
-      '1 ensemble not compared · 1 series without this level, not compared'
+    const left = '1 ensemble not compared'
     await expect(one).toContainText(
       `2 other series stay below (with gaps in the values) · ${left}`,
     )
     await expect(levelOf(page, 'Level two')).toContainText(
       `3 other series stay below (with gaps in the values) · ${left}`,
+    )
+    // Once for the part, not for each level
+    await expect(report(page).getByText('No level set')).toHaveText(
+      /^\s*No level set in FEWS for: .*other\s*$/,
     )
     // Also for a screen reader: a text of the part, not hidden
     await expect(
@@ -349,6 +354,72 @@ test.describe('the levels from the series in the chart', () => {
         .getByText('Seasons of thresholds are not taken into account.'),
     ).toBeVisible()
     await shoot(page, 'R4-08-list')
+    await expectNoViolations(page, '[data-level-passages]')
+  })
+
+  test('say how far the values of a series go', async ({ mount, page }) => {
+    const until = (end: number, value: Values): Values => {
+      return (time) => (time > end ? null : value(time))
+    }
+    const none = Array.from({ length: 7 }, (_, index) => ({
+      request: `none${index}`,
+      thresholds: [],
+    }))
+    await mockWebService(page, {
+      crossings: [],
+      values: {
+        short: until(onDay('28', 4), () => 2.9),
+        again: (time) =>
+          time === onDay('28', 1) || time >= onDay('30', 4) ? 3.5 : 1,
+        // More of them than have a text of their own
+        ...Object.fromEntries(
+          [5, 6, 7].map((hour) => [
+            `part${hour}`,
+            until(onDay('28', hour), () => 1),
+          ]),
+        ),
+        ended: until(onDay('29', 0), (time) =>
+          time === onDay('28', 1) ? 3.5 : 1,
+        ),
+      },
+    })
+    await mount(story, {
+      subplots: [
+        [
+          { request: 'short' },
+          { request: 'again' },
+          { request: 'ended' },
+          { request: 'part5' },
+          { request: 'part6' },
+          { request: 'part7' },
+          ...none,
+        ],
+      ],
+      width: '390px',
+    })
+    await openLevels(page)
+    const one = levelOf(page, 'Level one')
+    await expect(one).toContainText(
+      /short: below until its last value, 28 Dec, 04:00 ·/,
+    )
+    await expect(one).not.toContainText('stays below')
+    await expect(one).toContainText(
+      /again: above from 28 Dec, 01:00 until 28 Dec, 01:00, again from 30 Dec, 04:00 until the end of the loaded data/,
+    )
+    await expect(one).toContainText(/ended: .*no values after 29 Dec, 00:00/)
+    await expect(one).toContainText(
+      '1 more series not above, with values for a part of the period only',
+    )
+    const names = page.locator('[data-without-levels]')
+    await expect(names).toContainText('none2')
+    await expect(names).not.toContainText('none3')
+    await shoot(page, 'R4-08-partly-390')
+    await names.getByRole('button').click()
+    await expect(names).toContainText('none6')
+    await expect(names.getByRole('button')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     await expectNoViolations(page, '[data-level-passages]')
   })
 

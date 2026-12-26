@@ -4,6 +4,7 @@ import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { getResources } from './chartMarks'
+import { getTimeStep } from './levelReport'
 import type { OverviewPeak } from './overviewCrossings'
 
 /** Why the peak is not in the chart */
@@ -104,6 +105,35 @@ function hasValue(series: Series, value: number): boolean {
   )
 }
 
+/**
+ * Whether the values can be all that FEWS has. It leaves values out for a long
+ * period, which shows as steps that are longer than the time step.
+ */
+function hasEachTimeStep(series: Series): boolean {
+  const step = getTimeStep(series)
+  if (!step) return false
+  const times = (series.data ?? []).map(({ x }) => Number(x))
+  return times.every((time, i) => i === 0 || time - times[i - 1] <= step)
+}
+
+/**
+ * Whether the chart can have another value than the overview for the same peak:
+ * only the chart gets the datum and the display units of the user.
+ */
+export function isConverted(
+  parameter: TimeSeriesParameter | undefined,
+  { convertDatum, useDisplayUnits }: ConversionSettings,
+): boolean {
+  if (convertDatum && `${parameter?.usesDatum ?? true}` === 'true') return true
+  const { displayUnit, unit } = parameter ?? {}
+  return useDisplayUnits && !!displayUnit && displayUnit !== unit
+}
+
+export interface ConversionSettings {
+  convertDatum: boolean
+  useDisplayUnits: boolean
+}
+
 export interface PeakPlaceOptions {
   charts: readonly ChartConfig[]
   resources: Record<string, Series>
@@ -112,6 +142,8 @@ export interface PeakPlaceOptions {
   /** The range that the user zoomed or moved to */
   visible?: [Date, Date]
   status: SeriesLoadStatus
+  /** The chart can have another datum or unit than the peak */
+  isConverted?: boolean
 }
 
 const isWithin = (time: number, [start, end]: [Date, Date]) =>
@@ -119,11 +151,20 @@ const isWithin = (time: number, [start, end]: [Date, Date]) =>
 
 /**
  * Where the peak is, or undefined when these charts have it. `unknown` as long
- * as not all values around the peak are loaded: nothing can be said then.
+ * as not all values around the peak are loaded: nothing can be said then. Also
+ * undefined when the chart cannot tell, as it leaves values out or converts
+ * them.
  */
 export function getPeakPlace(
   peak: OverviewPeak,
-  { charts, resources, period, visible, status }: PeakPlaceOptions,
+  {
+    charts,
+    resources,
+    period,
+    visible,
+    status,
+    isConverted = false,
+  }: PeakPlaceOptions,
 ): PeakPlace | 'unknown' | undefined {
   const isShown = !!visible && isWithin(peak.time, visible)
   if (!isShown && !isWithin(peak.time, period)) {
@@ -132,10 +173,9 @@ export function getPeakPlace(
   const keys = charts.flatMap(({ series }) =>
     series.filter(isDrawn).flatMap(({ dataResources }) => dataResources),
   )
-  const isInChart = keys
-    .flatMap((key) => getResources(key, resources))
-    .some((resource) => hasValue(resource, peak.value))
-  if (isInChart) return undefined
+  if (isConverted) return undefined
+  const loaded = keys.flatMap((key) => getResources(key, resources))
+  if (loaded.some((series) => hasValue(series, peak.value))) return undefined
   const isLoaded =
     isWithin(peak.time, status.period ?? period) &&
     keys.every(
@@ -144,5 +184,6 @@ export function getPeakPlace(
         !status.pendingKeys.includes(key) &&
         !status.failedKeys.includes(key),
     )
-  return isLoaded ? 'noValue' : 'unknown'
+  if (!isLoaded) return 'unknown'
+  return loaded.every(hasEachTimeStep) ? 'noValue' : undefined
 }

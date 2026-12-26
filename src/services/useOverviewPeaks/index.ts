@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import {
   computed,
   onDeactivated,
@@ -12,14 +13,20 @@ import {
   findParameter,
   findPeakCharts,
   getPeakPlace,
+  isConverted,
   type MissingPeak,
 } from '@/lib/charts/v5/overviewPeaks'
 import { getOverviewPeaks } from '@/lib/charts/v5/overviewCrossings'
-import { toDisplayDateTime } from '@/lib/date/timeZone'
+import {
+  getDisplayTimeZone,
+  SYSTEM_TIME_ZONE,
+  toDisplayDateTime,
+} from '@/lib/date/timeZone'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useParametersStore } from '@/stores/parameters'
-import { useSystemTimeStore, type SelectedPeriod } from '@/stores/systemTime'
+import { useSystemTimeStore } from '@/stores/systemTime'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 export interface OverviewPeaksOptions {
@@ -38,6 +45,8 @@ export interface OverviewPeaksOptions {
 export interface PeakMessage extends MissingPeak {
   /** The name of the parameter, when the charts do not tell it */
   parameterName?: string
+  /** The value has another datum or unit than the chart, so it is left out */
+  isConverted: boolean
 }
 
 export interface PeriodExtension {
@@ -48,8 +57,15 @@ export interface PeriodExtension {
   previousEdge: Date
 }
 
+const MINUTE = 60_000
+
 const toIsoDay = (date: Date | number) =>
   toDisplayDateTime(date).toFormat('yyyy-MM-dd')
+
+const fromIsoDay = (day: string) =>
+  DateTime.fromISO(day, {
+    zone: getDisplayTimeZone() ?? SYSTEM_TIME_ZONE,
+  }).toJSDate()
 
 /** The first or last day to show for a peak: with a day of room */
 function getEdgeDay({ peak, place }: MissingPeak): Date {
@@ -65,12 +81,17 @@ function getEdgeDay({ peak, place }: MissingPeak): Date {
 export function useOverviewPeaks(options: OverviewPeaksOptions) {
   const warningLevels = useWarningLevelsStore()
   const systemTime = useSystemTimeStore()
+  const userSettings = useUserSettingsStore()
 
+  // Not each second, as only the order depends on it
+  const now = computed(
+    () => Math.floor(Number(systemTime.systemTime) / MINUTE) * MINUTE,
+  )
   const peaks = computed(() => {
     const node = warningLevels.thresholds
     // Not those of an earlier node
     if (!node || node.id !== warningLevels.nodeId) return []
-    return getOverviewPeaks(node)
+    return getOverviewPeaks(node, now.value)
   })
 
   /** Undefined for a message that has to wait for the values */
@@ -96,12 +117,15 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
       const parameters = useParametersStore().parameters ?? []
       const found = findPeakCharts(peak, charts, resources, parameters)
       if (found.charts.length === 0) continue
+      const parameter = findParameter(peak.parameterId, parameters)
+      const converted = isConverted(parameter, userSettings)
       const place = getPeakPlace(peak, {
         charts: found.charts,
         resources,
         period,
         visible,
         status,
+        isConverted: converted,
       })
       if (!place) continue
       const key = `${peak.id} ${period.map(Number)}`
@@ -116,69 +140,64 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
         place,
         parameterName: isClear
           ? undefined
-          : (findParameter(peak.parameterId, parameters)?.name ??
-            peak.parameterId),
+          : (parameter?.name ?? peak.parameterId),
+        isConverted: converted,
       })
     }
     return result
   })
-  /** The highest level first */
+  /** In the order of the overview, the highest level first */
   const messages = computed(() =>
     [...places.value.values()].filter((message) => message !== undefined),
   )
 
-  interface Extension extends PeriodExtension {
-    previous: SelectedPeriod
-    /** Of the selection that this made; another one is of the user */
-    selection: number
-  }
-  const current = shallowRef<Extension>()
-  const extension = computed<PeriodExtension | undefined>(() =>
-    current.value?.selection === systemTime.periodSelectionCount
-      ? current.value
-      : undefined,
+  // Several charts of a page can each make its period longer
+  const owner = Symbol('charts')
+  const side = shallowRef<'before' | 'after'>()
+  /** The period of these charts before any of them made it longer */
+  const ownPeriod = shallowRef<[Date, Date]>()
+  watch(
+    [() => toValue(options.period), () => systemTime.isExtended],
+    ([period, isExtended]) => {
+      if (!isExtended) ownPeriod.value = period
+    },
+    { immediate: true },
   )
+
+  const extension = computed<PeriodExtension | undefined>(() => {
+    const days = systemTime.customDays
+    const period = ownPeriod.value ?? toValue(options.period)
+    if (!side.value || !days || !period) return undefined
+    if (!systemTime.isExtendedBy(owner)) return undefined
+    const index = side.value === 'before' ? 0 : 1
+    return {
+      side: side.value,
+      day: fromIsoDay(days[index]),
+      previousEdge: period[index],
+    }
+  })
 
   function extendPeriod(message: MissingPeak) {
     const period = toValue(options.period)
     const { place } = message
     if (!period || place === 'noValue') return
     const [start, end] = period
-    const day = getEdgeDay(message)
-    // The first of several steps has the period of the user
-    const previous =
-      extension.value && current.value
-        ? current.value.previous
-        : systemTime.getSelectedPeriod()
-    const edge = place === 'before' ? start : end
-    const previousEdge =
-      extension.value?.side === place ? extension.value.previousEdge : edge
-    // A period that ends at midnight does not include the day it ends on
-    const lastDay = new Date(end.getTime() - 1)
-    systemTime.selectDays(
+    const day = toIsoDay(getEdgeDay(message))
+    side.value = place
+    systemTime.extendPeriod(
+      owner,
       place === 'before'
-        ? [toIsoDay(day), toIsoDay(lastDay)]
-        : [toIsoDay(start), toIsoDay(day)],
+        ? // A period that ends at midnight does not include the day it ends on
+          [day, toIsoDay(end.getTime() - 1)]
+        : [toIsoDay(start), day],
     )
-    current.value = {
-      side: place,
-      day,
-      previousEdge,
-      previous,
-      selection: systemTime.periodSelectionCount,
-    }
   }
 
-  function restorePeriod() {
-    if (extension.value && current.value) {
-      systemTime.selectPeriod(current.value.previous)
-    }
-    current.value = undefined
-  }
-
-  watch(() => toValue(options.viewKey), restorePeriod)
-  onDeactivated(restorePeriod)
-  onScopeDispose(restorePeriod)
+  const { restorePeriod } = systemTime
+  const leave = () => systemTime.leaveExtension(owner)
+  watch(() => toValue(options.viewKey), leave)
+  onDeactivated(leave)
+  onScopeDispose(leave)
 
   return { messages, extension, extendPeriod, restorePeriod, getEdgeDay }
 }

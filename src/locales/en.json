@@ -796,11 +796,15 @@
       "seasons": "Seasons of thresholds are not taken into account."
     },
     "peak": {
-      "before": "Overview: {name}max {value} on {time}, before the start of this chart.",
-      "after": "Overview: {name}max {value} on {time}, after the end of this chart.",
-      "noValue": "Overview: {name}max {value} on {time}. No series in this chart has this value.",
+      "max": "max {value}",
+      "maxOnly": "max",
+      "before": "Overview: {peak} on {time}, before this chart.",
+      "after": "Overview: {peak} on {time}, after this chart.",
+      "noValue": "Overview: {peak} on {time}, not in this chart's series.",
       "showFrom": "Show from {day}",
       "showUntil": "Show until {day}",
+      "showFromShort": "From {day}",
+      "showUntilShort": "Until {day}",
       "extendedFrom": "Period extended to start on {day}.",
       "extendedUntil": "Period extended to {day}.",
       "back": "Back to {day}",

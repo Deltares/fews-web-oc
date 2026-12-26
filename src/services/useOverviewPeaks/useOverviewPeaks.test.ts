@@ -28,6 +28,9 @@ vi.mock('@/stores/warningLevels', () => ({
     nodeId: mocks.nodeId,
   }),
 }))
+vi.mock('@/stores/userSettings', () => ({
+  useUserSettingsStore: () => ({ convertDatum: false, useDisplayUnits: true }),
+}))
 vi.mock('@/stores/parameters', () => ({
   useParametersStore: () => ({ parameters: [{ id: 'H', name: 'Level' }] }),
 }))
@@ -62,17 +65,21 @@ const createStatus = (pendingKeys: string[] = []): SeriesLoadStatus => ({
 describe('useOverviewPeaks', () => {
   let scope: EffectScope
 
-  function setup() {
+  function setup(ownScope = scope) {
     const viewKey = ref('view')
     const status = ref(createStatus())
     const store = useSystemTimeStore()
-    const peaks = scope.run(() =>
+    const peaks = ownScope.run(() =>
       useOverviewPeaks({
         viewKey,
         charts: [chart],
         series: {
           a: {
-            header: { parameter: 'H', locationId: 'north' },
+            header: {
+              parameter: 'H',
+              locationId: 'north',
+              timeStep: { unit: 'hour' },
+            },
             data: [{ x: day(1), y: 1, flag: '0' }],
           } as unknown as Series,
         },
@@ -131,6 +138,39 @@ describe('useOverviewPeaks', () => {
     else scope.stop()
     await nextTick()
     expect(store.selectedInterval).toBe('default')
+  })
+
+  it('keeps the way back of the first of two charts', async () => {
+    const other = effectScope()
+    const first = setup()
+    const second = setup(other)
+    first.store.selectDays(['2026-01-01', '2026-01-02'])
+    await nextTick()
+    first.peaks.extendPeriod(first.peaks.messages.value[0])
+    await nextTick()
+    mocks.node.levelThresholdCrossings = [
+      crossing({ maxValueTime: '2026-01-09T00:00:00Z' }),
+    ]
+    second.peaks.extendPeriod({
+      ...first.peaks.messages.value[0],
+      peak: {
+        ...first.peaks.messages.value[0]?.peak,
+        time: Date.parse('2026-01-09T00:00:00Z'),
+      },
+      place: 'after',
+    } as Parameters<typeof second.peaks.extendPeriod>[0])
+    for (const { peaks } of [first, second]) {
+      expect(peaks.extension.value).toMatchObject({
+        side: 'after',
+        day: day(10),
+        previousEdge: new Date('2026-01-02T23:59:59.999Z'),
+      })
+    }
+    // The first still needs the longer period when the second goes
+    other.stop()
+    expect(first.store.customDays).toEqual(['2026-01-01', '2026-01-10'])
+    first.peaks.restorePeriod()
+    expect(first.store.customDays).toEqual(['2026-01-01', '2026-01-02'])
   })
 
   it('leaves a period alone that the user selected after it', async () => {

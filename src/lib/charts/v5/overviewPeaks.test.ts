@@ -12,6 +12,7 @@ import {
   findParameter,
   findPeakCharts,
   getPeakPlace,
+  isConverted,
   isSamePeakValue,
 } from './overviewPeaks'
 import { getOverviewPeaks, type OverviewPeak } from './overviewCrossings'
@@ -33,10 +34,15 @@ const parameters = [
   { id: 'Q_sim', shortName: 'Q', parameterGroup: 'flow' },
 ] as TimeSeriesParameter[]
 
-function toSeries(parameter: string, values: number[], locationId = 'north') {
+function toSeries(
+  parameter: string,
+  values: number[],
+  locationId = 'north',
+  step = 1000,
+) {
   return {
-    header: { parameter, locationId },
-    data: values.map((y, x) => ({ x: new Date(x), y, flag: '0' })),
+    header: { parameter, locationId, timeStep: { unit: 'second' } },
+    data: values.map((y, x) => ({ x: new Date(x * step), y, flag: '0' })),
   } as unknown as Series
 }
 
@@ -53,7 +59,7 @@ const toChart = (...requests: string[]) =>
 const toNode = (levelThresholdCrossings: LevelThresholdCrossings[]) =>
   ({ id: 'node', levelThresholdCrossings }) as TopologyThresholdNode
 
-const [peak] = getOverviewPeaks(toNode([crossing()]))
+const [peak] = getOverviewPeaks(toNode([crossing()]), 0)
 
 describe('getOverviewPeaks', () => {
   it('has each peak once, the highest level first', () => {
@@ -66,6 +72,7 @@ describe('getOverviewPeaks', () => {
         crossing({ maxValue: undefined }),
         crossing({ maxValueTime: undefined }),
       ]),
+      0,
     )
     expect(
       peaks.map(({ locationId, severity }) => [locationId, severity]),
@@ -73,7 +80,49 @@ describe('getOverviewPeaks', () => {
       ['south', 5],
       ['north', 3],
     ])
-    expect(getOverviewPeaks(undefined)).toEqual([])
+    expect(getOverviewPeaks(undefined, 0)).toEqual([])
+  })
+})
+
+describe('the order of peaks of one level', () => {
+  it('is the soonest ahead first, then the latest that has passed', () => {
+    const days = ['01', '02', '04', '03', '05']
+    const peaks = getOverviewPeaks(
+      toNode(
+        days.map((day) =>
+          crossing({ maxValueTime: `2026-01-${day}T00:00:00Z` }),
+        ),
+      ),
+      Date.parse('2026-01-02T12:00:00Z'),
+    )
+    expect(peaks.map(({ time }) => new Date(time).getUTCDate())).toEqual([
+      3, 4, 5, 2, 1,
+    ])
+  })
+})
+
+describe('isConverted', () => {
+  const level = {
+    id: 'H',
+    usesDatum: 'true',
+    unit: 'm',
+  } as TimeSeriesParameter
+  const none = { convertDatum: false, useDisplayUnits: true }
+
+  it('is so for a datum or unit that only the chart has', () => {
+    expect(isConverted(level, none)).toBe(false)
+    expect(isConverted(level, { ...none, convertDatum: true })).toBe(true)
+    // Not known: it can use one
+    expect(isConverted(undefined, { ...none, convertDatum: true })).toBe(true)
+    expect(
+      isConverted(
+        { ...level, usesDatum: 'false' },
+        { ...none, convertDatum: true },
+      ),
+    ).toBe(false)
+    const feet = { ...level, displayUnit: 'ft' }
+    expect(isConverted(feet, none)).toBe(true)
+    expect(isConverted(feet, { ...none, useDisplayUnits: false })).toBe(false)
   })
 })
 
@@ -177,6 +226,26 @@ describe('getPeakPlace', () => {
     expect(getPlace([1], { failedKeys: ['b'] })).toBe('unknown')
     expect(getPlace([1], { keys: ['a'] })).toBe('unknown')
     expect(getPlace([1], { period: [day('01'), day('02')] })).toBe('unknown')
+  })
+
+  it('does not say so when the chart leaves values out or converts', () => {
+    const options = {
+      charts: [toChart('a')],
+      period: [day('01'), day('05')] as [Date, Date],
+      status: { ...status, keys: ['a'] },
+    }
+    const of = (step: number) => ({
+      a: toSeries('H_fc', [1, 2], 'north', step),
+    })
+    const place = (step: number, converted = false) =>
+      getPeakPlace(peak, {
+        ...options,
+        resources: of(step),
+        isConverted: converted,
+      })
+    expect(place(1000)).toBe('noValue')
+    expect(place(6000)).toBeUndefined()
+    expect(place(1000, true)).toBeUndefined()
   })
 
   it('is in a chart that the user moved to it', () => {
