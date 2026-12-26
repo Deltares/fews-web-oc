@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="report && report.levels.length > 0"
+    v-if="report && report.passages.length > 0"
     class="tw:mt-1 tw:border-0 tw:border-t tw:border-solid tw:border-(--ui-border) tw:px-2 tw:pt-2 tw:leading-snug"
     :aria-labelledby="headingId"
     data-level-passages
@@ -14,14 +14,12 @@
     <p class="tw:m-0 tw:text-muted">{{ periodText }}</p>
     <ul class="tw:m-0 tw:list-none tw:p-0">
       <li
-        v-for="level in report.levels"
-        :key="level.id"
+        v-for="level in report.passages"
+        :key="level.levels[0].id"
         class="tw:mt-1"
         data-level
       >
-        <span class="tw:font-medium">{{
-          [level.value, level.name].filter(Boolean).join(' ')
-        }}</span
+        <span class="tw:font-medium">{{ getLevelNames(level) }}</span
         >:
         <ul v-if="level.above.length > 0" class="tw:m-0 tw:list-none tw:ps-3">
           <li v-for="series in level.above" :key="series.id">
@@ -91,7 +89,7 @@ import type {
 
 const props = defineProps<{ getReport: () => LevelReport | undefined }>()
 
-const { t, n } = useI18n()
+const { t, n, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const headingId = useId()
 
@@ -109,6 +107,12 @@ const shownNames = computed(() => {
   const names = report.value?.withoutLevels ?? []
   return (showAllNames.value ? names : names.slice(0, MAX_NAMES)).join(', ')
 })
+
+function getLevelNames({ levels }: LevelPassages): string {
+  return new Intl.ListFormat(locale.value).format(
+    levels.map(({ value, name }) => [value, name].filter(Boolean).join(' ')),
+  )
+}
 
 const periodText = computed(() => {
   const [start, end] = report.value?.period ?? []

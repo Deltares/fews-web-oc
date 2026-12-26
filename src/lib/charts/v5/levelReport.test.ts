@@ -99,14 +99,16 @@ function report(items: Options[], period: [number, number] | undefined) {
   })
 }
 
+const findLevel = ({ passages }: ReturnType<typeof report>, wanted: string) =>
+  passages.find(({ levels }) => levels.some(({ value }) => value === wanted))!
+
 const lowest = (items: Options[], period?: [number, number]) => {
-  const { levels: rows } = report(items, period)
-  return rows.find(({ value }) => value === '5')!
+  return findLevel(report(items, period), '5')
 }
 
 describe('getLevelReport', () => {
   it('names the series above, the first one first, and counts those below', () => {
-    const { levels: rows } = report(
+    const result = report(
       [
         { values: [1, 2, 6, 9] },
         { values: [1, 6, 1, 1] },
@@ -114,7 +116,7 @@ describe('getLevelReport', () => {
       ],
       [0, 3],
     )
-    const low = rows.find(({ value }) => value === '5')!
+    const low = findLevel(result, '5')
     expect(low.above.map(({ name }) => name)).toEqual(['[2]', '[1]'])
     expect(low.above[1]).toMatchObject({
       start: 2 * HOUR,
@@ -123,7 +125,7 @@ describe('getLevelReport', () => {
       isUntilPeriodEnd: true,
     })
     expect(low).toMatchObject({ below: 1, notAbove: 0, leftOut: {} })
-    const high = rows.find(({ value }) => value === '8')!
+    const high = findLevel(result, '8')
     expect(high.above).toHaveLength(1)
     expect(high.below).toBe(2)
   })
@@ -267,11 +269,35 @@ describe('getLevelReport', () => {
       [0, 1],
     )
     expect(result.withoutLevels).toEqual(['[2]'])
-    expect(result.levels.map(({ leftOut }) => leftOut)).toEqual([{}, {}])
+    expect(result.passages.map(({ leftOut }) => leftOut)).toEqual([{}])
+  })
+
+  it('has one entry for levels with the same result, in their order', () => {
+    const names = (items: Options[]) =>
+      report(items, [0, 1]).passages.map((passage) =>
+        passage.levels.map(({ name }) => name),
+      )
+    const [first, second] = names([{ values: [1, 6] }]).flat()
+    expect(names([{ values: [1, 6] }])).toEqual([[first], [second]])
+    expect(names([{ values: [1, 2] }])).toEqual([[first, second]])
+  })
+
+  it('keeps levels of other series apart, also with equal counts', () => {
+    const [low, high] = levels
+    const { passages } = report(
+      [
+        { values: [1, 1], thresholds: [low] },
+        { values: [1, 1], thresholds: [high] },
+      ],
+      [0, 1],
+    )
+    expect(passages).toHaveLength(2)
   })
 
   it('has no levels without thresholds', () => {
-    expect(report([{ values: [1], thresholds: [] }], [0, 1]).levels).toEqual([])
+    expect(report([{ values: [1], thresholds: [] }], [0, 1]).passages).toEqual(
+      [],
+    )
   })
 
   it('says how much earlier a start can be with fewer values than there are', () => {

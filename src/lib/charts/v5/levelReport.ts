@@ -49,11 +49,16 @@ export interface SeriesPartly {
   until?: number
 }
 
-export interface LevelPassages {
+export interface ReportedLevel {
   id: string
   name: string
   /** With the unit */
   value: string
+}
+
+export interface LevelPassages {
+  /** One or more in the order of the legend, of which all of this is the same */
+  levels: ReportedLevel[]
   /** By the time that they come above, the first one first */
   above: SeriesAbove[]
   /** The number of series that are below for the whole period */
@@ -70,7 +75,7 @@ export interface LevelPassages {
 export interface LevelReport {
   /** The period of the values, when it is known */
   period?: [Date, Date]
-  levels: LevelPassages[]
+  passages: LevelPassages[]
   /** The names of the series for which FEWS has no level at all */
   withoutLevels: string[]
   /**
@@ -144,8 +149,8 @@ function getUnique(items: ChartSeries[]): ChartSeries[] {
  */
 function getCoverage(
   { first, last }: LevelScan,
-  step = 0,
   period: [Date, Date] | undefined,
+  step = 0,
 ) {
   const [start, end] = period?.map(Number) ?? []
   const isNear = (distance: number) => distance <= 0 || distance < step
@@ -172,6 +177,28 @@ function addPartly(
   )
   if (same) same.names.push(name)
   else partly.push({ names: [name], isBelow, hasGaps, from, until })
+}
+
+interface Comparison {
+  result: LevelPassages
+  /** The keys of the series that have the level */
+  compared: string[]
+}
+
+/**
+ * One entry for levels that say the same of the same series, at the place of
+ * the first one. Equal counts of other series are not the same.
+ */
+function mergeLevels(comparisons: Comparison[]): LevelPassages[] {
+  const merged = new Map<string, LevelPassages>()
+  for (const { result, compared } of comparisons) {
+    const { levels, ...rest } = result
+    const key = JSON.stringify([compared, rest])
+    const same = merged.get(key)
+    if (same) same.levels.push(...levels)
+    else merged.set(key, result)
+  }
+  return [...merged.values()]
 }
 
 /**
@@ -220,7 +247,7 @@ export function getLevelReport({
   function addScan(result: LevelPassages, item: ChartSeries, scan: LevelScan) {
     const step = getTimeStep(resources[item.dataResources[0]])
     if (step) imprecision = Math.max(imprecision, scan.longestStep - step)
-    const coverage = getCoverage(scan, step, period)
+    const coverage = getCoverage(scan, period, step)
     if (scan.passages > 0) {
       result.above.push({
         ...scan,
@@ -246,7 +273,7 @@ export function getLevelReport({
     name,
     value: text,
     lineIds,
-  }: LegendLevel): LevelPassages {
+  }: LegendLevel): Comparison {
     const lines = lineIds.flatMap((lineId) => byLine.get(lineId) ?? [])
     const { value } = lines[0]
     const configured = new Set(
@@ -255,9 +282,7 @@ export function getLevelReport({
         .map(({ item }) => item.dataResources.join()),
     )
     const result: LevelPassages = {
-      id,
-      name,
-      value: text,
+      levels: [{ id, name, value: text }],
       above: [],
       below: 0,
       notAbove: 0,
@@ -278,7 +303,10 @@ export function getLevelReport({
       else leaveOut(reason ?? 'noValues')
     }
     result.above.sort((a, b) => a.start! - b.start!)
-    return result
+    return {
+      result,
+      compared: [...configured].sort((a, b) => a.localeCompare(b)),
+    }
   }
 
   const rows = new Map(
@@ -290,7 +318,7 @@ export function getLevelReport({
   )
   return {
     period,
-    levels: [...rows.values()].map(getPassages),
+    passages: mergeLevels([...rows.values()].map(getPassages)),
     withoutLevels: drawn.filter((item) => !hasLevels(item)).map(getName),
     ...(imprecision > 0 ? { imprecision } : {}),
   }
