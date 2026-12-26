@@ -21,7 +21,10 @@ export function getLocationsBox(
 export function toValidBox(
   box: LngLatBounds | undefined,
 ): LngLatBounds | undefined {
-  return box?.toArray().flat().every(Number.isFinite) ? box : undefined
+  if (!box?.toArray().flat().every(Number.isFinite)) return undefined
+  const [west, south, east, north] = box.toArray().flat()
+  // Across the date line
+  return west > east ? new LngLatBounds([west, south, east + 360, north]) : box
 }
 
 export function isWorldBox(box: LngLatBounds): boolean {

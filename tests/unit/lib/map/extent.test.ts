@@ -28,6 +28,14 @@ describe('isInView', () => {
   })
 })
 
+it('knows a box across the date line', () => {
+  const layer = toValidBox(box(170, -20, -170, 20))!
+  expect(isWorldBox(layer)).toBe(false)
+  expect(isInView(box(172, 0, 178, 5), layer)).toBe(true)
+  expect(isInView(box(-178, 0, -172, 5), layer)).toBe(true)
+  expect(isInView(box(0, 0, 10, 5), layer)).toBe(false)
+})
+
 describe('getExtentHint', () => {
   const map = (scale: number) => ({
     getBounds: () => box(0, 0, 10, 10),
