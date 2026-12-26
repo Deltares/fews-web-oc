@@ -13,6 +13,8 @@ export interface SeriesHeader {
   timeZone?: string
   /** T0 of the run that made the series; also set for some hindcast series */
   forecastDate?: Date
+  /** Equal for the same series of another run, see `getSeriesIdentity` */
+  identity?: string
   /** Only when the request asks them */
   thresholds?: TimeSeriesThreshold[]
 }

@@ -17,6 +17,7 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import { absoluteUrl } from '../../lib/utils/absoluteUrl'
 import { Series } from '../../lib/timeseries/timeSeries'
+import { getSeriesIdentity } from '../../lib/timeseries/seriesIdentity'
 import { SeriesUrlRequest } from '../../lib/timeseries/timeSeriesResource'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
@@ -587,6 +588,7 @@ function convertTimeSeriesResultToSeries(
   series.header.locationId = header.locationId
   series.header.source = header.moduleInstanceId
   series.header.thresholds = header.thresholds
+  series.header.identity = getSeriesIdentity(header)
   if (header.forecastDate) {
     series.header.forecastDate = convertFewsPiDateTimeToJsDate(
       header.forecastDate,
