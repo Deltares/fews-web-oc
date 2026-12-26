@@ -218,6 +218,133 @@ test.describe('the whole warning', () => {
   }
 })
 
+test.describe('with the status line', () => {
+  // A phone on its side is told from a small window by that
+  test.use({ hasTouch: true })
+
+  type StoryWindow = Window & {
+    storyMap: MapLibreMap
+    storyPictures?: 'wait' | 'fail'
+  }
+  const status = (page: Page) => page.getByTestId('map-status')
+  const near: [number, number] = [4.8, 52]
+  const states = {
+    loading: {
+      pictures: 'wait',
+      center: near,
+      text: { 'en-GB': /^Loading .+/, de: /wird geladen/ },
+    },
+    failed: {
+      pictures: 'fail',
+      center: near,
+      text: {
+        'en-GB': /failed · map shows an earlier.*Retry$/,
+        de: /fehlgeschlagen · Karte zeigt ein früheres Bild.*versuchen$/,
+      },
+    },
+    outside: {
+      pictures: undefined,
+      center: [40, 20] as [number, number],
+      text: { 'en-GB': /outside.*Zoom to it$/, de: /außerhalb.*zoomen$/ },
+    },
+  } as const
+  const sizes = [
+    [430, 844],
+    [390, 844],
+    [320, 700],
+    [844, 390],
+    [667, 375],
+  ]
+
+  /** What is over something else on the map, cut off or outside the map */
+  const getCollisions = (page: Page) =>
+    page.evaluate(() => {
+      const map = document.querySelector('[data-testid="map-host"]')!
+      const parts = Object.entries({
+        layer: '.map-controls-bar__layer',
+        others: '.map-controls-bar__others',
+        warning: '.map-filter-label',
+        status: '[data-testid="map-status"]',
+        zoomTo: '[data-testid="zoom-to"]',
+        corner: '.maplibregl-ctrl-top-right > *',
+        legend: '.map-legend__plate',
+        slider: '.spatial-display__slider',
+      }).flatMap(([name, selector]) =>
+        [...map.querySelectorAll(selector)].map((element) => ({
+          name,
+          element,
+          box: element.getBoundingClientRect(),
+        })),
+      )
+      const faults: string[] = []
+      const frame = map.getBoundingClientRect()
+      for (const name of ['layer', 'warning', 'status', 'zoomTo', 'legend']) {
+        if (!parts.some((part) => part.name === name && part.box.width > 0)) {
+          faults.push(`no ${name}`)
+        }
+      }
+      parts.forEach(({ name, element, box: a }, index) => {
+        if (a.left < frame.left || a.right > frame.right) {
+          faults.push(`${name}: outside`)
+        }
+        for (const other of parts.slice(index + 1)) {
+          const b = other.box
+          const isOver =
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+          const isInside =
+            element.contains(other.element) || other.element.contains(element)
+          // The row has room for its shadows around it
+          const isShadow = name === 'layer' && other.name === 'others'
+          if (isOver && !isInside && !isShadow) {
+            faults.push(`${name} over ${other.name}`)
+          }
+        }
+      })
+      const plate = map.querySelector('[data-testid="map-status"]')
+      if (plate && plate.scrollWidth > plate.clientWidth + 1) {
+        faults.push('status: cut')
+      }
+      return faults
+    })
+
+  for (const phoneControls of ['button', 'row']) {
+    for (const locale of ['en-GB', 'de'] as const) {
+      for (const [name, state] of Object.entries(states)) {
+        test(`${phoneControls}, ${locale}, ${name}: nothing overlaps`, async ({
+          mount,
+          page,
+        }) => {
+          await mount(story, { ...touch, phoneControls, locale, box: true })
+          await others(page).locator('button[aria-haspopup]').last().click()
+          await sheet(page).getByRole('button', { name: 'Gauges' }).click()
+          await page.keyboard.press('Escape')
+          await expect(warning(page)).toBeVisible()
+          // The first picture is on the map
+          await page.waitForFunction(() => 'storyMap' in window)
+          await expect(status(page)).toBeHidden()
+          await page.evaluate(
+            ({ pictures, center }) => {
+              const story = window as unknown as StoryWindow
+              story.storyPictures = pictures
+              story.storyMap.jumpTo({ center, zoom: 7 })
+            },
+            { pictures: state.pictures, center: state.center },
+          )
+          for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height })
+            await expect(status(page)).toHaveText(state.text[locale])
+            await expect
+              .poll(() => getCollisions(page), `${width} x ${height}`)
+              .toEqual([])
+            await expect.poll(() => getFaults(page), `${width} px`).toEqual([])
+          }
+        })
+      }
+    }
+  }
+})
+
 test('the focus goes to the locations when Show is used by keyboard', async ({
   mount,
   page,

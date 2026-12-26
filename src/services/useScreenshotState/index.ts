@@ -24,6 +24,8 @@ interface ScreenshotStateOptions {
   chosen: LayerOptions
   /** What the map draws; undefined while it loads */
   drawn: LayerOptions
+  /** Streamlines take the nearest time that they have */
+  drawnTime?: MaybeRefOrGetter<Date | undefined>
   hasDrawFailed: MaybeRefOrGetter<boolean>
   /** A streamline layer ignores the aggregation and the task run */
   isStreamline: MaybeRefOrGetter<boolean>
@@ -118,7 +120,7 @@ export function useScreenshotState(options: ScreenshotStateOptions) {
       aggregation: isStreamline ? undefined : getAggregation(layer, meta),
       ensembleMember: getEnsembleMember(layer),
       taskRun: isStreamline ? undefined : getTaskRun(layer.taskRunId),
-      validTime: layer.time.toISOString(),
+      validTime: (toValue(options.drawnTime) ?? layer.time).toISOString(),
     }
   }
 

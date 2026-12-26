@@ -64,6 +64,15 @@ describe('useScreenshotState', () => {
     })
   })
 
+  it('has the time that is drawn, which can be the nearest one', () => {
+    const options = setup()
+    const drawnTime = ref<Date>()
+    const state = useScreenshotState({ ...options, drawnTime })
+    expect(state.value.context?.validTime).toBe('2026-12-25T03:30:00.000Z')
+    drawnTime.value = at('03:00')
+    expect(state.value.context?.validTime).toBe('2026-12-25T03:00:00.000Z')
+  })
+
   it('has no context while the capabilities are of another layer', () => {
     const { state, layerName, capabilities, requested, chosen, drawn } = setup()
     layerName.value = 'waves'

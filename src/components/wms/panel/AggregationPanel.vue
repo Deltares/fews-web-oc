@@ -25,7 +25,10 @@
             <strong>{{ aggregation.type }} {{ aggregation.id }}</strong>
             <div>
               {{
-                toDateRangeString(aggregation.startDate, aggregation.endDate)
+                toZonedDateRangeString(
+                  aggregation.startDate,
+                  aggregation.endDate,
+                )
               }}
             </div>
           </UiTooltip>
@@ -34,7 +37,7 @@
     </div>
     <span v-if="active" :class="listSubtitleClasses" class="tw:pt-1">
       {{
-        toDateRangeString(
+        toZonedDateRangeString(
           selectedAggregation?.startDate,
           selectedAggregation?.endDate,
         )
@@ -52,7 +55,7 @@ import UiSwitch from '@/components/ui/field/UiSwitch.vue'
 import { listSubtitleClasses } from '@/components/ui/list/classes'
 import { UiTooltip } from '@/components/ui/tooltip'
 import type { AggregationItem } from '@/lib/aggregation'
-import { toDateRangeString } from '@/lib/date'
+import { toZonedDateRangeString } from '@/lib/date'
 import InformationPanelRow from './InformationPanelRow.vue'
 
 interface Props {

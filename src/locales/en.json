@@ -528,6 +528,32 @@
       }
     }
   },
+  "mapStatus": {
+    "loading": "Loading {time}",
+    "loadingPicture": "Loading map picture",
+    "failed": "Map picture for {time} failed",
+    "failedPicture": "Map picture failed",
+    "shows": "map shows {time}",
+    "otherTime": "Map shows {time}",
+    "showsEarlier": "map shows an earlier picture",
+    "layerLoading": "Loading layer information",
+    "layerFailed": "Layer information not loaded",
+    "noLayer": "No map layer for this node",
+    "noData": "No data in this layer",
+    "outside": "Data lies outside this view",
+    "small": "Data is very small in this view",
+    "zoomToData": "Zoom to it",
+    "retry": "Retry"
+  },
+  "mapExtent": {
+    "zoomTo": "Zoom to",
+    "layer": "Layer",
+    "node": "Node area",
+    "locations": "Locations",
+    "zoomTo_layer": "Zoom to layer",
+    "zoomTo_node": "Zoom to node area",
+    "zoomTo_locations": "Zoom to locations"
+  },
   "wms": {
     "layers": "Layers",
     "mapTools": "Map tools",
@@ -550,6 +576,8 @@
     "resetColourScaleRange": "Reset current colour scale range",
     "opacityOf": "Opacity of {layer}",
     "accumulation": "Accumulation",
+    "movingLines": "Moving lines: direction of {layer}",
+    "movingCrests": "Moving crests: direction of {layer}",
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
     "currentTaskRuns": "Current",

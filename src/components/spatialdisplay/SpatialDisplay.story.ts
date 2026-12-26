@@ -215,9 +215,21 @@ interface StoryLayer {
   members: string[]
   periods: string[]
   animated: boolean
+  /** With the area of the layer, so that the map can zoom to it */
+  hasBox: boolean
 }
 
-function capabilities({ title, members, periods, animated }: StoryLayer) {
+/** Around the locations, in the metres of the map */
+const layerBox = {
+  crs: 'EPSG:3857',
+  minx: '400000',
+  miny: '6700000',
+  maxx: '640000',
+  maxy: '6900000',
+}
+
+function capabilities(story: StoryLayer) {
+  const { title, members, periods, animated, hasBox } = story
   const times = Array.from({ length: 24 }, (_, hour) =>
     new Date(Date.UTC(2026, 0, 5, hour)).toISOString(),
   )
@@ -240,6 +252,7 @@ function capabilities({ title, members, periods, animated }: StoryLayer) {
       aggregation: [{ aggregationType: 'accumulation', labels: periods }],
     }),
     ...(animated && { animatedVectors: { numberOfParticles: 10 } }),
+    ...(hasBox && { boundingBox: layerBox }),
   }
   return {
     title: 'Story',
@@ -259,8 +272,14 @@ const legend = {
   ],
 }
 
-/** A picture of one colour, half transparent */
+/**
+ * A picture of one colour, half transparent. A test can set `storyPictures` to
+ * `wait` or `fail`.
+ */
 async function picture(): Promise<Response> {
+  const { storyPictures } = window as { storyPictures?: string }
+  if (storyPictures === 'wait') return new Promise(() => {})
+  if (storyPictures === 'fail') return new Response('', { status: 500 })
   const canvas = new OffscreenCanvas(8, 8)
   const context = canvas.getContext('2d')!
   context.fillStyle = 'rgb(80 120 255 / 50%)'
@@ -609,6 +628,7 @@ export const Phone = defineComponent({
     members: { type: Number, default: 50 },
     periods: { type: Array as PropType<string[]>, default: () => ['1 hour'] },
     animated: Boolean,
+    box: Boolean,
     locations: { type: Boolean, default: true },
     overlays: { type: Boolean, default: true },
     taskRuns: Boolean,
@@ -623,6 +643,7 @@ export const Phone = defineComponent({
           members: Array.from({ length: props.members }, (_, i) => `${i + 1}`),
           periods: props.periods,
           animated: props.animated,
+          hasBox: props.box,
         }
       : undefined
     const Routed = withRouter(() =>

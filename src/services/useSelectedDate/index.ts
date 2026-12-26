@@ -11,12 +11,26 @@ type DateRefOrGetter = MaybeRefOrGetter<Date | undefined>
 
 const SELECTED_DATE_KEY: InjectionKey<DateRefOrGetter> = Symbol('selectedDate')
 
+const IS_BUSY_KEY: InjectionKey<MaybeRefOrGetter<boolean>> =
+  Symbol('isSelectedDateBusy')
+
 /**
  * Provide a selected date to the component tree.
  * @param date The selected date.
+ * @param isBusy Whether the slider of the date plays or is dragged.
  */
-export function provideSelectedDate(date: DateRefOrGetter) {
+export function provideSelectedDate(
+  date: DateRefOrGetter,
+  isBusy: MaybeRefOrGetter<boolean> = false,
+) {
   provide(SELECTED_DATE_KEY, date)
+  provide(IS_BUSY_KEY, isBusy)
+}
+
+/** Whether the slider of a parent component plays or is dragged. */
+export function useIsProvidedDateBusy() {
+  const isBusy = inject(IS_BUSY_KEY, false)
+  return computed(() => toValue(isBusy))
 }
 
 /** Whether a parent component provides the selected date. */
