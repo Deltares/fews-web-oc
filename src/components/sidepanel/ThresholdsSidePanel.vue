@@ -234,6 +234,7 @@
               :crossings="group"
               :now="now"
               :isSelected="group[0].locationId === locationIds"
+              :offMap="isOffMap(group[0].locationId)"
               :selectable="selectable"
               @navigate="emit('navigate', $event)"
             />
@@ -246,7 +247,16 @@
       <template v-if="nodeName">{{ nodeName }} · </template>
       <!-- Not "0 locations" above a list of nodes that have crossings -->
       <template v-if="store.locationCount !== undefined && !showBelow">
-        {{ t('thresholds.locations', store.locationCount) }} ·
+        {{
+          store.selectedWarningLevelIds.length
+            ? t(
+                'thresholds.locationsFiltered',
+                { shown: shownCount, count: store.locationCount },
+                store.locationCount,
+              )
+            : t('thresholds.locations', store.locationCount)
+        }}
+        ·
       </template>
       {{ checked(request.checkedAt) }}
     </div>
@@ -330,6 +340,15 @@ const now = computed(
 const rows = computed(() =>
   groupByLocation(store.selectedCrossings, now.value, store.levelOrder),
 )
+
+// Severity 0 is not a crossing, and not counted
+const shownCount = computed(
+  () => rows.value.filter((group) => group.some((c) => c.severity > 0)).length,
+)
+
+function isOffMap(locationId: string): boolean {
+  return store.locationsOnMap?.has(locationId) === false
+}
 
 const menuItems = computed(() =>
   recursiveUpdateNode(store.menuNodes, undefined, false, undefined),

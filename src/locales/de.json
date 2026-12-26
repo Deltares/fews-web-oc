@@ -237,6 +237,8 @@
     "levelHint": "Messstellen mit dieser als höchster Stufe. Die Auswahl zeigt auch Messstellen, die sie unterhalb einer höheren Stufe überschreiten.",
     "filterNote": "Zeigt auch Messstellen, die eine gewählte Stufe unterhalb einer höheren überschreiten.",
     "severity": "Schweregrad {severity}",
+    "locationsFiltered": "{shown} von {count} Messstelle | {shown} von {count} Messstellen",
+    "notOnMap": "nicht auf der Karte",
     "levelUnit": "Mst.",
     "levelLabel": "Stufe: {name}, {count} Messstelle | Stufe: {name}, {count} Messstellen",
     "levelNotCounted": "Stufe: {name}, Anzahl nicht verfügbar",

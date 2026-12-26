@@ -1,6 +1,6 @@
 <template>
   <LocationsFillLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.fill"
     :sourceId="mapIds.location.source"
     :source="source"
@@ -11,7 +11,7 @@
   />
 
   <LocationsLineLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.line"
     :sourceId="mapIds.location.source"
     :source="source"
@@ -20,7 +20,7 @@
   />
 
   <LocationsCircleLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.circle"
     :sourceId="mapIds.location.source"
     :source="source"
@@ -28,7 +28,7 @@
   />
 
   <LocationsSymbolLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.symbol"
     :sourceId="mapIds.location.source"
     :isDark="isDark"
@@ -38,7 +38,7 @@
     :showNames="showNames"
   />
   <LocationsSymbolLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.childSymbol"
     :sourceId="mapIds.location.source"
     :isDark="isDark"
@@ -50,12 +50,13 @@
   />
 
   <LocationsTextLayer
-    v-if="showLocations"
+    v-if="hasLayers"
     :layerId="mapIds.location.layer.text"
     :sourceId="mapIds.location.source"
     :source="source"
     :isDark="isDark"
     :selectedLocationIds="selectedChildLocationIds"
+    :namedFirstIds="selectedPointIds"
     :visibilityFilter="visibilityFilter"
     :showNames="showNames"
   />
@@ -90,7 +91,7 @@ import {
   addPropertiesToLocationGeojson,
   isLocationVisibleAtZoom,
   getLocationVisibilityFilter,
-  isLocationVisible,
+  createLocationVisibility,
   type LocationThresholdFilter,
 } from '@/lib/map'
 import { useMap } from '@/services/useMap'
@@ -134,40 +135,84 @@ const showNames = computed(() => {
 
 const locationsClickable = computed(() => props.settings.singleClickAction)
 
+// The selected locations stay on the map whatever is filtered or switched off
+const hasLayers = computed(
+  () => props.showLocations || props.selectedLocationIds.length > 0,
+)
+
+function isSameList<T>(list: T[] | undefined, other: T[]): list is T[] {
+  return (
+    list?.length === other.length &&
+    other.every((item, index) => item === list[index])
+  )
+}
+
+const allGeojson = computed(() =>
+  addPropertiesToLocationGeojson(props.locationsGeoJson),
+)
+
 // Category, threshold, and name changes are handled by layers. Only zoom bounds
-// change the source features, preserving per-location zoom settings.
-const sourceGeojson = computed(() => {
-  const geojson = addPropertiesToLocationGeojson(props.locationsGeoJson)
-  return {
-    ...geojson,
-    features: geojson.features.filter((feature) =>
+// change the source features, preserving per-location zoom settings. A selected
+// location outside its bounds stays in the source.
+const sourceGeojson = computed<typeof allGeojson.value>((previous) => {
+  const selected = new Set(props.selectedLocationIds)
+  const features = allGeojson.value.features.filter(
+    (feature) =>
+      selected.has(feature.properties.locationId) ||
       isLocationVisibleAtZoom(
         feature.properties,
         zoom.value,
         props.settings.minZoom,
         props.settings.maxZoom,
       ),
-    ),
-  }
+  )
+  // Not sent to the map again when nothing enters or leaves
+  return previous && isSameList(previous.features, features)
+    ? previous
+    : { ...allGeojson.value, features }
+})
+
+const passesFilters = computed(() =>
+  createLocationVisibility(
+    props.selectedLocationCategories,
+    props.thresholdFilter,
+  ),
+)
+
+// Only those a filter hides: the layer filters stay as they are on a selection
+// otherwise, since changing a symbol filter reloads the source tiles
+const keptLocationIds = computed<string[]>((previous) => {
+  const selected = new Set(props.selectedLocationIds)
+  const ids = sourceGeojson.value.features
+    .filter(
+      ({ properties }) =>
+        selected.has(properties.locationId) &&
+        !(props.showLocations && passesFilters.value(properties)),
+    )
+    .map((feature) => feature.properties.locationId)
+  return isSameList(previous, ids) ? previous : ids
 })
 
 const visibilityFilter = computed(() =>
   getLocationVisibilityFilter(
     props.selectedLocationCategories,
     props.thresholdFilter,
+    keptLocationIds.value,
+    props.showLocations,
   ),
 )
 
-const visibleGeojson = computed(() => ({
-  ...sourceGeojson.value,
-  features: sourceGeojson.value.features.filter((feature) =>
-    isLocationVisible(
-      feature.properties,
-      props.selectedLocationCategories,
-      props.thresholdFilter,
+const visibleGeojson = computed(() => {
+  const kept = new Set(keptLocationIds.value)
+  return {
+    ...sourceGeojson.value,
+    features: sourceGeojson.value.features.filter(
+      ({ properties }) =>
+        kept.has(properties.locationId) ||
+        (props.showLocations && passesFilters.value(properties)),
     ),
-  ),
-}))
+  }
+})
 
 const childLocationIds = computed(
   () =>
@@ -195,7 +240,38 @@ const selectedChildLocationIds = computed<string[]>((previous) => {
     : ids
 })
 
-const emit = defineEmits(['click'])
+// Only points have a name from the text layer, so selecting an area leaves its
+// layout as it is
+const selectedPointIds = computed<string[]>((previous) => {
+  const selected = new Set(props.selectedLocationIds)
+  const ids = visibleGeojson.value.features
+    .filter(
+      (feature) =>
+        feature.geometry.type === 'Point' &&
+        selected.has(feature.properties.locationId),
+    )
+    .map((feature) => feature.properties.locationId)
+  return isSameList(previous, ids) ? previous : ids
+})
+
+const emit = defineEmits<{
+  click: [event: MapLayerMouseEvent | MapLayerTouchEvent]
+  /** The ids of the locations that are drawn; none once there is no layer */
+  drawn: [locationIds: ReadonlySet<string> | undefined]
+}>()
+
+const drawnLocationIds = computed<ReadonlySet<string>>((previous) => {
+  const ids = new Set(
+    visibleGeojson.value.features.map(
+      (feature) => feature.properties.locationId,
+    ),
+  )
+  return previous?.size === ids.size && [...ids].every((id) => previous.has(id))
+    ? previous
+    : ids
+})
+
+watch(drawnLocationIds, (ids) => emit('drawn', ids), { immediate: true })
 
 const { source } = useSource(mapIds.location.source, () => ({
   type: 'geojson',
@@ -213,6 +289,7 @@ onBeforeMount(() => {
 })
 
 onBeforeUnmount(() => {
+  emit('drawn', undefined)
   removeHooksFromMapObject()
 })
 

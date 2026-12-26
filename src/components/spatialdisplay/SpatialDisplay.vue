@@ -15,10 +15,11 @@
             :longitude="props.longitude"
             :group-id="groupId"
             v-model:task-run-id="taskRunId"
-            :locations="filteredLocations"
+            :locations="thresholdLocations"
             :geojson="thresholdGeojson"
             :location-threshold-filter="locationThresholdFilter"
             @changeLocationIds="onLocationsChange"
+            @locations-drawn="setDrawnLocations"
             @changeLayer="onLayerChange"
             :layer-capabilities="layerCapabilities"
             :bounding-box="boundingBox"
@@ -267,6 +268,7 @@ const {
   geojson: thresholdGeojson,
   locations: thresholdLocations,
   thresholdFilter: locationThresholdFilter,
+  setDrawnLocations,
 } = useMapThresholds({
   geojson,
   isComplete: () => !isLoadingLocations.value && !locationsError.value,
@@ -274,13 +276,6 @@ const {
   nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
   refreshLocations: () => void refreshLocations(),
 })
-const filteredLocations = computed(() => {
-  const ids = locationThresholdFilter.value?.locationIds
-  if (!ids) return thresholdLocations.value
-  const shown = new Set(ids)
-  return thresholdLocations.value.filter((l) => shown.has(l.locationId))
-})
-
 if (!props.independentContext) {
   useDateRegistry(() => times.value ?? [])
   useRegisterDashboardMap(() => props.topologyNode?.id)

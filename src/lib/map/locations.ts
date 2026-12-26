@@ -92,12 +92,24 @@ export function isLocationVisibleAtZoom(
 /**
  * Layer filter that hides locations without changing the source data, so the
  * geometry does not have to be sent to the worker again. It has to give the same
- * result as isLocationVisible.
+ * result as `createLocationVisibility`.
+ *
+ * `keptLocationIds` are drawn whatever the filters say: the selected locations
+ * that a filter would hide. With `showLocations` off they are the only ones.
  */
 export function getLocationVisibilityFilter(
   categories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
+  keptLocationIds: string[] = [],
+  showLocations = true,
 ): ExpressionSpecification {
+  const kept: ExpressionSpecification = [
+    'in',
+    ['get', 'locationId'],
+    ['literal', [...keptLocationIds]],
+  ]
+  if (!showLocations) return ['all', kept]
+
   const conditions: ExpressionSpecification[] = []
   if (categories.length > 0) {
     conditions.push([
@@ -113,22 +125,22 @@ export function getLocationVisibilityFilter(
       ['literal', [...thresholdFilter.locationIds]],
     ])
   }
-  return ['all', ...conditions]
+  const passes: ExpressionSpecification = ['all', ...conditions]
+  return keptLocationIds.length > 0 && conditions.length > 0
+    ? ['any', kept, passes]
+    : passes
 }
 
-export function isLocationVisible(
-  location: ExtendedLocation,
+/** Whether a location passes the filters of the map */
+export function createLocationVisibility(
   categories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
-): boolean {
-  if (
-    categories.length > 0 &&
-    !categories.includes(location.locationCategory)
-  ) {
-    return false
-  }
-  if (!thresholdFilter) return true
-  return thresholdFilter.locationIds.includes(location.locationId)
+): (location: ExtendedLocation) => boolean {
+  const shown = new Set(categories)
+  const ofLevels = thresholdFilter && new Set(thresholdFilter.locationIds)
+  return (location) =>
+    (shown.size === 0 || shown.has(location.locationCategory)) &&
+    (!ofLevels || ofLevels.has(location.locationId))
 }
 
 function getIconName({ properties }: Feature<Geometry, Location>) {

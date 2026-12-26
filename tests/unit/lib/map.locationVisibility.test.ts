@@ -6,7 +6,8 @@ import {
   addPropertiesToLocationGeojson,
   getGeojsonPropertiesDiff,
   getLocationVisibilityFilter,
-  isLocationVisible,
+  createLocationVisibility,
+  type ExtendedLocation,
   type LocationThresholdFilter,
 } from '@/lib/map'
 
@@ -37,6 +38,12 @@ function collection(
     })),
   }
 }
+
+const isLocationVisible = (
+  location: ExtendedLocation,
+  categories: string[],
+  thresholdFilter: LocationThresholdFilter | undefined,
+) => createLocationVisibility(categories, thresholdFilter)(location)
 
 describe('location visibility', () => {
   const locations = collection(
@@ -84,6 +91,35 @@ describe('location visibility', () => {
           ),
         )
       }
+    },
+  )
+
+  it.each([
+    ['a filter', ['unknown'], true, ['location-1']],
+    ['the locations switched off', [], false, ['location-1']],
+    ['nothing to keep', ['unknown'], true, []],
+  ])(
+    'draws the kept locations whatever is filtered: %s',
+    (_name, selectedCategories, showLocations, kept) => {
+      const filter = featureFilter(
+        getLocationVisibilityFilter(
+          selectedCategories,
+          undefined,
+          kept,
+          showLocations,
+        ),
+        'layers[0].filter',
+      )
+      expect(
+        features
+          .filter((feature) =>
+            filter.filter({ zoom: 0 }, {
+              type: 1,
+              properties: feature.properties,
+            } as never),
+          )
+          .map((feature) => feature.properties.locationId),
+      ).toEqual(kept)
     },
   )
 

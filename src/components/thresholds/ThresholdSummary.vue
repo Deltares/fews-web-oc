@@ -16,6 +16,7 @@
         :crossing="crossing"
         :now="now"
         :extra="isSelected ? undefined : extra"
+        :offMap="offMap && index === 0"
       />
     </template>
   </component>
@@ -37,11 +38,14 @@ interface Props {
   now: number
   isSelected?: boolean
   selectable?: boolean
+  /** The location has no marker on the map */
+  offMap?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
   selectable: false,
+  offMap: false,
 })
 const { t } = useI18n()
 

@@ -237,6 +237,8 @@
     "levelHint": "Locations with this as their highest level. Selecting it also shows locations that cross it below a higher level.",
     "filterNote": "Also shows locations that cross a selected level below a higher one.",
     "severity": "severity {severity}",
+    "locationsFiltered": "{shown} of {count} location | {shown} of {count} locations",
+    "notOnMap": "not on map",
     "levelUnit": "loc.",
     "levelLabel": "Level: {name}, {count} location | Level: {name}, {count} locations",
     "levelNotCounted": "Level: {name}, count not available",

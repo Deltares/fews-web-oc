@@ -1,6 +1,13 @@
 import type { Location } from '@deltares/fews-pi-requests'
 import type { FeatureCollection, Geometry } from 'geojson'
-import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
 import type { LocationThresholdFilter } from '@/lib/map'
 import {
   applyCrossingsToFeatures,
@@ -128,5 +135,26 @@ export function useMapThresholds(options: Options) {
     { immediate: true },
   )
 
-  return { geojson, locations, thresholdFilter }
+  // The overview marks the locations that are not among these
+  const map = Symbol()
+  const drawn = shallowRef<ReadonlySet<string>>()
+  let isReported = false
+  watch(
+    () => (follows.value ? drawn.value : undefined),
+    (locationIds) => {
+      if (!locationIds && !isReported) return
+      isReported = !!locationIds
+      store.setLocationsOnMap(map, locationIds)
+    },
+    { immediate: true },
+  )
+  onScopeDispose(() => {
+    if (isReported) store.setLocationsOnMap(map, undefined)
+  })
+
+  function setDrawnLocations(locationIds: ReadonlySet<string> | undefined) {
+    drawn.value = locationIds
+  }
+
+  return { geojson, locations, thresholdFilter, setDrawnLocations }
 }

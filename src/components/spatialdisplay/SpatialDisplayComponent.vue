@@ -63,6 +63,7 @@
       :thresholdFilter="locationThresholdFilter"
       :settings="settings.locationsLayer"
       @click="onLocationClick"
+      @drawn="emit('locationsDrawn', $event)"
     />
     <CoordinateSelectorMarker
       v-if="workflowsStore.isSelectingCoordinate"
@@ -407,6 +408,7 @@ const emit = defineEmits([
   'update:elevation',
   'update:ensembleSelection',
   'update:currentTime',
+  'locationsDrawn',
 ])
 
 const { mobile } = useBreakpoints()

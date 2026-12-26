@@ -17,6 +17,8 @@ interface Props {
   isDark: boolean
   child?: boolean
   selectedLocationIds: string[]
+  /** Their names are placed before those around them, so they stay */
+  namedFirstIds: string[]
   visibilityFilter: ExpressionSpecification
   showNames: boolean
 }
@@ -43,7 +45,12 @@ const layout = computed<SymbolLayerSpecification['layout']>(() => ({
   'text-variable-anchor': ['right', 'left'],
   'text-max-width': 15,
   // When overlap is false sort order has to be inverted for some reason
-  'symbol-sort-key': ['get', 'invertedSortKey'],
+  'symbol-sort-key': [
+    'case',
+    ['in', ['get', 'locationId'], ['literal', [...props.namedFirstIds]]],
+    0,
+    ['get', 'invertedSortKey'],
+  ],
 }))
 
 const paint = computed<SymbolLayerSpecification['paint']>(() => {
