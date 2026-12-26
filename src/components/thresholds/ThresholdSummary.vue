@@ -6,77 +6,67 @@
     v-bind="selectable ? { onClick: onPanelClick } : {}"
     class="tw:w-full tw:p-0 tw:text-start tw:font-[inherit] tw:aria-pressed:bg-active"
     :class="[cardClasses('outlined'), { 'tw:cursor-pointer': selectable }]"
-    @mouseenter="onMouseEnter"
-    @mouseleave="onMouseLeave"
   >
-    <template v-for="(crossing, index) in crossings">
-      <ThresholdsParameter
+    <template
+      v-for="(crossing, index) in crossings"
+      :key="`${crossing.parameterId}-${index}`"
+    >
+      <ThresholdsField
         v-if="index === 0 || isSelected"
-        :key="crossing.parameterId"
         :crossing="crossing"
-        :time-is-relative="relativeFormat"
-      >
-        <template #append v-if="crossings.length > 1 && !isSelected">
-          <UiChip variant="filled" color="primary">{{
-            crossings.length
-          }}</UiChip>
-        </template>
-      </ThresholdsParameter>
+        :now="now"
+        :extra="isSelected ? undefined : extra"
+      />
     </template>
   </component>
 </template>
+
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { cardClasses } from '@/components/ui/card/classes'
-import UiChip from '@/components/ui/chip/UiChip.vue'
-import ThresholdsParameter from '@/components/thresholds/ThresholdsField.vue'
-import { NavigateRoute } from '@/lib/router/types'
-import { LevelThresholdCrossings } from '@deltares/fews-pi-requests'
-import { ref } from 'vue'
+import ThresholdsField from '@/components/thresholds/ThresholdsField.vue'
+import type { NavigateRoute } from '@/lib/router/types'
+import { extraCrossings } from '@/lib/thresholds/overview'
+import type { Crossing } from '@/lib/thresholds/model'
 
 interface Props {
-  crossings: LevelThresholdCrossings[]
+  /** Of one location, the one to show first */
+  crossings: Crossing[]
+  /** The system time, in milliseconds */
+  now: number
   isSelected?: boolean
   selectable?: boolean
 }
 
-const {
-  crossings,
-  isSelected = false,
-  selectable = false,
-} = defineProps<Props>()
-const relativeFormat = ref(false)
+const props = withDefaults(defineProps<Props>(), {
+  isSelected: false,
+  selectable: false,
+})
+const { t } = useI18n()
 
 interface Emits {
   navigate: [to: NavigateRoute]
 }
 const emit = defineEmits<Emits>()
 
-function onMouseEnter() {
-  relativeFormat.value = true
-}
-
-function onMouseLeave() {
-  relativeFormat.value = false
-}
+const extra = computed(() => {
+  const more = extraCrossings(props.crossings)
+  if (!more) return undefined
+  return more.kind === 'parameter'
+    ? t('thresholds.extraParameter', more.count)
+    : t('thresholds.extraCrossing', more.count)
+})
 
 function onPanelClick() {
-  if (isSelected) {
-    closeTimeSeriesDisplay()
+  if (props.isSelected) {
+    emit('navigate', { name: 'SpatialDisplay' })
   } else {
     // Route to open the crossing in the map
-    navigateToLocation(crossings[0].locationId)
+    emit('navigate', {
+      name: 'SpatialDisplayWithLocation',
+      params: { locationIds: props.crossings[0].locationId },
+    })
   }
-}
-
-function closeTimeSeriesDisplay() {
-  emit('navigate', { name: 'SpatialDisplay' })
-}
-
-function navigateToLocation(locationIds: string) {
-  const to = {
-    name: 'SpatialDisplayWithLocation',
-    params: { locationIds },
-  }
-  emit('navigate', to)
 }
 </script>

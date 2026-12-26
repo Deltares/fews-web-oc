@@ -1,15 +1,13 @@
 import type { ColumnItem } from '@/components/general/ColumnItem'
 import { isModuleFederationSupported } from '@weboc/module-federation'
 import { toResourceIcon } from '@/lib/icons'
-import type {
-  TopologyNode,
-  TopologyThresholdNode,
-} from '@deltares/fews-pi-requests'
+import type { NodeCrossingCount } from '@/lib/thresholds/model'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
 
 export function nodeButtonItems(
   node: TopologyNode,
   topologyId: string | undefined,
-  thresholds: TopologyThresholdNode[] | undefined,
+  thresholds: NodeCrossingCount[] | undefined,
   showActiveTresholds: boolean | undefined,
 ) {
   if (node.topologyNodes === undefined) return []
@@ -28,7 +26,7 @@ export function nodeButtonItems(
 
 export function recursiveUpdateNode(
   nodes: TopologyNode[],
-  thresholds: TopologyThresholdNode[] | undefined,
+  thresholds: NodeCrossingCount[] | undefined,
   showActiveTresholdsCount: boolean | undefined,
   topologyId: string | undefined,
   skipLeaves = false,
@@ -63,16 +61,16 @@ export function recursiveUpdateNode(
 
 function getThresholdIcon(
   node: TopologyNode,
-  thresholds: TopologyThresholdNode[] | undefined,
+  thresholds: NodeCrossingCount[] | undefined,
 ) {
-  return thresholds?.find((t) => t.id === node.id)?.topologyLocationIcon
+  return thresholds?.find((t) => t.id === node.id)?.icon
 }
 
 function getThresholdCount(
   node: TopologyNode,
-  thresholds: TopologyThresholdNode[] | undefined,
+  thresholds: NodeCrossingCount[] | undefined,
 ) {
-  return thresholds?.find((t) => t.id === node.id)?.filterLocationsCount
+  return thresholds?.find((t) => t.id === node.id)?.count
 }
 
 export function getTopologyNodeIcon(node: TopologyNode) {
@@ -94,7 +92,7 @@ function getUrl(node: TopologyNode) {
 
 function getColumnItemFromTopologyNode(
   node: TopologyNode,
-  thresholds: TopologyThresholdNode[] | undefined,
+  thresholds: NodeCrossingCount[] | undefined,
   showActiveTresholdsCount: boolean | undefined,
   topologyId: string | undefined,
   parentNode?: TopologyNode,

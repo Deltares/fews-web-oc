@@ -36,17 +36,29 @@
       </text>
     </svg>
     <UiIcon v-else name="mdi-alert" size="1.5em" />
-    <span aria-hidden="true">{{ warningCount }}</span>
+    <!-- Drawn by CSS, like UiCountBadge: it is not part of the name -->
+    <span
+      aria-hidden="true"
+      :data-mark="mark"
+      class="tw:before:content-[attr(data-mark)]"
+    />
   </UiButton>
   <UiIconButton
     v-else
     icon="mdi-alert-outline"
-    label="Thresholds button"
+    :label="t('sidePanel.thresholds')"
     :aria-pressed="active"
     :active="active"
     :aria-description="description"
   >
-    <UiCountBadge :count="warningCount" :style="countStyle" />
+    <UiCountBadge v-if="count" :count="count" :style="countStyle" />
+    <!-- What is not a number of crossings: loading, failed or no number -->
+    <span
+      v-else-if="mark !== '0'"
+      aria-hidden="true"
+      :data-mark="mark"
+      class="tw:before:content-[attr(data-mark)] tw:absolute tw:top-px tw:end-0 tw:min-w-[1.125rem] tw:rounded-full tw:px-1 tw:text-center tw:text-[0.75rem] tw:leading-[1.125rem] tw:bg-(--ui-surface) tw:outline-solid tw:outline-1 tw:-outline-offset-1"
+    />
   </UiIconButton>
 </template>
 
@@ -59,20 +71,8 @@ import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { isHexColor, onColor } from '@/services/useBranding/palette'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
-
-const warningLevelsStore = useWarningLevelsStore()
-const { t } = useI18n()
-const warningCount = computed(() =>
-  warningLevelsStore.warningLevels.reduce(
-    (total, level) => total + (level.severity > 0 ? level.count : 0),
-    0,
-  ),
-)
-const description = computed(() =>
-  warningCount.value
-    ? t('thresholds.warningCount', warningCount.value)
-    : undefined,
-)
+import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { toCheckedTime } from '@/lib/thresholds/checkedTime'
 
 interface Props {
   active: boolean
@@ -80,15 +80,48 @@ interface Props {
 }
 defineProps<Props>()
 
-const maxWarningLevelColor = computed(() => {
-  const maxWarningLevel = warningLevelsStore.warningLevels.find(
-    (warningLevel) => warningLevel.count > 0,
-  )
-  const foundCrossing = warningLevelsStore.crossings.find(
-    (crossing) => crossing.warningLevelId === maxWarningLevel?.id,
-  )
-  return foundCrossing?.color
+const store = useWarningLevelsStore()
+const topologyNodesStore = useTopologyNodesStore()
+const { t } = useI18n()
+
+// "…" loading, "?" failed, "–" no number, "4 ?" out of date
+const mark = computed(() => {
+  const { status, stale } = store.request
+  if (status === 'loading') return '…'
+  if (status === 'failed') return '?'
+  const count = store.locationCount ?? '–'
+  return stale ? `${count} ?` : `${count}`
 })
+
+/** The count, when the badge can show it as a number */
+const count = computed(() =>
+  store.request.stale ? undefined : store.locationCount || undefined,
+)
+
+const description = computed(() => {
+  const { status, stale, checkedAt } = store.request
+  if (status === 'loading') return t('thresholds.loading')
+  if (status === 'failed') return t('thresholds.notAvailable')
+  const locations = store.locationCount
+  let text: string
+  if (locations) {
+    text = t('thresholds.locationsWithCrossings', locations)
+  } else if (locations === 0) {
+    const node = topologyNodesStore.getNodeById(store.nodeId ?? '')?.name
+    text = t('thresholds.noLevelCrossed', { node: node ?? store.nodeId })
+  } else {
+    text =
+      store.kind === 'noLevels'
+        ? t('thresholds.noOwnLevels')
+        : t('thresholds.countNotAvailable')
+  }
+  if (!stale) return text
+  return `${text}. ${t('thresholds.notUpdated', { time: toCheckedTime(checkedAt) })}`
+})
+
+const maxWarningLevelColor = computed(() =>
+  store.request.status === 'ready' ? store.highestCrossing?.color : undefined,
+)
 
 // The number in the colour of the most severe level that is crossed
 const countStyle = computed(() => {

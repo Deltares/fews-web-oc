@@ -15,6 +15,7 @@ import {
   resetHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
+import { useTopologyNodesStore } from '@/stores/topologyNodes'
 
 async function flushPromises() {
   await Promise.resolve()
@@ -120,19 +121,17 @@ describe('useWarningLevelsStore', () => {
       documentFormat: DocumentFormat.PI_JSON,
       nodeId: 'node-1',
     })
-    expect(store.thresholds).toEqual(node)
+    expect(store.thresholds?.id).toBe(node.id)
     expect(store.warningLevels.map((level) => level.id)).toEqual([
       'high',
       'normal',
     ])
     expect(store.warningLevels[0]).toMatchObject({
       id: 'high',
-      count: 4,
       locationCount: 2,
     })
     expect(store.warningLevels[1]).toMatchObject({
       id: 'normal',
-      count: 2,
       locationCount: 5,
     })
     expect(store.crossings).toHaveLength(2)
@@ -256,5 +255,161 @@ describe('useWarningLevelsStore', () => {
     await flushPromises()
 
     expect(store.thresholds?.id).toBe('node-2')
+  })
+})
+
+describe('useWarningLevelsStore: what FEWS says and what it does not', () => {
+  let pinia: Pinia
+  const systemTick = ref<Date>()
+
+  beforeEach(() => {
+    provideHostWebserviceContext({
+      getBaseUrl: () => 'https://example.test/FewsWebServices',
+      getAuthorizationHeaders: async () => new Headers(),
+    })
+    provideHostRefreshContext({ systemTick })
+    pinia = createPinia()
+    setActivePinia(pinia)
+    useTopologyNodesStore().nodes = [
+      { id: 'leaf', name: 'Leaf', filterIds: ['filter'] },
+      { id: 'group', name: 'Group' },
+    ]
+  })
+
+  afterEach(() => {
+    disposePinia(pinia)
+    resetHostWebserviceContext()
+    resetHostRefreshContext()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  const spy = () =>
+    vi.spyOn(PiWebserviceProvider.prototype, 'getTopologyThresholds')
+
+  async function open(nodeId: string) {
+    const store = useWarningLevelsStore()
+    store.setTopologyNodeId(nodeId)
+    await flushPromises()
+    await flushPromises()
+    return store
+  }
+
+  async function tick() {
+    systemTick.value = new Date(Date.now() + Math.random() * 1000)
+    await flushPromises()
+    await flushPromises()
+  }
+
+  it('has no count while loading and after a failure', async () => {
+    spy().mockRejectedValue(new Error('Network error'))
+    const store = useWarningLevelsStore()
+    store.setTopologyNodeId('leaf')
+    expect(store.request.status).toBe('loading')
+    expect(store.locationCount).toBeUndefined()
+
+    await flushPromises()
+    await flushPromises()
+    expect(store.request.status).toBe('failed')
+    expect(store.request.checkedAt).toBeUndefined()
+    expect(store.locationCount).toBeUndefined()
+  })
+
+  it('counts zero when FEWS answers without a node that has locations', async () => {
+    spy().mockResolvedValue({ topologyNodes: [] })
+    const store = await open('leaf')
+    expect(store.kind).toBe('nothing')
+    expect(store.locationCount).toBe(0)
+    expect(store.request.checkedAt).toBeInstanceOf(Date)
+  })
+
+  it('has no count for a node without locations of its own', async () => {
+    spy().mockResolvedValue({
+      topologyNodes: [{ id: 'group', filterLocationsCount: 23 }],
+    })
+    const store = await open('group')
+    expect(store.kind).toBe('noLevels')
+    expect(store.locationCount).toBeUndefined()
+  })
+
+  it('does not take the answer of another node', async () => {
+    // FEWS answers with every node for a node it does not know
+    spy().mockResolvedValue({ topologyNodes: [createThresholdNode('other')] })
+    const store = await open('leaf')
+    expect(store.thresholds).toBeUndefined()
+    expect(store.crossings).toEqual([])
+  })
+
+  it('keeps the time of the last answer when a refresh fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime('2026-01-01T01:26:00Z')
+    const request = spy().mockResolvedValueOnce({
+      topologyNodes: [createThresholdNode('leaf')],
+    })
+    const store = await open('leaf')
+
+    request.mockRejectedValue(new Error('Network error'))
+    vi.setSystemTime('2026-01-01T01:56:00Z')
+    await tick()
+
+    expect(store.request.stale).toBe(true)
+    expect(store.request.checkedAt).toEqual(new Date('2026-01-01T01:26:00Z'))
+    expect(store.locationCount).toBe(2)
+
+    request.mockResolvedValue({
+      topologyNodes: [createThresholdNode('leaf')],
+    })
+    await tick()
+    expect(store.request.stale).toBe(false)
+    expect(store.request.checkedAt).toEqual(new Date('2026-01-01T01:56:00Z'))
+  })
+
+  it('does not show the time or rows of an earlier node under a new one', async () => {
+    spy()
+      .mockResolvedValueOnce({
+        topologyNodes: [createThresholdNode('leaf')],
+      })
+      .mockRejectedValueOnce(new Error('Network error'))
+    const store = await open('leaf')
+
+    store.setTopologyNodeId('group')
+    expect(store.crossings).toEqual([])
+    expect(store.request.checkedAt).toBeUndefined()
+    expect(store.request.stale).toBe(false)
+    await flushPromises()
+    await flushPromises()
+    expect(store.request.status).toBe('failed')
+  })
+
+  it('counts equal rows once, and a location at its highest level', async () => {
+    const node = createThresholdNode('leaf')
+    const [first] = node.levelThresholdCrossings!
+    node.levelThresholdCrossings!.push(
+      { ...first },
+      { ...first },
+      { ...first, warningLevelId: 'low', severity: 1 },
+    )
+    node.levelThresholdWarningLevels!.push({
+      id: 'low',
+      name: 'Low',
+      severity: 1,
+      parameterWarningLevelCount: [{ parameterId: 'H', count: -2 }],
+    })
+    spy().mockResolvedValue({ topologyNodes: [node] })
+    const store = await open('leaf')
+
+    expect(store.crossings).toHaveLength(3)
+    expect(store.locationCount).toBe(2)
+    expect(
+      store.warningLevels.map((level) => [level.id, level.locationCount]),
+    ).toEqual([
+      ['high', 2],
+      ['low', 0],
+      ['normal', 5],
+    ])
+
+    // A lower level still finds the location, with all its crossings
+    store.selectedWarningLevelIds = ['low']
+    expect(store.selectedCrossings.map((c) => c.severity)).toEqual([2, 1])
   })
 })

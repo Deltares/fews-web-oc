@@ -84,7 +84,6 @@ import type { NavigateRoute } from '@/lib/router'
 import { fetchWmsCapabilitiesHeaders } from '@/lib/capabilities'
 import { useNodesStore } from '@/stores/nodes'
 import { nodeButtonItems } from '@/lib/topology/nodes'
-import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useSearchContext } from '@/stores/searchContext'
 import DashboardBackLink from '@/components/dashboard/DashboardBackLink.vue'
@@ -117,7 +116,6 @@ const router = useRouter()
 const initialSidePanel = route.query.sidePanel?.toString()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { thresholds } = useTopologyThresholds({})
 
 const configStore = useConfigStore()
 const availableWorkflowsStore = useAvailableWorkflowsStore()
@@ -128,6 +126,7 @@ const searchContext = useSearchContext()
 
 // Stop requesting thresholds for a node that is no longer shown
 onUnmounted(() => {
+  warningLevelsStore.setAllNodesRequested(false)
   warningLevelsStore.setTopologyNodeId(undefined)
   warningLevelsStore.selectedWarningLevelIds = []
 })
@@ -149,6 +148,11 @@ const topologyNode = computed(() => {
   if (id === undefined) return
   return topologyNodesStore.getNodeById(id)
 })
+
+// After the first await, like the watch below
+warningLevelsStore.setAllNodesRequested(true)
+
+const thresholds = computed(() => warningLevelsStore.allNodes.counts)
 
 // Make sure the threshold levels are up to date for the current topology node.
 // Must stay after the first await: on a keyed remount the old view then
@@ -192,6 +196,10 @@ try {
 const subNodes = computed(() =>
   topologyNodesStore.getSubNodesForIds(topologyDisplayNodes.value),
 )
+watch(subNodes, (nodes) => warningLevelsStore.setMenuNodes(nodes), {
+  immediate: true,
+})
+
 watch(
   [subNodes, () => props.topologyId],
   ([nodes, topologyId]) => searchContext.setTopologyNodes(nodes, topologyId),

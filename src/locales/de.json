@@ -207,17 +207,45 @@
     }
   },
   "thresholds": {
-    "warningCount": "{count} Warnung | {count} Warnungen",
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
-    "count": "Anzahl",
-    "countBy": {
-      "Locations": "Messstellen",
-      "Crossings": "Überschreitungen"
-    },
     "countCrossings": "Überschreitungen",
-    "noThresholdCrossing": "Zurzeit keine Schwellenwertüberschreitungen",
     "thresholds": "Schwellenwerte",
-    "warningSeverityLevels": "Warnstufen"
+    "warningSeverityLevels": "Warnstufen",
+    "locationsWithCrossings": "{count} Standort mit Überschreitungen | {count} Standorte mit Überschreitungen",
+    "locations": "{count} Standort | {count} Standorte",
+    "countNotAvailable": "Anzahl nicht verfügbar",
+    "countsNotAvailable": "Anzahlen nicht verfügbar",
+    "countsNotUpdated": "Anzahlen nicht aktualisiert seit {time}",
+    "scope": "Angezeigte Überschreitungen",
+    "thisNode": "Dieser Knoten",
+    "allNodes": "Alle Knoten",
+    "loading": "Schwellenwerte werden geladen",
+    "notAvailable": "Schwellenwerte nicht verfügbar",
+    "retry": "Erneut versuchen",
+    "notUpdated": "Nicht aktualisiert seit {time}",
+    "checked": "geprüft {time}",
+    "noLevelCrossed": "Keine Stufe überschritten in \"{node}\"",
+    "noneSelected": "Kein Standort überschreitet die gewählten Stufen",
+    "noOwnLevels": "Keine Schwellenwerte für diesen Knoten selbst",
+    "crossingsBelow": "Überschreitungen in den untergeordneten Knoten",
+    "belowLoading": "Untergeordnete Knoten werden geladen",
+    "belowNotAvailable": "Überschreitungen in den untergeordneten Knoten nicht verfügbar",
+    "noCrossingsInNodes": "Für keinen Knoten werden Überschreitungen gemeldet",
+    "noTotal": "Keine Summe: ein Standort kann in mehreren Knoten liegen, und die Anzahl eines Knotens kann die untergeordneten Knoten enthalten.",
+    "unlistedNodes": "{count} Knoten mit Überschreitungen ist nicht in diesem Menü | {count} Knoten mit Überschreitungen sind nicht in diesem Menü",
+    "levelHint": "Standorte mit dieser als höchster Stufe. Die Auswahl zeigt auch Standorte, die sie unterhalb einer höheren Stufe überschreiten.",
+    "filterNote": "Zeigt auch Standorte, die eine gewählte Stufe unterhalb einer höheren überschreiten.",
+    "severity": "Schweregrad {severity}",
+    "max": "max.",
+    "extraParameter": "+{count} Parameter | +{count} Parameter",
+    "extraCrossing": "+{count} Überschreitung | +{count} Überschreitungen",
+    "ahead": "in {time}",
+    "passed": "vor {time}",
+    "unit": {
+      "min": "{value} Min.",
+      "h": "{value} Std.",
+      "d": "{value} T."
+    }
   },
   "download": {
     "period": "Zeitraum",
