@@ -63,7 +63,7 @@ export function useFilterLocations(
     results.forEach((features, index) => {
       if (features) answers[index] = { features, answeredAt: now }
     })
-    const isComplete = results.every((features) => features)
+    const isComplete = results.every(Boolean)
     error.value = isComplete ? undefined : 'error-loading'
 
     const merged = mergeLocations(answers)
