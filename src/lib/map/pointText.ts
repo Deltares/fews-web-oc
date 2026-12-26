@@ -8,6 +8,8 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 export interface PointText {
   /** The value with its unit, or why there is none */
   main: string
+  /** It is a number, not a reason */
+  isValue: boolean
   /** What the value is of */
   details: string[]
   place: string
@@ -69,6 +71,7 @@ export function getPointText(
   const isKnown = state.status !== 'waiting' && state.status !== 'reading'
   return {
     main,
+    isValue: state.status === 'value',
     details,
     place,
     spoken: isKnown ? [main, ...details, place].join(', ') : '',

@@ -63,6 +63,8 @@ interface Props {
   label: string
   /** A value to point at on the bar */
   mark?: number
+  /** Keeps the room for a mark, so that the bar stays where it is */
+  hasMarkRoom?: boolean
 }
 
 const props = defineProps<Props>()
@@ -77,7 +79,9 @@ const markX = computed(() => {
   return props.layout.padStart + position * props.layout.barWidth
 })
 const barTop = computed(() =>
-  markX.value === undefined ? BAR_TOP : BAR_TOP + MARK_HEIGHT,
+  props.hasMarkRoom || markX.value !== undefined
+    ? BAR_TOP + MARK_HEIGHT
+    : BAR_TOP,
 )
 const height = computed(() => barTop.value + BAR_HEIGHT + props.lineHeight + 2)
 </script>

@@ -47,6 +47,8 @@ export interface PictureInfo {
   times: Date[]
   aggregationType?: string
   runStart?: Date
+  /** Another one when the layer has newer data */
+  dataVersion?: string
   hasElevation: boolean
 }
 
@@ -69,7 +71,9 @@ export function getPointQuery(
   const label = picture.aggregationLabel
   const isFromRun = label === 'to Display Time'
   let start: Date | undefined
-  if (label && aggregationType === 'Accumulation') {
+  // How long FEWS makes a month or a year is not known
+  const isCalendar = /month|year/i.test(label ?? '')
+  if (label && aggregationType === 'Accumulation' && !isCalendar) {
     start = isFromRun ? runStart : getRelativeStartDateForLabel(label, time)
     if (start && start >= time) start = undefined
   }
@@ -125,51 +129,51 @@ function getStepSize(series: Series): number | undefined {
   return size > 0 ? size : undefined
 }
 
-/** Such as mm/h: adding up the steps of a rate is no sum */
-function isRate(unit: string | undefined): boolean {
-  return /\/ ?\d* ?(s|sec|min|h|hr|hour|d|day)$|\b([shd])(-1|⁻¹)$/i.test(
-    unit?.trim() ?? '',
-  )
+/**
+ * A unit with a division, such as mm/h, "mm per hour" or mm h-1: adding up the
+ * steps of a rate is no sum
+ */
+function isRate(unit = ''): boolean {
+  return /[/⁻]|\bper\b|[a-z] ?\^?[-−]\d/i.test(unit)
 }
 
 /** How many steps the period has; undefined when they do not fill it */
 function countSteps(
   { start, time, isFromRun }: PointQuery,
   size: number | undefined,
-  times: Date[],
 ): number | undefined {
-  if (!start) return undefined
+  // Without a regular step nobody knows how many there should be
+  if (!start || size === undefined) return undefined
   const period = time.getTime() - start.getTime()
-  if (size !== undefined) {
-    const isFilled = period % size === 0 || (isFromRun && period > size)
-    return isFilled ? Math.ceil(period / size) : undefined
-  }
-  // Without a regular step the times of the layer are the steps
-  const steps = times.filter((step) => step > start && step <= time)
-  const before = times.findLast((step) => step < time)
-  const isLonger = before && time.getTime() - before.getTime() > period
-  if (steps.length === 0 || isLonger) return undefined
-  const [first, second] = times
-  const interval = second ? second.getTime() - first.getTime() : 0
-  // The period can start before the data does
-  const missing =
-    interval > 0
-      ? Math.ceil((first.getTime() - start.getTime()) / interval) - 1
-      : 0
-  return steps.length + Math.max(missing, 0)
+  const isFilled = period % size === 0 || (isFromRun && period > size)
+  return isFilled ? Math.ceil(period / size) : undefined
 }
 
-/** The number for a point, from the answer to its query */
+/** FEWS sends times in the zone of the answer, in hours: "1.0" or "-5.0" */
+function getEventTime(
+  event: { date: string; time: string },
+  timeZone = '0',
+): number {
+  return (
+    convertFewsPiDateTimeToJsDate(event).getTime() -
+    Number(timeZone) * STEP_UNITS.hour
+  )
+}
+
+/** The number for a point, from the answers to its query */
 export function readPointValue(
-  response: TimeSeriesResponse,
+  responses: TimeSeriesResponse[],
   query: PointQuery,
-  times: Date[],
 ): PointResult {
   const { ensembleMemberId } = query.filter
-  const all = (response.timeSeries ?? []).filter(({ header }) => {
-    const member = header?.ensembleMemberId
-    return !member || !ensembleMemberId || member === ensembleMemberId
-  })
+  const all = responses
+    .flatMap(({ timeSeries = [], timeZone }) =>
+      timeSeries.map((series) => ({ ...series, timeZone })),
+    )
+    .filter(({ header }) => {
+      const member = header?.ensembleMemberId
+      return !member || !ensembleMemberId || member === ensembleMemberId
+    })
   if (all.length > 1) return { status: 'several' }
   const [series] = all
   if (!series) return { status: 'none' }
@@ -177,15 +181,16 @@ export function readPointValue(
   const missing = Number(series.header?.missVal ?? Number.NaN)
   const values = (series.events ?? [])
     .map((event) => ({
-      time: convertFewsPiDateTimeToJsDate(event),
+      time: getEventTime(event, series.timeZone),
       value: event.value ? Number(event.value) : Number.NaN,
     }))
     .filter(({ value }) => Number.isFinite(value) && value !== missing)
   const unit = series.header?.units?.trim() || undefined
 
-  const { start, time } = query
-  if (query.kind === 'sum' && start && !isRate(unit)) {
-    const expected = countSteps(query, getStepSize(series), times)
+  const start = query.start?.getTime()
+  const time = query.time.getTime()
+  if (query.kind === 'sum' && start !== undefined && !isRate(unit)) {
+    const expected = countSteps(query, getStepSize(series))
     if (expected !== undefined) {
       const steps = values.filter(
         (step) => step.time > start && step.time <= time,
@@ -204,7 +209,7 @@ export function readPointValue(
     }
   }
 
-  const step = values.find((step) => step.time.getTime() === time.getTime())
+  const step = values.find((step) => step.time === time)
   if (!step) return { status: 'none' }
   const kind = query.kind === 'step' ? 'step' : 'stepOnly'
   return { status: 'value', kind, unit, value: step.value }

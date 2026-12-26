@@ -9,6 +9,7 @@ import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
@@ -84,6 +85,9 @@ const layers = [
   layerOf('fog', 'Fog', { completelyMissing: true }),
   layerOf('pond', 'Pond', {
     boundingBox: { ...reach, maxx: '402000', miny: '6898000' },
+  }),
+  layerOf('polar', 'Polar rain', {
+    boundingBox: { ...reach, minx: '9000000', maxx: '9400000' },
   }),
   layerOf('total', 'Rain total', {
     aggregation: [{ aggregationType: 'Accumulation', labels: ['6 hours'] }],
@@ -295,6 +299,7 @@ export const Default = defineComponent({
     framed: Boolean,
     /** With the tools to measure and draw */
     canMeasure: Boolean,
+    locale: { type: String, default: 'en-GB' },
     /** So many maps that move together */
     maps: { type: Number, default: 1 },
     height: { type: Number, default: 420 },
@@ -303,6 +308,7 @@ export const Default = defineComponent({
   },
   setup(props) {
     mockRequests(props.locations)
+    void setI18nLanguage(i18n, props.locale)
     useSystemTimeStore()
     const userSettings = useUserSettingsStore()
     userSettings.preferredLayerKind = null
@@ -354,6 +360,14 @@ export const Default = defineComponent({
         () => {
           nodeId.value = 'far'
           box.value = 'far'
+        },
+      ],
+      [
+        'Far node and layer',
+        () => {
+          nodeId.value = 'far'
+          box.value = 'far'
+          layerName.value = 'polar'
         },
       ],
     ]

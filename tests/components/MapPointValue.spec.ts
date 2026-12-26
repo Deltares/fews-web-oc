@@ -235,7 +235,7 @@ test('stays at a next layer that can be read there, and goes at another', async 
   expect(await getQueries(page)).toHaveLength(2)
 })
 
-test('goes at a node whose layer is elsewhere, and stays when it is not', async ({
+test('stays at a node whose layer has the place, and goes at one elsewhere', async ({
   mount,
   page,
 }) => {
@@ -248,6 +248,72 @@ test('goes at a node whose layer is elsewhere, and stays when it is not', async 
   await page.waitForTimeout(500)
   await expect(value(page)).toHaveText('5 mm')
   expect(await getQueries(page)).toHaveLength(1)
+
+  await press(page, 'Far node and layer')
+  await expect(readout(page)).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await getQueries(page)).toHaveLength(1)
+})
+
+test('the legend keeps its height at each step', async ({ mount, page }) => {
+  await mount(story)
+  await isDrawn(page)
+  const heights: number[] = []
+  const measure = async () =>
+    heights.push(
+      (await page.locator('.map-legend__plate').boundingBox())!.height,
+    )
+  await clickMap(page)
+  await expect(value(page)).toHaveText('5 mm')
+  await measure()
+  await press(page, 'Values wait')
+  await press(page, 'Next time step')
+  await expect(value(page)).toHaveText('Reading …')
+  await measure()
+  await press(page, 'Values come')
+  await press(page, 'Next time step')
+  await expect(value(page)).toHaveText('No value here')
+  await measure()
+  expect(new Set(heights).size).toBe(1)
+})
+
+test('a long value stays on one line on the narrowest phone, in German', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await mount(story, { layer: 'total', locale: 'de-DE' })
+  await page.waitForTimeout(1500)
+  await page
+    .getByRole('region', { name: /^(Map|Karte)$/ })
+    .click({ position: { x: 150, y: 150 } })
+  await expect(value(page)).toHaveText('22.5 mm')
+  await expect(
+    page.getByRole('button', { name: 'Diagramm öffnen' }),
+  ).toBeVisible()
+  const { lines, isCut, below } = await value(page).evaluate((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    const plate = element.closest('.map-legend__plate')!
+    const button = element
+      .closest('section')!
+      .querySelector('.point-readout__foot button')!
+    const place = element
+      .closest('section')!
+      .querySelector('.point-readout__place')!
+    return {
+      lines: text.getClientRects().length,
+      isCut: plate.scrollWidth > plate.clientWidth,
+      below:
+        button.getBoundingClientRect().top >=
+          place.getBoundingClientRect().bottom - 1 ||
+        button.getBoundingClientRect().left >=
+          place.getBoundingClientRect().right,
+    }
+  })
+  expect(lines).toBe(1)
+  expect(isCut).toBe(false)
+  expect(below).toBe(true)
 })
 
 test('leaves a layer alone without charts of a point', async ({

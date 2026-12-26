@@ -48,21 +48,19 @@ interface Options {
 async function fetchPoint(
   provider: PiWebserviceProvider,
   { taskRunId, ...filter }: PointQuery['filter'],
-): Promise<TimeSeriesResponse> {
-  if (!taskRunId) return provider.getTimeSeriesGrid(filter)
+): Promise<TimeSeriesResponse[]> {
+  if (!taskRunId) return [await provider.getTimeSeriesGrid(filter)]
   const { results } = await provider.getTimeSeriesGridActions({
     ...filter,
     taskRunId,
+    // Else the requests can be for XML
+    documentFormat: 'PI_JSON',
   })
-  const responses = await Promise.all(
+  return Promise.all(
     results
       .flatMap(({ requests }) => requests)
       .map(({ request }) => provider.getTimeSeriesWithRelativeUrl(request)),
   )
-  return {
-    version: '',
-    timeSeries: responses.flatMap(({ timeSeries }) => timeSeries ?? []),
-  }
 }
 
 /** The value of the map picture at one point, which the user picks */
@@ -77,9 +75,10 @@ export function usePointValue(options: Options) {
     const picture = toValue(options.picture)
     if (!point.value || !picture) return undefined
     const query = getPointQuery(picture, point.value, toValue(options.info))
-    // Another run has other values for the same time
-    const run = toValue(options.info).runStart?.getTime()
-    return { query, key: JSON.stringify([query?.filter, query?.kind, run]) }
+    // Newer data can have other values for the same time
+    const { runStart, dataVersion } = toValue(options.info)
+    const key = [query?.filter, query?.kind, runStart, dataVersion]
+    return { query, key: JSON.stringify(key) }
   })
 
   const state = computed<PointState | undefined>(() => {
@@ -103,15 +102,14 @@ export function usePointValue(options: Options) {
   async function read(query: PointQuery, key: string) {
     const own = new AbortController()
     controller = own
-    const { times } = toValue(options.info)
     const provider = new PiWebserviceProvider(
       configManager.get('VITE_FEWS_WEBSERVICES_URL'),
       { transformRequestFn: createTransformRequestFn({ controller: own }) },
     )
     let result: PointResult | { status: 'failed' }
     try {
-      const response = await fetchPoint(provider, query.filter)
-      result = readPointValue(response, query, times)
+      const responses = await fetchPoint(provider, query.filter)
+      result = readPointValue(responses, query)
     } catch (error) {
       if (!own.signal.aborted) console.error(error)
       result = { status: 'failed' }
