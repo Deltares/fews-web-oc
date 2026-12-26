@@ -195,7 +195,7 @@ import {
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
-import { useMarkerLabels } from '@/lib/charts/v5/useMarkerLabels'
+import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -362,10 +362,12 @@ const currentTimeInteraction = currentTime({
   text: t('charts.now'),
   label: 'none',
   futureTint: true,
+  style: 'plain',
 })
 const timeMarkersInteraction = timeMarkers({
   x: 'x',
   markers: getTimeMarkers(),
+  style: 'plain',
 })
 const crossSectionInteraction = crossSectionSelect(
   props.highlightTime?.getTime(),
@@ -759,10 +761,24 @@ const legendRows = computed(() =>
   getNumberOfLines(legend.value.items.length, props.settings.legend),
 )
 const RESET_ZOOM_ROOM = 40
+const LEGEND_GAP = 8
+/** Now and T0 are in this row of the plot when a title is above it */
+const TIME_LABEL_ROW = 18
+/** The same all the time, so the legend does not jump while Now moves */
+const legendTop = computed(() =>
+  props.settings.legend.placement.includes('upper') &&
+  hasTimeLabels.value &&
+  !props.verticalProfile
+    ? TIME_LABEL_ROW
+    : LEGEND_GAP,
+)
 /** The height for a legend on the plot, clear of the button to reset the zoom */
 const legendOverlayHeight = computed(
   () =>
-    plotSize.value.height - 16 - (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
+    plotSize.value.height -
+    legendTop.value -
+    LEGEND_GAP -
+    (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
 )
 const { name: density } = useDensity()
 const legendListHeight = computed(() =>
@@ -794,12 +810,12 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
   // The message is above the plot, and the legend lies over both
   const messageHeight = failedMessage.value ? failedMessageHeight.value : 0
   return {
-    margin: `${messageHeight + top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    margin: `${messageHeight + top + legendTop.value}px ${right + LEGEND_GAP}px ${bottom + LEGEND_GAP}px ${left + LEGEND_GAP}px`,
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
-useMarkerLabels(
+useCoveredTimeLabels(
   () => plot.value?.element,
   () =>
     isLegendOverlay.value
@@ -1310,9 +1326,11 @@ defineExpose({ getSvgElement, getImage })
   --fews-chart-grid: var(--ui-border);
   --fews-chart-foreground: var(--ui-muted);
   --fews-chart-accent: var(--ui-primary);
-  --fews-chart-time-marker-color: var(--ui-on-surface);
+  --fews-chart-time-marker-color: var(--ui-muted);
   --fews-chart-font-family: var(--font-family);
   --fews-chart-font-size: 14.4px;
+  /* Now and T0, as on the time slider of the map */
+  --fews-chart-time-label-font-size: 12px;
   flex: 1 1 100%;
   min-height: 0;
   min-width: 0;

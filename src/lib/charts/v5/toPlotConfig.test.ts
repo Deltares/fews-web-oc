@@ -14,7 +14,7 @@ import { getV5PlotMargins, toPlotConfig } from './toPlotConfig'
 import { createV5ChartGroup } from '@/services/useChartHandlers/v5'
 
 describe('getV5PlotMargins', () => {
-  it('keeps room above regular charts for T0 and Now while matching v4 for vertical profiles', () => {
+  it('matches v4 for charts without T0 and Now, and for vertical profiles', () => {
     expect(getV5PlotMargins(defaultChartSettings.timeSeriesChart)).toEqual({
       top: 25,
       right: 50,
@@ -280,13 +280,24 @@ describe('getV5PlotMargins', () => {
     })
   })
 
-  it('makes room for T0 and Now labels only when asked, and applies legend and brush overrides', () => {
+  it('makes room for T0 and Now in the row of the axis titles, and applies legend and brush overrides', () => {
     const noYAxisLabel = {
       ...defaultChartSettings.timeSeriesChart,
       yAxis: { ...defaultChartSettings.timeSeriesChart.yAxis, yLabel: false },
     }
     expect(getV5PlotMargins(noYAxisLabel).top).toBe(20)
-    expect(getV5PlotMargins(noYAxisLabel, { hasTimeLabels: true }).top).toBe(27)
+    expect(getV5PlotMargins(noYAxisLabel, { hasTimeLabels: true }).top).toBe(20)
+    const { timeSeriesChart } = defaultChartSettings
+    expect(getV5PlotMargins(timeSeriesChart, { hasTimeLabels: true }).top).toBe(
+      20,
+    )
+    // The buttons in the corner can need more
+    expect(
+      getV5PlotMargins(timeSeriesChart, {
+        hasTimeLabels: true,
+        corner: { width: 60, height: 33 },
+      }),
+    ).toMatchObject({ top: 33, right: 60 })
     expect(
       getV5PlotMargins(noYAxisLabel, {
         hasTimeLabels: true,
@@ -301,10 +312,12 @@ describe('getV5PlotMargins', () => {
         placement: 'under chart',
       },
     }
-    expect(getV5PlotMargins(legendUnder)).toMatchObject({
-      top: 40,
-      bottom: 25,
-    })
+    for (const hasTimeLabels of [false, true]) {
+      expect(getV5PlotMargins(legendUnder, { hasTimeLabels })).toMatchObject({
+        top: 40,
+        bottom: 25,
+      })
+    }
     expect(
       getV5PlotMargins(noYAxisLabel, {
         isBrush: true,
