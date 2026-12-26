@@ -719,6 +719,8 @@
     "endedAt": "beendet {time}",
     "startsAt": "beginnt {time}",
     "noValue": "kein Wert",
+    "seriesWithoutValue": "{count} Reihen ohne Wert",
+    "otherSeriesWithoutValue": "{count} weitere Reihe ohne Wert | {count} weitere Reihen ohne Wert",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",
     "collapseLegend": "Legende einklappen",

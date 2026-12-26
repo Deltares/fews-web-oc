@@ -2,6 +2,7 @@ import type {
   TooltipEntryContext,
   TooltipHeaderContext,
   TooltipMissingContext,
+  TooltipMissingFormatter,
   TooltipMoreContext,
 } from '@deltares/fews-web-oc-charts'
 import { describe, expect, it } from 'vitest'
@@ -58,6 +59,88 @@ describe('createTooltipFormatters', () => {
 
   it('has no row for a series without a name', () => {
     expect(missing({ name: ' ', state: 'gap' })).toBeNull()
+  })
+})
+
+describe('series without a value in the tooltip', () => {
+  const EMPTY = { state: 'gap' }
+  const ENDED = { state: 'ended', lastX: 3 }
+
+  /** The rows and the header, after the tooltip had the time to draw again */
+  async function draw(values: number, contexts: object[]) {
+    let current: TooltipMissingFormatter
+    let draws = 0
+    const formatters = createTooltipFormatters(t, d, (formatter) => {
+      current = formatter
+      drawOnce()
+    })
+    current = formatters.formatMissing
+    let texts: (string | null)[] = []
+    let head: string | undefined
+    function drawOnce() {
+      draws++
+      for (let index = 0; index < values; index++) {
+        formatters.formatEntry({ name: 'a', details: [] }, {
+          kind: 'series',
+        } as unknown as TooltipEntryContext)
+      }
+      texts = contexts.map((context) =>
+        current({ name: 'Level', ...context } as TooltipMissingContext),
+      )
+      const hasRows = values > 0 || texts.some((text) => text !== null)
+      head = hasRows
+        ? formatters.formatHeader({
+            x: 5,
+            scale: 'x',
+          } as TooltipHeaderContext)
+        : undefined
+    }
+    drawOnce()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(draws).toBeLessThanOrEqual(2)
+    return { rows: texts.filter((text) => text !== null), head }
+  }
+  const many = (context: object, count: number) =>
+    Array.from({ length: count }, () => context)
+
+  it('have a row each when there are few', async () => {
+    expect(await draw(2, [...many(EMPTY, 2), ENDED])).toEqual({
+      rows: [
+        'charts.noValue',
+        'charts.noValue',
+        'charts.endedAt shortDateTime(3)',
+      ],
+      head: 'dateTime(5)',
+    })
+  })
+
+  it('are counted when there are many, but for few with values', async () => {
+    expect(await draw(2, many(EMPTY, 9))).toEqual({
+      rows: [],
+      head: 'dateTime(5)\ncharts.seriesWithoutValue 9',
+    })
+    expect(await draw(2, [...many(EMPTY, 9), ENDED])).toEqual({
+      rows: ['charts.endedAt shortDateTime(3)'],
+      head: 'dateTime(5)\ncharts.otherSeriesWithoutValue 9',
+    })
+    expect(await draw(2, [...many(EMPTY, 2), ...many(ENDED, 4)])).toEqual({
+      rows: [],
+      head: 'dateTime(5)\ncharts.seriesWithoutValue 6',
+    })
+  })
+
+  it('leave one row when no series has a value', async () => {
+    expect(await draw(0, many(ENDED, 9))).toEqual({
+      rows: ['charts.endedAt shortDateTime(3)'],
+      head: 'dateTime(5)\ncharts.otherSeriesWithoutValue 8',
+    })
+  })
+
+  it('does not count a series without a name', async () => {
+    expect((await draw(1, many({ ...EMPTY, name: '' }, 9))).head).toBe(
+      'dateTime(5)',
+    )
   })
 })
 

@@ -380,7 +380,12 @@ const crossSectionInteraction = crossSectionSelect(
 )
 function getTooltipOptions() {
   return isTimeAxis.value
-    ? { layout: 'columns' as const, ...createTooltipFormatters(t, d) }
+    ? {
+        layout: 'columns' as const,
+        ...createTooltipFormatters(t, d, (formatMissing) =>
+          tooltipInteraction.update({ formatMissing }),
+        ),
+      }
     : { layout: 'inline' as const, formatHeader: undefined }
 }
 
@@ -1123,6 +1128,16 @@ function getImage() {
 
 defineExpose({ getSvgElement, getImage })
 </script>
+
+<style>
+/*
+ * The number of series without a value is on a line of its own. The tooltip is
+ * in the body, and has a style of its own when it hardly fits.
+ */
+.fews-chart-tooltip [data-tooltip-header] {
+  white-space: pre-line !important;
+}
+</style>
 
 <style scoped>
 .chart-v5 {

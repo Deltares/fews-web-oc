@@ -720,6 +720,8 @@
     "endedAt": "ended {time}",
     "startsAt": "starts {time}",
     "noValue": "no value",
+    "seriesWithoutValue": "{count} series without a value",
+    "otherSeriesWithoutValue": "{count} other series without a value",
     "legend": "Legend",
     "expandLegend": "Expand legend",
     "collapseLegend": "Collapse legend",
