@@ -111,6 +111,13 @@ export function useThresholds(options: ThresholdsOptions) {
     }
   }
 
+  /** What is hidden now, to go back to it with `restoreHidden` */
+  const getHidden = () => hidden.value
+
+  function restoreHidden(earlier: ReturnType<typeof getHidden>) {
+    hidden.value = earlier
+  }
+
   const getLegendItems = (entries: readonly LegendEntry[], name: string) =>
     getThresholdLegendItems(entries, levels.value, {
       groups: grouping.value.groups,
@@ -118,7 +125,15 @@ export function useThresholds(options: ThresholdsOptions) {
       name,
     })
 
-  return { levels, hiddenIds, setHidden, hideAll, getLegendItems }
+  return {
+    levels,
+    hiddenIds,
+    setHidden,
+    hideAll,
+    getHidden,
+    restoreHidden,
+    getLegendItems,
+  }
 }
 
 /** The levels of an entry of the legend, or the one of a row in its list */

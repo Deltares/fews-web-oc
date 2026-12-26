@@ -968,7 +968,19 @@ watch(
   { immediate: true },
 )
 
+interface Isolation {
+  /** The entry that is shown alone */
+  id: string
+  /** The ids of the series that were hidden before the first one */
+  hiddenSeries: Set<string>
+  hiddenThresholds: ReturnType<typeof thresholds.getHidden>
+}
+/** Until the user hides or shows something else, or the plot is another one */
+let isolation: Isolation | undefined
+watch([plot, () => props.config.id], () => (isolation = undefined))
+
 function toggleLine(id: string) {
+  isolation = undefined
   const { items } = legend.value
   const levels = findLegendLevels(items, id)
   if (levels) {
@@ -979,10 +991,36 @@ function toggleLine(id: string) {
   if (item) plot.value?.legend.setVisible(id, item.hidden, 'external')
 }
 
-/** Shows only one entry, or only one of the thresholds next to the series */
+/**
+ * Shows only one entry, or only one of the thresholds next to the series. For
+ * the entry that is already alone it shows what was there before.
+ */
 function isolateLine(id: string) {
   const model = plot.value?.legend
   if (!model) return
+  const seriesEntries = model.entries
+    .get()
+    .filter((entry) => !isThresholdEntry(entry))
+  if (isolation?.id === id) {
+    const { hiddenSeries, hiddenThresholds } = isolation
+    isolation = undefined
+    thresholds.restoreHidden(hiddenThresholds)
+    for (const entry of seriesEntries) {
+      model.setVisible(entry.id, !hiddenSeries.has(entry.id), 'external')
+    }
+    return
+  }
+  // From one entry to another the way back is still to what was there first
+  isolation = {
+    hiddenSeries: new Set(
+      seriesEntries
+        .filter(({ visibility }) => visibility === 'hidden')
+        .map((entry) => entry.id),
+    ),
+    hiddenThresholds: thresholds.getHidden(),
+    ...isolation,
+    id,
+  }
   const levels = findLegendLevels(legend.value.items, id)
   thresholds.hideAll()
   if (!levels) {
@@ -991,8 +1029,8 @@ function isolateLine(id: string) {
   }
   thresholds.setHidden(levels, false)
   if (!legend.value.items.some((item) => item.id === id)) return
-  for (const entry of model.entries.get()) {
-    if (!isThresholdEntry(entry)) model.setVisible(entry.id, false, 'external')
+  for (const entry of seriesEntries) {
+    model.setVisible(entry.id, false, 'external')
   }
 }
 

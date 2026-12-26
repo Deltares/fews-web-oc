@@ -731,8 +731,8 @@
     "series": "Series",
     "only": "Only",
     "onlySeries": "Only {name}",
-    "legendHelp": "Click: hide or show · Alt+click: only this one",
-    "legendHelpTouch": "Tap: hide or show · Only: hide the others",
+    "legendHelp": "Click: hide or show · Alt+click: only this one, again: all as before",
+    "legendHelpTouch": "Tap: hide or show · Only: hide the others, again: all as before",
     "displayType": {
       "label": "Display",
       "chart": "Chart",
