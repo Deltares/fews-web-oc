@@ -56,6 +56,7 @@
             title ? `· ${shownAge}` : shownAge
           }}</span>
         </component>
+        <p v-if="caption" class="map-legend__caption">{{ caption }}</p>
         <ColourBar
           v-if="useGradients"
           :colourMap="colourMap"
@@ -146,6 +147,8 @@ interface Props {
   note?: string
   /** How old the data is, for a map that says it nowhere else */
   age?: string
+  /** What else the layer draws, such as lines that move */
+  caption?: string
   colourMap?: ColourMap
   /** The threshold levels that are crossed on the map, highest first */
   levels?: ThresholdKeyLevel[]
@@ -168,6 +171,7 @@ const props = withDefaults(defineProps<Props>(), {
   swatches: () => [],
   note: '',
   age: '',
+  caption: undefined,
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -584,6 +588,13 @@ const barLabel = computed(
 .map-legend__note {
   padding-inline: 8px;
   font-weight: 600;
+}
+
+.map-legend__caption {
+  margin: 0 0 2px;
+  padding-inline: 8px;
+  color: var(--ui-muted);
+  font-size: 0.85em;
 }
 
 .map-legend__plate :deep(.legend-grid) {

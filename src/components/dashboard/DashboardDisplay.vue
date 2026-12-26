@@ -83,7 +83,7 @@ function setupDates() {
     }
   }
 
-  provideSelectedDate(selectedDate)
+  provideSelectedDate(selectedDate, isTimeBusy)
   return createDateRegistry()
 }
 

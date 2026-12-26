@@ -3,7 +3,8 @@ import {
   type GetCapabilitiesResponse,
   type Layer,
 } from '@deltares/fews-wms-requests'
-import { toDateRangeString, toHumanReadableDateTime } from '@/lib/date'
+import { toZonedDateRangeString } from '@/lib/date'
+import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { configManager } from '@/services/application-config'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 
@@ -22,14 +23,14 @@ export function getForecastTimeString(capabilities: Layer | undefined) {
     return 'Analysis time not available'
   }
 
-  return `${toHumanReadableDateTime(forecastTime)}`
+  return formatDisplayDate(forecastTime, 'dateTimeZone')
 }
 
 export function getValueTimeRangeString(capabilities: Layer | undefined) {
   if (capabilities?.completelyMissing ?? false)
     return 'Currently no data available'
 
-  return toDateRangeString(
+  return toZonedDateRangeString(
     capabilities?.firstValueTime,
     capabilities?.lastValueTime,
   )

@@ -264,6 +264,8 @@ interface Properties {
   dates: Date[]
   now?: Date
   isLoading?: boolean
+  /** The time of the picture on the map, which comes after that of the slider */
+  pictureDate?: Date
   playInterval?: number
   followNowInterval?: number
   /** Play by itself from the start, over the recent part */
@@ -544,7 +546,8 @@ const followNowLabel = computed(() =>
 
 const dateString = computed(() => formatIndex(dateIndex.value))
 const dateParts = computed(() => {
-  const date = props.dates[dateIndex.value]
+  const date =
+    (isPlaying.value && props.pictureDate) || props.dates[dateIndex.value]
   return date
     ? formatDisplayDateParts(date, dateFormat.value)
     : { date: '', shortDate: '', time: '', zone: '' }

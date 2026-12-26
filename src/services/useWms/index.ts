@@ -33,6 +33,7 @@ import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getTimesFromCapabilities } from '@/lib/capabilities'
+import type { LayerState } from '@/lib/map/pictureStatus'
 
 const WMS_LAYER_CAPABILITIES_KEY: InjectionKey<UseWmsReturn> = Symbol(
   'wmsLayerCapabilities',
@@ -44,6 +45,11 @@ export interface UseWmsReturn {
   timesDefault: Ref<Date | undefined>
   refresh: () => Promise<void>
   loading: Ref<boolean>
+  /**
+   * `loading` for another layer or task run, not when the same one is loaded
+   * again; `failed` until a request succeeds, also with the former capabilities
+   */
+  state: Ref<LayerState>
 }
 
 export function useWmsLayerCapabilities(
@@ -59,6 +65,7 @@ export function useWmsLayerCapabilities(
   }
 
   const loading = ref(false)
+  const state = ref<LayerState>('ready')
 
   const wmsUrl = `${baseUrl}/wms`
   const wmsProvider = new WMSProvider(wmsUrl, {
@@ -69,15 +76,31 @@ export function useWmsLayerCapabilities(
   const layerCapabilities = ref<Layer>()
   // Answers can arrive in another order: only the last request counts
   let lastRequest = 0
+  /** The layer and task run that the present capabilities are for */
+  let loadedKey: string | undefined
+  let requestedKey: string | undefined
+
+  function setCapabilities(layer: Layer | undefined) {
+    layerCapabilities.value = layer
+    times.value = layer && getTimesFromCapabilities(layer)
+    const defaultTime = new Date(layer?.timesDefault ?? '')
+    timesDefault.value = Number.isNaN(defaultTime.getTime())
+      ? undefined
+      : defaultTime
+  }
 
   async function refresh() {
     const request = ++lastRequest
     const _layerName = toValue(layerName)
 
+    const _taskRunId = toValue(taskRunId)
+    const key = JSON.stringify([_layerName, _taskRunId])
+    if (key !== requestedKey) state.value = _layerName ? 'loading' : 'ready'
+    requestedKey = key
+
     if (_layerName === '') {
-      layerCapabilities.value = undefined
-      times.value = undefined
-      timesDefault.value = undefined
+      loadedKey = key
+      setCapabilities(undefined)
       loading.value = false
       return
     }
@@ -90,42 +113,25 @@ export function useWmsLayerCapabilities(
       forecastCount: 1,
     }
 
-    const _taskRunId = toValue(taskRunId)
     if (_taskRunId) {
       // @ts-expect-error taskRunId is not yet in the type definition
       filter.taskRunId = _taskRunId
     }
 
     try {
-      const capabilities = await wmsProvider.getCapabilities(filter)
+      const { layers } = await wmsProvider.getCapabilities(filter)
       if (request !== lastRequest) return
-
-      if (!capabilities.layers) {
-        layerCapabilities.value = undefined
-        times.value = undefined
-        timesDefault.value = undefined
-        return
-      }
-
-      layerCapabilities.value =
-        capabilities.layers.find((l) => l.name === _layerName) ??
-        capabilities.layers[0]
+      loadedKey = key
+      setCapabilities(layers?.find((l) => l.name === _layerName) ?? layers?.[0])
+      state.value = 'ready'
     } catch (error) {
       console.error(error)
       if (request !== lastRequest) return
+      // Those of another layer would be shown as if they are of this one
+      if (key !== loadedKey) setCapabilities(undefined)
+      state.value = 'failed'
     } finally {
       if (request === lastRequest) loading.value = false
-    }
-
-    times.value = getTimesFromCapabilities(layerCapabilities.value)
-    const defaultTime = layerCapabilities.value?.timesDefault
-    if (defaultTime) {
-      const parsedDefaultTime = new Date(defaultTime)
-      timesDefault.value = Number.isNaN(parsedDefaultTime.getTime())
-        ? undefined
-        : parsedDefaultTime
-    } else {
-      timesDefault.value = undefined
     }
   }
 
@@ -147,6 +153,7 @@ export function useWmsLayerCapabilities(
     timesDefault,
     refresh,
     loading,
+    state,
   }
   provide(WMS_LAYER_CAPABILITIES_KEY, result)
   return result
