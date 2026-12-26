@@ -134,7 +134,9 @@
 .weboc-layout[data-layout='framed'] .spatial-display__slider {
   --slider-inset: 0px;
   --datetime-slider-corner-radius: 0px;
-  background: var(--ui-sheet);
+  /* Looks opaque, but must not be: without a GPU, Chromium then leaves a band
+     as high as this slider out at the top of the map canvas under it */
+  background: color-mix(in srgb, var(--ui-sheet) 99.9%, transparent);
   border-top: var(--ui-border-width) solid var(--ui-seam);
   box-shadow: none;
   backdrop-filter: none;
