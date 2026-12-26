@@ -70,16 +70,14 @@ test('a new crossing changes the marker at the next refresh', async ({
   page,
 }) => {
   await mount(story)
-  // Lock and Mill have no crossing: their icon is the one switched off here
-  await kinds(page).nth(2).click()
+  // The icon of a warning, which only Weir has at first
+  await kinds(page).nth(1).click()
 
   await page.getByRole('button', { name: 'New crossing' }).click()
 
-  // With the icon of the warning Lock is drawn, so its row has no mark
-  await expect(row(page, 'Lock')).toBeVisible()
+  // Lock now has that icon too, so it is switched off with it
   await expect(overview(page)).toContainText('3 locations')
-  await expect(offMap(page)).toHaveCount(0)
-  await expect(kinds(page).nth(2)).toHaveAttribute('aria-pressed', 'false')
+  await expect(offMap(page)).toHaveText([/Weir/, /Lock/])
 })
 
 test('the mark is readable on a narrow dark screen', async ({
