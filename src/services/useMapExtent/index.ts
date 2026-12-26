@@ -62,8 +62,17 @@ export function useMapExtent(options: Options) {
   const { map } = useMap()
   const getSynchronizedMaps = useSynchronizedMaps(map)
 
+  /**
+   * A layer all over the world says nothing about where to look. FEWS also sends
+   * such a box, with west just east of east, for some grids of a small area.
+   */
+  function getLayerBox() {
+    const box = toValue(options.layerBox)
+    return box && !isWorldBox(box) ? box : undefined
+  }
+
   const boxes = computed<Record<ExtentName, LngLatBounds | undefined>>(() => ({
-    layer: toValue(options.layerBox),
+    layer: getLayerBox(),
     node: toValue(options.nodeBox),
     locations: toValue(options.locationsBox),
   }))
@@ -126,7 +135,7 @@ export function useMapExtent(options: Options) {
     const { node, layer } = boxes.value
     if (node) return 'node'
     if (toValue(options.isLayerLoading)) return undefined
-    return layer && !isWorldBox(layer) ? 'layer' : 'locations'
+    return layer ? 'layer' : 'locations'
   }
 
   /** The box of a node only gives way to a view that the user chose */
