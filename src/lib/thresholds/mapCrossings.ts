@@ -28,7 +28,7 @@ export function isOverviewComplete(
 export function crossingsSignature(crossings: Crossing[]): string {
   return crossings
     .map((c) => JSON.stringify([c.locationId, c.levelId, c.severity]))
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join()
 }
 
