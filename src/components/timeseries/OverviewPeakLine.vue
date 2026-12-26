@@ -16,7 +16,16 @@
         <span v-if="extension" :class="{ 'tw:@max-md:sr-only': first }"
           >{{ extensionText }}
         </span>
-        <template v-if="first">{{ getText(first) }}{{ staleText }}</template>
+        <template v-if="first"
+          >{{
+            getPeakText(first)
+          }}<!-- With little room the button has to say it, not a third line --><span
+            :class="{
+              'tw:@max-md:sr-only': staleSince && first.place !== 'noValue',
+            }"
+            >{{ getPlaceText(first) }}</span
+          >.{{ staleText }}</template
+        >
       </output>
       <UiTooltip v-if="others.length > 0" toggleable type="description">
         <template #activator="{ props: trigger }">
@@ -105,12 +114,16 @@ const extensionText = computed(() => {
   return t(`charts.peak.${key}`, { day: d(day, 'day') })
 })
 
-function getText(message: PeakMessage): string {
-  const { peak, place, parameterName, isConverted } = message
+const getPlaceText = ({ place }: PeakMessage) => t(`charts.peak.${place}`)
+const getText = (message: PeakMessage) =>
+  `${getPeakText(message)}${getPlaceText(message)}.`
+
+function getPeakText(message: PeakMessage): string {
+  const { peak, parameterName, isConverted } = message
   const max = isConverted
     ? t('charts.peak.maxOnly')
     : t('charts.peak.max', { value: peak.value })
-  return t(`charts.peak.${place}`, {
+  return t('charts.peak.overview', {
     peak: [parameterName, max].filter(Boolean).join(', '),
     time: d(peak.time, 'shortDateTime'),
   })

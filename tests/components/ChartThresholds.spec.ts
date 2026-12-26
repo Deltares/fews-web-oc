@@ -261,7 +261,7 @@ test.describe('a peak of the overview outside the chart', () => {
   test('says when the overview is not updated', async ({ mount, page }) => {
     const options: MockOptions = {}
     await mockWebService(page, options)
-    await mount(story)
+    await mount(story, { width: '390px' })
     await expect(line(page)).toContainText('max 4.54')
     await expect(line(page)).not.toContainText('Not updated')
     options.thresholdsFail = true
@@ -269,6 +269,9 @@ test.describe('a peak of the overview outside the chart', () => {
     await expect(line(page)).toContainText(
       /max 4\.54 on 3 Jan, 08:00, after this chart\. Not updated since .*\d\d:\d\d.*\./,
     )
+    await shoot(page, 'R4-02-stale-390')
+    // The button says it is after the chart: two lines on a phone
+    expect((await line(page).boundingBox())!.height).toBeLessThanOrEqual(44)
     options.thresholdsFail = false
     await page.getByRole('button', { name: 'Refresh', exact: true }).click()
     await expect(line(page)).not.toContainText('Not updated')

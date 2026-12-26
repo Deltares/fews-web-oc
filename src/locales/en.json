@@ -799,9 +799,10 @@
     "peak": {
       "max": "max {value}",
       "maxOnly": "max",
-      "before": "Overview: {peak} on {time}, before this chart.",
-      "after": "Overview: {peak} on {time}, after this chart.",
-      "noValue": "Overview: {peak} on {time}, not in this chart's series.",
+      "overview": "Overview: {peak} on {time}",
+      "before": ", before this chart",
+      "after": ", after this chart",
+      "noValue": ", not in this chart's series",
       "showFrom": "Show from {day}",
       "showUntil": "Show until {day}",
       "showFromShort": "From {day}",

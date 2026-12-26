@@ -798,9 +798,10 @@
     "peak": {
       "max": "max. {value}",
       "maxOnly": "max.",
-      "before": "Übersicht: {peak} am {time}, vor diesem Diagramm.",
-      "after": "Übersicht: {peak} am {time}, nach diesem Diagramm.",
-      "noValue": "Übersicht: {peak} am {time}, in keiner Reihe des Diagramms.",
+      "overview": "Übersicht: {peak} am {time}",
+      "before": ", vor diesem Diagramm",
+      "after": ", nach diesem Diagramm",
+      "noValue": ", in keiner Reihe des Diagramms",
       "showFrom": "Ab {day} anzeigen",
       "showUntil": "Bis {day} anzeigen",
       "showFromShort": "Ab {day}",
