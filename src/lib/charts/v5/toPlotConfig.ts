@@ -227,6 +227,11 @@ function createPlugins(
   handles: HandleCache,
 ): PlotConfig['plugins'] {
   if (options.isBrush || ensembleMarks.length === 0) return options.plugins
+  // A plot without values has no crosshair, and the library does not accept a
+  // highlight that follows a crosshair outside of the plot
+  if (options.crosshair && !options.plugins?.includes(options.crosshair)) {
+    return options.plugins
+  }
   const ensembleHighlight = handles.use(
     'plugin:ensemble-highlight',
     highlight,

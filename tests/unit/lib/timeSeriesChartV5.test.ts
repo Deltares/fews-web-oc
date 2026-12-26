@@ -2,7 +2,9 @@
 import {
   createPlot,
   createSeries,
+  crosshair,
   handleCache,
+  type PlotConfig,
 } from '@deltares/fews-web-oc-charts'
 import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -159,6 +161,28 @@ describe('v5 static chart config', () => {
 
     expect(build([observation]).plugins).toBe(plugins)
     expect(build([forecast, observation], true).plugins).toBe(plugins)
+  })
+
+  it('leaves out the ensemble highlight when its crosshair is not in the plot', () => {
+    const member = createResource([])
+    member.ensemble = { requestKey: 'request', memberId: '1' }
+    const pointer = crosshair({ mode: 'x' })
+    const build = (plugins: PlotConfig['plugins']) =>
+      toPlotConfig(
+        {
+          id: 'subplot',
+          title: '',
+          series: [createChartSeries('forecast', 'line', ['request'])],
+        },
+        {},
+        defaultChartSettings.timeSeriesChart,
+        { plugins, crosshair: pointer },
+        { member },
+      )
+
+    expect(build([pointer]).plugins).toHaveLength(2)
+    // A chart without values has no interactions
+    expect(build([]).plugins).toEqual([])
   })
 
   it('updates native ensemble data in place and rebuilds when membership changes', () => {
