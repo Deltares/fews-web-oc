@@ -56,6 +56,8 @@ export function getScaleId(layerName: string, style: Style): string {
 const useColourScalesStore = defineStore('colourScales', () => {
   const scales = ref<Record<string, ColourScale>>({})
   const processingScaleIds = ref<string[]>([])
+  /** The scales that did not load, or are asked again after that */
+  const missingScales = ref<Record<string, 'failed' | 'loading'>>({})
   /** What the legend of each scale is asked with */
   const sources = new Map<
     string,
@@ -78,6 +80,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
     generation++
     sources.clear()
     scales.value = {}
+    missingScales.value = {}
     processingScaleIds.value = []
   }
 
@@ -118,6 +121,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
     }
 
     processingScaleIds.value.push(id)
+    if (missingScales.value[id]) missingScales.value[id] = 'loading'
     const askedIn = generation
 
     const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
@@ -133,6 +137,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
       )
     } catch (error) {
       console.error(`Failed to fetch legend for style "${styleId}":`, error)
+      if (askedIn === generation) missingScales.value[id] = 'failed'
       return
     } finally {
       if (askedIn === generation) {
@@ -177,6 +182,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
     if (chosen) scale.range = { ...chosen.range }
     sources.set(id, { layerName, style, useDisplayUnits })
     scales.value[id] = scale
+    delete missingScales.value[id]
   }
 
   /**
@@ -218,6 +224,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
 
   return {
     scales,
+    missingScales,
     addScale,
     loadLegend,
     removeScale,

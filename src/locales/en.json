@@ -594,6 +594,8 @@
     "accumulation": "Accumulation",
     "movingLines": "Moving lines: direction of {layer}",
     "movingCrests": "Moving crests: direction of {layer}",
+    "movingLinesShort": "Moving lines: direction",
+    "movingCrestsShort": "Moving crests: direction",
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
     "currentTaskRuns": "Current",

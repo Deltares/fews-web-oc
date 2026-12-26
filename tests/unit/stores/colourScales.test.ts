@@ -166,6 +166,21 @@ describe('the legend of a range', () => {
     expect(shown('rain_season')).toMatchObject({ top: 50, isOfRequest: true })
   })
 
+  it('says so too when the first legend of a layer could not be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = useColourScalesStore()
+    isFailing = true
+    await add('rain_season')
+    expect(store.missingScales[id('rain_season')]).toBe('failed')
+
+    isFailing = false
+    const again = add('rain_season')
+    expect(store.missingScales[id('rain_season')]).toBe('loading')
+    await again
+    expect(store.missingScales).toEqual({})
+    expect(shown('rain_season').unit).toBe('mm')
+  })
+
   it('is not of the units of before a switch', async () => {
     const store = useColourScalesStore()
     let answer!: () => void

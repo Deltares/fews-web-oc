@@ -335,7 +335,7 @@ for (const { name, width, props } of [
 test('says what moves on the map', async ({ mount, page }) => {
   await mount(story, { layer: 'wind' })
   await expect(page.locator('.map-legend__caption')).toHaveText(
-    'Moving lines: direction of Wind',
+    'Moving lines: direction',
   )
 })
 

@@ -593,6 +593,8 @@
     "accumulation": "Akkumulation",
     "movingLines": "Bewegte Linien: Richtung von {layer}",
     "movingCrests": "Bewegte Wellenkämme: Richtung von {layer}",
+    "movingLinesShort": "Bewegte Linien: Richtung",
+    "movingCrestsShort": "Bewegte Wellenkämme: Richtung",
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
     "currentTaskRuns": "Aktuell",

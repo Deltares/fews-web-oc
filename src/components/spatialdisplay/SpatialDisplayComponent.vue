@@ -44,7 +44,7 @@
       @doubleclick="onCoordinateClick"
     />
     <MapThemeProvider
-      v-if="currentColourScale || crossedLevels.length"
+      v-if="currentColourScale || legendPending || crossedLevels.length"
       class="tw:contents"
     >
       <MapLegend
@@ -797,9 +797,14 @@ const streamlinesCaption = computed(() => {
   const isMoving = showLayer.value && layerKind.value === LayerKind.Streamline
   // Nothing moves in a picture
   if (!isMoving || !title || props.independentContext) return undefined
-  return animatedVectors?.particleType === 'wave-crest'
-    ? t('wms.movingCrests', { layer: title })
-    : t('wms.movingLines', { layer: title })
+  const kind =
+    animatedVectors?.particleType === 'wave-crest'
+      ? 'movingCrests'
+      : 'movingLines'
+  // The heading above it has the name of the layer
+  return legendHeading.value?.quantity
+    ? t(`wms.${kind}Short`)
+    : t(`wms.${kind}`, { layer: title })
 })
 
 const localPinia = props.independentContext ? createPinia() : undefined
@@ -1131,7 +1136,9 @@ const legendHeading = computed(() => {
   const label = doShowAggregated.value ? selectedAggregationLabel.value : null
   const item = aggregations.value.find(({ id }) => id === label)
   const scale = currentColourScale.value
-  if (!props.layerCapabilities || !scale) return undefined
+  if (!props.layerCapabilities || !(scale || legendPending.value)) {
+    return undefined
+  }
   // Without the start of a run, FEWS says nothing about where a sum starts.
   // Not item.startDate: that follows the slider, ahead of the picture
   const run = runStart.value
@@ -1140,7 +1147,7 @@ const legendHeading = computed(() => {
   return getLegendHeading(
     {
       quantity: props.layerCapabilities.title,
-      unit: scale.unit,
+      unit: scale?.unit,
       aggregation: item && {
         type: item.type,
         label: item.label,
@@ -1168,19 +1175,26 @@ function isSameDisplayDay(first: Date, second: Date): boolean {
   return toDisplayDateTime(first).hasSame(toDisplayDateTime(second), 'day')
 }
 
-// The highest values of the layer are of all members and of no elevation
 // Colours of another range than the picture has would mislead
 const legendPending = computed(() => {
   const scale = currentColourScale.value
-  if (!scale || scale.legendRange === scale.requestRange) return undefined
+  if (!scale) {
+    // Nothing to try again in a picture
+    return props.independentContext
+      ? undefined
+      : colourScalesStore.missingScales[currentColourScaleIds.value[0]]
+  }
+  if (scale.legendRange === scale.requestRange) return undefined
   return scale.hasLegendFailed ? 'failed' : 'loading'
 })
 
 function retryLegend(): void {
   const id = currentColourScale.value?.id
   if (id) void colourScalesStore.loadLegend(id, { again: true })
+  else addScalesForStyles(legendLayerStyles.value ?? [])
 }
 
+// The highest values of the layer are of all members and of no elevation
 const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''

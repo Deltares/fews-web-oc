@@ -1,9 +1,15 @@
 <template>
   <!-- As wide as the map, to size the legend by it -->
-  <div ref="root" class="map-legend" :style="{ bottom: position }">
+  <div
+    ref="root"
+    class="map-legend"
+    :style="{ bottom: position }"
+    @focusin="onFocusin"
+    @focusout="onFocusout"
+  >
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="hasColours || hasKey"
+      v-if="hasColourPart || hasKey"
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{ 'map-legend__plate--cramped': isCramped }"
@@ -26,7 +32,7 @@
         @measured="keyRow = $event"
       />
       <div
-        v-if="hasColours"
+        v-if="hasColourPart"
         ref="colours"
         class="map-legend__colours"
         data-legend-part
@@ -78,7 +84,7 @@
         </div>
         <!-- Unseen while loading, so that the legend keeps its size -->
         <div
-          v-else
+          v-else-if="hasColours"
           :class="{ 'map-legend__scale--loading': pending === 'loading' }"
         >
           <ColourBar
@@ -151,6 +157,7 @@ import {
   placeSlider,
   type SliderPlacement,
 } from '@/lib/legend/sliderPlacement'
+import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
   headingText,
@@ -219,6 +226,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { onFocusin, onFocusout } = useMapFocusReturn()
 
 /** Width kept free for the scale bar, which changes while zooming */
 const SCALE_RESERVE = 115
@@ -229,6 +237,8 @@ const HEADING_FONT_SCALE = 1.25
 const MAX_TOP_INSET = 120
 
 const hasColours = computed(() => props.colourMap.length > 0)
+/** The first colours can fail to load as well */
+const hasColourPart = computed(() => hasColours.value || !!props.pending)
 const hasKey = computed(() => props.levels.length > 0)
 
 const root = ref<HTMLElement>()
