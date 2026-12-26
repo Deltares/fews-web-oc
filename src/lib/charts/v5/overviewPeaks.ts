@@ -5,14 +5,46 @@ import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { getResources } from './chartMarks'
 import { getTimeStep } from './levelReport'
-import type { OverviewPeak } from './overviewCrossings'
+import type { Crossing } from '@/lib/thresholds/model'
+import { compareCrossings } from '@/lib/thresholds/overview'
 
 /** Why the peak is not in the chart */
 export type PeakPlace = 'before' | 'after' | 'noValue'
 
+/** A crossing with a highest value and its time */
+export interface OverviewPeak extends Crossing {
+  id: string
+  value: number
+  /** In milliseconds */
+  time: number
+}
+
 export interface MissingPeak {
   peak: OverviewPeak
   place: PeakPlace
+}
+
+/**
+ * The highest values of the crossings in the order of the overview, each once
+ * with its highest level. Severity 0 is no crossing. `levelOrder` holds the
+ * level ids as FEWS lists them.
+ */
+export function getOverviewPeaks(
+  crossings: readonly Crossing[],
+  now: number,
+  levelOrder?: readonly string[],
+): OverviewPeak[] {
+  const peaks = new Map<string, OverviewPeak>()
+  const sorted = [...crossings].sort(compareCrossings(now, levelOrder))
+  for (const crossing of sorted) {
+    const { locationId, parameterId, severity, maxValue } = crossing
+    const time = Date.parse(crossing.maxValueTime ?? '')
+    if (severity <= 0 || maxValue === undefined || Number.isNaN(time)) continue
+    const value = Number(maxValue)
+    const id = JSON.stringify([locationId, parameterId, value, time])
+    if (!peaks.has(id)) peaks.set(id, { ...crossing, id, value, time })
+  }
+  return [...peaks.values()]
 }
 
 /**

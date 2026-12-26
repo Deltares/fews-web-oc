@@ -12,11 +12,11 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import {
   findParameter,
   findPeakCharts,
+  getOverviewPeaks,
   getPeakPlace,
   isConverted,
   type MissingPeak,
 } from '@/lib/charts/v5/overviewPeaks'
-import { getOverviewPeaks } from '@/lib/charts/v5/overviewCrossings'
 import {
   getDisplayTimeZone,
   SYSTEM_TIME_ZONE,
@@ -87,12 +87,13 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
   const now = computed(
     () => Math.floor(Number(systemTime.systemTime) / MINUTE) * MINUTE,
   )
-  const peaks = computed(() => {
-    const node = warningLevels.thresholds
-    // Not those of an earlier node
-    if (!node || node.id !== warningLevels.nodeId) return []
-    return getOverviewPeaks(node, now.value)
-  })
+  const peaks = computed(() =>
+    getOverviewPeaks(
+      warningLevels.crossings,
+      now.value,
+      warningLevels.levelOrder,
+    ),
+  )
 
   /** Undefined for a message that has to wait for the values */
   const places = computed<Map<string, PeakMessage | undefined>>((previous) => {
@@ -199,5 +200,17 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
   onDeactivated(leave)
   onScopeDispose(leave)
 
-  return { messages, extension, extendPeriod, restorePeriod, getEdgeDay }
+  /** Since when the overview is not updated, as its last refresh failed */
+  const staleSince = computed(() =>
+    warningLevels.request.stale ? warningLevels.request.checkedAt : undefined,
+  )
+
+  return {
+    messages,
+    staleSince,
+    extension,
+    extendPeriod,
+    restorePeriod,
+    getEdgeDay,
+  }
 }

@@ -1,31 +1,32 @@
 import type {
-  LevelThresholdCrossings,
-  TopologyThresholdNode,
   TimeSeriesDisplaySubplotItem,
   TimeSeriesParameter,
 } from '@deltares/fews-pi-requests'
 import { describe, expect, it } from 'vitest'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import type { Crossing } from '@/lib/thresholds/model'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import {
   findParameter,
   findPeakCharts,
+  getOverviewPeaks,
   getPeakPlace,
   isConverted,
   isSamePeakValue,
+  type OverviewPeak,
 } from './overviewPeaks'
-import { getOverviewPeaks, type OverviewPeak } from './overviewCrossings'
 
-const crossing = (options: Partial<LevelThresholdCrossings> = {}) =>
-  ({
-    locationId: 'north',
-    parameterId: 'H.fc',
-    severity: 2,
-    maxValue: 4.5,
-    maxValueTime: '2026-01-03T08:00:00Z',
-    ...options,
-  }) as LevelThresholdCrossings
+const crossing = (options: Partial<Crossing> = {}): Crossing => ({
+  locationId: 'north',
+  parameterId: 'H.fc',
+  levelId: 'high',
+  icon: '',
+  severity: 2,
+  maxValue: 4.5,
+  maxValueTime: '2026-01-03T08:00:00Z',
+  ...options,
+})
 
 const parameters = [
   { id: 'H_fc', shortName: 'H.fc', parameterGroup: 'level' },
@@ -56,22 +57,19 @@ const toChart = (...requests: string[]) =>
     })) as TimeSeriesDisplaySubplotItem[],
   })
 
-const toNode = (levelThresholdCrossings: LevelThresholdCrossings[]) =>
-  ({ id: 'node', levelThresholdCrossings }) as TopologyThresholdNode
-
-const [peak] = getOverviewPeaks(toNode([crossing()]), 0)
+const [peak] = getOverviewPeaks([crossing()], 0)
 
 describe('getOverviewPeaks', () => {
   it('has each peak once, the highest level first', () => {
     const peaks = getOverviewPeaks(
-      toNode([
+      [
         crossing({ severity: 1 }),
         crossing({ severity: 3 }),
         crossing({ severity: 5, locationId: 'south' }),
         crossing({ severity: 0, locationId: 'west' }),
         crossing({ maxValue: undefined }),
         crossing({ maxValueTime: undefined }),
-      ]),
+      ],
       0,
     )
     expect(
@@ -80,7 +78,7 @@ describe('getOverviewPeaks', () => {
       ['south', 5],
       ['north', 3],
     ])
-    expect(getOverviewPeaks(undefined, 0)).toEqual([])
+    expect(getOverviewPeaks([], 0)).toEqual([])
   })
 })
 
@@ -88,11 +86,7 @@ describe('the order of peaks of one level', () => {
   it('is the soonest ahead first, then the latest that has passed', () => {
     const days = ['01', '02', '04', '03', '05']
     const peaks = getOverviewPeaks(
-      toNode(
-        days.map((day) =>
-          crossing({ maxValueTime: `2026-01-${day}T00:00:00Z` }),
-        ),
-      ),
+      days.map((day) => crossing({ maxValueTime: `2026-01-${day}T00:00:00Z` })),
       Date.parse('2026-01-02T12:00:00Z'),
     )
     expect(peaks.map(({ time }) => new Date(time).getUTCDate())).toEqual([

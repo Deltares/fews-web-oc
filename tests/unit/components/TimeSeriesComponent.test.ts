@@ -102,7 +102,7 @@ vi.mock('@/stores/systemTime', () => ({
   }),
 }))
 vi.mock('@/stores/warningLevels', () => ({
-  useWarningLevelsStore: () => ({ thresholds: undefined, nodeId: undefined }),
+  useWarningLevelsStore: () => ({ crossings: [], levelOrder: [], request: {} }),
 }))
 vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({

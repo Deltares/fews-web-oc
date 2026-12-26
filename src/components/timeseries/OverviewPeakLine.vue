@@ -16,7 +16,7 @@
         <span v-if="extension" :class="{ 'tw:@max-md:sr-only': first }"
           >{{ extensionText }}
         </span>
-        <template v-if="first">{{ getText(first) }}</template>
+        <template v-if="first">{{ getText(first) }}{{ staleText }}</template>
       </output>
       <UiTooltip v-if="others.length > 0" toggleable type="description">
         <template #activator="{ props: trigger }">
@@ -70,11 +70,14 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { UiTooltip } from '@/components/ui/tooltip'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
+import { toCheckedTime } from '@/lib/thresholds/checkedTime'
 import type { PeakMessage, PeriodExtension } from '@/services/useOverviewPeaks'
 
 const props = defineProps<{
   /** In the order of the overview */
   messages: PeakMessage[]
+  /** The time of the overview when its last refresh failed */
+  staleSince?: Date
   /** The longer period that the user chose here */
   extension?: PeriodExtension
   /** The day until which the period would go for a peak */
@@ -88,6 +91,13 @@ const root = useTemplateRef<HTMLElement>('root')
 
 const first = computed(() => props.messages.at(0))
 const others = computed(() => props.messages.slice(1))
+
+/** In the words of the overview itself */
+const staleText = computed(() =>
+  props.staleSince
+    ? ` ${t('thresholds.notUpdated', { time: toCheckedTime(props.staleSince) })}.`
+    : '',
+)
 
 const extensionText = computed(() => {
   const { side, day } = props.extension!

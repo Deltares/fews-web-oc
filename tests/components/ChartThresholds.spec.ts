@@ -257,6 +257,23 @@ test.describe('a peak of the overview outside the chart', () => {
     await expect(line(page)).toHaveCount(0)
   })
 
+  // The real store reads the answer: no line without its crossings
+  test('says when the overview is not updated', async ({ mount, page }) => {
+    const options: MockOptions = {}
+    await mockWebService(page, options)
+    await mount(story)
+    await expect(line(page)).toContainText('max 4.54')
+    await expect(line(page)).not.toContainText('Not updated')
+    options.thresholdsFail = true
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await expect(line(page)).toContainText(
+      /max 4\.54 on 3 Jan, 08:00, after this chart\. Not updated since .*\d\d:\d\d.*\./,
+    )
+    options.thresholdsFail = false
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await expect(line(page)).not.toContainText('Not updated')
+  })
+
   test('has the highest level first and the others behind a button', async ({
     mount,
     page,
@@ -421,6 +438,15 @@ test.describe('the levels from the series in the chart', () => {
       'true',
     )
     await expectNoViolations(page, '[data-level-passages]')
+  })
+
+  test('say the same of several levels once', async ({ mount, page }) => {
+    await mockWebService(page, { crossings: [], values: { forecast: () => 1 } })
+    await mount(story)
+    await openLevels(page)
+    await expect(report(page).locator('[data-level]')).toHaveText([
+      '4 m Level two and 3 m Level one: 2 series stay below',
+    ])
   })
 
   test('never say below of a part that is not loaded', async ({

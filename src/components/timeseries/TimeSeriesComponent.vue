@@ -15,6 +15,7 @@
     <OverviewPeakLine
       v-if="tab === DisplayType.TimeSeriesChart"
       :messages="peakMessages"
+      :stale-since="overviewStaleSince"
       :extension="periodExtension"
       :get-edge-day="getEdgeDay"
       @extend="extendPeriod"
@@ -531,6 +532,7 @@ const {
   extendPeriod,
   restorePeriod,
   getEdgeDay,
+  staleSince: overviewStaleSince,
 } = useOverviewPeaks({
   viewKey,
   charts: () =>

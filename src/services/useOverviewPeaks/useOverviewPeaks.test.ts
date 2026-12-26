@@ -12,6 +12,8 @@ import { useOverviewPeaks } from '.'
 const crossing = (options: object = {}) => ({
   locationId: 'north',
   parameterId: 'H',
+  levelId: 'high',
+  icon: '',
   severity: 1,
   maxValue: 4,
   maxValueTime: '2026-01-05T08:00:00Z',
@@ -19,13 +21,14 @@ const crossing = (options: object = {}) => ({
 })
 
 const mocks = vi.hoisted(() => ({
-  node: { id: 'node', levelThresholdCrossings: [] as object[] },
-  nodeId: 'node',
+  crossings: [] as object[],
+  request: {} as { stale?: boolean; checkedAt?: Date },
 }))
 vi.mock('@/stores/warningLevels', () => ({
   useWarningLevelsStore: () => ({
-    thresholds: mocks.node,
-    nodeId: mocks.nodeId,
+    crossings: mocks.crossings,
+    levelOrder: [],
+    request: mocks.request,
   }),
 }))
 vi.mock('@/stores/userSettings', () => ({
@@ -95,8 +98,8 @@ describe('useOverviewPeaks', () => {
     setActivePinia(createPinia())
     setDisplayTimeZone('UTC')
     scope = effectScope()
-    mocks.nodeId = 'node'
-    mocks.node.levelThresholdCrossings = [crossing()]
+    mocks.request = {}
+    mocks.crossings = [crossing()]
   })
   afterEach(() => {
     scope.stop()
@@ -117,7 +120,7 @@ describe('useOverviewPeaks', () => {
   })
 
   it('goes back at once after two extensions', () => {
-    mocks.node.levelThresholdCrossings = [
+    mocks.crossings = [
       crossing({ severity: 2 }),
       crossing({ maxValueTime: '2026-01-09T00:00:00Z' }),
     ]
@@ -148,9 +151,7 @@ describe('useOverviewPeaks', () => {
     await nextTick()
     first.peaks.extendPeriod(first.peaks.messages.value[0])
     await nextTick()
-    mocks.node.levelThresholdCrossings = [
-      crossing({ maxValueTime: '2026-01-09T00:00:00Z' }),
-    ]
+    mocks.crossings = [crossing({ maxValueTime: '2026-01-09T00:00:00Z' })]
     second.peaks.extendPeriod({
       ...first.peaks.messages.value[0],
       peak: {
@@ -184,9 +185,7 @@ describe('useOverviewPeaks', () => {
   })
 
   it('keeps what it said while the same values load again', () => {
-    mocks.node.levelThresholdCrossings = [
-      crossing({ maxValueTime: '2026-01-02T00:00:00Z' }),
-    ]
+    mocks.crossings = [crossing({ maxValueTime: '2026-01-02T00:00:00Z' })]
     const { status, peaks } = setup()
     status.value = createStatus(['a'])
     expect(peaks.messages.value).toEqual([])
@@ -196,8 +195,11 @@ describe('useOverviewPeaks', () => {
     expect(peaks.messages.value[0].place).toBe('noValue')
   })
 
-  it('does not use the overview of an earlier node', () => {
-    mocks.nodeId = 'another'
-    expect(setup().peaks.messages.value).toEqual([])
+  it('says since when the overview is not updated', () => {
+    const checkedAt = day(1)
+    mocks.request = { stale: false, checkedAt }
+    expect(setup().peaks.staleSince.value).toBeUndefined()
+    mocks.request = { stale: true, checkedAt }
+    expect(setup().peaks.staleSince.value).toEqual(checkedAt)
   })
 })
