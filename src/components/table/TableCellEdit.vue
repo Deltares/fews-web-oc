@@ -21,6 +21,7 @@
       type="text"
       inputmode="decimal"
       placeholder="value"
+      :readonly="saving"
       :aria-invalid="valueMissing ? 'true' : undefined"
       :aria-describedby="valueMissing ? valueMissingId : undefined"
       @input="editItem('y')"
@@ -41,6 +42,9 @@
         'ui-table__input--active': props.focusedField === 'flagEdit',
       }"
       v-model="currentItem.flagEdit"
+      :aria-disabled="saving ? 'true' : undefined"
+      @mousedown="keepFlag"
+      @keydown="keepFlag"
       @change="editItem('flagEdit')"
       @focus="emit('focus-field', 'flagEdit')"
       @blur="emit('focus-field', undefined)"
@@ -66,6 +70,7 @@
       }"
       type="text"
       placeholder="comment"
+      :readonly="saving"
       @input="editItem('comment')"
       @focus="emit('focus-field', 'comment')"
       @blur="emit('focus-field', undefined)"
@@ -108,6 +113,12 @@ interface Props {
    * is, and the field for the value says so
    */
   valueMissing?: boolean
+  /**
+   * The series is being saved: what is typed now would not be in the save
+   * and be gone after it. The fields can be read and keep the focus, and
+   * can't be changed.
+   */
+  saving?: boolean
 }
 
 const props = defineProps<Props>()
@@ -135,6 +146,13 @@ watch(
       value instanceof Date ? {} : { ...(value as Partial<TableSeriesData>) }
   },
 )
+
+/** A list of choices has no read-only state: it does not open or change */
+function keepFlag(event: MouseEvent | KeyboardEvent) {
+  if (!props.saving) return
+  if (event instanceof KeyboardEvent && event.key === 'Tab') return
+  event.preventDefault()
+}
 
 function editItem(field: TableSeriesField) {
   const updatedItem = {

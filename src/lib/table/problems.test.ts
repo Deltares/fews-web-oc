@@ -343,3 +343,50 @@ describe('the step to the next problem', () => {
     }
   })
 })
+
+describe('a row that is new and not saved', () => {
+  it('is no gap in a series without a time step while it is empty', () => {
+    const rows = rowsOf({ s1: [1, 2, 3, 4] })
+    // As the table inserts it: between two rows, with an empty cell
+    rows.splice(2, 0, {
+      date: new Date(start + 1.5 * hour),
+      isNewRow: {},
+      s1: { y: null },
+    })
+    const cells = createTableCells(rows, ['s1'])
+
+    expect(createSeriesProblems(rows, ['s1'], cells)).toEqual([])
+  })
+
+  it('does not end a run of flags', () => {
+    const rows = rowsOf({ s1: [1, doubtful(2), doubtful(3), 4] })
+    rows.splice(2, 0, {
+      date: new Date(start + 1.5 * hour),
+      isNewRow: {},
+      s1: { y: null },
+    })
+    const cells = createTableCells(rows, ['s1'])
+
+    expect(createSeriesProblems(rows, ['s1'], cells).map(textOf)).toEqual([
+      'doubtful s1 1-3',
+    ])
+  })
+})
+
+describe('very many problems', () => {
+  it('lists the runs of a series that changes its flag at every other row', () => {
+    // More runs than a call takes arguments
+    const count = 300_000
+    const rows: TableData[] = Array.from({ length: count }, (_, index) => ({
+      date: new Date(start + index * hour),
+      s1: index % 2 === 0 ? doubtful(index) : { y: index },
+    }))
+    const cells = createTableCells(rows, ['s1'])
+
+    expect(createSeriesProblems(rows, ['s1'], cells)).toHaveLength(count / 2)
+    const changed = Array.from({ length: count / 2 }, (_, index) => index * 2)
+    expect(
+      createUnsavedProblems(rows, ['s1'], new Map([['s1', changed]])),
+    ).toHaveLength(count / 2)
+  })
+})

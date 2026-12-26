@@ -8,6 +8,7 @@ import {
   createTableSections,
   getSectionKinds,
   getSectionPriority,
+  groupRunsOn,
   sectionPriority,
   type TableSection,
 } from '@/lib/table/tableSections'
@@ -68,19 +69,28 @@ export function useTableSections(options: TableSectionsOptions) {
       ),
     )
     const descending = toValue(options.descending)
-    const runsOn = section.runsOn.map(({ kind, until }) =>
-      t(
-        descending
-          ? 'timeSeriesTable.sections.runsFrom'
-          : 'timeSeriesTable.sections.runsUntil',
-        {
-          kind: t(kindRunTexts[kind]),
-          // In the section it ends in, the day alone says nothing
-          date: d(until, isIn(section, until) ? 'shortDateTime' : 'day'),
-        },
-      ),
+    const runsOn = groupRunsOn(section.runsOn, descending).map(
+      ({ kind, count, until }) => {
+        // In the section it ends in, the day alone says nothing
+        const date = d(until, isIn(section, until) ? 'shortDateTime' : 'day')
+        if (count === 1) {
+          return t(
+            descending
+              ? 'timeSeriesTable.sections.runsFrom'
+              : 'timeSeriesTable.sections.runsUntil',
+            { kind: t(kindRunTexts[kind]), date },
+          )
+        }
+        // "39 unreliable go on, until 14 Mar": the one that goes on furthest
+        return t(
+          descending
+            ? 'timeSeriesTable.sections.manyRunFrom'
+            : 'timeSeriesTable.sections.manyRunUntil',
+          { counted: t(kindCountTexts[kind], { count }, count), date },
+        )
+      },
     )
-    const texts = [started.join(', '), ...new Set(runsOn)].filter(Boolean)
+    const texts = [started.join(', '), ...runsOn].filter(Boolean)
     if (texts.length > 0) return texts.join(' · ')
     return t('timeSeriesTable.rows', section.last - section.first + 1)
   }

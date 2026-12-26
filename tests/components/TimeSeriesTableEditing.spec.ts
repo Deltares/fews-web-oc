@@ -231,3 +231,287 @@ test.describe('a series that is saved while another one is edited', () => {
     await expect(valueField(cellAt(component, timeOf(2), 'rain'))).toBeVisible()
   })
 })
+
+/** Selects the row of a time and inserts a row after it, as shown */
+async function insertAfter(component: Locator, time: number) {
+  await rowAt(component, time).locator('td[data-column-id="date"]').click()
+  await component
+    .getByRole('button', { name: 'Insert row after selected row' })
+    .click()
+}
+
+/** Gives a new row another time, in the time zone of the story: UTC */
+async function setNewRowDate(component: Locator, from: number, to: number) {
+  const date = rowAt(component, from).locator(
+    'input[aria-label="Date for new row"]',
+  )
+  await date.fill(new Date(to).toISOString().slice(0, 16))
+  await date.blur()
+  await expect(rowAt(component, to)).toHaveCount(1)
+}
+
+/** The row and the column of the cell that holds the focus */
+function focusedCell(page: Page) {
+  return page.evaluate(() => {
+    const active = document.activeElement
+    return {
+      row: active?.closest<HTMLElement>('tr[data-row-id]')?.dataset.rowId,
+      column:
+        active?.closest<HTMLElement>('td[data-column-id]')?.dataset.columnId,
+    }
+  })
+}
+
+test.describe('a new row that gets another date', () => {
+  for (const sort of ['ascending', 'descending'] as const) {
+    test(`keeps the rows in the order of their dates, sorted ${sort}`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mountEditing(mount, { irregular: true, sort })
+      // The story is four days of hours; the rows of the first day are at
+      // the top, or at the end when the latest row is on top
+      if (sort === 'descending') await scrollTo(component, 83 * 32)
+      await expect(rowAt(component, timeOf(5))).toBeVisible()
+      // Shown after 05:00: half an hour later, or earlier
+      const inserted = timeOf(5) + (sort === 'ascending' ? 0.5 : -0.5) * hour
+      const moved = timeOf(9) + 0.5 * hour
+
+      await insertAfter(component, timeOf(5))
+      await valueField(cellAt(component, inserted, 'level')).fill('5')
+      await setNewRowDate(component, inserted, moved)
+      await valueField(cellAt(component, timeOf(7), 'rain')).fill('1.5')
+
+      const times = await rowTimes(component)
+      expect(
+        times.every(
+          (time, index) =>
+            index === 0 ||
+            (sort === 'ascending'
+              ? time > times[index - 1]
+              : time < times[index - 1]),
+        ),
+      ).toBe(true)
+
+      // Only what is not saved: the two changes
+      await component.getByTestId('to-check-count').click()
+      for (const kind of ['gap', 'unreliable', 'doubtful']) {
+        await page.getByTestId(`to-check-kind-${kind}`).click()
+      }
+      await page.keyboard.press('Escape')
+      const stop = component.getByTestId('to-check-stop')
+      const places = [
+        {
+          time: timeOf(7),
+          column: 'rain',
+          text: /Not saved, Rain East.*07:00/,
+        },
+        { time: moved, column: 'level', text: /Not saved, Level North.*09:30/ },
+      ]
+      // From the top of the table, as it shows them
+      if (sort === 'descending') places.reverse()
+      for (const place of places) {
+        await component.getByTestId('to-check-next').click()
+        await expect(stop).toHaveText(place.text)
+        await expect
+          .poll(() => focusedCell(page))
+          .toEqual({
+            row: new Date(place.time).toISOString(),
+            column: place.column,
+          })
+      }
+
+      // A second row after 05:00 is half an hour from it again
+      await insertAfter(component, timeOf(5))
+      await expect(rowAt(component, inserted)).toHaveCount(1)
+      await expect(
+        rowAt(component, inserted).locator(
+          'input[aria-label="Date for new row"]',
+        ),
+      ).toHaveCount(1)
+    })
+  }
+})
+
+test.describe('a new row that is saved while another series is edited', () => {
+  /** A new row after 05:00 with a value for Level, which is saved */
+  async function saveNewRow(component: Locator, page: Page) {
+    const inserted = timeOf(5) + 0.5 * hour
+    await insertAfter(component, timeOf(5))
+    await valueField(cellAt(component, inserted, 'level')).fill('5')
+    await component
+      .locator('thead th[data-column-id="level"]')
+      .getByRole('button', { name: 'Save', exact: true })
+      .click()
+    await expect.poll(() => savedData(page)).toHaveLength(1)
+    // Rain is still edited
+    await expect(valueField(cellAt(component, timeOf(2), 'rain'))).toBeVisible()
+    return inserted
+  }
+  const rainHeader = (component: Locator) =>
+    component.locator('thead th[data-column-id="rain"]')
+
+  test('stays when the service gives it and the other edit is cancelled', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, { irregular: true })
+    const inserted = await saveNewRow(component, page)
+
+    await page.getByTestId('refresh').click()
+    await expect(cellAt(component, inserted, 'level')).toHaveText(/^5(\.0+)?$/)
+    await rainHeader(component)
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .click()
+
+    await expect(valueField(cellAt(component, timeOf(2), 'rain'))).toHaveCount(
+      0,
+    )
+    await expect(rowAt(component, inserted)).toHaveCount(1)
+    await expect(cellAt(component, inserted, 'level')).toHaveText(/^5(\.0+)?$/)
+  })
+
+  test('stays when the other edit is cancelled before a refresh', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, { irregular: true })
+    const inserted = await saveNewRow(component, page)
+
+    await rainHeader(component)
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .click()
+
+    await expect(rowAt(component, inserted)).toHaveCount(1)
+    await expect(cellAt(component, inserted, 'level')).toHaveText(/^5(\.0+)?$/)
+  })
+
+  test('has a fixed time, and emptying its value is a change to save', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, { irregular: true })
+    const inserted = await saveNewRow(component, page)
+
+    // Its time is with the service: no field for it any more
+    await expect(
+      component.locator('input[aria-label="Date for new row"]'),
+    ).toHaveCount(0)
+
+    await component
+      .locator('thead th[data-column-id="level"]')
+      .getByRole('button', { name: /^Edit / })
+      .click()
+    const value = valueField(cellAt(component, inserted, 'level'))
+    await expect(value).toHaveValue('5')
+    await value.fill('')
+    await expect(component.getByTestId('unsaved-count')).toHaveText(
+      '1 not saved',
+    )
+    await expect(
+      component
+        .locator('thead th[data-column-id="level"]')
+        .getByRole('button', { name: 'Save', exact: true }),
+    ).toBeEnabled()
+  })
+})
+
+test.describe('a new row that is still empty', () => {
+  test('is nothing to check', async ({ mount }) => {
+    const component = await mountEditing(mount, { irregular: true })
+    const count = component
+      .getByTestId('to-check-count')
+      .locator('span:visible')
+    const before = await count.textContent()
+
+    await insertAfter(component, timeOf(5))
+
+    await expect(
+      component.locator('input[aria-label="Date for new row"]'),
+    ).toHaveCount(1)
+    await expect(count).toHaveText(before ?? '')
+    await expect(
+      rowAt(component, timeOf(5) + 0.5 * hour).locator('.table-cell__gap'),
+    ).toHaveCount(0)
+  })
+})
+
+test.describe('a comment that is changed after another save', () => {
+  // Level is saved as 111 while Rain is still edited; then only the comment
+  // of Level changes. The row of the change of Rain matters: in the row of
+  // Level itself the edit of the comment starts from an empty cell, which is
+  // fixed apart from this (the edit keeps the other fields of its cell).
+  for (const { where, rainRow } of [{ where: 'another row', rainRow: 3 }]) {
+    test(`is saved with the value that was saved before, with a change of the other series in ${where}`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mountEditing(mount)
+      const level = cellAt(component, timeOf(1), 'level')
+      const levelHeader = component.locator('thead th[data-column-id="level"]')
+      const saveLevel = levelHeader.getByRole('button', {
+        name: 'Save',
+        exact: true,
+      })
+
+      await valueField(level).fill('111')
+      await valueField(cellAt(component, timeOf(rainRow), 'rain')).fill('2.5')
+      await saveLevel.click()
+      await expect.poll(() => savedData(page)).toHaveLength(1)
+      expect((await savedData(page))[0].level).toEqual([
+        expect.objectContaining({ value: '111' }),
+      ])
+
+      // Level again, and only its comment
+      await levelHeader.getByRole('button', { name: /^Edit / }).click()
+      await commentField(level).fill('Read by hand')
+      await saveLevel.click()
+      await expect.poll(() => savedData(page)).toHaveLength(2)
+      expect((await savedData(page))[1].level).toEqual([
+        expect.objectContaining({ value: '111', comment: 'Read by hand' }),
+      ])
+    })
+  }
+})
+
+test.describe('a series that is being saved', () => {
+  test('has fields that can be read and not changed, and keep the focus', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, { saveDelay: 1500 })
+    const level = cellAt(component, timeOf(1), 'level')
+    const value = valueField(level)
+    const flag = level.locator('select')
+
+    await value.fill('9.5')
+    await component
+      .locator('thead th[data-column-id="level"]')
+      .getByRole('button', { name: 'Save', exact: true })
+      .click()
+
+    // While the save runs
+    await expect(value).toHaveAttribute('readonly', '')
+    await expect(commentField(level)).toHaveAttribute('readonly', '')
+    await expect(flag).toHaveAttribute('aria-disabled', 'true')
+    await value.focus()
+    await page.keyboard.type('77')
+    await expect(value).toHaveValue('9.5')
+    await expect(value).toBeFocused()
+    const chosen = await flag.inputValue()
+    await flag.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(flag).toHaveValue(chosen)
+    await expect(flag).toBeFocused()
+    // The other series is not saved: it can be changed
+    await expect(
+      valueField(cellAt(component, timeOf(1), 'rain')),
+    ).not.toHaveAttribute('readonly', '')
+
+    await expect.poll(() => savedData(page)).toHaveLength(1)
+    expect((await savedData(page))[0].level).toEqual([
+      expect.objectContaining({ value: '9.5' }),
+    ])
+    await expect(level).toHaveText(/^9\.50?$/)
+  })
+})

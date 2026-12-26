@@ -40,8 +40,18 @@ export interface TableToCheckOptions {
   goTo: (problem: TableProblem, row: number) => void
 }
 
+/**
+ * By what it is and when, not by its rows: the rows get other numbers when
+ * earlier rows are loaded. Two problems of one kind in one series never
+ * share a time, so one that grew with the new rows is still the same.
+ */
 function sameProblem(a: TableProblem, b: TableProblem) {
-  return a.kind === b.kind && a.seriesId === b.seriesId && a.start === b.start
+  return (
+    a.kind === b.kind &&
+    a.seriesId === b.seriesId &&
+    a.from <= b.to &&
+    b.from <= a.to
+  )
 }
 
 /**
@@ -52,9 +62,23 @@ function sameProblem(a: TableProblem, b: TableProblem) {
 export function useTableToCheck(options: TableToCheckOptions) {
   const { t } = useI18n()
 
-  const stored = useStorage<ProblemKind[]>(storageKey, [...defaultProblemKinds])
+  // What is stored can be anything, and a browser can refuse to store: then
+  // the kinds are the default ones, for as long as the page is open
+  const stored = useStorage<unknown>(
+    storageKey,
+    [...defaultProblemKinds],
+    undefined,
+    {
+      onError: () => {},
+    },
+  )
   const kinds = computed<ProblemKind[]>({
-    get: () => problemKinds.filter((kind) => stored.value.includes(kind)),
+    get: () => {
+      const chosen: readonly unknown[] = Array.isArray(stored.value)
+        ? stored.value
+        : defaultProblemKinds
+      return problemKinds.filter((kind) => chosen.includes(kind))
+    },
     set: (value) => {
       stored.value = problemKinds.filter((kind) => value.includes(kind))
     },

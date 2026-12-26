@@ -266,6 +266,7 @@
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
           :value-missing="isValueMissing(getEditableItem(row), id)"
+          :saving="isSavingTimeSeries(id)"
           :columns="editorColumns.get(id)"
           :focused-field="
             isCellInSelection(row.date.getTime(), id) &&
@@ -1363,11 +1364,31 @@ const toCheck = useTableToCheck({
   goTo: goToProblem,
 })
 
-/** With more tables on the page: the one with the focus, else each alone */
+/**
+ * Whether F8 is for this table. With the focus in a table: that table.
+ * Never out of a field elsewhere on the page that is typed in. Else the
+ * first table on the page that is drawn and has something to check.
+ */
 function isTableForShortcut() {
-  if (!toCheck.isShown.value || !isTableDrawn()) return false
-  const focusedTable = document.activeElement?.closest('.table-container')
-  return !focusedTable || focusedTable === tableContainer.value
+  const container = tableContainer.value
+  if (!container || !toCheck.isShown.value || !isTableDrawn()) return false
+  const active = document.activeElement
+  const focusedTable = active?.closest('.table-container')
+  if (focusedTable) return focusedTable === container
+  if (active instanceof HTMLElement && isTypingField(active)) return false
+  const tables = document.querySelectorAll<HTMLElement>('.table-container')
+  const first = [...tables].find(
+    (table) =>
+      table.querySelector('.table-to-check') !== null &&
+      table.checkVisibility(),
+  )
+  return first === container
+}
+function isTypingField(element: HTMLElement) {
+  return (
+    element.isContentEditable ||
+    element.matches('input, textarea, select, [role="textbox"]')
+  )
 }
 const toCheckShortcut = { allowInInput: true, when: isTableForShortcut }
 useDefinedShortcut('table.nextToCheck', () => toCheck.step(1), toCheckShortcut)
@@ -1388,13 +1409,18 @@ const scrollSections = useTableSections({
 const scrollMarksList = computed<UiScrollMarksList | null>(() => {
   const table = virtualTable.value
   if (!table) return null
+  // A note above the rows, such as "Earlier rows not loaded", takes the room
+  // of a row, which the table does not count with its rows
+  const noteHeight = edgeNotes.value.top ? rowHeightInView() : 0
+  const offsetOf = (index: number) => table.offsetOf(index) + noteHeight
   return {
     scroller: table.scrollElement,
-    size: table.totalHeight,
-    offsetOf: table.offsetOf,
+    size: table.totalHeight + noteHeight,
+    offsetOf,
     scrollToIndex: (index) => {
       hasUserMovedTable = true
-      table.scrollToIndex(index, 'start')
+      // The first row comes with the note above it
+      table.scrollElement?.scrollTo({ top: index > 0 ? offsetOf(index) : 0 })
     },
     scrollBy: table.scrollBy,
   }
@@ -2156,6 +2182,7 @@ function applySavedChanges(savedSeriesIds: readonly string[]) {
   for (const edited of newTableData.value) {
     const row = rows[rowOfTime.get(edited.date.getTime()) ?? -1]
     if (!row) continue
+    let isRowSaved = false
     for (const seriesId of savedSeriesIds) {
       if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
       const data = edited[seriesId]
@@ -2165,8 +2192,15 @@ function applySavedChanges(savedSeriesIds: readonly string[]) {
         data,
         original instanceof Date ? undefined : original,
       )
-      hasChange = true
+      isRowSaved = true
     }
+    if (!isRowSaved) continue
+    hasChange = true
+    // A new row with a saved value is a row as any other, also for a series
+    // that is still edited: it stays when that edit is cancelled, its time
+    // is fixed, and a change in it is a change of what was saved
+    delete row.isNewRow
+    delete edited.isNewRow
   }
   if (hasChange) tableData.value = [...rows]
 }
@@ -2355,7 +2389,11 @@ function updateNewRowDate(item: TableData, event: Event) {
     )
   }
   if (selectionAnchorDate.value === previous) selectionAnchorDate.value = next
-  tableData.value = [...tableData.value]
+  // The rows stay in the order of their dates: the cells, the steps to what
+  // is to check and the place of a row that is inserted next all count on it
+  tableData.value = [...toRaw(tableData.value)].sort(
+    (a, b) => a.date.getTime() - b.date.getTime(),
+  )
 }
 
 function isDateCellTarget(target: Element) {

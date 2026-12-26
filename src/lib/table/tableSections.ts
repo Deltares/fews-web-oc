@@ -163,3 +163,36 @@ export function getSectionPriority(section: TableSection): number {
   if (day === 1) return sectionPriority.month
   return weekday === 1 ? sectionPriority.week : sectionPriority.other
 }
+
+/** Runs of one kind that go on in a section, counted together */
+export interface SectionRunGroup {
+  kind: ProblemKind
+  count: number
+  /** Where the one that goes on furthest ends, as the table shows it */
+  until: number
+}
+
+/**
+ * What goes on in a section, for each kind once: with forty series in a run
+ * a text for each is no text to read. `until` is the time of the run that
+ * goes on furthest: the latest end, or the earliest start when the latest
+ * row is on top.
+ */
+export function groupRunsOn(
+  runsOn: readonly SectionRunOn[],
+  descending: boolean,
+): SectionRunGroup[] {
+  const groups = new Map<ProblemKind, SectionRunGroup>()
+  for (const { kind, until } of runsOn) {
+    const group = groups.get(kind)
+    if (!group) {
+      groups.set(kind, { kind, count: 1, until })
+      continue
+    }
+    group.count++
+    group.until = descending
+      ? Math.min(group.until, until)
+      : Math.max(group.until, until)
+  }
+  return problemKinds.flatMap((kind) => groups.get(kind) ?? [])
+}

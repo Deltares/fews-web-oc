@@ -86,6 +86,15 @@ export const ToCheck = defineComponent({
     /** The time between two rows in hours */
     step: { type: Number, default: 1 },
     plain: { type: Number, default: 0 },
+    /**
+     * Series after the third that are each unreliable from the first day,
+     * and each until another hour of a later day
+     */
+    runs: { type: Number, default: 0 },
+    /** How long a save takes, in ms */
+    saveDelay: { type: Number, default: 0 },
+    /** A second table below the first, with the same series */
+    second: { type: Boolean, default: false },
     /** No series has a problem */
     clean: { type: Boolean, default: false },
     /** Only `rain` has something: its comment */
@@ -115,7 +124,19 @@ export const ToCheck = defineComponent({
       { length: props.plain },
       (_, index) => `plain${index + 1}`,
     )
-    const ids = ['level', 'flow', 'rain', ...plainIds, 'tide', 'estimate']
+    const runIds = Array.from(
+      { length: props.runs },
+      (_, index) => `run${index + 1}`,
+    )
+    const ids = [
+      'level',
+      'flow',
+      'rain',
+      ...plainIds,
+      ...runIds,
+      'tide',
+      'estimate',
+    ]
     const eventsOf = (id: string): Events => {
       const plain: Events = (row) => ({ y: value(row, 5), flag: '0' })
       if (props.commentOnly) {
@@ -127,9 +148,20 @@ export const ToCheck = defineComponent({
             })
           : plain
       }
+      if (id.startsWith('run')) {
+        const last = 30 + Number(id.slice(3))
+        return (row) => ({
+          y: value(row, 7),
+          flag: row >= 5 && row <= last ? '6' : '0',
+        })
+      }
       return props.clean ? plain : (problemEvents[id] ?? plain)
     }
-    const nameOf = (id: string) => names[id] ?? [`Plain ${id.slice(5)}`, 'm']
+    const nameOf = (id: string) =>
+      names[id] ??
+      (id.startsWith('run')
+        ? [`Run ${id.slice(3)}`, 'm']
+        : [`Plain ${id.slice(5)}`, 'm'])
 
     const config: ChartConfig = {
       id: 'to-check',
@@ -143,12 +175,16 @@ export const ToCheck = defineComponent({
     const timeOf = (row: number) => toCheckStart + row * props.step * hour
 
     const resources = ref<Record<string, Series>>({})
-    for (const id of ids) {
+    const eventsFrom = (id: string, first: number, end: number) => {
       const data: SeriesData[] = []
-      for (let row = 0; row < rowCount; row++) {
+      for (let row = first; row < end; row++) {
         const event = eventsOf(id)(row)
         if (event) data.push({ ...event, x: new Date(timeOf(row)) })
       }
+      return data
+    }
+    for (const id of ids) {
+      const data = eventsFrom(id, 0, rowCount)
       const resource = storyResource(id, data)
       resource.header.unit = nameOf(id)[1]
       resource.header.timeStep =
@@ -190,29 +226,59 @@ export const ToCheck = defineComponent({
       }
     }
 
+    // As when earlier rows are loaded: a day before the first row
+    let firstRow = 0
+    function loadEarlier() {
+      const end = firstRow
+      firstRow -= 24
+      for (const id of ids) {
+        const resource = resources.value[id]
+        resource.data = [
+          ...eventsFrom(id, firstRow, end),
+          ...(resource.data ?? []),
+        ]
+        resource.lastUpdated = new Date(toCheckStart + ++updates)
+      }
+    }
+
+    const tableHeight = props.second ? 'calc(50% - 14px)' : 'calc(100% - 28px)'
+    const table = () =>
+      h(TimeSeriesTable, {
+        config,
+        series: resources.value,
+        settings: {
+          ...defaultChartSettings.timeSeriesTable,
+          sortDateTimeColumn: props.sort,
+        },
+        isLoading: false,
+        allowLoadMore: props.loadMore,
+        canLoadMore: { before: props.loadMore, after: false },
+        runs: [{ t0: new Date(toCheckT0) }],
+        saveChanges: async (changes) => {
+          if (props.saveDelay > 0) {
+            await new Promise((resolve) => setTimeout(resolve, props.saveDelay))
+          }
+          saved.value = [...saved.value, changes]
+        },
+        style: { height: tableHeight },
+      })
+
     return () =>
       h('div', { style: { height: props.height, width: props.width } }, [
-        h(TimeSeriesTable, {
-          config,
-          series: resources.value,
-          settings: {
-            ...defaultChartSettings.timeSeriesTable,
-            sortDateTimeColumn: props.sort,
-          },
-          isLoading: false,
-          allowLoadMore: props.loadMore,
-          canLoadMore: { before: props.loadMore, after: false },
-          runs: [{ t0: new Date(toCheckT0) }],
-          saveChanges: (changes) => {
-            saved.value = [...saved.value, changes]
-          },
-          style: { height: 'calc(100% - 28px)' },
-        }),
+        table(),
+        props.second ? table() : null,
         h(
           'button',
           { type: 'button', 'data-testid': 'refresh', onClick: refresh },
           'Refresh',
         ),
+        h(
+          'button',
+          { type: 'button', 'data-testid': 'earlier', onClick: loadEarlier },
+          'Earlier',
+        ),
+        // A field of the page around the table
+        h('input', { 'data-testid': 'outside-field', 'aria-label': 'Note' }),
         h(
           'output',
           { 'data-testid': 'saved-data' },

@@ -205,16 +205,20 @@ export function createSeriesProblems(
         whole: false,
       })
     }
-    problems.push(
-      ...getRunProblems(rows, seriesId, column, series),
-      ...getStretchProblems(
-        rows,
-        seriesId,
-        column,
-        'comment',
-        getCommentRows(rows, seriesId),
-      ),
-    )
+    // One by one: a spread of very many runs is too much for a call
+    for (const problem of getRunProblems(rows, seriesId, column, series)) {
+      problems.push(problem)
+    }
+    const comments = getCommentRows(rows, seriesId)
+    for (const problem of getStretchProblems(
+      rows,
+      seriesId,
+      column,
+      'comment',
+      comments,
+    )) {
+      problems.push(problem)
+    }
   })
   return problems
 }
@@ -233,9 +237,15 @@ export function createUnsavedProblems(
     const changed = unsavedRows.get(seriesId)
     if (!changed?.length) return
     const sorted = [...new Set(changed)].sort((a, b) => a - b)
-    problems.push(
-      ...getStretchProblems(rows, seriesId, column, 'unsaved', sorted),
-    )
+    for (const problem of getStretchProblems(
+      rows,
+      seriesId,
+      column,
+      'unsaved',
+      sorted,
+    )) {
+      problems.push(problem)
+    }
   })
   return problems
 }

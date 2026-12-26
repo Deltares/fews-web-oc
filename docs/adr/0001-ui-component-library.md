@@ -972,7 +972,11 @@ The three `UiList` variants (open risk 3):
   only show, as targets of 44px would cover the list; there the section at the
   top of the view is named while scrolling. A section that is `strong` has a
   longer and thicker mark, so that not only its colour tells: a day with a
-  problem in the time series table. `v-model:shown` tells whether there are
+  problem in the time series table. A strong mark is not dimmed while
+  its section is out of view, and its colour is mixed with `--ui-contrast`:
+  it has a contrast of at least 3:1 with the surface in both themes. The
+  card of a mark wraps a long `detail`; keep the detail short all the same,
+  it is also the name of the mark for a screen reader. `v-model:shown` tells whether there are
   marks, for a margin that is only there with them, and `inset` is the height
   of a header that stays in view over the rows. In a `UiTable` the marks go in
   its slot `marks`, with `marks-room` for the margin of 24px left of the

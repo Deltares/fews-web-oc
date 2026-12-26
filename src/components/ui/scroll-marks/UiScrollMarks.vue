@@ -42,10 +42,10 @@
           :data-strong="mark.strong ? '' : undefined"
           :class="[
             lineClasses,
-            mark.strong ? 'tw:h-1' : 'tw:h-0.5',
+            mark.strong ? 'tw:h-1 tw:opacity-100' : 'tw:h-0.5 tw:opacity-40',
             lineWidth(position, mark.strong),
           ]"
-          :style="{ background: `var(--ui-${mark.color ?? 'muted'})` }"
+          :style="{ background: markColor(mark) }"
         />
       </button>
       <button
@@ -65,11 +65,11 @@
         aria-hidden="true"
         :class="[
           tooltipClasses,
-          'tw:absolute tw:start-full tw:ms-1 tw:-translate-y-1/2 tw:whitespace-nowrap',
+          'tw:absolute tw:start-full tw:ms-1 tw:w-max tw:-translate-y-1/2',
         ]"
         :style="{ top: `${card.top}px` }"
       >
-        <div>{{ card.title }}</div>
+        <div class="tw:whitespace-nowrap">{{ card.title }}</div>
         <div v-if="card.detail" class="tw:opacity-80">{{ card.detail }}</div>
       </div>
     </nav>
@@ -163,7 +163,7 @@ const stepClasses = [
   'tw:transition-opacity tw:duration-120 tw:motion-reduce:transition-none',
 ]
 const lineClasses = [
-  'tw:pointer-events-none tw:block tw:shrink-0 tw:opacity-40',
+  'tw:pointer-events-none tw:block tw:shrink-0',
   'tw:group-data-in-view:opacity-100 tw:group-hover:opacity-100 tw:group-focus-visible:opacity-100',
   'tw:transition-[width,opacity] tw:duration-120 tw:motion-reduce:transition-none',
 ]
@@ -208,6 +208,18 @@ watchEffect(() => {
   if (!props.list || scrollerHeight.value <= 0) return
   shown.value = marks.value.length > 0
 })
+
+/**
+ * A strong mark tells something by itself: it is not dimmed out of view,
+ * and its colour is mixed with that of the text, so that it has a contrast
+ * of 3:1 with the surface in the light and in the dark theme.
+ */
+function markColor(mark: UiScrollSection) {
+  const color = `var(--ui-${mark.color ?? 'muted'})`
+  return mark.strong
+    ? `color-mix(in srgb, ${color} 75%, var(--ui-contrast))`
+    : color
+}
 
 function textOf(section: UiScrollSection): string {
   return section.detail ? `${section.label} · ${section.detail}` : section.label

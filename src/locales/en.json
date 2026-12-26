@@ -878,7 +878,9 @@
         "comment": "comments"
       },
       "runsUntil": "{kind} until {date}",
-      "runsFrom": "{kind} from {date}"
+      "runsFrom": "{kind} from {date}",
+      "manyRunUntil": "{counted} go on, until {date}",
+      "manyRunFrom": "{counted} go on, from {date}"
     }
   }
 }

@@ -685,3 +685,227 @@ test.describe('the cells to check in the table of a display', () => {
     expect(names.join(' ')).toContain('1 unreliable')
   })
 })
+
+test.describe('the stop of the cells to check', () => {
+  test('stays the same stop when earlier rows are loaded', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountAtTop(mount)
+
+    await next(component).click()
+    await next(component).click()
+    await expect(countText(component)).toHaveText('2 of 5')
+    const text =
+      'Unreliable, Flow simulated [m³/s], 1 Mar, 10:00 to 3 Mar, 22:00'
+    await expect(stop(component)).toHaveText(text)
+
+    // A day of rows before the first one: every row gets another number
+    await page.getByTestId('earlier').click()
+    await expect
+      .poll(() =>
+        viewport(component).evaluate((element) => element.scrollHeight),
+      )
+      .toBeGreaterThan(110 * 32)
+    await expect(countText(component)).toHaveText('2 of 5')
+    await expect(stop(component)).toHaveText(text)
+  })
+})
+
+test.describe('the kinds to check that the browser kept', () => {
+  for (const kept of ['5', '{"a":1}', 'null', '"gap"', 'not json']) {
+    test(`are the usual ones when the browser kept ${kept}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.addInitScript(
+        (value) => localStorage.setItem('weboc-table-to-check-kinds', value),
+        kept,
+      )
+      const component = await mountAtTop(mount)
+
+      await expect(countText(component)).toHaveText(/5 to check/)
+      await expect(
+        component.locator('tbody tr[data-row-id]').first(),
+      ).toBeVisible()
+    })
+  }
+
+  test('are the usual ones when the browser keeps nothing', async ({
+    mount,
+    page,
+  }) => {
+    // As a browser in which storage is blocked, for what the table keeps:
+    // the page of the stories itself needs its storage
+    await page.addInitScript(() => {
+      const { getItem, setItem } = Storage.prototype
+      const refuse = (key: string) => {
+        if (!key.startsWith('weboc-table-')) return
+        throw new DOMException('Storage is blocked', 'SecurityError')
+      }
+      Storage.prototype.getItem = function (key) {
+        refuse(key)
+        return getItem.call(this, key)
+      }
+      Storage.prototype.setItem = function (key, value) {
+        refuse(key)
+        setItem.call(this, key, value)
+      }
+    })
+    const component = await mountAtTop(mount)
+
+    await expect(countText(component)).toHaveText(/5 to check/)
+    // The choice still works, for as long as the page is open
+    await count(component).click()
+    await page.getByTestId('to-check-kind-unreliable').click()
+    await page.keyboard.press('Escape')
+    await expect(countText(component)).toHaveText(/3 to check/)
+  })
+})
+
+test.describe('the marks of days in which many series are in a run', () => {
+  test('counts the runs that go on, in a card that stays in the table', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount, { runs: 40 })
+
+    await marks(component).nth(1).hover()
+    const card = component.locator('[data-name="ui-scroll-marks-label"]')
+    await expect(card).toHaveText(
+      /^Sun, 2 Mar 2025\s*1 gap, 1 doubtful · 41 unreliable go on, until 3 Mar$/,
+    )
+    const cardBox = (await card.boundingBox())!
+    const tableBox = (await viewport(component).boundingBox())!
+    expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(
+      tableBox.x + tableBox.width,
+    )
+    expect(cardBox.width).toBeLessThanOrEqual(320)
+    // What a screen reader gets is as short
+    for (const name of await markNames(component)) {
+      expect(name.length).toBeLessThan(120)
+    }
+  })
+})
+
+test.describe('F8 on a page with more than the table', () => {
+  test('leaves a field outside the table alone', async ({ mount, page }) => {
+    const component = await mountAtTop(mount)
+    const field = page.getByTestId('outside-field')
+
+    await field.focus()
+    await page.keyboard.press('F8')
+    await page.keyboard.press('Shift+F8')
+
+    await expect(field).toBeFocused()
+    await expect(stop(component)).toHaveText('')
+    await expect(countText(component)).toHaveText(/5 to check/)
+  })
+
+  test('steps in the first table, and in the table with the focus', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { second: true, height: '700px' })
+    const stops = component.getByTestId('to-check-stop')
+    await expect(stops).toHaveCount(2)
+    await expect(component.getByTestId('to-check-count').nth(1)).toBeVisible()
+
+    // The focus is in neither
+    await page.keyboard.press('F8')
+    // The table opens at Now: the step may go round to the first problem
+    await expect(stops.nth(0)).toHaveText(/Unreliable, Flow estimate/)
+    await expect(stops.nth(1)).toHaveText('')
+
+    // A cell of the second table has the focus
+    await component
+      .locator('.table-container')
+      .nth(1)
+      .locator('tbody td[data-column-id="level"]')
+      .first()
+      .click()
+    await page.keyboard.press('F8')
+    await expect(stops.nth(1)).not.toHaveText('')
+    await expect(stops.nth(0)).toHaveText(/Unreliable, Flow estimate/)
+  })
+})
+
+test.describe('the marks of a table with a note above its rows', () => {
+  test('puts the first row of the day directly below the header', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount, { loadMore: true })
+    await scrollTo(component, 0)
+    await expect(component.getByTestId('table-edge-top')).toBeVisible()
+
+    await marks(component).nth(4).click()
+    const row = component.locator(
+      `tbody tr[data-row-id="${new Date(timeOf(48)).toISOString()}"]`,
+    )
+    await expect(row).toBeInViewport()
+    const header = (await component.locator('thead').boundingBox())!
+    await expect
+      .poll(async () =>
+        Math.round((await row.boundingBox())!.y - header.y - header.height),
+      )
+      .toBe(0)
+  })
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`the mark of a day with a problem, ${colorScheme}`, () => {
+    test.use({ colorScheme })
+
+    test('has a contrast of 3:1 with the margin, in view and out of view', async ({
+      mount,
+    }) => {
+      const component = await mountAtTop(mount)
+      // What is drawn: the colour through its opacity, on the margin
+      const contrastOf = (mark: Locator) =>
+        mark.locator('span').evaluate((line) => {
+          const rgba = (colour: string) => {
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 1
+            const context = canvas.getContext('2d')!
+            context.fillStyle = colour
+            context.fillRect(0, 0, 1, 1)
+            return [...context.getImageData(0, 0, 1, 1).data]
+          }
+          const gutter = document.querySelector('.ui-table__gutter')!
+          const surface = rgba(getComputedStyle(gutter).backgroundColor)
+          const style = getComputedStyle(line)
+          const colour = rgba(style.backgroundColor)
+          const alpha = (colour[3] / 255) * Number(style.opacity)
+          const luminance = (values: number[]) => {
+            const [r, g, b] = values.map((value) => {
+              const part = value / 255
+              return part <= 0.04045
+                ? part / 12.92
+                : ((part + 0.055) / 1.055) ** 2.4
+            })
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+          }
+          const drawn = [0, 1, 2].map(
+            (index) => colour[index] * alpha + surface[index] * (1 - alpha),
+          )
+          const [light, dark] = [luminance(drawn), luminance(surface)].sort(
+            (a, b) => b - a,
+          )
+          return (light + 0.05) / (dark + 0.05)
+        })
+      const strong = marks(component).filter({
+        has: component.page().locator('[data-strong]'),
+      })
+      const inView = strong.and(component.locator('[data-in-view]')).first()
+      const outOfView = strong
+        .and(component.locator(':not([data-in-view])'))
+        .first()
+      await expect(inView).toBeVisible()
+      await expect(outOfView).toBeVisible()
+      // The marks fade to what they are
+      await component.page().waitForTimeout(300)
+
+      expect(await contrastOf(inView)).toBeGreaterThanOrEqual(3)
+      expect(await contrastOf(outOfView)).toBeGreaterThanOrEqual(3)
+    })
+  })
+}

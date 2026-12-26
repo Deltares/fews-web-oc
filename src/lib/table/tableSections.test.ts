@@ -5,6 +5,7 @@ import {
   createTableSections,
   getSectionKinds,
   getSectionPriority,
+  groupRunsOn,
   maxSections,
 } from './tableSections'
 
@@ -224,6 +225,34 @@ describe('the sections that keep their mark when not all fit', () => {
       '2025-01-13',
       '2025-01-14',
       '2025-01-17',
+    ])
+  })
+})
+
+describe('runs that go on in a section', () => {
+  it('counts the runs of a kind together, with the one that goes on furthest', () => {
+    const runsOn = [
+      ...Array.from({ length: 39 }, (_, index) => ({
+        kind: 'unreliable' as const,
+        until: 10 * day + index * hour,
+      })),
+      { kind: 'gap' as const, until: 3 * day },
+    ]
+
+    expect(groupRunsOn(runsOn, false)).toEqual([
+      { kind: 'gap', count: 1, until: 3 * day },
+      { kind: 'unreliable', count: 39, until: 10 * day + 38 * hour },
+    ])
+  })
+
+  it('has the earliest start when the latest row is on top', () => {
+    const runsOn = [
+      { kind: 'doubtful' as const, until: 5 * day },
+      { kind: 'doubtful' as const, until: 2 * day },
+    ]
+
+    expect(groupRunsOn(runsOn, true)).toEqual([
+      { kind: 'doubtful', count: 2, until: 2 * day },
     ])
   })
 })

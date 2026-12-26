@@ -108,6 +108,9 @@ export function getRunKind(
 }
 
 function getDatum(row: TableData, id: string) {
+  // A row that is new and not saved has no event yet: its empty cell is no
+  // gap in the series. The value that is typed in it is a change, not here.
+  if (row.isNewRow) return undefined
   const datum = row[id]
   return datum === undefined || datum instanceof Date ? undefined : datum
 }
