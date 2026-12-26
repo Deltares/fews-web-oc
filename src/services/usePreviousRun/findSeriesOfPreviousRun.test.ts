@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   fetchDisplaysOfRun: vi.fn(),
 }))
 vi.mock('@deltares/fews-pi-requests', () => ({
+  DocumentFormat: { PI_JSON: 'PI_JSON' },
   PiWebserviceProvider: class {
     getTaskRuns = mocks.getTaskRuns
     getTimeSeriesWithRelativeUrl = mocks.getTimeSeriesWithRelativeUrl

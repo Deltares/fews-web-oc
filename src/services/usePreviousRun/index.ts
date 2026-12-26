@@ -1,0 +1,422 @@
+import {
+  computed,
+  onDeactivated,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { PiTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import { getResources } from '@/lib/charts/v5/chartMarks'
+import { addRunToName } from '@/lib/charts/v5/legend'
+import { getTimeStep } from '@/lib/charts/v5/levelReport'
+import {
+  addPreviousRun,
+  type PreviousRunSeries,
+} from '@/lib/charts/v5/previousRunSeries'
+import {
+  compareRuns,
+  getUniqueLevels,
+  type RunComparison,
+} from '@/lib/charts/v5/runComparison'
+import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
+import type { DisplayConfig } from '@/lib/display/DisplayConfig'
+import type { DisplayRun } from '@/lib/runs/displayRuns'
+import { formatRunDate } from '@/lib/runs/format'
+import { getNameWithoutIndex } from '@/lib/runs/previousRun'
+import { getSeriesName, getSeriesUnit } from '@/lib/series/seriesHeaderName'
+import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import type { Series } from '@/lib/timeseries/timeSeries'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
+import { useTimeSeries } from '@/services/useTimeSeries'
+import {
+  createPreviousRunFinder,
+  type NotFound,
+  type PreviousRunQuery,
+  type PreviousRunResult,
+} from './findSeriesOfPreviousRun'
+
+export interface PreviousRunOptions {
+  baseUrl: string
+  /** The chart is shown, and it can draw the previous run */
+  enabled: MaybeRefOrGetter<boolean>
+  config: MaybeRefOrGetter<DisplayConfig>
+  /** The charts that are shown */
+  charts: MaybeRefOrGetter<readonly ChartConfig[]>
+  runs: MaybeRefOrGetter<readonly DisplayRun[]>
+  series: MaybeRefOrGetter<Record<string, Series>>
+  status: MaybeRefOrGetter<SeriesLoadStatus>
+  query: MaybeRefOrGetter<PiTimeSeriesQueryOptions>
+  /** Of the display, for when the query has none */
+  period: MaybeRefOrGetter<[Date, Date] | undefined>
+}
+
+export interface PreviousRunChoice {
+  value: string
+  label: string
+}
+
+export type PreviousRunState =
+  | { type: 'loading' | 'failed' | 'onlyEnsembles'; t0?: string }
+  | { type: NotFound | 'otherUnit' | 'noValues' | 'noSharedTime'; t0?: string }
+  | { type: 'ready'; t0: string; comparison: RunComparison; unit: string }
+
+interface Choice extends PreviousRunChoice {
+  item: ChartSeries
+  run: DisplayRun | undefined
+}
+
+interface Target extends PreviousRunQuery {
+  key: string
+  t0: Date
+}
+
+/**
+ * Other than the id of the plot, which is another one after each answer for a
+ * display that FEWS gives none
+ */
+function getViewKey({ nodeId, title, index, subplots }: DisplayConfig) {
+  const locationIds = subplots.flatMap(({ series }) =>
+    series.map(({ locationId }) => locationId),
+  )
+  return JSON.stringify([nodeId, title, index, ...new Set(locationIds)])
+}
+
+const isLineOfRun = (item: ChartSeries) =>
+  item.type === 'line' &&
+  item.visibleInPlot !== false &&
+  item.dataResources.length === 1 &&
+  item.taskRunId !== undefined
+
+/**
+ * The previous run of one series of the charts: off until the user asks for it,
+ * and off again in another display. Each step is stopped when it is switched
+ * off or when the series changes, and what is shown is always that of the
+ * series that is chosen now.
+ */
+export function usePreviousRun(options: PreviousRunOptions) {
+  const { t, locale } = useI18n()
+  const { d } = useDisplayDateFormat()
+  const finder = createPreviousRunFinder(options.baseUrl)
+
+  const isOn = ref(false)
+  const chosen = ref<string>()
+  const switchOff = () => {
+    isOn.value = false
+    chosen.value = undefined
+  }
+  watch(() => getViewKey(toValue(options.config)), switchOff, { flush: 'sync' })
+  onDeactivated(switchOff)
+  watch(isOn, () => finder.forget(), { flush: 'sync' })
+
+  const lines = computed(() => {
+    const items = toValue(options.charts).flatMap(({ series }) =>
+      series.filter(isLineOfRun),
+    )
+    // A line and its points can be two items for the same values
+    return [
+      ...new Map(items.map((item) => [item.dataResources[0], item])).values(),
+    ]
+  })
+  const isAvailable = computed(
+    () =>
+      toValue(options.enabled) &&
+      toValue(options.config).filter !== undefined &&
+      lines.value.length > 0,
+  )
+  const isActive = computed(() => isOn.value && isAvailable.value)
+
+  const getLoaded = (item: ChartSeries) =>
+    getResources(item.dataResources[0], toValue(options.series))
+  const isEnsemble = (item: ChartSeries) =>
+    getLoaded(item).some(({ ensemble }) => ensemble)
+
+  const formatT0 = (t0: Date, other: Date) => {
+    const format = (date: Date) => d(date, 'shortDateTime')
+    // The year or the time zone is what tells them apart
+    const needsAll =
+      d(t0, 'year') !== d(other, 'year') || format(t0) === format(other)
+    const date = needsAll ? formatRunDate(t0, locale.value) : format(t0)
+    return t('runLine.t0', { date })
+  }
+
+  const choices = computed<Choice[]>(() => {
+    if (!isActive.value) return []
+    const seen = new Map<string, number>()
+    const found = lines.value
+      .filter((item) => !isEnsemble(item))
+      .map((item) => {
+        const name =
+          getSeriesName(item, toValue(options.series)) || `${item.id}`
+        // The number of a run is another one after a new run
+        const key = `${item.locationId}|${getNameWithoutIndex(name)}`
+        const count = seen.get(key) ?? 0
+        seen.set(key, count + 1)
+        const run = toValue(options.runs).find(
+          ({ taskRunId }) => taskRunId === item.taskRunId,
+        )
+        return { value: `${key}|${count}`, label: name, item, run }
+      })
+    return found.map((choice) => {
+      const isDouble = found.some(
+        (other) => other !== choice && other.label === choice.label,
+      )
+      return isDouble && choice.run
+        ? {
+            ...choice,
+            label: addRunToName(
+              choice.label,
+              t('runLine.t0', {
+                date: formatRunDate(choice.run.t0, locale.value),
+              }),
+            ),
+          }
+        : choice
+    })
+  })
+  // Without a choice of the user one with levels, as those say what matters
+  const choice = computed(
+    () =>
+      choices.value.find(({ value }) => value === chosen.value) ??
+      choices.value.find(({ item }) => item.thresholds?.length) ??
+      choices.value.at(0),
+  )
+  const hasEnsembles = computed(
+    () => isActive.value && lines.value.some(isEnsemble),
+  )
+
+  const current = computed(() => {
+    const [key] = choice.value?.item.dataResources ?? []
+    return key === undefined ? undefined : toValue(options.series)[key]
+  })
+  const target = computed<Target | undefined>((before) => {
+    const { item, run } = choice.value ?? {}
+    const identity = current.value?.header.identity
+    if (!item?.taskRunId || !run || !identity) return undefined
+    const display = toValue(options.config)
+    const key = JSON.stringify([
+      getViewKey(display),
+      display.filter,
+      item.taskRunId,
+      item.dataResources,
+      identity,
+    ])
+    // The same one as long as it asks the same: the values load each minute
+    if (before?.key === key && before.t0.getTime() === run.t0.getTime())
+      return before
+    return {
+      key,
+      display,
+      item,
+      taskRunId: item.taskRunId,
+      identity,
+      t0: run.t0,
+    }
+  })
+
+  const answer = shallowRef<{ key: string; result?: PreviousRunResult }>()
+  const attempt = ref(0)
+  watch(
+    [() => target.value?.key, attempt],
+    async (_keys, _before, onCleanup) => {
+      answer.value = undefined
+      const query = target.value
+      if (!query) return
+      const controller = new AbortController()
+      onCleanup(() => controller.abort())
+      let result: PreviousRunResult | undefined
+      try {
+        result = await finder.find(query, controller)
+      } catch (error) {
+        if (!controller.signal.aborted)
+          console.error('The previous run could not be loaded', error)
+      }
+      if (!controller.signal.aborted) answer.value = { key: query.key, result }
+    },
+    { immediate: true, flush: 'sync' },
+  )
+  /** Undefined while it is not there, without `result` when it failed */
+  const answered = computed(() =>
+    target.value && answer.value?.key === target.value.key
+      ? answer.value
+      : undefined,
+  )
+  const found = computed(() => {
+    const result = answered.value?.result
+    return result?.type === 'found' ? result : undefined
+  })
+
+  const requests = computed(() =>
+    found.value
+      ? [
+          {
+            key: `previous-run:${found.value.taskRunId}:${found.value.request}`,
+            request: found.value.request,
+          },
+        ]
+      : [],
+  )
+  const key = computed(() => requests.value.at(0)?.key ?? '')
+  // The values of a run that has finished do not change
+  const { series, loadStatus } = useTimeSeries(
+    requests,
+    options.query,
+    () => isActive.value && requests.value.length > 0,
+    undefined,
+    { policies: [] },
+  )
+  const previous = computed(() => series.value[key.value])
+
+  const getCurrentState = useLoadedPeriods(
+    () => toValue(options.status),
+    () => toValue(options.status).period,
+  )
+  const getPreviousState = useLoadedPeriods(
+    () => loadStatus.value,
+    () => loadStatus.value.period,
+  )
+
+  const hasSameUnit = computed(
+    () => current.value?.header.unit === previous.value?.header.unit,
+  )
+  const isSameSeries = computed(
+    () => previous.value?.header.identity === target.value?.identity,
+  )
+
+  const drawn = computed<PreviousRunSeries | undefined>(() => {
+    if (!isActive.value || !found.value || !target.value) return undefined
+    if (!previous.value?.data?.length) return undefined
+    if (!hasSameUnit.value || !isSameSeries.value) return undefined
+    const { item, t0 } = target.value
+    const name = getSeriesName(item, toValue(options.series)) || item.id
+    return {
+      item,
+      key: key.value,
+      taskRunId: found.value.taskRunId,
+      currentName: addRunToName(name, formatT0(t0, found.value.t0)),
+      previousName: addRunToName(
+        getNameWithoutIndex(name),
+        t('previousRun.name', { t0: formatT0(found.value.t0, t0) }),
+      ),
+    }
+  })
+
+  function compare(): RunComparison | undefined {
+    if (!target.value || !found.value) return undefined
+    const { item, t0 } = target.value
+    const toRun = (run: Series, time: Date) => ({
+      t0: time,
+      data: run.data ?? [],
+      step: getTimeStep(run),
+    })
+    return compareRuns({
+      current: toRun(current.value!, t0),
+      previous: toRun(previous.value, found.value.t0),
+      levels: getUniqueLevels(
+        (item.thresholds ?? []).map(({ value, description }) => ({
+          value,
+          name: description.trim(),
+        })),
+      ),
+      periodEnd: (loadStatus.value.period ?? toValue(options.period))?.[1],
+    })
+  }
+
+  /** Before there are values to compare, or why there are none */
+  function getStateBefore(): PreviousRunState['type'] | undefined {
+    if (choices.value.length === 0)
+      return hasEnsembles.value ? 'onlyEnsembles' : 'noValues'
+    if (!target.value) {
+      const [requestKey] = choice.value!.item.dataResources
+      const state = getCurrentState(requestKey)
+      if (state !== 'loaded') return state
+      return current.value ? 'unknownRun' : 'noValues'
+    }
+    if (!answered.value) return 'loading'
+    const { result } = answered.value
+    if (!result) return 'failed'
+    return result.type === 'found' ? undefined : result.type
+  }
+
+  /** The last one stays while the same series load over another period */
+  const compared = computed<
+    { key: string; state: PreviousRunState } | undefined
+  >((before) => {
+    if (!isActive.value) return undefined
+    const t0 =
+      answered.value?.result?.t0 && target.value
+        ? formatT0(answered.value.result.t0, target.value.t0)
+        : undefined
+    const stateKey = JSON.stringify([target.value?.key, key.value, t0])
+    const asState = (state: PreviousRunState) => ({ key: stateKey, state })
+    const type = getStateBefore()
+    if (type) return asState({ type, t0 } as PreviousRunState)
+
+    const states = [
+      getCurrentState(target.value!.item.dataResources[0]),
+      getPreviousState(key.value),
+    ]
+    if (states.includes('failed')) return asState({ type: 'failed', t0 })
+    if (states.includes('loading')) {
+      return before?.key === stateKey && before.state.type === 'ready'
+        ? before
+        : asState({ type: 'loading', t0 })
+    }
+    if (!previous.value?.data?.length || !current.value?.data?.length)
+      return asState({ type: 'noValues', t0 })
+    if (!isSameSeries.value) return asState({ type: 'notInRun', t0 })
+    if (!hasSameUnit.value) return asState({ type: 'otherUnit', t0 })
+    const comparison = compare()
+    return asState(
+      comparison
+        ? {
+            type: 'ready',
+            t0: t0!,
+            comparison,
+            unit: getSeriesUnit(target.value!.item, toValue(options.series)),
+          }
+        : { type: 'noSharedTime', t0 },
+    )
+  })
+  const state = computed(() => compared.value?.state)
+
+  function retry() {
+    if (answered.value && !answered.value.result) attempt.value++
+    loadStatus.value.retry(loadStatus.value.failedKeys)
+    const status = toValue(options.status)
+    const currentKey = choice.value?.item.dataResources[0]
+    if (currentKey && status.failedKeys.includes(currentKey))
+      status.retry([currentKey])
+  }
+
+  return {
+    /** Whether there is a series that can have a previous run */
+    isAvailable,
+    isOn: computed(() => isActive.value),
+    toggle: () => {
+      if (isOn.value) switchOff()
+      else isOn.value = true
+    },
+    choices: computed<PreviousRunChoice[]>(() =>
+      choices.value.map(({ value, label }) => ({ value, label })),
+    ),
+    choice: computed({
+      get: () => choice.value?.value,
+      set: (value) => (chosen.value = value),
+    }),
+    hasEnsembles,
+    state,
+    retry,
+    /** The chart itself as long as there is nothing to add to it */
+    addTo: (chart: ChartConfig) =>
+      drawn.value ? addPreviousRun(chart, drawn.value) : chart,
+    /** The loaded values of the previous run, by the key of its series */
+    series: computed<Record<string, Series>>(() =>
+      drawn.value ? { [drawn.value.key]: previous.value } : {},
+    ),
+  }
+}

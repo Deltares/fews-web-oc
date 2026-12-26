@@ -10,7 +10,9 @@
       :several-runs="severalRuns"
       :now="now"
       :newer-run="newerRun"
+      :previous-run="previousRunSwitch"
       @open-task-overview="openTaskOverview"
+      @toggle-previous-run="togglePreviousRun"
     />
     <OverviewPeakLine
       v-if="tab === DisplayType.TimeSeriesChart"
@@ -36,8 +38,8 @@
               maximizedChartSubplotId === null ||
               maximizedChartSubplotId === subplot.id
             "
-            :config="subplot"
-            :series="chartSeries"
+            :config="shownCharts.get(subplot.id) ?? subplot"
+            :series="shownChartSeries"
             :highlightTime="selectedDate"
             :group="chartGroup"
             :settings="settings.timeSeriesChart"
@@ -157,6 +159,14 @@
         />
       </UiWindowItem>
     </UiWindow>
+    <PreviousRunNote
+      v-if="previousRunState"
+      v-model:choice="previousRunChoice"
+      :state="previousRunState"
+      :choices="previousRunChoices"
+      :has-ensembles="hasEnsembles"
+      @retry="retryPreviousRun"
+    />
   </div>
   <!-- In the page and not in its place: the chart can be in a dashboard
        panel that is hidden behind an enlarged one, where the question could
@@ -193,8 +203,10 @@ import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'
 import OverviewPeakLine from './OverviewPeakLine.vue'
+import PreviousRunNote from './PreviousRunNote.vue'
 import RunLine from './RunLine.vue'
 import { useOverviewPeaks } from '@/services/useOverviewPeaks'
+import { usePreviousRun } from '@/services/usePreviousRun'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -526,6 +538,13 @@ const viewKey = computed(() => {
   )
   return JSON.stringify([nodeId, plotId, title, ...new Set(locationIds)])
 })
+const shownSubplots = computed(() =>
+  subplots.value.filter(
+    ({ id }) =>
+      maximizedChartSubplotId.value === null ||
+      maximizedChartSubplotId.value === id,
+  ),
+)
 const {
   messages: peakMessages,
   extension: periodExtension,
@@ -535,17 +554,51 @@ const {
   staleSince: overviewStaleSince,
 } = useOverviewPeaks({
   viewKey,
-  charts: () =>
-    subplots.value.filter(
-      ({ id }) =>
-        maximizedChartSubplotId.value === null ||
-        maximizedChartSubplotId.value === id,
-    ),
+  charts: shownSubplots,
   series: chartSeries,
   status: () => chartLoadStatus?.value,
   period: fullDomain,
   visible: visibleDomain,
 })
+
+const {
+  isAvailable: hasPreviousRun,
+  isOn: isPreviousRunOn,
+  toggle: togglePreviousRun,
+  choices: previousRunChoices,
+  choice: previousRunChoice,
+  hasEnsembles,
+  state: previousRunState,
+  retry: retryPreviousRun,
+  addTo: addPreviousRunTo,
+  series: previousRunSeries,
+} = usePreviousRun({
+  baseUrl,
+  // The other engine does not draw what is added to a chart
+  enabled: () =>
+    tab.value === DisplayType.TimeSeriesChart &&
+    userSettings.chartEngine === 'v5',
+  config: () => props.config,
+  charts: shownSubplots,
+  runs,
+  series: chartSeries,
+  status: chartLoadStatus,
+  query: chartOptions,
+  period: fullDomain,
+})
+const previousRunSwitch = computed(() =>
+  hasPreviousRun.value ? { isOn: isPreviousRunOn.value } : null,
+)
+const shownCharts = computed(
+  () =>
+    new Map(subplots.value.map((chart) => [chart.id, addPreviousRunTo(chart)])),
+)
+// The same object without a previous run, so the charts have nothing to update
+const shownChartSeries = computed(() =>
+  isPreviousRunOn.value
+    ? { ...chartSeries.value, ...previousRunSeries.value }
+    : chartSeries.value,
+)
 
 const elevationChartSubplots = computed(() => {
   if (props.elevationChartConfig) {

@@ -80,6 +80,22 @@
       </UiPopover>
     </template>
     <UiButton
+      v-if="previousRun"
+      variant="outlined"
+      size="sm"
+      :prepend-icon="previousRun.isOn ? 'mdi-check' : 'mdi-history'"
+      class="tw:shrink-0"
+      :class="{ 'tw:px-1!': level >= Level.Compact }"
+      :active="previousRun.isOn"
+      :aria-pressed="previousRun.isOn"
+      :aria-label="hasPreviousRunText ? undefined : t('previousRun.show')"
+      :title="hasPreviousRunText ? undefined : t('previousRun.show')"
+      :data-testid="probe ? undefined : 'run-line-previous'"
+      @click="emit('toggle-previous-run')"
+    >
+      <span v-if="hasPreviousRunText">{{ t('previousRun.show') }}</span>
+    </UiButton>
+    <UiButton
       v-if="newerRun"
       variant="text"
       size="sm"
@@ -118,13 +134,18 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
+  /** The switch for the previous run in the chart, when it can have one */
+  previousRun?: { isOn: boolean } | null
   level: number
   /** The run index of the series names, also for a single run */
   showIndex: boolean
   /** The copy for measuring: no list, and nothing that tests look for */
   probe?: boolean
 }>()
-const emit = defineEmits<{ 'open-task-overview': [] }>()
+const emit = defineEmits<{
+  'open-task-overview': []
+  'toggle-previous-run': []
+}>()
 
 const { t } = useI18n()
 const selection = computed(() => selectShownRuns(props.runs))
@@ -135,6 +156,8 @@ const nameRoom = computed(() => {
   if (props.level >= Level.NoNames) return 'hidden'
   return props.level >= Level.ShortNames ? 'short' : 'full'
 })
+
+const hasPreviousRunText = computed(() => props.level < Level.ShortNames)
 
 // The runs that are only in the list
 const listCount = computed(() => {

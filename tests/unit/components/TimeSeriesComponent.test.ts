@@ -128,6 +128,20 @@ vi.mock('@/services/useDisplayRuns', () => ({
     forecastLegend: ref(undefined),
   }),
 }))
+vi.mock('@/services/usePreviousRun', () => ({
+  usePreviousRun: () => ({
+    isAvailable: ref(false),
+    isOn: ref(false),
+    toggle: vi.fn(),
+    choices: ref([]),
+    choice: ref(undefined),
+    hasEnsembles: ref(false),
+    state: ref(undefined),
+    retry: vi.fn(),
+    addTo: (chart: unknown) => chart,
+    series: ref({}),
+  }),
+}))
 vi.mock('@/services/useEnsembleChartConfig', () => ({
   useEnsembleChartConfig: (config: unknown) => config,
 }))

@@ -1,4 +1,5 @@
 import {
+  DocumentFormat,
   PiWebserviceProvider,
   type Header,
   type TaskRunsFilter,
@@ -64,8 +65,13 @@ export function createPreviousRunFinder(baseUrl: string) {
     const provider = new PiWebserviceProvider(baseUrl, {
       transformRequestFn: createTransformRequestFn({ controller }),
     })
-    const fetchRuns = async (filter: TaskRunsFilter) =>
-      ((await provider.getTaskRuns(filter)).taskRuns ?? []) as ModelRun[]
+    async function fetchRuns(filter: TaskRunsFilter): Promise<ModelRun[]> {
+      const { taskRuns } = await provider.getTaskRuns({
+        ...filter,
+        documentFormat: DocumentFormat.PI_JSON,
+      })
+      return taskRuns ?? []
+    }
 
     async function findRun(): Promise<ModelRun | 'unknownRun' | 'none'> {
       const runs = await fetchRuns({ taskRunIds: taskRunId })

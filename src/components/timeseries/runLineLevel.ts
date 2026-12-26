@@ -5,7 +5,7 @@ export const RunLineLevel = {
   LinkIcon: 1,
   /** The oldest run is index, age and status */
   Short: 2,
-  /** Names are cut off to a few characters */
+  /** Names are cut off to a few characters, the previous run is its icon */
   ShortNames: 3,
   /** The oldest run is in the list */
   List: 4,

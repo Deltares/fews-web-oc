@@ -575,6 +575,50 @@
     "newerRunInProgress": "Newer run in progress",
     "newerRunInProgressHint": "{name}, T0 {date}. Open the task overview."
   },
+  "previousRun": {
+    "show": "Previous run",
+    "name": "Previous run, {t0}",
+    "heading": "Compared with the previous run, {t0}",
+    "series": "Series to compare",
+    "range": "{start} – {end}, the forecast time that both runs have",
+    "level": "Above {level}: {current}; previous run: {previous}",
+    "passage": {
+      "from": "first on {time}",
+      "fromStart": "already at the start",
+      "never": "no value"
+    },
+    "bothBelow": "Both runs stay below {levels}.",
+    "neitherAbove": "Neither run has a value above {levels}.",
+    "highest": "Highest: {current}; previous run: {previous}",
+    "valueOn": "{value} on {time}",
+    "higher": "{value} higher",
+    "lower": "{value} lower",
+    "sameValue": "equally high",
+    "earlier": "{duration} earlier",
+    "later": "{duration} later",
+    "sameTime": "at the same time",
+    "run": {
+      "current": "This run",
+      "previous": "The previous run"
+    },
+    "ends": "{run} has values until {time}.",
+    "endsRising": "{run} has values until {time} and is still rising there, so its maximum cannot be compared.",
+    "rising": "{run} is still rising at the last loaded value, {time}, so its maximum cannot be compared.",
+    "higherAfter": "{run} gets higher after this time: {value} on {time}.",
+    "gaps": "{run} has missing values in this time: it can be above a level earlier, and its maximum can be higher.",
+    "noEnsembles": "Ensembles cannot be compared yet.",
+    "state": {
+      "loading": "Loading…",
+      "failed": "The previous run could not be loaded.",
+      "none": "No earlier run available of this model with the same settings.",
+      "unknownRun": "The run of this series is not known, so its previous run is not known either.",
+      "notInRun": "This series is not in the previous run.",
+      "otherUnit": "The previous run has this series in another unit, so it cannot be compared.",
+      "noValues": "No values to compare in this period.",
+      "noSharedTime": "The forecasts of the two runs have no time in common in this period.",
+      "onlyEnsembles": "Ensembles cannot be compared yet."
+    }
+  },
   "timeSeries": {
     "close": "Close time series",
     "display": "Display",
