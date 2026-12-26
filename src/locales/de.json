@@ -750,7 +750,34 @@
     "textValues": "Die Werte in diesem Diagramm sind Wörter, keine Zahlen. Das Diagramm kann diese noch nicht darstellen.",
     "showAsTable": "Als Tabelle anzeigen",
     "resetZoom": "Zoom zurücksetzen",
-    "resetZoomOfPeriod": "Zoom zurücksetzen, angezeigt wird {period}"
+    "resetZoomOfPeriod": "Zoom zurücksetzen, angezeigt wird {period}",
+    "passages": {
+      "heading": "Aus den Reihen im Diagramm",
+      "period": "Für {start} – {end}. Frühere und spätere Werte sind nicht geladen.",
+      "loadedOnly": "Nur aus den geladenen Werten.",
+      "from": "darüber ab {time}",
+      "fromFirstValue": "darüber ab dem ersten Wert, {time},",
+      "fromPeriodStart": "darüber ab Beginn der geladenen Daten",
+      "until": "bis {time}",
+      "untilLastValue": "bis zum letzten Wert, {time}",
+      "untilPeriodEnd": "bis Ende der geladenen Daten",
+      "more": "+{count} später",
+      "max": "max. {value} am {time}",
+      "gaps": "mit Lücken in den Werten",
+      "below": "{count} Reihe bleibt darunter | {count} Reihen bleiben darunter",
+      "belowOthers": "{count} andere Reihe bleibt darunter | {count} andere Reihen bleiben darunter",
+      "notAbove": "{count} Reihe erreicht den Wert, liegt aber nicht darüber | {count} Reihen erreichen den Wert, liegen aber nicht darüber",
+      "leftOut": {
+        "loading": "{count} Reihe lädt noch | {count} Reihen laden noch",
+        "failed": "{count} Reihe konnte nicht geladen werden | {count} Reihen konnten nicht geladen werden",
+        "noValues": "{count} Reihe ohne Werte | {count} Reihen ohne Werte",
+        "hidden": "{count} ausgeblendete Reihe nicht verglichen | {count} ausgeblendete Reihen nicht verglichen",
+        "ensemble": "{count} Ensemble nicht verglichen | {count} Ensembles nicht verglichen",
+        "area": "{count} Fläche nicht verglichen | {count} Flächen nicht verglichen",
+        "otherLevels": "{count} Reihe ohne diesen Schwellenwert, nicht verglichen | {count} Reihen ohne diesen Schwellenwert, nicht verglichen"
+      },
+      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Ein Beginn kann bis zu {duration} früher liegen."
+    }
   },
   "taskStatus": {
     "status": "Status",

@@ -751,7 +751,34 @@
     "textValues": "This chart has values that are words, not numbers. The chart cannot draw these yet.",
     "showAsTable": "Show as table",
     "resetZoom": "Reset zoom",
-    "resetZoomOfPeriod": "Reset zoom, showing {period}"
+    "resetZoomOfPeriod": "Reset zoom, showing {period}",
+    "passages": {
+      "heading": "From the series in the chart",
+      "period": "For {start} – {end}. Earlier and later values are not loaded.",
+      "loadedOnly": "Only from the loaded values.",
+      "from": "above from {time}",
+      "fromFirstValue": "above from its first value, {time},",
+      "fromPeriodStart": "above from the start of the loaded data",
+      "until": "until {time}",
+      "untilLastValue": "until its last value, {time}",
+      "untilPeriodEnd": "until the end of the loaded data",
+      "more": "+{count} later",
+      "max": "max {value} on {time}",
+      "gaps": "with gaps in the values",
+      "below": "{count} series stays below | {count} series stay below",
+      "belowOthers": "{count} other series stays below | {count} other series stay below",
+      "notAbove": "{count} series reaches it but is not above | {count} series reach it but are not above",
+      "leftOut": {
+        "loading": "{count} series still loading | {count} series still loading",
+        "failed": "{count} series could not be loaded | {count} series could not be loaded",
+        "noValues": "{count} series without values | {count} series without values",
+        "hidden": "{count} hidden series not compared | {count} hidden series not compared",
+        "ensemble": "{count} ensemble not compared | {count} ensembles not compared",
+        "area": "{count} area not compared | {count} areas not compared",
+        "otherLevels": "{count} series without this level, not compared | {count} series without this level, not compared"
+      },
+      "imprecise": "The chart does not have every time step for this period: a start can be up to {duration} earlier."
+    }
   },
   "taskStatus": {
     "status": "Status",

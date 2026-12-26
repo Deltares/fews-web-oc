@@ -40,6 +40,7 @@
         :corner-width="
           settings.legend.placement === 'above chart' ? cornerWidth : 0
         "
+        :get-level-report="isTimeAxis ? getLevelReportOfChart : undefined"
         @toggle="toggleLine"
         @isolate="isolateLine"
       />
@@ -182,6 +183,8 @@ import {
 } from '@/lib/charts/v5/plotSize'
 import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
 import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
+import { getLevelReport } from '@/lib/charts/v5/levelReport'
+import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -507,16 +510,20 @@ interface Message {
   overPlot?: boolean
 }
 
+/** What was asked, which is the visible range when zoomed */
+function getLoadedPeriod(): [Date, Date] | undefined {
+  const [start, end] = props.loadStatus?.period ?? configuredDomain() ?? []
+  return start instanceof Date && end instanceof Date ? [start, end] : undefined
+}
+
 const emptyText = computed<string>((previous) => {
   // Says nothing about a new period before it is loaded
   if (chartState.value.isPrevious && previous) return previous
   const key = emptyState.value === 'unreliable' ? 'onlyUnreliable' : 'noValues'
-  // What was asked, which is the visible range when zoomed
-  const [start, end] = props.loadStatus?.period ?? configuredDomain() ?? []
-  if (!(start instanceof Date) || !(end instanceof Date)) {
-    return t(`charts.${key}InPeriod`)
-  }
-  return t(`charts.${key}`, formatPeriodEnds(start, end))
+  const period = getLoadedPeriod()
+  return period
+    ? t(`charts.${key}`, formatPeriodEnds(...period))
+    : t(`charts.${key}InPeriod`)
 })
 /** The one message of the chart, the first of these that applies */
 const message = computed<Message | undefined>(() => {
@@ -724,6 +731,19 @@ const {
   getThresholdItems,
   selection: crossSectionInteraction,
 })
+const getLoadState = useLoadedPeriods(() => props.loadStatus, getLoadedPeriod)
+/** Lazy, so only worked out for the open list, once for each answer */
+const levelReport = computed(() =>
+  getLevelReport({
+    config: props.config,
+    resources: props.series,
+    levels: thresholds.levels.value,
+    legendItems: legend.value.items,
+    getLoadState,
+    period: getLoadedPeriod(),
+  }),
+)
+const getLevelReportOfChart = () => levelReport.value
 const isLegendOverlay = computed(
   () =>
     !message.value &&
