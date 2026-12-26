@@ -22,6 +22,8 @@ export interface UseFilterLocationsReturn {
    * last locations. Resolves to whether all filters answered.
    */
   refresh: () => Promise<boolean>
+  /** The first filter that has the location, undefined when none has it */
+  getFilterId: (locationId: string) => string | undefined
 }
 
 const emptyFeatureCollection: FeatureCollection<Geometry, Location> = {
@@ -46,6 +48,15 @@ export function useFilterLocations(
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string | undefined>(undefined)
+
+  function getFilterId(locationId: string) {
+    const index = answers.findIndex((answer) =>
+      answer?.features.some(
+        ({ properties }) => properties.locationId === locationId,
+      ),
+    )
+    return toValue(filterIds)[index]
+  }
 
   function resetState(hasFilters: boolean) {
     geojson.value = emptyFeatureCollection
@@ -163,5 +174,6 @@ export function useFilterLocations(
     error,
     answeredAt,
     refresh,
+    getFilterId,
   }
 }

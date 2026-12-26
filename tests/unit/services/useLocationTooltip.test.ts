@@ -193,6 +193,30 @@ describe('useLocationTooltip', () => {
     expect(result.error.value?.message).toBe('Network failure')
   })
 
+  it.each([
+    { status: 400, requests: 1 },
+    { status: 503, requests: 2 },
+  ])(
+    'asks $requests time(s) for a location after answer $status',
+    async ({ status, requests }) => {
+      getLocationsTooltipSpy.mockRejectedValue(
+        new Error('No tooltip', { cause: new Response('', { status }) }),
+      )
+      const location = { filterId: 'filter-1', locationId: `refused-${status}` }
+      const filter = ref<LocationsTooltipFilter | undefined>(location)
+      const result = runInScope(() => useLocationTooltip({ filter }))
+      await flushPromises()
+      expect(result.tooltip.value).toBeNull()
+
+      filter.value = undefined
+      await flushPromises()
+      filter.value = { ...location }
+      await flushPromises()
+      expect(getLocationsTooltipSpy).toHaveBeenCalledTimes(requests)
+      expect(result.tooltip.value).toBeNull()
+    },
+  )
+
   it('does not refetch on a system tick or after time passes', async () => {
     vi.useFakeTimers()
     const systemTick = ref<Date | undefined>(undefined)
