@@ -182,25 +182,23 @@ async function answerWms(
     if (query.get('layers') === 'plain') {
       return new Response('', { status: 500 })
     }
-    return Promise.resolve(
-      Response.json({
-        title: 'Classic',
-        unit: 'mm',
-        legend: [
-          { lowerValue: 0, color: '#ffffff', label: '0' },
-          { lowerValue: 5, color: '#5a7dff', label: '5' },
-          { lowerValue: 30, color: '#0000ff', label: '30' },
-        ].map((entry) =>
-          query.get('layers') === 'classes'
-            ? { ...entry, colorSmoothing: false }
-            : entry,
-        ),
-      }),
-    )
+    return Response.json({
+      title: 'Classic',
+      unit: 'mm',
+      legend: [
+        { lowerValue: 0, color: '#ffffff', label: '0' },
+        { lowerValue: 5, color: '#5a7dff', label: '5' },
+        { lowerValue: 30, color: '#0000ff', label: '30' },
+      ].map((entry) =>
+        query.get('layers') === 'classes'
+          ? { ...entry, colorSmoothing: false }
+          : entry,
+      ),
+    })
   }
   if (wms === 'GetCapabilities') {
     if (query.get('layerType') === 'static') {
-      return Promise.resolve(Response.json({ layers: [], groups: [] }))
+      return Response.json({ layers: [], groups: [] })
     }
     const name = query.get('layers')
     const times = query.has('onlyHeaders') ? undefined : service.visualiserTimes
