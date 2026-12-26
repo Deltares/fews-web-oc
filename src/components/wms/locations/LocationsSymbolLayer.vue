@@ -9,7 +9,7 @@ import type {
 import {
   byEmphasis,
   drawOrder,
-  locationOpacity,
+  iconOpacity,
   placementOrder,
   shouldBehaveLikeChildFilter,
 } from '@/lib/map'
@@ -41,7 +41,7 @@ const filter = computed<SymbolLayerSpecification['filter']>(() => [
 
 const baseLayout = computed<SymbolLayerSpecification['layout']>(() => ({
   'icon-image': ['get', 'webocIcon'],
-  'icon-size': byEmphasis(props.emphasizedIds, 1, 0.8, 0.8),
+  'icon-size': byEmphasis(props.emphasizedIds, 1, 0.8, 0.7),
 }))
 
 // This symbol layer is for the child locations and can't overlap other symbols.
@@ -81,7 +81,7 @@ const layout = computed<SymbolLayerSpecification['layout']>(() => {
 
 const paint = computed<SymbolLayerSpecification['paint']>(() => {
   return {
-    'icon-opacity': locationOpacity(props.emphasizedIds),
+    'icon-opacity': iconOpacity(props.emphasizedIds, props.isDark),
     'text-color': props.isDark ? 'rgb(255,255,255)' : 'rgb(0,0,0)',
     'text-halo-color': props.isDark ? 'rgb(0,0,0)' : 'rgb(255,255,255)',
     'text-halo-width': 1,

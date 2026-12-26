@@ -574,6 +574,10 @@ describe('location map interactions', () => {
     expect(
       JSON.stringify(getPaint(mapIds.location.layer.childSymbol)),
     ).toContain('["child"]')
+    // On a light map
+    expect(
+      getPaint(mapIds.location.layer.childSymbol)?.['icon-opacity'],
+    ).toEqual(expect.arrayContaining([1, 0.5, 0.2]))
     // The others have no name
     expect(JSON.stringify(getFilter(mapIds.location.layer.text))).toContain(
       '["child"],true,false',

@@ -7,13 +7,14 @@ import type {
   Source,
 } from 'maplibre-gl'
 import { computed } from 'vue'
-import { byEmphasis, drawOrder, locationOpacity } from '@/lib/map'
+import { byEmphasis, drawOrder, iconOpacity } from '@/lib/map'
 import { useLayer } from '@/services/useLayer'
 
 interface Props {
   layerId: string
   sourceId: string
   source: Source | undefined
+  isDark: boolean
   visibilityFilter: ExpressionSpecification
   /** Those of the selected levels; none without a level */
   emphasizedIds?: string[]
@@ -22,9 +23,9 @@ interface Props {
 const props = defineProps<Props>()
 
 const paint = computed<CircleLayerSpecification['paint']>(() => {
-  const opacity = locationOpacity(props.emphasizedIds)
+  const opacity = iconOpacity(props.emphasizedIds, props.isDark)
   return {
-    'circle-radius': byEmphasis(props.emphasizedIds, 5, 4, 4),
+    'circle-radius': byEmphasis(props.emphasizedIds, 5, 4, 3.5),
     'circle-color': '#dfdfdf',
     'circle-stroke-color': 'black',
     'circle-stroke-width': 1.5,

@@ -25,6 +25,7 @@
     :layerId="mapIds.location.layer.circle"
     :sourceId="mapIds.location.source"
     :source="source"
+    :isDark="isDark"
     :visibilityFilter="visibilityFilter"
     :emphasizedIds="emphasizedIds"
   />

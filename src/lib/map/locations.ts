@@ -144,8 +144,19 @@ export function byEmphasis<T extends Value>(
 }
 
 /** The opacity of locations while others are set apart */
-export const locationOpacity = (emphasizedIds: string[] | undefined) =>
-  byEmphasis(emphasizedIds, 1, 0.5, 0.3)
+export const locationOpacity = (
+  emphasizedIds: string[] | undefined,
+  other = 0.3,
+) => byEmphasis(emphasizedIds, 1, 0.5, other)
+
+/**
+ * That of icons. Where these overlap it adds up, and on a light map they are
+ * often black, so there it is lower.
+ */
+export const iconOpacity = (
+  emphasizedIds: string[] | undefined,
+  isDark: boolean,
+) => locationOpacity(emphasizedIds, isDark ? 0.3 : 0.2)
 
 /** More than the highest sort key, so that the matches come after all others */
 const ABOVE_ALL = 1e9
