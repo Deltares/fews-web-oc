@@ -10,6 +10,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useSystemTimeStore } from '@/stores/systemTime'
@@ -27,6 +28,10 @@ type Answer = 'ok' | 'wait' | 'fail'
 const service = {
   pictures: 'ok' as Answer,
   layers: 'ok' as Answer,
+  /** The values at a point */
+  values: 'ok' as Answer,
+  /** The queries for them */
+  valueQueries: [] as Record<string, string>[],
   /** The times of the pictures that were asked for, or the area */
   requests: [] as { request: string; time: string | null; bbox: string }[],
   /** The answer to a request for velocities, which a test can give */
@@ -80,6 +85,16 @@ const layers = [
   layerOf('pond', 'Pond', {
     boundingBox: { ...reach, maxx: '402000', miny: '6898000' },
   }),
+  layerOf('total', 'Rain total', {
+    aggregation: [{ aggregationType: 'Accumulation', labels: ['6 hours'] }],
+  }),
+  layerOf('classes', 'Rain class'),
+  layerOf('members', 'Rain of the members', {
+    ensembles: [{ ensembleId: 'spread', ensembleMemberIds: ['1', '2', '3'] }],
+  }),
+  // Its legend does not load
+  layerOf('plain', 'Plain'),
+  layerOf('stations', 'Stations', { onlyGrids: false }),
   layerOf('wind', 'Wind', { animatedVectors: { particleType: 'default' } }),
 ]
 
@@ -122,10 +137,35 @@ function answerWith(
   })
 }
 
+/** Rain that grows with the hours: 0.5 mm more in each. None from 12 to 13 h */
+function valuesAt(query: URLSearchParams): Response {
+  const [start, end] = ['startTime', 'endTime'].map((name) =>
+    Date.parse(query.get(name) ?? ''),
+  )
+  const events = hours
+    .map((time) => new Date(time))
+    .filter((time) => Number(time) >= start && Number(time) <= end)
+    .map((time) => ({
+      date: time.toISOString().slice(0, 10),
+      time: time.toISOString().slice(11, 19),
+      value: time.getUTCHours() === 12 ? '-999' : `${time.getUTCHours() / 2}`,
+      flag: '0',
+    }))
+  const header = {
+    missVal: '-999',
+    units: 'mm',
+    timeStep: { unit: 'second', multiplier: '3600' },
+    ensembleMemberId: query.get('ensembleMemberId') ?? undefined,
+  }
+  return Response.json({ timeSeries: [{ header, events }] })
+}
+
 function mockRequests(locations: [number, number][]) {
   service.pictures = 'ok'
   service.layers = 'ok'
   service.requests = []
+  service.values = 'ok'
+  service.valueQueries = []
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -176,15 +216,22 @@ function mockRequests(locations: [number, number][]) {
       return answerWith(service.pictures, answer, signal)
     }
     if (wms === 'GetLegendGraphic') {
+      if (query.get('layers') === 'plain') {
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
       return Promise.resolve(
         Response.json({
           title: 'Classic',
           unit: 'mm',
           legend: [
-            { lowerValue: 0, color: '#ffffff' },
-            { lowerValue: 5, color: '#5a7dff' },
-            { lowerValue: 30, color: '#0000ff' },
-          ],
+            { lowerValue: 0, color: '#ffffff', label: '0' },
+            { lowerValue: 5, color: '#5a7dff', label: '5' },
+            { lowerValue: 30, color: '#0000ff', label: '30' },
+          ].map((entry) =>
+            query.get('layers') === 'classes'
+              ? { ...entry, colorSmoothing: false }
+              : entry,
+          ),
         }),
       )
     }
@@ -201,6 +248,10 @@ function mockRequests(locations: [number, number][]) {
         .map((layer) => (times ? { ...layer, times } : layer))
       const answer = () => Response.json({ title: 'Story', layers: asked })
       return answerWith(name ? service.layers : 'ok', answer, signal)
+    }
+    if (url.pathname.endsWith('/timeseries/grid')) {
+      service.valueQueries.push(Object.fromEntries(query))
+      return answerWith(service.values, () => valuesAt(query), signal)
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(
@@ -237,9 +288,13 @@ export const Default = defineComponent({
       default: () => [],
     },
     framed: Boolean,
+    /** With the tools to measure and draw */
+    canMeasure: Boolean,
     /** So many maps that move together */
     maps: { type: Number, default: 1 },
     height: { type: Number, default: 420 },
+    /** Whether the configuration has charts of a point */
+    canDoubleClick: { type: Boolean, default: true },
   },
   setup(props) {
     mockRequests(props.locations)
@@ -253,12 +308,19 @@ export const Default = defineComponent({
         value: props.framed ? 'framed' : 'classic',
       })
     }
+    const measuring = userSettings.get('ui.map.measuringTools')
+    if (measuring?.type === 'boolean') {
+      userSettings.add({ ...measuring, value: props.canMeasure })
+    }
     provideMapSync()
 
     const layerName = ref(props.layer)
     const box = ref<string>(props.box)
     const nodeId = ref('reach')
     const settings = getDefaultSettings()
+    settings.map.wmsLayer.doubleClickAction = props.canDoubleClick
+    // Where the chart was asked for, as the router would have it
+    const chart = ref<NavigateRoute['params']>()
     const getNode = (): TopologyNode => ({
       id: nodeId.value,
       name: 'Reach',
@@ -274,6 +336,9 @@ export const Default = defineComponent({
       ['Pictures fail', () => (service.pictures = 'fail')],
       ['Layers fail', () => (service.layers = 'fail')],
       ['Layers come', () => (service.layers = 'ok')],
+      ['Values come', () => (service.values = 'ok')],
+      ['Values wait', () => (service.values = 'wait')],
+      ['Values fail', () => (service.values = 'fail')],
       ['Answer now', () => service.release()],
       ...layers.map(({ name, title }): [string, () => void] => [
         `Layer ${title}`,
@@ -304,6 +369,7 @@ export const Default = defineComponent({
                 topologyNode: getNode(),
                 layerName: layerName.value,
                 settings,
+                onNavigate: (to: NavigateRoute) => (chart.value = to.params),
               }),
             ]),
           ),
@@ -314,6 +380,11 @@ export const Default = defineComponent({
             style: 'display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px',
           },
           choices.map(([name, onClick]) => h('button', { onClick }, name)),
+        ),
+        h(
+          'div',
+          { 'data-testid': 'chart' },
+          Object.values(chart.value ?? {}).join(),
         ),
       ])
   },

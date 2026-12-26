@@ -332,8 +332,7 @@ const startView = map?.getBounds()
 const snapshotFrames = computed(() => {
   const nodeBox =
     props.boundingBox && convertBoundingBoxToLngLatBounds(props.boundingBox)
-  const bounds =
-    findUsefulBox([nodeBox, props.layerOptions?.bbox]) ?? startView
+  const bounds = findUsefulBox([nodeBox, props.layerOptions?.bbox]) ?? startView
   if (!bounds) return []
 
   const snapshotBbox = getMercatorBboxFromBounds(bounds)

@@ -44,7 +44,9 @@
       @doubleclick="onCoordinateClick"
     />
     <MapThemeProvider
-      v-if="currentColourScale || legendPending || crossedLevels.length"
+      v-if="
+        currentColourScale || legendPending || crossedLevels.length || pointText
+      "
       class="tw:contents"
     >
       <MapLegend
@@ -66,8 +68,32 @@
         :bottom="offsetBottomControls"
         :slider="legendSlider"
         @placeSlider="sliderPlacement = $event"
-      />
+        :hasReadout="!!pointText"
+        :mark="pointMark"
+      >
+        <template v-if="pointText" #readout>
+          <PointReadout
+            :text="pointText"
+            :hasFailed="pointState?.status === 'failed'"
+            :canOpenChart="!isPointInChart"
+            @close="point = undefined"
+            @retry="retryPoint"
+            @openChart="openPointChart"
+          />
+        </template>
+      </MapLegend>
     </MapThemeProvider>
+    <MapPointPicker
+      v-if="!independentContext"
+      :enabled="canReadPoint && showLayerControls"
+      :point="pointText && !isPointInChart ? point : undefined"
+      :areLocationsClickable="settings.locationsLayer.singleClickAction"
+      :isInUse="(place) => mapTools?.isUsedAt(place) ?? false"
+      :spoken="pointText?.spoken ?? ''"
+      :quiet="isAnyTimeBusy"
+      @pick="pickPoint"
+      @undo="point = formerPoint"
+    />
     <SelectedCoordinateLayer
       :coordinate="selectedCoordinate"
       @coordinate-moved="onCoordinateMoved"
@@ -118,7 +144,7 @@
         @zoomToLayer="extentControl?.zoomToLayer()"
       />
     </MapThemeProvider>
-    <MapToolsControl :docked="toolsDocked" />
+    <MapToolsControl ref="mapTools" :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
       v-model:docked="toolsDocked"
@@ -433,6 +459,7 @@ import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import debounce from 'lodash-es/debounce'
+import { isEqual } from 'lodash-es'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import {
   LngLat,
@@ -485,6 +512,9 @@ import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
 import MapExtentControl from '@/components/map/MapExtentControl.vue'
+import MapPointPicker from '@/components/map/MapPointPicker.vue'
+import PointReadout from '@/components/wms/PointReadout.vue'
+import { usePointReadout } from '@/services/usePointReadout'
 import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
@@ -734,6 +764,7 @@ const isAnyTimeBusy = computed(
 )
 const {
   drawn: drawnLayer,
+  picture,
   pictureTime,
   hasFailed: hasDrawFailed,
   status: pictureStatus,
@@ -1384,6 +1415,67 @@ function onCoordinateClick(
     +roundCoordinateToString(event.lngLat.lng),
   )
 }
+
+const isLayerReadable = computed(
+  () =>
+    // The same conditions as for the chart of a point
+    props.settings.wmsLayer.doubleClickAction &&
+    (props.layerCapabilities?.onlyGrids ?? true) &&
+    !!props.layerCapabilities?.boundingBox &&
+    // Which of its two directions would the value be of?
+    layerKind.value === LayerKind.Static,
+)
+/** The chosen picture, once it is on the map or has failed */
+const settledPicture = computed(() => {
+  const chosen = getChosenLayerOptions()
+  const onMap =
+    picture.value ?? (hasDrawFailed.value ? layerOptions.value : undefined)
+  return isEqual(chosen, onMap) ? chosen : undefined
+})
+const {
+  point,
+  formerPoint,
+  state: pointState,
+  text: pointText,
+  mark: pointMark,
+  canRead: canReadPoint,
+  pick: pickPoint,
+  retry: retryPoint,
+} = usePointReadout({
+  nodeId: () => props.nodeId,
+  layerState: () => props.layerState,
+  isLayerShown: showLayer,
+  isReadable: isLayerReadable,
+  hasNoData,
+  layerBox,
+  picture: settledPicture,
+  info: () => ({
+    times: props.times ?? [],
+    aggregationType: aggregations.value[0]?.type,
+    runStart: runStart.value,
+    hasElevation: layerHasElevation.value,
+  }),
+  isBusy: () => isAnyTimeBusy.value || !!panel?.hidden.value,
+  member: () =>
+    canSelectEnsemble.value
+      ? ensembleSelection.value?.ensembleMemberId
+      : undefined,
+  scaleUnit: () => currentColourScale.value?.unit,
+})
+const mapTools = useTemplateRef('mapTools')
+
+function openPointChart(): void {
+  if (point.value) onCoordinateMoved(point.value.lat, point.value.lng)
+}
+/** The chart has a mark of its own on the map */
+const isPointInChart = computed(() => {
+  const { lat, lng } = point.value ?? {}
+  if (lat === undefined || lng === undefined) return false
+  return (
+    +roundCoordinateToString(lat) === Number(props.latitude ?? Number.NaN) &&
+    +roundCoordinateToString(lng) === Number(props.longitude ?? Number.NaN)
+  )
+})
 
 function onCoordinateMoved(lat: number, lng: number): void {
   emit(

@@ -1,0 +1,250 @@
+import type { TimeSeriesResponse } from '@deltares/fews-pi-requests'
+import { describe, expect, it } from 'vitest'
+import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
+import {
+  formatPointValue,
+  getPointQuery,
+  readPointValue,
+  type PictureInfo,
+} from '@/lib/map/pointValue'
+
+const HOUR = 3_600_000
+const start = Date.UTC(2026, 11, 26)
+const at = (hour: number) => new Date(start + hour * HOUR)
+const hourly = Array.from({ length: 49 }, (_, hour) => at(hour))
+const point = { lng: 5, lat: 52 }
+
+const info = (more: Partial<PictureInfo> = {}): PictureInfo => ({
+  times: hourly,
+  aggregationType: 'Accumulation',
+  runStart: at(0),
+  hasElevation: false,
+  ...more,
+})
+const picture = (
+  hour: number,
+  more: Partial<AnimatedRasterLayerOptions> = {},
+) => ({ name: 'rain', time: at(hour), elevation: 0, ...more })
+
+interface Answer {
+  hours: number[]
+  value?: (hour: number) => string
+  units?: string
+  /** In hours; null for steps that are not regular */
+  step?: number | null
+}
+function answer({
+  hours,
+  value = () => '0.1',
+  units = 'mm',
+  step = 1,
+}: Answer): TimeSeriesResponse {
+  const header = {
+    missVal: '-999.0',
+    units,
+    timeStep: step
+      ? { unit: 'second', multiplier: String(step * 3600) }
+      : { unit: 'nonequidistant' },
+  }
+  const events = hours.map((hour) => {
+    const [date, time] = at(hour).toISOString().split('T')
+    return { date, time: time.slice(0, 8), value: value(hour), flag: '0' }
+  })
+  return { timeSeries: [{ header, events }] } as unknown as TimeSeriesResponse
+}
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => from + index)
+
+function read(
+  layer: AnimatedRasterLayerOptions,
+  response: TimeSeriesResponse,
+  more?: Partial<PictureInfo>,
+) {
+  const query = getPointQuery(layer, point, info(more))!
+  return readPointValue(response, query, more?.times ?? hourly)
+}
+
+describe('the query for a point', () => {
+  it('asks one time, at the place in the metres of the map', () => {
+    const { filter, kind } = getPointQuery(picture(5), point, info())!
+    expect(kind).toBe('step')
+    expect(filter).toMatchObject({
+      layers: 'rain',
+      startTime: '2026-12-26T05:00:00.000Z',
+      endTime: '2026-12-26T05:00:00.000Z',
+      elevation: undefined,
+    })
+    expect(filter.x).toBeCloseTo(556597, 0)
+    const [west, south, east, north] = filter.bbox
+    expect(west).toBeLessThan(filter.x)
+    expect(east).toBeGreaterThan(filter.x)
+    expect(south).toBeLessThan(filter.y)
+    expect(north).toBeGreaterThan(filter.y)
+  })
+
+  it('has the member, the run and the elevation of the picture', () => {
+    const layer = picture(5, {
+      elevation: -3,
+      taskRunId: 'run-1',
+      ensembleSelection: { ensembleId: 'spread', ensembleMemberId: '7' },
+    })
+    expect(
+      getPointQuery(layer, point, info({ hasElevation: true }))!.filter,
+    ).toMatchObject({
+      elevation: -3,
+      taskRunId: 'run-1',
+      ensembleId: 'spread',
+      ensembleMemberId: '7',
+    })
+  })
+
+  it('takes the step before a time in between, and none after the end', () => {
+    expect(getPointQuery(picture(5.4), point, info())!.time).toEqual(at(5))
+    expect(getPointQuery(picture(48.5), point, info())).toBeUndefined()
+    expect(getPointQuery(picture(-1), point, info())).toBeUndefined()
+  })
+
+  it('has the period of an accumulation, and only of that', () => {
+    const day = picture(30, { aggregationLabel: '1 day' })
+    expect(getPointQuery(day, point, info())).toMatchObject({
+      kind: 'sum',
+      start: at(6),
+      time: at(30),
+    })
+    expect(
+      getPointQuery(day, point, info({ aggregationType: 'Average' }))!.kind,
+    ).toBe('stepOnly')
+
+    const toDisplayTime = picture(5, { aggregationLabel: 'to Display Time' })
+    expect(getPointQuery(toDisplayTime, point, info())).toMatchObject({
+      kind: 'sum',
+      isFromRun: true,
+      start: at(0),
+    })
+    // Without a run nobody knows where it starts
+    expect(
+      getPointQuery(toDisplayTime, point, info({ runStart: undefined }))!.kind,
+    ).toBe('stepOnly')
+  })
+})
+
+describe('the value at a point', () => {
+  const day = (hour: number) => picture(hour, { aggregationLabel: '1 day' })
+
+  it('is that of the step, with its unit', () => {
+    expect(read(picture(5), answer({ hours: [5] }))).toEqual({
+      status: 'value',
+      kind: 'step',
+      unit: 'mm',
+      value: 0.1,
+    })
+  })
+
+  it.each(['-999.0', '-999', 'NaN', ''])('is none for %j', (missing) => {
+    const response = answer({ hours: [5], value: () => missing })
+    expect(read(picture(5), response)).toEqual({ status: 'none' })
+  })
+
+  it('is none without a series, or at another time', () => {
+    expect(read(picture(5), { version: '' })).toEqual({ status: 'none' })
+    expect(read(picture(5), answer({ hours: [6] }))).toEqual({ status: 'none' })
+  })
+
+  it('adds up the steps after the start, up to the time', () => {
+    // FEWS also sends the step at the start, which is of the period before
+    const response = answer({ hours: range(6, 30), value: () => '1' })
+    expect(read(day(30), response)).toMatchObject({
+      kind: 'sum',
+      value: 24,
+      steps: { found: 24, expected: 24 },
+    })
+  })
+
+  it('counts the steps without a value, and those before the data', () => {
+    const response = answer({
+      hours: range(6, 30),
+      value: (hour) => (hour < 13 ? '-999' : '1'),
+    })
+    expect(read(day(30), response)).toMatchObject({
+      value: 18,
+      steps: { found: 18, expected: 24 },
+    })
+    expect(read(day(10), answer({ hours: range(1, 10) }))).toMatchObject({
+      steps: { found: 10, expected: 24 },
+    })
+  })
+
+  it('counts by the times of the layer when the steps are not regular', () => {
+    const times = [...range(0, 12), 15, 18, 21, 24, 30].map(at)
+    const response = (hours: number[]) => answer({ hours, step: null })
+    const hours = [...range(1, 12), 15, 18, 21, 24]
+    expect(read(day(24), response(hours), { times })).toMatchObject({
+      steps: { found: 16, expected: 16 },
+    })
+    // The period starts before the first time
+    expect(read(day(5), response(range(0, 5)), { times })).toMatchObject({
+      steps: { found: 6, expected: 24 },
+    })
+  })
+
+  it('is no sum when a step is longer than the period', () => {
+    const hour = picture(6, { aggregationLabel: '1 hour' })
+    const times = [0, 3, 6, 9].map(at)
+    for (const step of [3, null]) {
+      const response = answer({ hours: [6], step })
+      expect(read(hour, response, { times })).toMatchObject({
+        kind: 'stepOnly',
+        value: 0.1,
+      })
+    }
+  })
+
+  it.each(['mm/h', 'mm/hr', 'm3/s', 'mm h-1', 'mm/15 min'])(
+    'does not add up a rate in %s',
+    (units) => {
+      const response = answer({ hours: range(6, 30), units })
+      expect(read(day(30), response)).toMatchObject({
+        kind: 'stepOnly',
+        unit: units,
+      })
+    },
+  )
+
+  it.each(['mm', 'J/m²', 'kg/m2'])('adds up %s', (units) => {
+    const response = answer({ hours: range(7, 30), units })
+    expect(read(day(30), response)).toMatchObject({ kind: 'sum' })
+  })
+
+  it('takes the member of the map, and no guess of several series', () => {
+    const member = (id: string, value: string) => {
+      const { timeSeries } = answer({ hours: [5], value: () => value })
+      return {
+        ...timeSeries![0],
+        header: { ...timeSeries![0].header!, ensembleMemberId: id },
+      }
+    }
+    const response = {
+      version: '',
+      timeSeries: [member('1', '1'), member('2', '2')],
+    } as TimeSeriesResponse
+    const layer = picture(5, {
+      ensembleSelection: { ensembleId: 'spread', ensembleMemberId: '2' },
+    })
+    expect(read(layer, response)).toMatchObject({ value: 2 })
+    expect(read(picture(5), response)).toEqual({ status: 'several' })
+  })
+})
+
+describe('formatPointValue', () => {
+  it.each([
+    [0, '0'],
+    [-0, '0'],
+    [12.345678, '12.35'],
+    [215, '215'],
+    [0.30000000000000004, '0.3'],
+    [0.00421, '0.00421'],
+    [-0.0049, '-0.0049'],
+  ])('writes %d as %s', (value, text) => {
+    expect(formatPointValue(value)).toBe(text)
+  })
+})

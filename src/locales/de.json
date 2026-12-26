@@ -560,6 +560,24 @@
     "zoomToData": "Dorthin zoomen",
     "retry": "Erneut versuchen"
   },
+  "pointValue": {
+    "at": "um {time}",
+    "sum": "Summe über {period} bis {time}",
+    "sumFrom": "Summe von {start} bis {time}",
+    "stepOnly": "nur der Zeitschritt von {time}",
+    "steps": "{found} Schritte",
+    "oneStep": "1 Schritt",
+    "stepsOf": "{found} von {expected} Schritten",
+    "whenResting": "wird gelesen, wenn die Zeit stillsteht",
+    "reading": "Wird gelesen …",
+    "none": "Kein Wert hier",
+    "several": "Kein einzelner Wert hier",
+    "failed": "Wert nicht geladen",
+    "openChart": "Diagramm öffnen",
+    "close": "Wert schließen",
+    "title": "Wert an einem Punkt",
+    "enterReads": "Enter liest hier den Wert"
+  },
   "mapExtent": {
     "zoomTo": "Zoomen auf",
     "layer": "Layer",

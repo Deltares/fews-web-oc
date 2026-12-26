@@ -9,7 +9,7 @@
   >
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="hasColourPart || hasKey"
+      v-if="hasColourPart || hasKey || hasReadout"
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{ 'map-legend__plate--cramped': isCramped }"
@@ -18,8 +18,13 @@
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
+      <!-- First, so that it is in view when the legend scrolls -->
+      <div v-if="hasReadout" ref="readout" class="map-legend__readout">
+        <slot name="readout" />
+      </div>
       <ThresholdKey
         v-if="hasKey"
+        :class="{ 'map-legend__part--next': hasReadout }"
         v-model:selected="selectedLevels"
         :levels="levels"
         :canSelect="canSelectLevels"
@@ -36,7 +41,7 @@
         ref="colours"
         class="map-legend__colours"
         data-legend-part
-        :class="{ 'map-legend__colours--second': hasKey }"
+        :class="{ 'map-legend__part--next': hasKey || hasReadout }"
         :style="coloursStyle"
       >
         <figcaption
@@ -93,8 +98,9 @@
             :layout="layout"
             :lineHeight="lineHeight"
             :label="barLabel"
+            :mark="mark"
           />
-          <ColourLegendTable v-else :colourMap="colourMap" />
+          <ColourLegendTable v-else :colourMap="colourMap" :mark="mark" />
           <ul v-if="swatches.length" class="map-legend__swatches">
             <li v-for="swatch in swatches" :key="swatch.label">
               <span
@@ -177,6 +183,10 @@ interface Props {
   heading?: LegendHeading
   /** The colours that are not in the list: no data, outside the scale */
   swatches?: LegendSwatch[]
+  /** The slot `readout` has the value at a point */
+  hasReadout?: boolean
+  /** That value, when it is on the colour scale */
+  mark?: number
   /** What the colours do not show at this time */
   note?: string
   /** How old the data is, for a map that says it nowhere else */
@@ -205,6 +215,7 @@ const props = withDefaults(defineProps<Props>(), {
   title: '',
   heading: undefined,
   swatches: () => [],
+  mark: undefined,
   note: '',
   age: '',
   caption: undefined,
@@ -417,6 +428,21 @@ const colours = ref<HTMLElement>()
 const { height: coloursHeight } = useElementSize(colours, undefined, {
   box: 'border-box',
 })
+const readout = ref<HTMLElement>()
+const { height: readoutHeight } = useElementSize(readout, undefined, {
+  box: 'border-box',
+})
+watch(
+  () => props.hasReadout,
+  () => plate.value?.scrollTo({ top: 0 }),
+  { flush: 'post' },
+)
+/** All but the levels */
+const otherHeight = computed(
+  () =>
+    (hasColourPart.value ? coloursHeight.value : 0) +
+    (props.hasReadout ? readoutHeight.value : 0),
+)
 const keyRow = ref(0)
 /** The padding of the plate and of the levels, and the lines */
 const PLATE_EDGE = 16
@@ -439,7 +465,7 @@ const isKeyFolded = computed(() => {
       mapWidth: mapWidth.value,
       mapHeight: mapHeight.value,
       height: legendRoom.value,
-      legendHeight: hasColours.value ? coloursHeight.value : 0,
+      legendHeight: otherHeight.value,
       heading: keyHeading.value,
       row: keyRow.value,
       levels: props.levels.length,
@@ -454,8 +480,8 @@ const keyWidth = computed(
 )
 /** At least one level; when that does not fit the whole legend scrolls */
 const keyListHeight = computed(() => {
-  const legend = hasColours.value ? coloursHeight.value : 0
-  const room = (heightLimit.value ?? Infinity) - legend - keyHeading.value
+  const room =
+    (heightLimit.value ?? Infinity) - otherHeight.value - keyHeading.value
   return Math.max(keyRow.value, room)
 })
 
@@ -586,8 +612,14 @@ const barLabel = computed(
   outline-offset: 1px;
 }
 
+/* Never wider than the legend is without the levels */
+.map-legend__readout {
+  max-width: min(100%, 282px);
+  padding-inline: 8px 4px;
+}
+
 /* Two parts, never one scale */
-.map-legend__colours--second {
+.map-legend__part--next {
   margin-top: 3px;
   padding-top: 3px;
   border-top: var(--ui-border-width) solid var(--ui-border);
@@ -597,7 +629,7 @@ const barLabel = computed(
   padding-block: 1px 0;
 }
 
-.map-legend__plate--cramped .map-legend__colours--second {
+.map-legend__plate--cramped .map-legend__part--next {
   margin-top: 0;
   padding-top: 1px;
 }
