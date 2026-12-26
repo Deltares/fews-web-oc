@@ -216,6 +216,58 @@ test('Alt+click shows only the thresholds, or only a series', async ({
   await expect(lines(page)).toHaveCount(0)
 })
 
+test('a second Alt+click shows what was there before the first', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    subplots: [[item(0), item(1), item(2)]],
+    data: { s0: {}, s1: {}, s2: {} },
+  })
+  const pressed = page.locator('.chart-legend button[aria-pressed="true"]')
+  const [first, second, third] = [0, 1, 2].map((index) =>
+    entries(page).nth(index),
+  )
+  await more(page).click()
+  // Hidden by the user, so they stay hidden
+  await levels(page).first().click()
+  await page.keyboard.press('Escape')
+  await third.click()
+  await expect(lines(page)).toHaveCount(3)
+
+  // By way of another entry, and with the keyboard
+  await first.click({ modifiers: ['Alt'] })
+  await expect(pressed).toHaveCount(1)
+  await expect(lines(page)).toHaveCount(0)
+  await second.press('Alt+Enter')
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  await second.press('Alt+Enter')
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(third).toHaveAttribute('aria-pressed', 'false')
+  await expect(lines(page)).toHaveCount(3)
+
+  // One level, and back
+  await more(page).click()
+  const level = levels(page).nth(2)
+  await level.click({ modifiers: ['Alt'] })
+  await expect(lines(page)).toHaveCount(1)
+  await level.click({ modifiers: ['Alt'] })
+  await expect(lines(page)).toHaveCount(3)
+  await expect(levels(page).first()).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Escape')
+
+  // After another change it is the first time again
+  await first.click({ modifiers: ['Alt'] })
+  await second.click()
+  await first.click({ modifiers: ['Alt'] })
+  await expect(pressed).toHaveCount(1)
+  await first.click({ modifiers: ['Alt'] })
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(third).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('the popover lists the levels, which can be hidden one by one', async ({
   mount,
   page,

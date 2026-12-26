@@ -155,13 +155,13 @@ warningLevelsStore.setAllNodesRequested(true)
 const thresholds = computed(() => warningLevelsStore.allNodes.counts)
 
 // Make sure the threshold levels are up to date for the current topology node.
+// Without a node, or with one that is not in the topology, nothing of the node
+// before it is kept. When the topology arrives later this runs again.
 // Must stay after the first await: on a keyed remount the old view then
 // unmounts, and clears the node, before this sets it again.
 watch(
   () => topologyNode.value?.id,
   (newId) => {
-    if (!newId) return
-
     warningLevelsStore.setTopologyNodeId(newId)
     warningLevelsStore.selectedWarningLevelIds = []
   },

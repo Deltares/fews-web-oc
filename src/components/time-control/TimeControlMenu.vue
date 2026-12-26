@@ -234,7 +234,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, mergeProps, watchEffect, watch } from 'vue'
+import { ref, computed, mergeProps, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { MenuGroupLabel, MenuRadioGroup, MenuTrigger } from '@ui-sdk/vue/menu'
 import { UiSegmentedControl } from '@/components/ui/segmented'
@@ -244,7 +244,6 @@ import {
   chipInteractiveClasses,
 } from '@/components/ui/chip/chip'
 import {
-  fromIsoDate,
   toIsoDate,
   UiPeriodPicker,
   type UiPeriodUnit,
@@ -569,18 +568,6 @@ const runningDotStyle = computed(() => ({
   animationDuration: `${CLOCK_TICK_MS}ms`,
 }))
 
-// Apply the custom period in the display time zone. The picker only reports
-// a complete range, after the second press; see ADR 0001 (#2439).
-watchEffect(() => {
-  if (!isCustomInterval.value) return
-  const [firstDay, lastDay] = pickerDays.value ?? []
-  const start = firstDay ? fromIsoDate(firstDay) : null
-  const end = lastDay ? fromIsoDate(lastDay) : null
-  if (!start || !end) return
-  store.startTime = start
-  store.endTime = toDisplayDateTime(end).endOf('day').toJSDate()
-})
-
 // Show the days of the default or preset period, none for the default
 // A preset without a start or end is open until or from the system time
 watch(
@@ -589,9 +576,15 @@ watch(
     store.endTime,
     getDisplayTimeZone(),
     toIsoDate(store.systemTime),
+    store.customDays,
   ],
   () => {
-    if (isCustomInterval.value) return
+    // The picker only reports a complete range, after the second press; see
+    // ADR 0001 (#2439). The chart can select one too.
+    if (isCustomInterval.value && store.customDays) {
+      pickerDays.value = store.customDays
+      return
+    }
     const { startTime, endTime } = store
     if (!startTime && !endTime) {
       pickerDays.value = null
@@ -614,9 +607,8 @@ const calendarAnchor = computed(() =>
 
 function onPickerUpdate(days: [string, string] | null) {
   if (!days) return
-  store.selectedInterval = 'custom'
   pickerDays.value = days
-  store.notifyPeriodSelected()
+  store.selectDays(days)
 }
 
 watch(

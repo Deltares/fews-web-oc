@@ -4,10 +4,21 @@ import {
   systemTimeAuthority,
   SystemTimeSyncSnapshot,
 } from '@/services/system-time'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { DateTime } from 'luxon'
+import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
 export const CLOCK_TICK_MS = 1000
 const RESYNC_INTERVAL_MS = 60_000
+
+export interface SelectedPeriod {
+  interval: Interval
+  /** Of a custom period */
+  days?: [string, string]
+  /** Of a custom period without days, which has none as long as none is chosen */
+  start?: Date
+  end?: Date
+}
 
 export const useSystemTimeStore = defineStore('systemTime', () => {
   let intervalTimer: ReturnType<typeof setInterval> | undefined = undefined
@@ -22,6 +33,9 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   const startTime = ref<Date>()
   const endTime = ref<Date>()
   const selectedInterval = ref<Interval>('default')
+  // The first and last day of a custom period, as ISO dates in the display time
+  // zone. The last day is included.
+  const customDays = ref<[string, string]>()
   // A preset period is a running window, which moves with the system time
   const isRunningWindow = computed(
     () => typeof selectedInterval.value === 'object',
@@ -33,6 +47,108 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
 
   function notifyPeriodSelected() {
     periodSelectionCount.value++
+  }
+
+  function applyCustomDays() {
+    if (selectedInterval.value !== 'custom' || !customDays.value) return
+    const zone = getDisplayTimeZone() ?? SYSTEM_TIME_ZONE
+    const [start, end] = customDays.value.map((day) =>
+      DateTime.fromISO(day, { zone }),
+    )
+    if (!start.isValid || !end.isValid) return
+    startTime.value = start.toJSDate()
+    endTime.value = end.endOf('day').toJSDate()
+  }
+
+  /** Selects a custom period of whole days, as the period picker does */
+  function selectDays(days: [string, string]) {
+    customDays.value = days
+    selectedInterval.value = 'custom'
+    applyCustomDays()
+    notifyPeriodSelected()
+  }
+
+  /**
+   * The whole days of the period that is shown, for a custom period that starts
+   * from it. A preset can be open until or from the system time.
+   */
+  function getShownDays(): [string, string] | undefined {
+    if (!startTime.value && !endTime.value) return undefined
+    const zone = getDisplayTimeZone() ?? SYSTEM_TIME_ZONE
+    const toDay = (date: Date) =>
+      DateTime.fromJSDate(date, { zone }).toFormat('yyyy-MM-dd')
+    const end = endTime.value
+    return [
+      toDay(startTime.value ?? systemTime.value),
+      // A period ending at midnight does not include the day it ends on
+      toDay(end ? new Date(end.getTime() - 1) : systemTime.value),
+    ]
+  }
+
+  /** What the user selected, to go back to it with `selectPeriod` */
+  function getSelectedPeriod(): SelectedPeriod {
+    return {
+      interval: selectedInterval.value,
+      days: customDays.value,
+      start: startTime.value,
+      end: endTime.value,
+    }
+  }
+
+  function selectPeriod({ interval, days, start, end }: SelectedPeriod) {
+    if (interval === 'custom' && days) {
+      selectDays(days)
+      return
+    }
+    selectedInterval.value = interval
+    if (interval === 'custom') {
+      customDays.value = undefined
+      startTime.value = start
+      endTime.value = end
+    }
+    notifyPeriodSelected()
+  }
+
+  /** A longer period that charts ask for, as long as it is still selected */
+  const extension = shallowRef<{
+    previous: SelectedPeriod
+    selection: number
+    owners: ReadonlySet<symbol>
+  }>()
+  const activeExtension = computed(() =>
+    extension.value?.selection === periodSelectionCount.value
+      ? extension.value
+      : undefined,
+  )
+  const isExtended = computed(() => !!activeExtension.value)
+  const isExtendedBy = (owner: symbol) =>
+    !!activeExtension.value?.owners.has(owner)
+
+  /** The first of several charts that do this has the period of the user */
+  function extendPeriod(owner: symbol, days: [string, string]) {
+    const { previous = getSelectedPeriod(), owners = [] } =
+      activeExtension.value ?? {}
+    selectDays(days)
+    extension.value = {
+      previous,
+      selection: periodSelectionCount.value,
+      owners: new Set([...owners, owner]),
+    }
+  }
+
+  /** Back to the period of the user, for all charts */
+  function restorePeriod() {
+    if (activeExtension.value) selectPeriod(activeExtension.value.previous)
+    extension.value = undefined
+  }
+
+  /** Back when no other chart needs the longer period */
+  function leaveExtension(owner: symbol) {
+    if (!isExtendedBy(owner)) return
+    const owners = new Set(activeExtension.value!.owners)
+    owners.delete(owner)
+    if (owners.size === 0) restorePeriod()
+    else extension.value = { ...activeExtension.value!, owners }
   }
 
   async function syncFromBackend() {
@@ -88,14 +204,28 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     endTime.value = newEndTime
   }
 
-  watch(selectedInterval, () => {
-    if (selectedInterval.value === 'default') {
-      startTime.value = undefined
-      endTime.value = undefined
-    } else {
-      updateRunningWindow()
-    }
-  })
+  // At once, so that a custom period starts from the one that is shown
+  watch(
+    selectedInterval,
+    (interval) => {
+      if (interval === 'custom') {
+        customDays.value ??= getShownDays()
+        applyCustomDays()
+        return
+      }
+      customDays.value = undefined
+      if (interval === 'default') {
+        startTime.value = undefined
+        endTime.value = undefined
+      } else {
+        updateRunningWindow()
+      }
+    },
+    { flush: 'sync' },
+  )
+
+  // The same days in another display time zone
+  watch(getDisplayTimeZone, applyCustomDays)
 
   // Move the running window on each sync, not every clock tick, as a new
   // period reloads the data
@@ -114,5 +244,14 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     isRunningWindow,
     periodSelectionCount,
     notifyPeriodSelected,
+    customDays,
+    selectDays,
+    getSelectedPeriod,
+    selectPeriod,
+    isExtended,
+    isExtendedBy,
+    extendPeriod,
+    restorePeriod,
+    leaveExtension,
   }
 })

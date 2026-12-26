@@ -12,6 +12,15 @@
       :newer-run="newerRun"
       @open-task-overview="openTaskOverview"
     />
+    <OverviewPeakLine
+      v-if="tab === DisplayType.TimeSeriesChart"
+      :messages="peakMessages"
+      :stale-since="overviewStaleSince"
+      :extension="periodExtension"
+      :get-edge-day="getEdgeDay"
+      @extend="extendPeriod"
+      @restore="restorePeriod"
+    />
     <UiWindow v-model="tab" class="tw:w-full tw:flex-1" keep-mounted>
       <UiWindowItem
         v-if="settings.timeSeriesChart.enabled"
@@ -183,7 +192,9 @@ import { getChartImageTitle } from '@/lib/charts/v5/plotImage'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'
+import OverviewPeakLine from './OverviewPeakLine.vue'
 import RunLine from './RunLine.vue'
+import { useOverviewPeaks } from '@/services/useOverviewPeaks'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -506,6 +517,35 @@ const subplots = computed(() =>
     getSubplotWithDomain(subplot, fullDomain.value),
   ),
 )
+
+/** Another display or location, not another period of the same one */
+const viewKey = computed(() => {
+  const { nodeId, plotId, title } = props.config
+  const locationIds = props.config.subplots.flatMap(({ series }) =>
+    series.map(({ locationId }) => locationId),
+  )
+  return JSON.stringify([nodeId, plotId, title, ...new Set(locationIds)])
+})
+const {
+  messages: peakMessages,
+  extension: periodExtension,
+  extendPeriod,
+  restorePeriod,
+  getEdgeDay,
+  staleSince: overviewStaleSince,
+} = useOverviewPeaks({
+  viewKey,
+  charts: () =>
+    subplots.value.filter(
+      ({ id }) =>
+        maximizedChartSubplotId.value === null ||
+        maximizedChartSubplotId.value === id,
+    ),
+  series: chartSeries,
+  status: () => chartLoadStatus?.value,
+  period: fullDomain,
+  visible: visibleDomain,
+})
 
 const elevationChartSubplots = computed(() => {
   if (props.elevationChartConfig) {

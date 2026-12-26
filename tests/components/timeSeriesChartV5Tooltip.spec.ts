@@ -72,3 +72,45 @@ test('a chart of values against values has no time in its tooltip', async ({
   await expect(tooltipOf(page)).toBeVisible()
   await expect(tooltipOf(page)).not.toContainText('1970')
 })
+
+test('many series without a value are one line, not a row each', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount('charts/v5/TimeSeriesChartV5/ManyWithoutValue')
+  const tooltip = tooltipOf(page)
+  const header = tooltip.locator('[data-tooltip-header]')
+  const rows = tooltip.locator('[data-tooltip-entry]')
+  const plot = component.locator(
+    '.chart-container > svg > rect:not([data-layer])',
+  )
+  await expect(plot).toBeVisible()
+  const box = (await plot.boundingBox())!
+  const pointAtHour = (hour: number) =>
+    page.mouse.move(box.x + (box.width * hour) / 48, box.y + 20)
+
+  // 2 series have a value and 1 ended; 20 others never have one
+  await pointAtHour(12)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.last()).toHaveText(/Ended.*ended 1 Dec, 06:00$/)
+  await expect(header).toHaveText(
+    '1 Dec 2026, 12:00 20 other series without a value',
+  )
+  const lines = await header.evaluate(
+    (element) =>
+      element.clientHeight /
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+  )
+  expect(Math.floor(lines)).toBe(2)
+  await expect(tooltip).toHaveAccessibleName(/20 other series without a value/)
+  if (process.env.CHART_THRESHOLD_SHOTS) {
+    await page.screenshot({
+      path: `${process.env.CHART_THRESHOLD_SHOTS}/tooltip-many.png`,
+    })
+  }
+
+  // Of those that have ended few have values
+  await pointAtHour(44)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.filter({ hasText: 'ended' })).toHaveCount(3)
+})

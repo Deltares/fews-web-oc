@@ -24,7 +24,8 @@ function getValue({ value }: HeaderThreshold): number {
   return value?.trim() ? Number(value) : Number.NaN
 }
 
-function isSameValue(a: number, b: number): boolean {
+/** FEWS can have 152.09999 for 152.1, as a number of single precision */
+export function isSameValue(a: number, b: number): boolean {
   return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a))
 }
 

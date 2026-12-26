@@ -46,6 +46,8 @@ const topology: TopologyNode[] = [
   },
   // Locations of its own and a node below with crossings
   { ...leaf('branch', 'Branch'), topologyNodes: [leaf('twig', 'Twig')] },
+  // The same, but FEWS does send the levels of the node itself
+  { ...leaf('trunk', 'Trunk'), topologyNodes: [leaf('shoot', 'Shoot')] },
   // A count whose nodes are not in the menu
   { ...leaf('stem', 'Stem'), topologyNodes: [leaf('bud', 'Bud')] },
   leaf('unknown', 'Unknown reach'),
@@ -124,6 +126,7 @@ const all: TopologyThresholdNode[] = [
   { id: 'lower', filterLocationsCount: 3 },
   { id: 'elsewhere', filterLocationsCount: 1 },
   { id: 'twig', filterLocationsCount: 4 },
+  { id: 'shoot', filterLocationsCount: 2 },
 ]
 
 /**
@@ -138,6 +141,16 @@ function answeredNodes(nodeId: string | null) {
   if (nodeId === null) return all
   if (nodeId === 'upper') return [upper]
   if (nodeId === 'numbers') return [numbered]
+  if (nodeId === 'trunk') {
+    return [
+      {
+        ...upper,
+        id: 'trunk',
+        filterLocationsCount: 0,
+        levelThresholdCrossings: [],
+      },
+    ]
+  }
   if (nodeId === 'stem') return [{ id: 'stem', filterLocationsCount: 23 }]
   // As FEWS does for a node it does not know
   if (nodeId === 'unknown') return all
@@ -187,7 +200,8 @@ function mockRequests() {
 const Scenario = defineComponent({
   props: {
     ...frameProps,
-    nodeId: { type: String, required: true },
+    /** Without one: a page without a node */
+    nodeId: { type: String, default: undefined },
     first: {
       type: String as PropType<Answers>,
       default: 'ok' as Answers,
@@ -214,7 +228,7 @@ const Scenario = defineComponent({
     const store = useWarningLevelsStore()
     store.setMenuNodes(topology)
     store.setAllNodesRequested(true)
-    const nodeId = ref(props.nodeId)
+    const nodeId = ref<string | undefined>(props.nodeId)
     store.setTopologyNodeId(nodeId.value)
     function openOtherNode() {
       nodeId.value = 'numbers'
@@ -237,7 +251,7 @@ const Scenario = defineComponent({
         h('div', { style: 'display: flex; height: 560px' }, [
           h('div', { style: 'flex: 1; min-width: 0' }, [
             h(TopologySidePanel, {
-              topologyNode: topologyNodesStore.getNodeById(nodeId.value),
+              topologyNode: topologyNodesStore.getNodeById(nodeId.value ?? ''),
               showActiveThresholdCrossingsForFilters: true,
               componentSettingsReady: true,
               onNavigate: (to: NavigateRoute) =>
@@ -268,7 +282,7 @@ const Scenario = defineComponent({
   },
 })
 
-function scenario(nodeId: string, first: Answers = 'ok') {
+function scenario(nodeId?: string, first: Answers = 'ok') {
   return defineComponent({
     props: frameProps,
     setup: (props) => () => h(Scenario, { ...props, nodeId, first }),
@@ -282,5 +296,7 @@ export const Nothing = scenario('quiet')
 export const NodesBelow = scenario('rivers')
 export const NumberedLevels = scenario('numbers')
 export const Parent = scenario('branch')
+export const ParentWithLevels = scenario('trunk')
+export const NoNode = scenario()
 export const CountOnly = scenario('stem')
 export const UnknownNode = scenario('unknown')

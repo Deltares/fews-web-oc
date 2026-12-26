@@ -58,6 +58,7 @@
       </div>
     </template>
   </UiToolbarItems>
+  <ChartLevelPassages v-if="getLevelReport" :get-report="getLevelReport" />
   <div
     class="tw:mt-1 tw:border-0 tw:border-t tw:border-solid tw:border-(--ui-border) tw:px-2 tw:pt-2 tw:text-muted"
   >
@@ -78,6 +79,8 @@ import { focusRingClasses } from '@/components/ui/button/variants'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue } from '@/lib/charts/v5/legendValues'
+import type { LevelReport } from '@/lib/charts/v5/levelReport'
+import ChartLevelPassages from './ChartLevelPassages.vue'
 import SeriesSwatch from './SeriesSwatch.vue'
 import { useLegendActions } from './useLegendActions'
 import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
@@ -89,6 +92,8 @@ const props = defineProps<{
   time?: number
   /** A finger has no Alt key, so each series gets a button instead */
   touch?: boolean
+  /** When the series are above the levels; only called while this is open */
+  getLevelReport?: () => LevelReport | undefined
 }>()
 
 const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()

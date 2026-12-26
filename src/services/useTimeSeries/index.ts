@@ -584,6 +584,7 @@ function convertTimeSeriesResultToSeries(
   series.header.timeStep = header.timeStep
   series.header.parameter = header.parameterId
   series.header.location = header.stationName
+  series.header.locationId = header.locationId
   series.header.source = header.moduleInstanceId
   series.header.thresholds = header.thresholds
   if (header.forecastDate) {

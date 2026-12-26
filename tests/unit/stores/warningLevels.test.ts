@@ -102,6 +102,8 @@ describe('useWarningLevelsStore', () => {
     expect(store.thresholds).toBeUndefined()
     expect(store.warningLevels).toEqual([])
     expect(store.crossings).toEqual([])
+    // Nothing is under way, so it is not loading
+    expect(store.request.status).toBe('idle')
   })
 
   it('fetches thresholds for the selected nodeId and derives warning levels and crossings', async () => {

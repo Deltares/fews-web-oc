@@ -1,4 +1,4 @@
-import { defineComponent, h, onUnmounted, watchEffect } from 'vue'
+import { computed, defineComponent, h, onUnmounted, watchEffect } from 'vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
@@ -52,6 +52,14 @@ export const Marks = defineComponent({
     close: { type: Boolean, default: false },
     verticalProfile: { type: Boolean, default: false },
     width: { type: String, default: '780px' },
+    height: { type: String, default: '420px' },
+    legend: { type: String, default: undefined },
+    /** The series in the legend; more make it a button when it is on the plot */
+    seriesCount: { type: Number, default: 2 },
+    /** Hours from the start of the period to T0 */
+    t0Hours: { type: Number, default: 48 },
+    /** The selected time in hours after T0 */
+    selectedHours: { type: Number, default: undefined },
     /** Hours between the two runs */
     apart: { type: Number, default: 18 },
     /** FEWS time in hours after T0; without it there is no Now line */
@@ -74,24 +82,40 @@ export const Marks = defineComponent({
 
     const group = createChartHandlersGroup()
     const settings = getDefaultSettings().charts.timeSeriesChart
-    const config: ChartConfig = {
+    if (props.legend) {
+      settings.legend.placement =
+        props.legend as typeof settings.legend.placement
+    }
+    const extra = Array.from(
+      { length: props.seriesCount - 2 },
+      (_, index) => `Level station ${index + 3}`,
+    )
+    const createConfig = (): ChartConfig => ({
       id: 'levels',
       title: '',
       xAxis: [
         {
           kind: 'time',
-          domain: [new Date(START), new Date(START + 96 * HOUR)],
+          domain: [
+            new Date(T0 - props.t0Hours * HOUR),
+            new Date(T0 + (96 - props.t0Hours) * HOUR),
+          ],
         },
       ],
       yAxis: [{ kind: 'value', label: 'Water level', unit: 'm' }],
       series: [
         chartSeries('hindcast', 'Level [1] Hindcast', 'steelblue'),
         chartSeries('forecast', 'Level [1] Forecast', 'mediumpurple'),
+        ...extra.map((name) => chartSeries(name, name, 'gray')),
       ],
-    }
+    })
+    const config = computed(createConfig)
     const resources = {
       hindcast: series(START, 49, 0),
       forecast: series(T0, 60, 48),
+      ...Object.fromEntries(
+        extra.map((name, index) => [name, series(START, 96, index)]),
+      ),
     }
     return () => {
       const runMarks: ChartRunMark[] = [
@@ -111,14 +135,24 @@ export const Marks = defineComponent({
       return frame(props as FrameProps, () =>
         h(
           'div',
-          { style: { display: 'flex', height: '420px', width: props.width } },
+          {
+            style: {
+              display: 'flex',
+              height: props.height,
+              width: props.width,
+            },
+          },
           h(TimeSeriesChartV5, {
-            config,
+            config: config.value,
             series: resources,
             group,
             settings,
             verticalProfile: props.verticalProfile,
             runMarks,
+            highlightTime:
+              props.selectedHours === undefined
+                ? undefined
+                : new Date(T0 + props.selectedHours * HOUR),
             forecastLegend:
               '[1] Coastal model · T0 24 Dec 2026, 01:00 CET · Current',
           }),

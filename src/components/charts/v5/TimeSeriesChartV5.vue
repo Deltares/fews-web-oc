@@ -40,6 +40,7 @@
         :corner-width="
           settings.legend.placement === 'above chart' ? cornerWidth : 0
         "
+        :get-level-report="isTimeAxis ? getLevelReportOfChart : undefined"
         @toggle="toggleLine"
         @isolate="isolateLine"
       />
@@ -182,6 +183,8 @@ import {
 } from '@/lib/charts/v5/plotSize'
 import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
 import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
+import { getLevelReport } from '@/lib/charts/v5/levelReport'
+import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -192,6 +195,7 @@ import {
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
+import { useMarkerLabels } from '@/lib/charts/v5/useMarkerLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -377,7 +381,12 @@ const crossSectionInteraction = crossSectionSelect(
 )
 function getTooltipOptions() {
   return isTimeAxis.value
-    ? { layout: 'columns' as const, ...createTooltipFormatters(t, d) }
+    ? {
+        layout: 'columns' as const,
+        ...createTooltipFormatters(t, d, (formatMissing) =>
+          tooltipInteraction.update({ formatMissing }),
+        ),
+      }
     : { layout: 'inline' as const, formatHeader: undefined }
 }
 
@@ -507,16 +516,20 @@ interface Message {
   overPlot?: boolean
 }
 
+/** What was asked, which is the visible range when zoomed */
+function getLoadedPeriod(): [Date, Date] | undefined {
+  const [start, end] = props.loadStatus?.period ?? configuredDomain() ?? []
+  return start instanceof Date && end instanceof Date ? [start, end] : undefined
+}
+
 const emptyText = computed<string>((previous) => {
   // Says nothing about a new period before it is loaded
   if (chartState.value.isPrevious && previous) return previous
   const key = emptyState.value === 'unreliable' ? 'onlyUnreliable' : 'noValues'
-  // What was asked, which is the visible range when zoomed
-  const [start, end] = props.loadStatus?.period ?? configuredDomain() ?? []
-  if (!(start instanceof Date) || !(end instanceof Date)) {
-    return t(`charts.${key}InPeriod`)
-  }
-  return t(`charts.${key}`, formatPeriodEnds(start, end))
+  const period = getLoadedPeriod()
+  return period
+    ? t(`charts.${key}`, formatPeriodEnds(...period))
+    : t(`charts.${key}InPeriod`)
 })
 /** The one message of the chart, the first of these that applies */
 const message = computed<Message | undefined>(() => {
@@ -724,6 +737,19 @@ const {
   getThresholdItems,
   selection: crossSectionInteraction,
 })
+const getLoadState = useLoadedPeriods(() => props.loadStatus, getLoadedPeriod)
+/** Lazy, so only worked out for the open list, once for each answer */
+const levelReport = computed(() =>
+  getLevelReport({
+    config: props.config,
+    resources: props.series,
+    levels: thresholds.levels.value,
+    legendItems: legend.value.items,
+    getLoadState,
+    period: getLoadedPeriod(),
+  }),
+)
+const getLevelReportOfChart = () => levelReport.value
 const isLegendOverlay = computed(
   () =>
     !message.value &&
@@ -773,6 +799,14 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
+useMarkerLabels(
+  () => plot.value?.element,
+  () =>
+    isLegendOverlay.value
+      ? legendContainer.value?.firstElementChild
+      : undefined,
+  () => [legendOverlayStyle.value, legend.value, plotSize.value],
+)
 watch(
   [() => plotSize.value.height, labelCount],
   ([height, count]) => {
@@ -968,7 +1002,19 @@ watch(
   { immediate: true },
 )
 
+interface Isolation {
+  /** The entry that is shown alone */
+  id: string
+  /** The ids of the series that were hidden before the first one */
+  hiddenSeries: Set<string>
+  hiddenThresholds: ReturnType<typeof thresholds.getHidden>
+}
+/** Until the user hides or shows something else, or the plot is another one */
+let isolation: Isolation | undefined
+watch([plot, () => props.config.id], () => (isolation = undefined))
+
 function toggleLine(id: string) {
+  isolation = undefined
   const { items } = legend.value
   const levels = findLegendLevels(items, id)
   if (levels) {
@@ -979,10 +1025,36 @@ function toggleLine(id: string) {
   if (item) plot.value?.legend.setVisible(id, item.hidden, 'external')
 }
 
-/** Shows only one entry, or only one of the thresholds next to the series */
+/**
+ * Shows only one entry, or only one of the thresholds next to the series. For
+ * the entry that is already alone it shows what was there before.
+ */
 function isolateLine(id: string) {
   const model = plot.value?.legend
   if (!model) return
+  const seriesEntries = model.entries
+    .get()
+    .filter((entry) => !isThresholdEntry(entry))
+  if (isolation?.id === id) {
+    const { hiddenSeries, hiddenThresholds } = isolation
+    isolation = undefined
+    thresholds.restoreHidden(hiddenThresholds)
+    for (const entry of seriesEntries) {
+      model.setVisible(entry.id, !hiddenSeries.has(entry.id), 'external')
+    }
+    return
+  }
+  // From one entry to another the way back is still to what was there first
+  isolation = {
+    hiddenSeries: new Set(
+      seriesEntries
+        .filter(({ visibility }) => visibility === 'hidden')
+        .map((entry) => entry.id),
+    ),
+    hiddenThresholds: thresholds.getHidden(),
+    ...isolation,
+    id,
+  }
   const levels = findLegendLevels(legend.value.items, id)
   thresholds.hideAll()
   if (!levels) {
@@ -991,8 +1063,8 @@ function isolateLine(id: string) {
   }
   thresholds.setHidden(levels, false)
   if (!legend.value.items.some((item) => item.id === id)) return
-  for (const entry of model.entries.get()) {
-    if (!isThresholdEntry(entry)) model.setVisible(entry.id, false, 'external')
+  for (const entry of seriesEntries) {
+    model.setVisible(entry.id, false, 'external')
   }
 }
 
@@ -1065,6 +1137,16 @@ function getImage() {
 
 defineExpose({ getSvgElement, getImage })
 </script>
+
+<style>
+/*
+ * The number of series without a value is on a line of its own. The tooltip is
+ * in the body, and has a style of its own when it hardly fits.
+ */
+.fews-chart-tooltip [data-tooltip-header] {
+  white-space: pre-line !important;
+}
+</style>
 
 <style scoped>
 .chart-v5 {

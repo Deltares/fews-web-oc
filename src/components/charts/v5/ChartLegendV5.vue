@@ -83,6 +83,7 @@
           :values="values"
           :time="time"
           :touch="isTouch"
+          :get-level-report="hasLevels ? getLevelReport : undefined"
           @toggle="emit('toggle', $event)"
           @isolate="emit('isolate', $event)"
         />
@@ -132,6 +133,7 @@ import {
   type LegendItem,
 } from '@/lib/charts/v5/legend'
 import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
+import type { LevelReport } from '@/lib/charts/v5/levelReport'
 import { useInputModality } from '@/services/useBreakpoints'
 import { useDensity } from '@/services/useDensity'
 import { getWidth } from '../fittedButton'
@@ -158,6 +160,8 @@ const props = defineProps<{
   collapsed?: boolean
   /** The width of the buttons in the corner that it leaves room for */
   cornerWidth?: number
+  /** When the series are above the levels; only called for an open list */
+  getLevelReport?: () => LevelReport | undefined
 }>()
 
 const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()

@@ -1198,3 +1198,62 @@ export const ImageExport = defineComponent({
       )
   },
 })
+
+/**
+ * 20 series that never have a value, one that ended after 6 hours and two that
+ * have a value each hour until 40 hours, in a period of 48
+ */
+export const ManyWithoutValue = defineComponent({
+  props: frameProps,
+  setup(props) {
+    setDisplayTimeZone('UTC')
+    const group = createChartHandlersGroup()
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    const start = Date.UTC(2026, 11, 1)
+    const hourly = (hours: number) =>
+      ({
+        header: { unit: 'm' },
+        data: Array.from({ length: hours + 1 }, (_, hour) => ({
+          x: new Date(start + hour * HOUR),
+          y: Math.sin(hour / 6),
+          flag: '0',
+        })),
+      }) as unknown as Series
+    const names = [
+      ...Array.from({ length: 20 }, (_, index) => `Empty ${index + 1}`),
+      'Ended',
+      'Level one',
+      'Level two',
+    ]
+    const [template] = levelChart('level').series
+    const config: ChartConfig = {
+      ...levelChart('level'),
+      xAxis: [
+        {
+          kind: 'time',
+          domain: [new Date(start), new Date(start + 48 * HOUR)],
+        },
+      ],
+      series: names.map((name) => ({
+        ...template,
+        id: name,
+        name,
+        dataResources: [name],
+      })),
+    }
+    const series: Record<string, Series> = {
+      ...Object.fromEntries(names.map((name) => [name, levelSeries([])])),
+      Ended: hourly(6),
+      'Level one': hourly(40),
+      'Level two': hourly(40),
+    }
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          { style: { height: '400px', display: 'flex', width: '100%' } },
+          [h(TimeSeriesChartV5, { config, series, settings, group })],
+        ),
+      )
+  },
+})
