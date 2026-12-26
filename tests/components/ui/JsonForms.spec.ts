@@ -256,7 +256,9 @@ test('initial blank and non-number text stay empty, show errors and keep the dat
   const hex = component.getByRole('textbox', { name: 'Hex*' })
   await expect(hex).toHaveValue('')
   await expect(hex).toHaveAttribute('aria-invalid', 'true')
-  await expect(hex).toHaveAccessibleDescription('"Hex" must be a number')
+  await expect(hex).toHaveAccessibleDescription(
+    '"Hex" must be a number, "0x10" is not',
+  )
 
   const blankRequired = component.getByRole('textbox', {
     name: 'Blank required*',

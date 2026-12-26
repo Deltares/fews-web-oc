@@ -1118,6 +1118,16 @@ Form controls, shared field wrapper and validation in
 - **Texts and locale.** Default labels (clear, increase/decrease, file
   input texts, empty text, …) come from `t('common.…')`; props override
   them. `UiNumberField` formats in the app locale unless `locale` is set.
+- **Typed numbers.** `UiNumberField` reads typed text itself, because ui-sdk
+  drops characters it does not know ("12,5" becomes 125 in English) and
+  rounds to the step, which is 1 without a `step`. The rule: the decimal sign
+  the field shows, group separators only where the field writes them or none
+  at all, and nothing else (`field/numberText.ts`). Other text stays in the
+  field with an error, and the value goes back to what it was. A step is only
+  for stepping. A number out of range goes to the limit when the field is
+  left. With `asTyped`, for a caller that validates (the number control of
+  JSON Forms), it is passed on as typed, and unreadable text gives `NaN`.
+  Use `:format="{ maximumFractionDigits: 0 }"` for whole numbers.
 
 ### Date/time inputs and pickers (#2424)
 

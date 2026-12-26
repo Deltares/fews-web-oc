@@ -205,7 +205,6 @@ describe('getErrorsForProperties', () => {
       ])
       expect(keywordsOf('0x10', 'integer', true, { minimum: 20 })).toEqual([
         'type',
-        'type',
       ])
       expect(
         keywordsOf('Infinity', 'number', true, { minimum: 1, maximum: 10 }),
@@ -225,8 +224,22 @@ describe('getErrorsForProperties', () => {
     })
 
     it('does not take "0x10" as an integer', () => {
-      expect(keywordsOf('0x10', 'integer')).toEqual(['type', 'type'])
+      expect(keywordsOf('0x10', 'integer')).toEqual(['type'])
       expect(keywordsOf('16', 'integer')).toEqual([])
+    })
+
+    it('names stored text in the message, and not what has no text', () => {
+      const messageOf = (value: string | number, type: 'number' | 'integer') =>
+        getErrorsForProperties({ level: value }, schemaOf(type), referenceTime)
+          .map((error) => error.message)
+          .join()
+      expect(messageOf('0x10', 'number')).toBe(
+        '"Level" must be a number, "0x10" is not',
+      )
+      expect(messageOf('12,5', 'integer')).toBe(
+        '"Level" must be an integer, "12,5" is not',
+      )
+      expect(messageOf(Number.NaN, 'number')).toBe('"Level" must be a number')
     })
 
     it('checks the step, with room for the rounding of decimals', () => {

@@ -319,7 +319,10 @@ function getValueErrors(
     case 'integer':
       return [
         ...getIntegerErrors(value, path, title),
-        ...getNumberErrors(value, path, title, property),
+        // One error for a value that is no number at all
+        ...(readNumber(String(value)) === undefined
+          ? []
+          : getNumberErrors(value, path, title, property)),
       ]
     case 'number':
       return getNumberErrors(value, path, title, property)
@@ -357,7 +360,7 @@ function getIntegerErrors(
       instancePath: path,
       schemaPath: `${schemaPathOf(path)}/type`,
       params: { type: 'integer' },
-      message: `"${title}" must be an integer`,
+      message: `"${title}" must be an integer${describeStored(value)}`,
     },
   ]
 }
@@ -394,7 +397,7 @@ function getNumberErrors(
         instancePath: path,
         schemaPath: `${schemaPathOf(path)}/type`,
         params: { type: 'number' },
-        message: `"${title}" must be a number`,
+        message: `"${title}" must be a number${describeStored(value)}`,
       },
     ]
   }
@@ -433,6 +436,11 @@ function getNumberErrors(
   }
 
   return errors
+}
+
+/** Names stored text in a message; the field for the value can't show it */
+function describeStored(value: ScenarioValue | undefined): string {
+  return typeof value === 'string' ? `, "${value}" is not` : ''
 }
 
 /** With room for the rounding of decimals: 0.3 is a multiple of 0.1 */

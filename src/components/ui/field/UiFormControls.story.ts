@@ -105,6 +105,43 @@ export const Controls = defineComponent({
   },
 })
 
+/** Number fields with groups, whole numbers, a large step and percents */
+export const NumberFields = defineComponent({
+  props: {
+    ...frameProps,
+    locale: { type: String, default: 'en-GB' },
+  },
+  setup(props) {
+    const values = ref<Record<string, number | null>>({
+      Plain: 1234.5,
+      Days: 2,
+      Limit: 20000,
+      Share: 0.25,
+    })
+    const options = {
+      Plain: { max: 5000, wheel: true },
+      Days: { min: 1, max: 365, format: { maximumFractionDigits: 0 } },
+      Limit: { min: 1, step: 10000, format: { maximumFractionDigits: 0 } },
+      Share: { format: { style: 'percent', maximumFractionDigits: 1 } },
+    } as const
+    return () =>
+      frame(props as FrameProps, () => [
+        ...Object.entries(options).map(([label, fieldProps]) =>
+          h(UiNumberField, {
+            key: label,
+            ...fieldProps,
+            label,
+            locale: props.locale,
+            modelValue: values.value[label],
+            'onUpdate:modelValue': (value: number | null) =>
+              (values.value = { ...values.value, [label]: value }),
+          }),
+        ),
+        h('output', { 'data-testid': 'values' }, JSON.stringify(values.value)),
+      ])
+  },
+})
+
 export const ValidationForm = defineComponent({
   props: frameProps,
   setup(props) {
