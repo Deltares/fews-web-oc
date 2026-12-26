@@ -16,6 +16,7 @@ const run = (id: string, time0: string, options: object = {}) =>
     dispatchTime: `2026-12-${time0}:30:00Z`,
     status: 'completed fully successful',
     workflowId: 'coastal',
+    forecast: true,
     ...options,
   }) as ModelRun
 
@@ -44,6 +45,8 @@ describe('findPreviousRun', () => {
     ['failed', { status: 'failed' }],
     ['is of another workflow', { workflowId: 'inland' }],
     ['has a what-if scenario', { whatIfScenarioId: 'dry' }],
+    ['has a what-if scenario by its other name', { whatIfId: 'dry' }],
+    ['is not a forecast', { forecast: false }],
     ['has a what-if template', { whatIfTemplateId: 'gates' }],
   ])('leaves out a run that %s', (_, options) => {
     expect(
@@ -57,6 +60,25 @@ describe('findPreviousRun', () => {
     expect(findPreviousRun(run('current', '26T08', settings), runs)?.id).toBe(
       'dry',
     )
+  })
+})
+
+describe('findPreviousRun of a what-if run', () => {
+  const current = run('current', '26T08', { whatIfScenarioId: 'dry' })
+
+  it.each([
+    ['without a scenario', {}],
+    ['with another scenario', { whatIfScenarioId: 'wet' }],
+    ['with another scenario by its other name', { whatIfId: 'wet' }],
+  ])('does not take a run %s', (_, options) => {
+    expect(
+      findPreviousRun(current, [run('other', '25T20', options)]),
+    ).toBeUndefined()
+  })
+
+  it('takes one with the same scenario, by either name', () => {
+    const other = run('other', '25T20', { whatIfId: 'dry' })
+    expect(findPreviousRun(current, [other])).toBe(other)
   })
 })
 

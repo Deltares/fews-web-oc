@@ -2,11 +2,13 @@ import type { TaskRun as FewsPiTaskRun } from '@deltares/fews-pi-requests'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { TaskStatus } from '@/lib/taskruns/types'
+import { getWhatIfScenarioId } from '@/lib/taskruns/whatIf'
 
 /** A task run with its what-if settings, which the types do not have yet */
 export type ModelRun = FewsPiTaskRun & {
   whatIfTemplateId?: string
   whatIfScenarioId?: string
+  whatIfId?: string
 }
 
 const FINISHED = new Set<string>([
@@ -19,8 +21,10 @@ const FINISHED = new Set<string>([
 const getSettings = (run: ModelRun) =>
   JSON.stringify([
     run.workflowId,
+    // A forecast and e.g. an update of states are not runs of one kind
+    run.forecast,
     run.whatIfTemplateId || null,
-    run.whatIfScenarioId || null,
+    getWhatIfScenarioId(run) ?? null,
   ])
 
 /**
