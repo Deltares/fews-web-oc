@@ -1,11 +1,10 @@
 <template>
-  <p
+  <output
     v-if="thresholdCountsNotice"
-    role="status"
-    class="threshold-counts-notice tw:m-0 tw:flex-none tw:px-3 tw:py-1 tw:text-sm tw:text-muted"
+    class="threshold-counts-notice tw:block tw:flex-none tw:px-3 tw:py-1 tw:text-sm tw:text-muted"
   >
     {{ thresholdCountsNotice }}
-  </p>
+  </output>
   <HierarchicalMenu v-model:active="active" :type="menuType" :items="items" />
 </template>
 

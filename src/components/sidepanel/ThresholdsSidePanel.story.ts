@@ -106,6 +106,13 @@ const all: TopologyThresholdNode[] = [
 type Answers = 'ok' | 'failed' | 'never'
 let answers: Answers = 'ok'
 
+/** The nodes FEWS would answer for a request; without a node: all of them. */
+function answeredNodes(nodeId: string | null) {
+  if (nodeId === null) return all
+  if (nodeId === 'upper') return [upper]
+  return all.filter((node) => node.id === nodeId && nodeId === 'rivers')
+}
+
 function mockRequests() {
   provideHostWebserviceContext({
     getBaseUrl: () => storyServiceUrl,
@@ -140,12 +147,7 @@ function mockRequests() {
       return Promise.resolve(new Response('', { status: 500 }))
     }
     const nodeId = url.searchParams.get('nodeId')
-    const topologyNodes =
-      nodeId === null
-        ? all
-        : nodeId === 'upper'
-          ? [upper]
-          : all.filter((node) => node.id === nodeId && nodeId === 'rivers')
+    const topologyNodes = answeredNodes(nodeId)
     return Promise.resolve(Response.json({ topologyNodes }))
   }) as typeof window.fetch
   return systemTick

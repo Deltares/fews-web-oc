@@ -151,13 +151,13 @@
       <p v-else-if="store.crossings.length" class="tw:m-0 tw:px-3 tw:py-2">
         {{ t('thresholds.noneSelected') }}
       </p>
-      <p v-else class="tw:m-0 tw:px-3 tw:py-2" role="status">
+      <output v-else class="tw:block tw:px-3 tw:py-2">
         {{
           store.locationCount === 0
             ? t('thresholds.noLevelCrossed', { node: nodeName })
             : t('thresholds.countNotAvailable')
         }}
-      </p>
+      </output>
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
         ref="virtualScroll"

@@ -1,6 +1,6 @@
 <template>
   <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:px-3 tw:py-2">
-    <span role="status">{{ text }}</span>
+    <output>{{ text }}</output>
     <UiButton v-if="retry" size="sm" variant="outlined" @click="emit('retry')">
       {{ t('thresholds.retry') }}
     </UiButton>

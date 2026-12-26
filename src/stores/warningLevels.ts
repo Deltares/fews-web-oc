@@ -76,14 +76,14 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     const levels: WarningLevel[] = (thresholds.value?.levels ?? []).map(
       (level) => {
         // For warning levels with severity 0 we have no crossings
-        const aggregated = level.aggregatedCount
-        const locationCount =
-          level.severity > 0
-            ? countFor(level.id)
-            : aggregated !== undefined && aggregated >= 0
-              ? aggregated
-              : undefined
-        return { ...level, locationCount }
+        if (level.severity > 0) {
+          return { ...level, locationCount: countFor(level.id) }
+        }
+        const aggregated = level.aggregatedCount ?? -1
+        return {
+          ...level,
+          locationCount: aggregated >= 0 ? aggregated : undefined,
+        }
       },
     )
 
