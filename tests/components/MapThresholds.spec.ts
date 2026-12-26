@@ -123,6 +123,24 @@ test('a new kind of crossing is shown while the control is away', async ({
   await expect(offMap(page)).toHaveCount(0)
 })
 
+test('a node without the control hides no kind, and keeps the choice', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await kinds(page).nth(1).click()
+  await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
+  const toggle = page.getByRole('button', { name: 'Toggle the control' })
+
+  await toggle.click()
+  await expect(kinds(page)).toHaveCount(0)
+  await expect(offMap(page)).toHaveCount(0)
+
+  await toggle.click()
+  await expect(kinds(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
+  await expect(offMap(page)).toHaveText(/Weir\s*not on map/)
+})
+
 test('the mark is readable on a narrow dark screen', async ({
   mount,
   page,

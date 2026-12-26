@@ -55,6 +55,7 @@ function location(id: string, levelId?: string): Feature<Point, Location> {
 let locationsAnswer: Feature<Point, Location>[]
 let crossingsAnswer: Crossings
 let failing: 'thresholds' | 'locations' | undefined
+let isCountOnly: boolean
 let pinia: Pinia
 let scope: EffectScope
 let systemTick = ref<Date>()
@@ -62,6 +63,7 @@ const getLocations = vi.fn()
 
 beforeEach(() => {
   failing = undefined
+  isCountOnly = false
   getLocations.mockReset()
   getLocations.mockImplementation(async () => {
     if (failing === 'locations') throw new Error('no locations')
@@ -82,12 +84,14 @@ beforeEach(() => {
       id: 'node',
       filterLocationsCount: new Set(crossingsAnswer.map(([id]) => id)).size,
       levelThresholdWarningLevels: levels,
-      levelThresholdCrossings: crossingsAnswer.map(([locationId, levelId]) => ({
-        locationId,
-        parameterId: 'H',
-        warningLevelId: levelId,
-        severity: levels.find((level) => level.id === levelId)!.severity,
-      })),
+      levelThresholdCrossings: isCountOnly
+        ? undefined
+        : crossingsAnswer.map(([locationId, levelId]) => ({
+            locationId,
+            parameterId: 'H',
+            warningLevelId: levelId,
+            severity: levels.find((level) => level.id === levelId)!.severity,
+          })),
     } as unknown as TopologyThresholdNode
     return { topologyNodes: [node] }
   })
@@ -511,5 +515,137 @@ describe('what was decided about a location', () => {
 
     expect(map.marker('b')).toBe('high.svg')
     expect(map.marker('a')).toBe('low.svg')
+  })
+})
+
+/** So that the next answer is later than the one before it */
+const later = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+describe('a stale overview and locations answered after it', () => {
+  it('does not lower a higher crossing of the locations', async () => {
+    const map = await setup([location('a')], [['a', 'low']])
+    failing = 'thresholds'
+    await refreshOverview([['a', 'low']])
+    expect(map.marker('a')).toBe('low.svg')
+
+    await later()
+    locationsAnswer = [location('a', 'high')]
+    await map.refreshLocations()
+    await flush()
+
+    expect(map.marker('a')).toBe('high.svg')
+    map.store.selectedWarningLevelIds = ['high']
+    expect(map.shown()).toEqual(['a'])
+    map.store.selectedWarningLevelIds = ['low']
+    expect(map.shown()).toEqual(['a'])
+  })
+
+  it('still raises a lower crossing of the locations', async () => {
+    const map = await setup([location('a')], [['a', 'high']])
+    failing = 'thresholds'
+    await refreshOverview([['a', 'high']])
+
+    await later()
+    locationsAnswer = [location('a', 'low')]
+    await map.refreshLocations()
+    await flush()
+
+    expect(map.marker('a')).toBe('high.svg')
+  })
+})
+
+describe('a filter that fails', () => {
+  /** What the filters answer; undefined fails */
+  let answers: Record<string, Feature<Point, Location>[] | undefined>
+
+  beforeEach(() => {
+    getLocations.mockImplementation(async ({ filterId }) => {
+      const features = answers[filterId]
+      if (!features) throw new Error('no locations')
+      return structuredClone({ type: 'FeatureCollection', features })
+    })
+  })
+
+  it('does not hold back what the other filters answer', async () => {
+    answers = { filter: [location('a', 'low'), location('b')] }
+    const map = await setup([], [], 'node', ['filter', 'broken'])
+    expect(map.marker('a')).toBe('low.svg')
+
+    answers.filter = [location('a'), location('b', 'high')]
+    await refreshOverview([])
+
+    expect(map.marker('a')).toBe('gauge.svg')
+    expect(map.marker('b')).toBe('high.svg')
+  })
+
+  it('keeps its last answer, which does not count as a new one', async () => {
+    answers = { filter: [location('a')], other: [location('b', 'high')] }
+    const map = await setup([], [], 'node', ['filter', 'other'])
+    await later()
+    await refreshOverview([])
+    expect(map.marker('b')).toBe('gauge.svg')
+
+    failing = 'thresholds'
+    await refreshOverview([])
+    await later()
+    answers.other = undefined
+    await map.refreshLocations()
+    await flush()
+
+    expect(map.answer.value.features).toHaveLength(2)
+    expect(map.marker('b')).toBe('gauge.svg')
+  })
+})
+
+describe('locations older than the first overview', () => {
+  const locations = [location('a'), location('b', 'high')]
+
+  it('are asked again when they miss one of its locations', async () => {
+    failing = 'thresholds'
+    const map = await setup(locations, [])
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 3_600_000)
+    failing = undefined
+    locationsAnswer = [location('a', 'high'), location('b')]
+
+    await refreshOverview([['unknown', 'high']])
+
+    expect(getLocations).toHaveBeenCalledTimes(2)
+    expect(map.marker('a')).toBe('high.svg')
+
+    await refreshOverview([['unknown', 'high']])
+    expect(getLocations).toHaveBeenCalledTimes(2)
+  })
+
+  it('are not asked again when they have each of its locations', async () => {
+    failing = 'thresholds'
+    await setup(locations, [])
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 3_600_000)
+    failing = undefined
+
+    await refreshOverview([['a', 'high']])
+
+    expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('an overview that changes to a count only', () => {
+  it('asks the locations again, for what it had cleared', async () => {
+    const map = await setup(
+      [location('a', 'high'), location('b')],
+      [['b', 'low']],
+    )
+    expect(map.marker('a')).toBe('gauge.svg')
+
+    await later()
+    isCountOnly = true
+    await refreshOverview([['b', 'low']])
+
+    expect(getLocations).toHaveBeenCalledTimes(2)
+    expect(map.marker('a')).toBe('high.svg')
+
+    await refreshOverview([['b', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(2)
   })
 })

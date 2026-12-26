@@ -17,7 +17,13 @@ import {
   overviewClearsOthers,
 } from '@/lib/thresholds/mapCrossings'
 import { convertGeoJsonToFewsPiLocation } from '@/lib/topology/locations'
+import { RESYNC_INTERVAL_MS } from '@/stores/systemTime'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
+
+type LocationFeature = GeoJSON.Feature<GeoJSON.Geometry, Location>
+
+/** The signature of an overview that only counts the crossings */
+const COUNT_ONLY = 'count'
 
 interface Options {
   /** The answer of the locations request */
@@ -25,8 +31,8 @@ interface Options {
   isLoading: MaybeRefOrGetter<boolean>
   /** A request of the present locations failed */
   hasFailed: MaybeRefOrGetter<boolean>
-  /** When the present locations were last answered */
-  answeredAt: MaybeRefOrGetter<Date | undefined>
+  /** When each of the present locations was last answered, in ms */
+  answeredAt: MaybeRefOrGetter<ReadonlyMap<string, number>>
   /** The node of the map; none for a map that follows no overview */
   nodeId: MaybeRefOrGetter<string | undefined>
   /** Asks for the locations again, keeping the present ones until then */
@@ -62,37 +68,45 @@ export function useMapThresholds(options: Options) {
         knowsCrossings: store.locationCount !== undefined,
         isEachOnMap: isEachOnMap.value,
         isLocationsComplete: isLocationsComplete.value,
-        isStale: store.request.stale,
-        locationsAnsweredAt: toValue(options.answeredAt)?.getTime(),
-        overviewAnsweredAt: store.request.checkedAt?.getTime(),
       }),
   )
 
-  // What was last decided, for as long as there is no newer locations answer
+  // What was last decided about each location, for as long as it has no newer
+  // answer
   let last:
     | {
         answer: FeatureCollection<Geometry, Location>
-        answeredAt: Date | undefined
         geojson: FeatureCollection<Geometry, Location>
+        decided: Map<string, { answeredAt?: number; feature: LocationFeature }>
       }
     | undefined
   // The same object for as long as nothing differs: the map gets its source
   // again for each new one
   const geojson = computed<FeatureCollection<Geometry, Location>>(() => {
     const answer = toValue(options.geojson)
-    const answeredAt = toValue(options.answeredAt)
+    const times = toValue(options.answeredAt)
     const previous = last?.answer === answer ? last : undefined
-    const features = follows.value
-      ? applyCrossingsToFeatures(
-          answer.features,
-          store.crossings,
-          clearsOthers.value,
-          store.levelOrder,
-          previous?.answeredAt === answeredAt
-            ? previous?.geojson.features
-            : undefined,
-        )
-      : answer.features
+    const isNewer = (locationId: string) =>
+      store.request.stale &&
+      (times.get(locationId) ?? 0) > (store.request.checkedAt?.getTime() ?? 0)
+    let features = answer.features
+    if (follows.value) {
+      const before = features.map((feature) => {
+        const { locationId } = feature.properties
+        const decided = last?.decided.get(locationId)
+        return decided && decided.answeredAt === times.get(locationId)
+          ? decided.feature
+          : feature
+      })
+      features = applyCrossingsToFeatures(
+        features,
+        store.crossings,
+        clearsOthers.value,
+        store.levelOrder,
+        before,
+        isNewer,
+      )
+    }
     let result = answer
     if (features !== answer.features) {
       const isUnchanged = previous?.geojson.features.every((feature, index) => {
@@ -105,7 +119,13 @@ export function useMapThresholds(options: Options) {
       })
       result = isUnchanged ? previous!.geojson : { ...answer, features }
     }
-    last = { answer, answeredAt, geojson: result }
+    const decided = new Map(
+      result.features.map((feature) => {
+        const { locationId } = feature.properties
+        return [locationId, { answeredAt: times.get(locationId), feature }]
+      }),
+    )
+    last = { answer, geojson: result, decided }
     return result
   })
 
@@ -134,15 +154,24 @@ export function useMapThresholds(options: Options) {
     },
   )
 
-  // Where the overview does not name each location like the map, it cannot say
-  // that a crossing has ended, so the locations are asked again when the
-  // crossings change. Also when they are not all there.
+  /** FEWS says how many locations cross a level, but not which */
+  const isCountOnly = computed(
+    () =>
+      store.request.status === 'ready' &&
+      store.kind === 'levels' &&
+      store.locationCount === undefined,
+  )
+  const crossingsNow = () => {
+    if (isCountOnly.value) return COUNT_ONLY
+    if (store.locationCount === undefined) return undefined
+    return crossingsSignature(store.crossings)
+  }
+
+  // Where the overview does not name each location like the map, or does not
+  // name them at all, it cannot say that a crossing has ended, so the locations
+  // are asked again when the crossings change. Also when they are not all there.
   const signature = computed(() =>
-    follows.value &&
-    store.locationCount !== undefined &&
-    isLocationsComplete.value
-      ? crossingsSignature(store.crossings)
-      : undefined,
+    follows.value && isLocationsComplete.value ? crossingsNow() : undefined,
   )
   /** The crossings the locations are known to go with */
   let seen: { nodeId: string; signature: string } | undefined
@@ -162,12 +191,25 @@ export function useMapThresholds(options: Options) {
     compareCrossings()
   }
 
+  /** Whether locations are older than one refresh of the overview */
+  const isOutdated = () =>
+    Date.now() - Math.min(...toValue(options.answeredAt).values()) >
+    RESYNC_INTERVAL_MS
+
   function compareCrossings() {
     const value = signature.value
     if (value === undefined || asking) return
     const crossed = { nodeId: store.nodeId!, signature: value }
-    if (seen?.nodeId !== crossed.nodeId || isEachOnMap.value) seen = crossed
-    else if (seen.signature !== value) void ask(crossed)
+    // The first crossings of a node go with locations that are recent, or that
+    // have each of them
+    const isKnown =
+      seen?.nodeId === crossed.nodeId
+        ? isEachOnMap.value && value !== COUNT_ONLY
+        : isEachOnMap.value || !isOutdated()
+    if (isKnown) seen = crossed
+    else if (seen?.nodeId !== crossed.nodeId || seen.signature !== value) {
+      void ask(crossed)
+    }
   }
 
   watch(
@@ -181,8 +223,12 @@ export function useMapThresholds(options: Options) {
       if (!checkedAt || asking) return
       const hasFailed =
         toValue(options.hasFailed) && !toValue(options.isLoading)
-      if (hasFailed) void ask()
-      else compareCrossings()
+      const value = crossingsNow()
+      if (hasFailed) {
+        void ask(
+          value ? { nodeId: store.nodeId!, signature: value } : undefined,
+        )
+      } else compareCrossings()
     },
   )
 

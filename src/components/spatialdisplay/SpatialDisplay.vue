@@ -274,7 +274,7 @@ const {
   geojson,
   isLoading: () => isLoadingLocations.value,
   hasFailed: () => !!locationsError.value,
-  answeredAt: () => locationsAnsweredAt?.value,
+  answeredAt: () => locationsAnsweredAt?.value ?? new Map(),
   // A map for a report follows neither the overview nor its level filter
   nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
   refreshLocations: () => refreshLocations(),

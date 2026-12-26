@@ -23,6 +23,7 @@ import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
 import SpatialDisplay from './SpatialDisplay.vue'
+import { getDefaultSettings } from '@/lib/topology/componentSettings'
 
 const node: TopologyNode = {
   id: 'reach',
@@ -158,6 +159,22 @@ const Scenario = defineComponent({
     )
     const workflowsStore = useWorkflowsStore()
     workflowsStore.isDrawingBoundingBox = false
+    const hasControl = ref(true)
+    // A new object for each, as the settings of another node are
+    const settings = computed(() => {
+      const defaults = getDefaultSettings()
+      const { locationsLayer } = defaults.map
+      return {
+        ...defaults,
+        map: {
+          ...defaults.map,
+          locationsLayer: {
+            ...locationsLayer,
+            locationSearchEnabled: hasControl.value,
+          },
+        },
+      }
+    })
     function refresh(level: string) {
       ahead = level
       systemTick.value = new Date()
@@ -170,6 +187,7 @@ const Scenario = defineComponent({
             h(SpatialDisplay, {
               topologyNode: node,
               locationIds: locationIds.value,
+              settings: settings.value,
               onNavigate: (to: NavigateRoute) => (route.value = to),
             }),
           ]),
@@ -197,6 +215,12 @@ const Scenario = defineComponent({
                 'button',
                 { onClick: () => (workflowsStore.isDrawingBoundingBox = true) },
                 'Draw a box',
+              ),
+              // As at a node that has no locations control
+              h(
+                'button',
+                { onClick: () => (hasControl.value = !hasControl.value) },
+                'Toggle the control',
               ),
               // What search offers
               h(

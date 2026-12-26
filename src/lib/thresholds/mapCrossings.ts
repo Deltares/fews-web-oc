@@ -39,26 +39,14 @@ export interface OverviewState {
   isEachOnMap: boolean
   /** The locations are all there: not loading, and no request failed */
   isLocationsComplete: boolean
-  /** The last refresh of the overview failed */
-  isStale: boolean
-  /** When the locations and the overview were last answered, in ms */
-  locationsAnsweredAt?: number
-  overviewAnsweredAt?: number
 }
 
 /**
  * Whether the overview can say that a location it does not list has no
- * crossing. A location it does list always follows it.
+ * crossing. A location it does list follows it.
  */
 export function overviewClearsOthers(state: OverviewState): boolean {
-  const isOlder =
-    (state.locationsAnsweredAt ?? 0) > (state.overviewAnsweredAt ?? 0)
-  return (
-    state.knowsCrossings &&
-    state.isEachOnMap &&
-    state.isLocationsComplete &&
-    !(state.isStale && isOlder)
-  )
+  return state.knowsCrossings && state.isEachOnMap && state.isLocationsComplete
 }
 
 /**
@@ -67,6 +55,10 @@ export function overviewClearsOthers(state: OverviewState): boolean {
  * without it such a location stays as it is in `last`, the features decided
  * before from the same answer. A feature that does not change stays the same
  * object, and so does the list.
+ *
+ * `isNewer` says that a location was answered after an overview that could not
+ * be refreshed since. Such an overview can only add to it: the location keeps
+ * the higher of the two severities.
  */
 export function applyCrossingsToFeatures(
   features: LocationFeature[],
@@ -74,6 +66,7 @@ export function applyCrossingsToFeatures(
   clearOthers: boolean,
   order?: readonly string[],
   last: LocationFeature[] = features,
+  isNewer: (locationId: string) => boolean = () => false,
 ): LocationFeature[] {
   const highest = new Map(
     highestCrossings(crossings, order).map((c) => [c.locationId, c]),
@@ -82,11 +75,17 @@ export function applyCrossingsToFeatures(
   let changed = false
   const result = features.map((feature, index) => {
     const { thresholdSeverity, thresholdIconName, ...rest } = feature.properties
+    const crossing = highest.get(rest.locationId)
+    if (
+      isNewer(rest.locationId) &&
+      (crossing?.severity ?? 0) <= (thresholdSeverity ?? 0)
+    ) {
+      return feature
+    }
     if (!clearOthers && !listed.has(rest.locationId)) {
       changed ||= last[index] !== feature
       return last[index]
     }
-    const crossing = highest.get(rest.locationId)
     // A location without a threshold and one that does not cross are the same
     // to FEWS, so only a crossing is taken away
     if (!crossing && (thresholdSeverity ?? 0) <= 0) return feature
@@ -115,7 +114,8 @@ export function applyCrossingsToFeatures(
 /**
  * The locations of the selected levels, from the features as the map has them.
  * For a location the overview lists, its level ids say which it crosses; for
- * one it does not list, only the severity of the feature can. A selected level
+ * one it does not list, only the severity of the feature can. So can it for a
+ * feature that is higher than the overview lists. A selected level
  * of severity 0 adds the locations without a crossing. FEWS does not say which
  * locations it counts for such a level, so they need not be the same.
  */
@@ -126,19 +126,20 @@ export function locationsOfLevels(
 ): string[] {
   const ids = new Set(levels.map((level) => level.id))
   const severities = new Set(levels.map((level) => level.severity))
-  const listed = new Map<string, { isSelected: boolean; crosses: boolean }>()
+  const listed = new Map<string, { isSelected: boolean; severity: number }>()
   for (const { locationId, levelId, severity } of crossings) {
     const location = listed.get(locationId)
     listed.set(locationId, {
       isSelected: !!location?.isSelected || ids.has(levelId),
-      crosses: !!location?.crosses || severity > 0,
+      severity: Math.max(location?.severity ?? 0, severity),
     })
   }
   const isShown = ({ locationId, thresholdSeverity = 0 }: Location) => {
     const location = listed.get(locationId)
-    if (location) {
-      return location.isSelected || (!location.crosses && severities.has(0))
+    if (location && thresholdSeverity <= location.severity) {
+      return location.isSelected || (!location.severity && severities.has(0))
     }
+    if (location?.isSelected) return true
     return severities.has(Math.max(thresholdSeverity, 0))
   }
   return features.flatMap(({ properties }) =>

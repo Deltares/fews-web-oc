@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Location } from '@deltares/fews-pi-requests'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchLocationsAsGeoJson } from './locations'
+import { fetchLocationsPerFilter, mergeLocations } from './locations'
 
 const { getLocations } = vi.hoisted(() => ({
   getLocations: vi.fn(),
@@ -36,20 +36,38 @@ function collection(
   return { type: 'FeatureCollection', features }
 }
 
-describe('fetchLocationsAsGeoJson', () => {
-  it('removes duplicate locations when merging filter results', async () => {
-    const firstSharedLocation = feature('shared')
-    const uniqueLocation = feature('unique')
-    const duplicateSharedLocation = feature('shared')
+describe('fetchLocationsPerFilter', () => {
+  it('gives no locations for a filter that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     getLocations
-      .mockResolvedValueOnce(collection(firstSharedLocation, uniqueLocation))
-      .mockResolvedValueOnce(collection(duplicateSharedLocation))
+      .mockRejectedValueOnce(new Error('no locations'))
+      .mockResolvedValueOnce(collection(feature('a')))
 
-    const result = await fetchLocationsAsGeoJson('base-url', [
-      'first-filter',
-      'second-filter',
+    const result = await fetchLocationsPerFilter('base-url', ['x', 'y'])
+
+    expect(result).toEqual([undefined, [feature('a')]])
+  })
+})
+
+describe('mergeLocations', () => {
+  const first = feature('shared')
+  const unique = feature('unique')
+  const second = feature('shared')
+
+  it.each([
+    ['the first of equally late answers', 1, 1, first],
+    ['the first when it is later', 2, 1, first],
+    ['the second when it is later', 1, 2, second],
+  ])('takes a location once: %s', (_name, at, otherAt, expected) => {
+    const { geojson, answeredAt } = mergeLocations([
+      { features: [first, unique], answeredAt: at },
+      undefined,
+      { features: [second], answeredAt: otherAt },
     ])
 
-    expect(result.features).toEqual([firstSharedLocation, uniqueLocation])
+    expect(geojson.features).toEqual([expected, unique])
+    expect(geojson.features[0]).toBe(expected)
+    expect(answeredAt.get('shared')).toBe(Math.max(at, otherAt))
+    expect(answeredAt.get('unique')).toBe(at)
   })
 })

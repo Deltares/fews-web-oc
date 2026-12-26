@@ -521,6 +521,8 @@ const knownLocationCategories = useStorage<string[]>(
 )
 // Kept here: the locations control is not always on the map
 const hiddenLocationCategories = computed(() => {
+  // Without the control there is no way to show a kind again
+  if (!props.settings.locationsLayer.locationSearchEnabled) return []
   const selected = new Set(selectedLocationCategories.value)
   return knownLocationCategories.value.filter(
     (category) => !selected.has(category),

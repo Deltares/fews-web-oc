@@ -4,7 +4,9 @@ import type { Ref, MaybeRefOrGetter, ShallowRef } from 'vue'
 import { ref, watch, shallowRef, toValue } from 'vue'
 import {
   convertGeoJsonToFewsPiLocation,
-  fetchLocationsAsGeoJson,
+  fetchLocationsPerFilter,
+  mergeLocations,
+  type FilterAnswer,
 } from '@/lib/topology/locations'
 
 export interface UseFilterLocationsReturn {
@@ -13,11 +15,11 @@ export interface UseFilterLocationsReturn {
   geojson: ShallowRef<FeatureCollection<Geometry, Location>>
   isReady: Ref<boolean>
   isLoading: Ref<boolean>
-  /** When the present locations were last answered; none without an answer */
-  answeredAt: ShallowRef<Date | undefined>
+  /** When each of the present locations was last answered, in ms */
+  answeredAt: ShallowRef<ReadonlyMap<string, number>>
   /**
-   * Asks for the same locations again. The present ones stay until there is an
-   * answer of all filters. Resolves to whether there was one.
+   * Asks for the same locations again. A filter that does not answer keeps its
+   * last locations. Resolves to whether all filters answered.
    */
   refresh: () => Promise<boolean>
 }
@@ -38,7 +40,9 @@ export function useFilterLocations(
 
   const locations = shallowRef<Location[]>([])
 
-  const answeredAt = shallowRef<Date>()
+  const answeredAt = shallowRef<ReadonlyMap<string, number>>(new Map())
+  /** The last good answer of each filter, in the order of the filters */
+  let answers: (FilterAnswer | undefined)[] = []
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string | undefined>(undefined)
@@ -47,14 +51,29 @@ export function useFilterLocations(
     geojson.value = emptyFeatureCollection
     locations.value = []
     error.value = undefined
-    answeredAt.value = undefined
+    answeredAt.value = new Map()
+    answers = []
     isReady.value = !hasFilters
     isLoading.value = hasFilters
   }
 
-  function setResult(result: FeatureCollection<Geometry, Location>) {
-    geojson.value = result
-    locations.value = convertGeoJsonToFewsPiLocation(result)
+  /** Takes over what the filters answered. Returns whether all of them did. */
+  function setAnswers(results: (FilterAnswer['features'] | undefined)[]) {
+    const now = Date.now()
+    results.forEach((features, index) => {
+      if (features) answers[index] = { features, answeredAt: now }
+    })
+    const isComplete = results.every((features) => features)
+    error.value = isComplete ? undefined : 'error-loading'
+
+    const merged = mergeLocations(answers)
+    // Not a new object for the same answer, which would redraw the map
+    if (JSON.stringify(merged.geojson) !== JSON.stringify(geojson.value)) {
+      geojson.value = merged.geojson
+      locations.value = convertGeoJsonToFewsPiLocation(merged.geojson)
+    }
+    answeredAt.value = merged.answeredAt
+    return isComplete
   }
 
   // At most one refresh at a time
@@ -62,23 +81,16 @@ export function useFilterLocations(
     { controller: AbortController; result: Promise<boolean> } | undefined
 
   async function requestAgain(ids: string[], controller: AbortController) {
-    let hasFailed = false
     try {
-      const result = await fetchLocationsAsGeoJson(
+      const results = await fetchLocationsPerFilter(
         baseUrl,
         ids,
         toValue(filterOptions),
         controller,
-        () => (hasFailed = true),
       )
-      if (controller.signal.aborted || hasFailed) return false
-      // Not a new object for the same answer, which would redraw the map
-      if (JSON.stringify(result) !== JSON.stringify(geojson.value)) {
-        setResult(result)
-      }
-      error.value = undefined
-      answeredAt.value = new Date()
-      return true
+      // Without any answer nothing changes
+      if (controller.signal.aborted || !results.some(Boolean)) return false
+      return setAnswers(results)
     } catch {
       return false
     }
@@ -108,17 +120,13 @@ export function useFilterLocations(
   ) {
     const { signal } = controller
     try {
-      const result = await fetchLocationsAsGeoJson(
+      const results = await fetchLocationsPerFilter(
         baseUrl,
         ids,
         options,
         controller,
-        () => (error.value = 'error-loading'),
       )
-      if (signal.aborted) return
-
-      setResult(result)
-      answeredAt.value = new Date()
+      if (!signal.aborted) setAnswers(results)
     } catch {
       if (!signal.aborted) error.value = 'error-loading'
     } finally {

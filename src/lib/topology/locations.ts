@@ -8,26 +8,17 @@ import { Feature, FeatureCollection, Geometry } from 'geojson'
 import { createTransformRequestFn } from '../requests/transformRequest'
 
 /**
- * Fetch locations for a list of filterIds as GeoJSON.
+ * Fetch the locations of each of a list of filterIds as GeoJSON.
  *
- * This merges the results for all filterIds into a single GeoJSON object.
- * Locations returned by multiple filterIds are only included once.
- *
- * @param provider FEWS PI Webservices provider.
- * @param filterIds List of filterIds for which to fetch locations as GeoJSON.
- * @param onFailure Called when the request of a filter failed, so the result
- * misses its locations.
- * @returns GeoJSON result with locations for all specified filterIds.
+ * @returns Per filterId its locations, or undefined when its request failed.
  */
-export async function fetchLocationsAsGeoJson(
+export async function fetchLocationsPerFilter(
   baseUrl: string,
   filterIds: string[],
   filterOptions?: Partial<LocationsFilter>,
   controller?: AbortController,
-  onFailure?: () => void,
-): Promise<FeatureCollection<Geometry, Location>> {
+): Promise<(Feature<Geometry, Location>[] | undefined)[]> {
   controller?.signal.throwIfAborted()
-  // Fetch GeoJSON for all filterIds.
   const provider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn({ controller }),
   })
@@ -45,27 +36,54 @@ export async function fetchLocationsAsGeoJson(
     settledResponses.find((res) => res.status === 'rejected') as
       PromiseRejectedResult | undefined
   )?.reason
+  if (error) console.error('Error fetching locations:', error)
 
-  if (error) {
-    console.error('Error fetching locations:', error)
-    onFailure?.()
-  }
+  return settledResponses.map((res) =>
+    res.status === 'fulfilled' ? res.value.features : undefined,
+  )
+}
 
-  // Merge them into a single GeoJSON, keeping the first occurrence of each location.
-  const seenLocationIds = new Set<string>()
+export interface FilterAnswer {
+  features: Feature<Geometry, Location>[]
+  /** In ms */
+  answeredAt: number
+}
+
+/**
+ * Merges the answers of the filters into one GeoJSON, with each location once,
+ * in the order of the filters. Of a location in several answers the latest one
+ * counts, and of equally late ones the first.
+ *
+ * @returns The GeoJSON, and when each of its locations was answered.
+ */
+export function mergeLocations(answers: (FilterAnswer | undefined)[]) {
   const features: Feature<Geometry, Location>[] = []
-  for (const res of settledResponses) {
-    if (res.status !== 'fulfilled') continue
-    for (const feature of res.value.features) {
+  const answeredAt = new Map<string, number>()
+  const indexes = new Map<string, number>()
+  for (const answer of answers) {
+    if (!answer) continue
+    for (const feature of answer.features) {
       const locationId = feature.properties?.locationId
-      if (locationId !== undefined) {
-        if (seenLocationIds.has(locationId)) continue
-        seenLocationIds.add(locationId)
+      if (locationId === undefined) {
+        features.push(feature)
+        continue
       }
-      features.push(feature)
+      const index = indexes.get(locationId)
+      if (index === undefined) {
+        indexes.set(locationId, features.push(feature) - 1)
+      } else if (answer.answeredAt > answeredAt.get(locationId)!) {
+        features[index] = feature
+      } else {
+        continue
+      }
+      answeredAt.set(locationId, answer.answeredAt)
     }
   }
-  return { type: 'FeatureCollection', features }
+  const geojson: FeatureCollection<Geometry, Location> = {
+    type: 'FeatureCollection',
+    features,
+  }
+  return { geojson, answeredAt }
 }
 
 /**
