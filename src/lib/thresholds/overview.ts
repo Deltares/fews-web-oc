@@ -1,4 +1,5 @@
 import type { Crossing, NodeThresholds } from './model'
+import type { WarningLevel } from './types'
 import type { ColumnItem } from '@/components/general/ColumnItem'
 
 /**
@@ -93,6 +94,45 @@ export function highestCrossings<T extends Crossing>(
     }
   }
   return [...highest.values()]
+}
+
+/** The levels of a node with their counts, highest first */
+export function toWarningLevels(
+  thresholds: Pick<NodeThresholds, 'levels' | 'crossings'> | undefined,
+): WarningLevel[] {
+  const highest = highestCrossings(
+    thresholds?.crossings ?? [],
+    thresholds?.levels.map((level) => level.id),
+  )
+  const countFor = (id: string) =>
+    highest.filter((crossing) => crossing.levelId === id).length
+
+  const levels: WarningLevel[] = (thresholds?.levels ?? []).map((level) => {
+    // For warning levels with severity 0 we have no crossings
+    if (level.severity > 0) {
+      return { ...level, locationCount: countFor(level.id) }
+    }
+    const aggregated = level.aggregatedCount ?? -1
+    return {
+      ...level,
+      locationCount: aggregated >= 0 ? aggregated : undefined,
+    }
+  })
+
+  // Levels that are crossed but not listed, so the levels add up to the total
+  for (const crossing of highest) {
+    const id = crossing.levelId
+    if (levels.some((level) => level.id === id)) continue
+    levels.push({
+      id,
+      name: crossing.levelName ?? '',
+      severity: crossing.severity,
+      icon: crossing.icon || undefined,
+      locationCount: countFor(id),
+    })
+  }
+
+  return levels.sort((a, b) => b.severity - a.severity)
 }
 
 /** What a row has more than the crossing it shows */

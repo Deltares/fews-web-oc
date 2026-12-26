@@ -17,6 +17,7 @@ import {
   compareLevels,
   highestCrossings,
   nodeThresholdsKind,
+  toWarningLevels,
 } from '@/lib/thresholds/overview'
 import { toNodeCrossingCounts, toNodeThresholds } from '@/lib/thresholds/model'
 
@@ -101,39 +102,9 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     crossings.value.find((crossing) => crossing.severity > 0),
   )
 
-  const warningLevels = computed<WarningLevel[]>(() => {
-    const countFor = (id: string) =>
-      highest.value.filter((crossing) => crossing.levelId === id).length
-
-    const levels: WarningLevel[] = (thresholds.value?.levels ?? []).map(
-      (level) => {
-        // For warning levels with severity 0 we have no crossings
-        if (level.severity > 0) {
-          return { ...level, locationCount: countFor(level.id) }
-        }
-        const aggregated = level.aggregatedCount ?? -1
-        return {
-          ...level,
-          locationCount: aggregated >= 0 ? aggregated : undefined,
-        }
-      },
-    )
-
-    // Levels that are crossed but not listed, so the levels add up to the total
-    for (const crossing of highest.value) {
-      const id = crossing.levelId
-      if (levels.some((level) => level.id === id)) continue
-      levels.push({
-        id,
-        name: crossing.levelName ?? '',
-        severity: crossing.severity,
-        icon: crossing.icon || undefined,
-        locationCount: countFor(id),
-      })
-    }
-
-    return levels.sort((a, b) => b.severity - a.severity)
-  })
+  const warningLevels = computed<WarningLevel[]>(() =>
+    toWarningLevels(thresholds.value),
+  )
 
   /**
    * All crossings of the locations that cross one of the selected levels, also
