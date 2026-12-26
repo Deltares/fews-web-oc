@@ -10,7 +10,7 @@ export type ValueInput =
  * front and a power of ten ("1e3") as JavaScript writes them. No comma, no
  * spaces or other signs between the digits, and not "Infinity" or "0x10".
  */
-const numberPattern = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
+const numberPattern = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
 
 /** Reads the text of a field. Spaces around the text do not count. */
 export function readValueInput(text: string): ValueInput {
@@ -34,8 +34,8 @@ export function isInvalidValue(value: unknown): value is string {
 
 /** What the field shows for the value of a cell */
 export function toValueText(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  return typeof value === 'string' ? value : String(value)
+  if (typeof value === 'string') return value
+  return typeof value === 'number' ? String(value) : ''
 }
 
 /** Whether the text of a field stands for the value of the cell */
