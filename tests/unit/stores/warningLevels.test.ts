@@ -16,6 +16,7 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { groupByLocation } from '@/lib/thresholds/overview'
 
 async function flushPromises() {
   await Promise.resolve()
@@ -411,5 +412,77 @@ describe('useWarningLevelsStore: what FEWS says and what it does not', () => {
     // A lower level still finds the location, with all its crossings
     store.selectedWarningLevelIds = ['low']
     expect(store.selectedCrossings.map((c) => c.severity)).toEqual([2, 1])
+  })
+
+  it('has no count for an answer without the node', async () => {
+    // FEWS answers with every node for a node it does not know
+    spy().mockResolvedValue({ topologyNodes: [createThresholdNode('other')] })
+    const store = await open('leaf')
+    expect(store.kind).toBe('unknown')
+    expect(store.locationCount).toBeUndefined()
+  })
+
+  it('takes an answer without a list of nodes as a failure', async () => {
+    spy().mockResolvedValue({} as TopologyThresholdNodeResponse)
+    const store = await open('leaf')
+    expect(store.request.status).toBe('failed')
+    expect(store.locationCount).toBeUndefined()
+  })
+
+  it('stays failed while it tries again', async () => {
+    const request = spy().mockRejectedValueOnce(new Error('Network error'))
+    const store = await open('leaf')
+    expect(store.request.status).toBe('failed')
+
+    request.mockReturnValue(new Promise(() => {}))
+    await tick()
+    expect(store.request.status).toBe('failed')
+    store.request.retry()
+    expect(store.request.status).toBe('failed')
+    expect(store.request.retrying).toBe(true)
+  })
+
+  it('takes the same of two levels of equal severity everywhere', async () => {
+    const node = createThresholdNode('leaf')
+    const [first] = node.levelThresholdCrossings!
+    node.levelThresholdWarningLevels = ['L1', 'L2'].map((id) => ({
+      id,
+      name: id,
+      severity: 1,
+      parameterWarningLevelCount: [],
+    }))
+    // The peak of L1 comes first
+    node.levelThresholdCrossings = [
+      {
+        ...first,
+        warningLevelId: 'L2',
+        severity: 1,
+        maxValueTime: '2999-02-01T00:00:00Z',
+      },
+      {
+        ...first,
+        warningLevelId: 'L1',
+        severity: 1,
+        maxValueTime: '2999-01-01T00:00:00Z',
+      },
+    ]
+    spy().mockResolvedValue({ topologyNodes: [node] })
+    const store = await open('leaf')
+
+    const [row] = groupByLocation(store.crossings, Date.now(), store.levelOrder)
+    const counted = store.warningLevels.find((level) => level.locationCount)
+    expect(row[0].levelId).toBe(counted?.id)
+  })
+
+  it('drops the filter on a level that is no longer in the answer', async () => {
+    const request = spy().mockResolvedValueOnce({
+      topologyNodes: [createThresholdNode('leaf')],
+    })
+    const store = await open('leaf')
+    store.selectedWarningLevelIds = ['high']
+
+    request.mockResolvedValue({ topologyNodes: [] })
+    await tick()
+    expect(store.selectedWarningLevelIds).toEqual([])
   })
 })

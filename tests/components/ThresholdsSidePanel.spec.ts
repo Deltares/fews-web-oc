@@ -16,10 +16,11 @@ async function open(page: Page) {
   return panel(page)
 }
 
-/** The start page of the story is its first node, which shows all nodes */
 async function showThisNode(aside: Locator) {
   await aside.getByRole('button', { name: 'This node' }).click()
 }
+const toggle = (aside: Locator, name: 'This node' | 'All nodes') =>
+  aside.getByRole('button', { name })
 
 test('a row names its level and says whether the peak is ahead or passed', async ({
   mount,
@@ -134,7 +135,7 @@ test('loading and a failed request show no number', async ({ mount, page }) => {
   let aside = await open(page)
   await showThisNode(aside)
   await expect(aside).toContainText('Loading thresholds')
-  await expect(aside).not.toContainText('No level crossed')
+  await expect(aside).not.toContainText('no crossings')
 
   await mount(story('Failed'))
   await expect(mark(page)).toHaveAttribute('data-mark', '?')
@@ -142,7 +143,7 @@ test('loading and a failed request show no number', async ({ mount, page }) => {
   if (!(await aside.isVisible())) aside = await open(page)
   await showThisNode(aside)
   await expect(aside).toContainText('Thresholds not available')
-  await expect(aside).not.toContainText('No level crossed')
+  await expect(aside).not.toContainText('no crossings')
   await expect(aside.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
@@ -170,10 +171,12 @@ test('a node without crossings says so, with the time', async ({
   await mount(story('Nothing'))
   await expect(mark(page)).toHaveAttribute('data-mark', '0')
   await expect(button(page)).toHaveAccessibleDescription(
-    'No level crossed in "Quiet reach"',
+    'FEWS reports no crossings for "Quiet reach"',
   )
   const aside = await open(page)
-  await expect(aside).toContainText('No level crossed in "Quiet reach"')
+  await expect(aside).toContainText(
+    'FEWS reports no crossings for "Quiet reach"',
+  )
   await expect(aside).toContainText('0 locations · checked')
 })
 
@@ -198,7 +201,7 @@ test('all nodes: folded counts, no total and no dead links', async ({
 }) => {
   await mount(story('Crossings'))
   const aside = await open(page)
-  // The first node of the menu is the start page
+  await toggle(aside, 'All nodes').click()
   const rivers = aside.getByRole('treeitem', { name: /Rivers/ })
   await expect(rivers).toHaveAttribute('aria-expanded', 'false')
   await expect(aside).toContainText('No total')
@@ -241,4 +244,133 @@ test('fits a phone, in the dark theme', async ({ mount, page }) => {
   )
   expect(overflow).toBe(false)
   expect(await analyze(page)).toEqual([])
+})
+
+test('a node FEWS does not answer for is not counted as zero', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('UnknownNode'))
+  await expect(mark(page)).toHaveAttribute('data-mark', '–')
+  const aside = await open(page)
+  await expect(aside).toContainText('Thresholds not available')
+  await expect(aside).not.toContainText('no crossings')
+  await expect(aside).not.toContainText('0 locations')
+})
+
+test('crossings below a node with locations of its own are shown', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Parent'))
+  const aside = await open(page)
+  await expect(aside).toContainText('FEWS reports no crossings for "Branch"')
+  await expect(aside.getByRole('treeitem', { name: /Twig/ })).toContainText(
+    '4 locations with crossings',
+  )
+  await expect(aside).not.toContainText('0 locations')
+})
+
+test('a count of nodes that are not in the menu is said', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('CountOnly'))
+  const aside = await open(page)
+  await showThisNode(aside)
+  await expect(aside).toContainText(
+    'FEWS counts 23 locations with crossings for this node',
+  )
+  await expect(aside).toContainText('not in this menu')
+})
+
+test('a node with crossings of its own opens on this node', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Crossings'))
+  const aside = await open(page)
+  await expect(toggle(aside, 'This node')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // The choice of the user stays on another node
+  await toggle(aside, 'All nodes').click()
+  await page.getByRole('button', { name: 'Other node' }).click()
+  await expect(toggle(aside, 'All nodes')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('a node without own levels opens on all nodes', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('CountOnly'))
+  const aside = await open(page)
+  await expect(toggle(aside, 'All nodes')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('the name of the location keeps its room', async ({ mount, page }) => {
+  await mount(story('Crossings'))
+  const aside = await open(page)
+  const name = aside.getByTitle('A gauging station with a long name')
+  for (const [width, room] of [
+    [400, 160],
+    [316, 110],
+  ]) {
+    await page.locator('#main-side-panel').evaluate((element, value) => {
+      element.style.width = `${value}px`
+    }, width)
+    await expect
+      .poll(() => name.evaluate((element) => element.clientWidth))
+      .toBeGreaterThan(room)
+  }
+})
+
+test('Escape in another panel leaves it open', async ({ mount, page }) => {
+  await mount(story('Crossings'))
+  await button(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toBeFocused()
+
+  await page.getByRole('button', { name: 'Share' }).click()
+  const share = page.getByRole('complementary', { name: 'Share' })
+  await expect(share).toBeVisible()
+  await share.focus()
+  await page.keyboard.press('Escape')
+  await expect(share).toBeVisible()
+  await expect(button(page)).not.toBeFocused()
+})
+
+test('"Try again" stays busy and keeps the focus', async ({ mount, page }) => {
+  await mount(story('Failed'))
+  const aside = await open(page)
+  const retry = aside.getByRole('button', { name: 'Try again' })
+
+  await page.getByRole('button', { name: 'Service hangs' }).click()
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect(retry).toHaveAttribute('aria-busy', 'true')
+  await expect(retry).toBeFocused()
+  await expect(aside).toContainText('Thresholds not available')
+  await expect(mark(page)).toHaveAttribute('data-mark', '?')
+})
+
+test('after a successful "Try again" the focus stays in the panel', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Failed'))
+  const aside = await open(page)
+  await page.getByRole('button', { name: 'Service works' }).click()
+  await aside.getByRole('button', { name: 'Try again' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(aside.getByRole('button', { name: /max/ })).toHaveCount(4)
+  await expect(aside).toBeFocused()
 })

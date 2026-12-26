@@ -1,29 +1,31 @@
 <template>
   <div class="threshold_field tw:px-2 tw:py-1">
-    <span class="threshold_field__level" :title="levelName">
-      <ThresholdLevelMark :icon="crossing.icon" :color="crossing.color" />
-      <span class="tw:truncate">{{ levelName }}</span>
+    <!-- Two lines of their own: the date does not set the room of the name -->
+    <span class="threshold_field__line">
+      <span class="threshold_field__level" :title="levelName">
+        <ThresholdLevelMark :icon="crossing.icon" :color="crossing.color" />
+        <span class="tw:truncate">{{ levelName }}</span>
+      </span>
+      <span class="threshold_field__location tw:truncate" :title="locationName">
+        {{ locationName }}
+      </span>
+      <span class="threshold_field__end">
+        <template v-if="crossing.maxValue !== undefined">
+          <span class="tw:text-sm tw:opacity-75">{{
+            t('thresholds.max')
+          }}</span>
+          {{ crossing.maxValue
+          }}<template v-if="parameter?.unit"
+            >&thinsp;{{ parameter.unit }}</template
+          >
+        </template>
+      </span>
     </span>
-    <span class="tw:truncate" :title="locationName">{{ locationName }}</span>
-    <span class="tw:text-end tw:whitespace-nowrap tw:tabular-nums">
-      <template v-if="crossing.maxValue !== undefined">
-        <span class="tw:text-sm tw:opacity-75">{{ t('thresholds.max') }}</span>
-        {{ crossing.maxValue
-        }}<template v-if="parameter?.unit"
-          >&thinsp;{{ parameter.unit }}</template
-        >
-      </template>
-    </span>
-    <span
-      class="threshold_field__parameter tw:truncate tw:text-sm tw:opacity-75"
-      :title="parameterText"
-    >
-      {{ parameterText }}
-    </span>
-    <span
-      class="tw:text-end tw:text-sm tw:opacity-75 tw:whitespace-nowrap tw:tabular-nums"
-    >
-      {{ peakText }}
+    <span class="threshold_field__line tw:text-sm tw:opacity-75">
+      <span class="tw:flex-1 tw:min-w-0 tw:truncate" :title="parameterText">
+        {{ parameterText }}
+      </span>
+      <span class="threshold_field__end">{{ peakText }}</span>
     </span>
   </div>
 </template>
@@ -90,26 +92,35 @@ const peakText = computed(() => {
 </script>
 
 <style scoped>
-.threshold_field {
-  display: grid;
-  grid-template-columns: fit-content(7rem) minmax(0, 1fr) auto;
-  column-gap: 8px;
+.threshold_field__line {
+  display: flex;
   align-items: baseline;
+  column-gap: 8px;
 }
 
+/* The name of the level gives way before that of the location */
 .threshold_field__level {
   display: flex;
+  flex: 0 1000 auto;
   align-items: center;
   align-self: center;
   gap: 4px;
   min-width: 2rem;
+  max-width: 7rem;
   overflow: hidden;
   /* The edge of the icon is not cut off */
   padding: 1px;
 }
 
-/* Under the location, past the level */
-.threshold_field__parameter {
-  grid-column: 1 / span 2;
+.threshold_field__location {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.threshold_field__end {
+  flex: none;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 </style>

@@ -44,6 +44,11 @@ const topology: TopologyNode[] = [
       leaf('numbers', 'Numbered levels'),
     ],
   },
+  // Locations of its own and a node below with crossings
+  { ...leaf('branch', 'Branch'), topologyNodes: [leaf('twig', 'Twig')] },
+  // A count whose nodes are not in the menu
+  { ...leaf('stem', 'Stem'), topologyNodes: [leaf('bud', 'Bud')] },
+  leaf('unknown', 'Unknown reach'),
 ]
 
 const levels = [
@@ -118,6 +123,7 @@ const all: TopologyThresholdNode[] = [
   { id: 'upper', filterLocationsCount: 4 },
   { id: 'lower', filterLocationsCount: 3 },
   { id: 'elsewhere', filterLocationsCount: 1 },
+  { id: 'twig', filterLocationsCount: 4 },
 ]
 
 /**
@@ -132,6 +138,9 @@ function answeredNodes(nodeId: string | null) {
   if (nodeId === null) return all
   if (nodeId === 'upper') return [upper]
   if (nodeId === 'numbers') return [numbered]
+  if (nodeId === 'stem') return [{ id: 'stem', filterLocationsCount: 23 }]
+  // As FEWS does for a node it does not know
+  if (nodeId === 'unknown') return all
   return all.filter((node) => node.id === nodeId && nodeId === 'rivers')
 }
 
@@ -205,7 +214,12 @@ const Scenario = defineComponent({
     const store = useWarningLevelsStore()
     store.setMenuNodes(topology)
     store.setAllNodesRequested(true)
-    store.setTopologyNodeId(props.nodeId)
+    const nodeId = ref(props.nodeId)
+    store.setTopologyNodeId(nodeId.value)
+    function openOtherNode() {
+      nodeId.value = 'numbers'
+      store.setTopologyNodeId(nodeId.value)
+    }
 
     const navigated = ref('')
 
@@ -223,7 +237,7 @@ const Scenario = defineComponent({
         h('div', { style: 'display: flex; height: 560px' }, [
           h('div', { style: 'flex: 1; min-width: 0' }, [
             h(TopologySidePanel, {
-              topologyNode: topologyNodesStore.getNodeById(props.nodeId),
+              topologyNode: topologyNodesStore.getNodeById(nodeId.value),
               showActiveThresholdCrossingsForFilters: true,
               componentSettingsReady: true,
               onNavigate: (to: NavigateRoute) =>
@@ -231,6 +245,14 @@ const Scenario = defineComponent({
             }),
             h('button', { onClick: () => refresh('failed') }, 'Refresh fails'),
             h('button', { onClick: () => refresh('ok') }, 'Refresh works'),
+            // Changes what the next request gets, without making one
+            h('button', { onClick: () => (answers = 'ok') }, 'Service works'),
+            h(
+              'button',
+              { onClick: () => (answers = 'never') },
+              'Service hangs',
+            ),
+            h('button', { onClick: openOtherNode }, 'Other node'),
             h('output', { 'data-testid': 'navigated' }, navigated.value),
           ]),
           h('div', {
@@ -259,3 +281,6 @@ export const Failed = scenario('upper', 'failed')
 export const Nothing = scenario('quiet')
 export const NodesBelow = scenario('rivers')
 export const NumberedLevels = scenario('numbers')
+export const Parent = scenario('branch')
+export const CountOnly = scenario('stem')
+export const UnknownNode = scenario('unknown')

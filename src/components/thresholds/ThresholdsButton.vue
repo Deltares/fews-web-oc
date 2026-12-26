@@ -108,12 +108,13 @@ const description = computed(() => {
     text = t('thresholds.locationsWithCrossings', locations)
   } else if (locations === 0) {
     const node = topologyNodesStore.getNodeById(store.nodeId ?? '')?.name
-    text = t('thresholds.noLevelCrossed', { node: node ?? store.nodeId })
+    text = t('thresholds.noCrossingsReported', { node: node ?? store.nodeId })
+  } else if (store.kind === 'unknown') {
+    text = t('thresholds.notAvailable')
+  } else if (store.kind === 'noLevels') {
+    text = t('thresholds.noOwnLevels')
   } else {
-    text =
-      store.kind === 'noLevels'
-        ? t('thresholds.noOwnLevels')
-        : t('thresholds.countNotAvailable')
+    text = t('thresholds.countNotAvailable')
   }
   if (!stale) return text
   return `${text}. ${t('thresholds.notUpdated', { time: toCheckedTime(checkedAt) })}`

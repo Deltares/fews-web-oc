@@ -19,6 +19,7 @@
           : t('thresholds.notAvailable')
       "
       :retry="allNodes.status === 'failed'"
+      :busy="allNodes.retrying"
       @retry="allNodes.retry()"
     />
     <template v-else>
@@ -26,6 +27,7 @@
         v-if="allNodes.stale"
         :text="notUpdated(allNodes.checkedAt)"
         retry
+        :busy="allNodes.retrying"
         @retry="allNodes.retry()"
       />
       <div class="tw:flex-1 tw:min-h-0 tw:overflow-auto">
@@ -63,6 +65,7 @@
         : t('thresholds.notAvailable')
     "
     :retry="request.status === 'failed'"
+    :busy="request.retrying"
     @retry="request.retry()"
   />
 
@@ -71,11 +74,16 @@
       v-if="request.stale"
       :text="notUpdated(request.checkedAt)"
       retry
+      :busy="request.retrying"
       @retry="request.retry()"
     />
 
+    <output v-if="store.kind === 'unknown'" class="tw:block tw:px-3 tw:py-2">
+      {{ t('thresholds.notAvailable') }}
+    </output>
+
     <div
-      v-if="store.kind === 'noLevels'"
+      v-else-if="store.kind === 'noLevels'"
       class="tw:flex-1 tw:min-h-0 tw:overflow-auto"
     >
       <p class="tw:m-0 tw:px-3 tw:py-2">{{ t('thresholds.noOwnLevels') }}</p>
@@ -87,23 +95,30 @@
             : t('thresholds.belowNotAvailable')
         "
         :retry="allNodes.status === 'failed'"
+        :busy="allNodes.retrying"
         @retry="allNodes.retry()"
       />
-      <template v-else-if="belowNodes.length">
+      <template v-else>
         <ThresholdsNotice
           v-if="allNodes.stale"
           :text="notUpdated(allNodes.checkedAt)"
           retry
+          :busy="allNodes.retrying"
           @retry="allNodes.retry()"
         />
-        <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
-          {{ t('thresholds.crossingsBelow') }}
-        </h3>
-        <ThresholdNodesTree
-          :nodes="belowNodes"
-          :label="t('thresholds.crossingsBelow')"
-          @open="openNode"
-        />
+        <template v-if="belowNodes.length">
+          <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
+            {{ t('thresholds.crossingsBelow') }}
+          </h3>
+          <ThresholdNodesTree
+            :nodes="belowNodes"
+            :label="t('thresholds.crossingsBelow')"
+            @open="openNode"
+          />
+        </template>
+        <p v-else-if="unlistedCount" class="tw:m-0 tw:px-3 tw:py-2">
+          {{ t('thresholds.countedElsewhere', unlistedCount) }}
+        </p>
       </template>
     </div>
 
@@ -166,12 +181,35 @@
       <output v-else class="tw:block tw:px-3 tw:py-2">
         {{
           store.locationCount === 0
-            ? t('thresholds.noLevelCrossed', { node: nodeName })
+            ? t('thresholds.noCrossingsReported', { node: nodeName })
             : t('thresholds.countNotAvailable')
         }}
       </output>
+      <!-- Whether the nodes below have crossings is not known yet -->
+      <ThresholdsNotice
+        v-if="belowUnknown"
+        :text="
+          allNodes.status === 'loading'
+            ? t('thresholds.belowLoading')
+            : t('thresholds.belowNotAvailable')
+        "
+        :retry="allNodes.status === 'failed'"
+        :busy="allNodes.retrying"
+        @retry="allNodes.retry()"
+      />
+      <div v-if="showBelow" class="tw:flex-1 tw:min-h-0 tw:overflow-auto">
+        <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
+          {{ t('thresholds.crossingsBelow') }}
+        </h3>
+        <ThresholdNodesTree
+          :nodes="belowNodes"
+          :label="t('thresholds.crossingsBelow')"
+          @open="openNode"
+        />
+      </div>
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
+        v-if="!showBelow"
         ref="virtualScroll"
         :aria-label="t('thresholds.activeThresholdCrossings')"
         class="scroll-container tw:flex-1"
@@ -194,7 +232,8 @@
 
     <div :class="footerClasses">
       <template v-if="nodeName">{{ nodeName }} · </template>
-      <template v-if="store.locationCount !== undefined">
+      <!-- Not "0 locations" above a list of nodes that have crossings -->
+      <template v-if="store.locationCount !== undefined && !showBelow">
         {{ t('thresholds.locations', store.locationCount) }} ·
       </template>
       {{ checked(request.checkedAt) }}
@@ -214,7 +253,7 @@ import ThresholdSummary from '@/components/thresholds/ThresholdSummary.vue'
 import ThresholdsNotice from '@/components/thresholds/ThresholdsNotice.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { computed, watch, nextTick, onMounted, useTemplateRef, ref } from 'vue'
+import { computed, watch, nextTick, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NavigateRoute } from '@/lib/router/types'
@@ -252,23 +291,19 @@ const nodeName = computed(() => props.topologyNode?.name ?? '')
 const footerClasses =
   'tw:shrink-0 tw:border-t tw:border-(--ui-border) tw:px-3 tw:py-1 tw:text-sm tw:text-muted'
 
-// All nodes where the node itself has nothing to list, as on a start page
-// without locations, and on the first node of the menu
-function startsWithAllNodes(id: string | undefined): boolean {
-  if (id === undefined) return false
-  const first = store.menuNodes[0]
-  if (first && topologyNodesStore.getFirstLeafNodeForId(first.id)?.id === id) {
-    return true
-  }
-  const node = topologyNodesStore.getNodeById(id)
-  return !!node && !node.filterIds?.length && !node.topologyNodes?.length
-}
-const scope = ref<'node' | 'all'>('node')
-watch(
-  () => props.topologyNode?.id,
-  (id) => (scope.value = startsWithAllNodes(id) ? 'all' : 'node'),
-  { immediate: true },
-)
+// All nodes where there is no node, or one without levels of its own, unless
+// the user chose otherwise
+const scope = computed<'node' | 'all'>({
+  get() {
+    if (store.scopeChoice) return store.scopeChoice
+    const node = props.topologyNode
+    const noLevels =
+      !node?.filterIds?.length ||
+      (request.value.status === 'ready' && store.kind === 'noLevels')
+    return noLevels ? 'all' : 'node'
+  },
+  set: (value) => (store.scopeChoice = value),
+})
 
 const selectable = computed<boolean>(() => {
   const node = props.topologyNode
@@ -280,7 +315,9 @@ const now = computed(
   () => Math.floor(systemTimeStore.systemTime.getTime() / 60_000) * 60_000,
 )
 
-const rows = computed(() => groupByLocation(store.selectedCrossings, now.value))
+const rows = computed(() =>
+  groupByLocation(store.selectedCrossings, now.value, store.levelOrder),
+)
 
 const menuItems = computed(() =>
   recursiveUpdateNode(store.menuNodes, undefined, false, undefined),
@@ -317,6 +354,21 @@ const belowNodes = computed(() => {
   const item = id === undefined ? undefined : findItem(menuItems.value, id)
   return crossingNodeTree(item?.children ?? [], counts.value, canOpen).nodes
 })
+
+// Below a node with locations of its own where nothing is crossed
+const showBelow = computed(
+  () => store.kind === 'nothing' && belowNodes.value.length > 0,
+)
+
+const belowUnknown = computed(
+  () =>
+    store.kind === 'nothing' &&
+    !!props.topologyNode?.topologyNodes?.length &&
+    allNodes.value.status !== 'ready',
+)
+
+// What FEWS counts for a node of which no node below with a count is listed
+const unlistedCount = computed(() => store.thresholds?.locationCount ?? 0)
 
 function openNode(nodeId: string) {
   emit('navigate', { name: 'TopologyDisplay', params: { nodeId } })

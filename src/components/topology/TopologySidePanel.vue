@@ -322,23 +322,32 @@ function toggleSidePanel(type: SidePanelType): void {
   }
 }
 
-// The panels with their own button: the focus goes into a panel that is opened
-// with the keyboard, and Escape closes it and gives the focus back
+// The thresholds panel opened with the keyboard: the focus goes into it, and
+// Escape closes it and gives the focus back. Other panels, such as the one to
+// run tasks with its input, are left alone.
 const content = useTemplateRef('content')
 let opener: HTMLElement | undefined
 
 async function togglePersistentPanel(type: SidePanelType, event?: MouseEvent) {
   toggleSidePanel(type)
   const target = event?.currentTarget
+  // A click of the keyboard has no pointer presses to count
+  const byKeyboard = event?.detail === 0 && target instanceof HTMLElement
   opener =
-    rootPanelType.value === type && target instanceof HTMLElement
+    type === 'thresholds' && rootPanelType.value === type && byKeyboard
       ? target
       : undefined
-  // A click of the keyboard has no pointer presses to count
-  if (!opener || event?.detail !== 0) return
+  if (!opener) return
   await nextTick()
   await content.value?.focus()
 }
+
+watch(
+  () => activePanel.value?.type,
+  (type) => {
+    if (type !== 'thresholds') opener = undefined
+  },
+)
 
 function onEscape() {
   if (!opener) return

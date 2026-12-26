@@ -8,14 +8,18 @@ import type { ColumnItem } from '@/components/general/ColumnItem'
  * - `nothing`: it answered without the node, which has locations of its own, so
  *   no level is crossed there;
  * - `noLevels`: it sends nothing about the locations of this node itself, so
- *   there is no number to show, also not zero.
+ *   there is no number to show, also not zero;
+ * - `unknown`: it answered with other nodes only, as it does for a node it does
+ *   not know.
  */
-export type NodeThresholdsKind = 'levels' | 'nothing' | 'noLevels'
+export type NodeThresholdsKind = 'levels' | 'nothing' | 'noLevels' | 'unknown'
 
 export function nodeThresholdsKind(
   data: Pick<NodeThresholds, 'hasLevels'> | undefined,
   hasOwnLocations: boolean,
+  answersOtherNodes = false,
 ): NodeThresholdsKind {
+  if (!data && answersOtherNodes) return 'unknown'
   if (!data) return hasOwnLocations ? 'nothing' : 'noLevels'
   // A node that only has a count has its crossings in the nodes below
   return data.hasLevels ? 'levels' : 'noLevels'
@@ -27,18 +31,34 @@ function peakTime(crossing: Crossing): number | undefined {
 }
 
 /**
+ * The one order of levels: highest severity first and, of equal severity, the
+ * one FEWS lists first. `order` holds the level ids as FEWS lists them.
+ */
+export function compareLevels(order: readonly string[] = []) {
+  const rank = (id: string) => {
+    const index = order.indexOf(id)
+    return index < 0 ? order.length : index
+  }
+  return (a: Crossing, b: Crossing) =>
+    b.severity - a.severity ||
+    rank(a.levelId) - rank(b.levelId) ||
+    String(a.levelId).localeCompare(String(b.levelId))
+}
+
+/**
  * Highest level first. Within a level the peaks that are ahead, soonest first,
  * then those that have passed, latest first, then those without a time.
  */
-export function compareCrossings(now: number) {
+export function compareCrossings(now: number, order?: readonly string[]) {
   const rank = (time: number | undefined) => {
     if (time === undefined) return [2, 0]
     return time >= now ? [0, time] : [1, -time]
   }
+  const compare = compareLevels(order)
   return (a: Crossing, b: Crossing) => {
     const [aGroup, aTime] = rank(peakTime(a))
     const [bGroup, bTime] = rank(peakTime(b))
-    return b.severity - a.severity || aGroup - bGroup || aTime - bTime
+    return compare(a, b) || aGroup - bGroup || aTime - bTime
   }
 }
 
@@ -46,8 +66,9 @@ export function compareCrossings(now: number) {
 export function groupByLocation<T extends Crossing>(
   crossings: T[],
   now: number,
+  order?: readonly string[],
 ): T[][] {
-  const compare = compareCrossings(now)
+  const compare = compareCrossings(now, order)
   const groups = new Map<string, T[]>()
   for (const crossing of [...crossings].sort(compare)) {
     const group = groups.get(crossing.locationId)
@@ -57,13 +78,17 @@ export function groupByLocation<T extends Crossing>(
   return [...groups.values()]
 }
 
-/** Each location once, with its crossing of the highest severity above zero */
-export function highestCrossings<T extends Crossing>(crossings: T[]): T[] {
+/** Each location once, with its crossing of the highest level above zero */
+export function highestCrossings<T extends Crossing>(
+  crossings: T[],
+  order?: readonly string[],
+): T[] {
+  const compare = compareLevels(order)
   const highest = new Map<string, T>()
   for (const crossing of crossings) {
     if (crossing.severity <= 0) continue
     const other = highest.get(crossing.locationId)
-    if (!other || crossing.severity > other.severity) {
+    if (!other || compare(crossing, other) < 0) {
       highest.set(crossing.locationId, crossing)
     }
   }
