@@ -36,6 +36,7 @@ export function provideLayerOrder(
       mapIds.location.layer.circle,
       mapIds.location.layer.childSymbol,
       mapIds.location.layer.symbol,
+      mapIds.location.layer.mark,
       mapIds.location.layer.text,
       mapIds.coordinate.layer,
     ]

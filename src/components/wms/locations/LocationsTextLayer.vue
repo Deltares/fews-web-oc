@@ -6,7 +6,7 @@ import type {
   Source,
   SymbolLayerSpecification,
 } from 'maplibre-gl'
-import { shouldBehaveLikeChildFilter } from '@/lib/map'
+import { isEmphasized, shouldBehaveLikeChildFilter } from '@/lib/map'
 import { computed } from 'vue'
 import { useLayer } from '@/services/useLayer'
 
@@ -21,6 +21,8 @@ interface Props {
   namedFirstIds: string[]
   visibilityFilter: ExpressionSpecification
   showNames: boolean
+  /** Those of the selected levels; none without a level */
+  emphasizedIds?: string[]
 }
 
 const props = defineProps<Props>()
@@ -34,6 +36,7 @@ const filter = computed<SymbolLayerSpecification['filter']>(() => [
     shouldBehaveLikeChildFilter(props.child, props.selectedLocationIds),
   ],
   props.visibilityFilter,
+  isEmphasized(props.emphasizedIds),
 ])
 
 const layout = computed<SymbolLayerSpecification['layout']>(() => ({
