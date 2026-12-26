@@ -6,6 +6,7 @@
       v-if="hasColours || hasKey"
       ref="plate"
       class="map-legend__plate colourbar-container"
+      :class="{ 'map-legend__plate--cramped': isCramped }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
@@ -37,9 +38,16 @@
           class="map-legend__heading"
           :title="headingLine"
         >
-          <span v-if="heading.quantity" class="map-legend__quantity">{{
-            heading.quantity
-          }}</span>
+          <!-- The separator stays with the name, also when the rest is on a
+               second line -->
+          <span v-if="heading.quantity" class="map-legend__name">
+            <span class="map-legend__quantity">{{ heading.quantity }}</span>
+            <span
+              v-if="heading.period || heading.unit"
+              class="map-legend__separator"
+              >{{ ' · ' }}</span
+            >
+          </span>
           <span class="map-legend__details">
             <span>{{ beforeUnit }}</span>
             <span class="map-legend__unit">{{ heading.unit }}</span>
@@ -47,7 +55,7 @@
         </figcaption>
         <component
           :is="heading ? 'div' : 'figcaption'"
-          v-if="title || shownAge"
+          v-if="(title && !(isCramped && heading)) || shownAge"
           class="map-legend__title"
           :class="{ 'map-legend__title--below': heading }"
         >
@@ -293,13 +301,10 @@ const ageLineWidth = computed(() =>
       ) + 16
     : 0,
 )
-/** The period, with what separates it from the name and the unit */
+/** The period, with what separates it from the unit */
 const beforeUnit = computed(() => {
-  const { quantity, period, unit } = props.heading ?? {}
-  const text = [period, unit ? '' : undefined]
-    .filter((part) => part !== undefined)
-    .join(' · ')
-  return quantity && (period || unit) ? ` · ${text}` : text
+  const { period, unit } = props.heading ?? {}
+  return period && unit ? `${period} · ` : (period ?? '')
 })
 /** The gradient legend is as wide as its bar, or its texts when longer */
 const coloursWidth = computed(() => {
@@ -361,6 +366,40 @@ onMounted(() => {
 const { height: mapHeight } = useElementSize(mapElement)
 const heightLimit = ref<number>()
 const isScrolling = ref(false)
+
+// On a low map the status line can come down to the legend. It then closes up,
+// and leaves out the configured title of the scale below the line that says
+// what the colours are of
+const isCramped = ref(false)
+/** As the legend is when it has its room */
+let fullHeight = 0
+const statusPlate = shallowRef<HTMLElement>()
+onMounted(() => {
+  statusPlate.value =
+    mapElement.value?.querySelector<HTMLElement>(
+      '[data-testid="map-status"]',
+    ) ?? undefined
+})
+const { width: statusWidth, height: statusHeight } = useElementSize(
+  statusPlate,
+  undefined,
+  { box: 'border-box' },
+)
+
+function updateCramped(): void {
+  const status = statusPlate.value?.getBoundingClientRect()
+  if (!status?.height || !plate.value) {
+    isCramped.value = false
+    return
+  }
+  const { bottom, left, right, height } = plate.value.getBoundingClientRect()
+  if (!isCramped.value) fullHeight = height
+  // As it would be with its room, or it would come and go
+  isCramped.value =
+    status.bottom > bottom - fullHeight &&
+    status.left < right &&
+    status.right > left
+}
 
 // The threshold levels: as a list or, with little room, as one line
 
@@ -431,6 +470,7 @@ function sliderLeft(element: HTMLElement): number {
 }
 
 function updateHeights(): void {
+  updateCramped()
   const height = mapHeight.value
   if (!root.value || !plate.value || height === 0) {
     heightLimit.value = undefined
@@ -477,6 +517,8 @@ watch(
     probeHeight,
     keyListHeight,
     sliderValueWidth,
+    statusWidth,
+    statusHeight,
     () => props.slider?.element,
     () => props.slider?.base,
   ],
@@ -541,6 +583,19 @@ const barLabel = computed(
   border-top: var(--ui-border-width) solid var(--ui-border);
 }
 
+.map-legend__plate--cramped {
+  padding-block: 1px 0;
+}
+
+.map-legend__plate--cramped .map-legend__colours--second {
+  margin-top: 0;
+  padding-top: 1px;
+}
+
+.map-legend__plate--cramped .map-legend__heading {
+  margin-bottom: 0;
+}
+
 .map-legend__heading,
 .map-legend__title {
   margin: 0 0 2px;
@@ -556,9 +611,19 @@ const barLabel = computed(
 /* With little room the name gives way first; when even a short name and the
    period do not fit on one line, the period goes to a second line and the name
    has the first. The unit is never cut */
-.map-legend__quantity {
+.map-legend__name {
+  display: flex;
   flex: 1 1 8ch;
   max-width: max-content;
+  min-width: 0;
+}
+
+.map-legend__separator {
+  flex: none;
+  white-space: pre;
+}
+
+.map-legend__quantity {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

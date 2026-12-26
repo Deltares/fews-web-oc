@@ -179,3 +179,33 @@ describe('the legend of a range', () => {
     expect(shown('rain_season').unit).toBe('inch')
   })
 })
+
+// Two maps of different layers ask for their scales when the units change
+describe.each(['instant', 'slow'])('a switch of units, %s answers', (speed) => {
+  it('keeps the legend of each of two maps, there and back', async () => {
+    const store = useColourScalesStore()
+    const layers = ['rain_season', 'snow_depth']
+    await Promise.all(layers.map((layerName) => add(layerName)))
+
+    for (const useDisplayUnits of [true, false, true]) {
+      let answer = () => {}
+      if (speed === 'slow') {
+        held[String(useDisplayUnits)] = new Promise(
+          (resolve) => (answer = resolve),
+        )
+      }
+      // Each map asks for its own layer, one after the other
+      const first = add(layers[0], useDisplayUnits)
+      const second = add(layers[1], useDisplayUnits)
+      answer()
+      await Promise.all([first, second])
+
+      expect(Object.keys(store.scales)).toHaveLength(2)
+      for (const layerName of layers) {
+        expect(shown(layerName).unit).toBe(
+          useDisplayUnits ? 'inch' : units[layerName],
+        )
+      }
+    }
+  })
+})

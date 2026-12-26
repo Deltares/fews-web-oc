@@ -4,29 +4,33 @@
     v-model:showLocations="showLocations"
     v-model:hiddenKinds="hiddenKinds"
     :kinds="namedKinds"
-    :kindsAs="layout.kinds"
+    :kindsAs="phone === 'button' ? 'button' : layout.kinds"
+    :named="named"
     :thresholdKey="thresholdKey"
     :selectionWidth="layout.selection"
     :locations="locations"
     :selectedLocationIds="selectedLocationIds"
     @changeLocationIds="emit('changeLocationIds', $event)"
   />
-  <MapFilterLabel
-    v-if="hasLocations && isFiltered"
-    v-model:hideOthers="warningLevels.hideOthers"
-    :status="status"
-    :fullText="texts[0]"
-    :text="labelForms[layout.label] ?? texts[0]"
-    :levelText="levelText"
-    :clearable="!!status.level && !isShort"
-    :kindNames="kindNames"
-    @clearLevel="warningLevels.clearLevels()"
-    @showKind="showKind"
-    @showLocations="showLocations = true"
-    @zoom="zoomToCrossing"
-    @showAll="showAll"
-    @focusLost="focusBar"
-  />
+  <Teleport :to="filterHost" :disabled="!filterHost">
+    <MapFilterLabel
+      v-if="hasLocations && isFiltered"
+      ref="filterLabel"
+      v-model:hideOthers="warningLevels.hideOthers"
+      :status="status"
+      :fullText="texts[0]"
+      :text="phone ? texts[1] : (labelForms[layout.label] ?? texts[0])"
+      :levelText="levelText"
+      :clearable="isClearable"
+      :line="!!phone"
+      :kindNames="kindNames"
+      @clearLevel="warningLevels.clearLevels()"
+      @showKind="showKind"
+      @showLocations="showLocations = true"
+      @zoom="zoomToCrossing"
+      @showAll="showAll"
+    />
+  </Teleport>
   <!-- Finds the row, and has the height of a small control as its width -->
   <span
     ref="probe"
@@ -73,8 +77,8 @@ import {
 import { getFilterTexts, getLevelText } from '@/lib/map/filterText'
 import type { DeepRequiredMapSettings } from '@/lib/topology/componentSettings'
 import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
-import { useBreakpoints } from '@/services/useBreakpoints'
 import { useMap } from '@/services/useMap'
+import type { PhoneControls } from '@/services/usePhoneControls'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 interface Props {
@@ -87,6 +91,12 @@ interface Props {
   thresholdFilter?: LocationThresholdFilter
   thresholdKey?: ThresholdKey
   settings: DeepRequiredMapSettings['locationsLayer']
+  /** On a phone: all behind one button, or in a row that slides */
+  phone?: PhoneControls
+  /** With one button: whether there is room for a text in it */
+  named?: boolean
+  /** On a phone the label has a place of its own */
+  filterHost?: HTMLElement | null
 }
 
 const props = withDefaults(defineProps<Props>(), { locations: () => [] })
@@ -100,7 +110,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { map, zoom } = useMap()
-const { mobile } = useBreakpoints()
 const warningLevels = useWarningLevelsStore()
 
 const hasLocations = computed(() => props.locations.length > 0)
@@ -152,12 +161,14 @@ function translate(
 const texts = computed(() =>
   getFilterTexts(status.value, levelText.value, translate),
 )
-const labelForms = computed(() =>
-  mobile.value ? texts.value.slice(-1) : [...new Set(texts.value)],
-)
-const isShort = computed(
-  () => mobile.value || layout.value.label === labelForms.value.length - 1,
-)
+const labelForms = computed(() => [...new Set(texts.value)])
+/** Not next to a text without the level, or where there is only a number */
+const isClearable = computed(() => {
+  const { level, hiddenCrossings } = status.value
+  if (!level) return false
+  if (props.phone) return hiddenCrossings === 0
+  return layout.value.label !== labelForms.value.length - 1
+})
 
 function showKind(id: string) {
   hiddenKinds.value = hiddenKinds.value.filter((hidden) => hidden !== id)
@@ -230,28 +241,57 @@ const isOwn = (element: Element) =>
   element.matches('[data-locations-bar]') ||
   element.querySelector('[data-locations-bar]') !== null
 
+/** For the controls that slide: what the layer leaves when all of it shows */
+function getSlidingRoom(sliding: HTMLElement, gap: number): number {
+  const bar = sliding.closest('[data-phone-controls]')
+  const layer = bar?.querySelector('[data-map-bar-layer]')
+  const title = layer?.querySelector('[data-map-bar-title]')
+  const cut = title ? title.scrollWidth - title.clientWidth : 0
+  const width = layer?.clientWidth ? layer.clientWidth + cut + gap : 0
+  return (bar?.clientWidth ?? 0) - width
+}
+
+/** The room in the row for the bar and the controls next to it */
+function getInnerWidth(
+  element: HTMLElement,
+  controlSize: number,
+  gap: number,
+): number {
+  if (props.phone) return getSlidingRoom(element, gap)
+  const style = getComputedStyle(element)
+  const padding =
+    Number.parseFloat(style.paddingInlineStart) +
+    Number.parseFloat(style.paddingInlineEnd)
+  // Over the map the row is as wide as what is in it, up to the column of the
+  // map controls; in the toolbar it takes the room there is
+  const map = element.offsetParent as HTMLElement | null
+  const width =
+    style.position === 'absolute' && map
+      ? map.clientWidth - controlSize - 12
+      : element.clientWidth
+  return width - padding
+}
+
+/** Of each form of the label; none when it is not in the row */
+function getLabelWidths(controlSize: number, font: string): number[] {
+  if (!isFiltered.value || props.phone) return []
+  const last = labelForms.value.length - 1
+  return labelForms.value.map((text, index) => {
+    const clear = status.value.level && index < last ? smallSize.value : 0
+    return textWidth(text, font) + controlSize + 12 + clear
+  })
+}
+
 function measure() {
-  if (!row.value || !probe.value) return
+  if (!row.value || !probe.value || props.phone === 'button') return
   neighbours.value = [...row.value.children].filter(
     (element): element is HTMLElement =>
       element instanceof HTMLElement && !isOwn(element),
   )
-  const style = getComputedStyle(row.value)
-  const gap = Number.parseFloat(style.columnGap) || 0
-  const padding =
-    Number.parseFloat(style.paddingInlineStart) +
-    Number.parseFloat(style.paddingInlineEnd)
+  const gap = Number.parseFloat(getComputedStyle(row.value).columnGap) || 0
   smallSize.value = probe.value.offsetWidth
   const controlSize = probe.value.offsetHeight
-
-  // Over the map the row is as wide as what is in it, up to the column of the
-  // map controls; in the toolbar it takes the room there is
-  const map = row.value.offsetParent as HTMLElement | null
-  const width =
-    style.position === 'absolute' && map
-      ? map.clientWidth - controlSize - 12
-      : row.value.clientWidth
-  const inner = width - padding
+  const inner = getInnerWidth(row.value, controlSize, gap)
   const others = neighbours.value.reduce(
     (sum, element) => sum + element.offsetWidth + gap,
     0,
@@ -262,21 +302,8 @@ function measure() {
   const icon = Math.max(smallSize.value, 26)
   // Two buttons with a divider next to each, and the room between the chips
   const control = 2 * controlSize + 8 + 2 * gap
-  const labels = isFiltered.value
-    ? labelForms.value.map((text, index) => {
-        const clear =
-          status.value.level && index < labelForms.value.length - 1
-            ? smallSize.value
-            : 0
-        // The warning is in bold
-        return (
-          textWidth(text, `600 ${fontSize} ${fontFamily}`) +
-          controlSize +
-          12 +
-          clear
-        )
-      })
-    : []
+  // The warning is in bold
+  const labels = getLabelWidths(controlSize, `600 ${fontSize} ${fontFamily}`)
   const widths = {
     control,
     menuIcon: MENU_ICON,
@@ -288,9 +315,11 @@ function measure() {
         0,
       ) + 8,
     labels,
-    selection: selectionText.value
-      ? textWidth(selectionText.value, font) + 10
-      : 0,
+    // In a row that slides it is only in the menu
+    selection:
+      selectionText.value && !props.phone
+        ? textWidth(selectionText.value, font) + 10
+        : 0,
   }
   if (!hasLocations.value) wantedWidth.value = 0
   else if (props.controls) {
@@ -298,7 +327,9 @@ function measure() {
   } else wantedWidth.value = isFiltered.value ? SHORT_LABEL : 0
   const least = control + MENU_ICON + (labels.at(-1) ?? 0)
   // When the others leave no room it is on a row of its own
-  const available = inner - others >= least ? inner - others : inner
+  const besideOthers = inner - others >= least ? inner - others : inner
+  // On a phone the label is not in the row, so the kinds get the room for it
+  const available = props.phone ? inner - others + SHORT_LABEL : besideOthers
   const next = getFilterBarLayout({ ...widths, available })
   const { kinds, label, selection } = layout.value
   if (
@@ -333,9 +364,16 @@ watch(
   { flush: 'post' },
 )
 
-function focusBar() {
-  row.value?.querySelector<HTMLElement>('[data-locations-bar] button')?.focus()
-}
+/** The label goes with what it was about, so the focus goes to the control */
+const filterLabel = useTemplateRef('filterLabel')
+watch(isFiltered, async (filtered) => {
+  const label = filterLabel.value?.$el as Element | undefined
+  if (filtered || !label?.contains(document.activeElement)) return
+  await nextTick()
+  row.value
+    ?.querySelector<HTMLElement>('[data-locations-bar] button')
+    ?.focus({ preventScroll: true })
+})
 </script>
 
 <style scoped>

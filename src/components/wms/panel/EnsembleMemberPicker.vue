@@ -14,7 +14,7 @@
             ref="trigger"
             :aria-label="memberText"
             @keydown="onTriggerKeydown"
-            @wheel="onWheel"
+            @wheel="onTriggerWheel"
           >
             <span
               class="tw:text-start tw:tabular-nums"
@@ -94,6 +94,8 @@ const MAX_COLUMNS = 10
 
 interface Props {
   ensembles: Ensemble[]
+  /** In a row that slides, which a sideways wheel then moves */
+  sliding?: boolean
 }
 const props = defineProps<Props>()
 
@@ -134,8 +136,8 @@ const isNumbered = computed(() =>
 )
 function toMemberText(id: string): string {
   return isNumbered.value
-    ? t('ensembles.memberOf', { id, count: memberIds.value.length })
-    : t('ensembles.memberNamed', { id })
+    ? t('ensembles.memberOf', { member: id, count: memberIds.value.length })
+    : t('ensembles.memberName', { member: id })
 }
 const memberText = computed(() => toMemberText(selectedMemberId.value ?? ''))
 // As wide as for the longest member, so that the button does not move
@@ -213,6 +215,12 @@ function getWheelDelta(event: WheelEvent): number {
   return event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
     ? delta
     : delta * WHEEL_STEP_DISTANCE
+}
+
+function onTriggerWheel(event: WheelEvent): void {
+  const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  if (props.sliding && isSideways) return
+  void onWheel(event)
 }
 
 async function onWheel(event: WheelEvent): Promise<void> {

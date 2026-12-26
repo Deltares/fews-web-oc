@@ -322,6 +322,7 @@
     "title": "Filters on the map",
     "kinds": "Kinds of locations",
     "kindsMenu": "Kinds and selected locations",
+    "locations": "Locations",
     "level": "Level {names}",
     "levels": "{count} level | {count} levels",
     "shown": "{shown} of {total}",
@@ -487,6 +488,13 @@
           },
           "showCoordinates": {
             "label": "Show mouse coordinates"
+          },
+          "phoneControls": {
+            "label": "Map controls on a phone",
+            "options": {
+              "button": "One button",
+              "row": "Sliding row"
+            }
           }
         }
       },
@@ -576,6 +584,7 @@
     "timeRange": "Time range",
     "unnamedLayer": "Unnamed layer",
     "showLayer": "Show layer",
+    "layerOff": "Layer off",
     "layerInformation": "Layer information",
     "animateStreamlines": "Animate streamlines",
     "colourScale": "Colour scale",
@@ -765,9 +774,11 @@
     "member": "Member",
     "hoverSummary": "{value}{unit} · member {member} · min–max {minimum}–{maximum}",
     "membersRange": "Members {range}",
-    "previousNextMember": "previous/next member",
-    "memberOf": "member {id} of {count}",
-    "memberNamed": "member {id}"
+    "memberName": "member {member}",
+    "memberOf": "member {member} of {count}",
+    "memberShort": "m {member}",
+    "memberOfShort": "m {member}/{count}",
+    "previousNextMember": "previous/next member"
   },
   "dynamicReport": {
     "valueInputLabel": "Value at {time}",

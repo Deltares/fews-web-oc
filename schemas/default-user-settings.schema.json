@@ -829,6 +829,62 @@
             "type": "object",
             "required": ["id"],
             "properties": {
+              "id": { "type": "string", "const": "ui.map.phoneControls" },
+              "value": {
+                "anyOf": [
+                  { "type": "string", "const": "button" },
+                  { "type": "string", "const": "row" }
+                ],
+                "description": "Default value: button, row."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether users can see and change the setting. When false, the configured value applies to everyone."
+              },
+              "favorite": {
+                "type": "boolean",
+                "description": "Show the setting in the user settings menu by default."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["value"],
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        { "type": "string", "const": "button" },
+                        { "type": "string", "const": "row" }
+                      ],
+                      "description": "Value of the option: button, row."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Name of the option. Defaults to the built-in name, or the value."
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "Material Design icon, e.g. mdi-earth."
+                    },
+                    "abbreviation": {
+                      "type": "string",
+                      "description": "Short text shown instead of an icon."
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "Options users can choose from, replacing the built-in options. The default value must be one of them; when omitted, the first option is the default."
+              }
+            },
+            "additionalProperties": false,
+            "title": "Map controls on a phone",
+            "description": "Override for the \"Map controls on a phone\" user setting."
+          },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
               "id": { "type": "string", "const": "charts.engine" },
               "value": {
                 "anyOf": [

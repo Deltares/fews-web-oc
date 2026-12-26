@@ -486,3 +486,18 @@ for (const [width, lang] of [
     expect(unit.x + unit.width).toBeLessThanOrEqual(plate.x + plate.width)
   })
 }
+
+test('gives the name the first line when the period goes to the second', async ({
+  page,
+}) => {
+  await mount(page, 'LongHeading', { width: 320 })
+  const plate = (await page.getByRole('figure').boundingBox())!
+  const name = (await page
+    .getByText('Precipitation of the composite')
+    .boundingBox())!
+  const unit = (await page
+    .getByText('mm/15 min', { exact: true })
+    .boundingBox())!
+  expect(unit.y).toBeGreaterThan(name.y + name.height / 2)
+  expect(name.width).toBeGreaterThan(plate.width * 0.6)
+})

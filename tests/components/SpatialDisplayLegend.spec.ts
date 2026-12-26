@@ -97,3 +97,77 @@ test('puts the date on the start of a sum in a picture for a report', async ({
     page.getByTitle(/^Run total · sum from 1 Mar 2025 \d\d:\d\d · mm$/),
   ).toBeVisible()
 })
+
+const answerWith = (page: Page, mode: string) =>
+  page.evaluate((mode) => Object.assign(window, { storyLegend: mode }), mode)
+
+test('shows no colours of another range than the map has', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { layer: 'rain' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
+  const note = legend.getByText(/^Values above/)
+  await expect(note).toBeVisible()
+  const size = await legend.boundingBox()
+
+  await answerWith(page, 'slow')
+  await setRange(page, 'rain', 0, 35)
+  // Unseen, at the same size
+  await expect(note).toBeHidden()
+  await expect(legend.getByTitle(/^Rain/)).toBeVisible()
+  expect(await legend.boundingBox()).toEqual(size)
+
+  await page.evaluate(() =>
+    (window as unknown as { storyAnswer: () => void }).storyAnswer(),
+  )
+  await expect(note).toHaveText('Values above 35 at this time')
+})
+
+test('says that the legend of a range did not load, and tries again', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { layer: 'rain' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
+  await expect(legend.getByText(/^Values above/)).toBeVisible()
+
+  await answerWith(page, 'failing')
+  await setRange(page, 'rain', 0, 35)
+  await expect(legend.getByText('Legend not loaded')).toBeVisible()
+  await expect(legend.getByText(/^Values above/)).toHaveCount(0)
+
+  await answerWith(page, '')
+  await legend.getByRole('button', { name: 'Retry' }).click()
+  await expect(legend.getByText('Legend not loaded')).toHaveCount(0)
+  await expect(legend.getByText(/^Values above 35/)).toBeVisible()
+})
+
+// The map of a phone, with its controls in either form
+for (const phoneControls of ['button', 'row']) {
+  test(`${phoneControls}: legend and time bar fit a phone`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mount('spatialdisplay/SpatialDisplay/Phone', {
+      density: 'touch',
+      phoneControls,
+    })
+    const legend = page.getByRole('figure', { name: 'Map legend' })
+    await expect(legend).toBeVisible()
+    const plate = (await legend.boundingBox())!
+    const bar = (await page.locator('.datetime-slider').boundingBox())!
+    expect(plate.x + plate.width).toBeLessThanOrEqual(390)
+    expect(plate.y + plate.height).toBeLessThanOrEqual(bar.y + 1)
+    for (const name of ['Previous time step', 'Play', 'Next time step']) {
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 })
+    }
+    await page.waitForTimeout(800)
+    await page.screenshot({
+      path: test.info().outputPath(`phone-${phoneControls}.png`),
+    })
+  })
+}

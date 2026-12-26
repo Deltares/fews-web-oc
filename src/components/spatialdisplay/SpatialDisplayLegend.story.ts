@@ -76,6 +76,26 @@ function mockRequests() {
       const layer = url.searchParams.get('layers')!
       const range = url.searchParams.get('colorscalerange')
       asked.push([layer, range].filter(Boolean).join(' '))
+      // A test sets this to 'slow' or 'failing'
+      const mode = (window as any).storyLegend
+      if (range && mode === 'failing') {
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
+      if (range && mode === 'slow') {
+        return new Promise<Response>((resolve) => {
+          ;(window as any).storyAnswer = () =>
+            resolve(
+              Response.json({
+                title: 'Seasonal (max 30)',
+                unit: layers[layer].unit,
+                legend: legend(
+                  layer,
+                  range.split(',').map(Number) as [number, number],
+                ),
+              }),
+            )
+        })
+      }
       return Promise.resolve(
         Response.json({
           title: 'Seasonal (max 30)',
