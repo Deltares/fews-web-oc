@@ -4,7 +4,7 @@
  */
 import type { Location } from '@deltares/fews-pi-requests'
 import { getLocationCategory } from '@/lib/map/locations'
-import type { NodeThresholds } from './model'
+import type { Crossing, NodeThresholds } from './model'
 import { compareLevels, highestCrossings } from './overview'
 import type { WarningLevel } from './types'
 
@@ -36,6 +36,8 @@ export interface ThresholdKey {
   levels: ThresholdKeyLevel[]
   /** Whether a level can be selected here, as in the overview */
   canSelect: boolean
+  /** The answer that has the names and counts is still to come */
+  isLoading: boolean
 }
 
 /** What the answer about the node of the map says */
@@ -99,10 +101,7 @@ export function getKeyLevels(
     if (severity <= 0) continue
     const icon = thresholdIconName ? iconUrl(thresholdIconName) : ''
     const crossing = highest.get(locationId)
-    const id =
-      crossing?.severity === severity
-        ? crossing.levelId
-        : findLevel(source?.levels ?? [], severity, icon)
+    const id = findLevel(source?.levels ?? [], severity, icon, crossing)
     markCrossed(levels, id, severity)
     const ofLevel = icons.get(id) ?? new Map<string, MapIcon>()
     icons.set(id, ofLevel)
@@ -152,14 +151,21 @@ function toMarks(icons: Map<string, MapIcon>): LevelMark[] {
     }))
 }
 
-/** The level of a location that is only known by what the map shows of it */
+/**
+ * The level of a location on the map. Of levels with the same severity it is
+ * the one with its icon: the map and the overview need not pick the same.
+ */
 function findLevel(
   levels: WarningLevel[],
   severity: number,
   icon: string,
+  crossing: Crossing | undefined,
 ): string {
   const same = levels.filter((level) => level.severity === severity)
+  const own = crossing?.severity === severity ? crossing : undefined
+  if (own?.icon === icon) return own.levelId
   const level =
-    same.length > 1 ? same.find((level) => level.icon === icon) : same[0]
-  return level?.id ?? `severity-${severity}`
+    same.find((level) => level.icon === icon) ??
+    (same.length === 1 ? same[0] : undefined)
+  return own && !level ? own.levelId : (level?.id ?? `severity-${severity}`)
 }

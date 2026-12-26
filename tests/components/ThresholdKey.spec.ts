@@ -206,10 +206,69 @@ test('never has a bare number, a missing name or a cut name without a full one',
   ).toHaveAttribute('title', /^Water level above the crest of the summer dikes/)
 })
 
-test('has at most three icons for a level', async ({ mount, page }) => {
+test('has three icons for a level and says when there are more', async ({
+  mount,
+  page,
+}) => {
   await mount(story, { levels: 'perKind' })
   await expect(entries(page).first().locator('img')).toHaveCount(3)
+  await expect(page.locator('.threshold-key__more-marks')).toHaveCount(1)
+  await expect(page.locator('.threshold-key__more-marks')).toHaveAttribute(
+    'data-more',
+    '+1',
+  )
   await expect(entries(page).last().locator('img')).toHaveCount(2)
+})
+
+test('has all icons of a level in a picture', async ({ mount, page }) => {
+  await mount(story, { levels: 'perKind', isPicture: true })
+  await expect(entries(page).first().locator('img')).toHaveCount(4)
+  await expect(page.locator('.threshold-key__more-marks')).toHaveCount(0)
+})
+
+test('has room for touch, also in one line on its own', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { width: 390, density: 'touch' })
+  const measure = () =>
+    legend(page).evaluate((plate) => {
+      const isHit = (button: Element) => {
+        const { top, bottom, left, width } = button.getBoundingClientRect()
+        const middle = (top + bottom) / 2
+        return [-21, 21].every((offset) =>
+          button.contains(
+            document.elementFromPoint(left + width / 2, middle + offset),
+          ),
+        )
+      }
+      return {
+        overflow: plate.scrollHeight - plate.clientHeight,
+        sideways: plate.scrollWidth - plate.clientWidth,
+        areHit: [...plate.querySelectorAll('.threshold-key button')].map(isHit),
+      }
+    })
+  await expect(more(page)).toBeVisible()
+  const folded = await measure()
+  expect(folded).toMatchObject({ overflow: 0, sideways: 0 })
+  expect(folded.areHit).not.toContain(false)
+
+  await more(page).click()
+  await expect(fold(page)).toBeVisible()
+  const levels = await measure()
+  expect(levels).toMatchObject({ overflow: 0, sideways: 0 })
+  expect(levels.areHit).not.toContain(false)
+})
+
+test('names the levels in one line for screen readers in a dashboard', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { canSelect: false, width: 390 })
+  await expect(more(page)).toBeVisible()
+  await expect(key(page).getByRole('listitem').first()).toMatchAriaSnapshot(
+    '- listitem: "Level: Extreme, 2 locations"',
+  )
 })
 
 test('says that a kind is switched off, and only explains in a dashboard', async ({
@@ -284,4 +343,19 @@ test.describe('on the map', () => {
     )
     await expectNoViolations(page, '.map-control-panel')
   })
+})
+
+test('does not say that a level is not crossed when FEWS only counts', async ({
+  mount,
+  page,
+}) => {
+  await mount('spatialdisplay/SpatialDisplay/CountOnly')
+  await page
+    .getByRole('button', { name: 'Kinds and selected locations' })
+    .click()
+  const menu = page.getByRole('list', { name: 'Threshold levels' })
+  await expect(menu.getByRole('button', { name: /Warning/ })).toContainText(
+    'Count not available',
+  )
+  await expect(menu).not.toContainText('not crossed')
 })

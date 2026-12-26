@@ -142,4 +142,23 @@ describe('getKeyLevels', () => {
   it('has no levels where nothing is crossed or configured', () => {
     expect(getKeyLevels([location('a')], undefined, iconUrl)).toEqual([])
   })
+
+  it('takes the level with the icon of the map from two of equal severity', () => {
+    const twin = {
+      id: 'twin',
+      name: 'Twin',
+      severity: 2,
+      icon: 'icons/twin.svg',
+      locationCount: 0,
+    }
+    const of = source([{ ...crossing('a', 'high', 2), icon: 'icons/high.svg' }])
+    const levels = getKeyLevels(
+      [location('a', 2, 'twin.svg')],
+      { ...of, levels: [...of.levels, twin] },
+      iconUrl,
+    )
+    const marks = (id: string) => levels.find((l) => l.id === id)!.marks[0].icon
+    expect(marks('high')).toBe('icons/high.svg')
+    expect(marks('twin')).toBe('icons/twin.svg')
+  })
 })

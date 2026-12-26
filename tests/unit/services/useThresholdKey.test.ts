@@ -12,7 +12,14 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
-import { effectScope, nextTick, shallowRef, type EffectScope } from 'vue'
+import {
+  effectScope,
+  nextTick,
+  ref,
+  shallowRef,
+  type EffectScope,
+  type ShallowRef,
+} from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useThresholdKey } from '@/services/useThresholdKey'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
@@ -24,16 +31,22 @@ vi.mock('@/lib/fews-config', () => ({
 let pinia: Pinia
 let scope: EffectScope
 let isFailing: boolean
+let locationCount: number | undefined
+let hasCrossings: boolean
+let systemTick: ShallowRef<Date | undefined>
 const getThresholds = vi.fn()
 
 beforeEach(() => {
   isFailing = false
+  locationCount = 1
+  hasCrossings = true
   getThresholds.mockReset()
   // Each node has a level of its own
   getThresholds.mockImplementation(async ({ nodeId }: { nodeId: string }) => {
     if (isFailing) throw new Error('no thresholds')
     const node = {
       id: nodeId,
+      filterLocationsCount: locationCount,
       levelThresholdWarningLevels: [
         {
           id: 'high',
@@ -42,14 +55,16 @@ beforeEach(() => {
           icon: 'high.svg',
         },
       ],
-      levelThresholdCrossings: [
-        {
-          locationId: 'a',
-          parameterId: 'H',
-          warningLevelId: 'high',
-          severity: 2,
-        },
-      ],
+      levelThresholdCrossings: hasCrossings
+        ? [
+            {
+              locationId: 'a',
+              parameterId: 'H',
+              warningLevelId: 'high',
+              severity: 2,
+            },
+          ]
+        : undefined,
     } as unknown as TopologyThresholdNode
     return { topologyNodes: [node] }
   })
@@ -61,7 +76,8 @@ beforeEach(() => {
     getBaseUrl: () => 'https://example.test/FewsWebServices',
     getAuthorizationHeaders: async () => new Headers(),
   })
-  provideHostRefreshContext({ systemTick: shallowRef<Date>() })
+  systemTick = shallowRef<Date>()
+  provideHostRefreshContext({ systemTick })
   pinia = createPinia()
   setActivePinia(pinia)
   scope = effectScope()
@@ -103,11 +119,15 @@ async function setup(
   const key = scope.run(() =>
     useThresholdKey({ geojson, nodeId: mapNodeId, followsLevels }),
   )!
+  await flush()
+  return { key, geojson, store }
+}
+
+async function flush() {
   for (let i = 0; i < 5; i++) {
     await new Promise((resolve) => setTimeout(resolve))
     await nextTick()
   }
-  return { key, geojson }
 }
 
 const askedNodes = () => getThresholds.mock.calls.map(([{ nodeId }]) => nodeId)
@@ -143,5 +163,97 @@ describe('useThresholdKey', () => {
       { name: '', severity: 2, marks: [{ icon: 'icons/high.svg' }] },
     ])
     expect(key.value.levels[0].count).toBeUndefined()
+  })
+
+  it('asks for nothing more when the page goes to another node', async () => {
+    const store = useWarningLevelsStore()
+    store.setTopologyNodeId('page')
+    const nodeId = ref('page')
+    const geojson = shallowRef<FeatureCollection<Point, Location>>({
+      type: 'FeatureCollection',
+      features: [location('a', true)],
+    })
+    const key = scope.run(() =>
+      useThresholdKey({ geojson, nodeId, followsLevels: true }),
+    )!
+    await flush()
+    // The map follows its page a moment later
+    store.setTopologyNodeId('next')
+    expect(key.value.canSelect).toBe(false)
+    await flush()
+    nodeId.value = 'next'
+    await flush()
+    expect(askedNodes()).toEqual(['page', 'next'])
+    expect(key.value.levels).toMatchObject([{ name: 'High of next' }])
+    // Neither when the user leaves it
+    store.setTopologyNodeId(undefined)
+    await flush()
+    expect(askedNodes()).toEqual(['page', 'next'])
+  })
+
+  it('shares the request of a node between the maps of a dashboard', async () => {
+    const first = await setup('panel', { followsLevels: false })
+    const own = effectScope()
+    const second = own.run(() =>
+      useThresholdKey({
+        geojson: first.geojson,
+        nodeId: 'panel',
+        followsLevels: false,
+      }),
+    )!
+    await flush()
+    const asked = () => askedNodes().filter((id) => id === 'panel').length
+    expect(second.value.levels).toMatchObject([{ name: 'High of panel' }])
+    expect(asked()).toBe(1)
+
+    systemTick.value = new Date()
+    await flush()
+    expect(asked()).toBe(2)
+
+    // One goes, the other still has it
+    scope.stop()
+    systemTick.value = new Date(Date.now() + 60_000)
+    await flush()
+    expect(second.value.levels).toMatchObject([{ name: 'High of panel' }])
+    expect(asked()).toBe(3)
+
+    own.stop()
+    systemTick.value = new Date(Date.now() + 120_000)
+    await flush()
+    expect(asked()).toBe(3)
+  })
+
+  it.each([
+    [2, undefined],
+    [0, 0],
+  ])(
+    'takes no crossings of %i locations for a count of %s',
+    async (locations, count) => {
+      locationCount = locations
+      hasCrossings = false
+      const { key, geojson } = await setup('panel', { followsLevels: false })
+      // The map has a crossing that FEWS does not list
+      const other = location('a', true)
+      other.properties.thresholdSeverity = 3
+      geojson.value = { type: 'FeatureCollection', features: [other] }
+      const level = key.value.levels.find(({ id }) => id === 'high')!
+      expect(level.count).toBe(count)
+    },
+  )
+
+  it('is loading until the names are there, but not when that fails', async () => {
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    const respond = getThresholds.getMockImplementation()!
+    getThresholds.mockImplementation(async (filter) => {
+      await answered
+      return respond(filter)
+    })
+    isFailing = true
+    const { key } = await setup('panel', { followsLevels: false })
+    expect(key.value.isLoading).toBe(true)
+    answer()
+    await flush()
+    expect(key.value.isLoading).toBe(false)
   })
 })

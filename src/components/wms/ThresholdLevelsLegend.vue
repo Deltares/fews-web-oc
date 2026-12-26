@@ -8,7 +8,7 @@
       <component
         :is="isButton(level) ? 'button' : 'div'"
         class="threshold-levels__level"
-        :class="{ 'threshold-levels__level--quiet': !level.isCrossed }"
+        :class="{ 'threshold-levels__level--quiet': isQuiet(level) }"
         v-bind="isButton(level) ? buttonProps(level) : undefined"
         @click="isButton(level) && toggle(level.id)"
       >
@@ -100,11 +100,17 @@ function kindsOf({ kindIds }: LevelMark): string {
     .join(', ')
 }
 
-function countOf({ count, isCrossed, severity }: ThresholdKeyLevel): string {
-  if (count !== undefined) {
-    if (count > 0 || severity <= 0) return `${count} ${unitOf(count)}`
-  }
-  return isCrossed || severity <= 0 ? '' : t('thresholds.notCrossed')
+/** Not crossed, as far as FEWS says */
+const isQuiet = ({ count, isCrossed, severity }: ThresholdKeyLevel) =>
+  !isCrossed && (count !== undefined || severity <= 0)
+
+function countOf({ count, severity }: ThresholdKeyLevel): string {
+  if (severity <= 0 && count === undefined) return ''
+  // It may well be crossed: FEWS did not say by which locations
+  if (count === undefined) return t('thresholds.countNotAvailable')
+  return count > 0 || severity <= 0
+    ? `${count} ${unitOf(count)}`
+    : t('thresholds.notCrossed')
 }
 
 function buttonProps(level: ThresholdKeyLevel) {

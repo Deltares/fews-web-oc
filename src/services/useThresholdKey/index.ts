@@ -1,6 +1,13 @@
 import type { Location } from '@deltares/fews-pi-requests'
 import type { FeatureCollection, Geometry } from 'geojson'
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
 import { getResourcesIconsUrl } from '@/lib/fews-config'
 import { toNodeThresholds } from '@/lib/thresholds/model'
 import { toWarningLevels } from '@/lib/thresholds/overview'
@@ -9,7 +16,7 @@ import {
   type KeySource,
   type ThresholdKey,
 } from '@/lib/thresholds/thresholdKey'
-import { useTopologyThresholds } from '@/services/useTopologyThresholds'
+import { useNodeThresholdsStore } from '@/stores/nodeThresholds'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
 interface Options {
@@ -28,6 +35,8 @@ interface Options {
  */
 export function useThresholdKey(options: Options) {
   const store = useWarningLevelsStore()
+  const nodeThresholds = useNodeThresholdsStore()
+  let acquiredId: string | undefined
   const nodeId = computed(() => toValue(options.nodeId))
   const isOfOverview = computed(
     () => nodeId.value !== undefined && nodeId.value === store.nodeId,
@@ -38,11 +47,35 @@ export function useThresholdKey(options: Options) {
     ),
   )
 
-  const own = useTopologyThresholds(() =>
-    nodeId.value !== undefined && !isOfOverview.value && hasCrossing.value
-      ? { nodeId: nodeId.value }
+  // Not for a map that follows the overview: that is there for the same node,
+  // or will be as soon as both have gone to the next one
+  const askedId = computed(() =>
+    !options.followsLevels && !isOfOverview.value && hasCrossing.value
+      ? nodeId.value
       : undefined,
   )
+  const own = shallowRef<ReturnType<typeof nodeThresholds.acquire>>()
+  // After the update: the page changes its node before that of its maps, and
+  // these may be gone by then
+  watch(
+    askedId,
+    (id, previousId) => {
+      own.value = id === undefined ? undefined : nodeThresholds.acquire(id)
+      if (previousId !== undefined) nodeThresholds.release(previousId)
+      acquiredId = id
+    },
+    { flush: 'post', immediate: true },
+  )
+  onScopeDispose(() => {
+    if (acquiredId !== undefined) nodeThresholds.release(acquiredId)
+  })
+
+  const isLoading = computed(() => {
+    if (!hasCrossing.value) return false
+    if (isOfOverview.value) return store.request.status === 'loading'
+    if (askedId.value === undefined) return false
+    return !own.value || own.value.status.value === 'loading'
+  })
 
   const source = computed<KeySource | undefined>(() => {
     if (isOfOverview.value) {
@@ -55,14 +88,17 @@ export function useThresholdKey(options: Options) {
       }
     }
     // By id: for a node FEWS does not know it answers with other nodes
-    const node = own.thresholds.value.find(({ id }) => id === nodeId.value)
+    const node = own.value?.thresholds.value.find(
+      ({ id }) => id === nodeId.value,
+    )
     if (!node) return undefined
     const thresholds = toNodeThresholds(node, getResourcesIconsUrl)
     return {
       levels: toWarningLevels(thresholds),
       crossings: thresholds.crossings,
       levelOrder: thresholds.levels.map(({ id }) => id),
-      hasCounts: thresholds.crossings.length > 0,
+      // Not when FEWS only counts them
+      hasCounts: thresholds.crossings.length > 0 || !thresholds.locationCount,
     }
   })
 
@@ -74,5 +110,6 @@ export function useThresholdKey(options: Options) {
     ),
     canSelect:
       options.followsLevels && isOfOverview.value && source.value !== undefined,
+    isLoading: isLoading.value,
   }))
 }

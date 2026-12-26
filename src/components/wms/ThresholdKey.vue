@@ -43,10 +43,22 @@
           v-bind="buttonProps(level)"
           class="threshold-key__entry"
         >
+          <!-- The line has no name for those who cannot see the icon -->
+          <span v-if="!hasButtons && !hasName(level)" class="tw:sr-only">{{
+            labelOf(level)
+          }}</span>
           <ThresholdLevelMark
-            v-for="mark in level.marks.slice(0, MAX_MARKS)"
+            v-for="mark in isPicture
+              ? level.marks
+              : level.marks.slice(0, MAX_MARKS)"
             :key="mark.icon ?? ''"
             :icon="mark.icon"
+          />
+          <span
+            v-if="!isPicture && level.marks.length > MAX_MARKS"
+            class="threshold-key__more-marks"
+            aria-hidden="true"
+            :data-more="`+${level.marks.length - MAX_MARKS}`"
           />
           <span
             v-if="hasName(level)"
@@ -66,6 +78,7 @@
             <span
               v-else
               class="threshold-key__count"
+              :aria-hidden="!hasButtons && !hasName(level) ? true : undefined"
               :data-unit="unitOf(level.count)"
               >{{ level.count }}</span
             >
@@ -155,7 +168,7 @@ const MARK = 16
 /** Of the button for the rest, "+12" with an arrow */
 const MORE = 52
 const LINE_GAP = 4
-const LINE_PADDING = 12
+const LINE_PADDING = 16
 
 const hasButtons = computed(() => !!props.canSelect && !props.isPicture)
 const groupProps = computed(() => ({
@@ -182,12 +195,12 @@ function hasHidden(level: ThresholdKeyLevel): boolean {
 /** In the line only where its icon does not say which level it is */
 function hasName(level: ThresholdKeyLevel): boolean {
   if (!props.isFolded || level.count === undefined) return true
-  const icons = level.marks.map(({ icon }) => icon)
+  const icons = new Set(level.marks.map(({ icon }) => icon))
   return (
-    icons.includes(undefined) ||
+    icons.has(undefined) ||
     props.levels.some(
       (other) =>
-        other !== level && other.marks.some(({ icon }) => icons.includes(icon)),
+        other !== level && other.marks.some(({ icon }) => icons.has(icon)),
     )
   )
 }
@@ -215,6 +228,8 @@ const lineWidths = computed(() =>
   props.levels.map((level) => {
     const marks = Math.min(level.marks.length, MAX_MARKS)
     const parts = Array.from({ length: marks }, () => MARK)
+    const hiddenMarks = level.marks.length - marks
+    if (hiddenMarks > 0) parts.push(measure.value(`+${hiddenMarks}`))
     // As it is cut off by the style
     if (hasName(level)) {
       parts.push(Math.min(measure.value(nameOf(level)), nameWidth.value))
@@ -295,6 +310,8 @@ function onKeydown(event: KeyboardEvent): void {
   display: flex;
   align-items: center;
   gap: 4px;
+  /* The plate cuts off what is outside it, also of a touch target */
+  min-height: var(--ui-target-size);
 }
 
 .threshold-key__header {
@@ -302,6 +319,8 @@ function onKeydown(event: KeyboardEvent): void {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* With touch the target of the button stays inside the plate */
+  padding-block-start: min(1px, var(--ui-target-size));
   padding-inline-start: 2px;
 }
 
@@ -317,7 +336,8 @@ function onKeydown(event: KeyboardEvent): void {
   /* The targets of touch are higher than the buttons, and do not overlap */
   gap: max(2px, calc(var(--ui-target-size) - var(--ui-chip-height)));
   margin: 0;
-  padding: 2px;
+  padding: max(2px, calc((var(--ui-target-size) - var(--ui-chip-height)) / 2))
+    2px;
   overflow: hidden auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -326,6 +346,7 @@ function onKeydown(event: KeyboardEvent): void {
 .threshold-key--folded .threshold-key__levels {
   flex-flow: row nowrap;
   gap: 4px;
+  padding: 2px;
   overflow: visible;
 }
 
@@ -362,6 +383,10 @@ span.threshold-key__entry:not([data-name]) {
 .threshold-key__count {
   flex: none;
   white-space: nowrap;
+}
+
+.threshold-key__more-marks::after {
+  content: attr(data-more);
 }
 
 .threshold-key__count::after {
