@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createApp, h, shallowRef, type Component } from 'vue'
+import { createApp, h, shallowRef, watch, type Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnimatedRasterLayer, {
   type AnimatedRasterLayerOptions,
@@ -19,7 +19,9 @@ const fake = vi.hoisted(() => {
     /** What the visualiser asks for */
     time: '03:30',
     requests: [] as { time: string; answer: () => void }[],
-    layer: undefined as { boundingBoxWMS: number[] | null } | undefined,
+    layer: undefined as
+      | { boundingBoxWMS: number[] | null; abortController: AbortController }
+      | undefined,
     start: vi.fn(),
     update: undefined as (() => Promise<void>) | undefined,
     initialise: () => Promise.resolve(),
@@ -350,6 +352,62 @@ describe('AnimatedStreamlineRasterLayer', () => {
     await wait()
     expect(drawn.value).toBe(layer.value)
     expect(failed).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('asks nothing more for a layer that was removed', async () => {
+    const { app } = mountLayer(AnimatedStreamlineRasterLayer, 'layerOptions')
+    void fake.update?.()
+    await wait()
+    void fake.update?.()
+    app.unmount()
+    fake.layer?.abortController.abort()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(fake.requests).toHaveLength(1)
+  })
+
+  it('draws some of the times when a slow server cannot keep up', async () => {
+    const { app, layer, drawnTime } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    const times = new Set<number>()
+    let answered = 0
+    // Another time each second, and an answer after three
+    for (let tick = 0; tick < 120; tick++) {
+      if (tick % 10 === 0) {
+        fake.time = `04:${10 + tick / 10}`
+        layer.value = at(fake.time)
+        void fake.update?.()
+      }
+      await vi.advanceTimersByTimeAsync(100)
+      for (const request of fake.requests.slice(answered)) {
+        setTimeout(request.answer, 3000)
+        answered++
+      }
+      if (drawnTime.value) times.add(drawnTime.value.getTime())
+    }
+    expect(times.size).toBeGreaterThanOrEqual(2)
+    app.unmount()
+  })
+
+  it('says which earlier choice is drawn while a newer one loads', async () => {
+    const { app, layer, drawn } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    const earlier = layer.value
+    const seen: unknown[] = []
+    watch(drawn, (value) => seen.push(value), { flush: 'sync' })
+    void fake.update?.()
+    await wait()
+    layer.value = at('04:00')
+    fake.time = '04:00'
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await wait()
+    expect(seen).toEqual([earlier, undefined])
     app.unmount()
   })
 

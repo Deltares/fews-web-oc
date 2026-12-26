@@ -217,12 +217,11 @@ function onFailed(message: string, error: unknown) {
 
 /** Says that the map draws what was asked for, when no request is under way */
 function reportDrawn() {
-  if (isUpdating || !isLoaded) return
-  emit(
-    'drawn',
-    toRaw(props.layerOptions),
-    loadedTime ? new Date(loadedTime) : undefined,
-  )
+  if (!isUpdating && isLoaded) emitDrawn(toRaw(props.layerOptions))
+}
+
+function emitDrawn(options: AnimatedRasterLayerOptions) {
+  emit('drawn', options, loadedTime ? new Date(loadedTime) : undefined)
 }
 
 // Not all options need other velocities, such as the range of the colours
@@ -284,7 +283,10 @@ function setupLayer(): WMSStreamlineLayer {
   return layer
 }
 
-/** How long a request for velocities may take when there is a newer choice */
+/**
+ * How long a request for velocities may take when there is a newer choice. The
+ * next one gets twice as long, so that a slow server gets to answer as well.
+ */
 const PATIENCE_MS = 2000
 const TIME_LIMIT_MS = 60_000
 
@@ -332,6 +334,7 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
   let needsReset = false
   let startedAt = 0
   let running: AbortController | undefined
+  let patience = PATIENCE_MS
   let impatience: ReturnType<typeof setTimeout> | undefined
   layer['updateVelocityField'] = async (doReset: boolean) => {
     isOutdated = true
@@ -340,20 +343,33 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
     layer['isInitialised'] = true
     if (isUpdating) {
       clearTimeout(impatience)
-      const wait = startedAt + PATIENCE_MS - Date.now()
-      impatience = setTimeout(() => running?.abort(), Math.max(wait, 0))
+      const wait = startedAt + patience - Date.now()
+      impatience = setTimeout(
+        () => {
+          patience *= 2
+          running?.abort()
+        },
+        Math.max(wait, 0),
+      )
       return
     }
     isUpdating = true
     try {
       while (isOutdated) {
         await afterOtherUpdates()
+        // Removed in the meantime
+        if (layer['abortController'].signal.aborted) return
         const reset = needsReset
         isOutdated = needsReset = false
         clearTimeout(impatience)
         startedAt = Date.now()
         running = new AbortController()
+        const asked = toRaw(props.layerOptions)
         isLoaded = await updateOnce(layer, () => update(reset), running)
+        if (!isLoaded) continue
+        patience = PATIENCE_MS
+        // On the map until the answer to the newer choice comes
+        if (isOutdated) emitDrawn(asked)
       }
     } finally {
       clearTimeout(impatience)

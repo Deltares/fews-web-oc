@@ -13,6 +13,7 @@ interface StoryService {
   velocities?: BodyInit
   visualiserTimes?: string[]
 }
+type Mount = (id: string, props?: object) => Promise<unknown>
 type StoryWindow = Window & { storyService: StoryService }
 
 const line = (page: Page) => page.getByTestId('map-status')
@@ -340,8 +341,6 @@ test('says what moves on the map', async ({ mount, page }) => {
 
 /** Opens the layer with streamlines, whose visualiser has only these times */
 async function openWind(page: Page, times?: string[]) {
-  // Small, as the lines are drawn without a graphics card
-  await page.setViewportSize({ width: 480, height: 600 })
   await page.evaluate(
     ([bytes, times]) => {
       const { storyService } = window as unknown as StoryWindow
@@ -351,21 +350,32 @@ async function openWind(page: Page, times?: string[]) {
     [[...createVelocityTiff()], times] as const,
   )
   await press(page, 'Layer Wind')
+  await expect.poll(() => getLines(page)).toBe('visible')
 }
+/** Small, as the lines are drawn without a graphics card */
+async function mountSmall(page: Page, mount: Mount) {
+  await page.setViewportSize({ width: 360, height: 500 })
+  await mount(story, { height: 260 })
+  await isDrawn(page)
+}
+/** Whether the map has lines, and shows them */
 const getLines = (page: Page) =>
   page.evaluate(() => {
     const [map] = (window as unknown as StoryWindow).storyService.maps
     const id = map.getLayersOrder().find((id) => {
       return map.getLayer(id)?.type === 'custom'
     })
-    return id && (map.getLayoutProperty(id, 'visibility') ?? 'visible')
+    if (!id) return undefined
+    const { implementation } = map.getLayer(id) as unknown as {
+      implementation: { boundingBoxWMS: number[] | null }
+    }
+    if (!implementation.boundingBoxWMS) return 'empty'
+    return map.getLayoutProperty(id, 'visibility') ?? 'visible'
   })
 
 test('streamlines name the time that they show', async ({ mount, page }) => {
-  await mount(story)
-  await isDrawn(page)
+  await mountSmall(page, mount)
   await openWind(page)
-  await expect.poll(() => getLines(page)).toBe('visible')
   await expect(line(page)).toBeHidden()
 
   await press(page, 'Pictures wait')
@@ -377,10 +387,8 @@ test('streamlines name the time that they show', async ({ mount, page }) => {
 })
 
 test('streamlines that failed go, and come back', async ({ mount, page }) => {
-  await mount(story)
-  await isDrawn(page)
+  await mountSmall(page, mount)
   await openWind(page)
-  await expect.poll(() => getLines(page)).toBe('visible')
   await press(page, 'Pictures fail')
   await nextStep(page)
   await expect(line(page)).toContainText('failed')
@@ -395,8 +403,7 @@ test('streamlines of the nearest time are not a failure', async ({
   mount,
   page,
 }) => {
-  await mount(story)
-  await isDrawn(page)
+  await mountSmall(page, mount)
   await openWind(page, ['2026-12-26T06:00:00Z', '2026-12-26T18:00:00Z'])
   await expect(line(page)).toHaveText(/^Map shows .*\d\d:00$/)
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
