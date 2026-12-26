@@ -39,7 +39,8 @@ vi.mock('@/services/useFilterLocations', () => ({
   }),
 }))
 vi.mock('@/services/useThresholdKey', () => ({
-  useThresholdKey: () => ref({ levels: [], canSelect: false }),
+  useThresholdKey: () =>
+    ref({ levels: [], canSelect: false, isLoading: false }),
 }))
 vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({ get: () => undefined }),
@@ -49,7 +50,8 @@ vi.mock('@/stores/warningLevels', () => ({
     selectedCrossings: [],
     selectedWarningLevels: [],
     selectedWarningLevelIds: [],
-    setMapFollowsLevels: vi.fn(),
+    addFilteredMap: vi.fn(),
+    removeFilteredMap: vi.fn(),
   }),
 }))
 vi.mock('@/stores/locationNames', () => ({

@@ -186,9 +186,12 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     () => filteredMaps.size > 0 && selectedWarningLevelIds.value.length > 0,
   )
 
-  function setMapFollowsLevels(map: symbol, follows: boolean) {
-    if (follows) filteredMaps.add(map)
-    else filteredMaps.delete(map)
+  function addFilteredMap(map: symbol) {
+    filteredMaps.add(map)
+  }
+
+  function removeFilteredMap(map: symbol) {
+    filteredMaps.delete(map)
   }
 
   function showOnMap(locationId: string | undefined) {
@@ -232,7 +235,8 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     setLocationsOnMap,
     hideOthers,
     isMapFiltered,
-    setMapFollowsLevels,
+    addFilteredMap,
+    removeFilteredMap,
     clearLevels,
     shownOnMap,
     showOnMap,

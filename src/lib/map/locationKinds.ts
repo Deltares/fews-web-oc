@@ -92,7 +92,11 @@ export function nameLocationKinds(
     if (isShared(name)) {
       const full = `${name} (${texts[kind.geometry]})`
       name = full
-      for (let number = 2; used.has(name); number++) name = `${full} ${number}`
+      let number = 2
+      while (used.has(name)) {
+        name = `${full} ${number}`
+        number += 1
+      }
       used.add(name)
     }
     names.set(kind.id, name)

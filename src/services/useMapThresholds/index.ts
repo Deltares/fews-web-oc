@@ -251,11 +251,14 @@ export function useMapThresholds(options: Options) {
   )
   watch(
     followsLevels,
-    (isFollowing) => store.setMapFollowsLevels(map, isFollowing),
+    (isFollowing) => {
+      if (isFollowing) store.addFilteredMap(map)
+      else store.removeFilteredMap(map)
+    },
     { immediate: true },
   )
   onScopeDispose(() => {
-    store.setMapFollowsLevels(map, false)
+    store.removeFilteredMap(map)
     if (isReported) store.setLocationsOnMap(map, undefined)
   })
 

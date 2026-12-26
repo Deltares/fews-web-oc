@@ -68,7 +68,8 @@ function getShiftOfPart(
     }
   }
   const distance = ({ x, y }: Shift) => Math.hypot(x, y)
-  return shifts.sort((a, b) => distance(a) - distance(b)).find(fits)
+  shifts.sort((a, b) => distance(a) - distance(b))
+  return shifts.find(fits)
 }
 
 /** From `start` to `end` in steps of at most a cell, with both */
