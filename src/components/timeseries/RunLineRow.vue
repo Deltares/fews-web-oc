@@ -83,7 +83,7 @@
       v-if="previousRun"
       variant="outlined"
       size="sm"
-      :prepend-icon="previousRun.isOn ? 'mdi-check' : 'mdi-history'"
+      prepend-icon="mdi-history"
       class="tw:shrink-0"
       :class="{ 'tw:px-1!': level >= Level.Compact }"
       :active="previousRun.isOn"
@@ -93,7 +93,15 @@
       :data-testid="probe ? undefined : 'run-line-previous'"
       @click="emit('toggle-previous-run')"
     >
+      <!-- On is a check mark, not only a colour. It takes no room of its own
+           beside the icon, and the copy for measuring always has it. -->
       <span v-if="hasPreviousRunText">{{ t('previousRun.show') }}</span>
+      <UiIcon
+        v-if="previousRun.isOn || (probe && hasPreviousRunText)"
+        name="mdi-check"
+        size="sm"
+        :class="hasPreviousRunText ? '' : 'tw:absolute tw:right-0 tw:bottom-0'"
+      />
     </UiButton>
     <UiButton
       v-if="newerRun"
@@ -122,6 +130,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineEntry from './RunLineEntry.vue'
@@ -157,7 +166,7 @@ const nameRoom = computed(() => {
   return props.level >= Level.ShortNames ? 'short' : 'full'
 })
 
-const hasPreviousRunText = computed(() => props.level < Level.ShortNames)
+const hasPreviousRunText = computed(() => props.level < Level.Compact)
 
 // The runs that are only in the list
 const listCount = computed(() => {
