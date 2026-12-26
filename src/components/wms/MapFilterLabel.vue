@@ -1,7 +1,10 @@
 <template>
   <ControlChip
     class="map-filter-label"
-    :class="{ 'map-filter-label--warning': status.hiddenCrossings > 0 }"
+    :class="{
+      'map-filter-label--warning': status.hiddenCrossings > 0,
+      'map-filter-label--line': line,
+    }"
     data-locations-bar
   >
     <MapControlPanel v-model:open="open" :label="t('mapFilters.title')">
@@ -18,7 +21,9 @@
             :name="status.hiddenCrossings > 0 ? 'mdi-alert' : 'mdi-filter'"
             :size="16"
           />
-          <span v-if="text" class="tw:tabular-nums">{{ text }}</span>
+          <span v-if="text" class="map-filter-label__text tw:tabular-nums">{{
+            text
+          }}</span>
         </UiButton>
       </template>
       <div ref="panel" class="map-filter-label__panel">
@@ -104,6 +109,15 @@
         </UiButton>
       </div>
     </MapControlPanel>
+    <UiButton
+      v-if="line && status.hiddenCrossings > 0"
+      size="sm"
+      class="map-filter-label__show"
+      :aria-label="t('mapFilters.showAll')"
+      @click="act(() => emit('showAll'))"
+    >
+      {{ t('mapFilters.show') }}
+    </UiButton>
     <UiIconButton
       v-if="clearable"
       icon="mdi-close"
@@ -140,6 +154,8 @@ interface Props {
   levelText: string
   /** Whether there is room for the button that clears the level */
   clearable: boolean
+  /** On a line of its own, with room for the button that shows all again */
+  line?: boolean
   kindNames: ReadonlyMap<string, string>
 }
 
@@ -208,6 +224,23 @@ async function act(undo: () => void) {
 .map-filter-label__button,
 .map-filter-label__clear {
   height: var(--ui-control-height);
+}
+
+.map-filter-label__show {
+  height: var(--ui-control-height);
+  color: var(--ui-on-surface);
+  font-weight: 700;
+}
+
+.map-filter-label--line .map-filter-label__button {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.map-filter-label--line .map-filter-label__text {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
 }
 
 .map-filter-label__panel {

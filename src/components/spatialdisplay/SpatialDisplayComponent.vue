@@ -99,6 +99,7 @@
       <component
         :is="mapHeader ? 'div' : MapThemeProvider"
         class="mapcomponent__controls-container"
+        :class="{ 'mapcomponent__controls-container--phone': phoneControls }"
       >
         <template v-if="panel">
           <DashboardPanelTitle
@@ -127,98 +128,147 @@
           v-model:active="workflowsStore.isSelectingCoordinate"
           :coordinate="workflowsStore.coordinate"
         />
-        <template v-else>
-          <OverlayInformationPanel v-if="hasOverlays">
-            <OverlayPanel
-              v-model:overlays="overlays"
-              :layer="layerCapabilities"
-              :capabilities="staticCapabilities"
-            />
-          </OverlayInformationPanel>
-          <InformationPanel
-            v-if="layerCapabilities"
-            :layerName="layerName"
-            :groupId="groupId"
-            :isLoading="isLoading"
-            :currentTime="selectedDate"
-            :layerCapabilities="layerCapabilities"
-            v-model:show-layer="showLayer"
-            @changeLayer="onLayerChange"
-          >
-            <template v-if="canSelectEnsemble">
-              <UiDivider />
-              <EnsemblesPanel
+        <ControlChip
+          v-if="phoneControls && panel && !mapHeader && !hidePanelActions"
+        >
+          <DashboardPanelActions />
+        </ControlChip>
+        <MapControlsBar :phone="phoneControls">
+          <template v-if="showLayerControls" #overlays>
+            <OverlayInformationPanel v-if="hasOverlays && !isLayerOneButton">
+              <OverlayPanel
+                v-model:overlays="overlays"
+                :layer="layerCapabilities"
+                :capabilities="staticCapabilities"
+              />
+            </OverlayInformationPanel>
+          </template>
+          <template v-if="showLayerControls" #layer>
+            <InformationPanel
+              v-if="layerCapabilities"
+              :layerName="layerName"
+              :groupId="groupId"
+              :isLoading="isLoading"
+              :currentTime="selectedDate"
+              :layerCapabilities="layerCapabilities"
+              :phone="!!phoneControls"
+              :summary="isLayerOneButton ? layerSummary : undefined"
+              v-model:show-layer="showLayer"
+              @changeLayer="onLayerChange"
+            >
+              <template v-if="canSelectEnsemble">
+                <UiDivider />
+                <EnsemblesPanel
+                  v-model="ensembleSelection"
+                  :ensembles="ensembles"
+                />
+              </template>
+              <template v-if="aggregations.length > 0">
+                <UiDivider />
+                <AggregationPanel
+                  v-model="selectedAggregationLabel"
+                  v-model:active="doShowAggregated"
+                  :items="aggregations"
+                />
+              </template>
+              <template v-if="layerOptions">
+                <UiDivider />
+                <ColourPanel
+                  v-model="currentColourScale"
+                  :items="currentColourScales"
+                />
+              </template>
+              <template v-if="isLayerOneButton">
+                <TaskRunControl
+                  v-model:taskRunId="taskRunId"
+                  class="tw:m-2"
+                  @toggle="toggleTaskRun"
+                />
+                <template v-if="hasOverlays">
+                  <UiDivider />
+                  <OverlayPanel
+                    v-model:overlays="overlays"
+                    :layer="layerCapabilities"
+                    :capabilities="staticCapabilities"
+                    :title="t('wms.overlays')"
+                  />
+                </template>
+              </template>
+              <template #chip-append-inner>
+                <StreamlinesButton
+                  v-if="canUseStreamlines"
+                  :isLoading="isLoading"
+                  v-model:layer-kind="layerKind"
+                />
+              </template>
+              <template v-if="!isLayerOneButton" #chip-append>
+                <div ref="layerSelects" class="tw:flex tw:shrink-0">
+                  <template v-if="doShowAggregated && aggregations.length > 0">
+                    <UiDivider vertical />
+                    <span class="tw:inline-flex">
+                      <AggregationSelect
+                        ref="aggregationSelect"
+                        v-model="selectedAggregationLabel"
+                        :aggregations="aggregations"
+                      />
+                      <ShortcutBadge shortcut="spatialDisplay.aggregation" />
+                    </span>
+                  </template>
+                  <template v-if="canSelectEnsemble && !phoneControls">
+                    <UiDivider vertical />
+                    <span class="tw:inline-flex">
+                      <EnsembleMemberPicker
+                        ref="ensembleMemberPicker"
+                        v-model="ensembleSelection"
+                        :ensembles="ensembles"
+                      />
+                      <ShortcutBadge shortcut="spatialDisplay.ensemble" />
+                    </span>
+                  </template>
+                </div>
+              </template>
+            </InformationPanel>
+          </template>
+          <template v-if="showLayerControls && isMemberInRow" #member>
+            <ControlChip>
+              <EnsembleMemberPicker
+                ref="ensembleMemberPicker"
                 v-model="ensembleSelection"
                 :ensembles="ensembles"
               />
-            </template>
-            <template v-if="aggregations.length > 0">
-              <UiDivider />
-              <AggregationPanel
-                v-model="selectedAggregationLabel"
-                v-model:active="doShowAggregated"
-                :items="aggregations"
-              />
-            </template>
-            <template v-if="layerOptions">
-              <UiDivider />
-              <ColourPanel
-                v-model="currentColourScale"
-                :items="currentColourScales"
-              />
-            </template>
-            <template #chip-append-inner>
-              <StreamlinesButton
-                v-if="canUseStreamlines"
-                :isLoading="isLoading"
-                v-model:layer-kind="layerKind"
-              />
-            </template>
-            <template #chip-append>
-              <div ref="layerSelects" class="tw:flex tw:shrink-0">
-                <template v-if="doShowAggregated && aggregations.length > 0">
-                  <UiDivider vertical />
-                  <span class="tw:inline-flex">
-                    <AggregationSelect
-                      ref="aggregationSelect"
-                      v-model="selectedAggregationLabel"
-                      :aggregations="aggregations"
-                    />
-                    <ShortcutBadge shortcut="spatialDisplay.aggregation" />
-                  </span>
-                </template>
-                <template v-if="canSelectEnsemble">
-                  <UiDivider vertical />
-                  <span class="tw:inline-flex">
-                    <EnsembleMemberPicker
-                      ref="ensembleMemberPicker"
-                      v-model="ensembleSelection"
-                      :ensembles="ensembles"
-                    />
-                    <ShortcutBadge shortcut="spatialDisplay.ensemble" />
-                  </span>
-                </template>
-              </div>
-            </template>
-          </InformationPanel>
-          <TaskRunControl v-model:taskRunId="taskRunId" />
-        </template>
-        <!-- What a filter hides is said at all times -->
-        <LocationsMapBar
-          v-model:showLocations="showLocationsLayer"
-          v-model:hiddenKinds="hiddenKindsHere"
-          :controls="showLocationsControl"
-          :locations="locations"
-          :geojson="geojson"
-          :kinds="locationKinds"
-          :selectedLocationIds="selectedLocationIds"
-          :thresholdFilter="locationThresholdFilter"
-          :thresholdKey="thresholdKey"
-          :settings="settings.locationsLayer"
-          @changeLocationIds="onLocationsChange"
-          @show="shownByBar = { locationId: $event }"
-        />
-        <ControlChip v-if="panel && !mapHeader && !hidePanelActions">
+            </ControlChip>
+          </template>
+          <template v-if="showLayerControls" #taskRuns>
+            <TaskRunControl
+              v-if="!isLayerOneButton"
+              v-model:taskRunId="taskRunId"
+              @toggle="toggleTaskRun"
+            />
+          </template>
+          <!-- What a filter hides is said at all times -->
+          <template #locations="{ filterHost }">
+            <LocationsMapBar
+              v-model:showLocations="showLocationsLayer"
+              v-model:hiddenKinds="hiddenKindsHere"
+              :controls="showLocationsControl"
+              :locations="locations"
+              :geojson="geojson"
+              :kinds="locationKinds"
+              :selectedLocationIds="selectedLocationIds"
+              :thresholdFilter="locationThresholdFilter"
+              :thresholdKey="thresholdKey"
+              :settings="settings.locationsLayer"
+              :phone="phoneControls"
+              :named="!layerCapabilities"
+              :filterHost="filterHost"
+              @changeLocationIds="onLocationsChange"
+              @show="shownByBar = { locationId: $event }"
+            />
+          </template>
+        </MapControlsBar>
+        <ControlChip
+          v-if="!phoneControls && panel && !mapHeader && !hidePanelActions"
+        >
           <DashboardPanelActions />
         </ControlChip>
       </component>
@@ -324,6 +374,7 @@ import OverlayPanel from '@/components/wms/panel/OverlayPanel.vue'
 import ElevationSlider from '@/components/wms/ElevationSlider.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import BoundingBoxControl from '@/components/map/BoundingBoxControl.vue'
+import MapControlsBar from '@/components/map/MapControlsBar.vue'
 import MapToolsControl from '@/components/map/MapToolsControl.vue'
 import MapToolbarTools from '@/components/map/MapToolbarTools.vue'
 import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
@@ -343,11 +394,13 @@ import type {
   TimeSeriesGridMaxValuesFilter,
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
+import { useI18n } from 'vue-i18n'
 import {
   provideColourScalesStore,
   useColourScalesStore,
 } from '@/stores/colourScales'
-import { useBreakpoints } from '@/services/useBreakpoints'
+import { usePhoneControls } from '@/services/usePhoneControls'
+import { useTaskRunSelection } from '@/services/useTaskRunSelection'
 import { styleToId } from '@/lib/legend'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
 import type { ShowOnMapRequest } from '@/services/useShowOnMap'
@@ -358,6 +411,7 @@ import CoordinateSelectorControl from '@/components/map/CoordinateSelectorContro
 import MapThemeProvider from '@/components/map/MapThemeProvider.vue'
 import { FeatureCollection, Geometry } from 'geojson'
 import type { LocationThresholdFilter } from '@/lib/map'
+import { getLayerSummary } from '@/lib/map/layerSummary'
 import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'
@@ -436,7 +490,8 @@ const emit = defineEmits([
   'locationsDrawn',
 ])
 
-const { mobile } = useBreakpoints()
+const { t } = useI18n()
+const phoneControls = usePhoneControls()
 
 const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
   leading: true,
@@ -444,6 +499,7 @@ const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
 })
 
 const taskRunId = defineModel<string>('taskRunId')
+const { toggleTaskRun } = useTaskRunSelection(taskRunId)
 
 const currentElevation = useSelectedElevation()
 const minElevation = ref<number>(-Infinity)
@@ -606,7 +662,8 @@ const userSettings = useUserSettingsStore()
 const mapHeader = ref<HTMLElement>()
 const toolsDocked = ref(false)
 const framed = computed(
-  () => !mobile.value && userSettings.get('ui.layout')?.value === 'framed',
+  () =>
+    !phoneControls.value && userSettings.get('ui.layout')?.value === 'framed',
 )
 
 const showLayer = ref<boolean>(true)
@@ -659,6 +716,47 @@ const showLocationsControl = computed(
     !workflowsStore.isDrawingBoundingBox &&
     !workflowsStore.isSelectingCoordinate,
 )
+
+// They make room for a control that asks for a place on the map
+const showLayerControls = computed(
+  () =>
+    !workflowsStore.isDrawingBoundingBox &&
+    !workflowsStore.isSelectingCoordinate,
+)
+const isLayerOneButton = computed(
+  () => phoneControls.value === 'button' && !!props.layerCapabilities,
+)
+const isMemberInRow = computed(
+  () =>
+    phoneControls.value === 'row' &&
+    !!props.layerCapabilities &&
+    showLayer.value &&
+    canSelectEnsemble.value,
+)
+const layerSummary = computed(() => {
+  const selection = ensembleSelection.value
+  return getLayerSummary(
+    {
+      aggregation: doShowAggregated.value
+        ? aggregations.value.find(
+            ({ id }) => id === selectedAggregationLabel.value,
+          )
+        : undefined,
+      member:
+        selection && canSelectEnsemble.value
+          ? {
+              id: selection.ensembleMemberId,
+              ids:
+                ensembles.value.find(
+                  ({ ensembleId }) => ensembleId === selection.ensembleId,
+                )?.ensembleMemberIds ?? [],
+            }
+          : undefined,
+      hasTaskRun: taskRunId.value !== undefined,
+    },
+    (key, named) => t(key, named ?? {}),
+  )
+})
 
 const { baseMap, mapStyle } = useBaseMap()
 
@@ -1052,6 +1150,18 @@ function onCoordinateMoved(lat: number, lng: number): void {
   position: absolute;
   max-width: calc(100% - var(--ui-control-height) - 12px);
   z-index: 3;
+}
+
+/* The bar has a width of its own there, for what has to be shortened */
+.mapcomponent__controls-container--phone {
+  width: 100%;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-inline-start: max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.mapcomponent__controls-container--phone > :deep(:not(.map-controls-bar)) {
+  pointer-events: auto;
 }
 
 /* A long name of the panel is shortened; a fieldset does not shrink by itself */

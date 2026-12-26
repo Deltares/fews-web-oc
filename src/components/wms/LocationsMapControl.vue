@@ -1,27 +1,29 @@
 <template>
   <ControlChip data-locations-bar>
     <UiIconButton
+      v-if="kindsAs !== 'button'"
       :icon="showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off'"
       :label="t('search.showLocations')"
       :aria-pressed="showLocations"
       @click="showLocations = !showLocations"
     />
-    <template v-if="showLocations">
-      <UiDivider vertical />
+    <template v-if="showLocations || kindsAs === 'button'">
+      <UiDivider v-if="kindsAs !== 'button'" vertical />
       <LocationKindToggles
-        v-if="kindsAs !== 'menu'"
+        v-if="areKindsInBar"
         v-model:hiddenKinds="hiddenKinds"
         :kinds="kinds"
         :named="kindsAs === 'named'"
         :isDark="isDark"
         :tooltipDelay="tooltipOpenDelay"
       />
-      <UiDivider v-if="kindsAs !== 'menu'" vertical />
+      <UiDivider v-if="areKindsInBar" vertical />
       <MapControlPanel :label="t('mapFilters.kindsMenu')">
         <template #activator="{ props: activatorProps, open }">
           <UiButton
             v-bind="activatorProps"
             class="locations-search tw:min-w-0 tw:pe-1"
+            :class="{ 'locations-search--button': kindsAs === 'button' }"
             :aria-label="menuLabel"
           >
             <UiIcon
@@ -29,6 +31,12 @@
               name="mdi-shape-outline"
               :size="16"
             />
+            <template v-else-if="kindsAs === 'button'">
+              <UiIcon
+                :name="showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off'"
+              />
+              <span v-if="named">{{ t('mapFilters.locations') }}</span>
+            </template>
             <span
               v-if="selectedLocations.length && selectionWidth > 0"
               class="tw:truncate"
@@ -39,44 +47,54 @@
             <SelectIcon :active="open" />
           </UiButton>
         </template>
-        <LocationsLegend
-          v-model:hiddenKinds="hiddenKinds"
-          :kinds="kinds"
-          :isDark="isDark"
+        <UiSwitch
+          v-if="kindsAs === 'button'"
+          v-model="showLocations"
+          :label="t('search.showLocations')"
+          class="locations-map-control__switch"
         />
-        <template v-if="thresholdKey?.levels.length">
-          <UiDivider class="tw:my-2" />
-          <ThresholdLevelsLegend
-            v-model:selected="warningLevels.selectedWarningLevelIds"
-            :levels="thresholdKey.levels"
-            :canSelect="thresholdKey.canSelect"
+        <template v-if="showLocations">
+          <LocationsLegend
+            v-model:hiddenKinds="hiddenKinds"
             :kinds="kinds"
-            :hiddenKinds="hiddenKinds"
+            :isDark="isDark"
           />
+          <template v-if="thresholdKey?.levels.length">
+            <UiDivider class="tw:my-2" />
+            <ThresholdLevelsLegend
+              v-model:selected="warningLevels.selectedWarningLevelIds"
+              :levels="thresholdKey.levels"
+              :canSelect="thresholdKey.canSelect"
+              :kinds="kinds"
+              :hiddenKinds="hiddenKinds"
+            />
+          </template>
+          <UiDivider class="tw:my-2" />
+          <UiList>
+            <UiListSubheader>{{
+              t('search.selectedLocations')
+            }}</UiListSubheader>
+            <UiListItem v-if="selectedLocations.length === 0">
+              <span class="tw:text-(--ui-muted)">
+                {{ t('search.noSelectedLocation') }}
+              </span>
+            </UiListItem>
+            <UiListItem
+              v-for="location in selectedLocations"
+              :key="location.locationId"
+              :title="location.locationName"
+            >
+              <template #subtitle>
+                <span :class="listSubtitleClasses">
+                  {{ t('search.locationId') }}: {{ location.locationId }}
+                </span>
+                <span v-if="location.description" :class="listSubtitleClasses">
+                  {{ location.description }}
+                </span>
+              </template>
+            </UiListItem>
+          </UiList>
         </template>
-        <UiDivider class="tw:my-2" />
-        <UiList>
-          <UiListSubheader>{{ t('search.selectedLocations') }}</UiListSubheader>
-          <UiListItem v-if="selectedLocations.length === 0">
-            <span class="tw:text-(--ui-muted)">
-              {{ t('search.noSelectedLocation') }}
-            </span>
-          </UiListItem>
-          <UiListItem
-            v-for="location in selectedLocations"
-            :key="location.locationId"
-            :title="location.locationName"
-          >
-            <template #subtitle>
-              <span :class="listSubtitleClasses">
-                {{ t('search.locationId') }}: {{ location.locationId }}
-              </span>
-              <span v-if="location.description" :class="listSubtitleClasses">
-                {{ location.description }}
-              </span>
-            </template>
-          </UiListItem>
-        </UiList>
       </MapControlPanel>
     </template>
   </ControlChip>
@@ -91,6 +109,7 @@ import MapControlPanel from '@/components/map/MapControlPanel.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
+import { UiSwitch } from '@/components/ui/field'
 import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
 import { listSubtitleClasses } from '@/components/ui/list/classes'
 import SelectIcon from '@/components/general/SelectIcon.vue'
@@ -112,8 +131,13 @@ interface Props {
   locations?: Location[]
   kinds: { kind: LocationKind; name: string }[]
   thresholdKey?: ThresholdKey
-  /** What there is room for: with their names, as icons, or in the menu */
-  kindsAs?: FilterBarLayout['kinds']
+  /**
+   * What there is room for: with their names, as icons, or in the menu. As a
+   * `button` all of it is in the menu, also what switches the locations off.
+   */
+  kindsAs?: FilterBarLayout['kinds'] | 'button'
+  /** Whether that button has a text next to its icon */
+  named?: boolean
   /** In px, for the name of the selected location */
   selectionWidth?: number
   selectedLocationIds: string[]
@@ -126,6 +150,10 @@ const props = withDefaults(defineProps<Props>(), {
   selectionWidth: 160,
   tooltipOpenDelay: 500,
 })
+
+const areKindsInBar = computed(
+  () => props.kindsAs === 'named' || props.kindsAs === 'icons',
+)
 
 const showLocations = defineModel<boolean>('showLocations', { default: true })
 
@@ -181,3 +209,18 @@ function formatLocationsText(locations: Location[]) {
   return locations.map((l) => l.shortName).join(', ')
 }
 </script>
+
+<style scoped>
+/* The name of the layer next to it needs the room on the narrowest phones */
+@media (width < 350px) {
+  .locations-search--button :deep(.select-icon) {
+    display: none;
+  }
+}
+
+.locations-map-control__switch {
+  justify-content: center;
+  min-height: var(--ui-item-height);
+  padding-inline: var(--ui-control-px);
+}
+</style>

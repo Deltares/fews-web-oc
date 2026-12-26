@@ -11,6 +11,7 @@ import {
   h,
   ref,
   shallowRef,
+  Suspense,
   type Component,
   type PropType,
 } from 'vue'
@@ -24,6 +25,8 @@ import type { NavigateRoute } from '@/lib/router/types'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import { useSearchContext } from '@/stores/searchContext'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { useTaskRunsStore } from '@/stores/taskRuns'
+import type { TaskRun } from '@/lib/taskruns'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -205,6 +208,67 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
 
 let ahead: string | undefined
 
+/** What a story has besides locations; the layer is as FEWS describes it */
+interface StoryLayer {
+  title: string
+  members: string[]
+  periods: string[]
+  animated: boolean
+}
+
+function capabilities({ title, members, periods, animated }: StoryLayer) {
+  const times = Array.from({ length: 24 }, (_, hour) =>
+    new Date(Date.UTC(2026, 0, 5, hour)).toISOString(),
+  )
+  const other = { groupName: 'grids', groupTitle: 'Grids', title: 'Other grid' }
+  const layer = {
+    ...other,
+    name: 'grid',
+    title,
+    onlyGrids: true,
+    completelyMissing: false,
+    times,
+    firstValueTime: times[0],
+    lastValueTime: times.at(-1),
+    keywordList: [{ forecastTime: times[0] }],
+    styles: [{ name: 'blues', title: 'Blues' }],
+    ...(members.length > 0 && {
+      ensembles: [{ ensembleId: 'made-up', ensembleMemberIds: members }],
+    }),
+    ...(periods.length > 0 && {
+      aggregation: [{ aggregationType: 'accumulation', labels: periods }],
+    }),
+    ...(animated && { animatedVectors: { numberOfParticles: 10 } }),
+  }
+  return {
+    title: 'Story',
+    groups: [],
+    layers: [layer, { ...other, name: 'other-grid' }],
+  }
+}
+
+const legend = {
+  layerName: 'grid',
+  title: 'Blues',
+  unit: 'mm',
+  legend: [
+    { lowerValue: 0, color: '#ffffff' },
+    { lowerValue: 5, color: '#88aaff' },
+    { lowerValue: 20, color: '#0000ff' },
+  ],
+}
+
+/** A picture of one colour, half transparent */
+async function picture(): Promise<Response> {
+  const canvas = new OffscreenCanvas(8, 8)
+  const context = canvas.getContext('2d')!
+  context.fillStyle = 'rgb(80 120 255 / 50%)'
+  context.fillRect(0, 0, 8, 8)
+  return new Response(await canvas.convertToBlob(), {
+    headers: { 'Content-Type': 'image/png' },
+  })
+}
+
 /** For tests: what the map draws cannot be read from the page */
 const { addLayer } = MapLibreMap.prototype
 MapLibreMap.prototype.addLayer = function (...args) {
@@ -212,7 +276,11 @@ MapLibreMap.prototype.addLayer = function (...args) {
   return addLayer.apply(this, args)
 }
 
-function mockRequests(locations: StoryLocation[], countOnly: boolean) {
+function mockRequests(
+  locations: StoryLocation[],
+  countOnly: boolean,
+  layer?: StoryLayer,
+) {
   provideHostWebserviceContext({
     getBaseUrl: () => storyServiceUrl,
     getAuthorizationHeaders: () => Promise.resolve(new Headers()),
@@ -258,6 +326,16 @@ function mockRequests(locations: StoryLocation[], countOnly: boolean) {
         ),
       )
     }
+    if (layer && url.pathname.endsWith('/wms')) {
+      const request = url.searchParams.get('request')?.toLowerCase()
+      if (request === 'getcapabilities') {
+        return Promise.resolve(Response.json(capabilities(layer)))
+      }
+      if (request === 'getlegendgraphic') {
+        return Promise.resolve(Response.json(legend))
+      }
+      return picture()
+    }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(
         Response.json({
@@ -289,6 +367,13 @@ function mockRequests(locations: StoryLocation[], countOnly: boolean) {
   return systemTick
 }
 
+function getMapStyle({ framed, fullWidth }: Record<string, unknown>): string {
+  // As wide as a test makes it, with the toolbar
+  if (framed) return 'flex: none; width: 900px; height: 420px'
+  if (fullWidth) return 'position: fixed; inset: 0; max-height: 560px'
+  return 'flex: 1 0 320px; min-width: 0; height: 420px'
+}
+
 const Scenario = defineComponent({
   props: {
     ...frameProps,
@@ -297,10 +382,20 @@ const Scenario = defineComponent({
     minZoom: { type: Number, default: 0 },
     framed: Boolean,
     countOnly: Boolean,
+    layer: { type: Object as PropType<StoryLayer>, default: undefined },
+    hasOverlays: Boolean,
+    hasTaskRuns: Boolean,
+    phoneControls: { type: String, default: 'button' },
+    /** From side to side, as the map is on a phone */
+    fullWidth: Boolean,
   },
   setup(props) {
     ahead = undefined
-    const systemTick = mockRequests(props.locations, props.countOnly)
+    const systemTick = mockRequests(
+      props.locations,
+      props.countOnly,
+      props.layer,
+    )
     const userSettings = useUserSettingsStore()
     const layout = userSettings.get('ui.layout')
     if (layout?.type === 'oneOfMultiple') {
@@ -310,7 +405,33 @@ const Scenario = defineComponent({
       })
     }
 
-    useTopologyNodesStore().nodes = [node]
+    function setPhoneControls(value: string) {
+      const setting = userSettings.get('ui.map.phoneControls')
+      if (setting?.type === 'oneOfMultiple') {
+        userSettings.add({ ...setting, value })
+      }
+    }
+    setPhoneControls(props.phoneControls)
+    const taskRun = {
+      workflowId: 'made-up',
+      isCurrent: false,
+      dispatchTimestamp: null,
+      timeZeroTimestamp: Date.UTC(2026, 0, 5),
+    }
+    useTaskRunsStore().selectedTaskRuns = props.hasTaskRuns
+      ? ([
+          { ...taskRun, taskRunId: 'run-1' },
+          { ...taskRun, taskRunId: 'run-2' },
+        ] as TaskRun[])
+      : []
+
+    const gridNode: TopologyNode = {
+      ...node,
+      ...(props.layer && {
+        gridDisplaySelection: { groupId: 'grids', plotId: 'grid' },
+      }),
+    }
+    useTopologyNodesStore().nodes = [gridNode]
     useLocationNamesStore().addLocationNames(
       props.locations.map(({ name }) => ({
         locationId: toId(name),
@@ -340,6 +461,16 @@ const Scenario = defineComponent({
         ...defaults,
         map: {
           ...defaults.map,
+          overlays: props.hasOverlays
+            ? [
+                {
+                  id: 'borders',
+                  name: 'Borders',
+                  type: 'overLay' as const,
+                  visible: false,
+                },
+              ]
+            : defaults.map.overlays,
           locationsLayer: {
             ...locationsLayer,
             locationSearchEnabled: hasControl.value,
@@ -364,13 +495,12 @@ const Scenario = defineComponent({
               'data-layout': props.framed ? 'framed' : undefined,
               'data-testid': 'map-host',
               // As wide as a test makes it, with the toolbar
-              style: props.framed
-                ? 'flex: none; width: 900px; height: 420px'
-                : 'flex: 1 0 320px; min-width: 0; height: 420px',
+              style: getMapStyle(props),
             },
             [
               h(SpatialDisplay, {
-                topologyNode: node,
+                topologyNode: gridNode,
+                layerName: props.layer ? 'grid' : undefined,
                 locationIds: locationIds.value,
                 settings: settings.value,
                 onNavigate: (to: NavigateRoute) => (route.value = to),
@@ -380,8 +510,9 @@ const Scenario = defineComponent({
           h(
             'aside',
             {
-              style:
-                'width: 320px; height: 560px; display: flex; flex-direction: column',
+              style: props.fullWidth
+                ? 'position: fixed; inset: 560px 0 0; overflow: auto; display: flex; flex-direction: column'
+                : 'width: 320px; height: 560px; display: flex; flex-direction: column',
             },
             [
               h(ThresholdsSidePanel, {
@@ -411,6 +542,14 @@ const Scenario = defineComponent({
                 { onClick: () => (hasControl.value = !hasControl.value) },
                 'Toggle the control',
               ),
+              // As a change of the user setting
+              ...['button', 'row'].map((value) =>
+                h(
+                  'button',
+                  { onClick: () => setPhoneControls(value) },
+                  `Phone controls: ${value}`,
+                ),
+              ),
               // What search offers
               h(
                 'output',
@@ -438,7 +577,8 @@ function withRouter(scenario: () => ReturnType<typeof h>): Component {
           }),
         )
       }
-      return () => h(scenario(), props)
+      // The panel of the layer waits for the names of the layers
+      return () => h(Suspense, null, { default: () => h(scenario(), props) })
     },
   })
 }
@@ -453,6 +593,46 @@ export const Filters = withRouter(() =>
 export const ZoomRange = withRouter(() =>
   h(Scenario, { locations: few, minZoom: 12 }),
 )
+
+const LONG_NAME = 'Expected precipitation of the made-up upper basin model'
+
+/** What the map of a phone can have, each to switch on or off */
+export const Phone = defineComponent({
+  props: {
+    ...frameProps,
+    phoneControls: { type: String, default: 'button' },
+    grid: { type: Boolean, default: true },
+    longName: Boolean,
+    members: { type: Number, default: 50 },
+    periods: { type: Array as PropType<string[]>, default: () => ['1 hour'] },
+    animated: Boolean,
+    locations: { type: Boolean, default: true },
+    overlays: { type: Boolean, default: true },
+    taskRuns: Boolean,
+  },
+  setup(props) {
+    const layer: StoryLayer | undefined = props.grid
+      ? {
+          title: props.longName ? LONG_NAME : 'Precipitation',
+          members: Array.from({ length: props.members }, (_, i) => `${i + 1}`),
+          periods: props.periods,
+          animated: props.animated,
+        }
+      : undefined
+    const Routed = withRouter(() =>
+      h(Scenario, {
+        locations: props.locations ? withLabels(mixed) : [],
+        layer,
+        hasOverlays: props.overlays,
+        hasTaskRuns: props.taskRuns,
+        phoneControls: props.phoneControls,
+        fullWidth: true,
+      }),
+    )
+    return () =>
+      h(Routed, { theme: props.theme, density: props.density } as FrameProps)
+  },
+})
 
 /** With the toolbar above the map, which has the credits as well */
 export const Toolbar = withRouter(() =>
