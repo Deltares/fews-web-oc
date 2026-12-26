@@ -12,15 +12,15 @@
             prepend-icon="mdi-source-fork mdi-rotate-90"
             class="tw:pe-1 tw:normal-case"
             ref="trigger"
-            :aria-label="`${t('ensembles.member')} #${selectedMemberId ?? ''}`"
+            :aria-label="memberText"
             @keydown="onTriggerKeydown"
             @wheel="onWheel"
           >
             <span
               class="tw:text-start tw:tabular-nums"
-              :style="{ minWidth: `${longestMemberId + 1}ch` }"
+              :style="{ minWidth: `${memberTextLength}ch` }"
             >
-              #{{ selectedMemberId }}
+              {{ memberText }}
             </span>
             <SelectIcon :active="open" />
           </UiButton>
@@ -126,6 +126,21 @@ const longestMemberId = computed(() =>
 const selectedMemberId = computed(() => selection.value?.ensembleMemberId)
 const selectedIndex = computed(() =>
   memberIds.value.indexOf(selectedMemberId.value ?? ''),
+)
+
+// "1 of 50" only when the members are numbered so; a member keeps its own name
+const isNumbered = computed(() =>
+  memberIds.value.every((memberId, index) => memberId === String(index + 1)),
+)
+function toMemberText(id: string): string {
+  return isNumbered.value
+    ? t('ensembles.memberOf', { id, count: memberIds.value.length })
+    : t('ensembles.memberNamed', { id })
+}
+const memberText = computed(() => toMemberText(selectedMemberId.value ?? ''))
+// As wide as for the longest member, so that the button does not move
+const memberTextLength = computed(
+  () => toMemberText('0'.repeat(longestMemberId.value)).length,
 )
 
 const ensembleLabel = computed(() => toLabel(selection.value?.ensembleId ?? ''))

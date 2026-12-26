@@ -192,7 +192,22 @@
     "title": "Time control",
     "trackingCurrentTime": "Following current time",
     "trackingSpecifiedTime": "Following specified time",
-    "years": "Years"
+    "years": "Years",
+    "forecast": "Forecast",
+    "newest": "newest {time}",
+    "age": {
+      "old": "{age} old",
+      "ago": "{age} ago"
+    },
+    "playbackOptions": "Playback options",
+    "repeat": "Repeat",
+    "repeatRecent": "Repeat the recent part ({length})",
+    "repeatWhole": "Repeat the whole period",
+    "highestValue": "Highest value in the whole layer",
+    "highestValueAllMembers": "Highest value in the whole layer, all members",
+    "highestValueAt": "{name} at {time}: {value}",
+    "noValue": "no value",
+    "nowMark": "Now"
   },
   "status": {
     "and": "and",
@@ -544,7 +559,15 @@
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
     "currentTaskRuns": "Current",
-    "nonCurrentTaskRuns": "Non current"
+    "nonCurrentTaskRuns": "Non current",
+    "sumOver": "sum over {period}",
+    "averageOver": "average over {period}",
+    "sumFrom": "sum from {time}",
+    "averageFrom": "average from {time}",
+    "noDataColour": "No data",
+    "belowRange": "Below {value}",
+    "aboveRange": "Above {value}",
+    "valuesAbove": "Values above {value} at this time"
   },
   "sidePanel": {
     "resize": "Resize side panel",
@@ -710,7 +733,9 @@
     "member": "Member",
     "hoverSummary": "{value}{unit} · member {member} · min–max {minimum}–{maximum}",
     "membersRange": "Members {range}",
-    "previousNextMember": "previous/next member"
+    "previousNextMember": "previous/next member",
+    "memberOf": "member {id} of {count}",
+    "memberNamed": "member {id}"
   },
   "dynamicReport": {
     "valueInputLabel": "Value at {time}",

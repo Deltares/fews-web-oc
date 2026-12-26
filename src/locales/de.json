@@ -192,7 +192,22 @@
     "title": "Zeitsteuerung",
     "trackingCurrentTime": "Aktuelle Zeit wird verfolgt",
     "trackingSpecifiedTime": "Angegebene Zeit wird verfolgt",
-    "years": "Jahre"
+    "years": "Jahre",
+    "forecast": "Vorhersage",
+    "newest": "neueste {time}",
+    "age": {
+      "old": "{age} alt",
+      "ago": "vor {age}"
+    },
+    "playbackOptions": "Wiedergabeoptionen",
+    "repeat": "Wiederholen",
+    "repeatRecent": "Letzten Teil wiederholen ({length})",
+    "repeatWhole": "Gesamten Zeitraum wiederholen",
+    "highestValue": "Höchster Wert im ganzen Layer",
+    "highestValueAllMembers": "Höchster Wert im ganzen Layer, alle Member",
+    "highestValueAt": "{name} um {time}: {value}",
+    "noValue": "kein Wert",
+    "nowMark": "Jetzt"
   },
   "status": {
     "and": "und",
@@ -543,7 +558,15 @@
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
     "currentTaskRuns": "Aktuell",
-    "nonCurrentTaskRuns": "Nicht aktuell"
+    "nonCurrentTaskRuns": "Nicht aktuell",
+    "sumOver": "Summe über {period}",
+    "averageOver": "Mittel über {period}",
+    "sumFrom": "Summe ab {time}",
+    "averageFrom": "Mittel ab {time}",
+    "noDataColour": "Keine Daten",
+    "belowRange": "Unter {value}",
+    "aboveRange": "Über {value}",
+    "valuesAbove": "Werte über {value} zu dieser Zeit"
   },
   "sidePanel": {
     "resize": "Breite der Seitenleiste ändern",
@@ -709,7 +732,9 @@
     "member": "Ensemblemitglied",
     "hoverSummary": "{value}{unit} · Mitglied {member} · Min–Max {minimum}–{maximum}",
     "membersRange": "Mitglieder {range}",
-    "previousNextMember": "vorheriges/nächstes Mitglied"
+    "previousNextMember": "vorheriges/nächstes Mitglied",
+    "memberOf": "Member {id} von {count}",
+    "memberNamed": "Member {id}"
   },
   "dynamicReport": {
     "valueInputLabel": "Wert um {time}",
