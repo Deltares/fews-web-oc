@@ -129,12 +129,23 @@ function getStepSize(series: Series): number | undefined {
   return size > 0 ? size : undefined
 }
 
+/** Per area or volume: "/m2" or "/ha" at the end, "m-2" or "l-1" anywhere */
+const PER_AREA = [
+  /(?:\/|\bper) ?(?:[kcd]?m ?\^?[23²³]|ha|l)$/i,
+  /\b[kcd]?m ?\^?(?:[-−][23]|⁻[²³])/gi,
+  /\b(?:ha|l) ?\^?(?:[-−]1|⁻¹)/gi,
+]
+
 /**
- * A unit with a division, such as mm/h, "mm per hour" or mm h-1: adding up the
- * steps of a rate is no sum
+ * A unit with another division, such as mm/h, "mm per hour" or mm h-1: adding
+ * up the steps of a rate is no sum. An amount per area, as kg/m2, is one.
  */
 function isRate(unit = ''): boolean {
-  return /[/⁻]|\bper\b|[a-z] ?\^?[-−]\d/i.test(unit)
+  const rest = PER_AREA.reduce(
+    (text, part) => text.replace(part, ''),
+    unit.trim(),
+  )
+  return /[/⁻]|\bper\b|[a-z] ?\^?[-−]\d/i.test(rest)
 }
 
 /** How many steps the period has; undefined when they do not fill it */
