@@ -3,7 +3,7 @@
   <div ref="root" class="map-legend" :style="{ bottom: position }">
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="colourMap.length > 0"
+      v-if="hasColours || hasKey"
       ref="plate"
       class="map-legend__plate colourbar-container"
       :aria-label="t('wms.mapLegend')"
@@ -11,17 +11,39 @@
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
-      <figcaption v-if="title" class="map-legend__title">
-        {{ title }}
-      </figcaption>
-      <ColourBar
-        v-if="useGradients"
-        :colourMap="colourMap"
-        :layout="layout"
-        :lineHeight="lineHeight"
-        :label="barLabel"
+      <ThresholdKey
+        v-if="hasKey"
+        v-model:selected="selectedLevels"
+        :levels="levels"
+        :canSelect="canSelectLevels"
+        :hiddenKinds="hiddenKinds"
+        :isFolded="isKeyFolded"
+        :isPicture="isPicture"
+        :maxWidth="keyWidth"
+        :maxListHeight="keyListHeight"
+        @fold="onFold"
+        @measured="keyRow = $event"
       />
-      <ColourLegendTable v-else :colourMap="colourMap" />
+      <div
+        v-if="hasColours"
+        ref="colours"
+        class="map-legend__colours"
+        data-legend-part
+        :class="{ 'map-legend__colours--second': hasKey }"
+        :style="coloursStyle"
+      >
+        <figcaption v-if="title" class="map-legend__title">
+          {{ title }}
+        </figcaption>
+        <ColourBar
+          v-if="useGradients"
+          :colourMap="colourMap"
+          :layout="layout"
+          :lineHeight="lineHeight"
+          :label="barLabel"
+        />
+        <ColourLegendTable v-else :colourMap="colourMap" />
+      </div>
       <!-- In the label font, to measure the labels -->
       <span ref="probe" class="map-legend__probe" aria-hidden="true">
         0000000000
@@ -38,6 +60,11 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * The one legend of the map, on one plate: the threshold levels that explain
+ * the icons, and the colours of the grid layer. Each part is only there when it
+ * has something to explain.
+ */
 import {
   computed,
   onBeforeUnmount,
@@ -47,9 +74,10 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useStorage } from '@vueuse/core'
 import type { ColourMap } from '@deltares/fews-wms-requests'
 import ColourBar from '@/components/wms/ColourBar.vue'
+import ThresholdKey from '@/components/wms/ThresholdKey.vue'
 import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
 import {
   COLOUR_BAR_MAX_WIDTH,
@@ -64,10 +92,23 @@ import {
   type SliderPlacement,
 } from '@/lib/legend/sliderPlacement'
 import { textMeasurer } from '@/lib/legend/measureText'
+import {
+  isKeyFolded as isFoldedFor,
+  type KeyChoice,
+} from '@/lib/legend/keyLayout'
+import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
 
 interface Props {
-  title: string
-  colourMap: ColourMap
+  title?: string
+  colourMap?: ColourMap
+  /** The threshold levels that are crossed on the map, highest first */
+  levels?: ThresholdKeyLevel[]
+  /** Whether the levels are buttons for the level filter */
+  canSelectLevels?: boolean
+  /** The kinds of locations that are switched off */
+  hiddenKinds?: string[]
+  /** A map to take a picture of: the levels are never folded */
+  isPicture?: boolean
   useGradients?: boolean
   /** Height of what covers the bottom of the map, as a CSS length */
   bottom?: string
@@ -76,8 +117,15 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  title: '',
+  colourMap: () => [],
+  levels: () => [],
+  hiddenKinds: () => [],
   useGradients: true,
   bottom: '0px',
+})
+const selectedLevels = defineModel<string[]>('selectedLevels', {
+  default: () => [],
 })
 
 const emit = defineEmits<{
@@ -92,6 +140,9 @@ const SCALE_RESERVE = 115
 const BORDER = 2
 /** An open panel does not squeeze the legend */
 const MAX_TOP_INSET = 120
+
+const hasColours = computed(() => props.colourMap.length > 0)
+const hasKey = computed(() => props.levels.length > 0)
 
 const root = ref<HTMLElement>()
 const plate = ref<HTMLElement>()
@@ -133,9 +184,10 @@ const besideControls = computed(() => {
 // Above the controls when the narrowest legend does not fit next to them
 const isStacked = computed(() => {
   if (mapWidth.value === 0) return false
-  const narrowest = props.useGradients
-    ? minLegendWidth(values.value, measure.value)
-    : COLOUR_BAR_MIN_WIDTH
+  const narrowest =
+    props.useGradients && hasColours.value
+      ? minLegendWidth(values.value, measure.value)
+      : COLOUR_BAR_MIN_WIDTH
   return besideControls.value < narrowest + BORDER
 })
 const available = computed(() => {
@@ -148,14 +200,26 @@ const layout = computed(() =>
   layoutColourBar(values.value, measure.value, available.value - BORDER),
 )
 
+/** Of the legend, and of the line of levels, which is low */
+const MAX_WIDTH = COLOUR_BAR_MAX_WIDTH + 32
+const MAX_LINE_WIDTH = 360
+
 const plateStyle = computed(() => {
   const maxHeight = heightLimit.value && `${heightLimit.value}px`
-  if (props.useGradients) {
+  if (props.useGradients && !hasKey.value) {
     return { width: `${layout.value.width + BORDER}px`, maxHeight }
   }
-  const width = Math.min(available.value, COLOUR_BAR_MAX_WIDTH + 32)
+  const width = hasKey.value
+    ? available.value
+    : Math.min(available.value, MAX_WIDTH)
   return { maxWidth: `${width}px`, maxHeight }
 })
+/** The levels on the same plate do not change the colours */
+const coloursStyle = computed(() =>
+  props.useGradients
+    ? { width: `${layout.value.width}px` }
+    : { maxWidth: `${Math.min(available.value, MAX_WIDTH) - BORDER}px` },
+)
 
 const lift = computed(() => (isStacked.value ? controlsHeight.value + 4 : 10))
 const position = computed(() => `calc(${props.bottom} + ${lift.value}px)`)
@@ -176,6 +240,61 @@ onMounted(() => {
 const { height: mapHeight } = useElementSize(mapElement)
 const heightLimit = ref<number>()
 const isScrolling = ref(false)
+
+// The threshold levels: as a list or, with little room, as one line
+
+const colours = ref<HTMLElement>()
+const { height: coloursHeight } = useElementSize(colours, undefined, {
+  box: 'border-box',
+})
+const keyRow = ref(0)
+/** The padding of the plate and of the levels, and the lines */
+const PLATE_EDGE = 16
+const keyHeading = computed(() => keyRow.value + PLATE_EDGE)
+/** For the rest of the session */
+const keyChoice = useStorage<KeyChoice>(
+  'weboc-map-threshold-key-v1.0.0',
+  '',
+  sessionStorage,
+  { writeDefaults: false },
+)
+/** Asked for on this map, so also shown when there is little room */
+const isUnfoldedHere = ref(false)
+
+const legendRoom = ref(0)
+const isKeyFolded = computed(() => {
+  if (props.isPicture || isUnfoldedHere.value) return false
+  return isFoldedFor(
+    {
+      mapWidth: mapWidth.value,
+      mapHeight: mapHeight.value,
+      height: legendRoom.value,
+      legendHeight: hasColours.value ? coloursHeight.value : 0,
+      heading: keyHeading.value,
+      row: keyRow.value,
+      levels: props.levels.length,
+    },
+    keyChoice.value,
+  )
+})
+const keyWidth = computed(
+  () =>
+    Math.min(available.value, isKeyFolded.value ? MAX_LINE_WIDTH : MAX_WIDTH) -
+    BORDER,
+)
+/** At least one level; when that does not fit the whole legend scrolls */
+const keyListHeight = computed(() => {
+  const legend = hasColours.value ? coloursHeight.value : 0
+  const room = (heightLimit.value ?? Infinity) - legend - keyHeading.value
+  return Math.max(keyRow.value, room)
+})
+
+function onFold(isFolded: boolean): void {
+  keyChoice.value = isFolded ? 'folded' : 'unfolded'
+  isUnfoldedHere.value = !isFolded
+}
+// On a map of another size the choice only holds when there is room for it
+watch([mapWidth, mapHeight], () => (isUnfoldedHere.value = false))
 
 /** How far the closed value of the slider sticks out, from its right side */
 let closedValueReach = 0
@@ -205,12 +324,16 @@ function updateHeights(): void {
   const controlsOnTop = mapElement.value?.querySelector<HTMLElement>(
     '.mapcomponent__controls-container',
   )
+  const topInset = Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
   heightLimit.value = maxLegendHeight(
     height,
     legendBottom,
     underSlider,
-    Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET),
+    topInset,
   )
+  // Without the slider: whether the legend is under it depends on its width,
+  // so on whether the levels are folded
+  legendRoom.value = maxLegendHeight(height, legendBottom, false, topInset)
   isScrolling.value = plate.value.scrollHeight > heightLimit.value
   const legendTop =
     legendBottom +
@@ -231,6 +354,7 @@ watch(
     plateWidth,
     plateHeight,
     probeHeight,
+    keyListHeight,
     sliderValueWidth,
     () => props.slider?.element,
     () => props.slider?.base,
@@ -286,6 +410,13 @@ const barLabel = computed(
 .map-legend__plate:focus-visible {
   outline: 2px solid var(--ui-ring);
   outline-offset: 1px;
+}
+
+/* Two parts, never one scale */
+.map-legend__colours--second {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: var(--ui-border-width) solid var(--ui-border);
 }
 
 .map-legend__title {

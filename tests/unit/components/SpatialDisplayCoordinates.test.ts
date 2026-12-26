@@ -38,6 +38,9 @@ vi.mock('@/services/useFilterLocations', () => ({
     geojson: ref({ type: 'FeatureCollection', features: [] }),
   }),
 }))
+vi.mock('@/services/useThresholdKey', () => ({
+  useThresholdKey: () => ref({ levels: [], canSelect: false }),
+}))
 vi.mock('@/stores/userSettings', () => ({
   useUserSettingsStore: () => ({ get: () => undefined }),
 }))

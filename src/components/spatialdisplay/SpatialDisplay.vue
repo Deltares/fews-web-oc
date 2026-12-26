@@ -18,6 +18,7 @@
             :locations="thresholdLocations"
             :geojson="thresholdGeojson"
             :location-threshold-filter="locationThresholdFilter"
+            :threshold-key="thresholdKey"
             :shown-location="shownLocation"
             @changeLocationIds="onLocationsChange"
             @locations-drawn="setDrawnLocations"
@@ -94,6 +95,7 @@ import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { useMapThresholds } from '@/services/useMapThresholds'
+import { useThresholdKey } from '@/services/useThresholdKey'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import { roundCoordinateToString } from '@/lib/coordinates'
 
@@ -267,6 +269,8 @@ const resolvedSettings = computed<ComponentSettings>(() => {
   }
 })
 
+// Those of a dashboard only explain: none of its maps follows the level filter
+const followsLevels = !props.independentContext && !useDashboardPanel()
 const {
   geojson: thresholdGeojson,
   locations: thresholdLocations,
@@ -280,8 +284,13 @@ const {
   answeredAt: () => locationsAnsweredAt?.value ?? new Map(),
   // A map for a report follows neither the overview nor its level filter
   nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
-  followsLevels: !useDashboardPanel(),
+  followsLevels,
   refreshLocations: () => refreshLocations(),
+})
+const thresholdKey = useThresholdKey({
+  geojson: thresholdGeojson,
+  nodeId: () => props.topologyNode?.id,
+  followsLevels,
 })
 if (!props.independentContext) {
   useDateRegistry(() => times.value ?? [])

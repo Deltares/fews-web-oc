@@ -40,11 +40,19 @@
       :paused="panel?.hidden.value"
       @doubleclick="onCoordinateClick"
     />
-    <MapThemeProvider v-if="currentColourScale" class="tw:contents">
+    <MapThemeProvider
+      v-if="currentColourScale || crossedLevels.length"
+      class="tw:contents"
+    >
       <MapLegend
-        :colourMap="currentColourScale.colourMap"
-        :title="currentColourScale.title"
-        :useGradients="currentColourScale.useGradients"
+        v-model:selectedLevels="warningLevelsStore.selectedWarningLevelIds"
+        :colourMap="currentColourScale?.colourMap"
+        :title="currentColourScale?.title"
+        :useGradients="currentColourScale?.useGradients"
+        :levels="crossedLevels"
+        :canSelectLevels="thresholdKey?.canSelect"
+        :hiddenKinds="hiddenKindsHere"
+        :isPicture="independentContext"
         :bottom="offsetBottomControls"
         :slider="legendSlider"
         @placeSlider="sliderPlacement = $event"
@@ -205,6 +213,7 @@
           :kinds="locationKinds"
           :selectedLocationIds="selectedLocationIds"
           :thresholdFilter="locationThresholdFilter"
+          :thresholdKey="thresholdKey"
           :settings="settings.locationsLayer"
           @changeLocationIds="onLocationsChange"
           @show="shownByBar = { locationId: $event }"
@@ -349,6 +358,7 @@ import CoordinateSelectorControl from '@/components/map/CoordinateSelectorContro
 import MapThemeProvider from '@/components/map/MapThemeProvider.vue'
 import { FeatureCollection, Geometry } from 'geojson'
 import type { LocationThresholdFilter } from '@/lib/map'
+import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import OverlayLayer from '@/components/wms/OverlayLayer.vue'
 import { useColourScales } from '@/services/useColourScales'
@@ -392,6 +402,8 @@ interface Props {
   locations?: Location[]
   geojson: FeatureCollection<Geometry, Location>
   locationThresholdFilter?: LocationThresholdFilter
+  /** The threshold levels of the node, with the icons they have on the map */
+  thresholdKey?: ThresholdKey
   /** The location the user asked for elsewhere, as in the overview */
   shownLocation?: ShowOnMapRequest
   locationIds?: string
@@ -533,6 +545,12 @@ const hiddenKindsHere = computed<string[]>({
       : [],
   set: (kinds) => (hiddenKinds.value = kinds),
 })
+// Without the locations there is no icon to explain
+const crossedLevels = computed(() =>
+  showLocationsLayer.value
+    ? (props.thresholdKey?.levels.filter(({ isCrossed }) => isCrossed) ?? [])
+    : [],
+)
 /** Asked from the map bar; the next one from elsewhere takes its place */
 const shownByBar = shallowRef<ShowOnMapRequest>()
 watch(

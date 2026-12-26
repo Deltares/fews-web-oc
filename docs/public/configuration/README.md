@@ -362,6 +362,7 @@ is configured in `WebOperatorClient.xml`. If configured the following threshold 
 1. An indicator for the number of locations with threshold crossings per topology node will be shown in the topology navigation panel on the left-side of the GUI. 
 2. A threshold icon in the topbar. The icon is greyed out when no threshold crossings are active for the configured filter. If there are threshold crossings, then the icon will have the color of the most severe threshold color.
 3. A threshold panel, accessible by clicking on the threshold icon in the topbar. The panel shows an overview with the thresholdcrossings, sorted by location. In addition location on the map can be filtered by clicking on the threshold summary icons.
+4. A legend "Threshold levels" on the map, above the colours of the grid layer, with the icon, name and number of locations of each level that is crossed. Clicking on a level filters the map as in the threshold panel. On a dashboard and in a report picture the legend only explains the icons.
 
 **Handling of parent and child locations**
 
