@@ -385,6 +385,9 @@ function mockRequests(
         }),
       )
     }
+    if (url.pathname.endsWith('/actions')) {
+      return Promise.resolve(Response.json({ results: [] }))
+    }
     if (url.pathname.endsWith('/parameters')) {
       return Promise.resolve(Response.json({ timeSeriesParameters: [] }))
     }
@@ -416,6 +419,8 @@ const Scenario = defineComponent({
     fullWidth: Boolean,
     /** The crossings have their highest value, and the weir crosses two */
     hasPeaks: Boolean,
+    /** Whether a click on a location opens its chart */
+    canClick: { type: Boolean, default: true },
     /** The id of a chosen threshold level */
     level: { type: String, default: undefined },
   },
@@ -504,6 +509,7 @@ const Scenario = defineComponent({
             : defaults.map.overlays,
           locationsLayer: {
             ...locationsLayer,
+            singleClickAction: props.canClick,
             locationSearchEnabled: hasControl.value,
             minZoom: { ...locationsLayer.minZoom, level: props.minZoom },
           },
@@ -631,6 +637,24 @@ export const LocationCardsPhone = withRouter(() =>
   h(Scenario, {
     locations: withLabels(mixed),
     hasPeaks: true,
+    fullWidth: true,
+  }),
+)
+
+/** Where a click on a location opens nothing */
+export const LocationCardsNoChart = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    canClick: false,
+  }),
+)
+
+export const LocationCardsNoChartPhone = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    canClick: false,
     fullWidth: true,
   }),
 )

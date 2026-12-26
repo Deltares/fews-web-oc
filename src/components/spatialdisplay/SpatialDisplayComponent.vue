@@ -114,14 +114,16 @@
     <!-- Not in a picture, which nobody can point at -->
     <LocationCard
       v-if="hasLocations && !independentContext"
-      :enabled="showLayerControls"
+      :enabled="showLayerControls && !mapTools?.isDrawing"
+      :canOpen="settings.locationsLayer.singleClickAction"
       :geojson="geojson"
       :drawnIds="drawnLocationIds"
       :selectedIds="selectedLocationIds"
       :thresholdKey="thresholdKey"
-      :asked="askedLocationId"
+      :asked="askedLocation"
       :findAt="(place, slack) => locationsLayer?.findAt(place, slack)"
       :isInUse="(place) => mapTools?.isUsedAt(place) ?? false"
+      @open="openLocation"
     />
     <ShowOnMap
       :request="shownByBar ?? shownLocation"
@@ -337,7 +339,7 @@
               :filterHost="filterHost"
               :drawnIds="drawnLocationIds"
               @changeLocationIds="onLocationsChange"
-              @point="onLocationAsked"
+              @ask="onLocationAsked"
               @open="openLocation"
               @show="shownByBar = { locationId: $event }"
             />
@@ -531,6 +533,7 @@ import MapExtentControl from '@/components/map/MapExtentControl.vue'
 import LocationCard from '@/components/map/LocationCard.vue'
 import MapPointPicker from '@/components/map/MapPointPicker.vue'
 import PointReadout from '@/components/wms/PointReadout.vue'
+import type { AskedLocation } from '@/services/usePointedLocation'
 import { usePointReadout } from '@/services/usePointReadout'
 import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
@@ -1130,11 +1133,13 @@ function onLocationsDrawn(locationIds: ReadonlySet<string> | undefined): void {
   emit('locationsDrawn', locationIds)
 }
 
-/** Where the keyboard is in the list of locations */
-const askedLocationId = ref<string>()
-function onLocationAsked(locationId: string | undefined): void {
-  askedLocationId.value = locationId
-  if (locationId) shownByBar.value = { locationId, withCard: true }
+/** The location that was asked for in the list of locations */
+const askedLocation = shallowRef<AskedLocation>()
+function onLocationAsked(asked: AskedLocation | undefined): void {
+  askedLocation.value = asked
+  if (asked) {
+    shownByBar.value = { locationId: asked.locationId, withCard: true }
+  }
 }
 
 function onLocationsChange(locationIds: string[]): void {

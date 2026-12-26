@@ -50,6 +50,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   point: [locationId: string | undefined]
   open: [locationId: string]
+  /** Pressed, where a location has no chart to open */
+  show: [locationId: string]
 }>()
 
 const { t } = useI18n()
@@ -91,7 +93,7 @@ function onFocus({ target }: FocusEvent, id: string) {
 }
 function onPress(id: string) {
   if (props.canOpen) emit('open', id)
-  else emit('point', id)
+  else emit('show', id)
 }
 onBeforeUnmount(() => emit('point', undefined))
 </script>

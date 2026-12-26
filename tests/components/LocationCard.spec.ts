@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { expectNoViolations } from './axe'
 
 const story = 'spatialdisplay/SpatialDisplay/LocationCards'
+const noChart = 'spatialdisplay/SpatialDisplay/LocationCardsNoChart'
 
 type StoryWindow = Window & { storyMap: MapLibreMap }
 
@@ -11,6 +12,8 @@ const card = (page: Page) => page.getByTestId('location-card')
 const selected = (page: Page) => page.locator('.maplibregl-marker')
 
 const weir: [number, number] = [4.5, 52]
+const lock: [number, number] = [5, 52]
+const pump: [number, number] = [5, 52.2]
 const mill: [number, number] = [5.5, 52]
 const basin: [number, number] = [4.6, 51.6]
 
@@ -66,8 +69,16 @@ test.describe('with a mouse', () => {
   }) => {
     await mount(story)
     await open(page)
-    const requests: string[] = []
-    page.on('request', (request) => requests.push(request.url()))
+    // The story answers `fetch` itself, so the browser sees no requests
+    await page.evaluate(() => {
+      const calls: string[] = []
+      const { fetch } = window
+      window.fetch = (input, init) => {
+        calls.push(input instanceof Request ? input.url : String(input))
+        return fetch(input, init)
+      }
+      Object.assign(window, { calls })
+    })
     await pointAt(page, weir)
     await expect(card(page)).toBeVisible()
     await expect(card(page).locator('p')).toHaveText([
@@ -75,9 +86,11 @@ test.describe('with a mouse', () => {
       /^\s*Warning · H · \+1 crossing$/,
       /^Peak 215\.01 · 13 Jan, \d\d:00 · in 8 d$/,
     ])
-    expect(
-      requests.filter((url) => /thresholds|tooltip|param/.test(url)),
-    ).toEqual([])
+    const calls = await page.evaluate(
+      () => (window as unknown as { calls: string[] }).calls,
+    )
+    // The icon of the level can be asked for: the map has it already
+    expect(calls.filter((url) => !url.endsWith('.svg'))).toEqual([])
     await expectNoViolations(page, '[data-testid=location-card]')
 
     // Clear of the icon itself
@@ -162,6 +175,93 @@ test.describe('with a mouse', () => {
     await expect(card(page)).toHaveCount(0)
   })
 
+  test('a click on the card opens its own location, not one below it', async ({
+    mount,
+    page,
+  }) => {
+    // The map stays next to the chart
+    await page.setViewportSize({ width: 1600, height: 800 })
+    await mount(story)
+    await open(page, 6.4)
+    await pointAt(page, lock)
+    await expect(card(page)).toContainText('Lock')
+    // The card covers the pump
+    const hidden = await placeOf(page, pump)
+    const box = (await card(page).boundingBox())!
+    expect(hidden.y).toBeGreaterThan(box.y)
+    expect(hidden.y).toBeLessThan(box.y + box.height)
+    await page.mouse.move(hidden.x, hidden.y, { steps: 5 })
+    await page.waitForTimeout(200)
+    await page.mouse.down()
+    await page.waitForTimeout(80)
+    await page.mouse.up()
+    // The second click of a double click is not for what was below the card
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await expect(selected(page)).toHaveCount(1)
+    await expect(card(page)).toHaveCount(0)
+    await expect
+      .poll(async () => {
+        const { x, y } = await placeOf(page, lock)
+        const marker = await selected(page).boundingBox()
+        if (!marker) return Infinity
+        return Math.hypot(
+          marker.x + marker.width / 2 - x,
+          marker.y + marker.height - y,
+        )
+      })
+      .toBeLessThan(8)
+  })
+
+  test('with the key for several, a click on the card adds its location', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 800 })
+    await mount(story)
+    await open(page)
+    const { x, y } = await placeOf(page, mill)
+    await page.mouse.click(x, y)
+    await expect(selected(page)).toHaveCount(1)
+    await page.waitForTimeout(500)
+    await pointAt(page, weir)
+    await expect(card(page)).toContainText('Weir')
+    await page.keyboard.down('Control')
+    await card(page).dispatchEvent('click', { ctrlKey: true })
+    await page.keyboard.up('Control')
+    await expect(selected(page)).toHaveCount(2)
+  })
+
+  test('where a location has no chart, a click on the card does nothing', async ({
+    mount,
+    page,
+  }) => {
+    await mount(noChart)
+    await open(page)
+    await pointAt(page, weir)
+    await expect(card(page)).toBeVisible()
+    await card(page).click()
+    await page.waitForTimeout(600)
+    await expect(card(page)).toBeVisible()
+    await expect(selected(page)).toHaveCount(0)
+  })
+
+  test('an area on the way to the card does not take its place', async ({
+    mount,
+    page,
+  }) => {
+    await mount(story)
+    await open(page)
+    await pointAt(page, weir)
+    await expect(card(page)).toContainText('Weir')
+    // To the area, for longer than a card takes to open
+    const { x, y } = await placeOf(page, basin)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(200)
+    await expect(card(page)).toContainText('Weir')
+    await expect(card(page)).toContainText('Basin')
+  })
+
   test('it goes when the map moves or a filter takes the location away', async ({
     mount,
     page,
@@ -181,6 +281,18 @@ test.describe('with a mouse', () => {
       .getByLabel('Weirs', { exact: true })
       .evaluate((button: HTMLElement) => button.click())
     await expect(card(page)).toHaveCount(0)
+    // It is gone, so it does not take the Escape of something else
+    await page.evaluate(() => {
+      window.addEventListener('keydown', ({ key }) =>
+        Object.assign(window, { lastKey: key }),
+      )
+    })
+    await page.keyboard.press('Escape')
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { lastKey?: string }).lastKey,
+      ),
+    ).toBe('Escape')
   })
 
   test('a dimmed location has a card as well', async ({ mount, page }) => {
@@ -249,6 +361,65 @@ test.describe('with the keyboard', () => {
   })
 })
 
+test('where a location has no chart, Enter shows the card again after Escape', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 800 })
+  await mount(noChart)
+  await open(page)
+  await page
+    .getByRole('button', { name: 'Kinds and selected locations' })
+    .press('Enter')
+  const row = page
+    .getByRole('list', { name: 'In this part of the map' })
+    .getByRole('button', { name: /^Weir/ })
+  await row.focus()
+  for (let time = 0; time < 2; time++) {
+    await page.keyboard.press('Enter')
+    await expect(card(page)).toContainText('Weir')
+    await page.keyboard.press('Escape')
+    await expect(card(page)).toHaveCount(0)
+    await expect(row).toBeVisible()
+  }
+})
+
+test('a tool to measure closes the card, and has none in its way', async ({
+  mount,
+  page,
+}) => {
+  await mount('spatialdisplay/MapState/Default', {
+    canMeasure: true,
+    locations: [[5, 52]],
+  })
+  const list = page.getByRole('list', { name: 'In this part of the map' })
+  const tool = page.locator(
+    '.maplibregl-terradraw-measure-add-linestring-button',
+  )
+  await expect(tool).toBeVisible()
+  await page
+    .getByRole('button', { name: 'Kinds and selected locations' })
+    .press('Enter')
+  await list.getByRole('button').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(card(page)).toContainText('Gauge 0')
+  await tool.evaluate((button: HTMLElement) => button.click())
+  await expect(card(page)).toHaveCount(0)
+  const { x, y } = await page.evaluate(() => {
+    const { storyService } = window as unknown as {
+      storyService: { maps: MapLibreMap[] }
+    }
+    const [map] = storyService.maps
+    const { left, top } = map.getContainer().getBoundingClientRect()
+    const place = map.project([5, 52])
+    return { x: left + place.x, y: top + place.y }
+  })
+  await page.mouse.move(x - 2, y)
+  await page.mouse.move(x, y)
+  await page.waitForTimeout(500)
+  await expect(card(page)).toHaveCount(0)
+})
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, isMobile: true })
 
@@ -288,11 +459,32 @@ test.describe('with a finger', () => {
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(390)
 
-    // A tap on it closes it, and does nothing on the map
+    // A tap on it is one on its location
     await page.touchscreen.tap(box.x + 20, box.y + 10)
+    await expect(selected(page)).toHaveCount(1)
     await expect(card(page)).toHaveCount(0)
-    await page.waitForTimeout(500)
+  })
+
+  test('where a location has no chart, a row closes the sheet and shows the card', async ({
+    mount,
+    page,
+  }) => {
+    await mount(`${noChart}Phone`)
+    await open(page, 6.6)
+    await page
+      .getByRole('button', { name: 'Kinds and selected locations' })
+      .tap()
+    const list = page.getByRole('list', { name: 'In this part of the map' })
+    await list.getByRole('button', { name: /^Weir/ }).tap()
+    await expect(list).toHaveCount(0)
+    await expect(card(page)).toContainText('Weir')
+    await page.waitForTimeout(600)
+    // Nothing covers it, and a tap on it does nothing
+    await card(page).tap()
+    await expect(card(page)).toBeVisible()
     await expect(selected(page)).toHaveCount(0)
+    await page.touchscreen.tap(350, 420)
+    await expect(card(page)).toHaveCount(0)
   })
 
   test('the menu of the browser stays away', async ({ mount, page }) => {

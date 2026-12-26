@@ -3,9 +3,16 @@
     <div
       ref="card"
       class="location-card"
+      :class="{ 'location-card--opens': canOpen }"
       :style="{ transform }"
       role="tooltip"
       data-testid="location-card"
+      @mousedown.stop
+      @touchstart.stop.passive
+      @touchmove.stop.passive
+      @touchend.stop
+      @dblclick.stop
+      @click.stop="onClick"
     >
       <p class="location-card__name">{{ text.name }}</p>
       <p v-if="text.level" class="location-card__level">
@@ -23,7 +30,7 @@
   </Teleport>
   <!-- Always there, so that a screen reader says a text that appears in it -->
   <div class="tw:sr-only" aria-live="polite" data-testid="location-spoken">
-    {{ pointed?.by === 'keyboard' ? text?.spoken : '' }}
+    {{ isAsked ? text?.spoken : '' }}
   </div>
 </template>
 
@@ -31,7 +38,7 @@
 /**
  * A card next to the location that the user points at, with its name, its
  * level and when that peaks. It asks FEWS for nothing. The pointer can go to
- * it; a click on it is for the map below it.
+ * it; a click on it is one on its location, and never for the map below it.
  */
 import type { Location } from '@deltares/fews-pi-requests'
 import type { FeatureCollection, Geometry } from 'geojson'
@@ -50,7 +57,10 @@ import { getLocationPlace } from '@/lib/map/locationAt'
 import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import { useLocationCard } from '@/services/useLocationCard'
 import { useMap } from '@/services/useMap'
-import { usePointedLocation } from '@/services/usePointedLocation'
+import {
+  usePointedLocation,
+  type AskedLocation,
+} from '@/services/usePointedLocation'
 
 const props = defineProps<{
   enabled: boolean
@@ -59,10 +69,17 @@ const props = defineProps<{
   drawnIds?: ReadonlySet<string>
   selectedIds: string[]
   thresholdKey?: ThresholdKey
-  /** The location that the keyboard is at in the list */
-  asked?: string
+  /** The location that was asked for in the list */
+  asked?: AskedLocation
+  /** Whether a click on a location opens its chart */
+  canOpen: boolean
   findAt: (point: Point, slack?: number) => string | undefined
   isInUse: (point: Point) => boolean
+}>()
+
+const emit = defineEmits<{
+  /** As a click on the location; `isAdded` with the key to select several */
+  open: [locationId: string, isAdded: boolean]
 }>()
 
 const { map } = useMap()
@@ -70,7 +87,7 @@ const container = map?.getCanvasContainer()
 const card = useTemplateRef<HTMLElement>('card')
 const { textOf } = useLocationCard(() => props.thresholdKey)
 
-const { pointed } = usePointedLocation({
+const { pointed, close, dismiss } = usePointedLocation({
   map,
   enabled: () => props.enabled,
   findAt: (point, slack) => props.findAt(point, slack),
@@ -88,6 +105,28 @@ const feature = computed(() => {
     ({ properties }) => properties.locationId === id,
   )
 })
+watch([pointed, feature], ([pointed, feature]) => {
+  if (pointed && !feature) close()
+})
+
+/** The second click of a double click is no longer on the card */
+const DOUBLE_CLICK_MS = 500
+let clickedAt = Number.NEGATIVE_INFINITY
+function onClick({ ctrlKey, metaKey }: MouseEvent) {
+  const locationId = pointed.value?.locationId
+  if (!locationId || !props.canOpen) return
+  clickedAt = performance.now()
+  dismiss()
+  emit('open', locationId, ctrlKey || metaKey)
+}
+function skipSecondClick(event: Event) {
+  if (performance.now() - clickedAt < DOUBLE_CLICK_MS) event.stopPropagation()
+}
+const CLICKS = ['mousedown', 'click', 'dblclick'] as const
+CLICKS.forEach((type) =>
+  container?.addEventListener(type, skipSecondClick, true),
+)
+
 const place = computed(() => {
   if (!feature.value) return undefined
   const at = pointed.value?.at
@@ -100,6 +139,11 @@ const place = computed(() => {
 })
 const text = computed(() =>
   feature.value && place.value ? textOf(feature.value.properties) : undefined,
+)
+
+/** Not for the mouse or a finger on the map */
+const isAsked = computed(
+  () => pointed.value?.by === 'keyboard' || pointed.value?.by === 'list',
 )
 
 const transform = ref('')
@@ -140,6 +184,9 @@ map?.on('moveend', placeCard)
 onBeforeUnmount(() => {
   map?.off('move', follow)
   map?.off('moveend', placeCard)
+  CLICKS.forEach((type) =>
+    container?.removeEventListener(type, skipSecondClick, true),
+  )
 })
 </script>
 
@@ -162,6 +209,10 @@ onBeforeUnmount(() => {
   line-height: 1.35;
   overflow-wrap: anywhere;
   cursor: default;
+}
+
+.location-card--opens {
+  cursor: pointer;
 }
 
 .location-card > p {

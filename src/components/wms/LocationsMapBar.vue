@@ -14,7 +14,8 @@
     :drawnIds="drawnIds"
     :canOpen="settings.singleClickAction"
     @changeLocationIds="emit('changeLocationIds', $event)"
-    @point="emit('point', $event)"
+    @point="askByKeyboard"
+    @show="emit('ask', { locationId: $event, by: 'list' })"
     @open="emit('open', $event)"
   />
   <Teleport :to="filterHost" :disabled="!filterHost">
@@ -83,6 +84,7 @@ import { getFilterTexts, getLevelText } from '@/lib/map/filterText'
 import type { DeepRequiredMapSettings } from '@/lib/topology/componentSettings'
 import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import { useMap } from '@/services/useMap'
+import type { AskedLocation } from '@/services/usePointedLocation'
 import type { PhoneControls } from '@/services/usePhoneControls'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
@@ -113,11 +115,15 @@ const emit = defineEmits<{
   changeLocationIds: [locationIds: string[]]
   /** Asks to move the map to a location */
   show: [locationId: string]
-  /** The keyboard is at a location in the list, or has left it */
-  point: [locationId: string | undefined]
+  /** The list asks for the card of a location; nothing when it is left */
+  ask: [asked: AskedLocation | undefined]
   /** As a click on the location */
   open: [locationId: string]
 }>()
+
+function askByKeyboard(locationId: string | undefined) {
+  emit('ask', locationId ? { locationId, by: 'keyboard' } : undefined)
+}
 
 const { t } = useI18n()
 const { map, zoom } = useMap()

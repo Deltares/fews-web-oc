@@ -47,7 +47,7 @@
             <SelectIcon :active="open" />
           </UiButton>
         </template>
-        <template #default="{ close }">
+        <template #default="{ close, isSheet }">
           <UiSwitch
             v-if="kindsAs === 'button'"
             v-model="showLocations"
@@ -103,7 +103,8 @@
               :drawnIds="drawnIds"
               :canOpen="canOpen"
               :thresholdKey="thresholdKey"
-              @point="emit('point', $event)"
+              @point="onPoint"
+              @show="showLocation($event, isSheet ? close : undefined)"
               @open="openLocation($event, close)"
             />
           </template>
@@ -196,9 +197,25 @@ const emit = defineEmits<{
   changeLocationIds: [locationIds: string[]]
   /** The keyboard is at a location in the list, or has left it */
   point: [locationId: string | undefined]
+  /** A row was pressed and the list has closed, to see the location */
+  show: [locationId: string]
   /** As a click on the location */
   open: [locationId: string]
 }>()
+
+/** What to show once the sheet no longer covers the map */
+let shownAfter: string | undefined
+function onPoint(locationId: string | undefined) {
+  emit('point', locationId)
+  if (locationId || !shownAfter) return
+  emit('show', shownAfter)
+  shownAfter = undefined
+}
+function showLocation(locationId: string, closeSheet?: () => void) {
+  if (!closeSheet) return emit('point', locationId)
+  shownAfter = locationId
+  closeSheet()
+}
 
 function openLocation(locationId: string, close: () => void) {
   close()

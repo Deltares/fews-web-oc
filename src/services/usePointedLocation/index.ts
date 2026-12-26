@@ -27,7 +27,13 @@ export interface PointedLocation {
   locationId: string
   /** Where the pointer is; not known for the keyboard */
   at?: Place
-  by: 'mouse' | 'touch' | 'keyboard'
+  /** `list`: a row of the list was pressed, which has closed after that */
+  by: 'mouse' | 'touch' | 'keyboard' | 'list'
+}
+
+/** A new object each time, as the same location can be asked for again */
+export type AskedLocation = Pick<PointedLocation, 'locationId'> & {
+  by: 'keyboard' | 'list'
 }
 
 interface Options {
@@ -37,14 +43,14 @@ interface Options {
   findAt: (point: Point, slack?: number) => string | undefined
   /** Whether another tool of the map uses this place */
   isInUse: (point: Point) => boolean
-  /** The location that the keyboard is at, elsewhere */
-  asked: MaybeRefOrGetter<string | undefined>
+  /** The location that was asked for in the list */
+  asked: MaybeRefOrGetter<AskedLocation | undefined>
   isInCard: (target: EventTarget | null) => boolean
 }
 
 /**
  * The location that the user points at: with the mouse on it, with a finger
- * held on it, or with the keyboard in a list. It never takes a click or tap.
+ * held on it, or in a list. It never takes a click or tap on the map.
  */
 export function usePointedLocation(options: Options) {
   const { map } = options
@@ -71,6 +77,11 @@ export function usePointedLocation(options: Options) {
     stopTimers()
     pointed.value = undefined
   }
+  /** The next one can be on its way */
+  function closeLeft() {
+    closing = undefined
+    pointed.value = undefined
+  }
   function dismiss() {
     dismissed = pointed.value?.locationId ?? candidate
     close()
@@ -83,12 +94,17 @@ export function usePointedLocation(options: Options) {
       stopTimers()
       return
     }
-    if (pointed.value?.by === 'mouse') closing ??= setTimeout(close, CLOSE_MS)
+    const isLeaving = pointed.value?.by === 'mouse'
+    if (isLeaving) closing ??= setTimeout(closeLeft, CLOSE_MS)
     if (locationId === candidate) return
     clearTimeout(opening)
     candidate = locationId
     if (locationId) {
-      opening = setTimeout(() => open({ locationId, at, by: 'mouse' }), OPEN_MS)
+      // What is on the way to the card does not take its place
+      opening = setTimeout(
+        () => open({ locationId, at, by: 'mouse' }),
+        isLeaving ? CLOSE_MS : OPEN_MS,
+      )
     }
   }
 
@@ -133,7 +149,7 @@ export function usePointedLocation(options: Options) {
   // Touch: a long press. A tap is for the chart
   let holding: ReturnType<typeof setTimeout> | undefined
   let start: Point | undefined
-  /** This touch opened or closed the card, so it is no tap */
+  /** This touch opened the card, so it is no tap */
   let isUsed = false
   /** A finger is on a location, so the browser shows no menu */
   let isOnLocation = false
@@ -142,10 +158,10 @@ export function usePointedLocation(options: Options) {
     touchedAt = performance.now()
     clearTimeout(holding)
     clearTimeout(query)
-    isUsed = options.isInCard(event.originalEvent.target)
-    isOnLocation = isUsed
+    isUsed = false
+    isOnLocation = false
     close()
-    if (isUsed || event.originalEvent.touches.length > 1) return
+    if (event.originalEvent.touches.length > 1) return
     const { point, lngLat } = event
     const locationId = canPoint(point)
       ? options.findAt(point, FINGER)
@@ -175,7 +191,9 @@ export function usePointedLocation(options: Options) {
     isUsed = false
   }
   function onContextMenu(event: Event) {
-    if (!isOnLocation) return
+    const isHeld =
+      pointed.value?.by !== 'mouse' && options.isInCard(event.target)
+    if (!isOnLocation && !isHeld) return
     event.preventDefault()
     event.stopPropagation()
   }
@@ -190,8 +208,8 @@ export function usePointedLocation(options: Options) {
 
   watch(
     () => toValue(options.asked),
-    (locationId) => {
-      if (locationId) open({ locationId, by: 'keyboard' })
+    (asked) => {
+      if (asked && toValue(options.enabled)) open(asked)
       else if (pointed.value?.by === 'keyboard') close()
     },
   )
@@ -230,5 +248,5 @@ export function usePointedLocation(options: Options) {
     globalThis.removeEventListener('keydown', onKeydown, true)
   })
 
-  return { pointed, close }
+  return { pointed, close, dismiss }
 }
