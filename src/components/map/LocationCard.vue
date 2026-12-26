@@ -106,11 +106,15 @@ watch([pointed, feature], ([pointed, feature]) => {
 
 /** The second click of a double click is no longer on the card */
 const DOUBLE_CLICK_MS = 500
-let clickedAt = Number.NEGATIVE_INFINITY
-function onClick({ ctrlKey, metaKey }: MouseEvent) {
+/** In px; a finger is not exact */
+const DOUBLE_CLICK_REACH = 16
+let lastClick: { time: number; x: number; y: number } | undefined
+/** Whether the last press was on the card */
+let isPressed = false
+function onClick({ ctrlKey, metaKey, clientX, clientY }: MouseEvent) {
   const locationId = pointed.value?.locationId
   if (!locationId || !props.canOpen) return
-  clickedAt = performance.now()
+  lastClick = { time: performance.now(), x: clientX, y: clientY }
   dismiss()
   emit('open', locationId, ctrlKey || metaKey)
 }
@@ -132,12 +136,25 @@ function onCardEvent(event: Event) {
 }
 useEventListener(card, HELD_EVENTS, onCardEvent, { passive: true })
 
-function skipSecondClick(event: Event) {
-  if (performance.now() - clickedAt < DOUBLE_CLICK_MS) event.stopPropagation()
+function isSecondClick({ clientX, clientY }: MouseEvent): boolean {
+  if (!lastClick) return false
+  const { time, x, y } = lastClick
+  return (
+    performance.now() - time < DOUBLE_CLICK_MS &&
+    Math.hypot(clientX - x, clientY - y) < DOUBLE_CLICK_REACH
+  )
+}
+/** Before the map: what belongs to the card is not a click on the map */
+function skipClickOfCard(event: MouseEvent) {
+  const isOnCard = !!card.value?.contains(event.target as Node)
+  if (event.type === 'mousedown') isPressed = isOnCard
+  if (isOnCard) return
+  // Released next to the card, the browser gives the click to what is around it
+  if (isPressed || isSecondClick(event)) event.stopPropagation()
 }
 const CLICKS = ['mousedown', 'click', 'dblclick'] as const
 CLICKS.forEach((type) =>
-  container?.addEventListener(type, skipSecondClick, true),
+  container?.addEventListener(type, skipClickOfCard, true),
 )
 
 const place = computed(() => {
@@ -198,7 +215,7 @@ onBeforeUnmount(() => {
   map?.off('move', follow)
   map?.off('moveend', placeCard)
   CLICKS.forEach((type) =>
-    container?.removeEventListener(type, skipSecondClick, true),
+    container?.removeEventListener(type, skipClickOfCard, true),
   )
 })
 </script>

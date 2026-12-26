@@ -57,6 +57,23 @@ const getCenter = (page: Page) =>
     (window as unknown as StoryWindow).storyMap.getCenter().toString(),
   )
 
+/** Counts the clicks that reach the map */
+async function countClicks(page: Page) {
+  await page.evaluate(() => {
+    const { storyMap } = window as unknown as StoryWindow
+    Object.assign(window, { clicks: 0 })
+    storyMap.on('click', () => (window as unknown as Counter).clicks++)
+  })
+  return () => page.evaluate(() => (window as unknown as Counter).clicks)
+}
+type Counter = { clicks: number }
+
+/** From here on the time only goes on when the test says so */
+async function stopTime(page: Page) {
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 1000)
+}
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 800 })
   await page.clock.install({ time: new Date('2026-01-05T10:10:00Z') })
@@ -213,6 +230,62 @@ test.describe('with a mouse', () => {
       .toBeLessThan(8)
   })
 
+  for (const [name, distance] of [
+    ['just next to it', 7],
+    ['far from it', 40],
+  ] as const) {
+    test(`a press on the card that ends ${name} is no click on the map`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1600, height: 800 })
+      await mount(story)
+      await open(page)
+      const getClicks = await countClicks(page)
+      await pointAt(page, weir)
+      await expect(card(page)).toBeVisible()
+      const box = (await card(page).boundingBox())!
+      const x = box.x + box.width / 2
+      await page.mouse.move(x, box.y + 3, { steps: 4 })
+      await page.mouse.down()
+      await page.mouse.move(x, box.y - distance, { steps: 2 })
+      await page.mouse.up()
+      expect(await getClicks()).toBe(0)
+      await expect(selected(page)).toHaveCount(0)
+
+      // The next one is
+      await page.mouse.down()
+      await page.mouse.up()
+      expect(await getClicks()).toBe(1)
+    })
+  }
+
+  test('after a click on the card only a second one at that place is skipped', async ({
+    mount,
+    page,
+  }) => {
+    // The map stays next to the chart
+    await page.setViewportSize({ width: 1600, height: 800 })
+    await mount(story)
+    await open(page)
+    const getClicks = await countClicks(page)
+    await pointAt(page, weir)
+    await expect(card(page)).toBeVisible()
+    const box = (await card(page).boundingBox())!
+    const [x, y] = [box.x + box.width / 2, box.y + 5]
+    await page.mouse.move(x, y, { steps: 4 })
+    await stopTime(page)
+    await page.mouse.click(x, y)
+    await expect(card(page)).toHaveCount(0)
+    await page.mouse.click(x + 2, y)
+    expect(await getClicks()).toBe(0)
+    await page.mouse.click(x - 100, y + 130)
+    expect(await getClicks()).toBe(1)
+    await page.clock.runFor(600)
+    await page.mouse.click(x, y)
+    expect(await getClicks()).toBe(2)
+  })
+
   test('with the key for several, a click on the card adds its location', async ({
     mount,
     page,
@@ -256,9 +329,11 @@ test.describe('with a mouse', () => {
     await expect(card(page)).toContainText('Weir')
     // To the area, for longer than a card takes to open
     const { x, y } = await placeOf(page, basin)
+    await stopTime(page)
     await page.mouse.move(x, y)
-    await page.waitForTimeout(200)
+    await page.clock.runFor(200)
     await expect(card(page)).toContainText('Weir')
+    await page.clock.runFor(200)
     await expect(card(page)).toContainText('Basin')
   })
 
