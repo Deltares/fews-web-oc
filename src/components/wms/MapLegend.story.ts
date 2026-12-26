@@ -129,6 +129,14 @@ export const Heading = story({
   colourMap: gradient([0, 0.1, 1, 2, 3, 5, 10, 20, 30]),
 })
 
+/** On a phone the slider has no room for the age of the data */
+export const Age = story({
+  title: 'Classic (max 30 mm/hr)',
+  heading: { quantity: 'Precipitation', details: 'sum over 1 d · mm' },
+  age: '16 h old',
+  colourMap: gradient([0, 0.1, 1, 2, 3, 5, 10, 20, 30]),
+})
+
 /** The same for a list of classes */
 export const HeadingClasses = story({
   title: 'Radar',

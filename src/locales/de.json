@@ -206,6 +206,7 @@
     "highestValue": "Höchster Wert im ganzen Layer",
     "highestValueAllMembers": "Höchster Wert im ganzen Layer, alle Member",
     "highestValueAt": "{name} um {time}: {value}",
+    "highestValueTime": "{name} um {time}",
     "noValue": "kein Wert",
     "nowMark": "Jetzt"
   },

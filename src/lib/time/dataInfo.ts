@@ -4,12 +4,20 @@ import { formatDuration } from './duration'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
-/** "17:00" today, "26 Dec 01:00" on another day, with the year when it differs */
-export function formatShortTime(date: Date, now: Date, locale: string): string {
+/**
+ * "17:00" today, "26 Dec 01:00" on another day or when the date is asked for,
+ * with the year when it differs
+ */
+export function formatShortTime(
+  date: Date,
+  now: Date,
+  locale: string,
+  withDate = false,
+): string {
   const time = toDisplayDateTime(date)
   const today = toDisplayDateTime(now)
   let format = 'd LLL yyyy HH:mm'
-  if (time.hasSame(today, 'day')) format = 'HH:mm'
+  if (!withDate && time.hasSame(today, 'day')) format = 'HH:mm'
   else if (time.hasSame(today, 'year')) format = 'd LLL HH:mm'
   return time.toFormat(format, { locale })
 }

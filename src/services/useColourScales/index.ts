@@ -14,16 +14,23 @@ export function useColourScales(
   const currentScale = ref<ColourScale | undefined>(undefined)
   const currentScales = ref<ColourScale[]>([])
 
+  // The style that the user chose, also on the next layer that has it
+  let chosenStyleId: string | undefined
+  let assigned: ColourScale | undefined
+
   watchEffect(() => {
     const _currentIds = toValue(currentIds)
     const _scales = toValue(scales)
     const updatedScales = _currentIds.map((id) => _scales[id])
-    const currentId = currentScale.value?.id
-    if (currentId && _currentIds.includes(currentId)) {
-      currentScale.value = _scales[currentId]
-    } else {
-      currentScale.value = updatedScales[0]
+    // Set from outside: by the user
+    if (currentScale.value !== assigned) {
+      chosenStyleId = currentScale.value?.styleId
     }
+    const chosen = updatedScales.find(
+      (scale) => scale && scale.styleId === chosenStyleId,
+    )
+    currentScale.value = chosen ?? updatedScales[0]
+    assigned = currentScale.value
     currentScales.value = updatedScales
   })
 

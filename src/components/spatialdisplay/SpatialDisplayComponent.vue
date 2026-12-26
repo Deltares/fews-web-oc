@@ -51,6 +51,7 @@
         :heading="legendHeading"
         :swatches="legendSwatches"
         :note="legendNote"
+        :age="legendAge"
         :useGradients="currentColourScale?.useGradients"
         :levels="crossedLevels"
         :canSelectLevels="thresholdKey?.canSelect"
@@ -256,6 +257,7 @@
       :mapKey="layerName"
       :runStart="runStart"
       :dataInfo="dataInfo"
+      @dataInfoOmitted="isDataInfoOmitted = $event"
     >
       <template #below-track>
         <SnapshotStrip
@@ -300,6 +302,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useCurrentTime } from '@/services/useCurrentTime'
 import { formatShortTime, getDataInfo, getRunStart } from '@/lib/time/dataInfo'
+import { toDisplayDateTime } from '@/lib/date/timeZone'
 import {
   getExceededTop,
   getLegendHeading,
@@ -360,11 +363,11 @@ import type {
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
 import {
+  getScaleId,
   provideColourScalesStore,
   useColourScalesStore,
 } from '@/stores/colourScales'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { styleToId } from '@/lib/legend'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
 import type { ShowOnMapRequest } from '@/services/useShowOnMap'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
@@ -732,7 +735,9 @@ watch(
       return
     }
 
-    const nextScaleIds = styles.map(styleToId)
+    const nextScaleIds = styles.map((style) =>
+      getScaleId(legendLayerName(), style),
+    )
     const hasStyleChanges =
       nextScaleIds.length !== currentColourScaleIds.value.length ||
       nextScaleIds.some(
@@ -755,13 +760,23 @@ watch(
   },
 )
 
+// The capabilities of the last layer stay until those of the next one are here
+function legendLayerName(): string {
+  return props.layerCapabilities?.name ?? props.layerName
+}
+
 function addScalesForStyles(styles: Style[]): void {
+  const layerName = legendLayerName()
   styles.forEach((style) => {
     colourScalesStore.addScale(
       style,
-      props.layerName,
+      layerName,
       userSettings.useDisplayUnits,
-      () => props.layerCapabilities?.styles ?? [],
+      // Only the scales of the layer on the map are asked for again
+      () =>
+        legendLayerName() === layerName
+          ? (props.layerCapabilities?.styles ?? [{ title: layerName }])
+          : [],
     )
   })
 }
@@ -851,11 +866,24 @@ const dataInfo = computed(() =>
     : [],
 )
 
+// A slider without room for it, as on a phone, leaves the age to the legend
+const isDataInfoOmitted = ref(false)
+const legendAge = computed(() =>
+  showDateTimeSlider.value && isDataInfoOmitted.value
+    ? (dataInfo.value.at(-1) ?? '')
+    : '',
+)
+
 const legendHeading = computed(() => {
   const label = doShowAggregated.value ? selectedAggregationLabel.value : null
   const item = aggregations.value.find(({ id }) => id === label)
   const scale = currentColourScale.value
   if (!props.layerCapabilities || !scale) return undefined
+  // Without the start of a run, FEWS says nothing about where a sum starts
+  const run = runStart.value
+  const shown = selectedDate.value
+  const start =
+    run && shown && run < shown ? (item?.startDate ?? undefined) : undefined
   return getLegendHeading(
     {
       quantity: props.layerCapabilities.title,
@@ -864,8 +892,14 @@ const legendHeading = computed(() => {
         type: item.type,
         label: item.label,
         startDate:
-          item.startDate &&
-          formatShortTime(item.startDate, currentTime.value, locale.value),
+          start &&
+          formatShortTime(
+            start,
+            currentTime.value,
+            locale.value,
+            // A report is read on another day
+            props.independentContext || !isSameDisplayDay(start, shown!),
+          ),
       },
     },
     t,
@@ -877,6 +911,10 @@ const legendSwatches = computed(() => {
     ? getOutsideSwatches(scale.colourMap, scale.outsideColours, t)
     : []
 })
+function isSameDisplayDay(first: Date, second: Date): boolean {
+  return toDisplayDateTime(first).hasSame(toDisplayDateTime(second), 'day')
+}
+
 // The highest values of the layer are of all members and of no elevation
 const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
@@ -886,7 +924,11 @@ const legendNote = computed(() => {
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,
   )?.y
-  const top = getExceededTop(currentColourScale.value?.colourMap ?? [], value)
+  // A list of classes names its highest one as open: ">= 100"
+  const scale = currentColourScale.value
+  const top = scale?.useGradients
+    ? getExceededTop(scale.colourMap, value)
+    : undefined
   return top === undefined ? '' : t('wms.valuesAbove', { value: top })
 })
 

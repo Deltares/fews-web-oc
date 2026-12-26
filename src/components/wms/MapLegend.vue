@@ -46,11 +46,14 @@
         </figcaption>
         <component
           :is="heading ? 'div' : 'figcaption'"
-          v-if="title"
+          v-if="title || shownAge"
           class="map-legend__title"
           :class="{ 'map-legend__title--below': heading }"
         >
           {{ title }}
+          <span v-if="shownAge" class="map-legend__age">{{
+            title ? `· ${shownAge}` : shownAge
+          }}</span>
         </component>
         <ColourBar
           v-if="useGradients"
@@ -140,6 +143,8 @@ interface Props {
   swatches?: LegendSwatch[]
   /** What the colours do not show at this time */
   note?: string
+  /** How old the data is, for a map that says it nowhere else */
+  age?: string
   colourMap?: ColourMap
   /** The threshold levels that are crossed on the map, highest first */
   levels?: ThresholdKeyLevel[]
@@ -161,6 +166,7 @@ const props = withDefaults(defineProps<Props>(), {
   heading: undefined,
   swatches: () => [],
   note: '',
+  age: '',
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -252,15 +258,35 @@ const MAX_LINE_WIDTH = 360
 const headingLine = computed(() =>
   props.heading ? headingText(props.heading) : '',
 )
-/** The gradient legend is as wide as its bar, or its first line when longer */
+const ageLineWidth = computed(() =>
+  props.age
+    ? Math.ceil(
+        measure.value([props.title, props.age].filter(Boolean).join(' · ')),
+      ) + 16
+    : 0,
+)
+/** The gradient legend is as wide as its bar, or its texts when longer */
 const coloursWidth = computed(() => {
   const headingWidth = headingLine.value
     ? Math.ceil(measure.value(headingLine.value) * HEADING_FONT_SCALE) + 16
     : 0
   return Math.max(
     layout.value.width,
-    Math.min(headingWidth, available.value - BORDER, MAX_WIDTH),
+    Math.min(
+      Math.max(headingWidth, ageLineWidth.value),
+      available.value - BORDER,
+      MAX_WIDTH,
+    ),
   )
+})
+
+/** At the end of the line of the title, and only when it fits on that line */
+const shownAge = computed(() => {
+  const room = Math.min(
+    props.useGradients ? coloursWidth.value : available.value - BORDER,
+    MAX_WIDTH,
+  )
+  return ageLineWidth.value <= room ? props.age : ''
 })
 
 const plateStyle = computed(() => {
@@ -505,6 +531,10 @@ const barLabel = computed(
 .map-legend__swatches,
 .map-legend__note {
   font-size: 0.85em;
+}
+
+.map-legend__age {
+  white-space: nowrap;
 }
 
 .map-legend__title--below {

@@ -226,7 +226,7 @@ export const ScreenshotWorkspace = defineComponent({
     const settings = getDefaultSettings()
 
     const appRangeText = computed(() => {
-      const scale = appColourStore.scales.currents_speed
+      const scale = appColourStore.scales['currents_3d|currents_speed']
       return scale ? `${scale.range.min},${scale.range.max}` : 'loading'
     })
 

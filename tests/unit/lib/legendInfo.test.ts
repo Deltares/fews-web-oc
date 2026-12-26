@@ -4,6 +4,7 @@ import {
   getLegendHeading,
   headingText,
   getOutsideSwatches,
+  hasOtherLabelScale,
 } from '@/lib/legend/legendInfo'
 import { i18n, loadLocale } from '@/plugins/i18n'
 
@@ -89,6 +90,41 @@ describe('the colours outside the list', () => {
       ),
     ).toEqual([])
   })
+})
+
+// White for 0 and for no data: without the swatch missing data reads as dry
+it('keeps "No data" when only its colour is in the list', () => {
+  expect(
+    getOutsideSwatches(scale, { missingValueColor: '#FFFFFF' }, t),
+  ).toEqual([{ color: '#FFFFFF', label: 'No data' }])
+})
+
+it('does not count a class for no data as the lowest value', () => {
+  const listed = [
+    { lowerValue: -9999000, color: '#736f6e', label: 'No data' },
+    ...scale,
+  ]
+  expect(getOutsideSwatches(listed, { belowRangeColor: '#000000' }, t)).toEqual(
+    [{ color: '#000000', label: 'Below 0' }],
+  )
+})
+
+// Values per 15 minutes under labels in mm/hr
+const otherScale = [
+  { lowerValue: 0, color: '#ffffff', label: '0' },
+  { lowerValue: 25, color: '#aa44aa', label: '>= 100' },
+]
+
+it('knows labels that are of another scale than the values', () => {
+  expect(hasOtherLabelScale(otherScale)).toBe(true)
+  expect(hasOtherLabelScale(scale)).toBe(false)
+  expect(
+    hasOtherLabelScale([{ lowerValue: 0.1, color: '#000000', label: '0,1' }]),
+  ).toBe(false)
+  expect(
+    hasOtherLabelScale([{ lowerValue: 1, color: '#000000', label: 'Dry' }]),
+  ).toBe(false)
+  expect(getExceededTop(otherScale, 26)).toBeUndefined()
 })
 
 describe('values above the scale', () => {

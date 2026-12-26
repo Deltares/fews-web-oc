@@ -74,6 +74,36 @@ function visibleColour(colour: string | undefined): string | undefined {
   return match[1].toLowerCase()
 }
 
+function isNoData(label: string | undefined): boolean {
+  return /no[ -]?data|missing/i.test(label ?? '')
+}
+
+/**
+ * Whether the labels name other values than the colours are at, such as
+ * "100" in mm/hr at 25 mm in 15 minutes. Judged by the highest class, which
+ * names its limit in every list of numbers.
+ */
+export function hasOtherLabelScale(colourMap: ColourMap): boolean {
+  const top = getTopEntry(colourMap)
+  const numbers = top?.label?.match(/-?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?/gi)
+  if (!top || !numbers) return false
+  const tolerance = Math.abs(top.lowerValue) * 0.01 + 1e-9
+  return !numbers
+    .flatMap((text) => [text.replace(',', '.'), text.replace(',', '')])
+    .some((text) => Math.abs(Number(text) - top.lowerValue) <= tolerance)
+}
+
+/** The highest class of the scale; a class for no data is not one of it */
+function getTopEntry(colourMap: ColourMap): ColourMap[number] | undefined {
+  return colourMap.reduce<ColourMap[number] | undefined>(
+    (top, entry) =>
+      !isNoData(entry.label) && (!top || entry.lowerValue > top.lowerValue)
+        ? entry
+        : top,
+    undefined,
+  )
+}
+
 /**
  * The colours of the picture that are not in the list of the legend: for no
  * data and for values outside the scale.
@@ -85,29 +115,28 @@ export function getOutsideSwatches(
 ): LegendSwatch[] {
   if (colourMap.length === 0) return []
   const listed = new Set(colourMap.map(({ color }) => visibleColour(color)))
-  const values = colourMap.map(({ lowerValue }) => lowerValue)
-  const isMissingListed = colourMap.some(({ label }) =>
-    /no[ -]?data|missing/i.test(label ?? ''),
-  )
-  const entries: [string | undefined, string | undefined][] = [
-    [
-      colours.missingValueColor,
-      isMissingListed ? undefined : t('wms.noDataColour'),
-    ],
-    [
-      colours.belowRangeColor,
-      t('wms.belowRange', { value: Math.min(...values) }),
-    ],
-    [
-      colours.aboveRangeColor,
-      t('wms.aboveRange', { value: Math.max(...values) }),
-    ],
+  const values = colourMap
+    .filter(({ label }) => !isNoData(label))
+    .map(({ lowerValue }) => lowerValue)
+  const swatches: LegendSwatch[] = []
+  const add = (color: string | undefined, label: string) => {
+    if (color && visibleColour(color)) swatches.push({ color, label })
+  }
+  // Only the list itself can say that a colour means no data: white for 0 and
+  // for no data reads as dry
+  if (!colourMap.some(({ label }) => isNoData(label))) {
+    add(colours.missingValueColor, t('wms.noDataColour'))
+  }
+  const outside: [string | undefined, string, number][] = [
+    [colours.belowRangeColor, 'wms.belowRange', Math.min(...values)],
+    [colours.aboveRangeColor, 'wms.aboveRange', Math.max(...values)],
   ]
-  return entries.flatMap(([color, label]) => {
-    const visible = visibleColour(color)
-    if (!color || !label || !visible || listed.has(visible)) return []
-    return [{ color, label }]
-  })
+  for (const [color, key, value] of outside) {
+    if (values.length && !listed.has(visibleColour(color))) {
+      add(color, t(key, { value }))
+    }
+  }
+  return swatches
 }
 
 /**
@@ -118,11 +147,10 @@ export function getExceededTop(
   colourMap: ColourMap,
   value: number | null | undefined,
 ): number | undefined {
-  const top = colourMap.reduce<ColourMap[number] | undefined>(
-    (top, entry) => (!top || entry.lowerValue > top.lowerValue ? entry : top),
-    undefined,
-  )
+  const top = getTopEntry(colourMap)
   if (!top || value === null || value === undefined) return undefined
-  if (!/\d/.test(top.label ?? '')) return undefined
+  if (!/\d/.test(top.label ?? '') || hasOtherLabelScale(colourMap)) {
+    return undefined
+  }
   return value > top.lowerValue ? top.lowerValue : undefined
 }

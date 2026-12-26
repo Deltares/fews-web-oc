@@ -35,6 +35,7 @@ import { useI18n } from 'vue-i18n'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 
 import { formatShortTime } from '@/lib/time/dataInfo'
+import { hasOtherLabelScale } from '@/lib/legend/legendInfo'
 import { ColourScale } from '@/stores/colourScales'
 import { useCurrentTime } from '@/services/useCurrentTime'
 
@@ -74,6 +75,10 @@ function describe(index: number): string {
   const entry = props.values[index]
   if (!entry) return name
   const time = formatShortTime(entry.x, currentTime.value, locale.value)
+  // A number would not compare with the labels of the legend
+  if (hasOtherLabelScale(props.colourScale?.colourMap ?? [])) {
+    return t('timeControl.highestValueTime', { name, time })
+  }
   const unit = props.colourScale?.unit
   const value =
     entry.y === null

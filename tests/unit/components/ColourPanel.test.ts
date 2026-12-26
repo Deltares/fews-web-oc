@@ -57,7 +57,7 @@ describe('ColourPanel store scoping', () => {
     await dialogStore.addScale(style, 'estuary_level', true, [style])
 
     const selectedDialogScale = ref<ColourScale | undefined>(
-      dialogStore.scales.water_level,
+      dialogStore.scales['estuary_level|water_level'],
     )
 
     const Wrapper = defineComponent({
@@ -69,7 +69,7 @@ describe('ColourPanel store scoping', () => {
             'onUpdate:modelValue': (scale?: ColourScale) => {
               selectedDialogScale.value = scale
             },
-            items: [dialogStore.scales.water_level],
+            items: [dialogStore.scales['estuary_level|water_level']],
           })
       },
     })
@@ -91,19 +91,37 @@ describe('ColourPanel store scoping', () => {
     inputs[1].dispatchEvent(new Event('blur'))
     await nextTick()
 
-    expect(dialogStore.scales.water_level.range).toEqual({ min: 2, max: 8 })
-    expect(dialogStore.scales.water_level.requestRange).toBe('2,8')
+    expect(dialogStore.scales['estuary_level|water_level'].range).toEqual({
+      min: 2,
+      max: 8,
+    })
+    expect(dialogStore.scales['estuary_level|water_level'].requestRange).toBe(
+      '2,8',
+    )
 
     // The global store of the app behind the dialog stays untouched
-    expect(appStore.scales.water_level.range).toEqual({ min: 0, max: 10 })
-    expect(appStore.scales.water_level.isInitialRange).toBe(true)
-    expect(appStore.scales.water_level.requestRange).toBeUndefined()
+    expect(appStore.scales['estuary_level|water_level'].range).toEqual({
+      min: 0,
+      max: 10,
+    })
+    expect(appStore.scales['estuary_level|water_level'].isInitialRange).toBe(
+      true,
+    )
+    expect(
+      appStore.scales['estuary_level|water_level'].requestRange,
+    ).toBeUndefined()
 
     const resetButton = host!.querySelector('button[aria-label]')!
     resetButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
-    expect(dialogStore.scales.water_level.range).toEqual({ min: 0, max: 10 })
-    expect(appStore.scales.water_level.range).toEqual({ min: 0, max: 10 })
+    expect(dialogStore.scales['estuary_level|water_level'].range).toEqual({
+      min: 0,
+      max: 10,
+    })
+    expect(appStore.scales['estuary_level|water_level'].range).toEqual({
+      min: 0,
+      max: 10,
+    })
   })
 })

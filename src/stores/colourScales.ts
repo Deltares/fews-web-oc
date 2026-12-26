@@ -28,7 +28,9 @@ export interface Range {
 }
 
 export interface ColourScale {
+  /** One scale for each layer and style: see getScaleId */
   id: string
+  styleId: string
   title: string
   /** The title without the unit */
   name: string
@@ -48,6 +50,14 @@ export interface ColourScale {
   useGradients: boolean
 }
 
+/**
+ * A style serves layers of other units, such as mm and J/m², so what FEWS says
+ * of a legend is of the layer and the style.
+ */
+export function getScaleId(layerName: string, style: Style): string {
+  return `${layerName}|${styleToId(style)}`
+}
+
 const useColourScalesStore = defineStore('colourScales', () => {
   const scales = ref<Record<string, ColourScale>>({})
   const processingScaleIds = ref<string[]>([])
@@ -56,35 +66,44 @@ const useColourScalesStore = defineStore('colourScales', () => {
   // instead of leaking indefinitely.
   const scopes = new Map<string, EffectScope>()
 
-  function stopScope(styleId: string) {
-    scopes.get(styleId)?.stop()
-    scopes.delete(styleId)
+  function stopScope(id: string) {
+    scopes.get(id)?.stop()
+    scopes.delete(id)
   }
 
-  function removeScale(styleId: string) {
-    stopScope(styleId)
-    const { [styleId]: _removed, ...rest } = scales.value
+  function removeScale(id: string) {
+    stopScope(id)
+    const { [id]: _removed, ...rest } = scales.value
     scales.value = rest
   }
 
   function clearScales() {
-    for (const styleId of scopes.keys()) {
-      stopScope(styleId)
+    for (const id of scopes.keys()) {
+      stopScope(id)
     }
     scales.value = {}
     processingScaleIds.value = []
   }
 
-  function setRange(styleId: string, range: Range) {
-    const scale = scales.value[styleId]
-    if (!scale) return
-    scale.range = range
+  // A range that the user set is of all layers with that style in that unit
+  function sameColours(scale: ColourScale): ColourScale[] {
+    return Object.values(scales.value).filter(
+      (other) => other.styleId === scale.styleId && other.unit === scale.unit,
+    )
   }
 
-  function resetRange(styleId: string) {
-    const scale = scales.value[styleId]
+  function setRange(id: string, range: Range) {
+    const scale = scales.value[id]
     if (!scale) return
-    scale.range = { ...scale.initialRange }
+    for (const other of sameColours(scale)) other.range = { ...range }
+  }
+
+  function resetRange(id: string) {
+    const scale = scales.value[id]
+    if (!scale) return
+    for (const other of sameColours(scale)) {
+      other.range = { ...other.initialRange }
+    }
   }
 
   async function addScale(
@@ -94,11 +113,12 @@ const useColourScalesStore = defineStore('colourScales', () => {
     activeStyles: MaybeRefOrGetter<Style[]>,
   ) {
     const styleId = styleToId(style)
-    if (styleId in scales.value || processingScaleIds.value.includes(styleId)) {
+    const id = getScaleId(toValue(layerName), style)
+    if (id in scales.value || processingScaleIds.value.includes(id)) {
       return
     }
 
-    processingScaleIds.value.push(styleId)
+    processingScaleIds.value.push(id)
 
     const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
@@ -116,13 +136,14 @@ const useColourScalesStore = defineStore('colourScales', () => {
       return
     } finally {
       processingScaleIds.value = processingScaleIds.value.filter(
-        (id) => id !== styleId,
+        (processing) => processing !== id,
       )
     }
 
     const legend = initialLegendGraphic.legend
     const scale = reactive<ColourScale>({
-      id: styleId,
+      id,
+      styleId,
       title: getScaleTitle(initialLegendGraphic, style),
       name: initialLegendGraphic.title ?? style.title ?? '',
       unit: initialLegendGraphic.unit,
@@ -139,12 +160,14 @@ const useColourScalesStore = defineStore('colourScales', () => {
       requestRange: undefined,
       useGradients: !legend.some((entry) => entry.colorSmoothing === false),
     })
-    scales.value[styleId] = scale
+    const chosen = sameColours(scale).find((other) => !other.isInitialRange)
+    if (chosen) scale.range = { ...chosen.range }
+    scales.value[id] = scale
 
     // Run this scale's watchers in their own scope so they can be disposed
     // together when the scale is removed or the store is cleared.
     const scope = effectScope()
-    scopes.set(styleId, scope)
+    scopes.set(id, scope)
 
     scope.run(() => {
       watchEffect(() => {
