@@ -376,7 +376,7 @@ test('the keys of the period and the member open the sheet there', async ({
 test.describe('a sliding row', () => {
   const arrow = (page: Page) => page.locator('.map-controls-bar__arrow')
 
-  test('says at every width that there is more, and uses all of it', async ({
+  test('has an arrow at its end at every width where it goes on', async ({
     mount,
     page,
   }) => {
@@ -388,38 +388,98 @@ test.describe('a sliding row', () => {
         page.evaluate(() => {
           const box = (selector: string) =>
             document.querySelector(selector)!.getBoundingClientRect()
-          const others = document.querySelector('.map-controls-bar__others')!
           const arrow = box('.map-controls-bar__arrow')
-          const shown = [...others.querySelectorAll('.control-chip')].map(
-            (chip) => {
-              const { left, right } = chip.getBoundingClientRect()
-              return Math.min(right, arrow.left) - left
-            },
-          )
           return {
             empty: Math.round(box('.map-controls-bar').right - arrow.right),
             arrow: arrow.width >= 24 && arrow.height >= 44,
-            // Of the first control beside the arrow
-            next: shown[0] >= 24,
           }
         })
-      await expect
-        .poll(look, `${width} px`)
-        .toEqual({ empty: 0, arrow: true, next: true })
+      await expect.poll(look, `${width} px`).toEqual({ empty: 0, arrow: true })
     }
   })
 
-  test('slides with the arrow, there and back', async ({ mount, page }) => {
-    await mount(story, slidingRow)
-    await expect(async () => {
-      await arrow(page).click()
-      await expect(arrow(page)).toHaveAttribute('data-to', 'before', {
-        timeout: 700,
+  /** What shows of each control, not under the arrow, and how much can */
+  const getControls = (page: Page) =>
+    others(page).evaluate((element) => {
+      const row = element.getBoundingClientRect()
+      const arrow = element
+        .querySelector('.map-controls-bar__arrow')
+        ?.getBoundingClientRect()
+      const end = arrow?.left ?? row.right
+      const buttons = element.querySelectorAll<HTMLElement>(
+        '.control-chip button',
+      )
+      return [...buttons].map((button) => {
+        const { left, right, width } = button.getBoundingClientRect()
+        const shown = Math.min(right, end) - Math.max(left, row.left)
+        return {
+          isWhole: shown >= width - 1,
+          canBeWhole: width <= end - row.left - 4,
+          hasFocus: button === document.activeElement,
+        }
       })
-    }).toPass()
-    await arrow(page).click()
-    await expect.poll(() => getScroll(page)).toBe(0)
-    await expect(arrow(page)).toHaveAttribute('data-to', 'after')
+    })
+
+  /** Not click(), which first slides the row to get the arrow into view */
+  async function tapArrow(page: Page) {
+    const box = (await arrow(page).boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+
+  test('shows each control whole once with the arrow', async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mount(story, slidingRow)
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      await others(page).evaluate((element) => element.scrollTo({ left: 0 }))
+      await expect(arrow(page)).toBeVisible()
+
+      const stops = [await getControls(page)]
+      while (await arrow(page).isVisible()) {
+        const before = await getScroll(page)
+        await tapArrow(page)
+        await expect.poll(() => getScroll(page)).toBeGreaterThan(before)
+        // The arrow goes when the row is told that it is at its end
+        await page.waitForTimeout(50)
+        stops.push(await getControls(page))
+      }
+      stops[0].forEach(({ canBeWhole }, index) => {
+        const isWholeOnce = stops.some((stop) => stop[index].isWhole)
+        // At 320 px the member is wider than the row
+        expect(isWholeOnce || !canBeWhole, `${width} px, ${index}`).toBe(true)
+      })
+      // Nothing is over the last ones, and the arrow did not take the focus
+      expect(stops.at(-1)!.at(-1)!.isWhole, `${width} px`).toBe(true)
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+        'BODY',
+      )
+    }
+  })
+
+  test('shows a control with the focus beside the arrow', async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 844 })
+    await mount(story, slidingRow)
+    await expect(arrow(page)).toBeVisible()
+    await layer(page).focus()
+    let count = 0
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 5; i++) {
+        await page.keyboard.press(key)
+        await page.waitForTimeout(50)
+        const focused = (await getControls(page)).find((c) => c.hasFocus)
+        if (!focused?.canBeWhole) continue
+        count++
+        expect(focused.isWhole, `${key} ${i}`).toBe(true)
+      }
+    }
+    expect(count).toBeGreaterThan(3)
   })
 
   const getScroll = (page: Page) =>

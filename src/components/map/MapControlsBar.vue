@@ -22,19 +22,16 @@
         <div ref="track" class="map-controls-bar__track">
           <!-- Only for who points: the focus slides the row by itself -->
           <button
-            v-if="phone === 'row' && arrow"
+            v-if="phone === 'row' && hasMoreAfter"
+            ref="arrow"
             type="button"
             tabindex="-1"
             aria-hidden="true"
             class="map-controls-bar__arrow"
-            :data-to="arrow"
+            @mousedown.prevent
             @click="slide"
           >
-            <UiIcon
-              :name="
-                arrow === 'after' ? 'mdi-chevron-right' : 'mdi-chevron-left'
-              "
-            />
+            <UiIcon name="mdi-chevron-right" />
           </button>
           <div class="map-controls-bar__items">
             <slot name="member" />
@@ -58,7 +55,7 @@
  * fit.
  */
 import { useEventListener, useResizeObserver } from '@vueuse/core'
-import { computed, ref, useTemplateRef } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { PhoneControls } from '@/services/usePhoneControls'
 
@@ -79,20 +76,29 @@ const others = useTemplateRef<HTMLElement>('others')
 const track = useTemplateRef<HTMLElement>('track')
 const filterHost = useTemplateRef<HTMLElement>('filterHost')
 
+/** As --shadow-room */
+const SHADOW_ROOM = 4
+
 const hasMoreBefore = ref(false)
 const hasMoreAfter = ref(false)
 
-/** To what is out of view, at the side where the row goes on */
-const arrow = computed(() => {
-  if (hasMoreAfter.value) return 'after'
-  return hasMoreBefore.value ? 'before' : undefined
-})
+const arrow = useTemplateRef<HTMLElement>('arrow')
 
+/**
+ * To the first control that is not whole beside the arrow, so that each is
+ * whole once. One that is wider than that shows its other end next.
+ */
 function slide() {
   const element = others.value
-  if (!element) return
-  if (arrow.value === 'before') element.scrollTo({ left: 0 })
-  else element.scrollBy({ left: Math.max(element.clientWidth * 0.7, 60) })
+  const end = arrow.value?.getBoundingClientRect().left
+  if (!element || end === undefined) return
+  const start = element.getBoundingClientRect().left + SHADOW_ROOM
+  const next = [...element.querySelectorAll('.control-chip button')]
+    .map((control) => control.getBoundingClientRect())
+    .find(({ right }) => right > end + 1)
+  const isAtStart = next && next.left <= start + 1
+  const distance = isAtStart ? next.right - end : (next?.left ?? end) - start
+  element.scrollBy({ left: Math.ceil(distance) })
 }
 
 function update() {
@@ -134,7 +140,7 @@ function reveal(control: HTMLElement) {
 <style scoped>
 .map-controls-bar {
   --shadow-room: 4px;
-  --fade: 20px;
+  --fade: 8px;
   --arrow: 28px;
   display: flex;
   flex: 1 1 100%;
@@ -229,7 +235,8 @@ function reveal(control: HTMLElement) {
   overscroll-behavior: contain;
   touch-action: pan-x;
   scrollbar-width: none;
-  scroll-padding-inline: calc(var(--arrow) + var(--shadow-room));
+  scroll-padding-inline: var(--shadow-room)
+    calc(var(--arrow) + var(--shadow-room));
   pointer-events: auto;
 }
 
@@ -244,20 +251,15 @@ function reveal(control: HTMLElement) {
   clip-path: inset(0 var(--shadow-room) 0 0);
 }
 
-[data-phone-controls='row']
-  .map-controls-bar__others[data-more-before]:not([data-more-after]) {
-  clip-path: inset(0 0 0 var(--shadow-room));
-}
-
-/* At the end that has no arrow */
-[data-phone-controls='row']
-  .map-controls-bar__others[data-more-before][data-more-after] {
+/* The row can be slid back. A small fade, as a control at the start is whole */
+[data-phone-controls='row'] .map-controls-bar__others[data-more-before] {
   mask-image: linear-gradient(to right, transparent, #000 var(--fade));
 }
 
 /* In what slides, so that a finger on it can slide the row as well */
 .map-controls-bar__arrow {
   position: sticky;
+  left: calc(100% - var(--arrow));
   z-index: 1001;
   grid-area: 1 / 1;
   display: grid;
@@ -270,13 +272,5 @@ function reveal(control: HTMLElement) {
   box-shadow: var(--ui-shadow-raised);
   color: var(--ui-on-surface);
   cursor: pointer;
-}
-
-.map-controls-bar__arrow[data-to='after'] {
-  left: calc(100% - var(--arrow));
-}
-
-.map-controls-bar__arrow[data-to='before'] {
-  left: 0;
 }
 </style>
