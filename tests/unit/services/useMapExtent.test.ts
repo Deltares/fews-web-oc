@@ -201,6 +201,14 @@ describe('the way back', () => {
     expect(choices.value).toEqual([])
   })
 
+  it('does not offer a layer that covers the world', () => {
+    // As FEWS sends it for a grid of a small area: west is just east of east
+    const wrapped: Box = [-45, -85, -45.1 + 360, 85]
+    const { choices, hint } = setup({ node: basin, layer: wrapped })
+    expect(choices.value).toEqual(['node'])
+    expect(hint.value).toBeUndefined()
+  })
+
   it('counts as a choice of the user', async () => {
     const { zoomTo, openNode, hint } = setup({ node: coast, layer: reach })
     expect(hint.value).toBe('outside')
