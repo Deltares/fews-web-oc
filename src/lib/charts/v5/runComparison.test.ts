@@ -128,6 +128,45 @@ describe('compareRuns', () => {
     expect(result[1].levels.map(({ value }) => value)).toEqual([5, 6])
   })
 
+  it('says which level a run only passes after the shared time', () => {
+    const { levels: result } = compareRuns({
+      current: run(0, [1, 1, 1, 5, 9]),
+      previous: run(0, [1, 2, 1]),
+      levels: levels(4, 8, 20),
+    })!
+    expect(result.map(({ current }) => current)).toEqual([
+      { type: 'later', time: at(3) },
+      { type: 'later', time: at(4) },
+      { type: 'below' },
+    ])
+    expect(result[0].previous).toEqual({ type: 'below' })
+  })
+
+  it.each([
+    ['this run', [1, 2, 3, 9], [1, 2, 1]],
+    ['the previous run', [1, 4, 1], [1, 2, 3, 9]],
+  ])(
+    'gives no difference when %s still rises at the shared end',
+    (_, current, previous) => {
+      const result = compareRuns({
+        current: run(0, current),
+        previous: run(0, previous),
+        levels: [],
+      })!
+      expect(result.end).toBe(at(2))
+      expect(result.difference).toBeUndefined()
+    },
+  )
+
+  it('gives a difference when the peak of a run is at the shared end', () => {
+    const { difference } = compareRuns({
+      current: run(0, [1, 5, 1]),
+      previous: run(0, [1, 2, 3, 2]),
+      levels: [],
+    })!
+    expect(difference).toEqual({ value: 2, time: -HOUR })
+  })
+
   it('has no result without a shared time', () => {
     const current = run(12, [1, 2])
     expect(

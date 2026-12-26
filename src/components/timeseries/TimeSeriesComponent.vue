@@ -5,7 +5,7 @@
     class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col"
   >
     <RunLine
-      v-if="showRunLine && isRunLineTab"
+      v-if="(showRunLine || isPreviousRunOn) && isRunLineTab"
       :runs="runs"
       :several-runs="severalRuns"
       :now="now"
@@ -458,6 +458,7 @@ const isRunLineTab = computed(
 const isTableTab = computed(() => tab.value === DisplayType.TimeSeriesTable)
 const {
   runs,
+  replacedRunIds,
   severalRuns,
   showRunLine,
   now,
@@ -581,6 +582,7 @@ const {
   config: () => props.config,
   charts: shownSubplots,
   runs,
+  replacedRunIds,
   series: chartSeries,
   status: chartLoadStatus,
   query: chartOptions,

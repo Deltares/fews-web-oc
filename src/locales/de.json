@@ -580,15 +580,16 @@
     "heading": "Verglichen mit dem vorigen Lauf, {t0}",
     "series": "Zu vergleichende Reihe",
     "range": "{start} – {end}, der Vorhersagezeitraum, den beide Läufe haben",
-    "level": "Über {level}: {current}; voriger Lauf: {previous}",
+    "level": "Über {level}: dieser Lauf {current}; voriger Lauf {previous}",
     "passage": {
       "from": "zuerst am {time}",
       "fromStart": "schon zu Beginn",
-      "never": "kein Wert"
+      "later": "erst nach diesem Zeitraum, am {time}",
+      "never": "in diesem Zeitraum nicht darüber"
     },
-    "bothBelow": "Beide Läufe bleiben unter {levels}.",
-    "neitherAbove": "Kein Lauf hat einen Wert über {levels}.",
-    "highest": "Höchster Wert: {current}; voriger Lauf: {previous}",
+    "bothBelow": "Beide Läufe bleiben in diesem Zeitraum unter {levels}.",
+    "neitherAbove": "Kein Lauf hat in diesem Zeitraum einen Wert über {levels}.",
+    "highest": "Höchster Wert: dieser Lauf {current}; voriger Lauf {previous}",
     "valueOn": "{value} am {time}",
     "higher": "{value} höher",
     "lower": "{value} niedriger",
@@ -615,8 +616,12 @@
       "otherUnit": "Der vorige Lauf hat diese Reihe in einer anderen Einheit, daher ist sie nicht vergleichbar.",
       "noValues": "Keine Werte zum Vergleichen in diesem Zeitraum.",
       "noSharedTime": "Die Vorhersagen der beiden Läufe haben in diesem Zeitraum keine gemeinsame Zeit.",
-      "onlyEnsembles": "Ensembles können noch nicht verglichen werden."
-    }
+      "onlyEnsembles": "Ensembles können noch nicht verglichen werden.",
+      "currentFailed": "Die Werte dieses Laufs konnten nicht geladen werden.",
+      "bothFailed": "Die Werte beider Läufe konnten nicht geladen werden.",
+      "newerRun": "Das Diagramm hat Werte eines neueren Laufs als dem, mit dem diese Anzeige geöffnet wurde. Öffnen Sie die Anzeige erneut, um zu vergleichen."
+    },
+    "thisRun": "dieser Lauf {difference}"
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",

@@ -21,6 +21,8 @@ export type RunPassage =
   | { type: 'from'; time: number }
   /** Above at the first value: when it came above is not in this time */
   | { type: 'fromStart' }
+  /** Only above after the time that both runs cover, first at this value */
+  | { type: 'later'; time: number }
   | { type: 'below' }
   /** Not above, but a value is equal to the level or values are missing */
   | { type: 'notAbove' }
@@ -89,10 +91,18 @@ function subtract(a: number, b: number): number {
 const slice = (data: SeriesData[], start: number, end = Infinity) =>
   data.filter(({ x }) => x !== null && Number(x) >= start && Number(x) <= end)
 
-function getPassage({ start, startsAbove, isBelow, hasGaps }: LevelScan) {
-  if (startsAbove) return { type: 'fromStart' } as const
-  if (start !== undefined) return { type: 'from', time: start } as const
-  return { type: isBelow && !hasGaps ? 'below' : 'notAbove' } as const
+/** `shared` has the values of the shared time, `all` also those after it */
+function getPassage(
+  shared: SeriesData[],
+  all: SeriesData[],
+  level: number,
+): RunPassage {
+  const { start, startsAbove, isBelow, hasGaps } = scanLevel(shared, level)!
+  if (startsAbove) return { type: 'fromStart' }
+  if (start !== undefined) return { type: 'from', time: start }
+  const later = scanLevel(all, level)?.start
+  if (later !== undefined) return { type: 'later', time: later }
+  return { type: isBelow && !hasGaps ? 'below' : 'notAbove' }
 }
 
 function getMaximum(
@@ -124,7 +134,9 @@ function mergeLevels(levels: LevelComparison[]): LevelComparison[] {
   const merged = new Map<string, LevelComparison>()
   for (const [index, level] of levels.entries()) {
     const types = [level.current.type, level.previous.type]
-    const isPassed = types.some((type) => type.startsWith('from'))
+    const isPassed = types.some(
+      (type) => type !== 'below' && type !== 'notAbove',
+    )
     const key = isPassed ? `${index}` : types.join()
     const same = merged.get(key)
     if (same) same.levels.push(...level.levels)
@@ -190,11 +202,11 @@ export function compareRuns({
   const getTimeDifference = (a: number, b: number) =>
     !hasGaps && (a === b || Math.abs(a - b) > imprecision) ? a - b : undefined
 
+  // Once, as a scan is kept by its values
+  const [allCurrent, allPrevious] = runs.map(({ data }) => slice(data, start))
   const compared = levels.map((level): LevelComparison => {
-    const passages = [ofCurrent, ofPrevious].map((data) =>
-      getPassage(scanLevel(data, level.value)!),
-    )
-    const [a, b] = passages
+    const a = getPassage(ofCurrent, allCurrent, level.value)
+    const b = getPassage(ofPrevious, allPrevious, level.value)
     return {
       levels: [level],
       current: a,
@@ -210,11 +222,13 @@ export function compareRuns({
     current: getMaximum(current, first, currentScan, end, periodEnd),
     previous: getMaximum(previous, second, previousScan, end, periodEnd),
   }
+  // A maximum of the shared time that is not the one of the run says nothing
+  const isWhole = ({ isRising, later }: RunMaximum) => !isRising && !later
   const canCompare =
     !hasGaps &&
     imprecision === 0 &&
-    !maxima.current.isRising &&
-    !maxima.previous.isRising
+    isWhole(maxima.current) &&
+    isWhole(maxima.previous)
   return {
     start,
     end,

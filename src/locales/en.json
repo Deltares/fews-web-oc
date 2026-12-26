@@ -581,15 +581,16 @@
     "heading": "Compared with the previous run, {t0}",
     "series": "Series to compare",
     "range": "{start} – {end}, the forecast time that both runs have",
-    "level": "Above {level}: {current}; previous run: {previous}",
+    "level": "Above {level}: this run {current}; previous run {previous}",
     "passage": {
       "from": "first on {time}",
       "fromStart": "already at the start",
-      "never": "no value"
+      "later": "only after this time, on {time}",
+      "never": "not above in this time"
     },
-    "bothBelow": "Both runs stay below {levels}.",
-    "neitherAbove": "Neither run has a value above {levels}.",
-    "highest": "Highest: {current}; previous run: {previous}",
+    "bothBelow": "Both runs stay below {levels} in this time.",
+    "neitherAbove": "Neither run has a value above {levels} in this time.",
+    "highest": "Highest: this run {current}; previous run {previous}",
     "valueOn": "{value} on {time}",
     "higher": "{value} higher",
     "lower": "{value} lower",
@@ -616,8 +617,12 @@
       "otherUnit": "The previous run has this series in another unit, so it cannot be compared.",
       "noValues": "No values to compare in this period.",
       "noSharedTime": "The forecasts of the two runs have no time in common in this period.",
-      "onlyEnsembles": "Ensembles cannot be compared yet."
-    }
+      "onlyEnsembles": "Ensembles cannot be compared yet.",
+      "currentFailed": "The values of this run could not be loaded.",
+      "bothFailed": "The values of both runs could not be loaded.",
+      "newerRun": "The chart has values of a newer run than the one this display was opened with. Open the display again to compare."
+    },
+    "thisRun": "this run {difference}"
   },
   "timeSeries": {
     "close": "Close time series",

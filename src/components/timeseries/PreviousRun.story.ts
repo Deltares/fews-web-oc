@@ -12,7 +12,10 @@ import {
 import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { configManager } from '@/services/application-config'
-import { useDisplayConfigFilter } from '@/services/useDisplayConfig'
+import {
+  useDisplayConfig,
+  useDisplayConfigFilter,
+} from '@/services/useDisplayConfig'
 import type { PreviousRunState } from '@/services/usePreviousRun'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import PreviousRunNote from './PreviousRunNote.vue'
@@ -30,6 +33,8 @@ export const Window = defineComponent({
     ...frameProps,
     width: { type: String, default: '900px' },
     engine: { type: String, default: 'v5' },
+    /** The display of a node in place of that of a filter */
+    node: { type: Boolean, default: false },
   },
   setup(props) {
     const baseUrl = `${window.location.origin}/test-fews`
@@ -57,7 +62,9 @@ export const Window = defineComponent({
       // Another object, so the display is asked again
       ...(refreshes.value > 0 ? { useDisplayUnits: true } : {}),
     }))
-    const { displayConfig } = useDisplayConfigFilter(baseUrl, filter)
+    const { displayConfig } = props.node
+      ? useDisplayConfig(baseUrl, { nodeId: 'coast' }, 'station')
+      : useDisplayConfigFilter(baseUrl, filter)
 
     const button = (text: string, onClick: () => void) =>
       h('button', { type: 'button', onClick }, text)
@@ -130,6 +137,18 @@ const states: Record<string, PreviousRunState> = {
     previous: maximum(422.18, 196, { isRising: true, endsAt: at(196) }),
     difference: undefined,
   }),
+  laterLevel: ready({
+    levels: [
+      {
+        levels: [{ value: 390, names: ['High'] }],
+        current: { type: 'later', time: at(210) },
+        previous: { type: 'below' },
+      },
+    ],
+    current: maximum(380, 196, { later: { max: 530, maxTime: at(215) } }),
+    previous: maximum(350, 180),
+    difference: undefined,
+  }),
   imprecise: ready({
     current: maximum(491.54, 191, {
       hasGaps: true,
@@ -150,8 +169,11 @@ const states: Record<string, PreviousRunState> = {
   }),
   loading: { type: 'loading' },
   failed: { type: 'failed' },
+  currentFailed: { type: 'currentFailed', t0 },
+  bothFailed: { type: 'bothFailed', t0 },
   none: { type: 'none' },
   unknownRun: { type: 'unknownRun' },
+  newerRun: { type: 'newerRun' },
   notInRun: { type: 'notInRun', t0 },
   otherUnit: { type: 'otherUnit', t0 },
   noValues: { type: 'noValues', t0 },

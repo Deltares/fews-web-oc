@@ -23,6 +23,7 @@ import {
   getUniqueLevels,
   type RunComparison,
 } from '@/lib/charts/v5/runComparison'
+import type { LoadState } from '@/lib/charts/v5/levelReport'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
@@ -48,6 +49,8 @@ export interface PreviousRunOptions {
   /** The charts that are shown */
   charts: MaybeRefOrGetter<readonly ChartConfig[]>
   runs: MaybeRefOrGetter<readonly DisplayRun[]>
+  /** Runs of the display of which the series have a newer run by now */
+  replacedRunIds: MaybeRefOrGetter<readonly string[]>
   series: MaybeRefOrGetter<Record<string, Series>>
   status: MaybeRefOrGetter<SeriesLoadStatus>
   query: MaybeRefOrGetter<PiTimeSeriesQueryOptions>
@@ -61,7 +64,9 @@ export interface PreviousRunChoice {
 }
 
 export type PreviousRunState =
-  | { type: 'loading' | 'failed' | 'onlyEnsembles'; t0?: string }
+  | { type: 'loading' | 'onlyEnsembles' | 'newerRun'; t0?: string }
+  /** Which of the runs could not be loaded */
+  | { type: 'failed' | 'currentFailed' | 'bothFailed'; t0?: string }
   | { type: NotFound | 'otherUnit' | 'noValues' | 'noSharedTime'; t0?: string }
   | { type: 'ready'; t0: string; comparison: RunComparison; unit: string }
 
@@ -84,6 +89,12 @@ function getViewKey({ nodeId, title, index, subplots }: DisplayConfig) {
     series.map(({ locationId }) => locationId),
   )
   return JSON.stringify([nodeId, title, index, ...new Set(locationIds)])
+}
+
+function getFailure(current: LoadState, previous: LoadState) {
+  if (current === 'failed')
+    return previous === 'failed' ? 'bothFailed' : 'currentFailed'
+  return previous === 'failed' ? 'failed' : undefined
 }
 
 const isLineOfRun = (item: ChartSeries) =>
@@ -279,6 +290,19 @@ export function usePreviousRun(options: PreviousRunOptions) {
     () => loadStatus.value,
     () => loadStatus.value.period,
   )
+  /** A retry is loading, also while the earlier failure is still known */
+  function getStates(requestKey: string) {
+    const isRetrying = [toValue(options.status), loadStatus.value].some(
+      ({ retryingKeys }) =>
+        retryingKeys.includes(requestKey) || retryingKeys.includes(key.value),
+    )
+    const toState = (state: LoadState) =>
+      state === 'failed' && isRetrying ? 'loading' : state
+    return {
+      current: toState(getCurrentState(requestKey)),
+      previous: toState(getPreviousState(key.value)),
+    }
+  }
 
   const hasSameUnit = computed(
     () => current.value?.header.unit === previous.value?.header.unit,
@@ -331,10 +355,14 @@ export function usePreviousRun(options: PreviousRunOptions) {
     if (choices.value.length === 0)
       return hasEnsembles.value ? 'onlyEnsembles' : 'noValues'
     if (!target.value) {
-      const [requestKey] = choice.value!.item.dataResources
-      const state = getCurrentState(requestKey)
-      if (state !== 'loaded') return state
-      return current.value ? 'unknownRun' : 'noValues'
+      const { dataResources, taskRunId } = choice.value!.item
+      const state = getStates(dataResources[0]).current
+      if (state === 'failed') return 'currentFailed'
+      if (state === 'loading') return state
+      if (!current.value) return 'noValues'
+      return toValue(options.replacedRunIds).includes(taskRunId!)
+        ? 'newerRun'
+        : 'unknownRun'
     }
     if (!answered.value) return 'loading'
     const { result } = answered.value
@@ -356,12 +384,10 @@ export function usePreviousRun(options: PreviousRunOptions) {
     const type = getStateBefore()
     if (type) return asState({ type, t0 } as PreviousRunState)
 
-    const states = new Set([
-      getCurrentState(target.value!.item.dataResources[0]),
-      getPreviousState(key.value),
-    ])
-    if (states.has('failed')) return asState({ type: 'failed', t0 })
-    if (states.has('loading')) {
+    const states = getStates(target.value!.item.dataResources[0])
+    const failed = getFailure(states.current, states.previous)
+    if (failed) return asState({ type: failed, t0 })
+    if (states.current === 'loading' || states.previous === 'loading') {
       return before?.key === stateKey && before.state.type === 'ready'
         ? before
         : asState({ type: 'loading', t0 })

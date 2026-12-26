@@ -2,7 +2,7 @@
   <!-- It can scroll when there are many levels, so the keyboard has to get there -->
   <section
     ref="note"
-    :tabindex="isScrollable ? 0 : undefined"
+    :tabindex="isScrollable ? 0 : -1"
     :aria-label="t('previousRun.show')"
     :aria-busy="state.type === 'loading'"
     class="tw:max-h-2/5 tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
@@ -18,34 +18,43 @@
         density="compact"
         class="tw:w-64 tw:max-w-full"
       />
-      <output v-if="message">{{ message }}</output>
-      <UiButton
-        v-if="state.type === 'failed'"
-        variant="text"
-        size="sm"
-        @click="emit('retry')"
-        >{{ t('charts.tryAgain') }}</UiButton
-      >
       <span v-if="ready" class="tw:text-muted">{{
         t('previousRun.range', {
           start: format(ready.comparison.start),
           end: format(ready.comparison.end),
         })
       }}</span>
+      <!-- Always there, as readers only follow a region that they know -->
+      <div
+        aria-live="polite"
+        :class="{ 'tw:w-full': ready }"
+        data-testid="previous-run-result"
+      >
+        <template v-if="message">{{ message }}</template>
+        <template v-else>
+          <ul
+            class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
+          >
+            <li v-for="text in levelTexts" :key="text">{{ text }}</li>
+            <li>{{ maximumText }}</li>
+          </ul>
+          <p v-if="remarks.length > 0" class="tw:m-0">
+            {{ remarks.join(' ') }}
+          </p>
+          <p v-if="caveats.length > 0" class="tw:m-0 tw:text-muted">
+            {{ caveats.join(' ') }}
+          </p>
+        </template>
+      </div>
+      <UiButton
+        v-if="canRetry"
+        ref="retryButton"
+        variant="text"
+        size="sm"
+        @click="emit('retry')"
+        >{{ t('charts.tryAgain') }}</UiButton
+      >
     </div>
-    <ul
-      v-if="ready"
-      class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
-    >
-      <li v-for="level in ready.comparison.levels" :key="level.levels[0].value">
-        {{ getLevelText(level) }}
-      </li>
-      <li>{{ maximumText }}</li>
-    </ul>
-    <p v-if="remarks.length > 0" class="tw:m-0">{{ remarks.join(' ') }}</p>
-    <p v-if="caveats.length > 0" class="tw:m-0 tw:text-muted">
-      {{ caveats.join(' ') }}
-    </p>
   </section>
 </template>
 
@@ -99,6 +108,18 @@ watch(
   () => nextTick(updateScrollable),
 )
 
+// The button goes away when it is used: the focus stays in the note
+const canRetry = computed(() =>
+  ['failed', 'currentFailed', 'bothFailed'].includes(props.state.type),
+)
+const retryButton = useTemplateRef<InstanceType<typeof UiButton>>('retryButton')
+watch(canRetry, async () => {
+  const button = retryButton.value?.$el as HTMLElement | undefined
+  if (!button || button !== document.activeElement) return
+  await nextTick()
+  note.value?.focus({ preventScroll: true })
+})
+
 const ready = computed(() =>
   props.state.type === 'ready' ? props.state : undefined,
 )
@@ -130,15 +151,38 @@ function formatDuration(duration: number): string {
     .join(' ')
 }
 
-function getTimeText(difference: number | undefined): string[] {
-  if (difference === undefined) return []
-  if (Math.abs(difference) < MINUTE) return [t('previousRun.sameTime')]
-  const key = difference < 0 ? 'earlier' : 'later'
-  return [t(`previousRun.${key}`, { duration: formatDuration(difference) })]
+/** A difference in words, which is of this run unless there is none */
+interface DifferenceText {
+  text: string
+  isEqual: boolean
 }
 
-const inBrackets = (texts: string[]) =>
-  texts.length > 0 ? ` (${texts.join(', ')})` : ''
+function getTimeTexts(difference: number | undefined): DifferenceText[] {
+  if (difference === undefined) return []
+  if (Math.abs(difference) < MINUTE)
+    return [{ text: t('previousRun.sameTime'), isEqual: true }]
+  const key = difference < 0 ? 'earlier' : 'later'
+  const duration = formatDuration(difference)
+  return [{ text: t(`previousRun.${key}`, { duration }), isEqual: false }]
+}
+
+function getValueText(difference: number): DifferenceText {
+  if (difference === 0)
+    return { text: t('previousRun.sameValue'), isEqual: true }
+  const key = difference > 0 ? 'higher' : 'lower'
+  const value = withUnit(Math.abs(difference))
+  return { text: t(`previousRun.${key}`, { value }), isEqual: false }
+}
+
+/** " (this run 80 m higher, 2 d earlier)": says once which run it is about */
+function inBrackets(differences: DifferenceText[]): string {
+  if (differences.length === 0) return ''
+  const first = differences.findIndex(({ isEqual }) => !isEqual)
+  const texts = differences.map(({ text }, index) =>
+    index === first ? t('previousRun.thisRun', { difference: text }) : text,
+  )
+  return ` (${texts.join(', ')})`
+}
 
 const getLevelName = ({ value, names }: ComparedLevel) =>
   [toShownValue(value), names.join(' / ')]
@@ -146,8 +190,10 @@ const getLevelName = ({ value, names }: ComparedLevel) =>
     .join(' ')
 
 function getPassageText(passage: RunPassage): string {
-  if (passage.type === 'from')
-    return t('previousRun.passage.from', { time: format(passage.time) })
+  if (passage.type === 'from' || passage.type === 'later')
+    return t(`previousRun.passage.${passage.type}`, {
+      time: format(passage.time),
+    })
   const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
   return t(`previousRun.passage.${key}`)
 }
@@ -167,12 +213,17 @@ function getLevelText(comparison: LevelComparison): string {
       level: names,
       current: getPassageText(current),
       previous: getPassageText(previous),
-    }) + inBrackets(getTimeText(difference))
+    }) + inBrackets(getTimeTexts(difference))
   )
 }
 
+const levelTexts = computed(
+  () => ready.value?.comparison.levels.map(getLevelText) ?? [],
+)
+
 const maximumText = computed(() => {
-  const { current, previous, difference } = ready.value!.comparison
+  if (!ready.value) return ''
+  const { current, previous, difference } = ready.value.comparison
   const getText = ({ max, maxTime }: RunMaximum) =>
     t('previousRun.valueOn', { value: withUnit(max), time: format(maxTime) })
   const text = t('previousRun.highest', {
@@ -181,12 +232,7 @@ const maximumText = computed(() => {
   })
   if (!difference) return text
   const { value, time } = difference
-  const key = value > 0 ? 'higher' : 'lower'
-  const valueText =
-    value === 0
-      ? t('previousRun.sameValue')
-      : t(`previousRun.${key}`, { value: withUnit(Math.abs(value)) })
-  return text + inBrackets([valueText, ...getTimeText(time)])
+  return text + inBrackets([getValueText(value), ...getTimeTexts(time)])
 })
 
 /** What one of the runs does at or after the end of the shared time */

@@ -40,6 +40,8 @@ interface RunMock {
 }
 
 interface MockOptions {
+  /** The T0 in the headers of the current run, when that is another one */
+  forecastT0?: () => number
   /** The current run of the display */
   current?: () => string
   runs?: Record<string, RunMock>
@@ -104,6 +106,7 @@ function actions(location: string, run: string) {
         })),
         config: {
           timeSeriesDisplay: {
+            plotId: 'station',
             title: `Station ${location}`,
             index: 0,
             forecastLegend: 'Coastal: [1] 2000-01-01 12:00 GMT Current',
@@ -143,7 +146,9 @@ function timeSeries(url: URL, options: MockOptions) {
     timeStep: { unit: 'hour', multiplier: '1' },
     startDate: piDate(start),
     endDate: piDate(end),
-    forecastDate: piDate(T0[run]),
+    forecastDate: piDate(
+      (run === 'now' ? options.forecastT0?.() : undefined) ?? T0[run],
+    ),
     missVal: '-999.0',
     stationName: location,
     units: mock.unit ?? 'm3/s',
@@ -184,7 +189,7 @@ async function mockWebService(page: Page, options: MockOptions = {}) {
       if (name === 'timeseries') return timeSeries(url, options)
       if (name === 'actions') {
         const run = ids.replace('run-', '') || (options.current?.() ?? 'now')
-        return actions(url.searchParams.get('locationIds')!, run)
+        return actions(url.searchParams.get('locationIds') ?? 'north', run)
       }
       if (name === 'taskruns') {
         const taskRuns = options.taskRuns ?? [taskRun('now'), taskRun('before')]
@@ -236,11 +241,13 @@ test('asks nothing before it is switched on, and shows both runs with T0', async
     '26 Dec, 08:00 – 4 Jan, 08:00, the forecast time that both runs have',
   )
   await expect(note(page)).toContainText(
-    'Above 390 High: first on 29 Dec, 06:00; previous run: first on 1 Jan, 22:00 (3 d 16 h earlier)',
+    'Above 390 High: this run first on 29 Dec, 06:00; previous run first on 1 Jan, 22:00 (this run 3 d 16 h earlier)',
   )
-  await expect(note(page)).toContainText('Both runs stay below 900 Extreme.')
   await expect(note(page)).toContainText(
-    'Highest: 500 m3/s on 31 Dec, 12:00; previous run: 420 m3/s on 2 Jan, 12:00 (80 m3/s higher, 2 d earlier)',
+    'Both runs stay below 900 Extreme in this time.',
+  )
+  await expect(note(page)).toContainText(
+    'Highest: this run 500 m3/s on 31 Dec, 12:00; previous run 420 m3/s on 2 Jan, 12:00 (this run 80 m3/s higher, 2 d earlier)',
   )
   await expect(dashed(page)).not.toHaveCount(0)
   await expect(legendNames(page)).toContainText('T0 26 Dec, 08:00')
@@ -261,7 +268,7 @@ test('hides, names and zooms as any other series', async ({ mount, page }) => {
   const requests = await mockWebService(page)
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: 500')
+  await expect(note(page)).toContainText('Highest: this run 500')
   const plot = page.locator('.chart-container > svg')
   const box = (await plot.boundingBox())!
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -299,7 +306,7 @@ test('has another series when the user chooses it', async ({ mount, page }) => {
   await mockWebService(page)
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: 500')
+  await expect(note(page)).toContainText('Highest: this run 500')
   await note(page).getByRole('combobox').click()
   await page.getByRole('option', { name: 'Level north [1]' }).click()
   await expect(note(page)).toContainText(
@@ -321,7 +328,7 @@ test('does not compare the maximum of a run that ends while it rises', async ({
   )
   await expect(note(page)).not.toContainText('higher')
   await expect(note(page)).toContainText(
-    'Above 390 High: first on 29 Dec, 06:00; previous run: no value',
+    'Above 390 High: this run first on 29 Dec, 06:00; previous run not above in this time',
   )
 })
 
@@ -375,8 +382,127 @@ test('tries again after a failure', async ({ mount, page }) => {
   await button(page).click()
   await expect(note(page)).toContainText('could not be loaded')
   fails = false
+  await note(page).getByRole('button', { name: 'Try again' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(note(page)).toContainText('Highest: this run 500')
+  // The button is gone, but not the place of the user on the page
+  await expect(note(page)).toBeFocused()
+})
+
+/** Zooms in on the part of the chart after its middle */
+async function zoom(page: Page) {
+  // The chart can still be giving room to the note, so that a drag is lost
+  await expect(async () => {
+    const plot = page.locator('.chart-container > svg')
+    const box = (await plot.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.75, y, { steps: 5 })
+    await page.mouse.up()
+    await expect(page.getByRole('button', { name: /Reset zoom/ })).toBeVisible({
+      timeout: 1000,
+    })
+  }).toPass()
+}
+
+test('says that this run could not be loaded, not the previous one', async ({
+  mount,
+  page,
+}) => {
+  let fails = false
+  await mockWebService(page, {
+    onRequest: async (_name, url) =>
+      fails && url.searchParams.get('timeSeriesIds')?.endsWith('.now')
+        ? 'fail'
+        : undefined,
+  })
+  await mount(story)
+  await button(page).click()
+  await expect(note(page)).toContainText('Highest: this run 500')
+  fails = true
+  await zoom(page)
+  await expect(note(page)).toContainText(
+    'The values of this run could not be loaded.',
+  )
+  fails = false
   await note(page).getByRole('button', { name: 'Try again' }).click()
-  await expect(note(page)).toContainText('Highest: 500')
+  await expect(note(page)).toContainText('Highest: this run')
+})
+
+test('says that the chart has a newer run than its display', async ({
+  mount,
+  page,
+}) => {
+  let forecastT0 = T0.now
+  await mockWebService(page, { forecastT0: () => forecastT0 })
+  await mount(story)
+  await button(page).click()
+  await expect(note(page)).toContainText('Highest: this run 500')
+  forecastT0 = T0.new
+  await zoom(page)
+  await expect(note(page)).toContainText('values of a newer run')
+  await expect(dashed(page)).toHaveCount(0)
+  await button(page).click()
+  await expect(note(page)).toHaveCount(0)
+})
+
+test('names a level that this run passes after the shared time', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page, {
+    runs: {
+      now: { values: peak(500, '2027-01-02T12:00:00Z') },
+      before: { values: () => 200, end: '2026-12-30T08:00:00Z' },
+    },
+  })
+  await mount(story)
+  await button(page).click()
+  await expect(note(page)).toContainText(
+    'Above 390 High: this run only after this time, on 31 Dec, 06:00; previous run not above in this time',
+  )
+  await expect(note(page)).not.toContainText('below 390')
+  await expect(note(page)).toContainText(
+    'This run gets higher after this time: 500 m3/s on 2 Jan, 12:00.',
+  )
+  await expect(note(page)).not.toContainText('m3/s higher')
+  if (shots) await page.screenshot({ path: `${shots}/later.png` })
+})
+
+test('finds the previous run in the display of a node', async ({
+  mount,
+  page,
+}) => {
+  const requests = await mockWebService(page)
+  await mount(story, { node: true })
+  await button(page).click()
+  await expect(note(page)).toContainText('Highest: this run 500')
+  const actions = requests.filter((request) => request.startsWith('actions'))
+  expect(actions).toHaveLength(1)
+  expect(actions[0]).toContain('nodeId=coast')
+  expect(actions[0]).toContain('taskRunIds=run-before')
+})
+
+test('keeps the text of the switch while there is room', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page)
+  for (const theme of ['light', 'dark']) {
+    await mount(story, { width: '600px', theme })
+    const off = (await button(page).boundingBox())!
+    await expect(button(page)).toHaveText('Previous run')
+    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(1)
+    await button(page).click()
+    await expect(button(page)).toHaveText('Previous run')
+    // On is not only another colour: it has a check mark too
+    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(2)
+    expect((await button(page).boundingBox())!.x).toBe(off.x)
+    await expect(note(page)).toContainText('Highest: this run 500')
+    if (shots)
+      await page.screenshot({ path: `${shots}/switch-600-${theme}.png` })
+  }
 })
 
 test('a late answer does not land in another chart', async ({
@@ -448,7 +574,7 @@ test('the current run becomes the previous one after a new run', async ({
   await page.getByRole('button', { name: 'Ask again' }).click()
   await expect(note(page)).toContainText('previous run, T0 26 Dec, 08:00')
   await expect(note(page)).toContainText(
-    'Highest: 480 m3/s on 31 Dec, 12:00; previous run: 500 m3/s on 31 Dec, 12:00 (20 m3/s lower, at the same time)',
+    'Highest: this run 480 m3/s on 31 Dec, 12:00; previous run 500 m3/s on 31 Dec, 12:00 (this run 20 m3/s lower, at the same time)',
   )
 })
 
@@ -476,7 +602,7 @@ test('fits on a phone', async ({ mount, page }) => {
   await mockWebService(page)
   await mount(story, { theme: 'dark', width: '100%' })
   await button(page).click()
-  await expect(note(page)).toContainText('Highest: 500')
+  await expect(note(page)).toContainText('Highest: this run 500')
   const box = (await note(page).boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(390)
   expect(
