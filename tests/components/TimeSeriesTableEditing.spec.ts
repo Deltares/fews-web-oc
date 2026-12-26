@@ -438,10 +438,13 @@ test.describe('a new row that is still empty', () => {
 
 test.describe('a comment that is changed after another save', () => {
   // Level is saved as 111 while Rain is still edited; then only the comment
-  // of Level changes. The row of the change of Rain matters: in the row of
-  // Level itself the edit of the comment starts from an empty cell, which is
-  // fixed apart from this (the edit keeps the other fields of its cell).
-  for (const { where, rainRow } of [{ where: 'another row', rainRow: 3 }]) {
+  // of Level changes. The change of Rain is in another row, or in the row of
+  // Level itself: there the edit of the comment starts from what the table
+  // has for the cell, which must be what was saved.
+  for (const { where, rainRow } of [
+    { where: 'another row', rainRow: 3 },
+    { where: 'the same row', rainRow: 1 },
+  ]) {
     test(`is saved with the value that was saved before, with a change of the other series in ${where}`, async ({
       mount,
       page,
