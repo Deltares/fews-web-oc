@@ -55,7 +55,7 @@
 import UiSlider from '@/components/ui/field/UiSlider.vue'
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { scaleLinear } from 'd3-scale'
-import { clamp, floatPrecision, roundToDecimalPlaces } from '@/lib/utils/math'
+import { clamp, floatPrecision } from '@/lib/utils/math'
 import NumberStepperField from '@/components/general/NumberStepperField.vue'
 import '@/assets/slider.css'
 
@@ -78,7 +78,7 @@ const emit = defineEmits(['update:modelValue'])
 const currentValue = ref(props.modelValue)
 // Three decimals, as in the caption of a screenshot
 const currentText = computed(() =>
-  String(roundToDecimalPlaces(currentValue.value, 3)),
+  String(Number(currentValue.value.toFixed(3))),
 )
 const editValue = ref('')
 const isEditing = ref(false)

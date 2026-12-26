@@ -151,6 +151,19 @@ test.describe('ElevationSlider', () => {
     await expect(value).toHaveText('-7.12345')
   })
 
+  test('shows a value next to zero as 0', async ({ mount }) => {
+    const component = await mount('wms/ElevationSlider/MinMax')
+
+    const input = await startEdit(component)
+    await input.fill('-0.0000001')
+    await input.press('Enter')
+
+    await expect(component.getByTestId('elevation-value')).toHaveText('-1e-7')
+    await expect(
+      component.locator('.elevation-slider__edit-button'),
+    ).toHaveText('0')
+  })
+
   test('has a white thumb in the dark theme', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/MinMaxDark')
     await expect(component.locator('[data-slot=slider-thumb]')).toHaveCSS(
