@@ -16,7 +16,9 @@ const row = (page: Page, name: string) =>
     .getByRole('listitem')
     .getByRole('button', { name: new RegExp(name) })
 const chip = (page: Page, level: string) =>
-  page.getByRole('button', { name: new RegExp(`^Level: ${level}`) })
+  page
+    .getByRole('complementary')
+    .getByRole('button', { name: new RegExp(`^Level: ${level}`) })
 const offMap = (page: Page) =>
   page.getByRole('listitem').filter({ hasText: 'not on map' })
 

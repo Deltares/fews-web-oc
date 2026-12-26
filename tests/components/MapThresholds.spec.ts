@@ -13,7 +13,9 @@ const row = (page: Page, name: string) =>
 const offMap = (page: Page) =>
   page.getByRole('listitem').filter({ hasText: 'not on map' })
 const chip = (page: Page, level: string) =>
-  page.getByRole('button', { name: new RegExp(`^Level: ${level}`) })
+  page
+    .getByRole('complementary')
+    .getByRole('button', { name: new RegExp(`^Level: ${level}`) })
 const overview = (page: Page) => page.getByRole('complementary')
 const marker = (page: Page) => page.locator('.maplibregl-marker')
 
