@@ -431,6 +431,51 @@ test.describe('the bar', () => {
     })
   }
 
+  test('leaves the credits of the map readable on a phone', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mount(story)
+    await page.waitForFunction(() => 'storyMap' in window)
+    await page.evaluate(() => {
+      const map = (window as unknown as StoryWindow).storyMap
+      const data = { type: 'FeatureCollection' as const, features: [] }
+      map.addSource('credits', {
+        type: 'geojson',
+        data,
+        attribution: '© The makers of this base map',
+      })
+      map.addLayer({ id: 'credits', type: 'line', source: 'credits' })
+    })
+    await chip(page, 'Warning').click()
+    await expect(label(page)).toBeVisible()
+
+    const button = page.locator('.maplibregl-ctrl-attrib-button')
+    const text = page.locator('.maplibregl-ctrl-attrib-inner')
+    await expect(button).toBeVisible()
+    await expect(text).toBeHidden()
+    const bar = (await page
+      .locator('.mapcomponent__controls-container')
+      .boundingBox())!
+    expect((await button.boundingBox())!.x).toBeGreaterThanOrEqual(
+      bar.x + bar.width - 8,
+    )
+
+    await button.click()
+    await expect(text).toHaveText('© The makers of this base map')
+    // Nothing lies over any part of it
+    expect(
+      await text.evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect()
+        const y = (top + bottom) / 2
+        return [left + 2, (left + right) / 2, right - 2].every((x) =>
+          element.contains(document.elementFromPoint(x, y)),
+        )
+      }),
+    ).toBe(true)
+  })
+
   for (const theme of ['light', 'dark']) {
     test(`has an icon and a number on a phone, ${theme}`, async ({
       mount,
