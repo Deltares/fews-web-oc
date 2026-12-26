@@ -577,12 +577,15 @@ Available settings:
 | Map | `ui.map.measuringTools` | Show measuring tools | `true`, `false` | `false` |
 | Map | `ui.map.data-download-tools` | Show map data download tools | `true`, `false` | `false` |
 | Map | `ui.map.showCoordinates` | Show mouse coordinates | `true`, `false` | `false` |
+| Map | `ui.map.phoneControls` | Map controls on a phone | `button`, `row` | `button` |
 | Charts | `charts.scrollZoomMode` | Scroll wheel zoom mode | `off`, `x`, `y`, `xy` | `x` |
 | Charts | `charts.brush` | Show brush chart | `true`, `false` | `false` |
 
 For `ui.locale`, `default` is the language set by `VITE_I18N_LOCALE` in the [application configuration](https://deltares.github.io/fews-web-oc/app_configuration/), and `system` is the language of the user's browser or operating system, if Web OC supports it.
 
 For `ui.timeZone`, `system` is the time zone of the user's browser or operating system. Other values are [IANA time zone names](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `UTC` or `Europe/Amsterdam`. Configure `items` to offer other time zones than `system` and `UTC`. Unknown time zones are ignored.
+
+`ui.map.phoneControls` is about the controls on the map when the screen is that of a phone. With `button`, one button shows the layer, the accumulation period and the ensemble member and opens a sheet with all settings of the layer and the overlays; the locations have a button of their own. With `row`, the controls stay in one row that slides sideways when it does not fit. The setting has no effect on larger screens.
 
 #### Time zones
 

@@ -345,6 +345,25 @@
     "group": "Map"
   },
   {
+    "id": "ui.map.phoneControls",
+    "type": "oneOfMultiple",
+    "label": "Map controls on a phone",
+    "value": "button",
+    "items": [
+      {
+        "value": "button",
+        "title": "One button",
+        "icon": "mdi-gesture-tap-button"
+      },
+      {
+        "value": "row",
+        "title": "Sliding row",
+        "icon": "mdi-gesture-swipe-horizontal"
+      }
+    ],
+    "group": "Map"
+  },
+  {
     "id": "charts.engine",
     "type": "oneOfMultiple",
     "label": "Chart engine",
