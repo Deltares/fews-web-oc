@@ -256,3 +256,79 @@ for (const [width, hours] of [
     }
   })
 }
+
+for (const width of ['390px', '600px', '900px']) {
+  test(`the legend on the plot does not lie over T0 at ${width}`, async ({
+    mount,
+    page,
+  }) => {
+    const problems: string[] = []
+    // A list, and a button in a chart with many series and in a low chart
+    for (const [height, seriesCount] of [
+      ['420px', 2],
+      ['420px', 14],
+      ['190px', 5],
+    ] as const) {
+      for (const nowHours of [undefined, 2]) {
+        for (const t0Hours of [2, 6, 12]) {
+          const component = await mount(story, {
+            legend: 'upper left',
+            width,
+            height,
+            seriesCount,
+            nowHours,
+            t0Hours,
+            // The values of many series leave no room beside the line
+            selectedHours: seriesCount === 2 ? 3 : undefined,
+          })
+          await expect(component.locator('[data-time-marker]')).toHaveCount(1)
+          await expect(component.locator('.chart-legend')).toBeVisible()
+          const found = await component.evaluate(async (root) => {
+            for (let frame = 0; frame < 5; frame++) {
+              await new Promise(requestAnimationFrame)
+            }
+            const boxesOf = (selector: string) =>
+              [...root.querySelectorAll(selector)].map((element) =>
+                element.getBoundingClientRect(),
+              )
+            const element = root.querySelector('[data-time-marker-label]')
+            if (element?.getAttribute('visibility') === 'hidden') {
+              return ['no room']
+            }
+            const [label] = boxesOf('[data-time-marker-label]')
+            const [line] = boxesOf('[data-time-marker] line')
+            const isOver = (box: DOMRect) =>
+              label.left < box.right &&
+              box.left < label.right &&
+              label.top < box.bottom &&
+              box.top < label.bottom
+            return [
+              ...(boxesOf('.chart-legend').some(isOver) ? ['legend'] : []),
+              ...(boxesOf(
+                '[data-current-time-label], [data-cross-section-entry]',
+              ).some(isOver)
+                ? ['another label']
+                : []),
+              ...(Math.max(line.x - label.right, label.left - line.x) > 40
+                ? ['far from its line']
+                : []),
+            ]
+          })
+          problems.push(
+            ...found.map(
+              (text) =>
+                `${text}: ${height}, ${seriesCount} series, now ${nowHours}, T0 at ${t0Hours} h`,
+            ),
+          )
+          if (shots && t0Hours === 6) {
+            await component.screenshot({
+              path: `${shots}/T0-${width}-${height}-${seriesCount}-${nowHours}.png`,
+            })
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([])
+    await expect(page.locator('[data-time-marker-label]')).toBeVisible()
+  })
+}

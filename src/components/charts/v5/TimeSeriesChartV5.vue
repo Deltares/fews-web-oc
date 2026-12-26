@@ -195,6 +195,7 @@ import {
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
+import { useMarkerLabels } from '@/lib/charts/v5/useMarkerLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -798,6 +799,14 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
+useMarkerLabels(
+  () => plot.value?.element,
+  () =>
+    isLegendOverlay.value
+      ? legendContainer.value?.firstElementChild
+      : undefined,
+  () => [legendOverlayStyle.value, legend.value, plotSize.value],
+)
 watch(
   [() => plotSize.value.height, labelCount],
   ([height, count]) => {
