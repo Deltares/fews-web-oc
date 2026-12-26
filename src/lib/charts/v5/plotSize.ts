@@ -5,6 +5,13 @@
 export const LOW_PLOT_HEIGHT = 200
 export const NARROW_PLOT_WIDTH = 360
 
+/**
+ * From this width of a chart with two value axes the names of the thresholds
+ * find a free place as often with their unit as without, measured with names of
+ * up to 19 letters. In a narrower one a unit could cost the highest its name.
+ */
+export const THRESHOLD_UNITS_WIDTH = 780
+
 /** The font size of the charts, 14.4px, and the room the library adds to it */
 export const VALUE_LABEL_HEIGHT = 22.4
 
@@ -17,6 +24,11 @@ export function isSmallPlot(
 ): boolean {
   const margin = wasSmall ? HYSTERESIS : 0
   return height < LOW_PLOT_HEIGHT + margin || width < NARROW_PLOT_WIDTH + margin
+}
+
+/** Whether the names of the thresholds have room for their unit */
+export function hasThresholdUnitRoom(width: number, hadRoom: boolean): boolean {
+  return width >= THRESHOLD_UNITS_WIDTH + (hadRoom ? 0 : HYSTERESIS)
 }
 
 /**

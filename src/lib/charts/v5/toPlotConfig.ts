@@ -89,6 +89,8 @@ export interface ToPlotConfigOptions {
   thresholds?: ThresholdLevel[]
   /** Ids of those that are hidden in the legend, so the axes leave them out */
   hiddenThresholds?: ReadonlySet<string>
+  /** False leaves different units out of the names in a small chart */
+  hasThresholdUnitRoom?: boolean
 }
 
 type PlotMark = BandMark | BarMark | EnsembleMark | SeriesMark | LineMark
@@ -178,11 +180,10 @@ function buildPlotConfig(
     axes: createAxes(xAxis, yScales, settings, options, handles, autoscales),
     marks: [
       ...marks,
-      ...createThresholdMarks(
-        thresholds,
-        hiddenThresholds,
-        getLegendSide(settings.legend.placement),
-      ),
+      ...createThresholdMarks(thresholds, hiddenThresholds, {
+        legendSide: getLegendSide(settings.legend.placement),
+        hasUnitRoom: options.hasThresholdUnitRoom,
+      }),
     ],
     plugins: createPlugins(ensembleMarks, options, handles),
   }

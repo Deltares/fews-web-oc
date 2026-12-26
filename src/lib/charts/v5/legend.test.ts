@@ -164,6 +164,12 @@ describe('fitEntries with pinned entries', () => {
     expect(fit([60, 60, 300], 1)).toEqual([2, 0])
   })
 
+  it('does not show more than fit when there are no others', () => {
+    expect(fit([80, 80, 80], 3)).toEqual([2, 0])
+    expect(fit(Array(9).fill(80), 9, { maxRows: 2 })).toEqual([4, 0])
+    expect(fit([80, 80], 2, { alwaysMore: true })).toEqual([2, 0])
+  })
+
   it('shortens a long name beside them', () => {
     expect(fitEntries([900, 60, 50], { ...options, pinned: 1 })).toEqual({
       count: 1,

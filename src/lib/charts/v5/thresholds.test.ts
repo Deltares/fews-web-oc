@@ -2,6 +2,7 @@ import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
 import { handleCache, type LegendEntry } from '@deltares/fews-web-oc-charts'
 import { describe, expect, it } from 'vitest'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import {
   createThresholdMarks,
   getThresholdAutoscale,
@@ -19,6 +20,10 @@ const level = (value: number, label = `Level ${value}`, color = '#ff0000') => ({
 })
 
 function getLevels(...items: Item[]) {
+  return getLevelsWith({}, ...items)
+}
+
+function getLevelsWith(resources: Record<string, Series>, ...items: Item[]) {
   const config = timeSeriesDisplayToChartConfig({
     items: items.map((item, index) => ({
       request: `s${index}`,
@@ -29,7 +34,7 @@ function getLevels(...items: Item[]) {
       ...item,
     })) as TimeSeriesDisplaySubplotItem[],
   })
-  return getThresholdLevels(config, {})
+  return getThresholdLevels(config, resources)
 }
 
 const right = { axisPosition: 'right' } as const
@@ -48,6 +53,20 @@ function getRange(
 }
 
 describe('getThresholdLevels', () => {
+  it('has the unit of the series, as soon as one of them is loaded', () => {
+    const resource = (unit?: string) => ({ header: { unit } }) as Series
+    const unitsOf = (resources: Record<string, Series>) =>
+      getLevelsWith(
+        resources,
+        { thresholds: [level(1)] },
+        { thresholds: [level(1), level(2)] },
+      ).map(({ unit }) => unit)
+    expect(unitsOf({})).toEqual([undefined, undefined])
+    expect(unitsOf({ s1: resource('m') })).toEqual(['m', 'm'])
+    expect(unitsOf({ s0: resource('m') })).toEqual(['m', undefined])
+    expect(unitsOf({ s0: resource('-'), s1: resource('m') })).toEqual(['', 'm'])
+  })
+
   it('uses the axis of the series when none is configured', () => {
     expect(
       lines(
@@ -182,6 +201,25 @@ describe('createThresholdMarks', () => {
     expect(getTexts(levels).map(([text]) => text)).toEqual(texts)
     // The texts do not change when one is hidden
     expect(getTexts(levels, [low.id])[1][0]).toBe(texts[1])
+    const small = createThresholdMarks(levels, new Set(), {
+      hasUnitRoom: false,
+    })
+    expect(small.map(({ text }) => text)).toEqual(['Low 1.5', 'High 2.0'])
+  })
+
+  it('does not count a unit that is not known', () => {
+    const [low, high] = getLevels({
+      thresholds: [level(3, 'Low'), level(4, 'High')],
+    })
+    const textsOf = (first?: string, second?: string) =>
+      getTexts([
+        { ...low, unit: first },
+        { ...high, unit: second },
+      ]).map(([text]) => text)
+    expect(textsOf('m', undefined)).toEqual(['Low 3', 'High 4'])
+    expect(textsOf()).toEqual(['Low 3', 'High 4'])
+    // A series that has no unit
+    expect(textsOf('m', '')).toEqual(['Low 3 m', 'High 4'])
   })
 
   it('has a colon after a name that ends in a digit', () => {
@@ -210,14 +248,16 @@ describe('createThresholdMarks', () => {
     const levels = getLevels({
       thresholds: [{ ...level(1, 'A'), labelAlignment: 'right' }],
     })
-    const [mark] = createThresholdMarks(levels, new Set(), 'right')
+    const [mark] = createThresholdMarks(levels, new Set(), {
+      legendSide: 'right',
+    })
     expect(mark).toMatchObject({ textAnchor: 'start', textFlip: false })
     // Beside its own axis when there are two
     const both = getLevels({ thresholds: [level(1)], thresholdAxis: 'both' }, {
       yAxis: right,
     } as Item)
     expect(
-      createThresholdMarks(both, new Set(), 'right').map(
+      createThresholdMarks(both, new Set(), { legendSide: 'right' }).map(
         ({ textAnchor }) => textAnchor,
       ),
     ).toEqual(['start', 'end'])
