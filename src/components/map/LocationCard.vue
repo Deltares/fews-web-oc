@@ -7,12 +7,6 @@
       :style="{ transform }"
       role="tooltip"
       data-testid="location-card"
-      @mousedown.stop
-      @touchstart.stop.passive
-      @touchmove.stop.passive
-      @touchend.stop
-      @dblclick.stop
-      @click.stop="onClick"
     >
       <p class="location-card__name">{{ text.name }}</p>
       <p v-if="text.level" class="location-card__level">
@@ -41,6 +35,7 @@
  * it; a click on it is one on its location, and never for the map below it.
  */
 import type { Location } from '@deltares/fews-pi-requests'
+import { useEventListener } from '@vueuse/core'
 import type { FeatureCollection, Geometry } from 'geojson'
 import type { Point } from 'maplibre-gl'
 import {
@@ -119,6 +114,24 @@ function onClick({ ctrlKey, metaKey }: MouseEvent) {
   dismiss()
   emit('open', locationId, ctrlKey || metaKey)
 }
+// The map listens on the element around the card, so these stop here. The card
+// itself never has the keyboard: that opens a chart with Enter in the list of
+// locations in this part of the map (LocationsOnMap.vue)
+const HELD_EVENTS = [
+  'mousedown',
+  'click',
+  'dblclick',
+  'touchstart',
+  'touchmove',
+  'touchend',
+]
+function onCardEvent(event: Event) {
+  // First, as the card can be gone after the click
+  event.stopPropagation()
+  if (event.type === 'click') onClick(event as MouseEvent)
+}
+useEventListener(card, HELD_EVENTS, onCardEvent, { passive: true })
+
 function skipSecondClick(event: Event) {
   if (performance.now() - clickedAt < DOUBLE_CLICK_MS) event.stopPropagation()
 }
