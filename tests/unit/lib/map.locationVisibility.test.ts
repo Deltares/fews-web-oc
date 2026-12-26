@@ -49,8 +49,8 @@ describe('location visibility', () => {
   const locations = collection(
     {},
     { iconName: 'station', thresholdSeverity: 0 },
-    { iconName: 'station', thresholdSeverity: 1, thresholdIconName: 'low' },
-    { iconName: 'station', thresholdSeverity: 2, thresholdIconName: 'high' },
+    { iconName: 'gauge', thresholdSeverity: 1, thresholdIconName: 'low' },
+    { iconName: 'gauge', thresholdSeverity: 2, thresholdIconName: 'high' },
   )
   const { features } = addPropertiesToLocationGeojson({
     ...locations,
@@ -140,11 +140,8 @@ describe('location visibility', () => {
         .map((feature) => feature.properties.locationId)
 
     expect(visibleIds([])).toHaveLength(4)
-    expect(visibleIds([categories[2]])).toEqual([
-      'location-0',
-      'location-1',
-      'location-3',
-    ])
+    // The kind goes as a whole, whatever its locations cross
+    expect(visibleIds([categories[2]])).toEqual(['location-0', 'location-1'])
     expect(visibleIds(categories)).toEqual([])
     expect(visibleIds([], { locationIds: ['location-3'] })).toEqual([
       'location-3',
@@ -165,7 +162,7 @@ describe('location visibility', () => {
           isLocationVisible(feature.properties, categories, undefined),
         )
         .map((feature) => feature.properties.locationId),
-    ).toEqual(['location-0'])
+    ).toEqual(['location-0', 'location-1'])
 
     for (const feature of features) {
       expect(
