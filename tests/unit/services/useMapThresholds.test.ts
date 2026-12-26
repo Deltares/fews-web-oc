@@ -133,6 +133,7 @@ async function setup(
   crossings: Crossings,
   mapNodeId: string | null = 'node',
   filters = ['filter'],
+  followsLevels = true,
 ) {
   locationsAnswer = locations
   crossingsAnswer = crossings
@@ -148,6 +149,7 @@ async function setup(
       answeredAt: filter.answeredAt,
       nodeId: () => mapNodeId ?? undefined,
       refreshLocations: filter.refresh,
+      followsLevels,
     })
     return {
       ...thresholds,
@@ -203,7 +205,7 @@ describe('the markers follow the overview', () => {
     expect(map.marker('a')).toBe('gauge.svg')
   })
 
-  it('names an icon the same with and without a level filter', async () => {
+  it('keeps a location in its kind whatever the level filter', async () => {
     const map = await setup([location('a', 'low')], [['a', 'low']])
     const category = () => getLocationCategory(map.geojson.value.features[0])
     const before = category()
@@ -212,7 +214,7 @@ describe('the markers follow the overview', () => {
     expect(category()).toBe(before)
     map.store.selectedWarningLevelIds = []
     expect(category()).toBe(before)
-    expect(before).toBe('gauge.svg-low.svg')
+    expect(before).not.toContain('low')
   })
 
   it('keeps the last icons when a refresh of the overview fails', async () => {
@@ -647,5 +649,69 @@ describe('an overview that changes to a count only', () => {
 
     await refreshOverview([['b', 'low']])
     expect(getLocations).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks them again when there is another number of crossings', async () => {
+    isCountOnly = true
+    await setup([location('a', 'high'), location('b')], [['a', 'high']])
+    const before = getLocations.mock.calls.length
+
+    await refreshOverview([
+      ['a', 'high'],
+      ['b', 'low'],
+    ])
+
+    expect(getLocations).toHaveBeenCalledTimes(before + 1)
+  })
+})
+
+describe('a map that does not follow the level filter', () => {
+  it('has the icons of the overview, but no filter', async () => {
+    const map = await setup(
+      [location('a'), location('b')],
+      [
+        ['a', 'high'],
+        ['b', 'low'],
+      ],
+      'node',
+      ['filter'],
+      false,
+    )
+    map.store.selectedWarningLevelIds = ['high']
+    await nextTick()
+
+    expect(map.marker('a')).toBe('high.svg')
+    expect(map.shown()).toBeUndefined()
+    // So the overview does not say that the map is filtered
+    expect(map.store.isMapFiltered).toBe(false)
+  })
+
+  it('tells the overview while a map does follow it', async () => {
+    const map = await setup([location('a')], [['a', 'high']])
+    expect(map.store.isMapFiltered).toBe(false)
+    map.store.selectedWarningLevelIds = ['high']
+    expect(map.store.isMapFiltered).toBe(true)
+    map.store.clearLevels()
+    expect(map.store.isMapFiltered).toBe(false)
+
+    map.store.selectedWarningLevelIds = ['high']
+    scope.stop()
+    expect(map.store.isMapFiltered).toBe(false)
+  })
+})
+
+describe('the location to show on the map', () => {
+  it('is the one of the pressed row, only for the map of the overview', async () => {
+    const map = await setup([location('a')], [['a', 'high']])
+    map.store.showOnMap('a')
+    const first = map.shownLocation.value
+    expect(first).toEqual({ locationId: 'a' })
+    // Again, after the map has moved away
+    map.store.showOnMap('a')
+    expect(map.shownLocation.value).not.toBe(first)
+
+    map.store.setTopologyNodeId('other')
+    expect(map.shownLocation.value).toBeUndefined()
+    expect(map.store.shownOnMap).toBeUndefined()
   })
 })

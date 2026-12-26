@@ -7,6 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { useStorage } from '@vueuse/core'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
@@ -27,6 +28,18 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
   const allNodesRequested = ref(false)
   /** What the user chose to see, if anything */
   const scopeChoice = ref<'node' | 'all'>()
+  /**
+   * Whether the map leaves out the locations of other levels instead of dimming
+   * them, for the rest of the session
+   */
+  const hideOthers = useStorage(
+    'weboc-map-hide-others-v1.0.0',
+    false,
+    sessionStorage,
+    { writeDefaults: false },
+  )
+  /** The location whose row was last pressed, for the map to show */
+  const shownOnMap = shallowRef<{ locationId: string }>()
   /** The nodes at the top of the menu */
   const menuNodes = shallowRef<TopologyNode[]>([])
 
@@ -195,7 +208,28 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     else drawnByMap.delete(map)
   }
 
+  const filteredMaps = shallowReactive(new Set<symbol>())
+
+  /** A map follows the selected levels; a dashboard has maps that do not */
+  const isMapFiltered = computed(
+    () => filteredMaps.size > 0 && selectedWarningLevelIds.value.length > 0,
+  )
+
+  function setMapFollowsLevels(map: symbol, follows: boolean) {
+    if (follows) filteredMaps.add(map)
+    else filteredMaps.delete(map)
+  }
+
+  function showOnMap(locationId: string | undefined) {
+    shownOnMap.value = locationId === undefined ? undefined : { locationId }
+  }
+
+  function clearLevels() {
+    selectedWarningLevelIds.value = []
+  }
+
   function setTopologyNodeId(id: string | undefined) {
+    if (id !== nodeId.value) shownOnMap.value = undefined
     nodeId.value = id
   }
 
@@ -225,6 +259,12 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     menuNodes,
     locationsOnMap,
     setLocationsOnMap,
+    hideOthers,
+    isMapFiltered,
+    setMapFollowsLevels,
+    clearLevels,
+    shownOnMap,
+    showOnMap,
     setTopologyNodeId,
     setAllNodesRequested,
     setMenuNodes,
