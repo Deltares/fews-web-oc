@@ -54,6 +54,14 @@ export const DescendingTicks = () =>
     ticks: [0, -5, -10, -50],
   })
 
+export const DecimalTicks = () =>
+  h(ElevationSliderStory, {
+    initialValue: -2.5,
+    minValue: -10,
+    maxValue: 0,
+    ticks: [0, -0.5, -2.5, -7.12345, -10],
+  })
+
 export const MinMaxDark = () =>
   h('div', { 'data-theme': 'dark' }, [
     h(ElevationSliderStory, { initialValue: -10, minValue: -50, maxValue: 0 }),

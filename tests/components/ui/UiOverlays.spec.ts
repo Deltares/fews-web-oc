@@ -481,6 +481,29 @@ test.describe('UiToastRegion', () => {
     await expect(toast).toHaveCount(0)
   })
 
+  test('takes the pointer only where a toast is', async ({ mount, page }) => {
+    const component = await mount('ui/toast/UiToast/Toasts', {
+      duration: 60000,
+    })
+    const region = page.locator('[data-name="ui-toast-region"]')
+    const topmost = (target: Locator) =>
+      target.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(
+          left + width / 2,
+          top + height / 2,
+        )
+        return element.contains(hit)
+      })
+    expect((await region.boundingBox())!.height).toBeGreaterThan(0)
+    expect(await topmost(region)).toBe(false)
+
+    await component.getByRole('button', { name: 'Default' }).click()
+    const toast = region.locator('[data-name="ui-toast"]')
+    await expect(toast).toBeVisible()
+    await expect.poll(() => topmost(toast)).toBe(true)
+  })
+
   test('stays on screen at the bottom on a phone', async ({ mount, page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     const component = await mount('ui/toast/UiToast/Toasts', {

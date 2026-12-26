@@ -132,6 +132,38 @@ test.describe('ElevationSlider', () => {
     await expect(thumb).toHaveAttribute('aria-valuetext', '-50 m')
   })
 
+  test('shows decimals and keeps them when the field is left as it is', async ({
+    mount,
+  }) => {
+    const component = await mount('wms/ElevationSlider/DecimalTicks')
+    const thumb = component.getByRole('slider', { name: 'Elevation' })
+    const label = component.locator('.elevation-slider__edit-button')
+    const value = component.getByTestId('elevation-value')
+
+    await expect(label).toHaveText('-2.5')
+    await expect(thumb).toHaveAttribute('aria-valuetext', '-2.5 m')
+
+    await thumb.focus()
+    await thumb.press('ArrowDown')
+    await expect(label).toHaveText('-7.123')
+    await expect(await startEdit(component)).toHaveValue('-7.123')
+    await component.getByLabel('Other field').click()
+    await expect(value).toHaveText('-7.12345')
+  })
+
+  test('shows a value next to zero as 0', async ({ mount }) => {
+    const component = await mount('wms/ElevationSlider/MinMax')
+
+    const input = await startEdit(component)
+    await input.fill('-0.0000001')
+    await input.press('Enter')
+
+    await expect(component.getByTestId('elevation-value')).toHaveText('-1e-7')
+    await expect(
+      component.locator('.elevation-slider__edit-button'),
+    ).toHaveText('0')
+  })
+
   test('has a white thumb in the dark theme', async ({ mount }) => {
     const component = await mount('wms/ElevationSlider/MinMaxDark')
     await expect(component.locator('[data-slot=slider-thumb]')).toHaveCSS(
