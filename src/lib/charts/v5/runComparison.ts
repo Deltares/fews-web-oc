@@ -1,5 +1,5 @@
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
-import { scanLevel, type LevelScan } from './levelPassages'
+import { hasMissingValues, scanLevel, type LevelScan } from './levelPassages'
 import { isSameValue } from './thresholdGroups'
 
 export interface ComparedLevel {
@@ -39,7 +39,7 @@ export interface LevelComparison {
 export interface RunMaximum {
   max: number
   maxTime: number
-  /** Values are missing in this time */
+  /** Values are missing in this time, also at its start or end */
   hasGaps: boolean
   /** The highest value is its last one, so how high it gets is not known */
   isRising: boolean
@@ -91,16 +91,52 @@ function subtract(a: number, b: number): number {
 const slice = (data: SeriesData[], start: number, end = Infinity) =>
   data.filter(({ x }) => x !== null && Number(x) >= start && Number(x) <= end)
 
-/** `shared` has the values of the shared time, `all` also those after it */
+/** The values of the forecast of a run, split by the shared time */
+interface SplitValues {
+  before: SeriesData[]
+  shared: SeriesData[]
+  /** Those of the shared time and after it */
+  fromStart: SeriesData[]
+  /** A value is missing in the shared time, its first and last one included */
+  hasGaps: boolean
+  /** The longest time between two steps that is at least partly shared */
+  longestStep: number
+}
+
+function splitValues(
+  data: SeriesData[],
+  start: number,
+  end: number,
+): SplitValues {
+  const shared = slice(data, start, end)
+  let longestStep = 0
+  for (let index = 1; index < data.length; index++) {
+    const [from, to] = [Number(data[index - 1].x), Number(data[index].x)]
+    if (from < end && to > start) longestStep = Math.max(longestStep, to - from)
+  }
+  return {
+    before: data.filter(({ x }) => Number(x) < start),
+    shared,
+    fromStart: slice(data, start),
+    hasGaps: hasMissingValues(shared),
+    longestStep,
+  }
+}
+
 function getPassage(
-  shared: SeriesData[],
-  all: SeriesData[],
+  { before, shared, fromStart, hasGaps }: SplitValues,
+  sharedStart: number,
   level: number,
 ): RunPassage {
-  const { start, startsAbove, isBelow, hasGaps } = scanLevel(shared, level)!
-  if (startsAbove) return { type: 'fromStart' }
+  const { first, start, startsAbove, isBelow } = scanLevel(shared, level)!
+  // Without a value at the shared start, the one before it says whether the
+  // run was above already
+  const isAboveAtStart =
+    startsAbove &&
+    (first === sharedStart || scanLevel(before, level)?.endsAbove !== false)
+  if (isAboveAtStart) return { type: 'fromStart' }
   if (start !== undefined) return { type: 'from', time: start }
-  const later = scanLevel(all, level)?.start
+  const later = scanLevel(fromStart, level)?.start
   if (later !== undefined) return { type: 'later', time: later }
   return { type: isBelow && !hasGaps ? 'below' : 'notAbove' }
 }
@@ -109,10 +145,11 @@ function getMaximum(
   { step = 0 }: RunValues,
   forecast: LevelScan,
   shared: LevelScan,
+  hasGaps: boolean,
   end: number,
   periodEnd: Date | undefined,
 ): RunMaximum {
-  const { max, maxTime, hasGaps } = shared
+  const { max, maxTime } = shared
   const { first, last } = forecast
   const reach = Math.max(step, forecast.longestStep)
   return {
@@ -183,52 +220,67 @@ export function compareRuns({
 
   const start = Math.max(first.first, second.first)
   const end = Math.min(first.last, second.last)
-  const [ofCurrent, ofPrevious] = runs.map(({ data }) =>
-    slice(data, start, end),
-  )
-  const currentScan = scanLevel(ofCurrent, NO_LEVEL)
-  const previousScan = scanLevel(ofPrevious, NO_LEVEL)
+  // Once, as a scan is kept by its values
+  const split = runs.map(({ data }) => splitValues(data, start, end))
+  const [ofCurrent, ofPrevious] = split
+  const currentScan = scanLevel(ofCurrent.shared, NO_LEVEL)
+  const previousScan = scanLevel(ofPrevious.shared, NO_LEVEL)
   if (!currentScan || !previousScan) return undefined
 
   const imprecision = Math.max(
     0,
-    ...runs.map(({ run }, index) => {
-      const { longestStep } = index === 0 ? currentScan : previousScan
-      return run.step ? longestStep - run.step : 0
-    }),
+    ...runs.map(({ run }, index) =>
+      run.step ? split[index].longestStep - run.step : 0,
+    ),
   )
-  const hasGaps = currentScan.hasGaps || previousScan.hasGaps
+  const hasGaps = ofCurrent.hasGaps || ofPrevious.hasGaps
   /** Neither missing values nor missing time steps can explain it */
   const getTimeDifference = (a: number, b: number) =>
     !hasGaps && (a === b || Math.abs(a - b) > imprecision) ? a - b : undefined
 
-  // Once, as a scan is kept by its values
-  const [allCurrent, allPrevious] = runs.map(({ data }) => slice(data, start))
+  /** Before the shared time, so that is not the first time in that run */
+  const wasAbove = (level: number) =>
+    split.some(({ before }) => scanLevel(before, level)?.passages)
   const compared = levels.map((level): LevelComparison => {
-    const a = getPassage(ofCurrent, allCurrent, level.value)
-    const b = getPassage(ofPrevious, allPrevious, level.value)
+    const a = getPassage(ofCurrent, start, level.value)
+    const b = getPassage(ofPrevious, start, level.value)
     return {
       levels: [level],
       current: a,
       previous: b,
       difference:
-        a.type === 'from' && b.type === 'from'
+        a.type === 'from' && b.type === 'from' && !wasAbove(level.value)
           ? getTimeDifference(a.time, b.time)
           : undefined,
     }
   })
 
   const maxima = {
-    current: getMaximum(current, first, currentScan, end, periodEnd),
-    previous: getMaximum(previous, second, previousScan, end, periodEnd),
+    current: getMaximum(
+      current,
+      first,
+      currentScan,
+      ofCurrent.hasGaps,
+      end,
+      periodEnd,
+    ),
+    previous: getMaximum(
+      previous,
+      second,
+      previousScan,
+      ofPrevious.hasGaps,
+      end,
+      periodEnd,
+    ),
   }
   // A maximum of the shared time that is not the one of the run says nothing
-  const isWhole = ({ isRising, later }: RunMaximum) => !isRising && !later
+  const isWhole = ({ isRising, max }: RunMaximum, forecast: LevelScan) =>
+    !isRising && forecast.max <= max
   const canCompare =
     !hasGaps &&
     imprecision === 0 &&
-    isWhole(maxima.current) &&
-    isWhole(maxima.previous)
+    isWhole(maxima.current, first) &&
+    isWhole(maxima.previous, second)
   return {
     start,
     end,

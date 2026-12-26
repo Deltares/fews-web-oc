@@ -105,6 +105,103 @@ describe('compareRuns', () => {
     })
   })
 
+  describe('values that are missing at the edge of the shared time', () => {
+    it.each([
+      ['below the level after them', [2, 1], { type: 'notAbove' }],
+      ['above the level after them', [9, 1], { type: 'later', time: at(5) }],
+    ])('at its end, %s', (_, after, passage) => {
+      const result = compareRuns({
+        current: run(0, [1, 2, null, null, null, ...after]),
+        previous: run(0, [1, 2, 3, 2]),
+        levels: levels(4),
+      })!
+      expect([result.start, result.end]).toEqual([at(0), at(3)])
+      expect(result.current.hasGaps).toBe(true)
+      expect(result.previous.hasGaps).toBe(false)
+      expect(result.difference).toBeUndefined()
+      expect(result.levels[0].current).toEqual(passage)
+      expect(result.levels[0].previous).toEqual({ type: 'below' })
+    })
+
+    it('at its start', () => {
+      const result = compareRuns({
+        current: run(2, [null, null, 1, 5, 1]),
+        previous: run(0, [1, 1, 1, 1, null, null, 6, 1]),
+        levels: levels(4, 8),
+      })!
+      expect([result.start, result.end]).toEqual([at(4), at(6)])
+      expect(result.previous.hasGaps).toBe(true)
+      expect(result.difference).toBeUndefined()
+      // Not "already at the start", as it was not above before the gap
+      expect(result.levels[0]).toMatchObject({
+        current: { type: 'from', time: at(5) },
+        previous: { type: 'from', time: at(6) },
+      })
+      expect(result.levels[0].difference).toBeUndefined()
+      expect(result.levels[1].previous).toEqual({ type: 'notAbove' })
+    })
+
+    it('at its start, for a run that was above before and after them', () => {
+      const { levels: result } = compareRuns({
+        current: run(2, [null, null, 1, 5, 1]),
+        previous: run(0, [1, 1, 1, 6, null, 6, 1]),
+        levels: levels(4),
+      })!
+      expect(result[0].previous).toEqual({ type: 'fromStart' })
+    })
+
+    it('as steps that the series does not have at all', () => {
+      const current = run(0, [1, 2, null, null, null, 2, 1])
+      const result = compareRuns({
+        current: { ...current, data: current.data.filter(({ y }) => y) },
+        previous: run(0, [1, 2, 3, 2]),
+        levels: [],
+      })!
+      expect(result.imprecision).toBe(3 * HOUR)
+      expect(result.difference).toBeUndefined()
+    })
+
+    it('but not for a value outside it', () => {
+      const result = compareRuns({
+        current: run(0, [1, 2, 1, null, 1]),
+        previous: run(0, [1, 1, 2]),
+        levels: [],
+      })!
+      expect(result.current.hasGaps).toBe(false)
+    })
+  })
+
+  it('gives no difference when a run was higher before the shared time', () => {
+    const result = compareRuns({
+      current: run(2, [null, null, 1, 5, 1]),
+      previous: run(0, [1, 1, 1, 6, 1, 1, 5, 1]),
+      levels: levels(4),
+    })!
+    expect(result.start).toBe(at(4))
+    expect(result.difference).toBeUndefined()
+    expect(result.levels[0]).toMatchObject({
+      current: { type: 'from', time: at(5) },
+      previous: { type: 'from', time: at(6) },
+    })
+    expect(result.levels[0].difference).toBeUndefined()
+  })
+
+  it('has no gaps when the runs have other time steps', () => {
+    const current = run(2, [1, 1, 5, 1, 1, 1, 1])
+    const previous = {
+      ...run(0, [1, 1, 6, 1, 1], { every: 3 }),
+      step: 3 * HOUR,
+    }
+    const result = compareRuns({ current, previous, levels: levels(4) })!
+    // The previous run has no value at the end, but none is missing either
+    expect([result.start, result.end]).toEqual([at(3), at(8)])
+    expect(result.current.hasGaps).toBe(false)
+    expect(result.previous.hasGaps).toBe(false)
+    expect(result.imprecision).toBeUndefined()
+    expect(result.difference).toEqual({ value: -1, time: -2 * HOUR })
+    expect(result.levels[0].difference).toBe(-2 * HOUR)
+  })
+
   it('gives no difference smaller than the time steps that are left out', () => {
     const compare = (previous: number[]) =>
       compareRuns({

@@ -124,6 +124,19 @@ const scans = new WeakMap<
   { values: Values; byLevel: Map<number, LevelScan | undefined> }
 >()
 
+function getScans(data: SeriesData[]) {
+  let known = scans.get(data)
+  if (!known) {
+    known = { values: toValues(data), byLevel: new Map() }
+    scans.set(data, known)
+  }
+  return known
+}
+
+/** Also before the first and after the last value, unlike `hasGaps` */
+export const hasMissingValues = (data: SeriesData[]): boolean =>
+  getScans(data).values.values.some(Number.isNaN)
+
 /**
  * When a series is above a level, from the values that the chart draws: missing
  * and unreliable ones do not count. A time is always that of a value, so one
@@ -135,12 +148,7 @@ export function scanLevel(
   data: SeriesData[],
   level: number,
 ): LevelScan | undefined {
-  let known = scans.get(data)
-  if (!known) {
-    known = { values: toValues(data), byLevel: new Map() }
-    scans.set(data, known)
-  }
-  const { values, byLevel } = known
+  const { values, byLevel } = getScans(data)
   if (!byLevel.has(level)) byLevel.set(level, scan(values, level))
   return byLevel.get(level)
 }
