@@ -239,17 +239,21 @@ const nodeName = computed(() => props.topologyNode?.name ?? '')
 const footerClasses =
   'tw:shrink-0 tw:border-t tw:border-(--ui-border) tw:px-3 tw:py-1 tw:text-sm tw:text-muted'
 
-// The page the application opens on shows the whole system
-const startNodeId = computed(() => {
+// All nodes where the node itself has nothing to list, as on a start page
+// without locations, and on the first node of the menu
+function startsWithAllNodes(id: string | undefined): boolean {
+  if (id === undefined) return false
   const first = store.menuNodes[0]
-  return first && topologyNodesStore.getFirstLeafNodeForId(first.id)?.id
-})
+  if (first && topologyNodesStore.getFirstLeafNodeForId(first.id)?.id === id) {
+    return true
+  }
+  const node = topologyNodesStore.getNodeById(id)
+  return !!node && !node.filterIds?.length && !node.topologyNodes?.length
+}
 const scope = ref<'node' | 'all'>('node')
 watch(
   () => props.topologyNode?.id,
-  (id) => {
-    scope.value = id !== undefined && id === startNodeId.value ? 'all' : 'node'
-  },
+  (id) => (scope.value = startsWithAllNodes(id) ? 'all' : 'node'),
   { immediate: true },
 )
 
