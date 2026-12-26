@@ -15,6 +15,12 @@ export function shortPeriod(label: string): string {
   return unit ? `${amount} ${SHORT_UNITS[unit]}` : label
 }
 
+/** The aggregations that the legend names */
+const AGGREGATION_KINDS: Partial<Record<string, 'sum' | 'average'>> = {
+  Accumulation: 'sum',
+  Average: 'average',
+}
+
 export interface LegendHeadingInput {
   quantity?: string
   unit?: string
@@ -35,12 +41,7 @@ export function getLegendHeading(
   t: Translate,
 ): LegendHeading {
   let period: string | undefined
-  const kind =
-    aggregation?.type === 'Accumulation'
-      ? 'sum'
-      : aggregation?.type === 'Average'
-        ? 'average'
-        : undefined
+  const kind = AGGREGATION_KINDS[aggregation?.type ?? '']
   if (aggregation && kind) {
     if (aggregation.label !== 'to Display Time') {
       period = t(`wms.${kind}Over`, { period: shortPeriod(aggregation.label) })

@@ -8,11 +8,9 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 export function formatShortTime(date: Date, now: Date, locale: string): string {
   const time = toDisplayDateTime(date)
   const today = toDisplayDateTime(now)
-  const format = time.hasSame(today, 'day')
-    ? 'HH:mm'
-    : time.hasSame(today, 'year')
-      ? 'd LLL HH:mm'
-      : 'd LLL yyyy HH:mm'
+  let format = 'd LLL yyyy HH:mm'
+  if (time.hasSame(today, 'day')) format = 'HH:mm'
+  else if (time.hasSame(today, 'year')) format = 'd LLL HH:mm'
   return time.toFormat(format, { locale })
 }
 

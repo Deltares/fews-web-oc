@@ -900,7 +900,8 @@ test.describe('marks and data', () => {
     await expect(strip).toBeVisible()
     const box = (await strip.boundingBox())!
     await strip.hover({ position: { x: (box.width * 10) / 24, y: 2 } })
-    await expect(strip).toHaveAttribute('title', /: 10 mm$/)
+    await expect(strip.locator('title')).toHaveText(/: 10 mm$/)
+    await expect(strip.locator('rect')).toHaveCount(25)
   })
 })
 

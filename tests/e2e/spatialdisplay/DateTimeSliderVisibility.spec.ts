@@ -44,7 +44,7 @@ test.describe('DateTimeSlider Visibility', () => {
     await page.goto(baseUrl)
 
     // Check that the DateTimeSlider is not visible
-    const dateTimeSlider = page.locator('[aria-labelledby="date time slider"]')
+    const dateTimeSlider = page.locator('.datetime-slider')
     await expect(dateTimeSlider).not.toBeVisible()
   })
 
@@ -53,7 +53,7 @@ test.describe('DateTimeSlider Visibility', () => {
   }) => {
     await page.goto(baseUrl)
     // Check that the DateTimeSlider is visible
-    const dateTimeSlider = page.locator('[aria-labelledby="date time slider"]')
+    const dateTimeSlider = page.locator('.datetime-slider')
     await expect(dateTimeSlider).toBeVisible()
   })
 })
