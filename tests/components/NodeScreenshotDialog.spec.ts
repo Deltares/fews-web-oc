@@ -791,8 +791,13 @@ test('has the threshold levels with their icons and names in the picture, above 
       },
     }),
   )
-  await page.route('**/test-fews/**/topology/thresholds?*', (route) =>
-    route.fulfill({
+  let answerThresholds = () => {}
+  const isAnswered = new Promise<void>((resolve) => {
+    answerThresholds = resolve
+  })
+  await page.route('**/test-fews/**/topology/thresholds?*', async (route) => {
+    await isAnswered
+    return route.fulfill({
       json: {
         topologyNodes: [
           {
@@ -816,8 +821,8 @@ test('has the threshold levels with their icons and names in the picture, above 
           },
         ],
       },
-    }),
-  )
+    })
+  })
   await page.route('**/test-fews/**/*.svg', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
@@ -834,6 +839,16 @@ test('has the threshold levels with their icons and names in the picture, above 
 
   const legend = dialog.getByRole('figure', { name: 'Map legend' })
   await expect(legend.getByText('Threshold levels')).toBeVisible()
+  // Not without the name of the level
+  await expect(legend.getByText('Severity 2')).toBeVisible()
+  await expect(legend.getByText('Current speed')).toBeVisible()
+  const add = dialog.getByRole('button', { name: 'Add screenshot' })
+  await expect(add).toHaveAccessibleDescription(
+    'Waiting until the map shows the data of the caption.',
+  )
+  await expect(add).toBeDisabled()
+  answerThresholds()
+  await expect(add).toBeEnabled()
   await expect(legend.getByRole('listitem')).toHaveText(/Warning\s*·\s*1 loc\./)
   await expect(legend.getByText('Current speed')).toBeVisible()
   await expect(legend.getByRole('button')).toHaveCount(0)

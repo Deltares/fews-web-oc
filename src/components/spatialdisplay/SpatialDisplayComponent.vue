@@ -638,6 +638,7 @@ const screenshotState = useScreenshotState({
   hasDrawFailed,
   isStreamline: () => layerKind.value === LayerKind.Streamline,
   colourScale: currentColourScale,
+  areLevelsLoading: () => !!props.thresholdKey?.isLoading,
   ensembles,
 })
 defineExpose({ getScreenshotState: () => screenshotState.value })

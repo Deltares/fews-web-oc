@@ -28,6 +28,8 @@ interface ScreenshotStateOptions {
   /** A streamline layer ignores the aggregation and the task run */
   isStreamline: MaybeRefOrGetter<boolean>
   colourScale: MaybeRefOrGetter<ColourScale | undefined>
+  /** The names of the threshold levels in the legend are not there yet */
+  areLevelsLoading: MaybeRefOrGetter<boolean>
   ensembles: MaybeRefOrGetter<Ensemble[]>
 }
 
@@ -58,8 +60,10 @@ export function useScreenshotState(options: ScreenshotStateOptions) {
     if (!isEqual(requested, toValue(options.chosen))) return 'loading'
     if (toValue(options.hasDrawFailed)) return 'failed'
     if (!isEqual(requested, toValue(options.drawn))) return 'loading'
-    if (scale?.legendRange === scale?.requestRange) return undefined
-    return scale?.hasLegendFailed ? 'legendFailed' : 'loading'
+    if (scale?.legendRange !== scale?.requestRange) {
+      return scale?.hasLegendFailed ? 'legendFailed' : 'loading'
+    }
+    return toValue(options.areLevelsLoading) ? 'loading' : undefined
   })
 
   function getTaskRun(id: string | undefined) {
