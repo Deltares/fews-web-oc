@@ -29,6 +29,7 @@ import {
   convertFewsPiTaskRunToTaskRun,
   filterKnownTaskStatus,
   getTasksOutputTimeRange,
+  getWhatIfScenarioId,
   TaskRun,
   TaskStatus,
 } from '@/lib/taskruns'
@@ -287,13 +288,6 @@ function createTaskRunsFilter(
       new Date('3000-12-31T23:59:59Z'),
     ),
   }
-}
-
-function getWhatIfScenarioId(
-  fetchedTaskRun: FewsPiTaskRun,
-): string | undefined {
-  // @ts-expect-error  types are not yet properly specified.
-  return fetchedTaskRun.whatIfScenarioId
 }
 
 async function convertTaskRunsWithWhatIfScenario(

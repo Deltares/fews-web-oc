@@ -10,6 +10,7 @@ import {
   getDisplayTaskRunIds,
   getRunAge,
   getLegendRunIndexes,
+  getReplacedRunIds,
   getRunIndex,
   selectShownRuns,
   type DisplayRun,
@@ -474,6 +475,12 @@ describe('getDisplayRuns', () => {
       expect(getDisplayRuns(input('/timeseries?taskRunIds=run-b'))).toEqual([])
       // No requests known: nothing says the series stay of this run
       expect(getDisplayRuns({ ...input(''), requests: undefined })).toEqual([])
+    })
+
+    it('names the runs that it leaves out', () => {
+      const getIds = (request: string) => getReplacedRunIds(input(request))
+      expect(getIds('/timeseries?locationIds=x')).toEqual(['run-a'])
+      expect(getIds('/timeseries?taskRunIds=run-a')).toEqual([])
     })
 
     it('keeps a run whose request names its task run', () => {

@@ -112,6 +112,28 @@ export function getDisplayTaskRunIds(
   return [...ids]
 }
 
+/** The links of the series, each with the task run that it is configured for */
+function linkTaskRuns(input: DisplayRunsInput) {
+  const links = mergeLinks(collectLinks(input))
+  const displayTaskRunIds = getDisplayTaskRunIds(input)
+  const taskRunById = new Map<string, TaskRun>()
+  for (const taskRun of input.taskRuns ?? []) {
+    if (
+      displayTaskRunIds.includes(taskRun.taskRunId) &&
+      !taskRunById.has(taskRun.taskRunId)
+    ) {
+      taskRunById.set(taskRun.taskRunId, taskRun)
+    }
+  }
+  const taskRunByT0 = matchTaskRunsByT0(links, displayTaskRunIds, taskRunById)
+  return links.map((link) => ({
+    link,
+    taskRun: link.taskRunId
+      ? taskRunById.get(link.taskRunId)
+      : taskRunByT0.get(link),
+  }))
+}
+
 /**
  * The runs of the series of a display, the newest first.
  *
@@ -126,24 +148,8 @@ export function getDisplayTaskRunIds(
  * left out, see {@link canBeOfNewerRun}.
  */
 export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
-  const links = mergeLinks(collectLinks(input))
-  const displayTaskRunIds = getDisplayTaskRunIds(input)
-  const taskRunById = new Map<string, TaskRun>()
-  for (const taskRun of input.taskRuns ?? []) {
-    if (
-      displayTaskRunIds.includes(taskRun.taskRunId) &&
-      !taskRunById.has(taskRun.taskRunId)
-    ) {
-      taskRunById.set(taskRun.taskRunId, taskRun)
-    }
-  }
-  const taskRunByT0 = matchTaskRunsByT0(links, displayTaskRunIds, taskRunById)
-
   const runs: DisplayRun[] = []
-  for (const link of links) {
-    const taskRun = link.taskRunId
-      ? taskRunById.get(link.taskRunId)
-      : taskRunByT0.get(link)
+  for (const { link, taskRun } of linkTaskRuns(input)) {
     if (taskRun && canBeOfNewerRun(link, taskRun)) continue
     const t0 = taskRun?.timeZeroTimestamp ?? getLinkT0(link)
     if (t0 === undefined || !Number.isFinite(t0)) continue
@@ -164,6 +170,16 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
     (a, b) =>
       b.t0.getTime() - a.t0.getTime() ||
       (a.index ?? Infinity) - (b.index ?? Infinity),
+  )
+}
+
+/**
+ * The task runs of the display that `getDisplayRuns` leaves out, as the loaded
+ * series can be of a newer run by now.
+ */
+export function getReplacedRunIds(input: DisplayRunsInput): string[] {
+  return linkTaskRuns(input).flatMap(({ link, taskRun }) =>
+    taskRun && canBeOfNewerRun(link, taskRun) ? [taskRun.taskRunId] : [],
   )
 }
 

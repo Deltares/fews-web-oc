@@ -58,7 +58,7 @@
     <p v-if="report.imprecision" class="tw:m-0 tw:mt-1 tw:text-muted">
       {{
         t('charts.passages.imprecise', {
-          duration: formatHours(report.imprecision),
+          duration: formatHours(report.imprecision, n),
         })
       }}
     </p>
@@ -78,6 +78,7 @@
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import { formatHours } from '@/lib/charts/v5/formatHours'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type {
   LeftOut,
@@ -235,13 +236,5 @@ function getOthersText(level: LevelPassages): string {
       return count ? [t(`charts.passages.leftOut.${reason}`, count)] : []
     }),
   ].join(' · ')
-}
-
-const HOUR = 3_600_000
-
-function formatHours(duration: number): string {
-  const unit = duration < HOUR ? 'minute' : 'hour'
-  const count = Math.ceil(duration / (duration < HOUR ? HOUR / 60 : HOUR))
-  return n(count, { style: 'unit', unit, unitDisplay: 'short' })
 }
 </script>

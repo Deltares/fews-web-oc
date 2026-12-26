@@ -1,5 +1,13 @@
 import { ChartConfig } from '../charts/types/ChartConfig.js'
-import { ActionPeriod, ActionRequest } from '@deltares/fews-pi-requests'
+import {
+  ActionPeriod,
+  ActionRequest,
+  FilterActionsFilter,
+  TopologyActionFilter,
+} from '@deltares/fews-pi-requests'
+
+/** The request for the displays of a node, or of the locations of a filter */
+export type DisplayFilter = TopologyActionFilter | FilterActionsFilter
 
 export enum DisplayType {
   TimeSeriesChart = 'timeSeriesChart',
@@ -23,4 +31,6 @@ export interface DisplayConfig {
   requests: ActionRequest[]
   period: ActionPeriod | undefined
   subplots: ChartConfig[]
+  /** What the display was asked with, to ask it for another run too */
+  filter?: DisplayFilter
 }

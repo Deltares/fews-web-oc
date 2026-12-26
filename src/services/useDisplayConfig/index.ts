@@ -5,7 +5,7 @@ import {
 } from '@deltares/fews-pi-requests'
 import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import type { DisplayConfig } from '@/lib/display'
+import type { DisplayConfig, DisplayFilter } from '@/lib/display'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest.js'
 import {
   type Filter,
@@ -63,7 +63,10 @@ export function useDisplayConfig(
         _taskRunIds?.length ? taskRunsFilter : _filter,
       )
 
-      displays.value = actionsResponseToDisplayConfig(response.value, nodeId)
+      displays.value = withFilter(
+        actionsResponseToDisplayConfig(response.value, nodeId),
+        _filter,
+      )
       const scalarDisplays = actionsResponseToScalar1DDisplayConfig(
         response.value,
         nodeId,
@@ -109,6 +112,8 @@ export function useDisplayConfigFilter(
   const displays = ref<DisplayConfig[] | null>(null)
   const scalar1DDisplayConfig = ref<DisplayConfig | null>(null)
   const response = ref<ActionsResponse>()
+  /** Of the response; not for a grid, which has no request for another run */
+  let responseFilter: DisplayFilter | undefined
 
   watch(
     [() => toValue(filter), () => toValue(taskRunIds)],
@@ -128,6 +133,7 @@ export function useDisplayConfigFilter(
         const _response = await piProvider.getFilterActions(
           _taskRunIds?.length ? taskRunsFilter : _filter,
         )
+        responseFilter = _filter
         response.value = _response
       } else if (isTimeSeriesGridActionsFilter(_filter)) {
         const _response = await piProvider.getTimeSeriesGridActions(_filter)
@@ -137,6 +143,7 @@ export function useDisplayConfigFilter(
         // the domain of a chart after zooming in.
         addFilterPeriodToConfig(_response.results, _filter)
         addIndexToKeys(_response.results)
+        responseFilter = undefined
         response.value = _response
       } else {
         displayConfig.value = null
@@ -156,7 +163,10 @@ export function useDisplayConfigFilter(
       return
     }
 
-    const _displays = actionsResponseToDisplayConfig(_reponse, undefined)
+    const _displays = withFilter(
+      actionsResponseToDisplayConfig(_reponse, undefined),
+      responseFilter,
+    )
     displays.value = _displays
     displayConfig.value = _displays[0]
 
@@ -174,6 +184,41 @@ export function useDisplayConfigFilter(
   }
 
   return shell
+}
+
+function withFilter(
+  displays: DisplayConfig[],
+  filter: DisplayFilter | undefined,
+): DisplayConfig[] {
+  return displays.map((display) => ({ ...display, filter }))
+}
+
+/**
+ * The displays of a filter with the series of one task run in place of the
+ * current ones. The requests of these series only give that run.
+ */
+export async function fetchDisplaysOfRun(
+  baseUrl: string,
+  filter: DisplayFilter,
+  taskRunId: string,
+  controller?: AbortController,
+): Promise<DisplayConfig[]> {
+  const piProvider = new PiWebserviceProvider(baseUrl, {
+    transformRequestFn: createTransformRequestFn({ controller }),
+  })
+  if ('nodeId' in filter) {
+    const response = await piProvider.getTopologyActions({
+      ...filter,
+      // An array, as in `useDisplayConfig`
+      taskRunIds: [taskRunId],
+    })
+    return actionsResponseToDisplayConfig(response, filter.nodeId)
+  }
+  const response = await piProvider.getFilterActions({
+    ...filter,
+    taskRunIds: taskRunId,
+  })
+  return actionsResponseToDisplayConfig(response, undefined)
 }
 
 export function fetchActions(

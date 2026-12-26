@@ -1,0 +1,288 @@
+<template>
+  <!-- It can scroll when there are many levels, so the keyboard has to get there.
+       In a low window it leaves the lowest chart, its legend and the run line
+       their 15.5rem, as the time axis is out of view otherwise -->
+  <section
+    ref="note"
+    :tabindex="isScrollable ? 0 : -1"
+    :aria-label="t('previousRun.show')"
+    :aria-busy="state.type === 'loading'"
+    class="tw:max-h-[min(40%,max(4rem,100%-15.5rem))] tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
+    data-testid="previous-run-note"
+  >
+    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
+      <span class="tw:font-medium">{{ heading }}</span>
+      <UiSelect
+        v-if="choices.length > 1"
+        v-model="choice"
+        :items="choices"
+        :aria-label="t('previousRun.series')"
+        density="compact"
+        class="tw:w-64 tw:max-w-full"
+      />
+      <span v-if="ready" class="tw:text-muted">{{
+        t('previousRun.range', {
+          start: format(ready.comparison.start),
+          end: format(ready.comparison.end),
+        })
+      }}</span>
+      <!-- Always there, as readers only follow a region that they know -->
+      <div
+        aria-live="polite"
+        :class="{ 'tw:w-full': ready }"
+        data-testid="previous-run-result"
+      >
+        <template v-if="message">{{ message }}</template>
+        <template v-else>
+          <ul
+            class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
+          >
+            <li v-for="text in levelTexts" :key="text">{{ text }}</li>
+            <li>{{ maximumText }}</li>
+          </ul>
+          <p v-if="remarks.length > 0" class="tw:m-0">
+            {{ remarks.join(' ') }}
+          </p>
+          <p v-if="caveats.length > 0" class="tw:m-0 tw:text-muted">
+            {{ caveats.join(' ') }}
+          </p>
+        </template>
+      </div>
+      <UiButton
+        v-if="canRetry"
+        ref="retryButton"
+        variant="text"
+        size="sm"
+        @click="emit('retry')"
+        >{{ t('charts.tryAgain') }}</UiButton
+      >
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+/**
+ * What is different between two runs of a series, in words: when each is first
+ * above a level, and how high each gets, in the time that both cover.
+ */
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { UiSelect } from '@/components/ui/select'
+import { formatHours } from '@/lib/charts/v5/formatHours'
+import {
+  toShownValue,
+  type ComparedLevel,
+  type LevelComparison,
+  type RunMaximum,
+  type RunPassage,
+} from '@/lib/charts/v5/runComparison'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
+import type {
+  PreviousRunChoice,
+  PreviousRunState,
+} from '@/services/usePreviousRun'
+
+const props = defineProps<{
+  state: PreviousRunState
+  choices: PreviousRunChoice[]
+  /** Some of the series are ensembles, which are not in the choices */
+  hasEnsembles?: boolean
+}>()
+const emit = defineEmits<{ retry: [] }>()
+const choice = defineModel<string>('choice')
+
+const { t, n, locale } = useI18n()
+const { d } = useDisplayDateFormat()
+const format = (time: number) => d(time, 'shortDateTime')
+
+const note = useTemplateRef<HTMLElement>('note')
+const isScrollable = ref(false)
+function updateScrollable() {
+  const { scrollHeight = 0, clientHeight = 0 } = note.value ?? {}
+  isScrollable.value = scrollHeight > clientHeight
+}
+useResizeObserver(note, updateScrollable)
+// At its largest height another text does not resize it
+watch(
+  () => [props.state, props.choices],
+  () => nextTick(updateScrollable),
+)
+
+// The button goes away when it is used: the focus stays in the note
+const canRetry = computed(() =>
+  ['failed', 'currentFailed', 'bothFailed'].includes(props.state.type),
+)
+const retryButton = useTemplateRef<InstanceType<typeof UiButton>>('retryButton')
+watch(canRetry, async () => {
+  const button = retryButton.value?.$el as HTMLElement | undefined
+  if (!button || button !== document.activeElement) return
+  await nextTick()
+  note.value?.focus({ preventScroll: true })
+})
+
+const ready = computed(() =>
+  props.state.type === 'ready' ? props.state : undefined,
+)
+const heading = computed(() => {
+  const { t0 } = props.state
+  if (!t0) return t('previousRun.show')
+  return t(`previousRun.${ready.value ? 'heading' : 'name'}`, { t0 })
+})
+const message = computed(() =>
+  ready.value ? undefined : t(`previousRun.state.${props.state.type}`),
+)
+
+const withUnit = (value: number) =>
+  [toShownValue(value), ready.value?.unit].filter(Boolean).join(' ')
+
+const MINUTE = 60_000
+
+/** "2 d 15 h", in real time, also when the clock changes in between */
+function formatDuration(duration: number): string {
+  const minutes = Math.round(Math.abs(duration) / MINUTE)
+  const parts = [
+    ['days', Math.floor(minutes / 1440)],
+    ['hours', Math.floor(minutes / 60) % 24],
+    ['minutes', minutes % 60],
+  ] as const
+  return parts
+    .filter(([, count]) => count > 0)
+    .map(([unit, count]) => t(`runLine.${unit}`, { n: count }))
+    .join(' ')
+}
+
+/** A difference in words, which is of this run unless there is none */
+interface DifferenceText {
+  text: string
+  isEqual: boolean
+}
+
+function getTimeTexts(difference: number | undefined): DifferenceText[] {
+  if (difference === undefined) return []
+  if (Math.abs(difference) < MINUTE)
+    return [{ text: t('previousRun.sameTime'), isEqual: true }]
+  const key = difference < 0 ? 'earlier' : 'later'
+  const duration = formatDuration(difference)
+  return [{ text: t(`previousRun.${key}`, { duration }), isEqual: false }]
+}
+
+function getValueText(difference: number): DifferenceText {
+  if (difference === 0)
+    return { text: t('previousRun.sameValue'), isEqual: true }
+  const key = difference > 0 ? 'higher' : 'lower'
+  const value = withUnit(Math.abs(difference))
+  return { text: t(`previousRun.${key}`, { value }), isEqual: false }
+}
+
+/** " (this run 80 m higher, 2 d earlier)": says once which run it is about */
+function inBrackets(differences: DifferenceText[]): string {
+  if (differences.length === 0) return ''
+  const first = differences.findIndex(({ isEqual }) => !isEqual)
+  const texts = differences.map(({ text }, index) =>
+    index === first ? t('previousRun.thisRun', { difference: text }) : text,
+  )
+  return ` (${texts.join(', ')})`
+}
+
+const getLevelName = ({ value, names }: ComparedLevel) =>
+  [toShownValue(value), names.join(' / ')]
+    .filter((part) => part !== '')
+    .join(' ')
+
+function getPassageText(passage: RunPassage): string {
+  if (passage.type === 'from' || passage.type === 'later')
+    return t(`previousRun.passage.${passage.type}`, {
+      time: format(passage.time),
+    })
+  const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
+  return t(`previousRun.passage.${key}`)
+}
+
+function getLevelText(comparison: LevelComparison): string {
+  const { levels, current, previous, difference } = comparison
+  const types = [current.type, previous.type]
+  const names = new Intl.ListFormat(locale.value).format(
+    levels.map(getLevelName),
+  )
+  if (types.every((type) => type === 'below'))
+    return t('previousRun.bothBelow', { levels: names })
+  if (types.every((type) => type === 'below' || type === 'notAbove'))
+    return t('previousRun.neitherAbove', { levels: names })
+  return (
+    t('previousRun.level', {
+      level: names,
+      current: getPassageText(current),
+      previous: getPassageText(previous),
+    }) + inBrackets(getTimeTexts(difference))
+  )
+}
+
+const levelTexts = computed(
+  () => ready.value?.comparison.levels.map(getLevelText) ?? [],
+)
+
+const maximumText = computed(() => {
+  if (!ready.value) return ''
+  const { current, previous, difference } = ready.value.comparison
+  const getText = ({ max, maxTime }: RunMaximum) =>
+    t('previousRun.valueOn', { value: withUnit(max), time: format(maxTime) })
+  const text = t('previousRun.highest', {
+    current: getText(current),
+    previous: getText(previous),
+  })
+  if (!difference) return text
+  const { value, time } = difference
+  return text + inBrackets([getValueText(value), ...getTimeTexts(time)])
+})
+
+/** What one of the runs does at or after the end of the shared time */
+function getRemarks(run: RunMaximum, name: 'current' | 'previous'): string[] {
+  const { isRising, endsAt, later, maxTime } = run
+  const values = { run: t(`previousRun.run.${name}`) }
+  const texts: string[] = []
+  if (isRising) {
+    const key = endsAt === undefined ? 'rising' : 'endsRising'
+    texts.push(t(`previousRun.${key}`, { ...values, time: format(maxTime) }))
+  } else if (endsAt !== undefined) {
+    texts.push(t('previousRun.ends', { ...values, time: format(endsAt) }))
+  }
+  if (later) {
+    const value = withUnit(later.max)
+    const time = format(later.maxTime)
+    texts.push(t('previousRun.higherAfter', { ...values, value, time }))
+  }
+  return texts
+}
+const remarks = computed(() => {
+  const comparison = ready.value?.comparison
+  if (!comparison) return []
+  return [
+    ...getRemarks(comparison.current, 'current'),
+    ...getRemarks(comparison.previous, 'previous'),
+  ]
+})
+
+const caveats = computed(() => {
+  const comparison = ready.value?.comparison
+  if (!comparison) return []
+  const { imprecision } = comparison
+  const withGaps = (['current', 'previous'] as const).filter(
+    (name) => comparison[name].hasGaps,
+  )
+  return [
+    ...withGaps.map((name) =>
+      t('previousRun.gaps', { run: t(`previousRun.run.${name}`) }),
+    ),
+    ...(imprecision
+      ? [
+          t('charts.passages.imprecise', {
+            duration: formatHours(imprecision, n),
+          }),
+        ]
+      : []),
+    ...(props.hasEnsembles ? [t('previousRun.noEnsembles')] : []),
+  ]
+})
+</script>

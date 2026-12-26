@@ -1,0 +1,218 @@
+import { computed, defineAsyncComponent, defineComponent, h, ref } from 'vue'
+import {
+  provideHostRefreshContext,
+  provideHostWebserviceContext,
+} from '@deltares/fews-web-oc-composables'
+import {
+  frame,
+  frameProps,
+  matrixOf,
+  type FrameProps,
+} from '@/components/ui/storyFrame'
+import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
+import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { configManager } from '@/services/application-config'
+import {
+  useDisplayConfig,
+  useDisplayConfigFilter,
+} from '@/services/useDisplayConfig'
+import type { PreviousRunState } from '@/services/usePreviousRun'
+import { useUserSettingsStore } from '@/stores/userSettings'
+import PreviousRunNote from './PreviousRunNote.vue'
+
+const TimeSeriesWindowComponent = defineAsyncComponent(
+  () => import('./TimeSeriesWindowComponent.vue'),
+)
+
+/**
+ * A window with the display that the web service gives for a filter and a
+ * location. The test answers all requests, so also those for another run.
+ */
+export const Window = defineComponent({
+  props: {
+    ...frameProps,
+    width: { type: String, default: '900px' },
+    height: { type: String, default: '560px' },
+    engine: { type: String, default: 'v5' },
+    /** The display of a node in place of that of a filter */
+    node: { type: Boolean, default: false },
+  },
+  setup(props) {
+    const baseUrl = `${window.location.origin}/test-fews`
+    configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
+    provideHostWebserviceContext({
+      getBaseUrl: () => baseUrl,
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref<Date>() })
+    const userSettings = useUserSettingsStore()
+    const engine = userSettings.get('charts.engine')
+    if (engine?.type === 'oneOfMultiple') {
+      userSettings.add({ ...engine, value: props.engine })
+    }
+    const settings = getDefaultSettings().charts
+    settings.general.toolBar = 'true'
+    settings.general.startPanel = 'timeSeriesChart'
+    settings.verticalProfileChart.enabled = false
+
+    const locationIds = ref('north')
+    const refreshes = ref(0)
+    const filter = computed(() => ({
+      filterId: 'forecasts',
+      locationIds: locationIds.value,
+      // Another object, so the display is asked again
+      ...(refreshes.value > 0 ? { useDisplayUnits: true } : {}),
+    }))
+    const { displayConfig } = props.node
+      ? useDisplayConfig(baseUrl, { nodeId: 'coast' }, 'station')
+      : useDisplayConfigFilter(baseUrl, filter)
+
+    const button = (text: string, onClick: () => void) =>
+      h('button', { type: 'button', onClick }, text)
+    return () =>
+      frame(props as FrameProps, () => [
+        button('Other location', () => (locationIds.value = 'south')),
+        button('Ask again', () => refreshes.value++),
+        h('div', { style: { height: props.height, width: props.width } }, [
+          displayConfig.value &&
+            h(TimeSeriesWindowComponent, {
+              settings,
+              displayConfig: displayConfig.value,
+              elevationChartDisplayconfig: null,
+              informationContent: '',
+            }),
+        ]),
+      ])
+  },
+})
+
+const HOUR = 3_600_000
+const start = Date.UTC(2026, 11, 26, 8)
+const at = (hours: number) => start + hours * HOUR
+const maximum = (
+  max: number,
+  hours: number,
+  options: Partial<RunMaximum> = {},
+): RunMaximum => ({
+  max,
+  maxTime: at(hours),
+  hasGaps: false,
+  isRising: false,
+  ...options,
+})
+const comparison: RunComparison = {
+  start: at(0),
+  end: at(196),
+  levels: [
+    {
+      levels: [{ value: 390, names: ['High'] }],
+      current: { type: 'from', time: at(124) },
+      previous: { type: 'from', time: at(194) },
+      difference: -70 * HOUR,
+    },
+    {
+      levels: [
+        { value: 520, names: ['Very high'] },
+        { value: 600, names: ['Highest known'] },
+      ],
+      current: { type: 'below' },
+      previous: { type: 'below' },
+    },
+  ],
+  current: maximum(491.54, 191),
+  previous: maximum(422.18, 180),
+  difference: { value: 69.36, time: 11 * HOUR },
+}
+const ready = (options: Partial<RunComparison> = {}): PreviousRunState => ({
+  type: 'ready',
+  t0: 'T0 25 Dec, 09:00',
+  unit: 'm³/s',
+  comparison: { ...comparison, ...options },
+})
+const t0 = 'T0 25 Dec, 09:00'
+
+const states: Record<string, PreviousRunState> = {
+  ready: ready(),
+  rising: ready({
+    current: maximum(491.54, 191),
+    previous: maximum(422.18, 196, { isRising: true, endsAt: at(196) }),
+    difference: undefined,
+  }),
+  laterLevel: ready({
+    levels: [
+      {
+        levels: [{ value: 390, names: ['High'] }],
+        current: { type: 'later', time: at(210) },
+        previous: { type: 'below' },
+      },
+    ],
+    current: maximum(380, 196, { later: { max: 530, maxTime: at(215) } }),
+    previous: maximum(350, 180),
+    difference: undefined,
+  }),
+  imprecise: ready({
+    current: maximum(491.54, 191, {
+      hasGaps: true,
+      later: { max: 530, maxTime: at(210) },
+    }),
+    difference: undefined,
+    imprecision: 5 * HOUR,
+  }),
+  withoutLevels: ready({ levels: [] }),
+  manyLevels: ready({
+    levels: Array.from({ length: 14 }, (_, index) => ({
+      levels: [
+        { value: 300 + 10 * index, names: [`Warning level ${index + 1}`] },
+      ],
+      current: { type: 'from', time: at(100 + index) },
+      previous: { type: 'fromStart' },
+    })),
+  }),
+  loading: { type: 'loading' },
+  failed: { type: 'failed' },
+  currentFailed: { type: 'currentFailed', t0 },
+  bothFailed: { type: 'bothFailed', t0 },
+  none: { type: 'none' },
+  unknownRun: { type: 'unknownRun' },
+  newerRun: { type: 'newerRun' },
+  notInRun: { type: 'notInRun', t0 },
+  otherUnit: { type: 'otherUnit', t0 },
+  noValues: { type: 'noValues', t0 },
+  noSharedTime: { type: 'noSharedTime', t0 },
+  onlyEnsembles: { type: 'onlyEnsembles' },
+}
+
+const choices = [
+  'Discharge station north Forecast',
+  'Water level Forecast',
+].map((label) => ({ value: label, label }))
+
+/** The text below the charts in each of its states */
+export const States = defineComponent({
+  props: { ...frameProps, width: { type: String, default: '900px' } },
+  setup: (props) => () =>
+    frame(props as FrameProps, () =>
+      Object.entries(states).map(([name, state]) =>
+        h(
+          'div',
+          {
+            'data-testid': name,
+            style: {
+              width: props.width,
+              maxWidth: '100%',
+              height: name === 'manyLevels' ? '300px' : undefined,
+              marginBottom: '12px',
+            },
+          },
+          h(PreviousRunNote, {
+            state,
+            choices: name === 'imprecise' ? choices : [],
+            choice: choices[0].value,
+            hasEnsembles: name === 'imprecise',
+          }),
+        ),
+      ),
+    ),
+})
+
+export const Matrix = matrixOf(States)

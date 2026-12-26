@@ -13,7 +13,7 @@ export const RunLineLevel = {
   Icons: 5,
   /** No names */
   NoNames: 6,
-  /** No dots between the parts, less room between them, "+2" for "+2 runs" */
+  /** The switch for the previous run is its icon, no dots between the parts, less room between them, "+2" for "+2 runs" */
   Compact: 7,
   /** More than one line: all of the above still does not fit */
   Wrap: 8,

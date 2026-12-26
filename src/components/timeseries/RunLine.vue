@@ -8,9 +8,11 @@
       :runs="runs"
       :now="now"
       :newer-run="newerRun"
+      :previous-run="previousRun"
       :level="level"
       :show-index="showIndex"
       @open-task-overview="emit('open-task-overview')"
+      @toggle-previous-run="emit('toggle-previous-run')"
     />
     <!--
       A copy that nobody sees or reads, to find out what fits. The row that
@@ -27,6 +29,7 @@
         :runs="runs"
         :now="now"
         :newer-run="newerRun"
+        :previous-run="previousRun"
         :level="probeLevel"
         :show-index="showIndex"
         :class="isFitting ? '' : 'tw:w-max'"
@@ -65,6 +68,8 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
+  /** The switch for the previous run in the chart, when it can have one */
+  previousRun?: { isOn: boolean } | null
   /**
    * The display has series of more than one run, also when the line shows
    * one of them. That one then keeps its index, so it is not read as the
@@ -72,7 +77,10 @@ const props = defineProps<{
    */
   severalRuns?: boolean
 }>()
-const emit = defineEmits<{ 'open-task-overview': [] }>()
+const emit = defineEmits<{
+  'open-task-overview': []
+  'toggle-previous-run': []
+}>()
 
 const { locale } = useI18n()
 const showIndex = computed(() => props.severalRuns || props.runs.length > 1)
@@ -129,9 +137,17 @@ useResizeObserver(probeRow, () => {
   if (isFitting.value || probeRow()?.offsetWidth === contentWidth) return
   void fit()
 })
-watch([() => props.runs, () => props.now, () => props.newerRun, locale], fit, {
-  flush: 'post',
-})
+watch(
+  [
+    () => props.runs,
+    () => props.now,
+    () => props.newerRun,
+    () => !!props.previousRun,
+    locale,
+  ],
+  fit,
+  { flush: 'post' },
+)
 onMounted(() => {
   void fit()
   void document.fonts?.ready.then(fit)

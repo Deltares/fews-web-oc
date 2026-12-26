@@ -86,6 +86,7 @@ export function getChartLegend(
 }
 
 const MAX_TAIL_LENGTH = 24
+const RUN_SEPARATOR = ' · '
 
 /**
  * Splits a name in a part that can be cut off and an end that stays visible,
@@ -93,6 +94,10 @@ const MAX_TAIL_LENGTH = 24
  * belongs to the word before it.
  */
 export function splitName(name: string): { start: string; end: string } {
+  // The run of a series, as only that tells it from the other run
+  const run = name.lastIndexOf(RUN_SEPARATOR)
+  if (run > 0 && name.includes('T0 ', run))
+    return { start: name.slice(0, run), end: name.slice(run + 1) }
   const words = name.trim().split(/\s+/)
   let index = words.length - 1
   while (index > 0 && /^[[(].*[\])]$/.test(words[index])) index--
@@ -101,6 +106,10 @@ export function splitName(name: string): { start: string; end: string } {
     return { start: name, end: '' }
   return { start: words.slice(0, index).join(' '), end }
 }
+
+/** "Discharge · T0 25 Dec, 09:00", of which `splitName` keeps the run */
+export const addRunToName = (name: string, run: string) =>
+  `${name}${RUN_SEPARATOR}${run}`
 
 export interface FitOptions {
   /** The width of the button for the other entries */
