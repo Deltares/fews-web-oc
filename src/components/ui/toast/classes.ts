@@ -8,8 +8,10 @@ export const toastIcons: Partial<Record<ToastType, string>> = {
   error: 'mdi-close-circle',
 }
 
+// Only the toasts take the pointer: the region stays on the page when it is
+// empty and would cover the controls under it
 export const toastRegionClasses = [
-  'tw:w-[min(24rem,100vw)] tw:p-4 tw:outline-none',
+  'tw:w-[min(24rem,100vw)] tw:p-4 tw:outline-none tw:pointer-events-none',
   'tw:[&>ol]:flex tw:[&>ol]:flex-col tw:[&>ol]:gap-2',
   'tw:data-[side=bottom]:[&>ol]:flex-col-reverse',
 ].join(' ')
@@ -23,7 +25,7 @@ const toastColors = [
 ].join(' ')
 
 export const toastClasses = [
-  'tw:flex tw:items-start tw:gap-(--ui-control-gap) tw:ps-4 tw:pe-1 tw:py-1',
+  'tw:pointer-events-auto tw:flex tw:items-start tw:gap-(--ui-control-gap) tw:ps-4 tw:pe-1 tw:py-1',
   'tw:min-h-(--ui-control-height) tw:rounded-(--ui-radius-container) tw:shadow-(--ui-shadow)',
   'tw:text-(length:--ui-font-size) tw:select-none',
   toastColors,
