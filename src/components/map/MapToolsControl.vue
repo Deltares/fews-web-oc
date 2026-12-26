@@ -16,6 +16,7 @@ import {
 import { useStorage } from '@vueuse/core'
 import { GeoJSONStoreFeatures } from 'terra-draw'
 import { useI18n } from 'vue-i18n'
+import type { PointLike } from 'maplibre-gl'
 
 const props = defineProps<{
   /** In the map toolbar, where the tools start collapsed */
@@ -125,6 +126,20 @@ const addControl = (mode?: string, open = !props.docked) => {
 function getActiveMode() {
   return measureControl?.getTerraDrawInstance()?.getMode()
 }
+
+/** Whether a click or Enter at this place of the map is for the tools */
+function isUsedAt(point: PointLike): boolean {
+  const mode = getActiveMode()
+  if (!map || !mode) return false
+  if (DRAW_MODES.includes(mode)) return true
+  if (mode !== 'select') return false
+  // To take a feature, or to let go of it
+  const drawn = measureControl?.getTerraDrawInstance()?.getSnapshot() ?? []
+  if (drawn.some(({ properties }) => properties.selected)) return true
+  const layers = map.getLayersOrder().filter((id) => id.startsWith('td-'))
+  return map.queryRenderedFeatures(point, { layers }).length > 0
+}
+defineExpose({ isUsedAt })
 
 /** Expands the tools on the map and collapses them in the toolbar. */
 function updateExpanded(mode = getActiveMode()) {

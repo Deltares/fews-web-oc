@@ -11,6 +11,7 @@ import type { Layer } from '@deltares/fews-wms-requests'
 
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { useColourScalesStore } from '@/stores/colourScales'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import SpatialDisplayComponent from './SpatialDisplayComponent.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -76,9 +77,9 @@ function mockRequests() {
       const layer = url.searchParams.get('layers')!
       const range = url.searchParams.get('colorscalerange')
       asked.push([layer, range].filter(Boolean).join(' '))
-      // A test sets this to 'slow' or 'failing'
+      // A test sets this to 'slow', 'failing' or 'none', also without a range
       const mode = (window as any).storyLegend
-      if (range && mode === 'failing') {
+      if ((range && mode === 'failing') || mode === 'none') {
         return Promise.resolve(new Response('', { status: 500 }))
       }
       if (range && mode === 'slow') {
@@ -142,7 +143,10 @@ const Scenario = defineComponent({
   props: layerProps,
   setup(props) {
     mockRequests()
-    Object.assign(window, { storyStore: useColourScalesStore() })
+    Object.assign(window, {
+      storyStore: useColourScalesStore(),
+      storySettings: useUserSettingsStore(),
+    })
     const capabilities = computed(() => {
       const { title, labels, run } = layers[props.layer]
       return {

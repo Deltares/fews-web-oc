@@ -28,9 +28,7 @@ import {
   TimeSeriesGridActionsFilter,
   type TopologyNode,
 } from '@deltares/fews-pi-requests'
-import { toMercator } from '@turf/projection'
-import circle from '@turf/circle'
-import bbox from '@turf/bbox'
+import { getPointArea } from '@/lib/map/pointValue'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import {
   type ComponentSettings,
@@ -107,23 +105,13 @@ function getTimeSeriesGridActionsFilter(
   if (!layerCapabilities.value?.boundingBox) return
   if (!layerValueTimeRange.value) return
 
-  const coordinates = [+longitude, +latitude]
-  const [x, y] = toMercator(coordinates)
-  const clickRadius = circle(coordinates, 10, { steps: 4, units: 'kilometers' })
-  const bboxArray = bbox(clickRadius)
-  const mercatorBbox = [
-    ...toMercator(bboxArray.slice(0, 2)),
-    ...toMercator(bboxArray.slice(-2)),
-  ]
   const [startDate, endDate] = layerValueTimeRange.value
 
   return {
     layers: props.layerName,
-    x,
-    y,
+    ...getPointArea({ lng: +longitude, lat: +latitude }),
     startTime: startDate.toISOString(),
     endTime: endDate.toISOString(),
-    bbox: mercatorBbox,
     documentFormat: 'PI_JSON',
     useDisplayUnits: userSettings.useDisplayUnits,
     taskRunId: props.taskRunId,

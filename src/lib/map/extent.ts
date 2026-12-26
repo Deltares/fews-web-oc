@@ -31,6 +31,19 @@ export function isWorldBox(box: LngLatBounds): boolean {
   return box.getEast() - box.getWest() >= WORLD_WIDTH
 }
 
+/**
+ * The first box that says where to look. One around the whole world does not,
+ * and neither does one without a size: FEWS sends such boxes for some grids of
+ * a small area, with west just east of east.
+ */
+export function findUsefulBox(
+  boxes: (LngLatBounds | undefined)[],
+): LngLatBounds | undefined {
+  return boxes
+    .map(toValidBox)
+    .find((box) => box && !isWorldBox(box) && box.getEast() > box.getWest())
+}
+
 /** Whether a part of the box is in the view, on any copy of the world */
 export function isInView(view: LngLatBounds, box: LngLatBounds): boolean {
   if (box.getNorth() < view.getSouth() || box.getSouth() > view.getNorth()) {
