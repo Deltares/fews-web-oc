@@ -82,7 +82,10 @@ test.describe('TreeMenu', () => {
     const tree = component.locator('[data-test-id="topology-tree"]')
     const active = tree.getByRole('link', { name: 'Water levels' })
     await expect(active).toHaveClass(/active/)
-    await expect(tree.getByRole('status')).toHaveText(['12', '4'])
+    await expect(tree.getByText(/with crossings$/)).toHaveText([
+      '12 locations with crossings',
+      '4 locations with crossings',
+    ])
 
     const meteo = tree.getByRole('button', { name: 'Meteorology' })
     await expect(meteo).toHaveAttribute('aria-expanded', 'false')

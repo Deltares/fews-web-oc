@@ -591,15 +591,38 @@ function toggleTreeItem(item: SearchItem): void {
   openedTreeIds.value = next
 }
 
+// Names that more than one location has
+const equalLocationNames = computed(() => {
+  const ids = new Map<string, Set<string>>()
+  const add = (items: SearchItem[]) => {
+    for (const item of items) {
+      if (item.type !== 'location') continue
+      const other = ids.get(item.normalizedLabel)
+      if (other) other.add(item.id)
+      else ids.set(item.normalizedLabel, new Set([item.id]))
+      add(item.children ?? [])
+    }
+  }
+  add(searchContext.items)
+  return new Set(
+    [...ids].filter(([, set]) => set.size > 1).map(([name]) => name),
+  )
+})
+
 function showLocationId(item: SearchItem): boolean {
   const query = normalizedSearchQuery.value
 
-  if (!query || item.type !== 'location') {
+  if (item.type !== 'location') {
     return false
   }
 
+  // Without the id, locations with the same name cannot be told apart
+  if (equalLocationNames.value.has(item.normalizedLabel)) return true
+
   return (
-    item.normalizedId.includes(query) && !item.normalizedLabel.includes(query)
+    !!query &&
+    item.normalizedId.includes(query) &&
+    !item.normalizedLabel.includes(query)
   )
 }
 

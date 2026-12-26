@@ -9,18 +9,38 @@ import ChartLegend from '@/components/charts/ChartLegend.vue'
 import ChartLegendOverlay from '@/components/charts/ChartLegendOverlay.vue'
 
 vi.mock('@/stores/warningLevels', () => ({
-  useWarningLevelsStore: () => ({ warningLevels: [], crossings: [] }),
+  useWarningLevelsStore: () => ({
+    request: { status: 'ready', stale: false },
+    locationCount: undefined,
+    kind: 'noLevels',
+  }),
+}))
+vi.mock('@/stores/topologyNodes', () => ({
+  useTopologyNodesStore: () => ({ getNodeById: () => undefined }),
 }))
 
 test('an agent can activate the thresholds button', async () => {
   const onClick = vi.fn()
   const agent = createAgent()
   const app = createApp(() => h(ThresholdsButton, { active: true, onClick }))
-  app.use(createI18n({ legacy: false, locale: 'en' }))
+  app.use(
+    createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: {
+        en: {
+          sidePanel: { thresholds: 'Thresholds overview' },
+          thresholds: { noOwnLevels: 'No thresholds for this node itself' },
+        },
+      },
+    }),
+  )
   app.mount(document.body.appendChild(document.createElement('div')))
   try {
     await nextTick()
-    await agent.act({ steps: [{ ref: 'Thresholds button', action: 'press' }] })
+    await agent.act({
+      steps: [{ ref: 'Thresholds overview', action: 'press' }],
+    })
     expect(onClick).toHaveBeenCalledOnce()
   } finally {
     app.unmount()

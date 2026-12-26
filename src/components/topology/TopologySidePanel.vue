@@ -5,7 +5,7 @@
       :key="sidePanel.type"
       :is="sidePanel.button"
       :active="rootPanelType === sidePanel.type"
-      @click="toggleSidePanel(sidePanel.type)"
+      @click="togglePersistentPanel(sidePanel.type, $event)"
     />
     <!-- On small screens the other panels are in the menu of the app bar -->
     <template v-if="!mobile">
@@ -48,7 +48,7 @@
       aria-controls="main-side-panel"
       :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"
-      @click="toggleSidePanel(panel.type)"
+      @click="togglePersistentPanel(panel.type, $event)"
     />
     <UiIconButton
       v-for="panel in menuSidePanels"
@@ -66,6 +66,7 @@
   </Teleport>
 
   <SidePanelContent
+    ref="content"
     v-if="activePanel !== null"
     :title="getTitleForSidePanel(activePanel.type)"
     :width="findSidePanel(activePanel.type)?.width"
@@ -76,6 +77,7 @@
     @update:pinned="storedPinned = $event"
     @back="popPanel()"
     @close="closePanels()"
+    @escape="onEscape"
   >
     <div
       v-for="(panel, index) in panelStack"
@@ -108,7 +110,9 @@ import {
   inject,
   computed,
   onUnmounted,
+  nextTick,
   ref,
+  useTemplateRef,
   watch,
   watchEffect,
 } from 'vue'
@@ -316,6 +320,41 @@ function toggleSidePanel(type: SidePanelType): void {
   } else {
     openSidePanel(type)
   }
+}
+
+// The thresholds panel opened with the keyboard: the focus goes into it, and
+// Escape closes it and gives the focus back. Other panels, such as the one to
+// run tasks with its input, are left alone.
+const content = useTemplateRef('content')
+let opener: HTMLElement | undefined
+
+async function togglePersistentPanel(type: SidePanelType, event?: MouseEvent) {
+  toggleSidePanel(type)
+  const target = event?.currentTarget
+  // A click of the keyboard has no pointer presses to count
+  const byKeyboard = event?.detail === 0 && target instanceof HTMLElement
+  opener =
+    type === 'thresholds' && rootPanelType.value === type && byKeyboard
+      ? target
+      : undefined
+  if (!opener) return
+  await nextTick()
+  await content.value?.focus()
+}
+
+watch(
+  () => activePanel.value?.type,
+  (type) => {
+    if (type !== 'thresholds') opener = undefined
+  },
+)
+
+function onEscape() {
+  if (!opener) return
+  const target = opener
+  opener = undefined
+  closePanels()
+  target.focus()
 }
 
 // Small screens have no room for a button next to the menu of the app bar.

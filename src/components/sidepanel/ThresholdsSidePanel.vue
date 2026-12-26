@@ -1,113 +1,276 @@
 <template>
-  <div
-    v-if="warningLevelsStore.warningLevels.length"
-    class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2 tw:justify-between"
+  <UiToggleGroup
+    v-model="scope"
+    mandatory
+    size="sm"
+    :aria-label="t('thresholds.scope')"
+    class="tw:shrink-0 tw:self-start tw:m-2"
   >
-    {{ t('thresholds.warningSeverityLevels') }}
-    <UiMenu v-if="hasMultipleCrossingsAtLocation">
-      <UiMenuTrigger variant="tonal"
-        >{{ t('thresholds.count') }}: {{ t(`thresholds.countBy.${countType}`)
-        }}<UiIcon name="mdi-chevron-down" />
-      </UiMenuTrigger>
-      <UiMenuContent>
-        <UiMenuRadioGroup v-model:value="countType">
-          <UiMenuRadioItem v-for="type in countTypes" :key="type" :value="type">
-            {{ t(`thresholds.countBy.${type}`) }}
-          </UiMenuRadioItem>
-        </UiMenuRadioGroup>
-      </UiMenuContent>
-    </UiMenu>
-  </div>
-  <UiChipGroup
-    v-if="warningLevelsStore.warningLevels.length"
-    :aria-label="t('thresholds.warningSeverityLevels')"
-    class="tw:px-2 tw:py-2 tw:flex tw:flex-wrap tw:flex-none"
-    v-model="warningLevelsStore.selectedWarningLevelIds"
-    multiple
-    column
-  >
-    <template
-      v-for="(level, index) in warningLevelsStore.warningLevels"
-      :key="level.id"
-    >
-      <div
-        v-if="showSeverityZeroSeparator(index)"
-        class="tw:my-1 severity-zero-separator tw:h-6"
-        aria-hidden="true"
-      ></div>
-      <UiChip :value="level.id" square>
-        <img
-          v-if="level.icon"
-          width="20"
-          height="20"
-          :src="level.icon"
-          alt=""
-        />{{ level.name }}
-        <span class="tw:ms-2">{{
-          countType === 'Locations' ? level.locationCount : level.count
-        }}</span>
-      </UiChip>
-    </template>
-  </UiChipGroup>
-  <h3
-    v-if="warningLevelsStore.warningLevels.length"
-    class="tw:m-0 tw:p-2 tw:text-sm tw:font-medium"
-  >
-    {{ t('thresholds.activeThresholdCrossings') }}
-  </h3>
-  <div v-else class="tw:p-4 tw:text-muted">
-    {{ t('thresholds.noThresholdCrossing') }}
-  </div>
-  <!-- Important to have item-height as it greatly improves performance -->
-  <UiVirtualList
-    ref="virtualScroll"
-    :aria-label="t('thresholds.activeThresholdCrossings')"
-    class="scroll-container tw:flex-1"
-    :items="groupedCrossings"
-    :item-height="52"
-  >
-    <template #default="{ item: crossingsGroup }">
-      <div class="tw:my-1 tw:mx-2">
-        <ThresholdSummary
-          :crossings="crossingsGroup"
-          :isSelected="crossingsGroup[0].locationId === locationIds"
-          :selectable="selectable"
-          @navigate="emit('navigate', $event)"
+    <UiToggle value="node">{{ t('thresholds.thisNode') }}</UiToggle>
+    <UiToggle value="all">{{ t('thresholds.allNodes') }}</UiToggle>
+  </UiToggleGroup>
+
+  <template v-if="scope === 'all'">
+    <ThresholdsNotice
+      v-if="allNodes.status !== 'ready'"
+      :text="
+        allNodes.status === 'loading'
+          ? t('thresholds.loading')
+          : t('thresholds.notAvailable')
+      "
+      :retry="allNodes.status === 'failed'"
+      :busy="allNodes.retrying"
+      @retry="allNodes.retry()"
+    />
+    <template v-else>
+      <ThresholdsNotice
+        v-if="allNodes.stale"
+        :text="notUpdated(allNodes.checkedAt)"
+        retry
+        :busy="allNodes.retrying"
+        @retry="allNodes.retry()"
+      />
+      <div class="tw:flex-1 tw:min-h-0 tw:overflow-auto">
+        <ThresholdNodesTree
+          v-if="allTree.nodes.length"
+          :nodes="allTree.nodes"
+          :label="t('thresholds.allNodes')"
+          @open="openNode"
         />
+        <p v-else-if="!allTree.unlisted" class="tw:m-0 tw:px-3 tw:py-2">
+          {{ t('thresholds.noCrossingsInNodes') }}
+        </p>
+        <p v-if="allTree.unlisted" class="tw:m-0 tw:px-3 tw:py-2 tw:text-muted">
+          {{ t('thresholds.unlistedNodes', allTree.unlisted) }}
+        </p>
+        <p
+          v-if="allTree.nodes.length"
+          class="tw:m-0 tw:px-3 tw:py-2 tw:text-sm tw:text-muted"
+        >
+          {{ t('thresholds.noTotal') }}
+        </p>
+      </div>
+      <div :class="footerClasses">
+        {{ t('thresholds.allNodes') }} ·
+        {{ checked(allNodes.checkedAt) }}
       </div>
     </template>
-  </UiVirtualList>
+  </template>
+
+  <ThresholdsNotice
+    v-else-if="request.status !== 'ready'"
+    :text="
+      request.status === 'loading'
+        ? t('thresholds.loading')
+        : t('thresholds.notAvailable')
+    "
+    :retry="request.status === 'failed'"
+    :busy="request.retrying"
+    @retry="request.retry()"
+  />
+
+  <template v-else>
+    <ThresholdsNotice
+      v-if="request.stale"
+      :text="notUpdated(request.checkedAt)"
+      retry
+      :busy="request.retrying"
+      @retry="request.retry()"
+    />
+
+    <output v-if="store.kind === 'unknown'" class="tw:block tw:px-3 tw:py-2">
+      {{ t('thresholds.notAvailable') }}
+    </output>
+
+    <div
+      v-else-if="store.kind === 'noLevels'"
+      class="tw:flex-1 tw:min-h-0 tw:overflow-auto"
+    >
+      <p class="tw:m-0 tw:px-3 tw:py-2">{{ t('thresholds.noOwnLevels') }}</p>
+      <ThresholdsNotice
+        v-if="allNodes.status !== 'ready'"
+        :text="
+          allNodes.status === 'loading'
+            ? t('thresholds.belowLoading')
+            : t('thresholds.belowNotAvailable')
+        "
+        :retry="allNodes.status === 'failed'"
+        :busy="allNodes.retrying"
+        @retry="allNodes.retry()"
+      />
+      <template v-else>
+        <ThresholdsNotice
+          v-if="allNodes.stale"
+          :text="notUpdated(allNodes.checkedAt)"
+          retry
+          :busy="allNodes.retrying"
+          @retry="allNodes.retry()"
+        />
+        <template v-if="belowNodes.length">
+          <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
+            {{ t('thresholds.crossingsBelow') }}
+          </h3>
+          <ThresholdNodesTree
+            :nodes="belowNodes"
+            :label="t('thresholds.crossingsBelow')"
+            @open="openNode"
+          />
+        </template>
+        <p v-else-if="unlistedCount" class="tw:m-0 tw:px-3 tw:py-2">
+          {{ t('thresholds.countedElsewhere', unlistedCount) }}
+        </p>
+      </template>
+    </div>
+
+    <template v-else>
+      <UiChipGroup
+        v-if="store.warningLevels.length"
+        v-model="store.selectedWarningLevelIds"
+        :aria-label="t('thresholds.warningSeverityLevels')"
+        class="tw:px-2 tw:pb-2 tw:flex tw:flex-wrap tw:flex-none tw:gap-1!"
+        multiple
+        column
+      >
+        <!-- The separator wraps together with the level after it -->
+        <div
+          v-for="(level, index) in store.warningLevels"
+          :key="level.id"
+          class="tw:flex tw:items-center tw:gap-1 tw:min-w-0 tw:max-w-full"
+        >
+          <div
+            v-if="showSeverityZeroSeparator(index)"
+            class="tw:my-1 severity-zero-separator tw:h-6"
+            aria-hidden="true"
+          ></div>
+          <!-- "2 · 6 loc.": a level can be named with a number -->
+          <UiChip
+            :value="level.id"
+            square
+            class="tw:max-w-full tw:px-2!"
+            :aria-label="levelLabel(level)"
+            :title="levelTitle(level)"
+          >
+            <ThresholdLevelMark :icon="level.icon" />
+            <span class="tw:min-w-0 tw:truncate">{{ levelName(level) }}</span>
+            <span aria-hidden="true">·</span>
+            <!-- The unit is drawn by CSS: it is short for what the name says in
+                 full, so the name holds all the text of the button -->
+            <span
+              class="level-count tw:shrink-0"
+              :data-unit="t('thresholds.levelUnit', level.locationCount ?? 2)"
+              >{{ level.locationCount ?? '–' }}</span
+            >
+          </UiChip>
+        </div>
+      </UiChipGroup>
+      <p
+        v-if="store.selectedWarningLevelIds.length"
+        class="tw:m-0 tw:px-3 tw:pb-1 tw:text-sm tw:text-muted"
+      >
+        {{ t('thresholds.filterNote') }}
+      </p>
+      <h3
+        v-if="rows.length"
+        class="tw:m-0 tw:px-2 tw:py-1 tw:text-sm tw:font-medium"
+      >
+        {{ t('thresholds.activeThresholdCrossings') }}
+      </h3>
+      <p v-else-if="store.crossings.length" class="tw:m-0 tw:px-3 tw:py-2">
+        {{ t('thresholds.noneSelected') }}
+      </p>
+      <output v-else class="tw:block tw:px-3 tw:py-2">
+        {{
+          store.locationCount === 0
+            ? t('thresholds.noCrossingsReported', { node: nodeName })
+            : t('thresholds.countNotAvailable')
+        }}
+      </output>
+      <!-- Whether the nodes below have crossings is not known yet -->
+      <ThresholdsNotice
+        v-if="belowUnknown"
+        :text="
+          allNodes.status === 'loading'
+            ? t('thresholds.belowLoading')
+            : t('thresholds.belowNotAvailable')
+        "
+        :retry="allNodes.status === 'failed'"
+        :busy="allNodes.retrying"
+        @retry="allNodes.retry()"
+      />
+      <div v-if="showBelow" class="tw:flex-1 tw:min-h-0 tw:overflow-auto">
+        <h3 class="tw:m-0 tw:px-3 tw:py-1 tw:text-sm tw:font-medium">
+          {{ t('thresholds.crossingsBelow') }}
+        </h3>
+        <ThresholdNodesTree
+          :nodes="belowNodes"
+          :label="t('thresholds.crossingsBelow')"
+          @open="openNode"
+        />
+      </div>
+      <!-- Important to have item-height as it greatly improves performance -->
+      <UiVirtualList
+        v-if="!showBelow"
+        ref="virtualScroll"
+        :aria-label="t('thresholds.activeThresholdCrossings')"
+        class="scroll-container tw:flex-1"
+        :items="rows"
+        :item-height="52"
+      >
+        <template #default="{ item: group }">
+          <div class="tw:my-1 tw:mx-2">
+            <ThresholdSummary
+              :crossings="group"
+              :now="now"
+              :isSelected="group[0].locationId === locationIds"
+              :selectable="selectable"
+              @navigate="emit('navigate', $event)"
+            />
+          </div>
+        </template>
+      </UiVirtualList>
+    </template>
+
+    <div :class="footerClasses">
+      <template v-if="nodeName">{{ nodeName }} · </template>
+      <!-- Not "0 locations" above a list of nodes that have crossings -->
+      <template v-if="store.locationCount !== undefined && !showBelow">
+        {{ t('thresholds.locations', store.locationCount) }} ·
+      </template>
+      {{ checked(request.checkedAt) }}
+    </div>
+  </template>
 </template>
 
 <script setup lang="ts">
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiChipGroup from '@/components/ui/chip/UiChipGroup.vue'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import {
-  UiMenu,
-  UiMenuTrigger,
-  UiMenuContent,
-  UiMenuRadioGroup,
-  UiMenuRadioItem,
-} from '@/components/ui/menu'
+import UiToggle from '@/components/ui/button/UiToggle.vue'
+import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
+import ThresholdLevelMark from '@/components/thresholds/ThresholdLevelMark.vue'
+import ThresholdNodesTree from '@/components/thresholds/ThresholdNodesTree.vue'
+import ThresholdSummary from '@/components/thresholds/ThresholdSummary.vue'
+import ThresholdsNotice from '@/components/thresholds/ThresholdsNotice.vue'
 
-import type {
-  LevelThresholdCrossings,
-  TopologyNode,
-} from '@deltares/fews-pi-requests'
-import { computed, watch, nextTick, onMounted, useTemplateRef, ref } from 'vue'
+import type { TopologyNode } from '@deltares/fews-pi-requests'
+import { computed, watch, nextTick, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NavigateRoute } from '@/lib/router/types'
-import { nodeHasMap } from '@/lib/topology/nodes'
+import { nodeHasMap, recursiveUpdateNode } from '@/lib/topology/nodes'
+import { toCheckedTime } from '@/lib/thresholds/checkedTime'
+import type { WarningLevel } from '@/lib/thresholds/types'
+import { crossingNodeTree, groupByLocation } from '@/lib/thresholds/overview'
+import type { ColumnItem } from '@/components/general/ColumnItem'
 
 import { useWarningLevelsStore } from '@/stores/warningLevels'
-
-import ThresholdSummary from '@/components/thresholds/ThresholdSummary.vue'
+import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { useSystemTimeStore } from '@/stores/systemTime'
 
 const { t } = useI18n()
-const warningLevelsStore = useWarningLevelsStore()
+const store = useWarningLevelsStore()
+const topologyNodesStore = useTopologyNodesStore()
+const systemTimeStore = useSystemTimeStore()
 
 interface Props {
   topologyNode?: TopologyNode
@@ -120,56 +283,153 @@ interface Emits {
 }
 const emit = defineEmits<Emits>()
 
+const request = computed(() => store.request)
+const allNodes = computed(() => store.allNodes)
+
+const nodeName = computed(() => props.topologyNode?.name ?? '')
+
+const footerClasses =
+  'tw:shrink-0 tw:border-t tw:border-(--ui-border) tw:px-3 tw:py-1 tw:text-sm tw:text-muted'
+
+// All nodes where there is no node, or one without levels of its own, unless
+// the user chose otherwise
+const scope = computed<'node' | 'all'>({
+  get() {
+    if (store.scopeChoice) return store.scopeChoice
+    const node = props.topologyNode
+    const noLevels =
+      !node?.filterIds?.length ||
+      (request.value.status === 'ready' && store.kind === 'noLevels')
+    return noLevels ? 'all' : 'node'
+  },
+  set: (value) => (store.scopeChoice = value),
+})
+
 const selectable = computed<boolean>(() => {
   const node = props.topologyNode
   return node !== undefined && nodeHasMap(node)
 })
 
-const virtualScroll = useTemplateRef('virtualScroll')
+// Per minute, so the rows are not sorted again every second
+const now = computed(
+  () => Math.floor(systemTimeStore.systemTime.getTime() / 60_000) * 60_000,
+)
 
-const countTypes = ['Locations', 'Crossings'] as const
-const countType = ref<(typeof countTypes)[number]>('Locations')
+const rows = computed(() =>
+  groupByLocation(store.selectedCrossings, now.value, store.levelOrder),
+)
 
-const groupedCrossings = computed(() => {
-  const grouped: Record<string, LevelThresholdCrossings[]> = {}
-  warningLevelsStore.selectedCrossings.forEach((crossing) => {
-    const key = crossing.locationId
-    if (!grouped[key]) {
-      grouped[key] = []
-    }
-    grouped[key].push(crossing)
-  })
-  return Object.values(grouped)
+const menuItems = computed(() =>
+  recursiveUpdateNode(store.menuNodes, undefined, false, undefined),
+)
+const counts = computed(
+  () =>
+    new Map(
+      store.allNodes.counts.flatMap(({ id, count }) =>
+        count ? [[id, count] as const] : [],
+      ),
+    ),
+)
+
+// A node that only holds other nodes has no page of its own
+function canOpen(id: string): boolean {
+  const node = topologyNodesStore.getNodeById(id)
+  return !!node && (!node.topologyNodes?.length || !!node.filterIds?.length)
+}
+
+const allTree = computed(() =>
+  crossingNodeTree(menuItems.value, counts.value, canOpen),
+)
+
+function findItem(items: ColumnItem[], id: string): ColumnItem | undefined {
+  for (const item of items) {
+    const found = item.id === id ? item : findItem(item.children ?? [], id)
+    if (found) return found
+  }
+  return undefined
+}
+
+const belowNodes = computed(() => {
+  const id = props.topologyNode?.id
+  const item = id === undefined ? undefined : findItem(menuItems.value, id)
+  return crossingNodeTree(item?.children ?? [], counts.value, canOpen).nodes
 })
 
-// Only show the menu if there are multiple crossings at a location
-// otherwise switching between locations or crossings changes nothing
-const hasMultipleCrossingsAtLocation = computed(() =>
-  groupedCrossings.value.some((group) => group.length > 1),
+// Below a node with locations of its own where nothing is crossed
+const showBelow = computed(
+  () => store.kind === 'nothing' && belowNodes.value.length > 0,
 )
+
+const belowUnknown = computed(
+  () =>
+    store.kind === 'nothing' &&
+    !!props.topologyNode?.topologyNodes?.length &&
+    allNodes.value.status !== 'ready',
+)
+
+// What FEWS counts for a node of which no node below with a count is listed
+const unlistedCount = computed(() => store.thresholds?.locationCount ?? 0)
+
+function openNode(nodeId: string) {
+  emit('navigate', { name: 'TopologyDisplay', params: { nodeId } })
+}
+
+function notUpdated(date: Date | undefined) {
+  return t('thresholds.notUpdated', { time: toCheckedTime(date) })
+}
+
+function checked(date: Date | undefined) {
+  return t('thresholds.checked', { time: toCheckedTime(date) })
+}
+
+const virtualScroll = useTemplateRef('virtualScroll')
 
 // Scroll to the selected item
 async function scrollToSelectedItem() {
   if (!virtualScroll.value) return
-  const selectedIndex = groupedCrossings.value.findIndex(
+  const selectedIndex = rows.value.findIndex(
     (group) => group[0].locationId === props.locationIds,
   )
   if (selectedIndex !== -1) {
     // Wait for the next DOM update cycle
     await nextTick()
     // Scroll to the item
-    virtualScroll.value.scrollToIndex(selectedIndex)
+    virtualScroll.value?.scrollToIndex(selectedIndex)
   }
 }
 
-watch([() => props.locationIds, groupedCrossings], scrollToSelectedItem)
+// Not on each new minute: that would scroll away from what is being read
+watch(
+  [() => props.locationIds, () => store.selectedCrossings],
+  scrollToSelectedItem,
+  { flush: 'post' },
+)
 
 // Scroll to the selected item when we directly navigate to the page
 onMounted(scrollToSelectedItem)
 
+function levelName(level: WarningLevel) {
+  return level.name || t('thresholds.severity', { severity: level.severity })
+}
+
+// The count in full, so it is not taken for a part of the name
+function levelLabel(level: WarningLevel) {
+  const name = levelName(level)
+  const count = level.locationCount
+  return count === undefined
+    ? t('thresholds.levelNotCounted', { name })
+    : t('thresholds.levelLabel', { name, count }, count)
+}
+
+// With the name in full: a long one is cut off on the button
+function levelTitle(level: WarningLevel) {
+  const name = levelName(level)
+  return level.severity > 0 ? `${name}. ${t('thresholds.levelHint')}` : name
+}
+
 function showSeverityZeroSeparator(index: number): boolean {
   if (index <= 0) return false
-  const levels = warningLevelsStore.warningLevels
+  const levels = store.warningLevels
   const currentSeverity = levels[index]?.severity
   const previousSeverity = levels[index - 1]?.severity
   return currentSeverity === 0 && previousSeverity !== 0
@@ -177,6 +437,10 @@ function showSeverityZeroSeparator(index: number): boolean {
 </script>
 
 <style scoped>
+.level-count::after {
+  content: ' ' attr(data-unit);
+}
+
 .severity-zero-separator {
   border-left: 1px solid var(--ui-border);
 }
