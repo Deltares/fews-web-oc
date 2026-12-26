@@ -2181,20 +2181,7 @@ function applySavedChanges(savedSeriesIds: readonly string[]) {
   let hasChange = false
   for (const edited of newTableData.value) {
     const row = rows[rowOfTime.get(edited.date.getTime()) ?? -1]
-    if (!row) continue
-    let isRowSaved = false
-    for (const seriesId of savedSeriesIds) {
-      if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
-      const data = edited[seriesId]
-      const original = row[seriesId]
-      if (!data || data instanceof Date) continue
-      row[seriesId] = getSavedCell(
-        data,
-        original instanceof Date ? undefined : original,
-      )
-      isRowSaved = true
-    }
-    if (!isRowSaved) continue
+    if (!row || !applySavedRow(edited, row, savedSeriesIds)) continue
     hasChange = true
     // A new row with a saved value is a row as any other, also for a series
     // that is still edited: it stays when that edit is cancelled, its time
@@ -2203,6 +2190,27 @@ function applySavedChanges(savedSeriesIds: readonly string[]) {
     delete edited.isNewRow
   }
   if (hasChange) tableData.value = [...rows]
+}
+
+/** Whether the row got a saved cell */
+function applySavedRow(
+  edited: TableData,
+  row: TableData,
+  savedSeriesIds: readonly string[],
+) {
+  let isRowSaved = false
+  for (const seriesId of savedSeriesIds) {
+    if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
+    const data = edited[seriesId]
+    const original = row[seriesId]
+    if (!data || data instanceof Date) continue
+    row[seriesId] = getSavedCell(
+      data,
+      original instanceof Date ? undefined : original,
+    )
+    isRowSaved = true
+  }
+  return isRowSaved
 }
 
 async function save(seriesId: string) {
