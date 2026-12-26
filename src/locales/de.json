@@ -133,7 +133,9 @@
       "selectCells": "Zellen auswählen",
       "extendSelection": "Zeilenauswahl erweitern oder anpassen",
       "saveColumn": "Spalte speichern",
-      "deselectRows": "Zeilenauswahl aufheben"
+      "deselectRows": "Zeilenauswahl aufheben",
+      "nextToCheck": "Zur nächsten zu prüfenden Zelle",
+      "previousToCheck": "Zur vorherigen zu prüfenden Zelle"
     },
     "displays": {
       "byNumber": "Anzeige über ihre Nummer wählen oder ihren Namen tippen"
@@ -829,6 +831,33 @@
     "allFlaggedHint": "Jeder Wert in den geladenen Zeilen hat diese Kennzeichnung",
     "earlierNotLoaded": "Frühere Zeilen nicht geladen",
     "laterNotLoaded": "Spätere Zeilen nicht geladen",
-    "notSaved": "{count} nicht gespeichert"
+    "notSaved": "{count} nicht gespeichert",
+    "toCheck": {
+      "label": "Zu prüfende Zellen",
+      "count": "{count} zu prüfen",
+      "position": "{position} von {count}",
+      "previous": "Vorherige zu prüfende Zelle",
+      "next": "Nächste zu prüfende Zelle",
+      "choose": "Wählen, was zu prüfen ist",
+      "loadedOnly": "in den geladenen Zeilen",
+      "kind": {
+        "unsaved": "Nicht gespeichert",
+        "gap": "Lücken",
+        "unreliable": "Unzuverlässig",
+        "doubtful": "Zweifelhaft",
+        "comment": "Kommentare"
+      },
+      "one": {
+        "unsaved": "Nicht gespeichert",
+        "gap": "Lücke",
+        "unreliable": "Unzuverlässig",
+        "doubtful": "Zweifelhaft",
+        "comment": "Kommentar"
+      },
+      "stop": "{kind}, {name}, {time}",
+      "range": "{from} bis {to}",
+      "fromTop": "Wieder von oben: {text}",
+      "fromEnd": "Wieder vom Ende: {text}"
+    }
   }
 }

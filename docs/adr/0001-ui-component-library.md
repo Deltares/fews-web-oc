@@ -889,7 +889,8 @@ part of this; that happens per feature (#2411), as for #2420.
   router links (`to`, a real `<a href>` so modifier clicks open a tab),
   external links (`href`, `target`) and actions (`@select`). Menus stay
   popovers on phones (ui-sdk.dev `presentation="auto"` sheets are not used
-  yet).
+  yet). `UiMenuCheckboxItem` (`v-model:checked`) is a choice that is on or off
+  by itself; the menu stays open to change several.
 - **Tooltips.** `UiTooltip` opens after `delay` (500ms, Vuetify's default
   hover delay) on hover, at once on keyboard focus, closes on Escape and is
   `aria-describedby` of its trigger. On touch it keeps the long press of

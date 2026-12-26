@@ -641,12 +641,17 @@ function onRowClick(row: Row<TFeatures, TData>, event: MouseEvent) {
   }
 }
 
-function focusCell(rowIndex: number, columnIndex: number, control = true) {
+function focusCell(
+  rowIndex: number,
+  columnIndex: number,
+  control = true,
+  align: 'auto' | 'center' = 'auto',
+) {
   const row = rows.value[rowIndex]
   if (!row) return
   pendingFocus.value = { rowId: row.id, columnIndex, control }
   if (props.virtualized) {
-    virtualizer.scrollToIndex(rowIndex, { align: 'auto' })
+    virtualizer.scrollToIndex(rowIndex, { align })
   } else {
     scrollElement.value
       ?.querySelector(`tr[data-index="${rowIndex}"]`)
@@ -828,7 +833,34 @@ function remeasure() {
   if (height) measuredRowHeight.value = height
 }
 
-defineExpose({ scrollElement, scrollToIndex, rowHeight, remeasure })
+/**
+ * Moves the focus to the cell of a column in a row, and scrolls so that it
+ * is in view, not under the header or a pinned column. With `control` the
+ * first field or button in the cell gets the focus.
+ */
+function focusCellOf(
+  index: number,
+  columnId: string,
+  options: { align?: 'auto' | 'center'; control?: boolean } = {},
+) {
+  const columnIndex = columns.value.findIndex(({ id }) => id === columnId)
+  if (columnIndex < 0) return
+  if (options.align === 'center') scrollToIndex(index, 'center')
+  focusCell(
+    index,
+    columnIndex + (props.selectable ? 1 : 0),
+    options.control ?? false,
+    options.align ?? 'auto',
+  )
+}
+
+defineExpose({
+  scrollElement,
+  scrollToIndex,
+  rowHeight,
+  remeasure,
+  focusCell: focusCellOf,
+})
 </script>
 
 <style scoped>

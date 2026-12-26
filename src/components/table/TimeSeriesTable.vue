@@ -406,6 +406,16 @@
                 </template>
               </UiTooltip>
             </fieldset>
+            <TableToCheck
+              v-if="toCheck.isShown.value"
+              v-model:kinds="toCheck.kinds.value"
+              :count="toCheck.count.value"
+              :position="toCheck.position.value"
+              :counts="toCheck.counts.value"
+              :stop-text="toCheck.stopText.value"
+              :more-rows="moreRows.before || moreRows.after"
+              @step="toCheck.step"
+            />
           </div>
           <output
             class="table-status-bar__activity"
@@ -544,6 +554,11 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import TableDateMarks from '@/components/table/TableDateMarks.vue'
+import TableToCheck from '@/components/table/TableToCheck.vue'
+import { useTableToCheck } from './useTableToCheck'
+import { highlightCell } from './highlightCell'
+import type { TableProblem } from '@/lib/table/problems'
+import { useDefinedShortcut } from '@/services/useShortcut'
 import { useTableTimes, type TableTimeTarget } from './useTableTimes'
 import {
   findLastValueRowIndex,
@@ -1189,18 +1204,18 @@ const tableCells = computed(() =>
 )
 // Where the table stands, for the shape of a run on the first row in view
 const viewScrollTop = ref(0)
-const firstRowInView = computed(() => {
+const firstRowInView = computed(() => getFirstRowAt(viewScrollTop.value))
+function getFirstRowAt(scrollTop: number) {
   const count = tableData.value.length
   if (count === 0) return -1
-  const top =
-    viewScrollTop.value - (edgeNotes.value.top ? rowHeightInView() : 0)
+  const top = scrollTop - (edgeNotes.value.top ? rowHeightInView() : 0)
   // A row counts as in view when most of it is: its shape can be seen
   const displayIndex = Math.min(
     Math.max(Math.ceil(top / rowHeightInView() - 0.3), 0),
     count - 1,
   )
   return isDateDescending.value ? count - 1 - displayIndex : displayIndex
-})
+}
 function rowHeightInView() {
   return virtualItemHeight.value > 0 ? virtualItemHeight.value : 32
 }
@@ -1209,6 +1224,105 @@ provide(tableCellPlacesKey, {
   descending: isDateDescending,
   firstRowInView,
 })
+
+/** The rows of each series with a change that is not saved */
+const unsavedRows = computed(() => {
+  const rows = new Map<string, number[]>()
+  if (newTableData.value.length === 0) return rows
+  const { rowOfTime } = tableCells.value
+  for (const edited of newTableData.value) {
+    const row = rowOfTime.get(edited.date.getTime())
+    if (row === undefined) continue
+    for (const seriesId of editedSeriesIds.value) {
+      if (!hasEditedSeriesChanges(edited, tableData.value[row], seriesId)) {
+        continue
+      }
+      const changed = rows.get(seriesId)
+      if (changed) changed.push(row)
+      else rows.set(seriesId, [row])
+    }
+  }
+  return rows
+})
+
+/** The cell with the focus, as a row in date order and a column of a series */
+function getFocusedPlace() {
+  const active = document.activeElement
+  if (!active || !tableScrollElement.value?.contains(active)) return undefined
+  const displayIndex =
+    active.closest<HTMLElement>('tr[data-index]')?.dataset.index
+  const columnId =
+    active.closest<HTMLElement>('td[data-column-id]')?.dataset.columnId
+  if (displayIndex === undefined || columnId === undefined) return undefined
+  return {
+    row: getDisplayIndex(Number(displayIndex)),
+    column: seriesIds.value.indexOf(columnId),
+  }
+}
+
+function getRowsInView() {
+  // Where the table stands now: a scroll is only told with the next frame
+  const scrollTop = tableScrollElement.value?.scrollTop ?? 0
+  const first = Math.max(getFirstRowAt(scrollTop), 0)
+  const height = tableScrollElement.value?.clientHeight ?? 0
+  const count = Math.max(Math.floor(height / rowHeightInView()) - 2, 0)
+  const last = isDateDescending.value ? first - count : first + count
+  return { first, last }
+}
+
+let stopCellHighlight: (() => void) | undefined
+onUnmounted(() => stopCellHighlight?.())
+
+function goToProblem(problem: TableProblem, row: number) {
+  const table = virtualTable.value
+  if (!table) return
+  hasUserMovedTable = true
+  const displayIndex = getDisplayIndex(row)
+  table.focusCell(displayIndex, problem.seriesId, {
+    align: 'center',
+    // A cell that is edited: its value field
+    control:
+      isEditing.value && canEditItem(tableData.value[row], problem.seriesId),
+  })
+  stopCellHighlight?.()
+  if (table.scrollElement) {
+    stopCellHighlight = highlightCell(
+      table.scrollElement,
+      displayIndex,
+      problem.seriesId,
+    )
+  }
+}
+
+const toCheck = useTableToCheck({
+  rows: () => toRaw(tableData.value),
+  seriesIds,
+  cells: tableCells,
+  unsavedRows,
+  descending: isDateDescending,
+  focusedPlace: getFocusedPlace,
+  rowsInView: getRowsInView,
+  nameOf: (seriesId) => {
+    const header = seriesHeaders.value.find(({ key }) => key === seriesId)
+    return header?.fullName ?? header?.title ?? seriesId
+  },
+  formatTime: formatNoteTime,
+  goTo: goToProblem,
+})
+
+/** With more tables on the page: the one with the focus, else each alone */
+function isTableForShortcut() {
+  if (!toCheck.isShown.value || !isTableDrawn()) return false
+  const focusedTable = document.activeElement?.closest('.table-container')
+  return !focusedTable || focusedTable === tableContainer.value
+}
+const toCheckShortcut = { allowInInput: true, when: isTableForShortcut }
+useDefinedShortcut('table.nextToCheck', () => toCheck.step(1), toCheckShortcut)
+useDefinedShortcut(
+  'table.previousToCheck',
+  () => toCheck.step(-1),
+  toCheckShortcut,
+)
 
 const edgeNotes = computed(() => {
   if (tableData.value.length === 0) return {}
@@ -2834,6 +2948,11 @@ function handleTableScroll() {
 
 .table-status-bar__summary > * {
   flex: 0 0 auto;
+}
+
+.table-status-bar__summary > .table-to-check {
+  /* What the stop is gives way: it is cut off before anything else */
+  flex: 0 1 auto;
 }
 
 .table-status-bar__medium {

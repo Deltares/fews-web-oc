@@ -133,7 +133,9 @@
       "selectCells": "Select cells",
       "extendSelection": "Extend or adjust the row selection",
       "saveColumn": "Save the column",
-      "deselectRows": "Deselect rows"
+      "deselectRows": "Deselect rows",
+      "nextToCheck": "Go to the next cell to check",
+      "previousToCheck": "Go to the previous cell to check"
     },
     "displays": {
       "byNumber": "Pick a display by its number, or type its name"
@@ -829,6 +831,33 @@
     "allFlaggedHint": "Every value in the loaded rows has this flag",
     "earlierNotLoaded": "Earlier rows not loaded",
     "laterNotLoaded": "Later rows not loaded",
-    "notSaved": "{count} not saved"
+    "notSaved": "{count} not saved",
+    "toCheck": {
+      "label": "Cells to check",
+      "count": "{count} to check",
+      "position": "{position} of {count}",
+      "previous": "Previous to check",
+      "next": "Next to check",
+      "choose": "Choose what to check",
+      "loadedOnly": "in the loaded rows",
+      "kind": {
+        "unsaved": "Not saved",
+        "gap": "Gaps",
+        "unreliable": "Unreliable",
+        "doubtful": "Doubtful",
+        "comment": "Comments"
+      },
+      "one": {
+        "unsaved": "Not saved",
+        "gap": "Gap",
+        "unreliable": "Unreliable",
+        "doubtful": "Doubtful",
+        "comment": "Comment"
+      },
+      "stop": "{kind}, {name}, {time}",
+      "range": "{from} to {to}",
+      "fromTop": "From the top again: {text}",
+      "fromEnd": "From the end again: {text}"
+    }
   }
 }
