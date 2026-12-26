@@ -47,53 +47,67 @@
             <SelectIcon :active="open" />
           </UiButton>
         </template>
-        <UiSwitch
-          v-if="kindsAs === 'button'"
-          v-model="showLocations"
-          :label="t('search.showLocations')"
-          class="locations-map-control__switch"
-        />
-        <template v-if="showLocations">
-          <LocationsLegend
-            v-model:hiddenKinds="hiddenKinds"
-            :kinds="kinds"
-            :isDark="isDark"
+        <template #default="{ close, isSheet }">
+          <UiSwitch
+            v-if="kindsAs === 'button'"
+            v-model="showLocations"
+            :label="t('search.showLocations')"
+            class="locations-map-control__switch"
           />
-          <template v-if="thresholdKey?.levels.length">
-            <UiDivider class="tw:my-2" />
-            <ThresholdLevelsLegend
-              v-model:selected="warningLevels.selectedWarningLevelIds"
-              :levels="thresholdKey.levels"
-              :canSelect="thresholdKey.canSelect"
+          <template v-if="showLocations">
+            <LocationsLegend
+              v-model:hiddenKinds="hiddenKinds"
               :kinds="kinds"
-              :hiddenKinds="hiddenKinds"
+              :isDark="isDark"
+            />
+            <template v-if="thresholdKey?.levels.length">
+              <UiDivider class="tw:my-2" />
+              <ThresholdLevelsLegend
+                v-model:selected="warningLevels.selectedWarningLevelIds"
+                :levels="thresholdKey.levels"
+                :canSelect="thresholdKey.canSelect"
+                :kinds="kinds"
+                :hiddenKinds="hiddenKinds"
+              />
+            </template>
+            <UiDivider class="tw:my-2" />
+            <UiList>
+              <UiListSubheader>{{
+                t('search.selectedLocations')
+              }}</UiListSubheader>
+              <UiListItem v-if="selectedLocations.length === 0">
+                <span class="tw:text-(--ui-muted)">
+                  {{ t('search.noSelectedLocation') }}
+                </span>
+              </UiListItem>
+              <UiListItem
+                v-for="location in selectedLocations"
+                :key="location.locationId"
+                :title="location.locationName"
+              >
+                <template #subtitle>
+                  <span :class="listSubtitleClasses">
+                    {{ t('search.locationId') }}: {{ location.locationId }}
+                  </span>
+                  <span
+                    v-if="location.description"
+                    :class="listSubtitleClasses"
+                  >
+                    {{ location.description }}
+                  </span>
+                </template>
+              </UiListItem>
+            </UiList>
+            <LocationsOnMap
+              :geojson="geojson"
+              :drawnIds="drawnIds"
+              :canOpen="canOpen"
+              :thresholdKey="thresholdKey"
+              @point="onPoint"
+              @show="showLocation($event, isSheet ? close : undefined)"
+              @open="openLocation($event, close)"
             />
           </template>
-          <UiDivider class="tw:my-2" />
-          <UiList>
-            <UiListSubheader>{{
-              t('search.selectedLocations')
-            }}</UiListSubheader>
-            <UiListItem v-if="selectedLocations.length === 0">
-              <span class="tw:text-(--ui-muted)">
-                {{ t('search.noSelectedLocation') }}
-              </span>
-            </UiListItem>
-            <UiListItem
-              v-for="location in selectedLocations"
-              :key="location.locationId"
-              :title="location.locationName"
-            >
-              <template #subtitle>
-                <span :class="listSubtitleClasses">
-                  {{ t('search.locationId') }}: {{ location.locationId }}
-                </span>
-                <span v-if="location.description" :class="listSubtitleClasses">
-                  {{ location.description }}
-                </span>
-              </template>
-            </UiListItem>
-          </UiList>
         </template>
       </MapControlPanel>
     </template>
@@ -104,6 +118,7 @@
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { type Location } from '@deltares/fews-pi-requests'
+import type { FeatureCollection, Geometry } from 'geojson'
 import ControlChip from '@/components/wms/ControlChip.vue'
 import MapControlPanel from '@/components/map/MapControlPanel.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -114,6 +129,7 @@ import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
 import { listSubtitleClasses } from '@/components/ui/list/classes'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import LocationsLegend from './LocationsLegend.vue'
+import LocationsOnMap from './LocationsOnMap.vue'
 import { useI18n } from 'vue-i18n'
 import LocationKindToggles from '@/components/wms/LocationKindToggles.vue'
 import ThresholdLevelsLegend from '@/components/wms/ThresholdLevelsLegend.vue'
@@ -131,6 +147,11 @@ interface Props {
   locations?: Location[]
   kinds: { kind: LocationKind; name: string }[]
   thresholdKey?: ThresholdKey
+  geojson?: FeatureCollection<Geometry, Location>
+  /** The locations that are drawn on the map */
+  drawnIds?: ReadonlySet<string>
+  /** Whether a click on a location opens its chart */
+  canOpen?: boolean
   /**
    * What there is room for: with their names, as icons, or in the menu. As a
    * `button` all of it is in the menu, also what switches the locations off.
@@ -146,6 +167,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   locations: () => [],
+  geojson: () => ({ type: 'FeatureCollection', features: [] }),
   kindsAs: 'icons',
   selectionWidth: 160,
   tooltipOpenDelay: 500,
@@ -171,7 +193,34 @@ watch(
   { deep: true },
 )
 
-const emit = defineEmits(['changeLocationIds'])
+const emit = defineEmits<{
+  changeLocationIds: [locationIds: string[]]
+  /** The keyboard is at a location in the list, or has left it */
+  point: [locationId: string | undefined]
+  /** A row was pressed and the list has closed, to see the location */
+  show: [locationId: string]
+  /** As a click on the location */
+  open: [locationId: string]
+}>()
+
+/** What to show once the sheet no longer covers the map */
+let shownAfter: string | undefined
+function onPoint(locationId: string | undefined) {
+  emit('point', locationId)
+  if (locationId || !shownAfter) return
+  emit('show', shownAfter)
+  shownAfter = undefined
+}
+function showLocation(locationId: string, closeSheet?: () => void) {
+  if (!closeSheet) return emit('point', locationId)
+  shownAfter = locationId
+  closeSheet()
+}
+
+function openLocation(locationId: string, close: () => void) {
+  close()
+  emit('open', locationId)
+}
 
 const selectedLocations = computed<Location[]>(() =>
   getLocationsFromIds(props.selectedLocationIds),

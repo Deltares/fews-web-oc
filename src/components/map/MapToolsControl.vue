@@ -1,7 +1,7 @@
 <template></template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBaseMap } from '@/services/useBaseMap'
 import { useMap } from '@/services/useMap'
 import { useMapIsDark } from '@/services/useMapIsDark'
@@ -16,6 +16,7 @@ import {
 import { useStorage } from '@vueuse/core'
 import { GeoJSONStoreFeatures } from 'terra-draw'
 import { useI18n } from 'vue-i18n'
+import type { PointLike } from 'maplibre-gl'
 
 const props = defineProps<{
   /** In the map toolbar, where the tools start collapsed */
@@ -85,6 +86,7 @@ const addControl = (mode?: string, open = !props.docked) => {
   terraDrawInstance.on('finish', () => {
     features.value = terraDrawInstance.getSnapshot()
   })
+  control.on('mode-changed', updateDrawing)
   control.on('feature-deleted', () => {
     features.value = terraDrawInstance.getSnapshot()
   })
@@ -122,9 +124,29 @@ const addControl = (mode?: string, open = !props.docked) => {
   map.triggerRepaint()
 }
 
+/** A tool to measure or draw is on, so the whole map is for that */
+const isDrawing = ref(false)
+function updateDrawing() {
+  isDrawing.value = DRAW_MODES.includes(getActiveMode() ?? '')
+}
+
 function getActiveMode() {
   return measureControl?.getTerraDrawInstance()?.getMode()
 }
+
+/** Whether a click or Enter at this place of the map is for the tools */
+function isUsedAt(point: PointLike): boolean {
+  const mode = getActiveMode()
+  if (!map || !mode) return false
+  if (DRAW_MODES.includes(mode)) return true
+  if (mode !== 'select') return false
+  // To take a feature, or to let go of it
+  const drawn = measureControl?.getTerraDrawInstance()?.getSnapshot() ?? []
+  if (drawn.some(({ properties }) => properties.selected)) return true
+  const layers = map.getLayersOrder().filter((id) => id.startsWith('td-'))
+  return map.queryRenderedFeatures(point, { layers }).length > 0
+}
+defineExpose({ isUsedAt, isDrawing })
 
 /** Expands the tools on the map and collapses them in the toolbar. */
 function updateExpanded(mode = getActiveMode()) {
@@ -141,6 +163,7 @@ const removeControl = () => {
   if (!map || !measureControl) return
   map.removeControl(measureControl)
   measureControl = null
+  updateDrawing()
 }
 
 onMounted(() => {

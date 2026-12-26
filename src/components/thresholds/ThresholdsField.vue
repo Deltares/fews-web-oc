@@ -42,8 +42,7 @@ import type { Crossing } from '@/lib/thresholds/model'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ThresholdLevelMark from './ThresholdLevelMark.vue'
-import { toShortHumanReadableDate } from '@/lib/date'
-import { peakDistance } from '@/lib/thresholds/overview'
+import { usePeakText } from '@/services/usePeakText'
 import { useParametersStore } from '@/stores/parameters'
 import { useLocationNamesStore } from '@/stores/locationNames'
 
@@ -59,6 +58,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const { t } = useI18n()
+const { timeOf } = usePeakText()
 
 const parameterStore = useParametersStore()
 const locationNamesStore = useLocationNamesStore()
@@ -88,16 +88,7 @@ const locationName = computed(
 )
 
 // Of the peak only: FEWS does not say when the crossing ends
-const peakText = computed(() => {
-  const time = props.crossing.maxValueTime
-  const distance = peakDistance(time, props.now)
-  if (!distance) return ''
-  const age = t(`thresholds.unit.${distance.unit}`, { value: distance.value })
-  const relative = distance.ahead
-    ? t('thresholds.ahead', { time: age })
-    : t('thresholds.passed', { time: age })
-  return `${toShortHumanReadableDate(time)} · ${relative}`
-})
+const peakText = computed(() => timeOf(props.crossing.maxValueTime, props.now))
 </script>
 
 <style scoped>

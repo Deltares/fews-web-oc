@@ -560,6 +560,24 @@
     "zoomToData": "Dorthin zoomen",
     "retry": "Erneut versuchen"
   },
+  "pointValue": {
+    "at": "um {time}",
+    "sum": "Summe über {period} bis {time}",
+    "sumFrom": "Summe von {start} bis {time}",
+    "stepOnly": "nur der Zeitschritt von {time}",
+    "steps": "{found} Schritte",
+    "oneStep": "1 Schritt",
+    "stepsOf": "{found} von {expected} Schritten",
+    "whenResting": "wird gelesen, wenn die Zeit stillsteht",
+    "reading": "Wird gelesen …",
+    "none": "Kein Wert hier",
+    "several": "Kein einzelner Wert hier",
+    "failed": "Wert nicht geladen",
+    "openChart": "Diagramm öffnen",
+    "close": "Wert schließen",
+    "title": "Wert an einem Punkt",
+    "enterReads": "Enter liest hier den Wert"
+  },
   "mapExtent": {
     "zoomTo": "Zoomen auf",
     "layer": "Layer",
@@ -593,6 +611,8 @@
     "accumulation": "Akkumulation",
     "movingLines": "Bewegte Linien: Richtung von {layer}",
     "movingCrests": "Bewegte Wellenkämme: Richtung von {layer}",
+    "movingLinesShort": "Bewegte Linien: Richtung",
+    "movingCrestsShort": "Bewegte Wellenkämme: Richtung",
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
     "currentTaskRuns": "Aktuell",
@@ -1133,5 +1153,10 @@
       "manyRunUntil": "{counted} dauern an, bis {date}",
       "manyRunFrom": "{counted} dauern an, ab {date}"
     }
+  },
+  "locationCard": {
+    "peak": "Spitze",
+    "onMap": "In diesem Teil der Karte",
+    "more": "{count} weiterer: zum Anzeigen hineinzoomen | {count} weitere: zum Anzeigen hineinzoomen"
   }
 }

@@ -1,5 +1,5 @@
 import bbox from '@turf/bbox'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, Geometry } from 'geojson'
 import { LngLatBounds, type Map } from 'maplibre-gl'
 
 /** From this many degrees on, a layer covers the whole world */
@@ -31,6 +31,19 @@ export function isWorldBox(box: LngLatBounds): boolean {
   return box.getEast() - box.getWest() >= WORLD_WIDTH
 }
 
+/**
+ * The first box that says where to look. One around the whole world does not,
+ * and neither does one without a size: FEWS sends such boxes for some grids of
+ * a small area, with west just east of east.
+ */
+export function findUsefulBox(
+  boxes: (LngLatBounds | undefined)[],
+): LngLatBounds | undefined {
+  return boxes
+    .map(toValidBox)
+    .find((box) => box && !isWorldBox(box) && box.getEast() > box.getWest())
+}
+
 /** Whether a part of the box is in the view, on any copy of the world */
 export function isInView(view: LngLatBounds, box: LngLatBounds): boolean {
   if (box.getNorth() < view.getSouth() || box.getSouth() > view.getNorth()) {
@@ -51,4 +64,22 @@ export function getExtentHint(
   const end = map.project(box.getSouthEast())
   const size = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y))
   return size < SMALL_SIZE ? 'small' : undefined
+}
+
+export function getGeometryBounds(
+  geometry: Geometry,
+): LngLatBounds | undefined {
+  const bounds = new LngLatBounds()
+  const add = (coordinates: unknown): void => {
+    if (!Array.isArray(coordinates)) return
+    if (typeof coordinates[0] === 'number') {
+      bounds.extend([coordinates[0], coordinates[1]])
+    } else coordinates.forEach(add)
+  }
+  if (geometry.type === 'GeometryCollection') {
+    geometry.geometries.forEach((part) => {
+      if ('coordinates' in part) add(part.coordinates)
+    })
+  } else add(geometry.coordinates)
+  return bounds.isEmpty() ? undefined : bounds
 }

@@ -561,6 +561,24 @@
     "zoomToData": "Zoom to it",
     "retry": "Retry"
   },
+  "pointValue": {
+    "at": "at {time}",
+    "sum": "{period} sum to {time}",
+    "sumFrom": "sum from {start} to {time}",
+    "stepOnly": "only the time step of {time}",
+    "steps": "{found} steps",
+    "oneStep": "1 step",
+    "stepsOf": "{found} of {expected} steps",
+    "whenResting": "is read when the time stands still",
+    "reading": "Reading …",
+    "none": "No value here",
+    "several": "No single value here",
+    "failed": "Value not loaded",
+    "openChart": "Open chart",
+    "close": "Close value",
+    "title": "Value at a point",
+    "enterReads": "Enter reads the value here"
+  },
   "mapExtent": {
     "zoomTo": "Zoom to",
     "layer": "Layer",
@@ -594,6 +612,8 @@
     "accumulation": "Accumulation",
     "movingLines": "Moving lines: direction of {layer}",
     "movingCrests": "Moving crests: direction of {layer}",
+    "movingLinesShort": "Moving lines: direction",
+    "movingCrestsShort": "Moving crests: direction",
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
     "currentTaskRuns": "Current",
@@ -1134,5 +1154,10 @@
       "manyRunUntil": "{counted} go on, until {date}",
       "manyRunFrom": "{counted} go on, from {date}"
     }
+  },
+  "locationCard": {
+    "peak": "Peak",
+    "onMap": "In this part of the map",
+    "more": "{count} more: zoom in to list it | {count} more: zoom in to list them"
   }
 }

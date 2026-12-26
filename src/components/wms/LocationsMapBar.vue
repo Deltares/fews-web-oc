@@ -10,7 +10,13 @@
     :selectionWidth="layout.selection"
     :locations="locations"
     :selectedLocationIds="selectedLocationIds"
+    :geojson="geojson"
+    :drawnIds="drawnIds"
+    :canOpen="settings.singleClickAction"
     @changeLocationIds="emit('changeLocationIds', $event)"
+    @point="askByKeyboard"
+    @show="emit('ask', { locationId: $event, by: 'list' })"
+    @open="emit('open', $event)"
   />
   <Teleport :to="filterHost" :disabled="!filterHost">
     <MapFilterLabel
@@ -78,6 +84,7 @@ import { getFilterTexts, getLevelText } from '@/lib/map/filterText'
 import type { DeepRequiredMapSettings } from '@/lib/topology/componentSettings'
 import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import { useMap } from '@/services/useMap'
+import type { AskedLocation } from '@/services/usePointedLocation'
 import type { PhoneControls } from '@/services/usePhoneControls'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 
@@ -86,6 +93,8 @@ interface Props {
   controls: boolean
   locations?: Location[]
   geojson: FeatureCollection<Geometry, Location>
+  /** The locations that are drawn on the map */
+  drawnIds?: ReadonlySet<string>
   kinds: LocationKind[]
   selectedLocationIds: string[]
   thresholdFilter?: LocationThresholdFilter
@@ -106,7 +115,15 @@ const emit = defineEmits<{
   changeLocationIds: [locationIds: string[]]
   /** Asks to move the map to a location */
   show: [locationId: string]
+  /** The list asks for the card of a location; nothing when it is left */
+  ask: [asked: AskedLocation | undefined]
+  /** As a click on the location */
+  open: [locationId: string]
 }>()
+
+function askByKeyboard(locationId: string | undefined) {
+  emit('ask', locationId ? { locationId, by: 'keyboard' } : undefined)
+}
 
 const { t } = useI18n()
 const { map, zoom } = useMap()

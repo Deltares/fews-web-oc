@@ -1,19 +1,38 @@
 <template>
   <!-- As wide as the map, to size the legend by it -->
-  <div ref="root" class="map-legend" :style="{ bottom: position }">
+  <div
+    ref="root"
+    class="map-legend"
+    :style="{ bottom: position }"
+    @focusin="onFocusin"
+    @focusout="onFocusout"
+  >
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="hasColours || hasKey"
+      v-if="hasColourPart || hasKey || hasReadout"
       ref="plate"
       class="map-legend__plate colourbar-container"
-      :class="{ 'map-legend__plate--cramped': isCramped }"
+      :class="{
+        'map-legend__plate--cramped': isCramped,
+        'map-legend__plate--reading': hasReadout && isScrolling,
+      }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
+      <!-- First, so that it is in view when the legend scrolls -->
+      <div
+        v-if="hasReadout"
+        ref="readout"
+        class="map-legend__readout"
+        :style="{ minHeight: heldHeight && `${heldHeight}px` }"
+      >
+        <slot name="readout" />
+      </div>
       <ThresholdKey
         v-if="hasKey"
+        :class="{ 'map-legend__part--next': hasReadout }"
         v-model:selected="selectedLevels"
         :levels="levels"
         :canSelect="canSelectLevels"
@@ -26,11 +45,11 @@
         @measured="keyRow = $event"
       />
       <div
-        v-if="hasColours"
+        v-if="hasColourPart"
         ref="colours"
         class="map-legend__colours"
         data-legend-part
-        :class="{ 'map-legend__colours--second': hasKey }"
+        :class="{ 'map-legend__part--next': hasKey || hasReadout }"
         :style="coloursStyle"
       >
         <figcaption
@@ -78,7 +97,7 @@
         </div>
         <!-- Unseen while loading, so that the legend keeps its size -->
         <div
-          v-else
+          v-else-if="hasColours"
           :class="{ 'map-legend__scale--loading': pending === 'loading' }"
         >
           <ColourBar
@@ -87,8 +106,10 @@
             :layout="layout"
             :lineHeight="lineHeight"
             :label="barLabel"
+            :mark="mark"
+            :hasMarkRoom="hasReadout"
           />
-          <ColourLegendTable v-else :colourMap="colourMap" />
+          <ColourLegendTable v-else :colourMap="colourMap" :mark="mark" />
           <ul v-if="swatches.length" class="map-legend__swatches">
             <li v-for="swatch in swatches" :key="swatch.label">
               <span
@@ -151,6 +172,7 @@ import {
   placeSlider,
   type SliderPlacement,
 } from '@/lib/legend/sliderPlacement'
+import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
   headingText,
@@ -170,6 +192,14 @@ interface Props {
   heading?: LegendHeading
   /** The colours that are not in the list: no data, outside the scale */
   swatches?: LegendSwatch[]
+  /** The slot `readout` has the value at a point */
+  hasReadout?: boolean
+  /** Its text is still to come */
+  isReadoutPending?: boolean
+  /** The layer and the point that it is of */
+  readoutSubject?: string
+  /** That value, when it is on the colour scale */
+  mark?: number
   /** What the colours do not show at this time */
   note?: string
   /** How old the data is, for a map that says it nowhere else */
@@ -198,6 +228,8 @@ const props = withDefaults(defineProps<Props>(), {
   title: '',
   heading: undefined,
   swatches: () => [],
+  readoutSubject: undefined,
+  mark: undefined,
   note: '',
   age: '',
   caption: undefined,
@@ -219,6 +251,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { onFocusin, onFocusout } = useMapFocusReturn()
 
 /** Width kept free for the scale bar, which changes while zooming */
 const SCALE_RESERVE = 115
@@ -229,6 +262,8 @@ const HEADING_FONT_SCALE = 1.25
 const MAX_TOP_INSET = 120
 
 const hasColours = computed(() => props.colourMap.length > 0)
+/** The first colours can fail to load as well */
+const hasColourPart = computed(() => hasColours.value || !!props.pending)
 const hasKey = computed(() => props.levels.length > 0)
 
 const root = ref<HTMLElement>()
@@ -407,6 +442,34 @@ const colours = ref<HTMLElement>()
 const { height: coloursHeight } = useElementSize(colours, undefined, {
   box: 'border-box',
 })
+const readout = ref<HTMLElement>()
+const { height: readoutHeight } = useElementSize(readout, undefined, {
+  box: 'border-box',
+})
+watch(
+  () => props.hasReadout,
+  () => plate.value?.scrollTo({ top: 0 }),
+  { flush: 'post' },
+)
+// Until the next answer the readout keeps the height of the last one, as the
+// texts in between are shorter. Before the update, so with the last answer
+const heldHeight = ref<number>()
+watch(
+  [() => props.isReadoutPending, () => props.readoutSubject, mapWidth],
+  ([isPending, ...place], [wasPending, ...formerPlace]) => {
+    const isElsewhere = place.some((part, i) => part !== formerPlace[i])
+    if (!isPending || isElsewhere) heldHeight.value = undefined
+    else if (!wasPending) {
+      heldHeight.value = readout.value?.getBoundingClientRect().height
+    }
+  },
+)
+/** All but the levels */
+const otherHeight = computed(
+  () =>
+    (hasColourPart.value ? coloursHeight.value : 0) +
+    (props.hasReadout ? readoutHeight.value : 0),
+)
 const keyRow = ref(0)
 /** The padding of the plate and of the levels, and the lines */
 const PLATE_EDGE = 16
@@ -429,7 +492,7 @@ const isKeyFolded = computed(() => {
       mapWidth: mapWidth.value,
       mapHeight: mapHeight.value,
       height: legendRoom.value,
-      legendHeight: hasColours.value ? coloursHeight.value : 0,
+      legendHeight: otherHeight.value,
       heading: keyHeading.value,
       row: keyRow.value,
       levels: props.levels.length,
@@ -444,8 +507,8 @@ const keyWidth = computed(
 )
 /** At least one level; when that does not fit the whole legend scrolls */
 const keyListHeight = computed(() => {
-  const legend = hasColours.value ? coloursHeight.value : 0
-  const room = (heightLimit.value ?? Infinity) - legend - keyHeading.value
+  const room =
+    (heightLimit.value ?? Infinity) - otherHeight.value - keyHeading.value
   return Math.max(keyRow.value, room)
 })
 
@@ -576,8 +639,29 @@ const barLabel = computed(
   outline-offset: 1px;
 }
 
+/* Never wider than the legend is without the levels */
+.map-legend__readout {
+  max-width: min(100%, 282px);
+  padding-inline: 8px 4px;
+}
+
+/* With too little room for all, the value and the scale with its mark are in
+   view, and the levels are below them */
+.map-legend__plate--reading {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-legend__plate--reading > * {
+  flex: none;
+}
+
+.map-legend__plate--reading > :not(.map-legend__readout, [data-legend-part]) {
+  order: 1;
+}
+
 /* Two parts, never one scale */
-.map-legend__colours--second {
+.map-legend__part--next {
   margin-top: 3px;
   padding-top: 3px;
   border-top: var(--ui-border-width) solid var(--ui-border);
@@ -587,7 +671,7 @@ const barLabel = computed(
   padding-block: 1px 0;
 }
 
-.map-legend__plate--cramped .map-legend__colours--second {
+.map-legend__plate--cramped .map-legend__part--next {
   margin-top: 0;
   padding-top: 1px;
 }
