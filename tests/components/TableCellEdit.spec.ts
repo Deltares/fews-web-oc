@@ -197,6 +197,56 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     await expect(rows).toHaveCount(4)
   })
 
+  test('saves all fields of a cell after a change of another series in its row', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    const header = (series: number) =>
+      component
+        .getByRole('columnheader')
+        .filter({ hasText: `Editable series ${series + 1}` })
+    await header(0).getByRole('button').click()
+    await header(1).getByRole('button').click()
+    const field = (name: string, series: number, row: number) =>
+      component
+        .getByLabel(new RegExp(`^${name} for benchmark-series-${series} at `))
+        .nth(row)
+    const before = {
+      value: await field('Value', 0, 0).inputValue(),
+      comment: await field('Comment', 0, 1).inputValue(),
+    }
+    expect(before.value).not.toBe('')
+    expect(before.comment).not.toBe('')
+
+    await field('Value', 1, 0).fill('202')
+    await field('Comment', 0, 0).fill('note')
+    await field('Value', 1, 1).fill('203')
+    await field('Value', 0, 1).fill('101')
+
+    // Also what is in the fields, not only what is saved
+    await expect(field('Value', 0, 0)).toHaveValue(before.value)
+    await expect(field('Comment', 0, 1)).toHaveValue(before.comment)
+    await header(0).getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = JSON.parse(
+      (await component.getByTestId('saved-data').textContent()) ?? '{}',
+    )['benchmark-series-0'] as { comment: string }[]
+    expect(saved).toHaveLength(2)
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        value: before.value,
+        flag: '9',
+        comment: 'note',
+      }),
+    )
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        value: '101',
+        flag: '9',
+        comment: before.comment,
+      }),
+    )
+  })
+
   test('shows loaded rows and date range in the status bar', async ({
     mount,
   }) => {

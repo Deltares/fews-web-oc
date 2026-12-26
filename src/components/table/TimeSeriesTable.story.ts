@@ -113,6 +113,7 @@ function createBenchmarkStory(
         },
       ]
       fewsPropertiesStore.flagSources = [{ id: 'CORRECTED', name: 'Corrected' }]
+      const savedData = ref('')
       const loadMoreDirection = ref('')
       const loadMoreCount = ref(0)
       const loadedRowCount = ref(rowCount)
@@ -225,7 +226,11 @@ function createBenchmarkStory(
                   ? undefined
                   : dates[selectedDateIndex],
               onLoadMoreData: loadMore,
+              onChange: (value: unknown) => {
+                savedData.value = JSON.stringify(value)
+              },
             }),
+            h('output', { 'data-testid': 'saved-data' }, savedData.value),
             h(
               'output',
               { 'data-testid': 'load-more-direction' },
