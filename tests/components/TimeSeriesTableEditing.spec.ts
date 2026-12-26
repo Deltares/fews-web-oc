@@ -133,10 +133,10 @@ test.describe('a new row without a value', () => {
     await commentField(cell).fill('Read by hand')
     await expect(valueField(cell)).toHaveAttribute('aria-invalid', 'true')
     await expect(valueField(cell)).toHaveAccessibleDescription(
-      'Without a value this row is not saved',
+      'Without a value this is not saved',
     )
     const note = component.getByTestId('rows-without-value')
-    await expect(note).toHaveText('1 row without a value is not saved')
+    await expect(note).toHaveText('1 cell without a value is not saved')
 
     // Another cell with a change: Save sends that one, the note stays true
     await valueField(cellAt(component, times[0], 'level')).fill('9.5')
@@ -513,5 +513,100 @@ test.describe('a series that is being saved', () => {
       expect.objectContaining({ value: '9.5' }),
     ])
     await expect(level).toHaveText(/^9\.50?$/)
+  })
+})
+
+test.describe('a new row of which a series is being saved', () => {
+  test('keeps its time until the save ends', async ({ mount, page }) => {
+    const component = await mountEditing(mount, {
+      irregular: true,
+      saveDelay: 1500,
+    })
+    const inserted = timeOf(2) + 0.5 * hour
+    await insertAfter(component, timeOf(2))
+    await valueField(cellAt(component, inserted, 'level')).fill('5.5')
+    const date = rowAt(component, inserted).locator(
+      'input[aria-label="Date for new row"]',
+    )
+    await expect(date).not.toHaveAttribute('readonly', '')
+    await component
+      .locator('thead th[data-column-id="level"]')
+      .getByRole('button', { name: 'Save', exact: true })
+      .click()
+
+    // While the save runs: the date can be read, has the focus, and stays
+    await expect(date).toHaveAttribute('readonly', '')
+    await date.focus()
+    await page.keyboard.type('06')
+    await expect(date).toBeFocused()
+    // Also for what gets past a field that is read-only
+    await date.evaluate((input: HTMLInputElement) => {
+      input.value = '2025-03-01T06:30'
+    })
+    await date.blur()
+
+    await expect.poll(() => savedData(page)).toHaveLength(1)
+    expect((await savedData(page))[0].level).toEqual([
+      expect.objectContaining({ time: '02:30:00', value: '5.5' }),
+    ])
+    await expect(cellAt(component, inserted, 'level')).toHaveText(/^5\.50?$/)
+    await expect(rowAt(component, timeOf(6) + 0.5 * hour)).toHaveCount(0)
+  })
+})
+
+test.describe('a new row with a value for one series only', () => {
+  test('is no gap in the other series after Save all', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, {
+      irregular: true,
+      clean: true,
+    })
+    const inserted = timeOf(2) + 0.5 * hour
+    await insertAfter(component, timeOf(2))
+    await valueField(cellAt(component, inserted, 'level')).fill('5.5')
+    await component.getByRole('button', { name: 'Save all changes' }).click()
+    await expect.poll(() => savedData(page)).toHaveLength(1)
+
+    await expect(cellAt(component, inserted, 'level')).toHaveText(/^5\.50?$/)
+    // Nothing was typed or sent for Rain at that time
+    await expect(
+      cellAt(component, inserted, 'rain').locator('.table-cell__gap'),
+    ).toHaveCount(0)
+    await expect(component.getByTestId('table-to-check')).toHaveCount(0)
+  })
+
+  test('still says that a comment for the other series needs a value', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountEditing(mount, { irregular: true })
+    const inserted = timeOf(2) + 0.5 * hour
+    await insertAfter(component, timeOf(2))
+    const rain = cellAt(component, inserted, 'rain')
+    const rainHeader = component.locator('thead th[data-column-id="rain"]')
+    await valueField(cellAt(component, inserted, 'level')).fill('5.5')
+    await commentField(rain).fill('Read by hand')
+    await expect(rainHeader.getByTestId('rows-without-value')).toHaveText(
+      '1 cell without a value is not saved',
+    )
+
+    await component
+      .locator('thead th[data-column-id="level"]')
+      .getByRole('button', { name: 'Save', exact: true })
+      .click()
+    await expect.poll(() => savedData(page)).toHaveLength(1)
+
+    // Level is saved; for Rain nothing changed
+    await expect(commentField(rain)).toHaveValue('Read by hand')
+    await expect(valueField(rain)).toHaveAttribute('aria-invalid', 'true')
+    await expect(rainHeader.getByTestId('rows-without-value')).toHaveText(
+      '1 cell without a value is not saved',
+    )
+    await expect(rainHeader.getByTestId('unsaved-count')).toHaveCount(0)
+    await expect(
+      rainHeader.getByRole('button', { name: 'Save', exact: true }),
+    ).toBeDisabled()
   })
 })

@@ -234,6 +234,7 @@
         <input
           v-if="isEditing && row.isNewRow"
           :defaultValue="toISOString(row.date)"
+          :readonly="isRowBeingSaved(row)"
           @blur="updateNewRowDate(row, $event)"
           @keydown.up.stop
           @keydown.down.stop
@@ -265,7 +266,7 @@
           :id="id"
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
-          :value-missing="isValueMissing(getEditableItem(row), id)"
+          :value-missing="isValueMissing(getEditableItem(row), row, id)"
           :saving="isSavingTimeSeries(id)"
           :columns="editorColumns.get(id)"
           :focused-field="
@@ -750,12 +751,27 @@ const editorColumns = computed(() => {
   return columns
 })
 /**
- * A new row with a comment or a flag for a series and no value is not
- * saved: FEWS has no event without a value at a time of its own. The row
- * and the header of the column say so.
+ * A cell the series has no event for: in a row that is new, or at a time of
+ * another series. It becomes an event when a value is saved for it.
  */
-function isValueMissing(row: TableData, seriesId: string) {
-  if (!row.isNewRow) return false
+function isCellWithoutEvent(
+  row: TableData,
+  originalRow: TableData | undefined,
+  seriesId: string,
+) {
+  return !!row.isNewRow || originalRow?.[seriesId] === undefined
+}
+/**
+ * A comment or a flag in such a cell, and no value, is not saved: FEWS has
+ * no event without a value at a time of its own. The cell and the header
+ * of the column say so.
+ */
+function isValueMissing(
+  row: TableData,
+  originalRow: TableData | undefined,
+  seriesId: string,
+) {
+  if (!isCellWithoutEvent(row, originalRow, seriesId)) return false
   const data = row[seriesId]
   if (!data || data instanceof Date) return false
   return (
@@ -764,10 +780,11 @@ function isValueMissing(row: TableData, seriesId: string) {
 }
 const rowsWithoutValue = computed(() => {
   const counts = new Map<string, number>()
+  const { rowOfTime } = tableCells.value
   for (const row of newTableData.value) {
-    if (!row.isNewRow) continue
+    const original = tableData.value[rowOfTime.get(row.date.getTime()) ?? -1]
     for (const seriesId of editedSeriesIds.value) {
-      if (isValueMissing(row, seriesId)) {
+      if (isValueMissing(row, original, seriesId)) {
         counts.set(seriesId, (counts.get(seriesId) ?? 0) + 1)
       }
     }
@@ -788,7 +805,10 @@ function hasEditedSeriesChanges(
 ) {
   const data = row[seriesId]
   if (!data || data instanceof Date) return false
-  if (row.isNewRow) return !isEmptyValue(data.y)
+  // Without an event of the series there: only a value makes one
+  if (isCellWithoutEvent(row, originalRow, seriesId)) {
+    return !isEmptyValue(data.y)
+  }
   const originalData = originalRow?.[seriesId]
   if (originalData instanceof Date) return false
   const fields: TableSeriesField[] = ['y', 'flagEdit', 'comment']
@@ -2170,54 +2190,82 @@ function getSavedCell(
   return saved
 }
 
-/**
- * The rows get what was saved of the series. The web service gives it only
- * with the next refresh; until then a series that is no longer edited would
- * show its old values, and typing one of them back would count as no change.
- */
-function applySavedChanges(savedSeriesIds: readonly string[]) {
-  const { rowOfTime } = tableCells.value
-  const rows = toRaw(tableData.value)
-  let hasChange = false
-  for (const edited of newTableData.value) {
-    const row = rows[rowOfTime.get(edited.date.getTime()) ?? -1]
-    if (!row || !applySavedRow(edited, row, savedSeriesIds)) continue
-    hasChange = true
-    // A new row with a saved value is a row as any other, also for a series
-    // that is still edited: it stays when that edit is cancelled, its time
-    // is fixed, and a change in it is a change of what was saved
-    delete row.isNewRow
-    delete edited.isNewRow
-  }
-  if (hasChange) tableData.value = [...rows]
+/** A cell as it is sent to be saved, at the time it has then */
+interface SentCell {
+  time: number
+  seriesId: string
+  data: Partial<TableSeriesData>
 }
 
-/** Whether the row got a saved cell */
-function applySavedRow(
-  edited: TableData,
-  row: TableData,
-  savedSeriesIds: readonly string[],
-) {
-  let isRowSaved = false
-  for (const seriesId of savedSeriesIds) {
-    if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
-    const data = edited[seriesId]
+/** The cells with a change of the series, as they are when they are sent */
+function getSentCells(seriesIds: readonly string[]) {
+  const { rowOfTime } = tableCells.value
+  const cells: SentCell[] = []
+  for (const edited of newTableData.value) {
+    const time = edited.date.getTime()
+    const row = tableData.value[rowOfTime.get(time) ?? -1]
+    for (const seriesId of seriesIds) {
+      const data = edited[seriesId]
+      if (!data || data instanceof Date) continue
+      if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
+      cells.push({ time, seriesId, data: { ...data } })
+    }
+  }
+  return cells
+}
+
+/**
+ * The rows get what was saved: the cells that were sent, at the times they
+ * were sent with. The web service gives it only with the next refresh; until
+ * then a series that is no longer edited would show its old values, and
+ * typing one of them back would count as no change.
+ */
+function applySavedChanges(sent: readonly SentCell[]) {
+  if (sent.length === 0) return
+  const rows = toRaw(tableData.value)
+  const rowByTime = new Map(rows.map((row) => [row.date.getTime(), row]))
+  const newRows = new Set<TableData>()
+  const savedIds = new Map<TableData, Set<string>>()
+  for (const { time, seriesId, data } of sent) {
+    const row = rowByTime.get(time)
+    if (!row) continue
     const original = row[seriesId]
-    if (!data || data instanceof Date) continue
     row[seriesId] = getSavedCell(
       data,
       original instanceof Date ? undefined : original,
     )
-    isRowSaved = true
+    if (row.isNewRow) newRows.add(row)
+    const ids = savedIds.get(row) ?? new Set<string>()
+    savedIds.set(row, ids.add(seriesId))
   }
-  return isRowSaved
+  for (const row of newRows) {
+    endNewRow(row, savedIds.get(row) ?? new Set())
+  }
+  tableData.value = [...rows]
+}
+
+/**
+ * A new row with a saved value is a row as any other, also for a series
+ * that is still edited: it stays when that edit is cancelled, its time is
+ * fixed, and a change in it is a change of what was saved. The empty cells
+ * it had for the other series were never sent: they are no events.
+ */
+function endNewRow(row: TableData, savedSeriesIds: ReadonlySet<string>) {
+  delete row.isNewRow
+  for (const key of Object.keys(row)) {
+    if (key !== 'date' && !savedSeriesIds.has(key)) delete row[key]
+  }
+  const time = row.date.getTime()
+  const staged = newTableData.value.find((item) => item.date.getTime() === time)
+  if (staged) delete staged.isNewRow
 }
 
 async function save(seriesId: string) {
   if (!canSaveTimeSeries(seriesId)) return
   const changes = getModifiedTimeSeriesData(seriesId)
+  const sent = getSentCells([seriesId])
   if (!(await persistChanges(changes, [seriesId]))) return
-  applySavedChanges([seriesId])
+  applySavedChanges(sent)
   stopEditTimeSeries(seriesId)
   emit('change', changes)
 }
@@ -2229,8 +2277,9 @@ async function saveAllChanges() {
     Object.assign(changes, getModifiedTimeSeriesData(id))
   }
   // Unchanged series are locked too, as their edit state is closed afterwards
+  const sent = getSentCells([...changedSeriesIds.value])
   if (!(await persistChanges(changes, [...editedSeriesIds.value]))) return
-  applySavedChanges([...changedSeriesIds.value])
+  applySavedChanges(sent)
   stopEdit()
   emit('change', changes)
 }
@@ -2364,9 +2413,27 @@ function isSeriesCellSelected(item: TableData, columnId: string) {
 
 const dateError = ref('')
 
+/**
+ * A change of the row is on its way to be saved, with the time the row has
+ * now: until the save ends, that time stays
+ */
+function isRowBeingSaved(row: TableData) {
+  if (savingSeriesIds.value.size === 0) return false
+  const time = row.date.getTime()
+  const staged = newTableData.value.find((item) => item.date.getTime() === time)
+  if (!staged) return false
+  return [...savingSeriesIds.value].some((seriesId) =>
+    hasEditedSeriesChanges(staged, row, seriesId),
+  )
+}
+
 function updateNewRowDate(item: TableData, event: Event) {
   const input = event.target
   if (!(input instanceof HTMLInputElement)) return
+  if (isRowBeingSaved(item)) {
+    input.value = toISOString(item.date)
+    return
+  }
   dateError.value = ''
   const date = fromDisplayDateTimeInputValue(input.value)
   const previous = item.date.getTime()

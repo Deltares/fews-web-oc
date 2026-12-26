@@ -109,7 +109,7 @@ interface Props {
   /** The widths of the three fields, as a grid template of the column */
   columns?: string
   /**
-   * A new row with a comment or a flag and no value: it is not saved as it
+   * A cell without an event with a comment or a flag and no value: it is not saved as it
    * is, and the field for the value says so
    */
   valueMissing?: boolean
