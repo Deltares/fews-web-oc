@@ -5,7 +5,7 @@
       :key="sidePanel.type"
       :is="sidePanel.button"
       :active="rootPanelType === sidePanel.type"
-      @click="toggleSidePanel(sidePanel.type)"
+      @click="togglePersistentPanel(sidePanel.type, $event)"
     />
     <!-- On small screens the other panels are in the menu of the app bar -->
     <template v-if="!mobile">
@@ -48,7 +48,7 @@
       aria-controls="main-side-panel"
       :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"
-      @click="toggleSidePanel(panel.type)"
+      @click="togglePersistentPanel(panel.type, $event)"
     />
     <UiIconButton
       v-for="panel in menuSidePanels"
@@ -66,6 +66,7 @@
   </Teleport>
 
   <SidePanelContent
+    ref="content"
     v-if="activePanel !== null"
     :title="getTitleForSidePanel(activePanel.type)"
     :width="findSidePanel(activePanel.type)?.width"
@@ -76,6 +77,7 @@
     @update:pinned="storedPinned = $event"
     @back="popPanel()"
     @close="closePanels()"
+    @escape="onEscape"
   >
     <div
       v-for="(panel, index) in panelStack"
@@ -108,7 +110,9 @@ import {
   inject,
   computed,
   onUnmounted,
+  nextTick,
   ref,
+  useTemplateRef,
   watch,
   watchEffect,
 } from 'vue'
@@ -316,6 +320,32 @@ function toggleSidePanel(type: SidePanelType): void {
   } else {
     openSidePanel(type)
   }
+}
+
+// The panels with their own button: the focus goes into a panel that is opened
+// with the keyboard, and Escape closes it and gives the focus back
+const content = useTemplateRef('content')
+let opener: HTMLElement | undefined
+
+async function togglePersistentPanel(type: SidePanelType, event?: MouseEvent) {
+  toggleSidePanel(type)
+  const target = event?.currentTarget
+  opener =
+    rootPanelType.value === type && target instanceof HTMLElement
+      ? target
+      : undefined
+  // A click of the keyboard has no pointer presses to count
+  if (!opener || event?.detail !== 0) return
+  await nextTick()
+  await content.value?.focus()
+}
+
+function onEscape() {
+  if (!opener) return
+  const target = opener
+  opener = undefined
+  closePanels()
+  target.focus()
 }
 
 // Small screens have no room for a button next to the menu of the app bar.

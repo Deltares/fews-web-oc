@@ -1,6 +1,9 @@
 <template>
   <Teleport to="#main-side-panel" defer>
     <aside
+      ref="aside"
+      tabindex="-1"
+      @keydown.esc="onEscape"
       v-bind="$attrs"
       class="tw:flex tw:flex-col tw:h-full tw:w-full tw:min-w-0 tw:overflow-hidden tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)"
       :aria-label="title"
@@ -69,7 +72,14 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 
 import { useI18n } from 'vue-i18n'
-import { inject, onMounted, onUnmounted, watch } from 'vue'
+import {
+  inject,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { openSidePanelKey, type OpenSidePanelSpace } from './openSidePanel'
 
 interface Props {
@@ -85,11 +95,27 @@ const props = withDefaults(defineProps<Props>(), { width: 450 })
 interface Emits {
   close: []
   back: []
+  /** Escape that nothing inside the panel has used */
+  escape: []
   'update:pinned': [pinned: boolean]
 }
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
+
+const aside = useTemplateRef('aside')
+
+function onEscape(event: KeyboardEvent) {
+  if (!event.defaultPrevented) emit('escape')
+}
+
+defineExpose({
+  async focus() {
+    // The panel is teleported after it is mounted
+    await nextTick()
+    aside.value?.focus()
+  },
+})
 
 // The layout makes room while a panel is open. A next panel can open before
 // this one is gone, so only take back what is still ours.
