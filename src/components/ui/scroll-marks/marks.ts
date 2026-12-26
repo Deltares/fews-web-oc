@@ -16,6 +16,11 @@ export interface UiScrollSection {
   priority?: number
   /** The colour token of the mark, such as `warning` or `error` @default 'muted' */
   color?: UiIconColor
+  /**
+   * Longer and thicker than the other marks, also while it is not pointed
+   * at: for a section to look at, so that not only its colour tells
+   */
+  strong?: boolean
 }
 
 /** What UiScrollMarks needs of its list; UiVirtualList exposes it */

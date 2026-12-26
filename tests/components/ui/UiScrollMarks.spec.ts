@@ -273,3 +273,40 @@ test.describe('with a touch screen', () => {
     await expect(name).toHaveCSS('opacity', '0')
   })
 })
+
+test('a strong mark is longer and thicker, also at rest', async ({ mount }) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Strong')
+  const line = (name: string) =>
+    marksOf(component)
+      .locator(`[data-mark][aria-label^="${name} ·"]`)
+      .locator('span')
+  await expect(line('Tuesday')).toHaveAttribute('data-strong', '')
+  await expect(line('Monday')).toHaveCSS('width', '8px')
+  await expect(line('Monday')).toHaveCSS('height', '2px')
+  await expect(line('Tuesday')).toHaveCSS('width', '14px')
+  await expect(line('Tuesday')).toHaveCSS('height', '4px')
+
+  // The mark that is pointed at is still the longest
+  await marksOf(component).locator('[data-mark]').first().hover()
+  await expect(line('Monday')).toHaveCSS('width', '20px')
+  await expect(line('Tuesday')).toHaveCSS('width', '14px')
+  await marksOf(component).locator('[data-mark]').nth(1).hover()
+  await expect(line('Tuesday')).toHaveCSS('width', '20px')
+})
+
+test('tells whether there are marks', async ({ mount }) => {
+  const many = await mount('ui/scroll-marks/UiScrollMarks/Many')
+  await expect(many.getByTestId('shown')).toHaveText('true')
+  const short = await mount('ui/scroll-marks/UiScrollMarks/Short')
+  await expect(short.getByText('B', { exact: true })).toBeVisible()
+  await expect(short.getByTestId('shown')).toHaveText('false')
+})
+
+test('room at the top of the list without rows is no room for marks', async ({
+  mount,
+}) => {
+  const component = await mount('ui/scroll-marks/UiScrollMarks/Inset')
+  await expect(marksOf(component).locator('[data-mark]').first()).toBeVisible()
+  // (400 - 120) px, less the two arrows of 24 px, in marks of 8 px
+  expect(await marksOf(component).locator('[data-mark]').count()).toBe(28)
+})

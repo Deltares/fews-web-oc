@@ -22,10 +22,14 @@ interface Group {
   count: number
   color?: UiIconColor
   priority?: number
+  strong?: boolean
 }
 
-/** A list with headings, and marks where these are */
-function storyOf(label: string, groups: Group[]) {
+/**
+ * A list with headings, and marks where these are. With `inset` the list
+ * has a bar of that height over its top that stays in view.
+ */
+function storyOf(label: string, groups: Group[], inset = 0) {
   const rows = groups.flatMap<Row>(({ title, count, color }) => [
     { title, heading: true, color },
     ...Array.from({ length: count }, (_, i) => ({ title: `Item ${i + 1}` })),
@@ -34,6 +38,7 @@ function storyOf(label: string, groups: Group[]) {
   const priorities = Object.fromEntries(
     groups.map((g) => [g.title, g.priority]),
   )
+  const strong = new Set(groups.filter((g) => g.strong).map((g) => g.title))
   const sections = rows.flatMap(({ title, heading, color }, index) =>
     heading
       ? {
@@ -43,6 +48,7 @@ function storyOf(label: string, groups: Group[]) {
           detail: `${counts[title]} items`,
           color,
           priority: priorities[title],
+          strong: strong.has(title),
         }
       : [],
   )
@@ -50,6 +56,7 @@ function storyOf(label: string, groups: Group[]) {
     props: frameProps,
     setup(props) {
       const list = ref<UiScrollMarksList | null>(null)
+      const shown = ref<boolean>()
       return () =>
         frame(props as FrameProps, () =>
           h(
@@ -73,7 +80,16 @@ function storyOf(label: string, groups: Group[]) {
                 },
                 { default: renderRow },
               ),
-              h(UiScrollMarks, { sections, list: list.value }),
+              h(UiScrollMarks, {
+                sections,
+                list: list.value,
+                inset,
+                shown: shown.value,
+                'onUpdate:shown': (value?: boolean) => (shown.value = value),
+              }),
+              h('output', { 'data-testid': 'shown', class: 'tw:sr-only' }, [
+                String(shown.value),
+              ]),
             ],
           ),
         )
@@ -89,6 +105,21 @@ export const Letters = storyOf('Locations', [
   { title: 'K', count: 20, color: 'error' },
   { title: 'Z', count: 2 },
 ])
+
+/** A section to look at: its mark is longer and thicker, not only coloured */
+export const Strong = storyOf('Days', [
+  { title: 'Monday', count: 30 },
+  { title: 'Tuesday', count: 30, color: 'warning', strong: true },
+  { title: 'Wednesday', count: 30 },
+  { title: 'Thursday', count: 30 },
+])
+
+/** The top 120px of the list has no rows: fewer marks fit below it */
+export const Inset = storyOf(
+  'Log',
+  Array.from({ length: 200 }, (_, i) => ({ title: `Day ${i + 1}`, count: 3 })),
+  120,
+)
 
 /** More sections than there is room for; every 50th goes first */
 export const Many = storyOf(

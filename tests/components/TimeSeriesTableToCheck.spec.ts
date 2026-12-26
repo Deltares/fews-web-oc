@@ -31,10 +31,19 @@ const countText = (component: Locator) =>
 /** The field for the value of a cell that is edited */
 const valueField = (cell: Locator) =>
   cell.locator('input[aria-label^="Value for"]')
+/** The names of the marks, as a screen reader gets them */
+const markNames = (component: Locator) =>
+  marks(component).evaluateAll((items) =>
+    items.map((item) => item.getAttribute('aria-label') ?? ''),
+  )
 const next = (component: Locator) => component.getByTestId('to-check-next')
 const previous = (component: Locator) =>
   component.getByTestId('to-check-previous')
 const stop = (component: Locator) => component.getByTestId('to-check-stop')
+const marks = (component: Locator) =>
+  component
+    .getByRole('navigation', { name: 'Go to a day' })
+    .locator('[data-mark]')
 
 /** The row and the column of the cell that has the focus, or holds it */
 function focusedCell(page: Page) {
@@ -345,6 +354,8 @@ test.describe('the cells to check of the time series table', () => {
 
     await expect(component.getByTestId('jump-to-t0')).toBeVisible()
     await expect(component.getByTestId('table-to-check')).toHaveCount(0)
+    await expect(marks(component)).not.toHaveCount(0)
+    await expect(marks(component).locator('[data-strong]')).toHaveCount(0)
   })
 
   test('is not there for comments alone, until comments are chosen', async ({
@@ -405,6 +416,153 @@ test.describe('the cells to check of the time series table', () => {
     await expect(countText(component)).toHaveText('1/5')
     // What the stop is, is still said
     await expect(stop(component)).toHaveText(/^Unreliable, Flow estimate/)
+  })
+})
+
+test.describe('the marks of the days next to the rows of the table', () => {
+  test('has a mark for each day, T0 and Now, in a margin left of the table', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountAtTop(mount)
+
+    await expect(marks(component)).toHaveCount(6)
+    const names = await markNames(component)
+    const expected = [
+      /^Sat, 1 Mar 2025 · 1 gap, 1 unreliable$/,
+      /^Sun, 2 Mar 2025 · 1 gap, 1 doubtful · unreliable until 3 Mar$/,
+      /^T0 · 2 Mar 2025, 16:00$/,
+      /^Now · 2 Mar 2025, 16:20$/,
+      // Where the run ends, with the time
+      /^Mon, 3 Mar 2025 · unreliable until 3 Mar, 22:00$/,
+      // The series that is unreliable as a whole marks no day
+      /^Tue, 4 Mar 2025 · 24 rows$/,
+    ]
+    expect(names).toHaveLength(expected.length)
+    expected.forEach((name, position) => expect(names[position]).toMatch(name))
+
+    // Left of the table, not over its first column
+    const table = (await viewport(component).boundingBox())!
+    for (const mark of await marks(component).all()) {
+      const box = (await mark.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(table.x)
+    }
+    await expectNoViolations(page)
+  })
+
+  test('has a longer and thicker mark in the warning colour for a day with a problem', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount)
+    const line = (position: number) =>
+      marks(component).nth(position).locator('span')
+    const sizeOf = async (position: number) => {
+      const box = (await line(position).boundingBox())!
+      return { width: Math.round(box.width), height: Math.round(box.height) }
+    }
+
+    // Not while the pointer is on the marks: they are then longer
+    const plain = await sizeOf(5)
+    const strong = await sizeOf(0)
+    expect(strong.width).toBeGreaterThan(plain.width)
+    expect(strong.height).toBeGreaterThan(plain.height)
+    const colourOf = (position: number) =>
+      line(position).evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      )
+    expect(await colourOf(0)).not.toBe(await colourOf(5))
+    expect(await colourOf(0)).toBe(await colourOf(1))
+    // A day a run only goes on in has a mark as any other day
+    expect(await sizeOf(4)).toEqual(plain)
+  })
+
+  test('names the problems of a day on hover and goes to the day on a press', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount)
+
+    await marks(component).nth(1).hover()
+    await expect(
+      component.locator('[data-name="ui-scroll-marks-label"]'),
+    ).toHaveText(
+      /^Sun, 2 Mar 2025\s*1 gap, 1 doubtful · unreliable until 3 Mar$/,
+    )
+    await marks(component).nth(4).click()
+    const row = component.locator(
+      `tbody tr[data-row-id="${new Date(timeOf(48)).toISOString()}"]`,
+    )
+    await expect(row).toBeInViewport()
+    // Directly below the header
+    const header = (await component.locator('thead').boundingBox())!
+    await expect
+      .poll(async () =>
+        Math.round((await row.boundingBox())!.y - header.y - header.height),
+      )
+      .toBeLessThan(3)
+  })
+
+  test('marks the day of a change that is not saved', async ({ mount }) => {
+    const component = await mountAtTop(mount)
+    await component.getByRole('button', { name: 'Edit data' }).click()
+    await scrollTo(component, 80 * 32)
+    await valueField(cellAt(component, timeOf(84), 'level')).fill('7')
+
+    await expect(marks(component).nth(5)).toHaveAccessibleName(
+      /^Tue, 4 Mar 2025 · 1 not saved$/,
+    )
+    await expect(marks(component).nth(5).locator('[data-strong]')).toHaveCount(
+      1,
+    )
+  })
+
+  test('follows the order of the rows when the latest row is on top', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount, { sort: 'descending' })
+
+    const names = await markNames(component)
+    const expected = [
+      /^Tue, 4 Mar 2025 · 24 rows$/,
+      // The run is shown first on the day it ends
+      /^Mon, 3 Mar 2025 · 1 unreliable$/,
+      /^Sun, 2 Mar 2025 · 1 gap, 1 doubtful · unreliable from 1 Mar$/,
+      /^Now · /,
+      /^T0 · /,
+      /^Sat, 1 Mar 2025 · 1 gap · unreliable from 1 Mar, 10:00$/,
+    ]
+    expect(names).toHaveLength(expected.length)
+    expected.forEach((name, position) => expect(names[position]).toMatch(name))
+  })
+
+  test('has no marks and no margin for a table that does not scroll', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { days: 0.5 })
+
+    await expect(count(component)).toBeVisible()
+    await expect(marks(component)).toHaveCount(0)
+    const panel = (await component.locator('.ui-table-panel').boundingBox())!
+    const table = (await viewport(component).boundingBox())!
+    expect(Math.round(table.x - panel.x)).toBeLessThan(3)
+
+    const scrolling = await mount(story, { days: 4 })
+    await expect(marks(scrolling)).not.toHaveCount(0)
+    const wide = (await scrolling.locator('.ui-table-panel').boundingBox())!
+    const narrow = (await viewport(scrolling).boundingBox())!
+    expect(Math.round(narrow.x - wide.x)).toBeGreaterThanOrEqual(24)
+  })
+
+  test('has months for rows of a day over a year, not hundreds of days', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { days: 300, step: 24 })
+
+    await expect(count(component)).toBeVisible()
+    const names = await markNames(component)
+    expect(names.filter((name) => /^(T0|Now) /.test(name))).toHaveLength(2)
+    expect(names.length).toBeLessThanOrEqual(12)
+    expect(names[0]).toMatch(/^Mar 2025 · /)
+    expect(names.at(-1)).toMatch(/^Dec 2025 · /)
   })
 })
 
@@ -508,5 +666,22 @@ test.describe('the cells to check in the table of a display', () => {
     await expect(component.getByTestId('table-to-check')).toHaveCount(0)
     await page.keyboard.press('F8')
     await expect(component.locator('td:focus')).toHaveCount(0)
+  })
+
+  test('marks the days of the rows, and the day with the problems', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mountDisplay(mount, page)
+
+    // 30 hours from midnight UTC: two days, or three in a zone east of it
+    const names = await markNames(component)
+    const days = names.filter((name) => !name.startsWith('Now'))
+    expect(days.length).toBeGreaterThanOrEqual(2)
+    expect(days.length).toBeLessThanOrEqual(3)
+    expect(names.filter((name) => name.startsWith('Now'))).toHaveLength(1)
+    await expect(marks(component).locator('[data-strong]')).not.toHaveCount(0)
+    expect(names.join(' ')).toMatch(/\d gaps?/)
+    expect(names.join(' ')).toContain('1 unreliable')
   })
 })

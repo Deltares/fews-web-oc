@@ -858,6 +858,25 @@
       "range": "{from} to {to}",
       "fromTop": "From the top again: {text}",
       "fromEnd": "From the end again: {text}"
+    },
+    "sections": {
+      "label": "Go to a day",
+      "count": {
+        "unsaved": "{count} not saved",
+        "gap": "{count} gap | {count} gaps",
+        "unreliable": "{count} unreliable",
+        "doubtful": "{count} doubtful",
+        "comment": "{count} comment | {count} comments"
+      },
+      "kind": {
+        "unsaved": "not saved",
+        "gap": "gap",
+        "unreliable": "unreliable",
+        "doubtful": "doubtful",
+        "comment": "comments"
+      },
+      "runsUntil": "{kind} until {date}",
+      "runsFrom": "{kind} from {date}"
     }
   }
 }

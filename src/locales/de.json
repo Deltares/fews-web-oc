@@ -858,6 +858,25 @@
       "range": "{from} bis {to}",
       "fromTop": "Wieder von oben: {text}",
       "fromEnd": "Wieder vom Ende: {text}"
+    },
+    "sections": {
+      "label": "Zu einem Tag springen",
+      "count": {
+        "unsaved": "{count} nicht gespeichert",
+        "gap": "{count} Lücke | {count} Lücken",
+        "unreliable": "{count} unzuverlässig",
+        "doubtful": "{count} zweifelhaft",
+        "comment": "{count} Kommentar | {count} Kommentare"
+      },
+      "kind": {
+        "unsaved": "nicht gespeichert",
+        "gap": "Lücke",
+        "unreliable": "unzuverlässig",
+        "doubtful": "zweifelhaft",
+        "comment": "Kommentare"
+      },
+      "runsUntil": "{kind} bis {date}",
+      "runsFrom": "{kind} ab {date}"
     }
   }
 }

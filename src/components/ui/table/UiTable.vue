@@ -1,5 +1,8 @@
 <template>
-  <div class="ui-table-panel">
+  <div
+    class="ui-table-panel"
+    :class="{ 'ui-table-panel--marks': $slots.marks }"
+  >
     <div v-if="$slots.toolbar" class="ui-table-panel__toolbar">
       <slot name="toolbar" />
     </div>
@@ -8,6 +11,7 @@
       class="ui-table__viewport tw:w-full tw:overflow-auto"
       :class="{
         'ui-table__viewport--virtualized': virtualized && height === undefined,
+        'ui-table__viewport--marks': marksRoom,
       }"
       :style="viewportStyle"
     >
@@ -249,6 +253,26 @@
         </tbody>
       </table>
     </div>
+    <!--
+      For UiScrollMarks: a margin left of the table, which does not scroll
+      with it, and the marks over it, next to the rows
+    -->
+    <template v-if="$slots.marks">
+      <div
+        v-if="marksRoom"
+        class="ui-table__gutter"
+        :style="gutterStyle"
+        aria-hidden="true"
+      >
+        <div
+          class="ui-table__gutter-header"
+          :style="{ height: `${headerHeight}px` }"
+        />
+      </div>
+      <div class="ui-table__marks" :style="marksStyle">
+        <slot name="marks" :header-height="headerHeight" />
+      </div>
+    </template>
     <div v-if="selectable || $slots.footer" class="ui-table-panel__footer">
       <slot name="footer">
         <span aria-live="polite">
@@ -290,7 +314,7 @@ import {
   watchPostEffect,
   type ComponentPublicInstance,
 } from 'vue'
-import { useElementBounding } from '@vueuse/core'
+import { useElementBounding, useResizeObserver } from '@vueuse/core'
 import type {
   Column,
   ColumnMeta,
@@ -326,6 +350,11 @@ const props = withDefaults(
      * the right of the last column. Without it the columns share that room.
      */
     fitColumns?: boolean
+    /**
+     * A margin of 24px left of the table for the marks of the slot `marks`,
+     * while there are marks
+     */
+    marksRoom?: boolean
   }>(),
   {
     virtualized: false,
@@ -333,6 +362,7 @@ const props = withDefaults(
     selectable: false,
     ariaLabel: undefined,
     fitColumns: false,
+    marksRoom: false,
   },
 )
 
@@ -468,6 +498,26 @@ const bottomPadding = computed(() => {
   const lastRow = virtualRows.value.at(-1)
   return lastRow ? virtualizer.size.value - lastRow.start - lastRow.size : 0
 })
+// The slot `marks` lies over the rows: from below the header to the end of
+// the viewport, without its scrollbars
+const viewportBox = ref({ top: 0, height: 0, outerHeight: 0 })
+useResizeObserver(scrollElement, () => {
+  const viewport = scrollElement.value
+  viewportBox.value = {
+    top: viewport?.offsetTop ?? 0,
+    height: viewport?.clientHeight ?? 0,
+    outerHeight: viewport?.offsetHeight ?? 0,
+  }
+})
+const gutterStyle = computed(() => ({
+  top: `${viewportBox.value.top}px`,
+  height: `${viewportBox.value.outerHeight}px`,
+}))
+const marksStyle = computed(() => ({
+  top: `${viewportBox.value.top + headerHeight.value}px`,
+  height: `${Math.max(viewportBox.value.height - headerHeight.value, 0)}px`,
+}))
+
 const viewportStyle = computed(() => ({
   height: typeof props.height === 'number' ? `${props.height}px` : props.height,
   '--ui-table-row-height': props.rowHeight ? `${props.rowHeight}px` : undefined,
@@ -854,12 +904,22 @@ function focusCellOf(
   )
 }
 
+/** The height of all rows together, in px; 0 for a table that is not virtualized */
+const totalHeight = computed(() =>
+  props.virtualized ? virtualizer.size.value : 0,
+)
+
 defineExpose({
   scrollElement,
   scrollToIndex,
   rowHeight,
   remeasure,
   focusCell: focusCellOf,
+  totalHeight,
+  /** Where a row starts, in px from the first row */
+  offsetOf: virtualizer.offsetOf,
+  /** Scrolls by a number of px, for the user */
+  scrollBy: virtualizer.scrollBy,
 })
 </script>
 
@@ -888,6 +948,37 @@ defineExpose({
   gap: 12px;
   padding: 14px 16px;
   border-bottom: var(--ui-border-width) solid var(--ui-border);
+}
+
+/* The slot `marks` is placed in the panel */
+.ui-table-panel--marks {
+  position: relative;
+}
+
+.ui-table__marks {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+/* As wide as the marks of UiScrollMarks */
+.ui-table__gutter {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 24px;
+  background: var(--ui-surface);
+}
+
+/* The header goes on in the margin, with its line */
+.ui-table__gutter-header {
+  box-sizing: border-box;
+  border-bottom: var(--ui-border-width) solid var(--ui-border);
+  background: var(--ui-table-header-bg);
+}
+
+.ui-table__viewport--marks {
+  width: calc(100% - 24px);
+  margin-inline-start: 24px;
 }
 
 .ui-table__viewport {

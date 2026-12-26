@@ -39,7 +39,12 @@
         @blur="onBlur"
       >
         <span
-          :class="[lineClasses, lineWidth(position)]"
+          :data-strong="mark.strong ? '' : undefined"
+          :class="[
+            lineClasses,
+            mark.strong ? 'tw:h-1' : 'tw:h-0.5',
+            lineWidth(position, mark.strong),
+          ]"
           :style="{ background: `var(--ui-${mark.color ?? 'muted'})` }"
         />
       </button>
@@ -97,7 +102,13 @@
  * (`tw:ps-6`) for the marks. The marks are one tab stop; the arrow keys, Home
  * and End move between them.
  */
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watchEffect,
+} from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useInputModality } from '@/services/useBreakpoints'
 import { focusRingClasses } from '../button/variants'
@@ -121,7 +132,19 @@ const props = defineProps<{
   sections: readonly UiScrollSection[]
   list?: UiScrollMarksList | null
   ariaLabel?: string
+  /**
+   * The height in px at the top of the scroller that has no rows, such as a
+   * header that stays in view. It does not count as room for the marks or
+   * as rows in view; put the marks in an element below it @default 0
+   */
+  inset?: number
 }>()
+
+/**
+ * Whether there are marks: a list that does not scroll has none. Not set
+ * before the list is measured.
+ */
+const shown = defineModel<boolean>('shown')
 
 const { t } = useUiI18n()
 
@@ -140,12 +163,14 @@ const stepClasses = [
   'tw:transition-opacity tw:duration-120 tw:motion-reduce:transition-none',
 ]
 const lineClasses = [
-  'tw:pointer-events-none tw:block tw:h-0.5 tw:shrink-0 tw:opacity-40',
+  'tw:pointer-events-none tw:block tw:shrink-0 tw:opacity-40',
   'tw:group-data-in-view:opacity-100 tw:group-hover:opacity-100 tw:group-focus-visible:opacity-100',
   'tw:transition-[width,opacity] tw:duration-120 tw:motion-reduce:transition-none',
 ]
 /** By the number of marks from the one that is pointed at */
 const lineWidths = ['tw:w-5', 'tw:w-3.5', 'tw:w-2.5']
+/** A strong mark is never shorter than this */
+const strongWidth = 'tw:w-3.5'
 
 const markHeight = 8
 const stepHeight = 24
@@ -155,20 +180,33 @@ const stepIconSize = 16
 const scrollEnd = 1000
 
 const scroller = computed(() => props.list?.scroller)
-const height = ref(0)
+const scrollerHeight = ref(0)
 useResizeObserver(scroller, () => {
-  height.value = scroller.value?.clientHeight ?? 0
+  scrollerHeight.value = scroller.value?.clientHeight ?? 0
 })
+/** The height the rows have */
+const height = computed(() =>
+  Math.max(scrollerHeight.value - (props.inset ?? 0), 0),
+)
 
 /** The mark with focus stays while others change: focus must not be lost */
 const focused = ref<string | null>(null)
-const marks = computed(() => {
+const marks = computed<UiScrollSection[]>((previous) => {
+  // A list that is hidden has no height: its marks stay for when it is shown
+  if (props.list && scrollerHeight.value <= 0 && previous) return previous
   // Without anything to scroll, or with one section, there is nowhere to go
   if (!props.list || height.value <= 0 || props.list.size <= height.value)
     return []
   if (props.sections.length < 2) return []
   const max = Math.floor((height.value - 2 * stepHeight) / markHeight)
   return pickMarks(props.sections, Math.max(max, 0), focused.value)
+})
+
+watchEffect(() => {
+  // A list that is not measured yet or is hidden has no height: nothing is
+  // said, so that a margin for the marks is still there when it is shown
+  if (!props.list || scrollerHeight.value <= 0) return
+  shown.value = marks.value.length > 0
 })
 
 function textOf(section: UiScrollSection): string {
@@ -250,10 +288,13 @@ const pointedAt = computed(() => {
   return marks.value.findIndex((mark) => mark.id === focused.value)
 })
 
-function lineWidth(position: number): string {
-  if (typeof pointedAt.value !== 'number' || pointedAt.value < 0)
-    return 'tw:w-2'
-  return lineWidths[Math.abs(position - pointedAt.value)] ?? 'tw:w-2'
+function lineWidth(position: number, strong = false): string {
+  const rest = strong ? strongWidth : 'tw:w-2'
+  if (typeof pointedAt.value !== 'number' || pointedAt.value < 0) return rest
+  const distance = Math.abs(position - pointedAt.value)
+  // The mark that is pointed at is the longest, also next to a strong one
+  if (strong && distance > 0) return strongWidth
+  return lineWidths[distance] ?? rest
 }
 
 const card = computed(() => {

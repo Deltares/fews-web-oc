@@ -25,6 +25,7 @@
       virtualized
       sticky-first-column
       fit-columns
+      :marks-room="hasMarksRoom"
       height="100%"
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
@@ -286,6 +287,15 @@
         <span class="table-edge-note" data-testid="table-edge-bottom">{{
           edgeNotes.bottom
         }}</span>
+      </template>
+      <template #marks="{ headerHeight }">
+        <UiScrollMarks
+          v-model:shown="hasScrollMarks"
+          :aria-label="t('timeSeriesTable.sections.label')"
+          :sections="scrollSections"
+          :list="scrollMarksList"
+          :inset="headerHeight"
+        />
       </template>
       <template #footer>
         <div
@@ -556,6 +566,11 @@ import TableCell from '@/components/table/TableCell.vue'
 import TableDateMarks from '@/components/table/TableDateMarks.vue'
 import TableToCheck from '@/components/table/TableToCheck.vue'
 import { useTableToCheck } from './useTableToCheck'
+import { useTableSections } from './useTableSections'
+import {
+  UiScrollMarks,
+  type UiScrollMarksList,
+} from '@/components/ui/scroll-marks'
 import { highlightCell } from './highlightCell'
 import type { TableProblem } from '@/lib/table/problems'
 import { useDefinedShortcut } from '@/services/useShortcut'
@@ -1323,6 +1338,44 @@ useDefinedShortcut(
   () => toCheck.step(-1),
   toCheckShortcut,
 )
+
+// The marks along the rows: a day each, with T0 and Now
+const hasScrollMarks = ref<boolean>()
+const scrollSections = useTableSections({
+  times: rowTimes,
+  problems: toCheck.chosen,
+  descending: isDateDescending,
+  timeTargets,
+})
+const scrollMarksList = computed<UiScrollMarksList | null>(() => {
+  const table = virtualTable.value
+  if (!table) return null
+  return {
+    scroller: table.scrollElement,
+    size: table.totalHeight,
+    offsetOf: table.offsetOf,
+    scrollToIndex: (index) => {
+      hasUserMovedTable = true
+      table.scrollToIndex(index, 'start')
+    },
+    scrollBy: table.scrollBy,
+  }
+})
+
+/**
+ * The margin for the marks. The marks tell whether they are there once the
+ * rows are drawn; a margin that comes then draws the table twice. Until
+ * then: the rows are higher than the table, and there is more than one day.
+ */
+const hasMarksRoom = computed(() => {
+  if (hasScrollMarks.value !== undefined) return hasScrollMarks.value
+  const height = tableScrollElement.value?.clientHeight ?? 0
+  return (
+    height > 0 &&
+    scrollSections.value.length > 1 &&
+    tableData.value.length * rowHeightInView() > height
+  )
+})
 
 const edgeNotes = computed(() => {
   if (tableData.value.length === 0) return {}

@@ -20,3 +20,21 @@ export const kindStopTexts: Record<ProblemKind, string> = {
   doubtful: 'timeSeriesTable.toCheck.one.doubtful',
   comment: 'timeSeriesTable.toCheck.one.comment',
 }
+
+/** How many a day has: "2 gaps" */
+export const kindCountTexts: Record<ProblemKind, string> = {
+  unsaved: 'timeSeriesTable.sections.count.unsaved',
+  gap: 'timeSeriesTable.sections.count.gap',
+  unreliable: 'timeSeriesTable.sections.count.unreliable',
+  doubtful: 'timeSeriesTable.sections.count.doubtful',
+  comment: 'timeSeriesTable.sections.count.comment',
+}
+
+/** A problem that goes on from a day before: "unreliable" */
+export const kindRunTexts: Record<ProblemKind, string> = {
+  unsaved: 'timeSeriesTable.sections.kind.unsaved',
+  gap: 'timeSeriesTable.sections.kind.gap',
+  unreliable: 'timeSeriesTable.sections.kind.unreliable',
+  doubtful: 'timeSeriesTable.sections.kind.doubtful',
+  comment: 'timeSeriesTable.sections.kind.comment',
+}
