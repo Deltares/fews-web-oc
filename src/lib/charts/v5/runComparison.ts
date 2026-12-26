@@ -141,7 +141,10 @@ export function getUniqueLevels(
   for (const { value, name } of levels) {
     if (!Number.isFinite(value)) continue
     let same = unique.find((level) => isSameValue(level.value, value))
-    if (!same) unique.push((same = { value, names: [] }))
+    if (!same) {
+      same = { value, names: [] }
+      unique.push(same)
+    }
     if (name && !same.names.includes(name)) same.names.push(name)
   }
   return unique.toSorted((a, b) => a.value - b.value)

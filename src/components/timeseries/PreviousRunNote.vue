@@ -1,7 +1,8 @@
 <template>
   <!-- It can scroll when there are many levels, so the keyboard has to get there -->
   <section
-    tabindex="0"
+    ref="note"
+    :tabindex="isScrollable ? 0 : undefined"
     :aria-label="t('previousRun.show')"
     :aria-busy="state.type === 'loading'"
     class="tw:max-h-2/5 tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
@@ -53,7 +54,8 @@
  * What is different between two runs of a series, in words: when each is first
  * above a level, and how high each gets, in the time that both cover.
  */
-import { computed } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiSelect } from '@/components/ui/select'
@@ -84,16 +86,27 @@ const { t, n, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const format = (time: number) => d(time, 'shortDateTime')
 
+const note = useTemplateRef<HTMLElement>('note')
+const isScrollable = ref(false)
+function updateScrollable() {
+  const { scrollHeight = 0, clientHeight = 0 } = note.value ?? {}
+  isScrollable.value = scrollHeight > clientHeight
+}
+useResizeObserver(note, updateScrollable)
+// At its largest height another text does not resize it
+watch(
+  () => [props.state, props.choices],
+  () => nextTick(updateScrollable),
+)
+
 const ready = computed(() =>
   props.state.type === 'ready' ? props.state : undefined,
 )
-const heading = computed(() =>
-  props.state.t0
-    ? t(`previousRun.${ready.value ? 'heading' : 'name'}`, {
-        t0: props.state.t0,
-      })
-    : t('previousRun.show'),
-)
+const heading = computed(() => {
+  const { t0 } = props.state
+  if (!t0) return t('previousRun.show')
+  return t(`previousRun.${ready.value ? 'heading' : 'name'}`, { t0 })
+})
 const message = computed(() =>
   ready.value ? undefined : t(`previousRun.state.${props.state.type}`),
 )
@@ -132,12 +145,12 @@ const getLevelName = ({ value, names }: ComparedLevel) =>
     .filter((part) => part !== '')
     .join(' ')
 
-const getPassageText = (passage: RunPassage) =>
-  passage.type === 'from'
-    ? t('previousRun.passage.from', { time: format(passage.time) })
-    : t(
-        `previousRun.passage.${passage.type === 'fromStart' ? 'fromStart' : 'never'}`,
-      )
+function getPassageText(passage: RunPassage): string {
+  if (passage.type === 'from')
+    return t('previousRun.passage.from', { time: format(passage.time) })
+  const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
+  return t(`previousRun.passage.${key}`)
+}
 
 function getLevelText(comparison: LevelComparison): string {
   const { levels, current, previous, difference } = comparison

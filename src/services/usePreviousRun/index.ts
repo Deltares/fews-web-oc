@@ -356,12 +356,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
     const type = getStateBefore()
     if (type) return asState({ type, t0 } as PreviousRunState)
 
-    const states = [
+    const states = new Set([
       getCurrentState(target.value!.item.dataResources[0]),
       getPreviousState(key.value),
-    ]
-    if (states.includes('failed')) return asState({ type: 'failed', t0 })
-    if (states.includes('loading')) {
+    ])
+    if (states.has('failed')) return asState({ type: 'failed', t0 })
+    if (states.has('loading')) {
       return before?.key === stateKey && before.state.type === 'ready'
         ? before
         : asState({ type: 'loading', t0 })
