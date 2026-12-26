@@ -31,7 +31,9 @@
       </template>
       <template v-if="selected">
         <strong>{{ selected.type }} {{ selected.label }}</strong>
-        <div>{{ toDateRangeString(selected.startDate, selected.endDate) }}</div>
+        <div>
+          {{ toZonedDateRangeString(selected.startDate, selected.endDate) }}
+        </div>
         <KeyboardHint
           :keys="['←', '→']"
           :label="t('wms.previousNext')"
@@ -62,7 +64,7 @@
               :class="listSubtitleClasses"
               class="tw:font-normal tw:tabular-nums"
             >
-              {{ toDateRangeString(item.startDate, item.endDate) }}
+              {{ toZonedDateRangeString(item.startDate, item.endDate) }}
             </span>
           </span>
           <SelectItemIndicator class="tw:text-(--ui-brand)">
@@ -103,7 +105,7 @@ import {
 } from '@/components/ui/select/classes'
 import { UiTooltip } from '@/components/ui/tooltip'
 import type { AggregationItem } from '@/lib/aggregation'
-import { toDateRangeString } from '@/lib/date'
+import { toZonedDateRangeString } from '@/lib/date'
 
 interface Props {
   aggregations: AggregationItem[]

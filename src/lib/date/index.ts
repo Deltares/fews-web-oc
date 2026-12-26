@@ -1,6 +1,6 @@
 import { DateTime, Duration, DurationLikeObject } from 'luxon'
 import { toDisplayDateTime, toDisplayDateTimeInputValue } from './timeZone'
-import { formatDisplayDate } from './formatDisplayDate'
+import { formatDisplayDate, formatDisplayDateParts } from './formatDisplayDate'
 import type { DisplayDateFormat } from './formats'
 
 type DateInput = Date | string | number | undefined | null
@@ -120,6 +120,21 @@ export function toDateRangeString(
   endDate: DateInput,
 ): string {
   return `${toHumanReadableDateTime(startDate)} → ${toHumanReadableDateTime(endDate)}`
+}
+
+/** Without seconds; the zone is said once, unless the clock changes between */
+export function toZonedDateRangeString(
+  startDate: DateInput,
+  endDate: DateInput,
+): string {
+  const [start, end] = [startDate, endDate].map((date) => {
+    const parsed = new Date(date ?? Number.NaN)
+    return Number.isNaN(parsed.getTime())
+      ? { date: '', time: formatDisplayDate(date, 'dateTimeZone'), zone: '' }
+      : formatDisplayDateParts(parsed, 'dateTimeZone')
+  })
+  const startZone = start.zone === end.zone ? '' : start.zone
+  return `${start.date}${start.time}${startZone} → ${end.date}${end.time}${end.zone}`
 }
 
 /**
