@@ -46,6 +46,7 @@ vi.mock('@/stores/warningLevels', () => ({
     selectedCrossings: [],
     selectedWarningLevels: [],
     selectedWarningLevelIds: [],
+    setMapFollowsLevels: vi.fn(),
   }),
 }))
 vi.mock('@/stores/locationNames', () => ({

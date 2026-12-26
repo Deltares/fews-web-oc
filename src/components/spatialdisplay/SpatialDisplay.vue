@@ -18,6 +18,7 @@
             :locations="thresholdLocations"
             :geojson="thresholdGeojson"
             :location-threshold-filter="locationThresholdFilter"
+            :shown-location="shownLocation"
             @changeLocationIds="onLocationsChange"
             @locations-drawn="setDrawnLocations"
             @changeLayer="onLayerChange"
@@ -91,6 +92,7 @@ import { useRegisterDashboardMap } from '@/services/useDashboardMap'
 import type { NavigateRoute } from '@/lib/router'
 import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { useMapThresholds } from '@/services/useMapThresholds'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import { roundCoordinateToString } from '@/lib/coordinates'
@@ -269,6 +271,7 @@ const {
   geojson: thresholdGeojson,
   locations: thresholdLocations,
   thresholdFilter: locationThresholdFilter,
+  shownLocation,
   setDrawnLocations,
 } = useMapThresholds({
   geojson,
@@ -277,6 +280,7 @@ const {
   answeredAt: () => locationsAnsweredAt?.value ?? new Map(),
   // A map for a report follows neither the overview nor its level filter
   nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
+  followsLevels: !useDashboardPanel(),
   refreshLocations: () => refreshLocations(),
 })
 if (!props.independentContext) {

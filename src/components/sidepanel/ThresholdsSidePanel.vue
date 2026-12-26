@@ -1,5 +1,6 @@
 <template>
   <UiToggleGroup
+    ref="scopeToggles"
     v-model="scope"
     mandatory
     size="sm"
@@ -11,6 +12,23 @@
   </UiToggleGroup>
 
   <template v-if="scope === 'all'">
+    <!-- The levels are chosen at "This node", but the map has them still -->
+    <div
+      v-if="store.isMapFiltered"
+      class="tw:flex tw:shrink-0 tw:items-center tw:gap-2 tw:px-3 tw:pb-2"
+    >
+      <span class="tw:min-w-0">{{
+        t('mapFilters.mapFiltered', { level: selectedLevelText })
+      }}</span>
+      <UiButton
+        size="sm"
+        variant="outlined"
+        :aria-label="t('mapFilters.clearLevel')"
+        @click="clearLevels"
+      >
+        {{ t('mapFilters.clear') }}
+      </UiButton>
+    </div>
     <ThresholdsNotice
       v-if="allNodes.status !== 'ready'"
       :text="
@@ -174,6 +192,12 @@
       >
         {{ t('thresholds.filterNote') }}
       </p>
+      <UiSwitch
+        v-if="store.isMapFiltered"
+        v-model="store.hideOthers"
+        :label="t('mapFilters.hideOthersOnMap')"
+        class="tw:shrink-0 tw:px-3 tw:pb-1"
+      />
       <h3
         v-if="rows.length"
         class="tw:m-0 tw:px-2 tw:py-1 tw:text-sm tw:font-medium"
@@ -240,7 +264,7 @@
               :isSelected="group[0].locationId === locationIds"
               :offMap="isOffMap(group[0].locationId)"
               :selectable="selectable"
-              @navigate="emit('navigate', $event)"
+              @navigate="onRowNavigate(group[0].locationId, $event)"
             />
           </div>
         </template>
@@ -268,10 +292,12 @@
 </template>
 
 <script setup lang="ts">
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiChipGroup from '@/components/ui/chip/UiChipGroup.vue'
 import UiToggle from '@/components/ui/button/UiToggle.vue'
 import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
+import { UiSwitch } from '@/components/ui/field'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import ThresholdLevelMark from '@/components/thresholds/ThresholdLevelMark.vue'
 import ThresholdNodesTree from '@/components/thresholds/ThresholdNodesTree.vue'
@@ -284,6 +310,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { NavigateRoute } from '@/lib/router/types'
 import { nodeHasMap, recursiveUpdateNode } from '@/lib/topology/nodes'
+import { getLevelText } from '@/lib/map/filterText'
 import { toCheckedTime } from '@/lib/thresholds/checkedTime'
 import type { WarningLevel } from '@/lib/thresholds/types'
 import { crossingNodeTree, groupByLocation } from '@/lib/thresholds/overview'
@@ -414,6 +441,31 @@ const belowUnknown = computed(
 
 // What FEWS counts for a node of which no node below with a count is listed
 const unlistedCount = computed(() => store.thresholds?.locationCount ?? 0)
+
+/** A row that is pressed again closes its chart, and moves nothing */
+function onRowNavigate(locationId: string, to: NavigateRoute) {
+  const isClosed = locationId === props.locationIds
+  store.showOnMap(isClosed ? undefined : locationId)
+  emit('navigate', to)
+}
+
+const selectedLevelText = computed(() =>
+  getLevelText(
+    store.selectedWarningLevels.map(levelName),
+    (key, named, plural) =>
+      plural === undefined ? t(key, named) : t(key, named, plural),
+  ),
+)
+
+const scopeToggles = useTemplateRef('scopeToggles')
+
+/** The line goes with its button, so the focus goes to what is above it */
+async function clearLevels() {
+  store.clearLevels()
+  await nextTick()
+  const toggles = scopeToggles.value?.$el as HTMLElement | undefined
+  toggles?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+}
 
 function openNode(nodeId: string) {
   emit('navigate', { name: 'TopologyDisplay', params: { nodeId } })
