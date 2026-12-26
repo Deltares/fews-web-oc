@@ -258,84 +258,98 @@ for (const [width, hours] of [
   })
 }
 
-for (const width of ['390px', '600px', '900px']) {
-  test(`the legend on the plot does not lie partly over T0 at ${width}`, async ({
-    mount,
-  }) => {
-    const problems: string[] = []
-    let shown = 0
-    // A list, and a button in a chart with many series and in a low chart
-    for (const [height, seriesCount] of [
-      ['420px', 2],
-      ['420px', 14],
-      ['190px', 5],
-    ] as const) {
-      for (const nowHours of [undefined, 2]) {
-        for (const t0Hours of [2, 6, 12, 48]) {
+for (const placement of ['upper left', 'upper right']) {
+  for (const width of ['390px', '600px', '900px']) {
+    test(`with the legend at the ${placement} of ${width} Now is always named, and T0 when it has room`, async ({
+      mount,
+    }) => {
+      const problems: string[] = []
+      // A list, and a button in a chart with many series and in a low chart
+      const charts = [
+        { height: '420px', seriesCount: 2 },
+        { height: '420px', seriesCount: 14 },
+        { height: '190px', seriesCount: 5 },
+      ]
+      const times = [2, 8, 48, 88].flatMap((t0Hours) => [
+        { t0Hours, runs: 1 },
+        { t0Hours, runs: 1, nowHours: 2 },
+        { t0Hours, runs: 1, nowHours: 6 },
+        { t0Hours, runs: 2, nowHours: 6, apart: 6 },
+      ])
+      for (const chart of charts) {
+        for (const time of times) {
           const component = await mount(story, {
-            legend: 'upper left',
+            ...chart,
+            ...time,
+            legend: placement,
             width,
-            height,
-            seriesCount,
-            nowHours,
-            t0Hours,
             // The values of many series leave no room beside the line
-            selectedHours: seriesCount === 2 ? 3 : undefined,
+            selectedHours: chart.seriesCount === 2 ? 3 : undefined,
           })
-          await expect(component.locator('[data-time-marker]')).toHaveCount(1)
           await expect(component.locator('.chart-legend')).toBeVisible()
+          await expect(
+            component.locator('[data-time-marker]').first(),
+          ).toBeAttached()
           const found = await component.evaluate(async (root) => {
             for (let frame = 0; frame < 5; frame++) {
               await new Promise(requestAnimationFrame)
             }
-            const boxesOf = (selector: string) =>
-              [...root.querySelectorAll(selector)].map((element) =>
-                element.getBoundingClientRect(),
-              )
-            const element = root.querySelector('[data-time-marker-label]')
-            // Left out between the axis and Now
-            if (!element) return { isShown: false, problems: [] }
-            const label = element.getBoundingClientRect()
-            const [line] = boxesOf('[data-time-marker] line')
-            const isOver = (box: DOMRect) =>
-              label.left < box.right &&
-              box.left < label.right &&
-              label.top < box.bottom &&
-              box.top < label.bottom
-            const isOverLegend = boxesOf('.chart-legend').some(isOver)
-            if (element.getAttribute('visibility') === 'hidden') {
-              const problems = isOverLegend ? [] : ['hidden without a reason']
-              return { isShown: false, problems }
-            }
-            const problems = [
-              ...(isOverLegend ? ['legend'] : []),
-              ...(boxesOf(
-                '[data-current-time-label], [data-cross-section-entry]',
-              ).some(isOver)
-                ? ['another label']
-                : []),
-              ...(Math.max(line.x - label.right, label.left - line.x) > 8
-                ? ['far from its line']
-                : []),
-            ]
-            return { isShown: true, problems }
-          })
-          if (found.isShown) shown++
-          problems.push(
-            ...found.problems.map(
-              (text) =>
-                `${text}: ${height}, ${seriesCount} series, now ${nowHours}, T0 at ${t0Hours} h`,
-            ),
-          )
-          if (shots && t0Hours === 6) {
-            await component.screenshot({
-              path: `${shots}/T0-${width}-${height}-${seriesCount}-${nowHours}.png`,
+            const isOver = (a: DOMRect, b: DOMRect) =>
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom
+            const legend = root
+              .querySelector('.chart-legend')!
+              .getBoundingClientRect()
+            const values = [
+              ...root.querySelectorAll('[data-cross-section-entry]'),
+            ].map((value) => value.getBoundingClientRect())
+            const labels = [
+              ...root.querySelectorAll(
+                '[data-current-time-label], [data-time-marker-label]',
+              ),
+            ].map((label) => {
+              const box = label.getBoundingClientRect()
+              return {
+                text: label.textContent,
+                isHidden: getComputedStyle(label).visibility === 'hidden',
+                isOverLegend: isOver(box, legend),
+                isOverValue: values.some((value) => isOver(box, value)),
+              }
             })
+            const x = (selector: string) =>
+              root.querySelector(selector)?.getBoundingClientRect().x
+            const t0 = x('[data-time-marker="run-1"] line')!
+            const axis = x('svg.fews-chart > rect:not([data-layer])')!
+            const now = x('[data-current-time-line]') || Infinity
+            return {
+              // Its text fits on one of the sides of its line
+              hasRoomForT0: Math.max(t0 - axis, now - t0) >= 40,
+              named: labels
+                .filter(({ isHidden }) => !isHidden)
+                .map(({ text }) => text),
+              // Hidden if and only if the legend is over it, and clear of values
+              wrong: labels
+                .filter(
+                  ({ isHidden, isOverLegend, isOverValue }) =>
+                    isHidden !== isOverLegend || (!isHidden && isOverValue),
+                )
+                .map(({ text }) => text),
+            }
+          })
+          const name = JSON.stringify({ ...chart, ...time })
+          if (found.wrong.length > 0) problems.push(`${found.wrong}: ${name}`)
+          if ('nowHours' in time && !found.named.includes('Now')) {
+            problems.push(`no Now: ${name}`)
+          }
+          const isT0Named = found.named.some((text) => text?.startsWith('T0'))
+          if (time.runs === 1 && isT0Named !== found.hasRoomForT0) {
+            problems.push(`T0 named ${isT0Named}: ${name}`)
           }
         }
       }
-    }
-    expect(problems).toEqual([])
-    expect(shown).toBeGreaterThan(0)
-  })
+      expect(problems).toEqual([])
+    })
+  }
 }

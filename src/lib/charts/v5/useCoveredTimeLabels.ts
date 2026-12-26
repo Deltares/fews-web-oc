@@ -1,22 +1,23 @@
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-const LABELS = '[data-current-time-label], [data-time-marker-label]'
-const LAYERS = new Set(['current-time', 'time-marker-labels'])
+const LABELS = '[data-time-marker-label]'
+const LAYER = 'time-marker-labels'
 
 const overlaps = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 /**
- * Hides the labels of Now and T0 that would be partly behind the legend on the
- * plot. They are above the plot, unless the title of an axis is in the way.
+ * Hides the labels of T0 that would be partly behind the legend on the plot.
+ * The legend is below the first row of labels in the plot, but a T0 that makes
+ * way for Now can be lower. Now is always named, so its label is never hidden.
  * The plot does not know of the legend; the lines stay.
  */
 export function useCoveredTimeLabels(
   getPlot: () => SVGSVGElement | null | undefined,
   /** The legend, when it lies on the plot */
   getCover: () => Element | null | undefined,
-  /** Changes with the place of the legend */
+  /** Changes with the place of the legend, and when it comes or goes */
   getCoverPlace: () => unknown,
 ) {
   function update() {
@@ -34,14 +35,18 @@ export function useCoveredTimeLabels(
     (mutations) => {
       const isMoved = mutations.some(({ target }) => {
         const layer = (target as Element).closest<SVGElement>('[data-layer]')
-        return LAYERS.has(layer?.dataset.layer ?? '')
+        return layer?.dataset.layer === LAYER
       })
       if (isMoved) update()
     },
     { childList: true, subtree: true, attributeFilter: ['transform'] },
   )
   useResizeObserver(
-    computed(() => getCover() as HTMLElement | null | undefined),
+    computed(() => {
+      // The element itself is not reactive
+      getCoverPlace()
+      return getCover() as HTMLElement | null | undefined
+    }),
     update,
   )
   watch([getPlot, getCover, getCoverPlace], update, { flush: 'post' })

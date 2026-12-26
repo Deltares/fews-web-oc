@@ -761,10 +761,24 @@ const legendRows = computed(() =>
   getNumberOfLines(legend.value.items.length, props.settings.legend),
 )
 const RESET_ZOOM_ROOM = 40
+const LEGEND_GAP = 8
+/** Now and T0 are in this row of the plot when a title is above it */
+const TIME_LABEL_ROW = 18
+/** The same all the time, so the legend does not jump while Now moves */
+const legendTop = computed(() =>
+  props.settings.legend.placement.includes('upper') &&
+  hasTimeLabels.value &&
+  !props.verticalProfile
+    ? TIME_LABEL_ROW
+    : LEGEND_GAP,
+)
 /** The height for a legend on the plot, clear of the button to reset the zoom */
 const legendOverlayHeight = computed(
   () =>
-    plotSize.value.height - 16 - (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
+    plotSize.value.height -
+    legendTop.value -
+    LEGEND_GAP -
+    (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
 )
 const { name: density } = useDensity()
 const legendListHeight = computed(() =>
@@ -796,7 +810,7 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
   // The message is above the plot, and the legend lies over both
   const messageHeight = failedMessage.value ? failedMessageHeight.value : 0
   return {
-    margin: `${messageHeight + top + 8}px ${right + 8}px ${bottom + 8}px ${left + 8}px`,
+    margin: `${messageHeight + top + legendTop.value}px ${right + LEGEND_GAP}px ${bottom + LEGEND_GAP}px ${left + LEGEND_GAP}px`,
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
