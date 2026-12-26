@@ -8,6 +8,7 @@ import {
   findNewerRun,
   getDisplayRuns,
   getDisplayTaskRunIds,
+  getReplacedRunIds,
   selectShownRuns,
   type DisplayRun,
 } from '@/lib/runs/displayRuns'
@@ -134,6 +135,10 @@ export function useDisplayRuns(
     return { key, runs: next }
   })
   const runs = computed(() => resolved.value.runs)
+  /** Not in `runs`: the display is older than the series it has now */
+  const replacedRunIds = computed(() =>
+    getReplacedRunIds({ ...runsInput.value, taskRuns: taskRuns.value }),
+  )
   /** The display has series of more than one run index. */
   const severalRuns = computed(
     () => countRunIndexes(series.value, toValue(config)?.forecastLegend) > 1,
@@ -195,6 +200,7 @@ export function useDisplayRuns(
 
   return {
     runs,
+    replacedRunIds,
     severalRuns,
     runMarks,
     showRunLine,
