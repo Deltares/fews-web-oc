@@ -519,6 +519,31 @@
       }
     }
   },
+  "mapStatus": {
+    "loading": "{time} wird geladen",
+    "loadingPicture": "Kartenbild wird geladen",
+    "failed": "Kartenbild für {time} fehlgeschlagen",
+    "failedPicture": "Kartenbild fehlgeschlagen",
+    "shows": "Karte zeigt {time}",
+    "showsEarlier": "Karte zeigt ein früheres Bild",
+    "layerLoading": "Layerinformationen werden geladen",
+    "layerFailed": "Layerinformationen nicht geladen",
+    "noLayer": "Kein Kartenlayer für diesen Knoten",
+    "noData": "Keine Daten in diesem Layer",
+    "outside": "Daten liegen außerhalb des Ausschnitts",
+    "small": "Daten sind in diesem Ausschnitt sehr klein",
+    "zoomToData": "Dorthin zoomen",
+    "retry": "Erneut versuchen"
+  },
+  "mapExtent": {
+    "zoomTo": "Zoomen auf",
+    "layer": "Layer",
+    "node": "Gebiet des Knotens",
+    "locations": "Messstellen",
+    "zoomTo_layer": "Auf Layer zoomen",
+    "zoomTo_node": "Auf Gebiet des Knotens zoomen",
+    "zoomTo_locations": "Auf Messstellen zoomen"
+  },
   "wms": {
     "layers": "Layer",
     "mapTools": "Kartenwerkzeuge",
@@ -540,6 +565,8 @@
     "resetColourScaleRange": "Bereich der aktuellen Farbskala zurücksetzen",
     "opacityOf": "Deckkraft von {layer}",
     "accumulation": "Akkumulation",
+    "movingLines": "Bewegte Linien: Richtung von {layer}",
+    "movingCrests": "Bewegte Wellenkämme: Richtung von {layer}",
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
     "currentTaskRuns": "Aktuell",
