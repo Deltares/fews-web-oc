@@ -75,7 +75,7 @@ test.describe('a value that is typed and is no number', () => {
       )
       // Also not with the keyboard
       await value.focus()
-      await page.keyboard.press('ControlOrMeta+s')
+      await page.keyboard.press('ControlOrMeta+Enter')
       expect(await sentValues(page, 'level')).toEqual([])
 
       // Corrected: it is saved as it is typed
@@ -84,7 +84,7 @@ test.describe('a value that is typed and is no number', () => {
       await expect(
         header(component, 'level').getByTestId('values-not-number'),
       ).toHaveCount(0)
-      await save(component, 'level').click()
+      await page.keyboard.press('ControlOrMeta+Enter')
       await expect.poll(() => sentValues(page, 'level')).toEqual([['12.5']])
     })
   }
