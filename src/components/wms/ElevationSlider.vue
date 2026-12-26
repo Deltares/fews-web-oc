@@ -42,7 +42,7 @@
             @keydown.enter.stop.prevent="activateEdit"
             @keydown.space.stop.prevent="activateEdit"
           >
-            {{ Math.round(currentValue) }}
+            {{ currentText }}
           </button>
           {{ props.unit }}
         </div>
@@ -55,7 +55,7 @@
 import UiSlider from '@/components/ui/field/UiSlider.vue'
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { scaleLinear } from 'd3-scale'
-import { clamp, floatPrecision } from '@/lib/utils/math'
+import { clamp, floatPrecision, roundToDecimalPlaces } from '@/lib/utils/math'
 import NumberStepperField from '@/components/general/NumberStepperField.vue'
 import '@/assets/slider.css'
 
@@ -76,6 +76,10 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits(['update:modelValue'])
 
 const currentValue = ref(props.modelValue)
+// Three decimals, as in the caption of a screenshot
+const currentText = computed(() =>
+  String(roundToDecimalPlaces(currentValue.value, 3)),
+)
 const editValue = ref('')
 const isEditing = ref(false)
 
@@ -181,7 +185,7 @@ const onKeydown = (e: KeyboardEvent) => {
 }
 
 const stepEditValue = (direction: 1 | -1) => {
-  const value = parseEditValue() ?? Math.round(currentValue.value)
+  const value = parseEditValue() ?? currentValue.value
   // Round to avoid floating point noise when stepping from decimal values
   const next = Math.round((value + direction) * 1e6) / 1e6
   editValue.value = String(clamp(next, props.minValue, props.maxValue))
@@ -218,7 +222,7 @@ function onSliderKeydown(e: KeyboardEvent) {
 
 const activateEdit = () => {
   isEditing.value = true
-  editValue.value = String(Math.round(currentValue.value))
+  editValue.value = currentText.value
   nextTick(() => {
     tooltipInput.value?.focus()
     tooltipInput.value?.select()
@@ -232,6 +236,8 @@ const closeTooltip = (refocusSlider = true) => {
 }
 
 const commitEdit = () => {
+  // Leaving the field as it is must not round the elevation
+  if (editValue.value === currentText.value) return
   const value = parseEditValue()
   if (value !== undefined) onInputChange(value)
 }
@@ -265,7 +271,7 @@ watchEffect(
     const thumb = sliderInput()
     thumb?.setAttribute(
       'aria-valuetext',
-      `${Math.round(currentValue.value)} ${props.unit}`.trim(),
+      `${currentText.value} ${props.unit}`.trim(),
     )
   },
   { flush: 'post' },
