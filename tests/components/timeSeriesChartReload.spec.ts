@@ -89,6 +89,38 @@ test('a message stays as it is until the new period is loaded', async ({
   expect(await heights()).toEqual(before)
 })
 
+test('an ensemble without values says so', async ({ mount, page }) => {
+  await page.route('**/story-fews/**', async (route) => {
+    const header = {
+      stationName: 'Station',
+      parameterId: 'level',
+      moduleInstanceId: 'module',
+      missVal: '-999',
+      ensembleId: 'ensemble',
+      startDate: { date: '2026-05-03', time: '00:00:00' },
+      endDate: { date: '2026-05-22', time: '00:00:00' },
+    }
+    await route.fulfill({
+      json: {
+        timeSeries: ['1', '2'].map((ensembleMemberId) => ({
+          header: { ...header, ensembleMemberId },
+          events: [],
+        })),
+      },
+    })
+  })
+  const component = await mount(story)
+  const chart = component.locator('.chart-v5').first()
+
+  await expect(
+    chart.getByText('No values from 3 to 22 May 2026.'),
+  ).toBeVisible()
+  await expect(chart.locator('.chart-container > svg')).toBeVisible()
+  await expect(component.getByText('This chart cannot be shown.')).toHaveCount(
+    0,
+  )
+})
+
 test('a failed load of a moved period keeps the lines', async ({
   mount,
   page,
