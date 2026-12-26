@@ -45,10 +45,10 @@ test('a row names its level and says whether the peak is ahead or passed', async
   // A location counts at its highest level, so the levels add up to the total
   const chips = aside.getByRole('group', { name: 'Severity levels' })
   await expect(chips.getByRole('button')).toHaveText([
-    /Extraordinary state of defence\s*1/,
-    /severity 2\s*1/,
-    /Watch\s*2/,
-    /No precipitation\s*300/,
+    /Extraordinary state of defence\s*·\s*1/,
+    /severity 2\s*·\s*1/,
+    /Watch\s*·\s*2/,
+    /No precipitation\s*·\s*300/,
   ])
 
   // A lower level still finds the location that also crosses a higher one
@@ -57,6 +57,75 @@ test('a row names its level and says whether the peak is ahead or passed', async
   await expect(aside).toContainText('below a higher one')
 
   expect(await analyze(page)).toEqual([])
+})
+
+test('the count of a level is not read as part of its name', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('NumberedLevels'))
+  const aside = await open(page)
+  await page.locator('#main-side-panel').evaluate((element) => {
+    element.style.width = '380px'
+  })
+  const chips = aside.getByRole('group', { name: 'Severity levels' })
+  const buttons = chips.getByRole('button')
+  // Highest severity first
+  await expect(buttons).toHaveText([
+    /4\s*·\s*12/,
+    /3\s*·\s*0/,
+    /2\s*·\s*1/,
+    /1\s*·\s*6/,
+  ])
+  // The unit is drawn after each count
+  const units = () =>
+    buttons.evaluateAll((elements) =>
+      elements.map(
+        (element) =>
+          getComputedStyle(element.querySelector('.level-count')!, '::after')
+            .content,
+      ),
+    )
+  expect(await units()).toEqual(Array(4).fill('" loc."'))
+  await expect(buttons.nth(0)).toHaveAccessibleName('Level: 4, 12 locations')
+  await expect(buttons.nth(1)).toHaveAccessibleName('Level: 3, 0 locations')
+  await expect(buttons.nth(2)).toHaveAccessibleName('Level: 2, 1 location')
+
+  const boxes = () =>
+    buttons.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { top, height } = element.getBoundingClientRect()
+        return { top, height }
+      }),
+    )
+  // Four short names fit on one line
+  const before = await boxes()
+  expect(new Set(before.map((box) => box.top)).size).toBe(1)
+
+  // Pressed shows a check mark, and keeps the height
+  await buttons.nth(0).click()
+  await expect(buttons.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await expect(buttons.nth(0).locator('[data-name="ui-icon"]')).toBeVisible()
+  const after = await boxes()
+  expect(new Set(after.map((box) => box.height))).toEqual(
+    new Set(before.map((box) => box.height)),
+  )
+  expect(await analyze(page)).toEqual([])
+})
+
+test('levels with long names wrap on a phone', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await mount(story('Crossings'))
+  const aside = await open(page)
+  await showThisNode(aside)
+  const chips = aside.getByRole('group', { name: 'Severity levels' })
+  await expect(
+    chips.getByRole('button', { name: 'Level: No precipitation, 300' }),
+  ).toContainText('300')
+  const fits = await chips.evaluate(
+    (group) => group.scrollWidth <= group.clientWidth,
+  )
+  expect(fits).toBe(true)
 })
 
 test('loading and a failed request show no number', async ({ mount, page }) => {

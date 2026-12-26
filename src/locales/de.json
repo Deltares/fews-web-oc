@@ -208,7 +208,6 @@
   },
   "thresholds": {
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
-    "countCrossings": "Überschreitungen",
     "thresholds": "Schwellenwerte",
     "warningSeverityLevels": "Warnstufen",
     "locationsWithCrossings": "{count} Standort mit Überschreitungen | {count} Standorte mit Überschreitungen",
@@ -236,6 +235,9 @@
     "levelHint": "Standorte mit dieser als höchster Stufe. Die Auswahl zeigt auch Standorte, die sie unterhalb einer höheren Stufe überschreiten.",
     "filterNote": "Zeigt auch Standorte, die eine gewählte Stufe unterhalb einer höheren überschreiten.",
     "severity": "Schweregrad {severity}",
+    "levelUnit": "Ort | Orte",
+    "levelLabel": "Stufe: {name}, {count} Standort | Stufe: {name}, {count} Standorte",
+    "levelNotCounted": "Stufe: {name}, Anzahl nicht verfügbar",
     "max": "max.",
     "extraParameter": "+{count} Parameter | +{count} Parameter",
     "extraCrossing": "+{count} Überschreitung | +{count} Überschreitungen",

@@ -112,29 +112,41 @@
         v-if="store.warningLevels.length"
         v-model="store.selectedWarningLevelIds"
         :aria-label="t('thresholds.warningSeverityLevels')"
-        class="tw:px-2 tw:pb-2 tw:flex tw:flex-wrap tw:flex-none"
+        class="tw:px-2 tw:pb-2 tw:flex tw:flex-wrap tw:flex-none tw:gap-1!"
         multiple
         column
       >
-        <template v-for="(level, index) in store.warningLevels" :key="level.id">
+        <!-- The separator wraps together with the level after it -->
+        <div
+          v-for="(level, index) in store.warningLevels"
+          :key="level.id"
+          class="tw:flex tw:items-center tw:gap-1 tw:min-w-0 tw:max-w-full"
+        >
           <div
             v-if="showSeverityZeroSeparator(index)"
             class="tw:my-1 severity-zero-separator tw:h-6"
             aria-hidden="true"
           ></div>
+          <!-- "2 · 6 loc.": a level can be named with a number -->
           <UiChip
             :value="level.id"
             square
-            :title="level.severity > 0 ? t('thresholds.levelHint') : undefined"
+            class="tw:max-w-full tw:px-2!"
+            :aria-label="levelLabel(level)"
+            :title="levelTitle(level)"
           >
             <ThresholdLevelMark :icon="level.icon" />
-            <span class="tw:ms-1">{{
-              level.name ||
-              t('thresholds.severity', { severity: level.severity })
-            }}</span>
-            <span class="tw:ms-2">{{ level.locationCount ?? '–' }}</span>
+            <span class="tw:min-w-0 tw:truncate">{{ levelName(level) }}</span>
+            <span aria-hidden="true">·</span>
+            <!-- The unit is drawn by CSS: it is short for what the name says in
+                 full, so the name holds all the text of the button -->
+            <span
+              class="level-count tw:shrink-0"
+              :data-unit="t('thresholds.levelUnit', level.locationCount ?? 2)"
+              >{{ level.locationCount ?? '–' }}</span
+            >
           </UiChip>
-        </template>
+        </div>
       </UiChipGroup>
       <p
         v-if="store.selectedWarningLevelIds.length"
@@ -208,6 +220,7 @@ import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router/types'
 import { nodeHasMap, recursiveUpdateNode } from '@/lib/topology/nodes'
 import { toCheckedTime } from '@/lib/thresholds/checkedTime'
+import type { WarningLevel } from '@/lib/thresholds/types'
 import { crossingNodeTree, groupByLocation } from '@/lib/thresholds/overview'
 import type { ColumnItem } from '@/components/general/ColumnItem'
 
@@ -343,6 +356,25 @@ watch(
 // Scroll to the selected item when we directly navigate to the page
 onMounted(scrollToSelectedItem)
 
+function levelName(level: WarningLevel) {
+  return level.name || t('thresholds.severity', { severity: level.severity })
+}
+
+// The count in full, so it is not taken for a part of the name
+function levelLabel(level: WarningLevel) {
+  const name = levelName(level)
+  const count = level.locationCount
+  return count === undefined
+    ? t('thresholds.levelNotCounted', { name })
+    : t('thresholds.levelLabel', { name, count }, count)
+}
+
+// With the name in full: a long one is cut off on the button
+function levelTitle(level: WarningLevel) {
+  const name = levelName(level)
+  return level.severity > 0 ? `${name}. ${t('thresholds.levelHint')}` : name
+}
+
 function showSeverityZeroSeparator(index: number): boolean {
   if (index <= 0) return false
   const levels = store.warningLevels
@@ -353,6 +385,10 @@ function showSeverityZeroSeparator(index: number): boolean {
 </script>
 
 <style scoped>
+.level-count::after {
+  content: ' ' attr(data-unit);
+}
+
 .severity-zero-separator {
   border-left: 1px solid var(--ui-border);
 }

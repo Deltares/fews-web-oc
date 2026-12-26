@@ -41,6 +41,7 @@ const topology: TopologyNode[] = [
       leaf('upper', 'Upper reach'),
       leaf('lower', 'Lower reach with a very long name that needs the space'),
       leaf('quiet', 'Quiet reach'),
+      leaf('numbers', 'Numbered levels'),
     ],
   },
 ]
@@ -92,6 +93,26 @@ const upper = {
   levelThresholdCrossings: upperCrossings,
 } as unknown as TopologyThresholdNode
 
+// Levels named with a number, with 6, 1, 0 and 12 locations
+const numberedCounts = [6, 1, 0, 12]
+const numbered = {
+  id: 'numbers',
+  filterLocationsCount: 19,
+  levelThresholdWarningLevels: numberedCounts.map((_, index) => ({
+    id: `n${index + 1}`,
+    name: `${index + 1}`,
+    severity: index + 1,
+    parameterWarningLevelCount: [],
+  })),
+  levelThresholdCrossings: numberedCounts.flatMap((count, index) =>
+    Array.from({ length: count }, (_, location) => ({
+      ...crossing(`n${index}-${location}`, 'watch', 1, location + 1),
+      warningLevelId: `n${index + 1}`,
+      severity: index + 1,
+    })),
+  ),
+} as unknown as TopologyThresholdNode
+
 const all: TopologyThresholdNode[] = [
   { id: 'rivers', filterLocationsCount: 6 },
   { id: 'upper', filterLocationsCount: 4 },
@@ -110,6 +131,7 @@ let answers: Answers = 'ok'
 function answeredNodes(nodeId: string | null) {
   if (nodeId === null) return all
   if (nodeId === 'upper') return [upper]
+  if (nodeId === 'numbers') return [numbered]
   return all.filter((node) => node.id === nodeId && nodeId === 'rivers')
 }
 
@@ -236,3 +258,4 @@ export const Loading = scenario('upper', 'never')
 export const Failed = scenario('upper', 'failed')
 export const Nothing = scenario('quiet')
 export const NodesBelow = scenario('rivers')
+export const NumberedLevels = scenario('numbers')
