@@ -1,0 +1,251 @@
+import { test, expect, type Page } from '@playwright/test'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { expectNoViolations } from './axe'
+
+const story = 'spatialdisplay/SpatialDisplay/Phone'
+const map = '[data-testid="map-host"]'
+const touch = { density: 'touch' }
+const slidingRow = { ...touch, phoneControls: 'row' }
+
+const layer = (page: Page) =>
+  page.locator('[data-map-bar-layer] button').first()
+const others = (page: Page) => page.locator('.map-controls-bar__others')
+const locations = (page: Page) =>
+  others(page).getByRole('button', { name: 'Kinds and selected locations' })
+const sheet = (page: Page) => page.locator('[data-name="ui-popover"]:visible')
+const warning = (page: Page) => page.locator('.map-filter-label')
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/test-fews/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M8 1 15 15H1Z"/></svg>',
+    }),
+  )
+})
+
+/** The controls of the bar that are not whole on the screen, or too small */
+const getFaults = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.map-controls-bar')!
+    const { left, right } = bar.getBoundingClientRect()
+    const buttons = bar.querySelectorAll(
+      '.map-controls-bar__layer button, .map-controls-bar__filter button, [data-phone-controls="button"] .map-controls-bar__others button',
+    )
+    const faults: string[] = []
+    for (const element of buttons) {
+      const box = element.getBoundingClientRect()
+      const name = element.getAttribute('aria-label') ?? ''
+      if (box.left < left - 1 || box.right > right + 1) faults.push(name)
+      if (box.height < 44 || box.width < 44) faults.push(`${name}: small`)
+    }
+    for (const part of bar.querySelectorAll('[data-part]')) {
+      const box = part.getBoundingClientRect()
+      const button = part.closest('button')!.getBoundingClientRect()
+      if (box.left < button.left || box.right > button.right) {
+        faults.push(`cut: ${part.textContent}`)
+      }
+    }
+    return faults
+  })
+
+const combinations = [
+  {},
+  { longName: true },
+  { longName: true, taskRuns: true, animated: true },
+  { members: 0 },
+  { periods: [] },
+  { members: 0, periods: [], overlays: false },
+  { grid: false },
+  { locations: false },
+]
+
+for (const phoneControls of ['button', 'row']) {
+  for (const props of combinations) {
+    const title = JSON.stringify(props)
+    test(`${phoneControls}: is one row with ${title}`, async ({
+      mount,
+      page,
+    }) => {
+      await mount(story, { ...touch, phoneControls, ...props })
+      const row = page.locator('.map-controls-bar__row')
+      await expect(row.locator('button').first()).toBeVisible()
+      if (props.grid !== false) await expect(layer(page)).toBeVisible()
+      for (const width of [430, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 })
+        await expect.poll(() => getFaults(page), `${width} px`).toEqual([])
+        expect((await row.boundingBox())!.height).toBeLessThan(50)
+      }
+    })
+  }
+}
+
+test.describe('one button', () => {
+  test('says the layer, the period and the member', async ({ mount, page }) => {
+    await mount(story, touch)
+    await expect(layer(page)).toHaveText(/Precipitation.*1h.*m 1\/50/)
+    await expect(layer(page)).toHaveAccessibleName(
+      /^Layer information: Precipitation ?, Accumulation 1 hour ?, member 1 of 50$/,
+    )
+  })
+
+  test('opens a sheet with all of it, and gets the focus back', async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, { ...touch, periods: ['1 hour', '3 hours'] })
+    await layer(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(sheet(page)).toBeVisible()
+    await expectNoViolations(page, map)
+
+    await sheet(page).getByText('3h', { exact: true }).click()
+    await expect(layer(page)).toHaveText(/3h/)
+    await sheet(page).getByRole('switch', { name: 'Accumulation' }).click()
+    await expect(layer(page)).not.toHaveText(/3h/)
+    await expect(
+      sheet(page).getByRole('checkbox', { name: 'borders' }),
+    ).toBeVisible()
+
+    await sheet(page).getByRole('switch', { name: 'Show layer' }).click()
+    await expect(layer(page)).toHaveAccessibleName(/Layer off/)
+
+    await page.keyboard.press('Escape')
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(layer(page)).toBeFocused()
+  })
+
+  test('has the locations behind a button of their own', async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, touch)
+    await locations(page).click()
+    await sheet(page).getByRole('button', { name: 'Weirs' }).click()
+    await expect(warning(page)).toBeVisible()
+    await sheet(page).getByRole('switch', { name: 'Show locations' }).click()
+    await expect(
+      sheet(page).getByRole('button', { name: 'Weirs' }),
+    ).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(locations(page)).toBeFocused()
+  })
+
+  test('has the task runs in the sheet', async ({ mount, page }) => {
+    await mount(story, { ...touch, taskRuns: true })
+    await layer(page).click()
+    await sheet(page).getByRole('button', { name: 'Show task runs' }).click()
+    await expect(layer(page)).toHaveAccessibleName(/task runs$/)
+    await sheet(page).getByRole('button', { name: 'Select task run' }).click()
+    await expect(page.getByText('Non current')).toBeVisible()
+  })
+})
+
+test.describe('the warning', () => {
+  for (const phoneControls of ['button', 'row']) {
+    test(`${phoneControls}: is whole on a line below, and Show undoes it`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 844 })
+      await mount(story, { ...touch, phoneControls })
+      await locations(page).click()
+      await sheet(page).getByRole('button', { name: 'Gauges' }).click()
+      await page.keyboard.press('Escape')
+
+      await expect(warning(page)).toHaveText(/2 crossings hidden\s*Show/)
+      await expect.poll(() => getFaults(page)).toEqual([])
+      const row = (await page.locator('.map-controls-bar__row').boundingBox())!
+      const line = (await warning(page).boundingBox())!
+      expect(line.y).toBeGreaterThanOrEqual(row.y + row.height)
+      await expectNoViolations(page, map)
+
+      await warning(page).getByRole('button', { name: 'Show all' }).click()
+      await expect(warning(page)).toHaveCount(0)
+    })
+  }
+})
+
+test.describe('a sliding row', () => {
+  const getScroll = (page: Page) =>
+    others(page).evaluate((element) => element.scrollLeft)
+  const getCenter = (page: Page) =>
+    page.evaluate(() => {
+      const { storyMap } = window as unknown as { storyMap: MapLibreMap }
+      return storyMap.getCenter().toString()
+    })
+
+  test('slides under a finger or a wheel, without the map or the layer', async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, slidingRow)
+    await expect(others(page)).toHaveAttribute('data-more-after', 'true')
+    const before = await layer(page).boundingBox()
+    await page.waitForFunction(() => 'storyMap' in window)
+    const center = await getCenter(page)
+
+    const box = (await others(page).boundingBox())!
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.synthesizeScrollGesture', {
+      x: Math.round(box.x + box.width - 10),
+      y: Math.round(box.y + box.height / 2),
+      xDistance: -80,
+      gestureSourceType: 'touch',
+    })
+    await expect.poll(() => getScroll(page)).toBeGreaterThan(50)
+    // Also at its end, where there is nothing left to slide
+    await others(page).hover()
+    await page.mouse.wheel(600, 0)
+    await page.mouse.wheel(600, 0)
+    await expect(others(page)).not.toHaveAttribute('data-more-after')
+    await expect(others(page)).toHaveAttribute('data-more-before', 'true')
+    await page.waitForTimeout(200)
+    expect(await getCenter(page)).toBe(center)
+    expect(await layer(page).boundingBox()).toEqual(before)
+  })
+
+  test('brings a control with the focus into view', async ({ mount, page }) => {
+    await mount(story, slidingRow)
+    await expect(others(page)).toHaveAttribute('data-more-after', 'true')
+    await layer(page).focus()
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
+    await expect(locations(page)).toBeFocused()
+    await expect(locations(page)).toBeInViewport({ ratio: 1 })
+    const box = (await locations(page).boundingBox())!
+    const row = (await others(page).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width + 1)
+  })
+
+  test('has no violations', async ({ mount, page }) => {
+    await mount(story, { ...slidingRow, theme: 'dark' })
+    await expect(layer(page)).toBeVisible()
+    await expectNoViolations(page, map)
+  })
+})
+
+test('the user setting works at once and keeps the choices', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { ...touch, periods: ['1 hour', '3 hours'] })
+  await layer(page).click()
+  await sheet(page).getByText('3h', { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Phone controls: row' }).click()
+  await expect(page.getByRole('combobox', { name: 'Accumulation' })).toHaveText(
+    '3h',
+  )
+  await page.getByRole('button', { name: 'Phone controls: button' }).click()
+  await expect(layer(page)).toHaveText(/3h/)
+})
+
+test('a wide screen has the bar as it was', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mount(story)
+  await expect(
+    page.getByRole('button', { name: 'Layer information', exact: true }),
+  ).toBeVisible()
+  await expect(page.locator('.map-controls-bar')).toHaveCount(0)
+})

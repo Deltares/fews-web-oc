@@ -408,7 +408,7 @@ test.describe('the map', () => {
 })
 
 test.describe('the bar', () => {
-  for (const width of [1280, 1000, 820, 720, 390]) {
+  for (const width of [1280, 1000, 820]) {
     test(`stays on one row with a filter at ${width} px`, async ({
       mount,
       page,
@@ -468,7 +468,7 @@ test.describe('the bar', () => {
   })
 
   for (const theme of ['light', 'dark']) {
-    test(`has an icon and a number on a phone, ${theme}`, async ({
+    test(`has a line of its own on a phone, ${theme}`, async ({
       mount,
       page,
     }) => {
@@ -477,7 +477,7 @@ test.describe('the bar', () => {
       await chip(page, 'Warning').click()
       await overview(page).getByRole('switch').click()
 
-      await expect(label(page)).toHaveText('4')
+      await expect(label(page)).toHaveText(/^4 crossings hidden/)
       await expect(label(page)).toHaveAccessibleName(
         '4 crossings hidden · Level Warning · 1 of 5',
       )
