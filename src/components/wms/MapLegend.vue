@@ -12,7 +12,10 @@
       v-if="hasColourPart || hasKey || hasReadout"
       ref="plate"
       class="map-legend__plate colourbar-container"
-      :class="{ 'map-legend__plate--cramped': isCramped }"
+      :class="{
+        'map-legend__plate--cramped': isCramped,
+        'map-legend__plate--reading': hasReadout && isScrolling,
+      }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
@@ -99,6 +102,7 @@
             :lineHeight="lineHeight"
             :label="barLabel"
             :mark="mark"
+            :hasMarkRoom="hasReadout"
           />
           <ColourLegendTable v-else :colourMap="colourMap" :mark="mark" />
           <ul v-if="swatches.length" class="map-legend__swatches">
@@ -616,6 +620,21 @@ const barLabel = computed(
 .map-legend__readout {
   max-width: min(100%, 282px);
   padding-inline: 8px 4px;
+}
+
+/* With too little room for all, the value and the scale with its mark are in
+   view, and the levels are below them */
+.map-legend__plate--reading {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-legend__plate--reading > * {
+  flex: none;
+}
+
+.map-legend__plate--reading > :not(.map-legend__readout, [data-legend-part]) {
+  order: 1;
 }
 
 /* Two parts, never one scale */

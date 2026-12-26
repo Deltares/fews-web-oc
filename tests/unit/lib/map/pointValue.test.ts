@@ -61,7 +61,7 @@ function read(
   more?: Partial<PictureInfo>,
 ) {
   const query = getPointQuery(layer, point, info(more))!
-  return readPointValue(response, query, more?.times ?? hourly)
+  return readPointValue([response], query)
 }
 
 describe('the query for a point', () => {
@@ -115,6 +115,12 @@ describe('the query for a point', () => {
       getPointQuery(day, point, info({ aggregationType: 'Average' }))!.kind,
     ).toBe('stepOnly')
 
+    // Of a length that is not the same everywhere
+    for (const aggregationLabel of ['1 month', '2 years']) {
+      const calendar = picture(30, { aggregationLabel })
+      expect(getPointQuery(calendar, point, info())!.kind).toBe('stepOnly')
+    }
+
     const toDisplayTime = picture(5, { aggregationLabel: 'to Display Time' })
     expect(getPointQuery(toDisplayTime, point, info())).toMatchObject({
       kind: 'sum',
@@ -160,6 +166,25 @@ describe('the value at a point', () => {
     })
   })
 
+  it.each(['1.0', '-5.0', '5.5'])('reads the times in zone %s', (timeZone) => {
+    const inZone = (hours: number[]) => ({
+      // The clock of that zone is so far ahead
+      ...answer({
+        hours: hours.map((hour) => hour + Number(timeZone)),
+        value: (hour) => String(hour - Number(timeZone)),
+      }),
+      timeZone,
+    })
+    expect(read(picture(10), inZone(range(8, 12)))).toMatchObject({ value: 10 })
+    const sixHours = picture(10, { aggregationLabel: '6 hours' })
+    // 5 + 6 + 7 + 8 + 9 + 10
+    expect(read(sixHours, inZone(range(4, 10)))).toMatchObject({
+      kind: 'sum',
+      value: 45,
+      steps: { found: 6, expected: 6 },
+    })
+  })
+
   it('counts the steps without a value, and those before the data', () => {
     const response = answer({
       hours: range(6, 30),
@@ -174,43 +199,44 @@ describe('the value at a point', () => {
     })
   })
 
-  it('counts by the times of the layer when the steps are not regular', () => {
-    const times = [...range(0, 12), 15, 18, 21, 24, 30].map(at)
-    const response = (hours: number[]) => answer({ hours, step: null })
-    const hours = [...range(1, 12), 15, 18, 21, 24]
-    expect(read(day(24), response(hours), { times })).toMatchObject({
-      steps: { found: 16, expected: 16 },
-    })
-    // The period starts before the first time
-    expect(read(day(5), response(range(0, 5)), { times })).toMatchObject({
-      steps: { found: 6, expected: 24 },
+  it('adds nothing up when the steps are not regular', () => {
+    const response = answer({ hours: range(1, 24), step: null })
+    expect(read(day(24), response)).toMatchObject({
+      kind: 'stepOnly',
+      value: 0.1,
     })
   })
 
   it('is no sum when a step is longer than the period', () => {
     const hour = picture(6, { aggregationLabel: '1 hour' })
     const times = [0, 3, 6, 9].map(at)
-    for (const step of [3, null]) {
-      const response = answer({ hours: [6], step })
-      expect(read(hour, response, { times })).toMatchObject({
-        kind: 'stepOnly',
-        value: 0.1,
-      })
-    }
+    const response = answer({ hours: [6], step: 3 })
+    expect(read(hour, response, { times })).toMatchObject({
+      kind: 'stepOnly',
+      value: 0.1,
+    })
   })
 
-  it.each(['mm/h', 'mm/hr', 'm3/s', 'mm h-1', 'mm/15 min'])(
-    'does not add up a rate in %s',
-    (units) => {
-      const response = answer({ hours: range(6, 30), units })
-      expect(read(day(30), response)).toMatchObject({
-        kind: 'stepOnly',
-        unit: units,
-      })
-    },
-  )
+  it.each([
+    'mm/h',
+    'm3/s',
+    'mm/15 min',
+    'mm/uur',
+    'mm/dag',
+    'mm per uur',
+    'mm h-1',
+    'mm.h^-1',
+    'mm h⁻¹',
+    'W/m²',
+  ])('does not add up a rate in %s', (units) => {
+    const response = answer({ hours: range(6, 30), units })
+    expect(read(day(30), response)).toMatchObject({
+      kind: 'stepOnly',
+      unit: units,
+    })
+  })
 
-  it.each(['mm', 'J/m²', 'kg/m2'])('adds up %s', (units) => {
+  it.each(['mm', 'm3', 'percent', 'mm-eq'])('adds up %s', (units) => {
     const response = answer({ hours: range(7, 30), units })
     expect(read(day(30), response)).toMatchObject({ kind: 'sum' })
   })

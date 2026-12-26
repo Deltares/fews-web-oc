@@ -1,6 +1,10 @@
 <template>
   <section class="point-readout" :aria-label="t('pointValue.title')">
-    <p class="point-readout__main" data-testid="point-value">
+    <p
+      class="point-readout__main"
+      :class="{ 'point-readout__main--value': text.isValue }"
+      data-testid="point-value"
+    >
       {{ text.main }}
     </p>
     <UiIconButton
@@ -17,21 +21,23 @@
         <span>{{ detail }}</span>
       </template>
     </p>
-    <p class="point-readout__place">{{ text.place }}</p>
-    <UiButton
-      v-if="hasFailed"
-      size="sm"
-      variant="outlined"
-      @click="emit('retry')"
-      >{{ t('mapStatus.retry') }}</UiButton
-    >
-    <UiButton
-      v-else-if="canOpenChart"
-      size="sm"
-      variant="outlined"
-      @click="emit('openChart')"
-      >{{ t('pointValue.openChart') }}</UiButton
-    >
+    <div class="point-readout__foot">
+      <p class="point-readout__place">{{ text.place }}</p>
+      <UiButton
+        v-if="hasFailed"
+        size="sm"
+        variant="outlined"
+        @click="emit('retry')"
+        >{{ t('mapStatus.retry') }}</UiButton
+      >
+      <UiButton
+        v-else-if="canOpenChart"
+        size="sm"
+        variant="outlined"
+        @click="emit('openChart')"
+        >{{ t('pointValue.openChart') }}</UiButton
+      >
+    </div>
   </section>
 </template>
 
@@ -56,23 +62,35 @@ const { t } = useI18n()
 <style scoped>
 .point-readout {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 8px;
   align-items: center;
   padding-bottom: 2px;
+  /* Between words, never within a number */
+  overflow-wrap: break-word;
 }
 
-.point-readout > p {
+.point-readout p {
   margin: 0;
 }
 
-.point-readout > button {
-  justify-self: end;
+/* The button goes below the place when there is no room next to it */
+.point-readout__foot {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .point-readout__main {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.point-readout__main--value {
+  white-space: nowrap;
 }
 
 .point-readout__details,

@@ -1432,6 +1432,12 @@ const settledPicture = computed(() => {
     picture.value ?? (hasDrawFailed.value ? layerOptions.value : undefined)
   return isEqual(chosen, onMap) ? chosen : undefined
 })
+/** Not at each renewal of the capabilities, only when they tell of new data */
+const dataVersion = computed(() => {
+  const { firstValueTime, lastValueTime, completelyMissing } =
+    props.layerCapabilities ?? {}
+  return [firstValueTime, lastValueTime, completelyMissing].join()
+})
 const {
   point,
   formerPoint,
@@ -1453,6 +1459,7 @@ const {
     times: props.times ?? [],
     aggregationType: aggregations.value[0]?.type,
     runStart: runStart.value,
+    dataVersion: dataVersion.value,
     hasElevation: layerHasElevation.value,
   }),
   isBusy: () => isAnyTimeBusy.value || !!panel?.hidden.value,

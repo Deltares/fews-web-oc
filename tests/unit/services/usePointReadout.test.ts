@@ -24,6 +24,8 @@ const far = new LngLatBounds([80, 10, 84, 14])
 
 let requests: URL[]
 let isFailing: boolean
+let timeZone: string | undefined
+let eventTime: string
 let app: App
 
 beforeEach(async () => {
@@ -33,6 +35,8 @@ beforeEach(async () => {
   await loadLocale('en-GB')
   requests = []
   isFailing = false
+  timeZone = undefined
+  eventTime = '05:00:00'
   vi.stubGlobal('fetch', async (input: Request | URL | string) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     requests.push(url)
@@ -45,10 +49,11 @@ beforeEach(async () => {
       })
     }
     return Response.json({
+      timeZone,
       timeSeries: [
         {
           header: { missVal: '-999', units: 'mm' },
-          events: [{ date: '2026-12-26', time: '05:00:00', value: '1.5' }],
+          events: [{ date: '2026-12-26', time: eventTime, value: '1.5' }],
         },
       ],
     })
@@ -70,6 +75,7 @@ function setup() {
     picture: { name: 'rain', time: at(5) } as object | undefined,
     isBusy: false,
     scaleUnit: 'mm',
+    dataVersion: 'first',
   })
   let result!: ReturnType<typeof usePointReadout>
   app = createApp({
@@ -82,7 +88,11 @@ function setup() {
         hasNoData: () => map.hasNoData,
         layerBox: () => map.layerBox as LngLatBounds | undefined,
         picture: () => map.picture as never,
-        info: () => ({ times, hasElevation: false }),
+        info: () => ({
+          times,
+          hasElevation: false,
+          dataVersion: map.dataVersion,
+        }),
         isBusy: () => map.isBusy,
         member: () => undefined,
         scaleUnit: () => map.scaleUnit,
@@ -141,8 +151,34 @@ describe('usePointReadout', () => {
       'timeseries/grid',
     ])
     expect(requests[0].searchParams.get('taskRunId')).toBe('run-1')
+    expect(requests[0].searchParams.get('documentFormat')).toBe('PI_JSON')
     expect(requests[1].searchParams.get('taskRunIds')).toBe('run-1')
     expect(text.value?.main).toBe('1.5 mm')
+  })
+
+  it.each([
+    ['1.0', '06:00:00'],
+    ['-5.0', '00:00:00'],
+  ])('reads a task run in the zone %s of its answer', async (zone, time) => {
+    const { map, pick, text } = setup()
+    timeZone = zone
+    eventTime = time
+    map.picture = { name: 'rain', time: at(5), taskRunId: 'run-1' }
+    pick(place)
+    await settle()
+    expect(text.value?.main).toBe('1.5 mm')
+  })
+
+  it('reads again when the layer has newer data, not at each new picture', async () => {
+    const { map, pick } = setup()
+    pick(place)
+    await settle()
+    map.picture = { name: 'rain', time: at(5) }
+    await settle()
+    expect(requests).toHaveLength(1)
+    map.dataVersion = 'second'
+    await settle()
+    expect(requests).toHaveLength(2)
   })
 
   it('has no value, and asks nothing, without data', async () => {
