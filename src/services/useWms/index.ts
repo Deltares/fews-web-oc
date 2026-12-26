@@ -217,14 +217,17 @@ export function useWmsMaxValuesTimeSeries(
   })
 
   const timeSeries = ref<TimeSeriesData[]>([])
-  watchEffect(async () => {
+  watchEffect(async (onCleanup) => {
     timeSeries.value = []
+    // An answer to an earlier filter is of another layer or period
+    let isStale = false
+    onCleanup(() => (isStale = true))
 
     const _filter = toValue(filter)
     if (!_filter) return
 
     const response = await piProvider.getTimeSeriesGridMaxValues(_filter)
-    if (!response?.timeSeries?.length) return
+    if (isStale || !response?.timeSeries?.length) return
 
     // We will always have only one series of maximum values for a layer.
     const series = response.timeSeries[0]

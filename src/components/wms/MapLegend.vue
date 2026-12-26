@@ -32,9 +32,26 @@
         :class="{ 'map-legend__colours--second': hasKey }"
         :style="coloursStyle"
       >
-        <figcaption v-if="title" class="map-legend__title">
-          {{ title }}
+        <figcaption
+          v-if="heading"
+          class="map-legend__heading"
+          :title="headingLine"
+        >
+          <span v-if="heading.quantity" class="map-legend__quantity">{{
+            heading.quantity
+          }}</span>
+          <span v-if="heading.details" class="map-legend__details">{{
+            heading.quantity ? ` · ${heading.details}` : heading.details
+          }}</span>
         </figcaption>
+        <component
+          :is="heading ? 'div' : 'figcaption'"
+          v-if="title"
+          class="map-legend__title"
+          :class="{ 'map-legend__title--below': heading }"
+        >
+          {{ title }}
+        </component>
         <ColourBar
           v-if="useGradients"
           :colourMap="colourMap"
@@ -43,6 +60,17 @@
           :label="barLabel"
         />
         <ColourLegendTable v-else :colourMap="colourMap" />
+        <ul v-if="swatches.length" class="map-legend__swatches">
+          <li v-for="swatch in swatches" :key="swatch.label">
+            <span
+              class="map-legend__swatch"
+              aria-hidden="true"
+              :style="{ backgroundColor: swatch.color }"
+            />
+            {{ swatch.label }}
+          </li>
+        </ul>
+        <div v-if="note" class="map-legend__note">{{ note }}</div>
       </div>
       <!-- In the label font, to measure the labels -->
       <span ref="probe" class="map-legend__probe" aria-hidden="true">
@@ -93,13 +121,25 @@ import {
 } from '@/lib/legend/sliderPlacement'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
+  headingText,
+  type LegendHeading,
+  type LegendSwatch,
+} from '@/lib/legend/legendInfo'
+import {
   isKeyFolded as isFoldedFor,
   type KeyChoice,
 } from '@/lib/legend/keyLayout'
 import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
 
 interface Props {
+  /** The configured title of the colour scale */
   title?: string
+  /** What the colours are of: quantity, period and unit */
+  heading?: LegendHeading
+  /** The colours that are not in the list: no data, outside the scale */
+  swatches?: LegendSwatch[]
+  /** What the colours do not show at this time */
+  note?: string
   colourMap?: ColourMap
   /** The threshold levels that are crossed on the map, highest first */
   levels?: ThresholdKeyLevel[]
@@ -118,6 +158,9 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   title: '',
+  heading: undefined,
+  swatches: () => [],
+  note: '',
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -138,6 +181,8 @@ const { t } = useI18n()
 /** Width kept free for the scale bar, which changes while zooming */
 const SCALE_RESERVE = 115
 const BORDER = 2
+/** The first line is in the font of the plate, the measured labels smaller */
+const HEADING_FONT_SCALE = 1.25
 /** An open panel does not squeeze the legend */
 const MAX_TOP_INSET = 120
 
@@ -204,10 +249,24 @@ const layout = computed(() =>
 const MAX_WIDTH = COLOUR_BAR_MAX_WIDTH + 32
 const MAX_LINE_WIDTH = 360
 
+const headingLine = computed(() =>
+  props.heading ? headingText(props.heading) : '',
+)
+/** The gradient legend is as wide as its bar, or its first line when longer */
+const coloursWidth = computed(() => {
+  const headingWidth = headingLine.value
+    ? Math.ceil(measure.value(headingLine.value) * HEADING_FONT_SCALE) + 16
+    : 0
+  return Math.max(
+    layout.value.width,
+    Math.min(headingWidth, available.value - BORDER, MAX_WIDTH),
+  )
+})
+
 const plateStyle = computed(() => {
   const maxHeight = heightLimit.value && `${heightLimit.value}px`
   if (props.useGradients && !hasKey.value) {
-    return { width: `${layout.value.width + BORDER}px`, maxHeight }
+    return { width: `${coloursWidth.value + BORDER}px`, maxHeight }
   }
   const width = hasKey.value
     ? available.value
@@ -217,7 +276,7 @@ const plateStyle = computed(() => {
 /** The levels on the same plate do not change the colours */
 const coloursStyle = computed(() =>
   props.useGradients
-    ? { width: `${layout.value.width}px` }
+    ? { width: `${coloursWidth.value}px` }
     : { maxWidth: `${Math.min(available.value, MAX_WIDTH) - BORDER}px` },
 )
 
@@ -372,7 +431,8 @@ function onKeydown(event: KeyboardEvent): void {
 
 // With the values as they are, also when the labels are rounded
 const barLabel = computed(
-  () => `${props.title}: ${values.value[0]} – ${values.value.at(-1)}`,
+  () =>
+    `${headingLine.value || props.title}: ${values.value[0]} – ${values.value.at(-1)}`,
 )
 </script>
 
@@ -419,9 +479,62 @@ const barLabel = computed(
   border-top: var(--ui-border-width) solid var(--ui-border);
 }
 
+.map-legend__heading,
 .map-legend__title {
   margin: 0 0 2px;
   padding-inline: 8px;
+}
+
+.map-legend__heading {
+  display: flex;
+  font-weight: 600;
+  white-space: pre;
+}
+
+.map-legend__quantity {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-legend__details {
+  flex: none;
+}
+
+.map-legend__title--below,
+.map-legend__swatches,
+.map-legend__note {
+  font-size: 0.85em;
+}
+
+.map-legend__title--below {
+  color: var(--ui-muted);
+}
+
+.map-legend__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 2px 0;
+  padding-inline: 8px;
+  list-style: none;
+}
+
+.map-legend__swatches li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ui-muted);
+}
+
+.map-legend__note {
+  padding-inline: 8px;
+  font-weight: 600;
 }
 
 .map-legend__plate :deep(.legend-grid) {

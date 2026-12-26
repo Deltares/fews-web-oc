@@ -47,7 +47,10 @@
       <MapLegend
         v-model:selectedLevels="warningLevelsStore.selectedWarningLevelIds"
         :colourMap="currentColourScale?.colourMap"
-        :title="currentColourScale?.title"
+        :title="currentColourScale?.name"
+        :heading="legendHeading"
+        :swatches="legendSwatches"
+        :note="legendNote"
         :useGradients="currentColourScale?.useGradients"
         :levels="crossedLevels"
         :canSelectLevels="thresholdKey?.canSelect"
@@ -242,7 +245,7 @@
       v-if="showDateTimeSlider"
       v-model:selectedDate="selectedDateOfSlider"
       :dates="times ?? []"
-      :now="timesDefault"
+      :now="specifiedTime"
       v-model:doFollowNow="doFollowNow"
       v-model:requestedDate="requestedDate"
       v-model:busy="isTimeBusy"
@@ -250,6 +253,9 @@
       class="spatial-display__slider"
       :isLoading="isLoading"
       :auto-play="!independentContext && settings.wmsLayer.autoPlay"
+      :mapKey="layerName"
+      :runStart="runStart"
+      :dataInfo="dataInfo"
     >
       <template #below-track>
         <SnapshotStrip
@@ -265,6 +271,8 @@
           v-else
           :values="maxValuesTimeSeries"
           :colour-scale="currentColourScale ?? null"
+          :selected-date="selectedDate"
+          :all-members="canSelectEnsemble"
           height="6px"
           class="tw:mb-1"
           style="margin-top: -7px"
@@ -289,6 +297,14 @@ import {
   shallowRef,
   useTemplateRef,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useCurrentTime } from '@/services/useCurrentTime'
+import { formatShortTime, getDataInfo, getRunStart } from '@/lib/time/dataInfo'
+import {
+  getExceededTop,
+  getLegendHeading,
+  getOutsideSwatches,
+} from '@/lib/legend/legendInfo'
 import {
   createPinia,
   disposePinia,
@@ -818,19 +834,75 @@ function getDefaultLayerKind() {
   return LayerKind.Streamline
 }
 
+const { t, locale } = useI18n()
+const currentTime = useCurrentTime()
+
+// FEWS mostly sends the last time as its default. The map then opens at the
+// time nearest to now, which for a forecast is not its end.
+const specifiedTime = computed(() => {
+  const time = props.timesDefault
+  return time?.getTime() === props.times?.at(-1)?.getTime() ? undefined : time
+})
+
+const runStart = computed(() => getRunStart(props.layerCapabilities))
+const dataInfo = computed(() =>
+  showLayer.value
+    ? getDataInfo(props.layerCapabilities, currentTime.value, locale.value, t)
+    : [],
+)
+
+const legendHeading = computed(() => {
+  const label = doShowAggregated.value ? selectedAggregationLabel.value : null
+  const item = aggregations.value.find(({ id }) => id === label)
+  const scale = currentColourScale.value
+  if (!props.layerCapabilities || !scale) return undefined
+  return getLegendHeading(
+    {
+      quantity: props.layerCapabilities.title,
+      unit: scale.unit,
+      aggregation: item && {
+        type: item.type,
+        label: item.label,
+        startDate:
+          item.startDate &&
+          formatShortTime(item.startDate, currentTime.value, locale.value),
+      },
+    },
+    t,
+  )
+})
+const legendSwatches = computed(() => {
+  const scale = currentColourScale.value
+  return scale
+    ? getOutsideSwatches(scale.colourMap, scale.outsideColours, t)
+    : []
+})
+// The highest values of the layer are of all members and of no elevation
+const legendNote = computed(() => {
+  if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
+    return ''
+  }
+  const time = selectedDate.value?.getTime()
+  const value = maxValuesTimeSeries.value.find(
+    ({ x }) => x.getTime() === time,
+  )?.y
+  const top = getExceededTop(currentColourScale.value?.colourMap ?? [], value)
+  return top === undefined ? '' : t('wms.valuesAbove', { value: top })
+})
+
 // Clear of the date time slider, whose buttons are --ui-control-height high
-// (32px compact, 40px comfortable, 44px touch)
+// (32px compact, 40px comfortable, 44px touch), with marks above its track
 const offsetBottomControls = computed(() => {
   if (!showDateTimeSlider.value || !props.times?.length) return '0px'
   return showTimeSnapshotFrames.value
-    ? 'calc(102px + var(--ui-control-height))'
-    : 'calc(32px + var(--ui-control-height))'
+    ? 'calc(116px + var(--ui-control-height))'
+    : 'calc(46px + var(--ui-control-height))'
 })
 
 const elevationSliderBottom = computed(() => {
   return showTimeSnapshotFrames.value
-    ? 'calc(157px + var(--ui-control-height))'
-    : 'calc(87px + var(--ui-control-height))'
+    ? 'calc(171px + var(--ui-control-height))'
+    : 'calc(101px + var(--ui-control-height))'
 })
 
 const layerHasElevation = computed(() => {

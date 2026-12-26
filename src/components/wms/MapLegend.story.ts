@@ -120,6 +120,27 @@ export const Classes = story({
   useGradients: false,
 })
 
+/** What the colours are of, with what is not in the scale */
+export const Heading = story({
+  title: 'Classic (max 30 mm/hr)',
+  heading: { quantity: 'Precipitation', details: 'sum over 1 d · mm' },
+  swatches: [{ label: 'No data', color: '#736F6E7F' }],
+  note: 'Values above 30 at this time',
+  colourMap: gradient([0, 0.1, 1, 2, 3, 5, 10, 20, 30]),
+})
+
+/** The same for a list of classes */
+export const HeadingClasses = story({
+  title: 'Radar',
+  heading: {
+    quantity: 'Composite of all the radars of a made-up region',
+    details: 'sum over 15 min · mm',
+  },
+  swatches: [{ label: 'Above 2', color: '#aa44aa' }],
+  colourMap: classes,
+  useGradients: false,
+})
+
 /** Any values and title, to check the value sets of tests/e2e/map */
 export const Values = Object.assign(
   (props: StoryProps & { title: string; values: number[] }) =>

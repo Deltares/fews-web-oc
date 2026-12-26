@@ -20,6 +20,7 @@ import {
 import { configManager } from '@/services/application-config'
 import { fetchWmsLegend, useWmsLegend } from '@/services/useWms'
 import { legendToRange, rangeToString, styleToId } from '@/lib/legend'
+import type { OutsideColours } from '@/lib/legend/legendInfo'
 
 export interface Range {
   min: number
@@ -29,6 +30,11 @@ export interface Range {
 export interface ColourScale {
   id: string
   title: string
+  /** The title without the unit */
+  name: string
+  unit?: string
+  /** For no data and for values outside the scale, as FEWS sends them */
+  outsideColours: OutsideColours
   style?: string
   range: Range
   initialRange: Range
@@ -118,6 +124,13 @@ const useColourScalesStore = defineStore('colourScales', () => {
     const scale = reactive<ColourScale>({
       id: styleId,
       title: getScaleTitle(initialLegendGraphic, style),
+      name: initialLegendGraphic.title ?? style.title ?? '',
+      unit: initialLegendGraphic.unit,
+      outsideColours: {
+        missingValueColor: initialLegendGraphic.missingValueColor,
+        belowRangeColor: initialLegendGraphic.belowRangeColor,
+        aboveRangeColor: initialLegendGraphic.aboveRangeColor,
+      },
       style: style.name,
       colourMap: legend,
       range: legendToRange(legend),
