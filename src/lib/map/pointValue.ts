@@ -127,7 +127,7 @@ function getStepSize(series: Series): number | undefined {
 
 /** Such as mm/h: adding up the steps of a rate is no sum */
 function isRate(unit: string | undefined): boolean {
-  return /\/ ?\d* ?(s|sec|min|h|hr|hour|d|day)$|\b(s|h|d)(-1|⁻¹)$/i.test(
+  return /\/ ?\d* ?(s|sec|min|h|hr|hour|d|day)$|\b([shd])(-1|⁻¹)$/i.test(
     unit?.trim() ?? '',
   )
 }

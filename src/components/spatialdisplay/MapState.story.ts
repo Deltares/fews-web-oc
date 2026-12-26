@@ -160,6 +160,59 @@ function valuesAt(query: URLSearchParams): Response {
   return Response.json({ timeSeries: [{ header, events }] })
 }
 
+/** Pictures, legends and capabilities */
+async function answerWms(
+  wms: string,
+  url: URL,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const query = url.searchParams
+  service.requests.push({
+    request: wms,
+    time: query.get('time'),
+    bbox: query.get('bbox') ?? '',
+  })
+  if (wms === 'GetMap') {
+    const isVelocity = query.has('convertVectortoRG')
+    const answer = () =>
+      isVelocity ? new Response(service.velocities) : draw(url)
+    return answerWith(service.pictures, answer, signal)
+  }
+  if (wms === 'GetLegendGraphic') {
+    if (query.get('layers') === 'plain') {
+      return new Response('', { status: 500 })
+    }
+    return Promise.resolve(
+      Response.json({
+        title: 'Classic',
+        unit: 'mm',
+        legend: [
+          { lowerValue: 0, color: '#ffffff', label: '0' },
+          { lowerValue: 5, color: '#5a7dff', label: '5' },
+          { lowerValue: 30, color: '#0000ff', label: '30' },
+        ].map((entry) =>
+          query.get('layers') === 'classes'
+            ? { ...entry, colorSmoothing: false }
+            : entry,
+        ),
+      }),
+    )
+  }
+  if (wms === 'GetCapabilities') {
+    if (query.get('layerType') === 'static') {
+      return Promise.resolve(Response.json({ layers: [], groups: [] }))
+    }
+    const name = query.get('layers')
+    const times = query.has('onlyHeaders') ? undefined : service.visualiserTimes
+    const asked = layers
+      .filter((layer) => !name || layer.name === name)
+      .map((layer) => (times ? { ...layer, times } : layer))
+    const answer = () => Response.json({ title: 'Story', layers: asked })
+    return answerWith(name ? service.layers : 'ok', answer, signal)
+  }
+  return Response.json({})
+}
+
 function mockRequests(locations: [number, number][]) {
   service.pictures = 'ok'
   service.layers = 'ok'
@@ -202,53 +255,7 @@ function mockRequests(locations: [number, number][]) {
     const query = url.searchParams
     const wms = query.get('request')
     const signal = init?.signal ?? request?.signal
-    if (wms) {
-      service.requests.push({
-        request: wms,
-        time: query.get('time'),
-        bbox: query.get('bbox') ?? '',
-      })
-    }
-    if (wms === 'GetMap') {
-      const isVelocity = query.has('convertVectortoRG')
-      const answer = () =>
-        isVelocity ? new Response(service.velocities) : draw(url)
-      return answerWith(service.pictures, answer, signal)
-    }
-    if (wms === 'GetLegendGraphic') {
-      if (query.get('layers') === 'plain') {
-        return Promise.resolve(new Response('', { status: 500 }))
-      }
-      return Promise.resolve(
-        Response.json({
-          title: 'Classic',
-          unit: 'mm',
-          legend: [
-            { lowerValue: 0, color: '#ffffff', label: '0' },
-            { lowerValue: 5, color: '#5a7dff', label: '5' },
-            { lowerValue: 30, color: '#0000ff', label: '30' },
-          ].map((entry) =>
-            query.get('layers') === 'classes'
-              ? { ...entry, colorSmoothing: false }
-              : entry,
-          ),
-        }),
-      )
-    }
-    if (wms === 'GetCapabilities') {
-      if (query.get('layerType') === 'static') {
-        return Promise.resolve(Response.json({ layers: [], groups: [] }))
-      }
-      const name = query.get('layers')
-      const times = query.has('onlyHeaders')
-        ? undefined
-        : service.visualiserTimes
-      const asked = layers
-        .filter((layer) => !name || layer.name === name)
-        .map((layer) => (times ? { ...layer, times } : layer))
-      const answer = () => Response.json({ title: 'Story', layers: asked })
-      return answerWith(name ? service.layers : 'ok', answer, signal)
-    }
+    if (wms) return answerWms(wms, url, signal)
     if (url.pathname.endsWith('/timeseries/grid')) {
       service.valueQueries.push(Object.fromEntries(query))
       return answerWith(service.values, () => valuesAt(query), signal)
