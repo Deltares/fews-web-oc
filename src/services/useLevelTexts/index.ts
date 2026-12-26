@@ -6,7 +6,10 @@ export function useLevelTexts() {
   const { t } = useI18n()
 
   /** Never a bare number, which could be a count */
-  function nameOf({ name, severity }: ThresholdKeyLevel): string {
+  function nameOf({
+    name,
+    severity,
+  }: Pick<ThresholdKeyLevel, 'name' | 'severity'>): string {
     if (!name) return t('thresholds.severityName', { severity })
     return /^[\d.,\s]+$/.test(name)
       ? t('thresholds.numberedLevel', { name })

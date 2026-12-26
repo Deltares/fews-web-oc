@@ -100,6 +100,7 @@
     />
     <LocationsLayer
       v-if="hasLocations"
+      ref="locationsLayer"
       :showLocations="showLocationsLayer"
       :locationsGeoJson="geojson"
       :selectedLocationIds="selectedLocationIds"
@@ -108,7 +109,19 @@
       :hideOthers="warningLevelsStore.hideOthers"
       :settings="settings.locationsLayer"
       @click="onLocationClick"
-      @drawn="emit('locationsDrawn', $event)"
+      @drawn="onLocationsDrawn"
+    />
+    <!-- Not in a picture, which nobody can point at -->
+    <LocationCard
+      v-if="hasLocations && !independentContext"
+      :enabled="showLayerControls"
+      :geojson="geojson"
+      :drawnIds="drawnLocationIds"
+      :selectedIds="selectedLocationIds"
+      :thresholdKey="thresholdKey"
+      :asked="askedLocationId"
+      :findAt="(place, slack) => locationsLayer?.findAt(place, slack)"
+      :isInUse="(place) => mapTools?.isUsedAt(place) ?? false"
     />
     <ShowOnMap
       :request="shownByBar ?? shownLocation"
@@ -322,7 +335,10 @@
               :phone="phoneControls"
               :named="!layerCapabilities"
               :filterHost="filterHost"
+              :drawnIds="drawnLocationIds"
               @changeLocationIds="onLocationsChange"
+              @point="onLocationAsked"
+              @open="openLocation"
               @show="shownByBar = { locationId: $event }"
             />
           </template>
@@ -512,6 +528,7 @@ import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
 import MapExtentControl from '@/components/map/MapExtentControl.vue'
+import LocationCard from '@/components/map/LocationCard.vue'
 import MapPointPicker from '@/components/map/MapPointPicker.vue'
 import PointReadout from '@/components/wms/PointReadout.vue'
 import { usePointReadout } from '@/services/usePointReadout'
@@ -1083,17 +1100,18 @@ function onLocationClick(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
   const locationId: string | undefined =
     event.features[0].properties?.locationId
   if (!locationId) return
+  const { ctrlKey, metaKey } = event.originalEvent
+  openLocation(locationId, ctrlKey || metaKey)
+}
 
+function openLocation(locationId: string, isAdded = false): void {
+  if (!props.settings.locationsLayer.singleClickAction) return
   const appendLocationId = (id: string) => {
     const locationIds = props.locationIds?.split(',') ?? []
     return Array.from(new Set([...locationIds, id]))
   }
 
-  const isCtrlOrMetaPressed =
-    event.originalEvent.ctrlKey || event.originalEvent.metaKey
-  const newLocationIds = isCtrlOrMetaPressed
-    ? appendLocationId(locationId)
-    : [locationId]
+  const newLocationIds = isAdded ? appendLocationId(locationId) : [locationId]
 
   const locationIds = Array.from(
     new Set(
@@ -1103,6 +1121,20 @@ function onLocationClick(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
     ),
   )
   onLocationsChange(locationIds)
+}
+
+const locationsLayer = useTemplateRef('locationsLayer')
+const drawnLocationIds = shallowRef<ReadonlySet<string>>()
+function onLocationsDrawn(locationIds: ReadonlySet<string> | undefined): void {
+  drawnLocationIds.value = locationIds
+  emit('locationsDrawn', locationIds)
+}
+
+/** Where the keyboard is in the list of locations */
+const askedLocationId = ref<string>()
+function onLocationAsked(locationId: string | undefined): void {
+  askedLocationId.value = locationId
+  if (locationId) shownByBar.value = { locationId, withCard: true }
 }
 
 function onLocationsChange(locationIds: string[]): void {

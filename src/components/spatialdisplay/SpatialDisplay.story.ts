@@ -183,6 +183,10 @@ function toFeatures(locations: StoryLocation[]) {
   )
 }
 
+/** Whether the crossings come with their highest value */
+let hasPeaks = false
+const peak = { maxValue: 215.01, maxValueTime: '2026-01-13T12:00:00Z' }
+
 /** The thresholds answer: `ahead` adds a crossing that the locations lack */
 function thresholds(locations: StoryLocation[], ahead: string | undefined) {
   const crossed = [
@@ -190,6 +194,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
       level ? [[toId(name), level]] : [],
     ),
     ...(ahead ? [['lock', ahead]] : []),
+    ...(hasPeaks ? [['weir', 'watch']] : []),
   ]
   return {
     id: node.id,
@@ -203,6 +208,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
       parameterId: 'H',
       warningLevelId,
       severity: levels.find((level) => level.id === warningLevelId)!.severity,
+      ...(hasPeaks && peak),
     })),
   }
 }
@@ -408,11 +414,14 @@ const Scenario = defineComponent({
     phoneControls: { type: String, default: 'button' },
     /** From side to side, as the map is on a phone */
     fullWidth: Boolean,
+    /** The crossings have their highest value, and the weir crosses two */
+    hasPeaks: Boolean,
     /** The id of a chosen threshold level */
     level: { type: String, default: undefined },
   },
   setup(props) {
     ahead = undefined
+    hasPeaks = props.hasPeaks
     const systemTick = mockRequests(
       props.locations,
       props.countOnly,
@@ -610,6 +619,20 @@ export const Thresholds = withRouter(() => h(Scenario, { locations: few }))
 /** With areas, a line, a level without an icon and a location far away */
 export const Filters = withRouter(() =>
   h(Scenario, { locations: withLabels(mixed) }),
+)
+
+/** Point at a location, or go through the list in the locations control */
+export const LocationCards = withRouter(() =>
+  h(Scenario, { locations: withLabels(mixed), hasPeaks: true }),
+)
+
+/** The same from side to side, as on a phone */
+export const LocationCardsPhone = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    fullWidth: true,
+  }),
 )
 
 export const ZoomRange = withRouter(() =>

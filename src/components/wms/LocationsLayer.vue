@@ -97,6 +97,8 @@ import {
   type MapGeoJSONFeature,
   type MapLayerMouseEvent,
   type MapLayerTouchEvent,
+  type Point,
+  type PointLike,
 } from 'maplibre-gl'
 import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue'
 import { addLocationIconsToMap } from '@/lib/location-icons'
@@ -111,6 +113,7 @@ import {
   createLocationVisibility,
   type LocationThresholdFilter,
 } from '@/lib/map'
+import { findLocationsAt } from '@/lib/map/locationAt'
 import { useMap } from '@/services/useMap'
 import { useSource } from '@/services/useLayer'
 import {
@@ -340,33 +343,28 @@ function addLocationIcons() {
 
 function clickHandler(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
   if (map && locationsClickable.value) {
-    const layers = clickableLocationLayerIds.filter((layerId) =>
-      map.getLayer(layerId),
-    )
-    const features = map.queryRenderedFeatures(event.point, {
-      layers,
-    })
+    const features = findLocationsAt(map, event.point, emphasizedIds.value)
     if (!features.length) return
-    // Points before the areas around them, and of the points one that is not
-    // dimmed; then by the order of the layers and properties.sortKey
-    const emphasized = emphasizedIds.value && new Set(emphasizedIds.value)
-    const rank = ({ geometry, properties }: MapGeoJSONFeature) => {
-      if (geometry.type !== 'Point') return 2
-      return emphasized?.has(properties.locationId) === false ? 1 : 0
-    }
-    features.sort((a, b) => {
-      if (rank(a) !== rank(b)) return rank(a) - rank(b)
-      const aLayerIndex = layers.indexOf(a.layer.id)
-      const bLayerIndex = layers.indexOf(b.layer.id)
-      if (aLayerIndex !== bLayerIndex) {
-        return aLayerIndex - bLayerIndex
-      }
-      return b.properties.sortKey - a.properties.sortKey
-    })
     event.features = features
     onLocationClick(event)
   }
 }
+
+/** The location a click is for; with `slack` also one that far from the point */
+function findAt({ x, y }: Point, slack = 0): string | undefined {
+  if (!map) return undefined
+  const ids = emphasizedIds.value
+  let [found] = findLocationsAt(map, [x, y], ids)
+  if (!found && slack) {
+    const around: [PointLike, PointLike] = [
+      [x - slack, y - slack],
+      [x + slack, y + slack],
+    ]
+    ;[found] = findLocationsAt(map, around, ids)
+  }
+  return found?.properties.locationId
+}
+defineExpose({ findAt })
 
 function setCursorPointer() {
   if (map) map.getCanvas().style.cursor = 'pointer'

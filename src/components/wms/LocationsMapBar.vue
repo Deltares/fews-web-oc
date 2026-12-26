@@ -10,7 +10,12 @@
     :selectionWidth="layout.selection"
     :locations="locations"
     :selectedLocationIds="selectedLocationIds"
+    :geojson="geojson"
+    :drawnIds="drawnIds"
+    :canOpen="settings.singleClickAction"
     @changeLocationIds="emit('changeLocationIds', $event)"
+    @point="emit('point', $event)"
+    @open="emit('open', $event)"
   />
   <Teleport :to="filterHost" :disabled="!filterHost">
     <MapFilterLabel
@@ -86,6 +91,8 @@ interface Props {
   controls: boolean
   locations?: Location[]
   geojson: FeatureCollection<Geometry, Location>
+  /** The locations that are drawn on the map */
+  drawnIds?: ReadonlySet<string>
   kinds: LocationKind[]
   selectedLocationIds: string[]
   thresholdFilter?: LocationThresholdFilter
@@ -106,6 +113,10 @@ const emit = defineEmits<{
   changeLocationIds: [locationIds: string[]]
   /** Asks to move the map to a location */
   show: [locationId: string]
+  /** The keyboard is at a location in the list, or has left it */
+  point: [locationId: string | undefined]
+  /** As a click on the location */
+  open: [locationId: string]
 }>()
 
 const { t } = useI18n()

@@ -24,12 +24,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { cardClasses } from '@/components/ui/card/classes'
 import ThresholdsField from '@/components/thresholds/ThresholdsField.vue'
 import type { NavigateRoute } from '@/lib/router/types'
 import { extraCrossings } from '@/lib/thresholds/overview'
 import type { Crossing } from '@/lib/thresholds/model'
+import { usePeakText } from '@/services/usePeakText'
 
 interface Props {
   /** Of one location, the one to show first */
@@ -47,20 +47,14 @@ const props = withDefaults(defineProps<Props>(), {
   selectable: false,
   offMap: false,
 })
-const { t } = useI18n()
+const { extraOf } = usePeakText()
 
 interface Emits {
   navigate: [to: NavigateRoute]
 }
 const emit = defineEmits<Emits>()
 
-const extra = computed(() => {
-  const more = extraCrossings(props.crossings)
-  if (!more) return undefined
-  return more.kind === 'parameter'
-    ? t('thresholds.extraParameter', more.count)
-    : t('thresholds.extraCrossing', more.count)
-})
+const extra = computed(() => extraOf(extraCrossings(props.crossings)))
 
 function onPanelClick() {
   if (props.isSelected) {

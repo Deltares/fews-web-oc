@@ -1,6 +1,6 @@
 import type { Location } from '@deltares/fews-pi-requests'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
-import { LngLat, LngLatBounds, type Map } from 'maplibre-gl'
+import type { LngLat, Map } from 'maplibre-gl'
 import {
   nextTick,
   onScopeDispose,
@@ -9,6 +9,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import { getZoomRange } from '@/lib/map'
+import { getGeometryBounds } from '@/lib/map/extent'
 import { getSmallestShift, type Box } from '@/lib/map/freeSpace'
 import type { DeepRequiredMapSettings } from '@/lib/topology/componentSettings'
 import { useMap } from '@/services/useMap'
@@ -16,8 +17,13 @@ import { useMap } from '@/services/useMap'
 /** Around a point, in px: its icon, and the marker above it when selected */
 const POINT_BOX: Box = { left: -16, top: -36, right: 16, bottom: 16 }
 
+/** The same with room for the card of the location above it */
+const CARD_BOX: Box = { left: -145, top: -90, right: 145, bottom: 16 }
+
 export interface ShowOnMapRequest {
   locationId: string
+  /** The card of the location has to be seen as well */
+  withCard?: boolean
 }
 
 interface Options {
@@ -63,11 +69,19 @@ export function useShowOnMap(options: Options) {
       // Its event can have shown the location
       if (!waiting) return
     }
-    const { locationId } = waiting
+    const { locationId, withCard } = waiting
     const feature = toValue(options.geojson).features.find(
       ({ properties }) => properties.locationId === locationId,
     )
-    if (!feature || moveTo(map, feature, toValue(options.settings))) {
+    if (
+      !feature ||
+      moveTo(
+        map,
+        feature,
+        toValue(options.settings),
+        withCard ? CARD_BOX : POINT_BOX,
+      )
+    ) {
       waiting = undefined
     }
   }
@@ -99,8 +113,9 @@ function moveTo(
   map: Map,
   feature: Feature<Geometry, Location>,
   settings: Parameters<typeof getZoomRange>[1],
+  around: Box,
 ): boolean {
-  const bounds = getBounds(feature.geometry)
+  const bounds = getGeometryBounds(feature.geometry)
   if (!bounds) return true
   const container = map.getContainer()
   const size = { width: container.clientWidth, height: container.clientHeight }
@@ -121,10 +136,10 @@ function moveTo(
   // Zooming around the location itself keeps it where it is
   const box = isPoint
     ? {
-        left: middle.x + POINT_BOX.left,
-        top: middle.y + POINT_BOX.top,
-        right: middle.x + POINT_BOX.right,
-        bottom: middle.y + POINT_BOX.bottom,
+        left: middle.x + around.left,
+        top: middle.y + around.top,
+        right: middle.x + around.right,
+        bottom: middle.y + around.bottom,
       }
     : {
         left: middle.x + (topLeft.x - middle.x) * scale,
@@ -153,20 +168,4 @@ function moveTo(
     duration: 400,
   })
   return true
-}
-
-function getBounds(geometry: Geometry): LngLatBounds | undefined {
-  const bounds = new LngLatBounds()
-  const add = (coordinates: unknown): void => {
-    if (!Array.isArray(coordinates)) return
-    if (typeof coordinates[0] === 'number') {
-      bounds.extend([coordinates[0], coordinates[1]])
-    } else coordinates.forEach(add)
-  }
-  if (geometry.type === 'GeometryCollection') {
-    geometry.geometries.forEach((part) => {
-      if ('coordinates' in part) add(part.coordinates)
-    })
-  } else add(geometry.coordinates)
-  return bounds.isEmpty() ? undefined : bounds
 }
