@@ -589,6 +589,55 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     })
   })
 
+  test('saves all fields of a cell after a change of another series in its row', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/Benchmark200Rows')
+    await component
+      .getByRole('button', { name: 'Edit data', exact: true })
+      .click()
+    const field = (name: string, series: number, row: number) =>
+      component
+        .getByLabel(new RegExp(`^${name} for benchmark-series-${series} at `))
+        .nth(row)
+    const before = {
+      value: await field('Value', 0, 0).inputValue(),
+      comment: await field('Comment', 0, 1).inputValue(),
+    }
+    expect(before.value).not.toBe('')
+    expect(before.comment).not.toBe('')
+
+    await field('Value', 1, 0).fill('202')
+    await field('Comment', 0, 0).fill('note')
+    await field('Value', 1, 1).fill('203')
+    await field('Value', 0, 1).fill('101')
+
+    // Also what is in the fields, not only what is saved
+    await expect(field('Value', 0, 0)).toHaveValue(before.value)
+    await expect(field('Comment', 0, 1)).toHaveValue(before.comment)
+    await component
+      .getByRole('button', { name: 'Save all changes', exact: true })
+      .click()
+    const saved = JSON.parse(
+      (await component.getByTestId('saved-data').textContent()) ?? '{}',
+    )['benchmark-series-0'] as { comment: string }[]
+    expect(saved).toHaveLength(2)
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        value: before.value,
+        flag: '9',
+        comment: 'note',
+      }),
+    )
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        value: '101',
+        flag: '9',
+        comment: before.comment,
+      }),
+    )
+  })
+
   test('saves the cells with a change, not those that were only touched', async ({
     mount,
   }) => {
