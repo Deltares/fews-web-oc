@@ -141,7 +141,7 @@ const PER_AREA = [
 /** A flow without a division in its unit */
 const FLOW = /^(?:cumecs?|cusecs?|cms|cfs)$/i
 /** A power, as W or kW; not an energy, as Wh or "W h" */
-const POWER = /^[kmgt]?w(?:atts?)?\b(?![ .·*]*(?:h|s)\b)/i
+const POWER = /^[kmgt]?w(?:atts?)?\b(?![ .·*]*[hs]\b)/i
 
 /**
  * A flow, a power or a unit with another division, such as mm/h, "mm per hour"
