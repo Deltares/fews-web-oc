@@ -1,11 +1,21 @@
 <template>
-  <div class="datetime-slider" aria-labelledby="date time slider">
+  <div class="datetime-slider">
     <div
       ref="sliderContainer"
       class="slider-container"
       @keydown="isKeyboardActive = true"
       @pointerdown="isKeyboardActive = false"
     >
+      <SliderRail
+        v-if="dates.length > 1"
+        :dates="dates"
+        :now="currentTime"
+        :runStart="runStart"
+        :loop="shownLoop"
+        :canToggleLoop="!showSpeedControls && !!loopRange"
+        :isWholeRepeated="loopChoice === 'whole'"
+        @toggleLoop="toggleLoop"
+      />
       <UiSlider
         class="datetime-slider__track tw:[--thumb:var(--ui-surface)] tw:dark:[--thumb:#fff]"
         :class="{
@@ -45,9 +55,10 @@
         </template>
         <template #thumb>
           <span
-            class="datetime-slider__thumb-label slider-chip slider-chip--arrow-down"
+            class="datetime-slider__thumb-label slider-chip"
             data-testid="slider-thumb-label"
             aria-hidden="true"
+            :style="{ transform: `translateX(-${tickPosition(dateIndex)})` }"
             >{{ dateString }}</span
           >
         </template>
@@ -63,8 +74,8 @@
               v-bind="tooltipProps"
               :icon="nowButtonIcon"
               :label="followNowLabel"
-              :aria-pressed="doFollowNow ? 'true' : 'false'"
-              :class="{ 'datetime-slider__button--active': doFollowNow }"
+              :aria-pressed="isFollowing ? 'true' : 'false'"
+              :class="{ 'datetime-slider__button--active': isFollowing }"
               @click="toggleFollowNow"
             />
           </template>
@@ -73,11 +84,24 @@
              never the time -->
         <span ref="dateField" class="datetime-slider__datefield">
           <span class="datetime-slider__date-time">
-            <span class="datetime-slider__date">{{ dateParts.date }}</span>
+            <span class="datetime-slider__date">{{
+              isYearShown ? dateParts.date : dateParts.shortDate
+            }}</span>
             <span>{{ dateParts.time }}</span>
             <span :class="{ 'datetime-slider__zone--hidden': !isZoneShown }">{{
               dateParts.zone
             }}</span>
+          </span>
+          <span
+            ref="widestShort"
+            class="datetime-slider__widest"
+            aria-hidden="true"
+          >
+            <span
+              v-for="text in widestShortDates"
+              :key="text"
+              :data-text="text"
+            />
           </span>
           <span ref="widest" class="datetime-slider__widest" aria-hidden="true">
             <span v-for="text in widestDates" :key="text" :data-text="text" />
@@ -112,23 +136,42 @@
         </UiTooltip>
       </div>
       <slot name="after-date"></slot>
-      <UiSpacer />
+      <SliderDataInfo :texts="dataInfo" />
       <div class="play-controls">
         <UiMenu v-if="showSpeedControls">
-          <UiTooltip :text="t('timeControl.playbackSpeed')" side="top">
+          <UiTooltip :text="playMenuLabel" side="top">
             <template #activator="{ props: tooltipProps }">
               <MenuTrigger v-bind="tooltipProps">
                 <template #render="{ props: triggerProps }">
                   <UiIconButton
                     v-bind="triggerProps"
                     icon="mdi-play-speed"
-                    :label="t('timeControl.playbackSpeed')"
+                    :label="playMenuLabel"
                   />
                 </template>
               </MenuTrigger>
             </template>
           </UiTooltip>
           <UiMenuContent>
+            <MenuRadioGroup
+              v-if="loopRange"
+              v-model:value="loopChoice"
+              :aria-label="t('timeControl.repeat')"
+            >
+              <MenuRadioItem
+                v-for="choice in loopChoices"
+                :key="choice.value"
+                :value="choice.value"
+                close-on-select
+                :class="menuItemClasses"
+              >
+                <span class="tw:flex-1">{{ choice.label }}</span>
+                <MenuItemIndicator class="tw:text-(--ui-brand)">
+                  <UiIcon name="mdi-check" size="sm" />
+                </MenuItemIndicator>
+              </MenuRadioItem>
+            </MenuRadioGroup>
+            <UiDivider v-if="loopRange" />
             <MenuRadioGroup
               :value="String(currentSpeed)"
               @value-change="setSpeed(Number($event))"
@@ -180,7 +223,7 @@ import {
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiSlider from '@/components/ui/field/UiSlider.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import { UiMenu, UiMenuContent } from '@/components/ui/menu'
 import { menuItemClasses } from '@/components/ui/menu/classes'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
@@ -193,7 +236,7 @@ import {
   watch,
   type WatchHandle,
 } from 'vue'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import { toMultiScaleDateLabel } from '@/lib/date'
@@ -203,6 +246,11 @@ import {
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { findDateIndex, findNearestDateIndex } from '@/lib/utils/dates'
+import { getLoopRange, type LoopRange } from '@/lib/time/rail'
+import { formatDuration } from '@/lib/time/duration'
+import { useCurrentTime } from '@/services/useCurrentTime'
+import SliderRail from './SliderRail.vue'
+import SliderDataInfo from './SliderDataInfo.vue'
 import { systemTimeAuthority } from '@/services/system-time'
 import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import '@/assets/slider.css'
@@ -214,7 +262,14 @@ interface Properties {
   isLoading?: boolean
   playInterval?: number
   followNowInterval?: number
+  /** Play by itself from the start, over the recent part */
   autoPlay?: boolean
+  /** Which map the dates are of; autoplay starts again on another one */
+  mapKey?: string
+  /** The start of the forecast run of the data, T0 */
+  runStart?: Date
+  /** What the data is, from long to short */
+  dataInfo?: string[]
 }
 
 const props = withDefaults(defineProps<Properties>(), {
@@ -222,6 +277,7 @@ const props = withDefaults(defineProps<Properties>(), {
   playInterval: 1000,
   followNowInterval: 60000,
   autoPlay: false,
+  dataInfo: () => [],
 })
 const emit = defineEmits(['update:selectedDate'])
 
@@ -267,9 +323,64 @@ const { width: sliderWidth } = useElementSize(sliderContainer)
 // The date and the time come first: in a slider too narrow for all controls,
 // with buttons for touch, only the playback speed gives way
 const MIN_WIDTH_WITH_SPEED_PX = 400
+// On a narrow slider the label of the loop on the rail is the choice instead
 const showSpeedControls = computed(
   () => sliderWidth.value >= MIN_WIDTH_WITH_SPEED_PX,
 )
+const playMenuLabel = computed(() =>
+  loopRange.value
+    ? t('timeControl.playbackOptions')
+    : t('timeControl.playbackSpeed'),
+)
+
+const currentTime = useCurrentTime()
+
+// What plays by itself: the recent part, unless the user chose all of it
+const loopChoice = useStorage<string>(
+  'weboc-map-loop-v1.0.0',
+  'recent',
+  sessionStorage,
+  { writeDefaults: false },
+)
+const loopRange = computed(() =>
+  props.autoPlay
+    ? getLoopRange(props.dates, props.now ?? currentTime.value)
+    : undefined,
+)
+/** What repeats, as marked on the rail */
+const shownLoop = computed(() => {
+  if (loopChoice.value === 'recent') return loopRange.value
+  // The whole period is only marked where the mark is also the way back
+  if (showSpeedControls.value || !loopRange.value) return undefined
+  return { start: 0, end: maxIndex.value }
+})
+function toggleLoop(): void {
+  loopChoice.value = loopChoice.value === 'recent' ? 'whole' : 'recent'
+}
+const loopChoices = computed(() => {
+  const range = loopRange.value
+  if (!range) return []
+  const length = formatDuration(
+    props.dates[range.end].getTime() - props.dates[range.start].getTime(),
+  )
+  return [
+    { value: 'recent', label: t('timeControl.repeatRecent', { length }) },
+    { value: 'whole', label: t('timeControl.repeatWhole') },
+  ]
+})
+
+// How long it rests at the last step, in steps
+const REST_STEPS = 3
+/** It plays by itself: it still follows now, the user chose no time */
+const isAutoPlaying = ref(false)
+/** Playing goes round in the recent part */
+const isLooping = ref(false)
+const isFollowing = computed(() => doFollowNow.value && !isAutoPlaying.value)
+
+function isInLoop(index: number): boolean {
+  const range = loopRange.value
+  return !!range && index >= range.start && index <= range.end
+}
 
 // Seconds only take room, unless the dates need them
 const dateFormat = computed(() =>
@@ -315,16 +426,25 @@ watch(
   },
 )
 
+// The dates of another map arrive later than its key, or together with it
+let isOtherMap = false
+
 // When the input dates change, make sure the selected index is updated to point to the correct
 // member of the new dates array.
 watch(
-  () => props.dates,
-  (_dates, formerDates) => {
+  [() => props.dates, () => props.mapKey],
+  ([dates, mapKey], [formerDates, formerMapKey]) => {
+    if (formerDates && mapKey !== formerMapKey) isOtherMap = true
+    if (dates === formerDates) return
+    // A map opens at now, also while the one before it was playing
+    if (isOtherMap && isAutoPlaying.value) stopPlay()
+    const restartsAutoPlay = isOtherMap && props.autoPlay
+    isOtherMap = false
     // While it plays the slider goes on from the date it is at: the dates
     // are also renewed every minute, and the animation would start again
     const keepsPlaying =
       playTimeoutTimer.value !== undefined && (formerDates?.length ?? 0) > 0
-    if (doFollowNow.value) {
+    if (doFollowNow.value && !(isAutoPlaying.value && keepsPlaying)) {
       setDateToNow()
       emitSelectedDate()
     } else if (requestedDate.value && !keepsPlaying) {
@@ -335,6 +455,7 @@ watch(
       const oldDate = props.selectedDate
       dateIndex.value = findDateIndex(props.dates, oldDate)
     }
+    if (restartsAutoPlay && props.dates.length > 1) startAutoPlay()
   },
   { immediate: true },
 )
@@ -409,24 +530,48 @@ const dateParts = computed(() => {
   const date = props.dates[dateIndex.value]
   return date
     ? formatDisplayDateParts(date, dateFormat.value)
-    : { date: '', time: '', zone: '' }
+    : { date: '', shortDate: '', time: '', zone: '' }
 })
 // One date of every width. All digits are equally wide, so dates that only
 // differ in their digits are too.
 const widestDates = computed(() => {
-  const dates = new Map<string, string>()
-  for (const date of props.dates) {
-    const text = formatDisplayDate(date, dateFormat.value)
-    dates.set(text.replace(/\d/g, '0'), text)
-  }
-  return [...dates.values()]
+  return widest(
+    props.dates.map((date) => formatDisplayDate(date, dateFormat.value)),
+  )
 })
-// The zone is shown when it fits for the widest date, so that it does not come
-// and go while stepping through the dates
+const widestShortDates = computed(() =>
+  widest(
+    props.dates.map((date) => {
+      const parts = formatDisplayDateParts(date, dateFormat.value)
+      return `${parts.shortDate}${parts.time}${parts.zone}`
+    }),
+  ),
+)
+
+function widest(texts: string[]): string[] {
+  const dates = new Map<string, string>()
+  for (const text of texts) dates.set(text.replace(/\d/g, '0'), text)
+  return [...dates.values()]
+}
+
+// The date gives up its year first, when that is the current year, and then
+// its zone. Judged by the widest date, so that they do not come and go while
+// stepping through the dates.
 const { width: dateFieldWidth } = useElementSize(useTemplateRef('dateField'))
 const { width: widestWidth } = useElementSize(useTemplateRef('widest'))
-const isZoneShown = computed(
-  () => dateFieldWidth.value >= widestWidth.value - 0.5,
+const { width: widestShortWidth } = useElementSize(
+  useTemplateRef('widestShort'),
+)
+const fitsDates = (width: number) => dateFieldWidth.value >= width - 0.5
+const canLeaveYear = computed(() => {
+  const year = currentTime.value.getFullYear()
+  return props.dates.every((date) => date.getFullYear() === year)
+})
+const isYearShown = computed(
+  () => !canLeaveYear.value || fitsDates(widestWidth.value),
+)
+const isZoneShown = computed(() =>
+  fitsDates(isYearShown.value ? widestWidth.value : widestShortWidth.value),
 )
 
 // Tooltip text for now-tracking control depending on if we use Date.now() or specified time
@@ -447,6 +592,7 @@ const nowTrackingTooltip = computed(() => {
 function onSliderInput(index: number | number[]): void {
   if (Array.isArray(index)) return
   requestedDate.value = undefined
+  isAutoPlaying.value = false
   changeByHand(() => {
     dateIndex.value = index
   })
@@ -465,6 +611,12 @@ function tickPosition(index: number): string {
 
 function toggleFollowNow(): void {
   requestedDate.value = undefined
+  // It follows already, but the map is not at now
+  if (isAutoPlaying.value) {
+    stopPlay()
+    setDateToNow()
+    return
+  }
   doFollowNow.value = !doFollowNow.value
 }
 
@@ -502,8 +654,9 @@ function stopFollowTimer(): void {
 }
 
 function setDateToNow(): void {
+  if (isAutoPlaying.value) return
   const now = props.now ?? systemTimeAuthority.now()
-  dateIndex.value = findDateIndex(props.dates, now)
+  dateIndex.value = Math.max(findNearestDateIndex(props.dates, now), 0)
 }
 
 function isSliderGestureElement(target: EventTarget | null): boolean {
@@ -586,6 +739,8 @@ function togglePlay(): void {
   // To play or to stop is a choice of the user; to play by itself is not
   requestedDate.value = undefined
   if (playTimeoutTimer.value) {
+    // To stop is to choose the time on the map
+    stopFollowNow()
     stopPlay()
   } else {
     startPlay()
@@ -594,7 +749,20 @@ function togglePlay(): void {
 
 function startPlay(): void {
   stopFollowNow()
+  // In the middle of the period it plays on as ever
+  isLooping.value = isInLoop(dateIndex.value)
   play()
+}
+
+// The map opens at now and shows that first
+function startAutoPlay(): void {
+  // A time that is chosen or asked for stays on the map
+  if (!doFollowNow.value || requestedDate.value) return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  stopPlay()
+  isAutoPlaying.value = true
+  isLooping.value = true
+  schedulePlay()
 }
 
 // Watch handle allows for unwatching a watch
@@ -608,6 +776,7 @@ function unwatchPlayLoading(): void {
 }
 
 function stopPlay(): void {
+  isAutoPlaying.value = false
   if (playTimeoutTimer.value) {
     unwatchPlayLoading()
     clearTimeout(playTimeoutTimer.value)
@@ -634,15 +803,30 @@ function play(): void {
   }
 }
 
+/** The steps that play now */
+function playedRange(): LoopRange {
+  const range =
+    isLooping.value && loopChoice.value === 'recent'
+      ? loopRange.value
+      : undefined
+  return range ?? { start: 0, end: maxIndex.value }
+}
+
 function continuePlay(): void {
-  if (dateIndex.value === maxIndex.value) {
-    dateIndex.value = 0
+  const { start, end } = playedRange()
+  if (dateIndex.value >= end || dateIndex.value < start) {
+    dateIndex.value = start
   } else {
     increment(playIncrement)
   }
+  schedulePlay()
+}
+
+function schedulePlay(): void {
+  const isResting = isLooping.value && dateIndex.value >= playedRange().end
   playTimeoutTimer.value = setTimeout(
     play,
-    props.playInterval * (1 / currentSpeed.value),
+    (props.playInterval * (isResting ? REST_STEPS : 1)) / currentSpeed.value,
   )
 }
 
@@ -685,10 +869,11 @@ function formatSpeed(speed: number) {
   return speed === defaultSpeed ? 'Normal' : `${speed}x`
 }
 
+// Once there are dates to play
 watch(
-  () => props.autoPlay,
-  () => {
-    if (props.autoPlay) startPlay()
+  () => props.autoPlay && props.dates.length > 1,
+  (canPlay) => {
+    if (canPlay) startAutoPlay()
   },
   { immediate: true },
 )
@@ -750,8 +935,12 @@ onUnmounted(() => {
 }
 
 .slider-container {
+  /* Room for the labels of the marks above the track. A parent that keeps
+     clear of the slider (SpatialDisplayComponent) counts on this. */
+  --datetime-slider-rail-height: 14px;
   position: relative;
-  padding: 0px var(--datetime-slider-inline-padding);
+  padding: var(--datetime-slider-rail-height)
+    var(--datetime-slider-inline-padding) 0;
 }
 
 /* The buttons are --ui-control-height high: 32px compact, 40px comfortable,
@@ -947,12 +1136,18 @@ onUnmounted(() => {
   visibility: hidden;
 }
 
-/* Above the thumb, with the arrow tip touching it. Shown on hover, while
-   dragging and on keyboard use; not on :focus-within alone, a mouse press
-   focuses the thumb too. Hover only counts with a pointer that can hover: a
-   tap leaves the thumb hovered on a touch screen. */
+/* Low, in the row of labels above the track: a higher one would cover the
+   legend. Shown on hover, while dragging and on keyboard use; not on
+   :focus-within alone, a mouse press focuses the thumb too. Hover only counts
+   with a pointer that can hover: a tap leaves the thumb hovered on a touch
+   screen. */
 .datetime-slider__thumb-label {
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 1px);
+  height: 16px;
+  padding-inline: 4px;
+  font-size: 11px;
+  background-color: var(--ui-surface);
+  pointer-events: none;
   transition:
     opacity 0.2s,
     visibility 0.2s;
@@ -987,7 +1182,7 @@ onUnmounted(() => {
 /* On a touch screen only the label of the tick nearest to the finger, above
    the thumb label (32px chip plus a 4px gap) so the two do not overlap */
 .datetime-slider__tick-label--touch {
-  bottom: calc(100% + 11px + 32px + 4px);
+  bottom: calc(100% + 11px + 16px + 4px);
   opacity: 1;
   visibility: visible;
 }

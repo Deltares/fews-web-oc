@@ -1,23 +1,70 @@
 <template>
-  <div ref="container" class="tw:flex" :style="{ height }"></div>
+  <div
+    ref="container"
+    class="tw:flex"
+    role="img"
+    :aria-label="describe(selectedIndex)"
+    :title="describe(pointedIndex ?? selectedIndex)"
+    :style="{ height }"
+    @pointermove="onPointerMove"
+    @pointerleave="pointedIndex = undefined"
+  ></div>
 </template>
 
 <script setup lang="ts">
 import * as d3 from 'd3'
-import { onMounted, useTemplateRef, watchEffect } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 
+import { formatShortTime } from '@/lib/time/dataInfo'
 import { ColourScale } from '@/stores/colourScales'
+import { useCurrentTime } from '@/services/useCurrentTime'
 
 interface Props {
   values: TimeSeriesData[]
   colourScale: ColourScale | null
   height?: string
+  selectedDate?: Date
+  /** The layer has ensemble members: the values are of all of them */
+  allMembers?: boolean
 }
 const props = withDefaults(defineProps<Props>(), { height: '5px' })
 
 const container = useTemplateRef<HTMLDivElement>('container')
+
+const { t, locale } = useI18n()
+const currentTime = useCurrentTime()
+
+const selectedIndex = computed(() => {
+  const time = props.selectedDate?.getTime()
+  return props.values.findIndex(({ x }) => x.getTime() === time)
+})
+const pointedIndex = ref<number>()
+
+// The blocks are centred on the slider positions
+function onPointerMove(event: PointerEvent): void {
+  const { left, width } = container.value!.getBoundingClientRect()
+  const fraction = (event.clientX - left) / width
+  pointedIndex.value = Math.round(fraction * (props.values.length - 1))
+}
+
+/** What the colour at a time stands for */
+function describe(index: number): string {
+  const name = props.allMembers
+    ? t('timeControl.highestValueAllMembers')
+    : t('timeControl.highestValue')
+  const entry = props.values[index]
+  if (!entry) return name
+  const time = formatShortTime(entry.x, currentTime.value, locale.value)
+  const unit = props.colourScale?.unit
+  const value =
+    entry.y === null
+      ? t('timeControl.noValue')
+      : [Number(entry.y.toPrecision(3)), unit].filter(Boolean).join(' ')
+  return t('timeControl.highestValueAt', { name, time, value })
+}
 
 const viewboxWidth = 100
 const viewboxHeight = 10
@@ -36,20 +83,9 @@ onMounted(() => {
     .style('width', '100%')
     .style('height', '100%')
 
-    .attr('role', 'img')
-    .attr('aria-labelledby', 'time-max-title time-max-desc')
+    // Named by the element around it
+    .attr('aria-hidden', 'true')
     .attr('focusable', 'false')
-
-  svg
-    .append('title')
-    .attr('id', 'time-max-title')
-    .text('Maximum value per time step')
-  svg
-    .append('desc')
-    .attr('id', 'time-max-desc')
-    .text(
-      'Chart showing spatially aggregated maximum values for each available time in the time slider.',
-    )
 
   container.value.replaceChildren(svg.node()!)
 
