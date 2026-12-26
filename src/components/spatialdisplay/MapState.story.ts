@@ -134,7 +134,8 @@ function mockRequests(locations: [number, number][]) {
   const originalFetch = window.fetch.bind(window)
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : undefined
-    const url = new URL(request?.url ?? String(input), window.location.origin)
+    const address = input instanceof Request ? input.url : input
+    const url = new URL(address, window.location.origin)
     if (url.pathname.endsWith('/style.json')) {
       return Promise.resolve(
         Response.json({

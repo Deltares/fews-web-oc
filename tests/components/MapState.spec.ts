@@ -86,6 +86,8 @@ test('removes the picture after a failure, and tries again once', async ({
   await nextStep(page)
   await expect(line(page)).toContainText(/Map picture for 26 Dec.* failed/)
   await expect(line(page)).not.toContainText('map shows')
+  // The button is not announced with the text
+  await expect(page.getByRole('status')).toHaveText(/failed$/)
   await expect.poll(() => getOpacity(page)).toBe(0)
 
   const before = await countPictures(page)
@@ -252,10 +254,7 @@ test('while it plays, the time is that of the picture', async ({
   await expect(time).toHaveText(shown!)
   // It has stopped, so it says so after all
   await expect(line(page)).toContainText('Loading')
-  await expect(page.locator('.map-status-line')).toHaveAttribute(
-    'aria-live',
-    'off',
-  )
+  await expect(page.getByRole('status')).toHaveAttribute('aria-live', 'off')
   await press(page, 'Answer now')
   await expect(time).not.toHaveText(shown!)
 })

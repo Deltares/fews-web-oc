@@ -110,22 +110,30 @@ export function useMapExtent(options: Options) {
   function applyStartView() {
     // At the end of a move, or when the map gets a size, this is called again
     if (!map || !isPending || map.isMoving() || !hasSize(map)) return
-    const origin = origins.get(map)
-    const { node, layer, locations } = boxes.value
-    const sees = (box: LngLatBounds) => isInView(map.getBounds(), box)
-    if (node) {
-      isPending = false
-      if (origin !== 'chosen' || !sees(node)) moveTo('node', true)
-    } else {
-      if (toValue(options.isLayerLoading)) return
-      const target = layer && !isWorldBox(layer) ? 'layer' : 'locations'
-      const box = target === 'layer' ? layer : locations
-      if (!box) return
-      isPending = false
-      const isKept = origin !== 'world' && sees(box)
-      if (!isKept && !followOthers()) moveTo(target, true)
+    const target = getStartTarget()
+    const box = target && boxes.value[target]
+    if (!box) return
+    isPending = false
+    if (!isViewKept(map, target, box)) {
+      const isMoved = target !== 'node' && followOthers()
+      if (!isMoved) moveTo(target, true)
     }
     isOpening = false
+  }
+
+  /** Undefined while the box of the layer can still come */
+  function getStartTarget(): ExtentName | undefined {
+    const { node, layer } = boxes.value
+    if (node) return 'node'
+    if (toValue(options.isLayerLoading)) return undefined
+    return layer && !isWorldBox(layer) ? 'layer' : 'locations'
+  }
+
+  /** The box of a node only gives way to a view that the user chose */
+  function isViewKept(map: MapLibreMap, target: ExtentName, box: LngLatBounds) {
+    const origin = origins.get(map)
+    const canStay = target === 'node' ? origin === 'chosen' : origin !== 'world'
+    return canStay && isInView(map.getBounds(), box)
   }
 
   /** Synchronised maps that are somewhere already are not moved away */

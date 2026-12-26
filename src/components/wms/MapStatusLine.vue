@@ -1,18 +1,16 @@
 <template>
-  <!-- Always there, so that a screen reader says a text that appears in it -->
   <div
     ref="line"
     class="map-status-line"
-    role="status"
-    :aria-live="quiet ? 'off' : 'polite'"
     :style="{ top }"
     @focusin="hadFocus = true"
     @focusout="onFocusOut"
   >
     <div
-      v-if="text"
-      class="map-control map-status-line__plate"
-      :class="{ 'map-status-line__plate--failed': isFailure }"
+      :class="{
+        'map-control map-status-line__plate': text,
+        'map-status-line__plate--failed': isFailure,
+      }"
       data-testid="map-status"
     >
       <UiIcon
@@ -21,7 +19,9 @@
         size="sm"
         class="tw:text-(--ui-error)"
       />
-      <span>{{ text }}</span>
+      <!-- Always there, so that a screen reader says a text that appears in it.
+           The buttons are outside, so that they are not said with it. -->
+      <output :aria-live="quiet ? 'off' : 'polite'">{{ text }}</output>
       <UiButton
         v-if="isFailure"
         size="sm"
@@ -31,7 +31,7 @@
         >{{ t('mapStatus.retry') }}</UiButton
       >
       <UiButton
-        v-else-if="!status"
+        v-else-if="text && !status"
         size="sm"
         variant="outlined"
         @click="emit('zoomToLayer')"
