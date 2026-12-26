@@ -4,31 +4,39 @@
     :class="{ 'table-cell-editable--modified': modified }"
     :style="columns ? { gridTemplateColumns: columns } : undefined"
   >
-    <!-- Use a text input because Edge ignores the English locale and may use a comma as the decimal separator. -->
+    <!--
+      A text input: Edge ignores the English locale and may use a comma as
+      the decimal separator. The text is read as a number with a point, or
+      not at all: see readValueInput.
+    -->
     <input
       :id="valueInputId"
       :aria-label="`Value for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="y"
-      v-model.number="currentItem.y"
+      v-model="valueText"
       class="ui-table__input ui-table__input--numeric"
       :class="{
         'ui-table__input--active': props.focusedField === 'y',
         'ui-table__input--modified': modified,
-        'table-cell-editable__input--missing': valueMissing,
+        'table-cell-editable__input--missing': valueMissing || valueInvalid,
       }"
       type="text"
       inputmode="decimal"
       placeholder="value"
       :readonly="saving"
-      :aria-invalid="valueMissing ? 'true' : undefined"
-      :aria-describedby="valueMissing ? valueMissingId : undefined"
+      :aria-invalid="valueMissing || valueInvalid ? 'true' : undefined"
+      :aria-describedby="valueNoteId"
+      :title="valueInvalid ? t('timeSeriesTable.valueNotNumber') : undefined"
       @input="editItem('y')"
       @focus="emit('focus-field', 'y')"
       @blur="emit('focus-field', undefined)"
     />
-    <span v-if="valueMissing" :id="valueMissingId" class="tw:sr-only">{{
+    <span v-if="valueInvalid" :id="valueInvalidId" class="tw:sr-only">{{
+      t('timeSeriesTable.valueNotNumber')
+    }}</span>
+    <span v-else-if="valueMissing" :id="valueMissingId" class="tw:sr-only">{{
       t('timeSeriesTable.valueNeeded')
     }}</span>
     <select
@@ -85,7 +93,13 @@ import type {
   TableSeriesData,
   TableSeriesField,
 } from '@/lib/table/tableData'
-import { ref, watch } from 'vue'
+import {
+  isInvalidValue,
+  isSameValueInput,
+  toCellValue,
+  toValueText,
+} from '@/lib/input/valueInput'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 // Required for TS to enforce the exact values of the flagEdit field
@@ -133,10 +147,23 @@ const valueInputId = `${inputIdPrefix}-value`
 const flagInputId = `${inputIdPrefix}-flag-quality`
 const commentInputId = `${inputIdPrefix}-comment`
 const valueMissingId = `${inputIdPrefix}-value-missing`
+const valueInvalidId = `${inputIdPrefix}-value-invalid`
 const { t } = useI18n()
 
 const currentItem = ref<Partial<TableSeriesData>>({
   ...(props.item[props.id] as Partial<TableSeriesData>),
+})
+
+/**
+ * The text of the field for the value. It is kept as it is typed: text that
+ * is not a number stays to be corrected, and is the value of the cell until
+ * then, so that the table knows it can't be saved.
+ */
+const valueText = ref(toValueText(currentItem.value.y))
+const valueInvalid = computed(() => isInvalidValue(currentItem.value.y))
+const valueNoteId = computed(() => {
+  if (valueInvalid.value) return valueInvalidId
+  return props.valueMissing ? valueMissingId : undefined
 })
 
 watch(
@@ -144,6 +171,10 @@ watch(
   (value) => {
     currentItem.value =
       value instanceof Date ? {} : { ...(value as Partial<TableSeriesData>) }
+    // Not while the text stands for the value: "12.50" stays as typed
+    if (!isSameValueInput(valueText.value, currentItem.value.y)) {
+      valueText.value = toValueText(currentItem.value.y)
+    }
   },
 )
 
@@ -155,6 +186,9 @@ function keepFlag(event: MouseEvent | KeyboardEvent) {
 }
 
 function editItem(field: TableSeriesField) {
+  if (field === 'y') {
+    currentItem.value.y = toCellValue(valueText.value) as TableSeriesData['y']
+  }
   const updatedItem = {
     date: props.item.date,
     [props.id]: currentItem.value,
