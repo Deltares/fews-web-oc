@@ -5,6 +5,7 @@
     v-model:hiddenKinds="hiddenKinds"
     :kinds="namedKinds"
     :kindsAs="layout.kinds"
+    :thresholdKey="thresholdKey"
     :selectionWidth="layout.selection"
     :locations="locations"
     :selectedLocationIds="selectedLocationIds"
@@ -65,6 +66,7 @@ import {
 } from '@/lib/map/filterBarLayout'
 import { getFilterTexts, getLevelText } from '@/lib/map/filterText'
 import type { DeepRequiredMapSettings } from '@/lib/topology/componentSettings'
+import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useMap } from '@/services/useMap'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
@@ -77,6 +79,7 @@ interface Props {
   kinds: LocationKind[]
   selectedLocationIds: string[]
   thresholdFilter?: LocationThresholdFilter
+  thresholdKey?: ThresholdKey
   settings: DeepRequiredMapSettings['locationsLayer']
 }
 

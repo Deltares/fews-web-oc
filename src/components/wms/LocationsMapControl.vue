@@ -44,6 +44,16 @@
           :kinds="kinds"
           :isDark="isDark"
         />
+        <template v-if="thresholdKey?.levels.length">
+          <UiDivider class="tw:my-2" />
+          <ThresholdLevelsLegend
+            v-model:selected="warningLevels.selectedWarningLevelIds"
+            :levels="thresholdKey.levels"
+            :canSelect="thresholdKey.canSelect"
+            :kinds="kinds"
+            :hiddenKinds="hiddenKinds"
+          />
+        </template>
         <UiDivider class="tw:my-2" />
         <UiList>
           <UiListSubheader>{{ t('search.selectedLocations') }}</UiListSubheader>
@@ -87,16 +97,21 @@ import SelectIcon from '@/components/general/SelectIcon.vue'
 import LocationsLegend from './LocationsLegend.vue'
 import { useI18n } from 'vue-i18n'
 import LocationKindToggles from '@/components/wms/LocationKindToggles.vue'
+import ThresholdLevelsLegend from '@/components/wms/ThresholdLevelsLegend.vue'
 import type { LocationKind } from '@/lib/map'
+import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
+import { useWarningLevelsStore } from '@/stores/warningLevels'
 import type { FilterBarLayout } from '@/lib/map/filterBarLayout'
 import { useMapIsDark } from '@/services/useMapIsDark'
 
 const { t } = useI18n()
 const isDark = useMapIsDark()
+const warningLevels = useWarningLevelsStore()
 
 interface Props {
   locations?: Location[]
   kinds: { kind: LocationKind; name: string }[]
+  thresholdKey?: ThresholdKey
   /** What there is room for: with their names, as icons, or in the menu */
   kindsAs?: FilterBarLayout['kinds']
   /** In px, for the name of the selected location */
