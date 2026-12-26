@@ -40,12 +40,14 @@
         <UiNumberField
           label="Days back"
           v-model="daysBack"
+          :format="{ maximumFractionDigits: 0 }"
           :max="365"
           :min="1"
         />
         <UiNumberField
           label="Limit"
           v-model="maxCount"
+          :format="{ maximumFractionDigits: 0 }"
           :step="10000"
           :min="1"
         />

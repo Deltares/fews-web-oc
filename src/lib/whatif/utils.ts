@@ -422,7 +422,25 @@ function getNumberErrors(
     })
   }
 
+  if (property.multipleOf && !isMultipleOf(num, property.multipleOf)) {
+    errors.push({
+      keyword: 'multipleOf',
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/multipleOf`,
+      params: { multipleOf: property.multipleOf },
+      message: `"${title}" must be a multiple of ${property.multipleOf}`,
+    })
+  }
+
   return errors
+}
+
+/** With room for the rounding of decimals: 0.3 is a multiple of 0.1 */
+function isMultipleOf(value: number, step: number): boolean {
+  const ratio = value / step
+  return (
+    Math.abs(ratio - Math.round(ratio)) <= 1e-9 * Math.max(1, Math.abs(ratio))
+  )
 }
 
 function getDateTimeErrors(

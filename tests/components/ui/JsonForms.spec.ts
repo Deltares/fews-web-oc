@@ -286,6 +286,7 @@ test('initial blank and non-number text stay empty, show errors and keep the dat
   await expect(numericText).not.toHaveAttribute('aria-invalid', 'true')
 
   const nonInteger = component.getByRole('textbox', { name: 'Non-integer' })
+  await expect(nonInteger).toHaveValue('11.5')
   await expect(nonInteger).toHaveAttribute('aria-invalid', 'true')
   await expect(nonInteger).toHaveAccessibleDescription(
     /"Non-integer" must be an integer.*"Non-integer" must be less than or equal to 10/,
@@ -313,3 +314,73 @@ test('initial blank and non-number text stay empty, show errors and keep the dat
   await expect(hex).not.toHaveAttribute('aria-invalid', 'true')
   await expect.poll(async () => (await data(component)).hex).toBe(25)
 })
+
+for (const locale of ['en-GB', 'de']) {
+  test(`typed numbers are stored exactly, in ${locale}`, async ({ mount }) => {
+    const component = await mount('ui/jsonforms/JsonForms/ExactNumbers', {
+      locale,
+    })
+    const text = (number: string) =>
+      locale === 'de' ? number.replace('.', ',') : number
+    const field = (name: string) => component.getByRole('textbox', { name })
+    const stored = {
+      factor: 0.5,
+      offset: 1,
+      grid: 1.5,
+      long: 1.23456789012345,
+      tiny: 1e-7,
+    }
+
+    // A visit changes nothing
+    await expect(field('Factor')).toHaveValue(text('0.5'))
+    await expect(field('Long')).toHaveValue(text('1.23456789012345'))
+    await expect(field('Tiny')).toHaveValue(text('0.0000001'))
+    for (const name of ['Factor', 'Offset', 'Grid', 'Long', 'Tiny']) {
+      await field(name).focus()
+      await field(name).press('Enter')
+      await field(name).blur()
+    }
+    expect(await data(component)).toEqual(stored)
+
+    for (const [name, number] of [
+      ['Factor', '0.7'],
+      ['Factor', '0.3'],
+      ['Factor', '0.01'],
+      // Steps count from the minimum 0.25
+      ['Offset', '12.5'],
+      ['Long', '1.23456789012345'],
+      ['Long', '0.0000001'],
+    ]) {
+      const input = field(name)
+      for (const leave of [() => input.press('Enter'), () => input.blur()]) {
+        await input.fill('')
+        await input.pressSequentially(text(number))
+        await leave()
+        await expect(input).toHaveValue(text(number))
+        await expect(input).not.toHaveAttribute('aria-invalid', 'true')
+        await expect
+          .poll(async () => (await data(component))[name.toLowerCase()])
+          .toBe(Number(number))
+      }
+    }
+
+    // Off the step and out of range: kept, and reported by the validation
+    for (const [name, number, message] of [
+      ['Grid', '1.3', '"Grid" must be a multiple of 0.5'],
+      ['Factor', '1.5', '"Factor" must be less than or equal to 1'],
+      ['Factor', '-2', '"Factor" must be greater than or equal to 0'],
+    ]) {
+      const input = field(name)
+      await input.fill(text(number))
+      await input.blur()
+      await expect(input).toHaveValue(text(number))
+      await expect(input).toHaveAccessibleDescription(message)
+      expect((await data(component))[name.toLowerCase()]).toBe(Number(number))
+    }
+
+    // Arrow keys step from what is typed
+    await field('Grid').fill('2')
+    await field('Grid').press('ArrowUp')
+    await expect(field('Grid')).toHaveValue(text('2.5'))
+  })
+}

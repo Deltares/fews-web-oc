@@ -229,6 +229,23 @@ describe('getErrorsForProperties', () => {
       expect(keywordsOf('16', 'integer')).toEqual([])
     })
 
+    it('checks the step, with room for the rounding of decimals', () => {
+      const schema = {
+        type: 'object' as const,
+        properties: {
+          level: { type: 'number' as const, title: 'Level', multipleOf: 0.1 },
+        },
+      }
+      const messagesOf = (level: number) =>
+        getErrorsForProperties({ level }, schema, referenceTime).map(
+          (error) => error.message,
+        )
+      expect(messagesOf(0.3)).toEqual([])
+      expect(messagesOf(-1.1)).toEqual([])
+      expect(messagesOf(0)).toEqual([])
+      expect(messagesOf(0.35)).toEqual(['"Level" must be a multiple of 0.1'])
+    })
+
     it.each(['', '   ', undefined])(
       'takes %j as an empty field: missing when required',
       (value) => {

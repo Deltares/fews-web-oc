@@ -25,6 +25,7 @@
               settings.liveUpdate.daysBeforeNow = $event ?? 0
             "
             label="Days Before Now"
+            :format="{ maximumFractionDigits: 0 }"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
           />
@@ -32,6 +33,7 @@
             :model-value="settings.liveUpdate.daysAfterNow"
             @update:model-value="settings.liveUpdate.daysAfterNow = $event ?? 0"
             label="Days After Now"
+            :format="{ maximumFractionDigits: 0 }"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
           />

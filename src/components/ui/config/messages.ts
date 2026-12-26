@@ -39,6 +39,9 @@ const en = {
   'common.startTime': 'Start time',
   'common.time': 'Time',
   'common.toggleOptions': 'Toggle options',
+  'ui.numberField.notNumber': 'Not a number. Write it like {example}',
+  'ui.numberField.notWholeNumber':
+    'Not a whole number. Write it like {example}',
   'ui.scrollMarks.label': 'Jump to section',
   'ui.scrollMarks.next': 'Next: {label}',
   'ui.scrollMarks.previous': 'Previous: {label}',
@@ -91,6 +94,8 @@ const de: UiMessages = {
   'common.startTime': 'Startzeit',
   'common.time': 'Uhrzeit',
   'common.toggleOptions': 'Optionen ein-/ausblenden',
+  'ui.numberField.notNumber': 'Keine Zahl. Schreibweise: {example}',
+  'ui.numberField.notWholeNumber': 'Keine ganze Zahl. Schreibweise: {example}',
   'ui.scrollMarks.label': 'Zu Abschnitt springen',
   'ui.scrollMarks.next': 'Weiter: {label}',
   'ui.scrollMarks.previous': 'Zurück: {label}',
