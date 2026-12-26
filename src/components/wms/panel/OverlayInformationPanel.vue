@@ -4,7 +4,7 @@
       <template #activator="{ props: activatorProps }">
         <UiIconButton
           v-bind="activatorProps"
-          icon="mdi-layers-outline"
+          icon="mdi-layers-plus"
           :label="t('wms.overlays')"
         />
       </template>

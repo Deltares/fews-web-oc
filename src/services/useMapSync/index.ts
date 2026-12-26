@@ -1,28 +1,16 @@
-import {
-  ref,
-  onUnmounted,
-  onMounted,
-  inject,
-  provide,
-  type Ref,
-  type InjectionKey,
-} from 'vue'
-import type { Map as MaplibreMap } from 'maplibre-gl'
+import { onUnmounted, onMounted, inject, provide, type InjectionKey } from 'vue'
+import type { Map as MaplibreMap, MapLibreEvent } from 'maplibre-gl'
+import { isAutomaticMove, moveOrigin } from '@/lib/map/moves'
 
-type MoveHandler = Parameters<MaplibreMap['on']>[1]
-
-interface MapSync {
-  synchronizedMaps: Ref<MaplibreMap[]>
-  moveHandlers: Ref<MoveHandler[]>
+interface SynchronizedMap {
+  map: MaplibreMap
+  onMove: (event: MapLibreEvent) => void
 }
 
-const MAP_SYNC_KEY = Symbol('mapSync') as InjectionKey<MapSync>
+const MAP_SYNC_KEY = Symbol('mapSync') as InjectionKey<Set<SynchronizedMap>>
 
 export function provideMapSync() {
-  provide(MAP_SYNC_KEY, {
-    synchronizedMaps: ref([]),
-    moveHandlers: ref([]),
-  })
+  provide(MAP_SYNC_KEY, new Set<SynchronizedMap>())
 }
 
 /**
@@ -33,74 +21,42 @@ export function provideMapSync() {
  * infinite loops or interrupting prolonged movements.
  */
 export function useMapSync(mapInstance: MaplibreMap | undefined) {
-  const mapSync = inject(MAP_SYNC_KEY, undefined)
+  const maps = inject(MAP_SYNC_KEY, undefined)
+  // Do nothing if mapSync is not provided
+  if (!maps || !mapInstance) return
 
-  if (!mapSync) {
-    // Do nothing if mapSync is not provided
-    return
-  }
-
-  const { synchronizedMaps, moveHandlers } = mapSync
-
-  const addMapToSync = (map: MaplibreMap) => {
-    const mapIndex = synchronizedMaps.value.length
-    // @ts-ignore: Type instantiation is excessively deep and possibly infinite.
-    synchronizedMaps.value.push(map)
-
-    const handleMapMove = () => {
-      disableSync()
-
-      const center = map.getCenter()
-      const zoom = map.getZoom()
-      const bearing = map.getBearing()
-      const pitch = map.getPitch()
-
-      // @ts-ignore: Type instantiation is excessively deep and possibly infinite.
-      const otherMaps = synchronizedMaps.value.filter(
-        (_, index) => index !== mapIndex,
-      )
-      otherMaps.forEach((otherMap) => {
-        otherMap.jumpTo({
-          center,
-          zoom,
-          bearing,
-          pitch,
-        })
+  const self: SynchronizedMap = {
+    map: mapInstance,
+    onMove: (event) => {
+      maps.forEach(({ map, onMove }) => map.off('move', onMove))
+      const camera = {
+        center: mapInstance.getCenter(),
+        zoom: mapInstance.getZoom(),
+        bearing: mapInstance.getBearing(),
+        pitch: mapInstance.getPitch(),
+      }
+      maps.forEach((other) => {
+        if (other === self) return
+        other.map.jumpTo(camera, moveOrigin(isAutomaticMove(event)))
       })
-
-      enableSync()
-    }
-
-    moveHandlers.value[mapIndex] = handleMapMove
-    map.on('move', handleMapMove)
-  }
-
-  const enableSync = () => {
-    synchronizedMaps.value.forEach((map, index) => {
-      map.on('move', moveHandlers.value[index])
-    })
-  }
-
-  const disableSync = () => {
-    synchronizedMaps.value.forEach((map, index) => {
-      map.off('move', moveHandlers.value[index])
-    })
-  }
-
-  const removeMapFromSync = (map: MaplibreMap) => {
-    const mapIndex = synchronizedMaps.value.indexOf(map)
-    if (mapIndex !== -1) {
-      map.off('move', moveHandlers.value[mapIndex])
-      synchronizedMaps.value.splice(mapIndex, 1)
-      moveHandlers.value.splice(mapIndex, 1)
-    }
+      maps.forEach(({ map, onMove }) => map.on('move', onMove))
+    },
   }
 
   onMounted(() => {
-    if (mapInstance) addMapToSync(mapInstance)
+    maps.add(self)
+    mapInstance.on('move', self.onMove)
   })
 
   onUnmounted(() => {
-    if (mapInstance) removeMapFromSync(mapInstance)
+    maps.delete(self)
+    mapInstance.off('move', self.onMove)
   })
+}
+
+/** The other maps that move together with this one */
+export function useSynchronizedMaps(mapInstance: MaplibreMap | undefined) {
+  const maps = inject(MAP_SYNC_KEY, undefined)
+  return () =>
+    [...(maps ?? [])].map(({ map }) => map).filter((map) => map !== mapInstance)
 }

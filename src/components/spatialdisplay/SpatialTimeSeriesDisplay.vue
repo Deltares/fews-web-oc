@@ -42,6 +42,8 @@ import { getValueTimeRangeFromCapabilities } from '@/lib/capabilities'
 interface Props {
   layerName?: string
   locationIds?: string
+  /** The filter that has the first location, if there is one */
+  locationFilterId?: string
   latitude?: string
   longitude?: string
   topologyNode?: TopologyNode
@@ -200,10 +202,11 @@ const locationsTooltipFilter = computed<LocationsTooltipFilter | undefined>(
   () => {
     if (!shouldFetchLocationsTooltip.value) return
     if (props.locationIds === undefined) return
-    if (filterIds.value.length === 0) return
+    // FEWS refuses a location that the filter does not have
+    if (!props.locationFilterId) return
     return {
       locationId: props.locationIds?.split(',')[0],
-      filterId: filterIds.value[0],
+      filterId: props.locationFilterId,
     }
   },
 )

@@ -57,9 +57,19 @@ const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
   /** The layer that the map draws now, undefined while it loads another */
   drawn: [layer?: AnimatedRasterLayerOptions]
-  /** The image could not be loaded */
-  failed: []
+  /** A picture is asked for: whether it is the one that the map draws now */
+  request: [isSame: boolean]
+  /** The image of the layer could not be loaded */
+  failed: [layer: AnimatedRasterLayerOptions]
 }>()
+
+defineExpose({
+  /** Asks once more for the picture that failed */
+  retry: () => {
+    drawnUrl = undefined
+    updateSource()
+  },
+})
 
 const { map } = useMap()
 
@@ -69,6 +79,7 @@ const wmsProvider = new WMSProvider(wmsUrl)
 
 const sourceOptions = ref<ImageSourceSpecification>()
 let sourceLayer: AnimatedRasterLayerOptions | undefined
+let drawnUrl: string | undefined
 
 onMounted(() => {
   isLoading.value = true
@@ -125,6 +136,7 @@ function onNewImage(e: MapSourceDataEvent): void {
   if (e.sourceId !== props.sourceId || e.sourceDataType !== 'metadata') return
   const image = map?.getSource<ImageSource>(props.sourceId)
   if (image?.url === sourceOptions.value?.url && !map?.isMoving()) {
+    drawnUrl = image?.url
     emit('drawn', sourceLayer)
   }
 }
@@ -147,7 +159,7 @@ function onError(e: MapLibreErrorEvent) {
   // MapLibre adds the source to the error, which is not in its types
   if ('sourceId' in e && e.sourceId === props.sourceId) {
     isLoading.value = false
-    emit('failed')
+    if (sourceLayer) emit('failed', sourceLayer)
   }
 }
 
@@ -217,6 +229,7 @@ function updateSource() {
   emit('drawn')
   sourceLayer = toRaw(props.layer)
   sourceOptions.value = getImageSourceOptions()
+  emit('request', sourceOptions.value?.url === drawnUrl)
 }
 
 const { source } = useSource(props.sourceId, sourceOptions)

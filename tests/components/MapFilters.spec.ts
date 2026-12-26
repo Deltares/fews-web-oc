@@ -45,8 +45,9 @@ const getCamera = (page: Page) =>
 async function lookAt(page: Page, center: [number, number], zoom: number) {
   await page.waitForFunction(() => 'storyMap' in window)
   await page.evaluate(
-    ([center, zoom]) =>
-      (window as unknown as StoryWindow).storyMap.jumpTo({ center, zoom }),
+    ([center, zoom]) => {
+      ;(window as unknown as StoryWindow).storyMap.jumpTo({ center, zoom })
+    },
     [center, zoom] as const,
   )
 }
