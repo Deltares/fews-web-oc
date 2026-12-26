@@ -18,6 +18,7 @@
       <div v-if="embedType === 'iframe'" class="tw:flex tw:gap-2">
         <UiNumberField
           v-model="iframeWidth"
+          :format="{ maximumFractionDigits: 0 }"
           :min="0"
           :step="100"
           label="Width"
@@ -25,6 +26,7 @@
         />
         <UiNumberField
           v-model="iframeHeight"
+          :format="{ maximumFractionDigits: 0 }"
           :min="0"
           :step="100"
           label="Height"

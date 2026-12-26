@@ -1,4 +1,5 @@
 import type { JsonSchema7 } from '@jsonforms/core'
+import { readValueInput } from '@/lib/input/valueInput'
 import type { ErrorObject } from 'ajv'
 import type {
   WhatIfScenarioDescriptor,
@@ -281,12 +282,17 @@ export function getErrorsForProperties(
     const path = `${instancePath}/${key}`
     const title = property.title ?? key
 
+    // Blank text for a number is an empty field, as the form shows it: it
+    // is no number, and it is missing when the property is required
+    const present = isBlankNumber(value, property) ? undefined : value
     if (schema.required?.includes(key)) {
-      errors.push(...getRequiredErrors(value, key, title, instancePath))
+      errors.push(...getRequiredErrors(present, key, title, instancePath))
     }
-    if (value === undefined || value === null) continue
+    if (present === undefined || present === null) continue
 
-    errors.push(...getValueErrors(value, property, path, title, referenceTime))
+    errors.push(
+      ...getValueErrors(present, property, path, title, referenceTime),
+    )
   }
 
   return errors
@@ -313,7 +319,10 @@ function getValueErrors(
     case 'integer':
       return [
         ...getIntegerErrors(value, path, title),
-        ...getNumberErrors(value, path, title, property),
+        // One error for a value that is no number at all
+        ...(readNumber(String(value)) === undefined
+          ? []
+          : getNumberErrors(value, path, title, property)),
       ]
     case 'number':
       return getNumberErrors(value, path, title, property)
@@ -351,7 +360,7 @@ function getIntegerErrors(
       instancePath: path,
       schemaPath: `${schemaPathOf(path)}/type`,
       params: { type: 'integer' },
-      message: `"${title}" must be an integer`,
+      message: `"${title}" must be an integer${describeStored(value)}`,
     },
   ]
 }
@@ -380,20 +389,23 @@ function getNumberErrors(
   title: string,
   property: ExtendedJsonSchema7,
 ): ErrorObject[] {
+  const num = readNumber(String(value))
+  if (num === undefined) {
+    return [
+      {
+        keyword: 'type',
+        instancePath: path,
+        schemaPath: `${schemaPathOf(path)}/type`,
+        params: { type: 'number' },
+        message: `"${title}" must be a number${describeStored(value)}`,
+      },
+    ]
+  }
+
   const errors: ErrorObject[] = []
-  const num = value as number
   const min = property.minimum
   const max = property.maximum
 
-  if (!isNumber(String(value))) {
-    errors.push({
-      keyword: 'type',
-      instancePath: path,
-      schemaPath: `${schemaPathOf(path)}/type`,
-      params: { type: 'number' },
-      message: `"${title}" must be a number`,
-    })
-  }
   if (min !== undefined && num < min) {
     errors.push({
       keyword: 'minimum',
@@ -413,7 +425,39 @@ function getNumberErrors(
     })
   }
 
+  if (property.multipleOf && !isMultipleOf(num, property.multipleOf)) {
+    errors.push({
+      keyword: 'multipleOf',
+      instancePath: path,
+      schemaPath: `${schemaPathOf(path)}/multipleOf`,
+      params: { multipleOf: property.multipleOf },
+      message: `"${title}" must be a multiple of ${property.multipleOf}`,
+    })
+  }
+
   return errors
+}
+
+/** Names stored text in a message; the field for the value can't show it */
+function describeStored(value: ScenarioValue | undefined): string {
+  return typeof value === 'string' ? `, "${value}" is not` : ''
+}
+
+/** Counts in the decimals as written, where 0.3 is a multiple of 0.1 */
+function isMultipleOf(value: number, step: number): boolean {
+  const [a, b] = [toDecimal(value), toDecimal(step)]
+  const decimals = Math.max(a.decimals, b.decimals)
+  const scale = (n: typeof a) => n.digits * 10n ** BigInt(decimals - n.decimals)
+  return scale(a) % scale(b) === 0n
+}
+
+function toDecimal(value: number): { digits: bigint; decimals: number } {
+  const [mantissa, exponent = '0'] = String(value).split('e')
+  const [integer, fraction = ''] = mantissa.split('.')
+  return {
+    digits: BigInt(integer + fraction),
+    decimals: fraction.length - Number(exponent),
+  }
 }
 
 function getDateTimeErrors(
@@ -478,12 +522,29 @@ function getDateTimeErrors(
   return errors
 }
 
-function isNumber(value: string) {
-  return !Number.isNaN(Number(value))
+function isBlankNumber(
+  value: ScenarioValue | undefined,
+  property: ExtendedJsonSchema7,
+) {
+  return (
+    (property.type === 'number' || property.type === 'integer') &&
+    typeof value === 'string' &&
+    value.trim() === ''
+  )
+}
+
+/**
+ * A number as the fields for a value read it: digits with a point for
+ * decimals. Not "12,5", "0x10", "Infinity" or blank text, which `Number()`
+ * takes for a number or does not tell apart from 0.
+ */
+function readNumber(value: string): number | undefined {
+  const input = readValueInput(value)
+  return input.kind === 'number' ? input.value : undefined
 }
 
 function isInteger(value: string) {
-  return Number.isInteger(Number(value))
+  return Number.isInteger(readNumber(value))
 }
 
 export function matchesCardinalTimeStep(

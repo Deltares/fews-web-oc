@@ -8,6 +8,7 @@ import {
   getJsonDataFromProperties,
   type ScenarioData,
 } from '@/lib/whatif'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { frame, frameProps, type FrameProps } from '../storyFrame'
 import { createJsonFormsAjv, uiJsonFormsConfig, uiRenderers } from '.'
 
@@ -27,8 +28,10 @@ function form(
       ...frameProps,
       width: { type: String, default: '640px' },
       variant: { type: String as PropType<string>, default: undefined },
+      locale: { type: String, default: undefined },
     },
     setup(props) {
+      if (props.locale) void setI18nLanguage(i18n, props.locale)
       const data = ref<Record<string, unknown>>(structuredClone(initial))
       provide('whatIfReferenceTime', ref(referenceTime))
       const ajv = createJsonFormsAjv()
@@ -280,3 +283,44 @@ export const Arrays = form(arraySchema, arrayUiSchema, {
   tags: ['rain'],
   day: '2024-03-01',
 })
+
+const numberValuesSchema: JsonSchema7 = {
+  type: 'object',
+  properties: {
+    hex: { type: 'number', title: 'Hex', minimum: 20 },
+    blankRequired: { type: 'number', title: 'Blank required', minimum: 1 },
+    blankOptional: { type: 'number', title: 'Blank optional', minimum: 1 },
+    zero: { type: 'number', title: 'Zero', minimum: 0 },
+    negative: { type: 'number', title: 'Negative', minimum: -10 },
+    numericText: { type: 'number', title: 'Numeric text' },
+    nonInteger: { type: 'integer', title: 'Non-integer', maximum: 10 },
+  },
+  required: ['hex', 'blankRequired', 'zero', 'negative', 'numericText'],
+}
+
+/** Initial number values from a scenario: blank text, non-numbers, 0 and negative text */
+export const NumberValues = form(numberValuesSchema, undefined, {
+  hex: '0x10',
+  blankRequired: '   ',
+  blankOptional: '   ',
+  zero: 0,
+  negative: '-2.5',
+  numericText: ' 12.5 ',
+  nonInteger: 11.5,
+})
+
+/** Numbers with decimals and no step, with a step, and with many decimals */
+export const ExactNumbers = form(
+  {
+    type: 'object',
+    properties: {
+      factor: { type: 'number', title: 'Factor', minimum: 0, maximum: 1 },
+      offset: { type: 'number', title: 'Offset', minimum: 0.25 },
+      grid: { type: 'number', title: 'Grid', multipleOf: 0.5 },
+      long: { type: 'number', title: 'Long' },
+      tiny: { type: 'number', title: 'Tiny' },
+    },
+  },
+  undefined,
+  { factor: 0.5, offset: 1, grid: 1.5, long: 1.23456789012345, tiny: 1e-7 },
+)

@@ -33,6 +33,7 @@ jobs:
             src/components/ui
             src/lib/date
             src/lib/icons
+            src/lib/input
             src/lib/whatif
             src/plugins/i18n.ts
             src/plugins/ui.ts
