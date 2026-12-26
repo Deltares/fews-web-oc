@@ -157,7 +157,7 @@ test('the mark is readable on a narrow dark screen', async ({
     .click()
   await page
     .getByRole('list', { name: 'Locations legend' })
-    .getByRole('button', { name: 'Weirs' })
+    .getByRole('button', { name: 'weir' })
     .click()
   await page.keyboard.press('Escape')
 
