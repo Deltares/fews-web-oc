@@ -110,16 +110,18 @@ const geojson: FeatureCollection<Geometry, Location> = {
 let app: App | undefined
 let container: HTMLDivElement
 
-function mountLayer() {
+function mountLayer(onDrawn?: (ids: ReadonlySet<string>) => void) {
   const props = reactive({
     locationsGeoJson: geojson,
     selectedLocationIds: ['child'],
-    selectedLocationCategories: [] as string[],
+    hiddenLocationCategories: [] as string[],
     thresholdFilter: undefined as LocationThresholdFilter | undefined,
     settings: { ...defaultMapSettings.locationsLayer, singleClickAction: true },
     showLocations: true,
   })
-  app = createApp({ render: () => h(LocationsLayer, props) })
+  app = createApp({
+    render: () => h(LocationsLayer, { ...props, onDrawn }),
+  })
   app.component('v-icon', { template: '<span />' })
   app.mount(container)
   return props
@@ -163,6 +165,7 @@ afterEach(() => {
 describe('location map interactions', () => {
   it('filters locations using the configured zoom range and location attributes', async () => {
     const props = mountLayer()
+    props.selectedLocationIds = []
     const options = () => sourceOptions() as GeoJSONSourceSpecification
     const locationIds = () =>
       (options().data as FeatureCollection<Geometry, Location>).features.map(
@@ -224,6 +227,7 @@ describe('location map interactions', () => {
 
   it('updates locations when the map zoom changes', async () => {
     const props = mountLayer()
+    props.selectedLocationIds = []
     const options = () => sourceOptions() as GeoJSONSourceSpecification
     const features = () =>
       (options().data as FeatureCollection<Geometry, Location>).features
@@ -527,9 +531,9 @@ describe('location map interactions', () => {
     const data = options.data as FeatureCollection
     expect(data.features).toHaveLength(2)
 
-    props.selectedLocationCategories = ['undefined-station']
+    props.hiddenLocationCategories = ['undefined-station']
     await nextTick()
-    props.thresholdFilter = { severities: [1], crossingLocationIds: ['child'] }
+    props.thresholdFilter = { locationIds: ['child'] }
     await nextTick()
 
     expect(sourceOptions()).toBe(options)
@@ -543,18 +547,80 @@ describe('location map interactions', () => {
     ]) {
       const filter = JSON.stringify(getFilter(layerId))
       expect(filter).toContain('undefined-station')
-      expect(filter).toContain('thresholdSeverity')
+      expect(filter).toContain('["literal",["child"]]')
     }
   })
 
-  it('does not show a marker for a selected location that is hidden', async () => {
-    const props = mountLayer()
-    expect(container.querySelectorAll('.marker')).toHaveLength(1)
+  it.each([
+    ['its kind', { hiddenLocationCategories: ['undefined-station'] }],
+    ['the level filter', { thresholdFilter: { locationIds: [] } }],
+    ['the locations switched off', { showLocations: false }],
+    [
+      'its zoom range',
+      {
+        settings: {
+          ...defaultMapSettings.locationsLayer,
+          minZoom: { level: 5 },
+        },
+      },
+    ],
+  ])(
+    'keeps the marker and name of a selected location hidden by %s',
+    async (_name, change) => {
+      showLocationNames.value = true
+      const onDrawn = vi.fn()
+      const props = mountLayer(onDrawn)
 
-    props.selectedLocationCategories = ['some-other-category']
+      Object.assign(props, change)
+      await nextTick()
+
+      expect(container.querySelectorAll('.marker')).toHaveLength(1)
+      const data = (sourceOptions() as GeoJSONSourceSpecification)
+        .data as FeatureCollection
+      expect(
+        data.features.map((feature) => feature.properties?.locationId),
+      ).toContain('child')
+      for (const layerId of [
+        mapIds.location.layer.symbol,
+        mapIds.location.layer.text,
+      ]) {
+        expect(JSON.stringify(getFilter(layerId))).toContain(
+          '["literal",["child"]]',
+        )
+        expect(getLayout(layerId)).toBeDefined()
+      }
+      // Placed before the names around it
+      expect(
+        JSON.stringify(
+          getLayout(mapIds.location.layer.text)?.['symbol-sort-key'],
+        ),
+      ).toContain('["literal",["child"]]')
+      expect([...onDrawn.mock.lastCall![0]]).toContain('child')
+    },
+  )
+
+  it('reports what is drawn, and nothing once it is gone', () => {
+    const onDrawn = vi.fn()
+    mountLayer(onDrawn)
+    expect([...onDrawn.mock.lastCall![0]]).toEqual(['child', 'district'])
+
+    app!.unmount()
+    app = undefined
+    expect(onDrawn).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('keeps the source and the layer filters on a selection', async () => {
+    const props = mountLayer()
+    const options = sourceOptions()
+    const filter = JSON.stringify(getFilter(mapIds.location.layer.symbol))
+
+    props.selectedLocationIds = []
+    await nextTick()
+    props.selectedLocationIds = ['child']
     await nextTick()
 
-    expect(container.querySelectorAll('.marker')).toHaveLength(0)
+    expect(sourceOptions()).toBe(options)
+    expect(JSON.stringify(getFilter(mapIds.location.layer.symbol))).toBe(filter)
   })
 
   it('shows location names with a layout expression without changing the source', async () => {

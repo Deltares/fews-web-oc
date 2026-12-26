@@ -21,8 +21,7 @@ export interface LocationWithIconLabel extends Location {
 
 /** Which locations remain visible for the selected warning levels. */
 export interface LocationThresholdFilter {
-  severities: number[]
-  crossingLocationIds: string[]
+  locationIds: string[]
 }
 
 export const locationLayerIds = Object.values(mapIds.location.layer)
@@ -39,8 +38,9 @@ export function addPropertiesToLocationGeojson(
   geojson: FeatureCollection<Geometry, Location>,
 ): FeatureCollection<Geometry, ExtendedLocation> {
   const features = geojson.features.map((feature) => {
+    // An empty name is not an icon
     const iconName =
-      feature.properties.thresholdIconName ?? feature.properties.iconName
+      feature.properties.thresholdIconName || feature.properties.iconName
 
     return {
       ...feature,
@@ -92,58 +92,61 @@ export function isLocationVisibleAtZoom(
 /**
  * Layer filter that hides locations without changing the source data, so the
  * geometry does not have to be sent to the worker again. It has to give the same
- * result as isLocationVisible.
+ * result as `createLocationVisibility`.
+ *
+ * Only a category that is switched off hides: one that has not been seen is
+ * visible, whether or not the locations control is there to list it.
+ *
+ * `keptLocationIds` are drawn whatever the filters say: the selected locations
+ * that a filter would hide. With `showLocations` off they are the only ones.
  */
 export function getLocationVisibilityFilter(
-  categories: string[],
+  hiddenCategories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
+  keptLocationIds: string[] = [],
+  showLocations = true,
 ): ExpressionSpecification {
+  const kept: ExpressionSpecification = [
+    'in',
+    ['get', 'locationId'],
+    ['literal', [...keptLocationIds]],
+  ]
+  if (!showLocations) return ['all', kept]
+
   const conditions: ExpressionSpecification[] = []
-  if (categories.length > 0) {
+  if (hiddenCategories.length > 0) {
     conditions.push([
-      'in',
-      ['get', 'locationCategory'],
-      ['literal', [...categories]],
+      '!',
+      ['in', ['get', 'locationCategory'], ['literal', [...hiddenCategories]]],
     ])
   }
   if (thresholdFilter) {
     conditions.push([
-      'any',
-      [
-        'in',
-        ['get', 'locationId'],
-        ['literal', [...thresholdFilter.crossingLocationIds]],
-      ],
-      [
-        'in',
-        ['coalesce', ['get', 'thresholdSeverity'], 0],
-        ['literal', [...thresholdFilter.severities]],
-      ],
+      'in',
+      ['get', 'locationId'],
+      ['literal', [...thresholdFilter.locationIds]],
     ])
   }
-  return ['all', ...conditions]
+  const passes: ExpressionSpecification = ['all', ...conditions]
+  return keptLocationIds.length > 0 && conditions.length > 0
+    ? ['any', kept, passes]
+    : passes
 }
 
-export function isLocationVisible(
-  location: ExtendedLocation,
-  categories: string[],
+/** Whether a location passes the filters of the map */
+export function createLocationVisibility(
+  hiddenCategories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
-): boolean {
-  if (
-    categories.length > 0 &&
-    !categories.includes(location.locationCategory)
-  ) {
-    return false
-  }
-  if (!thresholdFilter) return true
-  return (
-    thresholdFilter.crossingLocationIds.includes(location.locationId) ||
-    thresholdFilter.severities.includes(location.thresholdSeverity ?? 0)
-  )
+): (location: ExtendedLocation) => boolean {
+  const hidden = new Set(hiddenCategories)
+  const ofLevels = thresholdFilter && new Set(thresholdFilter.locationIds)
+  return (location) =>
+    !hidden.has(location.locationCategory) &&
+    (!ofLevels || ofLevels.has(location.locationId))
 }
 
 function getIconName({ properties }: Feature<Geometry, Location>) {
-  const iconName = properties.thresholdIconName ?? properties.iconName
+  const iconName = properties.thresholdIconName || properties.iconName
   if (
     properties.hasDataInViewPeriod === false &&
     properties.hasDataOutsideViewPeriod === true
@@ -244,6 +247,6 @@ export function getLocationCategory(
     return `__non_point_location_group__:${groupName}`
   }
   const activeIcon =
-    feature.properties.thresholdIconName ?? feature.properties.iconName
+    feature.properties.thresholdIconName || feature.properties.iconName
   return `${getLocationGroupName(feature.properties)}-${activeIcon}`
 }

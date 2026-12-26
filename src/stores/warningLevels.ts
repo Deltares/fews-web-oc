@@ -1,5 +1,12 @@
 import { defineStore } from 'pinia'
-import { ref, computed, reactive, shallowRef, watch } from 'vue'
+import {
+  ref,
+  computed,
+  reactive,
+  shallowReactive,
+  shallowRef,
+  watch,
+} from 'vue'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { useTopologyThresholds } from '@/services/useTopologyThresholds'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
@@ -171,6 +178,23 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     retry: allNodesRequest.retry,
   })
 
+  const drawnByMap = shallowReactive(new Map<symbol, ReadonlySet<string>>())
+
+  /** The locations drawn on the maps of the node; undefined without a map */
+  const locationsOnMap = computed<ReadonlySet<string> | undefined>(() => {
+    const maps = [...drawnByMap.values()]
+    if (maps.length < 2) return maps[0]
+    return new Set(maps.flatMap((locationIds) => [...locationIds]))
+  })
+
+  function setLocationsOnMap(
+    map: symbol,
+    locationIds: ReadonlySet<string> | undefined,
+  ) {
+    if (locationIds) drawnByMap.set(map, locationIds)
+    else drawnByMap.delete(map)
+  }
+
   function setTopologyNodeId(id: string | undefined) {
     nodeId.value = id
   }
@@ -199,6 +223,8 @@ export const useWarningLevelsStore = defineStore('warningLevels', () => {
     request,
     allNodes,
     menuNodes,
+    locationsOnMap,
+    setLocationsOnMap,
     setTopologyNodeId,
     setAllNodesRequested,
     setMenuNodes,

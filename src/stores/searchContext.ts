@@ -66,7 +66,7 @@ export const useSearchContext = defineStore('searchContext', () => {
         label,
         normalizedLabel: label.toLowerCase(),
         normalizedId: location.locationId.toLowerCase(),
-        iconName: location.thresholdIconName ?? location.iconName,
+        iconName: location.thresholdIconName || location.iconName,
         type: 'location',
         params: {
           locationId: location.locationId,

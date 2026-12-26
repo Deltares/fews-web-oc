@@ -6,8 +6,15 @@
         <ThresholdLevelMark :icon="crossing.icon" :color="crossing.color" />
         <span class="tw:truncate">{{ levelName }}</span>
       </span>
-      <span class="threshold_field__location tw:truncate" :title="locationName">
-        {{ locationName }}
+      <span
+        class="threshold_field__location tw:flex tw:items-baseline tw:gap-2"
+      >
+        <span class="tw:truncate" :title="locationName">{{
+          locationName
+        }}</span>
+        <span v-if="offMap" class="tw:shrink-0 tw:text-sm tw:text-muted">
+          {{ t('thresholds.notOnMap') }}
+        </span>
       </span>
       <span class="threshold_field__end">
         <template v-if="crossing.maxValue !== undefined">
@@ -46,6 +53,8 @@ interface Props {
   now: number
   /** What the row has more than this crossing, in words */
   extra?: string
+  /** The location has no marker on the map */
+  offMap?: boolean
 }
 
 const props = defineProps<Props>()

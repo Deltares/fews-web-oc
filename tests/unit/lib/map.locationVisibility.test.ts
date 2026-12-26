@@ -6,10 +6,10 @@ import {
   addPropertiesToLocationGeojson,
   getGeojsonPropertiesDiff,
   getLocationVisibilityFilter,
-  isLocationVisible,
+  createLocationVisibility,
+  type ExtendedLocation,
   type LocationThresholdFilter,
 } from '@/lib/map'
-import { applyThresholdCrossingsToFeatures } from '@/lib/thresholds/utils'
 
 const polygon: Polygon = {
   type: 'Polygon',
@@ -39,6 +39,12 @@ function collection(
   }
 }
 
+const isLocationVisible = (
+  location: ExtendedLocation,
+  categories: string[],
+  thresholdFilter: LocationThresholdFilter | undefined,
+) => createLocationVisibility(categories, thresholdFilter)(location)
+
 describe('location visibility', () => {
   const locations = collection(
     {},
@@ -57,26 +63,13 @@ describe('location visibility', () => {
 
   const cases: [string, string[], LocationThresholdFilter | undefined][] = [
     ['no filters', [], undefined],
-    ['one category', [categories[2]], undefined],
-    ['several categories', [categories[1], categories[3]], undefined],
-    ['unknown category', ['unknown'], undefined],
-    ['severity', [], { severities: [1], crossingLocationIds: [] }],
-    [
-      'missing severity counts as zero',
-      [],
-      { severities: [0], crossingLocationIds: [] },
-    ],
-    [
-      'crossing with a severity that is not selected',
-      [],
-      { severities: [1], crossingLocationIds: ['location-3'] },
-    ],
-    ['nothing selected', [], { severities: [], crossingLocationIds: [] }],
-    [
-      'category and severity',
-      [categories[2]],
-      { severities: [2], crossingLocationIds: [] },
-    ],
+    ['one hidden category', [categories[2]], undefined],
+    ['several hidden', [categories[1], categories[3]], undefined],
+    ['a category of no location', ['unknown'], undefined],
+    ['every category', categories, undefined],
+    ['level filter', [], { locationIds: ['location-2', 'location-3'] }],
+    ['nothing matched', [], { locationIds: [] }],
+    ['category and level', [categories[2]], { locationIds: ['location-3'] }],
   ]
 
   it.each(cases)(
@@ -102,6 +95,35 @@ describe('location visibility', () => {
     },
   )
 
+  it.each([
+    ['a filter', categories, true, ['location-1']],
+    ['the locations switched off', [], false, ['location-1']],
+    ['nothing to keep', categories, true, []],
+  ])(
+    'draws the kept locations whatever is filtered: %s',
+    (_name, hiddenCategories, showLocations, kept) => {
+      const filter = featureFilter(
+        getLocationVisibilityFilter(
+          hiddenCategories,
+          undefined,
+          kept,
+          showLocations,
+        ),
+        'layers[0].filter',
+      )
+      expect(
+        features
+          .filter((feature) =>
+            filter.filter({ zoom: 0 }, {
+              type: 1,
+              properties: feature.properties,
+            } as never),
+          )
+          .map((feature) => feature.properties.locationId),
+      ).toEqual(kept)
+    },
+  )
+
   it('filters on the expected locations', () => {
     const visibleIds = (
       selectedCategories: string[],
@@ -118,10 +140,15 @@ describe('location visibility', () => {
         .map((feature) => feature.properties.locationId)
 
     expect(visibleIds([])).toHaveLength(4)
-    expect(visibleIds([categories[2]])).toEqual(['location-2'])
-    expect(
-      visibleIds([], { severities: [0], crossingLocationIds: ['location-3'] }),
-    ).toEqual(['location-0', 'location-1', 'location-3'])
+    expect(visibleIds([categories[2]])).toEqual([
+      'location-0',
+      'location-1',
+      'location-3',
+    ])
+    expect(visibleIds(categories)).toEqual([])
+    expect(visibleIds([], { locationIds: ['location-3'] })).toEqual([
+      'location-3',
+    ])
   })
 
   it('keeps polygons in the same icon group visible across threshold icons', () => {
@@ -138,7 +165,7 @@ describe('location visibility', () => {
           isLocationVisible(feature.properties, categories, undefined),
         )
         .map((feature) => feature.properties.locationId),
-    ).toEqual(['location-1', 'location-2', 'location-3'])
+    ).toEqual(['location-0'])
 
     for (const feature of features) {
       expect(
@@ -148,24 +175,6 @@ describe('location visibility', () => {
         } as never),
       ).toBe(isLocationVisible(feature.properties, categories, undefined))
     }
-  })
-})
-
-describe('applyThresholdCrossingsToFeatures', () => {
-  it('overrides the threshold properties and keeps all features and geometry', () => {
-    const { features } = collection({ thresholdSeverity: 1 }, {})
-
-    const result = applyThresholdCrossingsToFeatures(features, [
-      { locationId: 'location-0', severity: 3, icon: 'crossing' },
-    ])
-
-    expect(result).toHaveLength(2)
-    expect(result[0].properties).toMatchObject({
-      thresholdSeverity: 3,
-      thresholdIconName: 'crossing',
-    })
-    expect(result[0].geometry).toBe(features[0].geometry)
-    expect(result[1]).toBe(features[1])
   })
 })
 

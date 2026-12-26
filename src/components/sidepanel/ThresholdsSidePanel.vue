@@ -181,7 +181,11 @@
         {{ t('thresholds.activeThresholdCrossings') }}
       </h3>
       <p v-else-if="store.crossings.length" class="tw:m-0 tw:px-3 tw:py-2">
-        {{ t('thresholds.noneSelected') }}
+        {{
+          isOnlyUncrossed
+            ? t('thresholds.uncrossedOnMap')
+            : t('thresholds.noneSelected')
+        }}
       </p>
       <output v-else class="tw:block tw:px-3 tw:py-2">
         {{
@@ -234,6 +238,7 @@
               :crossings="group"
               :now="now"
               :isSelected="group[0].locationId === locationIds"
+              :offMap="isOffMap(group[0].locationId)"
               :selectable="selectable"
               @navigate="emit('navigate', $event)"
             />
@@ -246,7 +251,16 @@
       <template v-if="nodeName">{{ nodeName }} · </template>
       <!-- Not "0 locations" above a list of nodes that have crossings -->
       <template v-if="store.locationCount !== undefined && !showBelow">
-        {{ t('thresholds.locations', store.locationCount) }} ·
+        {{
+          store.selectedWarningLevelIds.length && !isOnlyUncrossed
+            ? t(
+                'thresholds.locationsFiltered',
+                { shown: shownCount, count: store.locationCount },
+                store.locationCount,
+              )
+            : t('thresholds.locations', store.locationCount)
+        }}
+        ·
       </template>
       {{ checked(request.checkedAt) }}
     </div>
@@ -330,6 +344,22 @@ const now = computed(
 const rows = computed(() =>
   groupByLocation(store.selectedCrossings, now.value, store.levelOrder),
 )
+
+// Severity 0 is not a crossing, and not counted
+const shownCount = computed(
+  () => rows.value.filter((group) => group.some((c) => c.severity > 0)).length,
+)
+
+// A level of severity 0 has no rows: FEWS only counts its locations
+const isOnlyUncrossed = computed(
+  () =>
+    store.selectedWarningLevelIds.length > 0 &&
+    store.selectedWarningLevels.every((level) => level.severity === 0),
+)
+
+function isOffMap(locationId: string): boolean {
+  return store.locationsOnMap?.has(locationId) === false
+}
 
 const menuItems = computed(() =>
   recursiveUpdateNode(store.menuNodes, undefined, false, undefined),

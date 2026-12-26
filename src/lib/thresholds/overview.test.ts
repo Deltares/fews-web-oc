@@ -87,6 +87,7 @@ it('converts the response of FEWS to the model of the app', () => {
     levelName: 'High',
     severity: 2,
     icon: 'icons/high.png',
+    iconName: 'high.png',
     color: '#f00',
     maxValue: 2,
     maxValueTime: '2026-01-10T12:00:00Z',

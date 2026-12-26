@@ -9,7 +9,7 @@ import { DateTime } from 'luxon'
 import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
 export const CLOCK_TICK_MS = 1000
-const RESYNC_INTERVAL_MS = 60_000
+export const RESYNC_INTERVAL_MS = 60_000
 
 export interface SelectedPeriod {
   interval: Interval
