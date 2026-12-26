@@ -31,6 +31,7 @@ export const FromDisplay = defineComponent({
   props: {
     /** ISO time that `Select time` selects */
     selectTime: { type: String, default: '' },
+    width: { type: String, default: '700px' },
   },
   setup(props) {
     configManager.update({
@@ -92,7 +93,7 @@ export const FromDisplay = defineComponent({
       setup: () => () =>
         h(
           'div',
-          { style: { height: '420px', width: '700px' } },
+          { style: { height: '420px', width: props.width } },
           TimeSeriesComponent.value
             ? h(TimeSeriesComponent.value, {
                 onVnodeMounted: onMounted,

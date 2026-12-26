@@ -24,4 +24,19 @@ export interface UiTableHandle {
   ) => void
   /** Measures the height of the rows again, after all of them changed */
   remeasure: () => void
+  /**
+   * Moves the focus to the cell of a column in a row and scrolls it into
+   * view; with `control` to the first field or button in it
+   */
+  focusCell: (
+    index: number,
+    columnId: string,
+    options?: { align?: 'auto' | 'center'; control?: boolean },
+  ) => void
+  /** The height of all rows together, in px; 0 when not virtualized */
+  totalHeight: number
+  /** Where a row starts, in px from the first row */
+  offsetOf: (index: number) => number
+  /** Scrolls by a number of px, for the user */
+  scrollBy: (top: number) => void
 }

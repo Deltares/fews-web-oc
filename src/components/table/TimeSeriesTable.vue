@@ -25,6 +25,8 @@
       virtualized
       sticky-first-column
       fit-columns
+      :marks-room="hasMarksRoom"
+      :sort-locked="isEditing"
       height="100%"
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
@@ -179,6 +181,17 @@
                 })
               }}</span
             >
+            <output
+              v-if="rowsWithoutValue.get(column.key)"
+              class="table-unsaved-count"
+              data-testid="rows-without-value"
+              >{{
+                t(
+                  'timeSeriesTable.rowsWithoutValue',
+                  rowsWithoutValue.get(column.key) ?? 0,
+                )
+              }}</output
+            >
             <UiButton
               @click="save(column.key)"
               :disabled="!canSaveTimeSeries(column.key)"
@@ -221,6 +234,7 @@
         <input
           v-if="isEditing && row.isNewRow"
           :defaultValue="toISOString(row.date)"
+          :readonly="isRowBeingSaved(row)"
           @blur="updateNewRowDate(row, $event)"
           @keydown.up.stop
           @keydown.down.stop
@@ -252,6 +266,8 @@
           :id="id"
           :item="getEditableItem(row)"
           :modified="isCellModified(row, id)"
+          :value-missing="isValueMissing(getEditableItem(row), row, id)"
+          :saving="isSavingTimeSeries(id)"
           :columns="editorColumns.get(id)"
           :focused-field="
             isCellInSelection(row.date.getTime(), id) &&
@@ -286,6 +302,15 @@
         <span class="table-edge-note" data-testid="table-edge-bottom">{{
           edgeNotes.bottom
         }}</span>
+      </template>
+      <template #marks="{ headerHeight }">
+        <UiScrollMarks
+          v-model:shown="hasScrollMarks"
+          :aria-label="t('timeSeriesTable.sections.label')"
+          :sections="scrollSections"
+          :list="scrollMarksList"
+          :inset="headerHeight"
+        />
       </template>
       <template #footer>
         <div
@@ -406,6 +431,16 @@
                 </template>
               </UiTooltip>
             </fieldset>
+            <TableToCheck
+              v-if="toCheck.isShown.value"
+              v-model:kinds="toCheck.kinds.value"
+              :count="toCheck.count.value"
+              :position="toCheck.position.value"
+              :counts="toCheck.counts.value"
+              :stop-text="toCheck.stopText.value"
+              :more-rows="moreRows.before || moreRows.after"
+              @step="toCheck.step"
+            />
           </div>
           <output
             class="table-status-bar__activity"
@@ -544,6 +579,16 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
 import TableDateMarks from '@/components/table/TableDateMarks.vue'
+import TableToCheck from '@/components/table/TableToCheck.vue'
+import { useTableToCheck } from './useTableToCheck'
+import { useTableSections } from './useTableSections'
+import {
+  UiScrollMarks,
+  type UiScrollMarksList,
+} from '@/components/ui/scroll-marks'
+import { highlightCell } from './highlightCell'
+import type { TableProblem } from '@/lib/table/problems'
+import { useDefinedShortcut } from '@/services/useShortcut'
 import { useTableTimes, type TableTimeTarget } from './useTableTimes'
 import {
   findLastValueRowIndex,
@@ -705,6 +750,47 @@ const editorColumns = computed(() => {
   }
   return columns
 })
+/**
+ * A cell the series has no event for: in a row that is new, or at a time of
+ * another series. It becomes an event when a value is saved for it.
+ */
+function isCellWithoutEvent(
+  row: TableData,
+  originalRow: TableData | undefined,
+  seriesId: string,
+) {
+  return !!row.isNewRow || originalRow?.[seriesId] === undefined
+}
+/**
+ * A comment or a flag in such a cell, and no value, is not saved: FEWS has
+ * no event without a value at a time of its own. The cell and the header
+ * of the column say so.
+ */
+function isValueMissing(
+  row: TableData,
+  originalRow: TableData | undefined,
+  seriesId: string,
+) {
+  if (!isCellWithoutEvent(row, originalRow, seriesId)) return false
+  const data = row[seriesId]
+  if (!data || data instanceof Date) return false
+  return (
+    isEmptyValue(data.y) && (!!data.comment?.trim() || data.flagEdit != null)
+  )
+}
+const rowsWithoutValue = computed(() => {
+  const counts = new Map<string, number>()
+  const { rowOfTime } = tableCells.value
+  for (const row of newTableData.value) {
+    const original = tableData.value[rowOfTime.get(row.date.getTime()) ?? -1]
+    for (const seriesId of editedSeriesIds.value) {
+      if (isValueMissing(row, original, seriesId)) {
+        counts.set(seriesId, (counts.get(seriesId) ?? 0) + 1)
+      }
+    }
+  }
+  return counts
+})
 const changedSeriesIds = computed(() => new Set(unsavedCounts.value.keys()))
 const unsavedTotal = computed(() => {
   let total = 0
@@ -719,7 +805,10 @@ function hasEditedSeriesChanges(
 ) {
   const data = row[seriesId]
   if (!data || data instanceof Date) return false
-  if (row.isNewRow) return !isEmptyValue(data.y)
+  // Without an event of the series there: only a value makes one
+  if (isCellWithoutEvent(row, originalRow, seriesId)) {
+    return !isEmptyValue(data.y)
+  }
   const originalData = originalRow?.[seriesId]
   if (originalData instanceof Date) return false
   const fields: TableSeriesField[] = ['y', 'flagEdit', 'comment']
@@ -1189,18 +1278,18 @@ const tableCells = computed(() =>
 )
 // Where the table stands, for the shape of a run on the first row in view
 const viewScrollTop = ref(0)
-const firstRowInView = computed(() => {
+const firstRowInView = computed(() => getFirstRowAt(viewScrollTop.value))
+function getFirstRowAt(scrollTop: number) {
   const count = tableData.value.length
   if (count === 0) return -1
-  const top =
-    viewScrollTop.value - (edgeNotes.value.top ? rowHeightInView() : 0)
+  const top = scrollTop - (edgeNotes.value.top ? rowHeightInView() : 0)
   // A row counts as in view when most of it is: its shape can be seen
   const displayIndex = Math.min(
     Math.max(Math.ceil(top / rowHeightInView() - 0.3), 0),
     count - 1,
   )
   return isDateDescending.value ? count - 1 - displayIndex : displayIndex
-})
+}
 function rowHeightInView() {
   return virtualItemHeight.value > 0 ? virtualItemHeight.value : 32
 }
@@ -1208,6 +1297,168 @@ provide(tableCellPlacesKey, {
   cells: tableCells,
   descending: isDateDescending,
   firstRowInView,
+})
+
+/** The rows of each series with a change that is not saved */
+const unsavedRows = computed(() => {
+  const rows = new Map<string, number[]>()
+  if (newTableData.value.length === 0) return rows
+  const { rowOfTime } = tableCells.value
+  for (const edited of newTableData.value) {
+    const row = rowOfTime.get(edited.date.getTime())
+    if (row === undefined) continue
+    for (const seriesId of editedSeriesIds.value) {
+      if (!hasEditedSeriesChanges(edited, tableData.value[row], seriesId)) {
+        continue
+      }
+      const changed = rows.get(seriesId)
+      if (changed) changed.push(row)
+      else rows.set(seriesId, [row])
+    }
+  }
+  return rows
+})
+
+/** The cell with the focus, as a row in date order and a column of a series */
+function getFocusedPlace() {
+  const active = document.activeElement
+  if (!active || !tableScrollElement.value?.contains(active)) return undefined
+  const displayIndex =
+    active.closest<HTMLElement>('tr[data-index]')?.dataset.index
+  const columnId =
+    active.closest<HTMLElement>('td[data-column-id]')?.dataset.columnId
+  if (displayIndex === undefined || columnId === undefined) return undefined
+  return {
+    row: getDisplayIndex(Number(displayIndex)),
+    column: seriesIds.value.indexOf(columnId),
+  }
+}
+
+function getRowsInView() {
+  // Where the table stands now: a scroll is only told with the next frame
+  const scrollTop = tableScrollElement.value?.scrollTop ?? 0
+  const first = Math.max(getFirstRowAt(scrollTop), 0)
+  const height = tableScrollElement.value?.clientHeight ?? 0
+  const count = Math.max(Math.floor(height / rowHeightInView()) - 2, 0)
+  const last = isDateDescending.value ? first - count : first + count
+  return { first, last }
+}
+
+let stopCellHighlight: (() => void) | undefined
+onUnmounted(() => stopCellHighlight?.())
+
+function goToProblem(problem: TableProblem, row: number) {
+  const table = virtualTable.value
+  if (!table) return
+  hasUserMovedTable = true
+  const displayIndex = getDisplayIndex(row)
+  table.focusCell(displayIndex, problem.seriesId, {
+    align: 'center',
+    // A cell that is edited: its value field
+    control:
+      isEditing.value && canEditItem(tableData.value[row], problem.seriesId),
+  })
+  stopCellHighlight?.()
+  if (table.scrollElement) {
+    stopCellHighlight = highlightCell(
+      table.scrollElement,
+      displayIndex,
+      problem.seriesId,
+    )
+  }
+}
+
+const toCheck = useTableToCheck({
+  rows: () => toRaw(tableData.value),
+  seriesIds,
+  cells: tableCells,
+  unsavedRows,
+  descending: isDateDescending,
+  focusedPlace: getFocusedPlace,
+  rowsInView: getRowsInView,
+  nameOf: (seriesId) => {
+    const header = seriesHeaders.value.find(({ key }) => key === seriesId)
+    return header?.fullName ?? header?.title ?? seriesId
+  },
+  formatTime: formatNoteTime,
+  goTo: goToProblem,
+})
+
+/**
+ * Whether F8 is for this table. With the focus in a table: that table.
+ * Never out of a field elsewhere on the page that is typed in. Else the
+ * first table on the page that is drawn and has something to check.
+ */
+function isTableForShortcut() {
+  const container = tableContainer.value
+  if (!container || !toCheck.isShown.value || !isTableDrawn()) return false
+  const active = document.activeElement
+  const focusedTable = active?.closest('.table-container')
+  if (focusedTable) return focusedTable === container
+  if (active instanceof HTMLElement && isTypingField(active)) return false
+  const tables = document.querySelectorAll<HTMLElement>('.table-container')
+  const first = [...tables].find(
+    (table) =>
+      table.querySelector('.table-to-check') !== null &&
+      table.checkVisibility(),
+  )
+  return first === container
+}
+function isTypingField(element: HTMLElement) {
+  return (
+    element.isContentEditable ||
+    element.matches('input, textarea, select, [role="textbox"]')
+  )
+}
+const toCheckShortcut = { allowInInput: true, when: isTableForShortcut }
+useDefinedShortcut('table.nextToCheck', () => toCheck.step(1), toCheckShortcut)
+useDefinedShortcut(
+  'table.previousToCheck',
+  () => toCheck.step(-1),
+  toCheckShortcut,
+)
+
+// The marks along the rows: a day each, with T0 and Now
+const hasScrollMarks = ref<boolean>()
+const scrollSections = useTableSections({
+  times: rowTimes,
+  problems: toCheck.chosen,
+  descending: isDateDescending,
+  timeTargets,
+})
+const scrollMarksList = computed<UiScrollMarksList | null>(() => {
+  const table = virtualTable.value
+  if (!table) return null
+  // A note above the rows, such as "Earlier rows not loaded", takes the room
+  // of a row, which the table does not count with its rows
+  const noteHeight = edgeNotes.value.top ? rowHeightInView() : 0
+  const offsetOf = (index: number) => table.offsetOf(index) + noteHeight
+  return {
+    scroller: table.scrollElement,
+    size: table.totalHeight + noteHeight,
+    offsetOf,
+    scrollToIndex: (index) => {
+      hasUserMovedTable = true
+      // The first row comes with the note above it
+      table.scrollElement?.scrollTo({ top: index > 0 ? offsetOf(index) : 0 })
+    },
+    scrollBy: table.scrollBy,
+  }
+})
+
+/**
+ * The margin for the marks. The marks tell whether they are there once the
+ * rows are drawn; a margin that comes then draws the table twice. Until
+ * then: the rows are higher than the table, and there is more than one day.
+ */
+const hasMarksRoom = computed(() => {
+  if (hasScrollMarks.value !== undefined) return hasScrollMarks.value
+  const height = tableScrollElement.value?.clientHeight ?? 0
+  return (
+    height > 0 &&
+    scrollSections.value.length > 1 &&
+    tableData.value.length * rowHeightInView() > height
+  )
 })
 
 const edgeNotes = computed(() => {
@@ -1391,12 +1642,14 @@ const table = useTable<typeof features, TableData>({
   columns,
   data: tableData,
   getRowId: (row) => row.date.toISOString(),
-  enableSorting: computed(() => !isEditing.value),
   state: computed(() => ({
     sorting: sorting.value,
     rowSelection: rowSelection.value,
   })),
   onSortingChange: (updater) => {
+    // While editing the order stays: the table locks its sort buttons. The
+    // rows stay sorted, also when a row is inserted.
+    if (isEditing.value) return
     sortBy.value = functionalUpdate(updater, sorting.value).map(
       ({ id, desc }) => ({ key: id, order: desc ? 'desc' : 'asc' }),
     )
@@ -1908,10 +2161,111 @@ async function persistChanges(
   }
 }
 
+const qualityOfFlagEdit: Partial<
+  Record<
+    NonNullable<TableSeriesData['flagEdit']>,
+    TableSeriesData['flagQuality']
+  >
+> = {
+  Reliable: 'RELIABLE',
+  Doubtful: 'DOUBTFUL',
+  Unreliable: 'UNRELIABLE',
+  'Persistent Unreliable': 'UNRELIABLE',
+}
+
+/** What a cell has after its change is saved */
+function getSavedCell(
+  edited: Partial<TableSeriesData>,
+  original: Partial<TableSeriesData> | undefined,
+): Partial<TableSeriesData> {
+  const saved = { ...original, ...edited }
+  // A field holds a number, or the text that was typed
+  const value: unknown = edited.y
+  saved.y = isEmptyValue(value) ? null : Number(value)
+  const quality =
+    edited.flagEdit && edited.flagEdit !== original?.flagEdit
+      ? qualityOfFlagEdit[edited.flagEdit]
+      : undefined
+  if (quality) saved.flagQuality = quality
+  return saved
+}
+
+/** A cell as it is sent to be saved, at the time it has then */
+interface SentCell {
+  time: number
+  seriesId: string
+  data: Partial<TableSeriesData>
+}
+
+/** The cells with a change of the series, as they are when they are sent */
+function getSentCells(seriesIds: readonly string[]) {
+  const { rowOfTime } = tableCells.value
+  const cells: SentCell[] = []
+  for (const edited of newTableData.value) {
+    const time = edited.date.getTime()
+    const row = tableData.value[rowOfTime.get(time) ?? -1]
+    for (const seriesId of seriesIds) {
+      const data = edited[seriesId]
+      if (!data || data instanceof Date) continue
+      if (!hasEditedSeriesChanges(edited, row, seriesId)) continue
+      cells.push({ time, seriesId, data: { ...data } })
+    }
+  }
+  return cells
+}
+
+/**
+ * The rows get what was saved: the cells that were sent, at the times they
+ * were sent with. The web service gives it only with the next refresh; until
+ * then a series that is no longer edited would show its old values, and
+ * typing one of them back would count as no change.
+ */
+function applySavedChanges(sent: readonly SentCell[]) {
+  if (sent.length === 0) return
+  const rows = toRaw(tableData.value)
+  const rowByTime = new Map(rows.map((row) => [row.date.getTime(), row]))
+  const newRows = new Set<TableData>()
+  const savedIds = new Map<TableData, Set<string>>()
+  for (const { time, seriesId, data } of sent) {
+    const row = rowByTime.get(time)
+    if (!row) continue
+    const original = row[seriesId]
+    row[seriesId] = getSavedCell(
+      data,
+      original instanceof Date ? undefined : original,
+    )
+    if (row.isNewRow) newRows.add(row)
+    const ids = savedIds.get(row) ?? new Set<string>()
+    savedIds.set(row, ids.add(seriesId))
+  }
+  for (const row of newRows) {
+    endNewRow(row, savedIds.get(row) ?? new Set())
+  }
+  tableData.value = [...rows]
+}
+
+/**
+ * A new row with a saved value is a row as any other, also for a series
+ * that is still edited: it stays when that edit is cancelled, its time is
+ * fixed, and a change in it is a change of what was saved. The empty cells
+ * it had for the other series were never sent: they are no events.
+ */
+function endNewRow(row: TableData, savedSeriesIds: ReadonlySet<string>) {
+  delete row.isNewRow
+  for (const key of Object.keys(row)) {
+    if (key !== 'date' && !savedSeriesIds.has(key)) delete row[key]
+  }
+  const time = row.date.getTime()
+  const staged = newTableData.value.find((item) => item.date.getTime() === time)
+  if (staged) delete staged.isNewRow
+}
+
 async function save(seriesId: string) {
   if (!canSaveTimeSeries(seriesId)) return
   const changes = getModifiedTimeSeriesData(seriesId)
+  const sent = getSentCells([seriesId])
   if (!(await persistChanges(changes, [seriesId]))) return
+  applySavedChanges(sent)
   stopEditTimeSeries(seriesId)
   emit('change', changes)
 }
@@ -1923,7 +2277,9 @@ async function saveAllChanges() {
     Object.assign(changes, getModifiedTimeSeriesData(id))
   }
   // Unchanged series are locked too, as their edit state is closed afterwards
+  const sent = getSentCells([...changedSeriesIds.value])
   if (!(await persistChanges(changes, [...editedSeriesIds.value]))) return
+  applySavedChanges(sent)
   stopEdit()
   emit('change', changes)
 }
@@ -2057,9 +2413,27 @@ function isSeriesCellSelected(item: TableData, columnId: string) {
 
 const dateError = ref('')
 
+/**
+ * A change of the row is on its way to be saved, with the time the row has
+ * now: until the save ends, that time stays
+ */
+function isRowBeingSaved(row: TableData) {
+  if (savingSeriesIds.value.size === 0) return false
+  const time = row.date.getTime()
+  const staged = newTableData.value.find((item) => item.date.getTime() === time)
+  if (!staged) return false
+  return [...savingSeriesIds.value].some((seriesId) =>
+    hasEditedSeriesChanges(staged, row, seriesId),
+  )
+}
+
 function updateNewRowDate(item: TableData, event: Event) {
   const input = event.target
   if (!(input instanceof HTMLInputElement)) return
+  if (isRowBeingSaved(item)) {
+    input.value = toISOString(item.date)
+    return
+  }
   dateError.value = ''
   const date = fromDisplayDateTimeInputValue(input.value)
   const previous = item.date.getTime()
@@ -2090,7 +2464,11 @@ function updateNewRowDate(item: TableData, event: Event) {
     )
   }
   if (selectionAnchorDate.value === previous) selectionAnchorDate.value = next
-  tableData.value = [...tableData.value]
+  // The rows stay in the order of their dates: the cells, the steps to what
+  // is to check and the place of a row that is inserted next all count on it
+  tableData.value = [...toRaw(tableData.value)].sort(
+    (a, b) => a.date.getTime() - b.date.getTime(),
+  )
 }
 
 function isDateCellTarget(target: Element) {
@@ -2834,6 +3212,11 @@ function handleTableScroll() {
 
 .table-status-bar__summary > * {
   flex: 0 0 auto;
+}
+
+.table-status-bar__summary > .table-to-check {
+  /* What the stop is gives way: it is cut off before anything else */
+  flex: 0 1 auto;
 }
 
 .table-status-bar__medium {

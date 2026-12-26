@@ -16,14 +16,21 @@
       :class="{
         'ui-table__input--active': props.focusedField === 'y',
         'ui-table__input--modified': modified,
+        'table-cell-editable__input--missing': valueMissing,
       }"
       type="text"
       inputmode="decimal"
       placeholder="value"
+      :readonly="saving"
+      :aria-invalid="valueMissing ? 'true' : undefined"
+      :aria-describedby="valueMissing ? valueMissingId : undefined"
       @input="editItem('y')"
       @focus="emit('focus-field', 'y')"
       @blur="emit('focus-field', undefined)"
     />
+    <span v-if="valueMissing" :id="valueMissingId" class="tw:sr-only">{{
+      t('timeSeriesTable.valueNeeded')
+    }}</span>
     <select
       :id="flagInputId"
       :aria-label="`Flag quality for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
@@ -35,6 +42,9 @@
         'ui-table__input--active': props.focusedField === 'flagEdit',
       }"
       v-model="currentItem.flagEdit"
+      :aria-disabled="saving ? 'true' : undefined"
+      @mousedown="keepFlag"
+      @keydown="keepFlag"
       @change="editItem('flagEdit')"
       @focus="emit('focus-field', 'flagEdit')"
       @blur="emit('focus-field', undefined)"
@@ -60,6 +70,7 @@
       }"
       type="text"
       placeholder="comment"
+      :readonly="saving"
       @input="editItem('comment')"
       @focus="emit('focus-field', 'comment')"
       @blur="emit('focus-field', undefined)"
@@ -75,6 +86,7 @@ import type {
   TableSeriesField,
 } from '@/lib/table/tableData'
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 // Required for TS to enforce the exact values of the flagEdit field
 const tempPossibleFlagEdits: Record<
@@ -96,6 +108,17 @@ interface Props {
   modified?: boolean
   /** The widths of the three fields, as a grid template of the column */
   columns?: string
+  /**
+   * A cell without an event with a comment or a flag and no value: it is not saved as it
+   * is, and the field for the value says so
+   */
+  valueMissing?: boolean
+  /**
+   * The series is being saved: what is typed now would not be in the save
+   * and be gone after it. The fields can be read and keep the focus, and
+   * can't be changed.
+   */
+  saving?: boolean
 }
 
 const props = defineProps<Props>()
@@ -109,6 +132,8 @@ const inputIdPrefix = `table-cell-${props.item.date.getTime()}-${safeSeriesId}`
 const valueInputId = `${inputIdPrefix}-value`
 const flagInputId = `${inputIdPrefix}-flag-quality`
 const commentInputId = `${inputIdPrefix}-comment`
+const valueMissingId = `${inputIdPrefix}-value-missing`
+const { t } = useI18n()
 
 const currentItem = ref<Partial<TableSeriesData>>({
   ...(props.item[props.id] as Partial<TableSeriesData>),
@@ -122,6 +147,13 @@ watch(
   },
 )
 
+/** A list of choices has no read-only state: it does not open or change */
+function keepFlag(event: MouseEvent | KeyboardEvent) {
+  if (!props.saving) return
+  if (event instanceof KeyboardEvent && event.key === 'Tab') return
+  event.preventDefault()
+}
+
 function editItem(field: TableSeriesField) {
   const updatedItem = {
     date: props.item.date,
@@ -132,6 +164,13 @@ function editItem(field: TableSeriesField) {
 </script>
 
 <style scoped>
+/* Not by colour alone: the field is also said to be invalid, with why */
+.table-cell-editable__input--missing {
+  border-color: var(--ui-error);
+  outline: var(--ui-border-width) solid var(--ui-error);
+  outline-offset: calc(-2 * var(--ui-border-width));
+}
+
 /*
  * A change that is not saved: a bar over the full height of the cell, flush
  * with its left edge, and a bold number. The line of a run of flags is

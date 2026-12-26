@@ -650,6 +650,9 @@ theme maps its dark palette to the same roles).
   `ui/table/fields.css` own editor borders, sizing and focus states. Callers
   provide column metadata and content slots, not `:deep` overrides for the
   renderer. Keep caller CSS limited to domain content layout.
+  `sort-locked` keeps the order of the rows and disables the sort buttons,
+  as while rows are edited; turning sorting off in the TanStack table leaves
+  rows that change unsorted.
 - **Limits**: `data-elevation='raised'` does not bring back the shadows of
   `flat`; Roboto (`material3`) Segoe UI (`fluent`) and RijksSans
   (`rijkshuisstijl`, licensed; a branding `font.url` without `family` loads
@@ -889,7 +892,8 @@ part of this; that happens per feature (#2411), as for #2420.
   router links (`to`, a real `<a href>` so modifier clicks open a tab),
   external links (`href`, `target`) and actions (`@select`). Menus stay
   popovers on phones (ui-sdk.dev `presentation="auto"` sheets are not used
-  yet).
+  yet). `UiMenuCheckboxItem` (`v-model:checked`) is a choice that is on or off
+  by itself; the menu stays open to change several.
 - **Tooltips.** `UiTooltip` opens after `delay` (500ms, Vuetify's default
   hover delay) on hover, at once on keyboard focus, closes on Escape and is
   `aria-describedby` of its trigger. On touch it keeps the long press of
@@ -966,7 +970,19 @@ The three `UiList` variants (open risk 3):
   view, deliberately below 3:1: they add to the scrollbar. A `color` on a
   section can point out a special one, such as an error. On touch the marks
   only show, as targets of 44px would cover the list; there the section at the
-  top of the view is named while scrolling.
+  top of the view is named while scrolling. A section that is `strong` has a
+  longer and thicker mark, so that not only its colour tells: a day with a
+  problem in the time series table. A strong mark is not dimmed while
+  its section is out of view, and its colour is mixed with `--ui-contrast`:
+  it has a contrast of at least 3:1 with the surface in both themes. The
+  card of a mark wraps a long `detail`; keep the detail short all the same,
+  it is also the name of the mark for a screen reader. `v-model:shown` tells whether there are
+  marks, for a margin that is only there with them, and `inset` is the height
+  of a header that stays in view over the rows. In a `UiTable` the marks go in
+  its slot `marks`, with `marks-room` for the margin of 24px left of the
+  table; the table exposes `totalHeight`, `offsetOf`, `scrollBy` and
+  `scrollToIndex` for the `list` of the marks. Sections are rows: to go to a
+  cell, `focusCell(index, columnId)` of the table scrolls both ways.
 - **Tree.** `UiTree` (ui-sdk.dev `Tree`, in place of `v-treeview` and nested
   `v-list-group`s): `v-model:value`, `v-model:expanded`, `v-model:checked`;
   `mode` none/single/multiple; `checkable` with a mixed state on branches

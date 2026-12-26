@@ -49,6 +49,9 @@ export const shortcutDefinitions = {
     extendSelection: { keys: 'shift+up shift+down', handledBy: 'component' },
     saveColumn: { keys: 'mod+enter', handledBy: 'component' },
     deselectRows: { keys: 'escape', handledBy: 'component' },
+    // F8 types nothing in a field, and no browser or screen reader has it
+    nextToCheck: { keys: 'f8', handledBy: 'registry' },
+    previousToCheck: { keys: 'shift+f8', handledBy: 'registry' },
   },
   displays: {
     byNumber: { keys: '1 2 3', handledBy: 'component' },
