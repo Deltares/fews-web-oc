@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  getLoopRange,
-  getRunStartPosition,
-  getStepPosition,
-  placeRailLabels,
-} from '@/lib/time/rail'
+import { getLoopRange, getStepPosition, placeRailLabels } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 
 const hour = (value: number) => new Date(Date.UTC(2026, 0, 1, value))
@@ -42,13 +37,6 @@ describe('the place of a time on the rail', () => {
     expect(getStepPosition(uneven, hour(6))).toBeUndefined()
     expect(getStepPosition([hour(2)], hour(1))).toBeUndefined()
   })
-
-  it('draws a run that starts a step before the first date at that date', () => {
-    const forecast = [hour(1), hour(2), hour(3)]
-    expect(getRunStartPosition(forecast, hour(0))).toBe(0)
-    expect(getRunStartPosition(forecast, hour(-1))).toBeUndefined()
-    expect(getRunStartPosition(forecast, hour(2))).toBe(1)
-  })
 })
 
 it('places the labels that fit, the first ones first', () => {
@@ -65,6 +53,8 @@ it('places the labels that fit, the first ones first', () => {
 
 it('writes a length of time in one unit', () => {
   expect(formatDuration(22.9 * 60_000)).toBe('22 min')
+  expect(formatDuration(115 * 60_000)).toBe('1 h 55 min')
+  expect(formatDuration(5 * 3_600_000)).toBe('5 h')
   expect(formatDuration(16.5 * 3_600_000)).toBe('16 h')
   expect(formatDuration(72 * 3_600_000)).toBe('3 d')
 })

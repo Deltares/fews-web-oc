@@ -205,6 +205,10 @@ export const AutoPlay = defineComponent({
     mapKey: { type: String, default: 'first' },
     width: { type: Number, default: 700 },
     playInterval: { type: Number, default: 100 },
+    /** A step that is asked for from outside, as by the address */
+    asked: Number,
+    /** A step that is chosen outside the slider, as in the snapshot strip */
+    chosen: Number,
   },
   setup(props) {
     const thisHour = Math.round(Date.now() / HOUR_MS) * HOUR_MS
@@ -216,6 +220,24 @@ export const AutoPlay = defineComponent({
     )
     const selectedDate = ref<Date>()
     const doFollowNow = ref(true)
+    const requestedDate = ref<Date>()
+    watch(
+      () => props.asked,
+      (step) => {
+        if (step === undefined) return
+        requestedDate.value = storyDates.value[step]
+        doFollowNow.value = false
+      },
+    )
+    watch(
+      () => props.chosen,
+      (step) => {
+        if (step === undefined) return
+        requestedDate.value = undefined
+        doFollowNow.value = false
+        selectedDate.value = storyDates.value[step]
+      },
+    )
     return () =>
       h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
         h(DateTimeSlider, {
@@ -228,6 +250,9 @@ export const AutoPlay = defineComponent({
           doFollowNow: doFollowNow.value,
           'onUpdate:doFollowNow': (value: boolean) =>
             (doFollowNow.value = value),
+          requestedDate: requestedDate.value,
+          'onUpdate:requestedDate': (date?: Date) =>
+            (requestedDate.value = date),
         }),
         h('output', { 'data-testid': 'following' }, String(doFollowNow.value)),
       ])

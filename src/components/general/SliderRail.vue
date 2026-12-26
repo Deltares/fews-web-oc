@@ -53,7 +53,6 @@ import { computed, useTemplateRef } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
-  getRunStartPosition,
   getStepPosition,
   placeRailLabels,
   type LoopRange,
@@ -88,8 +87,12 @@ const isNowPast = computed(() => {
   return !!last && props.now > last
 })
 const runStartPosition = computed(() =>
-  props.runStart ? getRunStartPosition(props.dates, props.runStart) : undefined,
+  props.runStart ? getStepPosition(props.dates, props.runStart) : undefined,
 )
+const isRunBefore = computed(() => {
+  const first = props.dates[0]
+  return !!props.runStart && !!first && props.runStart < first
+})
 /** After now; all of it when every date is still to come */
 const tintFrom = computed(() => {
   if (nowPosition.value !== undefined) return nowPosition.value
@@ -141,6 +144,10 @@ const shownLabels = computed(() => {
     // Left of its line when it is close before now
     const isClose = isBeforeNow && toPixels(now - run) < item.width + GAP_PX
     labels.push({ ...item, lefts: atLine(run, item.width, isClose) })
+  } else if (isRunBefore.value) {
+    // Before the first step, which is not where it was
+    const item = label('run', '← T0')
+    labels.push({ ...item, lefts: [0] })
   }
   if (props.loop) {
     const { start, end } = props.loop

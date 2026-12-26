@@ -36,21 +36,6 @@ export function getStepPosition(dates: Date[], time: Date): number | undefined {
   return after - 1 + (value - before) / (dates[after].getTime() - before)
 }
 
-/**
- * The position of the start of a run. A forecast often has its first value one
- * step after its start: that start is drawn at the first step.
- */
-export function getRunStartPosition(
-  dates: Date[],
-  runStart: Date,
-): number | undefined {
-  if (dates.length > 1 && runStart < dates[0]) {
-    const step = dates[1].getTime() - dates[0].getTime()
-    return dates[0].getTime() - runStart.getTime() <= step ? 0 : undefined
-  }
-  return getStepPosition(dates, runStart)
-}
-
 export interface RailLabel {
   id: string
   /** The places it may go at, best first: the left side of the label in px */

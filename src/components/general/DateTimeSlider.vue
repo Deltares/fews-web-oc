@@ -1,5 +1,5 @@
 <template>
-  <div class="datetime-slider">
+  <div class="datetime-slider" :class="{ 'datetime-slider--narrow': isNarrow }">
     <div
       ref="sliderContainer"
       class="slider-container"
@@ -136,7 +136,10 @@
         </UiTooltip>
       </div>
       <slot name="after-date"></slot>
-      <SliderDataInfo :texts="dataInfo" />
+      <SliderDataInfo
+        :texts="dataInfo"
+        @omitted="emit('dataInfoOmitted', $event)"
+      />
       <div class="play-controls">
         <UiMenu v-if="showSpeedControls">
           <UiTooltip :text="playMenuLabel" side="top">
@@ -245,6 +248,7 @@ import {
   formatDisplayDateParts,
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
+import { toDisplayDateTime } from '@/lib/date/timeZone'
 import { findDateIndex, findNearestDateIndex } from '@/lib/utils/dates'
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
@@ -279,7 +283,11 @@ const props = withDefaults(defineProps<Properties>(), {
   autoPlay: false,
   dataInfo: () => [],
 })
-const emit = defineEmits(['update:selectedDate'])
+const emit = defineEmits<{
+  'update:selectedDate': [date: Date]
+  /** The slider has no room for what the data is, not even its short form */
+  dataInfoOmitted: [isOmitted: boolean]
+}>()
 
 const { t } = useI18n()
 
@@ -323,9 +331,14 @@ const { width: sliderWidth } = useElementSize(sliderContainer)
 // The date and the time come first: in a slider too narrow for all controls,
 // with buttons for touch, only the playback speed gives way
 const MIN_WIDTH_WITH_SPEED_PX = 400
+const MAX_NARROW_PX = 340
 // On a narrow slider the label of the loop on the rail is the choice instead
 const showSpeedControls = computed(
   () => sliderWidth.value >= MIN_WIDTH_WITH_SPEED_PX,
+)
+// On the narrowest phones a smaller date keeps its time zone
+const isNarrow = computed(
+  () => sliderWidth.value > 0 && sliderWidth.value < MAX_NARROW_PX,
 )
 const playMenuLabel = computed(() =>
   loopRange.value
@@ -564,8 +577,9 @@ const { width: widestShortWidth } = useElementSize(
 )
 const fitsDates = (width: number) => dateFieldWidth.value >= width - 0.5
 const canLeaveYear = computed(() => {
-  const year = currentTime.value.getFullYear()
-  return props.dates.every((date) => date.getFullYear() === year)
+  const yearOf = (date: Date) => toDisplayDateTime(date).year
+  const year = yearOf(currentTime.value)
+  return props.dates.every((date) => yearOf(date) === year)
 })
 const isYearShown = computed(
   () => !canLeaveYear.value || fitsDates(widestWidth.value),
@@ -576,7 +590,7 @@ const isZoneShown = computed(() =>
 
 // Tooltip text for now-tracking control depending on if we use Date.now() or specified time
 const nowTrackingTooltip = computed(() => {
-  if (doFollowNow.value) {
+  if (isFollowing.value) {
     if (props.now) {
       return t('timeControl.trackingSpecifiedTime')
     }
@@ -611,9 +625,10 @@ function tickPosition(index: number): string {
 
 function toggleFollowNow(): void {
   requestedDate.value = undefined
-  // It follows already, but the map is not at now
+  // The map is not at now while it plays by itself
   if (isAutoPlaying.value) {
     stopPlay()
+    doFollowNow.value = true
     setDateToNow()
     return
   }
@@ -633,6 +648,8 @@ watch(
       startFollowTimer()
     } else {
       stopFollowTimer()
+      // A time was chosen elsewhere, such as in the address or a snapshot
+      if (isAutoPlaying.value) stopPlay()
     }
   },
   { immediate: true },
@@ -1011,6 +1028,14 @@ onUnmounted(() => {
 
 .datetime-slider__datefield > * {
   grid-area: 1 / 1;
+}
+
+.datetime-slider--narrow .datetime-slider__datefield {
+  font-size: 0.875em;
+}
+
+.datetime-slider--narrow .now-tracking-control {
+  gap: 2px;
 }
 
 .datetime-slider__date-time {

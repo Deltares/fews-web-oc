@@ -38,6 +38,17 @@ watch(
 const shown = computed(() =>
   props.texts.find((_, index) => widths.value[index] <= width.value),
 )
+
+/** There is something to say, and no room for any of it */
+const emit = defineEmits<{ omitted: [isOmitted: boolean] }>()
+watch(
+  () =>
+    props.texts.length > 0 &&
+    widths.value.length === props.texts.length &&
+    shown.value === undefined,
+  (isOmitted) => emit('omitted', isOmitted),
+  { immediate: true },
+)
 </script>
 
 <style scoped>

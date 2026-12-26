@@ -784,6 +784,52 @@ test.describe('autoplay', () => {
     ).toHaveAttribute('aria-pressed', 'true')
   })
 
+  for (const [from, prop] of [
+    ['the address', 'asked'],
+    ['the snapshot strip', 'chosen'],
+  ]) {
+    test(`stops at a time chosen in ${from}`, async ({ mount }) => {
+      const props = { before: 40, after: 0 }
+      const component = await mount(story, props)
+      const slider = component.getByRole('slider')
+      await expect(slider).not.toHaveValue('40')
+      await component.update({ ...props, [prop]: 5 })
+      await expect(slider).toHaveValue('5')
+      await component.page().waitForTimeout(500)
+      await expect(slider).toHaveValue('5')
+      await expect(
+        component.getByRole('button', { name: 'Play', exact: true }),
+      ).toBeVisible()
+    })
+  }
+
+  test('stops at the time the back button gives, then follows with one click', async ({
+    mount,
+  }) => {
+    // Back twice: a time asked for, and another one after it
+    const props = { before: 40, after: 0 }
+    const component = await mount(story, props)
+    const slider = component.getByRole('slider')
+    const follow = component.getByRole('button', { name: /^Follow/ })
+    await expect(slider).not.toHaveValue('40')
+    await component.update({ ...props, asked: 5 })
+    await component.update({ ...props, asked: 9 })
+    await expect(slider).toHaveValue('9')
+    await follow.click()
+    await expect(slider).toHaveValue('40')
+    await expect(component.getByTestId('following')).toHaveText('true')
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('does not say it is following while it plays', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { before: 40, after: 0 })
+    await component.getByRole('button', { name: /^Follow/ }).hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Follow current time')
+  })
+
   test('does not start when less motion is asked for', async ({
     mount,
     page,
@@ -833,6 +879,29 @@ test.describe('marks and data', () => {
     const component = await mount(story, { width: 600, nowHour: 40 })
     await expect(component.getByTestId('rail-now')).toHaveText('Now →')
     await expect(component.getByTestId('rail-future')).toHaveCount(0)
+  })
+
+  test('points before the start for a run from before the dates', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 600, runHour: -0.9 })
+    await expect(component.getByTestId('rail-run')).toHaveText('← T0')
+    await expect(component.locator('.slider-rail__line--run')).toHaveCount(0)
+  })
+
+  test.describe('on the narrowest phone', () => {
+    test.use({
+      hasTouch: true,
+      isMobile: true,
+      timezoneId: 'Europe/Amsterdam',
+    })
+
+    test('keeps the time zone without the year', async ({ mount }) => {
+      const component = await mount(story, { width: 320, thisYear: true })
+      await expect(
+        component.locator('.datetime-slider__date-time > :last-child'),
+      ).toBeVisible()
+    })
   })
 
   test('keeps the loop length beside the arrow past the end', async ({
