@@ -72,9 +72,17 @@
                   t('timeSeriesTable.notSaved', { count: unsavedTotal })
                 }}</span
               >
+              <output
+                v-if="invalidTotal"
+                class="table-unsaved-count"
+                data-testid="values-not-number-total"
+                >{{
+                  t('timeSeriesTable.valuesNotNumber', invalidTotal)
+                }}</output
+              >
               <UiButton
                 variant="filled"
-                :disabled="!changedSeriesIds.size"
+                :disabled="!changedSeriesIds.size || invalidTotal > 0"
                 :loading="savingSeriesIds.size > 0"
                 @click="saveAllChanges"
               >
@@ -189,6 +197,17 @@
                 t(
                   'timeSeriesTable.rowsWithoutValue',
                   rowsWithoutValue.get(column.key) ?? 0,
+                )
+              }}</output
+            >
+            <output
+              v-if="invalidCounts.get(column.key)"
+              class="table-unsaved-count"
+              data-testid="values-not-number"
+              >{{
+                t(
+                  'timeSeriesTable.valuesNotNumber',
+                  invalidCounts.get(column.key) ?? 0,
                 )
               }}</output
             >
@@ -587,6 +606,7 @@ import {
   type UiScrollMarksList,
 } from '@/components/ui/scroll-marks'
 import { highlightCell } from './highlightCell'
+import { isInvalidValue } from '@/lib/input/valueInput'
 import type { TableProblem } from '@/lib/table/problems'
 import { useDefinedShortcut } from '@/services/useShortcut'
 import { useTableTimes, type TableTimeTarget } from './useTableTimes'
@@ -728,6 +748,26 @@ const unsavedCounts = computed(() => {
     }
   }
   return counts
+})
+/**
+ * The values that are typed and are no number, for each series: "12,5" or
+ * "12abc". Nothing is made of them: Save is off until they are corrected.
+ */
+const invalidCounts = computed(() => {
+  const counts = new Map<string, number>()
+  for (const row of newTableData.value) {
+    for (const seriesId of editedSeriesIds.value) {
+      const data = row[seriesId]
+      if (!data || data instanceof Date || !isInvalidValue(data.y)) continue
+      counts.set(seriesId, (counts.get(seriesId) ?? 0) + 1)
+    }
+  }
+  return counts
+})
+const invalidTotal = computed(() => {
+  let total = 0
+  for (const count of invalidCounts.value.values()) total += count
+  return total
 })
 /**
  * The widths of the fields of a series that is edited: the value as wide as
@@ -2111,7 +2151,8 @@ function canSaveTimeSeries(seriesId: string) {
   return (
     isEditingTimeSeries(seriesId) &&
     !isSavingTimeSeries(seriesId) &&
-    changedSeriesIds.value.has(seriesId)
+    changedSeriesIds.value.has(seriesId) &&
+    !invalidCounts.value.has(seriesId)
   )
 }
 
@@ -2272,6 +2313,7 @@ async function save(seriesId: string) {
 
 async function saveAllChanges() {
   if (!changedSeriesIds.value.size || savingSeriesIds.value.size) return
+  if (invalidTotal.value > 0) return
   const changes: ReturnType<typeof tableDataToTimeSeries> = {}
   for (const id of changedSeriesIds.value) {
     Object.assign(changes, getModifiedTimeSeriesData(id))

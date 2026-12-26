@@ -834,6 +834,8 @@
     "notSaved": "{count} not saved",
     "rowsWithoutValue": "{count} cell without a value is not saved | {count} cells without a value are not saved",
     "valueNeeded": "Without a value this is not saved",
+    "valueNotNumber": "Not a number. Use a point for decimals, such as 12.5",
+    "valuesNotNumber": "{count} value is not a number | {count} values are not numbers",
     "toCheck": {
       "label": "Cells to check",
       "count": "{count} to check",
