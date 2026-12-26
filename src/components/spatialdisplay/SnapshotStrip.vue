@@ -128,6 +128,8 @@ import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
 import { configManager } from '@/services/application-config'
+import { findUsefulBox } from '@/lib/map/extent'
+import { useMap } from '@/services/useMap'
 import { convertBoundingBoxToLngLatBounds } from '@/services/useWms'
 import { getFilterFromLayerOptions } from '@/lib/map'
 import { type DateBoundaryUnit, getDateBoundaryUnit } from '@/lib/date'
@@ -322,10 +324,16 @@ const snapshotRightPadding = computed(() => {
   )
 })
 
+// Without a useful box: what the map shows when the strip opens. Not each move
+// asks for all pictures again.
+const { map } = useMap()
+const startView = map?.getBounds()
+
 const snapshotFrames = computed(() => {
-  const bounds = props.boundingBox
-    ? convertBoundingBoxToLngLatBounds(props.boundingBox)
-    : props.layerOptions?.bbox
+  const nodeBox =
+    props.boundingBox && convertBoundingBoxToLngLatBounds(props.boundingBox)
+  const bounds =
+    findUsefulBox([nodeBox, props.layerOptions?.bbox]) ?? startView
   if (!bounds) return []
 
   const snapshotBbox = getMercatorBboxFromBounds(bounds)
@@ -828,10 +836,16 @@ function buildSnapshotGetMapUrl(time: Date, bbox: number[]): string {
   return url.toString()
 }
 
+/** In the metres of EPSG:3857 */
+const WORLD_SIZE = 2 * 20037508.342789244
+
 function getMercatorBboxFromBounds(bounds: LngLatBounds): number[] {
   const sw = toMercator(point(bounds.getSouthWest().toArray()))
   const ne = toMercator(point(bounds.getNorthEast().toArray()))
-  return [...sw.geometry.coordinates, ...ne.geometry.coordinates]
+  const [west, south] = sw.geometry.coordinates
+  const [east, north] = ne.geometry.coordinates
+  // Across the date line turf puts the east side back at the start of the world
+  return [west, south, east < west ? east + WORLD_SIZE : east, north]
 }
 
 watch(
