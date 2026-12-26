@@ -113,6 +113,73 @@ describe('getErrorsForProperties', () => {
     expect(errors[1].schemaPath).toBe('#/properties/count/maximum')
   })
 
+  describe('a number that came as text', () => {
+    const schemaOf = (type: 'number' | 'integer', required = true) => ({
+      type: 'object' as const,
+      properties: { level: { type, title: 'Level', minimum: 1 } },
+      required: required ? ['level'] : [],
+    })
+    const keywordsOf = (
+      value: string | number,
+      type: 'number' | 'integer' = 'number',
+      required = true,
+    ) =>
+      getErrorsForProperties(
+        { level: value },
+        schemaOf(type, required),
+        referenceTime,
+      ).map((error) => error.keyword)
+
+    it.each(['12.5', ' 7 ', '1e3', 3, 2.5])('takes %j as a number', (value) => {
+      expect(keywordsOf(value)).toEqual([])
+    })
+
+    it.each(['12,5', '1.000,5', '0x10', 'Infinity', '12abc', '1 000'])(
+      'does not take %j as a number',
+      (value) => {
+        expect(keywordsOf(value)).toContain('type')
+      },
+    )
+
+    it('does not take infinity or what is no number as a number', () => {
+      expect(keywordsOf(Number.POSITIVE_INFINITY)).toContain('type')
+      expect(keywordsOf(Number.NaN)).toContain('type')
+    })
+
+    it('does not take "0x10" as an integer', () => {
+      expect(keywordsOf('0x10', 'integer')).toEqual(['type', 'type'])
+      expect(keywordsOf('16', 'integer')).toEqual([])
+    })
+
+    it.each(['', '   '])(
+      'takes blank text %j as an empty field: missing when required',
+      (value) => {
+        // Not the number 0, which would be below the minimum
+        expect(keywordsOf(value)).toEqual(['required'])
+        expect(keywordsOf(value, 'integer')).toEqual(['required'])
+      },
+    )
+
+    it.each(['', '   '])(
+      'has no error for blank text %j when the property is not required',
+      (value) => {
+        expect(keywordsOf(value, 'number', false)).toEqual([])
+        expect(keywordsOf(value, 'integer', false)).toEqual([])
+      },
+    )
+
+    it('leaves blank text of a property that is no number alone', () => {
+      const schema = {
+        type: 'object' as const,
+        properties: { name: { type: 'string' as const, title: 'Name' } },
+        required: ['name'],
+      }
+      expect(
+        getErrorsForProperties({ name: '' }, schema, referenceTime),
+      ).toEqual([])
+    })
+  })
+
   it('validates nested objects with nested paths', () => {
     const schema = {
       type: 'object' as const,

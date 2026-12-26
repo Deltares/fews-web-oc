@@ -1,4 +1,5 @@
 import type { JsonSchema7 } from '@jsonforms/core'
+import { readValueInput } from '@/lib/input/valueInput'
 import type { ErrorObject } from 'ajv'
 import type {
   WhatIfScenarioDescriptor,
@@ -281,12 +282,17 @@ export function getErrorsForProperties(
     const path = `${instancePath}/${key}`
     const title = property.title ?? key
 
+    // Blank text for a number is an empty field, as the form shows it: it
+    // is no number, and it is missing when the property is required
+    const present = isBlankNumber(value, property) ? undefined : value
     if (schema.required?.includes(key)) {
-      errors.push(...getRequiredErrors(value, key, title, instancePath))
+      errors.push(...getRequiredErrors(present, key, title, instancePath))
     }
-    if (value === undefined || value === null) continue
+    if (present === undefined || present === null) continue
 
-    errors.push(...getValueErrors(value, property, path, title, referenceTime))
+    errors.push(
+      ...getValueErrors(present, property, path, title, referenceTime),
+    )
   }
 
   return errors
@@ -478,12 +484,33 @@ function getDateTimeErrors(
   return errors
 }
 
+function isBlankNumber(
+  value: ScenarioValue | undefined,
+  property: ExtendedJsonSchema7,
+) {
+  return (
+    (property.type === 'number' || property.type === 'integer') &&
+    typeof value === 'string' &&
+    value.trim() === ''
+  )
+}
+
+/**
+ * A number as the fields for a value read it: digits with a point for
+ * decimals. Not "12,5", "0x10", "Infinity" or blank text, which `Number()`
+ * takes for a number or does not tell apart from 0.
+ */
+function readNumber(value: string): number | undefined {
+  const input = readValueInput(value)
+  return input.kind === 'number' ? input.value : undefined
+}
+
 function isNumber(value: string) {
-  return !Number.isNaN(Number(value))
+  return readNumber(value) !== undefined
 }
 
 function isInteger(value: string) {
-  return Number.isInteger(Number(value))
+  return Number.isInteger(readNumber(value))
 }
 
 export function matchesCardinalTimeStep(
