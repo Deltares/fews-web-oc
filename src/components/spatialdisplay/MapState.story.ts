@@ -29,6 +29,10 @@ const service = {
   layers: 'ok' as Answer,
   /** The times of the pictures that were asked for, or the area */
   requests: [] as { request: string; time: string | null; bbox: string }[],
+  /** The answer to a request for velocities, which a test can give */
+  velocities: undefined as BodyInit | undefined,
+  /** The times that only the visualiser of streamlines knows */
+  visualiserTimes: undefined as string[] | undefined,
   /** Answers all that waits */
   release: () => {},
   maps: [] as MapLibreMap[],
@@ -122,6 +126,8 @@ function mockRequests(locations: [number, number][]) {
   service.pictures = 'ok'
   service.layers = 'ok'
   service.requests = []
+  service.velocities = undefined
+  service.visualiserTimes = undefined
   service.maps = []
   waiting = []
   Object.assign(window, { storyService: service })
@@ -164,7 +170,10 @@ function mockRequests(locations: [number, number][]) {
       })
     }
     if (wms === 'GetMap') {
-      return answerWith(service.pictures, () => draw(url), signal)
+      const isVelocity = query.has('convertVectortoRG')
+      const answer = () =>
+        isVelocity ? new Response(service.velocities) : draw(url)
+      return answerWith(service.pictures, answer, signal)
     }
     if (wms === 'GetLegendGraphic') {
       return Promise.resolve(
@@ -184,7 +193,12 @@ function mockRequests(locations: [number, number][]) {
         return Promise.resolve(Response.json({ layers: [], groups: [] }))
       }
       const name = query.get('layers')
-      const asked = layers.filter((layer) => !name || layer.name === name)
+      const times = query.has('onlyHeaders')
+        ? undefined
+        : service.visualiserTimes
+      const asked = layers
+        .filter((layer) => !name || layer.name === name)
+        .map((layer) => (times ? { ...layer, times } : layer))
       const answer = () => Response.json({ title: 'Story', layers: asked })
       return answerWith(name ? service.layers : 'ok', answer, signal)
     }

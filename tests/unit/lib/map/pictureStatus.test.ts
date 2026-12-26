@@ -20,6 +20,7 @@ const drawn: PictureState = {
   isLayerShown: true,
   requested: layer('19:15'),
   picture: layer('19:15'),
+  pictureTime: at('19:15'),
   isLoading: false,
   isRefresh: false,
 }
@@ -55,7 +56,7 @@ describe('getPictureStatus', () => {
     ],
     [
       'the first picture',
-      { picture: undefined, isLoading: true },
+      { picture: undefined, pictureTime: undefined, isLoading: true },
       {
         kind: 'loading',
         time: at('19:15'),
@@ -81,6 +82,26 @@ describe('getPictureStatus', () => {
       'a refresh of the layer that failed',
       { layerState: 'failed' },
       { kind: 'layerFailed' },
+    ],
+    [
+      'the picture that failed before the layer that did',
+      { layerState: 'failed', failed: layer('19:15') },
+      { kind: 'failed', time: at('19:15'), isEarlier: true },
+    ],
+    [
+      'the picture that loads before the layer that failed',
+      { layerState: 'failed', requested: layer('20:30'), isLoading: true },
+      {
+        kind: 'loading',
+        time: at('20:30'),
+        shownTime: at('19:15'),
+        isEarlier: false,
+      },
+    ],
+    [
+      'the nearest time that there is, and not that it loads',
+      { pictureTime: at('19:00') },
+      { kind: 'otherTime', time: at('19:00') },
     ],
     [
       'another layer that is loaded',

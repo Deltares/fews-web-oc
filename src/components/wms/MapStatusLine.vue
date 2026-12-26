@@ -78,6 +78,10 @@ const isFailure = computed(
 const text = computed(() => {
   const { status, hint } = props
   if (!status) return hint && t(`mapStatus.${hint}`)
+  if (status.kind === 'otherTime') {
+    const [time] = formatPictureTimes(status.time)
+    return t('mapStatus.otherTime', { time })
+  }
   if (status.kind !== 'loading' && status.kind !== 'failed') {
     return t(`mapStatus.${status.kind}`)
   }

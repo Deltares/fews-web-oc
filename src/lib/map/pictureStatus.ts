@@ -11,6 +11,8 @@ export type LayerState = 'loading' | 'ready' | 'failed'
 /** Why the map picture is not what the controls say */
 export type PictureStatus =
   | { kind: 'layerLoading' | 'layerFailed' | 'noLayer' | 'noData' }
+  /** Nothing nearer to the time that was asked for exists */
+  | { kind: 'otherTime'; time: Date }
   | {
       kind: 'loading' | 'failed'
       time?: Date
@@ -30,6 +32,7 @@ export interface PictureState {
   requested?: AnimatedRasterLayerOptions
   /** What is on the map now, also while the next picture loads */
   picture?: AnimatedRasterLayerOptions
+  pictureTime?: Date
   failed?: AnimatedRasterLayerOptions
   isLoading: boolean
   /** The same picture is loaded again, only to see whether it has changed */
@@ -39,10 +42,14 @@ export interface PictureState {
 export function getPictureStatus(
   state: PictureState,
 ): PictureStatus | undefined {
-  const { capabilities, requested, picture, failed } = state
+  const { capabilities } = state
   // Without its capabilities the layer cannot be switched off
   if (!state.isLayerShown && capabilities) return undefined
-  if (state.layerState === 'failed') return { kind: 'layerFailed' }
+  if (state.layerState === 'failed') {
+    // After a refresh that failed there is still a picture, which comes first
+    const status = capabilities && getStatusOfPicture(state)
+    return status ?? { kind: 'layerFailed' }
+  }
   if (state.layerState === 'loading') return { kind: 'layerLoading' }
   if (!capabilities) {
     return state.expectsLayer ? { kind: 'noLayer' } : undefined
@@ -50,6 +57,11 @@ export function getPictureStatus(
   if (capabilities.completelyMissing || !state.times?.length) {
     return { kind: 'noData' }
   }
+  return getStatusOfPicture(state)
+}
+
+function getStatusOfPicture(state: PictureState): PictureStatus | undefined {
+  const { requested, picture, pictureTime, failed } = state
   if (failed) {
     return {
       kind: 'failed',
@@ -57,16 +69,17 @@ export function getPictureStatus(
       isEarlier: picture !== undefined,
     }
   }
+  if (!requested) return undefined
   const isRequested = isEqual(requested, picture)
-  if (!requested || (isRequested && (!state.isLoading || state.isRefresh))) {
-    return undefined
-  }
   const isOtherTime =
-    !!picture?.time && picture.time.getTime() !== requested.time?.getTime()
+    !!pictureTime && pictureTime.getTime() !== requested.time?.getTime()
+  if (isRequested && (!state.isLoading || state.isRefresh)) {
+    return isOtherTime ? { kind: 'otherTime', time: pictureTime } : undefined
+  }
   return {
     kind: 'loading',
     time: requested.time,
-    shownTime: isOtherTime ? picture.time : undefined,
+    shownTime: isOtherTime ? pictureTime : undefined,
     isEarlier: !!picture && !isRequested && !isOtherTime,
   }
 }

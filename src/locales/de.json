@@ -525,6 +525,7 @@
     "failed": "Kartenbild für {time} fehlgeschlagen",
     "failedPicture": "Kartenbild fehlgeschlagen",
     "shows": "Karte zeigt {time}",
+    "otherTime": "Karte zeigt {time}",
     "showsEarlier": "Karte zeigt ein früheres Bild",
     "layerLoading": "Layerinformationen werden geladen",
     "layerFailed": "Layerinformationen nicht geladen",

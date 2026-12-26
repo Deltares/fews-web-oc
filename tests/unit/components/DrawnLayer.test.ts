@@ -19,6 +19,8 @@ const fake = vi.hoisted(() => {
     /** What the visualiser asks for */
     time: '03:30',
     requests: [] as { time: string; answer: () => void }[],
+    layer: undefined as { boundingBoxWMS: number[] | null } | undefined,
+    start: vi.fn(),
     update: undefined as (() => Promise<void>) | undefined,
     initialise: () => Promise.resolve(),
     transformRequest: undefined as ((request: Request) => unknown) | undefined,
@@ -71,10 +73,13 @@ vi.mock('@deltares/webgl-streamline-visualizer', () => ({
     constructor(_id: string, options: { transformRequest: () => unknown }) {
       fake.transformRequest = options.transformRequest
       fake.update = () => this.updateVelocityField()
+      fake.layer = this
     }
     on = (name: string, on: Listener) => add(fake.visualiser, name, on)
     once = this.on
     boundingBoxWMS: number[] | null = null
+    abortController = new AbortController()
+    visualiser = { start: fake.start }
     initialise = () => fake.initialise()
     setPaused = () => {}
     async updateVelocityField() {
@@ -83,8 +88,13 @@ vi.mock('@deltares/webgl-streamline-visualizer', () => ({
       fake.transformRequest?.(
         new Request(`http://test/?request=GetMap&time=2026-12-25T${time}:00Z`),
       )
-      await new Promise<void>((answer) => fake.requests.push({ time, answer }))
-      this.boundingBoxWMS = fake.hasVelocities ? [0, 0, 1, 1] : null
+      const { signal } = this.abortController
+      await new Promise<void>((answer) => {
+        fake.requests.push({ time, answer })
+        signal.addEventListener('abort', () => answer())
+      })
+      const isLoaded = fake.hasVelocities && !signal.aborted
+      this.boundingBoxWMS = isLoaded ? [0, 0, 1, 1] : null
     }
     waitForInitialisation = () => Promise.resolve(false)
   },
@@ -99,18 +109,22 @@ const urlAt = (time: string) => `http://test/?2026-12-25T${time}:00.000Z`
 function mountLayer(component: Component, prop: 'layer' | 'layerOptions') {
   const layer = shallowRef(at('03:30'))
   const drawn = shallowRef<AnimatedRasterLayerOptions>()
+  const drawnTime = shallowRef<Date>()
   const failed = vi.fn()
   const app = createApp(() =>
     h(component, {
       [prop]: layer.value,
       layerId: 'layer',
       sourceId: 'source',
-      onDrawn: (value?: AnimatedRasterLayerOptions) => (drawn.value = value),
+      onDrawn: (value?: AnimatedRasterLayerOptions, time?: Date) => {
+        drawn.value = value
+        drawnTime.value = time
+      },
       onFailed: failed,
     }),
   )
   app.mount(document.createElement('div'))
-  return { app, layer, drawn, failed }
+  return { app, layer, drawn, drawnTime, failed }
 }
 
 beforeEach(() => {
@@ -291,8 +305,8 @@ describe('AnimatedStreamlineRasterLayer', () => {
     app.unmount()
   })
 
-  it('does not count another time that the visualiser chose', async () => {
-    const { app, drawn, failed } = mountLayer(
+  it('takes the nearest time as drawn, and says which one it is', async () => {
+    const { app, layer, drawn, drawnTime, failed } = mountLayer(
       AnimatedStreamlineRasterLayer,
       'layerOptions',
     )
@@ -301,8 +315,54 @@ describe('AnimatedStreamlineRasterLayer', () => {
     await wait()
     fake.requests[0].answer()
     await wait()
-    expect(drawn.value).toBeUndefined()
-    expect(failed).toHaveBeenCalledOnce()
+    expect(drawn.value).toBe(layer.value)
+    expect(drawnTime.value).toEqual(at('03:00').time)
+    expect(failed).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('gives a slow request up for a newer one, and keeps the lines', async () => {
+    const { app, layer, drawn, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await wait()
+    for (const time of ['04:00', '04:30']) {
+      layer.value = at(time)
+      fake.time = time
+      void fake.update?.()
+      await wait()
+    }
+    // The answer to 04:00 never comes
+    expect(fake.requests).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(fake.requests.map(({ time }) => time)).toEqual([
+      '03:30',
+      '04:00',
+      '04:30',
+    ])
+    expect(fake.layer?.boundingBoxWMS).not.toBeNull()
+    expect(fake.start).toHaveBeenCalled()
+    fake.requests[2].answer()
+    await wait()
+    expect(drawn.value).toBe(layer.value)
+    expect(failed).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('says that it failed when no answer comes at all', async () => {
+    const { app, layer, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    void fake.update?.()
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
     app.unmount()
   })
 })

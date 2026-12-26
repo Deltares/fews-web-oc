@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { expectNoViolations } from './axe'
+import { createVelocityTiff } from './velocityTiff'
 
 const story = 'spatialdisplay/MapState/Default'
 const now = '2026-12-26T10:10:00Z'
@@ -9,6 +10,8 @@ interface StoryService {
   pictures: 'ok' | 'wait' | 'fail'
   requests: { request: string; time: string | null }[]
   maps: MapLibreMap[]
+  velocities?: BodyInit
+  visualiserTimes?: string[]
 }
 type StoryWindow = Window & { storyService: StoryService }
 
@@ -104,6 +107,33 @@ test('removes the picture after a failure, and tries again once', async ({
   // The keyboard goes on at the map, not at the top of the page
   await expect(page.getByRole('region', { name: 'Map' })).toBeFocused()
 })
+
+for (const { name, next } of [
+  { name: 'the next time', next: nextStep },
+  { name: 'another area', next: (page: Page) => lookAt(page, [5.2, 52], 7) },
+  { name: 'a retry', next: (page: Page) => press(page, 'Retry') },
+]) {
+  test(`a removed picture stays away while ${name} loads`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(story)
+    await isDrawn(page)
+    await press(page, 'Pictures fail')
+    await nextStep(page)
+    await expect(line(page)).toContainText('failed')
+    await expect.poll(() => getOpacity(page)).toBe(0)
+
+    await press(page, 'Pictures wait')
+    await next(page)
+    await expect(line(page)).toContainText('Loading')
+    await expect(line(page)).not.toContainText('map shows')
+    expect(await getOpacity(page)).toBe(0)
+    await press(page, 'Answer now')
+    await expect(line(page)).toBeHidden()
+    await expect.poll(() => getOpacity(page)).toBe(1)
+  })
+}
 
 test('keeps the picture of the area before, and says so', async ({
   mount,
@@ -306,4 +336,71 @@ test('says what moves on the map', async ({ mount, page }) => {
   await expect(page.locator('.map-legend__caption')).toHaveText(
     'Moving lines: direction of Wind',
   )
+})
+
+/** Opens the layer with streamlines, whose visualiser has only these times */
+async function openWind(page: Page, times?: string[]) {
+  // Small, as the lines are drawn without a graphics card
+  await page.setViewportSize({ width: 480, height: 600 })
+  await page.evaluate(
+    ([bytes, times]) => {
+      const { storyService } = window as unknown as StoryWindow
+      storyService.velocities = new Uint8Array(bytes)
+      storyService.visualiserTimes = times
+    },
+    [[...createVelocityTiff()], times] as const,
+  )
+  await press(page, 'Layer Wind')
+}
+const getLines = (page: Page) =>
+  page.evaluate(() => {
+    const [map] = (window as unknown as StoryWindow).storyService.maps
+    const id = map.getLayersOrder().find((id) => {
+      return map.getLayer(id)?.type === 'custom'
+    })
+    return id && (map.getLayoutProperty(id, 'visibility') ?? 'visible')
+  })
+
+test('streamlines name the time that they show', async ({ mount, page }) => {
+  await mount(story)
+  await isDrawn(page)
+  await openWind(page)
+  await expect.poll(() => getLines(page)).toBe('visible')
+  await expect(line(page)).toBeHidden()
+
+  await press(page, 'Pictures wait')
+  await nextStep(page)
+  await expect(line(page)).toHaveText(/^Loading \d\d:00 · map shows \d\d:00$/)
+  expect(await getLines(page)).toBe('visible')
+  await press(page, 'Answer now')
+  await expect(line(page)).toBeHidden()
+})
+
+test('streamlines that failed go, and come back', async ({ mount, page }) => {
+  await mount(story)
+  await isDrawn(page)
+  await openWind(page)
+  await expect.poll(() => getLines(page)).toBe('visible')
+  await press(page, 'Pictures fail')
+  await nextStep(page)
+  await expect(line(page)).toContainText('failed')
+  await expect.poll(() => getLines(page)).toBe('none')
+  await press(page, 'Pictures come')
+  await press(page, 'Retry')
+  await expect(line(page)).toBeHidden()
+  expect(await getLines(page)).toBe('visible')
+})
+
+test('streamlines of the nearest time are not a failure', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await isDrawn(page)
+  await openWind(page, ['2026-12-26T06:00:00Z', '2026-12-26T18:00:00Z'])
+  await expect(line(page)).toHaveText(/^Map shows .*\d\d:00$/)
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+  await page.waitForTimeout(800)
+  await expect(line(page)).toHaveText(/^Map shows/)
+  expect(await getLines(page)).toBe('visible')
 })

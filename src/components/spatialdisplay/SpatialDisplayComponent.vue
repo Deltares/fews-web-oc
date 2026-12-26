@@ -274,7 +274,7 @@
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
-      :pictureDate="picture?.time"
+      :pictureDate="pictureTime"
       :auto-play="!independentContext && settings.wmsLayer.autoPlay"
     >
       <template #below-track>
@@ -631,8 +631,8 @@ const shownLayerTitle = computed(() =>
 )
 // The time of the layer on the map; without a layer there is no time to show
 const shownLayerTime = computed(() =>
-  showLayer.value
-    ? (picture.value?.time ?? layerOptions.value?.time)
+  showLayer.value && !isPictureHidden.value
+    ? (pictureTime.value ?? layerOptions.value?.time)
     : undefined,
 )
 
@@ -654,13 +654,15 @@ const framed = computed(
 const showLayer = ref<boolean>(true)
 const layerKind = ref(LayerKind.Static)
 
+/** The streamlines start anew, with all that they need */
+const retries = ref(0)
 const isProvidedDateBusy = useIsProvidedDateBusy()
 const isAnyTimeBusy = computed(
   () => isTimeBusy.value || isProvidedDateBusy.value,
 )
 const {
   drawn: drawnLayer,
-  picture,
+  pictureTime,
   hasFailed: hasDrawFailed,
   status: pictureStatus,
   opacity: pictureOpacity,
@@ -678,7 +680,7 @@ const {
   requested: layerOptions,
   isLoading,
   isTimeBusy: isAnyTimeBusy,
-  drawnAs: layerKind,
+  drawnAs: () => `${layerKind.value} ${retries.value}`,
   isForReport: props.independentContext,
 })
 const hasNoData = computed(
@@ -686,8 +688,6 @@ const hasNoData = computed(
 )
 
 const rasterLayer = useTemplateRef('rasterLayer')
-/** The streamlines start anew, with all that they need */
-const retries = ref(0)
 /** Asks once more for what failed */
 function onRetry() {
   if (pictureStatus.value?.kind === 'layerFailed') {
@@ -753,6 +753,7 @@ const screenshotState = useScreenshotState({
   requested: layerOptions,
   chosen: getChosenLayerOptions,
   drawn: drawnLayer,
+  drawnTime: () => (drawnLayer.value ? pictureTime.value : undefined),
   hasDrawFailed,
   isStreamline: () => layerKind.value === LayerKind.Streamline,
   colourScale: currentColourScale,

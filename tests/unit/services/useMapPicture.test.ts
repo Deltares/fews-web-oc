@@ -109,6 +109,49 @@ describe('useMapPicture', () => {
     expect(map.status.value?.kind).toBe('loading')
   })
 
+  it.each([
+    ['the next time', '19:45'],
+    ['another area', '20:30'],
+    ['a retry', '20:30'],
+  ])(
+    'does not bring the removed picture back while %s loads slowly',
+    async (name, time) => {
+      const map = setup()
+      map.load(rain('19:15'))
+      map.end()
+      map.load(rain('20:30'))
+      map.end(false)
+      if (name === 'another area') map.onDrawn()
+      map.load(rain(time))
+      if (name === 'a retry') map.showNow()
+      for (const ms of [0, 300, 700]) {
+        await map.wait(ms)
+        expect(map.opacity.value).toBe(0)
+        expect(map.isHidden.value).toBe(true)
+      }
+      expect(map.status.value).toEqual({
+        kind: 'loading',
+        time: at(time),
+        shownTime: undefined,
+        isEarlier: false,
+      })
+      map.end()
+      await nextTick()
+      expect(map.opacity.value).toBe(1)
+      expect(map.isHidden.value).toBe(false)
+    },
+  )
+
+  it('names the time that is drawn when it is another one', async () => {
+    const map = setup()
+    map.load(rain('20:30'))
+    map.onDrawn(map.requested.value, at('20:00'))
+    await nextTick()
+    expect(map.pictureTime.value).toEqual(at('20:00'))
+    expect(map.status.value).toEqual({ kind: 'otherTime', time: at('20:00') })
+    expect(map.opacity.value).toBe(1)
+  })
+
   it('keeps the picture when only another area failed', async () => {
     const map = setup()
     map.load(rain('19:15'))

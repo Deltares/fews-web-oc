@@ -526,6 +526,7 @@
     "failed": "Map picture for {time} failed",
     "failedPicture": "Map picture failed",
     "shows": "map shows {time}",
+    "otherTime": "Map shows {time}",
     "showsEarlier": "map shows an earlier picture",
     "layerLoading": "Loading layer information",
     "layerFailed": "Layer information not loaded",

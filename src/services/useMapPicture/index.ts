@@ -24,7 +24,10 @@ const DIMMED = 0.4
 
 type Options = {
   [
-    Key in keyof Omit<PictureState, 'picture' | 'failed' | 'isRefresh'>
+    Key in keyof Omit<
+      PictureState,
+      'picture' | 'pictureTime' | 'failed' | 'isRefresh'
+    >
   ]: MaybeRefOrGetter<PictureState[Key]>
 } & {
   /** The slider plays or is dragged */
@@ -43,13 +46,24 @@ export function useMapPicture(options: Options) {
   /** Undefined while the next picture loads */
   const drawn = shallowRef<AnimatedRasterLayerOptions>()
   const picture = shallowRef<AnimatedRasterLayerOptions>()
+  /** Can be another time than was asked for */
+  const pictureTime = shallowRef<Date>()
   const failed = shallowRef<AnimatedRasterLayerOptions>()
   const isRefresh = ref(false)
+  /** What the map still has is of another choice, until it has a new picture */
+  const isHidden = ref(false)
 
-  function onDrawn(layer?: AnimatedRasterLayerOptions) {
+  function setPicture(layer?: AnimatedRasterLayerOptions, time = layer?.time) {
+    picture.value = layer
+    pictureTime.value = time
+  }
+
+  function onDrawn(layer?: AnimatedRasterLayerOptions, time?: Date) {
     drawn.value = layer
     failed.value = undefined
-    if (layer) picture.value = layer
+    if (!layer) return
+    setPicture(layer, time)
+    isHidden.value = false
   }
 
   function onRequest(isSamePicture: boolean) {
@@ -59,7 +73,9 @@ export function useMapPicture(options: Options) {
   function onFailed(layer: AnimatedRasterLayerOptions) {
     failed.value = layer
     // A picture for another area or an earlier moment is still of this choice
-    if (!isEqual(layer, picture.value)) picture.value = undefined
+    if (isEqual(layer, picture.value)) return
+    setPicture()
+    isHidden.value = true
   }
 
   watch(
@@ -70,8 +86,9 @@ export function useMapPicture(options: Options) {
     ],
     () => {
       drawn.value = undefined
-      picture.value = undefined
       failed.value = undefined
+      setPicture()
+      isHidden.value = false
     },
     { flush: 'sync' },
   )
@@ -85,6 +102,7 @@ export function useMapPicture(options: Options) {
       isLayerShown: toValue(options.isLayerShown),
       requested: toValue(options.requested),
       picture: picture.value,
+      pictureTime: pictureTime.value,
       failed: failed.value,
       isLoading: toValue(options.isLoading) && !drawn.value,
       isRefresh: isRefresh.value,
@@ -131,13 +149,15 @@ export function useMapPicture(options: Options) {
   return {
     drawn,
     picture,
+    pictureTime,
     hasFailed: computed(() => failed.value !== undefined),
     status: computed(() => (options.isForReport ? undefined : status.value)),
     /** Nothing on the map is safer than a picture of something else */
-    isHidden: computed(() => failed.value !== undefined && !picture.value),
+    isHidden,
     opacity: computed(() => {
-      if (failed.value && !picture.value) return 0
-      return status.value && !options.isForReport ? DIMMED : 1
+      if (isHidden.value) return 0
+      const isAsAsked = !status.value || status.value.kind === 'otherTime'
+      return isAsAsked || options.isForReport ? 1 : DIMMED
     }),
     onDrawn,
     onRequest,

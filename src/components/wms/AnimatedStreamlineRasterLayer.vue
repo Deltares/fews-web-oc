@@ -64,8 +64,11 @@ const props = withDefaults(defineProps<Props>(), {
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
-  /** The layer that the map draws now, undefined while it loads */
-  drawn: [layer?: AnimatedRasterLayerOptions]
+  /**
+   * The layer that the map draws now, undefined while it loads. The time is
+   * the nearest one that the visualiser has, if that is another one.
+   */
+  drawn: [layer?: AnimatedRasterLayerOptions, time?: Date]
   /** The velocities, or what is needed for them, could not be loaded */
   failed: [layer: AnimatedRasterLayerOptions]
 }>()
@@ -75,6 +78,7 @@ const { map } = useMap()
 let layer: WMSStreamlineLayer | null = null
 /** The time of the last request for velocities, undefined before the first */
 let loadedTime: number | undefined
+let isLoaded = false
 let isUpdating = false
 
 useLayer(props.layerId, setupLayer())
@@ -213,13 +217,12 @@ function onFailed(message: string, error: unknown) {
 
 /** Says that the map draws what was asked for, when no request is under way */
 function reportDrawn() {
-  if (isUpdating || loadedTime === undefined) return
-  // The visualiser takes the nearest time that it knows, maybe another one
-  if (loadedTime === props.layerOptions.time?.getTime()) {
-    emit('drawn', toRaw(props.layerOptions))
-  } else {
-    emit('failed', toRaw(props.layerOptions))
-  }
+  if (isUpdating || !isLoaded) return
+  emit(
+    'drawn',
+    toRaw(props.layerOptions),
+    loadedTime ? new Date(loadedTime) : undefined,
+  )
 }
 
 // Not all options need other velocities, such as the range of the colours
@@ -228,7 +231,7 @@ watch(
   async () => {
     if (!(await layer?.waitForInitialisation())) return
     await afterOtherUpdates()
-    if (layer && layer['boundingBoxWMS'] !== null) reportDrawn()
+    reportDrawn()
   },
 )
 
@@ -281,39 +284,86 @@ function setupLayer(): WMSStreamlineLayer {
   return layer
 }
 
+/** How long a request for velocities may take when there is a newer choice */
+const PATIENCE_MS = 2000
+const TIME_LIMIT_MS = 60_000
+
+/**
+ * Asks once for velocities, and returns whether they have come. The visualiser
+ * only logs that a request failed, and then has no area to draw. It keeps the
+ * former lines here, which are still those of the former choice.
+ */
+async function updateOnce(
+  layer: WMSStreamlineLayer,
+  update: () => Promise<void>,
+  controller: AbortController,
+): Promise<boolean> {
+  const ofLayer: AbortController = layer['abortController']
+  const abort = () => controller.abort()
+  ofLayer.signal.addEventListener('abort', abort)
+  const timer = setTimeout(abort, TIME_LIMIT_MS)
+  const formerArea = layer['boundingBoxWMS']
+  try {
+    // The visualiser reads the signal at once, for this request only
+    Object.assign(layer, { abortController: controller })
+    const result = update()
+    Object.assign(layer, { abortController: ofLayer })
+    await result
+  } finally {
+    clearTimeout(timer)
+    ofLayer.signal.removeEventListener('abort', abort)
+  }
+  if (layer['boundingBoxWMS'] !== null) return true
+  if (formerArea && !ofLayer.signal.aborted) {
+    layer['boundingBoxWMS'] = formerArea
+    layer.visualiser?.start()
+  }
+  return false
+}
+
 /**
  * The visualiser draws the answers in the order in which they arrive, so an
  * earlier time could replace a later one. With one request at a time the last
- * answer is always the last choice.
- *
- * It also only logs that a request failed and has no event for it, so this
- * looks whether it has an area to draw after each request.
+ * answer is always the last choice. A slow request makes way for a newer one.
  */
 function updateOneByOne(layer: WMSStreamlineLayer) {
   const update = layer['updateVelocityField'].bind(layer)
   let isOutdated = false
   let needsReset = false
+  let startedAt = 0
+  let running: AbortController | undefined
+  let impatience: ReturnType<typeof setTimeout> | undefined
   layer['updateVelocityField'] = async (doReset: boolean) => {
     isOutdated = true
     needsReset ||= doReset
-    if (isUpdating) return
+    // Also during the first request, so that another choice does not wait for it
+    layer['isInitialised'] = true
+    if (isUpdating) {
+      clearTimeout(impatience)
+      const wait = startedAt + PATIENCE_MS - Date.now()
+      impatience = setTimeout(() => running?.abort(), Math.max(wait, 0))
+      return
+    }
     isUpdating = true
     try {
       while (isOutdated) {
         await afterOtherUpdates()
         const reset = needsReset
         isOutdated = needsReset = false
-        await update(reset)
+        clearTimeout(impatience)
+        startedAt = Date.now()
+        running = new AbortController()
+        isLoaded = await updateOnce(layer, () => update(reset), running)
       }
     } finally {
+      clearTimeout(impatience)
       isUpdating = false
     }
     // Moving again: the visualiser asks for the new area afterwards
     if (map?.isMoving()) return
     isLoading.value = false
-    if (layer['boundingBoxWMS'] === null) {
-      emit('failed', toRaw(props.layerOptions))
-    } else reportDrawn()
+    if (isLoaded) reportDrawn()
+    else emit('failed', toRaw(props.layerOptions))
   }
 }
 
