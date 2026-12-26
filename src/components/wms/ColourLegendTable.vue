@@ -23,7 +23,7 @@ defineProps<Props>()
 .box {
   height: 20px;
   width: 20px;
-  border: 1px solid black;
+  border: 1px solid var(--ui-muted);
 }
 
 .legend-label {

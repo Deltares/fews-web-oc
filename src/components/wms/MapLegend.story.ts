@@ -120,6 +120,54 @@ export const Classes = story({
   useGradients: false,
 })
 
+/** What the colours are of, with what is not in the scale */
+export const Heading = story({
+  title: 'Classic (max 30 mm/hr)',
+  heading: { quantity: 'Precipitation', period: 'sum over 1 d', unit: 'mm' },
+  swatches: [{ label: 'No data', color: '#736F6E7F' }],
+  note: 'Values above 30 at this time',
+  colourMap: gradient([0, 0.1, 1, 2, 3, 5, 10, 20, 30]),
+})
+
+/** On a phone the slider has no room for the age of the data */
+export const Age = story({
+  title: 'Classic (max 30 mm/hr)',
+  heading: { quantity: 'Precipitation', period: 'sum over 1 d', unit: 'mm' },
+  age: '16 h old',
+  colourMap: gradient([0, 0.1, 1, 2, 3, 5, 10, 20, 30]),
+})
+
+/** A long name, period and unit, which a narrow phone has no room for */
+const longHeading = (quantity: string, period: string) =>
+  story({
+    title: 'Classic',
+    heading: { quantity, period, unit: 'mm/15 min' },
+    colourMap: gradient([0, 1, 5, 30]),
+  })
+
+export const LongHeading = longHeading(
+  'Precipitation of the composite',
+  'sum from 25 Dec 12:00',
+)
+
+export const LongHeadingGerman = longHeading(
+  'Niederschlag aus dem Komposit',
+  'Summe seit 25. Dez. 2026 12:00',
+)
+
+/** The same for a list of classes */
+export const HeadingClasses = story({
+  title: 'Radar',
+  heading: {
+    quantity: 'Composite of all the radars of a made-up region',
+    period: 'sum over 15 min',
+    unit: 'mm',
+  },
+  swatches: [{ label: 'Above 2', color: '#aa44aa' }],
+  colourMap: classes,
+  useGradients: false,
+})
+
 /** Any values and title, to check the value sets of tests/e2e/map */
 export const Values = Object.assign(
   (props: StoryProps & { title: string; values: number[] }) =>

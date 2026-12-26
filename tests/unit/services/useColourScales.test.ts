@@ -24,6 +24,7 @@ describe('useColourScales', () => {
       max: number = 100,
     ): ColourScale => ({
       id,
+      styleId: id,
       title: getMockTitle(id),
       range: { min, max },
       initialRange: { min: 0, max: 100 },

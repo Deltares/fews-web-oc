@@ -204,9 +204,7 @@ export const ScreenshotWorkspace = defineComponent({
     const appColourStore = useColourScalesStore()
     const currentsStyle = { name: 'currents_speed', title: 'Current speed' }
     onMounted(() => {
-      void appColourStore.addScale(currentsStyle, 'currents_3d', true, [
-        currentsStyle,
-      ])
+      void appColourStore.addScale(currentsStyle, 'currents_3d', true)
     })
 
     onUnmounted(() => {
@@ -226,7 +224,7 @@ export const ScreenshotWorkspace = defineComponent({
     const settings = getDefaultSettings()
 
     const appRangeText = computed(() => {
-      const scale = appColourStore.scales.currents_speed
+      const scale = appColourStore.scales['currents_3d|currents_speed']
       return scale ? `${scale.range.min},${scale.range.max}` : 'loading'
     })
 

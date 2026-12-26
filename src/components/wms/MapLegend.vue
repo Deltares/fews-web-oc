@@ -6,6 +6,7 @@
       v-if="hasColours || hasKey"
       ref="plate"
       class="map-legend__plate colourbar-container"
+      :class="{ 'map-legend__plate--cramped': isCramped }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
@@ -32,18 +33,74 @@
         :class="{ 'map-legend__colours--second': hasKey }"
         :style="coloursStyle"
       >
-        <figcaption v-if="title" class="map-legend__title">
-          {{ title }}
+        <figcaption
+          v-if="heading"
+          class="map-legend__heading"
+          :title="headingLine"
+        >
+          <!-- The separator stays with the name, also when the rest is on a
+               second line -->
+          <span v-if="heading.quantity" class="map-legend__name">
+            <span class="map-legend__quantity">{{ heading.quantity }}</span>
+            <span
+              v-if="heading.period || heading.unit"
+              class="map-legend__separator"
+              >{{ ' · ' }}</span
+            >
+          </span>
+          <span class="map-legend__details">
+            <span>{{ beforeUnit }}</span>
+            <span class="map-legend__unit">{{ heading.unit }}</span>
+          </span>
         </figcaption>
+        <component
+          :is="heading ? 'div' : 'figcaption'"
+          v-if="(title && !(isCramped && heading)) || shownAge"
+          class="map-legend__title"
+          :class="{ 'map-legend__title--below': heading }"
+        >
+          {{ title }}
+          <span v-if="shownAge" class="map-legend__age">{{
+            title ? `· ${shownAge}` : shownAge
+          }}</span>
+        </component>
         <p v-if="caption" class="map-legend__caption">{{ caption }}</p>
-        <ColourBar
-          v-if="useGradients"
-          :colourMap="colourMap"
-          :layout="layout"
-          :lineHeight="lineHeight"
-          :label="barLabel"
-        />
-        <ColourLegendTable v-else :colourMap="colourMap" />
+        <div v-if="pending === 'failed'" class="map-legend__failed">
+          <UiIcon
+            name="mdi-alert-circle-outline"
+            size="sm"
+            class="tw:text-(--ui-error)"
+          />
+          <output>{{ t('wms.legendFailed') }}</output>
+          <UiButton size="sm" variant="outlined" @click="emit('retry')">{{
+            t('mapStatus.retry')
+          }}</UiButton>
+        </div>
+        <!-- Unseen while loading, so that the legend keeps its size -->
+        <div
+          v-else
+          :class="{ 'map-legend__scale--loading': pending === 'loading' }"
+        >
+          <ColourBar
+            v-if="useGradients"
+            :colourMap="colourMap"
+            :layout="layout"
+            :lineHeight="lineHeight"
+            :label="barLabel"
+          />
+          <ColourLegendTable v-else :colourMap="colourMap" />
+          <ul v-if="swatches.length" class="map-legend__swatches">
+            <li v-for="swatch in swatches" :key="swatch.label">
+              <span
+                class="map-legend__swatch"
+                aria-hidden="true"
+                :style="{ backgroundColor: swatch.color }"
+              />
+              {{ swatch.label }}
+            </li>
+          </ul>
+          <div v-if="note" class="map-legend__note">{{ note }}</div>
+        </div>
       </div>
       <!-- In the label font, to measure the labels -->
       <span ref="probe" class="map-legend__probe" aria-hidden="true">
@@ -77,6 +134,8 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useElementSize, useStorage } from '@vueuse/core'
 import type { ColourMap } from '@deltares/fews-wms-requests'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import ColourBar from '@/components/wms/ColourBar.vue'
 import ThresholdKey from '@/components/wms/ThresholdKey.vue'
 import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
@@ -94,13 +153,29 @@ import {
 } from '@/lib/legend/sliderPlacement'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
+  headingText,
+  type LegendHeading,
+  type LegendSwatch,
+} from '@/lib/legend/legendInfo'
+import {
   isKeyFolded as isFoldedFor,
   type KeyChoice,
 } from '@/lib/legend/keyLayout'
 import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
 
 interface Props {
+  /** The configured title of the colour scale */
   title?: string
+  /** What the colours are of: quantity, period and unit */
+  heading?: LegendHeading
+  /** The colours that are not in the list: no data, outside the scale */
+  swatches?: LegendSwatch[]
+  /** What the colours do not show at this time */
+  note?: string
+  /** How old the data is, for a map that says it nowhere else */
+  age?: string
+  /** The colours are not yet, or could not be, those of the picture */
+  pending?: 'loading' | 'failed'
   /** What else the layer draws, such as lines that move */
   caption?: string
   colourMap?: ColourMap
@@ -121,7 +196,12 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   title: '',
+  heading: undefined,
+  swatches: () => [],
+  note: '',
+  age: '',
   caption: undefined,
+  pending: undefined,
   colourMap: () => [],
   levels: () => [],
   hiddenKinds: () => [],
@@ -133,6 +213,7 @@ const selectedLevels = defineModel<string[]>('selectedLevels', {
 })
 
 const emit = defineEmits<{
+  retry: []
   /** Where the slider goes, nothing when it can stay at its base */
   placeSlider: [placement: SliderPlacement | undefined]
 }>()
@@ -142,6 +223,8 @@ const { t } = useI18n()
 /** Width kept free for the scale bar, which changes while zooming */
 const SCALE_RESERVE = 115
 const BORDER = 2
+/** The first line is in the font of the plate, the measured labels smaller */
+const HEADING_FONT_SCALE = 1.25
 /** An open panel does not squeeze the legend */
 const MAX_TOP_INSET = 120
 
@@ -208,10 +291,49 @@ const layout = computed(() =>
 const MAX_WIDTH = COLOUR_BAR_MAX_WIDTH + 32
 const MAX_LINE_WIDTH = 360
 
+const headingLine = computed(() =>
+  props.heading ? headingText(props.heading) : '',
+)
+const ageLineWidth = computed(() =>
+  props.age
+    ? Math.ceil(
+        measure.value([props.title, props.age].filter(Boolean).join(' · ')),
+      ) + 16
+    : 0,
+)
+/** The period, with what separates it from the unit */
+const beforeUnit = computed(() => {
+  const { period, unit } = props.heading ?? {}
+  return period && unit ? `${period} · ` : (period ?? '')
+})
+/** The gradient legend is as wide as its bar, or its texts when longer */
+const coloursWidth = computed(() => {
+  const headingWidth = headingLine.value
+    ? Math.ceil(measure.value(headingLine.value) * HEADING_FONT_SCALE) + 16
+    : 0
+  return Math.max(
+    layout.value.width,
+    Math.min(
+      Math.max(headingWidth, ageLineWidth.value),
+      available.value - BORDER,
+      MAX_WIDTH,
+    ),
+  )
+})
+
+/** At the end of the line of the title, and only when it fits on that line */
+const shownAge = computed(() => {
+  const room = Math.min(
+    props.useGradients ? coloursWidth.value : available.value - BORDER,
+    MAX_WIDTH,
+  )
+  return ageLineWidth.value <= room ? props.age : ''
+})
+
 const plateStyle = computed(() => {
   const maxHeight = heightLimit.value && `${heightLimit.value}px`
   if (props.useGradients && !hasKey.value) {
-    return { width: `${layout.value.width + BORDER}px`, maxHeight }
+    return { width: `${coloursWidth.value + BORDER}px`, maxHeight }
   }
   const width = hasKey.value
     ? available.value
@@ -221,7 +343,7 @@ const plateStyle = computed(() => {
 /** The levels on the same plate do not change the colours */
 const coloursStyle = computed(() =>
   props.useGradients
-    ? { width: `${layout.value.width}px` }
+    ? { width: `${coloursWidth.value}px` }
     : { maxWidth: `${Math.min(available.value, MAX_WIDTH) - BORDER}px` },
 )
 
@@ -244,6 +366,40 @@ onMounted(() => {
 const { height: mapHeight } = useElementSize(mapElement)
 const heightLimit = ref<number>()
 const isScrolling = ref(false)
+
+// On a low map the status line can come down to the legend. It then closes up,
+// and leaves out the configured title of the scale below the line that says
+// what the colours are of
+const isCramped = ref(false)
+/** As the legend is when it has its room */
+let fullHeight = 0
+const statusPlate = shallowRef<HTMLElement>()
+onMounted(() => {
+  statusPlate.value =
+    mapElement.value?.querySelector<HTMLElement>(
+      '[data-testid="map-status"]',
+    ) ?? undefined
+})
+const { width: statusWidth, height: statusHeight } = useElementSize(
+  statusPlate,
+  undefined,
+  { box: 'border-box' },
+)
+
+function updateCramped(): void {
+  const status = statusPlate.value?.getBoundingClientRect()
+  if (!status?.height || !plate.value) {
+    isCramped.value = false
+    return
+  }
+  const { bottom, left, right, height } = plate.value.getBoundingClientRect()
+  if (!isCramped.value) fullHeight = height
+  // As it would be with its room, or it would come and go
+  isCramped.value =
+    status.bottom > bottom - fullHeight &&
+    status.left < right &&
+    status.right > left
+}
 
 // The threshold levels: as a list or, with little room, as one line
 
@@ -314,6 +470,7 @@ function sliderLeft(element: HTMLElement): number {
 }
 
 function updateHeights(): void {
+  updateCramped()
   const height = mapHeight.value
   if (!root.value || !plate.value || height === 0) {
     heightLimit.value = undefined
@@ -360,6 +517,8 @@ watch(
     probeHeight,
     keyListHeight,
     sliderValueWidth,
+    statusWidth,
+    statusHeight,
     () => props.slider?.element,
     () => props.slider?.base,
   ],
@@ -376,7 +535,8 @@ function onKeydown(event: KeyboardEvent): void {
 
 // With the values as they are, also when the labels are rounded
 const barLabel = computed(
-  () => `${props.title}: ${values.value[0]} – ${values.value.at(-1)}`,
+  () =>
+    `${headingLine.value || props.title}: ${values.value[0]} – ${values.value.at(-1)}`,
 )
 </script>
 
@@ -423,8 +583,113 @@ const barLabel = computed(
   border-top: var(--ui-border-width) solid var(--ui-border);
 }
 
+.map-legend__plate--cramped {
+  padding-block: 1px 0;
+}
+
+.map-legend__plate--cramped .map-legend__colours--second {
+  margin-top: 0;
+  padding-top: 1px;
+}
+
+.map-legend__plate--cramped .map-legend__heading {
+  margin-bottom: 0;
+}
+
+.map-legend__heading,
 .map-legend__title {
   margin: 0 0 2px;
+  padding-inline: 8px;
+}
+
+.map-legend__heading {
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+/* With little room the name gives way first; when even a short name and the
+   period do not fit on one line, the period goes to a second line and the name
+   has the first. The unit is never cut */
+.map-legend__name {
+  display: flex;
+  flex: 1 1 8ch;
+  max-width: max-content;
+  min-width: 0;
+}
+
+.map-legend__separator {
+  flex: none;
+  white-space: pre;
+}
+
+.map-legend__quantity {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.map-legend__details {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+
+.map-legend__unit {
+  white-space: nowrap;
+}
+
+.map-legend__title--below,
+.map-legend__swatches,
+.map-legend__note {
+  font-size: 0.85em;
+}
+
+.map-legend__age {
+  white-space: nowrap;
+}
+
+.map-legend__title--below {
+  color: var(--ui-muted);
+}
+
+.map-legend__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 2px 0;
+  padding-inline: 8px;
+  list-style: none;
+}
+
+.map-legend__swatches li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ui-muted);
+}
+
+.map-legend__note {
+  padding-inline: 8px;
+  font-weight: 600;
+}
+
+.map-legend__scale--loading {
+  visibility: hidden;
+}
+
+.map-legend__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
   padding-inline: 8px;
 }
 

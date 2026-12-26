@@ -5,7 +5,7 @@ const story = 'wms/panel/SpatialDisplayShortcuts/Default'
 const aggregationSelect = (page: Page) =>
   page.getByRole('combobox', { name: 'Accumulation' })
 const memberTrigger = (page: Page) =>
-  page.getByRole('button', { name: /^Member #/ })
+  page.getByRole('button', { name: /^member \S/i })
 const memberGrid = (page: Page) => page.getByRole('group', { name: 'Member' })
 
 test('E opens the ensemble members and the arrow keys select one', async ({

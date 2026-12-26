@@ -5,21 +5,17 @@ import type {
   Style,
 } from '@deltares/fews-wms-requests'
 import {
-  effectScope,
-  EffectScope,
+  computed,
   inject,
   type InjectionKey,
-  MaybeRefOrGetter,
   provide,
   reactive,
   ref,
-  toValue,
-  watch,
-  watchEffect,
 } from 'vue'
 import { configManager } from '@/services/application-config'
-import { fetchWmsLegend, useWmsLegend } from '@/services/useWms'
+import { fetchWmsLegend } from '@/services/useWms'
 import { legendToRange, rangeToString, styleToId } from '@/lib/legend'
+import type { OutsideColours } from '@/lib/legend/legendInfo'
 
 export interface Range {
   min: number
@@ -27,8 +23,15 @@ export interface Range {
 }
 
 export interface ColourScale {
+  /** One scale for each layer and style: see getScaleId */
   id: string
+  styleId: string
   title: string
+  /** The title without the unit */
+  name: string
+  unit?: string
+  /** For no data and for values outside the scale, as FEWS sends them */
+  outsideColours: OutsideColours
   style?: string
   range: Range
   initialRange: Range
@@ -42,57 +45,80 @@ export interface ColourScale {
   useGradients: boolean
 }
 
+/**
+ * A style serves layers of other units, such as mm and J/m², so what FEWS says
+ * of a legend is of the layer and the style.
+ */
+export function getScaleId(layerName: string, style: Style): string {
+  return `${layerName}|${styleToId(style)}`
+}
+
 const useColourScalesStore = defineStore('colourScales', () => {
   const scales = ref<Record<string, ColourScale>>({})
   const processingScaleIds = ref<string[]>([])
-  // Each scale owns background watchers (legend polling, derived range state).
-  // Track their effect scopes so they can be stopped when a scale is removed,
-  // instead of leaking indefinitely.
-  const scopes = new Map<string, EffectScope>()
+  /** What the legend of each scale is asked with */
+  const sources = new Map<
+    string,
+    { layerName: string; style: Style; useDisplayUnits: boolean }
+  >()
+  // Answers of before the scales were cleared are of other settings
+  let generation = 0
+  /** The display units of the scales */
+  let units: boolean | undefined
+  /** The range each scale waits for the legend of */
+  const loading = new Map<ColourScale, string | undefined>()
 
-  function stopScope(styleId: string) {
-    scopes.get(styleId)?.stop()
-    scopes.delete(styleId)
-  }
-
-  function removeScale(styleId: string) {
-    stopScope(styleId)
-    const { [styleId]: _removed, ...rest } = scales.value
+  function removeScale(id: string) {
+    sources.delete(id)
+    const { [id]: _removed, ...rest } = scales.value
     scales.value = rest
   }
 
   function clearScales() {
-    for (const styleId of scopes.keys()) {
-      stopScope(styleId)
-    }
+    generation++
+    sources.clear()
     scales.value = {}
     processingScaleIds.value = []
   }
 
-  function setRange(styleId: string, range: Range) {
-    const scale = scales.value[styleId]
-    if (!scale) return
-    scale.range = range
+  // A range that the user set is of all layers with that style in that unit
+  function sameColours(scale: ColourScale): ColourScale[] {
+    return Object.values(scales.value).filter(
+      (other) => other.styleId === scale.styleId && other.unit === scale.unit,
+    )
   }
 
-  function resetRange(styleId: string) {
-    const scale = scales.value[styleId]
+  function setRange(id: string, range: Range) {
+    const scale = scales.value[id]
     if (!scale) return
-    scale.range = { ...scale.initialRange }
+    for (const other of sameColours(scale)) other.range = { ...range }
+  }
+
+  function resetRange(id: string) {
+    const scale = scales.value[id]
+    if (!scale) return
+    for (const other of sameColours(scale)) {
+      other.range = { ...other.initialRange }
+    }
   }
 
   async function addScale(
     style: Style,
-    layerName: MaybeRefOrGetter<string>,
+    layerName: string,
     useDisplayUnits: boolean,
-    activeStyles: MaybeRefOrGetter<Style[]>,
   ) {
+    // Scales of other units go, once: each map asks for its own after that
+    if (units !== undefined && units !== useDisplayUnits) clearScales()
+    units = useDisplayUnits
+
     const styleId = styleToId(style)
-    if (styleId in scales.value || processingScaleIds.value.includes(styleId)) {
+    const id = getScaleId(layerName, style)
+    if (id in scales.value || processingScaleIds.value.includes(id)) {
       return
     }
 
-    processingScaleIds.value.push(styleId)
+    processingScaleIds.value.push(id)
+    const askedIn = generation
 
     const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
@@ -100,7 +126,7 @@ const useColourScalesStore = defineStore('colourScales', () => {
     try {
       initialLegendGraphic = await fetchWmsLegend(
         baseUrl,
-        toValue(layerName),
+        layerName,
         useDisplayUnits,
         undefined,
         style,
@@ -109,68 +135,91 @@ const useColourScalesStore = defineStore('colourScales', () => {
       console.error(`Failed to fetch legend for style "${styleId}":`, error)
       return
     } finally {
-      processingScaleIds.value = processingScaleIds.value.filter(
-        (id) => id !== styleId,
-      )
+      if (askedIn === generation) {
+        processingScaleIds.value = processingScaleIds.value.filter(
+          (processing) => processing !== id,
+        )
+      }
     }
+    if (askedIn !== generation) return
 
     const legend = initialLegendGraphic.legend
-    const scale = reactive<ColourScale>({
-      id: styleId,
+    const isInitialRange = computed(
+      () =>
+        scale.range.min === scale.initialRange.min &&
+        scale.range.max === scale.initialRange.max,
+    )
+    const requestRange = computed(() =>
+      isInitialRange.value ? undefined : rangeToString(scale.range),
+    )
+    const scale: ColourScale = reactive({
+      id,
+      styleId,
       title: getScaleTitle(initialLegendGraphic, style),
+      name: initialLegendGraphic.title ?? style.title ?? '',
+      unit: initialLegendGraphic.unit,
+      outsideColours: {
+        missingValueColor: initialLegendGraphic.missingValueColor,
+        belowRangeColor: initialLegendGraphic.belowRangeColor,
+        aboveRangeColor: initialLegendGraphic.aboveRangeColor,
+      },
       style: style.name,
       colourMap: legend,
       range: legendToRange(legend),
       initialRange: legendToRange(legend),
-      isInitialRange: true,
-      requestRange: undefined,
+      isInitialRange,
+      requestRange,
+      legendRange: undefined,
+      hasLegendFailed: false,
       useGradients: !legend.some((entry) => entry.colorSmoothing === false),
     })
-    scales.value[styleId] = scale
+    const chosen = sameColours(scale).find((other) => !other.isInitialRange)
+    if (chosen) scale.range = { ...chosen.range }
+    sources.set(id, { layerName, style, useDisplayUnits })
+    scales.value[id] = scale
+  }
 
-    // Run this scale's watchers in their own scope so they can be disposed
-    // together when the scale is removed or the store is cleared.
-    const scope = effectScope()
-    scopes.set(styleId, scope)
+  /**
+   * Makes the colours of a scale those of the range that the map is drawn
+   * with. For whoever shows the scale, each time that range changes: the
+   * legend and the picture then use the same one.
+   */
+  async function loadLegend(id: string, { again = false } = {}) {
+    const scale = scales.value[id]
+    const source = sources.get(id)
+    if (!scale || !source) return
+    const range = scale.requestRange
+    const isLoaded = scale.legendRange === range
+    if (!again && isLoaded) return
+    if (!again && loading.has(scale) && loading.get(scale) === range) return
 
-    scope.run(() => {
-      watchEffect(() => {
-        scale.isInitialRange =
-          scale.range.min === scale.initialRange.min &&
-          scale.range.max === scale.initialRange.max
-
-        scale.requestRange = scale.isInitialRange
-          ? undefined
-          : rangeToString(scale.range)
-      })
-
-      const newLegendGraphic = useWmsLegend(
-        baseUrl,
-        layerName,
-        useDisplayUnits,
-        () => scale.requestRange,
-        style,
-        activeStyles,
-        () => (scale.hasLegendFailed = true),
+    loading.set(scale, range)
+    scale.hasLegendFailed = false
+    const isOutdated = () =>
+      scales.value[id] !== scale || scale.requestRange !== range
+    try {
+      const { legend } = await fetchWmsLegend(
+        configManager.get('VITE_FEWS_WEBSERVICES_URL'),
+        source.layerName,
+        source.useDisplayUnits,
+        range,
+        source.style,
       )
-      watch(
-        () => scale.requestRange,
-        () => (scale.hasLegendFailed = false),
-        { flush: 'sync' },
-      )
-
-      watch(newLegendGraphic, () => {
-        if (newLegendGraphic.value?.legend === undefined) return
-        scale.colourMap = newLegendGraphic.value.legend
-        scale.legendRange = scale.requestRange
-        scale.hasLegendFailed = false
-      })
-    })
+      if (isOutdated() || !legend) return
+      scale.colourMap = legend
+      scale.legendRange = range
+    } catch (error) {
+      console.error('Failed to fetch the legend:', error)
+      if (!isOutdated()) scale.hasLegendFailed = true
+    } finally {
+      if (loading.get(scale) === range) loading.delete(scale)
+    }
   }
 
   return {
     scales,
     addScale,
+    loadLegend,
     removeScale,
     clearScales,
     setRange,

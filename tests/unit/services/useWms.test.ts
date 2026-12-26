@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useWmsLayerCapabilities, useWmsLegend } from '@/services/useWms'
+import { useWmsLayerCapabilities } from '@/services/useWms'
 
 interface Request {
   name: string
@@ -106,26 +106,5 @@ describe('the state of the layer', () => {
     expect(result.state.value).toBe('ready')
     app.unmount()
     vi.restoreAllMocks()
-  })
-})
-
-describe('useWmsLegend', () => {
-  it('ignores the legend of an earlier range', async () => {
-    const range = ref('0,1')
-    const style = { name: 'speed', title: 'Speed' }
-    const { result, app } = withSetup(() =>
-      useWmsLegend('http://test', 'currents', true, range, style, [style]),
-    )
-    range.value = '0,5'
-    await nextTick()
-    range.value = '0,9'
-    await nextTick()
-    const [first, second] = requests
-    second.answer({ title: '0,9' })
-    await flush()
-    first.answer({ title: '0,5' })
-    await flush()
-    expect(result.value?.title).toBe('0,9')
-    app.unmount()
   })
 })

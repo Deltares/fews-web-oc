@@ -549,7 +549,7 @@ test.describe('a sliding row', () => {
         expect(await layer(page).boundingBox()).toEqual(before)
         // The picker of the member steps with a wheel, but not a sideways one
         await expect(
-          others(page).getByRole('button', { name: 'Member #1' }),
+          others(page).getByRole('button', { name: 'member 1 of 50' }),
         ).toBeVisible()
       })
     }

@@ -77,6 +77,7 @@ test.each(['en-GB', 'de'])(
 test('shows an invalid date as such when split into parts', () => {
   expect(formatDisplayDateParts(new Date('x'), 'dateTimeZone')).toEqual({
     date: '',
+    shortDate: '',
     time: 'Invalid Date',
     zone: '',
   })
@@ -88,4 +89,16 @@ test('shows server text that is not a date as it is', () => {
   expect(formatDisplayDateOrText('next run', 'dateTime')).toBe('next run')
   expect(formatDisplayDateOrText('', 'dateTime')).toBe('')
   expect(formatDisplayDateOrText(undefined, 'dateTime')).toBe('')
+})
+
+test('gives the date without its year, for narrow places', () => {
+  const date = new Date(2026, 11, 26, 18)
+  for (const [locale, shortDate] of [
+    ['en-GB', '26 Dec, '],
+    ['de', '26. Dez., '],
+  ]) {
+    expect(formatDisplayDateParts(date, 'dateTimeZone', locale).shortDate).toBe(
+      shortDate,
+    )
+  }
 })

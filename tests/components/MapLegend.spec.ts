@@ -418,3 +418,86 @@ test('opening the elevation value does not move the slider', async ({
   await page.waitForTimeout(300)
   expect(await slider.boundingBox()).toEqual(before)
 })
+
+for (const width of [390, 640]) {
+  test(`says what, over which period and in which unit, ${width}px`, async ({
+    page,
+  }) => {
+    await mount(page, 'Heading', { width })
+    const legend = page.getByRole('figure', { name: 'Map legend' })
+    const heading = legend.getByTitle('Precipitation · sum over 1 d · mm')
+    await expect(heading).toHaveText(/^Precipitation · sum over 1 d · mm$/)
+    // One row, not cut off
+    const fits = await heading.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    )
+    expect(fits).toBe(true)
+    expect((await heading.boundingBox())!.height).toBeLessThan(30)
+    await expect(legend.getByText('Classic (max 30 mm/hr)')).toBeVisible()
+    await expect(legend.getByRole('listitem')).toHaveText(['No data'])
+    await expect(legend.getByText('Values above 30 at this time')).toBeVisible()
+  })
+}
+
+test('ends the line of the title with the age, when that fits', async ({
+  page,
+}) => {
+  await mount(page, 'Age', { width: 360 })
+  await expect(page.getByRole('figure')).toContainText(
+    /Classic \(max 30 mm\/hr\)\s+· 16 h old/,
+  )
+  await mount(page, 'Age', { width: 200 })
+  await expect(page.getByText('Classic (max 30 mm/hr)')).toBeVisible()
+  await expect(page.getByText('16 h old')).toHaveCount(0)
+})
+
+test('keeps the swatches of a list of classes apart from the outside ones', async ({
+  page,
+}) => {
+  await mount(page, 'HeadingClasses', { width: 640, theme: 'dark' })
+  await expect(page.getByRole('listitem')).toHaveText(['Above 2'])
+  // A long name is shortened, never the period or the unit
+  const period = page.getByText('sum over 15 min · mm')
+  const plate = (await page.getByRole('figure').boundingBox())!
+  const box = (await period.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(plate.x + plate.width)
+  const border = await page
+    .locator('.box')
+    .first()
+    .evaluate((element) => getComputedStyle(element).borderColor)
+  expect(border).not.toBe('rgb(0, 0, 0)')
+})
+
+for (const [width, lang] of [
+  [320, 'en'],
+  [320, 'de'],
+  [340, 'de'],
+  [360, 'en'],
+] as const) {
+  test(`never cuts the unit, ${lang} at ${width}px`, async ({ page }) => {
+    await mount(page, lang === 'en' ? 'LongHeading' : 'LongHeadingGerman', {
+      width,
+    })
+    const plate = (await page.getByRole('figure').boundingBox())!
+    const unit = (await page
+      .getByText('mm/15 min', { exact: true })
+      .boundingBox())!
+    expect(unit.x).toBeGreaterThanOrEqual(plate.x)
+    expect(unit.x + unit.width).toBeLessThanOrEqual(plate.x + plate.width)
+  })
+}
+
+test('gives the name the first line when the period goes to the second', async ({
+  page,
+}) => {
+  await mount(page, 'LongHeading', { width: 320 })
+  const plate = (await page.getByRole('figure').boundingBox())!
+  const name = (await page
+    .getByText('Precipitation of the composite')
+    .boundingBox())!
+  const unit = (await page
+    .getByText('mm/15 min', { exact: true })
+    .boundingBox())!
+  expect(unit.y).toBeGreaterThan(name.y + name.height / 2)
+  expect(name.width).toBeGreaterThan(plate.width * 0.6)
+})

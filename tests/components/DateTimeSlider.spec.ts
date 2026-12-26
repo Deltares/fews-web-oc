@@ -329,17 +329,28 @@ test.describe('buttons', () => {
         }, width)
         const date = dateField(component)
         const next = component.getByRole('button', { name: 'Next time step' })
-        // The slider measures its new size after a frame or so: wait until
-        // the zone is shown if, and only if, the widest date leaves room
+        // The slider measures its new size after a frame or so, and may then
+        // change its font: wait until the zone is shown if, and only if, the
+        // widest date leaves room, and nothing moves any more
+        let former = ''
         await expect
-          .poll(() =>
-            date.evaluate((el) => {
-              const zone = el.firstElementChild!.lastElementChild!
-              const room = el.getBoundingClientRect().width
-              const needed = el.lastElementChild!.getBoundingClientRect().width
-              const isShown = getComputedStyle(zone).visibility === 'visible'
-              return isShown === room >= needed - 0.5
-            }),
+          .poll(
+            async () => {
+              const layout = await date.evaluate((el) => {
+                const zone = el.firstElementChild!.lastElementChild!
+                const room = el.getBoundingClientRect().width
+                const needed =
+                  el.lastElementChild!.getBoundingClientRect().width
+                const isShown = getComputedStyle(zone).visibility === 'visible'
+                return isShown === room >= needed - 0.5
+                  ? `${room} ${needed} ${isShown}`
+                  : ''
+              })
+              const isStill = layout !== '' && layout === former
+              former = layout
+              return isStill
+            },
+            { intervals: [150] },
           )
           .toBe(true)
 
@@ -600,67 +611,19 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByTestId('selected')).toHaveText(at(12))
   })
 
-  test('is kept while the slider plays by itself, until the user stops it', async ({
-    mount,
-  }) => {
-    const component = await mount(story, { steps: [1], autoPlay: true })
-    const selected = component.getByTestId('selected')
-    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
-    await expect(selected).not.toHaveText(at(8))
-    // Playing by itself is not a choice of the user
-    await expect(component.getByTestId('requested')).toHaveText(at(8))
-    // The time that was asked for is one of the dates: nothing is missing
-    await expect(
-      component.getByTestId('slider-requested-unavailable'),
-    ).toHaveCount(0)
-    await component.getByRole('button', { name: 'Pause' }).click()
-    await expect(component.getByTestId('requested')).toHaveText('undefined')
-  })
-
-  test('goes on from where it is when the dates are renewed while it plays', async ({
-    mount,
-  }) => {
-    const component = await mount(story, { steps: [1], autoPlay: true })
-    const hour = async () =>
-      new Date(
-        (await component.getByTestId('selected').textContent()) ?? '',
-      ).getUTCHours()
-    await expect.poll(hour).toBeGreaterThan(9)
-    // The same dates again, as after each sync of the system time
-    await component.update({ steps: [1, 6], autoPlay: true })
-    const hours: number[] = []
-    for (let count = 0; count < 12; count++) {
-      hours.push(await hour())
-      await component.page().waitForTimeout(100)
-    }
-    // Not back to 08:00, which was asked for
-    expect(Math.min(...hours)).toBeGreaterThan(9)
-    await expect(component.getByTestId('requested')).toHaveText(at(8))
-  })
-
-  test('starts at the time that was asked for when it plays before its dates arrive', async ({
+  test('stays on the map with autoplay, which does not leave it', async ({
     mount,
   }) => {
     const component = await mount(story, { steps: [], autoPlay: true })
-    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
-    const seen = await component
-      .getByTestId('selected')
-      .evaluateHandle((element) => {
-        const texts: string[] = []
-        new MutationObserver(() =>
-          texts.push(element.textContent ?? ''),
-        ).observe(element, {
-          childList: true,
-          characterData: true,
-          subtree: true,
-        })
-        return texts
-      })
     await component.update({ steps: [1], autoPlay: true })
-    await expect(component.getByTestId('selected')).not.toHaveText(at(8))
-    // From 08:00 on, not from the first date
-    const first = (await seen.jsonValue()).find((text) => text !== at(8))
-    expect(new Date(first ?? '').getUTCHours()).toBe(9)
+    const selected = component.getByTestId('selected')
+    await expect(selected).toHaveText(at(8))
+    await expect(
+      component.getByRole('button', { name: 'Play', exact: true }),
+    ).toBeVisible()
+    await component.page().waitForTimeout(1500)
+    await expect(selected).toHaveText(at(8))
+    await expect(component.getByTestId('requested')).toHaveText(at(8))
   })
 
   test('only a choice of the user counts as a change by hand, and forgets the time that was asked for', async ({
@@ -747,4 +710,310 @@ test.describe('a time that was asked for', () => {
     await component.getByRole('button', { name: 'Pause' }).click()
     await expect(component.getByTestId('busy')).toHaveText('false')
   })
+})
+
+test.describe('autoplay', () => {
+  const story = 'general/DateTimeSlider/AutoPlay'
+
+  /** The indices the slider shows, in order, for a while */
+  async function watchIndex(component: Locator, milliseconds: number) {
+    const slider = component.getByRole('slider')
+    const seen: number[] = []
+    const end = Date.now() + milliseconds
+    while (Date.now() < end) {
+      const index = Number(await slider.inputValue())
+      if (seen.at(-1) !== index) seen.push(index)
+      await component.page().waitForTimeout(30)
+    }
+    return seen
+  }
+
+  test('loops over the last steps of an observation and still follows', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { before: 40, after: 0 })
+    const slider = component.getByRole('slider')
+    // It opens at the newest
+    await expect(slider).toHaveValue('40')
+    await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+    const seen = await watchIndex(component, 2500)
+    expect(Math.min(...seen)).toBe(17)
+    await expect(component.getByTestId('following')).toHaveText('true')
+    // The button says where the map is, not what it will go back to
+    await expect(
+      component.getByRole('button', { name: /^Follow/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    await expect(component.getByTestId('rail-loop')).toBeVisible()
+  })
+
+  test('loops from now on for a forecast, also after new dates', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { before: 6, after: 6 })
+    await expect(component.getByRole('slider')).toHaveValue('6')
+    expect(Math.min(...(await watchIndex(component, 1500)))).toBe(6)
+    await component.update({ before: 6, after: 8 })
+    expect(Math.min(...(await watchIndex(component, 1500)))).toBe(6)
+  })
+
+  test('goes over the whole period when that is chosen', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { before: 6, after: 6 })
+    await component.getByRole('button', { name: 'Playback options' }).click()
+    await page
+      .getByRole('menuitemradio', { name: 'Repeat the whole period' })
+      .click()
+    expect(Math.min(...(await watchIndex(component, 2500)))).toBe(0)
+    await expect(component.getByTestId('rail-loop')).toHaveCount(0)
+  })
+
+  test('stays where the user stops it, and Follow goes back to now', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { before: 40, after: 0 })
+    const slider = component.getByRole('slider')
+    await expect(slider).not.toHaveValue('40')
+    await component.getByRole('button', { name: 'Pause' }).click()
+    await expect(component.getByTestId('following')).toHaveText('false')
+    await component.getByRole('button', { name: /^Follow/ }).click()
+    await expect(slider).toHaveValue('40')
+  })
+
+  test('the follow button stops it at now', async ({ mount }) => {
+    const component = await mount(story, { before: 40, after: 0 })
+    const slider = component.getByRole('slider')
+    await expect(slider).not.toHaveValue('40')
+    await component.getByRole('button', { name: /^Follow/ }).click()
+    await expect(slider).toHaveValue('40')
+    await expect(
+      component.getByRole('button', { name: 'Play', exact: true }),
+    ).toBeVisible()
+    await expect(
+      component.getByRole('button', { name: /^Follow/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  for (const [from, prop] of [
+    ['the address', 'asked'],
+    ['the snapshot strip', 'chosen'],
+  ]) {
+    test(`stops at a time chosen in ${from}`, async ({ mount }) => {
+      const props = { before: 40, after: 0 }
+      const component = await mount(story, props)
+      const slider = component.getByRole('slider')
+      await expect(slider).not.toHaveValue('40')
+      await component.update({ ...props, [prop]: 5 })
+      await expect(slider).toHaveValue('5')
+      await component.page().waitForTimeout(500)
+      await expect(slider).toHaveValue('5')
+      await expect(
+        component.getByRole('button', { name: 'Play', exact: true }),
+      ).toBeVisible()
+    })
+  }
+
+  test('stops at the time the back button gives, then follows with one click', async ({
+    mount,
+  }) => {
+    // Back twice: a time asked for, and another one after it
+    const props = { before: 40, after: 0 }
+    const component = await mount(story, props)
+    const slider = component.getByRole('slider')
+    const follow = component.getByRole('button', { name: /^Follow/ })
+    await expect(slider).not.toHaveValue('40')
+    await component.update({ ...props, asked: 5 })
+    await component.update({ ...props, asked: 9 })
+    await expect(slider).toHaveValue('9')
+    await follow.click()
+    await expect(slider).toHaveValue('40')
+    await expect(component.getByTestId('following')).toHaveText('true')
+    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('does not say it is following while it plays', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(story, { before: 40, after: 0 })
+    await component.getByRole('button', { name: /^Follow/ }).hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Follow current time')
+  })
+
+  test('does not start when less motion is asked for', async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const component = await mount(story, { before: 40, after: 0 })
+    await expect(
+      component.getByRole('button', { name: 'Play', exact: true }),
+    ).toBeVisible()
+    await expect(component.getByRole('slider')).toHaveValue('40')
+  })
+})
+
+test.describe('marks and data', () => {
+  const story = 'general/DateTimeSlider/Marks'
+
+  test('marks now and T0 by step, with text', async ({ mount }) => {
+    const component = await mount(story, { width: 900 })
+    const track = (await component
+      .locator('[data-slot=slider-track]')
+      .boundingBox())!
+    const x = async (testId: string) =>
+      (await component.getByTestId(testId).boundingBox())!.x - track.x
+    await expect(component.getByTestId('rail-now')).toHaveText('Now')
+    await expect(component.getByTestId('rail-run')).toHaveText('T0')
+    // Now is between step 6 and 7 of 24, T0 at step 2
+    expect(await x('rail-now')).toBeGreaterThan((track.width * 6) / 24)
+    expect(await x('rail-now')).toBeLessThan((track.width * 7) / 24 + 2)
+    expect(
+      Math.abs((await x('rail-run')) - (track.width * 2) / 24),
+    ).toBeLessThan(3)
+    await expect(component.getByTestId('rail-future')).toBeVisible()
+  })
+
+  test('keeps the labels of now and T0 apart when they are close', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 390, runHour: 6 })
+    const run = (await component.getByTestId('rail-run').boundingBox())!
+    const now = (await component.getByTestId('rail-now').boundingBox())!
+    expect(run.x + run.width).toBeLessThanOrEqual(now.x)
+  })
+
+  test('points past the end when now is after the last step', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 600, nowHour: 40 })
+    await expect(component.getByTestId('rail-now')).toHaveText('Now →')
+    await expect(component.getByTestId('rail-future')).toHaveCount(0)
+  })
+
+  test('points before the start for a run from before the dates', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 600, runHour: -0.9 })
+    await expect(component.getByTestId('rail-run')).toHaveText('← T0')
+    await expect(component.locator('.slider-rail__line--run')).toHaveCount(0)
+  })
+
+  test.describe('on the narrowest phone', () => {
+    test.use({
+      hasTouch: true,
+      isMobile: true,
+      timezoneId: 'Europe/Amsterdam',
+    })
+
+    test('keeps the time zone without the year', async ({ mount }) => {
+      const component = await mount(story, { width: 320, thisYear: true })
+      await expect(
+        component.locator('.datetime-slider__date-time > :last-child'),
+      ).toBeVisible()
+    })
+  })
+
+  test('keeps the loop length beside the arrow past the end', async ({
+    mount,
+  }) => {
+    const component = await mount('general/DateTimeSlider/AutoPlay', {
+      before: 400,
+      after: 0,
+      width: 390,
+      playInterval: 60_000,
+    })
+    await expect(component.getByTestId('rail-loop-length')).toBeVisible()
+  })
+
+  test('the data text shortens, then goes, before the date or buttons', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 1000 })
+    const info = component.getByTestId('data-info')
+    await expect(info).toHaveText('Forecast · T0 26 Dec 01:00 · 16 h old')
+    await component.update({ width: 560 })
+    await expect(info).toHaveText('16 h old')
+    await component.update({ width: 390 })
+    await expect(info).toHaveCount(0)
+    for (const name of ['Previous time step', 'Play', 'Next time step']) {
+      await expect(
+        component.getByRole('button', { name, exact: true }),
+      ).toBeVisible()
+    }
+  })
+
+  test('a narrow slider gives up the year before the zone', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 600, thisYear: true })
+    const date = component.locator('.datetime-slider__date')
+    const zone = component.locator('.datetime-slider__date-time > :last-child')
+    const year = String(new Date().getFullYear())
+    await expect(date).toContainText(year)
+    // Narrower until the year goes: the zone is still there then
+    let width = 600
+    while ((await date.textContent())?.includes(year) && width > 250) {
+      width -= 5
+      await component.update({ width, thisYear: true })
+      await component.page().waitForTimeout(50)
+    }
+    await expect(date).not.toContainText(year)
+    await expect(zone).toBeVisible()
+  })
+
+  test('the label of the thumb stays inside the slider', async ({ mount }) => {
+    const component = await mount(story, { width: 600 })
+    await component.locator('[data-slot=slider-thumb]').hover()
+    const label = component.getByTestId('slider-thumb-label')
+    await expect(label).toBeVisible()
+    const top = (await component.locator('.datetime-slider').boundingBox())!.y
+    expect((await label.boundingBox())!.y).toBeGreaterThan(top)
+  })
+
+  test('the colour strip says what it shows', async ({ mount }) => {
+    const component = await mount(story, { width: 900 })
+    const strip = component.getByRole('img', {
+      name: /^Highest value in the whole layer, all members at .*: 6 mm$/,
+    })
+    await expect(strip).toBeVisible()
+    const box = (await strip.boundingBox())!
+    await strip.hover({ position: { x: (box.width * 10) / 24, y: 2 } })
+    await expect(strip.locator('title')).toHaveText(/: 10 mm$/)
+    await expect(strip.locator('rect')).toHaveCount(25)
+  })
+})
+
+test('a narrow slider chooses what repeats on the rail', async ({ mount }) => {
+  const component = await mount('general/DateTimeSlider/AutoPlay', {
+    before: 40,
+    after: 0,
+    width: 390,
+  })
+  await expect(
+    component.getByRole('button', { name: 'Playback options' }),
+  ).toHaveCount(0)
+  const whole = component.getByRole('button', {
+    name: 'Repeat the whole period',
+  })
+  await expect(whole).toHaveText('↻ 23 h')
+  await expect(whole).toHaveAttribute('aria-pressed', 'false')
+  await whole.click()
+  await expect(whole).toHaveText('↻ 40 h')
+  await expect(whole).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('autoplay starts at now again on another map', async ({ mount }) => {
+  // Slow enough to see where it starts
+  const props = { after: 0, playInterval: 700 }
+  const component = await mount('general/DateTimeSlider/AutoPlay', {
+    ...props,
+    before: 40,
+  })
+  const slider = component.getByRole('slider')
+  await expect(slider).not.toHaveValue('40')
+  await component.update({ ...props, before: 60, mapKey: 'other' })
+  await expect(slider).toHaveValue('60')
+  await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
 })

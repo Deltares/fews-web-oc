@@ -50,7 +50,13 @@
       <MapLegend
         v-model:selectedLevels="warningLevelsStore.selectedWarningLevelIds"
         :colourMap="currentColourScale?.colourMap"
-        :title="currentColourScale?.title"
+        :title="currentColourScale?.name"
+        :heading="legendHeading"
+        :swatches="legendSwatches"
+        :note="legendNote"
+        :age="legendAge"
+        :pending="legendPending"
+        @retry="retryLegend"
         :caption="streamlinesCaption"
         :useGradients="currentColourScale?.useGradients"
         :levels="crossedLevels"
@@ -321,7 +327,7 @@
       v-if="showDateTimeSlider"
       v-model:selectedDate="selectedDateOfSlider"
       :dates="times ?? []"
-      :now="timesDefault"
+      :now="specifiedTime"
       v-model:doFollowNow="doFollowNow"
       v-model:requestedDate="requestedDate"
       v-model:busy="isTimeBusy"
@@ -330,6 +336,10 @@
       :isLoading="isLoading"
       :pictureDate="pictureTime"
       :auto-play="!independentContext && settings.wmsLayer.autoPlay"
+      :mapKey="layerName"
+      :runStart="runStart"
+      :dataInfo="dataInfo"
+      @dataInfoOmitted="isDataInfoOmitted = $event"
     >
       <template #below-track>
         <SnapshotStrip
@@ -345,6 +355,8 @@
           v-else
           :values="maxValuesTimeSeries"
           :colour-scale="currentColourScale ?? null"
+          :selected-date="selectedDate"
+          :all-members="canSelectEnsemble"
           height="6px"
           class="tw:mb-1"
           style="margin-top: -7px"
@@ -370,6 +382,15 @@ import {
   type ComponentPublicInstance,
   useTemplateRef,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useCurrentTime } from '@/services/useCurrentTime'
+import { formatShortTime, getDataInfo, getRunStart } from '@/lib/time/dataInfo'
+import { toDisplayDateTime } from '@/lib/date/timeZone'
+import {
+  getExceededTop,
+  getLegendHeading,
+  getOutsideSwatches,
+} from '@/lib/legend/legendInfo'
 import {
   createPinia,
   disposePinia,
@@ -424,14 +445,13 @@ import type {
   TimeSeriesGridMaxValuesFilter,
 } from '@deltares/fews-pi-requests'
 import { LayerKind } from '@/lib/streamlines'
-import { useI18n } from 'vue-i18n'
 import {
+  getScaleId,
   provideColourScalesStore,
   useColourScalesStore,
 } from '@/stores/colourScales'
 import { usePhoneControls } from '@/services/usePhoneControls'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
-import { styleToId } from '@/lib/legend'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
 import type { ShowOnMapRequest } from '@/services/useShowOnMap'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
@@ -535,7 +555,7 @@ const emit = defineEmits([
   'retryLayer',
 ])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const phoneControls = usePhoneControls()
 
 const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
@@ -959,7 +979,9 @@ watch(
       return
     }
 
-    const nextScaleIds = styles.map(styleToId)
+    const nextScaleIds = styles.map((style) =>
+      getScaleId(legendLayerName(), style),
+    )
     const hasStyleChanges =
       nextScaleIds.length !== currentColourScaleIds.value.length ||
       nextScaleIds.some(
@@ -974,22 +996,39 @@ watch(
   { immediate: true },
 )
 
+// The legend of the range that the map is drawn with. Asked again when the
+// capabilities are renewed
+watch(
+  [
+    () => currentColourScale.value?.id,
+    () => currentColourScale.value?.requestRange,
+    () => props.layerCapabilities?.styles,
+  ],
+  ([id, , styles], [formerId, , formerStyles]) => {
+    if (!id) return
+    const again = id === formerId && styles !== formerStyles
+    void colourScalesStore.loadLegend(id, { again })
+  },
+  { immediate: true },
+)
+
 watch(
   () => userSettings.useDisplayUnits,
   () => {
-    colourScalesStore.clearScales()
+    // The store drops the scales of the former units
     addScalesForStyles(legendLayerStyles.value ?? [])
   },
 )
 
+// The capabilities of the last layer stay until those of the next one are here
+function legendLayerName(): string {
+  return props.layerCapabilities?.name ?? props.layerName
+}
+
 function addScalesForStyles(styles: Style[]): void {
+  const layerName = legendLayerName()
   styles.forEach((style) => {
-    colourScalesStore.addScale(
-      style,
-      props.layerName,
-      userSettings.useDisplayUnits,
-      () => props.layerCapabilities?.styles ?? [],
-    )
+    colourScalesStore.addScale(style, layerName, userSettings.useDisplayUnits)
   })
 }
 
@@ -1061,19 +1100,116 @@ function getDefaultLayerKind() {
   return LayerKind.Streamline
 }
 
+const currentTime = useCurrentTime()
+
+// FEWS mostly sends the last time as its default. The map then opens at the
+// time nearest to now, which for a forecast is not its end.
+const specifiedTime = computed(() => {
+  const time = props.timesDefault
+  return time?.getTime() === props.times?.at(-1)?.getTime() ? undefined : time
+})
+
+const runStart = computed(() => getRunStart(props.layerCapabilities))
+const dataInfo = computed(() =>
+  showLayer.value
+    ? getDataInfo(props.layerCapabilities, currentTime.value, locale.value, t)
+    : [],
+)
+
+// A slider without room for it, as on a phone, leaves the age to the legend
+const isDataInfoOmitted = ref(false)
+const legendAge = computed(() =>
+  showDateTimeSlider.value && isDataInfoOmitted.value
+    ? (dataInfo.value.at(-1) ?? '')
+    : '',
+)
+
+// What the legend says is of the picture, which follows the slider with a delay
+const shownDate = computed(() => pictureTime.value ?? selectedDate.value)
+
+const legendHeading = computed(() => {
+  const label = doShowAggregated.value ? selectedAggregationLabel.value : null
+  const item = aggregations.value.find(({ id }) => id === label)
+  const scale = currentColourScale.value
+  if (!props.layerCapabilities || !scale) return undefined
+  // Without the start of a run, FEWS says nothing about where a sum starts.
+  // Not item.startDate: that follows the slider, ahead of the picture
+  const run = runStart.value
+  const shown = shownDate.value
+  const start = run && shown && run < shown ? run : undefined
+  return getLegendHeading(
+    {
+      quantity: props.layerCapabilities.title,
+      unit: scale.unit,
+      aggregation: item && {
+        type: item.type,
+        label: item.label,
+        startDate:
+          start &&
+          formatShortTime(
+            start,
+            currentTime.value,
+            locale.value,
+            // A report is read on another day
+            props.independentContext || !isSameDisplayDay(start, shown!),
+          ),
+      },
+    },
+    t,
+  )
+})
+const legendSwatches = computed(() => {
+  const scale = currentColourScale.value
+  return scale
+    ? getOutsideSwatches(scale.colourMap, scale.outsideColours, t)
+    : []
+})
+function isSameDisplayDay(first: Date, second: Date): boolean {
+  return toDisplayDateTime(first).hasSame(toDisplayDateTime(second), 'day')
+}
+
+// The highest values of the layer are of all members and of no elevation
+// Colours of another range than the picture has would mislead
+const legendPending = computed(() => {
+  const scale = currentColourScale.value
+  if (!scale || scale.legendRange === scale.requestRange) return undefined
+  return scale.hasLegendFailed ? 'failed' : 'loading'
+})
+
+function retryLegend(): void {
+  const id = currentColourScale.value?.id
+  if (id) void colourScalesStore.loadLegend(id, { again: true })
+}
+
+const legendNote = computed(() => {
+  if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
+    return ''
+  }
+  const time = shownDate.value?.getTime()
+  const value = maxValuesTimeSeries.value.find(
+    ({ x }) => x.getTime() === time,
+  )?.y
+  // A list of classes names its highest one as open: ">= 100"
+  const scale = currentColourScale.value
+  const top = scale?.useGradients
+    ? getExceededTop(scale.colourMap, value)
+    : undefined
+  return top === undefined ? '' : t('wms.valuesAbove', { value: top })
+})
+
 // Clear of the date time slider, whose buttons are --ui-control-height high
-// (32px compact, 40px comfortable, 44px touch)
+// (32px compact, 40px comfortable, 44px touch), with marks above its track
 const offsetBottomControls = computed(() => {
   if (!showDateTimeSlider.value || !props.times?.length) return '0px'
   return showTimeSnapshotFrames.value
-    ? 'calc(102px + var(--ui-control-height))'
-    : 'calc(32px + var(--ui-control-height))'
+    ? 'calc(116px + var(--ui-control-height))'
+    : 'calc(46px + var(--ui-control-height))'
 })
 
 const elevationSliderBottom = computed(() => {
   return showTimeSnapshotFrames.value
-    ? 'calc(157px + var(--ui-control-height))'
-    : 'calc(87px + var(--ui-control-height))'
+    ? 'calc(171px + var(--ui-control-height))'
+    : 'calc(101px + var(--ui-control-height))'
 })
 
 const layerHasElevation = computed(() => {

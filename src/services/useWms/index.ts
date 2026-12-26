@@ -17,7 +17,6 @@ import {
   ref,
   Ref,
   toValue,
-  watch,
   watchEffect,
 } from 'vue'
 import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
@@ -31,7 +30,6 @@ import type {
   Style,
 } from '@deltares/fews-wms-requests'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { styleToId } from '@/lib/legend'
 import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getTimesFromCapabilities } from '@/lib/capabilities'
@@ -161,60 +159,6 @@ export function useWmsLayerCapabilities(
   return result
 }
 
-export function useWmsLegend(
-  baseUrl: string,
-  layerName: MaybeRefOrGetter<string>,
-  useDisplayUnits: MaybeRefOrGetter<boolean>,
-  colorScaleRange: MaybeRefOrGetter<string | undefined>,
-  style: MaybeRefOrGetter<Style>,
-  activeStyles: MaybeRefOrGetter<Style[]>,
-  onError?: () => void,
-): Ref<GetLegendGraphicResponse | undefined> {
-  const legendGraphic = ref<GetLegendGraphicResponse>()
-
-  watch(
-    [
-      () => toValue(layerName),
-      () => toValue(useDisplayUnits),
-      () => toValue(colorScaleRange),
-      () => toValue(style),
-      () => toValue(activeStyles),
-    ],
-    async (
-      [layerName, useDisplayUnits, colorScaleRange, style, activeStyles],
-      _former,
-      onCleanup,
-    ) => {
-      let isOutdated = false
-      onCleanup(() => (isOutdated = true))
-      if (layerName === '') {
-        legendGraphic.value = undefined
-        return
-      }
-
-      if (!activeStyles.some((s) => styleToId(s) === styleToId(style))) {
-        return
-      }
-
-      try {
-        const legend = await fetchWmsLegend(
-          baseUrl,
-          layerName,
-          useDisplayUnits,
-          colorScaleRange,
-          style,
-        )
-        if (!isOutdated) legendGraphic.value = legend
-      } catch (error) {
-        console.error('Failed to fetch the legend:', error)
-        if (!isOutdated) onError?.()
-      }
-    },
-  )
-
-  return legendGraphic
-}
-
 export function useWmsMaxValuesTimeSeries(
   baseUrl: string,
   filter: MaybeRefOrGetter<TimeSeriesGridMaxValuesFilter | undefined>,
@@ -224,14 +168,17 @@ export function useWmsMaxValuesTimeSeries(
   })
 
   const timeSeries = ref<TimeSeriesData[]>([])
-  watchEffect(async () => {
+  watchEffect(async (onCleanup) => {
     timeSeries.value = []
+    // An answer to an earlier filter is of another layer or period
+    let isStale = false
+    onCleanup(() => (isStale = true))
 
     const _filter = toValue(filter)
     if (!_filter) return
 
     const response = await piProvider.getTimeSeriesGridMaxValues(_filter)
-    if (!response?.timeSeries?.length) return
+    if (isStale || !response?.timeSeries?.length) return
 
     // We will always have only one series of maximum values for a layer.
     const series = response.timeSeries[0]

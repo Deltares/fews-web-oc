@@ -2,6 +2,9 @@ import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import { dateChangesByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import DateTimeSlider from './DateTimeSlider.vue'
+import DateTimeSliderValues from './DateTimeSliderValues.vue'
+import { systemTimeAuthority } from '@/services/system-time'
+import type { ColourScale } from '@/stores/colourScales'
 
 // Hourly dates over two weeks
 const dates = Array.from(
@@ -184,6 +187,136 @@ export const Requested = defineComponent({
           'output',
           { 'data-testid': 'by-hand' },
           String(dateChangesByHand.value - changesAtStart),
+        ),
+      ])
+  },
+})
+
+const HOUR_MS = 3_600_000
+
+/**
+ * Autoplay over hourly dates with `before` steps up to now and `after` steps
+ * from then on
+ */
+export const AutoPlay = defineComponent({
+  props: {
+    before: { type: Number, default: 40 },
+    after: { type: Number, default: 0 },
+    mapKey: { type: String, default: 'first' },
+    width: { type: Number, default: 700 },
+    playInterval: { type: Number, default: 100 },
+    /** A step that is asked for from outside, as by the address */
+    asked: Number,
+    /** A step that is chosen outside the slider, as in the snapshot strip */
+    chosen: Number,
+  },
+  setup(props) {
+    const thisHour = Math.round(Date.now() / HOUR_MS) * HOUR_MS
+    const storyDates = computed(() =>
+      Array.from(
+        { length: props.before + props.after + 1 },
+        (_, i) => new Date(thisHour + (i - props.before) * HOUR_MS),
+      ),
+    )
+    const selectedDate = ref<Date>()
+    const doFollowNow = ref(true)
+    const requestedDate = ref<Date>()
+    watch(
+      () => props.asked,
+      (step) => {
+        if (step === undefined) return
+        requestedDate.value = storyDates.value[step]
+        doFollowNow.value = false
+      },
+    )
+    watch(
+      () => props.chosen,
+      (step) => {
+        if (step === undefined) return
+        requestedDate.value = undefined
+        doFollowNow.value = false
+        selectedDate.value = storyDates.value[step]
+      },
+    )
+    return () =>
+      h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
+        h(DateTimeSlider, {
+          dates: storyDates.value,
+          autoPlay: true,
+          mapKey: props.mapKey,
+          playInterval: props.playInterval,
+          selectedDate: selectedDate.value,
+          'onUpdate:selectedDate': (date: Date) => (selectedDate.value = date),
+          doFollowNow: doFollowNow.value,
+          'onUpdate:doFollowNow': (value: boolean) =>
+            (doFollowNow.value = value),
+          requestedDate: requestedDate.value,
+          'onUpdate:requestedDate': (date?: Date) =>
+            (requestedDate.value = date),
+        }),
+        h('output', { 'data-testid': 'following' }, String(doFollowNow.value)),
+      ])
+  },
+})
+
+/**
+ * A made-up forecast of a day, with now between two steps: the marks, the text
+ * about the data and the strip of highest values
+ */
+export const Marks = defineComponent({
+  props: {
+    width: { type: Number, default: 900 },
+    /** The hour of T0 and of now, from the first step */
+    runHour: { type: Number, default: 2 },
+    nowHour: { type: Number, default: 6.5 },
+    thisYear: { type: Boolean, default: false },
+  },
+  setup(props) {
+    const year = props.thisYear ? new Date().getFullYear() : 2025
+    const start = Date.UTC(year, 2, 10)
+    const storyDates = Array.from(
+      { length: 25 },
+      (_, i) => new Date(start + i * HOUR_MS),
+    )
+    const values = storyDates.map((x, i) => ({ x, y: i, flag: '0' as const }))
+    const colourScale = {
+      colourMap: [
+        { lowerValue: 0, color: '#addfff', label: '0' },
+        { lowerValue: 24, color: '#0000ff', label: '24' },
+      ],
+      useGradients: true,
+      unit: 'mm',
+    } as ColourScale
+    // The marks take the time of the system
+    systemTimeAuthority.setFallbackRunningNow(
+      new Date(start + props.nowHour * HOUR_MS),
+    )
+    return () =>
+      h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
+        h(
+          DateTimeSlider,
+          {
+            dates: storyDates,
+            selectedDate: storyDates[6],
+            doFollowNow: false,
+            runStart: new Date(start + props.runHour * HOUR_MS),
+            dataInfo: [
+              'Forecast · T0 26 Dec 01:00 · 16 h old',
+              'T0 26 Dec 01:00 · 16 h old',
+              '16 h old',
+            ],
+          },
+          {
+            'below-track': () =>
+              h(DateTimeSliderValues, {
+                values,
+                colourScale,
+                selectedDate: storyDates[6],
+                allMembers: true,
+                height: '6px',
+                style: 'margin-top: -7px',
+              }),
+          },
         ),
       ])
   },

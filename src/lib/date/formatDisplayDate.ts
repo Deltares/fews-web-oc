@@ -42,9 +42,9 @@ export function formatDisplayDateParts(
   value: Date,
   key: 'dateTimeZone' | 'dateTimeSecondsZone',
   locale = i18n.global.locale.value,
-): { date: string; time: string; zone: string } {
+): { date: string; shortDate: string; time: string; zone: string } {
   if (!Number.isFinite(value.getTime())) {
-    return { date: '', time: 'Invalid Date', zone: '' }
+    return { date: '', shortDate: '', time: 'Invalid Date', zone: '' }
   }
   const parts = getDateFormatter(
     displayDateFormats[key],
@@ -59,8 +59,11 @@ export function formatDisplayDateParts(
       .slice(start, end)
       .map((part) => part.value)
       .join('')
+  // The year goes with what separates it from the part before it
+  const yearAt = parts.findIndex((part) => part.type === 'year')
   return {
     date: join(0, timeStart),
+    shortDate: join(0, yearAt - 1) + join(yearAt + 1, timeStart),
     time: join(timeStart, zoneStart),
     zone: join(zoneStart),
   }
