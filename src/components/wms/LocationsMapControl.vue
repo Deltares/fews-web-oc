@@ -125,7 +125,6 @@ import SelectIcon from '@/components/general/SelectIcon.vue'
 import LocationsLegend from './LocationsLegend.vue'
 import { toResourceIcon } from '@/lib/icons'
 import { useI18n } from 'vue-i18n'
-import { useStorage } from '@vueuse/core'
 import type { FeatureCollection, Geometry } from 'geojson'
 import LocationGeometryIcon from '@/components/wms/locations/LocationGeometryIcon.vue'
 import {
@@ -186,10 +185,11 @@ const selectedLocationCategories = defineModel<string[]>(
     default: () => [],
   },
 )
-const knownLocationCategories = useStorage<string[]>(
-  'weboc-known-location-categories-v1.0.0',
-  [],
-  sessionStorage,
+const knownLocationCategories = defineModel<string[]>(
+  'knownLocationCategories',
+  {
+    default: () => [],
+  },
 )
 
 watch(selectedItems, (items) => onSelectLocationIds(items), { deep: true })

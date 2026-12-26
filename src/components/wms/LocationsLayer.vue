@@ -108,7 +108,7 @@ const { map, zoom } = useMap()
 interface Props {
   locationsGeoJson?: FeatureCollection<Geometry, Location>
   selectedLocationIds?: string[]
-  selectedLocationCategories?: string[]
+  hiddenLocationCategories?: string[]
   thresholdFilter?: LocationThresholdFilter
   showLocations?: boolean
   settings?: DeepRequiredMapSettings['locationsLayer']
@@ -121,7 +121,7 @@ const props = withDefaults(defineProps<Props>(), {
   }),
   settings: () => defaultMapSettings.locationsLayer,
   selectedLocationIds: () => [],
-  selectedLocationCategories: () => [],
+  hiddenLocationCategories: () => [],
   showLocations: () => true,
 })
 
@@ -174,7 +174,7 @@ const sourceGeojson = computed<typeof allGeojson.value>((previous) => {
 
 const passesFilters = computed(() =>
   createLocationVisibility(
-    props.selectedLocationCategories,
+    props.hiddenLocationCategories,
     props.thresholdFilter,
   ),
 )
@@ -195,7 +195,7 @@ const keptLocationIds = computed<string[]>((previous) => {
 
 const visibilityFilter = computed(() =>
   getLocationVisibilityFilter(
-    props.selectedLocationCategories,
+    props.hiddenLocationCategories,
     props.thresholdFilter,
     keptLocationIds.value,
     props.showLocations,

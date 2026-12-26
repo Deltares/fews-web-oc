@@ -63,9 +63,10 @@ describe('location visibility', () => {
 
   const cases: [string, string[], LocationThresholdFilter | undefined][] = [
     ['no filters', [], undefined],
-    ['one category', [categories[2]], undefined],
-    ['several categories', [categories[1], categories[3]], undefined],
-    ['unknown category', ['unknown'], undefined],
+    ['one hidden category', [categories[2]], undefined],
+    ['several hidden', [categories[1], categories[3]], undefined],
+    ['a category of no location', ['unknown'], undefined],
+    ['every category', categories, undefined],
     ['level filter', [], { locationIds: ['location-2', 'location-3'] }],
     ['nothing matched', [], { locationIds: [] }],
     ['category and level', [categories[2]], { locationIds: ['location-3'] }],
@@ -95,15 +96,15 @@ describe('location visibility', () => {
   )
 
   it.each([
-    ['a filter', ['unknown'], true, ['location-1']],
+    ['a filter', categories, true, ['location-1']],
     ['the locations switched off', [], false, ['location-1']],
-    ['nothing to keep', ['unknown'], true, []],
+    ['nothing to keep', categories, true, []],
   ])(
     'draws the kept locations whatever is filtered: %s',
-    (_name, selectedCategories, showLocations, kept) => {
+    (_name, hiddenCategories, showLocations, kept) => {
       const filter = featureFilter(
         getLocationVisibilityFilter(
-          selectedCategories,
+          hiddenCategories,
           undefined,
           kept,
           showLocations,
@@ -139,7 +140,12 @@ describe('location visibility', () => {
         .map((feature) => feature.properties.locationId)
 
     expect(visibleIds([])).toHaveLength(4)
-    expect(visibleIds([categories[2]])).toEqual(['location-2'])
+    expect(visibleIds([categories[2]])).toEqual([
+      'location-0',
+      'location-1',
+      'location-3',
+    ])
+    expect(visibleIds(categories)).toEqual([])
     expect(visibleIds([], { locationIds: ['location-3'] })).toEqual([
       'location-3',
     ])
@@ -159,7 +165,7 @@ describe('location visibility', () => {
           isLocationVisible(feature.properties, categories, undefined),
         )
         .map((feature) => feature.properties.locationId),
-    ).toEqual(['location-1', 'location-2', 'location-3'])
+    ).toEqual(['location-0'])
 
     for (const feature of features) {
       expect(

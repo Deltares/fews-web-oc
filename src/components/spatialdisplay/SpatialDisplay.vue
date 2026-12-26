@@ -194,6 +194,7 @@ const {
   geojson,
   isLoading: isLoadingLocations,
   error: locationsError,
+  answeredAt: locationsAnsweredAt,
   refresh: refreshLocations,
 } = useFilterLocations(baseUrl, filterIds, filterOptions)
 watch(locations, (newLocations) => {
@@ -271,10 +272,12 @@ const {
   setDrawnLocations,
 } = useMapThresholds({
   geojson,
-  isComplete: () => !isLoadingLocations.value && !locationsError.value,
+  isLoading: () => isLoadingLocations.value,
+  hasFailed: () => !!locationsError.value,
+  answeredAt: () => locationsAnsweredAt?.value,
   // A map for a report follows neither the overview nor its level filter
   nodeId: () => (props.independentContext ? undefined : props.topologyNode?.id),
-  refreshLocations: () => void refreshLocations(),
+  refreshLocations: () => refreshLocations(),
 })
 if (!props.independentContext) {
   useDateRegistry(() => times.value ?? [])

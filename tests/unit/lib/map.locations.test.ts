@@ -114,7 +114,7 @@ function mountLayer(onDrawn?: (ids: ReadonlySet<string>) => void) {
   const props = reactive({
     locationsGeoJson: geojson,
     selectedLocationIds: ['child'],
-    selectedLocationCategories: [] as string[],
+    hiddenLocationCategories: [] as string[],
     thresholdFilter: undefined as LocationThresholdFilter | undefined,
     settings: { ...defaultMapSettings.locationsLayer, singleClickAction: true },
     showLocations: true,
@@ -531,7 +531,7 @@ describe('location map interactions', () => {
     const data = options.data as FeatureCollection
     expect(data.features).toHaveLength(2)
 
-    props.selectedLocationCategories = ['undefined-station']
+    props.hiddenLocationCategories = ['undefined-station']
     await nextTick()
     props.thresholdFilter = { locationIds: ['child'] }
     await nextTick()
@@ -552,7 +552,7 @@ describe('location map interactions', () => {
   })
 
   it.each([
-    ['its kind', { selectedLocationCategories: ['some-other-category'] }],
+    ['its kind', { hiddenLocationCategories: ['undefined-station'] }],
     ['the level filter', { thresholdFilter: { locationIds: [] } }],
     ['the locations switched off', { showLocations: false }],
     [

@@ -61,7 +61,9 @@ test('a level of severity 0 says what the map shows instead of rows', async ({
   await expect(overview(page)).toContainText(
     'The map shows the locations without a crossing. FEWS does not list them here.',
   )
-  await expect(overview(page)).toContainText('0 of 2 locations')
+  // Not "0 of 2": the level counts no crossing
+  await expect(overview(page)).toContainText('2 locations')
+  await expect(overview(page)).not.toContainText('of 2 locations')
 
   await chip(page, 'Watch').click()
   await expect(overview(page)).not.toContainText('without a crossing')
@@ -82,7 +84,7 @@ test('the selected location is on the map with the locations switched off', asyn
   await expect(offMap(page)).toHaveText(/Bridge\s*not on map/)
 })
 
-test('a new crossing changes the marker at the next refresh', async ({
+test('a new crossing moves its location to the kind that is switched off', async ({
   mount,
   page,
 }) => {
@@ -95,6 +97,30 @@ test('a new crossing changes the marker at the next refresh', async ({
   // Lock now has that icon too, so it is switched off with it
   await expect(overview(page)).toContainText('3 locations')
   await expect(offMap(page)).toHaveText([/Weir/, /Lock/])
+})
+
+test('every icon switched off shows no location', async ({ mount, page }) => {
+  await mount(story)
+  await expect(kinds(page)).toHaveCount(3)
+  for (const kind of await kinds(page).all()) await kind.click()
+
+  await expect(offMap(page)).toHaveCount(2)
+})
+
+test('a new kind of crossing is shown while the control is away', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  // Remembers the kinds there are
+  await expect(kinds(page)).toHaveCount(3)
+  await page.getByRole('button', { name: 'Draw a box' }).click()
+  await expect(kinds(page)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'New extreme crossing' }).click()
+
+  await expect(overview(page)).toContainText('3 locations')
+  await expect(offMap(page)).toHaveCount(0)
 })
 
 test('the mark is readable on a narrow dark screen', async ({

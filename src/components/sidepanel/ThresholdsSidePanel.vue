@@ -252,7 +252,7 @@
       <!-- Not "0 locations" above a list of nodes that have crossings -->
       <template v-if="store.locationCount !== undefined && !showBelow">
         {{
-          store.selectedWarningLevelIds.length
+          store.selectedWarningLevelIds.length && !isOnlyUncrossed
             ? t(
                 'thresholds.locationsFiltered',
                 { shown: shownCount, count: store.locationCount },

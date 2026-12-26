@@ -94,11 +94,14 @@ export function isLocationVisibleAtZoom(
  * geometry does not have to be sent to the worker again. It has to give the same
  * result as `createLocationVisibility`.
  *
+ * Only a category that is switched off hides: one that has not been seen is
+ * visible, whether or not the locations control is there to list it.
+ *
  * `keptLocationIds` are drawn whatever the filters say: the selected locations
  * that a filter would hide. With `showLocations` off they are the only ones.
  */
 export function getLocationVisibilityFilter(
-  categories: string[],
+  hiddenCategories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
   keptLocationIds: string[] = [],
   showLocations = true,
@@ -111,11 +114,10 @@ export function getLocationVisibilityFilter(
   if (!showLocations) return ['all', kept]
 
   const conditions: ExpressionSpecification[] = []
-  if (categories.length > 0) {
+  if (hiddenCategories.length > 0) {
     conditions.push([
-      'in',
-      ['get', 'locationCategory'],
-      ['literal', [...categories]],
+      '!',
+      ['in', ['get', 'locationCategory'], ['literal', [...hiddenCategories]]],
     ])
   }
   if (thresholdFilter) {
@@ -133,13 +135,13 @@ export function getLocationVisibilityFilter(
 
 /** Whether a location passes the filters of the map */
 export function createLocationVisibility(
-  categories: string[],
+  hiddenCategories: string[],
   thresholdFilter: LocationThresholdFilter | undefined,
 ): (location: ExtendedLocation) => boolean {
-  const shown = new Set(categories)
+  const hidden = new Set(hiddenCategories)
   const ofLevels = thresholdFilter && new Set(thresholdFilter.locationIds)
   return (location) =>
-    (shown.size === 0 || shown.has(location.locationCategory)) &&
+    !hidden.has(location.locationCategory) &&
     (!ofLevels || ofLevels.has(location.locationId))
 }
 

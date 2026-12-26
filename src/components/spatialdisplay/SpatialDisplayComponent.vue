@@ -59,7 +59,7 @@
       :showLocations="showLocationsLayer"
       :locationsGeoJson="geojson"
       :selectedLocationIds="selectedLocationIds"
-      :selectedLocationCategories="selectedLocationCategories"
+      :hiddenLocationCategories="hiddenLocationCategories"
       :thresholdFilter="locationThresholdFilter"
       :settings="settings.locationsLayer"
       @click="onLocationClick"
@@ -198,6 +198,7 @@
             :locationToChildrenMap="locationToChildrenMap"
             :selectedLocationIds="selectedLocationIds"
             v-model:selectedLocationCategories="selectedLocationCategories"
+            v-model:knownLocationCategories="knownLocationCategories"
             @changeLocationIds="onLocationsChange"
           />
         </template>
@@ -513,6 +514,18 @@ const selectedLocationCategories = useStorage<string[]>(
   [],
   sessionStorage,
 )
+const knownLocationCategories = useStorage<string[]>(
+  'weboc-known-location-categories-v1.0.0',
+  [],
+  sessionStorage,
+)
+// Kept here: the locations control is not always on the map
+const hiddenLocationCategories = computed(() => {
+  const selected = new Set(selectedLocationCategories.value)
+  return knownLocationCategories.value.filter(
+    (category) => !selected.has(category),
+  )
+})
 
 const { doShowAggregated, selectedAggregationLabel, aggregations } =
   useAggregations(selectedDate, () => props.layerCapabilities)

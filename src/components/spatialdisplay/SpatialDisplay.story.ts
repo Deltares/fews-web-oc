@@ -21,6 +21,7 @@ import { useLocationNamesStore } from '@/stores/locationNames'
 import { useSearchContext } from '@/stores/searchContext'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
+import { useWorkflowsStore } from '@/stores/workflows'
 import SpatialDisplay from './SpatialDisplay.vue'
 
 const node: TopologyNode = {
@@ -63,11 +64,11 @@ const features = names.map((name, index) => {
 })
 
 /** The thresholds answer: `ahead` adds a crossing that the locations lack */
-function thresholds(isAhead: boolean) {
+function thresholds(ahead: string | undefined) {
   const crossed = [
     ['bridge', 'watch'],
     ['weir', 'warning'],
-    ...(isAhead ? [['lock', 'warning']] : []),
+    ...(ahead ? [['lock', ahead]] : []),
   ]
   return {
     id: node.id,
@@ -85,7 +86,7 @@ function thresholds(isAhead: boolean) {
   }
 }
 
-let isAhead = false
+let ahead: string | undefined
 
 function mockRequests() {
   provideHostWebserviceContext({
@@ -119,7 +120,7 @@ function mockRequests() {
     }
     if (url.pathname.endsWith('/topology/thresholds')) {
       return Promise.resolve(
-        Response.json({ topologyNodes: [thresholds(isAhead)] }),
+        Response.json({ topologyNodes: [thresholds(ahead)] }),
       )
     }
     if (url.pathname.endsWith('/parameters')) {
@@ -133,7 +134,7 @@ function mockRequests() {
 const Scenario = defineComponent({
   props: frameProps,
   setup(props) {
-    isAhead = false
+    ahead = undefined
     const systemTick = mockRequests()
 
     useTopologyNodesStore().nodes = [node]
@@ -155,8 +156,10 @@ const Scenario = defineComponent({
     const locationIds = computed(
       () => route.value?.params?.locationIds as string | undefined,
     )
-    function refresh() {
-      isAhead = true
+    const workflowsStore = useWorkflowsStore()
+    workflowsStore.isDrawingBoundingBox = false
+    function refresh(level: string) {
+      ahead = level
       systemTick.value = new Date()
     }
 
@@ -179,7 +182,22 @@ const Scenario = defineComponent({
                 locationIds: locationIds.value,
                 onNavigate: (to: NavigateRoute) => (route.value = to),
               }),
-              h('button', { onClick: refresh }, 'New crossing'),
+              h(
+                'button',
+                { onClick: () => refresh('warning') },
+                'New crossing',
+              ),
+              h(
+                'button',
+                { onClick: () => refresh('extreme') },
+                'New extreme crossing',
+              ),
+              // The locations control leaves the map while a box is drawn
+              h(
+                'button',
+                { onClick: () => (workflowsStore.isDrawingBoundingBox = true) },
+                'Draw a box',
+              ),
               // What search offers
               h(
                 'output',

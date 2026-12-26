@@ -13,11 +13,13 @@ export interface UseFilterLocationsReturn {
   geojson: ShallowRef<FeatureCollection<Geometry, Location>>
   isReady: Ref<boolean>
   isLoading: Ref<boolean>
+  /** When the present locations were last answered; none without an answer */
+  answeredAt: ShallowRef<Date | undefined>
   /**
-   * Asks for the same locations again. The present ones stay until there is a
-   * complete answer that differs.
+   * Asks for the same locations again. The present ones stay until there is an
+   * answer of all filters. Resolves to whether there was one.
    */
-  refresh: () => Promise<void>
+  refresh: () => Promise<boolean>
 }
 
 const emptyFeatureCollection: FeatureCollection<Geometry, Location> = {
@@ -36,6 +38,7 @@ export function useFilterLocations(
 
   const locations = shallowRef<Location[]>([])
 
+  const answeredAt = shallowRef<Date>()
   const isReady = ref(false)
   const isLoading = ref(false)
   const error = shallowRef<string | undefined>(undefined)
@@ -44,6 +47,7 @@ export function useFilterLocations(
     geojson.value = emptyFeatureCollection
     locations.value = []
     error.value = undefined
+    answeredAt.value = undefined
     isReady.value = !hasFilters
     isLoading.value = hasFilters
   }
@@ -53,48 +57,47 @@ export function useFilterLocations(
     locations.value = convertGeoJsonToFewsPiLocation(result)
   }
 
-  // At most one refresh at a time, and one to follow it
-  let refreshing: AbortController | undefined
-  let isAskedAgain = false
+  // At most one refresh at a time
+  let refreshing:
+    { controller: AbortController; result: Promise<boolean> } | undefined
 
-  async function refresh() {
-    const ids = toValue(filterIds)
-    if (!isReady.value || ids.length === 0) return
-    if (refreshing) {
-      isAskedAgain = true
-      return
-    }
-    const own = new AbortController()
-    refreshing = own
-    do {
-      isAskedAgain = false
-      try {
-        let hasFailed = false
-        const result = await fetchLocationsAsGeoJson(
-          baseUrl,
-          ids,
-          toValue(filterOptions),
-          own,
-          () => (hasFailed = true),
-        )
-        if (own.signal.aborted) return
-        // Not a new object for the same answer, which would redraw the map
-        if (
-          !hasFailed &&
-          JSON.stringify(result) !== JSON.stringify(geojson.value)
-        ) {
-          error.value = undefined
-          setResult(result)
-        }
-      } catch {
-        if (own.signal.aborted) return
+  async function requestAgain(ids: string[], controller: AbortController) {
+    let hasFailed = false
+    try {
+      const result = await fetchLocationsAsGeoJson(
+        baseUrl,
+        ids,
+        toValue(filterOptions),
+        controller,
+        () => (hasFailed = true),
+      )
+      if (controller.signal.aborted || hasFailed) return false
+      // Not a new object for the same answer, which would redraw the map
+      if (JSON.stringify(result) !== JSON.stringify(geojson.value)) {
+        setResult(result)
       }
-    } while (isAskedAgain)
-    refreshing = undefined
+      error.value = undefined
+      answeredAt.value = new Date()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function refresh(): Promise<boolean> {
+    const ids = toValue(filterIds)
+    if (!isReady.value || ids.length === 0) return Promise.resolve(false)
+    if (refreshing) return refreshing.result
+    const controller = new AbortController()
+    const result = requestAgain(ids, controller).finally(() => {
+      if (refreshing?.controller === controller) refreshing = undefined
+    })
+    refreshing = { controller, result }
+    return result
   }
 
   function cancelRefresh() {
-    refreshing?.abort()
+    refreshing?.controller.abort()
     refreshing = undefined
   }
 
@@ -115,6 +118,7 @@ export function useFilterLocations(
       if (signal.aborted) return
 
       setResult(result)
+      answeredAt.value = new Date()
     } catch {
       if (!signal.aborted) error.value = 'error-loading'
     } finally {
@@ -149,6 +153,7 @@ export function useFilterLocations(
     isReady,
     isLoading,
     error,
+    answeredAt,
     refresh,
   }
 }

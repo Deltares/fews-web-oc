@@ -128,20 +128,29 @@ async function setup(
   locations: Feature<Point, Location>[],
   crossings: Crossings,
   mapNodeId: string | null = 'node',
+  filters = ['filter'],
 ) {
   locationsAnswer = locations
   crossingsAnswer = crossings
   const store = useWarningLevelsStore()
   store.setTopologyNodeId('node')
+  const filterIds = ref(filters)
   const map = scope.run(() => {
-    const filter = useFilterLocations('https://example.test', ['filter'])
+    const filter = useFilterLocations('https://example.test', filterIds)
     const thresholds = useMapThresholds({
       geojson: filter.geojson,
-      isComplete: () => !filter.isLoading.value && !filter.error.value,
+      isLoading: filter.isLoading,
+      hasFailed: () => !!filter.error.value,
+      answeredAt: filter.answeredAt,
       nodeId: () => mapNodeId ?? undefined,
-      refreshLocations: () => void filter.refresh(),
+      refreshLocations: filter.refresh,
     })
-    return { ...thresholds, answer: filter.geojson }
+    return {
+      ...thresholds,
+      answer: filter.geojson,
+      refreshLocations: filter.refresh,
+      filterIds,
+    }
   })!
   await flush()
 
@@ -388,5 +397,119 @@ describe('an overview that names a location the map does not have', () => {
     const map = await setup(locations, [['a', 'low']])
     expect(map.marker('b')).toBe('gauge.svg')
     expect(getLocations).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a locations request that fails', () => {
+  const locations = [location('a', 'low'), location('b'), location('c')]
+
+  it('is tried again at the next refresh, with the crossings the same', async () => {
+    const map = await setup(locations, [['unknown', 'high']])
+    failing = 'locations'
+    await refreshOverview([['unknown', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(2)
+
+    failing = undefined
+    locationsAnswer = [location('a'), location('b', 'high')]
+    await refreshOverview([['unknown', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(3)
+    expect(map.marker('b')).toBe('high.svg')
+
+    // Now that it has been answered, not again
+    await refreshOverview([['unknown', 'low']])
+    expect(getLocations).toHaveBeenCalledTimes(3)
+  })
+
+  it('clears nothing while a filter is missing, and recovers', async () => {
+    let isBroken = true
+    getLocations.mockImplementation(async ({ filterId }) => {
+      if (filterId === 'other' && isBroken) throw new Error('no locations')
+      return structuredClone({
+        type: 'FeatureCollection',
+        features:
+          filterId === 'filter' ? [location('a', 'low')] : [location('b')],
+      })
+    })
+    const map = await setup([], [], 'node', ['filter', 'other'])
+    // The overview lists nothing, but the locations are not all there
+    expect(map.marker('a')).toBe('low.svg')
+
+    isBroken = false
+    await refreshOverview([])
+    expect(map.answer.value.features).toHaveLength(2)
+    expect(map.marker('a')).toBe('gauge.svg')
+
+    const requests = getLocations.mock.calls.length
+    await refreshOverview([])
+    expect(getLocations).toHaveBeenCalledTimes(requests)
+  })
+
+  it('does not put the answer of an earlier node on the map', async () => {
+    const map = await setup(locations, [['unknown', 'high']])
+    const answers: (() => void)[] = []
+    getLocations.mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          answers.push(() =>
+            resolve({
+              type: 'FeatureCollection',
+              features: [location('late')],
+            }),
+          ),
+        ),
+    )
+    await refreshOverview([['unknown', 'low']])
+    expect(answers).toHaveLength(1)
+
+    locationsAnswer = [location('z')]
+    map.filterIds.value = ['another']
+    await flush()
+    answers[0]()
+    await flush()
+
+    expect(
+      map.answer.value.features.map((f) => f.properties.locationId),
+    ).toEqual(['z'])
+  })
+})
+
+describe('what was decided about a location', () => {
+  const locations = [location('a', 'high'), location('b')]
+
+  it('stays when the overview stops naming each location', async () => {
+    const map = await setup(locations, [['b', 'low']])
+    expect(map.marker('a')).toBe('gauge.svg')
+
+    failing = 'locations'
+    await refreshOverview([['unknown', 'low']])
+
+    expect(getLocations).toHaveBeenCalledTimes(2)
+    expect(map.marker('a')).toBe('gauge.svg')
+    map.store.selectedWarningLevelIds = ['high']
+    expect(map.shown()).toEqual([])
+  })
+
+  it('gives way to a new locations answer, also an equal one', async () => {
+    const map = await setup(locations, [['b', 'low']])
+    expect(map.marker('a')).toBe('gauge.svg')
+
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await refreshOverview([['unknown', 'low']])
+
+    expect(map.marker('a')).toBe('high.svg')
+  })
+
+  it('does not take a crossing from locations newer than a stale overview', async () => {
+    const map = await setup([location('a'), location('b')], [['a', 'low']])
+    failing = 'thresholds'
+    await refreshOverview([['a', 'low']])
+
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    locationsAnswer = [location('a'), location('b', 'high')]
+    await map.refreshLocations()
+    await flush()
+
+    expect(map.marker('b')).toBe('high.svg')
+    expect(map.marker('a')).toBe('low.svg')
   })
 })
