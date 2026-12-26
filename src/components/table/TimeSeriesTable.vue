@@ -1442,10 +1442,13 @@ function onUpdateItem(event: TableData, field: TableSeriesField) {
     if (!row || !canEditItem(row, seriesId)) continue
 
     const modifiedIndex = modifiedRowsByDate.get(dateTime)
-    const existingData =
+    // The modified row can be there for another series only. The other fields of
+    // this cell are then still those of the table: left out, they are erased.
+    const modifiedRowData =
       modifiedIndex === undefined
-        ? row[seriesId]
+        ? undefined
         : newTableData.value[modifiedIndex][seriesId]
+    const existingData = modifiedRowData ?? row[seriesId]
     const previousData =
       existingData === undefined || existingData instanceof Date
         ? {}
