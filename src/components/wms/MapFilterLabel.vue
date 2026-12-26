@@ -167,8 +167,6 @@ const emit = defineEmits<{
   showLocations: []
   zoom: []
   showAll: []
-  /** The label had the focus and is gone with what it was about */
-  focusLost: []
 }>()
 
 const { t } = useI18n()
@@ -195,8 +193,8 @@ async function act(undo: () => void) {
   const next =
     panel.value?.querySelector<HTMLElement>('button') ??
     (activator.value?.$el as HTMLElement | undefined)
+  // Without one the label is gone, see LocationsMapBar
   if (next?.isConnected) next.focus()
-  else emit('focusLost')
 }
 </script>
 
@@ -232,15 +230,28 @@ async function act(undo: () => void) {
   font-weight: 700;
 }
 
+/* The text is never cut off: it takes more lines, and Show goes below it when
+   not even its longest word fits next to that */
+:global(.map-filter-label--line) {
+  flex-wrap: wrap;
+}
+
 .map-filter-label--line .map-filter-label__button {
-  flex-shrink: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min-content;
+  height: auto;
+  min-height: var(--ui-control-height);
+  padding-block: 4px;
 }
 
 .map-filter-label--line .map-filter-label__text {
-  overflow: hidden;
-  line-height: 1.4;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+}
+
+.map-filter-label--line .map-filter-label__show {
+  margin-inline-start: auto;
 }
 
 .map-filter-label__panel {

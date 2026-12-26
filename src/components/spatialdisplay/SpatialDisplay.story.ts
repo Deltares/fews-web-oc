@@ -25,6 +25,7 @@ import type { NavigateRoute } from '@/lib/router/types'
 import { useLocationNamesStore } from '@/stores/locationNames'
 import { useSearchContext } from '@/stores/searchContext'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import type { TaskRun } from '@/lib/taskruns'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -388,6 +389,8 @@ const Scenario = defineComponent({
     phoneControls: { type: String, default: 'button' },
     /** From side to side, as the map is on a phone */
     fullWidth: Boolean,
+    /** The id of a chosen threshold level */
+    level: { type: String, default: undefined },
   },
   setup(props) {
     ahead = undefined
@@ -441,7 +444,7 @@ const Scenario = defineComponent({
       })),
     )
     const store = useWarningLevelsStore()
-    store.selectedWarningLevelIds = []
+    store.selectedWarningLevelIds = props.level ? [props.level] : []
     store.scopeChoice = undefined
     store.setTopologyNodeId(node.id)
 
@@ -609,8 +612,11 @@ export const Phone = defineComponent({
     locations: { type: Boolean, default: true },
     overlays: { type: Boolean, default: true },
     taskRuns: Boolean,
+    level: { type: String, default: undefined },
+    locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
+    void setI18nLanguage(i18n, props.locale)
     const layer: StoryLayer | undefined = props.grid
       ? {
           title: props.longName ? LONG_NAME : 'Precipitation',
@@ -627,6 +633,7 @@ export const Phone = defineComponent({
         hasTaskRuns: props.taskRuns,
         phoneControls: props.phoneControls,
         fullWidth: true,
+        level: props.level,
       }),
     )
     return () =>

@@ -15,12 +15,13 @@
   <Teleport :to="filterHost" :disabled="!filterHost">
     <MapFilterLabel
       v-if="hasLocations && isFiltered"
+      ref="filterLabel"
       v-model:hideOthers="warningLevels.hideOthers"
       :status="status"
       :fullText="texts[0]"
-      :text="phone ? texts[0] : (labelForms[layout.label] ?? texts[0])"
+      :text="phone ? texts[1] : (labelForms[layout.label] ?? texts[0])"
       :levelText="levelText"
-      :clearable="!!status.level && !isShort"
+      :clearable="isClearable"
       :line="!!phone"
       :kindNames="kindNames"
       @clearLevel="warningLevels.clearLevels()"
@@ -28,7 +29,6 @@
       @showLocations="showLocations = true"
       @zoom="zoomToCrossing"
       @showAll="showAll"
-      @focusLost="focusBar"
     />
   </Teleport>
   <!-- Finds the row, and has the height of a small control as its width -->
@@ -162,9 +162,13 @@ const texts = computed(() =>
   getFilterTexts(status.value, levelText.value, translate),
 )
 const labelForms = computed(() => [...new Set(texts.value)])
-const isShort = computed(
-  () => !props.phone && layout.value.label === labelForms.value.length - 1,
-)
+/** Not next to a text without the level, or where there is only a number */
+const isClearable = computed(() => {
+  const { level, hiddenCrossings } = status.value
+  if (!level) return false
+  if (props.phone) return hiddenCrossings === 0
+  return layout.value.label !== labelForms.value.length - 1
+})
 
 function showKind(id: string) {
   hiddenKinds.value = hiddenKinds.value.filter((hidden) => hidden !== id)
@@ -239,11 +243,12 @@ const isOwn = (element: Element) =>
 
 /** For the controls that slide: what the layer leaves when all of it shows */
 function getSlidingRoom(sliding: HTMLElement, gap: number): number {
-  const layer = sliding.parentElement?.querySelector('[data-map-bar-layer]')
+  const bar = sliding.closest('[data-phone-controls]')
+  const layer = bar?.querySelector('[data-map-bar-layer]')
   const title = layer?.querySelector('[data-map-bar-title]')
   const cut = title ? title.scrollWidth - title.clientWidth : 0
   const width = layer?.clientWidth ? layer.clientWidth + cut + gap : 0
-  return (sliding.closest('[data-phone-controls]')?.clientWidth ?? 0) - width
+  return (bar?.clientWidth ?? 0) - width
 }
 
 /** The room in the row for the bar and the controls next to it */
@@ -359,9 +364,16 @@ watch(
   { flush: 'post' },
 )
 
-function focusBar() {
-  row.value?.querySelector<HTMLElement>('[data-locations-bar] button')?.focus()
-}
+/** The label goes with what it was about, so the focus goes to the control */
+const filterLabel = useTemplateRef('filterLabel')
+watch(isFiltered, async (filtered) => {
+  const label = filterLabel.value?.$el as Element | undefined
+  if (filtered || !label?.contains(document.activeElement)) return
+  await nextTick()
+  row.value
+    ?.querySelector<HTMLElement>('[data-locations-bar] button')
+    ?.focus({ preventScroll: true })
+})
 </script>
 
 <style scoped>

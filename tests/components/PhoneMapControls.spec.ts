@@ -47,6 +47,28 @@ const getFaults = (page: Page) =>
         faults.push(`cut: ${part.textContent}`)
       }
     }
+    for (const text of bar.querySelectorAll('.map-filter-label__text')) {
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const box = range.getBoundingClientRect()
+      const button = text.closest('button')!.getBoundingClientRect()
+      if (
+        box.left < button.left ||
+        box.right > button.right ||
+        box.top < button.top ||
+        box.bottom > button.bottom ||
+        text.scrollWidth > text.clientWidth + 1
+      ) {
+        faults.push(`cut: ${text.textContent}`)
+      }
+    }
+    // No two buttons of the warning over each other
+    const [first, second] = bar.querySelectorAll('.map-filter-label button')
+    if (first && second) {
+      const a = first.getBoundingClientRect()
+      const b = second.getBoundingClientRect()
+      if (a.right > b.left + 1 && a.bottom > b.top + 1) faults.push('overlap')
+    }
     return faults
   })
 
@@ -167,7 +189,112 @@ test.describe('the warning', () => {
   }
 })
 
+test.describe('the whole warning', () => {
+  const texts = {
+    'en-GB': '2 crossings hidden',
+    de: '2 Überschreitungen ausgeblendet',
+  }
+  for (const phoneControls of ['button', 'row']) {
+    for (const [locale, text] of Object.entries(texts)) {
+      for (const level of [undefined, 'watch']) {
+        test(`${phoneControls}, ${locale}, level ${level}`, async ({
+          mount,
+          page,
+        }) => {
+          await mount(story, { ...touch, phoneControls, locale, level })
+          await others(page).locator('button[aria-haspopup]').last().click()
+          await sheet(page).getByRole('button', { name: 'Gauges' }).click()
+          await page.keyboard.press('Escape')
+          for (const width of [430, 390, 320]) {
+            await page.setViewportSize({ width, height: 844 })
+            await expect(
+              warning(page).locator('.map-filter-label__text'),
+            ).toHaveText(text)
+            await expect.poll(() => getFaults(page), `${width} px`).toEqual([])
+          }
+        })
+      }
+    }
+  }
+})
+
+test('the focus goes to the locations when Show is used by keyboard', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, touch)
+  await locations(page).click()
+  await sheet(page).getByRole('switch', { name: 'Show locations' }).click()
+  await page.keyboard.press('Escape')
+  await warning(page).getByRole('button', { name: 'Show all' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(warning(page)).toHaveCount(0)
+  await expect(locations(page)).toBeFocused()
+})
+
+test('the keys of the period and the member open the sheet there', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { periods: ['1 hour', '3 hours'] })
+  await expect(layer(page)).toHaveText(/1h/)
+  await page.keyboard.press('a')
+  await expect(sheet(page).getByRole('radio', { name: '1h' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(sheet(page)).toHaveCount(0)
+  await page.keyboard.press('e')
+  await expect(sheet(page).getByLabel('Member', { exact: true })).toBeFocused()
+})
+
 test.describe('a sliding row', () => {
+  const arrow = (page: Page) => page.locator('.map-controls-bar__arrow')
+
+  test('says at every width that there is more, and uses all of it', async ({
+    mount,
+    page,
+  }) => {
+    await mount(story, slidingRow)
+    await expect(arrow(page)).toBeVisible()
+    for (let width = 320; width <= 430; width += 10) {
+      await page.setViewportSize({ width, height: 844 })
+      const look = () =>
+        page.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect()
+          const others = document.querySelector('.map-controls-bar__others')!
+          const arrow = box('.map-controls-bar__arrow')
+          const shown = [...others.querySelectorAll('.control-chip')].map(
+            (chip) => {
+              const { left, right } = chip.getBoundingClientRect()
+              return Math.min(right, arrow.left) - left
+            },
+          )
+          return {
+            empty: Math.round(box('.map-controls-bar').right - arrow.right),
+            arrow: arrow.width >= 24 && arrow.height >= 44,
+            // Of the first control beside the arrow
+            next: shown[0] >= 24,
+          }
+        })
+      await expect
+        .poll(look, `${width} px`)
+        .toEqual({ empty: 0, arrow: true, next: true })
+    }
+  })
+
+  test('slides with the arrow, there and back', async ({ mount, page }) => {
+    await mount(story, slidingRow)
+    await expect(async () => {
+      await arrow(page).click()
+      await expect(arrow(page)).toHaveAttribute('data-to', 'before', {
+        timeout: 700,
+      })
+    }).toPass()
+    await arrow(page).click()
+    await expect.poll(() => getScroll(page)).toBe(0)
+    await expect(arrow(page)).toHaveAttribute('data-to', 'after')
+  })
+
   const getScroll = (page: Page) =>
     others(page).evaluate((element) => element.scrollLeft)
   const getCenter = (page: Page) =>
