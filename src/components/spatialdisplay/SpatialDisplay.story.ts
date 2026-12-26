@@ -269,6 +269,13 @@ async function picture(): Promise<Response> {
   })
 }
 
+async function answerWms(url: URL, layer: StoryLayer): Promise<Response> {
+  const request = url.searchParams.get('request')?.toLowerCase()
+  if (request === 'getcapabilities') return Response.json(capabilities(layer))
+  if (request === 'getlegendgraphic') return Response.json(legend)
+  return picture()
+}
+
 /** For tests: what the map draws cannot be read from the page */
 const { addLayer } = MapLibreMap.prototype
 MapLibreMap.prototype.addLayer = function (...args) {
@@ -327,14 +334,7 @@ function mockRequests(
       )
     }
     if (layer && url.pathname.endsWith('/wms')) {
-      const request = url.searchParams.get('request')?.toLowerCase()
-      if (request === 'getcapabilities') {
-        return Promise.resolve(Response.json(capabilities(layer)))
-      }
-      if (request === 'getlegendgraphic') {
-        return Promise.resolve(Response.json(legend))
-      }
-      return picture()
+      return answerWms(url, layer)
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(

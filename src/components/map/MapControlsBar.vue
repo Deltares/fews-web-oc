@@ -19,7 +19,6 @@
         :data-more-after="hasMoreAfter || undefined"
         @scroll.passive="update"
         @focusin="onFocusin"
-        @click="onClick"
       >
         <slot name="member" />
         <slot name="overlays" />
@@ -39,7 +38,11 @@
  * row of which the layer stays in place and the others slide when they do not
  * fit.
  */
-import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import {
+  useEventListener,
+  useMutationObserver,
+  useResizeObserver,
+} from '@vueuse/core'
 import { ref, shallowRef, useTemplateRef } from 'vue'
 import { getCutInset } from '@/lib/map/slidingRow'
 import type { PhoneControls } from '@/services/usePhoneControls'
@@ -110,10 +113,12 @@ function onFocusin(event: FocusEvent) {
   if (control?.matches(':focus-visible')) reveal(control)
 }
 
-function onClick(event: MouseEvent) {
+// A control that is cut off comes into view when it is used. It has its own
+// action, also from the keyboard; this only moves the row.
+useEventListener(others, 'click', (event) => {
   const control = getControl(event)
   if (control) reveal(control)
-}
+})
 
 function reveal(control: HTMLElement) {
   control.scrollIntoView({ block: 'nearest', inline: 'nearest' })

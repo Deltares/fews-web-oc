@@ -246,28 +246,47 @@ function getSlidingRoom(sliding: HTMLElement, gap: number): number {
   return (sliding.closest('[data-phone-controls]')?.clientWidth ?? 0) - width
 }
 
+/** The room in the row for the bar and the controls next to it */
+function getInnerWidth(
+  element: HTMLElement,
+  controlSize: number,
+  gap: number,
+): number {
+  if (props.phone) return getSlidingRoom(element, gap)
+  const style = getComputedStyle(element)
+  const padding =
+    Number.parseFloat(style.paddingInlineStart) +
+    Number.parseFloat(style.paddingInlineEnd)
+  // Over the map the row is as wide as what is in it, up to the column of the
+  // map controls; in the toolbar it takes the room there is
+  const map = element.offsetParent as HTMLElement | null
+  const width =
+    style.position === 'absolute' && map
+      ? map.clientWidth - controlSize - 12
+      : element.clientWidth
+  return width - padding
+}
+
+/** Of each form of the label; none when it is not in the row */
+function getLabelWidths(controlSize: number, font: string): number[] {
+  if (!isFiltered.value || props.phone) return []
+  const last = labelForms.value.length - 1
+  return labelForms.value.map((text, index) => {
+    const clear = status.value.level && index < last ? smallSize.value : 0
+    return textWidth(text, font) + controlSize + 12 + clear
+  })
+}
+
 function measure() {
   if (!row.value || !probe.value || props.phone === 'button') return
   neighbours.value = [...row.value.children].filter(
     (element): element is HTMLElement =>
       element instanceof HTMLElement && !isOwn(element),
   )
-  const style = getComputedStyle(row.value)
-  const gap = Number.parseFloat(style.columnGap) || 0
-  const padding =
-    Number.parseFloat(style.paddingInlineStart) +
-    Number.parseFloat(style.paddingInlineEnd)
+  const gap = Number.parseFloat(getComputedStyle(row.value).columnGap) || 0
   smallSize.value = probe.value.offsetWidth
   const controlSize = probe.value.offsetHeight
-
-  // Over the map the row is as wide as what is in it, up to the column of the
-  // map controls; in the toolbar it takes the room there is
-  const map = row.value.offsetParent as HTMLElement | null
-  const width =
-    style.position === 'absolute' && map
-      ? map.clientWidth - controlSize - 12
-      : row.value.clientWidth
-  const inner = props.phone ? getSlidingRoom(row.value, gap) : width - padding
+  const inner = getInnerWidth(row.value, controlSize, gap)
   const others = neighbours.value.reduce(
     (sum, element) => sum + element.offsetWidth + gap,
     0,
@@ -278,22 +297,8 @@ function measure() {
   const icon = Math.max(smallSize.value, 26)
   // Two buttons with a divider next to each, and the room between the chips
   const control = 2 * controlSize + 8 + 2 * gap
-  const labels =
-    isFiltered.value && !props.phone
-      ? labelForms.value.map((text, index) => {
-          const clear =
-            status.value.level && index < labelForms.value.length - 1
-              ? smallSize.value
-              : 0
-          // The warning is in bold
-          return (
-            textWidth(text, `600 ${fontSize} ${fontFamily}`) +
-            controlSize +
-            12 +
-            clear
-          )
-        })
-      : []
+  // The warning is in bold
+  const labels = getLabelWidths(controlSize, `600 ${fontSize} ${fontFamily}`)
   const widths = {
     control,
     menuIcon: MENU_ICON,
