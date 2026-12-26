@@ -17,6 +17,7 @@ import {
   GeoJSONSourceSpecification,
   ImageSource,
   ImageSourceSpecification,
+  type Map as MapLibreMap,
   Source,
   SourceSpecification,
 } from 'maplibre-gl'
@@ -70,39 +71,48 @@ export function useLayer(
     return 'filter' in _layer ? _layer.filter : undefined
   })
 
-  watch(layout, (newLayout) => {
-    if (!map) return
-    if (!newLayout) return
+  function canChangeLayer(map: MapLibreMap): boolean {
+    return isStyleReady(map) && !!map.getLayer(layerId)
+  }
 
-    Object.entries(newLayout).forEach(([property, value]) => {
+  function applyLayout(): void {
+    if (!map || !canChangeLayer(map)) return
+
+    Object.entries(layout.value ?? {}).forEach(([property, value]) => {
       map.setLayoutProperty(
         layerId,
         property as keyof AllLayoutProperties,
         value,
       )
     })
-  })
+  }
 
-  watch(paint, (newPaint) => {
-    if (!map) return
-    if (!newPaint) return
+  function applyPaint(): void {
+    if (!map || !canChangeLayer(map)) return
 
-    Object.entries(newPaint).forEach(([property, value]) => {
+    Object.entries(paint.value ?? {}).forEach(([property, value]) => {
       map.setPaintProperty(layerId, property as keyof AllPaintProperties, value)
     })
-  })
+  }
 
   function applyFilter(): void {
-    if (!map || !isStyleReady(map)) return
-    if (!map.getLayer(layerId)) return
+    if (!map || !canChangeLayer(map)) return
 
     map.setFilter(layerId, filter.value)
   }
 
+  watch(layout, applyLayout)
+  watch(paint, applyPaint)
   watch(filter, applyFilter)
-  // A rebuilt style copies its layers from the previous style, so a filter
-  // change that was skipped during the rebuild has to be applied afterwards.
-  map?.on('style.load', applyFilter)
+
+  // A rebuilt style copies its layers from the previous style, so a change that
+  // was skipped during the rebuild has to be applied afterwards.
+  function applyAll(): void {
+    applyLayout()
+    applyPaint()
+    applyFilter()
+  }
+  map?.on('style.load', applyAll)
 
   function addLayer(): void {
     if (!map) return
@@ -122,7 +132,7 @@ export function useLayer(
   }
 
   onScopeDispose(() => {
-    map?.off('style.load', applyFilter)
+    map?.off('style.load', applyAll)
     removeLayer()
   })
 }

@@ -13,6 +13,8 @@ const map = vi.hoisted(() => ({
   getLayer: vi.fn(),
   getLayersOrder: () => [],
   setFilter: vi.fn(),
+  setPaintProperty: vi.fn(),
+  setLayoutProperty: vi.fn(),
   style: { _loaded: true },
 }))
 
@@ -38,6 +40,8 @@ function mountLayer() {
             type: 'fill',
             source: 'source',
             filter: ['==', 'locationId', locationId.value],
+            paint: { 'fill-color': locationId.value },
+            layout: { 'fill-sort-key': locationId.value },
           }) as AddLayerObject,
       )
       return () => h('div')
@@ -113,5 +117,33 @@ describe('useLayer filter', () => {
     app = undefined
 
     expect(map.off).toHaveBeenCalledWith('style.load', handler)
+  })
+})
+
+describe('useLayer paint and layout', () => {
+  const paint = (value: string) => ['layer', 'fill-color', value]
+  const layout = (value: string) => ['layer', 'fill-sort-key', value]
+
+  it('follow a change', async () => {
+    const locationId = mountLayer()
+    locationId.value = 'b'
+    await nextTick()
+
+    expect(map.setPaintProperty).toHaveBeenLastCalledWith(...paint('b'))
+    expect(map.setLayoutProperty).toHaveBeenLastCalledWith(...layout('b'))
+  })
+
+  it('get a change made during a rebuild once the style has loaded', async () => {
+    const locationId = mountLayer()
+    map.style._loaded = false
+    locationId.value = 'b'
+    await nextTick()
+    expect(map.setPaintProperty).not.toHaveBeenCalled()
+    expect(map.setLayoutProperty).not.toHaveBeenCalled()
+
+    map.style._loaded = true
+    styleLoadHandler()()
+    expect(map.setPaintProperty).toHaveBeenLastCalledWith(...paint('b'))
+    expect(map.setLayoutProperty).toHaveBeenLastCalledWith(...layout('b'))
   })
 })
