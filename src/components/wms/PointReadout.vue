@@ -69,8 +69,8 @@ const { t } = useI18n()
   gap: 0 8px;
   align-items: center;
   padding-bottom: 2px;
-  /* Between words, never within one */
-  overflow-wrap: normal;
+  /* Between words, and within one only when it is wider than the legend */
+  overflow-wrap: break-word;
 }
 
 .point-readout p {

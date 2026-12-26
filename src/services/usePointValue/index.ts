@@ -79,11 +79,19 @@ export function usePointValue(options: Options) {
     const query = getPointQuery(picture, point.value, toValue(options.info))
     // Newer data can have other values for the same time
     const { runStart, dataVersion } = toValue(options.info)
-    const key = [query?.filter, query?.kind, runStart, dataVersion]
+    const { aggregationLabel } = picture
+    // With all that is in the subject, or a new subject would not be read
+    const key = [
+      query?.filter,
+      query?.kind,
+      aggregationLabel,
+      runStart,
+      dataVersion,
+    ]
     // The same without the data: a sum from the run starts later in a newer one
     const subject = [
       { ...query?.filter, startTime: undefined },
-      picture.aggregationLabel,
+      aggregationLabel,
     ]
     return {
       query,

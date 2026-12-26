@@ -367,6 +367,29 @@ test('a long unit goes to the next line, and is not cut', async ({
   expect(wordLines).toEqual(Array(7).fill(1))
 })
 
+test('one word that is wider than the legend is not cut either', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await mount(story, { layer: 'total', locale: 'de-DE' })
+  await page.waitForTimeout(1500)
+  const unit = 'Millimeterwasseräquivalentschneehöhe'
+  await page.evaluate((unit) => {
+    ;(window as unknown as StoryWindow).storyService.unit = unit
+  }, unit)
+  await page
+    .getByRole('region', { name: /^(Map|Karte)$/ })
+    .click({ position: { x: 150, y: 150 } })
+  await expect(value(page)).toHaveText(`22.5 ${unit}`)
+  const { isCut, numberLines } = await value(page).evaluate((element) => ({
+    isCut: element.scrollWidth > element.clientWidth,
+    numberLines: element.querySelector('span')!.getClientRects().length,
+  }))
+  expect(isCut).toBe(false)
+  expect(numberLines).toBe(1)
+})
+
 test('follows newer data without going blank, and tells only another value', async ({
   mount,
   page,

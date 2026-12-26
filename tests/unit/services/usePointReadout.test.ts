@@ -244,6 +244,22 @@ describe('usePointReadout', () => {
     expect(text.value?.spoken).toBe(spoken)
   })
 
+  it.each([
+    ['24 hours', '1 day', 'Accumulation'],
+    ['1 month', '1 year', 'Accumulation'],
+    ['3 hours', '6 hours', 'Mean'],
+  ])('reads on from %s to %s of a layer with %s', async (from, to, type) => {
+    const { map, pick, text } = setup()
+    map.aggregationType = type
+    map.picture = { name: 'rain', time: at(5), aggregationLabel: from }
+    pick(place)
+    await settle()
+    expect(text.value?.main).toBe('1.5 mm')
+    map.picture = { name: 'rain', time: at(5), aggregationLabel: to }
+    await settle()
+    expect(text.value?.main).toBe('1.5 mm')
+  })
+
   it('says a sum only where the answer has one', async () => {
     const { map, pick, text } = setup()
     map.aggregationType = 'Accumulation'
