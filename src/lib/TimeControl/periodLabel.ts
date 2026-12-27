@@ -124,6 +124,20 @@ export function formatOpenPeriod(
   return start ? `${formatted} – ${nowLabel}` : `${nowLabel} – ${formatted}`
 }
 
+/** One end of a period with the time, without the year when it is this year */
+export function formatPeriodTime(
+  date: Date,
+  locale: string,
+  now: Date,
+): string {
+  const options = { ...rangeFormatOptions.time }
+  if (toDateTime(date).year === toDateTime(now).year) delete options.year
+  return new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: getDisplayTimeZone(),
+  }).format(date)
+}
+
 const durationUnits = ['years', 'months', 'days', 'hours', 'minutes'] as const
 
 /**

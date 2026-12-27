@@ -261,3 +261,48 @@ for (const [name, props] of Object.entries({
     ).toBeVisible()
   })
 }
+
+for (const width of [390, 768, 1280]) {
+  test(`the open menu explains the marks at the time, ${width}px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await mount(story, {
+      offsetMinutes: -365 * 24 * 60,
+      failedMinutes: 3,
+      isPhone: width < 640,
+    })
+    if (width < 640) {
+      await page.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: /^Time control/ }).click()
+    } else {
+      await activator(page).click()
+    }
+    const dialog = page.getByRole('dialog', { name: 'Time control' })
+    for (const text of [
+      'FEWS runs at another time than this computer',
+      'Not synchronised since 09:28',
+    ]) {
+      await expect(dialog.getByText(text, { exact: true })).toBeInViewport()
+    }
+    await expectNoViolations(page)
+  })
+}
+
+test('the open menu has no notices without a mark', async ({ mount, page }) => {
+  await mount(story)
+  await activator(page).click()
+  await expect(row(page, /^Default/)).toBeVisible()
+  await expect(page.locator('[data-name=time-control-notices]')).toHaveCount(0)
+})
+
+test('a preset without an end does not say that it ends now', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { preset: 'From last week' })
+  await expect(activator(page)).toHaveAccessibleName(/\(from 20 Dec, 09:31\)/)
+  await activator(page).click()
+  await expect(row(page, /^From last week/)).toContainText('from 20 Dec, 09:31')
+})

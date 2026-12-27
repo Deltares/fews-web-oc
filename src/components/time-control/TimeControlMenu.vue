@@ -37,6 +37,20 @@
   </DefineActivator>
 
   <DefineContent>
+    <!-- Touch has no tooltip on the icons of the button -->
+    <div
+      v-if="clockNotices.length"
+      class="tw:grid tw:gap-1 tw:border-0 tw:border-b-(length:--ui-border-width) tw:border-solid tw:border-(--ui-border) tw:px-4 tw:py-2"
+      data-name="time-control-notices"
+    >
+      <div
+        v-for="{ icon, text } in clockNotices"
+        :key="icon"
+        class="tw:flex tw:items-center tw:gap-2"
+      >
+        <UiIcon :name="icon" color="warning" class="tw:shrink-0" />{{ text }}
+      </div>
+    </div>
     <div
       class="tw:flex"
       :class="smAndUp ? 'tw:flex-row' : 'tw:flex-col'"
@@ -386,6 +400,19 @@ let syncPulseTimeout: ReturnType<typeof setTimeout> | undefined
 
 const isCustomInterval = computed(() => store.selectedInterval === 'custom')
 const { isOtherTime, syncWarning } = useSystemTimeLabel()
+
+/** What the marks next to the time mean */
+const clockNotices = computed(() => {
+  const notices: { icon: string; text: string }[] = []
+  if (isOtherTime.value) {
+    const text = t('timeControl.fewsTimeHint')
+    notices.push({ icon: 'mdi-clock-alert-outline', text })
+  }
+  if (syncWarning.value) {
+    notices.push({ icon: 'mdi-sync-alert', text: syncWarning.value })
+  }
+  return notices
+})
 
 // Explains the dashed time zone, when it is not the browser time zone
 const otherTimeZoneTooltip = computed(() => {

@@ -6,6 +6,7 @@ import {
   formatOpenPeriod,
   formatPeriodDuration,
   formatPeriodRange,
+  formatPeriodTime,
   getPeriodPrecision,
   getPresetPrecision,
 } from '@/lib/TimeControl/periodLabel'
@@ -16,8 +17,9 @@ import { useSystemTimeStore } from '@/stores/systemTime'
 /** Between two displays the period is not in use for a moment */
 const UNUSED_DELAY_MS = 500
 
+/** An offset of 0; without an offset the display has its own start or end */
 function isNow(offset: DurationLikeObject | undefined): boolean {
-  return !offset || Object.values(offset).every((value) => !value)
+  return !!offset && Object.values(offset).every((value) => !value)
 }
 
 /** The texts about the period of the header, for the app bar and its menus */
@@ -47,6 +49,17 @@ export function useSelectedPeriodLabel() {
     store.endTime ? new Date(store.endTime.getTime() + 1) : undefined,
   )
 
+  /** With one side only: the other is the one of each display */
+  function formatHalfPeriod(start?: Date | string, end?: Date | string) {
+    const toText = (side: Date | string) =>
+      typeof side === 'string'
+        ? side
+        : formatPeriodTime(side, locale.value, store.systemTime)
+    if (start) return t('timeControl.fromDate', { date: toText(start) })
+    if (end) return t('timeControl.untilDate', { date: toText(end) })
+    return t('timeControl.defaultPeriod')
+  }
+
   const customDates = computed(() => {
     const { startTime, systemTime } = store
     const endTime = customEnd.value
@@ -59,20 +72,20 @@ export function useSelectedPeriodLabel() {
         systemTime,
       )
     }
-    return formatOpenPeriod(
-      startTime,
-      endTime,
-      locale.value,
-      t('timeControl.now'),
-      'time',
-      systemTime,
-    )
+    return formatHalfPeriod(startTime, store.endTime)
   })
 
   // With the time of day, as a preset does not start or end at midnight
   const presetDates = computed(() => {
     const interval = store.selectedInterval
     if (typeof interval !== 'object') return ''
+    const now = t('timeControl.now')
+    if (!interval.start || !interval.end) {
+      return formatHalfPeriod(
+        isNow(interval.start) ? now : store.startTime,
+        isNow(interval.end) ? now : store.endTime,
+      )
+    }
     const startTime = isNow(interval.start) ? undefined : store.startTime
     const endTime = isNow(interval.end) ? undefined : store.endTime
     return startTime && endTime
@@ -87,7 +100,7 @@ export function useSelectedPeriodLabel() {
           startTime,
           endTime,
           locale.value,
-          t('timeControl.now'),
+          now,
           'time',
           store.systemTime,
         )
@@ -180,7 +193,7 @@ const MAX_NAME_LENGTH = 16
 export function useTimeControlLength() {
   const { t } = useI18n()
   const { name, isCustom } = useSelectedPeriodLabel()
-  const { label, isOtherTime, syncWarning } = useSystemTimeLabel()
+  const { label, isOtherTime } = useSystemTimeLabel()
   return computed(() => {
     const nameLength = name.value?.length ?? 0
     const period = isCustom.value
@@ -192,7 +205,8 @@ export function useTimeControlLength() {
       (isOtherTime.value
         ? t('timeControl.fewsTime').length + label.value.length - 4 + icon
         : 0) +
-      (syncWarning.value ? icon : 0)
+      // Always, or a failed synchronisation changes the views for a moment
+      icon
     )
   })
 }

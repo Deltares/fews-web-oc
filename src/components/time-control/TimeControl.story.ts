@@ -73,6 +73,7 @@ export const Menu = defineComponent({
 
 const viewPeriodPresets: TimeSettingsViewPeriodPreset[] = [
   { label: 'Last week', unit: 'day', start: '-7', end: '0' },
+  { label: 'From last week', unit: 'day', start: '-7' },
   { label: 'Around now', unit: 'day', start: '-2', end: '5' },
   {
     label: 'Hydrological year up to the newest forecast',

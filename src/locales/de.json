@@ -170,6 +170,8 @@
     "days": "Tage",
     "defaultPeriod": "Je Display festgelegt",
     "displayPeriod": "{period} auf diesem Display",
+    "fromDate": "ab {date}",
+    "untilDate": "bis {date}",
     "usedByCharts": "Für Diagramme und Tabellen",
     "notUsedOnDisplay": "Auf diesem Display nicht verwendet",
     "chooseDays": "Ersten und letzten Tag wählen",
