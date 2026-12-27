@@ -612,6 +612,7 @@ import { useDefinedShortcut } from '@/services/useShortcut'
 import { useTableTimes, type TableTimeTarget } from './useTableTimes'
 import {
   findLastValueRowIndex,
+  findNearestRowIndex,
   getOpeningRow,
   getScrollShift,
   getShownScroll,
@@ -638,7 +639,6 @@ import {
   toISOString,
 } from '@/lib/date'
 import { type ChartsSettings } from '@/lib/topology/componentSettings'
-import { findDateIndex } from '@/lib/utils/dates'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -3025,10 +3025,9 @@ function scrollToLoadedBoundary(boundary: 'first' | 'last') {
 
 function getSelectedDateRow() {
   const selectedDate = props.selectedDate
-  if (selectedDate === undefined || tableData.value.length === 0) return
+  if (selectedDate === undefined) return
 
-  const dates = tableData.value.map((item) => item.date)
-  const dateIndex = findDateIndex(dates, selectedDate)
+  const dateIndex = findNearestRowIndex(rowTimes.value, selectedDate.getTime())
   const item = tableData.value[dateIndex]
   if (item === undefined) return
 

@@ -120,6 +120,7 @@ import {
   WMSProvider,
   type BoundingBox,
 } from '@deltares/fews-wms-requests'
+import { findNearestDateIndex } from '@/lib/utils/dates'
 import { clamp } from '@/lib/utils/math'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { toMercator } from '@turf/projection'
@@ -664,28 +665,11 @@ function onSnapshotPointerUp(event: PointerEvent): void {
   const centeredTime = new Date(
     timelineStart.getTime() + layerStepIndex * layerTimeStepMs.value,
   )
-  const closestSliderTime = getClosestTime(centeredTime, availableTimes)
+  const closestSliderTime =
+    availableTimes[findNearestDateIndex(availableTimes, centeredTime)]
   if (!closestSliderTime) return
 
   emit('update:selectedDate', closestSliderTime)
-}
-
-function getClosestTime(targetTime: Date, times: Date[]): Date | undefined {
-  if (!times.length) return undefined
-
-  let closestTime = times[0]
-  let smallestDistance = Math.abs(closestTime.getTime() - targetTime.getTime())
-
-  for (let index = 1; index < times.length; index += 1) {
-    const candidateTime = times[index]
-    const distance = Math.abs(candidateTime.getTime() - targetTime.getTime())
-    if (distance < smallestDistance) {
-      smallestDistance = distance
-      closestTime = candidateTime
-    }
-  }
-
-  return closestTime
 }
 
 function getResolvedSnapshotImageUrl(url: string): string {

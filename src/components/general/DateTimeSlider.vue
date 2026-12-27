@@ -260,7 +260,7 @@ import {
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
-import { findDateIndex, findNearestDateIndex } from '@/lib/utils/dates'
+import { findNearestDateIndex } from '@/lib/utils/dates'
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 import { useCurrentTime } from '@/services/useCurrentTime'
@@ -450,13 +450,18 @@ watch(
   () => props.selectedDate,
   (selectedDate) => {
     if (selectedDate === undefined) return
-    let index = findDateIndex(props.dates, selectedDate)
+    let index = nearestIndex(selectedDate)
     if (index === dateIndex.value) return
     // A time that was chosen elsewhere, such as a snapshot, ends playing
     stopPlay()
     dateIndex.value = index
   },
 )
+
+/** The step to show for a time; the first one without dates */
+function nearestIndex(date: Date): number {
+  return Math.max(findNearestDateIndex(props.dates, date), 0)
+}
 
 // The dates of another map arrive later than its key, or together with it
 let isOtherMap = false
@@ -484,8 +489,7 @@ watch(
       // the result does not depend on the order in which the dates arrive
       showRequestedDate()
     } else if (props.selectedDate) {
-      const oldDate = props.selectedDate
-      dateIndex.value = findDateIndex(props.dates, oldDate)
+      dateIndex.value = nearestIndex(props.selectedDate)
     }
     if (restartsAutoPlay && props.dates.length > 1) startAutoPlay()
   },
@@ -695,7 +699,7 @@ function stopFollowTimer(): void {
 function setDateToNow(): void {
   if (isAutoPlaying.value) return
   const now = props.now ?? systemTimeAuthority.now()
-  dateIndex.value = Math.max(findNearestDateIndex(props.dates, now), 0)
+  dateIndex.value = nearestIndex(now)
 }
 
 function isSliderGestureElement(target: EventTarget | null): boolean {

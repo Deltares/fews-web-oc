@@ -25,7 +25,17 @@ describe('findNearestDateIndex', () => {
     )
   })
 
-  it('is -1 without dates', () => {
+  it('is -1 without dates or without a valid time', () => {
     expect(findNearestDateIndex([], at(8))).toBe(-1)
+    expect(findNearestDateIndex(dates, new Date('nonsense'))).toBe(-1)
+  })
+
+  it('takes the nearest step at every place in a long list', () => {
+    const hourly = Array.from({ length: 150 }, (_, hour) => at(hour))
+    for (let hour = 0; hour < 149; hour++) {
+      expect(findNearestDateIndex(hourly, at(hour, 28))).toBe(hour)
+      expect(findNearestDateIndex(hourly, at(hour, 30))).toBe(hour)
+      expect(findNearestDateIndex(hourly, at(hour, 32))).toBe(hour + 1)
+    }
   })
 })
