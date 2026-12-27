@@ -82,7 +82,18 @@
         </UiTooltip>
         <!-- A zone that does not fit is left out; then the date gives way,
              never the time -->
-        <span ref="dateField" class="datetime-slider__datefield">
+        <span
+          v-if="isCompared"
+          class="datetime-slider__side"
+          :class="{ 'datetime-slider__side--off': isOtherShown }"
+          data-testid="slider-side"
+          >A</span
+        >
+        <span
+          ref="dateField"
+          class="datetime-slider__datefield"
+          :class="{ 'datetime-slider__datefield--off': isOtherShown }"
+        >
           <span class="datetime-slider__date-time">
             <span class="datetime-slider__date">{{
               isYearShown ? dateParts.date : dateParts.shortDate
@@ -276,6 +287,10 @@ interface Properties {
   runStart?: Date
   /** What the data is, from long to short */
   dataInfo?: string[]
+  /** The map is compared with a kept picture B: this is the time of A */
+  isCompared?: boolean
+  /** The map shows B now */
+  isOtherShown?: boolean
 }
 
 const props = withDefaults(defineProps<Properties>(), {
@@ -1048,6 +1063,22 @@ onUnmounted(() => {
 .datetime-slider__date-time {
   display: flex;
   min-width: 0;
+}
+
+.datetime-slider__side {
+  align-self: center;
+  flex: none;
+  min-width: 1.5em;
+  border: 1px solid currentcolor;
+  border-radius: var(--ui-radius-control);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.datetime-slider__side--off,
+.datetime-slider__datefield--off {
+  color: var(--ui-muted);
 }
 
 .datetime-slider__date {

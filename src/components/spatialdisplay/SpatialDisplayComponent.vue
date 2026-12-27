@@ -17,7 +17,7 @@
       v-model:isLoading="isLoading"
       ref="rasterLayer"
       :layer="layerOptions"
-      :opacity="pictureOpacity"
+      :opacity="isKeptShown ? 0 : pictureOpacity"
       :key="`layer-${layerOptions.name}`"
       :layerId="mapIds.wms.layer"
       :sourceId="mapIds.wms.source"
@@ -26,6 +26,18 @@
       @drawn="onDrawn"
       @request="onRequest"
       @failed="onFailed"
+    />
+    <AnimatedRasterLayer
+      v-if="keptLayer && showLayer && layerKind === LayerKind.Static"
+      ref="keptRasterLayer"
+      :layer="keptLayer"
+      :opacity="isKeptShown ? 1 : 0"
+      :layerId="mapIds.wms.keptLayer"
+      :sourceId="mapIds.wms.keptSource"
+      :paused="isKeptPaused"
+      @drawn="onKeptDrawn"
+      @request="onKeptRequest"
+      @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
          a request for the capabilities, the legend and the velocities, but
@@ -76,7 +88,7 @@
         <template v-if="pointText" #readout>
           <PointReadout
             :text="pointText"
-            :hasFailed="pointState?.status === 'failed'"
+            :hasFailed="!isKeptShown && pointState?.status === 'failed'"
             :canOpenChart="!isPointInChart"
             @close="point = undefined"
             @retry="retryPoint"
@@ -87,7 +99,7 @@
     </MapThemeProvider>
     <MapPointPicker
       v-if="!independentContext"
-      :enabled="canReadPoint && showLayerControls"
+      :enabled="canReadPoint && showLayerControls && !isKeptShown"
       :point="pointText && !isPointInChart ? point : undefined"
       :areLocationsClickable="settings.locationsLayer.singleClickAction"
       :isInUse="(place) => mapTools?.isUsedAt(place) ?? false"
@@ -154,6 +166,8 @@
       <MapStatusLine
         :status="pictureStatus"
         :hint="showLayer && !hasNoData ? extentHint : undefined"
+        :note="keptNote"
+        :keptTitle="isKeptShown ? keptTitle : undefined"
         :top="statusTop"
         :quiet="isAnyTimeBusy"
         :isRetrying="isLayerRequested"
@@ -231,6 +245,16 @@
               v-model:show-layer="showLayer"
               @changeLayer="onLayerChange"
             >
+              <template v-if="phoneControls && canCompare">
+                <UiDivider />
+                <div class="tw:px-(--ui-control-px) tw:py-2">
+                  <KeepPictureButton
+                    inSheet
+                    :reason="keepReason"
+                    @keep="keepFromSheet"
+                  />
+                </div>
+              </template>
               <template v-if="canSelectEnsemble">
                 <UiDivider />
                 <EnsemblesPanel
@@ -303,6 +327,10 @@
                     </span>
                   </template>
                 </div>
+                <template v-if="!phoneControls && canCompare">
+                  <UiDivider vertical />
+                  <KeepPictureButton :reason="keepReason" @keep="keepPicture" />
+                </template>
               </template>
             </InformationPanel>
           </template>
@@ -347,6 +375,14 @@
             />
           </template>
         </MapControlsBar>
+        <KeptPictureControl
+          v-if="keptLayer && showLayer && showLayerControls"
+          v-model="isKeptWanted"
+          :status="keptStatus"
+          :name="keptName"
+          @drop="dropKept"
+          @retry="keptRasterLayer?.retry()"
+        />
         <ControlChip
           v-if="!phoneControls && panel && !mapHeader && !hidePanelActions"
         >
@@ -385,6 +421,8 @@
       :mapKey="layerName"
       :runStart="runStart"
       :dataInfo="dataInfo"
+      :isCompared="!!keptLayer && showLayer"
+      :isOtherShown="isKeptShown"
       @dataInfoOmitted="isDataInfoOmitted = $event"
     >
       <template #below-track>
@@ -453,6 +491,8 @@ import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
+import KeepPictureButton from '@/components/wms/KeepPictureButton.vue'
+import KeptPictureControl from '@/components/wms/KeptPictureControl.vue'
 import LocationsMapBar from '@/components/wms/LocationsMapBar.vue'
 import ShowOnMap from '@/components/wms/ShowOnMap.vue'
 import LocationsLayer from '@/components/wms/LocationsLayer.vue'
@@ -540,6 +580,7 @@ import { usePointReadout } from '@/services/usePointReadout'
 import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
+import { useKeptPicture } from '@/services/useKeptPicture'
 import { useMapPicture } from '@/services/useMapPicture'
 import { unrefElement, useElementSize } from '@vueuse/core'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
@@ -753,11 +794,12 @@ const shownLayerTitle = computed(() =>
   showLayer.value ? props.layerCapabilities?.title : undefined,
 )
 // The time of the layer on the map; without a layer there is no time to show
-const shownLayerTime = computed(() =>
-  showLayer.value && !isPictureHidden.value
+const shownLayerTime = computed(() => {
+  if (isKeptShown.value) return kept.value?.time
+  return showLayer.value && !isPictureHidden.value
     ? (pictureTime.value ?? layerOptions.value?.time)
-    : undefined,
-)
+    : undefined
+})
 
 // Nothing to see when the layer already shows the name and has no time
 const isPanelTitleVisible = computed(
@@ -811,6 +853,56 @@ const {
 const hasNoData = computed(
   () => props.layerCapabilities?.completelyMissing || !props.times?.length,
 )
+
+// To compare the map with another picture of the same layer
+const canCompare = computed(
+  () => !props.independentContext && !!props.layerCapabilities,
+)
+const {
+  kept,
+  layer: keptLayer,
+  capabilities: keptCapabilities,
+  status: keptStatus,
+  isPaused: isKeptPaused,
+  isWanted: isKeptWanted,
+  isShown: isKeptShown,
+  isOfSameRun: isKeptOfSameRun,
+  canKeep,
+  keep: keepPicture,
+  drop: dropKept,
+  note: keptNote,
+  name: keptName,
+  title: keptTitle,
+  onDrawn: onKeptDrawn,
+  onRequest: onKeptRequest,
+  onFailed: onKeptFailed,
+} = useKeptPicture({
+  layerName: () => props.layerName,
+  capabilities: () => props.layerCapabilities,
+  times: () => props.times,
+  taskRunId,
+  requested: layerOptions,
+  // Not one that is dimmed, as it is not what the controls say
+  picture: () => (pictureStatus.value ? undefined : picture.value),
+  isLayerShown: showLayer,
+  isStreamline: () => layerKind.value === LayerKind.Streamline,
+  isTimeBusy: isAnyTimeBusy,
+  isMapHidden: () => !!panel?.hidden.value,
+  elevationUnit,
+})
+const keptRasterLayer = useTemplateRef('keptRasterLayer')
+const keepReason = computed(() => {
+  if (canKeep.value) return undefined
+  if (layerKind.value === LayerKind.Streamline) {
+    return t('keptPicture.notMoving')
+  }
+  return t(isKeptShown.value ? 'keptPicture.bShown' : 'keptPicture.noPicture')
+})
+function keepFromSheet() {
+  keepPicture()
+  // The button to flip is on the map
+  informationPanel.value?.close()
+}
 
 const rasterLayer = useTemplateRef('rasterLayer')
 /** Asks once more for what failed */
@@ -1185,11 +1277,17 @@ const specifiedTime = computed(() => {
 })
 
 const runStart = computed(() => getRunStart(props.layerCapabilities))
-const dataInfo = computed(() =>
-  showLayer.value
-    ? getDataInfo(props.layerCapabilities, currentTime.value, locale.value, t)
-    : [],
-)
+const dataInfo = computed(() => {
+  if (!showLayer.value) return []
+  const now = currentTime.value
+  if (!isKeptShown.value || isKeptOfSameRun.value) {
+    return getDataInfo(props.layerCapabilities, now, locale.value, t)
+  }
+  // Beside the time of A
+  return getDataInfo(keptCapabilities.value, now, locale.value, t).map(
+    (text) => `B: ${text}`,
+  )
+})
 
 // A slider without room for it, as on a phone, leaves the age to the legend
 const isDataInfoOmitted = ref(false)
@@ -1200,7 +1298,11 @@ const legendAge = computed(() =>
 )
 
 // What the legend says is of the picture, which follows the slider with a delay
-const shownDate = computed(() => pictureTime.value ?? selectedDate.value)
+const shownDate = computed(() =>
+  isKeptShown.value
+    ? kept.value?.time
+    : (pictureTime.value ?? selectedDate.value),
+)
 
 const legendHeading = computed(() => {
   const label = doShowAggregated.value ? selectedAggregationLabel.value : null
@@ -1211,7 +1313,9 @@ const legendHeading = computed(() => {
   }
   // Without the start of a run, FEWS says nothing about where a sum starts.
   // Not item.startDate: that follows the slider, ahead of the picture
-  const run = runStart.value
+  const run = isKeptShown.value
+    ? getRunStart(keptCapabilities.value)
+    : runStart.value
   const shown = shownDate.value
   const start = run && shown && run < shown ? run : undefined
   return getLegendHeading(
@@ -1269,6 +1373,8 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
+  // They are of the task run that is chosen
+  if (isKeptShown.value && !isKeptOfSameRun.value) return ''
   const time = shownDate.value?.getTime()
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,
@@ -1481,9 +1587,9 @@ const {
   point,
   formerPoint,
   state: pointState,
-  text: pointText,
-  isPending: isPointPending,
-  mark: pointMark,
+  text: chosenPointText,
+  isPending: isChosenPointPending,
+  mark: chosenPointMark,
   canRead: canReadPoint,
   pick: pickPoint,
   retry: retryPoint,
@@ -1509,6 +1615,24 @@ const {
       : undefined,
   scaleUnit: () => currentColourScale.value?.unit,
 })
+// The value is of A. The place stays, so that the legend keeps its size
+const pointText = computed(() =>
+  chosenPointText.value && isKeptShown.value
+    ? {
+        ...chosenPointText.value,
+        main: t('keptPicture.noValue'),
+        value: undefined,
+        details: [],
+        spoken: '',
+      }
+    : chosenPointText.value,
+)
+const isPointPending = computed(
+  () => !isKeptShown.value && isChosenPointPending.value,
+)
+const pointMark = computed(() =>
+  isKeptShown.value ? undefined : chosenPointMark.value,
+)
 const pointSubject = computed(() =>
   [props.layerName, point.value?.lng, point.value?.lat].join(),
 )

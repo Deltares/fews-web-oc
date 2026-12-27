@@ -27,6 +27,7 @@ export const shortcutDefinitions = {
   spatialDisplay: {
     aggregation: { keys: 'a', handledBy: 'registry' },
     ensemble: { keys: 'e', handledBy: 'registry' },
+    keptPicture: { keys: 'b', handledBy: 'registry' },
     focusMap: { keys: 'escape', handledBy: 'registry' },
   },
   search: {

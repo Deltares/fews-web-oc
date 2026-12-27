@@ -7,7 +7,7 @@
   >
     <div
       :class="{
-        'map-control map-status-line__plate': text,
+        'map-control map-status-line__plate': text || keptTitle,
         'map-status-line__plate--failed': isFailure,
       }"
       data-testid="map-status"
@@ -18,9 +18,21 @@
         size="sm"
         class="tw:text-(--ui-error)"
       />
+      <!-- Told by the button that shows it, see KeptPictureControl -->
+      <p
+        v-if="keptTitle"
+        class="map-status-line__kept"
+        data-testid="kept-title"
+      >
+        <span class="map-status-line__side">B</span>{{ keptTitle }}
+      </p>
       <!-- Always there, so that a screen reader says a text that appears in it.
            The buttons are outside, so that they are not said with it. -->
-      <output :aria-live="quiet ? 'off' : 'polite'">{{ text }}</output>
+      <output
+        :aria-live="quiet ? 'off' : 'polite'"
+        :class="{ 'tw:sr-only': keptTitle }"
+        >{{ text }}</output
+      >
       <UiButton
         v-if="isFailure"
         size="sm"
@@ -30,7 +42,7 @@
         >{{ t('mapStatus.retry') }}</UiButton
       >
       <UiButton
-        v-else-if="text && !status"
+        v-else-if="hint && text && !status"
         size="sm"
         variant="outlined"
         @click="emit('zoomToLayer')"
@@ -57,6 +69,10 @@ import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 const props = defineProps<{
   status?: PictureStatus
   hint?: ExtentHint
+  /** Something that is told for a short time, when there is no status */
+  note?: string
+  /** The map shows the kept picture B: what the rest says is not of that */
+  keptTitle?: string
   /** The distance to the top of the map, below the controls */
   top: string
   /** While playing the changes are not announced */
@@ -70,12 +86,15 @@ const { t } = useI18n()
 const { onFocusin, onFocusout } = useMapFocusReturn()
 
 const isFailure = computed(
-  () => props.status?.kind === 'failed' || props.status?.kind === 'layerFailed',
+  () =>
+    !props.keptTitle &&
+    (props.status?.kind === 'failed' || props.status?.kind === 'layerFailed'),
 )
 
 const text = computed(() => {
-  const { status, hint } = props
-  if (!status) return hint && t(`mapStatus.${hint}`)
+  const { status, hint, note, keptTitle } = props
+  if (keptTitle) return undefined
+  if (!status) return hint ? t(`mapStatus.${hint}`) : note
   if (status.kind === 'otherTime') {
     const [time] = formatPictureTimes(status.time)
     return t('mapStatus.otherTime', { time })
@@ -117,6 +136,24 @@ const text = computed(() => {
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   pointer-events: auto;
+}
+
+.map-status-line__kept {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.map-status-line__side {
+  min-width: 1.6em;
+  padding-inline: 0.4em;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  line-height: 1.6;
+  text-align: center;
 }
 
 /* The button goes below the text when that would become too narrow beside it */
