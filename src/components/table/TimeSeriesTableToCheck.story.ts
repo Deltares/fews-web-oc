@@ -68,6 +68,15 @@ const editableIds = new Set(['level', 'rain'])
 
 const timeOfDatum = (datum: SeriesData) => new Date(datum.x ?? 0).getTime()
 
+/** As an answer of FEWS with this time */
+function setFewsTime(time: number) {
+  const clock = new Date(time)
+  systemTimeAuthority.setFallbackRunningNow(clock)
+  const systemTime = useSystemTimeStore()
+  systemTime.systemTime = clock
+  systemTime.hasServerTime = true
+}
+
 /**
  * Five series with a problem, and `plain` series without one between the
  * third and the fourth, so that the last two are out of view. `level` and
@@ -119,13 +128,6 @@ export const ToCheck = defineComponent({
       ...(store.flags ?? []),
       { flag: '9', source: 'CORRECTED', quality: 'RELIABLE', name: 'Reliable' },
     ]
-    function setFewsTime(time: number) {
-      const clock = new Date(time)
-      systemTimeAuthority.setFallbackRunningNow(clock)
-      const systemTime = useSystemTimeStore()
-      systemTime.systemTime = clock
-      systemTime.hasServerTime = true
-    }
     setFewsTime(props.fewsTime)
     watch(() => props.fewsTime, setFewsTime)
 
