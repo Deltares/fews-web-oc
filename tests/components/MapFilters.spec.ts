@@ -538,6 +538,32 @@ test('a crossing gets the place of a location without one, whatever the level', 
   expect(await getDrawn(page)).toEqual(highest)
 })
 
+/**
+ * Waits until the toolbar has been the same for some frames. After a resize the
+ * bar of the locations and the tools of the map take turns to measure, so it
+ * can still be as it was, or be between two forms. Frames, not time: a busy
+ * machine draws them late.
+ */
+const toolbarSettles = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = ''
+        let same = 0
+        const check = () => {
+          const probe = document.querySelector('.locations-map-bar__probe')!
+          const row = probe.parentElement!
+          const tools = document.querySelector('.map-toolbar-tools')!
+          const now = [row.clientWidth, tools.clientWidth, row.outerHTML].join()
+          same = now === last ? same + 1 : 0
+          last = now
+          if (same < 10) requestAnimationFrame(check)
+          else resolve()
+        }
+        requestAnimationFrame(check)
+      }),
+  )
+
 test('the kinds in the toolbar do not depend on what was there before', async ({
   mount,
   page,
@@ -550,7 +576,7 @@ test('the kinds in the toolbar do not depend on what was there before', async ({
     await page
       .getByTestId('map-host')
       .evaluate((host, width) => (host.style.width = `${width}px`), width)
-    await page.waitForTimeout(150)
+    await toolbarSettles(page)
   }
   // There is room for the kinds when the credits of the map are a button
   for (const width of [420, 460, 500, 520]) {
@@ -558,13 +584,13 @@ test('the kinds in the toolbar do not depend on what was there before', async ({
       await resize(start)
       await resize(width)
       const from = `${width}px, from ${start}px`
-      expect(await kinds(page).count(), from).toBe(4)
+      await expect(kinds(page), from).toHaveCount(4)
       await chip(page, 'Warning').click()
       await expect(label(page)).toBeVisible()
       await chip(page, 'Warning').click()
       await expect(label(page)).toHaveCount(0)
-      await page.waitForTimeout(150)
-      expect(await kinds(page).count(), `${from}, cleared`).toBe(4)
+      await toolbarSettles(page)
+      await expect(kinds(page), `${from}, cleared`).toHaveCount(4)
     }
   }
 })

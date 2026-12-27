@@ -1,4 +1,5 @@
 import { storyServiceUrl } from '@/components/sidepanel/thresholdsStoryService'
+import { WMSStreamlineLayer } from '@deltares/webgl-streamline-visualizer'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -20,6 +21,18 @@ import '@/styles/layout-framed.css'
 
 // The same worker as the app, see src/main.ts
 setWorkerUrl(workerUrl)
+
+// The streamlines here stand still. They ask for a next frame after each one,
+// and the tests have no graphics card: drawing them all the time leaves the
+// page too little time to answer. They are still drawn when the map is.
+const { render } = WMSStreamlineLayer.prototype
+WMSStreamlineLayer.prototype.render = function () {
+  const map = this['map']!
+  const { triggerRepaint } = map
+  map.triggerRepaint = () => {}
+  render.call(this)
+  map.triggerRepaint = triggerRepaint
+}
 
 type Answer = 'ok' | 'wait' | 'fail'
 
