@@ -11,6 +11,8 @@ const story = 'table/TimeSeriesTableToCheck/ToCheck'
 const hour = 3_600_000
 const start = Date.UTC(2025, 2, 1)
 const timeOf = (row: number) => start + row * hour
+/** T0 of the story */
+const toCheckT0 = start + 40 * hour
 
 type Mount = (story: string, props?: object) => Promise<Locator>
 
@@ -429,14 +431,15 @@ test.describe('the marks of the days next to the rows of the table', () => {
     await expect(marks(component)).toHaveCount(6)
     const names = await markNames(component)
     const expected = [
-      /^Sat, 1 Mar 2025 · 1 gap, 1 unreliable$/,
-      /^Sun, 2 Mar 2025 · 1 gap, 1 doubtful · unreliable until 3 Mar$/,
+      // The days next to the one of FEWS have a word
+      /^Yesterday · 1 gap, 1 unreliable$/,
+      /^Today · 1 gap, 1 doubtful · unreliable until 3 Mar$/,
       /^T0 · 2 Mar 2025, 16:00$/,
       /^Now · 2 Mar 2025, 16:20$/,
       // Where the run ends, with the time
-      /^Mon, 3 Mar 2025 · unreliable until 3 Mar, 22:00$/,
+      /^Mon 3 Mar · unreliable until 3 Mar, 22:00$/,
       // The series that is unreliable as a whole marks no day
-      /^Tue, 4 Mar 2025 · 24 rows$/,
+      /^Tue 4 Mar · 24 rows$/,
     ]
     expect(names).toHaveLength(expected.length)
     expected.forEach((name, position) => expect(names[position]).toMatch(name))
@@ -484,9 +487,7 @@ test.describe('the marks of the days next to the rows of the table', () => {
     await marks(component).nth(1).hover()
     await expect(
       component.locator('[data-name="ui-scroll-marks-label"]'),
-    ).toHaveText(
-      /^Sun, 2 Mar 2025\s*1 gap, 1 doubtful · unreliable until 3 Mar$/,
-    )
+    ).toHaveText(/^Today\s*1 gap, 1 doubtful · unreliable until 3 Mar$/)
     await marks(component).nth(4).click()
     const row = component.locator(
       `tbody tr[data-row-id="${new Date(timeOf(48)).toISOString()}"]`,
@@ -508,7 +509,7 @@ test.describe('the marks of the days next to the rows of the table', () => {
     await valueField(cellAt(component, timeOf(84), 'level')).fill('7')
 
     await expect(marks(component).nth(5)).toHaveAccessibleName(
-      /^Tue, 4 Mar 2025 · 1 not saved$/,
+      /^Tue 4 Mar · 1 not saved$/,
     )
     await expect(marks(component).nth(5).locator('[data-strong]')).toHaveCount(
       1,
@@ -522,16 +523,60 @@ test.describe('the marks of the days next to the rows of the table', () => {
 
     const names = await markNames(component)
     const expected = [
-      /^Tue, 4 Mar 2025 · 24 rows$/,
+      /^Tue 4 Mar · 24 rows$/,
       // The run is shown first on the day it ends
-      /^Mon, 3 Mar 2025 · 1 unreliable$/,
-      /^Sun, 2 Mar 2025 · 1 gap, 1 doubtful · unreliable from 1 Mar$/,
+      /^Mon 3 Mar · 1 unreliable$/,
+      /^Today · 1 gap, 1 doubtful · unreliable from 1 Mar$/,
       /^Now · /,
       /^T0 · /,
-      /^Sat, 1 Mar 2025 · 1 gap · unreliable from 1 Mar, 10:00$/,
+      /^Yesterday · 1 gap · unreliable from 1 Mar, 10:00$/,
     ]
     expect(names).toHaveLength(expected.length)
     expected.forEach((name, position) => expect(names[position]).toMatch(name))
+  })
+
+  test('names a day of another year with its year, until FEWS answers late', async ({
+    mount,
+  }) => {
+    const component = await mountAtTop(mount, {
+      fewsTime: Date.UTC(2026, 0, 15, 12),
+    })
+
+    // Now is not among the rows, so it has no mark
+    await expect(marks(component)).toHaveCount(5)
+    await expect(marks(component).nth(0)).toHaveAccessibleName(
+      /^Sat, 1 Mar 2025 · /,
+    )
+    await expect(marks(component).nth(4)).toHaveAccessibleName(
+      /^Tue, 4 Mar 2025 · 24 rows$/,
+    )
+
+    await component.update({ fewsTime: toCheckT0 })
+
+    await expect(marks(component).nth(0)).toHaveAccessibleName(/^Yesterday · /)
+    await expect(marks(component).nth(1)).toHaveAccessibleName(/^Today · /)
+    await expect(marks(component).nth(5)).toHaveAccessibleName(
+      /^Tue 4 Mar · 24 rows$/,
+    )
+  })
+
+  test('moves Today on when the time of FEWS passes midnight', async ({
+    mount,
+    page,
+  }) => {
+    await page.clock.install()
+    const component = await mountAtTop(mount, {
+      fewsTime: Date.UTC(2025, 2, 2, 23, 58),
+    })
+    const named = (name: RegExp) =>
+      marks(component).and(page.getByRole('button', { name }))
+    await expect(named(/^Today · 1 gap, 1 doubtful/)).toHaveCount(1)
+
+    await page.clock.fastForward('03:00')
+
+    await expect(named(/^Sat 1 Mar · /)).toHaveCount(1)
+    await expect(named(/^Yesterday · 1 gap, 1 doubtful/)).toHaveCount(1)
+    await expect(named(/^Today · unreliable until 3 Mar/)).toHaveCount(1)
   })
 
   test('has no marks and no margin for a table that does not scroll', async ({
@@ -772,7 +817,7 @@ test.describe('the marks of days in which many series are in a run', () => {
     await marks(component).nth(1).hover()
     const card = component.locator('[data-name="ui-scroll-marks-label"]')
     await expect(card).toHaveText(
-      /^Sun, 2 Mar 2025\s*1 gap, 1 doubtful · 41 unreliable go on, until 3 Mar$/,
+      /^Today\s*1 gap, 1 doubtful · 41 unreliable go on, until 3 Mar$/,
     )
     const cardBox = (await card.boundingBox())!
     const tableBox = (await viewport(component).boundingBox())!

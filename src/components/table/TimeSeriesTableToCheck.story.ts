@@ -1,4 +1,4 @@
-import { defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
+import { defineComponent, h, onUnmounted, ref, watch, type PropType } from 'vue'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
@@ -103,6 +103,11 @@ export const ToCheck = defineComponent({
     loadMore: { type: Boolean, default: false },
     width: { type: String, default: '900px' },
     height: { type: String, default: '520px' },
+    /**
+     * The time of FEWS, which names the days. A change is as an answer of
+     * FEWS that comes late.
+     */
+    fewsTime: { type: Number, default: toCheckT0 + 20 * 60_000 },
   },
   setup(props) {
     useStoryFlags()
@@ -114,11 +119,15 @@ export const ToCheck = defineComponent({
       ...(store.flags ?? []),
       { flag: '9', source: 'CORRECTED', quality: 'RELIABLE', name: 'Reliable' },
     ]
-    const clock = new Date(toCheckT0 + 20 * 60_000)
-    systemTimeAuthority.setFallbackRunningNow(clock)
-    const systemTime = useSystemTimeStore()
-    systemTime.systemTime = clock
-    systemTime.hasServerTime = true
+    function setFewsTime(time: number) {
+      const clock = new Date(time)
+      systemTimeAuthority.setFallbackRunningNow(clock)
+      const systemTime = useSystemTimeStore()
+      systemTime.systemTime = clock
+      systemTime.hasServerTime = true
+    }
+    setFewsTime(props.fewsTime)
+    watch(() => props.fewsTime, setFewsTime)
 
     const plainIds = Array.from(
       { length: props.plain },
