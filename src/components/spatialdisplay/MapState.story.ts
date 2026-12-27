@@ -11,9 +11,11 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
+import { LayerKind } from '@/lib/streamlines'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
+import { provideSelectedElevation } from '@/services/useSelectedElevation'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -65,10 +67,24 @@ const service = {
   lastValueTime: undefined as string | undefined,
   /** The start of a newer current run */
   runStart: undefined as string | undefined,
+  /** The T0 of the run to choose */
+  chosenStart: '',
+  /** The queries for the current runs of the node */
+  runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
   visualiserTimes: undefined as string[] | undefined,
+  /** For the capabilities that the visualiser of streamlines asks for */
+  visualiser: 'ok' as Answer,
+  /** How often it has asked for them */
+  visualiserRequests: 0,
+  /** The levels of the layer with streamlines, when it gets them */
+  levels: undefined as { lowerValue?: number; upperValue?: number } | undefined,
+  /** The velocities in system units or of a task run */
+  otherVelocities: undefined as BodyInit | undefined,
+  /** The queries for velocities */
+  velocityQueries: [] as Record<string, string>[],
   /** Answers all that waits */
   release: () => {},
   maps: [] as MapLibreMap[],
@@ -131,10 +147,16 @@ const layers = [
   layerOf('members', 'Rain of the members', {
     ensembles: [{ ensembleId: 'spread', ensembleMemberIds: ['1', '2', '3'] }],
   }),
+  layerOf('model', 'Rain of the model'),
   // Its legend does not load
   layerOf('plain', 'Plain'),
   layerOf('stations', 'Stations', { onlyGrids: false }),
   layerOf('wind', 'Wind', { animatedVectors: { particleType: 'default' } }),
+  layerOf('waves', 'Waves', {
+    animatedVectors: { particleType: 'wave-crest' },
+  }),
+  // Arrows, for which FEWS has a series of the direction and one of the speed
+  layerOf('arrows', 'Arrows'),
 ]
 
 /** A shower that moves with the hours, and is lower for a higher member */
@@ -201,7 +223,64 @@ function valuesAt(query: URLSearchParams): Response {
     timeStep: { unit: 'second', multiplier: '3600' },
     ensembleMemberId: query.get('ensembleMemberId') ?? undefined,
   }
+  if (query.get('layers') === 'arrows') {
+    const series = (units: string) => ({
+      header: { ...header, units, parameterId: units },
+      events,
+    })
+    return Response.json({
+      timeSeries: [series('degrees'), series(service.unit)],
+    })
+  }
   return Response.json({ timeSeries: [{ header, events }] })
+}
+
+/** A picture, or the velocities of streamlines */
+function answerMap(url: URL): Response | Promise<Response> {
+  const query = url.searchParams
+  if (!query.has('convertVectortoRG')) return draw(url)
+  const isOther =
+    query.get('useDisplayUnits') === 'false' ||
+    query.get('elevation') === '5' ||
+    query.has('taskRunId')
+  return new Response(isOther ? service.otherVelocities : service.velocities)
+}
+
+function answerLegend(query: URLSearchParams): Response {
+  if (query.get('layers') === 'plain') {
+    return new Response('', { status: 500 })
+  }
+  return Response.json({
+    title: 'Classic',
+    unit: ['wind', 'waves'].includes(query.get('layers') ?? '') ? 'm/s' : 'mm',
+    legend: [
+      { lowerValue: 0, color: '#ffffff', label: '0' },
+      { lowerValue: 5, color: '#5a7dff', label: '5' },
+      { lowerValue: 30, color: '#0000ff', label: '30' },
+    ].map((entry) =>
+      query.get('layers') === 'classes'
+        ? { ...entry, colorSmoothing: false }
+        : entry,
+    ),
+  })
+}
+
+/** Only these layers are of a run that FEWS has an id of */
+function getRuns() {
+  const time0 = service.runStart ?? hours[0]
+  return [
+    {
+      id: `run-${time0.slice(11, 13)}`,
+      current: true,
+      status: 'completed fully successful',
+      workflowId: 'rain',
+      time0,
+      dispatchTime: '2026-12-25T20:30:00Z',
+      outputStartTime: hours[0],
+      outputEndTime: hours.at(-1),
+      topologyAssociations: { layerIds: ['members', 'model'] },
+    },
+  ]
 }
 
 /** Pictures, legends and capabilities */
@@ -211,6 +290,9 @@ async function answerWms(
   signal?: AbortSignal | null,
 ): Promise<Response> {
   const query = url.searchParams
+  if (query.has('convertVectortoRG')) {
+    service.velocityQueries.push(Object.fromEntries(query))
+  }
   service.requests.push({
     request: wms,
     time: query.get('time'),
@@ -220,29 +302,9 @@ async function answerWms(
     taskRun: query.get('taskRunId'),
   })
   if (wms === 'GetMap') {
-    const isVelocity = query.has('convertVectortoRG')
-    const answer = () =>
-      isVelocity ? new Response(service.velocities) : draw(url)
-    return answerWith(service.pictures, answer, signal)
+    return answerWith(service.pictures, () => answerMap(url), signal)
   }
-  if (wms === 'GetLegendGraphic') {
-    if (query.get('layers') === 'plain') {
-      return new Response('', { status: 500 })
-    }
-    return Response.json({
-      title: 'Classic',
-      unit: 'mm',
-      legend: [
-        { lowerValue: 0, color: '#ffffff', label: '0' },
-        { lowerValue: 5, color: '#5a7dff', label: '5' },
-        { lowerValue: 30, color: '#0000ff', label: '30' },
-      ].map((entry) =>
-        query.get('layers') === 'classes'
-          ? { ...entry, colorSmoothing: false }
-          : entry,
-      ),
-    })
-  }
+  if (wms === 'GetLegendGraphic') return answerLegend(query)
   if (wms === 'GetCapabilities') {
     if (query.get('layerType') === 'static') {
       return Response.json({ layers: [], groups: [] })
@@ -254,6 +316,7 @@ async function answerWms(
       .map((layer) => ({
         ...layer,
         ...(times && { times }),
+        ...(layer.name === 'wind' && { elevation: service.levels }),
         lastValueTime: service.lastValueTime ?? layer.lastValueTime,
         ...(service.runStart &&
           !query.has('taskRunId') && {
@@ -261,7 +324,10 @@ async function answerWms(
           }),
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
-    return answerWith(name ? service.layers : 'ok', answer, signal)
+    const isOfVisualiser = name && !query.has('forecastCount')
+    if (isOfVisualiser) service.visualiserRequests++
+    const layersAnswer = isOfVisualiser ? service.visualiser : service.layers
+    return answerWith(name ? layersAnswer : 'ok', answer, signal)
   }
   return Response.json({})
 }
@@ -276,8 +342,15 @@ function mockRequests(locations: [number, number][]) {
   service.unit = 'mm'
   service.lastValueTime = undefined
   service.runStart = undefined
+  service.runQueries = []
+  service.chosenStart = '2026-12-26T03:00:00Z'
   service.velocities = undefined
   service.visualiserTimes = undefined
+  service.visualiser = 'ok'
+  service.visualiserRequests = 0
+  service.levels = undefined
+  service.otherVelocities = undefined
+  service.velocityQueries = []
   service.maps = []
   waiting = []
   Object.assign(window, { storyService: service })
@@ -316,6 +389,20 @@ function mockRequests(locations: [number, number][]) {
     if (url.pathname.endsWith('/timeseries/grid')) {
       service.valueQueries.push(Object.fromEntries(query))
       return answerWith(service.values, () => valuesAt(query), signal)
+    }
+    // The highest values, all above the colours
+    if (url.pathname.toLowerCase().includes('maxvalues')) {
+      const events = hours.map((time) => ({
+        date: time.slice(0, 10),
+        time: time.slice(11, 19),
+        value: '40',
+        flag: '0',
+      }))
+      return Promise.resolve(Response.json({ timeSeries: [{ events }] }))
+    }
+    if (url.pathname.endsWith('/taskruns')) {
+      service.runQueries.push(Object.fromEntries(query))
+      return Promise.resolve(Response.json({ taskRuns: getRuns() }))
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(
@@ -358,6 +445,8 @@ export const Default = defineComponent({
     /** So many maps that move together */
     maps: { type: Number, default: 1 },
     height: { type: Number, default: 420 },
+    /** As a small panel of a dashboard, in px */
+    width: { type: Number, default: undefined },
     /** Whether the configuration has charts of a point */
     canDoubleClick: { type: Boolean, default: true },
     /** With the controls of the layer, which wait for the list of layers */
@@ -381,6 +470,8 @@ export const Default = defineComponent({
       userSettings.add({ ...measuring, value: props.canMeasure })
     }
     provideMapSync()
+    // As the panels of a dashboard group share it
+    const sharedElevation = provideSelectedElevation()
 
     const layerName = ref(props.layer)
     const box = ref<string>(props.box)
@@ -430,7 +521,7 @@ export const Default = defineComponent({
             {
               taskRunId: 'chosen',
               workflowId: 'rain',
-              timeZeroTimestamp: Date.parse('2026-12-26T03:00:00Z'),
+              timeZeroTimestamp: Date.parse(service.chosenStart),
             } as TaskRun,
           ]
         },
@@ -442,6 +533,25 @@ export const Default = defineComponent({
           workflows.isSelectingCoordinate = !workflows.isSelectingCoordinate
         },
       ],
+      ['Levels', () => (service.levels = { lowerValue: 0, upperValue: 10 })],
+      ['Levels up to 10', () => (service.levels = { upperValue: 10 })],
+      ['Level of the group', () => (sharedElevation.value = 5)],
+      ['Visualiser waits', () => (service.visualiser = 'wait')],
+      ['System units', () => (userSettings.useDisplayUnits = false)],
+      [
+        'Task run',
+        () => useTaskRunsStore().toggleTaskRun({ taskRunId: 'run-1' } as never),
+      ],
+      // The capabilities are renewed, after which the map draws as preferred
+      ...(['Colours', 'Lines'] as const).map((name): [string, () => void] => [
+        `Draw ${name}`,
+        () => {
+          userSettings.preferredLayerKind =
+            name === 'Lines' ? LayerKind.Streamline : LayerKind.Static
+          service.lastValueTime = `2026-12-27T0${name.length}:00:00Z`
+          systemTime.lastSyncedAt = new Date()
+        },
+      ]),
       ...layers.map(({ name, title }): [string, () => void] => [
         `Layer ${title}`,
         () => (layerName.value = name),
@@ -479,7 +589,11 @@ export const Default = defineComponent({
             class: props.framed ? 'weboc-layout' : undefined,
             'data-layout': props.framed ? 'framed' : undefined,
             'data-testid': 'map-host',
-            style: `display: flex; height: ${props.height}px`,
+            style: {
+              display: 'flex',
+              height: `${props.height}px`,
+              width: props.width && `${props.width}px`,
+            },
           },
           Array.from({ length: props.maps }, (_, key) =>
             h('div', { key, style: 'flex: 1; min-width: 0' }, [

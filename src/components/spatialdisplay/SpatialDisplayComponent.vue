@@ -24,7 +24,7 @@
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
       @drawn="onDrawn"
-      @request="onRequest"
+      @request="onPictureRequest"
       @failed="onFailed"
     />
     <AnimatedRasterLayer
@@ -37,7 +37,6 @@
       :paused="isKeptPaused"
       @drawn="onKeptDrawn"
       @request="onKeptRequest"
-      @blocked="onKeptBlocked"
       @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
@@ -46,10 +45,11 @@
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${retries}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      :key="`streamline-layer-${retries}-${layerOptions.taskRunId ?? ''}-${elevationBounds}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
       @drawn="onDrawn"
       @failed="onFailed"
       :layerOptions="layerOptions"
+      :hasElevation="layerHasElevation"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
@@ -163,19 +163,6 @@
       :geojson="geojson"
       @hint="extentHint = $event"
     />
-    <MapThemeProvider v-if="!independentContext" class="tw:contents">
-      <MapStatusLine
-        :status="pictureStatus"
-        :hint="showLayer && !hasNoData ? extentHint : undefined"
-        :note="keptNote"
-        :keptTitle="isKeptShown ? keptTitle : undefined"
-        :top="statusTop"
-        :quiet="isAnyTimeBusy"
-        :isRetrying="isLayerRequested"
-        @retry="onRetry"
-        @zoomToLayer="extentControl?.zoomToLayer()"
-      />
-    </MapThemeProvider>
     <MapToolsControl ref="mapTools" :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
@@ -378,15 +365,6 @@
             />
           </template>
         </MapControlsBar>
-        <KeptPictureControl
-          v-if="keptLayer && showLayer && showLayerControls"
-          v-model="isKeptWanted"
-          :status="keptStatus"
-          :name="keptName"
-          :isDrawing="mapTools?.isDrawing"
-          @drop="dropKept"
-          @retry="keptRasterLayer?.retry()"
-        />
         <ControlChip
           v-if="!phoneControls && panel && !mapHeader && !hidePanelActions"
         >
@@ -398,6 +376,30 @@
     <Teleport v-if="panel && mapHeader && !hidePanelActions" :to="mapHeader">
       <DashboardPanelActions class="spatial-map-header__panel-actions" />
     </Teleport>
+    <!-- After the controls of the layer, also for the keyboard -->
+    <MapThemeProvider v-if="!independentContext" class="tw:contents">
+      <MapStatusLine
+        :status="pictureStatus"
+        :hint="showLayer && !hasNoData ? extentHint : undefined"
+        :note="keptNote"
+        :isOtherShown="isKeptShown"
+        :top="statusTop"
+        :quiet="isAnyTimeBusy"
+        :isRetrying="isLayerRequested"
+        @retry="onRetry"
+        @zoomToLayer="extentControl?.zoomToLayer()"
+      >
+        <KeptPictureControl
+          v-if="keptLayer && showLayer && showLayerControls"
+          v-model="isKeptWanted"
+          :status="keptStatus"
+          :name="keptTitle"
+          :isDrawing="mapTools?.isDrawing"
+          @drop="dropKept"
+          @retry="keptRasterLayer?.retry()"
+        />
+      </MapStatusLine>
+    </MapThemeProvider>
     <ElevationSlider
       v-if="layerHasElevation"
       ref="elevationSlider"
@@ -478,6 +480,7 @@ import {
   getExceededTop,
   getLegendHeading,
   getOutsideSwatches,
+  hasOtherLabelScale,
 } from '@/lib/legend/legendInfo'
 import {
   createPinia,
@@ -487,7 +490,6 @@ import {
 } from 'pinia'
 import {
   convertBoundingBoxToLngLatBounds,
-  fetchWmsLayer,
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
@@ -586,6 +588,7 @@ import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { useKeptPicture } from '@/services/useKeptPicture'
+import { fetchRunOfLayer } from '@/services/useKeptPicture/fetchRunOfLayer'
 import { useMapPicture } from '@/services/useMapPicture'
 import { unrefElement, useElementSize } from '@vueuse/core'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
@@ -831,10 +834,17 @@ const isProvidedDateBusy = useIsProvidedDateBusy()
 const isAnyTimeBusy = computed(
   () => isTimeBusy.value || isProvidedDateBusy.value,
 )
+/** The visualiser of streamlines reads these only at its start */
+const elevationBounds = computed(() => {
+  const elevation = props.layerCapabilities?.elevation
+  if (!elevation) return 'none'
+  return `${elevation.lowerValue ?? ''}:${elevation.upperValue ?? ''}`
+})
 const {
   drawn: drawnLayer,
   picture,
   pictureTime,
+  velocities,
   hasFailed: hasDrawFailed,
   status: pictureStatus,
   opacity: pictureOpacity,
@@ -852,7 +862,11 @@ const {
   requested: layerOptions,
   isLoading,
   isTimeBusy: isAnyTimeBusy,
-  drawnAs: () => `${layerKind.value} ${retries.value}`,
+  // The streamlines of another task run, or with other levels, are a new layer
+  drawnAs: () =>
+    layerKind.value === LayerKind.Streamline
+      ? `${layerKind.value} ${retries.value} ${layerOptions.value?.taskRunId} ${elevationBounds.value}`
+      : `${layerKind.value} ${retries.value}`,
   isForReport: props.independentContext,
 })
 const hasNoData = computed(
@@ -872,15 +886,15 @@ const {
   isWanted: isKeptWanted,
   isShown: isKeptShown,
   isOfSameRun: isKeptOfSameRun,
+  canMapDiffer: canMapDifferFromKept,
   canKeep,
   keep: keepPicture,
   drop: dropKept,
   note: keptNote,
-  name: keptName,
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
-  onBlocked: onKeptBlocked,
+  onMapRequest: onKeptMapRequest,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
@@ -895,9 +909,16 @@ const {
   isTimeBusy: isAnyTimeBusy,
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
-  fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
+  fetchRunOfLayer: async () =>
+    props.nodeId
+      ? fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
+      : undefined,
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
+function onPictureRequest(isSame: boolean) {
+  onRequest(isSame)
+  onKeptMapRequest()
+}
 const keepReason = computed(() => {
   if (canKeep.value) return undefined
   if (layerKind.value === LayerKind.Streamline) {
@@ -1384,8 +1405,13 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
-  // They are of the task run that is chosen
-  if (isKeptShown.value && !isKeptOfSameRun.value) return ''
+  // They are of the data that the map has now
+  if (
+    isKeptShown.value &&
+    (!isKeptOfSameRun.value || canMapDifferFromKept.value)
+  ) {
+    return ''
+  }
   const time = shownDate.value?.getTime()
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,
@@ -1577,9 +1603,7 @@ const isLayerReadable = computed(
     // The same conditions as for the chart of a point
     props.settings.wmsLayer.doubleClickAction &&
     (props.layerCapabilities?.onlyGrids ?? true) &&
-    !!props.layerCapabilities?.boundingBox &&
-    // Which of its two directions would the value be of?
-    layerKind.value === LayerKind.Static,
+    !!props.layerCapabilities?.boundingBox,
 )
 /** The chosen picture, once it is on the map or has failed */
 const settledPicture = computed(() => {
@@ -1625,6 +1649,23 @@ const {
       ? ensembleSelection.value?.ensembleMemberId
       : undefined,
   scaleUnit: () => currentColourScale.value?.unit,
+  streamlines: () =>
+    layerKind.value === LayerKind.Streamline
+      ? {
+          velocities: velocities.value,
+          shown: picture.value,
+          chosen: getChosenLayerOptions(),
+          isBusy: isAnyTimeBusy.value,
+          isLoading: isLoading.value,
+          hasFailed: hasDrawFailed.value,
+          isWaveCrest:
+            props.layerCapabilities?.animatedVectors?.particleType ===
+            'wave-crest',
+          isOtherScale: hasOtherLabelScale(
+            currentColourScale.value?.colourMap ?? [],
+          ),
+        }
+      : undefined,
   isOtherShown: isKeptShown,
 })
 const pointSubject = computed(() =>

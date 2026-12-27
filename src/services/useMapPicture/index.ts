@@ -14,6 +14,7 @@ import {
   type PictureState,
   type PictureStatus,
 } from '@/lib/map/pictureStatus'
+import type { VelocityField } from '@/lib/map/velocity'
 
 /** Before the map says that it is loading */
 const DELAY_MS = 500
@@ -48,21 +49,32 @@ export function useMapPicture(options: Options) {
   const picture = shallowRef<AnimatedRasterLayerOptions>()
   /** Can be another time than was asked for */
   const pictureTime = shallowRef<Date>()
+  /** Those that the streamlines of the picture are drawn from */
+  const velocities = shallowRef<VelocityField>()
   const failed = shallowRef<AnimatedRasterLayerOptions>()
   const isRefresh = ref(false)
   /** What the map still has is of another choice, until it has a new picture */
   const isHidden = ref(false)
 
-  function setPicture(layer?: AnimatedRasterLayerOptions, time = layer?.time) {
+  function setPicture(
+    layer?: AnimatedRasterLayerOptions,
+    time = layer?.time,
+    field?: VelocityField,
+  ) {
     picture.value = layer
     pictureTime.value = time
+    velocities.value = field
   }
 
-  function onDrawn(layer?: AnimatedRasterLayerOptions, time?: Date) {
+  function onDrawn(
+    layer?: AnimatedRasterLayerOptions,
+    time?: Date,
+    field?: VelocityField,
+  ) {
     drawn.value = layer
     failed.value = undefined
     if (!layer) return
-    setPicture(layer, time)
+    setPicture(layer, time, field)
     isHidden.value = false
   }
 
@@ -150,6 +162,7 @@ export function useMapPicture(options: Options) {
     drawn,
     picture,
     pictureTime,
+    velocities,
     hasFailed: computed(() => failed.value !== undefined),
     status: computed(() => (options.isForReport ? undefined : status.value)),
     /** Nothing on the map is safer than a picture of something else */

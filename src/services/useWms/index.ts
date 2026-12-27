@@ -53,7 +53,7 @@ export interface UseWmsReturn {
 }
 
 /** The capabilities of a layer, of the current run without a task run */
-export async function fetchWmsLayer(
+async function fetchWmsLayer(
   baseUrl: string,
   layerName: string,
   taskRunId?: string,

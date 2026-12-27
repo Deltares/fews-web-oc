@@ -32,15 +32,19 @@ export function getPointArea({ lng, lat }: GridPoint) {
  */
 export type PointValueKind = 'step' | 'stepOnly' | 'sum'
 
-export interface PointQuery {
-  /** As that of the chart of a point */
-  filter: Omit<TimeSeriesGridActionsFilter, 'documentFormat'>
+/** What a value is of */
+export interface PointPeriod {
   kind: PointValueKind
   time: Date
   /** The sum is of the steps after this time */
   start?: Date
   /** The sum starts with the run, and not a fixed period before its end */
   isFromRun?: boolean
+}
+
+export interface PointQuery extends PointPeriod {
+  /** As that of the chart of a point */
+  filter: Omit<TimeSeriesGridActionsFilter, 'documentFormat'>
 }
 
 export interface PictureInfo {
@@ -276,13 +280,32 @@ function readSum(
   }
 }
 
+/**
+ * A layer of arrows or lines has a series of the direction next to that of the
+ * speed. The colours are of the quantity in their unit.
+ */
+function getColouredSeries(
+  all: ZonedSeries[],
+  scaleUnit: string | undefined,
+): ZonedSeries[] {
+  const isOneQuantity = all.every((other) => isSameQuantity(all[0], other))
+  if (isOneQuantity || !scaleUnit) return all
+  const coloured = all.filter((series) => getUnit(series) === scaleUnit)
+  return coloured.length > 0 ? coloured : all
+}
+
 /** The number for a point, from the answers to its query */
 export function readPointValue(
   responses: TimeSeriesResponse[],
   query: PointQuery,
+  /** The unit of the colours of the map */
+  scaleUnit?: string,
 ): PointResult {
   const { ensembleMemberId } = query.filter
-  const all = getSeries(responses, ensembleMemberId)
+  const all = getColouredSeries(
+    getSeries(responses, ensembleMemberId),
+    scaleUnit,
+  )
   const [series] = all
   if (!series) return { status: 'none' }
   const isClear = all.every(

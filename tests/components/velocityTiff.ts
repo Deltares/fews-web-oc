@@ -1,5 +1,5 @@
 /** The velocities of 2 x 2 pixels as FEWS sends them for streamlines */
-export function createVelocityTiff() {
+export function createVelocityTiff(red = 200, green = 200) {
   const velocityScale = [2 / 255, 2 / 255, 0]
   const velocityOffset = [-1, -1, 0, 0, 0, 0]
   const tiff = Buffer.alloc(300)
@@ -33,7 +33,9 @@ export function createVelocityTiff() {
   addEntry(33550, double, 3, doublesAt)
   addEntry(33922, double, 6, doublesAt + 24)
   ;[8, 8, 8].forEach((bits, i) => tiff.writeUInt16LE(bits, bitsAt + 2 * i))
-  tiff.fill(200, pixelsAt, pixelsAt + 12)
+  for (let at = pixelsAt; at < pixelsAt + 12; at += 3) {
+    tiff.set([red, green, 200], at)
+  }
   ;[...velocityScale, ...velocityOffset].forEach((value, i) =>
     tiff.writeDoubleLE(value, doublesAt + 8 * i),
   )
