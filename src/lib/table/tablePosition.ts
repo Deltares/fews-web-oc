@@ -1,6 +1,7 @@
 import {
   findIndexFrom,
   findNearestIndex,
+  getStepAround,
 } from '@/lib/utils/dates'
 import { hasCellValue } from './cellMark'
 import type { TableData } from './tableData'
@@ -25,6 +26,18 @@ export function isTimeInRows(times: readonly number[], time: number) {
  */
 export function findNearestRowIndex(times: readonly number[], time: number) {
   return findNearestIndex(times, time, (rowTime) => rowTime)
+}
+
+/**
+ * The row that stands for `time`: the nearest row, when it is at most half the
+ * step around `time` away. In a gap, or well outside the rows, no row has the
+ * time: -1.
+ */
+export function findRowIndexAt(times: readonly number[], time: number) {
+  const index = findNearestRowIndex(times, time)
+  if (index < 0) return -1
+  const step = getStepAround(times, time, (rowTime) => rowTime)
+  return Math.abs(times[index] - time) <= step / 2 ? index : -1
 }
 
 /** The last row in which a series has a value. -1 when no row has one. */

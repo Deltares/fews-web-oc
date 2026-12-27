@@ -43,3 +43,25 @@ export function findNearestDateIndex(
 ): number {
   return findNearestIndex(dates, targetDate.getTime(), (date) => date.getTime())
 }
+
+/**
+ * The step of the times around `time`, in milliseconds: the longer of the
+ * intervals before and after the one that `time` is in. That interval itself
+ * does not count, so a gap is longer than the step around it. With one
+ * interval it is that one, and 0 with less than two times. A time outside the
+ * times takes the first or last interval.
+ */
+export function getStepAround<T>(
+  items: readonly T[],
+  time: number,
+  timeOf: (item: T) => number,
+): number {
+  if (items.length < 2) return 0
+  const interval = (start: number) =>
+    start >= 0 && start < items.length - 1
+      ? timeOf(items[start + 1]) - timeOf(items[start])
+      : 0
+  const next = findIndexFrom(items, time, timeOf)
+  const start = Math.min(Math.max(next - 1, 0), items.length - 2)
+  return Math.max(interval(start - 1), interval(start + 1)) || interval(start)
+}

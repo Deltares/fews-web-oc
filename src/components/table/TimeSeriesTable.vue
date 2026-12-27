@@ -613,6 +613,7 @@ import { useTableTimes, type TableTimeTarget } from './useTableTimes'
 import {
   findLastValueRowIndex,
   findNearestRowIndex,
+  findRowIndexAt,
   getOpeningRow,
   getScrollShift,
   getShownScroll,
@@ -3001,7 +3002,9 @@ function selectDateRow(scrollIntoView = false) {
   const selectedRow = getSelectedDateRow()
   if (selectedRow === undefined) return
 
-  selected.value = selectedRow.item
+  if (selectedRow.hasSelectedTime) selected.value = selectedRow.item
+  // No row has this time. While editing the selection is that of the user
+  else if (!isEditing.value) selected.value = undefined
   if (scrollIntoView) {
     isSelectedDateVisible.value = true
     nextTick(() => {
@@ -3023,15 +3026,23 @@ function scrollToLoadedBoundary(boundary: 'first' | 'last') {
   updateSelectedDateVisibility()
 }
 
+/**
+ * The row at which the selected time is in the table: the nearest one. It is
+ * only marked when it has that time, not in a gap or far outside the rows.
+ */
 function getSelectedDateRow() {
-  const selectedDate = props.selectedDate
-  if (selectedDate === undefined) return
+  const time = props.selectedDate?.getTime()
+  if (time === undefined) return
 
-  const dateIndex = findNearestRowIndex(rowTimes.value, selectedDate.getTime())
+  const dateIndex = findNearestRowIndex(rowTimes.value, time)
   const item = tableData.value[dateIndex]
   if (item === undefined) return
 
-  return { item, displayIndex: getDisplayIndex(dateIndex) }
+  return {
+    item,
+    displayIndex: getDisplayIndex(dateIndex),
+    hasSelectedTime: findRowIndexAt(rowTimes.value, time) >= 0,
+  }
 }
 
 function updateSelectedDateVisibility() {
