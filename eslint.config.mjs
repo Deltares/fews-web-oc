@@ -1,6 +1,7 @@
 import { plugin as shadcn } from '@shadcn/lint'
 import tsParser from '@typescript-eslint/parser'
 import { defineConfig } from 'eslint/config'
+import vue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 
 // @shadcn/lint only checks the ui-sdk.dev + Tailwind components in
@@ -17,6 +18,16 @@ const rules = {
   'shadcn/no-arbitrary-values': 'warn',
   'shadcn/no-raw-colors': 'error',
 }
+
+// Data is about the time of FEWS, which can differ from the computer, e.g. in
+// a replay or training
+const message =
+  "This is the clock of the computer. For data use the FEWS time: systemTimeAuthority.now() or useNowDefault. A timer, animation or cache age is an exception: say so in an 'eslint-disable-next-line no-restricted-syntax -- why' comment."
+const computerClock = [
+  'NewExpression[callee.name="Date"][arguments.length=0]',
+  'CallExpression[callee.object.name="DateTime"][callee.property.name=/^(now|local|utc)$/][arguments.length=0]',
+  'MemberExpression[object.name="Date"][property.name="now"]',
+].map((selector) => ({ selector, message }))
 
 export default defineConfig([
   {
@@ -35,5 +46,24 @@ export default defineConfig([
     plugins: { shadcn },
     settings,
     rules,
+  },
+  {
+    files: ['src/{components,views,lib}/**/*.{ts,vue}'],
+    ignores: ['**/*.{test,spec,story,stories,cy}.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...computerClock] },
+  },
+  {
+    files: ['src/{components,views,lib}/**/*.ts'],
+    languageOptions: { parser: tsParser },
+  },
+  {
+    // Also in the templates
+    files: ['src/{components,views,lib}/**/*.vue'],
+    languageOptions: {
+      parser: vueParser,
+      parserOptions: { parser: tsParser },
+    },
+    plugins: { vue },
+    rules: { 'vue/no-restricted-syntax': ['error', ...computerClock] },
   },
 ])

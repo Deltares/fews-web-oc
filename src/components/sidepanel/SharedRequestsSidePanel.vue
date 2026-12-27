@@ -185,6 +185,7 @@ import {
 } from '@/services/useSharedRequestHistory'
 
 const history = sharedRequestHistory
+// eslint-disable-next-line no-restricted-syntax -- how long requests of this browser take
 const now = ref(Date.now())
 const chartContainer = ref<HTMLElement>()
 const chartSvg = ref<SVGSVGElement>()
@@ -208,6 +209,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
   timer = setInterval(() => {
+    // eslint-disable-next-line no-restricted-syntax -- how long requests of this browser take
     now.value = Date.now()
   }, 1000)
 })

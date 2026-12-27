@@ -47,10 +47,21 @@ frontends ([packages/ui](../packages/ui/README.md)).
 - **Do not import app code** (stores, router, `vue-i18n`, Vuetify, services
   that know FEWS) in these components. Use `useUiI18n()` from
   `ui/config` for texts, and add new texts to `ui/config/messages.ts` in
-  English and German. What the WebOC must provide goes into `configureUi`.
+  English and German. What the WebOC must provide goes into `configureUi`,
+  such as the FEWS time for today (`getUiNow()`).
 - **Export a new component** with one line in `packages/ui/src/index.ts`.
 - Exported components, their props and the tokens in the README of the
   package are public: micro frontends depend on them.
+
+## Now
+
+Data is about the time of FEWS, which can differ from the computer, e.g. in a
+replay or training. In components, views and lib ESLint does not allow
+`new Date()`, `Date.now()` and `DateTime.now()`: use
+`systemTimeAuthority.now()`, or `useNowDefault()` for a default that depends on
+now, which waits for the first answer of FEWS. Timers, animations and cache
+ages stay on the clock of the computer, with a commented
+`eslint-disable-next-line`.
 
 ## Stories
 

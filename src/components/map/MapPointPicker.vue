@@ -82,12 +82,14 @@ function onClick(event: MapMouseEvent) {
   clearTimeout(timer)
   if (event.originalEvent.detail > 1 || !isFree(event.point)) return
   timer = setTimeout(() => {
+    // eslint-disable-next-line no-restricted-syntax -- times a double click
     pickedAt = Date.now()
     pick(event.lngLat)
   }, DOUBLE_CLICK_MS)
 }
 function onDoubleClick() {
   clearTimeout(timer)
+  // eslint-disable-next-line no-restricted-syntax -- times a double click
   if (Date.now() - pickedAt < SLOW_DOUBLE_CLICK_MS) emit('undo')
   pickedAt = 0
 }
