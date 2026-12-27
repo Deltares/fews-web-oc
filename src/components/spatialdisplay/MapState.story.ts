@@ -234,6 +234,25 @@ function answerMap(url: URL): Response | Promise<Response> {
   return new Response(isOther ? service.otherVelocities : service.velocities)
 }
 
+function answerLegend(query: URLSearchParams): Response {
+  if (query.get('layers') === 'plain') {
+    return new Response('', { status: 500 })
+  }
+  return Response.json({
+    title: 'Classic',
+    unit: ['wind', 'waves'].includes(query.get('layers') ?? '') ? 'm/s' : 'mm',
+    legend: [
+      { lowerValue: 0, color: '#ffffff', label: '0' },
+      { lowerValue: 5, color: '#5a7dff', label: '5' },
+      { lowerValue: 30, color: '#0000ff', label: '30' },
+    ].map((entry) =>
+      query.get('layers') === 'classes'
+        ? { ...entry, colorSmoothing: false }
+        : entry,
+    ),
+  })
+}
+
 /** Pictures, legends and capabilities */
 async function answerWms(
   wms: string,
@@ -255,26 +274,7 @@ async function answerWms(
   if (wms === 'GetMap') {
     return answerWith(service.pictures, () => answerMap(url), signal)
   }
-  if (wms === 'GetLegendGraphic') {
-    if (query.get('layers') === 'plain') {
-      return new Response('', { status: 500 })
-    }
-    return Response.json({
-      title: 'Classic',
-      unit: ['wind', 'waves'].includes(query.get('layers') ?? '')
-        ? 'm/s'
-        : 'mm',
-      legend: [
-        { lowerValue: 0, color: '#ffffff', label: '0' },
-        { lowerValue: 5, color: '#5a7dff', label: '5' },
-        { lowerValue: 30, color: '#0000ff', label: '30' },
-      ].map((entry) =>
-        query.get('layers') === 'classes'
-          ? { ...entry, colorSmoothing: false }
-          : entry,
-      ),
-    })
-  }
+  if (wms === 'GetLegendGraphic') return answerLegend(query)
   if (wms === 'GetCapabilities') {
     if (query.get('layerType') === 'static') {
       return Response.json({ layers: [], groups: [] })
