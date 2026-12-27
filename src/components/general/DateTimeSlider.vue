@@ -439,12 +439,17 @@ const stepOffset = computed<StepOffset | undefined>(() => {
   const now = Math.floor(followed / MINUTE_MS) * MINUTE_MS
   const step = getStepAround(props.dates, now, (date) => date.getTime())
   const text = formatStepOffset(shown.getTime() - now, step)
+  const isOutsideDates =
+    now < props.dates[0].getTime() || now > props.dates.at(-1)!.getTime()
   return {
     text,
     hint: t('timeControl.nearestStepToNow', {
       time: formatDisplayDate(now, 'timeZone'),
     }),
-    widths: [...getStepOffsetWidths(step), ...(text ? [text] : [])],
+    widths: [
+      ...getStepOffsetWidths(step, isOutsideDates),
+      ...(text ? [text] : []),
+    ],
   }
 })
 

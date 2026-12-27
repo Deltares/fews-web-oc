@@ -346,6 +346,8 @@ export const FollowingNow = defineComponent({
     /** ISO time of now when the story opens */
     now: { type: String, default: '2026-12-27T08:32:00.000Z' },
     stepMinutes: { type: Number, default: 60 },
+    /** ISO time of the last step; by default the steps go on for days */
+    until: { type: String, default: '' },
     /** A time that FEWS specifies, which is then followed */
     specified: { type: String, default: '' },
     withDataInfo: { type: Boolean, default: false },
@@ -357,12 +359,16 @@ export const FollowingNow = defineComponent({
   setup(props) {
     systemTimeAuthority.setFallbackRunningNow(new Date(props.now))
     const start = Date.UTC(2026, 11, 26)
-    const storyDates = computed(() =>
-      Array.from(
-        { length: (3 * 24 * 60) / props.stepMinutes },
-        (_, i) => new Date(start + i * props.stepMinutes * 60_000),
-      ),
-    )
+    const storyDates = computed(() => {
+      const step = props.stepMinutes * 60_000
+      const end = props.until
+        ? Date.parse(props.until) + 1
+        : start + 3 * 24 * 3_600_000
+      return Array.from(
+        { length: Math.ceil((end - start) / step) },
+        (_, i) => new Date(start + i * step),
+      )
+    })
     const selectedDate = ref<Date>()
     const doFollowNow = ref(true)
     return () =>

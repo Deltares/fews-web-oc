@@ -1123,6 +1123,32 @@ test.describe('the difference of the shown step with now', () => {
     expect(await places()).toEqual(before)
   })
 
+  test('is quiet for a radar until its pictures run behind', async ({
+    mount,
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:34:00Z') })
+    // Pictures of every 5 minutes, the last one 4 minutes old
+    const component = await mount(story, {
+      now: '2026-12-27T08:34:00.000Z',
+      stepMinutes: 5,
+      until: '2026-12-27T08:30:00.000Z',
+      withDataInfo: true,
+    })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    await expect(component.getByTestId('selected')).toHaveText(
+      '2026-12-27T08:30:00.000Z',
+    )
+    await expect(offset).toHaveCount(0)
+    const before = (await info.boundingBox())!.x
+
+    // No newer picture comes
+    await page.clock.runFor(8 * 60_000)
+    await expect(offset).toHaveText('(-12 min)')
+    expect((await info.boundingBox())!.x).toBe(before)
+  })
+
   test('is not there when the user chooses a time, or FEWS specifies one', async ({
     mount,
   }) => {
