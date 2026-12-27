@@ -465,7 +465,11 @@ test('asks for B of its own run, also after a newer one', async ({
   await expect.poll(async () => (await getRunsOfB()).length).toBe(asked + 1)
   expect((await getRunsOfB()).at(-1)).toBe('run-00')
   // The map itself goes on to newer runs
-  expect((await getPictures(page)).at(-1)?.taskRun ?? null).not.toBe('run-06')
+  const pictures = await getPictures(page)
+  expect(pictures.filter((picture) => !isOfB(picture))).not.toHaveLength(0)
+  for (const picture of pictures) {
+    if (!isOfB(picture)) expect(picture.taskRun).toBeNull()
+  }
   await flip(page).click()
   await showsB(page)
   await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
@@ -478,28 +482,20 @@ test('asks for B of its own run, also after a newer one', async ({
   ])
 })
 
-test('looks at the current run before it asks for B', async ({
+test('ends when it has to be asked for and its run is not known', async ({
   mount,
   page,
 }) => {
   await compare(mount, page)
   await press(page, 'Choose a run')
   await expect(flip(page)).toHaveText(/T0 00:00/)
-  const getLooks = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as StoryWindow).storyService.requests.filter(
-          ({ request, taskRun }) => request === 'GetCapabilities' && !taskRun,
-        ).length,
-    )
-  const before = await getLooks()
   const asked = (await getPictures(page)).filter(isOfB).length
+  await flip(page).click()
+  await showsB(page)
   await pan(page)
-  await expect
-    .poll(async () => (await getPictures(page)).filter(isOfB).length)
-    .toBe(asked + 1)
-  expect(await getLooks()).toBe(before + 1)
-  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await expect(line(page)).toHaveText('B is gone: its run is not known')
+  await expect(flip(page)).toHaveCount(0)
+  expect((await getPictures(page)).filter(isOfB)).toHaveLength(asked)
 })
 
 test('stays on when the map plays past the time of B', async ({

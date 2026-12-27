@@ -56,8 +56,6 @@ interface Options {
   /** Nobody can see the map */
   isMapHidden: MaybeRefOrGetter<boolean>
   elevationUnit: MaybeRefOrGetter<string>
-  /** What FEWS says of the current run now, while the map has another one */
-  fetchCurrentRun: () => Promise<Layer | undefined>
   /** The current run that the layer is of, if that is clear */
   fetchRunOfLayer: () => Promise<TaskRun | undefined>
 }
@@ -90,7 +88,7 @@ export function useKeptPicture(options: Options) {
    */
   const isOfFormerRun = ref(false)
   /** The picture is on its way, and can be of a newer run */
-  let isLoading = false
+  const isLoading = ref(false)
   /** FEWS still had the same run after the picture had come */
   let isRunCertain = false
   /** The next answer of FEWS was asked for before the picture had come */
@@ -98,16 +96,13 @@ export function useKeptPicture(options: Options) {
   /** The map was refreshed since, and can differ with the same settings */
   const isMapNewer = ref(false)
 
-  // Nothing else tells of the current run while the map has another one
-  const needsCheck = computed(
-    () =>
-      !!kept.value &&
-      kept.value.taskRunId === undefined &&
-      runOfData.value !== undefined,
-  )
-  const isChecked = ref(false)
-  /** The layer has to ask, and waits for that */
-  const isBlocked = ref(false)
+  /** Why FEWS cannot be asked for the kept picture: it could send another */
+  const askingEnds = computed(() => {
+    if (isOfFormerRun.value) return 'newerRun'
+    // Nothing tells of the current run while the map has another one
+    const isUnknown = kept.value && kept.value.taskRunId === undefined
+    return isUnknown && runOfData.value !== undefined ? 'unknownRun' : undefined
+  })
 
   // The first picture is asked for at once, also while the time plays
   const isResting = computed(
@@ -115,12 +110,7 @@ export function useKeptPicture(options: Options) {
       !toValue(options.isMapHidden) &&
       !(toValue(options.isTimeBusy) && isAsked.value),
   )
-  const isPaused = computed(
-    () =>
-      !isResting.value ||
-      isOfFormerRun.value ||
-      (needsCheck.value && !isChecked.value),
-  )
+  const isPaused = computed(() => !isResting.value || !!askingEnds.value)
   const isDrawn = computed(
     () => !!drawn.value && isEqual(drawn.value, layer.value),
   )
@@ -260,12 +250,10 @@ export function useKeptPicture(options: Options) {
     formerlyDrawn = undefined
     layer.value = undefined
     isOfFormerRun.value = false
-    isLoading = false
+    isLoading.value = false
     isRunCertain = false
     isNextAnswerOld = false
     isMapNewer.value = false
-    isChecked.value = false
-    isBlocked.value = false
   }
 
   function drop() {
@@ -283,7 +271,8 @@ export function useKeptPicture(options: Options) {
   onScopeDispose(clearNote)
 
   function dropBecause(
-    reason: 'otherLayer' | 'streamlines' | 'timeGone' | 'newerRun',
+    reason:
+      'otherLayer' | 'streamlines' | 'timeGone' | 'newerRun' | 'unknownRun',
   ) {
     if (!kept.value) return
     drop()
@@ -308,27 +297,34 @@ export function useKeptPicture(options: Options) {
   watch([kept, () => toValue(options.requested)], ([picture, current]) => {
     if (!picture || current?.name !== picture.layerName) return
     const next = getKeptLayer(picture, current)
-    if (isEqual(next, layer.value)) return
-    if (isOfFormerRun.value) dropBecause('newerRun')
-    else layer.value = next
+    if (!isEqual(next, layer.value)) layer.value = next
   })
+
+  // It has to be asked for: the map moved, the layer was off, it failed, or a
+  // setting that both have changed
+  watch(
+    () => !isDrawn.value && !isLoading.value && askingEnds.value,
+    (reason) => {
+      if (reason) dropBecause(reason)
+    },
+  )
 
   // Newer data, for which the map asks its own picture again as well
   watch(
     () => toValue(options.capabilities),
     (data) => {
-      const isOtherRun = runOfData.value !== toValue(options.taskRunId)
       runOfData.value = toValue(options.taskRunId)
       if (!kept.value || !data || isOfFormerRun.value) return
       const former = capabilities.value
       // A run does not change by itself, and the map has another one now
       if (runOfData.value !== kept.value.taskRunId) {
         isMapNewer.value = true
-        if (!isOtherRun && !getRunStart(former)) askAgain()
         return
       }
       if (!canAskAgain(data)) return
-      if (isDrawn.value && !isLoading && !isNextAnswerOld) isRunCertain = true
+      if (isDrawn.value && !isLoading.value && !isNextAnswerOld) {
+        isRunCertain = true
+      }
       isNextAnswerOld = false
       const isUnchanged =
         !!getRunStart(data) && getVersion(data) === getVersion(former)
@@ -353,11 +349,8 @@ export function useKeptPicture(options: Options) {
       getRunStart(capabilities.value)?.getTime()
     if (kept.value.taskRunId === undefined && !isSameRun) {
       // One that was asked for in the meantime can be of either run
-      if (isDrawn.value && !isLoading && isRunCertain) {
-        isOfFormerRun.value = true
-      } else {
-        dropBecause('newerRun')
-      }
+      if (isRunCertain) isOfFormerRun.value = true
+      else dropBecause('newerRun')
       return false
     }
     capabilities.value = data
@@ -366,38 +359,6 @@ export function useKeptPicture(options: Options) {
       return false
     }
     return true
-  }
-
-  watch(
-    () => isBlocked.value && isResting.value && needsCheck.value,
-    (isDue) => {
-      if (isDue) void checkCurrentRun()
-      else isChecked.value = false
-    },
-  )
-  /** What the check that is on its way is for */
-  let checking: KeptPicture | undefined
-  async function checkCurrentRun() {
-    const picture = kept.value
-    if (checking === picture) return
-    checking = picture
-    let data: Layer | undefined
-    try {
-      data = await options.fetchCurrentRun()
-    } catch (error) {
-      console.error(error)
-    }
-    if (checking === picture) checking = undefined
-    // Another one is kept, or the map has the current run again
-    if (picture !== kept.value || !needsCheck.value) return
-    // It is looked up again after the pause
-    if (!isResting.value) return
-    if (!data) {
-      isBlocked.value = false
-      onFailed()
-    } else if (canAskAgain(data)) {
-      isChecked.value = true
-    }
   }
 
   /** Without it FEWS sends an empty picture */
@@ -409,34 +370,26 @@ export function useKeptPicture(options: Options) {
   }
 
   function onDrawn(picture?: AnimatedRasterLayerOptions) {
-    // The map moves, or the layer is off: it would have to be asked again
-    if (!picture && isOfFormerRun.value) return dropBecause('newerRun')
-    if (picture && isLoading) {
+    if (picture && isLoading.value) {
       isNextAnswerOld = toValue(options.isDataRequested)
     }
-    isLoading = false
+    isLoading.value = false
     formerlyDrawn = drawn.value ?? formerlyDrawn
     drawn.value = picture
     if (picture) hasFailed.value = false
   }
   function onRequest(isSame: boolean) {
     isAsked.value = true
-    isLoading = true
+    isLoading.value = true
     isRunCertain = false
     // One with an id stays of that run, also when the map gets a rerun
     if (!kept.value?.wasCurrent) isMapNewer.value = false
-    isBlocked.value = false
-    isChecked.value = false
     hasFailed.value = false
     // It is still on the map, and is only loaded again to see if it changed
     if (isSame) drawn.value = formerlyDrawn
   }
-  function onBlocked() {
-    isBlocked.value = true
-    hasFailed.value = false
-  }
   function onFailed() {
-    isLoading = false
+    isLoading.value = false
     drawn.value = undefined
     formerlyDrawn = undefined
     hasFailed.value = true
@@ -484,7 +437,6 @@ export function useKeptPicture(options: Options) {
     title: computed(() => getName(true)),
     onDrawn,
     onRequest,
-    onBlocked,
     onFailed,
   }
 }

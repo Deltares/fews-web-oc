@@ -37,7 +37,6 @@
       :paused="isKeptPaused"
       @drawn="onKeptDrawn"
       @request="onKeptRequest"
-      @blocked="onKeptBlocked"
       @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
@@ -487,7 +486,6 @@ import {
 } from 'pinia'
 import {
   convertBoundingBoxToLngLatBounds,
-  fetchWmsLayer,
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
@@ -881,7 +879,6 @@ const {
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
-  onBlocked: onKeptBlocked,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
@@ -896,7 +893,6 @@ const {
   isTimeBusy: isAnyTimeBusy,
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
-  fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
   fetchRunOfLayer: async () =>
     props.nodeId
       ? fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
