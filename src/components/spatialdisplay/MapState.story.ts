@@ -65,6 +65,8 @@ const service = {
   lastValueTime: undefined as string | undefined,
   /** The start of a newer current run */
   runStart: undefined as string | undefined,
+  /** The T0 of the run to choose */
+  chosenStart: '',
   /** The queries for the current runs of the node */
   runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
@@ -217,6 +219,7 @@ function getRuns() {
       status: 'completed fully successful',
       workflowId: 'rain',
       time0,
+      dispatchTime: '2026-12-25T20:30:00Z',
       outputStartTime: hours[0],
       outputEndTime: hours.at(-1),
       topologyAssociations: { layerIds: ['members', 'model'] },
@@ -297,6 +300,7 @@ function mockRequests(locations: [number, number][]) {
   service.lastValueTime = undefined
   service.runStart = undefined
   service.runQueries = []
+  service.chosenStart = '2026-12-26T03:00:00Z'
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -467,7 +471,7 @@ export const Default = defineComponent({
             {
               taskRunId: 'chosen',
               workflowId: 'rain',
-              timeZeroTimestamp: Date.parse('2026-12-26T03:00:00Z'),
+              timeZeroTimestamp: Date.parse(service.chosenStart),
             } as TaskRun,
           ]
         },

@@ -266,6 +266,9 @@ watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
 .kept-picture__flip {
   flex-shrink: 1;
   min-width: 0;
+  height: auto;
+  min-height: var(--ui-control-height);
+  align-self: stretch;
   text-transform: none;
   touch-action: none;
   user-select: none;
@@ -284,6 +287,7 @@ watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
 .kept-picture__faces {
   display: grid;
   min-width: 0;
+  padding-block: 2px;
 }
 
 .kept-picture__face {
@@ -312,11 +316,10 @@ watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
 }
 
 .kept-picture__text {
-  /* On two lines when it has much to say on a narrow map */
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* On more lines when it has much to say on a narrow map. Never cut off: the
+     end tells two runs with the same T0 apart, and touch has no tooltip */
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   text-align: start;

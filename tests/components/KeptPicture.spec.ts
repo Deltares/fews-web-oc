@@ -15,6 +15,8 @@ interface StoryService {
   maps: MapLibreMap[]
   release: () => void
   runQueries: object[]
+  runStart?: string
+  chosenStart: string
 }
 type StoryWindow = Window & { storyService: StoryService }
 type Mount = (id: string, props?: object) => Promise<unknown>
@@ -495,7 +497,7 @@ test('is not called the same after the map asked again', async ({
   await expect
     .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
     .toBe('run-00')
-  await expect(flip(page)).toHaveText(/^Same as B/)
+  await expect(flip(page)).toHaveAccessibleName(/^Same as B/)
   const asked = await count(page)
   await nextStep(page)
   await expect.poll(() => count(page)).toBe(asked + 1)
@@ -503,7 +505,7 @@ test('is not called the same after the map asked again', async ({
   await expect.poll(() => count(page)).toBe(asked + 2)
   await expect(line(page)).toBeHidden()
   // A newer run can have come by now
-  await expect(flip(page)).toHaveText(/^Hold for B: .*10:00$/)
+  await expect(flip(page)).toHaveAccessibleName(/^Hold for B: .*10:00$/)
 })
 
 test('has no highest value of newer data in the legend of B', async ({
@@ -518,7 +520,7 @@ test('has no highest value of newer data in the legend of B', async ({
     .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
     .toBe('run-00')
   await nextStep(page)
-  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await expect(flip(page)).toHaveAccessibleName(/^Hold for B/)
   await hold(page)
   await showsB(page)
   await expect(note).toHaveText(/above 30/i)
@@ -831,5 +833,64 @@ for (const { name, width, props } of places) {
     await press(page, 'Nächster Zeitschritt')
     await expect(line(page)).toContainText('fehlgeschlagen')
     expect(await getCollisions(page)).toEqual([])
+  })
+}
+
+for (const { name, width, props } of places.slice(2)) {
+  test(`shows the whole of a long name ${name}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width, height: 760 })
+    await mount(story, {
+      hasLayerControls: true,
+      layer: 'model',
+      locale: 'de',
+      height: 560,
+      ...props,
+    })
+    await expect.poll(async () => (await getOpacities(page))[0]).toBe(1)
+    // Two runs of the day before with the same T0
+    await page.evaluate(() => {
+      const { storyService } = window as unknown as StoryWindow
+      storyService.runStart = '2026-12-25T18:00:00Z'
+      storyService.chosenStart = '2026-12-25T18:00:00Z'
+    })
+    const asked = await count(page)
+    await press(page, 'Refresh')
+    await expect.poll(() => count(page)).toBe(asked + 1)
+    await expect(line(page)).toBeHidden()
+    await keepOn(page, 'density' in props)
+    await expect
+      .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
+      .toBe('run-18')
+    await press(page, 'Choose a run')
+    const long =
+      /26\. Dez\., 10:00 · T0 25\. Dez\., 18:00, gestartet 25\. Dez\., 20:30$/
+    await expect(flip(page)).toHaveAccessibleName(long)
+    await expect(flip(page)).toHaveAccessibleName(/^Halten für B/)
+    const isWhole = () =>
+      flip(page).evaluate((button) => {
+        const frame = button.getBoundingClientRect()
+        const texts = [...button.querySelectorAll('.kept-picture__text')]
+        return texts.map((text) => {
+          const box = text.getBoundingClientRect()
+          return (
+            text.scrollHeight <= text.clientHeight + 1 &&
+            text.scrollWidth <= text.clientWidth + 1 &&
+            box.top >= frame.top &&
+            box.bottom <= frame.bottom
+          )
+        })
+      })
+    const chip = page.locator('.kept-picture')
+    // The row of a phone slides, with the chosen run in it
+    const getOwnCollisions = async () =>
+      (await getCollisions(page)).filter((fault) => /kept-picture/.test(fault))
+    expect(await isWhole()).toEqual([true, true])
+    expect(await getOwnCollisions()).toEqual([])
+    const off = await chip.boundingBox()
+    await flip(page).click()
+    await expect(title(page)).toBeVisible()
+    await expect(title(page)).toHaveText(long)
+    expect(await chip.boundingBox()).toEqual(off)
+    expect(await getOwnCollisions()).toEqual([])
   })
 }
