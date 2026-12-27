@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import {
   createSnapshot,
+  MAX_WAIT_MS,
   RESYNC_INTERVAL_MS,
   resolveSystemTimeAt,
   type SystemTimeAnchor,
@@ -10,12 +11,15 @@ import { fetchFewsIsoTimestamp } from './fetch'
 
 /**
  * A new time that differs more than this from the running one is a jump. Larger
- * than the interval of the syncs: with a FEWS clock that stands still, each
- * answer is that much behind the running time.
+ * than the interval of the syncs, so a small difference does not ask everything
+ * again.
  */
 const JUMP_MS = 2 * RESYNC_INTERVAL_MS
-/** How long what depends on now waits for the first answer of FEWS */
-const MAX_WAIT_MS = 5_000
+/**
+ * The same for the first answer of FEWS. The time before it is of the clock of
+ * this computer, and what was asked with it can miss the newest data.
+ */
+const FIRST_JUMP_MS = 5_000
 
 export class SystemTimeAuthority {
   private anchor: SystemTimeAnchor | undefined
@@ -23,6 +27,7 @@ export class SystemTimeAuthority {
   private readonly jumps = shallowRef(0)
   private readonly awaiting = shallowRef(false)
   private hasAsked = false
+  private lastAnswerMs: number | undefined
 
   async syncFromBackend(): Promise<SystemTimeSyncSnapshot> {
     // Only the first request is waited for, and not for ever: then `now` is the
@@ -35,7 +40,7 @@ export class SystemTimeAuthority {
     this.hasAsked = true
     try {
       const systemTime = await fetchFewsIsoTimestamp()
-      return this.setAnchor(systemTime.getTime())
+      return this.setAnswer(systemTime.getTime())
     } finally {
       clearTimeout(maxWait)
       this.awaiting.value = false
@@ -85,13 +90,28 @@ export class SystemTimeAuthority {
       : Date.now()
   }
 
-  private setAnchor(systemTimeMs: number): SystemTimeSyncSnapshot {
+  private setAnswer(answerMs: number): SystemTimeSyncSnapshot {
+    const previous = this.lastAnswerMs
+    this.lastAnswerMs = answerMs
+    if (previous === undefined) {
+      return this.setAnchor(answerMs, FIRST_JUMP_MS)
+    }
+    // A FEWS clock that stands still or runs slow answers between its previous
+    // answer and the running time, however long ago that answer was
+    const lags = answerMs >= previous && answerMs <= this.read()
+    return this.setAnchor(answerMs, lags ? Infinity : JUMP_MS)
+  }
+
+  private setAnchor(
+    systemTimeMs: number,
+    jumpMs = JUMP_MS,
+  ): SystemTimeSyncSnapshot {
     const before = this.read()
     this.anchor = {
       baseSystemTimeMs: systemTimeMs,
       fetchedAtClientMs: Date.now(),
     }
-    if (Math.abs(this.read() - before) > JUMP_MS) this.jumps.value++
+    if (Math.abs(this.read() - before) > jumpMs) this.jumps.value++
     return createSnapshot(this.anchor, Date.now())
   }
 }

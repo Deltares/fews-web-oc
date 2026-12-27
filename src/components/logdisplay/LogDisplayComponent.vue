@@ -248,7 +248,12 @@ const baseFilters = computed(() => {
   }
 })
 
-const { manualFilters, systemFilters, debouncedFilters } = useLogFilters(
+const {
+  manualFilters,
+  systemFilters,
+  debouncedFilters,
+  isPending: isFilterPending,
+} = useLogFilters(
   baseFilters,
   () => props.noteGroup,
   () => props.logDisplay,
@@ -281,7 +286,9 @@ const { logMessages, isLoading, groupedByTaskRunId } = useLogDisplayLogs(
 )
 
 const isFirstLoad = computed(
-  () => !logMessages.value.length && (isLoading.value || !endDate.value),
+  () =>
+    !logMessages.value.length &&
+    (!endDate.value || isFilterPending.value || isLoading.value),
 )
 
 const logList = useTemplateRef('logList')

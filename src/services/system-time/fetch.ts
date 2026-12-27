@@ -7,14 +7,21 @@ export async function fetchFewsIsoTimestamp(): Promise<Date> {
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
   // Given up when the next one is asked, so requests without an answer do not
-  // pile up and take the connections to FEWS
+  // pile up and take the connections to FEWS. The limit also covers the wait
+  // for the headers of the request, such as a token.
   const controller = new AbortController()
-  const giveUp = setTimeout(() => controller.abort(), RESYNC_INTERVAL_MS)
+  let giveUp: ReturnType<typeof setTimeout> | undefined
+  const tooLate = new Promise<never>((_, reject) => {
+    giveUp = setTimeout(() => {
+      controller.abort()
+      reject(new Error('No answer'))
+    }, RESYNC_INTERVAL_MS)
+  })
   try {
     const piProvider = new PiWebserviceProvider(baseUrl, {
       transformRequestFn: createTransformRequestFn({ controller }),
     })
-    const time = await piProvider.getSystemTime()
+    const time = await Promise.race([piProvider.getSystemTime(), tooLate])
     return parseIsoSystemTime(parseSystemTimePayload(time))
   } catch (error) {
     throw new Error(`Failed to fetch FEWS system time: ${error}`)

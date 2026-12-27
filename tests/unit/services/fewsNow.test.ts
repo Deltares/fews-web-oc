@@ -135,6 +135,59 @@ test('a FEWS clock that stands still is not a jump at each sync', async () => {
   stop()
 })
 
+test('a standing clock is no jump when a sync is lost', async () => {
+  const authority = new SystemTimeAuthority()
+  const getSystemTime = answerWith(FEWS_NOW)
+  await authority.syncFromBackend()
+  const { set, stop } = defaults(authority)
+
+  getSystemTime.mockRejectedValueOnce(new Error('Network error'))
+  vi.advanceTimersByTime(RESYNC_INTERVAL_MS + 2_000)
+  await expect(authority.syncFromBackend()).rejects.toThrow()
+  vi.advanceTimersByTime(RESYNC_INTERVAL_MS + 2_000)
+  await authority.syncFromBackend()
+  await nextTick()
+  expect(set).toEqual([FEWS_NOW.toISOString()])
+
+  // Set back to before the previous answer
+  const earlier = new Date(FEWS_NOW.getTime() - 3_600_000)
+  getSystemTime.mockResolvedValue(earlier.toISOString())
+  await authority.syncFromBackend()
+  await nextTick()
+  expect(set.at(-1)).toBe(earlier.toISOString())
+  stop()
+})
+
+test.each([
+  ['no answer in time', () => new Promise<string>(() => {})],
+  ['a failure', () => Promise.reject(new Error('Network error'))],
+])(
+  'the first answer counts after %s, also close to the computer clock',
+  async (_, first) => {
+    const authority = new SystemTimeAuthority()
+    const fews = new Date(COMPUTER_NOW.getTime() + 30_000).toISOString()
+    let answer!: (time: string) => void
+    vi.spyOn(PiWebserviceProvider.prototype, 'getSystemTime')
+      .mockImplementationOnce(first)
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    void authority
+      .syncFromBackend()
+      .catch(() => authority.setFallbackRunningNow())
+    await vi.advanceTimersByTimeAsync(5_000)
+    const { set, stop } = defaults(authority)
+    expect(set).toHaveLength(1)
+
+    const synced = authority.syncFromBackend()
+    await vi.advanceTimersByTimeAsync(0)
+    answer(fews)
+    await synced
+    await nextTick()
+    expect(set.at(-1)).toBe(fews)
+    expect(set).toHaveLength(2)
+    stop()
+  },
+)
+
 describe('without an answer of FEWS', () => {
   /** Holds the answers for the time; gives the first one when asked */
   function holdTime() {
@@ -147,6 +200,16 @@ describe('without an answer of FEWS', () => {
     )
     return answers
   }
+
+  test('a synchronisation is given up after the interval, whatever it waits for', async () => {
+    // As with a token that is not given: the request is not made
+    holdTime()
+    const failed = expect(
+      new SystemTimeAuthority().syncFromBackend(),
+    ).rejects.toThrow('No answer')
+    await vi.advanceTimersByTimeAsync(RESYNC_INTERVAL_MS)
+    await failed
+  })
 
   test('the clock of the computer is taken after 5 s, until the answer', async () => {
     const authority = new SystemTimeAuthority()

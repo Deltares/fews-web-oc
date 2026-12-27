@@ -4,7 +4,7 @@ import {
   systemTimeAuthority,
   SystemTimeSyncSnapshot,
 } from '@/services/system-time'
-import { RESYNC_INTERVAL_MS } from '@/services/system-time/model'
+import { MAX_WAIT_MS, RESYNC_INTERVAL_MS } from '@/services/system-time/model'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
@@ -153,12 +153,18 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   }
 
   async function syncFromBackend() {
-    syncError.value = undefined
+    // Until the first answer the data uses the clock of this computer, so say
+    // so when it takes longer than what waits for it
+    const noAnswer = hasServerTime.value
+      ? undefined
+      : setTimeout(() => (syncError.value = 'No answer yet'), MAX_WAIT_MS)
 
     let snapshot: SystemTimeSyncSnapshot
     try {
       snapshot = await systemTimeAuthority.syncFromBackend()
       hasServerTime.value = true
+      // Not before the answer, or a warning goes away during each attempt
+      syncError.value = undefined
     } catch (error) {
       snapshot = systemTimeAuthority.hasAnchor()
         ? {
@@ -169,6 +175,8 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
 
       syncError.value = error instanceof Error ? error.message : String(error)
       console.warn(`Failed to synchronise FEWS system time: ${syncError.value}`)
+    } finally {
+      clearTimeout(noAnswer)
     }
 
     systemTime.value = snapshot.systemTime

@@ -85,7 +85,29 @@ test('log display: the last days of FEWS, with its Today', async ({
   await page.waitForTimeout(800)
   expect(fews.requests('logdisplay')).toHaveLength(0)
 
+  // Every number of messages that is shown, also shortly
+  const total = component.getByText('Total:').locator('+ span')
+  await expect(total).toHaveText('…')
+  await total.evaluate((element) => {
+    const shown: string[] = []
+    Object.assign(window, { shownTotals: shown })
+    new MutationObserver(() => shown.push(element.textContent!.trim())).observe(
+      element,
+      {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      },
+    )
+  })
+
   fews.answer()
+  await expect(total).toHaveText('2')
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { shownTotals: string[] }).shownTotals,
+    ),
+  ).not.toContain('0')
   await expect(component.getByText('Today', { exact: true })).toBeVisible()
   await expect(component.getByText('Yesterday', { exact: true })).toBeVisible()
   expect(fews.requests('logdisplay')).toHaveLength(1)

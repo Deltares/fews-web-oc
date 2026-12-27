@@ -6,14 +6,14 @@ import { useSystemTimeStore } from '@/stores/systemTime'
 
 let backendTime = new Date('2026-10-29T12:00:00Z')
 let backendFails = false
-let backendHangs = false
+let backendHangs: Promise<void> | undefined
 let asked = 0
 
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
     syncFromBackend: async () => {
       asked++
-      if (backendHangs) await new Promise(() => {})
+      await backendHangs
       if (backendFails) throw new Error('no answer')
       return { systemTime: backendTime, fetchedAtClientMs: Date.now() }
     },
@@ -31,7 +31,7 @@ describe('useSystemTimeStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     backendFails = false
-    backendHangs = false
+    backendHangs = undefined
     asked = 0
     backendTime = new Date('2026-10-29T12:00:00Z')
     setActivePinia(createPinia())
@@ -62,13 +62,42 @@ describe('useSystemTimeStore', () => {
   })
 
   it('asks again without an answer to the first request', async () => {
-    backendHangs = true
+    backendHangs = new Promise(() => {})
     useSystemTimeStore()
     await flush()
     expect(asked).toBe(1)
 
     await vi.advanceTimersByTimeAsync(60_000)
     expect(asked).toBe(2)
+  })
+
+  it('says after 5 s that FEWS has not answered yet', async () => {
+    let answer!: () => void
+    backendHangs = new Promise((resolve) => (answer = resolve))
+    const store = useSystemTimeStore()
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(store.syncError).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(store.syncError).toBe('No answer yet')
+    // Nothing was synchronised
+    expect(store.lastSyncedAt).toBeUndefined()
+    // Also while it is asked again
+    await vi.advanceTimersByTimeAsync(55_000)
+    expect(store.syncError).toBe('No answer yet')
+
+    answer()
+    await flush()
+    expect(store.syncError).toBeUndefined()
+    expect(store.hasServerTime).toBe(true)
+  })
+
+  it('does not warn for a slow answer after the first one', async () => {
+    const store = useSystemTimeStore()
+    await flush()
+    backendHangs = new Promise(() => {})
+    await vi.advanceTimersByTimeAsync(70_000)
+    expect(store.syncError).toBeUndefined()
   })
 
   it('keeps a custom period on a sync', async () => {

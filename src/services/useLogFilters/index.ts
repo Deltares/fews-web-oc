@@ -57,10 +57,13 @@ export function useLogFilters(
 
   const requestDebounce = 500
   const debouncedFilters = refDebounced(filters, requestDebounce)
+  // Changed filters that are not asked for yet
+  const isPending = computed(() => debouncedFilters.value !== filters.value)
 
   return {
     manualFilters,
     systemFilters,
     debouncedFilters,
+    isPending,
   }
 }
