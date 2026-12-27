@@ -351,6 +351,8 @@ export const FollowingNow = defineComponent({
     /** A time that FEWS specifies, which is then followed */
     specified: { type: String, default: '' },
     withDataInfo: { type: Boolean, default: false },
+    /** The map shows its kept picture B */
+    isOtherShown: { type: Boolean, default: false },
     theme: {
       type: String as PropType<'light' | 'dark'>,
       default: 'light',
@@ -383,6 +385,8 @@ export const FollowingNow = defineComponent({
             doFollowNow: doFollowNow.value,
             'onUpdate:doFollowNow': (value: boolean) =>
               (doFollowNow.value = value),
+            isCompared: props.isOtherShown,
+            isOtherShown: props.isOtherShown,
             dataInfo: props.withDataInfo
               ? [
                   'Forecast · T0 26 Dec 19:00 · 14 h old',

@@ -29,17 +29,18 @@ describe('the difference of a step with now', () => {
     expect(formatStepOffset(2 * HOUR, 24 * HOUR)).toBeUndefined()
   })
 
-  it('has widths for what the nearest step can differ', () => {
-    expect(getStepOffsetWidths(10 * MINUTE)).toEqual([])
-    expect(getStepOffsetWidths(HOUR)).toContain('(+30 min)')
+  it('always has a width in minutes, for data that runs behind', () => {
+    expect(getStepOffsetWidths(0)).toEqual(['(+59 min)'])
+    expect(getStepOffsetWidths(5 * MINUTE)).toEqual(['(+59 min)'])
+    expect(getStepOffsetWidths(HOUR)).toEqual(['(+59 min)'])
+  })
+
+  it('has widths for half of a long step', () => {
+    expect(getStepOffsetWidths(3 * HOUR)).toContain('(+1 h 30 min)')
     expect(getStepOffsetWidths(24 * HOUR)).toEqual([
       '(+59 min)',
       '(+5 h 59 min)',
       '(+12 h)',
     ])
-  })
-
-  it('has a width in minutes for a time outside the dates', () => {
-    expect(getStepOffsetWidths(5 * MINUTE, true)).toEqual(['(+59 min)'])
   })
 })

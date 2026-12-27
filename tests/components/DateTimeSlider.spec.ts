@@ -1127,10 +1127,10 @@ test.describe('the difference of the shown step with now', () => {
     mount,
     page,
   }) => {
-    await page.clock.install({ time: new Date('2026-12-27T08:34:00Z') })
-    // Pictures of every 5 minutes, the last one 4 minutes old
+    await page.clock.install({ time: new Date('2026-12-27T08:28:00Z') })
+    // Pictures of every 5 minutes, up to 08:30
     const component = await mount(story, {
-      now: '2026-12-27T08:34:00.000Z',
+      now: '2026-12-27T08:28:00.000Z',
       stepMinutes: 5,
       until: '2026-12-27T08:30:00.000Z',
       withDataInfo: true,
@@ -1143,9 +1143,37 @@ test.describe('the difference of the shown step with now', () => {
     await expect(offset).toHaveCount(0)
     const before = (await info.boundingBox())!.x
 
-    // No newer picture comes
+    // No newer picture comes: first still quiet, then not
+    await page.clock.runFor(6 * 60_000)
+    await expect(offset).toHaveCount(0)
+    expect((await info.boundingBox())!.x).toBe(before)
     await page.clock.runFor(8 * 60_000)
     await expect(offset).toHaveText('(-12 min)')
+    expect((await info.boundingBox())!.x).toBe(before)
+  })
+
+  test('takes the next step within half a minute', async ({ mount, page }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:29:40Z') })
+    const component = await mount(story, { now: '2026-12-27T08:29:40.000Z' })
+    const selected = component.getByTestId('selected')
+    await expect(selected).toHaveText('2026-12-27T08:00:00.000Z')
+    await page.clock.runFor(30_000)
+    await expect(selected).toHaveText('2026-12-27T09:00:00.000Z')
+  })
+
+  test('is not of picture B, and nothing moves', async ({ mount }) => {
+    const component = await mount(story, { withDataInfo: true })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    await expect(offset).toBeVisible()
+    const before = (await info.boundingBox())!.x
+
+    await component.update({ withDataInfo: true, isOtherShown: true })
+    await expect(offset).toHaveCount(0)
+    await expect(component).not.toContainText('Nearest time step')
+    // The mark "A" comes before the date, and takes the same room in both
+    await component.update({ withDataInfo: true, isOtherShown: false })
+    await expect(offset).toBeVisible()
     expect((await info.boundingBox())!.x).toBe(before)
   })
 

@@ -284,7 +284,6 @@ interface Properties {
   /** The time of the picture on the map, which comes after that of the slider */
   pictureDate?: Date
   playInterval?: number
-  followNowInterval?: number
   /** Play by itself from the start, over the recent part */
   autoPlay?: boolean
   /** Which map the dates are of; autoplay starts again on another one */
@@ -302,7 +301,6 @@ interface Properties {
 const props = withDefaults(defineProps<Properties>(), {
   isLoading: false,
   playInterval: 1000,
-  followNowInterval: 60000,
   autoPlay: false,
   dataInfo: () => [],
 })
@@ -341,7 +339,6 @@ const availableSpeeds = [0.5, 1, 2, 4]
 
 const playTimeoutTimer = ref<ReturnType<typeof setTimeout>>()
 
-let followNowIntervalTimer: ReturnType<typeof setInterval> | null = null
 const sliderContainer = ref<HTMLElement>()
 const dragGestureStartY = ref(0)
 const isTrackingDragGesture = ref(false)
@@ -374,7 +371,7 @@ const playMenuLabel = computed(() =>
 
 const currentTime = useCurrentTime()
 
-// Following keeps up with the time that the difference is told about
+// Following keeps up with the time, which is renewed twice a minute
 watch(currentTime, () => {
   if (doFollowNow.value) setDateToNow()
 })
@@ -439,17 +436,13 @@ const stepOffset = computed<StepOffset | undefined>(() => {
   const now = Math.floor(followed / MINUTE_MS) * MINUTE_MS
   const step = getStepAround(props.dates, now, (date) => date.getTime())
   const text = formatStepOffset(shown.getTime() - now, step)
-  const isOutsideDates =
-    now < props.dates[0].getTime() || now > props.dates.at(-1)!.getTime()
   return {
-    text,
+    // Of A only: nothing is told while the map shows picture B
+    text: props.isOtherShown ? undefined : text,
     hint: t('timeControl.nearestStepToNow', {
       time: formatDisplayDate(now, 'timeZone'),
     }),
-    widths: [
-      ...getStepOffsetWidths(step, isOutsideDates),
-      ...(text ? [text] : []),
-    ],
+    widths: [...getStepOffsetWidths(step), ...(text ? [text] : [])],
   }
 })
 
@@ -712,29 +705,18 @@ watch(
   doFollowNow,
   (newVal) => {
     if (newVal) {
-      startFollowTimer()
-    } else {
-      stopFollowTimer()
+      stopPlay()
+      setDateToNow()
+    } else if (isAutoPlaying.value) {
       // A time was chosen elsewhere, such as in the address or a snapshot
-      if (isAutoPlaying.value) stopPlay()
+      stopPlay()
     }
   },
   { immediate: true },
 )
 
-function startFollowTimer(): void {
-  stopPlay()
-  setDateToNow()
-  followNowIntervalTimer = setInterval(setDateToNow, props.followNowInterval)
-}
-
 function stopFollowNow(): void {
   doFollowNow.value = false
-}
-
-function stopFollowTimer(): void {
-  if (followNowIntervalTimer) clearInterval(followNowIntervalTimer)
-  followNowIntervalTimer = null
 }
 
 function setDateToNow(): void {
@@ -988,7 +970,6 @@ onUnmounted(() => {
   hideTouchTick()
   stopDragGestureTracking()
   showSnapshotFrames.value = false
-  stopFollowTimer()
 })
 </script>
 

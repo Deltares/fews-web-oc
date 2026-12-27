@@ -28,22 +28,15 @@ export function formatStepOffset(
 }
 
 /**
- * Texts as wide as the differences that can be told, to keep their room. Within
- * the dates the nearest step differs at most half a step: in minutes, in hours
- * with minutes and the largest one. Outside them, such as with data that runs
- * behind, there is no limit, so room for minutes is kept.
+ * Texts as wide as the differences that can be told, to keep their room. There
+ * is always room for minutes: data that runs behind differs more than the half
+ * step of the nearest one. A long step also has room for half of it.
  */
-export function getStepOffsetWidths(
-  step: number,
-  isOutsideDates = false,
-): string[] {
+export function getStepOffsetWidths(step: number): string[] {
   const largest = step / 2
-  const within =
-    largest > QUIET_MS
-      ? [59 * MINUTE_MS, 6 * HOUR_MS - MINUTE_MS, largest].map((size) =>
-          Math.min(size, largest),
-        )
-      : []
-  const sizes = isOutsideDates ? [...within, 59 * MINUTE_MS] : within
+  const sizes = [59 * MINUTE_MS]
+  if (largest > HOUR_MS) {
+    sizes.push(Math.min(6 * HOUR_MS - MINUTE_MS, largest), largest)
+  }
   return sizes.map((size) => `(+${formatDuration(size)})`)
 }

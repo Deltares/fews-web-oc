@@ -110,6 +110,26 @@ test.describe('a row that is inserted while editing', () => {
   }
 })
 
+test('a selected time in a gap leaves the row the user selected', async ({
+  mount,
+}) => {
+  // No rows from 05:00 to 18:00
+  const props = { irregular: true, gap: true }
+  const component = await mountEditing(mount, props)
+  await rowAt(component, timeOf(2)).locator('td[data-column-id="date"]').click()
+
+  await component.update({
+    ...props,
+    selected: new Date(timeOf(11)).toISOString(),
+  })
+  await expect(component.getByTestId('return-to-selected-date')).toBeVisible()
+  await component
+    .getByRole('button', { name: 'Insert row after selected row' })
+    .click()
+
+  await expect(rowAt(component, timeOf(2.5))).toHaveCount(1)
+})
+
 test.describe('a new row without a value', () => {
   test('says at the row and near Save that it is not saved', async ({
     mount,
