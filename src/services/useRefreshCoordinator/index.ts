@@ -93,7 +93,7 @@ export function useRefreshCoordinator(
 
   if (policySet.has('onSystemTick')) {
     watch(
-      () => systemTimeStore.lastSyncedAt?.getTime(),
+      () => systemTimeStore.lastSyncAttemptAt?.getTime(),
       (newValue, oldValue) => {
         if (newValue === undefined || newValue === oldValue) return
         trigger()

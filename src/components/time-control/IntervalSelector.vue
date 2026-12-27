@@ -5,7 +5,13 @@
     class="tw:max-h-100 tw:overflow-y-auto tw:p-1"
     data-name="interval-selector"
   >
-    <UiListSubheader :title="$t('timeControl.period')" />
+    <UiListSubheader
+      :title="
+        usage
+          ? `${$t('timeControl.period')} · ${usage}`
+          : $t('timeControl.period')
+      "
+    />
     <UiListItem
       v-for="entry in fixedEntries"
       :key="entry.index"
@@ -49,13 +55,21 @@ import {
   listTitleClasses,
 } from '@/components/ui/list/classes'
 import { isEqual } from 'lodash-es'
-import { computed, onBeforeMount, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
+  /** The parent decides whether a selection becomes active */
+  modelValue: Interval
   items?: LabeledIntervalItem[]
   /** Shown as second line of the selected item, e.g. its period. */
   selectedDescription?: string
+  /** The second line of the default, also when it is not selected */
+  defaultDescription?: string
+  /** The second line of Custom as long as it is not selected */
+  customHint?: string
+  /** Where the period works, at the top of the list */
+  usage?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -64,12 +78,11 @@ const props = withDefaults(defineProps<Props>(), {
   },
 })
 
-const interval = defineModel<Interval>({ required: true })
 const emit = defineEmits<{
+  'update:modelValue': [interval: Interval]
   /** Emitted on every selection, also of the selected interval */
   select: [interval: Interval]
 }>()
-const selectedIndex = ref(0)
 const { t } = useI18n()
 
 const fixedEntries = computed(() => [
@@ -80,12 +93,20 @@ const fixedEntries = computed(() => [
 // The whole period of the selected item, not truncated
 const subtitleClasses = 'tw:text-[0.875em] tw:text-(--ui-muted)'
 
-onBeforeMount(() => {
-  updateIndex(interval.value)
+const selectedIndex = computed(() => {
+  if (props.modelValue === 'default') return 0
+  if (props.modelValue === 'custom') return 1
+  const index = props.items.findIndex((entry) =>
+    isEqual(entry, props.modelValue),
+  )
+  // No item is active for a preset that is not in the list
+  return index === -1 ? -1 : index + 2
 })
 
 function getSubtitle(index: number): string | undefined {
-  return index === selectedIndex.value ? props.selectedDescription : undefined
+  if (index === 0 && props.defaultDescription) return props.defaultDescription
+  if (index === selectedIndex.value) return props.selectedDescription
+  return index === 1 ? props.customHint : undefined
 }
 
 function intervalAt(index: number): Interval {
@@ -96,20 +117,7 @@ function intervalAt(index: number): Interval {
 
 const onSelectInterval = (index: number) => {
   const selected = intervalAt(index)
-  interval.value = selected
+  emit('update:modelValue', selected)
   emit('select', selected)
 }
-
-function updateIndex(newValue: Interval) {
-  if (newValue === 'default') {
-    selectedIndex.value = 0
-  } else if (newValue === 'custom' || newValue === undefined) {
-    selectedIndex.value = 1
-  } else {
-    selectedIndex.value =
-      props.items.findIndex((entry) => isEqual(entry, newValue)) + 2
-  }
-}
-
-watch(interval, (newValue) => updateIndex(newValue))
 </script>

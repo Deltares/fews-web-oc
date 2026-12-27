@@ -35,13 +35,18 @@ test('a narrow split goes to the map and back, with the keyboard', async ({
     exact: true,
   })
   await expect(display).toBeHidden()
+  // Hidden, the charts in the window do not use the period of the header
+  const periodUsed = component.getByTestId('period-used')
+  await expect(periodUsed).toHaveText('true')
 
   await map.press('Enter')
+  await expect(periodUsed).toHaveText('false')
   await expect(display).toBeVisible()
   await expect(back).toBeFocused()
 
   await page.keyboard.press('Enter')
   await expect(display).toBeHidden()
+  await expect(periodUsed).toHaveText('true')
   await expect(component.getByTestId('window')).toHaveText('Series of Weir')
   await expect(map).toBeFocused()
 })
