@@ -23,8 +23,15 @@ const expect = baseExpect.configure({ timeout: 15_000 })
 const shots = process.env.RUN_LINE_SHOTS
 const HOUR = 3_600_000
 
+// The time of the page, so that the dates do not depend on the day of the run
+const NOW = Date.parse('2026-12-27T12:10:00Z')
+
 // Like the story: T0 is the whole hour 18 hours ago
-const t0 = () => Math.floor(Date.now() / HOUR) * HOUR - 18 * HOUR
+const t0 = () => Math.floor(NOW / HOUR) * HOUR - 18 * HOUR
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: NOW })
+})
 
 function piDate(time: number) {
   const iso = new Date(time).toISOString()
