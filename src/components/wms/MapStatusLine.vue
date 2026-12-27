@@ -5,49 +5,41 @@
     @focusin="onFocusin"
     @focusout="onFocusout"
   >
-    <div
-      :class="{
-        'map-control map-status-line__plate': text || keptTitle,
-        'map-status-line__plate--failed': isFailure,
-      }"
-      data-testid="map-status"
-    >
-      <UiIcon
-        v-if="isFailure"
-        name="mdi-alert-circle-outline"
-        size="sm"
-        class="tw:text-(--ui-error)"
-      />
-      <!-- Told by the button that shows it, see KeptPictureControl -->
-      <p
-        v-if="keptTitle"
-        class="map-status-line__kept"
-        data-testid="kept-title"
+    <div class="map-status-line__stack" data-testid="map-status-stack">
+      <!-- What stays at the top of the map, whatever the line says -->
+      <slot />
+      <div
+        :class="{
+          'map-control map-status-line__plate': text,
+          'map-status-line__plate--failed': isFailure,
+        }"
+        data-testid="map-status"
       >
-        <span class="map-status-line__side">B</span>{{ keptTitle }}
-      </p>
-      <!-- Always there, so that a screen reader says a text that appears in it.
-           The buttons are outside, so that they are not said with it. -->
-      <output
-        :aria-live="quiet ? 'off' : 'polite'"
-        :class="{ 'tw:sr-only': keptTitle }"
-        >{{ text }}</output
-      >
-      <UiButton
-        v-if="isFailure"
-        size="sm"
-        variant="outlined"
-        :loading="isRetrying"
-        @click="emit('retry')"
-        >{{ t('mapStatus.retry') }}</UiButton
-      >
-      <UiButton
-        v-else-if="hint && text && !status"
-        size="sm"
-        variant="outlined"
-        @click="emit('zoomToLayer')"
-        >{{ t('mapStatus.zoomToData') }}</UiButton
-      >
+        <UiIcon
+          v-if="isFailure"
+          name="mdi-alert-circle-outline"
+          size="sm"
+          class="tw:text-(--ui-error)"
+        />
+        <!-- Always there, so that a screen reader says a text that appears in it.
+             The buttons are outside, so that they are not said with it. -->
+        <output :aria-live="quiet ? 'off' : 'polite'">{{ text }}</output>
+        <UiButton
+          v-if="isFailure"
+          size="sm"
+          variant="outlined"
+          :loading="isRetrying"
+          @click="emit('retry')"
+          >{{ t('mapStatus.retry') }}</UiButton
+        >
+        <UiButton
+          v-else-if="hint && text && !status"
+          size="sm"
+          variant="outlined"
+          @click="emit('zoomToLayer')"
+          >{{ t('mapStatus.zoomToData') }}</UiButton
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -71,8 +63,8 @@ const props = defineProps<{
   hint?: ExtentHint
   /** Something that is told for a short time, when there is no status */
   note?: string
-  /** The map shows the kept picture B: what the rest says is not of that */
-  keptTitle?: string
+  /** The map shows the kept picture B: what the line says is not of that */
+  isOtherShown?: boolean
   /** The distance to the top of the map, below the controls */
   top: string
   /** While playing the changes are not announced */
@@ -87,13 +79,13 @@ const { onFocusin, onFocusout } = useMapFocusReturn()
 
 const isFailure = computed(
   () =>
-    !props.keptTitle &&
+    !props.isOtherShown &&
     (props.status?.kind === 'failed' || props.status?.kind === 'layerFailed'),
 )
 
 const text = computed(() => {
-  const { status, hint, note, keptTitle } = props
-  if (keptTitle) return undefined
+  const { status, hint, note, isOtherShown } = props
+  if (isOtherShown) return undefined
   if (!status) return hint ? t(`mapStatus.${hint}`) : note
   if (status.kind === 'otherTime') {
     const [time] = formatPictureTimes(status.time)
@@ -123,6 +115,21 @@ const text = computed(() => {
   pointer-events: none;
 }
 
+.map-status-line__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.map-status-line__stack > :deep(*) {
+  pointer-events: auto;
+}
+
+.map-status-line__stack > .map-status-line__plate:not(:first-child) {
+  margin-top: 8px;
+}
+
 .map-status-line__plate {
   display: flex;
   flex-wrap: wrap;
@@ -135,25 +142,6 @@ const text = computed(() => {
   font-size: var(--ui-font-size);
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  pointer-events: auto;
-}
-
-.map-status-line__kept {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-weight: 600;
-}
-
-.map-status-line__side {
-  min-width: 1.6em;
-  padding-inline: 0.4em;
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-primary);
-  color: var(--ui-on-primary);
-  line-height: 1.6;
-  text-align: center;
 }
 
 /* The button goes below the text when that would become too narrow beside it */

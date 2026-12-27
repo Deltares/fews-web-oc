@@ -11,6 +11,7 @@
         focusable-when-disabled
         :active="isOn"
         :aria-pressed="isOn"
+        :aria-label="text"
         :aria-description="hint"
         :aria-keyshortcuts="ariaKeyshortcuts"
         :title="hint"
@@ -25,21 +26,44 @@
         @click="onClick"
         @contextmenu.prevent
       >
-        <UiIcon v-if="status === 'failed'" name="mdi-alert-circle-outline" />
-        <span class="kept-picture__text">{{ text }}</span>
+        <!-- Both have their room at all times, so that nothing moves under the
+             pointer that holds the button -->
+        <span class="kept-picture__faces">
+          <span
+            class="kept-picture__face"
+            :class="{ 'kept-picture__face--hidden': isOn }"
+          >
+            <UiIcon
+              v-if="status === 'failed'"
+              name="mdi-alert-circle-outline"
+            />
+            <span class="kept-picture__text">{{ text }}</span>
+          </span>
+          <span
+            v-if="status === 'ready'"
+            class="kept-picture__face"
+            :class="{ 'kept-picture__face--hidden': !isOn }"
+            data-testid="kept-title"
+          >
+            <span class="kept-picture__side">B</span>{{ ' ' }}
+            <span class="kept-picture__text">{{ name }}</span>
+          </span>
+        </span>
         <ShortcutBadge shortcut="spatialDisplay.keptPicture" />
       </UiButton>
-      <UiButton
+      <!-- As an icon: its text would leave no room for the name -->
+      <UiIconButton
         v-if="status === 'failed'"
-        size="sm"
-        variant="outlined"
+        icon="mdi-refresh"
+        :label="t('mapStatus.retry')"
+        class="tw:shrink-0"
         @click="emit('retry')"
-        >{{ t('mapStatus.retry') }}</UiButton
-      >
+      />
       <UiDivider vertical />
       <UiIconButton
         icon="mdi-close"
         :label="t('keptPicture.stop')"
+        class="tw:shrink-0"
         @click="emit('drop')"
       />
     </span>
@@ -52,7 +76,8 @@
 
 <script setup lang="ts">
 /**
- * Flips the map to the kept picture: for as long as a pointer or a key is
+ * On the map: says which picture is kept, and that the map shows it. Flips the
+ * map to it: for as long as a pointer or a key is
  * held, or after a short press until the next one.
  */
 import { useEventListener } from '@vueuse/core'
@@ -80,7 +105,7 @@ const CLICK_MS = 500
 
 const props = defineProps<{
   status: KeptStatus
-  /** What differs from the picture on the map */
+  /** The time of the kept picture, and what else differs from the map */
   name: string
   /** A tool to draw is on, which Escape is for */
   isDrawing?: boolean
@@ -243,6 +268,9 @@ watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
 .kept-picture__flip {
   flex-shrink: 1;
   min-width: 0;
+  height: auto;
+  min-height: var(--ui-control-height);
+  align-self: stretch;
   text-transform: none;
   touch-action: none;
   user-select: none;
@@ -258,12 +286,42 @@ watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
   color: var(--ui-on-primary);
 }
 
+.kept-picture__faces {
+  display: grid;
+  min-width: 0;
+  padding-block: 2px;
+}
+
+.kept-picture__face {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kept-picture__face--hidden {
+  visibility: hidden;
+}
+
+.kept-picture__side {
+  flex: none;
+  min-width: 1.6em;
+  padding-inline: 0.4em;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-on-primary);
+  color: var(--ui-primary);
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .kept-picture__text {
-  /* On two lines when it has much to say on a narrow map */
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* On more lines when it has much to say on a narrow map. Never cut off: the
+     end tells two runs with the same T0 apart, and touch has no tooltip */
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   text-align: start;

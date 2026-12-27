@@ -24,7 +24,7 @@
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
       @drawn="onDrawn"
-      @request="onRequest"
+      @request="onPictureRequest"
       @failed="onFailed"
     />
     <AnimatedRasterLayer
@@ -37,7 +37,6 @@
       :paused="isKeptPaused"
       @drawn="onKeptDrawn"
       @request="onKeptRequest"
-      @blocked="onKeptBlocked"
       @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
@@ -164,19 +163,6 @@
       :geojson="geojson"
       @hint="extentHint = $event"
     />
-    <MapThemeProvider v-if="!independentContext" class="tw:contents">
-      <MapStatusLine
-        :status="pictureStatus"
-        :hint="showLayer && !hasNoData ? extentHint : undefined"
-        :note="keptNote"
-        :keptTitle="isKeptShown ? keptTitle : undefined"
-        :top="statusTop"
-        :quiet="isAnyTimeBusy"
-        :isRetrying="isLayerRequested"
-        @retry="onRetry"
-        @zoomToLayer="extentControl?.zoomToLayer()"
-      />
-    </MapThemeProvider>
     <MapToolsControl ref="mapTools" :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
@@ -379,15 +365,6 @@
             />
           </template>
         </MapControlsBar>
-        <KeptPictureControl
-          v-if="keptLayer && showLayer && showLayerControls"
-          v-model="isKeptWanted"
-          :status="keptStatus"
-          :name="keptName"
-          :isDrawing="mapTools?.isDrawing"
-          @drop="dropKept"
-          @retry="keptRasterLayer?.retry()"
-        />
         <ControlChip
           v-if="!phoneControls && panel && !mapHeader && !hidePanelActions"
         >
@@ -399,6 +376,30 @@
     <Teleport v-if="panel && mapHeader && !hidePanelActions" :to="mapHeader">
       <DashboardPanelActions class="spatial-map-header__panel-actions" />
     </Teleport>
+    <!-- After the controls of the layer, also for the keyboard -->
+    <MapThemeProvider v-if="!independentContext" class="tw:contents">
+      <MapStatusLine
+        :status="pictureStatus"
+        :hint="showLayer && !hasNoData ? extentHint : undefined"
+        :note="keptNote"
+        :isOtherShown="isKeptShown"
+        :top="statusTop"
+        :quiet="isAnyTimeBusy"
+        :isRetrying="isLayerRequested"
+        @retry="onRetry"
+        @zoomToLayer="extentControl?.zoomToLayer()"
+      >
+        <KeptPictureControl
+          v-if="keptLayer && showLayer && showLayerControls"
+          v-model="isKeptWanted"
+          :status="keptStatus"
+          :name="keptTitle"
+          :isDrawing="mapTools?.isDrawing"
+          @drop="dropKept"
+          @retry="keptRasterLayer?.retry()"
+        />
+      </MapStatusLine>
+    </MapThemeProvider>
     <ElevationSlider
       v-if="layerHasElevation"
       ref="elevationSlider"
@@ -489,7 +490,6 @@ import {
 } from 'pinia'
 import {
   convertBoundingBoxToLngLatBounds,
-  fetchWmsLayer,
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
@@ -588,6 +588,7 @@ import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { useKeptPicture } from '@/services/useKeptPicture'
+import { fetchRunOfLayer } from '@/services/useKeptPicture/fetchRunOfLayer'
 import { useMapPicture } from '@/services/useMapPicture'
 import { unrefElement, useElementSize } from '@vueuse/core'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
@@ -885,15 +886,15 @@ const {
   isWanted: isKeptWanted,
   isShown: isKeptShown,
   isOfSameRun: isKeptOfSameRun,
+  canMapDiffer: canMapDifferFromKept,
   canKeep,
   keep: keepPicture,
   drop: dropKept,
   note: keptNote,
-  name: keptName,
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
-  onBlocked: onKeptBlocked,
+  onMapRequest: onKeptMapRequest,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
@@ -908,9 +909,16 @@ const {
   isTimeBusy: isAnyTimeBusy,
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
-  fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
+  fetchRunOfLayer: async () =>
+    props.nodeId
+      ? fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
+      : undefined,
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
+function onPictureRequest(isSame: boolean) {
+  onRequest(isSame)
+  onKeptMapRequest()
+}
 const keepReason = computed(() => {
   if (canKeep.value) return undefined
   if (layerKind.value === LayerKind.Streamline) {
@@ -1397,8 +1405,13 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
-  // They are of the task run that is chosen
-  if (isKeptShown.value && !isKeptOfSameRun.value) return ''
+  // They are of the data that the map has now
+  if (
+    isKeptShown.value &&
+    (!isKeptOfSameRun.value || canMapDifferFromKept.value)
+  ) {
+    return ''
+  }
   const time = shownDate.value?.getTime()
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,
