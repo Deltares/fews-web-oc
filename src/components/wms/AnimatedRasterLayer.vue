@@ -45,6 +45,8 @@ interface Props {
   opacity?: number
   sourceId: string
   enableDoubleClick?: boolean
+  /** Asks for nothing now, and afterwards for what it is behind with */
+  paused?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -100,7 +102,17 @@ watch(
   },
 )
 
-const debouncedUpdate = debounce(updateSource, 100)
+let isBehind = false
+const debouncedUpdate = debounce(() => {
+  isBehind = props.paused
+  if (!props.paused) updateSource()
+}, 100)
+watch(
+  () => props.paused,
+  (paused) => {
+    if (!paused && isBehind) debouncedUpdate()
+  },
+)
 
 function onMapMoveStart(): void {
   debouncedUpdate.cancel()
@@ -240,6 +252,8 @@ useLayer(
     id: props.layerId,
     source: props.sourceId,
     paint: {
+      // At once, to flip between two pictures. Before the opacity itself
+      'raster-opacity-transition': { duration: 0, delay: 0 },
       'raster-opacity': props.opacity ?? 1,
       'raster-fade-duration': 0,
     },
