@@ -241,7 +241,8 @@ function isOfRequest(
     ask('ensembleId') === ensembleSelection?.ensembleId &&
     ask('ensembleMemberId') === ensembleSelection?.ensembleMemberId &&
     (elevation === undefined ? undefined : Number(elevation)) ===
-      (options.elevation ?? undefined)
+      (options.elevation ?? undefined) &&
+    ask('taskRunId') === options.taskRunId
   )
 }
 
@@ -286,13 +287,17 @@ function afterOtherUpdates() {
 }
 
 /**
- * Adds elevation 0, which the visualiser leaves out so that FEWS would choose
- * one.
+ * Adds what the visualiser does not ask for: the task run, and elevation 0,
+ * which it leaves out so that FEWS would choose one.
  */
-function completeRequest(request: Request): Request {
+function completeRequest(request: Request, taskRunId?: string): Request {
   const url = new URL(request.url)
   const query = url.searchParams
-  if (query.get('request') !== 'GetMap') return request
+  const wms = query.get('request')
+  if (taskRunId && (wms === 'GetMap' || wms === 'GetCapabilities')) {
+    query.set('taskRunId', taskRunId)
+  }
+  if (wms !== 'GetMap') return new Request(url, request)
   if (!query.has('elevation') && layer?.['elevation'] === 0) {
     query.set('elevation', '0')
   }
@@ -302,10 +307,12 @@ function completeRequest(request: Request): Request {
 
 function setupLayer(): WMSStreamlineLayer {
   const transformRequest = createTransformRequestFn()
+  // Another task run makes a new layer
+  const { taskRunId } = props.layerOptions
   const options: WMSStreamlineLayerOptions = {
     ...mergeOptions(props.layerOptions, props.streamlineOptions),
     transformRequest: (request: Request) =>
-      transformRequest(completeRequest(request)),
+      transformRequest(completeRequest(request, taskRunId)),
     downsampleFactorWMS: 2,
   }
 

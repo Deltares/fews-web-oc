@@ -33,7 +33,7 @@
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${retries}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      :key="`streamline-layer-${retries}-${layerOptions.taskRunId ?? ''}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
       @drawn="onDrawn"
       @failed="onFailed"
       :layerOptions="layerOptions"
@@ -807,7 +807,11 @@ const {
   requested: layerOptions,
   isLoading,
   isTimeBusy: isAnyTimeBusy,
-  drawnAs: () => `${layerKind.value} ${retries.value}`,
+  // The streamlines of another task run are a new layer
+  drawnAs: () =>
+    layerKind.value === LayerKind.Streamline
+      ? `${layerKind.value} ${retries.value} ${layerOptions.value?.taskRunId}`
+      : `${layerKind.value} ${retries.value}`,
   isForReport: props.independentContext,
 })
 const hasNoData = computed(

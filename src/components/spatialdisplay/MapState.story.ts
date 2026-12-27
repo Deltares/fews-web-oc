@@ -16,6 +16,7 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import SpatialDisplay from './SpatialDisplay.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -60,7 +61,7 @@ const service = {
   visualiserTimes: undefined as string[] | undefined,
   /** For the capabilities that the visualiser of streamlines asks for */
   visualiser: 'ok' as Answer,
-  /** The velocities in system units */
+  /** The velocities in system units or of a task run */
   otherVelocities: undefined as BodyInit | undefined,
   /** The queries for velocities */
   velocityQueries: [] as Record<string, string>[],
@@ -221,7 +222,8 @@ async function answerWms(
   if (wms === 'GetMap') {
     const isVelocity = query.has('convertVectortoRG')
     if (isVelocity) service.velocityQueries.push(Object.fromEntries(query))
-    const isOther = query.get('useDisplayUnits') === 'false'
+    const isOther =
+      query.get('useDisplayUnits') === 'false' || query.has('taskRunId')
     const velocities = () =>
       new Response(isOther ? service.otherVelocities : service.velocities)
     const answer = () => (isVelocity ? velocities() : draw(url))
@@ -419,6 +421,10 @@ export const Default = defineComponent({
       ],
       ['Visualiser waits', () => (service.visualiser = 'wait')],
       ['System units', () => (userSettings.useDisplayUnits = false)],
+      [
+        'Task run',
+        () => useTaskRunsStore().toggleTaskRun({ taskRunId: 'run-1' } as never),
+      ],
       // The capabilities are renewed, after which the map draws as preferred
       ...(['Colours', 'Lines'] as const).map((name): [string, () => void] => [
         `Draw ${name}`,

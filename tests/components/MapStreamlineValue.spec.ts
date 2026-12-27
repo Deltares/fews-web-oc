@@ -44,7 +44,7 @@ const setVelocities = (page: Page, red: number, green: number) =>
     [...createVelocityTiff(red, green)],
   )
 
-/** Those in system units: 1 m/s to the west */
+/** Those in system units, or of a task run: 1 m/s to the west */
 const setOtherVelocities = (page: Page) =>
   page.evaluate(
     (bytes) => {
@@ -252,6 +252,18 @@ test('has no value of a choice that was made while the map moved', async ({
   await expect(value(page)).toHaveText('1.00 m/s · towards 270° W', {
     timeout: 15_000,
   })
+})
+
+test('reads the lines of the chosen task run', async ({ mount, page }) => {
+  await open(page, mount)
+  await setOtherVelocities(page)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  await press(page, 'Task run')
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W', {
+    timeout: 15_000,
+  })
+  expect((await getVelocityQueries(page)).at(-1)?.taskRunId).toBe('run-1')
 })
 
 test('keeps the value and its time while the next picture loads in play', async ({
