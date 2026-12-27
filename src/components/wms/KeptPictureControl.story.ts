@@ -26,7 +26,9 @@ export const States = defineComponent({
       frame(props as unknown as FrameProps, () =>
         h(
           'div',
-          { style: `display: flex; flex-direction: column; gap: 8px; width: ${props.width}px` },
+          {
+            style: `display: flex; flex-direction: column; gap: 8px; width: ${props.width}px`,
+          },
           states.map(([status, name], index) =>
             h(KeptPictureControl, {
               key: index,
