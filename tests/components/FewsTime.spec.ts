@@ -1,0 +1,184 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// FEWS replays a day of more than a year before the clock of the computer
+const FEWS_NOW = '2025-11-14T08:31:00Z'
+
+test.use({ timezoneId: 'Europe/Amsterdam', locale: 'en-GB' })
+
+const template = {
+  id: 'template',
+  name: 'Template',
+  properties: [{ id: 'from', type: 'dateTime', name: 'From' }],
+}
+
+/** Answers the requests; the time of FEWS only after `answer` */
+async function mockFews(page: Page) {
+  const asked: URL[] = []
+  let answer!: (status?: number) => void
+  const time = new Promise<number>((resolve) => {
+    answer = (status = 200) => resolve(status)
+  })
+  await page.route('**/test-fews/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.includes('systemtime')) {
+      return route.fulfill({ status: await time, body: FEWS_NOW })
+    }
+    asked.push(url)
+    if (url.pathname.includes('logdisplay')) {
+      const logs = ['2025-11-14T07:00:00Z', '2025-11-13T07:00:00Z'].map(
+        (entryTime, i) => ({
+          id: `log-${i}`,
+          taskRunId: `task-${i}`,
+          text: `Message ${i + 1}`,
+          level: 'INFO',
+          code: 'Import',
+          entryTime,
+        }),
+      )
+      return route.fulfill({ json: { logs } })
+    }
+    if (url.pathname.includes('whatiftemplates')) {
+      return route.fulfill({ json: { whatIfTemplates: [template] } })
+    }
+    if (url.pathname.includes('whatifscenarios')) {
+      return route.fulfill({ json: { whatIfScenarioDescriptors: [] } })
+    }
+    if (url.pathname.includes('forecasttimes')) {
+      return route.fulfill({
+        json: {
+          selectedTimeZero: url.searchParams.get('timeZero'),
+          previousTimeZeros: [],
+          nextTimeZeros: [],
+          valid: true,
+        },
+      })
+    }
+    if (url.pathname.includes('timeseries')) {
+      return route.fulfill({ json: { timeSeries: [] } })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  const requests = (part: string) =>
+    asked.filter((url) => url.pathname.includes(part))
+  return { answer, requests }
+}
+
+/** The year of the date-time property of the what-if form */
+const fromYear = (component: Locator) =>
+  component
+    .getByRole('group', { name: 'From' })
+    .getByRole('spinbutton', { name: 'year' })
+
+/** The days of the moments a request asks for */
+const days = (url: URL, ...names: string[]) =>
+  names.map((name) => url.searchParams.get(name)?.slice(0, 10))
+
+test('log display: the last days of FEWS, with its Today', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/LogDisplay')
+  const date = component.getByRole('textbox', { name: 'Date' })
+  await expect(date).toHaveValue('')
+  // Nothing is asked for while the time is not known
+  await page.waitForTimeout(800)
+  expect(fews.requests('logdisplay')).toHaveLength(0)
+
+  fews.answer()
+  await expect(component.getByText('Today', { exact: true })).toBeVisible()
+  await expect(component.getByText('Yesterday', { exact: true })).toBeVisible()
+  expect(fews.requests('logdisplay')).toHaveLength(1)
+  expect(days(fews.requests('logdisplay')[0], 'startTime', 'endTime')).toEqual([
+    '2025-11-12',
+    '2025-11-14',
+  ])
+  await expect(date).toHaveValue(/2025/)
+  await page.screenshot({ path: test.info().outputPath('log-display.png') })
+})
+
+test('log panel: the last day before the FEWS time', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/LogSidePanel')
+  await page.waitForTimeout(800)
+  expect(fews.requests('logdisplay')).toHaveLength(0)
+
+  fews.answer()
+  await expect(component.getByText('Today', { exact: true })).toBeVisible()
+  expect(fews.requests('logdisplay')).toHaveLength(1)
+  expect(days(fews.requests('logdisplay')[0], 'startTime', 'endTime')).toEqual([
+    '2025-11-13',
+    '2025-11-14',
+  ])
+  await page.screenshot({ path: test.info().outputPath('log-panel.png') })
+})
+
+test('what-if: T0 and dates wait for the FEWS time', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  const timeZero = component.getByLabel('Time zero', { exact: true })
+  await expect(timeZero).toHaveValue('')
+  await page.waitForTimeout(500)
+  expect(fews.requests('forecasttimes')).toHaveLength(0)
+
+  fews.answer()
+  await expect(timeZero).toHaveValue('2025-11-14T09:31')
+  await expect(fromYear(component)).toHaveValue('2025')
+  expect(days(fews.requests('forecasttimes')[0], 'timeZero')).toEqual([
+    '2025-11-14',
+  ])
+  await expect(component.getByRole('button', { name: 'Submit' })).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('what-if.png') })
+})
+
+test('what-if: a typed T0 stays when FEWS answers', async ({ mount, page }) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  const timeZero = component.getByLabel('Time zero', { exact: true })
+  await timeZero.fill('2025-10-01T06:00')
+  await timeZero.blur()
+
+  fews.answer()
+  await expect(fromYear(component)).toHaveValue('2025')
+  await expect(timeZero).toHaveValue('2025-10-01T06:00')
+})
+
+test('what-if: the clock of the computer when FEWS fails', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  const timeZero = component.getByLabel('Time zero', { exact: true })
+
+  fews.answer(500)
+  const year = await page.evaluate(() => String(new Date().getFullYear()))
+  await expect(timeZero).toHaveValue(new RegExp(`^${year}-`))
+})
+
+test('data analysis: a live update is around the FEWS time', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/Analysis')
+  await page.waitForTimeout(800)
+  expect(fews.requests('timeseries')).toHaveLength(0)
+
+  fews.answer()
+  await expect(
+    component.getByRole('button', { name: /12.*16 Nov 2025/ }),
+  ).toBeVisible()
+  await expect.poll(() => fews.requests('timeseries').length).toBe(1)
+  expect(days(fews.requests('timeseries')[0], 'startTime', 'endTime')).toEqual([
+    '2025-11-12',
+    '2025-11-16',
+  ])
+  await page.screenshot({ path: test.info().outputPath('analysis.png') })
+})
