@@ -358,6 +358,8 @@ export const Default = defineComponent({
     /** So many maps that move together */
     maps: { type: Number, default: 1 },
     height: { type: Number, default: 420 },
+    /** As a small panel of a dashboard, in px */
+    width: { type: Number, default: undefined },
     /** Whether the configuration has charts of a point */
     canDoubleClick: { type: Boolean, default: true },
     /** With the controls of the layer, which wait for the list of layers */
@@ -479,7 +481,7 @@ export const Default = defineComponent({
             class: props.framed ? 'weboc-layout' : undefined,
             'data-layout': props.framed ? 'framed' : undefined,
             'data-testid': 'map-host',
-            style: `display: flex; height: ${props.height}px`,
+            style: `display: flex; height: ${props.height}px; width: ${props.width ? `${props.width}px` : 'auto'}`,
           },
           Array.from({ length: props.maps }, (_, key) =>
             h('div', { key, style: 'flex: 1; min-width: 0' }, [
