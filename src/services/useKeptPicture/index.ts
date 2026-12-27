@@ -250,6 +250,8 @@ export function useKeptPicture(options: Options) {
     if (kept.value !== picture || !output) return
     if (!isWithinOutput(picture, sum, output)) return
     isOfFormerRun.value = false
+    // Also when that was before there was an id
+    if (isMapAsked.value) isMapNewer.value = true
     kept.value = {
       ...picture,
       taskRunId: run.taskRunId,
@@ -258,11 +260,15 @@ export function useKeptPicture(options: Options) {
     }
   }
 
-  /** Back to one of the current run: its own run does not have all of it */
+  /**
+   * Its own run does not have the whole of a sum. Then it is one of the current
+   * run again, but only as long as that is certainly the same one.
+   */
   function unpinRun(picture: KeptPicture) {
     const runStart = getRunStart(toValue(options.capabilities))
-    isOfFormerRun.value =
-      runOfData.value === undefined && !isSameTime(runStart, picture)
+    if (isMapNewer.value || !isSameTime(runStart, picture)) {
+      return dropBecause('sumNotInRun')
+    }
     kept.value = { ...picture, taskRunId: undefined, output: undefined }
   }
 
@@ -297,7 +303,12 @@ export function useKeptPicture(options: Options) {
 
   function dropBecause(
     reason:
-      'otherLayer' | 'streamlines' | 'timeGone' | 'newerRun' | 'unknownRun',
+      | 'otherLayer'
+      | 'streamlines'
+      | 'timeGone'
+      | 'newerRun'
+      | 'unknownRun'
+      | 'sumNotInRun',
   ) {
     if (!kept.value) return
     drop()

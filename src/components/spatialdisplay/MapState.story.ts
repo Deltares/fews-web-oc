@@ -133,6 +133,7 @@ const layers = [
   layerOf('members', 'Rain of the members', {
     ensembles: [{ ensembleId: 'spread', ensembleMemberIds: ['1', '2', '3'] }],
   }),
+  layerOf('model', 'Rain of the model'),
   // Its legend does not load
   layerOf('plain', 'Plain'),
   layerOf('stations', 'Stations', { onlyGrids: false }),
@@ -206,7 +207,7 @@ function valuesAt(query: URLSearchParams): Response {
   return Response.json({ timeSeries: [{ header, events }] })
 }
 
-/** Only the layer of the members is of a run that FEWS has an id of */
+/** Only these layers are of a run that FEWS has an id of */
 function getRuns() {
   const time0 = service.runStart ?? hours[0]
   return [
@@ -218,7 +219,7 @@ function getRuns() {
       time0,
       outputStartTime: hours[0],
       outputEndTime: hours.at(-1),
-      topologyAssociations: { layerIds: ['members'] },
+      topologyAssociations: { layerIds: ['members', 'model'] },
     },
   ]
 }
@@ -336,6 +337,16 @@ function mockRequests(locations: [number, number][]) {
     if (url.pathname.endsWith('/timeseries/grid')) {
       service.valueQueries.push(Object.fromEntries(query))
       return answerWith(service.values, () => valuesAt(query), signal)
+    }
+    // The highest values, all above the colours
+    if (url.pathname.toLowerCase().includes('maxvalues')) {
+      const events = hours.map((time) => ({
+        date: time.slice(0, 10),
+        time: time.slice(11, 19),
+        value: '40',
+        flag: '0',
+      }))
+      return Promise.resolve(Response.json({ timeSeries: [{ events }] }))
     }
     if (url.pathname.endsWith('/taskruns')) {
       service.runQueries.push(Object.fromEntries(query))

@@ -486,6 +486,57 @@ test('asks for B of its own run, also after a newer one', async ({
   ])
 })
 
+test('is not called the same after the map asked again', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { layer: 'model' })
+  await keep(page).click()
+  await expect
+    .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
+    .toBe('run-00')
+  await expect(flip(page)).toHaveText(/^Same as B/)
+  const asked = await count(page)
+  await nextStep(page)
+  await expect.poll(() => count(page)).toBe(asked + 1)
+  await press(page, 'Previous time step')
+  await expect.poll(() => count(page)).toBe(asked + 2)
+  await expect(line(page)).toBeHidden()
+  // A newer run can have come by now
+  await expect(flip(page)).toHaveText(/^Hold for B: .*10:00$/)
+})
+
+test('has no highest value of newer data in the legend of B', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { layer: 'model' })
+  const note = page.locator('.map-legend__note')
+  await expect(note).toHaveText(/above 30/i)
+  await keep(page).click()
+  await expect
+    .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
+    .toBe('run-00')
+  await nextStep(page)
+  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await hold(page)
+  await showsB(page)
+  await expect(note).toHaveText(/above 30/i)
+  await page.waitForTimeout(400)
+  await page.mouse.up()
+
+  const asked = await count(page)
+  await press(page, 'Refresh')
+  await expect.poll(() => count(page)).toBe(asked + 1)
+  await expect(note).toHaveText(/above 30/i)
+  await hold(page)
+  await showsB(page)
+  await expect(note).toHaveCount(0)
+  await page.waitForTimeout(400)
+  await page.mouse.up()
+  await expect(note).toHaveText(/above 30/i)
+})
+
 test('ends when it has to be asked for and its run is not known', async ({
   mount,
   page,
