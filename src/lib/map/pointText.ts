@@ -55,18 +55,22 @@ function getSteps(state: PointState, t: Translate): string[] {
 
 type VelocityState = Extract<PointState, { status: 'velocity' }>
 
+function getDirectionText(
+  { direction, isDirectionRough }: VelocityState,
+  t: Translate,
+): string | undefined {
+  if (direction === undefined) return undefined
+  const key = isDirectionRough ? 'roughly' : 'towards'
+  const compass = t(`pointValue.compass.${getCompassPoint(direction)}`)
+  return t(`pointValue.${key}`, { degrees: direction, compass })
+}
+
 function getVelocityText(
   state: VelocityState,
   t: Translate,
 ): Pick<PointText, 'main' | 'value'> {
   const { speed, decimals, unit, isDirectionOnly } = state
-  const direction =
-    state.direction === undefined
-      ? undefined
-      : t(`pointValue.${state.isDirectionRough ? 'roughly' : 'towards'}`, {
-          degrees: state.direction,
-          compass: t(`pointValue.compass.${getCompassPoint(state.direction)}`),
-        })
+  const direction = getDirectionText(state, t)
   if (isDirectionOnly) {
     return { main: direction ?? t('pointValue.noDirection') }
   }

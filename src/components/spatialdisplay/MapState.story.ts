@@ -225,6 +225,15 @@ function valuesAt(query: URLSearchParams): Response {
   return Response.json({ timeSeries: [{ header, events }] })
 }
 
+/** A picture, or the velocities of streamlines */
+function answerMap(url: URL): Response | Promise<Response> {
+  const query = url.searchParams
+  if (!query.has('convertVectortoRG')) return draw(url)
+  const isOther =
+    query.get('useDisplayUnits') === 'false' || query.has('taskRunId')
+  return new Response(isOther ? service.otherVelocities : service.velocities)
+}
+
 /** Pictures, legends and capabilities */
 async function answerWms(
   wms: string,
@@ -232,6 +241,9 @@ async function answerWms(
   signal?: AbortSignal | null,
 ): Promise<Response> {
   const query = url.searchParams
+  if (query.has('convertVectortoRG')) {
+    service.velocityQueries.push(Object.fromEntries(query))
+  }
   service.requests.push({
     request: wms,
     time: query.get('time'),
@@ -241,14 +253,7 @@ async function answerWms(
     taskRun: query.get('taskRunId'),
   })
   if (wms === 'GetMap') {
-    const isVelocity = query.has('convertVectortoRG')
-    if (isVelocity) service.velocityQueries.push(Object.fromEntries(query))
-    const isOther =
-      query.get('useDisplayUnits') === 'false' || query.has('taskRunId')
-    const velocities = () =>
-      new Response(isOther ? service.otherVelocities : service.velocities)
-    const answer = () => (isVelocity ? velocities() : draw(url))
-    return answerWith(service.pictures, answer, signal)
+    return answerWith(service.pictures, () => answerMap(url), signal)
   }
   if (wms === 'GetLegendGraphic') {
     if (query.get('layers') === 'plain') {

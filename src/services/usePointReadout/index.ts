@@ -12,7 +12,7 @@ import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRaster
 import { findUsefulBox } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { getPointText, type PointText } from '@/lib/map/pointText'
-import type { GridPoint, PictureInfo } from '@/lib/map/pointValue'
+import type { GridPoint, PictureInfo, PointPeriod } from '@/lib/map/pointValue'
 import { readVelocity, type VelocityField } from '@/lib/map/velocity'
 import { usePointValue, type PointState } from '@/services/usePointValue'
 
@@ -117,12 +117,8 @@ export function usePointReadout(options: Options) {
   })
 
   function readStreamlines(streamlines: Streamlines): PointState {
-    const { velocities, shown, chosen, isBusy } = streamlines
-    const { hasFailed, isWaveCrest, isOtherScale } = streamlines
-    // While the time plays, what the map still shows, with its own time
-    const picture =
-      toValue(options.picture) ??
-      (isBusy && isOtherTimeOnly(shown, chosen) ? shown : undefined)
+    const { velocities, hasFailed, isWaveCrest, isOtherScale } = streamlines
+    const picture = toValue(options.picture) ?? getPlayedPicture(streamlines)
     // Another picture is on its way
     if (!picture) return { status: 'waiting', isBusy: false }
     if (!velocities) return { status: hasFailed ? 'noPicture' : 'none' }
@@ -131,10 +127,8 @@ export function usePointReadout(options: Options) {
     const kind = picture.aggregationLabel ? 'stepOnly' : 'step'
     const query = { kind, time: velocities.time } as const
     const reading = readVelocity(velocities, point.value!)
-    // The picture of where the map is now may still come
     if (reading.status === 'outOfView') {
-      if (streamlines.isLoading) return { status: 'waiting', isBusy: false }
-      if (hasFailed) return { status: 'noPicture', query }
+      return readOutOfView(streamlines, query)
     }
     if (reading.status !== 'velocity') return { ...reading, query }
 
@@ -192,6 +186,24 @@ export function usePointReadout(options: Options) {
     pick,
     retry,
   }
+}
+
+/** While the time plays, what the map still shows, with its own time */
+function getPlayedPicture({
+  isBusy,
+  shown,
+  chosen,
+}: Streamlines): AnimatedRasterLayerOptions | undefined {
+  return isBusy && isOtherTimeOnly(shown, chosen) ? shown : undefined
+}
+
+/** The picture of where the map is now may still come */
+function readOutOfView(
+  { isLoading, hasFailed }: Streamlines,
+  query: PointPeriod,
+): PointState {
+  if (isLoading) return { status: 'waiting', isBusy: false }
+  return { status: hasFailed ? 'noPicture' : 'outOfView', query }
 }
 
 /** Also the range of the colours changes nothing of the velocities */
