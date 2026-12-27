@@ -436,6 +436,7 @@ import {
   getExceededTop,
   getLegendHeading,
   getOutsideSwatches,
+  hasOtherLabelScale,
 } from '@/lib/legend/legendInfo'
 import {
   createPinia,
@@ -788,6 +789,7 @@ const {
   drawn: drawnLayer,
   picture,
   pictureTime,
+  velocities,
   hasFailed: hasDrawFailed,
   status: pictureStatus,
   opacity: pictureOpacity,
@@ -1460,9 +1462,7 @@ const isLayerReadable = computed(
     // The same conditions as for the chart of a point
     props.settings.wmsLayer.doubleClickAction &&
     (props.layerCapabilities?.onlyGrids ?? true) &&
-    !!props.layerCapabilities?.boundingBox &&
-    // Which of its two directions would the value be of?
-    layerKind.value === LayerKind.Static,
+    !!props.layerCapabilities?.boundingBox,
 )
 /** The chosen picture, once it is on the map or has failed */
 const settledPicture = computed(() => {
@@ -1508,6 +1508,19 @@ const {
       ? ensembleSelection.value?.ensembleMemberId
       : undefined,
   scaleUnit: () => currentColourScale.value?.unit,
+  streamlines: () =>
+    layerKind.value === LayerKind.Streamline
+      ? {
+          velocities: velocities.value,
+          hasFailed: hasDrawFailed.value,
+          isWaveCrest:
+            props.layerCapabilities?.animatedVectors?.particleType ===
+            'wave-crest',
+          isOtherScale: hasOtherLabelScale(
+            currentColourScale.value?.colourMap ?? [],
+          ),
+        }
+      : undefined,
 })
 const pointSubject = computed(() =>
   [props.layerName, point.value?.lng, point.value?.lat].join(),

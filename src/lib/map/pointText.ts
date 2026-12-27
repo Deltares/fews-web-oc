@@ -1,5 +1,6 @@
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { formatPointValue, type GridPoint } from '@/lib/map/pointValue'
+import { getCompassPoint } from '@/lib/map/velocity'
 import type { PointState } from '@/services/usePointValue'
 import { formatDuration } from '@/lib/time/duration'
 
@@ -9,7 +10,7 @@ export interface PointText {
   /** The value with its unit, or why there is none */
   main: string
   /** The parts of `main`, when that is a value and not a reason */
-  value?: { number: string; unit?: string }
+  value?: { number: string; unit?: string; direction?: string }
   /** What the value is of */
   details: string[]
   place: string
@@ -52,6 +53,28 @@ function getSteps(state: PointState, t: Translate): string[] {
   return [t(found === 1 ? 'pointValue.oneStep' : 'pointValue.steps', { found })]
 }
 
+type VelocityState = Extract<PointState, { status: 'velocity' }>
+
+function getVelocityText(
+  state: VelocityState,
+  t: Translate,
+): Pick<PointText, 'main' | 'value'> {
+  const { speed, decimals, unit, isDirectionOnly } = state
+  const direction =
+    state.direction === undefined
+      ? undefined
+      : t('pointValue.towards', {
+          degrees: state.direction,
+          compass: t(`pointValue.compass.${getCompassPoint(state.direction)}`),
+        })
+  if (isDirectionOnly) {
+    return { main: direction ?? t('pointValue.noDirection') }
+  }
+  const value = { number: speed.toFixed(decimals), unit, direction }
+  const amount = [value.number, unit].filter(Boolean).join(' ')
+  return { main: [amount, direction].filter(Boolean).join(' · '), value }
+}
+
 export function getPointText(
   state: PointState,
   point: GridPoint,
@@ -64,6 +87,8 @@ export function getPointText(
   if (state.status === 'value') {
     value = { number: formatPointValue(state.value), unit: state.unit }
     main = [value.number, value.unit].filter(Boolean).join(' ')
+  } else if (state.status === 'velocity') {
+    ;({ main, value } = getVelocityText(state, t))
   } else if (state.status !== 'waiting') {
     main = t(`pointValue.${state.status}`)
   }

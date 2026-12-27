@@ -16,9 +16,11 @@ import {
   readPointValue,
   type GridPoint,
   type PictureInfo,
+  type PointPeriod,
   type PointQuery,
   type PointResult,
 } from '@/lib/map/pointValue'
+import type { VelocityReading } from '@/lib/map/velocity'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
 
@@ -28,7 +30,18 @@ const REST_MS = 250
 export type PointState =
   /** The map does not have the picture that was asked for yet */
   | { status: 'waiting'; isBusy: boolean }
-  | ((PointResult | { status: 'reading' | 'failed' }) & { query?: PointQuery })
+  | ((PointResult | { status: 'reading' | 'failed' }) & { query?: PointPeriod })
+  /** Of streamlines, from the velocities of their picture */
+  | ((
+      | (Extract<VelocityReading, { status: 'velocity' }> & {
+          unit?: string
+          /** Its length is not known to be the speed of the legend */
+          isDirectionOnly: boolean
+          /** Where it is on the colour scale */
+          mark?: number
+        })
+      | { status: 'none' | 'outOfView' | 'noPicture' }
+    ) & { query?: PointPeriod })
 
 interface Options {
   /**

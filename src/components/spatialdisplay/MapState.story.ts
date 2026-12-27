@@ -11,6 +11,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
+import { LayerKind } from '@/lib/streamlines'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
@@ -118,6 +119,9 @@ const layers = [
   layerOf('plain', 'Plain'),
   layerOf('stations', 'Stations', { onlyGrids: false }),
   layerOf('wind', 'Wind', { animatedVectors: { particleType: 'default' } }),
+  layerOf('waves', 'Waves', {
+    animatedVectors: { particleType: 'wave-crest' },
+  }),
 ]
 
 /** A shower that moves with the hours */
@@ -209,7 +213,9 @@ async function answerWms(
     }
     return Response.json({
       title: 'Classic',
-      unit: 'mm',
+      unit: ['wind', 'waves'].includes(query.get('layers') ?? '')
+        ? 'm/s'
+        : 'mm',
       legend: [
         { lowerValue: 0, color: '#ffffff', label: '0' },
         { lowerValue: 5, color: '#5a7dff', label: '5' },
@@ -386,6 +392,16 @@ export const Default = defineComponent({
           systemTime.lastSyncedAt = new Date()
         },
       ],
+      // The capabilities are renewed, after which the map draws as preferred
+      ...(['Colours', 'Lines'] as const).map((name): [string, () => void] => [
+        `Draw ${name}`,
+        () => {
+          userSettings.preferredLayerKind =
+            name === 'Lines' ? LayerKind.Streamline : LayerKind.Static
+          service.lastValueTime = `2026-12-27T0${name.length}:00:00Z`
+          systemTime.lastSyncedAt = new Date()
+        },
+      ]),
       ...layers.map(({ name, title }): [string, () => void] => [
         `Layer ${title}`,
         () => (layerName.value = name),

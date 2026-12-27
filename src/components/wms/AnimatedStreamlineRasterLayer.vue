@@ -17,6 +17,7 @@ import type { MapLayerMouseEvent, MapLayerTouchEvent } from 'maplibre-gl'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { useLayer } from '@/services/useLayer'
 import { absoluteUrl } from '@/lib/utils/absoluteUrl'
+import { getVelocityField, type VelocityField } from '@/lib/map/velocity'
 
 type StreamlineLayerOptionsFews = Layer['animatedVectors']
 
@@ -66,9 +67,14 @@ const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
   /**
    * The layer that the map draws now, undefined while it loads. The time is
-   * the nearest one that the visualiser has, if that is another one.
+   * the nearest one that the visualiser has, if that is another one. With the
+   * velocities of the lines, when the visualiser has them as expected.
    */
-  drawn: [layer?: AnimatedRasterLayerOptions, time?: Date]
+  drawn: [
+    layer?: AnimatedRasterLayerOptions,
+    time?: Date,
+    velocities?: VelocityField,
+  ]
   /** The velocities, or what is needed for them, could not be loaded */
   failed: [layer: AnimatedRasterLayerOptions]
 }>()
@@ -79,6 +85,7 @@ let layer: WMSStreamlineLayer | null = null
 /** The time of the last request for velocities, undefined before the first */
 let loadedTime: number | undefined
 let isLoaded = false
+let velocities: VelocityField | undefined
 let isUpdating = false
 
 useLayer(props.layerId, setupLayer())
@@ -221,7 +228,17 @@ function reportDrawn() {
 }
 
 function emitDrawn(options: AnimatedRasterLayerOptions) {
-  emit('drawn', options, loadedTime ? new Date(loadedTime) : undefined)
+  const time = loadedTime ? new Date(loadedTime) : undefined
+  emit('drawn', options, time, velocities)
+}
+
+/**
+ * Only new velocities are of the last request: after one that failed, the
+ * former ones stay, of another time.
+ */
+function keepVelocities(layer: WMSStreamlineLayer) {
+  const field = getVelocityField(layer, loadedTime)
+  if (field?.data !== velocities?.data) velocities = field
 }
 
 // Not all options need other velocities, such as the range of the colours
@@ -367,6 +384,7 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
         const asked = toRaw(props.layerOptions)
         isLoaded = await updateOnce(layer, () => update(reset), running)
         if (!isLoaded) continue
+        keepVelocities(layer)
         patience = PATIENCE_MS
         // On the map until the answer to the newer choice comes
         if (isOutdated) emitDrawn(asked)

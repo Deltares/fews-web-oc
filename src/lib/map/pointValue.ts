@@ -32,15 +32,19 @@ export function getPointArea({ lng, lat }: GridPoint) {
  */
 export type PointValueKind = 'step' | 'stepOnly' | 'sum'
 
-export interface PointQuery {
-  /** As that of the chart of a point */
-  filter: Omit<TimeSeriesGridActionsFilter, 'documentFormat'>
+/** What a value is of */
+export interface PointPeriod {
   kind: PointValueKind
   time: Date
   /** The sum is of the steps after this time */
   start?: Date
   /** The sum starts with the run, and not a fixed period before its end */
   isFromRun?: boolean
+}
+
+export interface PointQuery extends PointPeriod {
+  /** As that of the chart of a point */
+  filter: Omit<TimeSeriesGridActionsFilter, 'documentFormat'>
 }
 
 export interface PictureInfo {
