@@ -183,6 +183,7 @@
     "followSpecifiedTime": "Angegebene Zeit verfolgen",
     "lastSynced": "Systemzeit um {time} mit dem Server synchronisiert",
     "months": "Monate",
+    "nearestStepToNow": "Nächstgelegener Zeitschritt zu jetzt, {time}",
     "nextPage": "Weiter",
     "nextStep": "Nächster Zeitschritt",
     "now": "jetzt",

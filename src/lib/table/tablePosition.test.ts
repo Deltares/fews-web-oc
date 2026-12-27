@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   findLastValueRowIndex,
   findNearestRowIndex,
+  findRowIndexAt,
   findRowIndexFrom,
   getOpeningRow,
   getScrollShift,
@@ -34,6 +35,37 @@ describe('isTimeInRows', () => {
     expect(isTimeInRows(times, 99)).toBe(false)
     expect(isTimeInRows(times, 401)).toBe(false)
     expect(isTimeInRows([], 100)).toBe(false)
+  })
+})
+
+describe('findRowIndexAt', () => {
+  // Every ten, with nothing between 30 and 90
+  const rows = [0, 10, 20, 30, 90, 100, 110]
+
+  it('takes the nearest row within half a step, at a tie the earlier', () => {
+    expect(findRowIndexAt(rows, 20)).toBe(2)
+    expect(findRowIndexAt(rows, 14)).toBe(1)
+    expect(findRowIndexAt(rows, 15)).toBe(1)
+    expect(findRowIndexAt(rows, 16)).toBe(2)
+  })
+
+  it('takes no row for a time in a gap', () => {
+    expect(findRowIndexAt(rows, 35)).toBe(3)
+    expect(findRowIndexAt(rows, 36)).toBe(-1)
+    expect(findRowIndexAt(rows, 60)).toBe(-1)
+    expect(findRowIndexAt(rows, 85)).toBe(4)
+  })
+
+  it('takes no row for a time well outside the rows', () => {
+    expect(findRowIndexAt(rows, -5)).toBe(0)
+    expect(findRowIndexAt(rows, -6)).toBe(-1)
+    expect(findRowIndexAt(rows, 9000)).toBe(-1)
+  })
+
+  it('takes a single row for its own time only', () => {
+    expect(findRowIndexAt([5], 5)).toBe(0)
+    expect(findRowIndexAt([5], 6)).toBe(-1)
+    expect(findRowIndexAt([], 5)).toBe(-1)
   })
 })
 

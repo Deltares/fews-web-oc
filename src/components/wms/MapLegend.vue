@@ -79,9 +79,12 @@
           :class="{ 'map-legend__title--below': heading }"
         >
           {{ title }}
-          <span v-if="shownAge" class="map-legend__age">{{
-            title ? `· ${shownAge}` : shownAge
-          }}</span>
+          <span
+            v-if="shownAge"
+            class="map-legend__age"
+            :class="{ 'map-legend__age--below': !isAgeBeside }"
+            >{{ title && isAgeBeside ? `· ${shownAge}` : shownAge }}</span
+          >
         </component>
         <p v-if="caption" class="map-legend__caption">{{ caption }}</p>
         <div v-if="pending === 'failed'" class="map-legend__failed">
@@ -329,12 +332,10 @@ const MAX_LINE_WIDTH = 360
 const headingLine = computed(() =>
   props.heading ? headingText(props.heading) : '',
 )
+const titleAgeWidth = (texts: (string | undefined)[]) =>
+  Math.ceil(measure.value(texts.filter(Boolean).join(' · '))) + 16
 const ageLineWidth = computed(() =>
-  props.age
-    ? Math.ceil(
-        measure.value([props.title, props.age].filter(Boolean).join(' · ')),
-      ) + 16
-    : 0,
+  props.age ? titleAgeWidth([props.title, props.age]) : 0,
 )
 /** The period, with what separates it from the unit */
 const beforeUnit = computed(() => {
@@ -356,14 +357,21 @@ const coloursWidth = computed(() => {
   )
 })
 
-/** At the end of the line of the title, and only when it fits on that line */
-const shownAge = computed(() => {
-  const room = Math.min(
+const ageRoom = computed(() =>
+  Math.min(
     props.useGradients ? coloursWidth.value : available.value - BORDER,
     MAX_WIDTH,
-  )
-  return ageLineWidth.value <= room ? props.age : ''
-})
+  ),
+)
+/**
+ * The age is at the end of the line of the title, or on a line of its own when
+ * both do not fit on one: the slider has left it to the legend, so it is shown
+ * nowhere else
+ */
+const isAgeBeside = computed(() => ageLineWidth.value <= ageRoom.value)
+const shownAge = computed(() =>
+  props.age && titleAgeWidth([props.age]) <= ageRoom.value ? props.age : '',
+)
 
 const plateStyle = computed(() => {
   const maxHeight = heightLimit.value && `${heightLimit.value}px`
@@ -732,6 +740,10 @@ const barLabel = computed(
 
 .map-legend__age {
   white-space: nowrap;
+}
+
+.map-legend__age--below {
+  display: block;
 }
 
 .map-legend__title--below {

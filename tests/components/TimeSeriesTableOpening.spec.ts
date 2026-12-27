@@ -87,8 +87,38 @@ test.describe('where the time series table opens', () => {
       selected: '2025-04-01T00:00:00.000Z',
     })
     await expect(row(component, lastRow)).toBeInViewport()
+    // The last row does not have that time
+    await expect(row(component, lastRow)).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
     const back = component.getByTestId('return-to-selected-date')
     await expect(back).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('marks no row for a selected time in a gap of the rows', async ({
+    mount,
+  }) => {
+    // Rows every ten minutes, with none for six hours after T0
+    const component = await mount(story, {
+      gapHours: 6,
+      selected: '2025-03-04T16:00:00.000Z',
+    })
+    // It still opens there
+    await expect(row(component, t0)).toBeInViewport()
+    await expect(
+      component.locator('tbody tr[aria-selected="true"]'),
+    ).toHaveCount(0)
+  })
+
+  test('marks the row for a selected time within half a step of it', async ({
+    mount,
+  }) => {
+    const component = await mount(story, {
+      gapHours: 6,
+      selected: '2025-03-04T13:05:00.000Z',
+    })
+    await expect(row(component, t0)).toHaveAttribute('aria-selected', 'true')
   })
 
   test('opens at the last value when Now is outside the rows', async ({

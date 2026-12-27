@@ -1,4 +1,12 @@
-import { defineComponent, h, onUnmounted, ref, watch, type PropType } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  onUnmounted,
+  ref,
+  watch,
+  type PropType,
+} from 'vue'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
@@ -109,6 +117,10 @@ export const ToCheck = defineComponent({
     /** Only `rain` has something: its comment */
     commentOnly: { type: Boolean, default: false },
     irregular: { type: Boolean, default: false },
+    /** Twelve hours without rows, from the seventh row on */
+    gap: { type: Boolean, default: false },
+    /** ISO time of the selected date */
+    selected: { type: String, default: '' },
     loadMore: { type: Boolean, default: false },
     width: { type: String, default: '900px' },
     height: { type: String, default: '520px' },
@@ -189,6 +201,7 @@ export const ToCheck = defineComponent({
     const eventsFrom = (id: string, first: number, end: number) => {
       const data: SeriesData[] = []
       for (let row = first; row < end; row++) {
+        if (props.gap && row >= 6 && row < 18) continue
         const event = eventsOf(id)(row)
         if (event) data.push({ ...event, x: new Date(timeOf(row)) })
       }
@@ -253,6 +266,10 @@ export const ToCheck = defineComponent({
     }
 
     const tableHeight = props.second ? 'calc(50% - 14px)' : 'calc(100% - 28px)'
+    // One date for each time, so that only another one is told to the table
+    const selectedDate = computed(() =>
+      props.selected ? new Date(props.selected) : undefined,
+    )
     const table = () =>
       h(TimeSeriesTable, {
         config,
@@ -265,6 +282,7 @@ export const ToCheck = defineComponent({
         allowLoadMore: props.loadMore,
         canLoadMore: { before: props.loadMore, after: false },
         runs: [{ t0: new Date(toCheckT0) }],
+        selectedDate: selectedDate.value,
         saveChanges: async (changes) => {
           if (props.saveDelay > 0) {
             await new Promise((resolve) => setTimeout(resolve, props.saveDelay))

@@ -439,16 +439,21 @@ for (const width of [390, 640]) {
   })
 }
 
-test('ends the line of the title with the age, when that fits', async ({
+test('ends the line of the title with the age, or gives it its own', async ({
   page,
 }) => {
   await mount(page, 'Age', { width: 360 })
   await expect(page.getByRole('figure')).toContainText(
     /Classic \(max 30 mm\/hr\)\s+· 16 h old/,
   )
+  // Too long for one line: the age is not lost
   await mount(page, 'Age', { width: 200 })
-  await expect(page.getByText('Classic (max 30 mm/hr)')).toBeVisible()
-  await expect(page.getByText('16 h old')).toHaveCount(0)
+  const title = page.getByText('Classic (max 30 mm/hr)')
+  const age = page.getByText('16 h old')
+  await expect(age).toBeVisible()
+  expect((await age.boundingBox())!.y).toBeGreaterThan(
+    (await title.boundingBox())!.y + 8,
+  )
 })
 
 test('keeps the swatches of a list of classes apart from the outside ones', async ({

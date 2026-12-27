@@ -1,40 +1,68 @@
 /**
- * The index of the date nearest to the target date; of two dates equally
- * near the earlier one. -1 without dates.
+ * The index of the first item at or after `time`, in items in ascending order
+ * of time; the number of items when there is none.
  */
-export function findNearestDateIndex(dates: Date[], targetDate: Date): number {
-  const target = targetDate.getTime()
-  let nearest = -1
-  let smallest = Infinity
-  dates.forEach((date, index) => {
-    const distance = Math.abs(date.getTime() - target)
-    if (distance < smallest) {
-      smallest = distance
-      nearest = index
-    }
-  })
-  return nearest
+export function findIndexFrom<T>(
+  items: readonly T[],
+  time: number,
+  timeOf: (item: T) => number,
+): number {
+  let low = 0
+  let high = items.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (timeOf(items[middle]) < time) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 /**
- * Finds the index of a target date in an array of dates using bisection.
- * @param dates - The array of dates to search in.
- * @param targetDate - The target date to find the index of.
- * @returns The index of the target date in the array, or the length of the array if the target date is not found.
+ * The one rule for the nearest step: the index of the item nearest to `time`,
+ * of two items equally near the earlier one. A time before or after all items
+ * gives the first or last one. -1 without items or without a valid time.
+ * The items must be in ascending order of time.
  */
-export function findDateIndex(dates: Date[], targetDate: Date): number {
-  let left = 0
-  let right = dates.length - 1
+export function findNearestIndex<T>(
+  items: readonly T[],
+  time: number,
+  timeOf: (item: T) => number,
+): number {
+  if (items.length === 0 || Number.isNaN(time)) return -1
+  const next = findIndexFrom(items, time, timeOf)
+  if (next === 0) return 0
+  if (next === items.length) return items.length - 1
+  const isEarlier = time - timeOf(items[next - 1]) <= timeOf(items[next]) - time
+  return isEarlier ? next - 1 : next
+}
 
-  while (left < right) {
-    const mid = Math.floor((left + right) / 2)
-    if (dates[mid].getTime() === targetDate.getTime()) {
-      return mid
-    } else if (dates[mid] < targetDate) {
-      left = mid + 1
-    } else {
-      right = mid - 1
-    }
-  }
-  return left
+/** {@link findNearestIndex} for dates */
+export function findNearestDateIndex(
+  dates: readonly Date[],
+  targetDate: Date,
+): number {
+  return findNearestIndex(dates, targetDate.getTime(), (date) => date.getTime())
+}
+
+/**
+ * The step of the times around `time`, in milliseconds: the longer of the
+ * intervals before and after the one that `time` is in. That interval itself
+ * does not count, so a gap is longer than the step around it. With one
+ * interval it is that one, and 0 with less than two times. A time outside the
+ * times counts as in the first or last interval, so it takes the interval next
+ * to that one. The items must be in ascending order of time.
+ */
+export function getStepAround<T>(
+  items: readonly T[],
+  time: number,
+  timeOf: (item: T) => number,
+): number {
+  if (items.length < 2) return 0
+  const interval = (start: number) =>
+    start >= 0 && start < items.length - 1
+      ? timeOf(items[start + 1]) - timeOf(items[start])
+      : 0
+  const next = findIndexFrom(items, time, timeOf)
+  const start = Math.min(Math.max(next - 1, 0), items.length - 2)
+  return Math.max(interval(start - 1), interval(start + 1)) || interval(start)
 }
