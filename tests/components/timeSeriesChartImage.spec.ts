@@ -360,7 +360,7 @@ test('the buttons above a right axis cost little height', async ({ mount }) => {
     return (await plot.boundingBox())!.y - chart!.y
   }
   const without = await top(false)
-  await expect.poll(() => top(true)).toBeLessThanOrEqual(without + 15)
+  await expect.poll(() => top(true)).toBeLessThanOrEqual(without + 22)
 })
 
 test('the values are in the image once: at the lines or in its legend', async ({

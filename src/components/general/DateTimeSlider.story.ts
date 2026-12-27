@@ -1,8 +1,17 @@
-import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  onUnmounted,
+  ref,
+  watch,
+  type PropType,
+} from 'vue'
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import { dateChangesByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import DateTimeSlider from './DateTimeSlider.vue'
 import DateTimeSliderValues from './DateTimeSliderValues.vue'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { systemTimeAuthority } from '@/services/system-time'
 import type { ColourScale } from '@/stores/colourScales'
 
@@ -270,8 +279,13 @@ export const Marks = defineComponent({
     runHour: { type: Number, default: 2 },
     nowHour: { type: Number, default: 6.5 },
     thisYear: { type: Boolean, default: false },
+    locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
+    const previousLocale = i18n.global.locale.value
+    void setI18nLanguage(i18n, props.locale)
+    onUnmounted(() => void setI18nLanguage(i18n, previousLocale))
+
     const year = props.thisYear ? new Date().getFullYear() : 2025
     const start = Date.UTC(year, 2, 10)
     const storyDates = Array.from(

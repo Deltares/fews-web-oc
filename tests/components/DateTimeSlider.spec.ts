@@ -884,6 +884,57 @@ test.describe('marks and data', () => {
     expect(run.x + run.width).toBeLessThanOrEqual(now.x)
   })
 
+  for (const [locale, now] of [
+    ['en-GB', 'Now'],
+    ['de', 'Jetzt'],
+  ]) {
+    test(`the labels are 12 px and whole in their row, ${locale}`, async ({
+      mount,
+    }) => {
+      for (const width of [320, 390, 1366]) {
+        // T0 before, at and after now, with the thumb at step 6
+        for (const runHour of [2, 5, 6, 8]) {
+          const message = `${width} px, T0 at ${runHour}`
+          const component = await mount(story, {
+            width,
+            runHour,
+            nowHour: 6,
+            locale,
+          })
+          const label = component.getByTestId('rail-now')
+          await expect(label, message).toHaveText(now)
+          await expect(label).toHaveCSS('font-size', '12px')
+          const found = await component.evaluate((root) => {
+            const rect = (selector: string) =>
+              root.querySelector(selector)!.getBoundingClientRect()
+            const labels = [
+              ...root.querySelectorAll('.slider-rail__label'),
+            ].map((element) => element.getBoundingClientRect())
+            const [first, second] = [...labels].sort((a, b) => a.x - b.x)
+            const rail = rect('.slider-rail')
+            const thumb = rect('[data-slot=slider-thumb]')
+            return {
+              heights: labels.map(({ height }) => height),
+              isInside: labels.every(
+                ({ left, right }) =>
+                  left >= rail.left - 1 && right <= rail.right + 1,
+              ),
+              // Without the padding of 2 px on both sides
+              areApart: !second || first.right - 2 < second.left + 2,
+              isClearOfThumb: labels.every(({ bottom }) => bottom <= thumb.top),
+            }
+          })
+          expect(found, message).toEqual({
+            heights: found.heights.map(() => 14),
+            isInside: true,
+            areApart: true,
+            isClearOfThumb: true,
+          })
+        }
+      }
+    })
+  }
+
   test('points past the end when now is after the last step', async ({
     mount,
   }) => {

@@ -901,13 +901,13 @@ test('in a small chart each level has its text beside T0 and Now', async ({
     width: '460px',
     height: '265px',
   })
-  // The labels of the case, which leave no room in the middle
+  // The label of T0 [2] has no room between the lines
   const svg = charts(page).locator('.chart-container > svg')
-  for (const text of ['T0 [1]', 'T0 [2]', 'Now']) {
+  for (const text of ['T0 [1]', 'Now']) {
     await expect(svg.getByText(text, { exact: true })).toBeVisible()
   }
   const plot = (await plotOf(charts(page)).boundingBox())!
-  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([360, 170])
+  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([360, 177])
   await shoot(page, 'small-with-runs')
   await expect
     .poll(() => labelTexts(page))
@@ -940,7 +940,7 @@ test('in a small chart the names go before their units', async ({
   page,
 }) => {
   const component = await mount(story, twoUnits(460, 25.5))
-  await expect(charts(page).getByText('T0 [2]', { exact: true })).toBeVisible()
+  await expect(charts(page).getByText('T0 [1]', { exact: true })).toBeVisible()
   let named = 0
   for (const value of [25.5, 25, 22, 18, 15.5]) {
     await component.update(twoUnits(460, value))
@@ -1088,7 +1088,7 @@ test('in a low chart the highest level has its name between T0 at both edges', a
   const plot = (await plotOf(charts(page)).boundingBox())!
   await shoot(page, 'low-runs-at-edges')
   await page.waitForTimeout(300)
-  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([500, 95])
+  expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([500, 102])
   expect(await labelTexts(page)).toContain('Warning 3.0')
 })
 

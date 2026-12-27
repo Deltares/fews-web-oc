@@ -1092,7 +1092,9 @@ export const ImageExport = defineComponent({
     const t0 = new Date(REVIEW_END - props.t0BeforeEnd * HOUR)
     const now = new Date(t0.getTime() + 6 * HOUR)
     systemTimeAuthority.setFallbackRunningNow(now)
-    useSystemTimeStore().systemTime = now
+    const systemTimeStore = useSystemTimeStore()
+    systemTimeStore.systemTime = now
+    systemTimeStore.hasServerTime = true
     const domain: [Date, Date] | undefined = props.zoomed
       ? [new Date(REVIEW_START + 24 * HOUR), new Date(REVIEW_END)]
       : undefined

@@ -110,7 +110,7 @@ const lines = computed(() =>
 )
 
 /** Of the label font, to keep labels apart */
-const CHARACTER_PX = 6.5
+const CHARACTER_PX = 8
 const GAP_PX = 4
 
 const shownLabels = computed(() => {
@@ -218,9 +218,9 @@ const shownLabels = computed(() => {
 .slider-rail__label {
   top: 0;
   padding-inline: 2px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 12px;
+  line-height: 14px;
   white-space: nowrap;
 }
 
