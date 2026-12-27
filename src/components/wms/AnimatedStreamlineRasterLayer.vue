@@ -179,7 +179,7 @@ addUpdateWatcher(
   (elevation) => {
     // A layer without levels also gets the one that a dashboard group shares,
     // which the visualiser refuses
-    if (!layer || !layer['elevationBounds']) return
+    if (!layer?.['elevationBounds']) return
     return layer.setElevation(elevation ?? null)
   },
 )
