@@ -5,6 +5,7 @@ import type {
 import bbox from '@turf/bbox'
 import circle from '@turf/circle'
 import { toMercator } from '@turf/projection'
+import { isEqual } from 'lodash-es'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import { getRelativeStartDateForLabel } from '@/lib/aggregation'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
@@ -198,13 +199,17 @@ const getUnit = ({ header }: Series) => header?.units?.trim() || undefined
 
 /** Such as a hindcast and a forecast: the same quantity in the same steps */
 function isSameQuantity(one: Series, other: Series): boolean {
-  return (
-    one.header?.parameterId === other.header?.parameterId &&
-    one.header?.ensembleMemberId === other.header?.ensembleMemberId &&
-    getUnit(one) === getUnit(other) &&
-    getStepSize(one) === getStepSize(other)
-  )
+  const describe = (series: Series) => [
+    series.header?.parameterId,
+    series.header?.qualifierId,
+    getUnit(series),
+    getStepSize(series),
+  ]
+  return isEqual(describe(one), describe(other))
 }
+
+const isSameMember = (one: Series, other: Series) =>
+  one.header?.ensembleMemberId === other.header?.ensembleMemberId
 
 /**
  * The values of all series by their time. FEWS sends all series of a layer,
@@ -238,8 +243,13 @@ export function readPointValue(
     })
   const [series] = all
   if (!series) return { status: 'none' }
-  if (!all.every((other) => isSameQuantity(series, other)))
-    return { status: 'several' }
+  const isClear = all.every(
+    (other) =>
+      isSameQuantity(series, other) &&
+      // All that is left is of the member that was asked for
+      (ensembleMemberId || isSameMember(series, other)),
+  )
+  if (!isClear) return { status: 'several' }
 
   const { values, contradictions } = mergeValues(all)
   const unit = getUnit(series)
@@ -252,6 +262,9 @@ export function readPointValue(
       if (contradictions.some(isInPeriod)) return { status: 'several' }
       const steps = [...values].filter(([step]) => isInPeriod(step))
       if (steps.length === 0) return { status: 'none', kind: 'sum' }
+      // With their steps at other moments a part would count twice
+      if (all.length > 1 && steps.length > expected)
+        return { status: 'several' }
       return {
         status: 'value',
         kind: 'sum',

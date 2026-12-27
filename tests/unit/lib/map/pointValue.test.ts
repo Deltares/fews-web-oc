@@ -351,11 +351,55 @@ describe('the value at a point', () => {
       expect(read(day(36), response)).toMatchObject({ value: 48 })
     })
 
-    it('is no guess for another quantity, also without a value', () => {
-      const other = answer({ hours, value: () => '-999.0', units: 'm/s' })
-      expect(read(picture(5), together(forecast(0), other))).toEqual({
-        status: 'several',
+    /** The forecast with another header, and without a value before it */
+    const other = (
+      header: Record<string, unknown>,
+      { first = 10, value = '1' } = {},
+    ) => {
+      const { timeSeries } = forecast(first, value)
+      return {
+        timeSeries: timeSeries!.map((series) => ({
+          ...series,
+          header: { ...series.header, ...header },
+        })),
+      } as unknown as TimeSeriesResponse
+    }
+
+    it.each([
+      { units: 'm/s' },
+      { parameterId: 'other' },
+      { qualifierId: ['P90'] },
+      { ensembleMemberId: '2' },
+      { timeStep: { unit: 'second', multiplier: '1800' } },
+    ])('is no guess for a series with %j', (header) => {
+      const response = together(hindcast(9), other(header))
+      expect(read(picture(5), response)).toEqual({ status: 'several' })
+      expect(read(day(30), response)).toEqual({ status: 'several' })
+    })
+
+    it('knows the missing value of each series', () => {
+      const late = answer({
+        hours,
+        value: (hour) => (hour >= 10 ? '2' : '-9999'),
       })
+      late.timeSeries![0].header!.missVal = '-9999'
+      const response = together(hindcast(9), late)
+      expect(read(picture(9), response)).toMatchObject({ value: 1 })
+      expect(read(picture(10), response)).toMatchObject({ value: 2 })
+    })
+
+    it('takes a series without a member along with the member asked for', () => {
+      const layer = picture(12, {
+        ensembleSelection: { ensembleId: 'spread', ensembleMemberId: '2' },
+      })
+      const response = together(hindcast(9), other({ ensembleMemberId: '2' }))
+      expect(read(layer, response)).toMatchObject({ value: 1 })
+    })
+
+    it('counts no period twice when the steps are at other moments', () => {
+      const halfPast = answer({ hours: hours.map((hour) => hour + 0.5) })
+      const response = together(hindcast(48), halfPast)
+      expect(read(day(30), response)).toEqual({ status: 'several' })
     })
   })
 })
