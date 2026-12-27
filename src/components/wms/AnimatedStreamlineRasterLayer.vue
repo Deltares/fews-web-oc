@@ -97,6 +97,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(mismatchTimer)
   emit('drawn')
   removeHooksFromMapObject()
 })
@@ -176,7 +177,9 @@ addUpdateWatcher(
 addUpdateWatcher(
   () => props.layerOptions.elevation,
   (elevation) => {
-    if (!layer) return
+    // A layer without levels also gets the one that a dashboard group shares,
+    // which the visualiser refuses
+    if (!layer || !layer['elevationBounds']) return
     return layer.setElevation(elevation ?? null)
   },
 )
@@ -240,8 +243,10 @@ function isOfRequest(
     ask('useDisplayUnits') === options.useDisplayUnits?.toString() &&
     ask('ensembleId') === ensembleSelection?.ensembleId &&
     ask('ensembleMemberId') === ensembleSelection?.ensembleMemberId &&
-    (elevation === undefined ? undefined : Number(elevation)) ===
-      (options.elevation ?? undefined) &&
+    // Without levels, the elevation says nothing about the velocities
+    (!layer?.['elevationBounds'] ||
+      (elevation === undefined ? undefined : Number(elevation)) ===
+        (options.elevation ?? undefined)) &&
     ask('taskRunId') === options.taskRunId
   )
 }
@@ -254,6 +259,24 @@ function reportDrawn() {
 function emitDrawn(options: AnimatedRasterLayerOptions) {
   if (!drawnRequest || !isOfRequest(options, drawnRequest)) return
   emit('drawn', options, getTime(drawnRequest), velocities)
+}
+
+/** Longer than a choice takes to reach the visualiser, which checks every 50 ms */
+const CHOICE_MS = 250
+let mismatchTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Velocities of other choices than the map has, without a request to come,
+ * would leave the map loading for ever.
+ */
+function reportMismatch() {
+  clearTimeout(mismatchTimer)
+  mismatchTimer = setTimeout(() => {
+    // The visualiser asks again after these
+    if (isUpdating || map?.isMoving() || !isLoaded || !drawnRequest) return
+    const options = toRaw(props.layerOptions)
+    if (!isOfRequest(options, drawnRequest)) emit('failed', options)
+  }, CHOICE_MS)
 }
 
 function getTime(query: URLSearchParams): Date | undefined {
@@ -443,8 +466,9 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
     // Moving again: the visualiser asks for the new area afterwards
     if (map?.isMoving()) return
     isLoading.value = false
-    if (isLoaded) reportDrawn()
-    else emit('failed', toRaw(props.layerOptions))
+    if (!isLoaded) return emit('failed', toRaw(props.layerOptions))
+    reportDrawn()
+    reportMismatch()
   }
 }
 

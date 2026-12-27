@@ -423,4 +423,22 @@ describe('AnimatedStreamlineRasterLayer', () => {
     expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
     app.unmount()
   })
+
+  it('says that it failed when the velocities stay of another choice', async () => {
+    const { app, layer, drawn, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    // The request has no display units, and no next one comes
+    layer.value = { ...at('03:30'), useDisplayUnits: false }
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
+    expect(drawn.value).toBeUndefined()
+    app.unmount()
+  })
 })

@@ -15,6 +15,7 @@ import { LayerKind } from '@/lib/streamlines'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
+import { provideSelectedElevation } from '@/services/useSelectedElevation'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useWorkflowsStore } from '@/stores/workflows'
@@ -72,6 +73,8 @@ const service = {
   visualiserTimes: undefined as string[] | undefined,
   /** For the capabilities that the visualiser of streamlines asks for */
   visualiser: 'ok' as Answer,
+  /** How often it has asked for them */
+  visualiserRequests: 0,
   /** The velocities in system units or of a task run */
   otherVelocities: undefined as BodyInit | undefined,
   /** The queries for velocities */
@@ -294,6 +297,7 @@ async function answerWms(
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     const isOfVisualiser = name && !query.has('forecastCount')
+    if (isOfVisualiser) service.visualiserRequests++
     const layersAnswer = isOfVisualiser ? service.visualiser : service.layers
     return answerWith(name ? layersAnswer : 'ok', answer, signal)
   }
@@ -313,6 +317,7 @@ function mockRequests(locations: [number, number][]) {
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.visualiser = 'ok'
+  service.visualiserRequests = 0
   service.otherVelocities = undefined
   service.velocityQueries = []
   service.maps = []
@@ -418,6 +423,8 @@ export const Default = defineComponent({
       userSettings.add({ ...measuring, value: props.canMeasure })
     }
     provideMapSync()
+    // As the panels of a dashboard group share it
+    const sharedElevation = provideSelectedElevation()
 
     const layerName = ref(props.layer)
     const box = ref<string>(props.box)
@@ -479,6 +486,7 @@ export const Default = defineComponent({
           workflows.isSelectingCoordinate = !workflows.isSelectingCoordinate
         },
       ],
+      ['Level of the group', () => (sharedElevation.value = 5)],
       ['Visualiser waits', () => (service.visualiser = 'wait')],
       ['System units', () => (userSettings.useDisplayUnits = false)],
       [

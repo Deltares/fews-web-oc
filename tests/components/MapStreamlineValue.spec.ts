@@ -15,6 +15,7 @@ interface StoryService {
   velocities?: BodyInit
   otherVelocities?: BodyInit
   velocityQueries: Record<string, string>[]
+  visualiserRequests: number
   release: () => void
   unit: string
 }
@@ -217,11 +218,23 @@ test('has no value of a choice that was made while the lines started', async ({
   await press(page, 'Layer Wind')
   await canPick(page)
   await clickMap(page)
+  // The layer of the lines has started, with display units
+  await expect.poll(() => getService(page, (s) => s.visualiserRequests)).toBe(1)
   await press(page, 'System units')
   await press(page, 'Pictures wait')
+  // By hand, so that the first request goes before the choice is passed on,
+  // which the map tries every 50 ms. On a busy machine that could come first
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 1000)
+  await page.clock.runFor(50)
   await release(page)
-  // The first request is still for display units
-  await expect.poll(async () => (await getVelocityQueries(page)).length).toBe(1)
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1)
+      return (await getVelocityQueries(page)).length
+    })
+    .toBe(1)
+  await page.clock.resume()
   await release(page)
   await expect.poll(async () => (await getVelocityQueries(page)).length).toBe(2)
   const queries = await getVelocityQueries(page)
@@ -290,4 +303,25 @@ test('keeps the value and its time while the next picture loads in play', async 
   await release(page)
   await expect(value(page)).toContainText('1.00')
   await expect(details).not.toHaveText(time)
+})
+
+test('keeps lines without levels at the level that a group shares', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  const details = readout(page).locator('.point-readout__details')
+  const time = await details.innerText()
+
+  await press(page, 'Level of the group')
+  // Longer than the map waits before it asks for another level
+  await page.waitForTimeout(1000)
+  await expect(value(page)).toContainText('0.80')
+  await setVelocities(page, 0, 128)
+  await nextStep(page)
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W')
+  await expect(details).not.toHaveText(time)
+  await hasLines(page)
 })
