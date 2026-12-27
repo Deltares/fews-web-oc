@@ -5,7 +5,7 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { defineComponent, h, ref, type PropType } from 'vue'
+import { defineComponent, h, ref, Suspense, type PropType } from 'vue'
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
@@ -15,6 +15,9 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useTaskRunsStore } from '@/stores/taskRuns'
+import { useWorkflowsStore } from '@/stores/workflows'
+import type { TaskRun } from '@/lib/taskruns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import SpatialDisplay from './SpatialDisplay.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -50,9 +53,18 @@ const service = {
   /** The queries for them */
   valueQueries: [] as Record<string, string>[],
   /** The times of the pictures that were asked for, or the area */
-  requests: [] as { request: string; time: string | null; bbox: string }[],
+  requests: [] as {
+    request: string
+    time: string | null
+    bbox: string
+    aggregation: string | null
+    member: string | null
+    taskRun: string | null
+  }[],
   /** Of newer data */
   lastValueTime: undefined as string | undefined,
+  /** The start of a newer current run */
+  runStart: undefined as string | undefined,
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
@@ -110,6 +122,11 @@ const layers = [
   layerOf('total', 'Rain total', {
     aggregation: [{ aggregationType: 'Accumulation', labels: ['6 hours'] }],
   }),
+  layerOf('sums', 'Rain sums', {
+    aggregation: [
+      { aggregationType: 'Accumulation', labels: ['1 hour', '6 hours'] },
+    ],
+  }),
   layerOf('classes', 'Rain class'),
   layerOf('members', 'Rain of the members', {
     ensembles: [{ ensembleId: 'spread', ensembleMemberIds: ['1', '2', '3'] }],
@@ -120,7 +137,7 @@ const layers = [
   layerOf('wind', 'Wind', { animatedVectors: { particleType: 'default' } }),
 ]
 
-/** A shower that moves with the hours */
+/** A shower that moves with the hours, and is lower for a higher member */
 async function draw(url: URL): Promise<Response> {
   const width = Number(url.searchParams.get('width'))
   const height = Number(url.searchParams.get('height'))
@@ -128,6 +145,8 @@ async function draw(url: URL): Promise<Response> {
   const context = canvas.getContext('2d')!
   const hour = new Date(url.searchParams.get('time') ?? '').getUTCHours()
   const x = width * (0.2 + (hour / 24) * 0.6)
+  const member = Number(url.searchParams.get('ensembleMemberId') ?? 1)
+  const y = height * (0.4 + member / 10)
   for (const [radius, colour] of [
     [0.3, '#addfff'],
     [0.2, '#5a7dff'],
@@ -135,7 +154,7 @@ async function draw(url: URL): Promise<Response> {
   ] as const) {
     context.fillStyle = colour
     context.beginPath()
-    context.arc(x, height / 2, height * radius, 0, 2 * Math.PI)
+    context.arc(x, y, height * radius, 0, 2 * Math.PI)
     context.fill()
   }
   const image = await canvas.convertToBlob()
@@ -196,6 +215,9 @@ async function answerWms(
     request: wms,
     time: query.get('time'),
     bbox: query.get('bbox') ?? '',
+    aggregation: query.get('aggregation'),
+    member: query.get('ensembleMemberId'),
+    taskRun: query.get('taskRunId'),
   })
   if (wms === 'GetMap') {
     const isVelocity = query.has('convertVectortoRG')
@@ -233,6 +255,10 @@ async function answerWms(
         ...layer,
         ...(times && { times }),
         lastValueTime: service.lastValueTime ?? layer.lastValueTime,
+        ...(service.runStart &&
+          !query.has('taskRunId') && {
+            keywordList: [{ forecastTime: service.runStart }],
+          }),
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     return answerWith(name ? service.layers : 'ok', answer, signal)
@@ -249,6 +275,7 @@ function mockRequests(locations: [number, number][]) {
   service.added = 0
   service.unit = 'mm'
   service.lastValueTime = undefined
+  service.runStart = undefined
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -333,6 +360,8 @@ export const Default = defineComponent({
     height: { type: Number, default: 420 },
     /** Whether the configuration has charts of a point */
     canDoubleClick: { type: Boolean, default: true },
+    /** With the controls of the layer, which wait for the list of layers */
+    hasLayerControls: Boolean,
   },
   setup(props) {
     mockRequests(props.locations)
@@ -386,6 +415,33 @@ export const Default = defineComponent({
           systemTime.lastSyncedAt = new Date()
         },
       ],
+      ['Refresh', () => (systemTime.lastSyncedAt = new Date())],
+      [
+        'Newer run',
+        () => {
+          service.runStart = '2026-12-26T06:00:00Z'
+          systemTime.lastSyncedAt = new Date()
+        },
+      ],
+      [
+        'Choose a run',
+        () => {
+          useTaskRunsStore().selectedTaskRuns = [
+            {
+              taskRunId: 'chosen',
+              workflowId: 'rain',
+              timeZeroTimestamp: Date.parse('2026-12-26T03:00:00Z'),
+            } as TaskRun,
+          ]
+        },
+      ],
+      [
+        'Pick a place',
+        () => {
+          const workflows = useWorkflowsStore()
+          workflows.isSelectingCoordinate = !workflows.isSelectingCoordinate
+        },
+      ],
       ...layers.map(({ name, title }): [string, () => void] => [
         `Layer ${title}`,
         () => (layerName.value = name),
@@ -407,6 +463,14 @@ export const Default = defineComponent({
       ],
     ]
 
+    const getDisplay = () =>
+      h(SpatialDisplay, {
+        topologyNode: getNode(),
+        layerName: layerName.value,
+        settings,
+        onNavigate: (to: NavigateRoute) => (chart.value = to.params),
+      })
+
     return () =>
       frame(props as unknown as FrameProps, () => [
         h(
@@ -419,12 +483,9 @@ export const Default = defineComponent({
           },
           Array.from({ length: props.maps }, (_, key) =>
             h('div', { key, style: 'flex: 1; min-width: 0' }, [
-              h(SpatialDisplay, {
-                topologyNode: getNode(),
-                layerName: layerName.value,
-                settings,
-                onNavigate: (to: NavigateRoute) => (chart.value = to.params),
-              }),
+              props.hasLayerControls
+                ? h(Suspense, null, { default: getDisplay })
+                : getDisplay(),
             ]),
           ),
         ),
