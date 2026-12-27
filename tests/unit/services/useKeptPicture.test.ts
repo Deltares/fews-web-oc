@@ -467,17 +467,38 @@ describe('useKeptPicture', () => {
     })
 
     it.each([
-      ['newerRun', undefined],
-      ['unknownRun', 'other'],
-    ])('is gone for a longer sum: %s', async (reason, taskRunId) => {
+      ['a newer run', undefined, '12:00'],
+      ['a chosen run', 'other', '12:00'],
+      // As after a rerun
+      ['a refresh', undefined, '06:00'],
+    ])('is gone for a longer sum after %s', async (_, taskRunId, run) => {
       const map = await setupPinned(runOf('06:00', '15:00'))
       map.taskRunId.value = taskRunId
-      map.data.value = dataOf('12:00')
+      map.data.value = dataOf(run)
       await nextTick()
       map.requested.value = rain('18:00', { aggregationLabel: '6 hours' })
       await nextTick()
+      expect(map.kept.value).toBeUndefined()
+      expect(map.note.value).toBe('keptPicture.gone.sumNotInRun')
+    })
+
+    it('knows of a rerun that came before the answer', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.data.value = dataOf('06:00')
+      map.onMapRequest()
       await nextTick()
-      expect(map.note.value).toBe(`keptPicture.gone.${reason}`)
+      // The map moves, so both are asked for
+      map.load()
+      map.onDrawn(map.layer.value)
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      expect(map.canMapDiffer.value).toBe(true)
     })
 
     it('is of its run when a newer one came before the answer', async () => {
