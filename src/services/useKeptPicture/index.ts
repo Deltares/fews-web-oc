@@ -18,7 +18,9 @@ import {
   getKeptName,
   getOwnSettings,
   isSamePicture,
+  isWithinOutput,
   type KeptPicture,
+  type OutputPeriod,
   type RunOfPicture,
 } from '@/lib/map/keptPicture'
 import type { TaskRun } from '@/lib/taskruns'
@@ -95,6 +97,8 @@ export function useKeptPicture(options: Options) {
   let isNextAnswerOld = false
   /** The map was refreshed since, and can differ with the same settings */
   const isMapNewer = ref(false)
+  /** The map asked for a picture since, which can be of a newer run */
+  const isMapAsked = ref(false)
 
   /** Why FEWS cannot be asked for the kept picture: it could send another */
   const askingEnds = computed(() => {
@@ -123,9 +127,9 @@ export function useKeptPicture(options: Options) {
     if (picture.taskRunId === taskRunId) return true
     const runStart = getRunStart(toValue(options.capabilities))
     return (
-      !!picture.wasCurrent &&
+      !!picture.output &&
       taskRunId === undefined &&
-      picture.run?.timeZero?.getTime() === runStart?.getTime()
+      isSameTime(runStart, picture)
     )
   })
   /** The picture on the map, with the id of its run when that is the same */
@@ -136,14 +140,27 @@ export function useKeptPicture(options: Options) {
       : current
   })
 
+  /** The map can be of a rerun, though all settings are the same */
+  const canMapDiffer = computed(
+    // The picture of a run that is chosen stays the same
+    () => isMapNewer.value && toValue(options.taskRunId) === undefined,
+  )
+  /** As above, but not yet known: only for a picture that stays of its run */
+  const canMapBeNewer = computed(
+    () =>
+      isMapAsked.value &&
+      !!kept.value?.output &&
+      toValue(options.taskRunId) === undefined,
+  )
+
   /** The user wants to see B. The map never goes there by itself */
   const isWanted = ref(false)
   const status = computed<KeptStatus>(() => {
     const isSame =
       !!kept.value &&
       !isOfFormerRun.value &&
-      // The picture of a run that is chosen stays the same
-      !(isMapNewer.value && toValue(options.taskRunId) === undefined) &&
+      !canMapDiffer.value &&
+      !canMapBeNewer.value &&
       isSamePicture(kept.value, compared.value)
     if (hasFailed.value) return 'failed'
     // B stays on when the map only passes it, as while playing
@@ -216,30 +233,37 @@ export function useKeptPicture(options: Options) {
     } catch (error) {
       console.error(error)
     }
-    if (!run || !isRunOf(picture, run)) return
+    if (!run || !isSameTime(new Date(run.timeZeroTimestamp), picture)) return
     // It is asked for once more, which would take it away from the user
-    await until(isWanted).toBe(false)
-    if (kept.value !== picture) return
+    await until(() => isWanted.value || !isResting.value).toBe(false)
+    const output = getOutput(run)
+    const sum = toValue(options.requested)?.aggregationLabel
+    if (kept.value !== picture || !output) return
+    if (!isWithinOutput(picture, sum, output)) return
     isOfFormerRun.value = false
     kept.value = {
       ...picture,
       taskRunId: run.taskRunId,
       run: describeRun(run),
-      wasCurrent: true,
+      output,
     }
   }
 
-  function isRunOf({ time, run: known }: KeptPicture, run: TaskRun): boolean {
-    const { timeZeroTimestamp, outputStartTimestamp, outputEndTimestamp } = run
-    return (
-      timeZeroTimestamp === known?.timeZero?.getTime() &&
-      // A layer can start with the end of older runs
-      !!time &&
-      !!outputStartTimestamp &&
-      !!outputEndTimestamp &&
-      time.getTime() >= outputStartTimestamp &&
-      time.getTime() <= outputEndTimestamp
-    )
+  /** Back to one of the current run: its own run does not have all of it */
+  function unpinRun(picture: KeptPicture) {
+    const runStart = getRunStart(toValue(options.capabilities))
+    isOfFormerRun.value =
+      runOfData.value === undefined && !isSameTime(runStart, picture)
+    kept.value = { ...picture, taskRunId: undefined, output: undefined }
+  }
+
+  function isSameTime(timeZero: Date | undefined, { run }: KeptPicture) {
+    return timeZero?.getTime() === run?.timeZero?.getTime()
+  }
+
+  function getOutput(run: TaskRun): OutputPeriod | undefined {
+    const { outputStartTimestamp: start, outputEndTimestamp: end } = run
+    return start && end ? { start, end } : undefined
   }
 
   function reset() {
@@ -254,6 +278,7 @@ export function useKeptPicture(options: Options) {
     isRunCertain = false
     isNextAnswerOld = false
     isMapNewer.value = false
+    isMapAsked.value = false
   }
 
   function drop() {
@@ -296,6 +321,10 @@ export function useKeptPicture(options: Options) {
   // The settings that both have go to the kept picture as well
   watch([kept, () => toValue(options.requested)], ([picture, current]) => {
     if (!picture || current?.name !== picture.layerName) return
+    const { output } = picture
+    if (output && !isWithinOutput(picture, current.aggregationLabel, output)) {
+      return unpinRun(picture)
+    }
     const next = getKeptLayer(picture, current)
     if (!isEqual(next, layer.value)) layer.value = next
   })
@@ -383,10 +412,14 @@ export function useKeptPicture(options: Options) {
     isLoading.value = true
     isRunCertain = false
     // One with an id stays of that run, also when the map gets a rerun
-    if (!kept.value?.wasCurrent) isMapNewer.value = false
+    if (!kept.value?.output) isMapNewer.value = false
     hasFailed.value = false
     // It is still on the map, and is only loaded again to see if it changed
     if (isSame) drawn.value = formerlyDrawn
+  }
+  /** The map asks for its own picture */
+  function onMapRequest() {
+    isMapAsked.value = true
   }
   function onFailed() {
     isLoading.value = false
@@ -426,6 +459,7 @@ export function useKeptPicture(options: Options) {
     isWanted,
     isShown,
     isOfSameRun,
+    canMapDiffer,
     canKeep,
     keep,
     drop,
@@ -437,6 +471,7 @@ export function useKeptPicture(options: Options) {
     title: computed(() => getName(true)),
     onDrawn,
     onRequest,
+    onMapRequest,
     onFailed,
   }
 }

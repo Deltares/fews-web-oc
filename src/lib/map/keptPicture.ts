@@ -1,5 +1,6 @@
 import { isEqual } from 'lodash-es'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
+import { getRelativeStartDateForLabel } from '@/lib/aggregation'
 import { formatPictureTimes } from '@/lib/map/pictureStatus'
 
 /** What each of the two pictures has for itself; all else is the same */
@@ -20,11 +21,17 @@ export interface RunOfPicture {
   dispatched?: Date
 }
 
+/** The first and last time of what a run has made */
+export interface OutputPeriod {
+  start: number
+  end: number
+}
+
 export interface KeptPicture extends OwnSettings {
   layerName: string
   run?: RunOfPicture
-  /** The run was the current one, and was not chosen by the user */
-  wasCurrent?: boolean
+  /** Of the run with this id, which was the current one and was not chosen */
+  output?: OutputPeriod
 }
 
 export function getOwnSettings(picture: OwnSettings): OwnSettings {
@@ -43,6 +50,27 @@ export function getKeptLayer(
 ): AnimatedRasterLayerOptions {
   // The area of the layer is not asked for
   return { ...current, ...getOwnSettings(kept), bbox: undefined }
+}
+
+/**
+ * Whether a run has all of a picture, with the whole window of a sum. A layer
+ * can start with the end of older runs. False when that is not known.
+ */
+export function isWithinOutput(
+  { time, run }: KeptPicture,
+  sum: string | undefined,
+  { start, end }: OutputPeriod,
+): boolean {
+  if (!time) return false
+  const from = sum ? getSumStart(sum, time, run?.timeZero) : time
+  return !!from && from.getTime() >= start && time.getTime() <= end
+}
+
+function getSumStart(label: string, time: Date, timeZero?: Date) {
+  if (label !== 'to Display Time') {
+    return getRelativeStartDateForLabel(label, time)
+  }
+  return timeZero && timeZero < time ? timeZero : undefined
 }
 
 /** Whether there is nothing to compare */

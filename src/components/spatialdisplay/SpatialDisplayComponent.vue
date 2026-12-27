@@ -24,7 +24,7 @@
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
       @drawn="onDrawn"
-      @request="onRequest"
+      @request="onPictureRequest"
       @failed="onFailed"
     />
     <AnimatedRasterLayer
@@ -871,6 +871,7 @@ const {
   isWanted: isKeptWanted,
   isShown: isKeptShown,
   isOfSameRun: isKeptOfSameRun,
+  canMapDiffer: canMapDifferFromKept,
   canKeep,
   keep: keepPicture,
   drop: dropKept,
@@ -879,6 +880,7 @@ const {
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
+  onMapRequest: onKeptMapRequest,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
@@ -899,6 +901,10 @@ const {
       : undefined,
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
+function onPictureRequest(isSame: boolean) {
+  onRequest(isSame)
+  onKeptMapRequest()
+}
 const keepReason = computed(() => {
   if (canKeep.value) return undefined
   if (layerKind.value === LayerKind.Streamline) {
@@ -1385,8 +1391,13 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
-  // They are of the task run that is chosen
-  if (isKeptShown.value && !isKeptOfSameRun.value) return ''
+  // They are of the data that the map has now
+  if (
+    isKeptShown.value &&
+    (!isKeptOfSameRun.value || canMapDifferFromKept.value)
+  ) {
+    return ''
+  }
   const time = shownDate.value?.getTime()
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,
