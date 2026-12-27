@@ -12,7 +12,10 @@ const template = {
 }
 
 /** Answers the requests; the time of FEWS only after `answer` */
-async function mockFews(page: Page) {
+async function mockFews(
+  page: Page,
+  { log = 'messages' }: { log?: 'messages' | 'empty' | 'failing' } = {},
+) {
   const asked: URL[] = []
   let answer!: (status?: number) => void
   const time = new Promise<number>((resolve) => {
@@ -35,7 +38,8 @@ async function mockFews(page: Page) {
           entryTime,
         }),
       )
-      return route.fulfill({ json: { logs } })
+      if (log === 'failing') return route.fulfill({ status: 500 })
+      return route.fulfill({ json: { logs: log === 'empty' ? [] : logs } })
     }
     if (url.pathname.includes('whatiftemplates')) {
       return route.fulfill({ json: { whatIfTemplates: [template] } })
@@ -118,6 +122,22 @@ test('log display: the last days of FEWS, with its Today', async ({
   await expect(date).toHaveValue(/2025/)
   await page.screenshot({ path: test.info().outputPath('log-display.png') })
 })
+
+for (const log of ['empty', 'failing'] as const) {
+  test(`log display: no messages with a log that is ${log}, not loading for ever`, async ({
+    mount,
+    page,
+  }) => {
+    const fews = await mockFews(page, { log })
+    const component = await mount('services/useNowDefault/FewsTime/LogDisplay')
+    const total = component.getByText('Total:').locator('+ span')
+    await expect(total).toHaveText('…')
+
+    fews.answer()
+    await expect(total).toHaveText('0')
+    expect(fews.requests('logdisplay')).toHaveLength(1)
+  })
+}
 
 test('log display: waits 5 seconds at most, and follows a late answer', async ({
   mount,

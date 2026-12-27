@@ -158,16 +158,27 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     else extension.value = { ...activeExtension.value!, owners }
   }
 
+  // The attempts are numbered, as an old one can end after a later one
+  let attempts = 0
+  let answered = 0
+  let noAnswer: ReturnType<typeof setTimeout> | undefined
+
   async function syncFromBackend() {
+    const attempt = ++attempts
     // Until the first answer the data uses the clock of this computer, so say
     // so when it takes longer than what waits for it
-    const noAnswer = hasServerTime.value
-      ? undefined
-      : setTimeout(() => (syncError.value = 'No answer yet'), MAX_WAIT_MS)
+    clearTimeout(noAnswer)
+    if (!hasServerTime.value) {
+      noAnswer = setTimeout(
+        () => (syncError.value = 'No answer yet'),
+        MAX_WAIT_MS,
+      )
+    }
 
     let snapshot: SystemTimeSyncSnapshot
     try {
       snapshot = await systemTimeAuthority.syncFromBackend()
+      answered = Math.max(answered, attempt)
       hasServerTime.value = true
       lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
       lastSyncedSystemTime.value = snapshot.systemTime
@@ -181,8 +192,13 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
           }
         : systemTimeAuthority.setFallbackRunningNow()
 
-      syncError.value = error instanceof Error ? error.message : String(error)
-      console.warn(`Failed to synchronise FEWS system time: ${syncError.value}`)
+      // Says nothing anymore when a later attempt was answered
+      if (attempt > answered) {
+        syncError.value = error instanceof Error ? error.message : String(error)
+        console.warn(
+          `Failed to synchronise FEWS system time: ${syncError.value}`,
+        )
+      }
     } finally {
       clearTimeout(noAnswer)
     }

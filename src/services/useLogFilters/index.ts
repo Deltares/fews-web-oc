@@ -5,7 +5,7 @@ import {
   LogsDisplay,
 } from '@deltares/fews-pi-requests'
 import { refDebounced } from '@vueuse/core'
-import { computed, MaybeRefOrGetter, toValue } from 'vue'
+import { computed, MaybeRefOrGetter, toRaw, toValue } from 'vue'
 
 export function useLogFilters(
   // Undefined as long as it is not known what to ask for
@@ -57,8 +57,11 @@ export function useLogFilters(
 
   const requestDebounce = 500
   const debouncedFilters = refDebounced(filters, requestDebounce)
-  // Changed filters that are not asked for yet
-  const isPending = computed(() => debouncedFilters.value !== filters.value)
+  // Changed filters that are not asked for yet. The debounced ref holds them
+  // as a reactive proxy
+  const isPending = computed(
+    () => toRaw(debouncedFilters.value) !== filters.value,
+  )
 
   return {
     manualFilters,
