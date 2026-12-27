@@ -22,4 +22,16 @@ describe('displayTabsLayout', () => {
     expect(displayTabsLayout(three, 768, options)).toBe('icons')
     expect(displayTabsLayout(eight, 768, options)).toBe('menu')
   })
+
+  it('gives the names of the views up after the search field', () => {
+    const framed = { ...desktop, framed: true }
+    const layout = (timeCharacters: number) =>
+      displayTabsLayout(three, 1024, { ...framed, timeCharacters })
+    expect(layout(18)).toBe('labels')
+    expect(layout(45)).toBe('icons')
+    // The classic layout has a short search button
+    expect(
+      displayTabsLayout(three, 1024, { ...desktop, timeCharacters: 30 }),
+    ).toBe('icons')
+  })
 })

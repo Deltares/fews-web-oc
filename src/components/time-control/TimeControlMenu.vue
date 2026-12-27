@@ -11,34 +11,19 @@
           v-bind="mergeProps(tooltipProps, triggerProps)"
           type="button"
           :class="buttonClasses('text')"
+          class="time-control-activator"
           data-name="time-control-activator"
         >
           <span class="tw:sr-only">{{ t('timeControl.title') }}</span>
           <span class="systemtime-status systemtime-status--running">
-            <UiIcon :name="periodIcon" />
+            <UiIcon :name="period.icon.value" />
             <span
               class="systemtime-status__dot"
               :class="{ 'systemtime-status__dot--pulse': syncPulseActive }"
               :style="runningDotStyle"
             ></span>
           </span>
-          <span>
-            <!-- Dashed when not in the browser time zone -->
-            <span
-              :class="{
-                'other-time-zone': otherTimeZoneTooltip && !timeZoneLabel,
-              }"
-            >
-              {{ systemTimeLabel }}
-            </span>
-            <span
-              v-if="timeZoneLabel"
-              class="tw:ms-1"
-              :class="{ 'other-time-zone': otherTimeZoneTooltip }"
-            >
-              {{ timeZoneLabel }}
-            </span>
-          </span>
+          <TimeControlStatus :is-other-time-zone="!!otherTimeZoneTooltip" />
           <!-- On phones there is no chevron, the dialog is fullscreen -->
           <UiIcon
             v-if="!isFullscreen"
@@ -66,11 +51,13 @@
         "
       >
         <interval-selector
-          v-model="store.selectedInterval"
-          @select="store.notifyPeriodSelected()"
+          :model-value="shownInterval"
+          @select="onSelectInterval"
           :items="intervalItems"
-          :now="store.systemTime"
-          :selected-description="periodDescription"
+          :selected-description="period.description.value"
+          :default-description="period.defaultDescription.value"
+          :custom-hint="customHint"
+          :usage="period.usage.value"
         />
       </div>
       <div
@@ -260,6 +247,7 @@ import { UiMenu, UiMenuContent, UiMenuRadioItem } from '@/components/ui/menu'
 import { UiPopover } from '@/components/ui/popover'
 import { UiTooltip } from '@/components/ui/tooltip'
 import IntervalSelector from './IntervalSelector.vue'
+import TimeControlStatus from './TimeControlStatus.vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -276,14 +264,9 @@ import { useUserSettingTranslation } from '@/services/useUserSettingTranslation'
 import {
   intervalToDateRange,
   periodPresetToIntervalItem,
+  type Interval,
 } from '@/lib/TimeControl/interval'
-import {
-  formatOpenPeriod,
-  formatPeriodDuration,
-  formatPeriodRange,
-  getPeriodPrecision,
-  type PeriodPrecision,
-} from '@/lib/TimeControl/periodLabel'
+import { useSelectedPeriodLabel } from '@/services/useSelectedPeriodLabel'
 import { DateTime } from 'luxon'
 import {
   getDisplayTimeZone,
@@ -324,6 +307,39 @@ const intervalItems = computed(() => {
   const presets = configStore.general.timeSettings?.viewPeriodPresets
   return presets?.map(periodPresetToIntervalItem) ?? []
 })
+
+const period = useSelectedPeriodLabel()
+
+// Custom is not active before it has dates
+const shownInterval = computed<Interval>(() =>
+  period.isDefault.value ? 'default' : store.selectedInterval,
+)
+const isChoosingDays = ref(false)
+const customHint = computed(() =>
+  isChoosingDays.value ? t('timeControl.chooseDays') : undefined,
+)
+watch([() => store.periodSelectionCount, isOpen], () => {
+  isChoosingDays.value = false
+})
+
+function onSelectInterval(interval: Interval) {
+  if (interval === 'custom' && period.isDefault.value) {
+    // The days in view, or none as long as those are not known
+    const days =
+      period.displayPeriod.value && toDays(period.displayPeriod.value)
+    if (days) store.selectDays(days)
+    else isChoosingDays.value = true
+    return
+  }
+  store.selectedInterval = interval
+  store.notifyPeriodSelected()
+}
+
+/** The first and last day of a period, as ISO dates */
+function toDays([start, end]: [Date, Date]): [string, string] {
+  // A period ending at midnight does not include the day it ends on
+  return [toIsoDate(start), toIsoDate(new Date(end.getTime() - 1))]
+}
 
 // First and last day of the period in the picker, as ISO dates in the
 // display time zone. The last day is included in the period.
@@ -369,7 +385,7 @@ const syncPulseActive = ref(false)
 let syncPulseTimeout: ReturnType<typeof setTimeout> | undefined
 
 const isCustomInterval = computed(() => store.selectedInterval === 'custom')
-const { label: systemTimeLabel, timeZone: timeZoneLabel } = useSystemTimeLabel()
+const { isOtherTime, syncWarning } = useSystemTimeLabel()
 
 // Explains the dashed time zone, when it is not the browser time zone
 const otherTimeZoneTooltip = computed(() => {
@@ -448,68 +464,6 @@ function onTimeZoneUpdate(value: unknown) {
   if (setting) userSettings.add({ ...setting, value })
 }
 
-// The end of the period, exclusive. A custom period ends at the end of its
-// last day, so it ends at the start of the next day.
-const periodEnd = computed(() => {
-  const { endTime } = store
-  if (!endTime) return undefined
-  return isCustomInterval.value ? new Date(endTime.getTime() + 1) : endTime
-})
-
-const periodLabel = computed(() => {
-  const { startTime } = store
-  const endTime = periodEnd.value
-  if (store.selectedInterval === 'default' || (!startTime && !endTime)) {
-    return t('timeControl.defaultPeriod')
-  }
-  if (startTime && endTime) {
-    // Presets are shown with the detail that fits their length
-    const precision = isCustomInterval.value
-      ? getPeriodPrecision(startTime, endTime)
-      : getPresetPrecision(startTime, endTime)
-    return formatPeriodRange(
-      startTime,
-      endTime,
-      locale.value,
-      precision,
-      store.systemTime,
-    )
-  }
-  // A preset without a start or end is open until or from now
-  return formatOpenPeriod(
-    startTime,
-    endTime,
-    locale.value,
-    t('timeControl.now'),
-    getPresetPrecision(
-      startTime ?? store.systemTime,
-      endTime ?? store.systemTime,
-    ),
-    store.systemTime,
-  )
-})
-
-function getPresetPrecision(start: Date, end: Date): PeriodPrecision {
-  const days = (end.getTime() - start.getTime()) / DAY_IN_MS
-  if (days < 2) return 'time'
-  if (days <= 62) return 'day'
-  return 'month'
-}
-
-const periodDescription = computed(() =>
-  periodDuration.value
-    ? `${periodLabel.value} · ${periodDuration.value}`
-    : periodLabel.value,
-)
-
-// Only for custom periods, as the label of a preset tells its length
-const periodDuration = computed(() => {
-  const { startTime } = store
-  const endTime = periodEnd.value
-  if (!isCustomInterval.value || !startTime || !endTime) return
-  return formatPeriodDuration(startTime, endTime, locale.value)
-})
-
 // The browser time zone, when dates are displayed in another time zone
 const browserTimeZoneDetails = computed(() => {
   const dateTime = DateTime.fromJSDate(store.systemTime, {
@@ -520,48 +474,39 @@ const browserTimeZoneDetails = computed(() => {
 })
 
 const lastSyncedLabel = computed(() => {
-  if (!store.lastSyncedAt) return undefined
-  return d(store.lastSyncedAt, 'timeSeconds')
+  if (!store.lastSyncedSystemTime) return undefined
+  return d(store.lastSyncedSystemTime, 'timeSeconds')
 })
 
 // Shown in the tooltip of the sync icon
 const syncStatus = computed(() => {
   if (store.syncError) {
-    return `${t('timeControl.syncFailed')}: ${store.syncError}`
+    const failure = `${t('timeControl.syncFailed')}: ${store.syncError}`
+    return store.hasServerTime ? `${syncWarning.value}. ${failure}` : failure
   }
   if (!lastSyncedLabel.value) return undefined
   return t('timeControl.lastSynced', { time: lastSyncedLabel.value })
 })
 
-// Describes the preset period, which moves with the system time
-const runningWindowTooltip = computed(() => {
-  const interval = store.selectedInterval
-  if (typeof interval !== 'object') return undefined
-  const label =
-    'label' in interval && typeof interval.label === 'string'
-      ? interval.label
-      : t('timeControl.runningWindow')
-  return `${label}: ${t('timeControl.runningWindowHint')}`
-})
-
-// The icons of the period list, for the default, custom or preset period
-const periodIcon = computed(() => {
-  if (isCustomInterval.value) return 'mdi-calendar-range'
-  return store.isRunningWindow ? 'mdi-update' : 'mdi-clock-outline'
-})
-
 const periodTooltip = computed(() => {
-  if (isCustomInterval.value) {
-    return `${t('common.custom')}: ${periodDescription.value}`
-  }
-  return runningWindowTooltip.value
+  if (period.isDefault.value) return []
+  const name = period.isCustom.value ? t('common.custom') : period.name.value
+  return [
+    `${name}: ${period.description.value}`,
+    store.isRunningWindow && t('timeControl.runningWindowHint'),
+    period.isWithoutNow.value && t('timeControl.withoutNow'),
+    !period.isUsed.value && period.usage.value,
+  ]
 })
 
-// The period and the browser time zone, shown on the activator
+// What the button shows in short, or only with an icon
 const activatorTooltip = computed(() =>
-  [periodTooltip.value, otherTimeZoneTooltip.value].filter(
-    (line): line is string => !!line,
-  ),
+  [
+    ...periodTooltip.value,
+    isOtherTime.value && t('timeControl.fewsTimeHint'),
+    syncWarning.value,
+    otherTimeZoneTooltip.value,
+  ].filter((line): line is string => !!line),
 )
 
 const runningDotStyle = computed(() => ({
@@ -590,11 +535,10 @@ watch(
       pickerDays.value = null
       return
     }
-    pickerDays.value = [
-      toIsoDate(startTime ?? store.systemTime),
-      // A period ending at midnight does not include the day it ends on
-      toIsoDate(endTime ? new Date(endTime.getTime() - 1) : store.systemTime),
-    ]
+    pickerDays.value = toDays([
+      startTime ?? store.systemTime,
+      endTime ?? store.systemTime,
+    ])
   },
   { immediate: true },
 )
@@ -632,6 +576,12 @@ watch(
 )
 </script>
 <style scoped>
+/* The name of the period gives way, never the time */
+.time-control-activator {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .systemtime-status {
   position: relative;
   display: inline-flex;
@@ -697,11 +647,6 @@ watch(
     transform: scale(2.5);
     opacity: 0;
   }
-}
-
-.other-time-zone {
-  text-decoration: underline dashed;
-  text-underline-offset: 4px;
 }
 
 .time-control-info {

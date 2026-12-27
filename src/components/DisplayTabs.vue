@@ -70,6 +70,8 @@ import { UiMenu, UiMenuContent, UiMenuTrigger } from '@/components/ui/menu'
 import { componentTypeToRouteNameMap } from '@/lib/topology/component'
 import { displayTabsLayout } from '@/lib/topology/displayTabsLayout'
 import { useBreakpoints } from '@/services/useBreakpoints'
+import { useTimeControlLength } from '@/services/useSelectedPeriodLabel'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import {
@@ -107,11 +109,18 @@ const activeTab = computed(() =>
     ),
   ),
 )
+const userSettings = useUserSettingsStore()
+const timeCharacters = useTimeControlLength()
 const layout = computed(() =>
   displayTabsLayout(
     visibleDisplayTabs.value.map((tab) => tab.title),
     width.value,
-    { phone: xs.value, desktop: lgAndUp.value },
+    {
+      phone: xs.value,
+      desktop: lgAndUp.value,
+      framed: userSettings.get('ui.layout')?.value === 'framed',
+      timeCharacters: timeCharacters.value,
+    },
   ),
 )
 const topologyNodesStore = useTopologyNodesStore()

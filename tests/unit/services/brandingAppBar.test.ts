@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   appBarCss,
+  dimmedOnAppBar,
   generateAppBarPalette,
   hasAppBarPalette,
   isDarkBackground,
+  isIconVisibleOnAppBar,
 } from '@/services/useBranding/appBar'
 import {
   contrastRatio,
@@ -182,5 +184,34 @@ describe('isDarkBackground', () => {
     'none',
   ])('is unknown for %j', (color) => {
     expect(isDarkBackground(color)).toBeUndefined()
+  })
+})
+
+describe('dimmedOnAppBar', () => {
+  it('is fainter than the text and stays readable', () => {
+    for (const [background, text] of [
+      ['rgb(23, 41, 74)', 'rgb(255, 255, 255)'],
+      ['#ffcc00', '#000000'],
+      ['#ffffff', '#000000'],
+    ]) {
+      const dimmed = dimmedOnAppBar(background, text)!
+      expect(dimmed).toBeDefined()
+      const bar = background.startsWith('rgb') ? '#17294a' : background
+      expect(contrastRatio(dimmed, bar)).toBeGreaterThanOrEqual(MIN_CONTRAST)
+    }
+  })
+
+  it('is undefined without room for a fainter colour, or a known one', () => {
+    expect(dimmedOnAppBar('#767676', '#ffffff')).toBeUndefined()
+    expect(dimmedOnAppBar('rgba(0, 0, 0, 0)', '#ffffff')).toBeUndefined()
+    expect(dimmedOnAppBar(undefined, '#ffffff')).toBeUndefined()
+  })
+})
+
+describe('isIconVisibleOnAppBar', () => {
+  it('needs a contrast of 3:1', () => {
+    expect(isIconVisibleOnAppBar('#17294a', '#fb8c00')).toBe(true)
+    expect(isIconVisibleOnAppBar('#ffcc00', '#fb8c00')).toBe(false)
+    expect(isIconVisibleOnAppBar('transparent', '#fb8c00')).toBe(false)
   })
 })
