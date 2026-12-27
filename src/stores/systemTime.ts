@@ -25,7 +25,13 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   let resyncTimer: ReturnType<typeof setInterval> | undefined = undefined
 
   const systemTime = ref(systemTimeAuthority.now())
+  // The last time FEWS answered, on the clock of this computer
   const lastSyncedAt = ref<Date>()
+  // The FEWS time at that moment, to show next to the system time
+  const lastSyncedSystemTime = ref<Date>()
+  // The last attempt, also one that failed. What follows the system time does
+  // not stand still when only the request for the time fails.
+  const lastSyncAttemptAt = ref<Date>()
   const syncError = ref<string>()
   // Whether FEWS has answered at least once; until then the system time is the
   // clock of this computer
@@ -152,12 +158,14 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   }
 
   async function syncFromBackend() {
-    syncError.value = undefined
-
     let snapshot: SystemTimeSyncSnapshot
     try {
       snapshot = await systemTimeAuthority.syncFromBackend()
       hasServerTime.value = true
+      lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
+      lastSyncedSystemTime.value = snapshot.systemTime
+      // Not before the answer, or a warning goes away during each attempt
+      syncError.value = undefined
     } catch (error) {
       snapshot = systemTimeAuthority.hasAnchor()
         ? {
@@ -171,7 +179,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     }
 
     systemTime.value = snapshot.systemTime
-    lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
+    lastSyncAttemptAt.value = new Date()
   }
 
   async function startClock() {
@@ -227,15 +235,17 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   // The same days in another display time zone
   watch(getDisplayTimeZone, applyCustomDays)
 
-  // Move the running window on each sync, not every clock tick, as a new
+  // Move the running window on each sync, also a failed one, not every clock tick, as a new
   // period reloads the data
-  watch(lastSyncedAt, updateRunningWindow)
+  watch(lastSyncAttemptAt, updateRunningWindow)
 
   void startClock()
 
   return {
     systemTime,
     lastSyncedAt,
+    lastSyncedSystemTime,
+    lastSyncAttemptAt,
     syncError,
     hasServerTime,
     startTime,
