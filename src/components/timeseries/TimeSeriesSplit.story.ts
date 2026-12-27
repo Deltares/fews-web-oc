@@ -7,12 +7,22 @@ import {
   matrixOf,
   type FrameProps,
 } from '@/components/ui/storyFrame'
+import { useHeaderPeriod, usePeriodUse } from '@/services/usePeriodUse'
 import TimeSeriesSplit from './TimeSeriesSplit.vue'
 import TimeSeriesWindowActions from './TimeSeriesWindowActions.vue'
 
 interface TimeSeriesSlotProps {
   windowActions: InstanceType<typeof TimeSeriesWindowActions>['$props']
 }
+
+/** Stands in for a chart in the window */
+const Chart = defineComponent({
+  props: { location: { type: String, required: true } },
+  setup(props) {
+    useHeaderPeriod(true, undefined)
+    return () => `Series of ${props.location}`
+  },
+})
 
 function timeSeriesWindow(
   location: string,
@@ -26,7 +36,7 @@ function timeSeriesWindow(
       'toolbar-append': () =>
         h(TimeSeriesWindowActions, { ...windowActions, onClose }),
       default: () =>
-        h('div', { 'data-testid': 'window' }, [`Series of ${location}`]),
+        h('div', { 'data-testid': 'window' }, [h(Chart, { location })]),
     },
   )
 }
@@ -48,10 +58,16 @@ export const Split = defineComponent({
       )
     const close = () => (location.value = undefined)
     location.value = 'Weir'
+    const { isPeriodUsed } = usePeriodUse()
     return () =>
       frame(props as FrameProps, () => [
         select('Weir'),
         select('Lock'),
+        h(
+          'output',
+          { 'data-testid': 'period-used', hidden: true },
+          String(isPeriodUsed.value),
+        ),
         h(
           'div',
           {

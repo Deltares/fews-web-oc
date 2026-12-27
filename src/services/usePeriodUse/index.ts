@@ -1,5 +1,6 @@
 import {
   computed,
+  inject,
   onActivated,
   onDeactivated,
   onScopeDispose,
@@ -7,10 +8,18 @@ import {
   shallowReactive,
   toValue,
   watchEffect,
+  type InjectionKey,
   type MaybeRefOrGetter,
 } from 'vue'
 
 export type Period = [Date, Date]
+
+/**
+ * Provided by what keeps a time series window mounted while another display
+ * has taken its place: whether the window is hidden
+ */
+export const isWindowHiddenKey: InjectionKey<MaybeRefOrGetter<boolean>> =
+  Symbol('isWindowHidden')
 
 /** The displays on the page that use the period of the header now */
 const users = shallowReactive(new Map<symbol, Period | undefined>())
@@ -29,11 +38,12 @@ export function useHeaderPeriod(
   const user = Symbol('period')
   // In <KeepAlive>, a component that is not shown does not count
   const isShown = ref(true)
+  const isWindowHidden = inject(isWindowHiddenKey, false)
   onActivated(() => (isShown.value = true))
   onDeactivated(() => (isShown.value = false))
 
   watchEffect(() => {
-    if (isShown.value && toValue(isUsed)) {
+    if (isShown.value && !toValue(isWindowHidden) && toValue(isUsed)) {
       users.set(user, toValue(displayPeriod))
     } else {
       users.delete(user)
