@@ -274,11 +274,10 @@ test('names the member, which is of each picture', async ({ mount, page }) => {
   await flip(page).click()
   await showsB(page)
   await expect(title(page)).toHaveText(/^B\s+26 Dec.*10:00 · member 1$/)
-  expect((await getPictures(page)).map(({ member }) => member)).toEqual([
-    '1',
-    '1',
-    '2',
-  ])
+  // A of member 2 can be asked for after B is on the map
+  await expect
+    .poll(async () => (await getPictures(page)).map(({ member }) => member))
+    .toEqual(['1', '1', '2'])
 })
 
 test('ends with another layer or moving lines, and says so', async ({
