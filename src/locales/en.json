@@ -116,6 +116,7 @@
     "spatialDisplay": {
       "aggregation": "Go to the aggregations, then ← → to select one",
       "ensemble": "Go to the ensemble members, then the arrow keys to select one",
+      "keptPicture": "Hold to see the kept picture B in the map, press shortly to keep it on",
       "focusMap": "Back to the map from the aggregations or ensemble members"
     },
     "search": {
@@ -560,6 +561,34 @@
     "small": "Data is very small in this view",
     "zoomToData": "Zoom to it",
     "retry": "Retry"
+  },
+  "keptPicture": {
+    "keep": "Keep as B",
+    "keepHint": "Keep this picture as B, to compare the map with it",
+    "noPicture": "Keep as B: there is no picture on the map to keep now",
+    "notMoving": "Keep as B: not while the lines move",
+    "bShown": "Keep as B: the map shows B now",
+    "hold": "Hold for B",
+    "holdHint": "Hold to see B in the map; a short press keeps it on until the next one",
+    "same": "Same as B",
+    "sameHint": "Nothing to compare: the map has the same picture as B",
+    "loading": "B is loading",
+    "waiting": "B waits for a pause",
+    "failed": "B not loaded",
+    "stop": "Stop comparing, remove B",
+    "compare": "Compare with picture B",
+    "spokenB": "B is shown: {name}",
+    "spokenA": "A is shown",
+    "currentRun": "current run",
+    "runWhenKept": "current when kept",
+    "started": "started {time}",
+    "noValue": "Not read for B",
+    "gone": {
+      "otherLayer": "B is gone: it was of another layer",
+      "streamlines": "B is gone: moving lines cannot be compared",
+      "timeGone": "B is gone: the data no longer has its time",
+      "newerRun": "B is gone: there is a newer run"
+    }
   },
   "pointValue": {
     "at": "at {time}",

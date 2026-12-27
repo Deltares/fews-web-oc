@@ -45,6 +45,8 @@ interface Props {
   opacity?: number
   sourceId: string
   enableDoubleClick?: boolean
+  /** Asks for nothing now, and afterwards for what it is behind with */
+  paused?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -59,6 +61,8 @@ const emit = defineEmits<{
   drawn: [layer?: AnimatedRasterLayerOptions]
   /** A picture is asked for: whether it is the one that the map draws now */
   request: [isSame: boolean]
+  /** It has to ask for a picture, and does not while it is paused */
+  blocked: []
   /** The image of the layer could not be loaded */
   failed: [layer: AnimatedRasterLayerOptions]
 }>()
@@ -67,7 +71,7 @@ defineExpose({
   /** Asks once more for the picture that failed */
   retry: () => {
     drawnUrl = undefined
-    updateSource()
+    updateUnlessPaused()
   },
 })
 
@@ -100,7 +104,19 @@ watch(
   },
 )
 
-const debouncedUpdate = debounce(updateSource, 100)
+let isBehind = false
+function updateUnlessPaused() {
+  isBehind = props.paused
+  if (props.paused) emit('blocked')
+  else updateSource()
+}
+const debouncedUpdate = debounce(updateUnlessPaused, 100)
+watch(
+  () => props.paused,
+  (paused) => {
+    if (!paused && isBehind) debouncedUpdate()
+  },
+)
 
 function onMapMoveStart(): void {
   debouncedUpdate.cancel()
@@ -240,6 +256,8 @@ useLayer(
     id: props.layerId,
     source: props.sourceId,
     paint: {
+      // At once, to flip between two pictures. Before the opacity itself
+      'raster-opacity-transition': { duration: 0, delay: 0 },
       'raster-opacity': props.opacity ?? 1,
       'raster-fade-duration': 0,
     },

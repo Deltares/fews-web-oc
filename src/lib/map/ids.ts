@@ -1,9 +1,12 @@
-import { getLayerId, getSourceId } from './utils'
+import { getLayerId, getSourceId, getSubLayerId } from './utils'
 
 export const mapIds = {
   wms: {
     layer: getLayerId('wms'),
     source: getSourceId('wms'),
+    /** The picture to compare with, in the same place of the layer order */
+    keptLayer: getSubLayerId(getLayerId('wms'), 'kept'),
+    keptSource: getSourceId('wms-kept'),
   },
   location: {
     layer: {

@@ -52,6 +52,8 @@ interface Options {
   scaleUnit: MaybeRefOrGetter<string | undefined>
   /** Only while the layer is drawn with streamlines */
   streamlines?: MaybeRefOrGetter<Streamlines | undefined>
+  /** The map shows the kept picture, which the value is not of */
+  isOtherShown?: MaybeRefOrGetter<boolean>
 }
 
 /** The point that the user picked, for as long as the layer can be read there */
@@ -75,6 +77,7 @@ export function usePointReadout(options: Options) {
     point.value = next
   }
 
+  const isOtherShown = computed(() => !!toValue(options.isOtherShown))
   const isLoading = computed(() => toValue(options.layerState) === 'loading')
   const canRead = computed(
     () =>
@@ -154,13 +157,22 @@ export function usePointReadout(options: Options) {
     const isSame = next.value && former?.value && next.main === former.main
     return isSame ? { ...next, spoken: former.spoken } : next
   })
+  // The place stays, so that the legend keeps its size
+  const shownText = computed<PointText | undefined>(() => {
+    if (!text.value || !isOtherShown.value) return text.value
+    const main = t('keptPicture.noValue')
+    return { main, details: [], place: text.value.place, spoken: '' }
+  })
   /** The next text is still to come */
-  const isPending = computed(() =>
-    ['waiting', 'reading'].includes(state.value?.status ?? ''),
+  const isPending = computed(
+    () =>
+      !isOtherShown.value &&
+      ['waiting', 'reading'].includes(state.value?.status ?? ''),
   )
 
   /** The value, when it is what the colours are of */
   const mark = computed(() => {
+    if (isOtherShown.value) return undefined
     if (state.value?.status === 'velocity') return state.value.mark
     if (state.value?.status !== 'value') return undefined
     const { kind, unit, value } = state.value
@@ -172,8 +184,8 @@ export function usePointReadout(options: Options) {
   return {
     point,
     formerPoint,
-    state,
-    text,
+    state: computed(() => (isOtherShown.value ? undefined : state.value)),
+    text: shownText,
     isPending,
     mark,
     canRead,

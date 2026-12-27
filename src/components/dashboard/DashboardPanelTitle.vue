@@ -63,6 +63,8 @@ interface Props {
   shownName?: string | null
   /** The valid time of what the panel shows; leave out when it is not known */
   validTime?: Date | null
+  /** Which of two compared pictures that is of */
+  side?: string
   /** The panel width in px from which the time is shown with its date */
   fullTimeFrom?: number
   /**
@@ -82,6 +84,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   shownName: undefined,
   validTime: undefined,
+  side: undefined,
   fullTimeFrom: 560,
   collapsible: false,
   minChars: 0,
@@ -117,11 +120,14 @@ const time = computed(() => {
   const date = props.validTime
   if (!t || !date || Number.isNaN(date.getTime())) return undefined
   const parts = formatDisplayDateParts(date, 'dateTimeZone')
+  const side = props.side ? `${props.side}: ` : ''
   return {
-    full: t('dashboard.validTime', {
-      time: `${parts.date}${parts.time}${parts.zone}`,
-    }),
-    short: `${parts.time}${parts.zone}`,
+    full:
+      side +
+      t('dashboard.validTime', {
+        time: `${parts.date}${parts.time}${parts.zone}`,
+      }),
+    short: `${side}${parts.time}${parts.zone}`,
   }
 })
 const isTimeShort = computed(

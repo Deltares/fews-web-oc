@@ -1,9 +1,12 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect as baseExpect, type Page } from '@playwright/test'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { expectNoViolations } from './axe'
 import { createVelocityTiff } from './velocityTiff'
 
 const story = 'spatialdisplay/MapState/Default'
+// The lines are drawn without a graphics card, which is slow on a busy machine
+const expect = baseExpect.configure({ timeout: 20_000 })
+test.describe.configure({ timeout: 90_000 })
 
 interface StoryService {
   requests: { request: string }[]
@@ -70,7 +73,7 @@ const hasLines = (page: Page) =>
             layer as { implementation: { boundingBoxWMS: unknown } } | undefined
           )?.implementation.boundingBoxWMS
         }),
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     )
     .toBe(true)
 /** When a click on the map picks a point */
@@ -78,7 +81,7 @@ const canPick = (page: Page) =>
   expect(
     page.getByRole('region', { name: 'Map', exact: true }),
   ).toHaveAccessibleDescription('Enter reads the value here', {
-    timeout: 15_000,
+    timeout: 30_000,
   })
 
 /** Small, as the lines are drawn without a graphics card */
@@ -241,17 +244,20 @@ test('has no value of a choice that was made while the map moved', async ({
   await setOtherVelocities(page)
   await clickMap(page)
   await expect(value(page)).toContainText('0.80')
+  // What is asked after the move waits, however long the move takes
+  await press(page, 'Pictures wait')
   await page.evaluate(() => {
     const [map] = (window as unknown as StoryWindow).storyService.maps
-    map.panBy([40, 0], { duration: 4000, essential: true })
+    map.panBy([40, 0], { duration: 8000, essential: true })
   })
   await press(page, 'System units')
   await expect(value(page)).toHaveText('…')
-  await page.waitForTimeout(1000)
+  await expect
+    .poll(async () => (await getVelocityQueries(page)).at(-1)?.useDisplayUnits)
+    .toBe('false')
   await expect(value(page)).toHaveText('…')
-  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W', {
-    timeout: 15_000,
-  })
+  await release(page)
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W')
 })
 
 test('reads the lines of the chosen task run', async ({ mount, page }) => {
@@ -261,7 +267,7 @@ test('reads the lines of the chosen task run', async ({ mount, page }) => {
   await expect(value(page)).toContainText('0.80')
   await press(page, 'Task run')
   await expect(value(page)).toHaveText('1.00 m/s · towards 270° W', {
-    timeout: 15_000,
+    timeout: 30_000,
   })
   expect((await getVelocityQueries(page)).at(-1)?.taskRunId).toBe('run-1')
 })

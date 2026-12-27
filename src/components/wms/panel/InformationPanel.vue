@@ -174,6 +174,7 @@ defineExpose({
     focusSelector.value = selector
     isOpen.value = true
   },
+  close: () => (isOpen.value = false),
 })
 
 const title = computed(() => props.layerCapabilities?.title ?? '')
