@@ -138,9 +138,43 @@ test('says that the legend of a range did not load, and tries again', async ({
   await expect(legend.getByText(/^Values above/)).toHaveCount(0)
 
   await answerWith(page, '')
-  await legend.getByRole('button', { name: 'Retry' }).click()
+  await legend.getByRole('button', { name: 'Retry' }).focus()
+  await page.keyboard.press('Enter')
   await expect(legend.getByText('Legend not loaded')).toHaveCount(0)
   await expect(legend.getByText(/^Values above 35/)).toBeVisible()
+  // The keyboard goes on at the map, not at the top of the page
+  await expect(page.getByRole('region', { name: 'Map' })).toBeFocused()
+})
+
+test('says that the legend did not load after a switch of units', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { layer: 'rain' })
+  const legend = page.getByRole('figure', { name: 'Map legend' })
+  await expect(legend.getByText(/^Values above/)).toBeVisible()
+
+  await answerWith(page, 'none')
+  await page.evaluate(() => {
+    const { storySettings } = window as unknown as {
+      storySettings: { useDisplayUnits: boolean }
+    }
+    storySettings.useDisplayUnits = !storySettings.useDisplayUnits
+  })
+  await expect(legend.getByText('Legend not loaded')).toBeVisible()
+  await expect(legend).toContainText('Rain · sum over 1 d')
+
+  // It stays there while it is asked again, and when that fails
+  const retry = legend.getByRole('button', { name: 'Retry' })
+  await retry.click()
+  await expect(retry).toBeVisible()
+
+  await answerWith(page, '')
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect(legend.getByText('Legend not loaded')).toHaveCount(0)
+  await expect(legend.getByText(/^Values above 30/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Map' })).toBeFocused()
 })
 
 // The map of a phone, with its controls in either form

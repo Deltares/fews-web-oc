@@ -1,10 +1,9 @@
 <template>
   <div
-    ref="line"
     class="map-status-line"
     :style="{ top }"
-    @focusin="hadFocus = true"
-    @focusout="onFocusOut"
+    @focusin="onFocusin"
+    @focusout="onFocusout"
   >
     <div
       :class="{
@@ -47,13 +46,13 @@
  * else that the data cannot be seen in this view. It never says what the
  * weather is: without a picture nobody knows.
  */
-import { computed, onUpdated, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { ExtentHint } from '@/lib/map/extent'
 import { formatPictureTimes, type PictureStatus } from '@/lib/map/pictureStatus'
-import { useMap } from '@/services/useMap'
+import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 
 const props = defineProps<{
   status?: PictureStatus
@@ -68,8 +67,7 @@ const props = defineProps<{
 const emit = defineEmits<{ retry: []; zoomToLayer: [] }>()
 
 const { t } = useI18n()
-const { map } = useMap()
-const line = useTemplateRef<HTMLElement>('line')
+const { onFocusin, onFocusout } = useMapFocusReturn()
 
 const isFailure = computed(
   () => props.status?.kind === 'failed' || props.status?.kind === 'layerFailed',
@@ -91,20 +89,6 @@ const text = computed(() => {
   if (shownTime) parts.push(t('mapStatus.shows', { time: shownTime }))
   else if (status.isEarlier) parts.push(t('mapStatus.showsEarlier'))
   return parts.join(' · ')
-})
-
-// The button leaves with what it was for; the keyboard goes on at the map. It
-// loses the focus before that, as it is disabled during a retry.
-let hadFocus = false
-function onFocusOut(event: FocusEvent) {
-  if (event.relatedTarget) hadFocus = false
-}
-onUpdated(() => {
-  if (!hadFocus || line.value?.querySelector('button')) return
-  hadFocus = false
-  const { activeElement } = document
-  if (activeElement && activeElement !== document.body) return
-  map?.getCanvas().focus({ preventScroll: true })
 })
 </script>
 

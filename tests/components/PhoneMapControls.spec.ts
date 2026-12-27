@@ -598,3 +598,33 @@ test('a wide screen has the bar as it was', async ({ mount, page }) => {
   ).toBeVisible()
   await expect(page.locator('.map-controls-bar')).toHaveCount(0)
 })
+
+test('a value and the scale stay in view next to unfolded levels on a low map', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 740, height: 320 })
+  await mount('spatialdisplay/SpatialDisplay/Phone', { box: true })
+  const plate = page.getByRole('figure', { name: 'Map legend' })
+  await plate
+    .getByRole('button', { name: 'Show all levels with their names' })
+    .click()
+  await page
+    .getByRole('region', { name: 'Map', exact: true })
+    .click({ position: { x: 600, y: 120 } })
+  await expect(page.getByTestId('point-value')).toBeVisible()
+  const isInView = (selector: string) =>
+    plate.evaluate((element, selector) => {
+      const part = element.querySelector(selector)!.getBoundingClientRect()
+      const { top, bottom } = element.getBoundingClientRect()
+      return part.top >= top && part.bottom <= bottom + 1
+    }, selector)
+  await expect.poll(() => isInView('.point-readout')).toBe(true)
+  await expect.poll(() => isInView('.map__colour-bar')).toBe(true)
+  // The levels are below them, for who scrolls
+  const [bar, key] = await Promise.all([
+    plate.locator('.map__colour-bar').boundingBox(),
+    plate.getByText('Threshold levels').boundingBox(),
+  ])
+  expect(key!.y).toBeGreaterThan(bar!.y)
+})

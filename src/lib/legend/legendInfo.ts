@@ -193,3 +193,29 @@ export function getExceededTop(
   }
   return value > top.lowerValue ? top.lowerValue : undefined
 }
+
+/**
+ * Where a value is on a bar with evenly spaced values, from 0 to 1. Outside
+ * the scale it is at the end of the bar.
+ */
+export function getBarPosition(
+  values: number[],
+  value: number,
+): number | undefined {
+  const last = values.length - 1
+  if (last < 1 || values[last] <= values[0]) return undefined
+  if (value <= values[0]) return 0
+  if (value >= values[last]) return 1
+  const above = values.findIndex((limit) => limit > value)
+  const [from, to] = [values[above - 1], values[above]]
+  return (above - 1 + (value - from) / (to - from)) / last
+}
+
+/** The class of a value in a list; none below the lowest one */
+export function findClass(
+  colourMap: ColourMap,
+  value: number | undefined,
+): ColourMap[number] | undefined {
+  if (value === undefined) return undefined
+  return getTopEntry(colourMap.filter(({ lowerValue }) => lowerValue <= value))
+}

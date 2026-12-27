@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
+  findClass,
+  getBarPosition,
   getExceededTop,
   getLegendHeading,
   headingText,
@@ -186,5 +188,34 @@ describe('values above the scale', () => {
   it('says nothing for named classes', () => {
     const classes = [{ lowerValue: 0, color: '#000000', label: 'Dry soil' }]
     expect(getExceededTop(classes, 5)).toBeUndefined()
+  })
+})
+
+describe('the mark of a value on the scale', () => {
+  it('is between the evenly spaced values, and at the ends outside them', () => {
+    const values = [0, 1, 5, 25]
+    expect(getBarPosition(values, 1)).toBeCloseTo(1 / 3)
+    expect(getBarPosition(values, 3)).toBeCloseTo(0.5)
+    expect(getBarPosition(values, -2)).toBe(0)
+    expect(getBarPosition(values, 40)).toBe(1)
+    expect(getBarPosition([3], 3)).toBeUndefined()
+  })
+
+  it('is the class that the value is in, not one for no data', () => {
+    const entry = (lowerValue: number, label: string) => ({
+      lowerValue,
+      label,
+      color: '#0000ff',
+    })
+    const classes = [
+      entry(-999, 'No data'),
+      entry(0, '0'),
+      entry(5, '20'),
+      entry(25, '>= 100'),
+    ]
+    expect(findClass(classes, 7)?.label).toBe('20')
+    expect(findClass(classes, 25)?.label).toBe('>= 100')
+    expect(findClass(classes, -1)).toBeUndefined()
+    expect(findClass(classes, undefined)).toBeUndefined()
   })
 })

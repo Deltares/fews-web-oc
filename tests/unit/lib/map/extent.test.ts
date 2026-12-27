@@ -1,6 +1,7 @@
 import { LngLatBounds } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import {
+  findUsefulBox,
   getExtentHint,
   getLocationsBox,
   isInView,
@@ -86,5 +87,16 @@ describe('boxes', () => {
   it('knows a layer of the whole world', () => {
     expect(isWorldBox(box(-180, -85, 180, 85))).toBe(true)
     expect(isWorldBox(box(-30, 30, 60, 70))).toBe(false)
+  })
+
+  it('finds the first box that says where to look', () => {
+    const basin = box(3, 50, 7, 53)
+    expect(findUsefulBox([undefined, basin])).toBe(basin)
+    expect(findUsefulBox([box(-180, -85, 180, 85), basin])).toBe(basin)
+    // West just east of east, or no size at all
+    expect(findUsefulBox([box(0.1, -85, -0.1, 85)])).toBeUndefined()
+    expect(findUsefulBox([box(180, -85, 180, 85)])).toBeUndefined()
+    // Across the date line
+    expect(findUsefulBox([box(170, 0, -170, 10)])?.getEast()).toBe(190)
   })
 })

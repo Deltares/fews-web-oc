@@ -44,7 +44,9 @@
       @doubleclick="onCoordinateClick"
     />
     <MapThemeProvider
-      v-if="currentColourScale || crossedLevels.length"
+      v-if="
+        currentColourScale || legendPending || crossedLevels.length || pointText
+      "
       class="tw:contents"
     >
       <MapLegend
@@ -66,8 +68,34 @@
         :bottom="offsetBottomControls"
         :slider="legendSlider"
         @placeSlider="sliderPlacement = $event"
-      />
+        :hasReadout="!!pointText"
+        :isReadoutPending="isPointPending"
+        :readoutSubject="pointSubject"
+        :mark="pointMark"
+      >
+        <template v-if="pointText" #readout>
+          <PointReadout
+            :text="pointText"
+            :hasFailed="pointState?.status === 'failed'"
+            :canOpenChart="!isPointInChart"
+            @close="point = undefined"
+            @retry="retryPoint"
+            @openChart="openPointChart"
+          />
+        </template>
+      </MapLegend>
     </MapThemeProvider>
+    <MapPointPicker
+      v-if="!independentContext"
+      :enabled="canReadPoint && showLayerControls"
+      :point="pointText && !isPointInChart ? point : undefined"
+      :areLocationsClickable="settings.locationsLayer.singleClickAction"
+      :isInUse="(place) => mapTools?.isUsedAt(place) ?? false"
+      :spoken="pointText?.spoken ?? ''"
+      :quiet="isAnyTimeBusy"
+      @pick="pickPoint"
+      @undo="point = formerPoint"
+    />
     <SelectedCoordinateLayer
       :coordinate="selectedCoordinate"
       @coordinate-moved="onCoordinateMoved"
@@ -118,7 +146,7 @@
         @zoomToLayer="extentControl?.zoomToLayer()"
       />
     </MapThemeProvider>
-    <MapToolsControl :docked="toolsDocked" />
+    <MapToolsControl ref="mapTools" :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
       v-model:docked="toolsDocked"
@@ -433,6 +461,7 @@ import StreamlinesButton from '@/components/wms/panel/StreamlinesButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import debounce from 'lodash-es/debounce'
+import { isEqual } from 'lodash-es'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import {
   LngLat,
@@ -485,6 +514,9 @@ import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
 import { useWmsEnsembles } from '@/services/useWmsEnsembles'
 import MapExtentControl from '@/components/map/MapExtentControl.vue'
+import MapPointPicker from '@/components/map/MapPointPicker.vue'
+import PointReadout from '@/components/wms/PointReadout.vue'
+import { usePointReadout } from '@/services/usePointReadout'
 import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
@@ -734,6 +766,7 @@ const isAnyTimeBusy = computed(
 )
 const {
   drawn: drawnLayer,
+  picture,
   pictureTime,
   hasFailed: hasDrawFailed,
   status: pictureStatus,
@@ -797,9 +830,14 @@ const streamlinesCaption = computed(() => {
   const isMoving = showLayer.value && layerKind.value === LayerKind.Streamline
   // Nothing moves in a picture
   if (!isMoving || !title || props.independentContext) return undefined
-  return animatedVectors?.particleType === 'wave-crest'
-    ? t('wms.movingCrests', { layer: title })
-    : t('wms.movingLines', { layer: title })
+  const kind =
+    animatedVectors?.particleType === 'wave-crest'
+      ? 'movingCrests'
+      : 'movingLines'
+  // The heading above it has the name of the layer
+  return legendHeading.value?.quantity
+    ? t(`wms.${kind}Short`)
+    : t(`wms.${kind}`, { layer: title })
 })
 
 const localPinia = props.independentContext ? createPinia() : undefined
@@ -1131,7 +1169,9 @@ const legendHeading = computed(() => {
   const label = doShowAggregated.value ? selectedAggregationLabel.value : null
   const item = aggregations.value.find(({ id }) => id === label)
   const scale = currentColourScale.value
-  if (!props.layerCapabilities || !scale) return undefined
+  if (!props.layerCapabilities || !(scale || legendPending.value)) {
+    return undefined
+  }
   // Without the start of a run, FEWS says nothing about where a sum starts.
   // Not item.startDate: that follows the slider, ahead of the picture
   const run = runStart.value
@@ -1140,7 +1180,7 @@ const legendHeading = computed(() => {
   return getLegendHeading(
     {
       quantity: props.layerCapabilities.title,
-      unit: scale.unit,
+      unit: scale?.unit,
       aggregation: item && {
         type: item.type,
         label: item.label,
@@ -1168,19 +1208,26 @@ function isSameDisplayDay(first: Date, second: Date): boolean {
   return toDisplayDateTime(first).hasSame(toDisplayDateTime(second), 'day')
 }
 
-// The highest values of the layer are of all members and of no elevation
 // Colours of another range than the picture has would mislead
 const legendPending = computed(() => {
   const scale = currentColourScale.value
-  if (!scale || scale.legendRange === scale.requestRange) return undefined
+  if (!scale) {
+    // Nothing to try again in a picture
+    return props.independentContext
+      ? undefined
+      : colourScalesStore.missingScales[currentColourScaleIds.value[0]]
+  }
+  if (scale.legendRange === scale.requestRange) return undefined
   return scale.hasLegendFailed ? 'failed' : 'loading'
 })
 
 function retryLegend(): void {
   const id = currentColourScale.value?.id
   if (id) void colourScalesStore.loadLegend(id, { again: true })
+  else addScalesForStyles(legendLayerStyles.value ?? [])
 }
 
+// The highest values of the layer are of all members and of no elevation
 const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
@@ -1370,6 +1417,78 @@ function onCoordinateClick(
     +roundCoordinateToString(event.lngLat.lng),
   )
 }
+
+const isLayerReadable = computed(
+  () =>
+    // The same conditions as for the chart of a point
+    props.settings.wmsLayer.doubleClickAction &&
+    (props.layerCapabilities?.onlyGrids ?? true) &&
+    !!props.layerCapabilities?.boundingBox &&
+    // Which of its two directions would the value be of?
+    layerKind.value === LayerKind.Static,
+)
+/** The chosen picture, once it is on the map or has failed */
+const settledPicture = computed(() => {
+  const chosen = getChosenLayerOptions()
+  const onMap =
+    picture.value ?? (hasDrawFailed.value ? layerOptions.value : undefined)
+  return isEqual(chosen, onMap) ? chosen : undefined
+})
+/** Not at each renewal of the capabilities, only when they tell of new data */
+const dataVersion = computed(() => {
+  const { firstValueTime, lastValueTime, completelyMissing } =
+    props.layerCapabilities ?? {}
+  return [firstValueTime, lastValueTime, completelyMissing].join()
+})
+const {
+  point,
+  formerPoint,
+  state: pointState,
+  text: pointText,
+  isPending: isPointPending,
+  mark: pointMark,
+  canRead: canReadPoint,
+  pick: pickPoint,
+  retry: retryPoint,
+} = usePointReadout({
+  nodeId: () => props.nodeId,
+  layerState: () => props.layerState,
+  isLayerShown: showLayer,
+  isReadable: isLayerReadable,
+  hasNoData,
+  layerBox,
+  picture: settledPicture,
+  info: () => ({
+    times: props.times ?? [],
+    aggregationType: aggregations.value[0]?.type,
+    runStart: runStart.value,
+    dataVersion: dataVersion.value,
+    hasElevation: layerHasElevation.value,
+  }),
+  isBusy: () => isAnyTimeBusy.value || !!panel?.hidden.value,
+  member: () =>
+    canSelectEnsemble.value
+      ? ensembleSelection.value?.ensembleMemberId
+      : undefined,
+  scaleUnit: () => currentColourScale.value?.unit,
+})
+const pointSubject = computed(() =>
+  [props.layerName, point.value?.lng, point.value?.lat].join(),
+)
+const mapTools = useTemplateRef('mapTools')
+
+function openPointChart(): void {
+  if (point.value) onCoordinateMoved(point.value.lat, point.value.lng)
+}
+/** The chart has a mark of its own on the map */
+const isPointInChart = computed(() => {
+  const { lat, lng } = point.value ?? {}
+  if (lat === undefined || lng === undefined) return false
+  return (
+    +roundCoordinateToString(lat) === Number(props.latitude ?? Number.NaN) &&
+    +roundCoordinateToString(lng) === Number(props.longitude ?? Number.NaN)
+  )
+})
 
 function onCoordinateMoved(lat: number, lng: number): void {
   emit(
