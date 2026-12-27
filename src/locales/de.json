@@ -1153,5 +1153,10 @@
       "manyRunUntil": "{counted} dauern an, bis {date}",
       "manyRunFrom": "{counted} dauern an, ab {date}"
     }
+  },
+  "locationCard": {
+    "peak": "Spitze",
+    "onMap": "In diesem Teil der Karte",
+    "more": "{count} weiterer: zum Anzeigen hineinzoomen | {count} weitere: zum Anzeigen hineinzoomen"
   }
 }

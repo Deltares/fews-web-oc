@@ -183,6 +183,10 @@ function toFeatures(locations: StoryLocation[]) {
   )
 }
 
+/** Whether the crossings come with their highest value */
+let hasPeaks = false
+const peak = { maxValue: 215.01, maxValueTime: '2026-01-13T12:00:00Z' }
+
 /** The thresholds answer: `ahead` adds a crossing that the locations lack */
 function thresholds(locations: StoryLocation[], ahead: string | undefined) {
   const crossed = [
@@ -190,6 +194,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
       level ? [[toId(name), level]] : [],
     ),
     ...(ahead ? [['lock', ahead]] : []),
+    ...(hasPeaks ? [['weir', 'watch']] : []),
   ]
   return {
     id: node.id,
@@ -203,6 +208,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
       parameterId: 'H',
       warningLevelId,
       severity: levels.find((level) => level.id === warningLevelId)!.severity,
+      ...(hasPeaks && peak),
     })),
   }
 }
@@ -379,6 +385,9 @@ function mockRequests(
         }),
       )
     }
+    if (url.pathname.endsWith('/actions')) {
+      return Promise.resolve(Response.json({ results: [] }))
+    }
     if (url.pathname.endsWith('/parameters')) {
       return Promise.resolve(Response.json({ timeSeriesParameters: [] }))
     }
@@ -408,11 +417,16 @@ const Scenario = defineComponent({
     phoneControls: { type: String, default: 'button' },
     /** From side to side, as the map is on a phone */
     fullWidth: Boolean,
+    /** The crossings have their highest value, and the weir crosses two */
+    hasPeaks: Boolean,
+    /** Whether a click on a location opens its chart */
+    canClick: { type: Boolean, default: true },
     /** The id of a chosen threshold level */
     level: { type: String, default: undefined },
   },
   setup(props) {
     ahead = undefined
+    hasPeaks = props.hasPeaks
     const systemTick = mockRequests(
       props.locations,
       props.countOnly,
@@ -495,6 +509,7 @@ const Scenario = defineComponent({
             : defaults.map.overlays,
           locationsLayer: {
             ...locationsLayer,
+            singleClickAction: props.canClick,
             locationSearchEnabled: hasControl.value,
             minZoom: { ...locationsLayer.minZoom, level: props.minZoom },
           },
@@ -610,6 +625,38 @@ export const Thresholds = withRouter(() => h(Scenario, { locations: few }))
 /** With areas, a line, a level without an icon and a location far away */
 export const Filters = withRouter(() =>
   h(Scenario, { locations: withLabels(mixed) }),
+)
+
+/** Point at a location, or go through the list in the locations control */
+export const LocationCards = withRouter(() =>
+  h(Scenario, { locations: withLabels(mixed), hasPeaks: true }),
+)
+
+/** The same from side to side, as on a phone */
+export const LocationCardsPhone = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    fullWidth: true,
+  }),
+)
+
+/** Where a click on a location opens nothing */
+export const LocationCardsNoChart = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    canClick: false,
+  }),
+)
+
+export const LocationCardsNoChartPhone = withRouter(() =>
+  h(Scenario, {
+    locations: withLabels(mixed),
+    hasPeaks: true,
+    canClick: false,
+    fullWidth: true,
+  }),
 )
 
 export const ZoomRange = withRouter(() =>

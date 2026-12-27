@@ -16,7 +16,7 @@
         class="map-control-panel tw:-m-2 tw:flex tw:flex-col"
         :style="presentation === 'sheet' ? undefined : { width: cssWidth }"
       >
-        <slot :close="close" />
+        <slot :close="close" :isSheet="presentation === 'sheet'" />
       </div>
     </template>
   </UiPopover>

@@ -102,6 +102,13 @@ export function useThresholdKey(options: Options) {
     }
   })
 
+  const staleSince = computed(() => {
+    if (isOfOverview.value) {
+      return store.request.stale ? store.request.checkedAt : undefined
+    }
+    return own.value?.stale.value ? own.value.checkedAt.value : undefined
+  })
+
   return computed<ThresholdKey>(() => ({
     levels: getKeyLevels(
       toValue(options.geojson).features,
@@ -111,5 +118,8 @@ export function useThresholdKey(options: Options) {
     canSelect:
       options.followsLevels && isOfOverview.value && source.value !== undefined,
     isLoading: isLoading.value,
+    crossings: source.value?.crossings ?? [],
+    levelOrder: source.value?.levelOrder ?? [],
+    staleSince: staleSince.value,
   }))
 }

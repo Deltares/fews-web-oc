@@ -1154,5 +1154,10 @@
       "manyRunUntil": "{counted} go on, until {date}",
       "manyRunFrom": "{counted} go on, from {date}"
     }
+  },
+  "locationCard": {
+    "peak": "Peak",
+    "onMap": "In this part of the map",
+    "more": "{count} more: zoom in to list it | {count} more: zoom in to list them"
   }
 }

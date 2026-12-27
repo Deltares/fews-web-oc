@@ -1,7 +1,7 @@
 <template></template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBaseMap } from '@/services/useBaseMap'
 import { useMap } from '@/services/useMap'
 import { useMapIsDark } from '@/services/useMapIsDark'
@@ -86,6 +86,7 @@ const addControl = (mode?: string, open = !props.docked) => {
   terraDrawInstance.on('finish', () => {
     features.value = terraDrawInstance.getSnapshot()
   })
+  control.on('mode-changed', updateDrawing)
   control.on('feature-deleted', () => {
     features.value = terraDrawInstance.getSnapshot()
   })
@@ -123,6 +124,12 @@ const addControl = (mode?: string, open = !props.docked) => {
   map.triggerRepaint()
 }
 
+/** A tool to measure or draw is on, so the whole map is for that */
+const isDrawing = ref(false)
+function updateDrawing() {
+  isDrawing.value = DRAW_MODES.includes(getActiveMode() ?? '')
+}
+
 function getActiveMode() {
   return measureControl?.getTerraDrawInstance()?.getMode()
 }
@@ -139,7 +146,7 @@ function isUsedAt(point: PointLike): boolean {
   const layers = map.getLayersOrder().filter((id) => id.startsWith('td-'))
   return map.queryRenderedFeatures(point, { layers }).length > 0
 }
-defineExpose({ isUsedAt })
+defineExpose({ isUsedAt, isDrawing })
 
 /** Expands the tools on the map and collapses them in the toolbar. */
 function updateExpanded(mode = getActiveMode()) {
@@ -156,6 +163,7 @@ const removeControl = () => {
   if (!map || !measureControl) return
   map.removeControl(measureControl)
   measureControl = null
+  updateDrawing()
 }
 
 onMounted(() => {

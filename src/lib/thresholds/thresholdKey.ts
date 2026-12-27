@@ -38,6 +38,12 @@ export interface ThresholdKey {
   canSelect: boolean
   /** The answer that has the names and counts is still to come */
   isLoading: boolean
+  /** The crossings behind these levels, as far as FEWS sent them */
+  crossings: Crossing[]
+  /** The level ids as FEWS lists them */
+  levelOrder: string[]
+  /** Since when they are not updated, as the last refresh failed */
+  staleSince?: Date
 }
 
 /** What the answer about the node of the map says */

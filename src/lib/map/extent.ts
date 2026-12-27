@@ -1,5 +1,5 @@
 import bbox from '@turf/bbox'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, Geometry } from 'geojson'
 import { LngLatBounds, type Map } from 'maplibre-gl'
 
 /** From this many degrees on, a layer covers the whole world */
@@ -64,4 +64,22 @@ export function getExtentHint(
   const end = map.project(box.getSouthEast())
   const size = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y))
   return size < SMALL_SIZE ? 'small' : undefined
+}
+
+export function getGeometryBounds(
+  geometry: Geometry,
+): LngLatBounds | undefined {
+  const bounds = new LngLatBounds()
+  const add = (coordinates: unknown): void => {
+    if (!Array.isArray(coordinates)) return
+    if (typeof coordinates[0] === 'number') {
+      bounds.extend([coordinates[0], coordinates[1]])
+    } else coordinates.forEach(add)
+  }
+  if (geometry.type === 'GeometryCollection') {
+    geometry.geometries.forEach((part) => {
+      if ('coordinates' in part) add(part.coordinates)
+    })
+  } else add(geometry.coordinates)
+  return bounds.isEmpty() ? undefined : bounds
 }
