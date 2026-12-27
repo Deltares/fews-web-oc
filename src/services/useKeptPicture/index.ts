@@ -260,18 +260,6 @@ export function useKeptPicture(options: Options) {
     }
   }
 
-  /**
-   * Its own run does not have the whole of a sum. Then it is one of the current
-   * run again, but only as long as that is certainly the same one.
-   */
-  function unpinRun(picture: KeptPicture) {
-    const runStart = getRunStart(toValue(options.capabilities))
-    if (isMapNewer.value || !isSameTime(runStart, picture)) {
-      return dropBecause('sumNotInRun')
-    }
-    kept.value = { ...picture, taskRunId: undefined, output: undefined }
-  }
-
   function reset() {
     isWanted.value = false
     isAsked.value = false
@@ -334,7 +322,8 @@ export function useKeptPicture(options: Options) {
     if (!picture || current?.name !== picture.layerName) return
     const { output } = picture
     if (output && !isWithinOutput(picture, current.aggregationLabel, output)) {
-      return unpinRun(picture)
+      // Without the id it could become one of a rerun, which nothing tells
+      return dropBecause('sumNotInRun')
     }
     const next = getKeptLayer(picture, current)
     if (!isEqual(next, layer.value)) layer.value = next

@@ -457,29 +457,57 @@ describe('useKeptPicture', () => {
       expect(map.layer.value?.taskRunId).toBe(id)
     })
 
-    it('is of the current run again for a longer sum', async () => {
-      const map = await setupPinned(runOf('06:00', '15:00'))
-      const sum = { aggregationLabel: '6 hours' }
-      map.requested.value = rain('18:00', sum)
-      await nextTick()
-      expect(map.layer.value).toEqual(rain('17:00', sum))
-      expect(map.isPaused.value).toBe(false)
-    })
-
     it.each([
-      ['a newer run', undefined, '12:00'],
-      ['a chosen run', 'other', '12:00'],
+      ['at once', () => {}],
+      [
+        'after a newer run',
+        (map: ReturnType<typeof setup>) => (map.data.value = dataOf('12:00')),
+      ],
       // As after a rerun
-      ['a refresh', undefined, '06:00'],
-    ])('is gone for a longer sum after %s', async (_, taskRunId, run) => {
+      [
+        'after a refresh',
+        (map: ReturnType<typeof setup>) => (map.data.value = dataOf('06:00')),
+      ],
+      [
+        'after a chosen run',
+        (map: ReturnType<typeof setup>) => {
+          map.taskRunId.value = 'other'
+          map.data.value = dataOf('12:00')
+        },
+      ],
+      // The map can have a rerun before the refresh that tells of it
+      [
+        'after another time',
+        (map: ReturnType<typeof setup>) => {
+          map.requested.value = rain('19:00')
+          map.onMapRequest()
+        },
+      ],
+    ])('is gone for a longer sum %s', async (_, change) => {
       const map = await setupPinned(runOf('06:00', '15:00'))
-      map.taskRunId.value = taskRunId
-      map.data.value = dataOf(run)
+      change(map)
       await nextTick()
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
       map.requested.value = rain('18:00', { aggregationLabel: '6 hours' })
       await nextTick()
       expect(map.kept.value).toBeUndefined()
       expect(map.note.value).toBe('keptPicture.gone.sumNotInRun')
+    })
+
+    it('keeps the id with another level, range, unit or while it plays', async () => {
+      const map = await setupPinned()
+      map.isTimeBusy.value = true
+      for (const more of [
+        { elevation: 5 },
+        { colorScaleRange: '0,50' },
+        { useDisplayUnits: true },
+        { style: 'reds' },
+        { aggregationLabel: '6 hours' },
+      ]) {
+        map.requested.value = rain('19:00', more)
+        await nextTick()
+        expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      }
     })
 
     it('knows of a rerun that came before the answer', async () => {
