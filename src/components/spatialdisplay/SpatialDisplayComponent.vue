@@ -46,10 +46,11 @@
     <AnimatedStreamlineRasterLayer
       v-if="layerKind === LayerKind.Streamline && showLayer && layerOptions"
       v-model:isLoading="isLoading"
-      :key="`streamline-layer-${retries}-${layerOptions.taskRunId ?? ''}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
+      :key="`streamline-layer-${retries}-${layerOptions.taskRunId ?? ''}-${elevationBounds}-${independentContext ? JSON.stringify(layerOptions) : layerOptions.name}`"
       @drawn="onDrawn"
       @failed="onFailed"
       :layerOptions="layerOptions"
+      :hasElevation="layerHasElevation"
       :streamlineOptions="layerCapabilities?.animatedVectors"
       :layerId="mapIds.wms.layer"
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
@@ -832,6 +833,12 @@ const isProvidedDateBusy = useIsProvidedDateBusy()
 const isAnyTimeBusy = computed(
   () => isTimeBusy.value || isProvidedDateBusy.value,
 )
+/** The visualiser of streamlines reads these only at its start */
+const elevationBounds = computed(() => {
+  const elevation = props.layerCapabilities?.elevation
+  if (!elevation) return 'none'
+  return `${elevation.lowerValue ?? ''}:${elevation.upperValue ?? ''}`
+})
 const {
   drawn: drawnLayer,
   picture,
@@ -854,10 +861,10 @@ const {
   requested: layerOptions,
   isLoading,
   isTimeBusy: isAnyTimeBusy,
-  // The streamlines of another task run are a new layer
+  // The streamlines of another task run, or with other levels, are a new layer
   drawnAs: () =>
     layerKind.value === LayerKind.Streamline
-      ? `${layerKind.value} ${retries.value} ${layerOptions.value?.taskRunId}`
+      ? `${layerKind.value} ${retries.value} ${layerOptions.value?.taskRunId} ${elevationBounds.value}`
       : `${layerKind.value} ${retries.value}`,
   isForReport: props.independentContext,
 })

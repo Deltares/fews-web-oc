@@ -75,6 +75,8 @@ const service = {
   visualiser: 'ok' as Answer,
   /** How often it has asked for them */
   visualiserRequests: 0,
+  /** The levels of the layer with streamlines, when it gets them */
+  levels: undefined as { lowerValue?: number; upperValue?: number } | undefined,
   /** The velocities in system units or of a task run */
   otherVelocities: undefined as BodyInit | undefined,
   /** The queries for velocities */
@@ -233,7 +235,9 @@ function answerMap(url: URL): Response | Promise<Response> {
   const query = url.searchParams
   if (!query.has('convertVectortoRG')) return draw(url)
   const isOther =
-    query.get('useDisplayUnits') === 'false' || query.has('taskRunId')
+    query.get('useDisplayUnits') === 'false' ||
+    query.get('elevation') === '5' ||
+    query.has('taskRunId')
   return new Response(isOther ? service.otherVelocities : service.velocities)
 }
 
@@ -289,6 +293,7 @@ async function answerWms(
       .map((layer) => ({
         ...layer,
         ...(times && { times }),
+        ...(layer.name === 'wind' && { elevation: service.levels }),
         lastValueTime: service.lastValueTime ?? layer.lastValueTime,
         ...(service.runStart &&
           !query.has('taskRunId') && {
@@ -318,6 +323,7 @@ function mockRequests(locations: [number, number][]) {
   service.visualiserTimes = undefined
   service.visualiser = 'ok'
   service.visualiserRequests = 0
+  service.levels = undefined
   service.otherVelocities = undefined
   service.velocityQueries = []
   service.maps = []
@@ -486,6 +492,8 @@ export const Default = defineComponent({
           workflows.isSelectingCoordinate = !workflows.isSelectingCoordinate
         },
       ],
+      ['Levels', () => (service.levels = { lowerValue: 0, upperValue: 10 })],
+      ['Levels up to 10', () => (service.levels = { upperValue: 10 })],
       ['Level of the group', () => (sharedElevation.value = 5)],
       ['Visualiser waits', () => (service.visualiser = 'wait')],
       ['System units', () => (userSettings.useDisplayUnits = false)],

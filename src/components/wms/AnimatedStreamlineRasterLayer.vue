@@ -57,10 +57,13 @@ interface Props {
    * while the lines are not what was asked for
    */
   paused?: boolean
+  /** The capabilities say that the layer has levels */
+  hasElevation?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
   enableDoubleClick: false,
   paused: false,
+  hasElevation: false,
 })
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 const emit = defineEmits<{
@@ -177,9 +180,7 @@ addUpdateWatcher(
 addUpdateWatcher(
   () => props.layerOptions.elevation,
   (elevation) => {
-    // A layer without levels also gets the one that a dashboard group shares,
-    // which the visualiser refuses
-    if (!layer?.['elevationBounds']) return
+    if (!layer || !usesElevation()) return
     return layer.setElevation(elevation ?? null)
   },
 )
@@ -221,6 +222,15 @@ addUpdateWatcher(
   },
 )
 
+/**
+ * A layer without levels also gets the one that a dashboard group shares, which
+ * the visualiser refuses. With levels but without the bounds of the visualiser,
+ * which needs both, another level fails visibly.
+ */
+function usesElevation(): boolean {
+  return props.hasElevation || !!layer?.['elevationBounds']
+}
+
 function onFailed(message: string, error: unknown) {
   console.error(message, error)
   isLoading.value = false
@@ -244,7 +254,7 @@ function isOfRequest(
     ask('ensembleId') === ensembleSelection?.ensembleId &&
     ask('ensembleMemberId') === ensembleSelection?.ensembleMemberId &&
     // Without levels, the elevation says nothing about the velocities
-    (!layer?.['elevationBounds'] ||
+    (!usesElevation() ||
       (elevation === undefined ? undefined : Number(elevation)) ===
         (options.elevation ?? undefined)) &&
     ask('taskRunId') === options.taskRunId
@@ -423,6 +433,8 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
   let patience = PATIENCE_MS
   let impatience: ReturnType<typeof setTimeout> | undefined
   layer['updateVelocityField'] = async (doReset: boolean) => {
+    // This request comes first, also when the map moves and it is skipped
+    clearTimeout(mismatchTimer)
     isOutdated = true
     needsReset ||= doReset
     // Also during the first request, so that another choice does not wait for it

@@ -309,6 +309,10 @@ test('keeps lines without levels at the level that a group shares', async ({
   mount,
   page,
 }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
   await open(page, mount)
   await clickMap(page)
   await expect(value(page)).toContainText('0.80')
@@ -324,4 +328,50 @@ test('keeps lines without levels at the level that a group shares', async ({
   await expect(value(page)).toHaveText('1.00 m/s · towards 270° W')
   await expect(details).not.toHaveText(time)
   await hasLines(page)
+  expect(errors.filter((text) => /streamline layer/.test(text))).toEqual([])
+})
+
+/** The capabilities are renewed with these levels */
+async function getLevels(page: Page, levels: 'Levels' | 'Levels up to 10') {
+  await setOtherVelocities(page)
+  await press(page, levels)
+  await press(page, 'Refresh')
+  // The visualiser reads the levels at its start, so it starts anew
+  await expect.poll(() => getService(page, (s) => s.visualiserRequests)).toBe(2)
+  await hasLines(page)
+}
+
+test('reads the lines of a level that the layer gets later', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  await getLevels(page, 'Levels')
+  await expect(value(page)).toContainText('0.80')
+
+  // The same levels once more make no new layer
+  await press(page, 'Refresh')
+  await page.waitForTimeout(1000)
+  expect(await getService(page, (s) => s.visualiserRequests)).toBe(2)
+
+  await press(page, 'Level of the group')
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W')
+  expect((await getVelocityQueries(page)).at(-1)?.elevation).toBe('5')
+})
+
+test('has no value of another level when the layer has one bound', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  await getLevels(page, 'Levels up to 10')
+  await expect(value(page)).toContainText('0.80')
+
+  // The visualiser refuses a level without both bounds
+  await press(page, 'Level of the group')
+  await expect(value(page)).toHaveText('Picture not loaded')
 })
