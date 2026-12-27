@@ -49,7 +49,8 @@ export function findNearestDateIndex(
  * intervals before and after the one that `time` is in. That interval itself
  * does not count, so a gap is longer than the step around it. With one
  * interval it is that one, and 0 with less than two times. A time outside the
- * times takes the first or last interval.
+ * times counts as in the first or last interval, so it takes the interval next
+ * to that one. The items must be in ascending order of time.
  */
 export function getStepAround<T>(
   items: readonly T[],

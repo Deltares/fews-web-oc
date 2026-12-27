@@ -91,7 +91,10 @@ export function useSsdCapabilities(
     // Update the available dates for this display.
     if (panel.value.dimension) {
       if (panel.value.dimension.period) {
-        dates.value = datesFromPeriod(panel.value.dimension.period)
+        // The steps of the slider are searched, so they must ascend
+        dates.value = datesFromPeriod(panel.value.dimension.period).sort(
+          (first, second) => first.getTime() - second.getTime(),
+        )
       }
     }
   })
