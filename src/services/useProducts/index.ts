@@ -60,6 +60,8 @@ export function useProducts(
 
     if (!startForecastTime || !endForecastTime) {
       products.value = []
+      // A request that is still under way does not count anymore
+      isLoading.value = false
       return true
     }
 

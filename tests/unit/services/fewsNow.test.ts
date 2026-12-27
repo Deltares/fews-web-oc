@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
+import {
+  PiArchiveWebserviceProvider,
+  PiWebserviceProvider,
+} from '@deltares/fews-pi-requests'
 import { addDuration, toShortHumanReadableDate } from '@/lib/date'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import { getBrushDomain } from '@/lib/charts/brush'
 import { createCollection } from '@/lib/analysis/collection'
 import { parseDatePeriod } from '@/lib/download/smartQuery'
+import type { IntervalItem } from '@/lib/TimeControl/interval'
 import { toCheckedTime } from '@/lib/thresholds/checkedTime'
 import { useDayLabel } from '@/components/logdisplay/useDayLabel'
 import { getUiNow, configureUi } from '@/components/ui/config'
@@ -15,6 +19,7 @@ import { systemTimeAuthority } from '@/services/system-time'
 import { SystemTimeAuthority } from '@/services/system-time/authority'
 import { useLogDisplayLogs } from '@/services/useLogDisplayLogs'
 import { useNowDefault } from '@/services/useNowDefault'
+import { useProducts } from '@/services/useProducts'
 import type { DataAnalysisDisplayElement } from '@deltares/fews-pi-requests'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -239,6 +244,29 @@ describe('logs of an earlier period', () => {
     expect(logMessages.value.map(({ text }) => text)).toEqual([
       'of the FEWS time',
     ])
+    scope.stop()
+  })
+})
+
+describe('products', () => {
+  test('are not loading anymore when there is no period to ask for', async () => {
+    vi.spyOn(
+      PiArchiveWebserviceProvider.prototype,
+      'getProductsMetaData',
+    ).mockReturnValue(new Promise(() => {}))
+    const period = shallowRef<IntervalItem>({
+      start: { days: -1 },
+      end: { days: 0 },
+    })
+    const scope = effectScope()
+    const { isLoading } = scope.run(() =>
+      useProducts('https://example.test', period, [{ id: 'product' }] as never),
+    )!
+    expect(isLoading.value).toBe(true)
+
+    period.value = {}
+    await nextTick()
+    expect(isLoading.value).toBe(false)
     scope.stop()
   })
 })
