@@ -227,13 +227,12 @@ function mergeValues(all: ZonedSeries[]) {
   return { values, contradictions: [...contradictions] }
 }
 
-/** The number for a point, from the answers to its query */
-export function readPointValue(
+/** All series of the member that the map shows */
+function getSeries(
   responses: TimeSeriesResponse[],
-  query: PointQuery,
-): PointResult {
-  const { ensembleMemberId } = query.filter
-  const all = responses
+  ensembleMemberId?: string,
+): ZonedSeries[] {
+  return responses
     .flatMap(({ timeSeries = [], timeZone }) =>
       timeSeries.map((series) => ({ ...series, timeZone })),
     )
@@ -241,6 +240,49 @@ export function readPointValue(
       const member = header?.ensembleMemberId
       return !member || !ensembleMemberId || member === ensembleMemberId
     })
+}
+
+/** The sum over the period; undefined when the steps cannot be added up */
+function readSum(
+  all: ZonedSeries[],
+  { values, contradictions }: ReturnType<typeof mergeValues>,
+  query: PointQuery,
+): PointResult | undefined {
+  const unit = getUnit(all[0])
+  const size = getStepSize(all[0])
+  const expected = countSteps(query, size)
+  if (!query.start || !size || expected === undefined || isRate(unit)) return
+
+  const start = query.start.getTime()
+  const isInPeriod = (step: number) =>
+    step > start && step <= query.time.getTime()
+  if (contradictions.some(isInPeriod)) return { status: 'several' }
+
+  const steps = [...values].filter(([step]) => isInPeriod(step))
+  if (steps.length === 0) return { status: 'none', kind: 'sum' }
+  // With their steps at other moments a part would count twice
+  const moments = new Set(steps.map(([step]) => (step - start) % size))
+  if (all.length > 1 && moments.size > 1) return { status: 'several' }
+
+  return {
+    status: 'value',
+    kind: 'sum',
+    unit,
+    value: steps.reduce((sum, [, value]) => sum + value, 0),
+    steps: {
+      found: steps.length,
+      expected: Math.max(expected, steps.length),
+    },
+  }
+}
+
+/** The number for a point, from the answers to its query */
+export function readPointValue(
+  responses: TimeSeriesResponse[],
+  query: PointQuery,
+): PointResult {
+  const { ensembleMemberId } = query.filter
+  const all = getSeries(responses, ensembleMemberId)
   const [series] = all
   if (!series) return { status: 'none' }
   const isClear = all.every(
@@ -251,39 +293,16 @@ export function readPointValue(
   )
   if (!isClear) return { status: 'several' }
 
-  const { values, contradictions } = mergeValues(all)
-  const unit = getUnit(series)
-  const start = query.start?.getTime()
-  const time = query.time.getTime()
-  if (query.kind === 'sum' && start !== undefined && !isRate(unit)) {
-    const size = getStepSize(series)
-    const expected = countSteps(query, size)
-    if (size !== undefined && expected !== undefined) {
-      const isInPeriod = (step: number) => step > start && step <= time
-      if (contradictions.some(isInPeriod)) return { status: 'several' }
-      const steps = [...values].filter(([step]) => isInPeriod(step))
-      if (steps.length === 0) return { status: 'none', kind: 'sum' }
-      // With their steps at other moments a part would count twice
-      const moments = new Set(steps.map(([step]) => (step - start) % size))
-      if (all.length > 1 && moments.size > 1) return { status: 'several' }
-      return {
-        status: 'value',
-        kind: 'sum',
-        unit,
-        value: steps.reduce((sum, [, value]) => sum + value, 0),
-        steps: {
-          found: steps.length,
-          expected: Math.max(expected, steps.length),
-        },
-      }
-    }
-  }
+  const merged = mergeValues(all)
+  const sum = query.kind === 'sum' ? readSum(all, merged, query) : undefined
+  if (sum) return sum
 
-  if (contradictions.includes(time)) return { status: 'several' }
-  const value = values.get(time)
+  const time = query.time.getTime()
+  if (merged.contradictions.includes(time)) return { status: 'several' }
+  const value = merged.values.get(time)
   if (value === undefined) return { status: 'none' }
   const kind = query.kind === 'step' ? 'step' : 'stepOnly'
-  return { status: 'value', kind, unit, value }
+  return { status: 'value', kind, unit: getUnit(series), value }
 }
 
 /** Never "0" for a value that is not 0 */
