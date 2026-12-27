@@ -1,18 +1,25 @@
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
+import { RESYNC_INTERVAL_MS } from './model'
 
 export async function fetchFewsIsoTimestamp(): Promise<Date> {
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
+  // Given up when the next one is asked, so requests without an answer do not
+  // pile up and take the connections to FEWS
+  const controller = new AbortController()
+  const giveUp = setTimeout(() => controller.abort(), RESYNC_INTERVAL_MS)
   try {
     const piProvider = new PiWebserviceProvider(baseUrl, {
-      transformRequestFn: createTransformRequestFn(),
+      transformRequestFn: createTransformRequestFn({ controller }),
     })
     const time = await piProvider.getSystemTime()
     return parseIsoSystemTime(parseSystemTimePayload(time))
   } catch (error) {
     throw new Error(`Failed to fetch FEWS system time: ${error}`)
+  } finally {
+    clearTimeout(giveUp)
   }
 }
 

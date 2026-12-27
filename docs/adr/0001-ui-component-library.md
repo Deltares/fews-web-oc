@@ -1263,8 +1263,8 @@ through Module Federation. Usage: `packages/ui/README.md`.
   In the WebOC the package name resolves to that entry, so host and package
   can't differ. Left out for now: `jsonforms`, `layout` and `drawer`.
 - **No app code in the components.** They read the locale, texts, display
-  time zone, touch density and FEWS icon URL from `ui/config`
-  (`configureUi`); `src/plugins/ui.ts` connects it to the WebOC. The router
+  time zone, time of now (`now`), touch density and FEWS icon URL from
+  `ui/config` (`configureUi`); `src/plugins/ui.ts` connects it to the WebOC. The router
   comes from the Vue app, if it has one. `build/boundary.ts` fails the
   package build, and `tests/unit/lib/uiPackage.test.ts` the unit tests, when
   the entry reaches a module of the app.

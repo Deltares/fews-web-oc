@@ -85,7 +85,7 @@
   </div>
   <PanelRefreshFooter
     :timestamp="lastUpdatedTimestamp"
-    :loading="isLoading"
+    :loading="isLoading || isAwaitingNow"
     @refresh="refreshLogs()"
   />
 </template>
@@ -163,6 +163,7 @@ const debouncedSearch = refDebounced(search, filterDebounce)
 // Unset until the time of now is known
 const now = ref<Date>()
 useNowDefault((time) => (now.value = time))
+const isAwaitingNow = computed(() => !!period.value && !now.value)
 
 const baseFilters = computed(() => {
   const logDisplayId = props.logDisplay.id ?? ''
@@ -178,8 +179,9 @@ const baseFilters = computed(() => {
   const start = new Date(
     now.value.getTime() + period.value.startOffsetSeconds * 1000,
   )
+  // 5 seconds more, so that a message that was just posted is not left out
   const end = new Date(
-    now.value.getTime() + period.value.endOffsetSeconds * 1000,
+    now.value.getTime() + (period.value.endOffsetSeconds + 5) * 1000,
   )
   const startTime = convertJSDateToFewsPiParameter(start)
   const endTime = convertJSDateToFewsPiParameter(end)

@@ -24,9 +24,14 @@ const rules = {
 const message =
   "This is the clock of the computer. For data use the FEWS time: systemTimeAuthority.now() or useNowDefault. A timer, animation or cache age is an exception: say so in an 'eslint-disable-next-line no-restricted-syntax -- why' comment."
 const computerClock = [
-  'NewExpression[callee.name="Date"][arguments.length=0]',
+  // new Date(), also as new globalThis.Date()
+  'NewExpression:matches([callee.name="Date"], [callee.property.name="Date"])[arguments.length=0]',
+  // Date() without new is the time of now, whatever it is given
+  'CallExpression:matches([callee.name="Date"], [callee.property.name="Date"])',
+  'MemberExpression:matches([object.name="Date"], [object.property.name="Date"])[property.name="now"]',
   'CallExpression[callee.object.name="DateTime"][callee.property.name=/^(now|local|utc)$/][arguments.length=0]',
-  'MemberExpression[object.name="Date"][property.name="now"]',
+  // DateTime.local({ zone }) with options only
+  'CallExpression[callee.object.name="DateTime"][callee.property.name=/^(local|utc)$/][arguments.length=1][arguments.0.type="ObjectExpression"]',
 ].map((selector) => ({ selector, message }))
 
 export default defineConfig([

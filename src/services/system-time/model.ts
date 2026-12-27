@@ -1,3 +1,6 @@
+/** How often the time of FEWS is asked for */
+export const RESYNC_INTERVAL_MS = 60_000
+
 export interface SystemTimeAnchor {
   baseSystemTimeMs: number
   fetchedAtClientMs: number

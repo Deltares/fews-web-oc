@@ -6,10 +6,14 @@ import { useSystemTimeStore } from '@/stores/systemTime'
 
 let backendTime = new Date('2026-10-29T12:00:00Z')
 let backendFails = false
+let backendHangs = false
+let asked = 0
 
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
     syncFromBackend: async () => {
+      asked++
+      if (backendHangs) await new Promise(() => {})
       if (backendFails) throw new Error('no answer')
       return { systemTime: backendTime, fetchedAtClientMs: Date.now() }
     },
@@ -27,6 +31,8 @@ describe('useSystemTimeStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     backendFails = false
+    backendHangs = false
+    asked = 0
     backendTime = new Date('2026-10-29T12:00:00Z')
     setActivePinia(createPinia())
   })
@@ -53,6 +59,16 @@ describe('useSystemTimeStore', () => {
 
     expect(store.startTime).toEqual(new Date('2026-10-28T12:01:00Z'))
     expect(store.endTime).toEqual(new Date('2026-10-29T18:01:00Z'))
+  })
+
+  it('asks again without an answer to the first request', async () => {
+    backendHangs = true
+    useSystemTimeStore()
+    await flush()
+    expect(asked).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(2)
   })
 
   it('keeps a custom period on a sync', async () => {

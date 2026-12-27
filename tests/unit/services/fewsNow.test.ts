@@ -17,6 +17,7 @@ import { getUiNow, configureUi } from '@/components/ui/config'
 import { configManager } from '@/services/application-config'
 import { systemTimeAuthority } from '@/services/system-time'
 import { SystemTimeAuthority } from '@/services/system-time/authority'
+import { RESYNC_INTERVAL_MS } from '@/services/system-time/model'
 import { useLogDisplayLogs } from '@/services/useLogDisplayLogs'
 import { useNowDefault } from '@/services/useNowDefault'
 import { useProducts } from '@/services/useProducts'
@@ -114,6 +115,62 @@ describe('useNowDefault', () => {
     await authority.syncFromBackend()
     await nextTick()
     expect(set).toEqual([FEWS_NOW.toISOString()])
+    stop()
+  })
+})
+
+test('a FEWS clock that stands still is not a jump at each sync', async () => {
+  const authority = new SystemTimeAuthority()
+  answerWith(FEWS_NOW)
+  await authority.syncFromBackend()
+  const { set, stop } = defaults(authority)
+
+  for (let sync = 0; sync < 5; sync++) {
+    // The answer takes a while, on top of the interval
+    vi.advanceTimersByTime(RESYNC_INTERVAL_MS + 2_000)
+    await authority.syncFromBackend()
+    await nextTick()
+  }
+  expect(set).toEqual([FEWS_NOW.toISOString()])
+  stop()
+})
+
+describe('without an answer of FEWS', () => {
+  /** Holds the answers for the time; gives the first one when asked */
+  function holdTime() {
+    const answers: ((time: string) => void)[] = []
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getSystemTime',
+    ).mockImplementation(
+      () => new Promise<string>((resolve) => answers.push(resolve)),
+    )
+    return answers
+  }
+
+  test('the clock of the computer is taken after 5 s, until the answer', async () => {
+    const authority = new SystemTimeAuthority()
+    const answers = holdTime()
+    const synced = authority.syncFromBackend()
+    const { set, stop } = defaults(authority)
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(authority.isAwaitingFews()).toBe(true)
+    expect(set).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(set).toEqual([
+      new Date(COMPUTER_NOW.getTime() + 5_000).toISOString(),
+    ])
+
+    // Asking again does not make it wait again
+    void authority.syncFromBackend().catch(() => {})
+    expect(authority.isAwaitingFews()).toBe(false)
+
+    answers[0](FEWS_NOW.toISOString())
+    await synced
+    await nextTick()
+    expect(set.at(-1)).toBe(FEWS_NOW.toISOString())
+    expect(set).toHaveLength(2)
     stop()
   })
 })
@@ -249,6 +306,53 @@ describe('logs of an earlier period', () => {
 })
 
 describe('products', () => {
+  /** The end of the period that is asked for */
+  async function askedEnd(period: IntervalItem) {
+    const asked = vi
+      .spyOn(PiArchiveWebserviceProvider.prototype, 'getProductsMetaData')
+      .mockReturnValue(new Promise(() => {}))
+    const scope = effectScope()
+    scope.run(() =>
+      useProducts('https://example.test', period, [{ id: 'product' }] as never),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    scope.stop()
+    return asked.mock.lastCall?.[0].endForecastTime
+  }
+
+  // The T0 of an upload is on the clock of the computer
+  test.each([
+    ['5 seconds', -5_000, '2026-12-27T09:00:00Z'],
+    ['10 minutes', -600_000, '2026-12-27T09:00:00Z'],
+    ['nothing', 0, '2026-12-27T09:00:00Z'],
+    ['10 minutes ahead', 600_000, '2026-12-27T09:10:00Z'],
+  ])(
+    'until now end at the later clock, with FEWS %s behind',
+    async (_, offset, end) => {
+      systemTimeAuthority.setFallbackRunningNow(
+        new Date(COMPUTER_NOW.getTime() + offset),
+      )
+      const period = { start: { days: -1 }, end: { days: 0 } }
+      expect(await askedEnd(period)).toBe(end)
+    },
+  )
+
+  test('of a period in the past end in FEWS time', async () => {
+    systemTimeAuthority.setFallbackRunningNow(FEWS_NOW)
+    const period = { start: { days: -2 }, end: { days: -1 } }
+    expect(await askedEnd(period)).toBe('2025-11-13T08:31:00Z')
+  })
+
+  test('are loading while FEWS is awaited', () => {
+    vi.spyOn(systemTimeAuthority, 'isAwaitingFews').mockReturnValue(true)
+    const scope = effectScope()
+    const { isLoading } = scope.run(() =>
+      useProducts('https://example.test', {}, []),
+    )!
+    expect(isLoading.value).toBe(true)
+    scope.stop()
+  })
+
   test('are not loading anymore when there is no period to ask for', async () => {
     vi.spyOn(
       PiArchiveWebserviceProvider.prototype,

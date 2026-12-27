@@ -97,6 +97,54 @@ test('log display: the last days of FEWS, with its Today', async ({
   await page.screenshot({ path: test.info().outputPath('log-display.png') })
 })
 
+test('log display: waits 5 seconds at most, and follows a late answer', async ({
+  mount,
+  page,
+}) => {
+  await page.clock.install()
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/LogDisplay')
+  // Loading, and no number of messages yet
+  await expect(component.getByText('…', { exact: true })).toBeVisible()
+  await expect(
+    component.getByRole('button', { name: 'Refresh' }),
+  ).toHaveAttribute('aria-busy', 'true')
+  expect(fews.requests('logdisplay')).toHaveLength(0)
+
+  await page.clock.fastForward(5_000)
+  const year = await page.evaluate(() => new Date().getFullYear())
+  await expect.poll(() => fews.requests('logdisplay').length).toBe(1)
+  expect(days(fews.requests('logdisplay')[0], 'endTime')[0]).toMatch(
+    String(year),
+  )
+
+  fews.answer()
+  await expect.poll(() => fews.requests('logdisplay').length).toBe(2)
+  expect(days(fews.requests('logdisplay')[1], 'startTime', 'endTime')).toEqual([
+    '2025-11-12',
+    '2025-11-14',
+  ])
+})
+
+test('a request for the time without an answer is given up', async ({
+  mount,
+  page,
+}) => {
+  await page.clock.install()
+  await mockFews(page)
+  const failed: string[] = []
+  page.on('requestfailed', (request) => failed.push(request.url()))
+  const component = await mount('services/useNowDefault/FewsTime/LogDisplay')
+  await expect(component.getByRole('button', { name: 'Refresh' })).toBeVisible()
+
+  await page.clock.fastForward(30_000)
+  expect(failed.filter((url) => url.includes('systemtime'))).toHaveLength(0)
+  await page.clock.fastForward(30_000)
+  await expect
+    .poll(() => failed.filter((url) => url.includes('systemtime')).length)
+    .toBe(1)
+})
+
 test('log panel: the last day before the FEWS time', async ({
   mount,
   page,
@@ -113,6 +161,10 @@ test('log panel: the last day before the FEWS time', async ({
     '2025-11-13',
     '2025-11-14',
   ])
+  // A little after now, for a message that was just posted
+  expect(fews.requests('logdisplay')[0].searchParams.get('endTime')).toMatch(
+    /^2025-11-14T08:31:0[5-9]Z$/,
+  )
   await page.screenshot({ path: test.info().outputPath('log-panel.png') })
 })
 

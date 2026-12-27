@@ -13,10 +13,8 @@ import {
   ArchiveProductSet,
   Constraints,
 } from '@/lib/products/documentDisplay'
-import {
-  IntervalItem,
-  intervalToFewsPiDateRange,
-} from '@/lib/TimeControl/interval'
+import { IntervalItem, intervalToDateRange } from '@/lib/TimeControl/interval'
+import { convertJSDateToFewsPiParameter } from '@/lib/date'
 import {
   combineProductsMetaData,
   getLocalProductsMetaData,
@@ -55,8 +53,7 @@ export function useProducts(
   const fetchProducts = async () => {
     const current = ++request
     const period = toValue(viewPeriod)
-    const [startForecastTime, endForecastTime] =
-      intervalToFewsPiDateRange(period)
+    const [startForecastTime, endForecastTime] = productDateRange(period)
 
     if (!startForecastTime || !endForecastTime) {
       products.value = []
@@ -89,7 +86,10 @@ export function useProducts(
 
   watchEffect(async () => {
     // The period counts from now
-    if (systemTimeAuthority.isAwaitingFews()) return
+    if (systemTimeAuthority.isAwaitingFews()) {
+      isLoading.value = true
+      return
+    }
     if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   })
 
@@ -103,13 +103,28 @@ export function useProducts(
   }
 }
 
+/** The period to ask the products for, as parameters for FEWS */
+function productDateRange(period: IntervalItem) {
+  const now = systemTimeAuthority.now()
+  const [start, end] = intervalToDateRange(period, now)
+  // T0 of an uploaded product is on the clock of the computer. A period that
+  // reaches now ends at the later clock, so such a product is not left out.
+  const reachesNow = end && end.getTime() >= now.getTime()
+  const latestEnd = reachesNow
+    ? new Date(Math.max(end.getTime(), Date.now()))
+    : end
+  return [start, latestEnd].map((date) =>
+    date ? convertJSDateToFewsPiParameter(date) : undefined,
+  )
+}
+
 export async function getArchiveProducts(
   baseUrl: string,
   archiveProducts: ArchiveProduct[],
   viewPeriod: IntervalItem,
 ) {
   const period = toValue(viewPeriod)
-  const [startForecastTime, endForecastTime] = intervalToFewsPiDateRange(period)
+  const [startForecastTime, endForecastTime] = productDateRange(period)
 
   if (!startForecastTime || !endForecastTime) {
     return []
@@ -161,8 +176,7 @@ async function getArchiveProductForConstraint(
   constraint: Constraints,
   viewPeriod: IntervalItem,
 ) {
-  const [startForecastTime, endForecastTime] =
-    intervalToFewsPiDateRange(viewPeriod)
+  const [startForecastTime, endForecastTime] = productDateRange(viewPeriod)
 
   if (!startForecastTime || !endForecastTime) {
     return []

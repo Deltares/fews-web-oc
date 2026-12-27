@@ -4,12 +4,13 @@ import {
   systemTimeAuthority,
   SystemTimeSyncSnapshot,
 } from '@/services/system-time'
+import { RESYNC_INTERVAL_MS } from '@/services/system-time/model'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
+export { RESYNC_INTERVAL_MS }
 export const CLOCK_TICK_MS = 1000
-export const RESYNC_INTERVAL_MS = 60_000
 
 export interface SelectedPeriod {
   interval: Interval
@@ -175,8 +176,6 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   }
 
   async function startClock() {
-    await syncFromBackend()
-
     stopClock()
     intervalTimer = setInterval(() => {
       systemTime.value = systemTimeAuthority.now()
@@ -185,6 +184,9 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     resyncTimer = setInterval(() => {
       void syncFromBackend()
     }, RESYNC_INTERVAL_MS)
+
+    // Not before the timers: FEWS is asked again also without this answer
+    await syncFromBackend()
   }
 
   function stopClock() {

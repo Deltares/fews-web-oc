@@ -70,11 +70,14 @@
         <UiIconButton
           icon="mdi-refresh"
           @click="refreshLogs"
-          :loading="isLoading"
+          :loading="isLoading || !endDate"
           label="Refresh"
         />
         <span class="tw:mx-2">Total:</span>
-        <span style="width: 4rem"> {{ logMessages.length }}</span>
+        <!-- No 0 before there is an answer -->
+        <span style="width: 4rem">
+          {{ isFirstLoad ? '…' : logMessages.length }}</span
+        >
       </UiToolbar>
       <div class="logs-container">
         <div class="tw:flex-none tw:flex tw:justify-center tw:py-2">
@@ -275,6 +278,10 @@ const { logMessages, isLoading, groupedByTaskRunId } = useLogDisplayLogs(
   debouncedFilters,
   customFilter,
   false,
+)
+
+const isFirstLoad = computed(
+  () => !logMessages.value.length && (isLoading.value || !endDate.value),
 )
 
 const logList = useTemplateRef('logList')

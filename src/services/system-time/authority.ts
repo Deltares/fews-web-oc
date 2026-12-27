@@ -1,27 +1,43 @@
 import { shallowRef } from 'vue'
 import {
   createSnapshot,
+  RESYNC_INTERVAL_MS,
   resolveSystemTimeAt,
   type SystemTimeAnchor,
   type SystemTimeSyncSnapshot,
 } from './model'
 import { fetchFewsIsoTimestamp } from './fetch'
 
-/** A new time that differs more than this from the running one is a jump */
-const JUMP_MS = 60_000
+/**
+ * A new time that differs more than this from the running one is a jump. Larger
+ * than the interval of the syncs: with a FEWS clock that stands still, each
+ * answer is that much behind the running time.
+ */
+const JUMP_MS = 2 * RESYNC_INTERVAL_MS
+/** How long what depends on now waits for the first answer of FEWS */
+const MAX_WAIT_MS = 5_000
 
 export class SystemTimeAuthority {
   private anchor: SystemTimeAnchor | undefined
   // Reactive, for what is computed from now
   private readonly jumps = shallowRef(0)
   private readonly awaiting = shallowRef(false)
+  private hasAsked = false
 
   async syncFromBackend(): Promise<SystemTimeSyncSnapshot> {
-    if (!this.anchor) this.awaiting.value = true
+    // Only the first request is waited for, and not for ever: then `now` is the
+    // clock of this computer until FEWS answers
+    let maxWait: ReturnType<typeof setTimeout> | undefined
+    if (!this.anchor && !this.hasAsked) {
+      this.awaiting.value = true
+      maxWait = setTimeout(() => (this.awaiting.value = false), MAX_WAIT_MS)
+    }
+    this.hasAsked = true
     try {
       const systemTime = await fetchFewsIsoTimestamp()
       return this.setAnchor(systemTime.getTime())
     } finally {
+      clearTimeout(maxWait)
       this.awaiting.value = false
     }
   }
