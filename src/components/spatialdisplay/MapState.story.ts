@@ -505,7 +505,11 @@ export const Default = defineComponent({
             class: props.framed ? 'weboc-layout' : undefined,
             'data-layout': props.framed ? 'framed' : undefined,
             'data-testid': 'map-host',
-            style: `display: flex; height: ${props.height}px; width: ${props.width ? `${props.width}px` : 'auto'}`,
+            style: {
+              display: 'flex',
+              height: `${props.height}px`,
+              width: props.width && `${props.width}px`,
+            },
           },
           Array.from({ length: props.maps }, (_, key) =>
             h('div', { key, style: 'flex: 1; min-width: 0' }, [
