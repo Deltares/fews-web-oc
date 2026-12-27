@@ -62,6 +62,15 @@ interface Options {
   fetchRunOfLayer: () => Promise<TaskRun | undefined>
 }
 
+function getOutput(run: TaskRun): OutputPeriod | undefined {
+  const { outputStartTimestamp: start, outputEndTimestamp: end } = run
+  return start && end ? { start, end } : undefined
+}
+
+function isSameTime(timeZero: Date | undefined, { run }: KeptPicture) {
+  return timeZero?.getTime() === run?.timeZero?.getTime()
+}
+
 /**
  * Compares the map, A, with a picture of the same layer that the user keeps, B.
  * B is a second layer in the map, so to flip between them asks nothing.
@@ -255,15 +264,6 @@ export function useKeptPicture(options: Options) {
     isOfFormerRun.value =
       runOfData.value === undefined && !isSameTime(runStart, picture)
     kept.value = { ...picture, taskRunId: undefined, output: undefined }
-  }
-
-  function isSameTime(timeZero: Date | undefined, { run }: KeptPicture) {
-    return timeZero?.getTime() === run?.timeZero?.getTime()
-  }
-
-  function getOutput(run: TaskRun): OutputPeriod | undefined {
-    const { outputStartTimestamp: start, outputEndTimestamp: end } = run
-    return start && end ? { start, end } : undefined
   }
 
   function reset() {
