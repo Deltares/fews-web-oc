@@ -15,6 +15,9 @@ import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useTaskRunsStore } from '@/stores/taskRuns'
+import { useWorkflowsStore } from '@/stores/workflows'
+import type { TaskRun } from '@/lib/taskruns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import SpatialDisplay from './SpatialDisplay.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -56,9 +59,12 @@ const service = {
     bbox: string
     aggregation: string | null
     member: string | null
+    taskRun: string | null
   }[],
   /** Of newer data */
   lastValueTime: undefined as string | undefined,
+  /** The start of a newer current run */
+  runStart: undefined as string | undefined,
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
@@ -211,6 +217,7 @@ async function answerWms(
     bbox: query.get('bbox') ?? '',
     aggregation: query.get('aggregation'),
     member: query.get('ensembleMemberId'),
+    taskRun: query.get('taskRunId'),
   })
   if (wms === 'GetMap') {
     const isVelocity = query.has('convertVectortoRG')
@@ -248,6 +255,10 @@ async function answerWms(
         ...layer,
         ...(times && { times }),
         lastValueTime: service.lastValueTime ?? layer.lastValueTime,
+        ...(service.runStart &&
+          !query.has('taskRunId') && {
+            keywordList: [{ forecastTime: service.runStart }],
+          }),
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     return answerWith(name ? service.layers : 'ok', answer, signal)
@@ -264,6 +275,7 @@ function mockRequests(locations: [number, number][]) {
   service.added = 0
   service.unit = 'mm'
   service.lastValueTime = undefined
+  service.runStart = undefined
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -401,6 +413,33 @@ export const Default = defineComponent({
         () => {
           service.lastValueTime = '2026-12-27T00:00:00Z'
           systemTime.lastSyncedAt = new Date()
+        },
+      ],
+      ['Refresh', () => (systemTime.lastSyncedAt = new Date())],
+      [
+        'Newer run',
+        () => {
+          service.runStart = '2026-12-26T06:00:00Z'
+          systemTime.lastSyncedAt = new Date()
+        },
+      ],
+      [
+        'Choose a run',
+        () => {
+          useTaskRunsStore().selectedTaskRuns = [
+            {
+              taskRunId: 'chosen',
+              workflowId: 'rain',
+              timeZeroTimestamp: Date.parse('2026-12-26T03:00:00Z'),
+            } as TaskRun,
+          ]
+        },
+      ],
+      [
+        'Pick a place',
+        () => {
+          const workflows = useWorkflowsStore()
+          workflows.isSelectingCoordinate = !workflows.isSelectingCoordinate
         },
       ],
       ...layers.map(({ name, title }): [string, () => void] => [

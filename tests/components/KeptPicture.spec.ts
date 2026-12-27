@@ -10,6 +10,7 @@ interface StoryService {
     time: string | null
     aggregation: string | null
     member: string | null
+    taskRun: string | null
   }[]
   maps: MapLibreMap[]
 }
@@ -53,6 +54,9 @@ const pan = (page: Page) =>
     map.jumpTo({ center: [5.2, 51.9] })
   })
 
+const isOfB = ({ time }: { time: string | null }) =>
+  time?.slice(11, 13) === '10'
+
 async function open(mount: Mount, page: Page, props = {}) {
   await mount(story, { hasLayerControls: true, ...props })
   await expect.poll(async () => (await getOpacities(page))[0]).toBe(1)
@@ -63,7 +67,7 @@ async function open(mount: Mount, page: Page, props = {}) {
 async function compare(mount: Mount, page: Page, props = {}) {
   await open(mount, page, props)
   await keep(page).click()
-  await expect(flip(page)).toHaveText('Same as B')
+  await expect(flip(page)).toHaveText(/^Same as B: 26 Dec.*\d\d:00$/)
   await nextStep(page)
   await expect(flip(page)).toHaveText(/^Hold for B: 26 Dec.* 10:00$/)
   await expect(flip(page)).toBeEnabled()
@@ -152,7 +156,7 @@ test('lets go when it cannot know of the end', async ({ mount, page }) => {
       page.evaluate(() =>
         document.dispatchEvent(new Event('visibilitychange')),
       ),
-    () => flip(page).dispatchEvent('pointercancel'),
+    () => flip(page).dispatchEvent('pointercancel', { pointerId: 1 }),
     () => flip(page).blur(),
     () => page.keyboard.press('Escape'),
   ]) {
@@ -191,7 +195,7 @@ test('waits for B, and says that it failed', async ({ mount, page }) => {
   await expect.poll(() => count(page)).toBe(2)
   await press(page, 'Pictures come')
   await nextStep(page)
-  await expect(flip(page)).toHaveText('B is loading')
+  await expect(flip(page)).toHaveText(/^B is loading: .*10:00$/)
   await expect(flip(page)).toHaveAttribute('aria-disabled', 'true')
   await flip(page).click({ force: true })
   await page.keyboard.press('b')
@@ -202,9 +206,10 @@ test('waits for B, and says that it failed', async ({ mount, page }) => {
 
   await press(page, 'Pictures fail')
   await pan(page)
-  await expect(flip(page)).toHaveText('B not loaded')
+  await expect(flip(page)).toHaveText(/^B not loaded: .*10:00$/)
   await expect.poll(async () => (await getOpacities(page))[1]).toBe(0)
   await press(page, 'Pictures come')
+  await expect(spoken(page)).toHaveText(/^B not loaded/)
   const before = await count(page)
   await page
     .getByRole('group', { name: 'Compare with picture B' })
@@ -223,7 +228,7 @@ test('goes back to A while the map moves, and asks once more', async ({
   await showsB(page)
   await press(page, 'Pictures wait')
   await pan(page)
-  await expect(flip(page)).toHaveText('B is loading')
+  await expect(flip(page)).toHaveText(/^B is loading: .*10:00$/)
   await expect.poll(async () => (await getOpacities(page))[1]).toBe(0)
   await expect(title(page)).toHaveCount(0)
   await expect.poll(() => count(page)).toBe(5)
@@ -317,9 +322,7 @@ test('asks nothing of B while it plays', async ({ mount, page }) => {
   await page.mouse.up()
   await showsA(page)
   await pan(page)
-  await expect(flip(page)).toHaveText('B waits until the time stands still')
-  const isOfB = ({ time }: { time: string | null }) =>
-    time?.slice(11, 13) === '10'
+  await expect(flip(page)).toHaveText(/^B waits for a pause: /)
   expect((await getPictures(page)).filter(isOfB)).toHaveLength(2)
   await press(page, 'Pause')
   await expect(flip(page)).toHaveText(/^Hold for B/)
@@ -415,6 +418,112 @@ for (const theme of ['light', 'dark']) {
   })
 }
 
+test('keeps B of the former run, until it would have to be asked for', async ({
+  mount,
+  page,
+}) => {
+  await compare(mount, page)
+  await press(page, 'Refresh')
+  await expect.poll(() => count(page)).toBe(4)
+  const asked = (await getPictures(page)).filter(isOfB).length
+  await press(page, 'Newer run')
+  await expect(flip(page)).toHaveText(/10:00 · T0 00:00$/)
+  await expect.poll(() => count(page)).toBe(5)
+  expect((await getPictures(page)).filter(isOfB)).toHaveLength(asked)
+  await press(page, 'Previous time step')
+  // The same time of two runs is not the same picture
+  await expect(flip(page)).toHaveText(/^Hold for B: T0 26 Dec.*00:00$/)
+  await flip(page).click()
+  await showsB(page)
+  await expect(title(page)).toHaveText(/^B26 Dec.*10:00 · T0 00:00$/)
+  await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
+
+  await pan(page)
+  await expect(line(page)).toHaveText('B is gone: there is a newer run')
+  await expect(flip(page)).toHaveCount(0)
+  await expect.poll(() => getOpacities(page)).toEqual([1, undefined])
+})
+
+test('looks at the current run before it asks for B', async ({
+  mount,
+  page,
+}) => {
+  await compare(mount, page)
+  await press(page, 'Choose a run')
+  await expect(flip(page)).toHaveText(/T0 00:00/)
+  const getLooks = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as StoryWindow).storyService.requests.filter(
+          ({ request, taskRun }) => request === 'GetCapabilities' && !taskRun,
+        ).length,
+    )
+  const before = await getLooks()
+  const asked = (await getPictures(page)).filter(isOfB).length
+  await pan(page)
+  await expect
+    .poll(async () => (await getPictures(page)).filter(isOfB).length)
+    .toBe(asked + 1)
+  expect(await getLooks()).toBe(before + 1)
+  await expect(flip(page)).toHaveText(/^Hold for B/)
+})
+
+test('stays on when the map plays past the time of B', async ({
+  mount,
+  page,
+}) => {
+  await compare(mount, page)
+  await press(page, 'Previous time step')
+  await press(page, 'Previous time step')
+  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await flip(page).click()
+  await showsB(page)
+  const slider = page.locator('.datetime-slider__date-time')
+  await nextStep(page)
+  await expect(slider).toContainText('10:00')
+  await expect.poll(() => count(page)).toBe(6)
+  await showsB(page)
+  await nextStep(page)
+  await expect(slider).toContainText('11:00')
+  await showsB(page)
+})
+
+test('goes off when its button makes room for a tool', async ({
+  mount,
+  page,
+}) => {
+  await compare(mount, page)
+  await flip(page).click()
+  await showsB(page)
+  await press(page, 'Pick a place')
+  await expect(flip(page)).toHaveCount(0)
+  await showsA(page)
+  await press(page, 'Pick a place')
+  await expect(flip(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('Escape on the map turns B off', async ({ mount, page }) => {
+  await compare(mount, page)
+  await flip(page).click()
+  await showsB(page)
+  await page.locator('.maplibregl-canvas').focus()
+  await page.keyboard.press('Escape')
+  await showsA(page)
+})
+
+test('a second finger does not end the hold', async ({ mount, page }) => {
+  await compare(mount, page)
+  await hold(page)
+  await showsB(page)
+  await page.waitForTimeout(400)
+  for (const type of ['pointerup', 'pointercancel']) {
+    await flip(page).dispatchEvent(type, { pointerId: 77 })
+  }
+  await showsB(page)
+  await page.mouse.up()
+  await showsA(page)
+})
+
 test('the sliding row stays as it is', async ({ mount, page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
   await mount('spatialdisplay/SpatialDisplay/Phone', {
@@ -428,7 +537,7 @@ test('the sliding row stays as it is', async ({ mount, page }) => {
   await layer.click()
   await expect(keep(page)).toBeEnabled()
   await keep(page).click()
-  await expect(flip(page)).toHaveText('Same as B')
+  await expect(flip(page)).toHaveText(/^Same as B: .*\d\d:00$/)
   expect(await row.boundingBox()).toEqual(before)
   const { y } = (await flip(page).boundingBox())!
   expect(y).toBeGreaterThan(before!.y + before!.height)

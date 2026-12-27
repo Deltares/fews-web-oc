@@ -61,6 +61,8 @@ const emit = defineEmits<{
   drawn: [layer?: AnimatedRasterLayerOptions]
   /** A picture is asked for: whether it is the one that the map draws now */
   request: [isSame: boolean]
+  /** It has to ask for a picture, and does not while it is paused */
+  blocked: []
   /** The image of the layer could not be loaded */
   failed: [layer: AnimatedRasterLayerOptions]
 }>()
@@ -69,7 +71,7 @@ defineExpose({
   /** Asks once more for the picture that failed */
   retry: () => {
     drawnUrl = undefined
-    updateSource()
+    updateUnlessPaused()
   },
 })
 
@@ -103,10 +105,12 @@ watch(
 )
 
 let isBehind = false
-const debouncedUpdate = debounce(() => {
+function updateUnlessPaused() {
   isBehind = props.paused
-  if (!props.paused) updateSource()
-}, 100)
+  if (props.paused) emit('blocked')
+  else updateSource()
+}
+const debouncedUpdate = debounce(updateUnlessPaused, 100)
 watch(
   () => props.paused,
   (paused) => {

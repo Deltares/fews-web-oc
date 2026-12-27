@@ -37,6 +37,7 @@
       :paused="isKeptPaused"
       @drawn="onKeptDrawn"
       @request="onKeptRequest"
+      @blocked="onKeptBlocked"
       @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
@@ -88,7 +89,7 @@
         <template v-if="pointText" #readout>
           <PointReadout
             :text="pointText"
-            :hasFailed="!isKeptShown && pointState?.status === 'failed'"
+            :hasFailed="pointState?.status === 'failed'"
             :canOpenChart="!isPointInChart"
             @close="point = undefined"
             @retry="retryPoint"
@@ -194,6 +195,7 @@
             v-if="mapHeader || !isPanelTitleVisible"
             :shown-name="shownLayerTitle"
             :valid-time="shownLayerTime"
+            :side="isKeptShown ? 'B' : undefined"
             :full-time-from="840"
             collapsible
           />
@@ -202,6 +204,7 @@
             <DashboardPanelTitle
               :shown-name="shownLayerTitle"
               :valid-time="shownLayerTime"
+              :side="isKeptShown ? 'B' : undefined"
               :full-time-from="840"
             />
           </ControlChip>
@@ -380,6 +383,7 @@
           v-model="isKeptWanted"
           :status="keptStatus"
           :name="keptName"
+          :isDrawing="mapTools?.isDrawing"
           @drop="dropKept"
           @retry="keptRasterLayer?.retry()"
         />
@@ -483,6 +487,7 @@ import {
 } from 'pinia'
 import {
   convertBoundingBoxToLngLatBounds,
+  fetchWmsLayer,
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
@@ -875,11 +880,11 @@ const {
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
+  onBlocked: onKeptBlocked,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
   capabilities: () => props.layerCapabilities,
-  times: () => props.times,
   taskRunId,
   requested: layerOptions,
   // Not one that is dimmed, as it is not what the controls say
@@ -889,6 +894,7 @@ const {
   isTimeBusy: isAnyTimeBusy,
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
+  fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
 const keepReason = computed(() => {
@@ -1007,6 +1013,10 @@ const showLayerControls = computed(
     !workflowsStore.isDrawingBoundingBox &&
     !workflowsStore.isSelectingCoordinate,
 )
+// Then there is no button to go back to A either
+watch(showLayerControls, (isThere) => {
+  if (!isThere) isKeptWanted.value = false
+})
 const isLayerOneButton = computed(
   () => phoneControls.value === 'button' && !!props.layerCapabilities,
 )
@@ -1587,9 +1597,9 @@ const {
   point,
   formerPoint,
   state: pointState,
-  text: chosenPointText,
-  isPending: isChosenPointPending,
-  mark: chosenPointMark,
+  text: pointText,
+  isPending: isPointPending,
+  mark: pointMark,
   canRead: canReadPoint,
   pick: pickPoint,
   retry: retryPoint,
@@ -1614,25 +1624,8 @@ const {
       ? ensembleSelection.value?.ensembleMemberId
       : undefined,
   scaleUnit: () => currentColourScale.value?.unit,
+  isOtherShown: isKeptShown,
 })
-// The value is of A. The place stays, so that the legend keeps its size
-const pointText = computed(() =>
-  chosenPointText.value && isKeptShown.value
-    ? {
-        ...chosenPointText.value,
-        main: t('keptPicture.noValue'),
-        value: undefined,
-        details: [],
-        spoken: '',
-      }
-    : chosenPointText.value,
-)
-const isPointPending = computed(
-  () => !isKeptShown.value && isChosenPointPending.value,
-)
-const pointMark = computed(() =>
-  isKeptShown.value ? undefined : chosenPointMark.value,
-)
 const pointSubject = computed(() =>
   [props.layerName, point.value?.lng, point.value?.lat].join(),
 )

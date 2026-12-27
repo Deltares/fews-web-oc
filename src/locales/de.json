@@ -567,24 +567,26 @@
     "noPicture": "Als B behalten: die Karte zeigt jetzt kein Bild",
     "notMoving": "Als B behalten: nicht mit bewegten Linien",
     "bShown": "Als B behalten: die Karte zeigt jetzt B",
-    "hold": "Halten für B:",
+    "hold": "Halten für B",
     "holdHint": "Halten, um B in der Karte zu sehen; kurz drücken lässt B bis zum nächsten Mal an",
     "same": "Gleich wie B",
-    "sameHint": "Nichts zu vergleichen: die Karte hat dasselbe Bild wie B ({name})",
+    "sameHint": "Nichts zu vergleichen: die Karte hat dasselbe Bild wie B",
     "loading": "B wird geladen",
-    "waiting": "B wartet, bis die Zeit stillsteht",
+    "waiting": "B wartet auf eine Pause",
     "failed": "B nicht geladen",
     "stop": "Vergleich beenden, B entfernen",
     "compare": "Mit Bild B vergleichen",
     "spokenB": "B wird gezeigt: {name}",
     "spokenA": "A wird gezeigt",
     "currentRun": "aktueller Lauf",
+    "runWhenKept": "aktuell beim Behalten",
     "started": "gestartet {time}",
     "noValue": "Für B nicht gelesen",
     "gone": {
       "otherLayer": "B ist weg: es war von einem anderen Layer",
       "streamlines": "B ist weg: bewegte Linien sind nicht vergleichbar",
-      "timeGone": "B ist weg: die Daten haben diese Zeit nicht mehr"
+      "timeGone": "B ist weg: die Daten haben diese Zeit nicht mehr",
+      "newerRun": "B ist weg: es gibt einen neueren Lauf"
     }
   },
   "pointValue": {

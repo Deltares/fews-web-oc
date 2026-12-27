@@ -19,7 +19,7 @@
         data-testid="flip-picture"
         @pointerdown="onPointerdown"
         @pointerup="onPointerup"
-        @pointercancel="letGo"
+        @pointercancel="onPointercancel"
         @keydown="onKeydown"
         @blur="letGo"
         @click="onClick"
@@ -63,6 +63,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import ControlChip from '@/components/wms/ControlChip.vue'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 import type { KeptStatus } from '@/services/useKeptPicture'
@@ -81,6 +82,8 @@ const props = defineProps<{
   status: KeptStatus
   /** What differs from the picture on the map */
   name: string
+  /** A tool to draw is on, which Escape is for */
+  isDrawing?: boolean
 }>()
 /** The map shows the kept picture */
 const isOn = defineModel<boolean>({ default: false })
@@ -92,24 +95,24 @@ const { ariaKeyshortcuts } = useDefinedShortcutHint(
   'spatialDisplay.keptPicture',
 )
 
-const text = computed(() =>
-  props.status === 'ready'
-    ? `${t('keptPicture.hold')} ${props.name}`
-    : t(`keptPicture.${props.status}`),
-)
+// Always with the name: a touch screen has no tooltip
+const text = computed(() => {
+  const key = props.status === 'ready' ? 'hold' : props.status
+  return `${t(`keptPicture.${key}`)}: ${props.name}`
+})
 const hint = computed(() => {
   if (props.status === 'ready') return t('keptPicture.holdHint')
-  if (props.status === 'same') {
-    return t('keptPicture.sameHint', { name: props.name })
-  }
-  return `B: ${props.name}`
+  if (props.status === 'same') return t('keptPicture.sameHint')
+  return undefined
 })
 
-let press: { startedAt: number; wasOn: boolean; key?: string } | undefined
+/** What holds the button: a key or a pointer */
+type Holder = string | number
+let press: { startedAt: number; wasOn: boolean; by: Holder } | undefined
 
-function start(key?: string) {
+function start(by: Holder) {
   if (props.status !== 'ready' || press) return
-  press = { startedAt: performance.now(), wasOn: isOn.value, key }
+  press = { startedAt: performance.now(), wasOn: isOn.value, by }
   isOn.value = true
 }
 function end() {
@@ -136,11 +139,15 @@ function onPointerdown(event: PointerEvent) {
   // Also when it is let go beside the button
   const button = event.currentTarget as HTMLElement
   button.setPointerCapture(event.pointerId)
-  start()
+  start(event.pointerId)
 }
 function onPointerup(event: PointerEvent) {
   releasedAt = event.timeStamp
-  end()
+  if (press?.by === event.pointerId) end()
+}
+// Not of a second finger
+function onPointercancel(event: PointerEvent) {
+  if (press?.by === event.pointerId) letGo()
 }
 // Of a screen reader, which has no pointer and no keys
 function onClick(event: MouseEvent) {
@@ -157,10 +164,10 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Enter' && event.key !== ' ') return
   // Else the browser clicks as well
   event.preventDefault()
-  if (!event.repeat) start(event.key)
+  if (!event.repeat) start(event.key.toLowerCase())
 }
 useEventListener(window, 'keyup', (event) => {
-  if (!press?.key || event.key.toLowerCase() !== press.key.toLowerCase()) return
+  if (event.key.toLowerCase() !== press?.by) return
   event.preventDefault()
   end()
 })
@@ -171,6 +178,24 @@ useEventListener(
     if (event.key !== 'Escape' || !press) return
     event.preventDefault()
     letGo()
+  },
+  { capture: true },
+)
+// B that stays on goes away as well, from the map. Before the dashboard, and
+// after the card of a location
+useEventListener(
+  document,
+  'keydown',
+  (event) => {
+    if (!isOn.value || press || props.isDrawing) return
+    if (isEscapeUsedElsewhere(event)) return
+    const { target } = event
+    const isMap =
+      target instanceof HTMLCanvasElement &&
+      root.value?.closest('.weboc-pane')?.contains(target)
+    if (!isMap) return
+    event.preventDefault()
+    isOn.value = false
   },
   { capture: true },
 )
@@ -185,16 +210,24 @@ function isKeyForThisMap(): boolean {
   const pane = root.value?.closest('.weboc-pane')
   return !!pane?.matches(':hover, :focus-within')
 }
-useDefinedShortcut('spatialDisplay.keptPicture', (event) => start(event.key), {
-  when: () => props.status === 'ready' && isKeyForThisMap(),
-})
+useDefinedShortcut(
+  'spatialDisplay.keptPicture',
+  (event) => start(event.key.toLowerCase()),
+  {
+    when: () => props.status === 'ready' && isKeyForThisMap(),
+  },
+)
 
 // Not at first: then only the control has come
 const spoken = ref('')
-watch(isOn, (isOn) => {
-  spoken.value = isOn
-    ? t('keptPicture.spokenB', { name: props.name })
-    : t('keptPicture.spokenA')
+watch([isOn, () => props.status], ([isOn, status], [wasOn, formerStatus]) => {
+  if (status === 'failed' && formerStatus !== 'failed') {
+    spoken.value = text.value
+  } else if (isOn !== wasOn) {
+    spoken.value = isOn
+      ? t('keptPicture.spokenB', { name: props.name })
+      : t('keptPicture.spokenA')
+  }
 })
 </script>
 

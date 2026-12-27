@@ -39,7 +39,8 @@ export function getKeptLayer(
   kept: KeptPicture,
   current: AnimatedRasterLayerOptions,
 ): AnimatedRasterLayerOptions {
-  return { ...current, ...getOwnSettings(kept) }
+  // The area of the layer is not asked for
+  return { ...current, ...getOwnSettings(kept), bbox: undefined }
 }
 
 /** Whether there is nothing to compare */
@@ -61,6 +62,8 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 interface NameOptions {
   /** The task run of the picture that is not kept */
   currentRun?: RunOfPicture
+  /** Neither has a chosen run, and the current one is newer by now */
+  isOfFormerRun?: boolean
   hasMoreEnsembles: boolean
   elevationUnit: string
   /** Also when it is the same */
@@ -85,29 +88,33 @@ export function getKeptName(
       : ensembleMemberId
     parts.push(t('ensembles.memberName', { member }))
   }
-  if (differs('taskRunId')) {
+  const hasTime = options.withTime || differs('time')
+  if (options.isOfFormerRun || differs('taskRunId')) {
+    // The date of the run is that of the picture, unless it says another one
+    const near = hasTime ? kept.time : undefined
     parts.push(
-      taskRunId
-        ? getRunName(kept.run, options.currentRun, t) || taskRunId
-        : t('keptPicture.currentRun'),
+      getRunName(kept.run, options.currentRun, near, t) ||
+        (taskRunId ?? t('keptPicture.currentRun')),
     )
   }
   if (typeof elevation === 'number' && differs('elevation')) {
     const level = Number(elevation.toFixed(2))
     parts.push([level, options.elevationUnit].filter(String).join(' '))
   }
-  const hasTime = options.withTime || differs('time') || parts.length === 0
-  if (kept.time && hasTime) parts.unshift(formatPictureTimes(kept.time)[0])
+  if (kept.time && (hasTime || parts.length === 0)) {
+    parts.unshift(formatPictureTimes(kept.time)[0])
+  }
   return parts.join(' · ')
 }
 
 function getRunName(
   run: RunOfPicture | undefined,
   other: RunOfPicture | undefined,
+  near: Date | undefined,
   t: Translate,
 ): string {
   if (!run?.timeZero) return run?.workflow ?? ''
-  const name = `T0 ${formatPictureTimes(run.timeZero)[0]}`
+  const name = `T0 ${formatPictureTimes(run.timeZero, near)[0]}`
   if (run.timeZero.getTime() !== other?.timeZero?.getTime()) return name
   if (run.workflow !== other.workflow) return `${name} ${run.workflow ?? ''}`
   if (!run.dispatched) return name

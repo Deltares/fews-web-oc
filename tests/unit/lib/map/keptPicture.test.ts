@@ -41,7 +41,10 @@ describe('getKeptLayer', () => {
       taskRunId: 'run',
       ensembleSelection: member('2'),
     }
-    expect(getKeptLayer(kept, map)).toEqual({ ...current, time: at('17:00') })
+    expect(getKeptLayer(kept, map)).toEqual({
+      ...current,
+      time: at('17:00'),
+    })
   })
 })
 
@@ -114,5 +117,11 @@ describe('getKeptName', () => {
     )
     expect(name({ taskRunId: 'a' }, same)).toBe('a')
     expect(name({}, { ...same, taskRunId: 'a' })).toBe('currentRun')
+    // With the time of the picture its date is not said twice
+    expect(name(picture)).toMatch(/17:00 · T0 06:00$/)
+  })
+
+  it('names a former run, though neither is chosen', () => {
+    expect(name({ run }, same, { isOfFormerRun: true })).toMatch(/06:00$/)
   })
 })

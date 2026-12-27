@@ -52,6 +52,29 @@ export interface UseWmsReturn {
   state: Ref<LayerState>
 }
 
+/** The capabilities of a layer, of the current run without a task run */
+export async function fetchWmsLayer(
+  baseUrl: string,
+  layerName: string,
+  taskRunId?: string,
+): Promise<Layer | undefined> {
+  const wmsProvider = new WMSProvider(`${baseUrl}/wms`, {
+    transformRequestFn: createTransformRequestFn(),
+  })
+  const filter: GetCapabilitiesFilter = {
+    layers: layerName,
+    importFromExternalDataSource: false,
+    onlyHeaders: false,
+    forecastCount: 1,
+  }
+  if (taskRunId) {
+    // @ts-expect-error taskRunId is not yet in the type definition
+    filter.taskRunId = taskRunId
+  }
+  const { layers } = await wmsProvider.getCapabilities(filter)
+  return layers?.find(({ name }) => name === layerName) ?? layers?.[0]
+}
+
 export function useWmsLayerCapabilities(
   baseUrl: string,
   layerName: MaybeRefOrGetter<string>,
@@ -67,10 +90,6 @@ export function useWmsLayerCapabilities(
   const loading = ref(false)
   const state = ref<LayerState>('ready')
 
-  const wmsUrl = `${baseUrl}/wms`
-  const wmsProvider = new WMSProvider(wmsUrl, {
-    transformRequestFn: createTransformRequestFn(),
-  })
   const times = ref<Date[]>()
   const timesDefault = ref<Date>()
   const layerCapabilities = ref<Layer>()
@@ -106,23 +125,11 @@ export function useWmsLayerCapabilities(
     }
 
     loading.value = true
-    const filter: GetCapabilitiesFilter = {
-      layers: _layerName,
-      importFromExternalDataSource: false,
-      onlyHeaders: false,
-      forecastCount: 1,
-    }
-
-    if (_taskRunId) {
-      // @ts-expect-error taskRunId is not yet in the type definition
-      filter.taskRunId = _taskRunId
-    }
-
     try {
-      const { layers } = await wmsProvider.getCapabilities(filter)
+      const layer = await fetchWmsLayer(baseUrl, _layerName, _taskRunId)
       if (request !== lastRequest) return
       loadedKey = key
-      setCapabilities(layers?.find((l) => l.name === _layerName) ?? layers?.[0])
+      setCapabilities(layer)
       state.value = 'ready'
     } catch (error) {
       console.error(error)
