@@ -5,6 +5,7 @@ import type {
 import bbox from '@turf/bbox'
 import circle from '@turf/circle'
 import { toMercator } from '@turf/projection'
+import { isEqual } from 'lodash-es'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import { getRelativeStartDateForLabel } from '@/lib/aggregation'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
@@ -181,13 +182,57 @@ function getEventTime(
   )
 }
 
-/** The number for a point, from the answers to its query */
-export function readPointValue(
+type ZonedSeries = Series & { timeZone?: string }
+
+/** The steps with a value */
+function getValues({ header, events = [], timeZone }: ZonedSeries) {
+  const missing = Number(header?.missVal ?? Number.NaN)
+  return events
+    .map((event) => ({
+      time: getEventTime(event, timeZone),
+      value: event.value ? Number(event.value) : Number.NaN,
+    }))
+    .filter(({ value }) => Number.isFinite(value) && value !== missing)
+}
+
+const getUnit = ({ header }: Series) => header?.units?.trim() || undefined
+
+/** Such as a hindcast and a forecast: the same quantity in the same steps */
+function isSameQuantity(one: Series, other: Series): boolean {
+  const describe = (series: Series) => [
+    series.header?.parameterId,
+    series.header?.qualifierId,
+    getUnit(series),
+    getStepSize(series),
+  ]
+  return isEqual(describe(one), describe(other))
+}
+
+const isSameMember = (one: Series, other: Series) =>
+  one.header?.ensembleMemberId === other.header?.ensembleMemberId
+
+/**
+ * The values of all series by their time. FEWS sends all series of a layer,
+ * which often follow each other: where one has no value the other has. Only
+ * when they contradict each other nobody knows which one is on the map.
+ */
+function mergeValues(all: ZonedSeries[]) {
+  const values = new Map<number, number>()
+  const contradictions = new Set<number>()
+  for (const { time, value } of all.flatMap(getValues)) {
+    const other = values.get(time)
+    if (other !== undefined && other !== value) contradictions.add(time)
+    values.set(time, value)
+  }
+  return { values, contradictions: [...contradictions] }
+}
+
+/** All series of the member that the map shows */
+function getSeries(
   responses: TimeSeriesResponse[],
-  query: PointQuery,
-): PointResult {
-  const { ensembleMemberId } = query.filter
-  const all = responses
+  ensembleMemberId?: string,
+): ZonedSeries[] {
+  return responses
     .flatMap(({ timeSeries = [], timeZone }) =>
       timeSeries.map((series) => ({ ...series, timeZone })),
     )
@@ -195,45 +240,69 @@ export function readPointValue(
       const member = header?.ensembleMemberId
       return !member || !ensembleMemberId || member === ensembleMemberId
     })
-  if (all.length > 1) return { status: 'several' }
+}
+
+/** The sum over the period; undefined when the steps cannot be added up */
+function readSum(
+  all: ZonedSeries[],
+  { values, contradictions }: ReturnType<typeof mergeValues>,
+  query: PointQuery,
+): PointResult | undefined {
+  const unit = getUnit(all[0])
+  const size = getStepSize(all[0])
+  const expected = countSteps(query, size)
+  if (!query.start || !size || expected === undefined || isRate(unit)) return
+
+  const start = query.start.getTime()
+  const isInPeriod = (step: number) =>
+    step > start && step <= query.time.getTime()
+  if (contradictions.some(isInPeriod)) return { status: 'several' }
+
+  const steps = [...values].filter(([step]) => isInPeriod(step))
+  if (steps.length === 0) return { status: 'none', kind: 'sum' }
+  // With their steps at other moments a part would count twice
+  const moments = new Set(steps.map(([step]) => (step - start) % size))
+  if (all.length > 1 && moments.size > 1) return { status: 'several' }
+
+  return {
+    status: 'value',
+    kind: 'sum',
+    unit,
+    value: steps.reduce((sum, [, value]) => sum + value, 0),
+    steps: {
+      found: steps.length,
+      expected: Math.max(expected, steps.length),
+    },
+  }
+}
+
+/** The number for a point, from the answers to its query */
+export function readPointValue(
+  responses: TimeSeriesResponse[],
+  query: PointQuery,
+): PointResult {
+  const { ensembleMemberId } = query.filter
+  const all = getSeries(responses, ensembleMemberId)
   const [series] = all
   if (!series) return { status: 'none' }
+  const isClear = all.every(
+    (other) =>
+      isSameQuantity(series, other) &&
+      // All that is left is of the member that was asked for
+      (ensembleMemberId || isSameMember(series, other)),
+  )
+  if (!isClear) return { status: 'several' }
 
-  const missing = Number(series.header?.missVal ?? Number.NaN)
-  const values = (series.events ?? [])
-    .map((event) => ({
-      time: getEventTime(event, series.timeZone),
-      value: event.value ? Number(event.value) : Number.NaN,
-    }))
-    .filter(({ value }) => Number.isFinite(value) && value !== missing)
-  const unit = series.header?.units?.trim() || undefined
+  const merged = mergeValues(all)
+  const sum = query.kind === 'sum' ? readSum(all, merged, query) : undefined
+  if (sum) return sum
 
-  const start = query.start?.getTime()
   const time = query.time.getTime()
-  if (query.kind === 'sum' && start !== undefined && !isRate(unit)) {
-    const expected = countSteps(query, getStepSize(series))
-    if (expected !== undefined) {
-      const steps = values.filter(
-        (step) => step.time > start && step.time <= time,
-      )
-      if (steps.length === 0) return { status: 'none', kind: 'sum' }
-      return {
-        status: 'value',
-        kind: 'sum',
-        unit,
-        value: steps.reduce((sum, step) => sum + step.value, 0),
-        steps: {
-          found: steps.length,
-          expected: Math.max(expected, steps.length),
-        },
-      }
-    }
-  }
-
-  const step = values.find((step) => step.time === time)
-  if (!step) return { status: 'none' }
+  if (merged.contradictions.includes(time)) return { status: 'several' }
+  const value = merged.values.get(time)
+  if (value === undefined) return { status: 'none' }
   const kind = query.kind === 'step' ? 'step' : 'stepOnly'
-  return { status: 'value', kind, unit, value: step.value }
+  return { status: 'value', kind, unit: getUnit(series), value }
 }
 
 /** Never "0" for a value that is not 0 */
