@@ -884,7 +884,9 @@ for (const { name, width, props } of places.slice(2)) {
     // The row of a phone slides, with the chosen run in it
     const getOwnCollisions = async () =>
       (await getCollisions(page)).filter((fault) => /kept-picture/.test(fault))
-    expect(await isWhole()).toEqual([true, true])
+    // The toolbar can have another row for the run. Then both are asked again
+    await page.waitForTimeout(500)
+    await expect.poll(isWhole).toEqual([true, true])
     expect(await getOwnCollisions()).toEqual([])
     const off = await chip.boundingBox()
     await flip(page).click()
@@ -892,5 +894,36 @@ for (const { name, width, props } of places.slice(2)) {
     await expect(title(page)).toHaveText(long)
     expect(await chip.boundingBox()).toEqual(off)
     expect(await getOwnCollisions()).toEqual([])
+    await flip(page).click()
+
+    // Without a picture the control has the same name, and still is small
+    const frame = (await host(page).boundingBox())!
+    const expectSmall = async (names: RegExp[]) => {
+      expect(await isWhole()).toEqual([true])
+      expect(await getOwnCollisions()).toEqual([])
+      const box = (await chip.boundingBox())!
+      expect(box.height).toBeLessThan(100)
+      for (const name of names) {
+        const button = chip.getByRole('button', { name })
+        await expect(button).toBeVisible()
+        const { x, width, y, height } = (await button.boundingBox())!
+        expect(x + width).toBeLessThanOrEqual(frame.x + frame.width)
+        expect(y + height).toBeLessThanOrEqual(box.y + box.height + 1)
+        expect(width).toBeGreaterThanOrEqual(32)
+      }
+    }
+    await press(page, 'Pictures wait')
+    await pan(page)
+    await expect(flip(page)).toHaveAccessibleName(/^B wird geladen/)
+    await expect(flip(page)).toHaveAccessibleName(long)
+    await expectSmall([/^Vergleich beenden/])
+    await press(page, 'Pictures fail')
+    await page.evaluate(() => {
+      const [map] = (window as unknown as StoryWindow).storyService.maps
+      map.jumpTo({ center: [5.1, 52] })
+    })
+    await expect(flip(page)).toHaveAccessibleName(/^B nicht geladen/)
+    await expect(flip(page)).toHaveAccessibleName(long)
+    await expectSmall([/^Erneut versuchen$/, /^Vergleich beenden/])
   })
 }

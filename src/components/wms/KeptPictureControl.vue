@@ -51,17 +51,19 @@
         </span>
         <ShortcutBadge shortcut="spatialDisplay.keptPicture" />
       </UiButton>
-      <UiButton
+      <!-- As an icon: its text would leave no room for the name -->
+      <UiIconButton
         v-if="status === 'failed'"
-        size="sm"
-        variant="outlined"
+        icon="mdi-refresh"
+        :label="t('mapStatus.retry')"
+        class="tw:shrink-0"
         @click="emit('retry')"
-        >{{ t('mapStatus.retry') }}</UiButton
-      >
+      />
       <UiDivider vertical />
       <UiIconButton
         icon="mdi-close"
         :label="t('keptPicture.stop')"
+        class="tw:shrink-0"
         @click="emit('drop')"
       />
     </span>
