@@ -13,6 +13,7 @@ interface StoryService {
     taskRun: string | null
   }[]
   maps: MapLibreMap[]
+  runQueries: object[]
 }
 type StoryWindow = Window & { storyService: StoryService }
 type Mount = (id: string, props?: object) => Promise<unknown>
@@ -442,6 +443,39 @@ test('keeps B of the former run, until it would have to be asked for', async ({
   await expect(line(page)).toHaveText('B is gone: there is a newer run')
   await expect(flip(page)).toHaveCount(0)
   await expect.poll(() => getOpacities(page)).toEqual([1, undefined])
+})
+
+test('asks for B of its own run, also after a newer one', async ({
+  mount,
+  page,
+}) => {
+  const getRunsOfB = async () =>
+    (await getPictures(page)).filter(isOfB).map(({ taskRun }) => taskRun)
+  await open(mount, page, { layer: 'members' })
+  await keep(page).click()
+  await expect.poll(async () => (await getRunsOfB()).at(-1)).toBe('run-00')
+  await expect(flip(page)).toHaveText(/^Same as B: 26 Dec.*10:00$/)
+  await nextStep(page)
+  await expect(flip(page)).toHaveText(/^Hold for B: 26 Dec.* 10:00$/)
+
+  await press(page, 'Newer run')
+  await expect(flip(page)).toHaveText(/10:00 · T0 00:00$/)
+  const asked = (await getRunsOfB()).length
+  await pan(page)
+  await expect.poll(async () => (await getRunsOfB()).length).toBe(asked + 1)
+  expect((await getRunsOfB()).at(-1)).toBe('run-00')
+  // The map itself goes on to newer runs
+  expect((await getPictures(page)).at(-1)?.taskRun ?? null).not.toBe('run-06')
+  await flip(page).click()
+  await showsB(page)
+  await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
+  expect(
+    await page.evaluate(
+      () => (window as unknown as StoryWindow).storyService.runQueries,
+    ),
+  ).toEqual([
+    expect.objectContaining({ topologyNodeId: 'reach', onlyCurrent: 'true' }),
+  ])
 })
 
 test('looks at the current run before it asks for B', async ({

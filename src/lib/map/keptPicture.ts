@@ -23,6 +23,8 @@ export interface RunOfPicture {
 export interface KeptPicture extends OwnSettings {
   layerName: string
   run?: RunOfPicture
+  /** The run was the current one, and was not chosen by the user */
+  wasCurrent?: boolean
 }
 
 export function getOwnSettings(picture: OwnSettings): OwnSettings {

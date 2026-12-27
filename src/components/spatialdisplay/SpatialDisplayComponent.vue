@@ -586,6 +586,7 @@ import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { useKeptPicture } from '@/services/useKeptPicture'
+import { fetchRunOfLayer } from '@/services/useKeptPicture/fetchRunOfLayer'
 import { useMapPicture } from '@/services/useMapPicture'
 import { unrefElement, useElementSize } from '@vueuse/core'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
@@ -896,6 +897,10 @@ const {
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
   fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
+  fetchRunOfLayer: async () =>
+    props.nodeId
+      ? fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
+      : undefined,
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
 const keepReason = computed(() => {
