@@ -160,3 +160,16 @@ test('gives only the direction of wave crests', async ({ mount, page }) => {
   await expect(value(page)).toHaveText('towards 45° NE')
   await expect(mark(page)).toHaveCount(0)
 })
+
+test('takes the speed of a layer with a direction and a speed', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { layer: 'arrows' })
+  await expect(page.getByRole('figure', { name: 'Map legend' })).toBeVisible()
+  await page.waitForTimeout(1000)
+  await page
+    .getByRole('region', { name: 'Map', exact: true })
+    .click({ position: { x: 500, y: 200 } })
+  await expect(value(page)).toHaveText('5 mm')
+})

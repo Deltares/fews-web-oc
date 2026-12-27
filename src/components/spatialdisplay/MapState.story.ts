@@ -122,6 +122,8 @@ const layers = [
   layerOf('waves', 'Waves', {
     animatedVectors: { particleType: 'wave-crest' },
   }),
+  // Arrows, for which FEWS has a series of the direction and one of the speed
+  layerOf('arrows', 'Arrows'),
 ]
 
 /** A shower that moves with the hours */
@@ -185,6 +187,15 @@ function valuesAt(query: URLSearchParams): Response {
     units: service.unit,
     timeStep: { unit: 'second', multiplier: '3600' },
     ensembleMemberId: query.get('ensembleMemberId') ?? undefined,
+  }
+  if (query.get('layers') === 'arrows') {
+    const series = (units: string) => ({
+      header: { ...header, units, parameterId: units },
+      events,
+    })
+    return Response.json({
+      timeSeries: [series('degrees'), series(service.unit)],
+    })
   }
   return Response.json({ timeSeries: [{ header, events }] })
 }

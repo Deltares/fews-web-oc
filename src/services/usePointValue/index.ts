@@ -52,6 +52,8 @@ interface Options {
   info: MaybeRefOrGetter<PictureInfo>
   /** While the time plays or is dragged nothing is asked */
   isBusy: MaybeRefOrGetter<boolean>
+  /** The unit of the colours */
+  scaleUnit?: MaybeRefOrGetter<string | undefined>
 }
 
 /**
@@ -83,7 +85,8 @@ export function usePointValue(options: Options) {
     key: string
     subject: string
     query: PointQuery
-    result: PointResult | { status: 'failed' }
+    /** Undefined when the request failed */
+    responses?: TimeSeriesResponse[]
   }>()
 
   const asked = computed(() => {
@@ -121,7 +124,12 @@ export function usePointValue(options: Options) {
     if (!query) return { status: 'none' }
     // Of older data it stays until the answer of the newer data is there
     if (answer.value?.subject === subject) {
-      return { ...answer.value.result, query: answer.value.query }
+      const { responses, query } = answer.value
+      // Which series it is can depend on the colours, which may come later
+      const result = responses
+        ? readPointValue(responses, query, toValue(options.scaleUnit))
+        : { status: 'failed' as const }
+      return { ...result, query }
     }
     return isBusy ? { status: 'waiting', isBusy } : { status: 'reading', query }
   })
@@ -141,17 +149,15 @@ export function usePointValue(options: Options) {
       configManager.get('VITE_FEWS_WEBSERVICES_URL'),
       { transformRequestFn: createTransformRequestFn({ controller: own }) },
     )
-    let result: PointResult | { status: 'failed' }
+    let responses: TimeSeriesResponse[] | undefined
     try {
-      const responses = await fetchPoint(provider, query.filter)
-      result = readPointValue(responses, query)
+      responses = await fetchPoint(provider, query.filter)
     } catch (error) {
       if (!own.signal.aborted) console.error(error)
-      result = { status: 'failed' }
     }
     // An answer that is late never replaces a newer one
     if (own.signal.aborted) return
-    answer.value = { key, subject, query, result }
+    answer.value = { key, subject, query, responses }
   }
 
   watch(

@@ -377,6 +377,29 @@ describe('the value at a point', () => {
       expect(read(day(30), response)).toEqual({ status: 'several' })
     })
 
+    it('takes the quantity in the unit of the colours', () => {
+      const speed = (header: Record<string, unknown>) =>
+        other({ units: 'm/s', parameterId: 'speed', ...header }, { value: '2' })
+      const direction = other(
+        { units: 'degrees', parameterId: 'direction' },
+        { value: '90' },
+      )
+      const response = together(direction, speed({}))
+      const query = getPointQuery(picture(12), point, info())!
+      expect(readPointValue([response], query, 'm/s')).toMatchObject({
+        value: 2,
+        unit: 'm/s',
+      })
+      // Without the unit of the colours, or one of no series, no guess
+      expect(readPointValue([response], query)).toEqual({ status: 'several' })
+      expect(readPointValue([response], query, 'cm')).toEqual({
+        status: 'several',
+      })
+      // Nor between two quantities in that unit
+      const two = together(response, speed({ parameterId: 'gust' }))
+      expect(readPointValue([two], query, 'm/s')).toEqual({ status: 'several' })
+    })
+
     it('knows the missing value of each series', () => {
       const late = answer({
         hours,
