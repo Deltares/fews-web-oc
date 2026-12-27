@@ -145,7 +145,7 @@
                 :tooltip="false"
                 icon="mdi-table-row-plus-before"
                 label="Insert row before selected row"
-                @click="addRowToTimeSeries(selected, 'before')"
+                @click="addRowToTimeSeries(highlightedRow, 'before')"
                 variant="text"
                 size="sm"
                 :disabled="rowAdditionDisabled"
@@ -163,7 +163,7 @@
                 :tooltip="false"
                 icon="mdi-table-row-plus-after"
                 label="Insert row after selected row"
-                @click="addRowToTimeSeries(selected, 'after')"
+                @click="addRowToTimeSeries(highlightedRow, 'after')"
                 variant="text"
                 size="sm"
                 :disabled="rowAdditionDisabled"
@@ -2445,6 +2445,12 @@ const rowAdditionDisabledReason = computed(() => {
   return ''
 })
 const rowAdditionDisabled = computed(() => !!rowAdditionDisabledReason.value)
+// The row that a new one is inserted next to: the one the user sees selected,
+// whatever the selected time is
+const highlightedRow = computed(() => {
+  const [date] = selectedRowDates.value
+  return tableData.value.find((row) => row.date.getTime() === date)
+})
 
 function isSeriesCellSelected(item: TableData, columnId: string) {
   return (
@@ -3002,9 +3008,9 @@ function selectDateRow(scrollIntoView = false) {
   const selectedRow = getSelectedDateRow()
   if (selectedRow === undefined) return
 
-  if (selectedRow.hasSelectedTime) selected.value = selectedRow.item
-  // No row has this time. While editing the selection is that of the user
-  else if (!isEditing.value) selected.value = undefined
+  // Not marked when no row has this time. While editing the marks are those of
+  // the user, see selectedRowDates
+  selected.value = selectedRow.hasSelectedTime ? selectedRow.item : undefined
   if (scrollIntoView) {
     isSelectedDateVisible.value = true
     nextTick(() => {
