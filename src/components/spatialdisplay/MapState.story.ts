@@ -58,6 +58,12 @@ const service = {
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
   visualiserTimes: undefined as string[] | undefined,
+  /** For the capabilities that the visualiser of streamlines asks for */
+  visualiser: 'ok' as Answer,
+  /** The velocities in system units */
+  otherVelocities: undefined as BodyInit | undefined,
+  /** The queries for velocities */
+  velocityQueries: [] as Record<string, string>[],
   /** Answers all that waits */
   release: () => {},
   maps: [] as MapLibreMap[],
@@ -214,8 +220,11 @@ async function answerWms(
   })
   if (wms === 'GetMap') {
     const isVelocity = query.has('convertVectortoRG')
-    const answer = () =>
-      isVelocity ? new Response(service.velocities) : draw(url)
+    if (isVelocity) service.velocityQueries.push(Object.fromEntries(query))
+    const isOther = query.get('useDisplayUnits') === 'false'
+    const velocities = () =>
+      new Response(isOther ? service.otherVelocities : service.velocities)
+    const answer = () => (isVelocity ? velocities() : draw(url))
     return answerWith(service.pictures, answer, signal)
   }
   if (wms === 'GetLegendGraphic') {
@@ -252,7 +261,9 @@ async function answerWms(
         lastValueTime: service.lastValueTime ?? layer.lastValueTime,
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
-    return answerWith(name ? service.layers : 'ok', answer, signal)
+    const isOfVisualiser = name && !query.has('forecastCount')
+    const layersAnswer = isOfVisualiser ? service.visualiser : service.layers
+    return answerWith(name ? layersAnswer : 'ok', answer, signal)
   }
   return Response.json({})
 }
@@ -268,6 +279,9 @@ function mockRequests(locations: [number, number][]) {
   service.lastValueTime = undefined
   service.velocities = undefined
   service.visualiserTimes = undefined
+  service.visualiser = 'ok'
+  service.otherVelocities = undefined
+  service.velocityQueries = []
   service.maps = []
   waiting = []
   Object.assign(window, { storyService: service })
@@ -403,6 +417,8 @@ export const Default = defineComponent({
           systemTime.lastSyncedAt = new Date()
         },
       ],
+      ['Visualiser waits', () => (service.visualiser = 'wait')],
+      ['System units', () => (userSettings.useDisplayUnits = false)],
       // The capabilities are renewed, after which the map draws as preferred
       ...(['Colours', 'Lines'] as const).map((name): [string, () => void] => [
         `Draw ${name}`,

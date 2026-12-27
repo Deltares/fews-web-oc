@@ -63,7 +63,7 @@ function getVelocityText(
   const direction =
     state.direction === undefined
       ? undefined
-      : t('pointValue.towards', {
+      : t(`pointValue.${state.isDirectionRough ? 'roughly' : 'towards'}`, {
           degrees: state.direction,
           compass: t(`pointValue.compass.${getCompassPoint(state.direction)}`),
         })

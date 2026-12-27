@@ -581,6 +581,7 @@
     "outOfView": "Not in view",
     "noPicture": "Picture not loaded",
     "towards": "towards {degrees}° {compass}",
+    "roughly": "towards {compass}",
     "noDirection": "No direction here",
     "compass": {
       "n": "N",

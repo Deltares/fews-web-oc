@@ -30,6 +30,8 @@ export type VelocityReading =
       decimals: number
       /** Where to, clockwise from north; not when the speed is about zero */
       direction?: number
+      /** Too slow for degrees: only the point of the compass */
+      isDirectionRough?: boolean
     }
   /** The picture has no velocity there */
   | { status: 'none' }
@@ -104,6 +106,8 @@ function findPixel(
 
 /** Below this many steps of the picture, noise decides the direction */
 const STEPS_WITHOUT_DIRECTION = 2
+/** Below this many, the direction can be many degrees off */
+const STEPS_FOR_DEGREES = 10
 
 /** Of the pixel of the point itself, without its neighbours */
 export function readVelocity(
@@ -124,14 +128,25 @@ export function readVelocity(
   const v = vOffset + (green / 255) * vScale
   const speed = Math.hypot(u, v)
   const step = Math.max(Math.abs(uScale), Math.abs(vScale)) / 255
+  // Never finer than the step
   const decimals =
-    step > 0 ? Math.min(6, Math.max(0, Math.round(-Math.log10(step)))) : 2
+    step > 0
+      ? Math.min(6, Math.max(0, Math.floor(-Math.log10(step) + 1e-9)))
+      : 2
   const degrees = (Math.atan2(u, v) * 180) / Math.PI
   const direction =
     speed > STEPS_WITHOUT_DIRECTION * step
       ? (Math.round(degrees) + 360) % 360
       : undefined
-  return { status: 'velocity', speed, decimals, direction }
+  const isDirectionRough =
+    direction !== undefined && speed < STEPS_FOR_DEGREES * step
+  return {
+    status: 'velocity',
+    speed,
+    decimals,
+    direction,
+    isDirectionRough,
+  }
 }
 
 const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const

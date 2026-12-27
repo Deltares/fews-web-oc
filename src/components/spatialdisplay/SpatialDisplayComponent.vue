@@ -1512,6 +1512,10 @@ const {
     layerKind.value === LayerKind.Streamline
       ? {
           velocities: velocities.value,
+          shown: picture.value,
+          chosen: getChosenLayerOptions(),
+          isBusy: isAnyTimeBusy.value,
+          isLoading: isLoading.value,
           hasFailed: hasDrawFailed.value,
           isWaveCrest:
             props.layerCapabilities?.animatedVectors?.particleType ===

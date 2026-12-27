@@ -371,6 +371,8 @@ describe('usePointReadout of streamlines', () => {
       ],
       time: at(5),
     },
+    isBusy: false,
+    isLoading: false,
     hasFailed: false,
     isWaveCrest: false,
     isOtherScale: false,
@@ -423,6 +425,37 @@ describe('usePointReadout of streamlines', () => {
     const { text, mark } = await readLines(lines({ isWaveCrest: true }))
     expect(text.value?.main).toBe('towards 45° NE')
     expect(mark.value).toBeUndefined()
+  })
+
+  it('keeps the former value with its time while playing', async () => {
+    const { map, text } = await readLines()
+    const former = text.value!
+    const shown = { name: 'rain', time: at(5) }
+    const chosen = { name: 'rain', time: at(6) }
+    map.picture = undefined
+    map.streamlines = lines({ shown, chosen, isBusy: true })
+    expect(text.value?.main).toBe(former.main)
+    expect(text.value?.details).toEqual(former.details)
+
+    // Not for another choice than of the time, nor when it stands still
+    map.streamlines = lines({
+      shown,
+      chosen: { ...chosen, useDisplayUnits: true },
+      isBusy: true,
+    })
+    expect(text.value?.main).toBe('…')
+    map.streamlines = lines({ shown, chosen })
+    expect(text.value?.main).toBe('…')
+  })
+
+  it('waits for the picture of a place that the last one does not have', async () => {
+    const { map, pick, text } = await readLines()
+    pick({ lng: 30, lat: 52 })
+    expect(text.value?.main).toBe('Not in view')
+    map.streamlines = lines({ isLoading: true })
+    expect(text.value?.main).toBe('…')
+    map.streamlines = lines({ hasFailed: true })
+    expect(text.value?.main).toBe('Picture not loaded')
   })
 
   it('reads the layer in the way that it is drawn', async () => {

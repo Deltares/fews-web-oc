@@ -10,6 +10,9 @@ interface StoryService {
   maps: MapLibreMap[]
   valueQueries: Record<string, string>[]
   velocities?: BodyInit
+  otherVelocities?: BodyInit
+  velocityQueries: Record<string, string>[]
+  release: () => void
   unit: string
 }
 type StoryWindow = Window & { storyService: StoryService }
@@ -41,6 +44,43 @@ const setVelocities = (page: Page, red: number, green: number) =>
     [...createVelocityTiff(red, green)],
   )
 
+/** Those in system units: 1 m/s to the west */
+const setOtherVelocities = (page: Page) =>
+  page.evaluate(
+    (bytes) => {
+      const { storyService } = window as unknown as StoryWindow
+      storyService.otherVelocities = new Uint8Array(bytes)
+    },
+    [...createVelocityTiff(0, 128)],
+  )
+const getVelocityQueries = (page: Page) =>
+  getService(page, (s) => s.velocityQueries)
+const release = (page: Page) => press(page, 'Answer now')
+const hasLines = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const [map] = (window as unknown as StoryWindow).storyService.maps
+          const id = map.getLayersOrder().find((id) => {
+            return map.getLayer(id)?.type === 'custom'
+          })
+          const layer = id ? (map.getLayer(id) as never) : undefined
+          return !!(
+            layer as { implementation: { boundingBoxWMS: unknown } } | undefined
+          )?.implementation.boundingBoxWMS
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+/** When a click on the map picks a point */
+const canPick = (page: Page) =>
+  expect(
+    page.getByRole('region', { name: 'Map', exact: true }),
+  ).toHaveAccessibleDescription('Enter reads the value here', {
+    timeout: 15_000,
+  })
+
 /** Small, as the lines are drawn without a graphics card */
 async function open(page: Page, mount: Mount, layer = 'Wind') {
   await page.setViewportSize({ width: 390, height: 640 })
@@ -48,21 +88,8 @@ async function open(page: Page, mount: Mount, layer = 'Wind') {
   await expect(page.getByRole('figure', { name: 'Map legend' })).toBeVisible()
   await setVelocities(page, 200, 200)
   await press(page, `Layer ${layer}`)
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const [map] = (window as unknown as StoryWindow).storyService.maps
-        const id = map.getLayersOrder().find((id) => {
-          return map.getLayer(id)?.type === 'custom'
-        })
-        const layer = id ? (map.getLayer(id) as never) : undefined
-        return !!(
-          layer as { implementation: { boundingBoxWMS: unknown } } | undefined
-        )?.implementation.boundingBoxWMS
-      }),
-    )
-    .toBe(true)
-  await page.waitForTimeout(500)
+  await hasLines(page)
+  await canPick(page)
 }
 
 const clickMap = (page: Page, x = 200, y = 180) =>
@@ -172,4 +199,77 @@ test('takes the speed of a layer with a direction and a speed', async ({
     .getByRole('region', { name: 'Map', exact: true })
     .click({ position: { x: 500, y: 200 } })
   await expect(value(page)).toHaveText('5 mm')
+})
+
+test('has no value of a choice that was made while the lines started', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 })
+  await mount(story, { height: 420 })
+  await expect(page.getByRole('figure', { name: 'Map legend' })).toBeVisible()
+  await setVelocities(page, 200, 200)
+  await setOtherVelocities(page)
+  await press(page, 'Visualiser waits')
+  await press(page, 'Layer Wind')
+  await canPick(page)
+  await clickMap(page)
+  await press(page, 'System units')
+  await press(page, 'Pictures wait')
+  await release(page)
+  // The first request is still for display units
+  await expect.poll(async () => (await getVelocityQueries(page)).length).toBe(1)
+  await release(page)
+  await expect.poll(async () => (await getVelocityQueries(page)).length).toBe(2)
+  const queries = await getVelocityQueries(page)
+  expect(queries.map((query) => query.useDisplayUnits)).toEqual([
+    'true',
+    'false',
+  ])
+  // Which the static layer sends too
+  expect(queries[0].elevation).toBe('0')
+  await expect(value(page)).toHaveText('…')
+  await release(page)
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W')
+})
+
+test('has no value of a choice that was made while the map moved', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount)
+  await setOtherVelocities(page)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  await page.evaluate(() => {
+    const [map] = (window as unknown as StoryWindow).storyService.maps
+    map.panBy([40, 0], { duration: 4000, essential: true })
+  })
+  await press(page, 'System units')
+  await expect(value(page)).toHaveText('…')
+  await page.waitForTimeout(1000)
+  await expect(value(page)).toHaveText('…')
+  await expect(value(page)).toHaveText('1.00 m/s · towards 270° W', {
+    timeout: 15_000,
+  })
+})
+
+test('keeps the value and its time while the next picture loads in play', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount)
+  await clickMap(page)
+  await expect(value(page)).toContainText('0.80')
+  const details = readout(page).locator('.point-readout__details')
+  const time = await details.innerText()
+  await press(page, 'Pictures wait')
+  await setVelocities(page, 0, 128)
+  await press(page, 'Play')
+  await page.waitForTimeout(2500)
+  await expect(value(page)).toContainText('0.80')
+  await expect(details).toHaveText(time)
+  await release(page)
+  await expect(value(page)).toContainText('1.00')
+  await expect(details).not.toHaveText(time)
 })

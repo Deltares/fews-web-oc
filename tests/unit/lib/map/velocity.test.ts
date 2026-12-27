@@ -49,6 +49,25 @@ describe('readVelocity', () => {
     expect(readVelocity(coarse, northWest)).toHaveProperty('decimals', 1)
   })
 
+  it('gives only the compass for the direction of a slow speed', () => {
+    const slow = field({ data: new Uint8Array([133, 133, 0]) })
+    const one = { ...slow, width: 1, height: 1 }
+    expect(readVelocity(one, northWest)).toMatchObject({
+      direction: 45,
+      isDirectionRough: true,
+    })
+    expect(readVelocity(field(), northWest)).toMatchObject({
+      isDirectionRough: false,
+    })
+  })
+
+  it('has no decimals finer than one step', () => {
+    const data = new Uint8Array([200, 200, 0])
+    // A step of 0.031
+    const one = field({ data, width: 1, height: 1, uScale: 7.9, vScale: 7.9 })
+    expect(readVelocity(one, northWest)).toHaveProperty('decimals', 1)
+  })
+
   it('knows a missing pixel, also a transparent one', () => {
     expect(readVelocity(field(), southEast)).toEqual({ status: 'none' })
     const data = new Uint8Array([200, 200, 0, 0])

@@ -1,3 +1,4 @@
+import { isEqual, omit } from 'lodash-es'
 import type { LngLatBounds } from 'maplibre-gl'
 import {
   computed,
@@ -18,6 +19,14 @@ import { usePointValue, type PointState } from '@/services/usePointValue'
 export interface Streamlines {
   /** Those of the lines on the map */
   velocities?: VelocityField
+  /** The picture that they are of, which can be a former one */
+  shown?: AnimatedRasterLayerOptions
+  /** What is chosen now */
+  chosen?: AnimatedRasterLayerOptions
+  /** The time plays or is dragged */
+  isBusy: boolean
+  /** The map asks for velocities, such as those of another area */
+  isLoading: boolean
   hasFailed: boolean
   /** Wave crests, whose length the legend may not be of */
   isWaveCrest: boolean
@@ -105,16 +114,25 @@ export function usePointReadout(options: Options) {
   })
 
   function readStreamlines(streamlines: Streamlines): PointState {
-    const picture = toValue(options.picture)
+    const { velocities, shown, chosen, isBusy } = streamlines
+    const { hasFailed, isWaveCrest, isOtherScale } = streamlines
+    // While the time plays, what the map still shows, with its own time
+    const picture =
+      toValue(options.picture) ??
+      (isBusy && isOtherTimeOnly(shown, chosen) ? shown : undefined)
     // Another picture is on its way
     if (!picture) return { status: 'waiting', isBusy: false }
-    const { velocities, hasFailed, isWaveCrest, isOtherScale } = streamlines
     if (!velocities) return { status: hasFailed ? 'noPicture' : 'none' }
 
     // The lines are of the time step, also while the map is of a period
     const kind = picture.aggregationLabel ? 'stepOnly' : 'step'
     const query = { kind, time: velocities.time } as const
     const reading = readVelocity(velocities, point.value!)
+    // The picture of where the map is now may still come
+    if (reading.status === 'outOfView') {
+      if (streamlines.isLoading) return { status: 'waiting', isBusy: false }
+      if (hasFailed) return { status: 'noPicture', query }
+    }
     if (reading.status !== 'velocity') return { ...reading, query }
 
     const isOnScale = !isWaveCrest && !isOtherScale
@@ -162,6 +180,17 @@ export function usePointReadout(options: Options) {
     pick,
     retry,
   }
+}
+
+/** Also the range of the colours changes nothing of the velocities */
+function isOtherTimeOnly(
+  shown?: AnimatedRasterLayerOptions,
+  chosen?: AnimatedRasterLayerOptions,
+): boolean {
+  if (!shown || !chosen) return false
+  const rest = (picture: AnimatedRasterLayerOptions) =>
+    omit(picture, ['time', 'useLastValue', 'colorScaleRange', 'bbox'])
+  return isEqual(rest(shown), rest(chosen))
 }
 
 function isInBox(box: LngLatBounds, { lng, lat }: GridPoint): boolean {

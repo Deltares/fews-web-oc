@@ -82,8 +82,10 @@ const emit = defineEmits<{
 const { map } = useMap()
 
 let layer: WMSStreamlineLayer | null = null
-/** The time of the last request for velocities, undefined before the first */
-let loadedTime: number | undefined
+/** The query of the last request for velocities */
+let lastRequest: URLSearchParams | undefined
+/** That of the velocities on the map */
+let drawnRequest: URLSearchParams | undefined
 let isLoaded = false
 let velocities: VelocityField | undefined
 let isUpdating = false
@@ -222,23 +224,50 @@ function onFailed(message: string, error: unknown) {
   emit('failed', toRaw(props.layerOptions))
 }
 
+/**
+ * Whether the velocities are of these choices. A choice is not in them when it
+ * was made while the layer started up, or while the map moved: the visualiser
+ * then asks for it later.
+ */
+function isOfRequest(
+  options: AnimatedRasterLayerOptions,
+  query: URLSearchParams,
+): boolean {
+  const ask = (name: string) => query.get(name) ?? undefined
+  const elevation = ask('elevation')
+  const { ensembleSelection } = options
+  return (
+    ask('useDisplayUnits') === options.useDisplayUnits?.toString() &&
+    ask('ensembleId') === ensembleSelection?.ensembleId &&
+    ask('ensembleMemberId') === ensembleSelection?.ensembleMemberId &&
+    (elevation === undefined ? undefined : Number(elevation)) ===
+      (options.elevation ?? undefined)
+  )
+}
+
 /** Says that the map draws what was asked for, when no request is under way */
 function reportDrawn() {
   if (!isUpdating && isLoaded) emitDrawn(toRaw(props.layerOptions))
 }
 
 function emitDrawn(options: AnimatedRasterLayerOptions) {
-  const time = loadedTime ? new Date(loadedTime) : undefined
-  emit('drawn', options, time, velocities)
+  if (!drawnRequest || !isOfRequest(options, drawnRequest)) return
+  emit('drawn', options, getTime(drawnRequest), velocities)
+}
+
+function getTime(query: URLSearchParams): Date | undefined {
+  const time = Date.parse(query.get('time') ?? '')
+  return Number.isNaN(time) ? undefined : new Date(time)
 }
 
 /**
- * Only new velocities are of the last request: after one that failed, the
- * former ones stay, of another time.
+ * Only after a request that was answered: after one that failed, or none at
+ * all, the former velocities stay, of the former request.
  */
-function keepVelocities(layer: WMSStreamlineLayer) {
-  const field = getVelocityField(layer, loadedTime)
-  if (field?.data !== velocities?.data) velocities = field
+function keepVelocities(layer: WMSStreamlineLayer, former?: URLSearchParams) {
+  if (lastRequest === former || !lastRequest) return
+  drawnRequest = lastRequest
+  velocities = getVelocityField(layer, getTime(drawnRequest)?.getTime())
 }
 
 // Not all options need other velocities, such as the range of the colours
@@ -256,17 +285,27 @@ function afterOtherUpdates() {
   return new Promise((resolve) => setTimeout(resolve))
 }
 
+/**
+ * Adds elevation 0, which the visualiser leaves out so that FEWS would choose
+ * one.
+ */
+function completeRequest(request: Request): Request {
+  const url = new URL(request.url)
+  const query = url.searchParams
+  if (query.get('request') !== 'GetMap') return request
+  if (!query.has('elevation') && layer?.['elevation'] === 0) {
+    query.set('elevation', '0')
+  }
+  lastRequest = query
+  return new Request(url, request)
+}
+
 function setupLayer(): WMSStreamlineLayer {
   const transformRequest = createTransformRequestFn()
   const options: WMSStreamlineLayerOptions = {
     ...mergeOptions(props.layerOptions, props.streamlineOptions),
-    transformRequest: (request: Request) => {
-      const query = new URL(request.url).searchParams
-      if (query.get('request') === 'GetMap') {
-        loadedTime = Date.parse(query.get('time') ?? '')
-      }
-      return transformRequest(request)
-    },
+    transformRequest: (request: Request) =>
+      transformRequest(completeRequest(request)),
     downsampleFactorWMS: 2,
   }
 
@@ -382,9 +421,10 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
         startedAt = Date.now()
         running = new AbortController()
         const asked = toRaw(props.layerOptions)
+        const former = lastRequest
         isLoaded = await updateOnce(layer, () => update(reset), running)
         if (!isLoaded) continue
-        keepVelocities(layer)
+        keepVelocities(layer, former)
         patience = PATIENCE_MS
         // On the map until the answer to the newer choice comes
         if (isOutdated) emitDrawn(asked)
