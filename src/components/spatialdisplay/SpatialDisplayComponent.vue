@@ -885,6 +885,7 @@ const {
 } = useKeptPicture({
   layerName: () => props.layerName,
   capabilities: () => props.layerCapabilities,
+  isDataRequested: () => props.isLayerRequested,
   taskRunId,
   requested: layerOptions,
   // Not one that is dimmed, as it is not what the controls say

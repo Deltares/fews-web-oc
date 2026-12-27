@@ -98,7 +98,8 @@ const { ariaKeyshortcuts } = useDefinedShortcutHint(
 // Always with the name: a touch screen has no tooltip
 const text = computed(() => {
   const key = props.status === 'ready' ? 'hold' : props.status
-  return `${t(`keptPicture.${key}`)}: ${props.name}`
+  const label = t(`keptPicture.${key}`)
+  return `${label}: ${props.name}`
 })
 const hint = computed(() => {
   if (props.status === 'ready') return t('keptPicture.holdHint')

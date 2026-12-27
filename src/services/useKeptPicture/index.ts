@@ -40,6 +40,8 @@ const NOTE_MS = 6000
 interface Options {
   layerName: MaybeRefOrGetter<string>
   capabilities: MaybeRefOrGetter<Layer | undefined>
+  /** Newer capabilities are on their way */
+  isDataRequested: MaybeRefOrGetter<boolean>
   taskRunId: MaybeRefOrGetter<string | undefined>
   /** What the map was asked to draw */
   requested: MaybeRefOrGetter<AnimatedRasterLayerOptions | undefined>
@@ -87,6 +89,10 @@ export function useKeptPicture(options: Options) {
   let isLoading = false
   /** FEWS still had the same run after the picture had come */
   let isRunCertain = false
+  /** The next answer of FEWS was asked for before the picture had come */
+  let isNextAnswerOld = false
+  /** The map was refreshed since, and can differ with the same settings */
+  const isMapNewer = ref(false)
 
   // Nothing else tells of the current run while the map has another one
   const needsCheck = computed(
@@ -121,6 +127,7 @@ export function useKeptPicture(options: Options) {
     const isSame =
       !!kept.value &&
       !isOfFormerRun.value &&
+      !isMapNewer.value &&
       isSamePicture(kept.value, toValue(options.requested))
     if (hasFailed.value) return 'failed'
     // B stays on when the map only passes it, as while playing
@@ -188,6 +195,8 @@ export function useKeptPicture(options: Options) {
     isOfFormerRun.value = false
     isLoading = false
     isRunCertain = false
+    isNextAnswerOld = false
+    isMapNewer.value = false
     isChecked.value = false
     isBlocked.value = false
   }
@@ -251,10 +260,12 @@ export function useKeptPicture(options: Options) {
         return
       }
       if (!canAskAgain(data)) return
-      if (isDrawn.value && !isLoading) isRunCertain = true
+      if (isDrawn.value && !isLoading && !isNextAnswerOld) isRunCertain = true
+      isNextAnswerOld = false
       const isUnchanged =
         !!getRunStart(data) && getVersion(data) === getVersion(former)
-      if (!isUnchanged) askAgain()
+      if (isUnchanged) isMapNewer.value = true
+      else askAgain()
     },
   )
 
@@ -293,18 +304,26 @@ export function useKeptPicture(options: Options) {
     () => isBlocked.value && isResting.value && needsCheck.value,
     (isDue) => {
       if (isDue) void checkCurrentRun()
+      else isChecked.value = false
     },
   )
+  /** What the check that is on its way is for */
+  let checking: KeptPicture | undefined
   async function checkCurrentRun() {
     const picture = kept.value
+    if (checking === picture) return
+    checking = picture
     let data: Layer | undefined
     try {
       data = await options.fetchCurrentRun()
     } catch (error) {
       console.error(error)
     }
+    if (checking === picture) checking = undefined
     // Another one is kept, or the map has the current run again
     if (picture !== kept.value || !needsCheck.value) return
+    // It is looked up again after the pause
+    if (!isResting.value) return
     if (!data) {
       isBlocked.value = false
       onFailed()
@@ -324,6 +343,9 @@ export function useKeptPicture(options: Options) {
   function onDrawn(picture?: AnimatedRasterLayerOptions) {
     // The map moves, or the layer is off: it would have to be asked again
     if (!picture && isOfFormerRun.value) return dropBecause('newerRun')
+    if (picture && isLoading) {
+      isNextAnswerOld = toValue(options.isDataRequested)
+    }
     isLoading = false
     formerlyDrawn = drawn.value ?? formerlyDrawn
     drawn.value = picture
@@ -333,6 +355,7 @@ export function useKeptPicture(options: Options) {
     isAsked.value = true
     isLoading = true
     isRunCertain = false
+    isMapNewer.value = false
     isBlocked.value = false
     isChecked.value = false
     hasFailed.value = false

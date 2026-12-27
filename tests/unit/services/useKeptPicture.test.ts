@@ -46,6 +46,7 @@ function setup(run?: string) {
   const state = {
     layerName: ref('rain'),
     capabilities: shallowRef<Layer>(dataOf(run)),
+    isDataRequested: ref(false),
     taskRunId: ref<string>(),
     requested: shallowRef<AnimatedRasterLayerOptions>(rain('17:00')),
     picture: shallowRef<AnimatedRasterLayerOptions | undefined>(rain('17:00')),
@@ -243,6 +244,22 @@ describe('useKeptPicture', () => {
     expect(map.status.value).toBe('same')
   })
 
+  it('is not the same once only the map was refreshed', async () => {
+    const map = setup('06:00')
+    await map.keepAndMoveOn()
+    const { value: before } = map.layer
+    map.requested.value = rain('17:00')
+    expect(map.status.value).toBe('same')
+    // A rerun with the same T0 looks like this as well
+    map.data.value = dataOf('06:00')
+    await nextTick()
+    expect(map.layer.value).toBe(before)
+    expect(map.status.value).toBe('ready')
+    map.load(true)
+    map.onDrawn(map.layer.value)
+    expect(map.status.value).toBe('same')
+  })
+
   describe('when there is a newer run', () => {
     /** FEWS has still said the same run after the picture had come */
     async function setupCertain() {
@@ -307,6 +324,19 @@ describe('useKeptPicture', () => {
       expect(map.kept.value).toBeUndefined()
     })
 
+    it('is not certain by an answer that was asked for before', async () => {
+      const map = await setupCertain()
+      map.load()
+      map.isDataRequested.value = true
+      map.onDrawn(map.layer.value)
+      map.isDataRequested.value = false
+      map.data.value = dataOf('06:00')
+      await nextTick()
+      map.data.value = dataOf('12:00')
+      await nextTick()
+      expect(map.note.value).toBe('keptPicture.gone.newerRun')
+    })
+
     it('is not asked for again without newer data', async () => {
       const map = await setupCertain()
       const { value: before } = map.layer
@@ -351,6 +381,34 @@ describe('useKeptPicture', () => {
       const map = await setupOther(async () => data)
       await vi.advanceTimersByTimeAsync(0)
       expect(map.note.value).toBe(`keptPicture.gone.${reason}`)
+    })
+
+    it('has one check at a time, also when the time plays shortly', async () => {
+      const answers: ((data: Layer) => void)[] = []
+      const ask = () =>
+        new Promise<Layer>((resolve) => void answers.push(resolve))
+      const map = await setupOther(ask)
+      map.fetchCurrentRun.mockImplementation(ask)
+      await nextTick()
+      for (const isBusy of [true, false]) {
+        map.isTimeBusy.value = isBusy
+        await nextTick()
+      }
+      expect(answers).toHaveLength(1)
+      answers[0](dataOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.isPaused.value).toBe(false)
+    })
+
+    it('checks again when the answer came while the time plays', async () => {
+      const map = await setupOther()
+      await nextTick()
+      map.isTimeBusy.value = true
+      await vi.advanceTimersByTimeAsync(0)
+      map.isTimeBusy.value = false
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.fetchCurrentRun).toHaveBeenCalledTimes(2)
+      expect(map.isPaused.value).toBe(false)
     })
 
     it('says that it failed without an answer, and tries again', async () => {

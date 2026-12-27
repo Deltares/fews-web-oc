@@ -473,8 +473,11 @@ test('stays on when the map plays past the time of B', async ({
   page,
 }) => {
   await compare(mount, page)
+  // Each press after the request of the one before, else that is left out
   await press(page, 'Previous time step')
+  await expect.poll(() => count(page)).toBe(4)
   await press(page, 'Previous time step')
+  await expect.poll(() => count(page)).toBe(5)
   await expect(flip(page)).toHaveText(/^Hold for B/)
   await flip(page).click()
   await showsB(page)
