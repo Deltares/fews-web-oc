@@ -301,6 +301,63 @@ describe('the value at a point', () => {
     expect(read(layer, response)).toMatchObject({ value: 2 })
     expect(read(picture(5), response)).toEqual({ status: 'several' })
   })
+
+  describe('of several series', () => {
+    /** All in one answer, as FEWS does for a hindcast and a forecast */
+    const together = (...answers: TimeSeriesResponse[]) =>
+      ({
+        timeSeries: answers.flatMap(({ timeSeries }) => timeSeries),
+      }) as TimeSeriesResponse
+    const hours = range(0, 48)
+    const hindcast = (last: number, value = '1') =>
+      answer({ hours, value: (hour) => (hour <= last ? value : '-999.0') })
+    const forecast = (first: number, value = '1') =>
+      answer({ hours, value: (hour) => (hour >= first ? value : '-999.0') })
+
+    it('is that of the series with a value', () => {
+      const response = together(hindcast(9, '1'), forecast(10, '2'))
+      expect(read(picture(9), response)).toMatchObject({ value: 1 })
+      expect(read(picture(10), response)).toMatchObject({ value: 2 })
+    })
+
+    it('is the same at a time that both have', () => {
+      const response = together(forecast(10), hindcast(10))
+      expect(read(picture(10), response)).toMatchObject({ value: 1 })
+    })
+
+    it('is no guess when they contradict each other', () => {
+      const response = together(hindcast(10, '1'), forecast(10, '2'))
+      expect(read(picture(10), response)).toEqual({ status: 'several' })
+      expect(read(picture(11), response)).toMatchObject({ value: 2 })
+    })
+
+    it('is none when all are without a value', () => {
+      const response = together(hindcast(5), forecast(10))
+      expect(read(picture(7), response)).toEqual({ status: 'none' })
+    })
+
+    it('adds up the steps of both, each time once', () => {
+      const response = together(hindcast(12), forecast(12))
+      expect(read(day(30), response)).toMatchObject({
+        value: 24,
+        steps: { found: 24, expected: 24 },
+      })
+    })
+
+    it('adds nothing up with a contradiction in the period', () => {
+      const response = together(hindcast(12, '1'), forecast(12, '2'))
+      expect(read(day(30), response)).toEqual({ status: 'several' })
+      // The step at the start of the period is not in the sum
+      expect(read(day(36), response)).toMatchObject({ value: 48 })
+    })
+
+    it('is no guess for another quantity, also without a value', () => {
+      const other = answer({ hours, value: () => '-999.0', units: 'm/s' })
+      expect(read(picture(5), together(forecast(0), other))).toEqual({
+        status: 'several',
+      })
+    })
+  })
 })
 
 describe('formatPointValue', () => {

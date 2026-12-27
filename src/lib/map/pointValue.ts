@@ -181,6 +181,47 @@ function getEventTime(
   )
 }
 
+type ZonedSeries = Series & { timeZone?: string }
+
+/** The steps with a value */
+function getValues({ header, events = [], timeZone }: ZonedSeries) {
+  const missing = Number(header?.missVal ?? Number.NaN)
+  return events
+    .map((event) => ({
+      time: getEventTime(event, timeZone),
+      value: event.value ? Number(event.value) : Number.NaN,
+    }))
+    .filter(({ value }) => Number.isFinite(value) && value !== missing)
+}
+
+const getUnit = ({ header }: Series) => header?.units?.trim() || undefined
+
+/** Such as a hindcast and a forecast: the same quantity in the same steps */
+function isSameQuantity(one: Series, other: Series): boolean {
+  return (
+    one.header?.parameterId === other.header?.parameterId &&
+    one.header?.ensembleMemberId === other.header?.ensembleMemberId &&
+    getUnit(one) === getUnit(other) &&
+    getStepSize(one) === getStepSize(other)
+  )
+}
+
+/**
+ * The values of all series by their time. FEWS sends all series of a layer,
+ * which often follow each other: where one has no value the other has. Only
+ * when they contradict each other nobody knows which one is on the map.
+ */
+function mergeValues(all: ZonedSeries[]) {
+  const values = new Map<number, number>()
+  const contradictions = new Set<number>()
+  for (const { time, value } of all.flatMap(getValues)) {
+    const other = values.get(time)
+    if (other !== undefined && other !== value) contradictions.add(time)
+    values.set(time, value)
+  }
+  return { values, contradictions: [...contradictions] }
+}
+
 /** The number for a point, from the answers to its query */
 export function readPointValue(
   responses: TimeSeriesResponse[],
@@ -195,33 +236,27 @@ export function readPointValue(
       const member = header?.ensembleMemberId
       return !member || !ensembleMemberId || member === ensembleMemberId
     })
-  if (all.length > 1) return { status: 'several' }
   const [series] = all
   if (!series) return { status: 'none' }
+  if (!all.every((other) => isSameQuantity(series, other)))
+    return { status: 'several' }
 
-  const missing = Number(series.header?.missVal ?? Number.NaN)
-  const values = (series.events ?? [])
-    .map((event) => ({
-      time: getEventTime(event, series.timeZone),
-      value: event.value ? Number(event.value) : Number.NaN,
-    }))
-    .filter(({ value }) => Number.isFinite(value) && value !== missing)
-  const unit = series.header?.units?.trim() || undefined
-
+  const { values, contradictions } = mergeValues(all)
+  const unit = getUnit(series)
   const start = query.start?.getTime()
   const time = query.time.getTime()
   if (query.kind === 'sum' && start !== undefined && !isRate(unit)) {
     const expected = countSteps(query, getStepSize(series))
     if (expected !== undefined) {
-      const steps = values.filter(
-        (step) => step.time > start && step.time <= time,
-      )
+      const isInPeriod = (step: number) => step > start && step <= time
+      if (contradictions.some(isInPeriod)) return { status: 'several' }
+      const steps = [...values].filter(([step]) => isInPeriod(step))
       if (steps.length === 0) return { status: 'none', kind: 'sum' }
       return {
         status: 'value',
         kind: 'sum',
         unit,
-        value: steps.reduce((sum, step) => sum + step.value, 0),
+        value: steps.reduce((sum, [, value]) => sum + value, 0),
         steps: {
           found: steps.length,
           expected: Math.max(expected, steps.length),
@@ -230,10 +265,11 @@ export function readPointValue(
     }
   }
 
-  const step = values.find((step) => step.time === time)
-  if (!step) return { status: 'none' }
+  if (contradictions.includes(time)) return { status: 'several' }
+  const value = values.get(time)
+  if (value === undefined) return { status: 'none' }
   const kind = query.kind === 'step' ? 'step' : 'stepOnly'
-  return { status: 'value', kind, unit, value: step.value }
+  return { status: 'value', kind, unit, value }
 }
 
 /** Never "0" for a value that is not 0 */
