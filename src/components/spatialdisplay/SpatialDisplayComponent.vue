@@ -24,7 +24,7 @@
       :enableDoubleClick="settings.wmsLayer.doubleClickAction"
       @doubleclick="onCoordinateClick"
       @drawn="onDrawn"
-      @request="onRequest"
+      @request="onPictureRequest"
       @failed="onFailed"
     />
     <AnimatedRasterLayer
@@ -37,7 +37,6 @@
       :paused="isKeptPaused"
       @drawn="onKeptDrawn"
       @request="onKeptRequest"
-      @blocked="onKeptBlocked"
       @failed="onKeptFailed"
     />
     <!-- With a context of its own, each change makes the layer anew. That costs
@@ -489,7 +488,6 @@ import {
 } from 'pinia'
 import {
   convertBoundingBoxToLngLatBounds,
-  fetchWmsLayer,
   useWmsCapabilities,
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
@@ -588,6 +586,7 @@ import MapStatusLine from '@/components/wms/MapStatusLine.vue'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { useKeptPicture } from '@/services/useKeptPicture'
+import { fetchRunOfLayer } from '@/services/useKeptPicture/fetchRunOfLayer'
 import { useMapPicture } from '@/services/useMapPicture'
 import { unrefElement, useElementSize } from '@vueuse/core'
 import SnapshotStrip from '@/components/spatialdisplay/SnapshotStrip.vue'
@@ -874,6 +873,7 @@ const {
   isWanted: isKeptWanted,
   isShown: isKeptShown,
   isOfSameRun: isKeptOfSameRun,
+  canMapDiffer: canMapDifferFromKept,
   canKeep,
   keep: keepPicture,
   drop: dropKept,
@@ -881,7 +881,7 @@ const {
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
-  onBlocked: onKeptBlocked,
+  onMapRequest: onKeptMapRequest,
   onFailed: onKeptFailed,
 } = useKeptPicture({
   layerName: () => props.layerName,
@@ -896,9 +896,16 @@ const {
   isTimeBusy: isAnyTimeBusy,
   isMapHidden: () => !!panel?.hidden.value,
   elevationUnit,
-  fetchCurrentRun: () => fetchWmsLayer(baseUrl, props.layerName),
+  fetchRunOfLayer: async () =>
+    props.nodeId
+      ? fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
+      : undefined,
 })
 const keptRasterLayer = useTemplateRef('keptRasterLayer')
+function onPictureRequest(isSame: boolean) {
+  onRequest(isSame)
+  onKeptMapRequest()
+}
 const keepReason = computed(() => {
   if (canKeep.value) return undefined
   if (layerKind.value === LayerKind.Streamline) {
@@ -1385,8 +1392,13 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
-  // They are of the task run that is chosen
-  if (isKeptShown.value && !isKeptOfSameRun.value) return ''
+  // They are of the data that the map has now
+  if (
+    isKeptShown.value &&
+    (!isKeptOfSameRun.value || canMapDifferFromKept.value)
+  ) {
+    return ''
+  }
   const time = shownDate.value?.getTime()
   const value = maxValuesTimeSeries.value.find(
     ({ x }) => x.getTime() === time,

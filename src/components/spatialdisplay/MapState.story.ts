@@ -65,6 +65,8 @@ const service = {
   lastValueTime: undefined as string | undefined,
   /** The start of a newer current run */
   runStart: undefined as string | undefined,
+  /** The queries for the current runs of the node */
+  runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
@@ -204,6 +206,23 @@ function valuesAt(query: URLSearchParams): Response {
   return Response.json({ timeSeries: [{ header, events }] })
 }
 
+/** Only the layer of the members is of a run that FEWS has an id of */
+function getRuns() {
+  const time0 = service.runStart ?? hours[0]
+  return [
+    {
+      id: `run-${time0.slice(11, 13)}`,
+      current: true,
+      status: 'completed fully successful',
+      workflowId: 'rain',
+      time0,
+      outputStartTime: hours[0],
+      outputEndTime: hours.at(-1),
+      topologyAssociations: { layerIds: ['members'] },
+    },
+  ]
+}
+
 /** Pictures, legends and capabilities */
 async function answerWms(
   wms: string,
@@ -276,6 +295,7 @@ function mockRequests(locations: [number, number][]) {
   service.unit = 'mm'
   service.lastValueTime = undefined
   service.runStart = undefined
+  service.runQueries = []
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -316,6 +336,10 @@ function mockRequests(locations: [number, number][]) {
     if (url.pathname.endsWith('/timeseries/grid')) {
       service.valueQueries.push(Object.fromEntries(query))
       return answerWith(service.values, () => valuesAt(query), signal)
+    }
+    if (url.pathname.endsWith('/taskruns')) {
+      service.runQueries.push(Object.fromEntries(query))
+      return Promise.resolve(Response.json({ taskRuns: getRuns() }))
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(

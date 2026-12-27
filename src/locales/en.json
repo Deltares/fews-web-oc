@@ -587,7 +587,8 @@
       "otherLayer": "B is gone: it was of another layer",
       "streamlines": "B is gone: moving lines cannot be compared",
       "timeGone": "B is gone: the data no longer has its time",
-      "newerRun": "B is gone: there is a newer run"
+      "newerRun": "B is gone: there is a newer run",
+      "unknownRun": "B is gone: its run is not known"
     }
   },
   "pointValue": {
