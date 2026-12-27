@@ -570,12 +570,12 @@ const dateParts = computed(() => {
 // One date of every width. All digits are equally wide, so dates that only
 // differ in their digits are too.
 const widestDates = computed(() => {
-  return widest(
+  return onePerWidth(
     props.dates.map((date) => formatDisplayDate(date, dateFormat.value)),
   )
 })
 const widestShortDates = computed(() =>
-  widest(
+  onePerWidth(
     props.dates.map((date) => {
       const parts = formatDisplayDateParts(date, dateFormat.value)
       return `${parts.shortDate}${parts.time}${parts.zone}`
@@ -583,7 +583,7 @@ const widestShortDates = computed(() =>
   ),
 )
 
-function widest(texts: string[]): string[] {
+function onePerWidth(texts: string[]): string[] {
   const dates = new Map<string, string>()
   for (const text of texts) dates.set(text.replace(/\d/g, '0'), text)
   return [...dates.values()]
