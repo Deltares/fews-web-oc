@@ -33,8 +33,28 @@ describe('what the data of a layer is', () => {
     expect(info(layer('EXTERNAL_FORECASTING', at(26, 1)))).toEqual([
       'Forecast · T0 01:00 · 16 h old',
       'T0 01:00 · 16 h old',
-      '16 h old',
+      'T0 01:00 · 16 h',
     ])
+  })
+
+  it('leaves out the day of T0 for today and yesterday only', () => {
+    const short = (runStart: Date) =>
+      info(layer('EXTERNAL_FORECASTING', runStart)).at(-1)
+    expect(short(at(26, 1))).toBe('T0 01:00 · 16 h')
+    expect(short(at(25, 19))).toBe('T0 19:00 · 22 h')
+    expect(short(at(25, 0))).toBe('T0 00:00 · 41 h')
+    expect(short(at(24, 23))).toBe('T0 24 Dec 23:00 · 42 h')
+    expect(short(at(20, 19))).toBe('T0 20 Dec 19:00 · 5 d')
+    // A run of the future has no age, and its day is not to be guessed
+    expect(short(at(27, 1))).toBe('T0 27 Dec 01:00')
+  })
+
+  it('never gives the age without T0', () => {
+    for (const day of [20, 25, 26]) {
+      for (const text of info(layer('EXTERNAL_FORECASTING', at(day, 1)))) {
+        expect(text).toContain('T0 ')
+      }
+    }
   })
 
   it('does not call a run of another type a forecast', () => {

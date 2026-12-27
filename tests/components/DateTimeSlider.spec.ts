@@ -984,9 +984,9 @@ test.describe('marks and data', () => {
   }) => {
     const component = await mount(story, { width: 1000 })
     const info = component.getByTestId('data-info')
-    await expect(info).toHaveText('Forecast · T0 26 Dec 01:00 · 16 h old')
+    await expect(info).toHaveText('Forecast · T0 26 Dec 19:00 · 14 h old')
     await component.update({ width: 560 })
-    await expect(info).toHaveText('16 h old')
+    await expect(info).toHaveText('T0 19:00 · 14 h')
     await component.update({ width: 390 })
     await expect(info).toHaveCount(0)
     for (const name of ['Previous time step', 'Play', 'Next time step']) {

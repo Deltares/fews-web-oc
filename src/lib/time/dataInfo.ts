@@ -22,6 +22,19 @@ export function formatShortTime(
   return time.toFormat(format, { locale })
 }
 
+/**
+ * Like `formatShortTime`, and only the time for yesterday: beside the age it
+ * is clear which day is meant
+ */
+function formatRecentTime(date: Date, now: Date, locale: string): string {
+  const time = toDisplayDateTime(date)
+  const yesterday = toDisplayDateTime(now).minus({ days: 1 })
+  if (date <= now && time.hasSame(yesterday, 'day')) {
+    return time.toFormat('HH:mm', { locale })
+  }
+  return formatShortTime(date, now, locale)
+}
+
 function parseTime(value: string | null | undefined): Date | undefined {
   if (!value) return undefined
   const date = new Date(value)
@@ -49,14 +62,15 @@ export function getDataInfo(
     const isForecast = type?.endsWith('FORECASTING')
     const run = `T0 ${formatShortTime(runStart, now, locale)}`
     const age = now.getTime() - runStart.getTime()
-    const old =
-      age >= 0
-        ? t('timeControl.age.old', { age: formatDuration(age) })
-        : undefined
+    const duration = age >= 0 ? formatDuration(age) : undefined
+    const old = duration && t('timeControl.age.old', { age: duration })
     const parts = [isForecast ? t('timeControl.forecast') : undefined, run, old]
     const full = parts.filter(Boolean).join(' · ')
     const medium = [run, old].filter(Boolean).join(' · ')
-    return [...new Set([full, medium, old ?? run])]
+    // The age never stands without T0: what does not fit is left out whole
+    const shortRun = `T0 ${formatRecentTime(runStart, now, locale)}`
+    const short = [shortRun, duration].filter(Boolean).join(' · ')
+    return [...new Set([full, medium, short])]
   }
   if (type?.endsWith('FORECASTING')) return [t('timeControl.forecast')]
 

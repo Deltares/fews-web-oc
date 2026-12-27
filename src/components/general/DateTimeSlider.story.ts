@@ -315,9 +315,9 @@ export const Marks = defineComponent({
             doFollowNow: false,
             runStart: new Date(start + props.runHour * HOUR_MS),
             dataInfo: [
-              'Forecast · T0 26 Dec 01:00 · 16 h old',
-              'T0 26 Dec 01:00 · 16 h old',
-              '16 h old',
+              'Forecast · T0 26 Dec 19:00 · 14 h old',
+              'T0 26 Dec 19:00 · 14 h old',
+              'T0 19:00 · 14 h',
             ],
           },
           {
