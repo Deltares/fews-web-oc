@@ -149,6 +149,7 @@
       <slot name="after-date"></slot>
       <SliderDataInfo
         :texts="dataInfo"
+        :offset="stepOffset"
         @omitted="emit('dataInfoOmitted', $event)"
       />
       <div class="play-controls">
@@ -260,7 +261,12 @@ import {
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
-import { findNearestDateIndex } from '@/lib/utils/dates'
+import { findNearestDateIndex, getStepAround } from '@/lib/utils/dates'
+import {
+  formatStepOffset,
+  getStepOffsetWidths,
+  type StepOffset,
+} from '@/lib/time/stepOffset'
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 import { useCurrentTime } from '@/services/useCurrentTime'
@@ -326,6 +332,8 @@ const busy = defineModel<boolean>('busy', { default: false })
 const playIncrement = 1
 const stepIncrement = 1
 const dateIndex = ref(0)
+/** The now that the step was chosen for, when following */
+const followedTime = ref<number>()
 
 const defaultSpeed = 1
 const currentSpeed = ref(defaultSpeed)
@@ -338,6 +346,7 @@ const sliderContainer = ref<HTMLElement>()
 const dragGestureStartY = ref(0)
 const isTrackingDragGesture = ref(false)
 
+const MINUTE_MS = 60_000
 const DRAG_UP_THRESHOLD_PX = 24
 // How long the tick label under the finger stays after the finger is lifted
 const TOUCH_TICK_LABEL_HIDE_DELAY_MS = 1000
@@ -364,6 +373,11 @@ const playMenuLabel = computed(() =>
 )
 
 const currentTime = useCurrentTime()
+
+// Following keeps up with the time that the difference is told about
+watch(currentTime, () => {
+  if (doFollowNow.value) setDateToNow()
+})
 
 // What plays by itself: the recent part, unless the user chose all of it
 const loopChoice = useStorage<string>(
@@ -411,6 +425,28 @@ function isInLoop(index: number): boolean {
   const range = loopRange.value
   return !!range && index >= range.start && index <= range.end
 }
+
+/**
+ * How far the step that is shown is from now, while the slider follows now. A
+ * time that FEWS specifies is not now.
+ */
+const stepOffset = computed<StepOffset | undefined>(() => {
+  const shown = props.dates[dateIndex.value]
+  const followed = followedTime.value
+  if (!isFollowing.value || props.now || !shown) return undefined
+  if (followed === undefined) return undefined
+  // Whole minutes, as the clock in the header shows them
+  const now = Math.floor(followed / MINUTE_MS) * MINUTE_MS
+  const step = getStepAround(props.dates, now, (date) => date.getTime())
+  const text = formatStepOffset(shown.getTime() - now, step)
+  return {
+    text,
+    hint: t('timeControl.nearestStepToNow', {
+      time: formatDisplayDate(now, 'timeZone'),
+    }),
+    widths: [...getStepOffsetWidths(step), ...(text ? [text] : [])],
+  }
+})
 
 // Seconds only take room, unless the dates need them
 const dateFormat = computed(() =>
@@ -699,6 +735,7 @@ function stopFollowTimer(): void {
 function setDateToNow(): void {
   if (isAutoPlaying.value) return
   const now = props.now ?? systemTimeAuthority.now()
+  followedTime.value = now.getTime()
   dateIndex.value = nearestIndex(now)
 }
 

@@ -173,6 +173,7 @@
     "followSpecifiedTime": "Follow specified time",
     "lastSynced": "System time synchronised with the server at {time}",
     "months": "Months",
+    "nearestStepToNow": "Nearest time step to now, {time}",
     "nextPage": "Next",
     "nextStep": "Next time step",
     "now": "now",

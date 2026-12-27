@@ -21,6 +21,7 @@ const expected = {
   timeSeconds: ['00:04:05', '00:04:05'],
   dateTime: ['3 Jan 2026, 00:04', '3. Jan. 2026, 00:04'],
   dateTimeSeconds: ['3 Jan 2026, 00:04:05', '3. Jan. 2026, 00:04:05'],
+  timeZone: ['00:04 CET', '00:04 MEZ'],
   dateTimeZone: ['3 Jan 2026, 00:04 CET', '3. Jan. 2026, 00:04 MEZ'],
   dateTimeSecondsZone: [
     '3 Jan 2026, 00:04:05 CET',
