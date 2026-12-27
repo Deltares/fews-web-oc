@@ -194,18 +194,24 @@ describe('addDuration around a summer time change', () => {
   })
 })
 
+/** Holds the answers for the logs; gives them one by one */
+function holdLogs() {
+  const answers: ((logs: unknown[]) => void)[] = []
+  vi.spyOn(
+    PiWebserviceProvider.prototype,
+    'getLogDisplayLogs',
+  ).mockImplementation(
+    () =>
+      new Promise((resolve) =>
+        answers.push((logs) => resolve({ logs } as never)),
+      ),
+  )
+  return answers
+}
+
 describe('logs of an earlier period', () => {
   test('do not replace those of the period that is asked for now', async () => {
-    const answers: ((logs: unknown[]) => void)[] = []
-    vi.spyOn(
-      PiWebserviceProvider.prototype,
-      'getLogDisplayLogs',
-    ).mockImplementation(
-      () =>
-        new Promise((resolve) =>
-          answers.push((logs) => resolve({ logs } as never)),
-        ),
-    )
+    const answers = holdLogs()
     const filters = shallowRef({
       manual: [],
       system: [{ logDisplayId: 'logs', startTime: '2026-12-25T00:00:00Z' }],

@@ -40,7 +40,7 @@ const AnalysisDisplayComponent: Component = defineAsyncComponent(
  */
 function start() {
   configManager.update({
-    VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
+    VITE_FEWS_WEBSERVICES_URL: `${globalThis.location.origin}/test-fews`,
   })
   provideHostWebserviceContext({
     getBaseUrl: () => configManager.get('VITE_FEWS_WEBSERVICES_URL'),

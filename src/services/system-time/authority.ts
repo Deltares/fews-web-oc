@@ -47,15 +47,20 @@ export class SystemTimeAuthority {
    * jumps, such as to the first answer of FEWS, and not while it runs.
    */
   now(): Date {
-    void this.jumps.value
+    this.followJumps()
     return new Date(this.read())
   }
 
   /** The system time at a moment of the clock of this computer */
   fromClientTime(clientTime: Date | number): Date {
-    void this.jumps.value
+    this.followJumps()
     const clientMs = new Date(clientTime).getTime()
     return new Date(clientMs + this.read() - Date.now())
+  }
+
+  /** Makes the computed or watcher that reads the time follow its jumps */
+  private followJumps(): number {
+    return this.jumps.value
   }
 
   private read(): number {
