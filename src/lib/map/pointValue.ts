@@ -256,15 +256,16 @@ export function readPointValue(
   const start = query.start?.getTime()
   const time = query.time.getTime()
   if (query.kind === 'sum' && start !== undefined && !isRate(unit)) {
-    const expected = countSteps(query, getStepSize(series))
-    if (expected !== undefined) {
+    const size = getStepSize(series)
+    const expected = countSteps(query, size)
+    if (size !== undefined && expected !== undefined) {
       const isInPeriod = (step: number) => step > start && step <= time
       if (contradictions.some(isInPeriod)) return { status: 'several' }
       const steps = [...values].filter(([step]) => isInPeriod(step))
       if (steps.length === 0) return { status: 'none', kind: 'sum' }
       // With their steps at other moments a part would count twice
-      if (all.length > 1 && steps.length > expected)
-        return { status: 'several' }
+      const moments = new Set(steps.map(([step]) => (step - start) % size))
+      if (all.length > 1 && moments.size > 1) return { status: 'several' }
       return {
         status: 'value',
         kind: 'sum',

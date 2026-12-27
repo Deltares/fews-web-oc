@@ -397,9 +397,12 @@ describe('the value at a point', () => {
     })
 
     it('counts no period twice when the steps are at other moments', () => {
-      const halfPast = answer({ hours: hours.map((hour) => hour + 0.5) })
-      const response = together(hindcast(48), halfPast)
-      expect(read(day(30), response)).toEqual({ status: 'several' })
+      const halfPast = (last: number) =>
+        answer({ hours: range(0, last).map((hour) => hour + 0.5) })
+      const full = together(hindcast(48), halfPast(48))
+      expect(read(day(30), full)).toEqual({ status: 'several' })
+      const partly = together(hindcast(12), halfPast(18))
+      expect(read(day(30), partly)).toEqual({ status: 'several' })
     })
   })
 })
