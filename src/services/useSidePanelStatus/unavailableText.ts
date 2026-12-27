@@ -1,6 +1,7 @@
 import { useI18n } from 'vue-i18n'
 
 import { toHumanReadableTime, toShortHumanReadableDate } from '@/lib/date'
+import { systemTimeAuthority } from '@/services/system-time'
 
 /** "… status not available since 19:20", with the date after a day */
 export function useUnavailableText() {
@@ -11,7 +12,7 @@ export function useUnavailableText() {
     since: number | undefined,
   ): string[] {
     if (since === undefined) return []
-    const date = new Date(since)
+    const date = systemTimeAuthority.fromClientTime(since)
     const time =
       Date.now() - since < 24 * 60 * 60 * 1000
         ? toHumanReadableTime(date)

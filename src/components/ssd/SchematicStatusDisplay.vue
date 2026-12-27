@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
 import type {
   SsdActionResult,
   SsdActionRequest,
@@ -121,7 +122,7 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
-} = useDisplayTime(!hasProvidedSelectedDate(), new Date())
+} = useDisplayTime(!hasProvidedSelectedDate(), systemTimeAuthority.now())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 

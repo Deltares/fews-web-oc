@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
 import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
@@ -59,7 +60,7 @@ function updateProgress(): void {
     return
   }
 
-  const currentTimestamp = Date.now()
+  const currentTimestamp = systemTimeAuthority.now().getTime()
   const currentDurationSeconds =
     (currentTimestamp - props.dispatchTimestamp) / 1000
   // Compute expected fraction done.
@@ -87,7 +88,7 @@ function getProgressDetails(): string {
 }
 
 function getRemainingTimeString(): string {
-  const currentTimestamp = Date.now()
+  const currentTimestamp = systemTimeAuthority.now().getTime()
   if (
     props.dispatchTimestamp === null ||
     props.expectedRuntimeSeconds === null

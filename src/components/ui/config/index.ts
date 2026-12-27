@@ -41,6 +41,11 @@ export interface UiConfig {
   /** IANA time zone of dates and times; undefined is that of the browser */
   timeZone?: MaybeRefOrGetter<string | undefined>
   /**
+   * The current time, for today in calendars; by default the clock of the
+   * computer. Reactive state it reads is tracked.
+   */
+  now?: () => Date
+  /**
    * Whether the density is `touch`, which gives date and time fields the
    * native picker; by default from `data-density` on `<html>` (when read),
    * or else whether the pointer is a finger
@@ -72,6 +77,11 @@ export function getUiLocale(): string {
 
 export function getUiTimeZone(): string | undefined {
   return toValue(config.timeZone)
+}
+
+export function getUiNow(): Date {
+  // eslint-disable-next-line no-restricted-syntax -- without an app that tells the time
+  return config.now?.() ?? new Date()
 }
 
 export function isUiTouch(): boolean {

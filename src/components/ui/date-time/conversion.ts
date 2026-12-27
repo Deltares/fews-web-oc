@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { getUiTimeZone } from '../config'
+import { getUiNow, getUiTimeZone } from '../config'
 import type { UiFieldDensity } from '../field/classes'
 
 export type DateTimeGranularity = 'hour' | 'minute' | 'second'
@@ -99,7 +99,7 @@ export function fromIsoTime(
   const zone = resolveZone(timeZone)
   const base = isValidDate(baseDate)
     ? DateTime.fromJSDate(baseDate, { zone })
-    : DateTime.now().setZone(zone).startOf('day')
+    : DateTime.fromJSDate(getUiNow(), { zone }).startOf('day')
   const next = base.set({ hour, minute, second, millisecond: 0 })
   return next.isValid ? next.toJSDate() : null
 }
@@ -120,7 +120,7 @@ export function getTimeZoneShortName(
   locale?: string,
 ): string {
   const zone = timeZone ?? getUiTimeZone()
-  const target = isValidDate(date) ? date : new Date()
+  const target = isValidDate(date) ? date : getUiNow()
   try {
     const parts = new Intl.DateTimeFormat(locale, {
       timeZone: zone,

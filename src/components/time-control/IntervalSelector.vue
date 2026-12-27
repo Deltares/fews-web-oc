@@ -54,7 +54,6 @@ import { useI18n } from 'vue-i18n'
 
 interface Props {
   items?: LabeledIntervalItem[]
-  now?: Date
   /** Shown as second line of the selected item, e.g. its period. */
   selectedDescription?: string
 }
@@ -63,7 +62,6 @@ const props = withDefaults(defineProps<Props>(), {
   items: () => {
     return []
   },
-  now: () => new Date(),
 })
 
 const interval = defineModel<Interval>({ required: true })

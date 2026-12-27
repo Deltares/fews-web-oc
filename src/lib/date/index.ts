@@ -1,5 +1,6 @@
 import { DateTime, Duration, DurationLikeObject } from 'luxon'
 import { toDisplayDateTime, toDisplayDateTimeInputValue } from './timeZone'
+import { systemTimeAuthority } from '@/services/system-time'
 import { formatDisplayDate, formatDisplayDateParts } from './formatDisplayDate'
 import type { DisplayDateFormat } from './formats'
 
@@ -108,7 +109,7 @@ export function toHumanReadableTime(date: DateInput): string {
 export function toShortHumanReadableDate(date: DateInput): string {
   if (date == null) return formatDisplayDate(date, 'shortDateTime')
   const year = toDisplayDateTime(new Date(date)).year
-  const currentYear = toDisplayDateTime(Date.now()).year
+  const currentYear = toDisplayDateTime(systemTimeAuthority.now()).year
   return formatDisplayDate(
     date,
     year === currentYear ? 'shortDateTime' : 'dateTime',
@@ -227,10 +228,9 @@ export function toDateArray(period: string): Date[] {
   return result
 }
 
+/** Days, weeks, months and years are counted in the display time zone */
 export function addDuration(date: Date, duration: DurationLikeObject) {
-  return DateTime.fromJSDate(date)
-    .plus(Duration.fromObject(duration))
-    .toJSDate()
+  return toDisplayDateTime(date).plus(Duration.fromObject(duration)).toJSDate()
 }
 
 export function isInDatesRange(
@@ -249,6 +249,8 @@ export function isInDatesRange(
  * @returns A timestamp string representing the current date and time.
  */
 export function getFilenameTimestamp() {
+  // The name of a download says when the user made it
+  // eslint-disable-next-line no-restricted-syntax -- not a time of the data
   return DateTime.now().toFormat('yyyyMMddHHmmss')
 }
 

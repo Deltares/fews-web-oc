@@ -16,6 +16,7 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue'
+import { systemTimeAuthority } from '@/services/system-time'
 
 interface Props {
   startTime: Date
@@ -43,7 +44,7 @@ const hindcastStyle = computed(() => ({
 
 const nowStyle = computed(() => ({
   backgroundColor: 'currentColor',
-  left: `${((Date.now() - startTime.getTime()) / (endTime.getTime() - startTime.getTime())) * 100}%`,
+  left: `${((systemTimeAuthority.now().getTime() - startTime.getTime()) / (endTime.getTime() - startTime.getTime())) * 100}%`,
   width: '2px',
 }))
 </script>

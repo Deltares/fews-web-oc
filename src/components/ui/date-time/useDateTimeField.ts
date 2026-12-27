@@ -5,7 +5,7 @@
  */
 import { computed, useAttrs, type ComputedRef, type StyleValue } from 'vue'
 import { useInputModality } from '@/services/useBreakpoints'
-import { getUiLocale, getUiTimeZone, isUiTouch } from '../config'
+import { getUiLocale, getUiNow, getUiTimeZone, isUiTouch } from '../config'
 import type { UiFieldDensity } from '../field/classes'
 import {
   isValidDate,
@@ -57,7 +57,7 @@ export function useToday(
 ) {
   const resolvedTimeZone = computed(() => timeZone() ?? getUiTimeZone())
   const resolvedToday = computed(
-    () => today() ?? toIsoDate(new Date(), resolvedTimeZone.value),
+    () => today() ?? toIsoDate(getUiNow(), resolvedTimeZone.value),
   )
   return { resolvedTimeZone, resolvedToday }
 }

@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import {
   ref,
@@ -154,9 +155,12 @@ const { locale, t } = useI18n()
 // aligned with the time marker, even when now is outside the viewport.
 class ForecastTime extends CurrentTime {
   override redraw() {
+    const now = systemTimeAuthority.now()
+    // The line of the library is otherwise at the time of this computer
+    this.setDateTime(now)
     super.redraw()
     const { canvas, width, height, xScales } = this.axis
-    const x = Math.max(0, Math.min(width, xScales[0](new Date())))
+    const x = Math.max(0, Math.min(width, xScales[0](now)))
     const band = canvas.selectAll('rect.forecast-period').data([x])
     band.enter().insert('rect', '.grid').attr('class', 'forecast-period')
     canvas
