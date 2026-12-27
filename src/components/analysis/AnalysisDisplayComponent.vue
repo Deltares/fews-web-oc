@@ -114,6 +114,7 @@ import { useAvailableTimeStepsStore } from '@/stores/availableTimeSteps'
 import { addDuration } from '@/lib/date'
 import { useChartZoom } from '@/services/useFetchDomain'
 import { getBrushDomain } from '@/lib/charts/brush'
+import { systemTimeAuthority } from '@/services/system-time'
 
 interface Props {
   config: DataAnalysisDisplayElement
@@ -205,7 +206,7 @@ const startTime = computed(() => {
   const settings = selectedCollection.value.settings
   const liveUpdate = settings.liveUpdate
   if (liveUpdate.enabled) {
-    return addDuration(new Date(), {
+    return addDuration(systemTimeAuthority.now(), {
       days: -liveUpdate.daysBeforeNow,
     })
   }
@@ -216,7 +217,7 @@ const endTime = computed(() => {
   const settings = selectedCollection.value.settings
   const liveUpdate = settings.liveUpdate
   if (liveUpdate.enabled) {
-    return addDuration(new Date(), {
+    return addDuration(systemTimeAuthority.now(), {
       days: liveUpdate.daysAfterNow,
     })
   }
@@ -250,10 +251,15 @@ const timeSeriesOptions = computed(() => ({
   convertDatum: userSettings.convertDatum,
 }))
 
+// A live update is asked for when the time of now is known
+const canFetch = () =>
+  !selectedCollection.value.settings.liveUpdate.enabled ||
+  !systemTimeAuthority.isAwaitingFews()
+
 const { series, loadStatus } = useTimeSeries(
   requests,
   timeSeriesOptions,
-  true,
+  canFetch,
   undefined,
   {
     policies: [],
@@ -280,7 +286,7 @@ const brushOptions = computed(() => ({
 const { series: brushSeries } = useTimeSeries(
   requests,
   brushOptions,
-  showBrush,
+  () => showBrush.value && canFetch(),
   undefined,
   { policies: [], immediate: true },
 )

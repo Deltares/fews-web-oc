@@ -1,3 +1,4 @@
+import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   ArchiveProductsMetadataAttribute,
@@ -44,39 +45,40 @@ export function useProducts(
 
   const refresh = async () => {
     error.value = null
-    await fetchProducts()
-    lastUpdated.value = new Date()
+    if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   }
 
+  // Only the answer of the last request counts
+  let request = 0
+
+  /** False when a newer request took over */
   const fetchProducts = async () => {
+    const current = ++request
     const period = toValue(viewPeriod)
     const [startForecastTime, endForecastTime] =
       intervalToFewsPiDateRange(period)
 
     if (!startForecastTime || !endForecastTime) {
       products.value = []
-      return
+      return true
     }
 
     const _archiveProducts = toValue(archiveProducts)
 
     isLoading.value = true
 
-    if (isArchiveProductSet(_archiveProducts)) {
-      products.value = await getArchiveProductSets(
-        baseUrl,
-        _archiveProducts,
-        toValue(viewPeriod),
-      )
-    } else {
-      products.value = await getArchiveProducts(
-        baseUrl,
-        _archiveProducts,
-        toValue(viewPeriod),
-      )
-    }
+    const answer = isArchiveProductSet(_archiveProducts)
+      ? await getArchiveProductSets(
+          baseUrl,
+          _archiveProducts,
+          toValue(viewPeriod),
+        )
+      : await getArchiveProducts(baseUrl, _archiveProducts, toValue(viewPeriod))
+    if (current !== request) return false
 
+    products.value = answer
     isLoading.value = false
+    return true
   }
 
   const getProductByKey = (key: string) => {
@@ -84,8 +86,9 @@ export function useProducts(
   }
 
   watchEffect(async () => {
-    await fetchProducts()
-    lastUpdated.value = new Date()
+    // The period counts from now
+    if (systemTimeAuthority.isAwaitingFews()) return
+    if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   })
 
   return {

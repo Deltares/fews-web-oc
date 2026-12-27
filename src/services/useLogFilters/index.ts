@@ -8,7 +8,8 @@ import { refDebounced } from '@vueuse/core'
 import { computed, MaybeRefOrGetter, toValue } from 'vue'
 
 export function useLogFilters(
-  baseFilters: MaybeRefOrGetter<LogDisplayLogsFilter>,
+  // Undefined as long as it is not known what to ask for
+  baseFilters: MaybeRefOrGetter<LogDisplayLogsFilter | undefined>,
   noteGroup: MaybeRefOrGetter<ForecasterNoteGroup | undefined>,
   logDisplay: MaybeRefOrGetter<LogsDisplay | undefined>,
 ) {
@@ -17,7 +18,7 @@ export function useLogFilters(
     const _baseFilters = toValue(baseFilters)
 
     const manualEventCodeId = _noteGroup?.note.eventCodeId
-    return manualEventCodeId
+    return manualEventCodeId && _baseFilters
       ? getManualFilters(_baseFilters, manualEventCodeId)
       : []
   })
@@ -27,7 +28,7 @@ export function useLogFilters(
     const _baseFilters = toValue(baseFilters)
 
     const systemLogSettings = _logDisplay?.systemLog
-    return systemLogSettings
+    return systemLogSettings && _baseFilters
       ? getSystemFilters(_baseFilters, systemLogSettings)
       : []
   })

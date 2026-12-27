@@ -159,6 +159,7 @@ import { useWorkflowsStore, WorkflowType } from '@/stores/workflows'
 import { useWorkflowBoundingBox } from '@/services/useWorkflowBoundingBox'
 import { useWhatIfTemplateSchemas } from '@/services/useWhatIfTemplateSchemas'
 import { useTaskRunMonitorStore } from '@/stores/taskRunMonitor'
+import { systemTimeAuthority } from '@/services/system-time'
 
 interface Props {
   workflows: WorkflowItem[]
@@ -198,9 +199,8 @@ const timeZero = ref<string>()
 
 // Reference time for computing relative periods.
 const referenceTime = computed<Date>(() => {
-  if (timeZero?.value === undefined) return new Date()
-  const parsed = new Date(timeZero.value)
-  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
+  const parsed = new Date(timeZero.value ?? Number.NaN)
+  return Number.isNaN(parsed.getTime()) ? systemTimeAuthority.now() : parsed
 })
 provide('whatIfReferenceTime', referenceTime)
 

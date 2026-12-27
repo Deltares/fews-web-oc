@@ -33,7 +33,9 @@
         <UiDatePicker
           label="Date"
           :model-value="
-            DateTime.fromJSDate(endDate, { zone: 'local' }).toISODate()
+            endDate
+              ? DateTime.fromJSDate(endDate, { zone: 'local' }).toISODate()
+              : null
           "
           @update:model-value="updateEndDate"
         />
@@ -166,7 +168,9 @@ import { useLogDisplayLogs } from '@/services/useLogDisplayLogs'
 import { configManager } from '@/services/application-config'
 import { refDebounced } from '@vueuse/core'
 import { useCurrentUser } from '@/services/useCurrentUser'
-import { convertJSDateToFewsPiParameter } from '@/lib/date'
+import { addDuration, convertJSDateToFewsPiParameter } from '@/lib/date'
+import { systemTimeAuthority } from '@/services/system-time'
+import { useNowDefault } from '@/services/useNowDefault'
 import {
   fromWallClockDate,
   toDisplayDateTime,
@@ -197,23 +201,21 @@ const selectedLevels = ref<LogLevel[]>([...logLevels])
 const selectedLogTypes = ref<LogType | null>(null)
 
 const daysBack = ref<number>(2)
-const DAY_IN_MS = 1000 * 60 * 60 * 24
 // The date input works in local time, so it gets the date and time in the
-// display time zone as local date
-const endDate = ref<Date>(toWallClockDate(new Date()))
+// display time zone as local date. Unset until the time of now is known.
+const endDate = ref<Date>()
+// Today, unless the user chose a date
+let isEndDateChosen = false
+useNowDefault((now) => {
+  if (!isEndDateChosen) endDate.value = toWallClockDate(now)
+})
 
 function updateEndDate(value: unknown) {
   if (typeof value === 'string') {
+    isEndDateChosen = true
     endDate.value = DateTime.fromISO(value, { zone: 'local' }).toJSDate()
   }
 }
-
-const startDate = computed(
-  () =>
-    new Date(
-      fromWallClockDate(endDate.value).getTime() - daysBack.value * DAY_IN_MS,
-    ),
-)
 
 const expandedItems = ref<Record<string, boolean>>({})
 watch(
@@ -227,11 +229,13 @@ const { preferredUsername } = useCurrentUser()
 const { workflows } = useAvailableWorkflowsStore()
 
 const baseFilters = computed(() => {
-  const startTime = convertJSDateToFewsPiParameter(startDate.value)
+  if (!endDate.value) return undefined
+  const end = fromWallClockDate(endDate.value)
+  const startTime = convertJSDateToFewsPiParameter(
+    addDuration(end, { days: -daysBack.value }),
+  )
   // Set endTime to 23:59:59 of the endDate
-  const endOfDay = toDisplayDateTime(fromWallClockDate(endDate.value))
-    .endOf('day')
-    .toJSDate()
+  const endOfDay = toDisplayDateTime(end).endOf('day').toJSDate()
   const endTime = convertJSDateToFewsPiParameter(endOfDay)
   return {
     logDisplayId: props.logDisplay.id,
@@ -284,7 +288,10 @@ const disseminations = computed(
 
 function refreshLogs() {
   // Set endDate to now + 5 seconds to ensure the backend will return the latest logs
-  endDate.value = toWallClockDate(new Date(Date.now() + 5000))
+  isEndDateChosen = false
+  endDate.value = toWallClockDate(
+    addDuration(systemTimeAuthority.now(), { seconds: 5 }),
+  )
 }
 
 const {

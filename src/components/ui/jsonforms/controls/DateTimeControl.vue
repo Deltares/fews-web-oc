@@ -56,6 +56,8 @@ import {
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toHumanReadableDateTime } from '@/lib/date'
+import { systemTimeAuthority } from '@/services/system-time'
+import { useNowDefault } from '@/services/useNowDefault'
 import {
   canStepDateTime,
   computeValidDateRange,
@@ -91,7 +93,10 @@ const referenceTime = inject<Ref<Date> | undefined>(
 const validRange = computed<[Date, Date] | null>(() => {
   const options = dateValidation.value?.relativeViewPeriod
   if (!options) return null
-  return computeValidDateRange(referenceTime?.value ?? new Date(), options)
+  return computeValidDateRange(
+    referenceTime?.value ?? systemTimeAuthority.now(),
+    options,
+  )
 })
 const constraints = computed<DateTimeConstraints>(() => ({
   timeStepHours: timeStepHours.value,
@@ -119,22 +124,37 @@ const messages = computed<string[]>(() => {
   return result
 })
 
-function dataOrDefault(): Date {
+/** The data of the property or else the default of the schema, if a time */
+function dataOrDefault(): Date | null {
   const value: unknown = control.value.data ?? control.value.schema.default
-  if (typeof value !== 'string' && !(value instanceof Date)) return new Date()
+  if (typeof value !== 'string' && !(value instanceof Date)) return null
   const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
+  return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
+const initialDate = dataOrDefault()
 const date = ref<Date | null>(
-  constrainDateTime(dataOrDefault(), constraints.value),
+  initialDate && constrainDateTime(initialDate, constraints.value),
 )
+
+// Without data or default the field gets the time of now, and keeps being
+// renewed as long as the user leaves it at that
+if (!initialDate) {
+  let fromNow: number | undefined
+  useNowDefault((now) => {
+    if (date.value?.getTime() !== fromNow) return
+    date.value = constrainDateTime(now, constraints.value)
+    fromNow = date.value.getTime()
+  })
+}
 
 watch(
   date,
   (value) => {
     if (value === null) {
-      handleChange(control.value.path, undefined)
+      if (control.value.data !== undefined) {
+        handleChange(control.value.path, undefined)
+      }
       return
     }
     if (Number.isNaN(value.getTime())) return
@@ -149,7 +169,7 @@ watch(
   () => control.value.data,
   (data) => {
     if (data === undefined || data === null) return
-    const updated = dataOrDefault()
+    const updated = dataOrDefault() ?? systemTimeAuthority.now()
     // Only update on a change, to avoid a reactivity loop
     if (date.value?.getTime() === updated.getTime()) return
     date.value = updated

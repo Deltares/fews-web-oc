@@ -91,6 +91,8 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
+import { useNowDefault } from '@/services/useNowDefault'
 import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
@@ -158,7 +160,9 @@ const filterDebounce = 100
 const debouncedSelectedLevels = refDebounced(selectedLevels, filterDebounce)
 const debouncedSelectedLogTypes = refDebounced(selectedLogTypes, filterDebounce)
 const debouncedSearch = refDebounced(search, filterDebounce)
-const now = ref<Date>(new Date())
+// Unset until the time of now is known
+const now = ref<Date>()
+useNowDefault((time) => (now.value = time))
 
 const baseFilters = computed(() => {
   const logDisplayId = props.logDisplay.id ?? ''
@@ -168,6 +172,8 @@ const baseFilters = computed(() => {
       maxCount: maxCount.value,
     }
   }
+
+  if (!now.value) return undefined
 
   const start = new Date(
     now.value.getTime() + period.value.startOffsetSeconds * 1000,
@@ -223,7 +229,7 @@ const disseminations = computed<LogDisplayDisseminationAction[]>(
 )
 
 function refreshLogs() {
-  now.value = new Date()
+  now.value = systemTimeAuthority.now()
 }
 
 const {

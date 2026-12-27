@@ -42,7 +42,10 @@ defineSlots<{
 
 const modelValue = defineModel<Date>({ required: true })
 
-const dateString = ref(toDisplayDateTimeInputValue(modelValue.value))
+// An invalid date is an empty field
+const toInputValue = (date: Date) =>
+  Number.isNaN(date.getTime()) ? '' : toDisplayDateTimeInputValue(date)
+const dateString = ref(toInputValue(modelValue.value))
 const minString = computed<string | undefined>(() =>
   props.min ? toDisplayDateTimeInputValue(props.min) : undefined,
 )
@@ -56,7 +59,7 @@ const hint = computed<string | undefined>(() =>
 watch(
   [modelValue, getDisplayTimeZone],
   ([newValue]) => {
-    dateString.value = toDisplayDateTimeInputValue(newValue)
+    dateString.value = toInputValue(newValue)
   },
   { immediate: true },
 )
