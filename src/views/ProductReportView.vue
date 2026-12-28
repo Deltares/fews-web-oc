@@ -120,7 +120,7 @@ import EditReport from '@/components/reports/EditReport.vue'
 import DOMPurify from 'dompurify'
 import { postProduct } from '@/lib/products/requests'
 import { ProductMetaDataType } from '@/services/useProducts/types'
-import { getFileExtension, getViewMode } from '@/lib/products'
+import { type ViewMode } from '@/lib/products'
 import { convert } from 'html-to-text'
 import { useLogDisplay } from '@/services/useLogDisplay'
 
@@ -190,9 +190,9 @@ watchEffect(async () => {
   const productMetaData = filteredProducts.value[selected.value]
 
   const url = getProductURL(baseUrl, productMetaData)
-  const extension = getFileExtension(url)
-
-  const currentViewMode = getViewMode(extension)
+  // On purpose the plain frame for every type, without the edit button: this
+  // view cannot show a PDF, edit safely or close the editor yet
+  const currentViewMode = 'iframe' as ViewMode
   const urlFragments =
     currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
 

@@ -60,7 +60,12 @@
         </template>
       </ProductsBrowserTable>
     </UiNavigationDrawer>
-    <div class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative">
+    <section
+      ref="productArea"
+      aria-label="Product"
+      tabindex="-1"
+      class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
+    >
       <EditReport
         v-if="isEditing"
         v-model="htmlContent"
@@ -143,7 +148,7 @@
           <ReportViewState
             v-if="hasError"
             state="report-error"
-            @retry="loadProduct()"
+            @retry="retry()"
           />
           <img
             v-else-if="viewMode === 'img'"
@@ -157,7 +162,7 @@
           ></ReactiveIframe>
         </div>
       </template>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -173,7 +178,14 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
-import { computed, ref, watch, watchEffect } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from 'vue'
 import ProductsBrowserTable, {
   type ProductBrowserTableConfig,
 } from '@/components/products/ProductsBrowserTable.vue'
@@ -244,6 +256,7 @@ const {
 const src = ref('')
 const viewMode = ref('')
 const hasError = ref(false)
+const productArea = useTemplateRef<HTMLElement>('productArea')
 
 const selectedProduct = computed(() =>
   filteredProducts.value.find((p) => p.key === productKey),
@@ -331,14 +344,28 @@ watch(
 // Only the answer of the last request counts
 let latestRequest = 0
 
-watch(selectedProduct, (newProduct, prevProduct) => {
-  if (prevProduct?.key !== newProduct?.key) {
+// The product in the view or the editor. A refresh of the list can replace or
+// drop the selected product: while editing, that waits until the editor closes.
+const shownProduct = shallowRef<ProductMetaDataType>()
+
+watch(
+  [() => productKey, selectedProduct, isEditing],
+  ([key, product], [prevKey]) => {
+    if (key !== prevKey) {
+      isEditing.value = false
+    } else if (isEditing.value) {
+      // Also an answer that is under way must not replace the edited text
+      latestRequest++
+      return
+    }
+    if (product === shownProduct.value) return
+
     // Nothing to view, edit or send until the new product is there
-    isEditing.value = false
-    clearContent()
-  }
-  void loadProduct()
-})
+    if (product?.key !== shownProduct.value?.key) clearContent()
+    shownProduct.value = product
+    void loadProduct()
+  },
+)
 
 function clearContent() {
   src.value = ''
@@ -346,10 +373,16 @@ function clearContent() {
   htmlContent.value = ''
 }
 
+function retry() {
+  // The button goes away, and the focus with it
+  productArea.value?.focus()
+  void loadProduct()
+}
+
 async function loadProduct() {
   const request = ++latestRequest
   hasError.value = false
-  const product = selectedProduct.value
+  const product = shownProduct.value
 
   if (isLocalProduct(product)) {
     const fileName =
@@ -399,7 +432,7 @@ async function loadProduct() {
     src.value = URL.createObjectURL(blob) + urlFragments
   } catch (error) {
     console.error('Error loading product:', error)
-    // After a failed refresh the content that is there stays, with its edits
+    // After a failed refresh the content that is there stays
     if (request === latestRequest) hasError.value = !src.value
   }
 }
@@ -423,7 +456,7 @@ function downloadProduct() {
 async function onSave() {
   const piUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
   const archiveUrl = `${piUrl}rest/fewspiservice/v1/archive/`
-  const metaData = selectedProduct.value
+  const metaData = shownProduct.value
   if (!metaData) {
     console.error('No product selected for saving')
     return

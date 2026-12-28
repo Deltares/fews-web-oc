@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
-import { createApp, h, ref, shallowRef } from 'vue'
+import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import Product from '@/components/products/Product.vue'
 import ProductView from '@/components/products/ProductView.vue'
+import ProductReportView from '@/views/ProductReportView.vue'
 import { clickDownloadUrl } from '@/lib/download'
+import { postProduct } from '@/lib/products/requests'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
+import type { ReportDisplay } from '@/lib/products/documentDisplay'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
 const products = shallowRef<ProductMetaDataType[]>([])
@@ -12,6 +15,8 @@ const products = shallowRef<ProductMetaDataType[]>([])
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'documents', params: {} }),
   useRouter: () => ({ push: vi.fn() }),
+  onBeforeRouteUpdate: vi.fn(),
+  onBeforeRouteLeave: vi.fn(),
 }))
 vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'https://fews.test/FewsWebServices' },
@@ -32,6 +37,10 @@ vi.mock('@/services/useProducts', () => ({
 }))
 vi.mock('@/lib/requests/transformRequest', () => ({
   createTransformRequestFn: () => async (request: Request) => request,
+}))
+vi.mock('@/lib/products/requests', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/products/requests')>()),
+  postProduct: vi.fn(),
 }))
 vi.mock('@/lib/download', () => ({ clickDownloadUrl: vi.fn() }))
 
@@ -237,7 +246,11 @@ test('shows an error instead of an answer that is not a product', async () => {
   const retry = [...root.querySelectorAll('button')].find(
     (button) => button.textContent?.trim() === 'Try again',
   )!
+  retry.focus()
   retry.click()
+  await nextTick()
+  // Not lost with the button
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Product')
   await answer('a.html', new Response('<p>Report A</p>'))
   expect(shownAs(root)).toBe('html')
   expect(root.textContent).not.toContain('could not be loaded')
@@ -266,3 +279,102 @@ test('does not ask for a product without a file', async () => {
   expect(fetchStub).not.toHaveBeenCalled()
   expect(root.querySelector('iframe')).toBeNull()
 })
+
+const button = (text: string) =>
+  [...document.querySelectorAll('button')].find(
+    (element) => element.textContent?.trim() === text,
+  )
+
+type EditorElement = HTMLElement & {
+  editor: { commands: { insertContent: (text: string) => void } }
+}
+const editorOf = (root: Element) => root.querySelector<EditorElement>('.tiptap')
+
+/** Product A in the editor, with a change */
+async function editReportA() {
+  const { answer } = stubAnswers()
+  const { root, productKey } = mountReports()
+  await answer('a.html', new Response('<p>Report A</p>'))
+  editButton(root)!.click()
+  await vi.waitFor(() => expect(editorOf(root)).not.toBeNull())
+  editorOf(root)!.editor.commands.insertContent('My edit ')
+  await nextTick()
+  return { root, productKey, answer }
+}
+
+test('keeps the edits when a refresh drops the edited product', async () => {
+  const { root } = await editReportA()
+  products.value = [{ ...reportA, key: 'a2', version: '2' }, reportB]
+  await nextTick()
+  expect(editorOf(root)?.textContent).toContain('My edit')
+
+  // Under the name and time of the edited product
+  await vi.waitFor(() => expect(button('Save')!.disabled).toBe(false))
+  button('Save')!.click()
+  await vi.waitFor(() => expect(postProduct).toHaveBeenCalled())
+  const [, , , timeZero, content, fileName] =
+    vi.mocked(postProduct).mock.calls[0]
+  expect([timeZero, fileName]).toEqual([reportA.timeZero, 'a.html'])
+  expect(content).toContain('My edit')
+
+  // Then the view follows the list again
+  await vi.waitFor(() => expect(editorOf(root)).toBeNull())
+  expect(root.querySelector('iframe')).toBeNull()
+})
+
+test('a refresh does not replace the text in the editor', async () => {
+  const { root, answer } = await editReportA()
+  products.value = [{ ...reportA }, reportB]
+  await nextTick()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(editorOf(root)?.textContent).toContain('My edit')
+
+  // The refreshed product loads when the editor closes
+  root.querySelector<HTMLElement>('[aria-label="Close"]')!.click()
+  await vi.waitFor(() => expect(button('Leave')).toBeDefined())
+  button('Leave')!.click()
+  await answer('a.html', new Response('<p>Newer</p>'))
+  expect(await lastBlob().text()).toBe('<p>Newer</p>')
+})
+
+test('an answer that is under way does not replace the text in the editor', async () => {
+  const { answer } = stubAnswers()
+  const { root } = mountReports()
+  await answer('a.html', new Response('<p>Report A</p>'))
+  products.value = [{ ...reportA }, reportB]
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  editButton(root)!.click()
+  await vi.waitFor(() => expect(editorOf(root)).not.toBeNull())
+
+  await answer('a.html', new Response('<p>Newer</p>'))
+  expect(editorOf(root)?.textContent).toBe('Report A')
+})
+
+test('closes the editor when another product is chosen', async () => {
+  const { root, productKey, answer } = await editReportA()
+  productKey.value = 'b'
+  await answer('b.html', new Response('<p>Report B</p>'))
+  expect(editorOf(root)).toBeNull()
+  expect(shownAs(root)).toBe('html')
+  expect(await lastBlob().text()).toBe('<p>Report B</p>')
+})
+
+test.each(['report.html', 'report.pdf', 'chart.png'])(
+  'the report display shows %s in the plain frame, without edit button',
+  async (file) => {
+    const config = {
+      relativeViewPeriod: { unit: 'day', start: '-1', end: '0' },
+      editPermissions: true,
+    } as unknown as ReportDisplay
+    products.value = [product([file])]
+    const root = mount(() => h(ProductReportView, { config }))
+
+    await vi.waitFor(() =>
+      expect(root.querySelector('iframe')?.title).toBe('Document Viewer'),
+    )
+    expect(root.querySelector('iframe')!.getAttribute('src')).toBe(
+      'blob:product',
+    )
+    expect(editButton(root)).toBeUndefined()
+  },
+)
