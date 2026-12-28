@@ -52,7 +52,10 @@ export class AuthenticationManager {
         window.location.pathname.slice(base.length) +
         window.location.search +
         window.location.hash
-      window.location.href = `${base}login?redirect=${encodeURIComponent(redirect)}`
+      // Encoded twice, as the router does for its own redirect to the login:
+      // the query takes off one, and the router the other after signing in
+      const encoded = encodeURIComponent(encodeURIComponent(redirect))
+      window.location.href = `${base}login?redirect=${encoded}`
       // The following return ensures no further code is executed after signinRedirect,
       // as it performs a full-page navigation and interrupts the current execution.
       return
