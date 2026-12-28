@@ -34,6 +34,7 @@ import { useShapeFromUserSettings } from './services/useShape/userSettings'
 import { usePresetFromUserSettings } from './services/usePreset/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
+import { usePeriodInAddress } from './services/usePeriodInAddress'
 
 import '@/assets/fews-flags.css'
 import { useBaseMapsStore } from './stores/baseMaps'
@@ -61,6 +62,7 @@ useTaskRunMonitorStore()
 const permissionsStore = usePermissionsStore()
 // Initialise FEWS system time authority.
 useSystemTimeStore()
+usePeriodInAddress()
 
 onMounted(() => {
   userSettingsStore.initializeWithWebResources()

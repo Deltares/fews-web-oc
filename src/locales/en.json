@@ -169,6 +169,7 @@
     "from": "From",
     "to": "Until",
     "typePeriod": "Type a period",
+    "unreadablePeriod": "The period in the address cannot be used. The default period is shown.",
     "previousPeriod": "Previous period",
     "nextPeriod": "Next period",
     "enterDateTime": "Enter a date and time",

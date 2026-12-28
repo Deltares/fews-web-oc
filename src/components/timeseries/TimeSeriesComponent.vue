@@ -453,6 +453,8 @@ const tableOptions = computed<TimeSeriesQuery>((previous) => {
 })
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+const isLoadedTab = (type: DisplayType) =>
+  tab.value === type && !store.isAwaitingPeriod
 const {
   series: chartSeries,
   loading: isChartLoading,
@@ -463,12 +465,12 @@ const {
       ? getRequestsWithThresholds(props.config)
       : props.config.requests,
   chartOptions,
-  () => tab.value === DisplayType.TimeSeriesChart,
+  () => isLoadedTab(DisplayType.TimeSeriesChart),
 )
 const { series: brushChartSeries } = useTimeSeries(
   () => props.config.requests,
   brushOptions,
-  () => tab.value === DisplayType.TimeSeriesChart && showBrush.value,
+  () => isLoadedTab(DisplayType.TimeSeriesChart) && showBrush.value,
 )
 const {
   series: tableSeries,
@@ -484,16 +486,17 @@ const {
 } = usePaginatedTimeSeries(
   () => props.config.requests,
   tableOptions,
-  () => tab.value === DisplayType.TimeSeriesTable,
+  () => isLoadedTab(DisplayType.TimeSeriesTable),
 )
 const { series: elevationChartSeries } = useTimeSeries(
   () => props.elevationChartConfig.requests,
   chartOptions,
-  () => tab.value === DisplayType.ElevationChart,
+  () => isLoadedTab(DisplayType.ElevationChart),
   selectedDate,
 )
 const isLoadingTableSeries = computed(
-  () => isTableLoading.value || isTableRefreshing.value,
+  () =>
+    store.isAwaitingPeriod || isTableLoading.value || isTableRefreshing.value,
 )
 
 // The runs of the display, from the series of the tab that is shown: the
