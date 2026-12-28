@@ -13,12 +13,13 @@ import {
 import {
   usePiTimeSeries,
   type PiTimeSeriesEntry,
-  type PiTimeSeriesQueryOptions,
   type UsePiTimeSeriesOptions,
   type UsePiTimeSeriesReturn,
 } from '@deltares/fews-web-oc-composables'
 import type { TimeSeriesResponse } from '@deltares/fews-pi-requests'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import { clipPeriod } from '@/lib/timeseries/shownPeriod'
+import { toRequestKey, type TimeSeriesQuery } from './query'
 
 interface Request {
   key: string
@@ -31,7 +32,7 @@ interface Request {
  */
 function getDataKey(
   { key, relativeUrl }: Request,
-  query: PiTimeSeriesQueryOptions,
+  query: TimeSeriesQuery,
 ): string {
   const [path, search] = relativeUrl.split('?')
   const parameters = new URLSearchParams(search)
@@ -63,7 +64,7 @@ function isNewer(
 
 /** The period that the requests ask, if the query gives one */
 function getPeriod(
-  query: PiTimeSeriesQueryOptions | undefined,
+  query: TimeSeriesQuery | undefined,
 ): [Date, Date] | undefined {
   const { startTime, endTime } = query ?? {}
   return startTime?.getTime() && endTime?.getTime()
@@ -84,7 +85,7 @@ function getPeriod(
  */
 export function useLoadStatus(
   requests: ComputedRef<Request[]>,
-  query: MaybeRefOrGetter<PiTimeSeriesQueryOptions>,
+  query: MaybeRefOrGetter<TimeSeriesQuery>,
   enabled: Ref<boolean>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
 ) {
@@ -164,7 +165,7 @@ export function useLoadStatus(
 
   // Another period makes retries obsolete, unless their lines are the only ones
   watch(
-    () => JSON.stringify([piRequests.value, toValue(query)]),
+    () => JSON.stringify([piRequests.value, toRequestKey(toValue(query))]),
     () =>
       stopRetries(
         (dataKey) =>
@@ -227,17 +228,23 @@ export function useLoadStatus(
     }
   }
 
-  const status = computed<SeriesLoadStatus>(() => ({
-    keys: states.value.map(({ key }) => key),
-    dataKeys: Object.fromEntries(
-      states.value.map(({ key, dataKey }) => [key, dataKey]),
-    ),
-    pendingKeys: keysWhere((state) => state.isPending),
-    failedKeys: keysWhere((state) => state.isFailed),
-    retryingKeys: keysWhere((state) => state.isFailed && state.isRetrying),
-    period: getPeriod(toValue(query)),
-    retry,
-  }))
+  const status = computed<SeriesLoadStatus>(() => {
+    const requestedPeriod = getPeriod(toValue(query))
+    return {
+      keys: states.value.map(({ key }) => key),
+      dataKeys: Object.fromEntries(
+        states.value.map(({ key, dataKey }) => [key, dataKey]),
+      ),
+      pendingKeys: keysWhere((state) => state.isPending),
+      failedKeys: keysWhere((state) => state.isFailed),
+      retryingKeys: keysWhere((state) => state.isFailed && state.isRetrying),
+      period:
+        requestedPeriod &&
+        clipPeriod(requestedPeriod, toValue(query)?.shownPeriod),
+      requestedPeriod,
+      retry,
+    }
+  })
 
   return {
     ...main,

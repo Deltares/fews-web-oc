@@ -10,8 +10,13 @@ export interface SeriesLoadStatus {
   failedKeys: string[]
   /** Failed keys that are being loaded again */
   retryingKeys: string[]
-  /** The period asked, so also that of the answers that are not pending */
+  /** The period asked, as far as it is shown */
   period?: [Date, Date]
+  /**
+   * The whole period asked, so also that of the answers that are not pending.
+   * It does not change each time a running period moves.
+   */
+  requestedPeriod?: [Date, Date]
   /** Loads these requests again */
   retry: (keys: string[]) => void
 }

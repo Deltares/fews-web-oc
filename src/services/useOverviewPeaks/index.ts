@@ -38,6 +38,8 @@ export interface OverviewPeaksOptions {
   status: MaybeRefOrGetter<SeriesLoadStatus | undefined>
   /** The whole period of the charts */
   period: MaybeRefOrGetter<[Date, Date] | undefined>
+  /** Changes with another period, but not when a running one moves */
+  periodKey?: MaybeRefOrGetter<string>
   /** The range that the user zoomed or moved to */
   visible: MaybeRefOrGetter<[Date, Date] | undefined>
 }
@@ -71,6 +73,29 @@ const fromIsoDay = (day: string) =>
 function getEdgeDay({ peak, place }: MissingPeak): Date {
   const days = place === 'before' ? -1 : 1
   return toDisplayDateTime(peak.time).plus({ days }).toJSDate()
+}
+
+/** Which series the charts ask: two displays can have the same location */
+function getAskedSeries(
+  charts: readonly ChartConfig[],
+  { dataKeys }: SeriesLoadStatus,
+): string[] {
+  return charts.flatMap(({ series }) =>
+    series.flatMap(({ dataResources }) =>
+      dataResources.map((key) => dataKeys[key] ?? key),
+    ),
+  )
+}
+
+/**
+ * What stays while the values load again, so the line does not come and go.
+ * Only that a value is missing: a period that moved can have a peak now that
+ * was outside of it.
+ */
+function getKeptMessage(
+  earlier: PeakMessage | undefined,
+): PeakMessage | undefined {
+  return earlier?.place === 'noValue' ? earlier : undefined
 }
 
 /**
@@ -130,10 +155,13 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
         isComparable: !!parameter && !converted,
       })
       if (!place) continue
-      const key = `${peak.id} ${period.map(Number)}`
+      const key = JSON.stringify([
+        peak.id,
+        toValue(options.periodKey) ?? period.map(Number),
+        getAskedSeries(found.charts, status),
+      ])
       if (place === 'unknown') {
-        // The same values that load again do not make the line come and go
-        result.set(key, previous?.get(key))
+        result.set(key, getKeptMessage(previous?.get(key)))
         continue
       }
       const isClear = found.hasParameter && charts.length === 1

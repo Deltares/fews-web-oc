@@ -89,6 +89,7 @@ describe('useOverviewPeaks', () => {
         },
         status,
         period: () => [store.startTime ?? day(1), store.endTime ?? day(3)],
+        periodKey: () => String(store.periodSelectionCount),
         visible: undefined,
       }),
     )!
@@ -188,13 +189,31 @@ describe('useOverviewPeaks', () => {
 
   it('keeps what it said while the same values load again', () => {
     mocks.crossings = [crossing({ maxValueTime: '2026-01-02T00:00:00Z' })]
-    const { status, peaks } = setup()
+    const { status, peaks, store } = setup()
     status.value = createStatus(['a'])
     expect(peaks.messages.value).toEqual([])
     status.value = createStatus()
     expect(peaks.messages.value[0].place).toBe('noValue')
     status.value = createStatus(['a'])
     expect(peaks.messages.value[0].place).toBe('noValue')
+
+    // Also when the period has moved, but not for another choice
+    store.endTime = new Date(day(3).getTime() + 60_000)
+    expect(peaks.messages.value[0].place).toBe('noValue')
+    store.notifyPeriodSelected()
+    expect(peaks.messages.value).toEqual([])
+  })
+
+  it('says nothing of another display of the location before it is loaded', () => {
+    mocks.crossings = [crossing({ maxValueTime: '2026-01-02T00:00:00Z' })]
+    const { status, peaks } = setup()
+    status.value = { ...createStatus(), dataKeys: { a: 'first' } }
+    expect(peaks.messages.value[0].place).toBe('noValue')
+    const second = { dataKeys: { a: 'second' } }
+    status.value = { ...createStatus(['a']), ...second }
+    expect(peaks.messages.value).toEqual([])
+    status.value = { ...createStatus(), ...second, failedKeys: ['a'] }
+    expect(peaks.messages.value).toEqual([])
   })
 
   it('does not say that a value is missing without its parameter', () => {

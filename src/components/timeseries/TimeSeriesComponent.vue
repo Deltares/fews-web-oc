@@ -219,8 +219,8 @@ import {
   postTimeSeriesEdit,
   usePaginatedTimeSeries,
   useTimeSeries,
+  type TimeSeriesQuery,
 } from '../../services/useTimeSeries/index.ts'
-import type { PiTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables'
 import { configManager } from '../../services/application-config'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useHeaderPeriod } from '@/services/usePeriodUse'
@@ -350,67 +350,107 @@ const tab = defineModel<DisplayType>('displayType', {
 const fullDomain = computed(() =>
   getDomainWithConfigFallback(store.startTime, store.endTime, props.config),
 )
+const configuredDomain = computed(() =>
+  getDomainWithConfigFallback(undefined, undefined, props.config),
+)
 useHeaderPeriod(
   () =>
     tab.value === DisplayType.TimeSeriesChart ||
     tab.value === DisplayType.TimeSeriesTable ||
     tab.value === DisplayType.ElevationChart,
-  () => getDomainWithConfigFallback(undefined, undefined, props.config),
+  configuredDomain,
 )
+// Another selection or another configured period, but not a running period that
+// moves. That can change its length: a side it does not have is the one of the
+// configuration, which stays.
+const periodKey = computed(() => {
+  const [start, end] = fullDomain.value ?? []
+  const configured = configuredDomain.value
+  return JSON.stringify([
+    store.periodSelectionCount,
+    store.isRunningWindow
+      ? [
+          store.startTime ? 'running' : configured?.[0],
+          store.endTime ? 'running' : configured?.[1],
+        ]
+      : Number(end) - Number(start),
+  ])
+})
 // The time range the user zoomed, panned or brushed to, or undefined to show
 // the whole period. Selecting a period, also the current one again, shows the
-// whole period. So does a configured period of another length, e.g. of
-// another display; a running period keeps its length when it moves.
+// whole period. So does another configured period, e.g. of another display.
 const { visibleDomain, fetchDomain: domain } = useChartZoom({
   period: fullDomain,
-  periodKey: () => [
-    store.periodSelectionCount,
-    fullDomain.value
-      ? fullDomain.value[1].getTime() - fullDomain.value[0].getTime()
-      : undefined,
-  ],
+  periodKey,
 })
 
-const fullBrushDomain = computed<[Date, Date]>(() => {
+// What is shown moves with the time; what is asked has some room and changes
+// less often, see the store
+const shownWindow = computed(() => ({
+  startTime: store.startTime,
+  endTime: store.endTime,
+}))
+const requestDomain = computed(() =>
+  getDomainWithConfigFallback(
+    store.requestWindow.startTime,
+    store.requestWindow.endTime,
+    props.config,
+  ),
+)
+
+function getFullBrushDomain(chartDomain: [Date, Date] | undefined) {
   const startDate = props.brushChartConfig?.period?.startDate
   const endDate = props.brushChartConfig?.period?.endDate
 
   return getBrushDomain(
     startDate ? convertFewsPiDateTimeToJsDate(startDate) : undefined,
     endDate ? convertFewsPiDateTimeToJsDate(endDate) : undefined,
-    fullDomain.value,
+    chartDomain,
   )
-})
+}
+const fullBrushDomain = computed(() => getFullBrushDomain(fullDomain.value))
 
 const showBrush = computed(
   () =>
     userSettings.get('charts.brush')?.value === true && !props.disableThinning,
 )
-const chartOptions = computed<PiTimeSeriesQueryOptions>(() => {
-  if (props.disableThinning) {
-    return {
-      startTime: domain.value.startTime ?? store.startTime,
-      endTime: domain.value.endTime ?? store.endTime,
-    }
-  }
-
+const chartOptions = computed<TimeSeriesQuery>(() => {
+  const { startTime, endTime } = domain.value
+  const isZoomed = startTime !== undefined && endTime !== undefined
   return {
-    startTime: domain.value.startTime ?? store.startTime,
-    endTime: domain.value.endTime ?? store.endTime,
+    ...(isZoomed
+      ? { startTime, endTime }
+      : { ...store.requestWindow, shownPeriod: shownWindow.value }),
+    ...(props.disableThinning ? {} : { thinning: true }),
+  }
+})
+
+const brushOptions = computed<TimeSeriesQuery>(() => {
+  const [startTime, endTime] = getFullBrushDomain(requestDomain.value)
+  const [shownStart, shownEnd] = fullBrushDomain.value
+  return {
+    startTime,
+    endTime,
+    shownPeriod: { startTime: shownStart, endTime: shownEnd },
     thinning: true,
   }
 })
 
-const brushOptions = computed<PiTimeSeriesQueryOptions>(() => ({
-  startTime: fullBrushDomain.value[0],
-  endTime: fullBrushDomain.value[1],
-  thinning: true,
-}))
-
-const tableOptions = computed<PiTimeSeriesQueryOptions>(() => ({
-  startTime: store.startTime,
-  endTime: store.endTime,
-}))
+const tableOptions = computed<TimeSeriesQuery>((previous) => {
+  const periodKey = JSON.stringify([
+    store.periodSelectionCount,
+    store.isRunningWindow
+      ? store.selectedInterval
+      : [store.startTime, store.endTime],
+  ])
+  // The values under an edit stay, also when the period moves
+  if (isEditing.value && previous?.periodKey === periodKey) return previous
+  return {
+    ...store.requestWindow,
+    shownPeriod: shownWindow.value,
+    periodKey,
+  }
+})
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const {
@@ -567,6 +607,7 @@ const {
   series: chartSeries,
   status: () => chartLoadStatus?.value,
   period: fullDomain,
+  periodKey,
   visible: visibleDomain,
 })
 

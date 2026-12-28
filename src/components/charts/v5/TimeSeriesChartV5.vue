@@ -739,7 +739,10 @@ const {
   getThresholdItems,
   selection: crossSectionInteraction,
 })
-const getLoadState = useLoadedPeriods(() => props.loadStatus, getLoadedPeriod)
+const getLoadState = useLoadedPeriods(
+  () => props.loadStatus,
+  () => props.loadStatus?.requestedPeriod ?? getLoadedPeriod(),
+)
 /** Lazy, so only worked out for the open list, once for each answer */
 const levelReport = computed(() =>
   getLevelReport({

@@ -1,4 +1,8 @@
 import { intervalToDateRange, type Interval } from '@/lib/TimeControl/interval'
+import {
+  getRequestWindow,
+  type TimeWindow,
+} from '@/lib/TimeControl/requestWindow'
 import { defineStore } from 'pinia'
 import {
   systemTimeAuthority,
@@ -37,9 +41,28 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   // Whether FEWS has answered at least once; until then the system time is the
   // clock of this computer
   const hasServerTime = ref(false)
-  const startTime = ref<Date>()
-  const endTime = ref<Date>()
+  // The period that is shown. Both ends change at once: in between it would have
+  // another length, which is another period for the zoom of a chart.
+  const shownWindow = shallowRef<TimeWindow>({})
+  const startTime = computed({
+    get: () => shownWindow.value.startTime,
+    set: (start) =>
+      (shownWindow.value = { ...shownWindow.value, startTime: start }),
+  })
+  const endTime = computed({
+    get: () => shownWindow.value.endTime,
+    set: (end) => (shownWindow.value = { ...shownWindow.value, endTime: end }),
+  })
   const selectedInterval = ref<Interval>('default')
+  const runningRequest = shallowRef<TimeWindow>()
+  // The window to ask data for. That of a running window has some room, so it
+  // does not change each time that window moves. All displays share it, and so
+  // their requests.
+  const requestWindow = computed<TimeWindow>(
+    () =>
+      (isRunningWindow.value ? runningRequest.value : undefined) ??
+      shownWindow.value,
+  )
   // The first and last day of a custom period, as ISO dates in the display time
   // zone. The last day is included.
   const customDays = ref<[string, string]>()
@@ -63,8 +86,10 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
       DateTime.fromISO(day, { zone }),
     )
     if (!start.isValid || !end.isValid) return
-    startTime.value = start.toJSDate()
-    endTime.value = end.endOf('day').toJSDate()
+    shownWindow.value = {
+      startTime: start.toJSDate(),
+      endTime: end.endOf('day').toJSDate(),
+    }
   }
 
   /** Selects a custom period of whole days, as the period picker does */
@@ -110,8 +135,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     selectedInterval.value = interval
     if (interval === 'custom') {
       customDays.value = undefined
-      startTime.value = start
-      endTime.value = end
+      shownWindow.value = { startTime: start, endTime: end }
     }
     notifyPeriodSelected()
   }
@@ -228,14 +252,18 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     resyncTimer = undefined
   }
 
-  function updateRunningWindow() {
+  function updateRunningWindow(previousRequest?: TimeWindow) {
     if (typeof selectedInterval.value !== 'object') return
     const [newStartTime, newEndTime] = intervalToDateRange(
       selectedInterval.value,
       systemTime.value,
     )
-    startTime.value = newStartTime
-    endTime.value = newEndTime
+    shownWindow.value = { startTime: newStartTime, endTime: newEndTime }
+    runningRequest.value = getRequestWindow(
+      shownWindow.value,
+      systemTime.value,
+      previousRequest,
+    )
   }
 
   // At once, so that a custom period starts from the one that is shown
@@ -249,8 +277,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
       }
       customDays.value = undefined
       if (interval === 'default') {
-        startTime.value = undefined
-        endTime.value = undefined
+        shownWindow.value = {}
       } else {
         updateRunningWindow()
       }
@@ -261,9 +288,9 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   // The same days in another display time zone
   watch(getDisplayTimeZone, applyCustomDays)
 
-  // Move the running window on each sync, also a failed one, not every clock tick, as a new
-  // period reloads the data
-  watch(lastSyncAttemptAt, updateRunningWindow)
+  // Move the running window on each sync, also a failed one, not every clock
+  // tick, as the charts are drawn again
+  watch(lastSyncAttemptAt, () => updateRunningWindow(runningRequest.value))
 
   void startClock()
 
@@ -276,6 +303,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     hasServerTime,
     startTime,
     endTime,
+    requestWindow,
     selectedInterval,
     isRunningWindow,
     periodSelectionCount,
