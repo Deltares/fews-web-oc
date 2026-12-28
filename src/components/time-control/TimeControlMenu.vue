@@ -51,7 +51,11 @@
         <UiIcon :name="icon" color="warning" class="tw:shrink-0" />{{ text }}
       </div>
     </div>
-    <PeriodRow :period="period.shownPeriod.value" :stacked="!smAndUp" />
+    <PeriodRow
+      ref="periodRow"
+      :period="period.shownPeriod.value"
+      :stacked="!smAndUp"
+    />
     <UiDivider />
     <div
       class="tw:flex"
@@ -222,7 +226,7 @@
     v-model:open="isOpen"
     :label="t('timeControl.title')"
     align="end"
-    max-width="35rem"
+    max-width="40rem"
     :initial-focus="getSelectedItem"
   >
     <template #activator="{ props: triggerProps }">
@@ -231,7 +235,7 @@
     <!-- As wide as the popover inside its borders, or it scrolls sideways -->
     <div
       ref="popoverContent"
-      class="tw:-m-3 tw:w-[calc(35rem-2*var(--ui-border-width))] tw:max-w-[calc(100vw-1rem-2*var(--ui-border-width))] tw:max-h-[calc(100dvh-72px)] tw:overflow-y-auto"
+      class="tw:-m-3 tw:w-[calc(40rem-2*var(--ui-border-width))] tw:max-w-[calc(100vw-1rem-2*var(--ui-border-width))] tw:max-h-[calc(100dvh-72px)] tw:overflow-y-auto"
     >
       <ReuseContent />
     </div>
@@ -337,7 +341,16 @@ watch([() => store.periodSelectionCount, isOpen], () => {
   isChoosingDays.value = false
 })
 
+const periodRow = useTemplateRef('periodRow')
+// Before anything else on the page reacts to the press that closes the menu
+watch(isOpen, () => periodRow.value?.applyWaitingStep(), { flush: 'sync' })
+
 function onSelectInterval(interval: Interval) {
+  if (interval === 'custom' && periodRow.value?.isChanged) {
+    // Starts from the dates in the fields, or says what is wrong with them
+    periodRow.value.apply()
+    return
+  }
   if (interval === 'custom' && !period.isCustom.value) {
     // The days in view, or none as long as those are not known
     const { displayPeriod } = period

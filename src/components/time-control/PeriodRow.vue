@@ -1,14 +1,16 @@
 <template>
   <form
+    ref="form"
     class="tw:flex tw:gap-1 tw:px-3 tw:py-2"
-    :class="stacked ? 'tw:flex-col' : 'tw:items-start'"
+    :class="stacked ? 'tw:flex-col' : 'tw:flex-wrap tw:items-start'"
     novalidate
     :aria-label="t('timeControl.typePeriod')"
     data-name="time-control-period-row"
-    @submit.prevent="apply"
+    @submit.prevent="applyFields"
   >
     <UiIconButton
       v-if="!stacked"
+      class="tw:rtl:-scale-x-100"
       icon="mdi-chevron-left"
       :label="t('timeControl.previousPeriod')"
       type="button"
@@ -21,36 +23,39 @@
         aria-hidden="true"
         >–</span
       >
-      <UiDateInput
-        :model-value="field.text"
-        :aria-label="`${field.label}, ${field.zone}`"
-        :errors="field.errors"
-        granularity="minute"
-        :hour-cycle="24"
-        class="tw:flex-1"
-        @update:model-value="edit(field.side, $event)"
-      >
-        <template v-if="stacked" #prepend>
-          <span class="tw:min-w-10 tw:text-(--ui-muted)" aria-hidden="true">
-            {{ field.label }}
-          </span>
-        </template>
-      </UiDateInput>
+      <div class="tw:min-w-min tw:flex-1" :data-period-side="field.side">
+        <UiDateInput
+          :model-value="field.text"
+          :aria-label="`${field.label}, ${field.zone}`"
+          :errors="field.errors"
+          granularity="minute"
+          :hour-cycle="24"
+          @update:model-value="onEdit(field.side, $event)"
+        >
+          <template v-if="stacked" #prepend>
+            <span class="tw:min-w-10 tw:text-(--ui-muted)" aria-hidden="true">
+              {{ field.label }}
+            </span>
+          </template>
+        </UiDateInput>
+      </div>
     </template>
     <div class="tw:flex tw:items-center tw:gap-1">
       <UiIconButton
         v-if="stacked"
+        class="tw:rtl:-scale-x-100"
         icon="mdi-chevron-left"
         :label="t('timeControl.previousPeriod')"
         type="button"
         @click="onStep(-1)"
       />
       <span
-        class="tw:px-1 tw:whitespace-nowrap tw:text-(--ui-muted)"
+        class="tw:max-w-24 tw:px-1 tw:leading-tight tw:text-(--ui-muted)"
         data-name="time-control-period-zone"
         >{{ zone }}</span
       >
       <UiIconButton
+        class="tw:rtl:-scale-x-100"
         icon="mdi-chevron-right"
         :label="t('timeControl.nextPeriod')"
         type="button"
@@ -60,12 +65,12 @@
       <UiButton type="submit" variant="tonal">{{ t('common.apply') }}</UiButton>
     </div>
     <!-- The focus stays on the button of a step -->
-    <span class="tw:sr-only" role="status">{{ steppedText }}</span>
+    <output class="tw:sr-only">{{ announcement }}</output>
   </form>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -86,9 +91,8 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 const store = useSystemTimeStore()
-const { start, end, errors, edit, apply, step } = usePeriodDraft(
-  () => props.period,
-)
+const { start, end, errors, isChanged, edit, apply, applyWaitingStep, step } =
+  usePeriodDraft(() => props.period)
 
 const errorKeys: Record<PeriodDraftError, string> = {
   incomplete: 'timeControl.enterDateTime',
@@ -123,9 +127,40 @@ const zone = computed(() =>
   [...new Set(fields.value.map((field) => field.zone))].join(' – '),
 )
 
-const steppedText = ref('')
+// For screen readers, as the focus can already be where the change is
+const announcement = ref('')
+
+function onEdit(side: 'start' | 'end', text: string | null) {
+  announcement.value = ''
+  edit(side, text)
+}
+
 function onStep(direction: 1 | -1) {
   const period = step(direction)
-  if (period) steppedText.value = formatPeriodRange(...period, locale.value)
+  if (period) announcement.value = formatPeriodRange(...period, locale.value)
+  else void showError()
 }
+
+function applyFields() {
+  announcement.value = ''
+  if (!apply()) void showError()
+}
+
+const form = useTemplateRef('form')
+/** To the first wrong field, at the part that is empty */
+async function showError() {
+  const field = fields.value.find(({ errors }) => errors.length > 0)
+  if (!field) return
+  announcement.value = `${field.label}: ${field.errors[0]}`
+  await nextTick()
+  const inputs = [
+    ...(form.value?.querySelectorAll<HTMLInputElement>(
+      `[data-period-side=${field.side}] input:not([type=hidden])`,
+    ) ?? []),
+  ]
+  const input = inputs.find(({ value }) => !value) ?? inputs[0]
+  input?.focus()
+}
+
+defineExpose({ isChanged, apply: applyFields, applyWaitingStep })
 </script>

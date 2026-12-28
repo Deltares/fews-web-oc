@@ -1177,7 +1177,7 @@ the ui library. Stories: `time-control/TimeControl` and
   form controls (lists, toggles, a calendar, switches), so they are a
   `UiPopover` and not a `role="menu"`. On phones (below `sm`, as before) the
   time control is a fullscreen `UiDialog`. `UiPopover` got a `maxWidth`
-  prop (`--ui-popover-max-width`, default 24rem) for the 35rem time control.
+  prop (`--ui-popover-max-width`, default 24rem) for the 40rem time control.
 - **Period picker.** `PeriodRangePicker` and `PeriodRangeGrid` are replaced
   by `UiPeriodPicker` (#2424), with ISO dates in the display time zone. In
   all three units (days, months and years) a custom period is applied after

@@ -645,13 +645,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const { header } = await insertRow(component)
     // A new row: a value is typed in and taken out again
     const added = component
-      .locator('tr:has(.table-date-field)')
+      .locator('tr:has(.ui-table__date-field)')
       .getByPlaceholder('value')
     await added.fill('5')
     await added.fill('')
     // The rows that were there, in the order of the table
     const values = component
-      .locator('tbody tr:not(:has(.table-date-field))')
+      .locator('tbody tr:not(:has(.ui-table__date-field))')
       .getByLabel(/^Value for benchmark-series-0 at /)
     await expect(values).toHaveCount(3)
     const before = await values.evaluateAll((inputs) =>
@@ -681,7 +681,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
     const { header, date } = await insertRow(component)
     await component
-      .locator('tr:has(.table-date-field)')
+      .locator('tr:has(.ui-table__date-field)')
       .getByPlaceholder('value')
       .fill('123')
     await typeDate(date, '2025-01-01T00:01:45')

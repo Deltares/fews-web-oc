@@ -2,7 +2,7 @@
   <!-- The arrow keys change the date here, and do not go to another row -->
   <div
     ref="field"
-    class="table-date-field"
+    class="ui-table__date-field"
     @keydown.enter="commit"
     @keydown.up.stop
     @keydown.down.stop
@@ -57,12 +57,3 @@ function commit() {
   void nextTick(reset)
 }
 </script>
-
-<style scoped>
-/* As high as the other fields in the row */
-.table-date-field :deep([data-name='ui-date-input']) {
-  min-height: calc(var(--ui-control-height) - 2 * var(--ui-border-width) - 4px);
-  border-color: var(--ui-table-editor-border);
-  background: var(--ui-table-editor-bg);
-}
-</style>

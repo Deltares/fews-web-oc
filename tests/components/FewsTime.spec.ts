@@ -15,7 +15,10 @@ const template = {
 /** Answers the requests; the time of FEWS only after `answer` */
 async function mockFews(
   page: Page,
-  { log = 'messages' }: { log?: 'messages' | 'empty' | 'failing' } = {},
+  {
+    log = 'messages',
+    now = FEWS_NOW,
+  }: { log?: 'messages' | 'empty' | 'failing'; now?: string } = {},
 ) {
   const asked: URL[] = []
   let answer!: (status?: number) => void
@@ -25,7 +28,7 @@ async function mockFews(
   await page.route('**/test-fews/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.includes('systemtime')) {
-      return route.fulfill({ status: await time, body: FEWS_NOW })
+      return route.fulfill({ status: await time, body: now })
     }
     asked.push(url)
     if (url.pathname.includes('logdisplay')) {
@@ -272,6 +275,24 @@ test('what-if: a T0 is asked once it is typed or chosen', async ({
   await page.getByRole('gridcell', { name: /23/ }).first().click()
   await expectDate(timeZero, '2025-10-23T06:15')
   await expect.poll(asked).toBe(before + 2)
+})
+
+test('what-if: a T0 of the calendar has no seconds', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page, { now: '2025-11-14T08:31:27Z' })
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  fews.answer()
+  const field = component.locator('.datetime-field')
+  await expectDate(field, '2025-11-14T09:31')
+  await field.getByRole('button', { name: 'Open calendar' }).click()
+  await page.getByRole('gridcell', { name: /23/ }).first().click()
+  await expect
+    .poll(() =>
+      fews.requests('forecasttimes').at(-1)?.searchParams.get('timeZero'),
+    )
+    .toBe('2025-11-23T08:31:00Z')
 })
 
 test('what-if: the clock of the computer when FEWS fails', async ({

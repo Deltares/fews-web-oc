@@ -30,6 +30,9 @@ const MINUTE = 60_000
 const toMinute = (date: Date | undefined) =>
   date && new Date(Math.floor(date.getTime() / MINUTE) * MINUTE)
 
+const toText = (date: Date | undefined) =>
+  date ? toDisplayDateTimeInputValue(date) : null
+
 /**
  * A period that is typed or stepped through, before it is applied.
  * @param period - The period in use, of which a side can be unknown. The end is
@@ -42,6 +45,7 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
   const edits = ref<Partial<Record<Side, string | null>>>({})
   /** A stepped period, or the one that was in use when the typing began */
   const held = shallowRef<TimeWindow>()
+  const isStepped = ref(false)
   const isChecked = ref(false)
 
   const base = computed<TimeWindow>(() => {
@@ -52,7 +56,7 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
 
   function readSide(side: Side, date: Date | undefined) {
     const edit = edits.value[side]
-    const text = date ? toDisplayDateTimeInputValue(date) : null
+    const text = toText(date)
     // A text that is not changed keeps its time: it can be there twice
     if (date && (edit === undefined || edit === text)) return { text, date }
     return { text: edit ?? null, ...readTypedTime(edit ?? null, side) }
@@ -71,6 +75,15 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
       ? [start.value.date, end.value.date]
       : undefined,
   )
+  /** What the fields show is not the period in use, but a choice to apply */
+  const isChanged = computed(
+    () =>
+      isStepped.value ||
+      (edits.value.start !== undefined &&
+        edits.value.start !== toText(base.value.startTime)) ||
+      (edits.value.end !== undefined &&
+        edits.value.end !== toText(base.value.endTime)),
+  )
   /** Not while the user types for the first time */
   const errors = computed<Partial<Record<Side, PeriodDraftError>>>(() => {
     if (!isChecked.value) return {}
@@ -86,6 +99,7 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
     pause.stop()
     edits.value = {}
     held.value = undefined
+    isStepped.value = false
     isChecked.value = false
   }
 
@@ -95,10 +109,22 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
     edits.value = { ...edits.value, [side]: text }
   }
 
-  function apply() {
+  /** Returns false when the fields have an error */
+  function apply(): boolean {
     pause.stop()
-    isChecked.value = true
-    if (draft.value) store.selectRange(draft.value)
+    if (!draft.value) {
+      isChecked.value = true
+      return false
+    }
+    // A period that was not touched goes on, also when it moves with the time
+    if (isChanged.value) store.selectRange(draft.value)
+    else reset()
+    return true
+  }
+
+  /** A step is a choice, also when something else happens in the pause */
+  function applyWaitingStep() {
+    if (pause.isPending.value) apply()
   }
 
   /** Moves what the fields show; returns the new period, if there is one */
@@ -110,6 +136,7 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
     const [startTime, endTime] = stepPeriod(draft.value, direction)
     held.value = { startTime, endTime }
     edits.value = {}
+    isStepped.value = true
     isChecked.value = false
     pause.start()
     return [startTime, endTime]
@@ -117,10 +144,16 @@ export function usePeriodDraft(period: MaybeRefOrGetter<TimeWindow>) {
 
   // Another choice, such as a preset, replaces what is not applied
   watch(() => store.periodSelectionCount, reset, { flush: 'sync' })
-  // A step is a choice, also when the menu closes at once
-  onBeforeUnmount(() => {
-    if (pause.isPending.value) apply()
-  })
+  onBeforeUnmount(applyWaitingStep)
 
-  return { start, end, errors, edit, apply, step }
+  return {
+    start,
+    end,
+    errors,
+    isChanged,
+    edit,
+    apply,
+    applyWaitingStep,
+    step,
+  }
 }

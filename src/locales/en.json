@@ -167,7 +167,7 @@
   },
   "timeControl": {
     "from": "From",
-    "to": "To",
+    "to": "Until",
     "typePeriod": "Type a period",
     "previousPeriod": "Previous period",
     "nextPeriod": "Next period",

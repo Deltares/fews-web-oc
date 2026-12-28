@@ -123,6 +123,8 @@ export const Header = defineComponent({
       default: () => [[-5, 3]],
     },
     offsetMinutes: { type: Number, default: 0 },
+    /** A chart has made the period longer, until the user leaves the node */
+    isExtended: Boolean,
     /** The synchronisations fail since so many minutes */
     failedMinutes: { type: Number, default: 0 },
     /** FEWS has never answered */
@@ -144,6 +146,7 @@ export const Header = defineComponent({
       timeSettings: { viewPeriodPresets },
     }
     const isReady = ref(false)
+    const chart = Symbol('chart')
     // After the store has tried to ask the time itself
     watch(
       () => store.lastSyncAttemptAt,
@@ -166,6 +169,9 @@ export const Header = defineComponent({
         else if (preset) {
           store.selectPeriod({ interval: periodPresetToIntervalItem(preset) })
         } else store.selectPeriod({ interval: 'default' })
+        if (props.isExtended) {
+          store.extendPeriod(chart, ['2026-12-01', '2026-12-27'])
+        }
         isReady.value = true
       },
       { immediate: true },
@@ -218,6 +224,12 @@ export const Header = defineComponent({
           { 'data-testid': 'selected' },
           `${intervalName(store.selectedInterval)} ${store.customDays?.join(' ') ?? ''}`,
         ),
+        props.isExtended &&
+          h(
+            'button',
+            { onClick: () => store.leaveExtension(chart) },
+            'Other node',
+          ),
         h(
           'output',
           { 'data-testid': 'window', hidden: true },

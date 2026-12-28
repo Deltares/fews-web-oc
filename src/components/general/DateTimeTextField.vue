@@ -26,6 +26,7 @@ import { UiDateTimePicker } from '@/components/ui/date-time'
 
 /** A choice in the calendar can have several steps: the date and the time */
 const CHOICE_PAUSE_MS = 600
+const MINUTE = 60_000
 
 defineProps<{ label: string }>()
 
@@ -57,7 +58,8 @@ const { start: commitLater, stop } = useTimeoutFn(commit, CHOICE_PAUSE_MS, {
 })
 
 function onUpdate(date: Date | null) {
-  typed.value = date
+  // The field has no seconds, but the calendar keeps those of the value
+  typed.value = date && new Date(Math.floor(date.getTime() / MINUTE) * MINUTE)
   isTyped.value = true
   if (!isInText(document.activeElement)) commitLater()
 }

@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 const row = (page: Page) => page.getByRole('form', { name: 'Type a period' })
-const field = (page: Page, name: 'From' | 'To') =>
+const field = (page: Page, name: 'From' | 'Until') =>
   row(page).getByRole('group', { name: new RegExp(`^${name}, `) })
 const button = (page: Page, name: string) =>
   row(page).getByRole('button', { name, exact: true })
@@ -25,7 +25,7 @@ const activator = (page: Page) =>
 const applied = (page: Page) => page.getByTestId('window')
 
 /** What a field shows, as `20122026 1400` */
-async function text(page: Page, name: 'From' | 'To') {
+async function text(page: Page, name: 'From' | 'Until') {
   const parts = await field(page, name)
     .getByRole('spinbutton')
     .evaluateAll((inputs) =>
@@ -34,7 +34,7 @@ async function text(page: Page, name: 'From' | 'To') {
   return `${parts.slice(0, 3).join('')} ${parts.slice(3).join('')}`
 }
 
-async function type(page: Page, name: 'From' | 'To', digits: string) {
+async function type(page: Page, name: 'From' | 'Until', digits: string) {
   await field(page, name).getByRole('spinbutton').first().focus()
   await page.keyboard.type(digits)
 }
@@ -58,13 +58,13 @@ test('has the period in use, with the zone once', async ({ mount, page }) => {
   await open(page, mount)
   // That of the display
   expect(await text(page, 'From')).toBe('22122026 0931')
-  expect(await text(page, 'To')).toBe('30122026 0931')
+  expect(await text(page, 'Until')).toBe('30122026 0931')
   await expect(row(page).getByText('CET', { exact: true })).toHaveCount(1)
   await expect(field(page, 'From')).toHaveAccessibleName('From, CET')
 
   await page.getByRole('button', { name: /^Last week/ }).click()
   expect(await text(page, 'From')).toBe('20122026 0931')
-  expect(await text(page, 'To')).toBe('27122026 0931')
+  expect(await text(page, 'Until')).toBe('27122026 0931')
   // It moves on with the time
   await page.clock.runFor(65_000)
   await expectNoViolations(page)
@@ -73,7 +73,7 @@ test('has the period in use, with the zone once', async ({ mount, page }) => {
 test('typing loads nothing until Enter', async ({ mount, page }) => {
   const { expectLoads } = await open(page, mount, { preset: 'Last week' })
   await type(page, 'From', '201220261400')
-  await type(page, 'To', '201220262000')
+  await type(page, 'Until', '201220262000')
   await page.clock.runFor(120_000)
   await expectLoads(0)
   expect(await text(page, 'From')).toBe('20122026 1400')
@@ -89,7 +89,7 @@ test('typing loads nothing until Enter', async ({ mount, page }) => {
   // It is fixed now
   await expect(activator(page)).toContainText(/20 Dec, 14:00\s?–\s?20:00/)
   await expect(
-    field(page, 'To').getByRole('spinbutton', { name: 'minute' }),
+    field(page, 'Until').getByRole('spinbutton', { name: 'minute' }),
   ).toBeFocused()
 })
 
@@ -99,7 +99,7 @@ test('Apply applies whole days as the calendar does', async ({
 }) => {
   const { expectLoads } = await open(page, mount)
   await type(page, 'From', '030520260000')
-  await type(page, 'To', '230520260000')
+  await type(page, 'Until', '230520260000')
   await button(page, 'Apply').click()
   await expectLoads(1)
   await expect(page.getByTestId('selected')).toHaveText(
@@ -121,26 +121,35 @@ test('says what is wrong at the field, and keeps the period', async ({
   await expect(field(page, 'From')).toHaveAccessibleDescription(
     'Enter a date and time',
   )
-  await expect(field(page, 'To')).toHaveAccessibleDescription('')
+  await expect(field(page, 'Until')).toHaveAccessibleDescription('')
   await expect(hour).toBeFocused()
+  await expect(row(page).getByRole('status')).toHaveText(
+    'From: Enter a date and time',
+  )
   await page.keyboard.type('10')
   await expect(row(page).getByText('Enter a date and time')).toHaveCount(0)
 
-  await type(page, 'To', '19122026')
-  await expect(field(page, 'To')).toHaveAccessibleDescription(
+  await type(page, 'Until', '19122026')
+  await expect(field(page, 'Until')).toHaveAccessibleDescription(
     'The end must be after the start',
   )
   await expectNoViolations(page)
   await button(page, 'Apply').click()
+  const firstPart = field(page, 'Until').getByRole('spinbutton').first()
+  await expect(firstPart).toBeFocused()
   await button(page, 'Next period').click()
+  await expect(firstPart).toBeFocused()
+  await expect(row(page).getByRole('status')).toHaveText(
+    'Until: The end must be after the start',
+  )
   await page.clock.runFor(PAUSE)
   await expectLoads(0)
   await expect(activator(page)).toContainText('Last week')
 
   // Another choice takes the place of what was typed
   await page.getByRole('button', { name: /^Last week/ }).click()
-  expect(await text(page, 'To')).toBe('27122026 0931')
-  await expect(field(page, 'To')).toHaveAccessibleDescription('')
+  expect(await text(page, 'Until')).toBe('27122026 0931')
+  await expect(field(page, 'Until')).toHaveAccessibleDescription('')
 })
 
 test('several steps load once, and fix a moving period', async ({
@@ -214,7 +223,7 @@ test('a calendar month steps by a month, over summer time', async ({
   await open(page, mount, { days: ['2026-02-01', '2026-02-28'] })
   await button(page, 'Next period').click()
   await expect(row(page).getByText('CET – CEST')).toBeVisible()
-  await expect(field(page, 'To')).toHaveAccessibleName('To, CEST')
+  await expect(field(page, 'Until')).toHaveAccessibleName('Until, CEST')
   await page.clock.runFor(PAUSE)
   await expect(page.getByTestId('selected')).toHaveText(
     'custom 2026-03-01 2026-03-31',
@@ -237,7 +246,7 @@ test.describe('in a zone with half hours', () => {
     await open(page, mount)
     await expect(field(page, 'From')).toHaveAccessibleName('From, GMT+5:30')
     await type(page, 'From', '201220261400')
-    await type(page, 'To', '201220262000')
+    await type(page, 'Until', '201220262000')
     await page.keyboard.press('Enter')
     await expect(applied(page)).toHaveText(
       '2026-12-20T08:30:00.000Z 2026-12-20T14:30:00.000Z',
@@ -251,7 +260,7 @@ test('a preset without an end ends with the display', async ({
 }) => {
   await open(page, mount, { preset: 'From last week' })
   expect(await text(page, 'From')).toBe('20122026 0931')
-  expect(await text(page, 'To')).toBe('30122026 0931')
+  expect(await text(page, 'Until')).toBe('30122026 0931')
   await custom(page).click()
   await expect(page.getByTestId('selected')).toHaveText(
     'custom 2026-12-20 2026-12-30',
@@ -264,7 +273,7 @@ test('a preset without an end ends today when no display is known', async ({
 }) => {
   await open(page, mount, { preset: 'From last week', displays: [] })
   await button(page, 'Apply').click()
-  await expect(field(page, 'To')).toHaveAccessibleDescription(
+  await expect(field(page, 'Until')).toHaveAccessibleDescription(
     'Enter a date and time',
   )
   await custom(page).click()
@@ -285,7 +294,7 @@ test('the menu opens at the chosen entry, with the fields before it', async ({
   await expect(button(page, 'Next period')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('ArrowUp')
-  expect(await text(page, 'To')).toBe('27122026 0932')
+  expect(await text(page, 'Until')).toBe('27122026 0932')
 })
 
 for (const locale of ['en-GB', 'de']) {
@@ -313,7 +322,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('menuitem', { name: /^Time control/ }).click()
     const from = page.getByLabel('From, CET')
-    const to = page.getByLabel('To, CET')
+    const to = page.getByLabel('Until, CET')
     await expect(from).toHaveValue('2026-12-20T09:31')
     const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!]
     expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
@@ -343,4 +352,98 @@ test.describe('on a phone', () => {
       '2026-12-20T08:31:00.000Z 2026-12-21T09:00:00.000Z',
     )
   })
+})
+
+for (const preset of ['Last week', '']) {
+  test(`Apply without a change keeps ${preset || 'the default'}`, async ({
+    mount,
+    page,
+  }) => {
+    const { expectLoads } = await open(page, mount, { preset })
+    await button(page, 'Apply').click()
+    await type(page, 'From', preset ? '20122026' : '22122026')
+    await page.keyboard.press('Enter')
+    await expectLoads(0)
+    await expect(page.getByTestId('selected')).toHaveText(
+      preset ? /^Last week/ : /^default/,
+    )
+  })
+}
+
+test('Custom starts from a step that waits', async ({ mount, page }) => {
+  const { expectLoads } = await open(page, mount, { preset: 'Last week' })
+  await button(page, 'Previous period').click()
+  await custom(page).click()
+  await expectLoads(1)
+  await expect(applied(page)).toHaveText(
+    '2026-12-13T08:31:00.000Z 2026-12-20T08:31:00.000Z',
+  )
+  await page.clock.runFor(PAUSE)
+  await expectLoads(1)
+})
+
+test('Custom starts from the typed dates, or says what is wrong', async ({
+  mount,
+  page,
+}) => {
+  const { expectLoads } = await open(page, mount, { preset: 'Last week' })
+  await type(page, 'From', '29122026')
+  await custom(page).click()
+  await expectLoads(0)
+  await expect(field(page, 'Until')).toHaveAccessibleDescription(
+    'The end must be after the start',
+  )
+  await expect(activator(page)).toContainText('Last week')
+  await type(page, 'From', '22122026')
+  await custom(page).click()
+  await expectLoads(1)
+  await expect(applied(page)).toHaveText(
+    '2026-12-22T08:31:00.000Z 2026-12-27T08:31:00.000Z',
+  )
+})
+
+test('a step wins from a chart that gives back its period', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount, { preset: 'Last week', isExtended: true })
+  // 27 days, those of the chart
+  await button(page, 'Previous period').click()
+  await page.getByRole('button', { name: 'Other node' }).click()
+  await page.clock.runFor(PAUSE)
+  await expect(page.getByTestId('selected')).toHaveText(
+    'custom 2026-11-04 2026-11-30',
+  )
+})
+
+test.describe('with two long zone names', () => {
+  test.use({ timezoneId: 'Australia/Lord_Howe' })
+  for (const [locale, width] of [
+    ['en-GB', 1280],
+    ['de', 1280],
+    ['de', 610],
+  ] as const) {
+    test(`shows the whole dates, ${locale}, ${width}px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mount(story, { locale, days: ['2027-10-01', '2027-10-31'] })
+      await page.getByRole('button', { name: /(Time control|Zeits)/ }).click()
+      const form = page.locator('[data-name=time-control-period-row]')
+      await expect(form).toContainText('GMT+10:30 – GMT+11')
+      const cut = await form.evaluate((element) =>
+        [
+          element,
+          ...element.querySelectorAll(
+            '[data-name=ui-date-input], [role=group]',
+          ),
+        ].map((part) => part.scrollWidth - part.clientWidth),
+      )
+      expect(cut).toEqual([0, 0, 0, 0, 0])
+      if (width > 1000) {
+        expect((await form.boundingBox())!.height).toBeLessThan(60)
+      }
+    })
+  }
 })
