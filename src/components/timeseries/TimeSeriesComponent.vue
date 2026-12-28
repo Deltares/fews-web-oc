@@ -29,7 +29,16 @@
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
       >
-        <KeepAlive>
+        <div
+          v-if="store.isAwaitingPeriod"
+          role="status"
+          data-testid="period-loading"
+          class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
+        >
+          <UiProgressCircular indeterminate />
+          {{ $t('common.loading') }}
+        </div>
+        <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in subplots"
             v-model:domain="visibleDomain"
@@ -77,7 +86,16 @@
         :value="DisplayType.ElevationChart"
         class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
       >
-        <KeepAlive>
+        <div
+          v-if="store.isAwaitingPeriod"
+          role="status"
+          data-testid="period-loading"
+          class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
+        >
+          <UiProgressCircular indeterminate />
+          {{ $t('common.loading') }}
+        </div>
+        <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in elevationChartSubplots"
             v-show="
@@ -196,6 +214,7 @@
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import { getChartImageTitle } from '@/lib/charts/v5/plotImage'

@@ -22,6 +22,8 @@ const viewPeriodPresets: TimeSettingsViewPeriodPreset[] = [
 export const InAddress = defineComponent({
   props: {
     address: { type: String, default: '/display' },
+    /** The chart in place of the table */
+    isChart: Boolean,
   },
   setup(props) {
     configManager.update({
@@ -69,7 +71,9 @@ export const InAddress = defineComponent({
           h('div', { style: 'height: 200px' }, [
             h(timeSeries.default, {
               config,
-              displayType: DisplayType.TimeSeriesTable,
+              displayType: props.isChart
+                ? DisplayType.TimeSeriesChart
+                : DisplayType.TimeSeriesTable,
             }),
           ]),
       })

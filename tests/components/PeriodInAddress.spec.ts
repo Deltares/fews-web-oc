@@ -109,3 +109,17 @@ test('an unreadable period gives the default and a message', async ({
   await expect(address(page)).toHaveText('/display?keep=1')
   await expect(page.locator('i', { hasText: 'week' })).toHaveCount(0)
 })
+
+test('a chart says that it loads while it waits for the FEWS time', async ({
+  mount,
+  page,
+}) => {
+  const { asked, answerTime } = await mockFews(page, true)
+  await mount(story, { address: '/display?period=-P1W/PT0S', isChart: true })
+  const loading = page.getByTestId('period-loading').filter({ visible: true })
+  await expect(loading).toHaveText('Loading')
+  expect(asked).toHaveLength(0)
+  answerTime()
+  await expect(loading).toHaveCount(0)
+  await expect.poll(() => asked.length).toBeGreaterThan(0)
+})
