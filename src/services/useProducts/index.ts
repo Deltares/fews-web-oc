@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
@@ -260,8 +262,8 @@ export async function fetchProductsMetaData(
     const remoteProductsMetadata = filterDeletedProductsMetaData(
       response.productsMetadata,
     ).filter((product) => (productFilter ? productFilter(product) : true))
-    const remoteProducts = await Promise.all(
-      remoteProductsMetadata.map(convertToProductMetaDataType),
+    const remoteProducts = remoteProductsMetadata.map(
+      convertToProductMetaDataType,
     )
 
     const localProducts = getLocalProductsMetaData(filter)
@@ -316,15 +318,15 @@ export function attributesToObject(
  * Converts an `ArchiveProductsMetadataEntry` into a `ProductMetaDataType`.
  *
  * @param entry - The metadata entry to convert.
- * @returns A promise that resolves to the converted product metadata type.
+ * @returns The converted product metadata type.
  */
-export async function convertToProductMetaDataType(
+export function convertToProductMetaDataType(
   entry: ArchiveProductsMetadataEntry,
-): Promise<ProductMetaDataType> {
+): ProductMetaDataType {
   const attributes: Record<string, string> = attributesToObject(
     entry.attributes,
   )
-  const key = await keyForProductMetaDataType(entry)
+  const key = keyForProductMetaDataType(entry)
   const copy = excludeProps(entry, ['attributes'])
   // @ts-ignore
   return { key, ...copy, attributes }
@@ -334,7 +336,7 @@ export async function convertToProductMetaDataType(
  * Generates a unique key for a product metadata entry by hashing its properties.
  *
  * @param entry - The metadata entry to generate a key for.
- * @returns A promise that resolves to the unique key as a string.
+ * @returns The unique key as a string.
  */
 export function keyForProductMetaDataType(entry: ArchiveProductsMetadataEntry) {
   const hash = hashObject(
@@ -344,21 +346,14 @@ export function keyForProductMetaDataType(entry: ArchiveProductsMetadataEntry) {
 }
 
 /**
- * Computes a SHA-256 hash for a given object.
+ * Computes a SHA-256 hash for a given object. Not with crypto.subtle, which
+ * browsers do not have on a page with http.
  *
  * @param obj - The object to hash.
- * @returns A promise that resolves to the hash as a hexadecimal string.
+ * @returns The hash as a hexadecimal string.
  */
-export async function hashObject(obj: any): Promise<string> {
-  const json = JSON.stringify(sortObjectKeys(obj))
-
-  const encoder = new TextEncoder()
-  const data = encoder.encode(json)
-
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-
-  const hexString = bufferToHex(hashBuffer)
-  return hexString
+export function hashObject(obj: any): string {
+  return bytesToHex(sha256(utf8ToBytes(JSON.stringify(sortObjectKeys(obj)))))
 }
 
 /**
@@ -379,18 +374,6 @@ function sortObjectKeys(obj: any): any {
       }, {})
   }
   return obj
-}
-
-/**
- * Converts an ArrayBuffer to a hexadecimal string.
- *
- * @param buffer - The ArrayBuffer to convert.
- * @returns The hexadecimal string representation of the buffer.
- */
-function bufferToHex(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
 }
 
 function isArchiveProductSet(

@@ -174,7 +174,7 @@ async function uploadProduct(
     name,
     author,
   }
-  const productId = await hashObject(formInput)
+  const productId = hashObject(formInput)
   const attributes = {
     ...formInput,
     productId,
