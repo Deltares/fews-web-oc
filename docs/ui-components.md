@@ -57,7 +57,7 @@ frontends ([packages/ui](../packages/ui/README.md)).
 
 Data is about the time of FEWS, which can differ from the computer, e.g. in a
 replay or training. In components, views and lib Oxlint does not allow
-`new Date()`, `Date.now()` and `DateTime.now()` (it does not check templates): use
+`new Date()`, `Date.now()` and `DateTime.now()`, also in templates: use
 `systemTimeAuthority.now()`, or `useNowDefault()` for a default that depends on
 now, which waits for the first answer of FEWS. Timers, animations and cache
 ages stay on the clock of the computer, with a commented

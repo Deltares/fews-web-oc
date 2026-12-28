@@ -20,7 +20,8 @@ Vitest, Oxlint and Oxfmt in one version. Use the npm scripts, or its command
 | Unit tests, one file      | `npm run test:unit -- src/lib/date/index.test.ts`      |
 | Unit tests in watch mode  | `npm run test:dev`                                     |
 | Check format and lint     | `npm run lint`                                         |
-| Oxlint, fix what it can   | `npm run lint:oxlint -- --fix`                         |
+| Only the `.vue` files     | `npm run lint:vue`                                     |
+| Oxlint, fix what it can   | `npm run lint:oxlint -- --fix`, only `.ts` files       |
 | Format with Oxfmt         | `npm run format`                                       |
 
 - Import from `vite-plus` instead of `vite` and `vitest/config`, and from
@@ -31,8 +32,15 @@ Vitest, Oxlint and Oxfmt in one version. Use the npm scripts, or its command
   configuration and mode. A second one stops with a message; add
   `-- --bypass-lock` if you need both.
 - The rules of Oxlint are in `lint/`. Oxlint reads the `<script>` of a `.vue`
-  file, not its `<template>`: check raw colors (`tw:bg-pink-500`) and
-  `new Date()` in templates yourself.
+  file, not its `<template>`. So `npm run lint:vue` gives it the template as
+  script, for the same rules. The editor does not show the problems in a
+  template: run `npm run lint`.
+- To allow something in a template, put a comment before the tag. It is about the
+  next line or, if the tag has more lines, about the whole opening tag:
+  `<!-- oxlint-disable-next-line weboc/no-computer-clock -- why -->`. In an
+  expression, `// oxlint-disable-next-line` works too.
+- In the script of a `.vue` file, write `<T,>(a: T) => a` and `a as B`, not
+  `<T>(a: T) => a` and `<B>a`: `lint:vue` reads those as JSX and fails.
 - On a branch from before Vite+, change `eslint-disable-next-line
   no-restricted-syntax` to `oxlint-disable-next-line weboc/no-computer-clock`.
 - To update, set the version of `vite-plus` in `package.json`, and those of
