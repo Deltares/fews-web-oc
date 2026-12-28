@@ -428,7 +428,6 @@ function trimDotsAndSpaces(text: string): string {
 /** "Water level 2026-12-24 1300.png", without characters a file cannot have */
 export function getImageFileName(title: string, date?: Date): string {
   const cleaned = title
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ')
     .replace(/\s+/g, ' ')
   const name = trimDotsAndSpaces(truncate(cleaned, MAX_NAME_LENGTH))

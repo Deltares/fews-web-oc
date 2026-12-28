@@ -1,10 +1,11 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite-plus'
 import { federation } from '@module-federation/vite'
 import {
   createWebOCConfig,
   federatedModuleFederationAdapter,
   uiPackageEntry,
 } from './vite.shared.js'
+import { lintConfig } from './lint/config.js'
 import uiPackage from './packages/ui/package.json' with { type: 'json' }
 
 export default defineConfig(({ mode }) => {
@@ -28,5 +29,11 @@ export default defineConfig(({ mode }) => {
   ])
   // The shared module above resolves to the source; an alias would bypass it
   const { '@deltares/fews-web-oc-ui': _source, ...alias } = config.resolve.alias
-  return { ...config, resolve: { ...config.resolve, alias } }
+  return {
+    ...config,
+    resolve: { ...config.resolve, alias },
+    lint: lintConfig,
+    // `vp check` lints; Prettier formats, see `npm run format`
+    check: { fmt: false },
+  }
 })

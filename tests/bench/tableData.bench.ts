@@ -1,4 +1,4 @@
-import { bench, describe, vi } from 'vitest'
+import { describe, test, vi } from 'vite-plus/test'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
@@ -53,19 +53,23 @@ for (const rowCount of [10_000, 25_000, 50_000]) {
     )
     const loadedSeries = createSeriesById(rowCount)
 
-    bench('full rebuild', () => {
-      createTableData(chartSeries, loadedSeries, seriesIds)
+    test('full rebuild', async ({ bench }) => {
+      await bench('full rebuild', () => {
+        createTableData(chartSeries, loadedSeries, seriesIds)
+      }).run()
     })
 
-    bench('incremental page', () => {
-      const page = createTableDataPage(
-        chartSeries,
-        loadedSeries,
-        seriesIds,
-        previousLengths,
-        'after',
-      )
-      mergeTableData(previousRows, page!.rows)
+    test('incremental page', async ({ bench }) => {
+      await bench('incremental page', () => {
+        const page = createTableDataPage(
+          chartSeries,
+          loadedSeries,
+          seriesIds,
+          previousLengths,
+          'after',
+        )
+        mergeTableData(previousRows, page!.rows)
+      }).run()
     })
   })
 }

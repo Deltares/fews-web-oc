@@ -41,8 +41,8 @@ export default defineConfig({
   },
   webServer: {
     command: useBuild
-      ? 'vite build --config vite.config-ct.ts --logLevel warn && vite preview --config vite.config-ct.ts'
-      : 'vite --config vite.config-ct.ts',
+      ? 'vp build --config vite.config-ct.ts --logLevel warn && vp preview --config vite.config-ct.ts'
+      : 'vp dev --config vite.config-ct.ts',
     url: galleryUrl,
     timeout: 120_000,
     // The server on the default port can be of another worktree, and a build can

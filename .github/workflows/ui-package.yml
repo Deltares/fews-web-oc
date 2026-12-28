@@ -37,7 +37,7 @@ jobs:
         run: npm run test:install -w @deltares/fews-web-oc-ui
       # Types of the Web OC are checked by "Run npm build"
       - name: Build the Web OC
-        run: npx vite build
+        run: npx vp build
       - run: npx playwright install --with-deps chromium
       - name: Test the fixture on its own and in the Web OC
         run: npm test -w @deltares/fews-web-oc-ui

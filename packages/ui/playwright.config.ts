@@ -9,9 +9,10 @@ import {
 } from './tests/paths.ts'
 
 // Built by tests/install.ts; the WebOC by `npm run build` in the repository
-function preview(cwd: string, port: number, outDir: string) {
+function preview(command: string, cwd: string, port: number, outDir: string) {
   return {
-    command: `npx vite preview --base / --outDir ${outDir} --port ${port} --strictPort`,
+    // Without the lock: Vite allows one preview of the fixture, and here are two
+    command: `npx ${command} preview --base / --outDir ${outDir} --port ${port} --strictPort --bypass-lock`,
     cwd,
     port,
     reuseExistingServer: false,
@@ -38,14 +39,19 @@ export default defineConfig({
     },
   ],
   webServer: [
-    preview(fixtureRoot, appPort, 'dist'),
+    preview('vite', fixtureRoot, appPort, 'dist'),
     {
-      ...preview(fixtureRoot, remotePort, 'dist-remote'),
+      ...preview('vite', fixtureRoot, remotePort, 'dist-remote'),
       port: undefined,
       url: `${remoteUrl}/mf-manifest.json`,
     },
     {
-      ...preview(resolve(import.meta.dirname, '../..'), webocPort, 'dist'),
+      ...preview(
+        'vp',
+        resolve(import.meta.dirname, '../..'),
+        webocPort,
+        'dist',
+      ),
       // The Content Security Policy must allow the style sheet of the remote
       env: { DEV_CSP_STYLE_SRC: remoteUrl },
     },
