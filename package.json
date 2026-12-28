@@ -22,7 +22,7 @@
     "preview:e2e": "vp preview --port 5172 --strictPort --mode e2e",
     "test:unit": "vp test run",
     "nlp:assets": "node scripts/fetch-nlp-assets.mjs",
-    "test:dev": "vp test",
+    "test:dev": "vp test watch",
     "test:bench": "vp test bench --run --reporter=verbose",
     "test:component": "playwright test -c playwright-ct.config.ts",
     "test:component:ui": "playwright test -c playwright-ct.config.ts --project=ui",

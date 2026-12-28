@@ -40,9 +40,11 @@ export default defineConfig({
     reuseContext: true,
   },
   webServer: {
+    // Without the lock of Vite, so galleries can run on different ports. The build
+    // keeps it: two at the same time would write to the same folder.
     command: useBuild
-      ? 'vp build --config vite.config-ct.ts --logLevel warn && vp preview --config vite.config-ct.ts'
-      : 'vp dev --config vite.config-ct.ts',
+      ? 'vp build --config vite.config-ct.ts --logLevel warn && vp preview --config vite.config-ct.ts --bypass-lock'
+      : 'vp dev --config vite.config-ct.ts --bypass-lock',
     url: galleryUrl,
     timeout: 120_000,
     // The server on the default port can be of another worktree, and a build can
