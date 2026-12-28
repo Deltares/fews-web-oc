@@ -3,6 +3,7 @@ import {
   getRequestWindow,
   type TimeWindow,
 } from '@/lib/TimeControl/requestWindow'
+import { getWholeDays, type Period } from '@/lib/TimeControl/stepPeriod'
 import { defineStore } from 'pinia'
 import {
   systemTimeAuthority,
@@ -20,7 +21,10 @@ export interface SelectedPeriod {
   interval: Interval
   /** Of a custom period */
   days?: [string, string]
-  /** Of a custom period without days, which has none as long as none is chosen */
+  /**
+   * Of a custom period without days: with times, or none as long as none is
+   * chosen
+   */
   start?: Date
   end?: Date
 }
@@ -138,6 +142,15 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
       shownWindow.value = { startTime: start, endTime: end }
     }
     notifyPeriodSelected()
+  }
+
+  /**
+   * Selects a custom period with times, of which the end is exclusive. Whole
+   * days are the same period as those chosen in the calendar.
+   */
+  function selectRange([start, end]: Period) {
+    const days = getWholeDays([start, end])
+    selectPeriod({ interval: 'custom', days, start, end })
   }
 
   /** A longer period that charts ask for, as long as it is still selected */
@@ -310,6 +323,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     notifyPeriodSelected,
     customDays,
     selectDays,
+    selectRange,
     getSelectedPeriod,
     selectPeriod,
     isExtended,

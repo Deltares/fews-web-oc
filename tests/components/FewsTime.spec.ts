@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectDate, leaveDate, typeDate } from './dateField'
 
 // FEWS replays a day of more than a year before the clock of the computer
 const FEWS_NOW = '2025-11-14T08:31:00Z'
@@ -14,7 +15,10 @@ const template = {
 /** Answers the requests; the time of FEWS only after `answer` */
 async function mockFews(
   page: Page,
-  { log = 'messages' }: { log?: 'messages' | 'empty' | 'failing' } = {},
+  {
+    log = 'messages',
+    now = FEWS_NOW,
+  }: { log?: 'messages' | 'empty' | 'failing'; now?: string } = {},
 ) {
   const asked: URL[] = []
   let answer!: (status?: number) => void
@@ -24,7 +28,7 @@ async function mockFews(
   await page.route('**/test-fews/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.includes('systemtime')) {
-      return route.fulfill({ status: await time, body: FEWS_NOW })
+      return route.fulfill({ status: await time, body: now })
     }
     asked.push(url)
     if (url.pathname.includes('logdisplay')) {
@@ -216,13 +220,15 @@ test('what-if: T0 and dates wait for the FEWS time', async ({
 }) => {
   const fews = await mockFews(page)
   const component = await mount('services/useNowDefault/FewsTime/WhatIf')
-  const timeZero = component.getByLabel('Time zero', { exact: true })
-  await expect(timeZero).toHaveValue('')
+  const timeZero = component.getByRole('group', { name: 'Time zero' })
+  await expect(timeZero.getByRole('spinbutton', { name: 'day' })).toHaveValue(
+    '',
+  )
   await page.waitForTimeout(500)
   expect(fews.requests('forecasttimes')).toHaveLength(0)
 
   fews.answer()
-  await expect(timeZero).toHaveValue('2025-11-14T09:31')
+  await expectDate(timeZero, '2025-11-14T09:31')
   await expect(fromYear(component)).toHaveValue('2025')
   expect(days(fews.requests('forecasttimes')[0], 'timeZero')).toEqual([
     '2025-11-14',
@@ -234,13 +240,59 @@ test('what-if: T0 and dates wait for the FEWS time', async ({
 test('what-if: a typed T0 stays when FEWS answers', async ({ mount, page }) => {
   const fews = await mockFews(page)
   const component = await mount('services/useNowDefault/FewsTime/WhatIf')
-  const timeZero = component.getByLabel('Time zero', { exact: true })
-  await timeZero.fill('2025-10-01T06:00')
-  await timeZero.blur()
+  const timeZero = component.getByRole('group', { name: 'Time zero' })
+  await typeDate(timeZero, '2025-10-01T06:00')
+  await leaveDate(timeZero)
 
   fews.answer()
   await expect(fromYear(component)).toHaveValue('2025')
-  await expect(timeZero).toHaveValue('2025-10-01T06:00')
+  await expectDate(timeZero, '2025-10-01T06:00')
+})
+
+test('what-if: a T0 is asked once it is typed or chosen', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page)
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  const timeZero = component.getByRole('group', { name: 'Time zero' })
+  fews.answer()
+  await expectDate(timeZero, '2025-11-14T09:31')
+  const asked = () => fews.requests('forecasttimes').length
+  await expect.poll(asked).toBeGreaterThan(0)
+  const before = asked()
+
+  await typeDate(timeZero, '2025-10-21T06:15')
+  await page.waitForTimeout(800)
+  expect(asked()).toBe(before)
+  await page.keyboard.press('Enter')
+  await expect.poll(asked).toBe(before + 1)
+
+  await component
+    .locator('.datetime-field')
+    .getByRole('button', { name: 'Open calendar' })
+    .click()
+  await page.getByRole('gridcell', { name: /23/ }).first().click()
+  await expectDate(timeZero, '2025-10-23T06:15')
+  await expect.poll(asked).toBe(before + 2)
+})
+
+test('what-if: a T0 of the calendar has no seconds', async ({
+  mount,
+  page,
+}) => {
+  const fews = await mockFews(page, { now: '2025-11-14T08:31:27Z' })
+  const component = await mount('services/useNowDefault/FewsTime/WhatIf')
+  fews.answer()
+  const field = component.locator('.datetime-field')
+  await expectDate(field, '2025-11-14T09:31')
+  await field.getByRole('button', { name: 'Open calendar' }).click()
+  await page.getByRole('gridcell', { name: /23/ }).first().click()
+  await expect
+    .poll(() =>
+      fews.requests('forecasttimes').at(-1)?.searchParams.get('timeZero'),
+    )
+    .toBe('2025-11-23T08:31:00Z')
 })
 
 test('what-if: the clock of the computer when FEWS fails', async ({
@@ -249,11 +301,11 @@ test('what-if: the clock of the computer when FEWS fails', async ({
 }) => {
   const fews = await mockFews(page)
   const component = await mount('services/useNowDefault/FewsTime/WhatIf')
-  const timeZero = component.getByLabel('Time zero', { exact: true })
+  const timeZero = component.getByRole('group', { name: 'Time zero' })
 
   fews.answer(500)
   const year = await page.evaluate(() => String(new Date().getFullYear()))
-  await expect(timeZero).toHaveValue(new RegExp(`^${year}-`))
+  await expectDate(timeZero, year)
 })
 
 test('data analysis: a live update is around the FEWS time', async ({

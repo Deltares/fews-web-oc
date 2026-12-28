@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
+import { leaveDate, typeDate } from './dateField'
 
 /**
  * A key as ui-sdk's formatShortcut shows it: wrapped in a left-to-right
@@ -560,18 +561,17 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
         exact: true,
       })
       .click()
-    const date = component.getByLabel('Date for new row')
-    const minute = (await date.inputValue()).slice(0, 16)
-    return { header, date, minute }
+    const date = component.getByRole('group', { name: 'Date for new row' })
+    return { header, date }
   }
 
   test('saves an inserted row with its edited date and value', async ({
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
-    const { header, date, minute } = await insertRow(component)
-    await date.fill(minute + ':45')
-    await date.blur()
+    const { header, date } = await insertRow(component)
+    await typeDate(date, '2025-01-01T00:01:45')
+    await leaveDate(date)
     const row = component.locator(
       'tbody tr[data-row-id="2025-01-01T00:01:45.000Z"]',
     )
@@ -645,13 +645,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     const { header } = await insertRow(component)
     // A new row: a value is typed in and taken out again
     const added = component
-      .locator('tr:has(input[type=datetime-local])')
+      .locator('tr:has(.ui-table__date-field)')
       .getByPlaceholder('value')
     await added.fill('5')
     await added.fill('')
     // The rows that were there, in the order of the table
     const values = component
-      .locator('tbody tr:not(:has(input[type=datetime-local]))')
+      .locator('tbody tr:not(:has(.ui-table__date-field))')
       .getByLabel(/^Value for benchmark-series-0 at /)
     await expect(values).toHaveCount(3)
     const before = await values.evaluateAll((inputs) =>
@@ -679,13 +679,13 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
-    const { header, date, minute } = await insertRow(component)
+    const { header, date } = await insertRow(component)
     await component
-      .locator('tr:has(input[type=datetime-local])')
+      .locator('tr:has(.ui-table__date-field)')
       .getByPlaceholder('value')
       .fill('123')
-    await date.fill(minute + ':45')
-    await date.blur()
+    await typeDate(date, '2025-01-01T00:01:45')
+    await leaveDate(date)
     await header.getByRole('button', { name: 'Save', exact: true }).click()
     const saved = await component.getByTestId('saved-data').textContent()
     expect(JSON.parse(saved ?? '{}')['benchmark-series-0']).toEqual([
@@ -693,22 +693,30 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
     ])
   })
 
-  test('keeps native date navigation and rejects duplicate timestamps', async ({
+  test('steps the date with the arrow keys and rejects duplicate timestamps', async ({
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
-    const { date, minute } = await insertRow(component)
-    const previous = await date.inputValue()
-    await date.focus()
-    await date.press('ArrowUp')
-    await expect(date).toBeFocused()
-    await expect(date).not.toHaveValue(previous)
-    await date.press('ArrowDown')
-    await expect(date).toBeFocused()
-    await date.fill(minute)
-    await date.blur()
+    const { date } = await insertRow(component)
+    const minute = date.getByRole('spinbutton', { name: 'minute' })
+    const second = date.getByRole('spinbutton', { name: 'second' })
+    const previous = [await minute.inputValue(), await second.inputValue()]
+    await second.focus()
+    await second.press('ArrowUp')
+    await expect(second).toBeFocused()
+    await expect(second).not.toHaveValue(previous[1])
+    await second.press('ArrowDown')
+    await expect(second).toHaveValue(previous[1])
+    await typeDate(date, '2025-01-01T00:01:00')
+    await leaveDate(date)
     await expect(component.getByRole('alert')).toContainText('already exists')
-    await expect(date).toHaveValue(previous)
+    await expect(minute).toHaveValue(previous[0])
+    await expect(second).toHaveValue(previous[1])
+
+    await second.press('Delete')
+    await second.press('Enter')
+    await expect(component.getByRole('alert')).toContainText('a valid date')
+    await expect(second).toHaveValue(previous[1])
     await expect(
       component.locator('tr[data-row-id="2025-01-01T00:01:00.000Z"]'),
     ).toHaveCount(1)

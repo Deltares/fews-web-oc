@@ -166,6 +166,13 @@
     "signOut": "Abmelden"
   },
   "timeControl": {
+    "from": "Von",
+    "to": "Bis",
+    "typePeriod": "Zeitraum eingeben",
+    "previousPeriod": "Vorheriger Zeitraum",
+    "nextPeriod": "Nächster Zeitraum",
+    "enterDateTime": "Datum und Uhrzeit eingeben",
+    "skippedTime": "Diese Uhrzeit gibt es wegen der Umstellung auf Sommerzeit nicht",
     "requestedUnavailable": "Angefragte Zeit {time} ist hier nicht verfügbar",
     "browserTime": "Browser Zeit",
     "browserTimeZone": "Zeitzone des Browsers",

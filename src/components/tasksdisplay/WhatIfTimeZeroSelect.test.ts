@@ -234,9 +234,14 @@ describe('WhatIfTimeZeroSelect', () => {
 
     const input = mounted.container.querySelector<HTMLInputElement>('input')
     expect(input).not.toBeNull()
-    input!.value = ''
-    input!.dispatchEvent(new Event('input', { bubbles: true }))
-    input!.dispatchEvent(new Event('change', { bubbles: true }))
+    input!.focus()
+    input!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+    )
+    await nextTick()
+    // Not before the user leaves the field
+    expect(mounted.modelValue.value).toBe('2026-01-01T00:00:00Z')
+    input!.blur()
     await nextTick()
 
     expect(getForecastTimes).toHaveBeenCalledTimes(1)

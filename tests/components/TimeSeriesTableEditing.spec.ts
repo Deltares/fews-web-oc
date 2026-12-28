@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { leaveDate, typeDate } from './dateField'
 
 // Editing in the time series table: the order of the rows after a row is
 // inserted, a new row without a value, and a series that is saved while
@@ -95,9 +96,7 @@ test.describe('a row that is inserted while editing', () => {
         .getByRole('button', { name: 'Insert row after selected row' })
         .click()
 
-      await expect(
-        component.locator('input[aria-label="Date for new row"]'),
-      ).toHaveCount(1)
+      await expect(component.locator('.ui-table__date-field')).toHaveCount(1)
       const after = await rowTimes(component)
       expect(isOrdered(after)).toBe(true)
       expect(after.slice(0, 3)).toEqual(before.slice(0, 3))
@@ -167,9 +166,7 @@ test.describe('a new row without a value', () => {
     await component
       .getByRole('button', { name: 'Insert row after selected row' })
       .click()
-    const row = component.locator(
-      'tbody tr:has(input[aria-label="Date for new row"])',
-    )
+    const row = component.locator('tbody tr:has(.ui-table__date-field)')
     const cell = row.locator('td[data-column-id="level"]')
 
     // Nothing typed: nothing to say
@@ -202,7 +199,7 @@ test.describe('a new row without a value', () => {
       .getByRole('button', { name: 'Insert row after selected row' })
       .click()
     const cell = component
-      .locator('tbody tr:has(input[aria-label="Date for new row"])')
+      .locator('tbody tr:has(.ui-table__date-field)')
       .locator('td[data-column-id="level"]')
 
     await commentField(cell).fill('Read by hand')
@@ -286,11 +283,9 @@ async function insertAfter(component: Locator, time: number) {
 
 /** Gives a new row another time, in the time zone of the story: UTC */
 async function setNewRowDate(component: Locator, from: number, to: number) {
-  const date = rowAt(component, from).locator(
-    'input[aria-label="Date for new row"]',
-  )
-  await date.fill(new Date(to).toISOString().slice(0, 16))
-  await date.blur()
+  const date = rowAt(component, from).locator('.ui-table__date-field')
+  await typeDate(date, new Date(to).toISOString().slice(0, 16))
+  await leaveDate(date)
   await expect(rowAt(component, to)).toHaveCount(1)
 }
 
@@ -369,9 +364,7 @@ test.describe('a new row that gets another date', () => {
       await insertAfter(component, timeOf(5))
       await expect(rowAt(component, inserted)).toHaveCount(1)
       await expect(
-        rowAt(component, inserted).locator(
-          'input[aria-label="Date for new row"]',
-        ),
+        rowAt(component, inserted).locator('.ui-table__date-field'),
       ).toHaveCount(1)
     })
   }
@@ -438,9 +431,7 @@ test.describe('a new row that is saved while another series is edited', () => {
     const inserted = await saveNewRow(component, page)
 
     // Its time is with the service: no field for it any more
-    await expect(
-      component.locator('input[aria-label="Date for new row"]'),
-    ).toHaveCount(0)
+    await expect(component.locator('.ui-table__date-field')).toHaveCount(0)
 
     await component
       .locator('thead th[data-column-id="level"]')
@@ -470,9 +461,7 @@ test.describe('a new row that is still empty', () => {
 
     await insertAfter(component, timeOf(5))
 
-    await expect(
-      component.locator('input[aria-label="Date for new row"]'),
-    ).toHaveCount(1)
+    await expect(component.locator('.ui-table__date-field')).toHaveCount(1)
     await expect(count).toHaveText(before ?? '')
     await expect(
       rowAt(component, timeOf(5) + 0.5 * hour).locator('.table-cell__gap'),
@@ -572,25 +561,20 @@ test.describe('a new row of which a series is being saved', () => {
     const inserted = timeOf(2) + 0.5 * hour
     await insertAfter(component, timeOf(2))
     await valueField(cellAt(component, inserted, 'level')).fill('5.5')
-    const date = rowAt(component, inserted).locator(
-      'input[aria-label="Date for new row"]',
-    )
-    await expect(date).not.toHaveAttribute('readonly', '')
+    const date = rowAt(component, inserted).locator('.ui-table__date-field')
+    const hourPart = date.getByRole('spinbutton', { name: 'hour' })
+    await expect(hourPart).not.toHaveAttribute('readonly', '')
     await component
       .locator('thead th[data-column-id="level"]')
       .getByRole('button', { name: 'Save', exact: true })
       .click()
 
     // While the save runs: the date can be read, has the focus, and stays
-    await expect(date).toHaveAttribute('readonly', '')
-    await date.focus()
+    await expect(hourPart).toHaveAttribute('readonly', '')
+    await hourPart.focus()
     await page.keyboard.type('06')
-    await expect(date).toBeFocused()
-    // Also for what gets past a field that is read-only
-    await date.evaluate((input: HTMLInputElement) => {
-      input.value = '2025-03-01T06:30'
-    })
-    await date.blur()
+    await expect(hourPart).toBeFocused()
+    await hourPart.blur()
 
     await expect.poll(() => savedData(page)).toHaveLength(1)
     expect((await savedData(page))[0].level).toEqual([

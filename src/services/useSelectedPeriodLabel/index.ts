@@ -10,6 +10,8 @@ import {
   getPeriodPrecision,
   getPresetPrecision,
 } from '@/lib/TimeControl/periodLabel'
+import type { TimeWindow } from '@/lib/TimeControl/requestWindow'
+import { toExclusiveEnd } from '@/lib/TimeControl/stepPeriod'
 import { usePeriodUse } from '@/services/usePeriodUse'
 import { useSystemTimeLabel } from '@/services/useSystemTimeLabel'
 import { useSystemTimeStore } from '@/stores/systemTime'
@@ -44,10 +46,22 @@ export function useSelectedPeriodLabel() {
     () => store.selectedInterval === 'custom' && !isDefault.value,
   )
 
-  // Exclusive: a custom period ends just before the next day
-  const customEnd = computed(() =>
-    store.endTime ? new Date(store.endTime.getTime() + 1) : undefined,
+  const customEnd = computed(
+    () => store.endTime && toExclusiveEnd(store.endTime),
   )
+
+  /**
+   * The period in use, with an exclusive end. A side that is not chosen is the
+   * one of the display, when that is known.
+   */
+  const shownPeriod = computed<TimeWindow>(() => {
+    const [displayStart, displayEnd] = displayPeriod.value ?? []
+    const endTime = store.endTime ?? displayEnd
+    return {
+      startTime: store.startTime ?? displayStart,
+      endTime: endTime && toExclusiveEnd(endTime),
+    }
+  })
 
   /** With one side only: the other is the one of each display */
   function formatHalfPeriod(start?: Date | string, end?: Date | string) {
@@ -173,6 +187,7 @@ export function useSelectedPeriodLabel() {
     isCustom,
     isUsed,
     displayPeriod,
+    shownPeriod,
     name,
     dates,
     description,

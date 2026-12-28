@@ -12,6 +12,13 @@
   font: inherit;
 }
 
+/* A date field of the library, as high as the other fields in the row */
+.ui-table__date-field [data-name='ui-date-input'] {
+  min-height: calc(var(--ui-control-height) - 2 * var(--ui-border-width) - 4px);
+  border-color: var(--ui-table-editor-border);
+  background: var(--ui-table-editor-bg);
+}
+
 .ui-table__input--numeric {
   text-align: right;
   font-variant-numeric: tabular-nums;
