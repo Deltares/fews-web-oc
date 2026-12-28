@@ -50,6 +50,8 @@ const chart = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300">
 interface Scenario {
   files?: string[]
   failFirst?: 'list' | 'product'
+  /** Saving a report never gets an answer */
+  neverSaves?: boolean
 }
 
 /** Answers the requests for products, everything else as before */
@@ -60,6 +62,9 @@ function fakeFews(scenario: Scenario, originalFetch: typeof fetch) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input)
     if (!url.includes(FAKE_BASE_URL)) return originalFetch(input, init)
+
+    const isSave = input instanceof Request && input.method === 'POST'
+    if (isSave && scenario.neverSaves) return new Promise<Response>(() => {})
 
     const path = new URL(url, globalThis.location.origin).searchParams.get(
       'relativePath',
@@ -115,4 +120,5 @@ export const Image = createStory({ files: ['chart.png'] })
 export const Empty = createStory({ files: [] })
 export const ListFailed = createStory({ failFirst: 'list' })
 export const ReportFailed = createStory({ failFirst: 'product' })
+export const NeverSaves = createStory({ neverSaves: true })
 export const Matrix = matrixOf(Default, ReportFailed)

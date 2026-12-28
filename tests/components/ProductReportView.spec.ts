@@ -44,6 +44,34 @@ test('opens and closes the editor', async ({ mount, page }) => {
   await expect(component.locator('iframe')).toBeVisible()
 })
 
+test('is read-only while saving, and can be closed', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story('NeverSaves'))
+  await component.getByRole('button', { name: 'edit' }).click()
+  const editor = component.locator('.tiptap')
+  await editor.getByRole('heading').click()
+  await page.keyboard.type('Changed ')
+  await expect(component.locator('[inert]')).toHaveCount(0)
+  await component.getByRole('button', { name: 'Save' }).click()
+
+  await expect(editor).toHaveAttribute('contenteditable', 'false')
+  await expect(component.locator('[inert]')).toBeVisible()
+  const text = await editor.textContent()
+  await editor.getByRole('heading').click()
+  await page.keyboard.type('Lost ')
+  expect(await editor.textContent()).toBe(text)
+  // The menu cannot be used either
+  const undo = component.locator('[inert] button').first()
+  await undo.focus()
+  await expect(undo).not.toBeFocused()
+
+  await component.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Leave' }).click()
+  await expect(component.locator('iframe')).toBeVisible()
+})
+
 test('shows an image as an image', async ({ mount }) => {
   const component = await mount(story('Image'))
   await expect(component.getByRole('img', { name: 'Bulletin' })).toBeVisible()

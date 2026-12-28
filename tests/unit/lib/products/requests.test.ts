@@ -66,6 +66,7 @@ test.each([
   ['v10', 'v9'],
   ['b', 'a'],
   ['1', ''],
+  ['1', undefined],
 ])('version %s is later than %s', (later, earlier) => {
   expect(compareVersions(later, earlier)).toBeGreaterThan(0)
   expect(compareVersions(earlier, later)).toBeLessThan(0)

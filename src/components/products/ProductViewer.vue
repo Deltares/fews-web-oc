@@ -20,6 +20,7 @@
             prepend-icon="mdi-pencil"
             variant="filled"
             :disabled="!product"
+            :loading="isSaving"
             @click="isEditing = !isEditing"
           >
             edit
@@ -112,9 +113,17 @@ import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import { ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import { getFileExtension, getViewMode } from '@/lib/products'
 import { configManager } from '@/services/application-config'
 import EditReport from '@/components/reports/EditReport.vue'
@@ -158,7 +167,6 @@ const src = ref('')
 const viewMode = ref('')
 const htmlContent = ref('')
 const isEditing = ref(false)
-const isSaving = ref(false)
 const isLoading = ref(false)
 const hasError = ref(false)
 const productArea = useTemplateRef<HTMLElement>('productArea')
@@ -175,6 +183,15 @@ let latestRequest = 0
 // The product in the view or the editor. A refresh of the list can replace or
 // drop the selected product: while editing, that waits until the editor closes.
 const shownProduct = shallowRef<ProductMetaDataType>()
+
+/** The products that are being saved, by key */
+const savingKeys = ref(new Set<string>())
+const isSaving = computed(
+  () => !!shownProduct.value && savingKeys.value.has(shownProduct.value.key),
+)
+// The saved texts by the key of the product they were made from. The list can
+// still have that product, when it could not be refreshed after saving.
+const savedTexts = new Map<string, string>()
 
 watch(
   [() => productKey, () => product, isEditing],
@@ -220,6 +237,12 @@ async function loadProduct() {
   isLoading.value = false
   const product = shownProduct.value
 
+  const savedText = product && savedTexts.get(product.key)
+  if (savedText !== undefined) {
+    showHtml(savedText)
+    return
+  }
+
   if (isLocalProduct(product)) {
     const fileName =
       product?.relativePathProducts[0].split('/').pop() ?? 'unknown'
@@ -227,12 +250,7 @@ async function loadProduct() {
     const file = product?.relativePathProducts[2] ?? ''
 
     if (content) {
-      const file = new File([String(content)], fileName, {
-        type: getContentType(content),
-      })
-      src.value = URL.createObjectURL(file)
-      viewMode.value = 'html'
-      htmlContent.value = sanitizeHtmlContent(content)
+      showHtml(content)
       return
     }
 
@@ -276,6 +294,14 @@ async function loadProduct() {
   }
 }
 
+/** Shows a text that this browser saved */
+function showHtml(html: string) {
+  const blob = new Blob([html], { type: getContentType(html) })
+  src.value = URL.createObjectURL(blob)
+  viewMode.value = 'html'
+  htmlContent.value = sanitizeHtmlContent(html)
+}
+
 function sanitizeHtmlContent(content: string) {
   return DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
 }
@@ -302,7 +328,8 @@ async function onSave(html: string) {
   }
   const fileName =
     metaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
-  isSaving.value = true
+  const { key } = metaData
+  savingKeys.value.add(key)
   try {
     await postProduct(
       archiveUrl,
@@ -315,10 +342,20 @@ async function onSave(html: string) {
     )
   } catch (error) {
     console.error('Error saving report:', error)
-    showError(t('reports.saveFailed'))
-    isSaving.value = false
+    savingKeys.value.delete(key)
+    const isInEditor = isEditing.value && shownProduct.value?.key === key
+    showError(
+      isInEditor
+        ? t('reports.saveFailed')
+        : t('reports.saveFailedOf', {
+            name: metaData.attributes.name,
+            time: formatDisplayDateOrText(metaData.timeZero, 'dateTime'),
+          }),
+    )
     return
   }
+  savedTexts.set(key, html)
+  if (shownProduct.value?.key === key) void loadProduct()
 
   try {
     await refresh()
@@ -326,9 +363,9 @@ async function onSave(html: string) {
     console.error('Error loading the saved report:', error)
     showError(t('reports.savedNotRefreshed'))
   }
-  isSaving.value = false
+  savingKeys.value.delete(key)
   // Not the editor of another product that was opened in the meantime
-  if (shownProduct.value === metaData) isEditing.value = false
+  if (shownProduct.value?.key === key) isEditing.value = false
 }
 
 function showError(message: string) {
@@ -338,6 +375,9 @@ function showError(message: string) {
 function onClose() {
   isEditing.value = false
 }
+
+// A save that is under way can still fail after the user left
+onBeforeUnmount(onClose)
 </script>
 
 <style scoped>

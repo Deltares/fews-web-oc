@@ -15,7 +15,12 @@
     v-if="editor"
     class="tw:flex tw:items-center tw:justify-between tw:px-2 tw:border-b tw:border-solid tw:border-(--ui-border) tw:bg-(--ui-surface-light)"
   >
-    <TableMenu :editor="editor" ref="EditMenu" />
+    <TableMenu
+      :editor="editor"
+      ref="EditMenu"
+      :inert="saving || undefined"
+      :class="saving && 'tw:opacity-50'"
+    />
     <div class="tw:flex-1" />
     <UiButton
       @click="onSave"
@@ -30,7 +35,6 @@
       icon="mdi-close"
       :label="t('common.close')"
       size="sm"
-      :disabled="saving"
       @click="onClose"
     />
   </div>
@@ -58,7 +62,7 @@ const { t } = useI18n()
 
 const { modelValue, saving = false } = defineProps<{
   modelValue?: string
-  /** While it is being saved; the editor stays open until that worked */
+  /** While it is being saved the text cannot be changed */
   saving?: boolean
 }>()
 
@@ -78,6 +82,13 @@ const editor = useEditor({
   content: '', // Start empty, we'll set content after processing
   injectCSS: false, // See prosemirror.css
 })
+// Not a watchEffect: that would also follow the state of the editor, which this
+// changes
+watch(
+  [editor, () => saving],
+  ([newEditor, isSaving]) => newEditor?.setEditable(!isSaving),
+  { immediate: true },
+)
 const guard = ref<InstanceType<typeof UnsavedChangesGuard> | null>(null)
 
 const showModal = ref<boolean>(false)
@@ -141,8 +152,9 @@ watch(
     const { html, css } = extractStylesFromHTML(newValue)
     if (editor.value && editor.value.getHTML() !== html) {
       editor.value.commands.setContent(modelValue || '')
-      initialContent.value = editor.value.getHTML()
     }
+    // Also when the text is the same: it is the saved text now
+    if (editor.value) initialContent.value = editor.value.getHTML()
 
     // Apply the extracted CSS
     applyCssToEditor(css)

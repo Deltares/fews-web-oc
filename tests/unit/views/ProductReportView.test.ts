@@ -82,7 +82,10 @@ const listRequest = vi.fn(async (_filter: unknown) => ({
 /** Requests that the test answers itself, by the end of the URL */
 let answers: Map<string, (response: Response) => void>
 const posted: URL[] = []
+const postedTexts: string[] = []
 let isSaveFailing = false
+/** Saving waits for it */
+let saveAnswer: Promise<void> | undefined
 
 async function answer(file: string, body: string, status = 200) {
   const isAsked = (url: string) => url.endsWith(file)
@@ -111,6 +114,9 @@ beforeEach(async () => {
     if (request.method === 'POST') {
       const url = new URL(request.url)
       posted.push(url)
+      const body = new URLSearchParams(await request.text())
+      postedTexts.push(body.get('productContent')!)
+      await saveAnswer
       if (isSaveFailing) return new Response('No', { status: 500 })
       const saved = [older, newer].find((item) =>
         item.relativePathProducts[0].endsWith(
@@ -131,7 +137,9 @@ afterEach(() => {
   unmount()
   sessionStorage.clear()
   posted.length = 0
+  postedTexts.length = 0
   isSaveFailing = false
+  saveAnswer = undefined
   listRequest.mockClear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -187,10 +195,10 @@ type EditorElement = HTMLElement & {
 }
 const editor = () => document.querySelector<EditorElement>('.tiptap')
 
-async function edit() {
+async function edit(text = 'My edit ') {
   button('edit')!.click()
   await vi.waitFor(() => expect(editor()).not.toBeNull())
-  editor()!.editor.commands.insertContent('My edit ')
+  editor()!.editor.commands.insertContent(text)
   await nextTick()
 }
 
@@ -439,7 +447,120 @@ describe('the editor', () => {
       { type: 'error', message: expect.stringContaining('was saved, but') },
     ])
     expect(header()).toContain('Version 1')
+    expect(await lastBlob().text()).toContain('My edit')
+
+    // The next edit is of the saved text, also after a visit to another report
+    await choose('Feb 3')
+    await choose('Feb 4')
+    await edit('My second ')
+    expect(editor()!.textContent).toContain('My edit')
+    await save()
+    await vi.waitFor(() => expect(postedTexts).toHaveLength(2))
+    expect(postedTexts[1]).toContain('My edit')
+    expect(postedTexts[1]).toContain('My second')
   })
+
+  test('has the saved text when a newer request overtakes the refresh', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { config } = await mount(makeConfig(), () => {})
+    await answer('b.html', '<p>Report B</p>')
+    await edit()
+    const refreshed = Promise.withResolvers<{ productsMetadata: [] }>()
+    listRequest.mockReturnValueOnce(refreshed.promise)
+    await save()
+    await vi.waitFor(() => expect(listRequest).toHaveBeenCalledTimes(2))
+    listRequest.mockRejectedValueOnce(new Error('offline'))
+    config.value = makeConfig(14)
+    await settle()
+    refreshed.resolve({ productsMetadata: [] })
+    await vi.waitFor(() => expect(editor()).toBeNull())
+
+    expect(header()).toContain('Version 1')
+    await edit('My second ')
+    expect(editor()!.textContent).toContain('My edit')
+  })
+
+  test('cannot change the text while it is saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await mount(makeConfig())
+    await answer('b.html', '<p>Report B</p>')
+    await edit()
+    const saving = Promise.withResolvers<void>()
+    saveAnswer = saving.promise
+    isSaveFailing = true
+    await save()
+    await settle()
+    expect(editor()!.getAttribute('contenteditable')).toBe('false')
+    expect(
+      document.querySelector('[inert]')?.querySelector('button'),
+    ).toBeTruthy()
+
+    saving.resolve()
+    await settle()
+    expect(editor()!.getAttribute('contenteditable')).toBe('true')
+    expect(document.querySelector('[inert]')).toBeNull()
+  })
+
+  /** Report B is being saved, and the user leaves the editor */
+  async function leaveWhileSaving(action: 'close' | 'unmount') {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await mount(makeConfig())
+    await answer('b.html', '<p>Report B</p>')
+    await edit()
+    const saving = Promise.withResolvers<void>()
+    saveAnswer = saving.promise
+    await save()
+    await settle()
+    if (action === 'unmount') {
+      unmount()
+      unmount = () => {}
+      return saving
+    }
+    document.querySelector<HTMLElement>('[aria-label="Close"]')!.click()
+    await vi.waitFor(() => expect(button('Leave')).toBeDefined())
+    button('Leave')!.click()
+    await vi.waitFor(() => expect(editor()).toBeNull())
+    return saving
+  }
+
+  test('can be closed while saving, and another report can be saved', async () => {
+    const saving = await leaveWhileSaving('close')
+    // Not a second save of the same report at the same time
+    button('edit')!.click()
+    await settle()
+    expect(editor()).toBeNull()
+
+    await choose('Feb 3')
+    await answer('a.html', '<p>Report A</p>')
+    await edit('My second ')
+    saveAnswer = undefined
+    await save()
+    await vi.waitFor(() => expect(editor()).toBeNull())
+    expect(postedTexts[1]).toContain('My second')
+
+    // The first save does not close the editor that is open by then
+    await edit('My third ')
+    saving.resolve()
+    await settle()
+    expect(editor()!.textContent).toContain('My third')
+    expect(editor()!.getAttribute('contenteditable')).toBe('true')
+  })
+
+  test.each(['close', 'unmount'] as const)(
+    'says which report was not saved after a %s',
+    async (action) => {
+      const saving = await leaveWhileSaving(action)
+      const { alerts } = useAlertsStore()
+      isSaveFailing = true
+      saving.resolve()
+      await settle()
+
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].message).toMatch(
+        /^The report Bulletin of .*4.* could not be saved\.$/,
+      )
+    },
+  )
 
   test('closes without saving', async () => {
     const { root } = await mount(makeConfig())
