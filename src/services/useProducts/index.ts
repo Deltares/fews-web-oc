@@ -87,6 +87,15 @@ export function useProducts(
     return true
   }
 
+  /** Adds a product that this browser just saved, before the server lists it */
+  const addSaved = (relativePathMetaDataFile: string) => {
+    const saved = getLocalProductsMetaData({}).filter(
+      (product) =>
+        product.relativePathMetaDataFile === relativePathMetaDataFile,
+    )
+    products.value = combineProductsMetaData(products.value, saved)
+  }
+
   const getProductByKey = (key: string) => {
     return products.value.find((product) => product.key === key)
   }
@@ -104,6 +113,7 @@ export function useProducts(
     products,
     getProductByKey,
     refresh,
+    addSaved,
     lastUpdated,
     error,
     isLoading,

@@ -13,11 +13,14 @@ import {
 } from '@deltares/fews-pi-requests'
 import { createPinia } from 'pinia'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
+import { clickDownloadUrl } from '@/lib/download'
 import type { ReportDisplay } from '@/lib/products/documentDisplay'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useAlertsStore } from '@/stores/alerts'
 import ProductReportView from '@/views/ProductReportView.vue'
+
+const openEmailClient = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-router', () => ({
   onBeforeRouteUpdate: vi.fn(),
@@ -26,9 +29,14 @@ vi.mock('vue-router', () => ({
 vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'https://fews.test/' },
 }))
-vi.mock('@/services/useLogDisplay', () => ({
-  useLogDisplay: () => ({ logDisplay: ref() }),
+vi.mock('@/services/useReportActions', () => ({
+  useReportActions: () => ({
+    logDisplay: ref(),
+    actionIsActive: ref(false),
+    openEmailClient,
+  }),
 }))
+vi.mock('@/lib/download', () => ({ clickDownloadUrl: vi.fn() }))
 vi.mock('@/lib/requests/transformRequest', () => ({
   createTransformRequestFn: () => async (request: Request) => request,
 }))
@@ -148,11 +156,13 @@ afterEach(() => {
 async function mount(
   initial: ReportDisplay | undefined,
   errorHandler?: (error: unknown) => void,
+  showAllVersions = false,
 ) {
   const config = shallowRef(initial)
   const root = document.body.appendChild(document.createElement('div'))
   const app = createApp({
-    render: () => h(ProductReportView, { config: config.value }),
+    render: () =>
+      h(ProductReportView, { config: config.value, showAllVersions }),
   })
   app.config.errorHandler = errorHandler
   app.use(i18n)
@@ -179,12 +189,20 @@ const header = () => menuButton()?.textContent?.trim()
 const lastBlob = () =>
   vi.mocked(URL.createObjectURL).mock.lastCall![0] as unknown as Blob
 
-async function choose(label: string) {
-  menuButton()!.click()
-  const findItem = () =>
-    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (item) => item.textContent?.includes(label),
+const choose = (label: string) => pick(menuButton()!, label)
+
+/** Picks an item of a menu */
+async function pick(trigger: HTMLElement, label: string) {
+  trigger.click()
+  const findItem = () => {
+    const items = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ]
+    return (
+      items.find((item) => item.textContent?.trim() === label) ??
+      items.find((item) => item.textContent?.includes(label))
     )
+  }
   await vi.waitFor(() => expect(findItem()).toBeDefined())
   findItem()!.click()
   await settle()
@@ -434,6 +452,44 @@ describe('the editor', () => {
     expect(await lastBlob().text()).toContain('My edit')
   })
 
+  test.each(['works', 'fails'])(
+    'keeps the text of the old version when the refresh %s',
+    async (refresh) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await mount(makeConfig(), undefined, true)
+      await answer('b.html', '<p>Report B</p>')
+      const old = header()!
+      await edit()
+      if (refresh === 'fails') {
+        listRequest.mockRejectedValueOnce(new Error('offline'))
+      }
+      await save()
+      await vi.waitFor(() => expect(header()).toContain('Version 1000'))
+      expect(await lastBlob().text()).toContain('My edit')
+
+      await choose(old)
+      await answer('b.html', '<p>Report B</p>')
+      expect(header()).toBe(old)
+      expect(await lastBlob().text()).toBe('<p>Report B</p>')
+
+      document.querySelector<HTMLElement>('[aria-label="Download"]')!.click()
+      expect(clickDownloadUrl).toHaveBeenLastCalledWith(
+        'blob:product',
+        'Bulletin.html',
+      )
+      await pick(
+        document.querySelector<HTMLElement>('[aria-label="Product actions"]')!,
+        'Email',
+      )
+      expect(openEmailClient).toHaveBeenLastCalledWith(
+        expect.stringContaining('Bulletin'),
+        '<p>Report B</p>',
+      )
+      await edit('')
+      expect(editor()!.textContent).toBe('Report B')
+    },
+  )
+
   test('says that it saved when only the list fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await mount(makeConfig())
@@ -446,7 +502,8 @@ describe('the editor', () => {
     expect(useAlertsStore().alerts).toMatchObject([
       { type: 'error', message: expect.stringContaining('was saved, but') },
     ])
-    expect(header()).toContain('Version 1')
+    // The saved version is in the list, with its own text
+    expect(header()).toContain('Version 1000')
     expect(await lastBlob().text()).toContain('My edit')
 
     // The next edit is of the saved text, also after a visit to another report
@@ -475,7 +532,8 @@ describe('the editor', () => {
     refreshed.resolve({ productsMetadata: [] })
     await vi.waitFor(() => expect(editor()).toBeNull())
 
-    expect(header()).toContain('Version 1')
+    expect(header()).toContain('Version 1000')
+    expect(await lastBlob().text()).toContain('My edit')
     await edit('My second ')
     expect(editor()!.textContent).toContain('My edit')
   })

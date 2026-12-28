@@ -80,7 +80,7 @@
     "analysisTimeLabel": "Analysis time {time}",
     "saveFailed": "The report could not be saved. Your changes are still in the editor.",
     "saveFailedOf": "The report {name} of {time} could not be saved.",
-    "savedNotRefreshed": "The report was saved, but the list could not be refreshed. It may still show the previous version.",
+    "savedNotRefreshed": "The report was saved, but the list could not be refreshed.",
     "tryAgain": "Try again",
     "noReportAvailable": "No report available",
     "noLongerAvailableTitle": "This report is no longer available.",

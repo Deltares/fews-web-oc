@@ -115,6 +115,7 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   ref,
   shallowRef,
@@ -148,6 +149,8 @@ interface Props {
   editPermissions?: boolean
   /** Reads the list of products again, after saving */
   refresh: () => Promise<void>
+  /** Adds the saved version to the list, also when that cannot be refreshed */
+  addSaved: (relativePathMetaDataFile: string) => void
 }
 
 const {
@@ -155,7 +158,12 @@ const {
   productKey,
   editPermissions = false,
   refresh,
+  addSaved,
 } = defineProps<Props>()
+const emit = defineEmits<{
+  /** The product in the view was saved: show the saved version */
+  saved: [relativePathMetaDataFile: string]
+}>()
 defineSlots<{
   'toolbar-start'?: () => unknown
   'toolbar-end'?: () => unknown
@@ -189,9 +197,6 @@ const savingKeys = ref(new Set<string>())
 const isSaving = computed(
   () => !!shownProduct.value && savingKeys.value.has(shownProduct.value.key),
 )
-// The saved texts by the key of the product they were made from. The list can
-// still have that product, when it could not be refreshed after saving.
-const savedTexts = new Map<string, string>()
 
 watch(
   [() => productKey, () => product, isEditing],
@@ -236,12 +241,6 @@ async function loadProduct() {
   hasError.value = false
   isLoading.value = false
   const product = shownProduct.value
-
-  const savedText = product && savedTexts.get(product.key)
-  if (savedText !== undefined) {
-    showHtml(savedText)
-    return
-  }
 
   if (isLocalProduct(product)) {
     const fileName =
@@ -330,8 +329,9 @@ async function onSave(html: string) {
     metaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
   const { key } = metaData
   savingKeys.value.add(key)
+  let savedPath: string
   try {
-    await postProduct(
+    const saved = await postProduct(
       archiveUrl,
       metaData.areaId,
       metaData.sourceId,
@@ -340,6 +340,7 @@ async function onSave(html: string) {
       fileName,
       metaData.attributes,
     )
+    savedPath = saved.relativePathMetaDataFile
   } catch (error) {
     console.error('Error saving report:', error)
     savingKeys.value.delete(key)
@@ -354,8 +355,7 @@ async function onSave(html: string) {
     )
     return
   }
-  savedTexts.set(key, html)
-  if (shownProduct.value?.key === key) void loadProduct()
+  addSaved(savedPath)
 
   try {
     await refresh()
@@ -366,6 +366,11 @@ async function onSave(html: string) {
   savingKeys.value.delete(key)
   // Not the editor of another product that was opened in the meantime
   if (shownProduct.value?.key === key) isEditing.value = false
+  // Not when the user went to another product
+  if ((productKey ?? shownProduct.value?.key) !== key) return
+  // First the editor goes, which asks about unsaved text on a new address
+  await nextTick()
+  emit('saved', savedPath)
 }
 
 function showError(message: string) {

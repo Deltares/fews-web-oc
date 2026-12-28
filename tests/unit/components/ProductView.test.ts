@@ -9,11 +9,13 @@ import { postProduct } from '@/lib/products/requests'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
+const replace = vi.hoisted(() => vi.fn())
+const addSaved = vi.hoisted(() => vi.fn())
 const products = shallowRef<ProductMetaDataType[]>([])
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'documents', params: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
   onBeforeRouteUpdate: vi.fn(),
   onBeforeRouteLeave: vi.fn(),
 }))
@@ -30,6 +32,7 @@ vi.mock('@/services/useProducts', () => ({
   useProducts: () => ({
     products,
     refresh: vi.fn(),
+    addSaved,
     lastUpdated: ref(null),
     isLoading: ref(false),
   }),
@@ -39,7 +42,9 @@ vi.mock('@/lib/requests/transformRequest', () => ({
 }))
 vi.mock('@/lib/products/requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/products/requests')>()),
-  postProduct: vi.fn(),
+  postProduct: vi.fn(async () => ({
+    relativePathMetaDataFile: 'saved/metaData.xml',
+  })),
 }))
 vi.mock('@/lib/download', () => ({ clickDownloadUrl: vi.fn() }))
 
@@ -370,3 +375,49 @@ test('shows the saved version 1000 instead of version 2', async () => {
   await answer('v1000.html', new Response('<p>Saved</p>'))
   expect(await lastBlob().text()).toBe('<p>Saved</p>')
 })
+
+test.each([true, false])(
+  'goes to the saved version, with all versions %s',
+  async (showAllVersions) => {
+    const { answer } = stubAnswers()
+    const productKey = ref('a')
+    const root = mount(() =>
+      h(ProductView, {
+        productKey: productKey.value,
+        editPermissions: true,
+        showAllVersions,
+      }),
+    )
+    const content = '<p>Saved</p>'
+    const saved = {
+      ...product(['a.html', content, ''], { 'fews:local': 'true' }, 'saved'),
+      version: '1000',
+      relativePathMetaDataFile: 'saved/metaData.xml',
+    }
+    addSaved.mockImplementationOnce(() => {
+      products.value = [...products.value, saved]
+    })
+    replace.mockImplementationOnce(({ params }) => {
+      // The editor would ask about unsaved text
+      expect(editorOf(root)).toBeNull()
+      productKey.value = params.productKey
+    })
+    products.value = [reportA, reportB]
+    await answer('a.html', new Response('<p>Report A</p>'))
+    editButton(root)!.click()
+    await vi.waitFor(() => expect(editorOf(root)).not.toBeNull())
+    editorOf(root)!.editor.commands.insertContent('My edit ')
+    await vi.waitFor(() => expect(button('Save')!.disabled).toBe(false))
+    button('Save')!.click()
+
+    await vi.waitFor(() => expect(productKey.value).toBe('saved'))
+    await nextTick()
+    expect(addSaved).toHaveBeenCalledWith('saved/metaData.xml')
+    expect(await lastBlob().text()).toBe(content)
+
+    if (!showAllVersions) return
+    productKey.value = 'a'
+    await answer('a.html', new Response('<p>Report A</p>'))
+    expect(await lastBlob().text()).toBe('<p>Report A</p>')
+  },
+)

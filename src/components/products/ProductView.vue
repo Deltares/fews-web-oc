@@ -65,6 +65,8 @@
       :productKey="productKey"
       :editPermissions="editPermissions"
       :refresh="refresh"
+      :addSaved="addSaved"
+      @saved="showSaved"
     >
       <template #toolbar-start>
         <UiIconButton
@@ -168,7 +170,7 @@ const areaId = computed(() => {
   return archiveProductSets[0].constraints?.areaId || 'weboc'
 })
 
-const { products, refresh, lastUpdated, isLoading } = useProducts(
+const { products, refresh, addSaved, lastUpdated, isLoading } = useProducts(
   baseUrl,
   viewPeriod,
   archiveProductConfig,
@@ -210,4 +212,15 @@ watch(
     })
   },
 )
+
+function showSaved(relativePathMetaDataFile: string) {
+  const saved = filteredProducts.value.find(
+    (product) => product.relativePathMetaDataFile === relativePathMetaDataFile,
+  )
+  if (!saved) return
+  router.replace({
+    name: route.name,
+    params: { ...route.params, productKey: saved.key },
+  })
+}
 </script>

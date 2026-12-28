@@ -45,7 +45,12 @@ test.each([
     const product = { key: 'a', relativePathProducts, attributes } as never
     const root = document.body.appendChild(document.createElement('div'))
     const app = createApp(() =>
-      h(ProductViewer, { product, editPermissions: true, refresh: vi.fn() }),
+      h(ProductViewer, {
+        product,
+        editPermissions: true,
+        refresh: vi.fn(),
+        addSaved: vi.fn(),
+      }),
     )
     app.use(i18n)
     app.use(createPinia())

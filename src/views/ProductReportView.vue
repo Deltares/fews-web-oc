@@ -5,6 +5,8 @@
     :product="selectedProduct"
     :editPermissions="config?.editPermissions"
     :refresh="refresh"
+    :addSaved="addSaved"
+    @saved="showSaved"
   >
     <template #toolbar-end>
       <UiMenu v-if="selectedProduct">
@@ -74,7 +76,7 @@ const archiveProductConfig = computed(() =>
   config?.report.archiveProduct ? [config.report.archiveProduct] : [],
 )
 
-const { products, refresh, isLoading, error } = useProducts(
+const { products, refresh, addSaved, isLoading, error } = useProducts(
   configManager.get('VITE_FEWS_WEBSERVICES_URL'),
   viewPeriod,
   archiveProductConfig,
@@ -106,6 +108,13 @@ const selectedProduct = computed(() => {
 watch(selectedProduct, (product) => {
   if (product) lastSelected.value = product
 })
+
+function showSaved(relativePathMetaDataFile: string) {
+  const saved = reportProducts.value.find(
+    (product) => product.relativePathMetaDataFile === relativePathMetaDataFile,
+  )
+  if (saved) lastSelected.value = saved
+}
 
 function productLabel(product: ProductMetaDataType) {
   const time = formatDisplayDateOrText(product.timeZero, 'dateTime')
