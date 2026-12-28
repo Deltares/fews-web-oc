@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { parseIconName, toCharacterIcon, toResourceIcon } from '@/lib/icons'
 import { iconSize } from '@/components/ui/icon/icon'
 

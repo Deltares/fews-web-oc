@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'

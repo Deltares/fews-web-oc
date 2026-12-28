@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { cssLength } from '@/components/ui/layout/length'
 import { drawerWidths } from '@/components/ui/drawer/drawer'
 import { openPanels } from '@/components/ui/expansion/expansion'

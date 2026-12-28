@@ -8,7 +8,7 @@ import {
   it,
   vi,
   type MockInstance,
-} from 'vitest'
+} from 'vite-plus/test'
 import {
   PiWebserviceProvider,
   type LocationsTooltipFilter,

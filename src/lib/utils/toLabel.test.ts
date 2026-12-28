@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { toLabel } from './toLabel'
 
 test('replaces dashes and underscores by a single space', () => {

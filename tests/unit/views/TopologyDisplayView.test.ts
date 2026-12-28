@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { type App, createApp, h, nextTick, ref, Suspense } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import {
   provideHostRefreshContext,

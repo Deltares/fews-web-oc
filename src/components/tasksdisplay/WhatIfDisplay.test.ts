@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, h, ref } from 'vue'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import {
   provideHostRefreshContext,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, type App } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import AnalysisPlotChart from '@/components/analysis/AnalysisPlotChart.vue'
 
 const chart = vi.hoisted(() => ({

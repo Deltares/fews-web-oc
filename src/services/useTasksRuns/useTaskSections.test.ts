@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { useTaskSections } from './useTaskSections'
 
 test('keeps expansion local to each panel and current tasks available when collapsed', () => {

@@ -13,7 +13,7 @@ import {
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { getLocationCategory } from '@/lib/map/locations'
 import { useFilterLocations } from '@/services/useFilterLocations'
 import { useMapThresholds } from '@/services/useMapThresholds'

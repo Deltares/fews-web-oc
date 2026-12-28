@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { fetchRunOfLayer } from '@/services/useKeptPicture/fetchRunOfLayer'
 
 const { getTaskRuns } = vi.hoisted(() => ({ getTaskRuns: vi.fn() }))

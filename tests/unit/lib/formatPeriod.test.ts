@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { formatPeriodEnds } from '@/lib/charts/formatPeriod'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { i18n } from '@/plugins/i18n'

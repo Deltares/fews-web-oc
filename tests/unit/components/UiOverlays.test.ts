@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { isFullscreen } from '@/components/ui/dialog/fullscreen'
 import { findMenuNode, type UiMenuNode } from '@/components/ui/menu/nested'
 

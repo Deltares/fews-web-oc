@@ -1,5 +1,5 @@
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   PiWebserviceProvider,
   type TaskRun as FewsPiTaskRun,

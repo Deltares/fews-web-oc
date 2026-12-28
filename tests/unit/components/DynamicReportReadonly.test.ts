@@ -2,7 +2,7 @@
 import { Editor } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { dynamicReportExtensions } from '@/components/reports/dynamic/dynamicReportExtensions'
 import { isReadonlyReportPosition } from '@/components/reports/dynamic/reportReadonly'
 import { sanitizeDynamicReport } from '@/lib/dynamic-report/sanitize'

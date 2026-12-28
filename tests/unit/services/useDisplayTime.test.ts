@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, type ComputedRef } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import {

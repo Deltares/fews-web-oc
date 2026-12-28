@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 import ProductsBrowserTable from '@/components/products/ProductsBrowserTable.vue'
 import { i18n } from '@/plugins/i18n'

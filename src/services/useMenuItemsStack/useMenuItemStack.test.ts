@@ -1,7 +1,7 @@
 import { ref, nextTick } from 'vue'
 import { useMenuItemsStack } from './index.js'
 import { ColumnItem } from '@/components/general/ColumnItem.js'
-import { test, expect } from 'vitest'
+import { test, expect } from 'vite-plus/test'
 
 const items: ColumnItem[] = [
   {

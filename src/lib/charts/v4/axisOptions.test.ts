@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import type { CartesianAxes } from '@deltares/fews-web-oc-charts'
 import {
   getAxisOptions,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { findNearestDateIndex } from '@/lib/utils/dates'
 
 const at = (time: string) => new Date(`2026-12-25T${time}:00Z`)

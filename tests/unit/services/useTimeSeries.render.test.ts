@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What is drawn between a change of the requests and their answer */
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,

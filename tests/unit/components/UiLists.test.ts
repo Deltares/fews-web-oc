@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { rovingIndex } from '@/components/ui/list/roving'
 import { listboxOptions, selectionValue } from '@/components/ui/list/listbox'
 import {

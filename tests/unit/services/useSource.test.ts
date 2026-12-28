@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import type { FeatureCollection, Point } from 'geojson'
 import { useSource } from '@/services/useLayer'

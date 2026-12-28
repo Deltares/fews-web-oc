@@ -24,8 +24,10 @@ function run(command: string, args: string[], cwd: string): string {
 }
 
 function installedVersion(name: string): string {
-  const manifest = resolve(repositoryRoot, 'node_modules', name, 'package.json')
-  return JSON.parse(readFileSync(manifest, 'utf8')).version
+  const path = resolve(repositoryRoot, 'node_modules', name, 'package.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  // The `vite` of Vite+ has a version of its own; other apps use Vite itself
+  return manifest.bundledVersions?.[name] ?? manifest.version
 }
 
 rmSync(fixtureRoot, { recursive: true, force: true })

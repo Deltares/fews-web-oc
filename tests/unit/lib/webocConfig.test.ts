@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-import { loadEnv } from 'vite'
+import { describe, expect, it, vi } from 'vite-plus/test'
+import { loadEnv } from 'vite-plus'
 import { createWebOCConfig } from '../../../vite.shared'
 
-vi.mock('vite', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('vite')>()),
+vi.mock('vite-plus', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vite-plus')>()),
   loadEnv: vi.fn(),
 }))
 

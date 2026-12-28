@@ -2,7 +2,7 @@
 import { createI18n } from 'vue-i18n'
 import { createAgent } from '@ui-sdk/vue/agent'
 import { createApp, h, nextTick } from 'vue'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vite-plus/test'
 import ThresholdsButton from '@/components/thresholds/ThresholdsButton.vue'
 import en from '@/locales/en.json'
 import ChartLegend from '@/components/charts/ChartLegend.vue'

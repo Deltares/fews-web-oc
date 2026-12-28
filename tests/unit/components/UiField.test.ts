@@ -1,5 +1,5 @@
 import { effectScope, nextTick, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   evaluateRules,
   normalizeErrors,

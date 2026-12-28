@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { Map } from 'maplibre-gl'
 import { isDarkColor, isMapStyleDark } from '@/lib/map/theme'
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { nextTick, ref } from 'vue'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   PiWebserviceProvider,
   type TaskRun as FewsPiTaskRun,

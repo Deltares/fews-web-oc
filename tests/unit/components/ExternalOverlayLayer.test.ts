@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, ref, Suspense, type App } from 'vue'
 import { isLoadedSymbol } from '@indoorequal/vue-maplibre-gl'
 import ExternalOverlayLayer from '@/components/wms/ExternalOverlayLayer.vue'

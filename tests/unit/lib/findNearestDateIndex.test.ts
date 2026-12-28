@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { findNearestDateIndex, getStepAround } from '@/lib/utils/dates'
 
 const at = (hour: number, minute = 0) =>

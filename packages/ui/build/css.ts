@@ -1,5 +1,5 @@
 import postcss, { type AtRule, type ChildNode } from 'postcss'
-import type { Plugin } from 'vite'
+import type { Plugin } from 'vite-plus'
 
 /** Declared first in the WebOC, see src/styles/layers.css */
 export const layerName = 'fews-web-oc-ui'

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 

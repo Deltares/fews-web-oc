@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, ref, type App } from 'vue'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import LoginView from '@/views/auth/LoginView.vue'
 import { useAlertsStore } from '@/stores/alerts'
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { computed, reactive } from 'vue'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { createSeriesDateIndex } from './createSeriesDateIndex'

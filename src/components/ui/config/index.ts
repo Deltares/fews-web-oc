@@ -80,7 +80,7 @@ export function getUiTimeZone(): string | undefined {
 }
 
 export function getUiNow(): Date {
-  // eslint-disable-next-line no-restricted-syntax -- without an app that tells the time
+  // oxlint-disable-next-line weboc/no-computer-clock -- without an app that tells the time
   return config.now?.() ?? new Date()
 }
 

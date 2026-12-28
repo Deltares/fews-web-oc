@@ -1,5 +1,5 @@
 import type { TimeSeriesResponse } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import {
   formatPointValue,

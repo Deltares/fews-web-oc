@@ -1,5 +1,5 @@
 // playwright/vite.config.ts
-import { defineConfig, type Connect, type Plugin } from 'vite'
+import { defineConfig, type Connect, type Plugin } from 'vite-plus'
 import { readFile } from 'node:fs/promises'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'

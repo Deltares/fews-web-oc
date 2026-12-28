@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, ref, type Ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { useDaySections } from '@/components/logdisplay/useDaySections'
 import type { UiScrollSection } from '@/components/ui/scroll-marks'
 import { displayDateFormats } from '@/lib/date/formats'

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ref, shallowRef } from 'vue'
 import type { CorrelationResponse } from '@deltares/fews-pi-requests'
 import { useCorrelation } from '../../../src/services/useCorrelation'

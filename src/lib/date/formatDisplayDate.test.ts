@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vite-plus/test'
 import { i18n } from '@/plugins/i18n'
 import {
   formatDisplayDate,

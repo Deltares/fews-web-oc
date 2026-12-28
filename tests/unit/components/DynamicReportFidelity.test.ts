@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/vue-3'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { dynamicReportExtensions } from '@/components/reports/dynamic/dynamicReportExtensions'
 import governorateReport from '../../fixtures/dynamic-report/DynamicReportGovernoratePerLocationTemplate.html?raw'
 import districtReport from '../../fixtures/dynamic-report/DynamicReportDistrictInundationPerLocationTemplate.html?raw'

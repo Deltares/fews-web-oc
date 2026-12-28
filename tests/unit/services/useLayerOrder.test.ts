@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, type App } from 'vue'
 import { provideLayerOrder, useLayerOrder } from '@/services/useLayerOrder'
 import type { Overlay } from '@/services/useOverlays'

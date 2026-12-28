@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { adjustMarkColor } from '@deltares/fews-web-oc-charts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   adjustTableHeaderColor,
   resolveChartColorContext,
