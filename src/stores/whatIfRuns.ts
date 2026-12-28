@@ -47,6 +47,12 @@ export function hasNoResult(run: WhatIfRun): boolean {
   )
 }
 
+function applyLookup(run: WhatIfRun, lookup: TaskLookup): void {
+  if (lookup.taskRunId) run.taskRunId = lookup.taskRunId
+  else if (lookup.isUnknown) run.status = 'unknown'
+  else if (lookup.endStatus) run.status = lookup.endStatus
+}
+
 /**
  * The what-if scenarios that the user sent in this session, newest first, with
  * what the task run monitor finds out about them.
@@ -98,12 +104,6 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
     },
     { deep: true },
   )
-
-  function applyLookup(run: WhatIfRun, lookup: TaskLookup): void {
-    if (lookup.taskRunId) run.taskRunId = lookup.taskRunId
-    else if (lookup.isUnknown) run.status = 'unknown'
-    else if (lookup.endStatus) run.status = lookup.endStatus
-  }
 
   watch([() => monitor.taskRuns, () => monitor.unknownTaskRunIds], () => {
     const checked = new Set<string>(monitor.unknownTaskRunIds)
