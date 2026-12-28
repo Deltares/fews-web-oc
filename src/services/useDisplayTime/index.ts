@@ -46,7 +46,8 @@ export interface DisplayTime {
   isBusy: Ref<boolean>
   /**
    * Stops following without a choice of the user, as for a run: the time that
-   * stays is not written to the URL until `chooseTime`.
+   * stays is not in the URL, nor in links to another display, until
+   * `chooseTime`.
    */
   holdTime: () => void
   /** The user chose the time that is shown */
@@ -66,10 +67,8 @@ export interface DisplayTime {
  * URL gets that time, and it loses the time when the display follows the
  * current time again.
  *
- * The time of the URL belongs to the node: when the user goes on to another
- * node without `time` in its URL, it is forgotten and the display follows
- * the current time again. On the same node the time stays when `time`
- * disappears from the URL.
+ * The time goes along to the next node, whether the user chose it here or it
+ * came from the URL, as after a reload. A `time` in the URL of that node wins.
  *
  * @param ownsTime false for a display that gets its time from a parent, such
  * as a panel of a dashboard: it neither reads the URL nor reports its time.
@@ -111,7 +110,10 @@ export function useDisplayTime(
 
   // What was asked for goes on as it is, not as the nearest date of here
   const time = computed(() =>
-    timeToQuery(requestedDate.value ?? selectedDate.value, doFollowNow.value),
+    timeToQuery(
+      requestedDate.value ?? selectedDate.value,
+      doFollowNow.value || isHeld.value,
+    ),
   )
 
   const owner = Symbol('displayTime')
@@ -123,12 +125,7 @@ export function useDisplayTime(
     if (currentTime.value?.owner === owner) currentTime.value = undefined
   })
 
-  if (route && router) {
-    const chosenTime = computed(() =>
-      isHeld.value && !requestedDate.value ? undefined : time.value,
-    )
-    keepUrlTrue(route, router, chosenTime, display)
-  }
+  if (route && router) keepUrlTrue(route, router, time, display)
 
   return display
 }
@@ -149,11 +146,6 @@ function keepUrlTrue(
   let ownUrl: string | undefined
   // The time this display wrote to the URL last
   let written: unknown = route.query[TIME_QUERY]
-  // The times in a URL that the user chose here by hand. The back button
-  // of the browser brings one back as the time of the URL, and it is still
-  // a time the user chose then. Never emptied: the entries of the history
-  // they are in stay as well.
-  const chosen = new Set<unknown>()
   // The page of this display. A display that is left is still there while the
   // next page loads, and must not give its time to that page.
   const page = inject(matchedRouteKey, null)?.value ?? route.matched[0]
@@ -170,7 +162,6 @@ function keepUrlTrue(
     })
     ownUrl = target.fullPath
     written = resting
-    if (!display.requestedDate.value) chosen.add(resting)
     void router.replace(target).finally(() => {
       if (ownUrl === target.fullPath) ownUrl = undefined
     })
@@ -185,35 +176,28 @@ function keepUrlTrue(
     written = inUrl
     // The time that is shown already, such as one the user chose before
     // going to another node and back: not a request
-    if (inUrl === time.value) {
-      if (!display.requestedDate.value) chosen.add(inUrl)
-      return
-    }
+    if (inUrl === time.value) return
     const date = timeFromQuery(route.query)
     if (!date) return
     display.requestedDate.value = date
     display.selectedDate.value = date
     display.doFollowNow.value = false
+    // Also after a time that came with a run
+    display.chooseTime()
   }
 
-  // The view of a display is used again for the next node. Without a time
-  // in its URL that node is opened as from anywhere else: the time that was
-  // asked for in the URL of the node before is forgotten, and the display
-  // follows the current time again. A time the user chose by hand stays, as
-  // it does without a time in the URL.
+  // The view of a display is used again for the next node. Without a time in
+  // the URL of that node, the time that was asked for goes along as the time
+  // that is shown, the same as a time the user chose by hand.
   let node = nodeOf(route)
-  function forgetOnAnotherNode(to: RouteLocationNormalized) {
+  function takeAlongToAnotherNode(to: RouteLocationNormalized) {
     const next = nodeOf(to)
     if (next === undefined || next === node) return
     node = next
-    if (to.query[TIME_QUERY] !== undefined) return
-    written = undefined
-    const requested = display.requestedDate.value
-    if (requested === undefined) return
+    if (timeFromQuery(to.query)) return
+    // A map without times shows none
+    display.selectedDate.value ??= display.requestedDate.value
     display.requestedDate.value = undefined
-    // Chosen by hand before, and brought back by the browser: it stays
-    if (chosen.has(timeToQuery(requested, false))) return
-    display.doFollowNow.value = true
   }
 
   const stops = [
@@ -229,7 +213,7 @@ function keepUrlTrue(
       )
       if (pending !== to && !isDuplicate) return
       pending = undefined
-      if (!failure) forgetOnAnotherNode(to)
+      if (!failure) takeAlongToAnotherNode(to)
       takeOverUrl()
       // An update that was skipped is made up for when the user stays here
       updateUrl()
@@ -250,7 +234,8 @@ function nodeOf(route: RouteLocationNormalized): string | undefined {
 
 /**
  * The time of the current display for the URL query of a link: undefined
- * when the display follows the current time. A display without a time slider
+ * when the display follows the current time, or is at a time that the user did
+ * not choose. A display without a time slider
  * passes on the time it was opened with.
  */
 export function useCurrentDisplayTime(): ComputedRef<string | undefined> {

@@ -11,6 +11,7 @@ interface StoryService {
   requests: { request: string; time: string | null }[]
   maps: MapLibreMap[]
   velocities?: BodyInit
+  times?: string[]
   visualiserTimes?: string[]
 }
 type Mount = (id: string, props?: object) => Promise<unknown>
@@ -289,6 +290,92 @@ test('while it plays, the time is that of the picture', async ({
   await press(page, 'Answer now')
   await expect(time).not.toHaveText(shown!)
 })
+
+const day = Array.from({ length: 24 }, (_, hour) =>
+  new Date(Date.UTC(2026, 11, 26, hour)).toISOString(),
+)
+/** The times that the map gets with its next capabilities */
+const setTimes = (page: Page, times: string[]) =>
+  page.evaluate((times) => {
+    const { storyService } = window as unknown as StoryWindow
+    storyService.times = times
+  }, times)
+/** The time of the last picture that the map asked for */
+const getLastTime = (page: Page) =>
+  page.evaluate(() => {
+    const { requests } = (window as unknown as StoryWindow).storyService
+    const last = requests.findLast(({ request }) => request === 'GetMap')
+    return new Date(last?.time ?? '').toISOString()
+  })
+/** Another map or newer data, without the time that the slider is at */
+const otherTimes = [
+  {
+    name: 'its oldest times go',
+    start: 2,
+    times: day.slice(12),
+    change: 'Refresh',
+  },
+  {
+    name: 'a layer with other steps comes',
+    start: 9,
+    times: day.filter((_, hour) => hour % 6 === 0),
+    change: 'Layer Rain of the model',
+  },
+]
+
+for (const { name, start, times, change } of otherTimes) {
+  test(`goes on playing when ${name}`, async ({ mount, page }) => {
+    await mount(story)
+    await isDrawn(page)
+    const slider = page.getByRole('slider')
+    const address = page.getByTestId('address')
+    await slider.fill(String(start))
+    await expect(address).toHaveText(`/?time=${day[start]}`)
+    await setTimes(page, times)
+    await press(page, 'Play')
+    await press(page, change)
+    await expect(slider).toHaveAttribute('max', String(times.length - 1))
+
+    // It plays on, and a time while it plays is not a chosen one
+    const first = await slider.inputValue()
+    await expect(slider).not.toHaveValue(first)
+    await expect(address).toHaveText(`/?time=${day[start]}`)
+
+    // Where it is stopped the map has a picture of that time
+    await press(page, 'Pause')
+    const stopped = times[Number(await slider.inputValue())]
+    await expect(address).toHaveText(`/?time=${stopped}`)
+    await expect.poll(() => getLastTime(page)).toBe(stopped)
+  })
+
+  test(`goes on with a drag when ${name}`, async ({ mount, page }) => {
+    await mount(story)
+    await isDrawn(page)
+    const slider = page.getByRole('slider')
+    const address = page.getByTestId('address')
+    const track = page.locator('[data-slot="slider-control"]')
+    const box = (await track.boundingBox())!
+    const at = (part: number) =>
+      [box.x + box.width * part, box.y + box.height / 2] as const
+    await page.mouse.move(...at(start / 23))
+    await page.mouse.down()
+    await expect(slider).toHaveValue(String(start))
+    await setTimes(page, times)
+    // The mouse is in use: the button is not clicked but called
+    await page
+      .getByRole('button', { name: change, exact: true })
+      .dispatchEvent('click')
+    await expect(slider).toHaveAttribute('max', String(times.length - 1))
+    await page.waitForTimeout(600)
+    await expect(address).toHaveText('/')
+
+    await page.mouse.move(...at(0.99))
+    await expect(slider).toHaveValue(String(times.length - 1))
+    await page.mouse.up()
+    await expect(address).toHaveText(`/?time=${times.at(-1)}`)
+    await expect.poll(() => getLastTime(page)).toBe(times.at(-1))
+  })
+}
 
 for (const { name, width, props } of [
   { name: 'a phone', width: 390, props: { density: 'touch' } },

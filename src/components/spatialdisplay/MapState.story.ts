@@ -74,6 +74,8 @@ const service = {
   runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
+  /** Other times of the layers */
+  times: undefined as string[] | undefined,
   /** The times that only the visualiser of streamlines knows */
   visualiserTimes: undefined as string[] | undefined,
   /** For the capabilities that the visualiser of streamlines asks for */
@@ -311,7 +313,10 @@ async function answerWms(
       return Response.json({ layers: [], groups: [] })
     }
     const name = query.get('layers')
-    const times = query.has('onlyHeaders') ? undefined : service.visualiserTimes
+    const visualiserTimes = query.has('onlyHeaders')
+      ? undefined
+      : service.visualiserTimes
+    const times = visualiserTimes ?? service.times
     const asked = layers
       .filter((layer) => !name || layer.name === name)
       .map((layer) => ({
@@ -346,6 +351,7 @@ function mockRequests(locations: [number, number][]) {
   service.runQueries = []
   service.chosenStart = '2026-12-26T03:00:00Z'
   service.velocities = undefined
+  service.times = undefined
   service.visualiserTimes = undefined
   service.visualiser = 'ok'
   service.visualiserRequests = 0
