@@ -412,7 +412,7 @@ const statusPlate = shallowRef<HTMLElement>()
 onMounted(() => {
   statusPlate.value =
     mapElement.value?.querySelector<HTMLElement>(
-      '[data-testid="map-status"]',
+      '[data-testid="map-status-stack"]',
     ) ?? undefined
 })
 const { width: statusWidth, height: statusHeight } = useElementSize(

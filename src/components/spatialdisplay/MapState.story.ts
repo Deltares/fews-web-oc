@@ -65,6 +65,8 @@ const service = {
   lastValueTime: undefined as string | undefined,
   /** The start of a newer current run */
   runStart: undefined as string | undefined,
+  /** The T0 of the run to choose */
+  chosenStart: '',
   /** The queries for the current runs of the node */
   runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
@@ -217,6 +219,7 @@ function getRuns() {
       status: 'completed fully successful',
       workflowId: 'rain',
       time0,
+      dispatchTime: '2026-12-25T20:30:00Z',
       outputStartTime: hours[0],
       outputEndTime: hours.at(-1),
       topologyAssociations: { layerIds: ['members', 'model'] },
@@ -297,6 +300,7 @@ function mockRequests(locations: [number, number][]) {
   service.lastValueTime = undefined
   service.runStart = undefined
   service.runQueries = []
+  service.chosenStart = '2026-12-26T03:00:00Z'
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -393,6 +397,8 @@ export const Default = defineComponent({
     /** So many maps that move together */
     maps: { type: Number, default: 1 },
     height: { type: Number, default: 420 },
+    /** As a small panel of a dashboard, in px */
+    width: { type: Number, default: undefined },
     /** Whether the configuration has charts of a point */
     canDoubleClick: { type: Boolean, default: true },
     /** With the controls of the layer, which wait for the list of layers */
@@ -465,7 +471,7 @@ export const Default = defineComponent({
             {
               taskRunId: 'chosen',
               workflowId: 'rain',
-              timeZeroTimestamp: Date.parse('2026-12-26T03:00:00Z'),
+              timeZeroTimestamp: Date.parse(service.chosenStart),
             } as TaskRun,
           ]
         },
@@ -514,7 +520,11 @@ export const Default = defineComponent({
             class: props.framed ? 'weboc-layout' : undefined,
             'data-layout': props.framed ? 'framed' : undefined,
             'data-testid': 'map-host',
-            style: `display: flex; height: ${props.height}px`,
+            style: {
+              display: 'flex',
+              height: `${props.height}px`,
+              width: props.width && `${props.width}px`,
+            },
           },
           Array.from({ length: props.maps }, (_, key) =>
             h('div', { key, style: 'flex: 1; min-width: 0' }, [

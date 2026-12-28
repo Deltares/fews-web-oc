@@ -162,19 +162,6 @@
       :geojson="geojson"
       @hint="extentHint = $event"
     />
-    <MapThemeProvider v-if="!independentContext" class="tw:contents">
-      <MapStatusLine
-        :status="pictureStatus"
-        :hint="showLayer && !hasNoData ? extentHint : undefined"
-        :note="keptNote"
-        :keptTitle="isKeptShown ? keptTitle : undefined"
-        :top="statusTop"
-        :quiet="isAnyTimeBusy"
-        :isRetrying="isLayerRequested"
-        @retry="onRetry"
-        @zoomToLayer="extentControl?.zoomToLayer()"
-      />
-    </MapThemeProvider>
     <MapToolsControl ref="mapTools" :docked="toolsDocked" />
     <MapToolbarTools
       v-if="mapHeader"
@@ -377,15 +364,6 @@
             />
           </template>
         </MapControlsBar>
-        <KeptPictureControl
-          v-if="keptLayer && showLayer && showLayerControls"
-          v-model="isKeptWanted"
-          :status="keptStatus"
-          :name="keptName"
-          :isDrawing="mapTools?.isDrawing"
-          @drop="dropKept"
-          @retry="keptRasterLayer?.retry()"
-        />
         <ControlChip
           v-if="!phoneControls && panel && !mapHeader && !hidePanelActions"
         >
@@ -397,6 +375,30 @@
     <Teleport v-if="panel && mapHeader && !hidePanelActions" :to="mapHeader">
       <DashboardPanelActions class="spatial-map-header__panel-actions" />
     </Teleport>
+    <!-- After the controls of the layer, also for the keyboard -->
+    <MapThemeProvider v-if="!independentContext" class="tw:contents">
+      <MapStatusLine
+        :status="pictureStatus"
+        :hint="showLayer && !hasNoData ? extentHint : undefined"
+        :note="keptNote"
+        :isOtherShown="isKeptShown"
+        :top="statusTop"
+        :quiet="isAnyTimeBusy"
+        :isRetrying="isLayerRequested"
+        @retry="onRetry"
+        @zoomToLayer="extentControl?.zoomToLayer()"
+      >
+        <KeptPictureControl
+          v-if="keptLayer && showLayer && showLayerControls"
+          v-model="isKeptWanted"
+          :status="keptStatus"
+          :name="keptTitle"
+          :isDrawing="mapTools?.isDrawing"
+          @drop="dropKept"
+          @retry="keptRasterLayer?.retry()"
+        />
+      </MapStatusLine>
+    </MapThemeProvider>
     <ElevationSlider
       v-if="layerHasElevation"
       ref="elevationSlider"
@@ -876,7 +878,6 @@ const {
   keep: keepPicture,
   drop: dropKept,
   note: keptNote,
-  name: keptName,
   title: keptTitle,
   onDrawn: onKeptDrawn,
   onRequest: onKeptRequest,
