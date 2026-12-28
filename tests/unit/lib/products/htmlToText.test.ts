@@ -24,31 +24,39 @@ describe('htmlToText', () => {
 })
 
 describe('htmlToText, where it differs from html-to-text', () => {
-  test('drops the line break that directly follows <pre>', () => {
-    expect(htmlToText('<p>a</p><pre>\nfirst</pre>')).toBe('a\n\nfirst')
-  })
-
-  test('puts a space before the address of a link in <pre>', () => {
-    const html = '<pre><a href="https://example.com">site</a></pre>'
-    expect(htmlToText(html)).toBe('site [https://example.com]')
-  })
-
-  test('leaves out comments in lists', () => {
-    expect(htmlToText('<ul><!-- c --><li>a</li></ul>')).toBe(' * a')
-  })
-
-  test('counts from 1 when the start of a list is not a number', () => {
-    expect(htmlToText('<ol start="x"><li>a</li></ol>')).toBe(' 1. a')
-  })
-
-  test('uses a number where there is no letter', () => {
-    const html = '<ol start="0" type="a"><li>none</li><li>first</li></ol>'
-    expect(htmlToText(html)).toBe(' 0. none\n a. first')
-  })
-
-  test('leaves out titles, also outside the head', () => {
-    const html = '<p>a</p><svg><title>Tooltip</title></svg>'
-    expect(htmlToText(html)).toBe('a')
+  test.each([
+    {
+      name: 'drops the line break that directly follows <pre>',
+      html: '<p>a</p><pre>\nfirst</pre>',
+      expected: 'a\n\nfirst',
+    },
+    {
+      name: 'puts a space before the address of a link in <pre>',
+      html: '<pre><a href="https://example.com">site</a></pre>',
+      expected: 'site [https://example.com]',
+    },
+    {
+      name: 'leaves out comments in lists',
+      html: '<ul><!-- c --><li>a</li></ul>',
+      expected: ' * a',
+    },
+    {
+      name: 'counts from 1 when the start of a list is not a number',
+      html: '<ol start="x"><li>a</li></ol>',
+      expected: ' 1. a',
+    },
+    {
+      name: 'uses a number where there is no letter',
+      html: '<ol start="0" type="a"><li>none</li><li>first</li></ol>',
+      expected: ' 0. none\n a. first',
+    },
+    {
+      name: 'leaves out titles, also outside the head',
+      html: '<p>a</p><svg><title>Tooltip</title></svg>',
+      expected: 'a',
+    },
+  ])('$name', ({ html, expected }) => {
+    expect(htmlToText(html)).toBe(expected)
   })
 })
 
