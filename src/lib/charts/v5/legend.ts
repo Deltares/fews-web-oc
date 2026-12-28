@@ -34,16 +34,18 @@ export function isNamedEntry(entry: LegendEntry): boolean {
   return !!entry.label.trim() && entry.label !== entry.id
 }
 
+/** Of one series that is drawn in parts, e.g. as a line with a light area */
+const isOneSeries = ({ symbol, children }: LegendEntry) =>
+  children.length === 0 || symbol.type === 'composite'
+
 export function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
-  const child = entry.children[0]
+  const child = isOneSeries(entry) ? undefined : entry.children[0]
   return child ? getLegendSymbol(child) : entry.symbol
 }
 
 /** The entries of the marks behind an entry; marks of one name are one entry */
 export function getMarkEntries(entry: LegendEntry): LegendEntry[] {
-  return entry.children.length > 0
-    ? entry.children.flatMap(getMarkEntries)
-    : [entry]
+  return isOneSeries(entry) ? [entry] : entry.children.flatMap(getMarkEntries)
 }
 
 /** The unit when all marks have the same one */

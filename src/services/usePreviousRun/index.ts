@@ -96,8 +96,8 @@ function getFailure(current: LoadState, previous: LoadState) {
   return previous === 'failed' ? 'failed' : undefined
 }
 
-const isLineOfRun = (item: ChartSeries) =>
-  item.type === 'line' &&
+const isSeriesOfRun = (item: ChartSeries) =>
+  (item.type === 'line' || item.type === 'bar') &&
   item.visibleInPlot !== false &&
   item.dataResources.length === 1 &&
   item.taskRunId !== undefined
@@ -123,9 +123,9 @@ export function usePreviousRun(options: PreviousRunOptions) {
   onDeactivated(switchOff)
   watch(isOn, () => finder.forget(), { flush: 'sync' })
 
-  const lines = computed(() => {
+  const candidates = computed(() => {
     const items = toValue(options.charts).flatMap(({ series }) =>
-      series.filter(isLineOfRun),
+      series.filter(isSeriesOfRun),
     )
     // A line and its points can be two items for the same values
     return [
@@ -136,7 +136,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
     () =>
       toValue(options.enabled) &&
       toValue(options.config).filter !== undefined &&
-      lines.value.length > 0,
+      candidates.value.length > 0,
   )
   const isActive = computed(() => isOn.value && isAvailable.value)
 
@@ -157,7 +157,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
   const choices = computed<Choice[]>(() => {
     if (!isActive.value) return []
     const seen = new Map<string, number>()
-    const found = lines.value
+    const found = candidates.value
       .filter((item) => !isEnsemble(item))
       .map((item) => {
         const name =
@@ -188,15 +188,19 @@ export function usePreviousRun(options: PreviousRunOptions) {
         : choice
     })
   })
-  // Without a choice of the user one with levels, as those say what matters
-  const choice = computed(
-    () =>
+  // Without a choice of the user one with levels, as those say what matters. Bars
+  // are mostly the rain behind a line, so that goes first.
+  const choice = computed(() => {
+    const lines = choices.value.filter(({ item }) => item.type === 'line')
+    const preferred = lines.length > 0 ? lines : choices.value
+    return (
       choices.value.find(({ value }) => value === chosen.value) ??
-      choices.value.find(({ item }) => item.thresholds?.length) ??
-      choices.value.at(0),
-  )
+      preferred.find(({ item }) => item.thresholds?.length) ??
+      preferred.at(0)
+    )
+  })
   const hasEnsembles = computed(
-    () => isActive.value && lines.value.some(isEnsemble),
+    () => isActive.value && candidates.value.some(isEnsemble),
   )
 
   const current = computed(() => {

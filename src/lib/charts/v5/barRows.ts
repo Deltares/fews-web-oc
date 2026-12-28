@@ -65,7 +65,7 @@ export function getStackedBarRows(
   return rows
 }
 
-/** The bar series on one axis; more than one are stacked */
+/** The bar series on one axis */
 export function getBarSeries(
   chartSeries: ChartSeries[],
   yScale: string,
@@ -81,6 +81,31 @@ export function getBarSeries(
   )
 }
 
+export interface BarRuns {
+  /** Of the first run, and those without a run, e.g. measurements */
+  filled: ChartSeries[]
+  /** Of each other run, which are drawn as outlines over the filled ones */
+  outlined: ChartSeries[][]
+}
+
+/**
+ * The bar series of one axis by task run. Only the bars of one run are stacked:
+ * the sum of two forecasts for the same time has no meaning.
+ */
+export function getBarRuns(barSeries: ChartSeries[]): BarRuns {
+  const [first, ...others] = new Set(
+    barSeries.flatMap(({ taskRunId }) => taskRunId || []),
+  )
+  return {
+    filled: barSeries.filter(
+      ({ taskRunId }) => !taskRunId || taskRunId === first,
+    ),
+    outlined: others.map((run) =>
+      barSeries.filter(({ taskRunId }) => taskRunId === run),
+    ),
+  }
+}
+
 /** The bars that are drawn for each bar series, stacked or not */
 export function getDrawnBars(
   config: ChartConfig,
@@ -89,19 +114,31 @@ export function getDrawnBars(
   const drawn = new Map<ChartSeries, BarRows>()
   const yScales = getYScales(config.yAxis)
   for (const { id: yScale } of yScales) {
-    const stack = getBarSeries(config.series, yScale, yScales, resources)
-    if (stack.length === 1) {
-      const rows = getBarRows(stack[0], resources)
-      if (rows) drawn.set(stack[0], rows)
-    } else if (stack.length > 1) {
-      // Once for all of them, as it goes through the values of each
-      const { x, start, ...values } = getStackedBarRows(stack, resources)
-      for (const [index, item] of stack.entries()) {
-        drawn.set(item, { x, start, y: values[`y${index}`] })
-      }
+    const { filled, outlined } = getBarRuns(
+      getBarSeries(config.series, yScale, yScales, resources),
+    )
+    for (const stack of [filled, ...outlined]) {
+      addDrawnBars(drawn, stack, resources)
     }
   }
   return drawn
+}
+
+function addDrawnBars(
+  drawn: Map<ChartSeries, BarRows>,
+  stack: ChartSeries[],
+  resources: Record<string, Series>,
+) {
+  if (stack.length === 1) {
+    const rows = getBarRows(stack[0], resources)
+    if (rows) drawn.set(stack[0], rows)
+  } else if (stack.length > 1) {
+    // Once for all of them, as it goes through the values of each
+    const { x, start, ...values } = getStackedBarRows(stack, resources)
+    for (const [index, item] of stack.entries()) {
+      drawn.set(item, { x, start, y: values[`y${index}`] })
+    }
+  }
 }
 
 /**
