@@ -204,6 +204,18 @@ describe('useOverviewPeaks', () => {
     expect(peaks.messages.value).toEqual([])
   })
 
+  it('says nothing of another display of the location before it is loaded', () => {
+    mocks.crossings = [crossing({ maxValueTime: '2026-01-02T00:00:00Z' })]
+    const { status, peaks } = setup()
+    status.value = { ...createStatus(), dataKeys: { a: 'first' } }
+    expect(peaks.messages.value[0].place).toBe('noValue')
+    const second = { dataKeys: { a: 'second' } }
+    status.value = { ...createStatus(['a']), ...second }
+    expect(peaks.messages.value).toEqual([])
+    status.value = { ...createStatus(), ...second, failedKeys: ['a'] }
+    expect(peaks.messages.value).toEqual([])
+  })
+
   it('does not say that a value is missing without its parameter', () => {
     // Not loaded yet, or the request failed: its unit is not known
     mocks.parameters = undefined

@@ -75,6 +75,29 @@ function getEdgeDay({ peak, place }: MissingPeak): Date {
   return toDisplayDateTime(peak.time).plus({ days }).toJSDate()
 }
 
+/** Which series the charts ask: two displays can have the same location */
+function getAskedSeries(
+  charts: readonly ChartConfig[],
+  { dataKeys }: SeriesLoadStatus,
+): string[] {
+  return charts.flatMap(({ series }) =>
+    series.flatMap(({ dataResources }) =>
+      dataResources.map((key) => dataKeys[key] ?? key),
+    ),
+  )
+}
+
+/**
+ * What stays while the values load again, so the line does not come and go.
+ * Only that a value is missing: a period that moved can have a peak now that
+ * was outside of it.
+ */
+function getKeptMessage(
+  earlier: PeakMessage | undefined,
+): PeakMessage | undefined {
+  return earlier?.place === 'noValue' ? earlier : undefined
+}
+
 /**
  * The peaks of the overview of the thresholds that these charts do not show,
  * and a longer period to show one. That is the period of the page, as the user
@@ -132,12 +155,13 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
         isComparable: !!parameter && !converted,
       })
       if (!place) continue
-      const key = `${peak.id} ${toValue(options.periodKey) ?? period.map(Number)}`
+      const key = JSON.stringify([
+        peak.id,
+        toValue(options.periodKey) ?? period.map(Number),
+        getAskedSeries(found.charts, status),
+      ])
       if (place === 'unknown') {
-        // The same values that load again do not make the line come and go
-        const earlier = previous?.get(key)
-        // A period that moved can have a peak now that was outside of it
-        result.set(key, earlier?.place === 'noValue' ? earlier : undefined)
+        result.set(key, getKeptMessage(previous?.get(key)))
         continue
       }
       const isClear = found.hasParameter && charts.length === 1
