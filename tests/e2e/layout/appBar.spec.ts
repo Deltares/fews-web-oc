@@ -22,7 +22,14 @@ const nodes = [
 ]
 const color = '#d32f2f'
 
-async function open(page: Page, width: number, node = 'three') {
+const longPeriod = 'Hydrological year up to the newest forecast'
+
+async function open(
+  page: Page,
+  width: number,
+  node = 'three',
+  systemTime?: string,
+) {
   await page.setViewportSize({ width, height: 700 })
   await page.route('**/fewspiservice/v1/**', (route) => route.abort())
   await page.route(
@@ -31,6 +38,11 @@ async function open(page: Page, width: number, node = 'three') {
       route.fulfill({
         json: {
           general: {
+            timeSettings: {
+              viewPeriodPresets: [
+                { label: longPeriod, unit: 'day', start: '-90', end: '0' },
+              ],
+            },
             sidePanel: {
               taskOverview: { enabled: true },
               runTask: { enabled: true },
@@ -49,6 +61,11 @@ async function open(page: Page, width: number, node = 'three') {
         },
       }),
   )
+  if (systemTime) {
+    await page.route('**/fewspiservice/v1/systemtime*', (route) =>
+      route.fulfill({ body: systemTime }),
+    )
+  }
   await page.route('**/fewspiservice/v1/topology/nodes*', (route) =>
     route.fulfill({ json: { topologyNodes: nodes } }),
   )
@@ -184,5 +201,80 @@ test.describe('desktop', () => {
       'page',
     )
     await expect(bar.getByTestId('app-bar-brand')).toBeVisible()
+  })
+})
+
+test.describe('a long period next to the time', () => {
+  /** Selects the period; what the bar shows, and the search field before */
+  async function selectPeriod(
+    page: Page,
+    width: number,
+    node: string,
+    systemTime: string,
+  ) {
+    const bar = await open(page, width, node, systemTime)
+    await expect(bar.getByText('--:--')).toHaveCount(0)
+    const search = bar.getByRole('button', { name: 'Search' })
+    const before = (await search.boundingBox())!.width
+    const time = bar.getByRole('button', { name: /^Time control/ })
+    await time.click()
+    await page.getByRole('button', { name: longPeriod }).click()
+    await page.keyboard.press('Escape')
+    const dialog = page.getByRole('dialog', { name: 'Time control' })
+    await expect(dialog).toBeHidden()
+    await expect(time).toContainText(longPeriod)
+    return { bar, search, before, time }
+  }
+
+  for (const width of [640, 768, 1024, 1280, 1366]) {
+    for (const node of ['three', 'many']) {
+      test(`fits at ${width}px, ${node} views`, async ({ page }) => {
+        // The widest: with the date, as FEWS runs at another time
+        await page.clock.setFixedTime('2026-12-27T08:31:00Z')
+        const { bar, time } = await selectPeriod(
+          page,
+          width,
+          node,
+          '2025-12-27T08:31:00Z',
+        )
+        await expect(time).toContainText('27 Dec 2025')
+        const overlap = await bar.evaluate((element) => {
+          const parts = [...element.querySelectorAll('button, a')]
+            .map((part) => part.getBoundingClientRect())
+            .filter((box) => box.width > 0)
+            .sort((a, b) => a.left - b.left)
+          return {
+            overflow: element.scrollWidth - element.clientWidth,
+            overlaps: parts.filter(
+              (box, i) => i > 0 && box.left < parts[i - 1].right - 1,
+            ).length,
+          }
+        })
+        expect(overlap).toEqual({ overflow: 0, overlaps: 0 })
+        const clock = time.locator('[data-name=time-control-clock]')
+        const clockBox = (await clock.boundingBox())!
+        const timeBox = (await time.boundingBox())!
+        expect(clockBox.x).toBeGreaterThanOrEqual(timeBox.x)
+        expect(clockBox.x + clockBox.width).toBeLessThanOrEqual(
+          timeBox.x + timeBox.width,
+        )
+      })
+    }
+  }
+
+  test('takes room from the search field, not from the views', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime('2026-12-27T08:31:00Z')
+    const { bar, search, before } = await selectPeriod(
+      page,
+      1024,
+      'three',
+      '2026-12-27T08:31:00Z',
+    )
+    const views = bar.getByRole('navigation', { name: 'Views' })
+    await expect(views.getByText('Reports')).toBeVisible()
+    await expect(bar.getByTestId('app-bar-brand')).toBeVisible()
+    expect((await search.boundingBox())!.width).toBeLessThanOrEqual(before)
   })
 })

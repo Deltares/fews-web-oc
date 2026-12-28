@@ -223,6 +223,7 @@ import {
 import type { PiTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables'
 import { configManager } from '../../services/application-config'
 import { useSystemTimeStore } from '@/stores/systemTime'
+import { useHeaderPeriod } from '@/services/usePeriodUse'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -348,6 +349,13 @@ const tab = defineModel<DisplayType>('displayType', {
 
 const fullDomain = computed(() =>
   getDomainWithConfigFallback(store.startTime, store.endTime, props.config),
+)
+useHeaderPeriod(
+  () =>
+    tab.value === DisplayType.TimeSeriesChart ||
+    tab.value === DisplayType.TimeSeriesTable ||
+    tab.value === DisplayType.ElevationChart,
+  () => getDomainWithConfigFallback(undefined, undefined, props.config),
 )
 // The time range the user zoomed, panned or brushed to, or undefined to show
 // the whole period. Selecting a period, also the current one again, shows the

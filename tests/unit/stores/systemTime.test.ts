@@ -98,7 +98,8 @@ describe('useSystemTimeStore', () => {
     backendFails = true
     const store = useSystemTimeStore()
     await flush()
-    expect(store.lastSyncedAt).toBeDefined()
+    expect(store.lastSyncedAt).toBeUndefined()
+    expect(store.lastSyncAttemptAt).toBeDefined()
     expect(store.hasServerTime).toBe(false)
 
     backendFails = false
@@ -109,6 +110,32 @@ describe('useSystemTimeStore', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(store.syncError).toBe('no answer')
     expect(store.hasServerTime).toBe(true)
+  })
+
+  it('keeps the time of the last answer, and moves the period on', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const store = useSystemTimeStore()
+    await flush()
+    store.selectedInterval = { start: { days: -1 }, end: { hours: 0 } }
+    const answeredAt = store.lastSyncedAt
+    const attemptedAt = store.lastSyncAttemptAt
+    expect(answeredAt).toBeDefined()
+    expect(store.lastSyncedSystemTime).toEqual(backendTime)
+    const answer = backendTime
+
+    backendFails = true
+    backendTime = new Date('2026-10-29T12:01:00Z')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.syncError).toBe('no answer')
+    expect(store.lastSyncedAt).toEqual(answeredAt)
+    expect(store.lastSyncedSystemTime).toEqual(answer)
+    expect(store.lastSyncAttemptAt).not.toEqual(attemptedAt)
+    expect(store.startTime).toEqual(new Date('2026-10-28T12:01:00Z'))
+
+    backendFails = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.syncError).toBeUndefined()
+    expect(store.lastSyncedAt).not.toEqual(answeredAt)
   })
 
   it('selects whole days, and the period that was there before', async () => {

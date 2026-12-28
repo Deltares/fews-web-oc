@@ -150,6 +150,42 @@ async function openLevels(page: Page) {
   await expect(report(page)).toBeVisible()
 }
 
+test('the time control knows the period of a chart, as long as it is there', async ({
+  mount,
+  page,
+}) => {
+  const periods: string[] = []
+  await mockWebService(page, {
+    crossings: [],
+    onSeries: async (key, url) => {
+      if (key !== 'forecast') return
+      const { searchParams } = url
+      periods.push(
+        ['startTime', 'endTime'].map((n) => searchParams.get(n)).join(),
+      )
+    },
+  })
+  await mount(story)
+  await expect.poll(() => periods.length).toBe(1)
+  await page.getByRole('button', { name: /^Time control/ }).click()
+  const list = page.getByRole('list', { name: 'Period' })
+  await expect(list).toContainText('For charts and tables')
+  await expect(list).toContainText(/28\s?–\s?30 Dec( 2025)? on this display/)
+
+  // The days of the chart, asked once
+  await list.getByRole('button', { name: /^Custom/ }).click()
+  await expect.poll(() => periods.length).toBe(2)
+  expect(periods[1]).toMatch(/^2025-12-28T00:00:00.*,2025-12-30T23:59:59/)
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await page.waitForTimeout(300)
+  expect(periods).toHaveLength(2)
+
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  const button = page.getByRole('button', { name: /^Time control/ })
+  await expect(button).toHaveAccessibleName(/Not used on this display/)
+})
+
 test.describe('a peak of the overview outside the chart', () => {
   test('is one line, with the period that shows it and the way back', async ({
     mount,

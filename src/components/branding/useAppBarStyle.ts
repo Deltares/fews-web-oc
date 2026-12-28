@@ -9,7 +9,11 @@ import {
   type Ref,
   type StyleValue,
 } from 'vue'
-import { isDarkBackground } from '@/services/useBranding/appBar'
+import {
+  dimmedOnAppBar,
+  isDarkBackground,
+  isIconVisibleOnAppBar,
+} from '@/services/useBranding/appBar'
 import { useTheme } from '@/services/useTheme'
 import {
   APP_BAR_TEXT_VARIABLE,
@@ -33,6 +37,9 @@ export function useAppBarStyle(
   const color = ref('')
   /** The text as shown; without one configured, what contrasts with the bar */
   const textColor = ref<string>()
+  const dimmedColor = ref<string>()
+  /** Warning icons have the colour of the text where orange is not visible */
+  const warningColor = ref<string>()
   const style = computed<StyleValue>(() => ({
     backgroundColor: color.value,
     backgroundImage: 'var(--weboc-app-bar-bg-image)',
@@ -40,6 +47,8 @@ export function useAppBarStyle(
 
     '--ui-button-text-text': 'currentColor',
     color: textColor.value,
+    '--weboc-app-bar-dimmed': dimmedColor.value ?? 'currentColor',
+    '--ui-warning': warningColor.value,
   }))
   const { name: themeName } = useTheme()
   const { config } = useBranding()
@@ -68,9 +77,17 @@ export function useAppBarStyle(
       const dark = isDarkBackground(background)
       const contrast = dark ? 'white' : 'black'
       textColor.value = text || (dark === undefined ? undefined : contrast)
-      nextTick(() =>
-        setAppBarColors({ background, text: getComputedStyle(bar).color }),
-      )
+      nextTick(() => {
+        const { color: shownText } = getComputedStyle(bar)
+        setAppBarColors({ background, text: shownText })
+        dimmedColor.value = dimmedOnAppBar(background, shownText)
+        const warning = getComputedStyle(
+          document.documentElement,
+        ).getPropertyValue('--ui-warning')
+        warningColor.value = isIconVisibleOnAppBar(background, warning)
+          ? undefined
+          : 'currentColor'
+      })
     })
   }
 

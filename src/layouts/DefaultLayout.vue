@@ -511,11 +511,44 @@ const layout = computed(() => (framed.value ? 'framed' : 'classic'))
   --ui-radius-icon-button: var(--ui-radius-control);
 }
 
+/* The title gives more way than the period next to the time */
 .app-bar-node-controls {
   display: flex;
+  flex-shrink: 3;
   align-items: center;
   gap: var(--ui-control-gap);
   min-width: 0;
+}
+
+/* The search field gives way to a long period next to the time, before the
+   logo and the views do. Its text goes when there is no room for it. */
+.weboc-app-bar .app-bar-search {
+  container-type: inline-size;
+  flex: 0 1000000 auto;
+  width: 6.5rem;
+  min-width: var(--ui-control-height);
+  overflow: hidden;
+}
+
+.weboc-app-bar .app-bar-search > span {
+  min-width: 0;
+}
+
+.weboc-app-bar .app-bar-search > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (width < 9rem) {
+  .weboc-app-bar .app-bar-search kbd {
+    display: none;
+  }
+}
+
+@container (width < 3rem) {
+  .weboc-app-bar .app-bar-search > span > span {
+    display: none;
+  }
 }
 
 .app-bar-title {

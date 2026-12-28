@@ -62,8 +62,9 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiSplitView from '@/components/ui/layout/UiSplitView.vue'
 import { StorageSerializers, useElementSize, useStorage } from '@vueuse/core'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, provide, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isWindowHiddenKey } from '@/services/usePeriodUse'
 import { TIME_SERIES_SPLIT_WIDTH } from './splitWidth'
 
 const props = defineProps<{
@@ -92,6 +93,8 @@ const preferred = ref<'window' | 'display'>('window')
 const showsDisplay = computed(
   () => props.open && narrow.value && preferred.value === 'display',
 )
+// The charts in the window stay mounted, but do not count for the header
+provide(isWindowHiddenKey, showsDisplay)
 const maximized = ref(false)
 /** The window has taken the place of the display */
 const covered = computed(

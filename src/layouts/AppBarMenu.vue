@@ -11,10 +11,13 @@
     <UiMenuContent align="end">
       <template v-if="showTime">
         <UiMenuItem @select="emit('open-time')">
-          <UiIcon name="mdi-clock-outline" />{{ t('timeControl.title') }}
-          <span class="tw:ms-auto tw:ps-4 tw:text-(--ui-muted) tw:tabular-nums">
-            {{ timeLabel }} {{ timeZone }}
-          </span>
+          <UiIcon :name="periodIcon" /><span class="tw:whitespace-nowrap">{{
+            t('timeControl.title')
+          }}</span>
+          <TimeControlStatus
+            is-in-menu
+            class="tw:ms-auto tw:ps-2 tw:text-(--ui-muted)"
+          />
         </UiMenuItem>
         <UiMenuSeparator />
       </template>
@@ -67,13 +70,14 @@ import {
 } from '@/components/ui/menu'
 import { configManager } from '@/services/application-config'
 import { useAccount } from '@/services/useAccount'
-import { useSystemTimeLabel } from '@/services/useSystemTimeLabel'
+import { useSelectedPeriodLabel } from '@/services/useSelectedPeriodLabel'
+import TimeControlStatus from '@/components/time-control/TimeControlStatus.vue'
 import type { AppBarMenuItem } from './appBarMenu'
 
 defineProps<{ items: AppBarMenuItem[]; showTime?: boolean }>()
 const emit = defineEmits<{ 'open-time': []; 'open-settings': [] }>()
 
 const { t } = useI18n()
-const { label: timeLabel, timeZone } = useSystemTimeLabel()
+const { icon: periodIcon } = useSelectedPeriodLabel()
 const account = configManager.authenticationIsEnabled ? useAccount() : undefined
 </script>

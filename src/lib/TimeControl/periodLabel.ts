@@ -44,6 +44,16 @@ export function getPeriodPrecision(start: Date, end: Date): PeriodPrecision {
   return 'day'
 }
 
+const DAY_IN_MS = 24 * 60 * 60 * 1000
+
+/** The detail that fits the length of a period that is not of whole days */
+export function getPresetPrecision(start: Date, end: Date): PeriodPrecision {
+  const days = (end.getTime() - start.getTime()) / DAY_IN_MS
+  if (days < 2) return 'time'
+  if (days <= 62) return 'day'
+  return 'month'
+}
+
 /**
  * Formats a period in the display time zone, writing parts that the start and
  * the inclusive end share once, e.g. `23–30 Oct 2026` or `Oct 2025 – Mar 2026`.
@@ -112,6 +122,20 @@ export function formatOpenPeriod(
     timeZone: getDisplayTimeZone(),
   }).format(shownDate)
   return start ? `${formatted} – ${nowLabel}` : `${nowLabel} – ${formatted}`
+}
+
+/** One end of a period with the time, without the year when it is this year */
+export function formatPeriodTime(
+  date: Date,
+  locale: string,
+  now: Date,
+): string {
+  const options = { ...rangeFormatOptions.time }
+  if (toDateTime(date).year === toDateTime(now).year) delete options.year
+  return new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: getDisplayTimeZone(),
+  }).format(date)
 }
 
 const durationUnits = ['years', 'months', 'days', 'hours', 'minutes'] as const

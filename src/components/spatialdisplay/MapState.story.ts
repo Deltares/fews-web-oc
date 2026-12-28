@@ -503,15 +503,15 @@ export const Default = defineComponent({
         'Newer data',
         () => {
           service.lastValueTime = '2026-12-27T00:00:00Z'
-          systemTime.lastSyncedAt = new Date()
+          systemTime.lastSyncAttemptAt = new Date()
         },
       ],
-      ['Refresh', () => (systemTime.lastSyncedAt = new Date())],
+      ['Refresh', () => (systemTime.lastSyncAttemptAt = new Date())],
       [
         'Newer run',
         () => {
           service.runStart = '2026-12-26T06:00:00Z'
-          systemTime.lastSyncedAt = new Date()
+          systemTime.lastSyncAttemptAt = new Date()
         },
       ],
       [

@@ -1,5 +1,6 @@
 import type { BrandingAppBar, ThemedImage } from './config'
 import {
+  contrastRatio,
   isHexColor,
   onColor,
   parseHexColor,
@@ -161,6 +162,52 @@ function parseRgba(
   }
 }
 
+/** An opaque CSS colour as #rrggbb; undefined for a transparent one */
+function toOpaqueHex(color: string | undefined): string | undefined {
+  const trimmed = color?.trim()
+  if (!trimmed) return undefined
+  if (isHexColor(trimmed)) return toHex(trimmed)
+  const rgba = parseRgba(trimmed)
+  if (!rgba || rgba.alpha < 0.5) return undefined
+  return `#${rgba.channels
+    .map((c) => Math.min(255, Math.round(c)).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+// A little more than AA, as a button is tinted while the pointer is on it
+const DIMMED_CONTRAST = 5
+
+/**
+ * The text colour for a part of the app bar that has no effect: fainter than
+ * the other text, but only as far as it stays readable (WCAG AA). Undefined
+ * when no fainter colour is, or the colours are not known.
+ */
+export function dimmedOnAppBar(
+  background: string | undefined,
+  text: string | undefined,
+): string | undefined {
+  const from = parseHexColor(toOpaqueHex(background) ?? '')
+  const to = parseHexColor(toOpaqueHex(text) ?? '')
+  if (!from || !to) return undefined
+  const hex = (channels: number[]) =>
+    `#${channels.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
+  for (const share of [0.65, 0.75, 0.85]) {
+    const mixed = hex(from.map((c, i) => c + (to[i] - c) * share))
+    if (contrastRatio(mixed, hex(from)) >= DIMMED_CONTRAST) return mixed
+  }
+  return undefined
+}
+
+/** Whether an icon in this colour stands out from the bar (WCAG AA, 3:1) */
+export function isIconVisibleOnAppBar(
+  background: string | undefined,
+  color: string,
+): boolean {
+  const bar = toOpaqueHex(background)
+  const icon = toOpaqueHex(color)
+  return !!bar && !!icon && contrastRatio(icon, bar) >= 3
+}
+
 /**
  * Whether a CSS colour, as `getComputedStyle` gives it (`rgb(…)` or
  * `rgba(…)`), is a dark background: one that gets white text. Undefined for
@@ -169,17 +216,6 @@ function parseRgba(
 export function isDarkBackground(
   color: string | undefined,
 ): boolean | undefined {
-  if (!color) return undefined
-  const trimmed = color.trim()
-  let hex: string | undefined
-  if (isHexColor(trimmed)) {
-    hex = trimmed
-  } else {
-    const rgba = parseRgba(trimmed)
-    if (!rgba || rgba.alpha < 0.5) return undefined
-    hex = `#${rgba.channels
-      .map((c) => Math.min(255, Math.round(c)).toString(16).padStart(2, '0'))
-      .join('')}`
-  }
-  return onColor(hex) === WHITE
+  const hex = toOpaqueHex(color)
+  return hex ? onColor(hex) === WHITE : undefined
 }

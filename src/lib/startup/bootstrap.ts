@@ -99,7 +99,7 @@ async function bootstrapApp(app: VueApp<Element>): Promise<void> {
 
   const systemTimeStore = useSystemTimeStore()
   provideHostRefreshContext({
-    systemTick: toRef(systemTimeStore, 'lastSyncedAt'),
+    systemTick: toRef(systemTimeStore, 'lastSyncAttemptAt'),
   })
 
   const mfManifestUrl = configManager.get('VITE_FEWS_WEBOC_MF_MANIFEST_URL')
