@@ -17,6 +17,7 @@ import type { MapLayerMouseEvent, MapLayerTouchEvent } from 'maplibre-gl'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { useLayer } from '@/services/useLayer'
 import { absoluteUrl } from '@/lib/utils/absoluteUrl'
+import { getVelocityField, type VelocityField } from '@/lib/map/velocity'
 
 type StreamlineLayerOptionsFews = Layer['animatedVectors']
 
@@ -56,19 +57,27 @@ interface Props {
    * while the lines are not what was asked for
    */
   paused?: boolean
+  /** The capabilities say that the layer has levels */
+  hasElevation?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
   enableDoubleClick: false,
   paused: false,
+  hasElevation: false,
 })
 const isLoading = defineModel<boolean>('isLoading', { default: false })
 const emit = defineEmits<{
   doubleclick: [event: MapLayerMouseEvent | MapLayerTouchEvent]
   /**
    * The layer that the map draws now, undefined while it loads. The time is
-   * the nearest one that the visualiser has, if that is another one.
+   * the nearest one that the visualiser has, if that is another one. With the
+   * velocities of the lines, when the visualiser has them as expected.
    */
-  drawn: [layer?: AnimatedRasterLayerOptions, time?: Date]
+  drawn: [
+    layer?: AnimatedRasterLayerOptions,
+    time?: Date,
+    velocities?: VelocityField,
+  ]
   /** The velocities, or what is needed for them, could not be loaded */
   failed: [layer: AnimatedRasterLayerOptions]
 }>()
@@ -76,9 +85,12 @@ const emit = defineEmits<{
 const { map } = useMap()
 
 let layer: WMSStreamlineLayer | null = null
-/** The time of the last request for velocities, undefined before the first */
-let loadedTime: number | undefined
+/** The query of the last request for velocities */
+let lastRequest: URLSearchParams | undefined
+/** That of the velocities on the map */
+let drawnRequest: URLSearchParams | undefined
 let isLoaded = false
+let velocities: VelocityField | undefined
 let isUpdating = false
 
 useLayer(props.layerId, setupLayer())
@@ -88,6 +100,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(mismatchTimer)
   emit('drawn')
   removeHooksFromMapObject()
 })
@@ -167,7 +180,7 @@ addUpdateWatcher(
 addUpdateWatcher(
   () => props.layerOptions.elevation,
   (elevation) => {
-    if (!layer) return
+    if (!layer || !usesElevation()) return
     return layer.setElevation(elevation ?? null)
   },
 )
@@ -209,10 +222,43 @@ addUpdateWatcher(
   },
 )
 
+/**
+ * A layer without levels also gets the one that a dashboard group shares, which
+ * the visualiser refuses. With levels but without the bounds of the visualiser,
+ * which needs both, another level fails visibly.
+ */
+function usesElevation(): boolean {
+  return props.hasElevation || !!layer?.['elevationBounds']
+}
+
 function onFailed(message: string, error: unknown) {
   console.error(message, error)
   isLoading.value = false
   emit('failed', toRaw(props.layerOptions))
+}
+
+/**
+ * Whether the velocities are of these choices. A choice is not in them when it
+ * was made while the layer started up, or while the map moved: the visualiser
+ * then asks for it later.
+ */
+function isOfRequest(
+  options: AnimatedRasterLayerOptions,
+  query: URLSearchParams,
+): boolean {
+  const ask = (name: string) => query.get(name) ?? undefined
+  const elevation = ask('elevation')
+  const { ensembleSelection } = options
+  return (
+    ask('useDisplayUnits') === options.useDisplayUnits?.toString() &&
+    ask('ensembleId') === ensembleSelection?.ensembleId &&
+    ask('ensembleMemberId') === ensembleSelection?.ensembleMemberId &&
+    // Without levels, the elevation says nothing about the velocities
+    (!usesElevation() ||
+      (elevation === undefined ? undefined : Number(elevation)) ===
+        (options.elevation ?? undefined)) &&
+    ask('taskRunId') === options.taskRunId
+  )
 }
 
 /** Says that the map draws what was asked for, when no request is under way */
@@ -221,7 +267,41 @@ function reportDrawn() {
 }
 
 function emitDrawn(options: AnimatedRasterLayerOptions) {
-  emit('drawn', options, loadedTime ? new Date(loadedTime) : undefined)
+  if (!drawnRequest || !isOfRequest(options, drawnRequest)) return
+  emit('drawn', options, getTime(drawnRequest), velocities)
+}
+
+/** Longer than a choice takes to reach the visualiser, which checks every 50 ms */
+const CHOICE_MS = 250
+let mismatchTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Velocities of other choices than the map has, without a request to come,
+ * would leave the map loading for ever.
+ */
+function reportMismatch() {
+  clearTimeout(mismatchTimer)
+  mismatchTimer = setTimeout(() => {
+    // The visualiser asks again after these
+    if (isUpdating || map?.isMoving() || !isLoaded || !drawnRequest) return
+    const options = toRaw(props.layerOptions)
+    if (!isOfRequest(options, drawnRequest)) emit('failed', options)
+  }, CHOICE_MS)
+}
+
+function getTime(query: URLSearchParams): Date | undefined {
+  const time = Date.parse(query.get('time') ?? '')
+  return Number.isNaN(time) ? undefined : new Date(time)
+}
+
+/**
+ * Only after a request that was answered: after one that failed, or none at
+ * all, the former velocities stay, of the former request.
+ */
+function keepVelocities(layer: WMSStreamlineLayer, former?: URLSearchParams) {
+  if (lastRequest === former || !lastRequest) return
+  drawnRequest = lastRequest
+  velocities = getVelocityField(layer, getTime(drawnRequest)?.getTime())
 }
 
 // Not all options need other velocities, such as the range of the colours
@@ -239,17 +319,33 @@ function afterOtherUpdates() {
   return new Promise((resolve) => setTimeout(resolve))
 }
 
+/**
+ * Adds what the visualiser does not ask for: the task run, and elevation 0,
+ * which it leaves out so that FEWS would choose one.
+ */
+function completeRequest(request: Request, taskRunId?: string): Request {
+  const url = new URL(request.url)
+  const query = url.searchParams
+  const wms = query.get('request')
+  if (taskRunId && (wms === 'GetMap' || wms === 'GetCapabilities')) {
+    query.set('taskRunId', taskRunId)
+  }
+  if (wms !== 'GetMap') return new Request(url, request)
+  if (!query.has('elevation') && layer?.['elevation'] === 0) {
+    query.set('elevation', '0')
+  }
+  lastRequest = query
+  return new Request(url, request)
+}
+
 function setupLayer(): WMSStreamlineLayer {
   const transformRequest = createTransformRequestFn()
+  // Another task run makes a new layer
+  const { taskRunId } = props.layerOptions
   const options: WMSStreamlineLayerOptions = {
     ...mergeOptions(props.layerOptions, props.streamlineOptions),
-    transformRequest: (request: Request) => {
-      const query = new URL(request.url).searchParams
-      if (query.get('request') === 'GetMap') {
-        loadedTime = Date.parse(query.get('time') ?? '')
-      }
-      return transformRequest(request)
-    },
+    transformRequest: (request: Request) =>
+      transformRequest(completeRequest(request, taskRunId)),
     downsampleFactorWMS: 2,
   }
 
@@ -337,6 +433,8 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
   let patience = PATIENCE_MS
   let impatience: ReturnType<typeof setTimeout> | undefined
   layer['updateVelocityField'] = async (doReset: boolean) => {
+    // This request comes first, also when the map moves and it is skipped
+    clearTimeout(mismatchTimer)
     isOutdated = true
     needsReset ||= doReset
     // Also during the first request, so that another choice does not wait for it
@@ -365,8 +463,10 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
         startedAt = Date.now()
         running = new AbortController()
         const asked = toRaw(props.layerOptions)
+        const former = lastRequest
         isLoaded = await updateOnce(layer, () => update(reset), running)
         if (!isLoaded) continue
+        keepVelocities(layer, former)
         patience = PATIENCE_MS
         // On the map until the answer to the newer choice comes
         if (isOutdated) emitDrawn(asked)
@@ -378,8 +478,9 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
     // Moving again: the visualiser asks for the new area afterwards
     if (map?.isMoving()) return
     isLoading.value = false
-    if (isLoaded) reportDrawn()
-    else emit('failed', toRaw(props.layerOptions))
+    if (!isLoaded) return emit('failed', toRaw(props.layerOptions))
+    reportDrawn()
+    reportMismatch()
   }
 }
 

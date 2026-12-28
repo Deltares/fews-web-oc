@@ -608,7 +608,22 @@
     "openChart": "Open chart",
     "close": "Close value",
     "title": "Value at a point",
-    "enterReads": "Enter reads the value here"
+    "enterReads": "Enter reads the value here",
+    "outOfView": "Not in view",
+    "noPicture": "Picture not loaded",
+    "towards": "towards {degrees}° {compass}",
+    "roughly": "towards {compass}",
+    "noDirection": "No direction here",
+    "compass": {
+      "n": "N",
+      "ne": "NE",
+      "e": "E",
+      "se": "SE",
+      "s": "S",
+      "sw": "SW",
+      "w": "W",
+      "nw": "NW"
+    }
   },
   "mapExtent": {
     "zoomTo": "Zoom to",

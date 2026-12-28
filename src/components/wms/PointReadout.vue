@@ -7,6 +7,10 @@
         <span v-if="text.value.unit" class="point-readout__part">{{
           text.value.unit
         }}</span>
+        <template v-if="text.value.direction">
+          {{ ' · ' }}
+          <span class="point-readout__part">{{ text.value.direction }}</span>
+        </template>
       </template>
       <template v-else>{{ text.main }}</template>
     </p>

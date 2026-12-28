@@ -85,6 +85,8 @@ vi.mock('@deltares/webgl-streamline-visualizer', () => ({
     initialise = () => fake.initialise()
     setPaused = () => {}
     async updateVelocityField() {
+      // As the visualiser, which asks again after the move
+      if (fake.isMoving) return
       fire(fake.visualiser, 'start-loading')
       const { time } = fake
       fake.transformRequest?.(
@@ -421,6 +423,44 @@ describe('AnimatedStreamlineRasterLayer', () => {
     expect(failed).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1100)
     expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
+    app.unmount()
+  })
+
+  it('says that it failed when the velocities stay of another choice', async () => {
+    const { app, layer, drawn, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    // The request has no display units, and no next one comes
+    layer.value = { ...at('03:30'), useDisplayUnits: false }
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(failed).toHaveBeenCalledExactlyOnceWith(layer.value)
+    expect(drawn.value).toBeUndefined()
+    app.unmount()
+  })
+
+  it('does not fail while a move holds the next request back', async () => {
+    const { app, layer, failed } = mountLayer(
+      AnimatedStreamlineRasterLayer,
+      'layerOptions',
+    )
+    void fake.update?.()
+    await wait()
+    fake.requests[0].answer()
+    await vi.advanceTimersByTimeAsync(100)
+    // Another choice during a short move, which ends before the next request
+    fake.isMoving = true
+    layer.value = { ...layer.value, useDisplayUnits: false }
+    void fake.update?.()
+    await vi.advanceTimersByTimeAsync(20)
+    fake.isMoving = false
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(failed).not.toHaveBeenCalled()
     app.unmount()
   })
 })

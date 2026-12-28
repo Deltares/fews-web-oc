@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, reactive, type App } from 'vue'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { i18n, loadLocale } from '@/plugins/i18n'
-import { usePointReadout } from '@/services/usePointReadout'
+import { toMercator } from '@turf/projection'
+import { usePointReadout, type Streamlines } from '@/services/usePointReadout'
 
 vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'http://example.test/FewsWebServices' },
@@ -79,6 +80,7 @@ function setup() {
     picture: { name: 'rain', time: at(5) } as object | undefined,
     isBusy: false,
     scaleUnit: 'mm',
+    streamlines: undefined as Streamlines | undefined,
     dataVersion: 'first',
     aggregationType: undefined as string | undefined,
     runStart: undefined as Date | undefined,
@@ -104,6 +106,7 @@ function setup() {
         isBusy: () => map.isBusy,
         member: () => undefined,
         scaleUnit: () => map.scaleUnit,
+        streamlines: () => map.streamlines,
       })
       return () => null
     },
@@ -348,5 +351,122 @@ describe('usePointReadout', () => {
     pick(place)
     pick({ lng: 6, lat: 51 })
     expect(formerPoint.value).toEqual(place)
+  })
+})
+
+describe('usePointReadout of streamlines', () => {
+  /** One pixel of -1 to 1 m/s around the place */
+  const lines = (more: Partial<Streamlines> = {}): Streamlines => ({
+    velocities: {
+      data: new Uint8Array([200, 200, 0]),
+      width: 1,
+      height: 1,
+      uOffset: -1,
+      vOffset: -1,
+      uScale: 2,
+      vScale: 2,
+      area: [
+        ...(toMercator([0, 40]) as [number, number]),
+        ...(toMercator([10, 60]) as [number, number]),
+      ],
+      time: at(5),
+    },
+    isBusy: false,
+    isLoading: false,
+    hasFailed: false,
+    isWaveCrest: false,
+    isOtherScale: false,
+    ...more,
+  })
+
+  async function readLines(streamlines = lines()) {
+    const readout = setup()
+    readout.map.scaleUnit = 'm/s'
+    readout.map.streamlines = streamlines
+    readout.pick(place)
+    await settle()
+    return readout
+  }
+
+  it('reads the picture at once, without a request', async () => {
+    const { map, text, mark, isPending } = await readLines()
+    expect(text.value?.main).toBe('0.80 m/s · towards 45° NE')
+    expect(text.value?.details[0]).toMatch(/^at /)
+    expect(mark.value).toBeCloseTo(0.804, 3)
+    // Also while the time plays
+    map.isBusy = true
+    expect(isPending.value).toBe(false)
+    expect(requests).toHaveLength(0)
+  })
+
+  it('shows nothing of another picture while one loads', async () => {
+    const { map, text, mark } = await readLines()
+    map.picture = undefined
+    expect(text.value?.main).toBe('…')
+    expect(mark.value).toBeUndefined()
+  })
+
+  it('has no value after a failure, or without velocities', async () => {
+    const { map, text } = await readLines(
+      lines({ velocities: undefined, hasFailed: true }),
+    )
+    expect(text.value?.main).toBe('Picture not loaded')
+    map.streamlines = lines({ velocities: undefined })
+    expect(text.value?.main).toBe('No value here')
+  })
+
+  it('has no unit and no mark on a scale with other labels', async () => {
+    const { text, mark } = await readLines(lines({ isOtherScale: true }))
+    expect(text.value?.main).toBe('0.80 · towards 45° NE')
+    expect(mark.value).toBeUndefined()
+  })
+
+  it('gives only the direction of wave crests', async () => {
+    const { text, mark } = await readLines(lines({ isWaveCrest: true }))
+    expect(text.value?.main).toBe('towards 45° NE')
+    expect(mark.value).toBeUndefined()
+  })
+
+  it('keeps the former value with its time while playing', async () => {
+    const { map, text } = await readLines()
+    const former = text.value!
+    const shown = { name: 'rain', time: at(5) }
+    const chosen = { name: 'rain', time: at(6) }
+    map.picture = undefined
+    map.streamlines = lines({ shown, chosen, isBusy: true })
+    expect(text.value?.main).toBe(former.main)
+    expect(text.value?.details).toEqual(former.details)
+
+    // Not for another choice than of the time, nor when it stands still
+    map.streamlines = lines({
+      shown,
+      chosen: { ...chosen, useDisplayUnits: true },
+      isBusy: true,
+    })
+    expect(text.value?.main).toBe('…')
+    map.streamlines = lines({ shown, chosen })
+    expect(text.value?.main).toBe('…')
+  })
+
+  it('waits for the picture of a place that the last one does not have', async () => {
+    const { map, pick, text } = await readLines()
+    pick({ lng: 30, lat: 52 })
+    expect(text.value?.main).toBe('Not in view')
+    map.streamlines = lines({ isLoading: true })
+    expect(text.value?.main).toBe('…')
+    map.streamlines = lines({ hasFailed: true })
+    expect(text.value?.main).toBe('Picture not loaded')
+  })
+
+  it('reads the layer in the way that it is drawn', async () => {
+    const { map, text } = await readLines()
+    map.streamlines = undefined
+    await settle()
+    expect(text.value?.main).toBe('1.5 m' + 'm')
+    expect(requests).toHaveLength(1)
+    map.streamlines = lines()
+    await settle()
+    expect(text.value?.main).toBe('0.80 m/s · towards 45° NE')
+    expect(requests).toHaveLength(1)
   })
 })
