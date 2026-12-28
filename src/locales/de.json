@@ -790,6 +790,7 @@
       "terminated": "{name} (T0 {timeZero}) wurde abgebrochen.",
       "unknown": "{name} (T0 {timeZero}) ist FEWS nicht mehr bekannt."
     },
+    "lostAnswer": "Keine eindeutige Antwort von FEWS für {name}. Der Lauf wurde möglicherweise gestartet: Prüfen Sie die Aufgabenübersicht, bevor Sie erneut senden.",
     "sent": "Gesendet. Ändern Sie einen Wert oder",
     "runAgain": "erneut ausführen",
     "descriptionHint": "Damit lässt sich dieser Lauf später unterscheiden"

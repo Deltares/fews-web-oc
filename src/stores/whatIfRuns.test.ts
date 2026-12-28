@@ -206,3 +206,33 @@ test('knows what is being sent, also for another form', () => {
   store.endSending('values')
   expect(store.isSending('values')).toBe(false)
 })
+
+test.each([false, true])(
+  'a run that turns up again locks its values again, removed: %s',
+  async (isRemoved) => {
+    const store = useWhatIfRunsStore()
+    store.setSent('values', 'a')
+    store.add(run('a', { taskRunId: 'run-a' }))
+    monitor.unknownTaskRunIds = ['run-a']
+    await nextTick()
+    expect(store.isSent('values')).toBe(false)
+    if (isRemoved) store.remove('a')
+
+    monitor.unknownTaskRunIds = []
+    monitor.taskRuns = [answer('run-a', TaskStatus.Running)]
+    await nextTick()
+    expect(store.isSent('values')).toBe(true)
+    expect(store.rows).toHaveLength(isRemoved ? 0 : 1)
+  },
+)
+
+test('a failed run that is removed does not lock its values', async () => {
+  const store = useWhatIfRunsStore()
+  store.setSent('values', 'a')
+  store.add(run('a'))
+  monitor.lookups.a = { endStatus: TaskStatus.Failed }
+  await nextTick()
+  store.remove('a')
+  expect(store.runs).toEqual([])
+  expect(store.isSent('values')).toBe(false)
+})

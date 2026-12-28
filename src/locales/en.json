@@ -791,6 +791,7 @@
       "terminated": "{name} (T0 {timeZero}) was terminated.",
       "unknown": "{name} (T0 {timeZero}) is no longer known by FEWS."
     },
+    "lostAnswer": "No clear answer from FEWS for {name}. The run may have started: check the Task overview before you send it again.",
     "sent": "Sent. Change a value, or",
     "runAgain": "run again",
     "descriptionHint": "Tells this run apart later"

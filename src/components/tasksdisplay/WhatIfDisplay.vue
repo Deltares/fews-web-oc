@@ -426,74 +426,132 @@ async function postScenario() {
     return
   }
 
-  const workflow = selectedWorkflow.value
-  const template = selectedWhatIfTemplate.value
-  // The form can change while it is sent
-  const values = sentValues.value
-  const run = {
-    name: getRunName(template),
-    workflowId: workflow.id,
-    timeZeroTimestamp: Date.parse(timeZero.value ?? ''),
-    isHidden: props.hideRuns,
+  let request: CapturedRequest
+  try {
+    request = captureRequest(
+      selectedWorkflow.value,
+      selectedWhatIfTemplate.value,
+    )
+  } catch (error) {
+    showError(error)
+    return
   }
 
+  const { isDownload, values } = request
   isPosting.value = true
-  if (!isProcessDataTask.value) whatIfRuns.startSending(values)
+  if (!isDownload) whatIfRuns.startSending(values)
   try {
-    const scenarioId = await submitWhatIfScenario(template)
+    const scenarioId = await submitWhatIfScenario(request.scenarioFilter)
     if (scenarioId === null) return
-
-    const workflowType = isProcessDataTask.value
-      ? WorkflowType.ProcessData
-      : WorkflowType.RunTask
-    const workflowId = workflow.id
-    const fileName = selectedProperties.value['FILE_NAME'] as string
-    const filter =
-      workflowType === WorkflowType.ProcessData
-        ? getProcessDataFilter(workflowId)
-        : getRunTaskFilter(workflowId, scenarioId)
-
-    const taskId = await workflowsStore.startWorkflow(workflowType, filter, {
-      fileName,
-    })
-    emit('postTask', taskId)
-
-    if (workflowType === WorkflowType.ProcessData) {
-      showSuccessMessage('File download completed')
-    } else {
-      // The result is a taskId (note: not a taskRunId!)
-      whatIfRuns.setSent(values, taskId)
-      if (taskId) whatIfRuns.add({ ...run, taskId })
-      showStartMessage(
-        'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
-      )
-      setTimeout(() => refreshTaskRuns(), 1500)
-    }
-  } catch (e) {
-    if (typeof e === 'string') {
-      showErrorMessage(e)
-    } else if (e instanceof Error) {
-      showErrorMessage(e.message)
-    }
+    if (isDownload) await download(request)
+    else await startRun(request, scenarioId)
+  } catch (error) {
+    showError(error)
   } finally {
     isPosting.value = false
     whatIfRuns.endSending(values)
   }
 }
 
-async function submitWhatIfScenario(
-  template: WhatIfTemplate,
-): Promise<string | null> {
-  const properties = convertPropertiesToFewsPi(
-    selectedProperties.value,
-    template.properties,
-  )
+/**
+ * Everything that is sent, at the moment of the press. The form can change
+ * while the requests wait for an answer, so they read nothing from it.
+ */
+function captureRequest(workflow: WorkflowItem, template: WhatIfTemplate) {
+  const isDownload = isProcessDataTask.value
+  const { startTime, endTime } = workflowsStore
   const scenarioFilter: PostWhatIfScenarioFilter = {
     whatIfTemplateId: template.id,
     name: temporaryWhatIfScenarioName,
-    properties,
+    properties: convertPropertiesToFewsPi(
+      selectedProperties.value,
+      template.properties,
+    ),
   }
-  const scenarioResult = await postWhatIfScenario(scenarioFilter)
+  const runTaskFilter: Omit<RunTaskFilter, 'scenarioId'> = {
+    workflowId: workflow.id,
+    timeZero: timeZero.value,
+    description: description.value,
+    userId: '',
+  }
+  return {
+    isDownload,
+    values: sentValues.value,
+    scenarioFilter,
+    runTaskFilter,
+    processDataFilter: isDownload
+      ? getProcessDataFilter(workflow.id)
+      : undefined,
+    downloadOptions: {
+      fileName: selectedProperties.value['FILE_NAME'] as string,
+      period: { startTime, endTime },
+    },
+    run: {
+      name: getRunName(template),
+      workflowId: workflow.id,
+      timeZeroTimestamp: Date.parse(timeZero.value ?? ''),
+      isHidden: props.hideRuns,
+    },
+  }
+}
+type CapturedRequest = ReturnType<typeof captureRequest>
+
+async function download({
+  processDataFilter,
+  downloadOptions,
+}: CapturedRequest): Promise<void> {
+  if (!processDataFilter) return
+  await workflowsStore.startWorkflow(
+    WorkflowType.ProcessData,
+    processDataFilter,
+    downloadOptions,
+  )
+  emit('postTask', undefined)
+  showSuccessMessage('File download completed')
+}
+
+async function startRun(
+  { runTaskFilter, run, values }: CapturedRequest,
+  scenarioId: string,
+): Promise<void> {
+  // The result is a taskId (note: not a taskRunId!)
+  let taskId: string | undefined
+  try {
+    taskId = await workflowsStore.startWorkflow(WorkflowType.RunTask, {
+      ...runTaskFilter,
+      scenarioId,
+    })
+  } catch (error) {
+    if (isRefused(error)) throw error
+    console.error(error)
+    showErrorMessage(t('whatIfRuns.lostAnswer', { name: run.name }))
+    return
+  }
+  emit('postTask', taskId)
+  whatIfRuns.setSent(values, taskId)
+  if (taskId) whatIfRuns.add({ ...run, taskId })
+  showStartMessage(
+    'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
+  )
+  setTimeout(() => refreshTaskRuns(), 1500)
+}
+
+/**
+ * Whether the server clearly did not do it. Without an answer, or after an
+ * error of the server or a proxy, it can have been done.
+ */
+function isRefused(error: unknown): boolean {
+  // The request library passes the response as the cause
+  const cause = error instanceof Error ? error.cause : undefined
+  if (!(cause instanceof Response)) return false
+  const isTimeout = cause.status === 408
+  return cause.status >= 400 && cause.status < 500 && !isTimeout
+}
+
+async function submitWhatIfScenario(
+  filter: PostWhatIfScenarioFilter,
+): Promise<string | null> {
+  const scenarioResult = await postWhatIfScenario(filter)
   if (scenarioResult.status === 'error') {
     showErrorMessage(scenarioResult.error)
     return null
@@ -507,21 +565,13 @@ function getRunName(template: WhatIfTemplate): string {
   return description.value?.trim() || `${template.name} ${now}`
 }
 
-function getRunTaskFilter(
-  workflowId: string,
-  scenarioId: string,
-): RunTaskFilter {
-  return {
-    workflowId,
-    timeZero: timeZero.value,
-    scenarioId,
-    description: description.value,
-    userId: '',
-  }
-}
-
 function showMessage(message: string, type: 'error' | 'success'): void {
   alertStore.addAlert({ type, message })
+}
+
+function showError(error: unknown): void {
+  if (typeof error === 'string') showErrorMessage(error)
+  else if (error instanceof Error) showErrorMessage(error.message)
 }
 
 function showErrorMessage(message: string) {

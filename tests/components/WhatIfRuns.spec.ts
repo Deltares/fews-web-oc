@@ -91,11 +91,18 @@ const template = {
   properties: [{ id: 'level', type: 'number', name: 'Level', defaultValue: 2 }],
 }
 
+const otherTemplate = { ...template, id: 'other', name: 'Other' }
+
 interface Server {
   posted: string[]
+  /** What-if scenarios that arrived */
+  scenarios: string[]
+  /** How long the post of a scenario takes, in ms */
+  scenarioDelay: number
   taskStatus: string
   runStatus: string
-  failPost: boolean
+  /** The status of the answer, or no answer at all */
+  failPost: false | number | 'abort'
   /** How long a post takes, in ms */
   delay: number
   /** Posts that arrived, also those that fail */
@@ -106,6 +113,8 @@ interface Server {
 async function mockWebservice(page: Page): Promise<Server> {
   const server: Server = {
     posted: [],
+    scenarios: [],
+    scenarioDelay: 0,
     taskStatus: 'P',
     runStatus: 'running',
     failPost: false,
@@ -117,16 +126,25 @@ async function mockWebservice(page: Page): Promise<Server> {
     const { pathname, search } = new URL(request.url())
     if (request.method() === 'POST') {
       if (pathname.includes('whatifscenarios')) {
+        server.scenarios.push(
+          decodeURIComponent(search) + (request.postData() ?? ''),
+        )
+        await new Promise((resolve) =>
+          setTimeout(resolve, server.scenarioDelay),
+        )
         return route.fulfill({ json: { id: 'scenario' } })
       }
       server.received++
       await new Promise((resolve) => setTimeout(resolve, server.delay))
-      if (server.failPost) return route.fulfill({ status: 500 })
+      if (server.failPost === 'abort') return route.abort()
+      if (server.failPost) return route.fulfill({ status: server.failPost })
       server.posted.push(search + (request.postData() ?? ''))
       return route.fulfill({ body: `task-${server.posted.length}` })
     }
     if (pathname.includes('whatiftemplates')) {
-      return route.fulfill({ json: { whatIfTemplates: [template] } })
+      return route.fulfill({
+        json: { whatIfTemplates: [template, otherTemplate] },
+      })
     }
     if (pathname.includes('whatifscenarios')) {
       return route.fulfill({ json: { whatIfScenarioDescriptors: [] } })
@@ -207,7 +225,7 @@ test.describe('the form', () => {
     page,
   }) => {
     const server = await mockWebservice(page)
-    server.failPost = true
+    server.failPost = 500
     const component = await mount('tasksdisplay/WhatIfDisplay/Default')
     const submit = component.getByRole('button', { name: 'Submit' })
     await expect(submit).toBeEnabled()
@@ -268,6 +286,79 @@ test.describe('the form', () => {
     await expect(again.getByRole('listitem')).toContainText(/Template.*Ready/)
   })
 
+  test('sends what was filled in at the press', async ({ mount, page }) => {
+    const server = await mockWebservice(page)
+    server.scenarioDelay = 3000
+    const component = await mount('tasksdisplay/WhatIfDisplay/Default', {
+      hideTimeZeroSelect: false,
+      hasOther: true,
+    })
+    const description = component.getByRole('textbox', {
+      name: 'Task run description',
+    })
+    const submit = component.getByRole('button', { name: 'Submit' })
+    await description.fill('first')
+    await submit.click()
+    await expect.poll(() => server.scenarios.length).toBe(1)
+
+    await page.route('**/forecasttimes**', (route) =>
+      route.fulfill({
+        json: {
+          selectedTimeZero: '2025-12-31T00:00:00Z',
+          previousTimeZeros: ['2025-12-31T00:00:00Z'],
+          valid: true,
+        },
+      }),
+    )
+    await description.fill('second')
+    await component.getByRole('button', { name: 'Previous time zero' }).click()
+    await component.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'Other' }).click()
+    const level = component.getByRole('textbox', { name: 'Level*' })
+    await level.fill('3')
+    await level.blur()
+    expect(server.posted).toHaveLength(0)
+
+    const row = component.getByRole('listitem')
+    await expect(row).toContainText(/first.*T0 1 Jan/)
+    expect(server.scenarios).toHaveLength(1)
+    expect(server.scenarios[0]).toContain('whatIfTemplateId=template')
+    expect(server.scenarios[0]).toContain('property(level)=2')
+    expect(server.posted).toHaveLength(1)
+    const sent = new URLSearchParams(server.posted[0])
+    expect(sent.get('workflowId')).toBe('workflow')
+    expect(sent.get('timeZero')).toBe('2026-01-01T00:00:00Z')
+    expect(sent.get('description')).toBe('first')
+    // What the form has now was not sent
+    await expect(submit).toBeEnabled()
+  })
+
+  for (const [failure, mayHaveStarted] of [
+    ['abort', true],
+    [504, true],
+    [400, false],
+  ] as const) {
+    test(`says whether the run may have started, ${failure}`, async ({
+      mount,
+      page,
+    }) => {
+      const server = await mockWebservice(page)
+      server.failPost = failure
+      const component = await mount('tasksdisplay/WhatIfDisplay/Default')
+      await component.getByRole('button', { name: 'Submit' }).click()
+      const messages = component.getByTestId('messages')
+      await expect(messages).toContainText(
+        mayHaveStarted
+          ? 'The run may have started: check the Task overview'
+          : 'Fetch Error',
+      )
+      if (!mayHaveStarted) {
+        await expect(messages).not.toContainText('may have started')
+      }
+      expect(server.received).toBe(1)
+    })
+  }
+
   for (const width of [420, 1200]) {
     test(`an impatient click sends nothing more, ${width} px`, async ({
       mount,
@@ -310,7 +401,7 @@ test.describe('the form', () => {
       await page.keyboard.up(key)
     }
 
-    server.failPost = true
+    server.failPost = 500
     await submit.focus()
     await hold('Enter')
     expect(server.received).toBe(1)

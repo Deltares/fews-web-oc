@@ -88,13 +88,6 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
       .flatMap(({ taskRunId }) => taskRunId ?? [])
   })
 
-  function update(run: WhatIfRun, changes: Partial<WhatIfRun>): void {
-    Object.assign(run, changes)
-    if (hasNoResult(run) && lastSent.value?.taskId === run.taskId) {
-      lastSent.value = undefined
-    }
-  }
-
   watch(
     () => monitor.lookups,
     (lookups) => {
@@ -107,9 +100,9 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
   )
 
   function applyLookup(run: WhatIfRun, lookup: TaskLookup): void {
-    if (lookup.taskRunId) update(run, { taskRunId: lookup.taskRunId })
-    else if (lookup.isUnknown) update(run, { status: 'unknown' })
-    else if (lookup.endStatus) update(run, { status: lookup.endStatus })
+    if (lookup.taskRunId) run.taskRunId = lookup.taskRunId
+    else if (lookup.isUnknown) run.status = 'unknown'
+    else if (lookup.endStatus) run.status = lookup.endStatus
   }
 
   watch([() => monitor.taskRuns, () => monitor.unknownTaskRunIds], () => {
@@ -121,11 +114,11 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
       )
       if (!run) continue
       const { status, dispatchTimestamp, completionTimestamp } = taskRun
-      update(run, { status, dispatchTimestamp, completionTimestamp })
+      Object.assign(run, { status, dispatchTimestamp, completionTimestamp })
     }
     for (const run of runs.value) {
       if (run.taskRunId && monitor.unknownTaskRunIds.includes(run.taskRunId)) {
-        update(run, { status: 'unknown' })
+        run.status = 'unknown'
       }
     }
     if (uncheckedTaskRunIds.value.some((id) => checked.has(id))) {
@@ -159,12 +152,15 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
   /** Only from the list: the message at the end of the run still comes. */
   function remove(taskId: string): void {
     const run = runs.value.find((item) => item.taskId === taskId)
-    if (run && !hasEnded(run) && lastSent.value?.taskId === taskId) {
-      // Still followed: the form can be sent again when this run fails
-      run.isHidden = true
-      return
+    if (run && lastSent.value?.taskId === taskId) {
+      if (!hasEnded(run) || run.status === 'unknown') {
+        // How it goes on still decides whether the form can be sent again
+        run.isHidden = true
+        return
+      }
+      if (hasNoResult(run)) lastSent.value = undefined
     }
-    runs.value = runs.value.filter((run) => run.taskId !== taskId)
+    runs.value = runs.value.filter((item) => item.taskId !== taskId)
   }
 
   /** @param values what was filled in, see `isSent`. */
@@ -187,7 +183,11 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
 
   /** Whether these values were sent last, and not in vain */
   function isSent(values: string): boolean {
-    return lastSent.value?.values === values
+    if (lastSent.value?.values !== values) return false
+    const { taskId } = lastSent.value
+    const run = runs.value.find((item) => item.taskId === taskId)
+    // A run that was unknown can turn up again, and then it counts again
+    return !run || !hasNoResult(run)
   }
 
   return {
