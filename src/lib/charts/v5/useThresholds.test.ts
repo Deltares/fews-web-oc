@@ -1,6 +1,6 @@
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import type { TimeSeriesThreshold } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { shallowRef } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'

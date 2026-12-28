@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { LegendItem } from '@/lib/charts/v5/legend'

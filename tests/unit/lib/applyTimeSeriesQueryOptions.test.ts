@@ -1,5 +1,5 @@
 import { applyTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables/dist/lib/timeseries/applyTimeSeriesQueryOptions.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 describe('applyTimeSeriesQueryOptions', () => {
   it('omits invalid query dates', () => {

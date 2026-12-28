@@ -8,7 +8,7 @@ import {
   type App,
   type PropType,
 } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createI18n } from 'vue-i18n'
 import en from '@/locales/en.json'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'

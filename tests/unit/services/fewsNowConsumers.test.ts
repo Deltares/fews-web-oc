@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { createApp, effectScope, h, nextTick, shallowRef } from 'vue'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test'
 import { createPinia, setActivePinia } from 'pinia'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import TaskRunProgress from '@/components/tasks/TaskRunProgress.vue'

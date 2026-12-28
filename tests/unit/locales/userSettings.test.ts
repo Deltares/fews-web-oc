@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createI18n } from 'vue-i18n'
 import DefaultUserSettings from '@/assets/DefaultUserSettings.json'
 import type { UserSettingsItem } from '@/stores/userSettings'

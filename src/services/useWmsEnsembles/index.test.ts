@@ -1,6 +1,6 @@
 import type { Layer } from '@deltares/fews-wms-requests'
 import { nextTick, ref } from 'vue'
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 
 import { useWmsEnsembles } from '.'
 

@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { effectScope, nextTick, shallowRef } from 'vue'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test'
 import {
   PiArchiveWebserviceProvider,
   PiWebserviceProvider,

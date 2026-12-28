@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vite-plus/test'
 import { createApp, h, nextTick, type App } from 'vue'
 import { configureUi } from '@/components/ui/config'
 import UiDateInput from '@/components/ui/date-time/UiDateInput.vue'

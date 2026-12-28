@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { hashObject, keyForProductMetaDataType } from '@/services/useProducts'
 
 vi.mock('@/lib/requests/transformRequest', () => ({

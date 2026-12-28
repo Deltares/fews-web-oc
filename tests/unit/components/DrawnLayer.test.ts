@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, h, shallowRef, watch, type Component } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import AnimatedRasterLayer, {
   type AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'

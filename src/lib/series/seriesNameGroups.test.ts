@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { formatNameWithUnit, groupSeriesNames } from './seriesNameGroups'
 
 const shortNames = (result: ReturnType<typeof groupSeriesNames>) =>

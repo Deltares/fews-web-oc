@@ -1,5 +1,5 @@
 import type { Layer } from '@deltares/fews-wms-requests'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vite-plus/test'
 import { getDataInfo } from '@/lib/time/dataInfo'
 import { i18n, loadLocale } from '@/plugins/i18n'
 

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { uniq, uniqBy } from './uniq'
 
 test('removes duplicate values while preserving their first occurrence order', () => {

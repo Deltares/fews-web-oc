@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { computed, createApp, h, ref, type App } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import TableCell from '@/components/table/TableCell.vue'
 import {
   tableCellColumnsKey,

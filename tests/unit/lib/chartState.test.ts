@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getChartState, type ChartState } from '@/lib/charts/chartState'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'

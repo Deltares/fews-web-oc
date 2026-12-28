@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { createApp, h } from 'vue'
 import ProductDetails from '@/components/products/ProductDetails.vue'
 import type { ProductMetaDataType } from '@/services/useProducts/types'

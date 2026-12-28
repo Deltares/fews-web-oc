@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vite-plus/test'
 import { createApp, ref, shallowRef } from 'vue'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import { createMemoryHistory, createRouter } from 'vue-router'

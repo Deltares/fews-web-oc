@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { i18n } from '@/plugins/i18n'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import {

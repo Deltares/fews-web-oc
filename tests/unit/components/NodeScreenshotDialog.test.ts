@@ -9,7 +9,7 @@ import {
   watch,
 } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import NodeScreenshotDialog from '@/components/reports/dynamic/NodeScreenshotDialog.vue'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { dynamicReportExtensions } from '@/components/reports/dynamic/dynamicReportExtensions'
 import { findReportCaretPosition } from '@/components/reports/dynamic/reportCaret'
 import { sanitizeDynamicReport } from '@/lib/dynamic-report/sanitize'

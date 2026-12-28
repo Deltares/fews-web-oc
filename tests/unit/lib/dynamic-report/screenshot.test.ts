@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { captureNodeScreenshot } from '@/lib/dynamic-report/screenshot'
 import { convertSvgElementToImage, createExportableSvgElement } from '@/lib/svg'
 import type { Map as MapLibreMap } from 'maplibre-gl'

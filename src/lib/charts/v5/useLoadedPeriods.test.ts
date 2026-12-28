@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { effectScope, nextTick, shallowRef } from 'vue'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import { useLoadedPeriods } from './useLoadedPeriods'

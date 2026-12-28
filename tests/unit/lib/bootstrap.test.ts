@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vite-plus/test'
 import { createApp, type Ref } from 'vue'
 import { provideHostRefreshContext } from '@deltares/fews-web-oc-composables'
 import { runAppBootstrap } from '@/lib/startup/bootstrap'

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getLoopRange, getStepPosition, placeRailLabels } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 

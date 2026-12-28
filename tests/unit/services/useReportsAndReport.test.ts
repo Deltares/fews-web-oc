@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { effectScope, ref } from 'vue'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import { useReports } from '@/services/useReports'

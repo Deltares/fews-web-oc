@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { createAgent } from '@ui-sdk/vue/agent'
 import { UiSegmentedControl } from '@/components/ui/segmented'

@@ -1,5 +1,5 @@
 import type { CrossSectionSample } from '@deltares/fews-web-oc-charts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { MarkSource } from './chartMarks'

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { scanLevel } from './levelPassages'
 

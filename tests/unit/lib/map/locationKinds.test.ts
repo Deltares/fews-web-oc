@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { Location } from '@deltares/fews-pi-requests'
 import type { Geometry } from 'geojson'
 import {

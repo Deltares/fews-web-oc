@@ -7,7 +7,7 @@ import {
   type App,
   type PropType,
 } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ActionRequest, TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { DisplayType, type DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'

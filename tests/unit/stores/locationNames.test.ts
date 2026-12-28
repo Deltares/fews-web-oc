@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { computed } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { useLocationNamesStore } from '@/stores/locationNames'
 
 describe('useLocationNamesStore', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getSmallestShift } from '@/lib/map/freeSpace'
 
 const size = { width: 800, height: 600 }

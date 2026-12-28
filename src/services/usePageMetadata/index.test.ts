@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { WebOcGeneralConfig } from '@deltares/fews-pi-requests'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { usePageMetadata } from './index'
 import { setBranding } from '@/services/useBranding'

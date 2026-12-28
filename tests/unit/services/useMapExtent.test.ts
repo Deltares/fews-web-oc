@@ -1,6 +1,6 @@
 import { LngLatBounds, type Map as MapLibreMap } from 'maplibre-gl'
 import { effectScope, nextTick, ref, shallowRef, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useMapExtent } from '@/services/useMapExtent'
 
 type Listener = (event: object) => void
