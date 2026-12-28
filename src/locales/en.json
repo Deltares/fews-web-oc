@@ -161,6 +161,8 @@
   "auth": {
     "accountMenu": "Account menu",
     "signIn": "Sign in",
+    "signInFailed": "Signing in could not start. Try again, or ask your administrator.",
+    "signInNeedsHttps": "Signing in only works on a secure address, which starts with https://. Ask your administrator for that address.",
     "signOut": "Sign out"
   },
   "timeControl": {

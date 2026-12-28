@@ -2,6 +2,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { User } from 'oidc-client-ts'
 import { authenticationManager } from '@/services/authentication/AuthenticationManager.js'
+import { useSignIn } from '@/services/useSignIn'
 import { configManager } from '@/services/application-config'
 import {
   initialsFromUpperCaseName,
@@ -17,6 +18,7 @@ export function useAccount() {
     String(configManager.get('VITE_AUTH_HIDE_USER_IDENTITY')).toLowerCase() ===
     'true'
   const route = useRoute()
+  const { signIn } = useSignIn()
   const initials = ref('')
   const name = ref('')
   const user = ref<User | null>(null)
@@ -61,10 +63,8 @@ export function useAccount() {
     }
   })
 
-  function login(): void {
-    authenticationManager.userManager.signinRedirect({
-      state: encodeURIComponent(route.fullPath),
-    })
+  function login(): Promise<void> {
+    return signIn(encodeURIComponent(route.fullPath))
   }
 
   function logout(): void {

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginComponent from '@/views/auth/LoginComponent.vue'
 import { configManager } from '@/services/application-config'
+import { useAlertsStore } from '@/stores/alerts'
 
 const auth = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -130,5 +132,15 @@ describe('LoginComponent', () => {
     expect(container.textContent).toContain('auth.signIn')
     container.querySelector('button')?.click()
     expect(auth.signinRedirect).toHaveBeenCalledWith({ state: '%2Ftest' })
+  })
+
+  it('tells that signing in does not start', async () => {
+    setActivePinia(createPinia())
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    auth.signinRedirect.mockRejectedValueOnce(new Error('Failed to fetch'))
+    await mount(null)
+    container.querySelector('button')?.click()
+
+    await vi.waitFor(() => expect(useAlertsStore().alerts).toHaveLength(1))
   })
 })

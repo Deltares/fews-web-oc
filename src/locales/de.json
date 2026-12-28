@@ -161,6 +161,8 @@
   "auth": {
     "accountMenu": "Kontomenü",
     "signIn": "Anmelden",
+    "signInFailed": "Die Anmeldung konnte nicht gestartet werden. Versuchen Sie es erneut oder fragen Sie Ihren Administrator.",
+    "signInNeedsHttps": "Die Anmeldung funktioniert nur über eine sichere Adresse, die mit https:// beginnt. Fragen Sie Ihren Administrator nach dieser Adresse.",
     "signOut": "Abmelden"
   },
   "timeControl": {
