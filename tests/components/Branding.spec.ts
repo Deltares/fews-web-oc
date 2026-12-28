@@ -244,6 +244,23 @@ test.describe('login view', () => {
     await expect(page).toHaveTitle('Delft-FEWS Web OC')
   })
 
+  test('fits on a phone', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const component = await mount('branding/Branding/Login')
+    const button = component.getByRole('button', { name: 'Login' })
+    // The style sheet with the layout is loaded after the view
+    await expect(component.getByTestId('login-main')).toHaveCSS(
+      'background-image',
+      /getijdenland/,
+    )
+    await expect
+      .poll(async () => {
+        const box = (await button.boundingBox())!
+        return Math.abs(box.x + box.width / 2 - 195)
+      })
+      .toBeLessThan(1)
+  })
+
   for (const [theme, logo] of [
     ['light', logoForLightBackgrounds],
     ['dark', logoForDarkBackgrounds],
