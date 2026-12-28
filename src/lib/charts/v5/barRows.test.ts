@@ -52,13 +52,13 @@ describe('getDrawnBars', () => {
     })
     expect(getDrawnBars(config, series).get(config.series[1])).toEqual({
       x: [10, 20, 30, 40],
-      // The other one has another step, so it does not say where this starts
-      start: [10, 10, 20, 30],
+      // One step, as the other one has a time before it
+      start: [0, 10, 20, 30],
       y: [3, Number.NaN, 5, 6],
     })
   })
 
-  it('starts the first bar at the end of another one, when that is near', () => {
+  it('has one step for the first bar, when another one has a time before it', () => {
     const config = getConfig('measured', 'forecast')
     const getStart = (first: number) =>
       getDrawnBars(config, {
@@ -72,7 +72,7 @@ describe('getDrawnBars', () => {
           [first + 10, 2],
         ]),
       }).get(config.series[1])?.start[0]
-    expect([20, 30, 35, 40].map(getStart)).toEqual([10, 20, 20, 40])
+    expect([20, 30, 35, 40].map(getStart)).toEqual([10, 20, 25, 30])
   })
 
   it('has no bars for a series without data', () => {

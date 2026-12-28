@@ -100,17 +100,16 @@ function createBarLayout(
     layout.bars.set(item, { rows, ...whole })
   }
   // One that is hidden or that has no bars has no say in the place of the others
-  const shown = bars
-    .map((group) =>
-      group.filter(
+  const sets = mergeWhere(bars, (a, b) =>
+    a.some(({ column }) => b.some((other) => other.column === column)),
+  )
+    .map((set) =>
+      set.filter(
         ({ step, isHidden, rows }) =>
           step > 0 && !isHidden && rows.y.some(Number.isFinite),
       ),
     )
-    .filter((group) => group.length > 0)
-  const sets = mergeWhere(shown, (a, b) =>
-    a.some(({ column }) => b.some((other) => other.column === column)),
-  )
+    .filter((set) => set.length > 0)
   for (const set of sets) {
     const grids = mergeWhere(
       set.map((item) => [item]),
@@ -251,8 +250,11 @@ const getGridStep = (grid: Bars[]) => Math.max(...grid.map(({ step }) => step))
 /** Whether two series have about the same step, and end at the same times */
 function isSameGrid(a: Bars, b: Bars): boolean {
   if (!isSameStep(a.step, b.step)) return false
-  const getOverlap = ({ rows }: Bars, { rows: { x } }: Bars) =>
-    rows.x.filter((time) => time >= x[0] && time <= x.at(-1)!)
+  // The bars of the one that end in the period of the bars of the other
+  const getOverlap = ({ rows }: Bars, { rows: { x, start } }: Bars) =>
+    rows.x.filter(
+      (time) => time === x[0] || (time > start[0] && time <= x.at(-1)!),
+    )
   const overlaps = [getOverlap(a, b), getOverlap(b, a)]
   const [short, long] = overlaps.toSorted((x, y) => x.length - y.length)
   const times = new Set(long)

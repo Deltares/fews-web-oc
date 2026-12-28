@@ -99,6 +99,31 @@ for (const theme of ['light', 'dark']) {
   })
 }
 
+test('the first bar of a forecast with a longer step has a value', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [
+    { ...measured, values: rain(24, 60, 0.7) },
+    { ...forecast, values: { 63: 2.5, 66: 3, 69: 2, 72: 1 } },
+  ])
+  await mount(story, {
+    items,
+    period,
+    height: '240px',
+    selected: '2026-12-22T13:00:00Z',
+  })
+  await expect(entries(page).nth(1)).toHaveAccessibleName(/forecast 2\.50/)
+  const plot = await getSettledPlot(page)
+  const widths = (await getBars(page)).map(({ width }) => width / plot.width)
+  expect(widths.filter((width) => width > 0.1)).toHaveLength(4)
+  await page.mouse.move(plot.x + (plot.width * 13) / HOURS, plot.y + 40)
+  await expect(rows(page).filter({ hasText: 'forecast' })).toContainText(
+    '2.5 mm · 22 Dec, 15:00',
+  )
+  await shoot(page, 'longer-step')
+})
+
 test('the legend has the order of the display, and not of drawing', async ({
   mount,
   page,

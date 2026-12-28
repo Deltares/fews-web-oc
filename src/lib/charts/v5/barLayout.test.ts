@@ -170,14 +170,64 @@ describe('getBarLayout', () => {
     expect(getBar(hourly, 3)).toEqual([2, 3])
   })
 
-  it('has the first long bar as a series alone has it', () => {
+  describe.each([
+    ['one run', ['Forecast']],
+    ['two runs', ['Forecast [1]', 'Forecast [2]']],
+  ])('the first bar of %s', (_, names) => {
+    it.each<[string, Values, number, number]>([
+      ['15 minutes, then hourly', every(0.25, -5, 0), 1, 1],
+      ['hourly, then 3-hourly', every(1, -5, 0), 3, 3],
+      ['hourly from before, and daily', every(1, -30, 72), 24, 24],
+      ['hourly to after its start', every(1, -5, 1), 3, 3],
+    ])('has its own step: %s', (_, values, first, step) => {
+      const [, ...bars] = getLayout([
+        { name: 'Measured', values },
+        ...names.map((name, index) => ({
+          name,
+          run: `run ${index}`,
+          values: every(step, first, first + 3 * step),
+        })),
+      ])
+      for (const { rows, ...places } of bars) {
+        expect(rows.start[0]).toBe((first - step) * HOUR)
+        expect(getBar({ rows, ...places }, first)).toEqual([
+          first - step,
+          first,
+        ])
+      }
+    })
+  })
+
+  it('has no width for the first bar when no other one is before it', () => {
     const [, daily] = getLayout([
-      { name: 'Hourly', values: every(1, -30, 48) },
+      { name: 'Hourly', values: every(1, -5, 48) },
       { name: 'Daily', values: every(24, 0, 48) },
     ])
-    // Its start is not known, and an hour would be wrong
     expect(getBar(daily, 0)).toEqual([0, 0])
     expect(getBar(daily, 24)).toEqual([0, 24])
+  })
+
+  it('has one step for one value between the times of others', () => {
+    const [, one] = getLayout([
+      { name: 'Hourly', values: every(1, 0, 20) },
+      { name: 'One', values: [[10.5, 3]] },
+    ])
+    expect(one.rows.start).toEqual([9.5 * HOUR])
+    // In front of the others, and narrower than those
+    expect(getBar(one, 10.5)).toEqual([9.75, 10.25])
+  })
+
+  it('has different series next to each other when each run has one hidden', () => {
+    const [rain, , , snow] = getLayout(
+      [
+        { name: 'Rain [1]', run: 'a', values: every(1, 0, 3) },
+        { name: 'Snow [1]', run: 'a', values: every(1, 0, 3) },
+        { name: 'Rain [2]', run: 'b', values: every(1, 0, 3) },
+        { name: 'Snow [2]', run: 'b', values: every(1, 0, 3) },
+      ],
+      { hidden: [1, 2] },
+    )
+    expect([getBar(rain, 2), getBar(snow, 2)]).toEqual(HALF_WITH_OUTLINES)
   })
 
   it('has the full width beside a hidden series with other times', () => {

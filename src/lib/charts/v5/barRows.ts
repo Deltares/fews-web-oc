@@ -1,4 +1,4 @@
-import { bisectLeft, bisectRight, median } from 'd3'
+import { bisectLeft, bisectRight, max, median, min } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
@@ -68,41 +68,61 @@ const MAX_STEP_RATIO = 1.5
 export const isSameStep = (a: number, b: number) =>
   a <= b * MAX_STEP_RATIO && b <= a * MAX_STEP_RATIO
 
+interface SteppedBars {
+  item: ChartSeries
+  rows: BarRows
+  step: number | undefined
+}
+
 /**
  * The bars of the series of one axis, each with its own intervals. Where a bar
  * starts is not known from its own series when that has no time before it: it is
- * the first one, or it comes after a gap. It is then from a series with the same
- * step, as of measurements that end where a forecast starts. Else one bar over
- * the whole gap would hide those of the others.
+ * the first one, or it comes after a gap. The times of the others then say more.
  */
 export function getAxisBarRows(
   series: ChartSeries[],
   resources: Record<string, Series>,
 ): Map<ChartSeries, BarRows> {
-  const all = series.flatMap((item) => {
+  const all: SteppedBars[] = series.flatMap((item) => {
     const rows = getBarRows(item, resources)
     return rows ? [{ item, rows, step: getStep(rows) }] : []
   })
   return new Map(
-    all.map(({ item, rows, step }) => {
-      const others = all.flatMap((other) => {
-        const otherStep = step ?? other.step
-        return other.item !== item &&
-          otherStep &&
-          isSameStep(otherStep, other.step ?? otherStep)
-          ? [{ x: other.rows.x, step: otherStep }]
-          : []
-      })
-      return [item, others.length > 0 ? closeGaps(rows, others) : rows]
+    all.map((bars) => {
+      const others = all.filter((other) => other !== bars)
+      return [bars.item, closeGaps(widenFirstBar(bars, others), others)]
     }),
   )
 }
 
-/** With an empty row for the part of a gap before the start of a bar */
+/**
+ * The first bar is one step wide when another series has a time before it, as
+ * measurements have before a forecast. One value has the shortest step of the
+ * others.
+ */
+function widenFirstBar(bars: SteppedBars, others: SteppedBars[]): SteppedBars {
+  const { rows } = bars
+  const step = bars.step ?? min(others, (other) => other.step)
+  if (step === undefined || rows.x.length === 0) return bars
+  const start = Math.round(rows.x[0] - step)
+  return others.some((other) => other.rows.x[0] <= start)
+    ? { ...bars, rows: { ...rows, start: [start, ...rows.start.slice(1)] } }
+    : bars
+}
+
+/**
+ * A bar after a gap starts at the last time of another series with the same
+ * step, with an empty row for the part before it. Else one bar over the whole
+ * gap would hide those of the others.
+ */
 function closeGaps(
-  { x, start, y }: BarRows,
-  others: { x: number[]; step: number }[],
+  { rows: { x, start, y }, step }: SteppedBars,
+  others: SteppedBars[],
 ): BarRows {
+  const times = others.flatMap((other) =>
+    step && other.step && isSameStep(step, other.step) ? [other.rows.x] : [],
+  )
+  if (!step || times.length === 0) return { x, start, y }
   const rows: BarRows = { x: [], start: [], y: [] }
   const add = (from: number, to: number, value: number) => {
     rows.start.push(from)
@@ -110,25 +130,17 @@ function closeGaps(
     rows.y.push(value)
   }
   for (const [row, end] of x.entries()) {
-    const ownStart = start[row]
-    const isFirst = row === 0
-    const starts = others.flatMap(({ x: times, step }) => {
-      if (!isFirst && end - ownStart <= step * MAX_STEP_RATIO) return []
+    let from = start[row]
+    if (end - from > step * MAX_STEP_RATIO) {
       // Not just before the end, as of a series that has other times
-      const previous =
-        times[bisectRight(times, end - step / MAX_STEP_RATIO) - 1]
-      const isNear = !isFirst || end - previous <= step * MAX_STEP_RATIO
-      return previous !== undefined && isNear ? [previous] : []
-    })
-    const last = starts.length > 0 ? Math.max(...starts) : ownStart
-    if (isFirst) {
-      add(last, end, y[row])
-    } else if (last > ownStart) {
-      add(ownStart, last, Number.NaN)
-      add(last, end, y[row])
-    } else {
-      add(ownStart, end, y[row])
+      const latest = end - step / MAX_STEP_RATIO
+      const last = max(times, (all) => all[bisectRight(all, latest) - 1])
+      if (last !== undefined && last > from) {
+        add(from, last, Number.NaN)
+        from = last
+      }
     }
+    add(from, end, y[row])
   }
   return rows
 }
