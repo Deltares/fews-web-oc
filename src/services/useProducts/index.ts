@@ -1,3 +1,4 @@
+import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   ArchiveProductsMetadataAttribute,
@@ -12,10 +13,8 @@ import {
   ArchiveProductSet,
   Constraints,
 } from '@/lib/products/documentDisplay'
-import {
-  IntervalItem,
-  intervalToFewsPiDateRange,
-} from '@/lib/TimeControl/interval'
+import { IntervalItem, intervalToDateRange } from '@/lib/TimeControl/interval'
+import { convertJSDateToFewsPiParameter } from '@/lib/date'
 import {
   combineProductsMetaData,
   getLocalProductsMetaData,
@@ -44,39 +43,41 @@ export function useProducts(
 
   const refresh = async () => {
     error.value = null
-    await fetchProducts()
-    lastUpdated.value = new Date()
+    if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   }
 
+  // Only the answer of the last request counts
+  let request = 0
+
+  /** False when a newer request took over */
   const fetchProducts = async () => {
+    const current = ++request
     const period = toValue(viewPeriod)
-    const [startForecastTime, endForecastTime] =
-      intervalToFewsPiDateRange(period)
+    const [startForecastTime, endForecastTime] = productDateRange(period)
 
     if (!startForecastTime || !endForecastTime) {
       products.value = []
-      return
+      // A request that is still under way does not count anymore
+      isLoading.value = false
+      return true
     }
 
     const _archiveProducts = toValue(archiveProducts)
 
     isLoading.value = true
 
-    if (isArchiveProductSet(_archiveProducts)) {
-      products.value = await getArchiveProductSets(
-        baseUrl,
-        _archiveProducts,
-        toValue(viewPeriod),
-      )
-    } else {
-      products.value = await getArchiveProducts(
-        baseUrl,
-        _archiveProducts,
-        toValue(viewPeriod),
-      )
-    }
+    const answer = isArchiveProductSet(_archiveProducts)
+      ? await getArchiveProductSets(
+          baseUrl,
+          _archiveProducts,
+          toValue(viewPeriod),
+        )
+      : await getArchiveProducts(baseUrl, _archiveProducts, toValue(viewPeriod))
+    if (current !== request) return false
 
+    products.value = answer
     isLoading.value = false
+    return true
   }
 
   const getProductByKey = (key: string) => {
@@ -84,8 +85,12 @@ export function useProducts(
   }
 
   watchEffect(async () => {
-    await fetchProducts()
-    lastUpdated.value = new Date()
+    // The period counts from now
+    if (systemTimeAuthority.isAwaitingFews()) {
+      isLoading.value = true
+      return
+    }
+    if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   })
 
   return {
@@ -98,13 +103,28 @@ export function useProducts(
   }
 }
 
+/** The period to ask the products for, as parameters for FEWS */
+function productDateRange(period: IntervalItem) {
+  const now = systemTimeAuthority.now()
+  const [start, end] = intervalToDateRange(period, now)
+  // T0 of an uploaded product is on the clock of the computer. A period that
+  // reaches now ends at the later clock, so such a product is not left out.
+  const reachesNow = end && end.getTime() >= now.getTime()
+  const latestEnd = reachesNow
+    ? new Date(Math.max(end.getTime(), Date.now()))
+    : end
+  return [start, latestEnd].map((date) =>
+    date ? convertJSDateToFewsPiParameter(date) : undefined,
+  )
+}
+
 export async function getArchiveProducts(
   baseUrl: string,
   archiveProducts: ArchiveProduct[],
   viewPeriod: IntervalItem,
 ) {
   const period = toValue(viewPeriod)
-  const [startForecastTime, endForecastTime] = intervalToFewsPiDateRange(period)
+  const [startForecastTime, endForecastTime] = productDateRange(period)
 
   if (!startForecastTime || !endForecastTime) {
     return []
@@ -156,8 +176,7 @@ async function getArchiveProductForConstraint(
   constraint: Constraints,
   viewPeriod: IntervalItem,
 ) {
-  const [startForecastTime, endForecastTime] =
-    intervalToFewsPiDateRange(viewPeriod)
+  const [startForecastTime, endForecastTime] = productDateRange(viewPeriod)
 
   if (!startForecastTime || !endForecastTime) {
     return []

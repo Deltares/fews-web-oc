@@ -1,3 +1,8 @@
+/** How often the time of FEWS is asked for */
+export const RESYNC_INTERVAL_MS = 60_000
+/** How long what depends on now waits for the first answer of FEWS */
+export const MAX_WAIT_MS = 5_000
+
 export interface SystemTimeAnchor {
   baseSystemTimeMs: number
   fetchedAtClientMs: number

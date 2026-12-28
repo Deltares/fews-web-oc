@@ -549,7 +549,7 @@ export const Default = defineComponent({
           userSettings.preferredLayerKind =
             name === 'Lines' ? LayerKind.Streamline : LayerKind.Static
           service.lastValueTime = `2026-12-27T0${name.length}:00:00Z`
-          systemTime.lastSyncedAt = new Date()
+          systemTime.lastSyncAttemptAt = new Date()
         },
       ]),
       ...layers.map(({ name, title }): [string, () => void] => [

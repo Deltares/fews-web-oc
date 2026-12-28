@@ -1,6 +1,7 @@
 import type { TimeSettingsViewPeriodPreset } from '@deltares/fews-pi-requests'
 import type { DurationLikeObject } from 'luxon'
 import { addDuration, convertJSDateToFewsPiParameter } from '@/lib/date'
+import { systemTimeAuthority } from '@/services/system-time'
 
 export type Interval = IntervalItem | 'default' | 'custom'
 
@@ -45,7 +46,10 @@ export function periodPresetToIntervalItem(
   }
 }
 
-export function intervalToDateRange(interval: IntervalItem, date = new Date()) {
+export function intervalToDateRange(
+  interval: IntervalItem,
+  date = systemTimeAuthority.now(),
+) {
   const start = interval.start ? addDuration(date, interval.start) : undefined
   const end = interval.end ? addDuration(date, interval.end) : undefined
 
@@ -54,7 +58,7 @@ export function intervalToDateRange(interval: IntervalItem, date = new Date()) {
 
 export function intervalToFewsPiDateRange(
   interval: IntervalItem,
-  date = new Date(),
+  date = systemTimeAuthority.now(),
 ) {
   return intervalToDateRange(interval, date).map((d) =>
     d ? convertJSDateToFewsPiParameter(d) : undefined,

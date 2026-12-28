@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiChip from '@/components/ui/chip/UiChip.vue'
@@ -167,7 +168,7 @@ async function checkAllRemotes(): Promise<void> {
 
   try {
     await Promise.all(remotes.value.map(checkRemote))
-    lastChecked.value = new Date()
+    lastChecked.value = systemTimeAuthority.now()
   } finally {
     isChecking.value = false
   }

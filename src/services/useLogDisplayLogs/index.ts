@@ -116,7 +116,10 @@ export function useLogDisplayLogs(
     () => manualIsLoading.value || systemIsLoading.value,
   )
 
+  // Only the answer of the last request counts
+  let manualRequest = 0
   async function loadManualLogDisplayLogs() {
+    const request = ++manualRequest
     manualIsLoading.value = true
 
     try {
@@ -143,18 +146,23 @@ export function useLogDisplayLogs(
 
       const logPromises = _filters.map(fetchLogsForFilter)
       const newLogs = await Promise.all(logPromises)
+      if (request !== manualRequest) return
 
       lastUpdatedTimestamp.value = systemTimeAuthority.now().getTime()
       manualLogMessages.value = newLogs.flat()
     } catch {
+      if (request !== manualRequest) return
       error.value = 'Error loading logDisplayLogs'
       manualLogMessages.value = []
     } finally {
-      manualIsLoading.value = false
+      if (request === manualRequest) manualIsLoading.value = false
     }
   }
 
+  // Only the answer of the last request counts
+  let systemRequest = 0
   async function loadSystemLogDisplayLogs() {
+    const request = ++systemRequest
     systemIsLoading.value = true
 
     try {
@@ -180,14 +188,16 @@ export function useLogDisplayLogs(
 
       const logPromises = _filters.map(fetchLogsForFilter)
       const newLogs = await Promise.all(logPromises)
+      if (request !== systemRequest) return
 
       lastUpdatedTimestamp.value = systemTimeAuthority.now().getTime()
       systemLogMessages.value = newLogs.flat()
     } catch {
+      if (request !== systemRequest) return
       error.value = 'Error loading logDisplayLogs'
       systemLogMessages.value = []
     } finally {
-      systemIsLoading.value = false
+      if (request === systemRequest) systemIsLoading.value = false
     }
   }
 

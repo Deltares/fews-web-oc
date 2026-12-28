@@ -180,6 +180,7 @@ async function uploadProduct(
     productId,
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- question to the FEWS team
   const timeZero = DateTime.now().toUTC().startOf('second').toISO({
     suppressMilliseconds: true,
   })
@@ -257,6 +258,7 @@ async function createNewProduct(
   const fileName =
     templateMetaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
 
+  // eslint-disable-next-line no-restricted-syntax -- question to the FEWS team
   const timeZero = DateTime.now().toUTC().startOf('second').toISO({
     suppressMilliseconds: true,
   })

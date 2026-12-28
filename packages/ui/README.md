@@ -109,6 +109,8 @@ configureUi({
   messages: { nl: { 'common.clear': 'Wissen' } },
   // Of the date and time pickers; default: the browser
   timeZone: 'UTC',
+  // Today in the calendars; default: the clock of the computer
+  now: () => fewsTime(),
 })
 ```
 
@@ -129,7 +131,7 @@ federation({
 })
 ```
 
-Your components then follow the theme, density, branding, language and display time zone of the Web OC.
+Your components then follow the theme, density, branding, language, display time zone and FEWS time of the Web OC.
 
 - **Do not call `configureUi`** in an exposed component, only in the `main.ts` of your standalone page: the configuration is shared, so the call would change the Web OC.
 - **Import `style.css` only in `main.ts`** as well. The Web OC has the styles. Importing it in an exposed component does no harm, but is an extra download.

@@ -1,3 +1,4 @@
+import { systemTimeAuthority } from '@/services/system-time'
 import { computed, reactive, type MaybeRefOrGetter, toValue, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { plotToPng, type Plot } from '@deltares/fews-web-oc-charts'
@@ -45,7 +46,7 @@ export function useChartImage(
   /** The image as the chart is now, and the name of its file */
   function render(currentPlot: Plot) {
     const context = getContext()
-    const now = new Date()
+    const now = systemTimeAuthority.now()
     const entries = currentPlot.legend.entries.get()
     const translate: Parameters<typeof getPlotImageText>[1] = (
       key,

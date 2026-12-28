@@ -1,3 +1,4 @@
+import { systemTimeAuthority } from '@/services/system-time'
 import { DateTime } from 'luxon'
 
 export interface SmartQueryCandidate<T> {
@@ -293,13 +294,18 @@ function parseYear(text: string, now: DateTime): Period | undefined {
   return toPeriod(start, start.plus({ years: 1 }))
 }
 
+/** "Today" and "last week" count from the FEWS time */
+function fewsNow(): DateTime {
+  return DateTime.fromJSDate(systemTimeAuthority.now())
+}
+
 /**
  * Extracts a period from free text. Supports "last 3 days", "yesterday",
  * "today", "since <date>", "<date> to <date>", "<month> [year]" and "<year>".
  */
 export function parseDatePeriod(
   text: string,
-  now: DateTime = DateTime.now(),
+  now: DateTime = fewsNow(),
 ): Period | undefined {
   const normalized = normalize(text)
   return (
@@ -315,7 +321,7 @@ export function parseSmartQuery<T, L>(
   text: string,
   parameterCandidates: SmartQueryCandidate<T>[],
   locationCandidates: SmartQueryCandidate<L>[],
-  now: DateTime = DateTime.now(),
+  now: DateTime = fewsNow(),
 ): SmartQueryResult<T, L> {
   const period = parseDatePeriod(text, now)
   const exact = matchCandidates(text, parameterCandidates)

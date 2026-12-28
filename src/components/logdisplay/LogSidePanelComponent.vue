@@ -85,12 +85,14 @@
   </div>
   <PanelRefreshFooter
     :timestamp="lastUpdatedTimestamp"
-    :loading="isLoading"
+    :loading="isLoading || isAwaitingNow"
     @refresh="refreshLogs()"
   />
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
+import { useNowDefault } from '@/services/useNowDefault'
 import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
@@ -158,7 +160,10 @@ const filterDebounce = 100
 const debouncedSelectedLevels = refDebounced(selectedLevels, filterDebounce)
 const debouncedSelectedLogTypes = refDebounced(selectedLogTypes, filterDebounce)
 const debouncedSearch = refDebounced(search, filterDebounce)
-const now = ref<Date>(new Date())
+// Unset until the time of now is known
+const now = ref<Date>()
+useNowDefault((time) => (now.value = time))
+const isAwaitingNow = computed(() => !!period.value && !now.value)
 
 const baseFilters = computed(() => {
   const logDisplayId = props.logDisplay.id ?? ''
@@ -169,11 +174,14 @@ const baseFilters = computed(() => {
     }
   }
 
+  if (!now.value) return undefined
+
   const start = new Date(
     now.value.getTime() + period.value.startOffsetSeconds * 1000,
   )
+  // 5 seconds more, so that a message that was just posted is not left out
   const end = new Date(
-    now.value.getTime() + period.value.endOffsetSeconds * 1000,
+    now.value.getTime() + (period.value.endOffsetSeconds + 5) * 1000,
   )
   const startTime = convertJSDateToFewsPiParameter(start)
   const endTime = convertJSDateToFewsPiParameter(end)
@@ -223,7 +231,7 @@ const disseminations = computed<LogDisplayDisseminationAction[]>(
 )
 
 function refreshLogs() {
-  now.value = new Date()
+  now.value = systemTimeAuthority.now()
 }
 
 const {

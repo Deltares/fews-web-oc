@@ -519,6 +519,7 @@
 </template>
 
 <script setup lang="ts">
+import { systemTimeAuthority } from '@/services/system-time'
 import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -2385,7 +2386,7 @@ function addRowToTimeSeries(
   if (rowAdditionDisabled.value) return
 
   if (row === undefined && tableData.value.length === 0) {
-    const newRow = getNewRow(new Date())
+    const newRow = getNewRow(systemTimeAuthority.now())
     tableData.value = [...tableData.value, newRow]
     newTableData.value.push(newRow)
     selected.value = newRow

@@ -441,6 +441,7 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
     layer['isInitialised'] = true
     if (isUpdating) {
       clearTimeout(impatience)
+      // eslint-disable-next-line no-restricted-syntax -- timer
       const wait = startedAt + patience - Date.now()
       impatience = setTimeout(
         () => {
@@ -460,6 +461,7 @@ function updateOneByOne(layer: WMSStreamlineLayer) {
         const reset = needsReset
         isOutdated = needsReset = false
         clearTimeout(impatience)
+        // eslint-disable-next-line no-restricted-syntax -- timer
         startedAt = Date.now()
         running = new AbortController()
         const asked = toRaw(props.layerOptions)

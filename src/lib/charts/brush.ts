@@ -1,3 +1,6 @@
+import { addDuration } from '@/lib/date'
+import { systemTimeAuthority } from '@/services/system-time'
+
 export function getBrushDomain(
   start: Date | undefined,
   end: Date | undefined,
@@ -17,15 +20,6 @@ export function getBrushDomain(
 }
 
 function getDefaultBrushDomain(): [Date, Date] {
-  const now = new Date()
-
-  // now - 2 years
-  const startDate = new Date(now)
-  startDate.setFullYear(startDate.getFullYear() - 2)
-
-  // now + 2 months
-  const endDate = new Date(now)
-  endDate.setMonth(endDate.getMonth() + 2)
-
-  return [startDate, endDate]
+  const now = systemTimeAuthority.now()
+  return [addDuration(now, { years: -2 }), addDuration(now, { months: 2 })]
 }

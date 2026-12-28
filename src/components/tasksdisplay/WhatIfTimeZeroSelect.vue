@@ -1,5 +1,10 @@
 <template>
-  <DateTimeTextField v-if="!hidden" v-model="timeZeroDate" label="Time zero">
+  <DateTimeTextField
+    v-if="!hidden"
+    :model-value="timeZeroDate"
+    label="Time zero"
+    @update:model-value="chooseTimeZero"
+  >
     <template #append-inner>
       <UiIconButton
         icon="mdi-chevron-left"
@@ -7,7 +12,7 @@
         size="sm"
         :disabled="!previousTimeZero"
         focusable-when-disabled
-        @click="setTimeZero(previousTimeZero)"
+        @click="stepTimeZero(previousTimeZero)"
       />
       <UiIconButton
         icon="mdi-chevron-right"
@@ -15,7 +20,7 @@
         size="sm"
         :disabled="!nextTimeZero"
         focusable-when-disabled
-        @click="setTimeZero(nextTimeZero)"
+        @click="stepTimeZero(nextTimeZero)"
       />
     </template>
   </DateTimeTextField>
@@ -27,6 +32,7 @@ import { usePiForecastTimes } from '@deltares/fews-web-oc-composables'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import DateTimeTextField from '@/components/general/DateTimeTextField.vue'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'
+import { useNowDefault } from '@/services/useNowDefault'
 
 interface Props {
   workflowId: string | undefined
@@ -34,8 +40,23 @@ interface Props {
 }
 const { workflowId, hidden = false } = defineProps<Props>()
 
-const timeZeroDate = ref<Date>(new Date())
+// Invalid, so nothing is asked, until the time of now is known
+const timeZeroDate = ref<Date>(new Date(Number.NaN))
 const timeZeroString = defineModel<string>()
+
+let isChosen = false
+useNowDefault((now) => {
+  if (!isChosen) timeZeroDate.value = now
+})
+
+function chooseTimeZero(date: Date) {
+  isChosen = true
+  timeZeroDate.value = date
+}
+
+function stepTimeZero(date: string | undefined) {
+  if (date) chooseTimeZero(new Date(date))
+}
 
 const { forecastTimes, loading } = usePiForecastTimes({
   filter: () =>

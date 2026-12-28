@@ -4,12 +4,13 @@ import {
   systemTimeAuthority,
   SystemTimeSyncSnapshot,
 } from '@/services/system-time'
+import { MAX_WAIT_MS, RESYNC_INTERVAL_MS } from '@/services/system-time/model'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
+export { RESYNC_INTERVAL_MS }
 export const CLOCK_TICK_MS = 1000
-export const RESYNC_INTERVAL_MS = 60_000
 
 export interface SelectedPeriod {
   interval: Interval
@@ -157,10 +158,27 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     else extension.value = { ...activeExtension.value!, owners }
   }
 
+  // The attempts are numbered, as an old one can end after a later one
+  let attempts = 0
+  let answered = 0
+  let noAnswer: ReturnType<typeof setTimeout> | undefined
+
   async function syncFromBackend() {
+    const attempt = ++attempts
+    // Until the first answer the data uses the clock of this computer, so say
+    // so when it takes longer than what waits for it
+    clearTimeout(noAnswer)
+    if (!hasServerTime.value) {
+      noAnswer = setTimeout(
+        () => (syncError.value = 'No answer yet'),
+        MAX_WAIT_MS,
+      )
+    }
+
     let snapshot: SystemTimeSyncSnapshot
     try {
       snapshot = await systemTimeAuthority.syncFromBackend()
+      answered = Math.max(answered, attempt)
       hasServerTime.value = true
       lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
       lastSyncedSystemTime.value = snapshot.systemTime
@@ -174,8 +192,15 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
           }
         : systemTimeAuthority.setFallbackRunningNow()
 
-      syncError.value = error instanceof Error ? error.message : String(error)
-      console.warn(`Failed to synchronise FEWS system time: ${syncError.value}`)
+      // Says nothing anymore when a later attempt was answered
+      if (attempt > answered) {
+        syncError.value = error instanceof Error ? error.message : String(error)
+        console.warn(
+          `Failed to synchronise FEWS system time: ${syncError.value}`,
+        )
+      }
+    } finally {
+      clearTimeout(noAnswer)
     }
 
     systemTime.value = snapshot.systemTime
@@ -183,8 +208,6 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   }
 
   async function startClock() {
-    await syncFromBackend()
-
     stopClock()
     intervalTimer = setInterval(() => {
       systemTime.value = systemTimeAuthority.now()
@@ -193,6 +216,9 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     resyncTimer = setInterval(() => {
       void syncFromBackend()
     }, RESYNC_INTERVAL_MS)
+
+    // Not before the timers: FEWS is asked again also without this answer
+    await syncFromBackend()
   }
 
   function stopClock() {

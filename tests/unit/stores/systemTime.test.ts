@@ -6,10 +6,14 @@ import { useSystemTimeStore } from '@/stores/systemTime'
 
 let backendTime = new Date('2026-10-29T12:00:00Z')
 let backendFails = false
+let backendHangs: Promise<void> | undefined
+let asked = 0
 
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
     syncFromBackend: async () => {
+      asked++
+      await backendHangs
       if (backendFails) throw new Error('no answer')
       return { systemTime: backendTime, fetchedAtClientMs: Date.now() }
     },
@@ -27,6 +31,8 @@ describe('useSystemTimeStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     backendFails = false
+    backendHangs = undefined
+    asked = 0
     backendTime = new Date('2026-10-29T12:00:00Z')
     setActivePinia(createPinia())
   })
@@ -53,6 +59,65 @@ describe('useSystemTimeStore', () => {
 
     expect(store.startTime).toEqual(new Date('2026-10-28T12:01:00Z'))
     expect(store.endTime).toEqual(new Date('2026-10-29T18:01:00Z'))
+  })
+
+  it('asks again without an answer to the first request', async () => {
+    backendHangs = new Promise(() => {})
+    useSystemTimeStore()
+    await flush()
+    expect(asked).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(2)
+  })
+
+  it('says after 5 s that FEWS has not answered yet', async () => {
+    let answer!: () => void
+    backendHangs = new Promise((resolve) => (answer = resolve))
+    const store = useSystemTimeStore()
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(store.syncError).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(store.syncError).toBe('No answer yet')
+    // Nothing was synchronised
+    expect(store.lastSyncedAt).toBeUndefined()
+    // Also while it is asked again
+    await vi.advanceTimersByTimeAsync(55_000)
+    expect(store.syncError).toBe('No answer yet')
+
+    answer()
+    await flush()
+    expect(store.syncError).toBeUndefined()
+    expect(store.hasServerTime).toBe(true)
+  })
+
+  it('does not warn when an old attempt fails after a later one was answered', async () => {
+    const store = useSystemTimeStore()
+    await flush()
+
+    let fail!: (error: Error) => void
+    backendHangs = new Promise((_, reject) => (fail = reject))
+    await vi.advanceTimersByTimeAsync(60_000)
+    backendHangs = undefined
+    await vi.advanceTimersByTimeAsync(60_000)
+    const attemptedAt = store.lastSyncAttemptAt
+
+    await vi.advanceTimersByTimeAsync(1)
+    fail(new Error('No answer'))
+    await flush()
+
+    expect(store.syncError).toBeUndefined()
+    // It was an attempt all the same
+    expect(store.lastSyncAttemptAt).not.toEqual(attemptedAt)
+  })
+
+  it('does not warn for a slow answer after the first one', async () => {
+    const store = useSystemTimeStore()
+    await flush()
+    backendHangs = new Promise(() => {})
+    await vi.advanceTimersByTimeAsync(70_000)
+    expect(store.syncError).toBeUndefined()
   })
 
   it('keeps a custom period on a sync', async () => {

@@ -1,3 +1,4 @@
+import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { convertToProductMetaDataType } from '@/services/useProducts/'
@@ -69,7 +70,7 @@ export async function getLastProductsMetaData(
   productId: string,
 ): Promise<ProductMetaDataType> {
   const startForecastTime = '1970-01-01T00:00:00Z'
-  const endForecastTime = new Date().toISOString()
+  const endForecastTime = systemTimeAuthority.now().toISOString()
   const provider = new PiArchiveWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
   })
