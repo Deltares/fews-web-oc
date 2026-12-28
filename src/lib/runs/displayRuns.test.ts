@@ -716,6 +716,19 @@ describe('getRunKeys', () => {
     ).toEqual([undefined, 'a', 'a', 'b'])
   })
 
+  it('has a run without a number beside one with a higher number', () => {
+    expect(
+      getRunKeys([run('Measured'), run('Rain', 'a'), run('Rain [2]', 'b')]),
+    ).toEqual([undefined, 'a', 'b'])
+    expect(
+      getRunKeys([
+        run('Rain', 'a'),
+        run('Rain [2]', 'b'),
+        run('Rain [3]', 'c'),
+      ]),
+    ).toEqual(['a', 'b', 'c'])
+  })
+
   it('cannot tell an import from a run without numbers', () => {
     expect(getRunKeys([run('Measured', 'import'), run('Rain', 'a')])).toEqual([
       'import',

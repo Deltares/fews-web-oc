@@ -88,8 +88,8 @@ export function getRunIndex(
  * that of a task run when exactly one has it.
  *
  * FEWS also gives a task run to e.g. measurements, of their import. The backend
- * numbers the runs of a display, so when others have a run index, a task run
- * without one is not a run to compare with.
+ * numbers the runs of a display, so beside only run 1 a task run without an index
+ * is not a run to compare with. Beside a higher index it can be the current run.
  */
 export function getRunKeys(
   series: Pick<ChartSeries, 'name' | 'taskRunId' | 'isPreviousRun'>[],
@@ -105,11 +105,12 @@ export function getRunKeys(
   const numbered = new Set(
     [...taskRunsOfIndex.values()].flatMap((ids) => [...ids]),
   )
-  const hasIndexes = links.some(({ index }) => index !== undefined)
+  const indexes = new Set(links.flatMap(({ index }) => index ?? []))
+  const hasOnlyFirst = indexes.size === 1 && indexes.has(1)
   return links.map((link) => {
     const taskRunId = getLinkTaskRunId(link, taskRunsOfIndex)
     if (taskRunId) {
-      return !hasIndexes || link.isPreviousRun || numbered.has(taskRunId)
+      return !hasOnlyFirst || link.isPreviousRun || numbered.has(taskRunId)
         ? taskRunId
         : undefined
     }

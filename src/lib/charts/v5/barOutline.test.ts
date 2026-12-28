@@ -81,6 +81,19 @@ describe('getBarGroups', () => {
     expect(getGroups([])).toEqual([])
   })
 
+  it('does not add up a run without a number and one with a number', () => {
+    expect(getGroups([['measured'], ['Rain', 'a'], ['Rain [2]', 'b']])).toEqual(
+      [['measured'], ['Rain'], ['Rain [2]']],
+    )
+    expect(
+      getGroups([
+        ['Rain', 'a'],
+        ['Rain [2]', 'b'],
+        ['Rain [3]', 'c'],
+      ]),
+    ).toEqual([['Rain'], ['Rain [2]'], ['Rain [3]']])
+  })
+
   it('knows runs by their number when they have no task run', () => {
     const items: [string][] = [['Rain [1]'], ['Rain [2]'], ['Gauge [7]']]
     expect(getGroups(items, 'Model: [1] a\nModel: [2] b')).toEqual([

@@ -155,6 +155,7 @@ for (const inverted of [false, true]) {
     await mount(story, { items })
     await expect(outlines(page)).toHaveCount(1)
     await expect.poll(async () => (await getBars(page)).length).toBe(6)
+    const plot = await getSettledPlot(page)
     const filled = await getBars(page)
     const steps = await getSteps(page)
     const zero = steps[0].y
@@ -168,9 +169,6 @@ for (const inverted of [false, true]) {
       expect(outlined[index].y > zero).toBe(inverted)
     }
     // The axis is for 1.5 mm, not for 3 mm
-    const plot = (await page
-      .locator('.chart-container > svg > rect:not([data-layer])')
-      .boundingBox())!
     const highest = Math.max(...filled.map(({ height }) => height))
     expect(highest / plot.height).toBeGreaterThan(0.7)
     await shoot(page, `equal-${inverted ? 'reversed' : 'normal'}`)
@@ -186,6 +184,7 @@ test('missing and negative values', async ({ mount, page }) => {
   await expect(outlines(page)).toHaveCount(1)
   // The first one has no width
   await expect.poll(async () => (await getBars(page)).length).toBe(6)
+  await getSettledPlot(page)
   const filled = await getBars(page)
   const steps = await getSteps(page)
   const wide = steps.filter(({ from, to }) => to - from > 1)
@@ -227,9 +226,7 @@ test('the legend and the tooltip have the value of each run', async ({
     entries(page).nth(1).locator('svg rect').first(),
   ).toHaveAttribute('fill-opacity', '0.12')
 
-  const plot = (await page
-    .locator('.chart-container > svg > rect:not([data-layer])')
-    .boundingBox())!
+  const plot = await getSettledPlot(page)
   await page.mouse.move(
     plot.x + (plot.width * 83.5) / PERIOD_HOURS,
     plot.y + 40,
@@ -312,6 +309,7 @@ test('measurements and two runs each start at zero', async ({
     await mount(story, { items, theme, period })
     await expect(outlines(page)).toHaveCount(2)
     await expect.poll(async () => (await getBars(page)).length).toBe(4)
+    await getSettledPlot(page)
     const heights = (await getBars(page)).map(({ height }) => height)
     const pixels = heights[1] / 0.8
     for (const [index, highest] of [1, 1.2].entries()) {
