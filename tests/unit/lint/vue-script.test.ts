@@ -6,7 +6,9 @@ function placeOf(source: string, text: string) {
   const { code, sourcePosition } = vueToScript(source, 'Test.vue')
   const lines = code.split('\n')
   const scriptLine = lines.findIndex((line) => line.includes(text)) + 1
-  const column = lines[scriptLine - 1].indexOf(text) + 1
+  // Oxlint counts bytes
+  const [before] = lines[scriptLine - 1].split(text)
+  const column = Buffer.byteLength(before) + 1
   return { scriptLine, ...sourcePosition(scriptLine, column) }
 }
 
@@ -32,7 +34,7 @@ describe('vueToScript', () => {
     ]"
     @click="save(2)"
   >
-    é {{ text(3) }} <b v-bind="{ class: 'five' }" :[key(4)]="5" />
+    é {{ 'é€😀' + text(3) }} <b v-bind="{ class: 'five' }" :[key(4)]="5" />
   </div>
 </template>
 
@@ -77,18 +79,6 @@ const six = 'six'
     expect(code.split('\n')[1]).toBe(
       ';((item,i,) => {;<Row class={cn(item)}/>;(items);;(({ value },) => {;(value);});});',
     )
-  })
-
-  it('keeps types that look like JSX out of the script', () => {
-    const { code } = vueToScript(
-      `<script setup lang="ts">
-const a = <T>(b: T) => <any>b
-const c = <T, U>(d: T, e: U) => f<T>(d)
-</script>`,
-      'Test.vue',
-    )
-    expect(code).toContain('const a = <T,>(b: T) => b\n')
-    expect(code).toContain('const c = <T, U>(d: T, e: U) => f<T>(d)\n')
   })
 
   it.each([

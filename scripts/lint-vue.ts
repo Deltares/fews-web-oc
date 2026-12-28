@@ -4,12 +4,11 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OxlintConfig } from 'vite-plus/lint'
 
@@ -57,7 +56,11 @@ export function findVueFiles(paths: string[]): string[] {
       .filter((file) => file.endsWith('.vue'))
       .map((file) => join(fullPath, file))
   })
-  return [...new Set(files.map(toProjectPath))].sort()
+  const projectPaths = [...new Set(files.map(toProjectPath))].sort()
+  // The copy of a file outside the project would be outside the temporary folder
+  const outside = projectPaths.find((p) => p.startsWith('../') || isAbsolute(p))
+  if (outside) throw new Error(`Not in the project: ${outside}`)
+  return projectPaths
 }
 
 /** The problems in these files; `sources` has their text by project path */
@@ -152,7 +155,8 @@ function toSlashes(path: string): string {
   return path.replaceAll('\\', '/')
 }
 
-function main(paths: string[]): void {
+/** Prints the problems and gives the exit code */
+export function main(paths: string[]): number {
   const files = findVueFiles(paths)
   if (!files.length) throw new Error(`No .vue files in: ${paths.join(' ')}`)
   const sources = new Map(
@@ -168,10 +172,11 @@ function main(paths: string[]): void {
   console.log(
     `\n${files.length} .vue files: ${errors} errors, ${warnings} warnings`,
   )
-  if (errors) process.exitCode = 1
+  return errors ? 1 : 0
 }
 
-const { filename } = import.meta
-if (process.argv[1] && realpathSync(process.argv[1]) === filename) {
-  main(process.argv.slice(2))
+if (import.meta.main) {
+  // Ctrl+C stops Oxlint, and then this script removes the copies
+  process.once('SIGINT', () => {})
+  process.exitCode = main(process.argv.slice(2))
 }

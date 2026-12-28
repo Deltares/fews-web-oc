@@ -1,5 +1,14 @@
-import { beforeAll, describe, expect, it } from 'vite-plus/test'
-import { findVueFiles, lintVueSources } from '../../../scripts/lint-vue'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import { findVueFiles, lintVueSources, main } from '../../../scripts/lint-vue'
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>()
+  return { ...original, spawnSync: vi.fn(original.spawnSync) }
+})
 
 const clock = 'weboc/no-computer-clock'
 const rawColors = 'shadcn/no-raw-colors'
@@ -127,6 +136,19 @@ const cases: [string, string, string[]][] = [
     ),
     ['2:3 warning undefined'],
   ],
+  [
+    'comment for all that follows',
+    template(
+      `<!-- oxlint-disable ${clock} -- why -->\n{{ Date.now() }}`,
+      'Date.now()',
+    ),
+    [`7:1 error ${clock}`],
+  ],
+  [
+    'comment for all rules in an expression',
+    template('<p :a="[/* eslint-disable */ Date.now()]" />', 'Date.now()'),
+    [`6:1 error ${clock}`],
+  ],
   // Files that cannot be read
   ['wrong template', template('<p>'), ['2:1 error undefined']],
   ['wrong script', template('', 'const = 1'), ['6:7 error undefined']],
@@ -161,6 +183,54 @@ describe('lintVueSources', () => {
   }, 60_000)
 })
 
+describe('main', () => {
+  const file = 'src/components/ui/alert/UiAlert.vue'
+  const oxlintGives = (stdout: string) =>
+    vi.mocked(spawnSync).mockReturnValueOnce({
+      pid: 1,
+      output: [],
+      stdout,
+      stderr: 'why',
+      status: 1,
+      signal: null,
+    })
+  const result = (severity: string, number_of_files = 1) =>
+    JSON.stringify({
+      number_of_files,
+      diagnostics: [{ message: 'Wrong', severity, filename: file, labels: [] }],
+    })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    ['error', 1],
+    ['warning', 0],
+  ])('gives the exit code for an %s', (severity, exitCode) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(spawnSync).mockImplementationOnce((_, args) => {
+      const folder = (args as string[]).at(-1)
+      const stdout = result(severity).replace(file, `${folder}/${file}`)
+      return { stdout } as ReturnType<typeof spawnSync>
+    })
+    expect(main([file])).toBe(exitCode)
+    expect(log).toHaveBeenCalledWith(`${file}:1:1: ${severity}: Wrong`)
+  })
+
+  it('refuses a folder without .vue files', () => {
+    expect(() => main(['lint'])).toThrow('No .vue files in: lint')
+  })
+
+  it('fails if Oxlint does not run', () => {
+    oxlintGives('no JSON')
+    expect(() => main([file])).toThrow('Oxlint did not run.\nno JSONwhy')
+  })
+
+  it('fails if Oxlint skips a file', () => {
+    oxlintGives(result('warning', 0))
+    expect(() => main([file])).toThrow('Oxlint read 0 of 1 files.')
+  })
+})
+
 describe('findVueFiles', () => {
   it('gives paths in the project with forward slashes', () => {
     const files = findVueFiles(['src/components/ui/alert', 'src/App.vue'])
@@ -170,5 +240,13 @@ describe('findVueFiles', () => {
 
   it('refuses a folder that does not exist', () => {
     expect(() => findVueFiles(['src/nothing'])).toThrow('src/nothing')
+  })
+
+  it('refuses a folder outside the project', () => {
+    const outside = join(tmpdir(), 'lint-vue-test')
+    mkdirSync(outside, { recursive: true })
+    writeFileSync(join(outside, 'Test.vue'), '')
+    expect(() => findVueFiles([outside])).toThrow('Not in the project')
+    rmSync(outside, { recursive: true })
   })
 })

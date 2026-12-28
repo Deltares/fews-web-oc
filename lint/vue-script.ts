@@ -1,4 +1,4 @@
-import { babelParse, parse, walk } from 'vue/compiler-sfc'
+import { parse } from 'vue/compiler-sfc'
 import type { SFCBlock, SFCTemplateBlock } from 'vue/compiler-sfc'
 
 type TemplateNode = NonNullable<SFCTemplateBlock['ast']>['children'][number]
@@ -16,7 +16,10 @@ export interface Position {
 export interface VueScript {
   /** A .vue file with only a script: that of the source and its template */
   code: string
-  /** The place in the source of a place in `code`. Both count from 1. */
+  /**
+   * The place in the source of a place in `code`. Both count from 1. Oxlint
+   * counts the column in bytes, the result has it in characters.
+   */
   sourcePosition: (line: number, column: number) => Position
 }
 
@@ -37,6 +40,8 @@ const INTERPOLATION = 5
 const ATTRIBUTE = 6
 
 const DIRECTIVE_COMMENT = /^\s*(?:oxlint|eslint)-(?:disable|enable)/
+const DISABLE_RANGE =
+  /\/[*/]\s*(?:oxlint|eslint)-(disable|enable)(?![\w-])(.*?)(?:\*\/|$)/gms
 const NEXT_LINE = /^(\s*(?:oxlint|eslint)-disable)-next-line/
 
 /** Script on the lines of its source, with the place that each part is from */
@@ -56,7 +61,7 @@ class ScriptWriter {
   }
 
   get code(): string {
-    return `${this.lines.join('\n')}\n</script>\n`
+    return this.lines.join('\n')
   }
 
   /** The place of an offset in the source */
@@ -95,7 +100,9 @@ class ScriptWriter {
     }
   }
 
-  sourcePosition(line: number, column: number): Position {
+  sourcePosition(line: number, byteColumn: number): Position {
+    const bytes = Buffer.from(this.lines[line - 1] ?? '')
+    const column = bytes.toString('utf8', 0, byteColumn - 1).length + 1
     for (let i = Math.min(line, this.lines.length) - 1; i >= 0; i--) {
       const segment = this.segments[i].findLast(
         (s) => i < line - 1 || s.column < column,
@@ -154,7 +161,7 @@ export function vueToScript(source: string, filename: string): VueScript {
 
   writer.add(`<script ${scriptSetup ? 'setup ' : ''}lang="tsx">`, 0)
   const blocks: [SFCBlock | null, () => void][] = [
-    [template, () => writeChildren(template?.ast?.children ?? [], writer)],
+    [template, () => writeTemplate(template!, writer)],
     [script, () => writeScript(script!, writer)],
     [scriptSetup, () => writeScript(scriptSetup!, writer)],
   ]
@@ -164,52 +171,42 @@ export function vueToScript(source: string, filename: string): VueScript {
     .forEach(([, write]) => write())
 
   return {
-    code: writer.code,
+    code: `${writer.code}\n</script>\n`,
     sourcePosition: (line, column) => writer.sourcePosition(line, column),
   }
 }
 
-/** `<T>(a: T) => a` and `<T>a` are JSX in the script that we write */
 function writeScript({ content, loc }: SFCBlock, writer: ScriptWriter): void {
   const start = loc.start.offset
-  const edits: { from: number; to: number; text: string }[] = []
-  if (/(?:^|[^\w\s])\s*<|\b(?:async|return)\s*</.test(content)) {
-    let ast
-    try {
-      ast = babelParse(content, {
-        sourceType: 'module',
-        plugins: ['typescript', 'decorators-legacy'],
-      })
-    } catch {
-      // Oxlint reports what is wrong
-    }
-    if (ast) {
-      walk(ast, {
-        enter(node: unknown) {
-          // The types of `walk` are for JavaScript only
-          const { type, typeParameters, expression, start } = node as any
-          const params = typeParameters?.params
-          if (type === 'ArrowFunctionExpression' && params?.length === 1) {
-            edits.push({ from: params[0].end, to: params[0].end, text: ',' })
-          }
-          if (type === 'TSTypeAssertion') {
-            edits.push({ from: start, to: expression.start, text: '' })
-          }
-        },
-      })
-    }
-  }
-
   writer.goTo(start)
   writer.add(';', start)
-  let from = start
-  for (const edit of edits.sort((a, b) => a.from - b.from)) {
-    writer.copy(from, content.slice(from - start, edit.from))
-    writer.add(edit.text, start + edit.from)
-    from = start + edit.to
-    writer.goTo(from)
+  writer.copy(start, content)
+}
+
+function writeTemplate({ ast, loc }: SFCTemplateBlock, writer: ScriptWriter) {
+  const before = writer.code.length
+  writeChildren(ast?.children ?? [], writer)
+  const end = loc.end.offset
+  for (const rule of openDisables(writer.code.slice(before))) {
+    writer.add(`;/* oxlint-enable ${rule} */`, end)
   }
-  writer.copy(from, content.slice(from - start))
+}
+
+/**
+ * The rules that comments in this script disable and do not enable again, with
+ * '' for all rules. A comment in the template is not about the script after it.
+ */
+function openDisables(code: string): Set<string> {
+  const open = new Set<string>()
+  for (const [, action, text] of code.matchAll(DISABLE_RANGE)) {
+    const rules = text.split(/\s-{2,}\s/)[0].split(',')
+    for (const rule of rules.map((name) => name.trim())) {
+      if (action === 'disable') open.add(rule)
+      else if (rule) open.delete(rule)
+      else open.clear()
+    }
+  }
+  return open
 }
 
 function writeChildren(nodes: TemplateNode[], writer: ScriptWriter): void {
