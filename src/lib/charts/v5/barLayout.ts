@@ -152,7 +152,7 @@ function isSameGrid(a: Bars, b: Bars): boolean {
   const getOverlap = ({ rows }: Bars, { rows: { x } }: Bars) =>
     rows.x.filter((time) => time >= x[0] && time <= x.at(-1)!)
   const overlaps = [getOverlap(a, b), getOverlap(b, a)]
-  const [short, long] = overlaps.sort((x, y) => x.length - y.length)
+  const [short, long] = overlaps.toSorted((x, y) => x.length - y.length)
   const times = new Set(long)
   return short.filter((time) => times.has(time)).length * 2 >= short.length
 }
