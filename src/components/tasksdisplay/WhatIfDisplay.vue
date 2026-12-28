@@ -121,7 +121,7 @@
         Submit
       </UiButton>
       <div v-if="isSent" class="tw:text-sm tw:text-muted">
-        <span role="status">{{ t('whatIfRuns.sent') }}</span>{{ ' '
+        <output>{{ t('whatIfRuns.sent') }}</output>{{ ' '
         }}<UiButton
           size="sm"
           variant="tonal"

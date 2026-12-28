@@ -319,12 +319,14 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
     const ownSession = session
     let lookup: TaskLookup = {}
     let notFoundCount = 0
-    for (let attempt = 0; !isDecided(lookup); attempt++) {
+    let attempt = 0
+    while (!isDecided(lookup)) {
       await wait(
         LOOKUP_DELAYS_SECONDS[
           Math.min(attempt, LOOKUP_DELAYS_SECONDS.length - 1)
         ],
       )
+      attempt++
       try {
         lookup = await askForTaskRun(task.taskId)
         notFoundCount = 0

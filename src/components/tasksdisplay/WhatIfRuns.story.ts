@@ -12,9 +12,6 @@ import { provideSidePanelControl } from '@/services/useSidePanelControl'
 import type { WhatIfRun } from '@/stores/whatIfRuns'
 import { provideStoryRoute } from './whatIfStoryRoute'
 
-// The stores make their webservice clients with the URL that is set here
-const loadRows = () => import('./WhatIfRuns.vue')
-
 // oxlint-disable-next-line weboc/no-computer-clock
 const now = Date.now()
 const minutes = (count: number) => now + count * 60_000
@@ -107,6 +104,37 @@ function answerRequests(runs: WhatIfRun[], isOffline: boolean) {
   }) as typeof window.fetch
 }
 
+/** Imported late: the stores use the URL that is set by then */
+async function loadRows(runs: WhatIfRun[]) {
+  const [rows, whatIfRuns, availableWorkflows, taskRunMonitor] =
+    await Promise.all([
+      import('./WhatIfRuns.vue'),
+      import('@/stores/whatIfRuns'),
+      import('@/stores/availableWorkflows'),
+      import('@/stores/taskRunMonitor'),
+    ])
+  return defineComponent({
+    setup() {
+      // The stores need the setup of a component
+      const workflows = availableWorkflows.useAvailableWorkflowsStore()
+      const store = whatIfRuns.useWhatIfRunsStore()
+      const monitor = taskRunMonitor.useTaskRunMonitorStore()
+      onMounted(async () => {
+        await workflows.waitForFetch()
+        for (const workflow of workflows.workflows) {
+          workflow.expectedRuntimeSeconds =
+            workflow.id === 'with-expected-time' ? 600 : null
+        }
+        store.runs = structuredClone(runs)
+        for (const { taskId, taskRunId } of runs) {
+          if (!taskRunId) monitor.followByTaskId(taskId)
+        }
+      })
+      return () => h(rows.default)
+    },
+  })
+}
+
 function rowsStory(runs: WhatIfRun[], isOffline = false) {
   return defineComponent({
     props: { ...frameProps, locale: { type: String, default: 'en-GB' } },
@@ -120,38 +148,7 @@ function rowsStory(runs: WhatIfRun[], isOffline = false) {
         () => {},
         (request) => (opened.value = JSON.stringify(request)),
       )
-      const Rows = defineAsyncComponent(async () => {
-        const [
-          rows,
-          { useWhatIfRunsStore },
-          { useAvailableWorkflowsStore },
-          { useTaskRunMonitorStore },
-        ] = await Promise.all([
-          loadRows(),
-          import('@/stores/whatIfRuns'),
-          import('@/stores/availableWorkflows'),
-          import('@/stores/taskRunMonitor'),
-        ])
-        // The stores need the setup of a component
-        return defineComponent({
-          setup() {
-            const workflows = useAvailableWorkflowsStore()
-            const store = useWhatIfRunsStore()
-            const monitor = useTaskRunMonitorStore()
-            onMounted(async () => {
-              await workflows.waitForFetch()
-              for (const workflow of workflows.workflows) {
-                workflow.expectedRuntimeSeconds =
-                  workflow.id === 'with-expected-time' ? 600 : null
-              }
-              store.runs = structuredClone(runs)
-              const waiting = runs.filter((item) => !item.taskRunId)
-              waiting.forEach((item) => monitor.followByTaskId(item.taskId))
-            })
-            return () => h(rows.default)
-          },
-        })
-      })
+      const Rows = defineAsyncComponent(() => loadRows(runs))
       return () =>
         frame(props as FrameProps, () => [
           h(Rows),

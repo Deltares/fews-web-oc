@@ -56,11 +56,10 @@
           </UiButton>
         </div>
       </div>
-      <span
-        role="status"
+      <output
         class="tw:text-muted"
         :class="answer ? 'tw:w-full' : 'tw:absolute'"
-        >{{ answer }}</span
+        >{{ answer }}</output
       >
     </div>
     <UiIconButton
