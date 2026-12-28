@@ -11,6 +11,7 @@ import {
 } from 'vue'
 import {
   isNavigationFailure,
+  matchedRouteKey,
   NavigationFailureType,
   routeLocationKey,
   routerKey,
@@ -54,9 +55,9 @@ export interface DisplayTime {
  * the display is there, links to another display can take its time along, see
  * `useCurrentDisplayTime`.
  *
- * A URL with a `time` stays true: when the user has chosen another time and
- * the slider rests, the URL gets that time, and it loses the time when the
- * display follows the current time again. A URL without `time` gets none.
+ * The URL stays true: when the user has chosen a time and the slider rests, the
+ * URL gets that time, and it loses the time when the display follows the
+ * current time again.
  *
  * The time of the URL belongs to the node: when the user goes on to another
  * node without `time` in its URL, it is forgotten and the display follows
@@ -108,8 +109,8 @@ export function useDisplayTime(
 }
 
 /**
- * Writes the time of the display to a URL that has a `time`, and takes over
- * a `time` that someone else puts in the URL.
+ * Writes the time of the display to the URL, and takes over a `time` that
+ * someone else puts in the URL.
  */
 function keepUrlTrue(
   route: RouteLocationNormalizedLoaded,
@@ -128,13 +129,16 @@ function keepUrlTrue(
   // a time the user chose then. Never emptied: the entries of the history
   // they are in stay as well.
   const chosen = new Set<unknown>()
+  // The page of this display. A display that is left is still there while the
+  // next page loads, and must not give its time to that page.
+  const page = inject(matchedRouteKey, null)?.value ?? route.matched[0]
 
   const restingTime = refDebounced(time, REST_MS)
   function updateUrl() {
     const resting = restingTime.value
     if (display.isBusy.value || resting !== time.value || pending) return
     const inUrl = route.query[TIME_QUERY]
-    if (inUrl === undefined || inUrl === resting) return
+    if (inUrl === resting || !route.matched.includes(page)) return
     const target = router.resolve({
       query: withTime(route.query, resting),
       hash: route.hash,
