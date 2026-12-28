@@ -269,6 +269,9 @@ test('hides, names and zooms as any other series', async ({ mount, page }) => {
   await mount(story)
   await button(page).click()
   await expect(note(page)).toContainText('Highest in this time: this run 500')
+  // The lines of the thresholds come later. The note then grows and the plot
+  // shrinks, and a plot that is resized during a drag drops the drag.
+  await expect(note(page)).toContainText('Both runs stay below 900 Extreme')
   const plot = page.locator('.chart-container > svg')
   const box = (await plot.boundingBox())!
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }

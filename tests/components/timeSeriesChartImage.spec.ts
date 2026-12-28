@@ -143,7 +143,10 @@ test('a copied chart is on the clipboard as a PNG, with a message', async ({
   await actionsButton(component).click()
   await menuItem(page, 'Copy image').click()
 
-  await expect(page.getByText('Image copied')).toBeVisible()
+  // The title of the toast; a screen reader is told the same text elsewhere
+  await expect(
+    page.locator('[data-slot="toast-title"]').getByText('Image copied'),
+  ).toBeVisible()
   const types = await page.evaluate(async () =>
     (await navigator.clipboard.read()).flatMap((item) => [...item.types]),
   )

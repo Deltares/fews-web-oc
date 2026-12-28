@@ -165,6 +165,10 @@ test.describe('one button', () => {
 })
 
 test.describe('the warning', () => {
+  // A finger leaves no pointer behind. A mouse stays where the sheet was, and
+  // its tooltip can then cover what is under it, such as "Show all".
+  test.use({ hasTouch: true })
+
   for (const phoneControls of ['button', 'row']) {
     test(`${phoneControls}: is whole on a line below, and Show undoes it`, async ({
       mount,
@@ -172,8 +176,8 @@ test.describe('the warning', () => {
     }) => {
       await page.setViewportSize({ width: 320, height: 844 })
       await mount(story, { ...touch, phoneControls })
-      await locations(page).click()
-      await sheet(page).getByRole('button', { name: 'Gauges' }).click()
+      await locations(page).tap()
+      await sheet(page).getByRole('button', { name: 'Gauges' }).tap()
       await page.keyboard.press('Escape')
 
       await expect(warning(page)).toHaveText(/2 crossings hidden\s*Show/)
@@ -183,7 +187,7 @@ test.describe('the warning', () => {
       expect(line.y).toBeGreaterThanOrEqual(row.y + row.height)
       await expectNoViolations(page, map)
 
-      await warning(page).getByRole('button', { name: 'Show all' }).click()
+      await warning(page).getByRole('button', { name: 'Show all' }).tap()
       await expect(warning(page)).toHaveCount(0)
     })
   }
