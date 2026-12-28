@@ -80,6 +80,21 @@ describe('htmlToText', () => {
       html: '<html><head><title>No</title></head><body><style>p{}</style>a<img src="x" alt="no"><iframe>no</iframe><script>no()</script><svg><title>no</title></svg> b</body></html>',
       expected: 'a b',
     },
+    {
+      name: 'nothing for a document without text',
+      html: '<body><!-- empty --><p> </p></body>',
+      expected: '',
+    },
+    {
+      name: 'a link without an address as its text',
+      html: '<p><a>Overview</a> and <a href="">map</a><!-- draft --></p>',
+      expected: 'Overview and map',
+    },
+    {
+      name: 'an item outside a list with a bullet',
+      html: '<li>One</li>',
+      expected: ' * One',
+    },
   ])('gives $name', ({ html, expected }) => {
     expect(htmlToText(html)).toBe(expected)
   })
@@ -88,6 +103,13 @@ describe('htmlToText', () => {
     const start = 'word '.repeat(25)
     expect(htmlToText(`<p>${start}<b>for</b>matted end</p>`)).toBe(
       lines(start.trim(), 'formatted end'),
+    )
+  })
+
+  test('indents the next lines of a list item', () => {
+    const start = 'word '.repeat(25).trim()
+    expect(htmlToText(`<ul><li>${start} overflowing</li></ul>`)).toBe(
+      lines(` * ${start}`, '   overflowing'),
     )
   })
 
@@ -139,6 +161,56 @@ describe('htmlToText, tables of data', () => {
       row(['Alpha', '<p>&nbsp;</p>']),
     )
     expect(htmlToText(html)).toBe(lines('Location | Level', 'Alpha |'))
+  })
+
+  test('gives a table with only header cells without a line', () => {
+    const html = table(row(['Location', 'Level'], 'th'))
+    expect(htmlToText(html)).toBe('Location | Level')
+  })
+
+  test('takes the rows of a <thead> as the head, also with <td> cells', () => {
+    const html = `<table><thead>${row(['Location', 'Level'])}</thead>
+      <tbody>${row(['Alpha', '1.25'])}</tbody></table>`
+    expect(htmlToText(html)).toBe(
+      lines('Location | Level', '---', 'Alpha | 1.25'),
+    )
+  })
+
+  test('has no head when the first row has a header cell and a value', () => {
+    const html = table(
+      '<tr><th>Alpha</th><td>1.25</td></tr>',
+      row(['All', 'calm'], 'th'),
+    )
+    expect(htmlToText(html)).toBe(lines('Alpha | 1.25', 'All | calm'))
+  })
+
+  test('skips a column that a rowspan covers between two cells', () => {
+    const html = table(
+      '<tr><td>Alpha</td><td rowspan="2">Meuse</td><td>1.25</td></tr>',
+      row(['Beta', '0.90']),
+    )
+    expect(htmlToText(html)).toBe(
+      lines('Alpha | Meuse | 1.25', 'Beta |  | 0.90'),
+    )
+  })
+
+  const withHeadings = `<table><caption><h2>Levels</h2></caption>
+    <tr><th><h3>Location</h3></th><th>Level</th></tr>
+    ${row(['Alpha', '1.25'])}</table>`
+  const headingsText = lines(
+    'LEVELS',
+    'LOCATION | Level',
+    '---',
+    'Alpha | 1.25',
+  )
+
+  test('allows headings in the caption and the header cells', () => {
+    expect(htmlToText(withHeadings)).toBe(headingsText)
+  })
+
+  test('allows them too in a table within a page layout', () => {
+    const html = table(row(['Menu', withHeadings]))
+    expect(htmlToText(html)).toBe(lines('Menu', '', headingsText))
   })
 
   test('puts all captions above the table', () => {

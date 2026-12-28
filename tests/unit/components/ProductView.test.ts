@@ -3,11 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import Product from '@/components/products/Product.vue'
 import ProductView from '@/components/products/ProductView.vue'
-import ProductReportView from '@/views/ProductReportView.vue'
 import { clickDownloadUrl } from '@/lib/download'
 import { postProduct } from '@/lib/products/requests'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
-import type { ReportDisplay } from '@/lib/products/documentDisplay'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
 const products = shallowRef<ProductMetaDataType[]>([])
@@ -358,23 +356,3 @@ test('closes the editor when another product is chosen', async () => {
   expect(shownAs(root)).toBe('html')
   expect(await lastBlob().text()).toBe('<p>Report B</p>')
 })
-
-test.each(['report.html', 'report.pdf', 'chart.png'])(
-  'the report display shows %s in the plain frame, without edit button',
-  async (file) => {
-    const config = {
-      relativeViewPeriod: { unit: 'day', start: '-1', end: '0' },
-      editPermissions: true,
-    } as unknown as ReportDisplay
-    products.value = [product([file])]
-    const root = mount(() => h(ProductReportView, { config }))
-
-    await vi.waitFor(() =>
-      expect(root.querySelector('iframe')?.title).toBe('Document Viewer'),
-    )
-    expect(root.querySelector('iframe')!.getAttribute('src')).toBe(
-      'blob:product',
-    )
-    expect(editButton(root)).toBeUndefined()
-  },
-)

@@ -1,0 +1,358 @@
+<template>
+  <section
+    ref="productArea"
+    aria-label="Product"
+    tabindex="-1"
+    class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
+  >
+    <EditReport
+      v-if="isEditing"
+      v-model="htmlContent"
+      @save="onSave"
+      @close="onClose"
+    />
+    <template v-else>
+      <UiToolbar>
+        <slot name="toolbar-start" />
+        <template v-if="viewMode === 'html' && editPermissions">
+          <UiButton
+            prepend-icon="mdi-pencil"
+            variant="filled"
+            :disabled="!product"
+            @click="isEditing = !isEditing"
+          >
+            edit
+          </UiButton>
+          <UiMenu>
+            <MenuTrigger>
+              <template #render="{ props: triggerProps }">
+                <UiIconButton
+                  size="sm"
+                  v-bind="triggerProps"
+                  :loading="actionIsActive"
+                  icon="mdi-dots-horizontal"
+                  label="Product actions"
+                />
+              </template>
+            </MenuTrigger>
+            <UiMenuContent>
+              <UiMenuItem
+                v-if="product"
+                @select="
+                  openEmailClient(
+                    `${product.attributes.name}: ${product.timeZero}`,
+                    htmlContent,
+                  )
+                "
+              >
+                <UiIcon name="mdi-email" />Open in Email Client...
+              </UiMenuItem>
+              <UiMenuItem
+                v-for="action in logDisplay?.logDissemination
+                  ?.disseminationActions"
+                :key="action.id"
+                @select="runDisseminateAction(htmlContent, action)"
+              >
+                <UiIcon v-if="action.iconId" :name="action.iconId" />
+                {{ action.description }}
+              </UiMenuItem>
+            </UiMenuContent>
+          </UiMenu>
+        </template>
+        <UiSpacer />
+        <UiToolbarItems label="Product downloads">
+          <UiIconButton
+            icon="mdi-download"
+            :disabled="!product"
+            @click="downloadProduct()"
+            label="Download"
+          />
+        </UiToolbarItems>
+        <slot name="toolbar-end" />
+      </UiToolbar>
+      <iframe
+        v-if="viewMode === 'iframe' || viewMode === 'pdf'"
+        :src="src"
+        title="Document Viewer"
+        class="pdf-iframe"
+        @load="restoreFrameStyles"
+      ></iframe>
+      <div
+        v-else
+        class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
+      >
+        <ReportViewState
+          v-if="hasError"
+          state="report-error"
+          @retry="retry()"
+        />
+        <img
+          v-else-if="viewMode === 'img'"
+          :src="src"
+          :alt="product?.attributes.name ?? 'Product'"
+        />
+        <ReactiveIframe
+          v-else-if="viewMode === 'html'"
+          :src="src"
+          class="products-browser-view__item"
+        ></ReactiveIframe>
+        <slot v-else name="placeholder" :isLoading="isLoading" />
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup lang="ts">
+import UiToolbarItems from '@/components/ui/toolbar/UiToolbarItems.vue'
+import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
+import { MenuTrigger } from '@ui-sdk/vue/menu'
+import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
+import { ref, shallowRef, useTemplateRef, watch } from 'vue'
+import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import { restoreFrameStyles } from '@/lib/css/blockedStyles'
+import { getFileExtension, getViewMode } from '@/lib/products'
+import { configManager } from '@/services/application-config'
+import EditReport from '@/components/reports/EditReport.vue'
+import ReportViewState from '@/components/reports/ReportViewState.vue'
+import DOMPurify from 'dompurify'
+import type { ProductMetaDataType } from '@/services/useProducts/types'
+import {
+  fetchProductBlob,
+  getContentType,
+  postProduct,
+} from '@/lib/products/requests'
+import { useReportActions } from '@/services/useReportActions'
+import { clickDownloadUrl } from '@/lib/download'
+import { isLocalProduct } from '@/lib/products/local'
+
+interface Props {
+  product?: ProductMetaDataType
+  /** The key the user asked for: another one closes the editor */
+  productKey?: string
+  editPermissions?: boolean
+  /** Reads the list of products again, after saving */
+  refresh: () => Promise<void>
+}
+
+const {
+  product,
+  productKey,
+  editPermissions = false,
+  refresh,
+} = defineProps<Props>()
+defineSlots<{
+  'toolbar-start'?: () => unknown
+  'toolbar-end'?: () => unknown
+  /** Shown while there is no product in the view */
+  placeholder?: (props: { isLoading: boolean }) => unknown
+}>()
+
+const src = ref('')
+const viewMode = ref('')
+const htmlContent = ref('')
+const isEditing = ref(false)
+const isLoading = ref(false)
+const hasError = ref(false)
+const productArea = useTemplateRef<HTMLElement>('productArea')
+
+const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+const { logDisplay, actionIsActive, openEmailClient, runDisseminateAction } =
+  useReportActions()
+
+// Only the answer of the last request counts
+let latestRequest = 0
+
+// The product in the view or the editor. A refresh of the list can replace or
+// drop the selected product: while editing, that waits until the editor closes.
+const shownProduct = shallowRef<ProductMetaDataType>()
+
+watch(
+  [() => productKey, () => product, isEditing],
+  ([key, product], [prevKey]) => {
+    if (key !== prevKey) {
+      isEditing.value = false
+    } else if (isEditing.value) {
+      // Also an answer that is under way must not replace the edited text
+      latestRequest++
+      isLoading.value = false
+      return
+    }
+    if (product === shownProduct.value) return
+
+    // Nothing to view, edit or send until the new product is there
+    if (product?.key !== shownProduct.value?.key) clearContent()
+    shownProduct.value = product
+    void loadProduct()
+  },
+  { immediate: true },
+)
+
+function clearContent() {
+  src.value = ''
+  viewMode.value = ''
+  htmlContent.value = ''
+}
+
+function focus() {
+  productArea.value?.focus()
+}
+defineExpose({ focus })
+
+function retry() {
+  // The button goes away, and the focus with it
+  focus()
+  void loadProduct()
+}
+
+async function loadProduct() {
+  const request = ++latestRequest
+  hasError.value = false
+  isLoading.value = false
+  const product = shownProduct.value
+
+  if (isLocalProduct(product)) {
+    const fileName =
+      product?.relativePathProducts[0].split('/').pop() ?? 'unknown'
+    const content = product?.relativePathProducts[1] ?? ''
+    const file = product?.relativePathProducts[2] ?? ''
+
+    if (content) {
+      const file = new File([String(content)], fileName, {
+        type: getContentType(content),
+      })
+      src.value = URL.createObjectURL(file)
+      viewMode.value = 'html'
+      htmlContent.value = sanitizeHtmlContent(content)
+      return
+    }
+
+    if (file) {
+      src.value = file
+      viewMode.value = getViewMode(getFileExtension(fileName))
+      htmlContent.value = ''
+      return
+    }
+
+    return
+  }
+
+  if (!product?.relativePathProducts[0]) {
+    clearContent()
+    return
+  }
+
+  const currentViewMode = getViewMode(
+    getFileExtension(product.relativePathProducts[0]),
+  )
+  const urlFragments =
+    currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
+
+  isLoading.value = true
+  try {
+    const blob = await fetchProductBlob(baseUrl, product)
+    const html =
+      currentViewMode === 'html' ? sanitizeHtmlContent(await blob.text()) : ''
+    if (request !== latestRequest) return
+
+    htmlContent.value = html
+    viewMode.value = currentViewMode
+    src.value = URL.createObjectURL(blob) + urlFragments
+  } catch (error) {
+    console.error('Error loading product:', error)
+    // After a failed refresh the content that is there stays
+    if (request === latestRequest) hasError.value = !src.value
+  } finally {
+    if (request === latestRequest) isLoading.value = false
+  }
+}
+
+function sanitizeHtmlContent(content: string) {
+  return DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
+}
+
+function downloadProduct() {
+  if (!src.value) return
+  if (!product) return
+
+  const { attributes, relativePathProducts } = product
+  const extension = getFileExtension(relativePathProducts[0])
+  const fileName = extension
+    ? `${attributes.name}.${extension}`
+    : attributes.name
+  clickDownloadUrl(src.value, fileName)
+}
+
+async function onSave() {
+  const piUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+  const archiveUrl = `${piUrl}rest/fewspiservice/v1/archive/`
+  const metaData = shownProduct.value
+  if (!metaData) {
+    console.error('No product selected for saving')
+    return
+  }
+  const fileName =
+    metaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
+  try {
+    await postProduct(
+      archiveUrl,
+      metaData.areaId,
+      metaData.sourceId,
+      metaData.timeZero,
+      htmlContent.value,
+      fileName,
+      metaData.attributes,
+    )
+    await refresh()
+  } catch (error) {
+    console.error('Error saving report:', error)
+    return
+  } finally {
+    isEditing.value = false
+  }
+}
+
+function onClose() {
+  isEditing.value = false
+}
+</script>
+
+<style scoped>
+.products-browser-view__canvas {
+  position: absolute;
+  top: 48px;
+  bottom: 0;
+  background-color: #e0e0e0;
+  padding: 20px;
+}
+
+.products-browser-view__item {
+  width: 1060px;
+  margin: 0 auto;
+  background-color: white;
+}
+
+img {
+  box-sizing: border-box;
+  margin: auto;
+  box-shadow: 0 0.5mm 2mm rgba(0, 0, 0, 0.3);
+  position: absolute;
+  object-fit: contain;
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 40px);
+}
+
+.pdf-iframe {
+  position: absolute;
+  width: 100%;
+  top: 48px;
+  height: calc(100% - 48px);
+  border: none;
+  box-sizing: border-box;
+  background-color: white;
+  box-shadow: 0 0.5mm 2mm rgba(0, 0, 0, 0.3);
+}
+</style>

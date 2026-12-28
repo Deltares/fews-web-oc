@@ -105,7 +105,7 @@ export interface ReportDisplayConfig extends Omit<
   DocumentDisplayReportType,
   'archiveProduct'
 > {
-  archiveProduct: ArchiveProduct
+  archiveProduct?: ArchiveProduct
 }
 
 export interface ShowReports {

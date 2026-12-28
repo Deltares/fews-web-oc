@@ -1,122 +1,60 @@
 <template>
-  <div class="tw:flex tw:flex-col tw:h-full tw:w-full">
-    <EditReport v-if="isEditing" v-model="htmlContent" @save="onSave" />
-    <div
-      v-if="!isEditing"
-      class="tw:flex tw:flex-1 tw:min-h-0 tw:flex-col tw:relative"
-    >
-      <UiToolbar>
-        <UiButton
-          v-if="viewMode === 'html' && editorEnabled"
-          prepend-icon="mdi-pencil"
-          variant="filled"
-          @click="isEditing = !isEditing"
-          >edit</UiButton
-        >
-        <UiMenu>
-          <UiMenuTrigger aria-label="Report actions" :disabled="actionIsActive">
-            <UiIcon name="mdi-dots-horizontal" />
-          </UiMenuTrigger>
-          <UiMenuContent>
-            <UiMenuItem
-              v-if="viewMode === 'html'"
-              @select="
-                openEmailClient(
-                  `${selectedProduct.attributes.name}: ${selectedProduct.timeZero}`,
-                  htmlContent,
-                )
-              "
-            >
-              <UiIcon name="mdi-email" />Open in Email Client...</UiMenuItem
-            >
-            <UiMenuItem
-              v-for="action in logDisplay?.logDissemination
-                ?.disseminationActions"
-              :key="action.id"
-              @select="runDisseminateAction(htmlContent, action)"
-            >
-              <UiIcon v-if="action.iconId" :name="action.iconId" />{{
-                action.description
-              }}</UiMenuItem
-            >
-          </UiMenuContent>
-        </UiMenu>
-        <UiSpacer />
-        <UiMenu>
-          <UiMenuTrigger
-            >{{
-              formatDisplayDateOrText(selectedProduct?.timeZero, 'dateTime')
-            }}
-            · Version {{ selectedProduct?.version
-            }}<UiIcon name="mdi-chevron-down" />
-          </UiMenuTrigger>
-          <UiMenuContent>
-            <UiMenuItem
-              v-for="(item, index) in filteredProducts"
-              :key="item.key"
-              @select="selected = index"
-              >{{ formatDisplayDateOrText(item.timeZero, 'dateTime') }} ·
-              Version {{ item.version }}</UiMenuItem
-            >
-          </UiMenuContent>
-        </UiMenu>
-      </UiToolbar>
-      <iframe
-        v-if="viewMode === 'iframe'"
-        :src="src"
-        title="Document Viewer"
-        class="pdf-iframe"
-        @load="restoreFrameStyles"
-      >
-      </iframe>
-      <div
-        v-else
-        class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
-      >
-        <img
-          v-if="viewMode === 'img'"
-          :src="src"
-          :alt="selectedProduct?.attributes.name ?? 'Report'"
+  <ProductViewer
+    ref="viewer"
+    class="tw:w-full"
+    :product="selectedProduct"
+    :editPermissions="config?.editPermissions"
+    :refresh="refresh"
+  >
+    <template #toolbar-end>
+      <UiMenu v-if="selectedProduct">
+        <UiMenuTrigger>
+          {{ productLabel(selectedProduct) }}
+          <UiIcon name="mdi-chevron-down" />
+        </UiMenuTrigger>
+        <UiMenuContent>
+          <UiMenuItem
+            v-for="item in reportProducts"
+            :key="item.key"
+            @select="lastSelected = item"
+          >
+            {{ productLabel(item) }}
+          </UiMenuItem>
+        </UiMenuContent>
+      </UiMenu>
+    </template>
+    <template #placeholder="{ isLoading: isProductLoading }">
+      <!-- The texts have the colours of the theme, the canvas is always grey -->
+      <div class="tw:absolute tw:inset-0 tw:bg-(--ui-surface)">
+        <ReportViewState
+          :state="placeholderState(isProductLoading)"
+          @retry="retryList()"
         />
-        <ReactiveIframe
-          v-else-if="viewMode === 'html'"
-          :src="src"
-          class="products-browser-view__item"
-        >
-        </ReactiveIframe>
       </div>
-    </div>
-  </div>
+    </template>
+  </ProductViewer>
 </template>
 
 <script setup lang="ts">
-import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
-import UiButton from '@/components/ui/button/UiButton.vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import ProductViewer from '@/components/products/ProductViewer.vue'
+import { sortProducts } from '@/components/products/productTools'
+import ReportViewState, {
+  type ReportViewStatus,
+} from '@/components/reports/ReportViewState.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   UiMenu,
-  UiMenuTrigger,
   UiMenuContent,
   UiMenuItem,
+  UiMenuTrigger,
 } from '@/components/ui/menu'
-import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
-import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
-
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { getProductURL } from '@/components/products/productTools'
-import { restoreFrameStyles } from '@/lib/css/blockedStyles'
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { IntervalItem, periodToIntervalItem } from '@/lib/TimeControl/interval'
-import { useProducts } from '@/services/useProducts'
-import { computed, ref, toValue, watchEffect } from 'vue'
-import { type ReportDisplay } from '@/lib/products/documentDisplay'
-import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
+import type { ReportDisplay } from '@/lib/products/documentDisplay'
+import { periodToIntervalItem } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
-import EditReport from '@/components/reports/EditReport.vue'
-import DOMPurify from 'dompurify'
-import { postProduct } from '@/lib/products/requests'
-import { ProductMetaDataType } from '@/services/useProducts/types'
-import { type ViewMode } from '@/lib/products'
-import { useReportActions } from '@/services/useReportActions'
+import { useProducts } from '@/services/useProducts'
+import type { ProductMetaDataType } from '@/services/useProducts/types'
 
 interface Props {
   config?: ReportDisplay
@@ -124,125 +62,66 @@ interface Props {
 }
 
 const { showAllVersions = false, config } = defineProps<Props>()
-const viewPeriod = ref<IntervalItem>({})
-const editorEnabled = ref(false) // Example flag to enable editor mode
-const isEditing = ref(false) // Example flag to toggle editing mode
-const htmlContent = ref('') // Placeholder for HTML content
 
-const archiveProductConfig = computed(() => {
-  return []
-})
+const viewer = useTemplateRef('viewer')
 
-const filteredProducts = computed(() => {
-  if (showAllVersions) {
-    return products.value.toReversed()
-  }
-  const latestMap = new Map<string, ProductMetaDataType>()
-  for (const product of products.value) {
-    const existing = latestMap.get(product.timeZero)
-    if (!existing || product.version > existing.version) {
-      latestMap.set(product.timeZero, product)
-    }
-  }
-  return Array.from(latestMap.values()).toReversed()
-})
+const viewPeriod = computed(() =>
+  config?.relativeViewPeriod
+    ? periodToIntervalItem(config.relativeViewPeriod)
+    : {},
+)
+const archiveProductConfig = computed(() =>
+  config?.report.archiveProduct ? [config.report.archiveProduct] : [],
+)
 
-const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const { products, refresh } = useProducts(
-  baseUrl,
+const { products, refresh, isLoading, error } = useProducts(
+  configManager.get('VITE_FEWS_WEBSERVICES_URL'),
   viewPeriod,
   archiveProductConfig,
 )
-const { logDisplay, actionIsActive, openEmailClient, runDisseminateAction } =
-  useReportActions()
 
-const viewMode = ref('html') // or 'iframe', 'img'
-const selected = ref(0) // Example timeZero
+const reportProducts = computed(() => {
+  // The request cannot ask for an area or a source
+  const { areaId, sourceId } = config?.report.archiveProduct ?? {}
+  const configured = products.value.filter(
+    (product) =>
+      (!areaId || product.areaId === areaId) &&
+      (!sourceId || product.sourceId === sourceId),
+  )
+  return sortProducts(configured, showAllVersions)
+})
+
+// By product and not by position, as the list changes with the period and after
+// saving. A saved report is a new version, with a new key and the same T0.
+const lastSelected = shallowRef<ProductMetaDataType>()
 const selectedProduct = computed(() => {
-  return filteredProducts.value[selected.value]
+  const list = reportProducts.value
+  const last = lastSelected.value
+  return (
+    list.find((product) => product.key === last?.key) ??
+    list.find((product) => product.timeZero === last?.timeZero) ??
+    list[0]
+  )
 })
-const src = ref('')
-
-watchEffect(() => {
-  const documentDisplay = toValue(config)
-  if (documentDisplay?.relativeViewPeriod) {
-    viewPeriod.value = periodToIntervalItem(documentDisplay.relativeViewPeriod)
-    editorEnabled.value = documentDisplay.editPermissions ?? false
-  }
-})
-
-watchEffect(async () => {
-  if (!filteredProducts.value || filteredProducts.value.length === 0) {
-    console.warn('No products available for the selected filter.')
-    src.value = ''
-    selected.value = 0
-    return
-  }
-
-  const productMetaData = filteredProducts.value[selected.value]
-
-  const url = getProductURL(baseUrl, productMetaData)
-  // On purpose the plain frame for every type, without the edit button: this
-  // view cannot show a PDF, edit safely or close the editor yet
-  const currentViewMode = 'iframe' as ViewMode
-  const urlFragments =
-    currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
-
-  const transformRequest = createTransformRequestFn()
-  const request = await transformRequest(new Request(url, {}))
-  const response = await fetch(request)
-
-  if (currentViewMode === 'html') {
-    const clone = response.clone()
-    htmlContent.value = DOMPurify.sanitize(await clone.text(), {
-      USE_PROFILES: { html: true },
-    })
-  } else {
-    htmlContent.value = ''
-  }
-
-  const urlObject = URL.createObjectURL(await response.blob())
-
-  viewMode.value = currentViewMode
-  src.value = urlObject + urlFragments
+watch(selectedProduct, (product) => {
+  if (product) lastSelected.value = product
 })
 
-async function onSave() {
-  const piUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-  const archiveUrl = `${piUrl}rest/fewspiservice/v1/archive/`
-  const metaData = selectedProduct.value
-  const fileName =
-    metaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
-  try {
-    await postProduct(
-      archiveUrl,
-      metaData.areaId,
-      metaData.sourceId,
-      metaData.timeZero,
-      htmlContent.value,
-      fileName,
-      metaData.attributes,
-    )
-    await refresh()
-  } catch (error) {
-    console.error('Error saving report:', error)
-    return
-  } finally {
-    isEditing.value = false
-  }
+function productLabel(product: ProductMetaDataType) {
+  const time = formatDisplayDateOrText(product.timeZero, 'dateTime')
+  return `${time} · Version ${product.version}`
+}
+
+function placeholderState(isProductLoading: boolean): ReportViewStatus {
+  if (error.value && !selectedProduct.value) return 'reports-error'
+  if (isProductLoading) return 'loading'
+  return isLoading.value && !selectedProduct.value ? 'loading' : 'empty'
+}
+
+async function retryList() {
+  // The button goes away, and the focus with it
+  viewer.value?.focus()
+  // The view shows a failure
+  await refresh().catch(() => {})
 }
 </script>
-
-<style scoped>
-.products-browser-view__canvas {
-  flex: 1;
-  min-height: 0;
-  background-color: #e0e0e0;
-}
-
-.products-browser-view__item {
-  width: 1060px;
-  margin: 20px auto;
-  background-color: white;
-}
-</style>

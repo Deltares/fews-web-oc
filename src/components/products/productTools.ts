@@ -51,6 +51,23 @@ function getUniqueProducts(products: ProductMetaDataType[]) {
   return Array.from(productMap.values())
 }
 
+/** The newest T0 first, with only its latest version unless all are asked for */
+export function sortProducts(
+  products: ProductMetaDataType[],
+  showAllVersions = false,
+) {
+  const sorted = products.toSorted(
+    (a, b) =>
+      Date.parse(b.timeZero) - Date.parse(a.timeZero) ||
+      // Numbers as text: version 10 is later than 9
+      Number(b.version) - Number(a.version),
+  )
+  if (showAllVersions) return sorted
+  return sorted.filter(
+    (product, index) => product.timeZero !== sorted[index - 1]?.timeZero,
+  )
+}
+
 /**
  * Retrieves the latest product metadata for a given area and product ID.
  *

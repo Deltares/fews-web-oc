@@ -2,8 +2,11 @@
 // panel use a proportional font, and padding makes a mailto link longer.
 const SEPARATOR = ' | '
 const HEADER_LINE = '---'
-/** A table with these is part of the page layout, not a table of data */
-const PAGE_CONTENT = 'table, h1, h2, h3, h4, h5, h6'
+/**
+ * A table with these is part of the page layout, not a table of data. Headings
+ * in the caption or a header cell say nothing: they name the data.
+ */
+const PAGE_CONTENT = ':scope table, :scope td :is(h1, h2, h3, h4, h5, h6)'
 
 /**
  * The lines of a cell per row and column: empty where a rowspan covers the
