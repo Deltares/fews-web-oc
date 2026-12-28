@@ -8,8 +8,8 @@ export interface Alert {
   id: string
   type: AlertType
   message: string
-  /** The task run of which the alert can show the result */
-  resultOf?: TaskRun
+  /** The scenario of which the alert can show the result */
+  result?: { name: string; taskRun: TaskRun }
 }
 
 interface AlertState {

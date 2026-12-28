@@ -18,7 +18,10 @@ import { configManager } from '@/services/application-config'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
-/** What came of it; for all but `shown` there is a text for the user */
+/**
+ * What came of it. There is a text for the user, but not for `shown` and
+ * `overtaken`.
+ */
 export type ShowRunAnswer =
   | 'shown'
   | 'current'
@@ -27,12 +30,17 @@ export type ShowRunAnswer =
   | 'elsewhere'
   | 'unknown'
   | 'failed'
+  /** The user asked for another one meanwhile, so nothing was done */
+  | 'overtaken'
 
 type RunToShow = Pick<TaskRun, 'taskRunId'> & {
   dispatchTimestamp?: number | null
 }
 
 const MINUTE_MS = 60_000
+
+/** The last press, of all rows and messages: that is the run to show */
+let lastRequest = 0
 
 /** Shows the result of a task run on the display that is open. Call in setup. */
 export function useShowRun() {
@@ -56,23 +64,30 @@ export function useShowRun() {
     isDashboard.value ? undefined : [route?.params.nodeId ?? []].flat().at(-1),
   )
 
-  async function showRun(run: RunToShow): Promise<ShowRunAnswer> {
+  function showRun(run: RunToShow): Promise<ShowRunAnswer> {
+    return answerRequest(run, ++lastRequest)
+  }
+
+  async function answerRequest(
+    run: RunToShow,
+    request: number,
+  ): Promise<ShowRunAnswer> {
     const nodeId = shownNodeId.value
     let found: TaskRun | undefined
+    let isKnown = false
     try {
       found = await findRun(run, nodeId)
-      if (!found) {
-        const isKnown = nodeId && (await findRun(run))
-        return isKnown ? 'noData' : 'unknown'
-      }
+      isKnown = !!found || (!!nodeId && !!(await findRun(run)))
     } catch (error) {
       console.error(`Failed to find task run "${run.taskRunId}": ${error}`)
-      return 'failed'
+      return request === lastRequest ? 'failed' : 'overtaken'
     }
+    if (request !== lastRequest) return 'overtaken'
 
     // Another node was chosen meanwhile, which can have no data of the run
-    if (nodeId !== shownNodeId.value) return showRun(run)
+    if (nodeId !== shownNodeId.value) return answerRequest(run, request)
 
+    if (!found) return isKnown ? 'noData' : 'unknown'
     if (found.isCurrent) {
       const isBehind = hasMap.value && taskRunsStore.selectedTaskRuns.length > 0
       return isBehind ? 'currentBehindPicked' : 'current'

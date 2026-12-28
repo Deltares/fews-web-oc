@@ -23,13 +23,19 @@ let store: ReturnType<typeof useAlertsStore>
 beforeEach(async () => {
   canShowRuns.value = true
   container = document.createElement('div')
+  document.body.innerHTML = '<main></main><input />'
+  document.body.append(container)
   app = createApp(Alerts)
   const pinia = createPinia()
   app.use(pinia)
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.mount(container)
   store = useAlertsStore(pinia)
-  store.addAlert({ type: 'success', message: 'Ready', resultOf: run })
+  store.addAlert({
+    type: 'success',
+    message: 'Ready',
+    result: { name: 'Spill', taskRun: run },
+  })
   await nextTick()
 })
 afterEach(() => app.unmount())
@@ -54,7 +60,7 @@ test('says when the display has no data of it', async () => {
   showRun.mockResolvedValue('noData')
   await press()
   expect(store.alerts).toMatchObject([
-    { type: 'info', message: 'This display has no data of this run.' },
+    { type: 'info', message: 'Spill: This display has no data of this run.' },
   ])
 })
 
@@ -69,4 +75,27 @@ test('has no button on a display that shows no runs', async () => {
   canShowRuns.value = false
   await nextTick()
   expect(button()).toBeUndefined()
+})
+
+test('names the scenario, and gives the focus back', async () => {
+  showRun.mockResolvedValue('shown')
+  expect(button()!.getAttribute('aria-label')).toBe('Show result: Spill')
+  const input = document.querySelector('input')!
+  input.focus()
+  button()!.focus()
+  await press()
+  expect(document.activeElement).toBe(input)
+})
+
+test('gives the focus to the page when it came from nowhere', async () => {
+  showRun.mockResolvedValue('shown')
+  button()!.focus()
+  await press()
+  expect(document.activeElement?.tagName).toBe('MAIN')
+})
+
+test('does nothing when another run was asked for meanwhile', async () => {
+  showRun.mockResolvedValue('overtaken')
+  await press()
+  expect(store.alerts).toHaveLength(1)
 })

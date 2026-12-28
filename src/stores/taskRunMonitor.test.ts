@@ -189,7 +189,7 @@ describe('useTaskRunMonitorStore', () => {
       type,
       message: `whatIfRuns.ended.${key}`,
     })
-    expect(!!alerts[0].resultOf).toBe(type !== 'error')
+    expect(!!alerts[0].result).toBe(type !== 'error')
   })
 
   it.each([TaskStatus.Pending, TaskStatus.Running])(
@@ -206,20 +206,34 @@ describe('useTaskRunMonitorStore', () => {
     },
   )
 
-  it('ends the following of a run that is missing three times', async () => {
+  it('ends the following of a run that is missing for a minute', async () => {
     vi.useFakeTimers()
-    vi.spyOn(PiWebserviceProvider.prototype, 'getTaskRuns').mockImplementation(
-      async () => createTaskRunsResponse([]),
-    )
+    const getTaskRuns = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockImplementation(async () => createTaskRunsResponse([]))
     const monitor = useTaskRunMonitorStore()
     monitor.follow('run-1')
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(50_000)
     expect(monitor.isFollowed('run-1')).toBe(true)
     await vi.advanceTimersByTimeAsync(10_000)
     expect(monitor.isFollowed('run-1')).toBe(false)
     expect(useAlertsStore().alerts).toMatchObject([
       { type: 'warning', message: 'workflow.taskRunUnknownMessage' },
     ])
+
+    // Followed again, it turns up and ends as usual
+    let status = 'running'
+    getTaskRuns.mockImplementation(async () =>
+      createTaskRunsResponse([createRawTaskRun({ status })]),
+    )
+    monitor.follow('run-1')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(monitor.isFollowed('run-1')).toBe(true)
+    expect(monitor.unknownTaskRunIds).toEqual([])
+    status = 'completed fully successful'
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(monitor.isFollowed('run-1')).toBe(false)
+    expect(useAlertsStore().alerts).toHaveLength(2)
   })
 })
 
@@ -279,10 +293,35 @@ describe('the task run of a task', () => {
     )
     const monitor = useTaskRunMonitorStore()
     monitor.followByTaskId('task')
+    await vi.advanceTimersByTimeAsync(50_000)
+    expect(monitor.lookups.task.isUnknown).toBeUndefined()
     await vi.advanceTimersByTimeAsync(10 * minute)
-    expect(getStatus).toHaveBeenCalledTimes(3)
+    expect(getStatus).toHaveBeenCalledTimes(6)
     expect(monitor.lookups.task.isUnknown).toBe(true)
     expect(useAlertsStore().alerts).toHaveLength(1)
+  })
+
+  it('is not failed when the task is invalid at first', async () => {
+    const getStatus = spyOnStatus().mockResolvedValue(createStatus('I'))
+    const monitor = useTaskRunMonitorStore()
+    monitor.followByTaskId('task', { name: 'Spill', timeZeroTimestamp: 0 })
+    await vi.advanceTimersByTimeAsync(16_000)
+    expect(monitor.lookups.task).toEqual({})
+    getStatus.mockResolvedValue(createStatus('R', 'run-1'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(monitor.isFollowed('run-1')).toBe(true)
+    expect(useAlertsStore().alerts).toHaveLength(0)
+  })
+
+  it('is not known when the task stays invalid', async () => {
+    spyOnStatus().mockResolvedValue(createStatus('I'))
+    const monitor = useTaskRunMonitorStore()
+    monitor.followByTaskId('task', { name: 'Spill', timeZeroTimestamp: 0 })
+    await vi.advanceTimersByTimeAsync(minute)
+    expect(monitor.lookups.task).toEqual({ isUnknown: true })
+    expect(useAlertsStore().alerts).toMatchObject([
+      { type: 'warning', message: 'whatIfRuns.ended.unknown' },
+    ])
   })
 
   it('is no longer asked for when the task ended without one', async () => {

@@ -47,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   scopes.forEach((scope) => scope.stop())
   authenticationManager.userManager = undefined as never
+  authenticationManager.isSessionExpired = false
   sessionStorage.clear()
   vi.restoreAllMocks()
 })
@@ -114,4 +115,21 @@ test('what cannot be read is nothing', async () => {
   await nextTick()
   sessionStorage.setItem(sessionStorage.key(0)!, '{')
   expect((await open()).value.value).toEqual([])
+})
+
+test('waits for the same user when the session expires', async () => {
+  useSignIn()
+  const { value } = await open()
+  value.value = ['a']
+  await nextTick()
+  authenticationManager.isSessionExpired = true
+  unloaded.forEach((callback) => callback())
+  await nextTick()
+  expect(value.value).toEqual([])
+  expect((await open()).value.value).toEqual(['a'])
+
+  user = { profile: { sub: 'bob' } }
+  expect((await open()).value.value).toEqual([])
+  await nextTick()
+  expect(sessionStorage.getItem(sessionStorage.key(0)!)).not.toContain('"a"')
 })

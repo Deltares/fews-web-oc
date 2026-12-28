@@ -18,7 +18,7 @@ export interface WhatIfRun {
   name: string
   workflowId: string
   timeZeroTimestamp: number
-  /** Not in the list, such as one of the analysis display */
+  /** Not in the list: one of the analysis display, or removed from it */
   isHidden?: boolean
   taskRunId?: string
   /** Without a status it waits for a server */
@@ -56,7 +56,9 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
   const { value: runs, isReady } = useKeptForSession('what-if-runs', readRuns)
 
   /** What the form sent last, so the same is not computed twice by accident */
-  const lastSent = ref<{ values: string; taskId: string }>()
+  const lastSent = ref<{ values: string; taskId?: string }>()
+  /** Being sent now, by a form that can be closed meanwhile */
+  const sending = ref<string[]>([])
 
   // Runs that had ended before a reload are asked for once: FEWS can have
   // removed them
@@ -64,22 +66,27 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
   watch(
     isReady,
     () => {
-      uncheckedTaskRunIds.value = runs.value.flatMap(({ taskRunId, status }) =>
-        taskRunId && status !== 'unknown' ? [taskRunId] : [],
+      uncheckedTaskRunIds.value = runs.value.flatMap(
+        ({ taskRunId }) => taskRunId ?? [],
       )
       if (!isReady.value) lastSent.value = undefined
     },
     { immediate: true, flush: 'sync' },
   )
 
-  monitor.watchTaskRuns(() =>
-    runs.value.flatMap((run) =>
-      run.taskRunId &&
-      (!hasEnded(run) || uncheckedTaskRunIds.value.includes(run.taskRunId))
-        ? [run.taskRunId]
-        : [],
-    ),
-  )
+  function needsAnswer(run: WhatIfRun): boolean {
+    if (!run.taskRunId) return false
+    return !hasEnded(run) || uncheckedTaskRunIds.value.includes(run.taskRunId)
+  }
+
+  monitor.watchTaskRuns(() => {
+    if (!runs.value.some(needsAnswer)) return []
+    // One that FEWS did not know can turn up again. It goes along with the
+    // others, but is no reason to keep asking.
+    return runs.value
+      .filter((run) => needsAnswer(run) || run.status === 'unknown')
+      .flatMap(({ taskRunId }) => taskRunId ?? [])
+  })
 
   function update(run: WhatIfRun, changes: Partial<WhatIfRun>): void {
     Object.assign(run, changes)
@@ -138,29 +145,44 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
       : monitor.lookups[run.taskId]?.failingSince
   }
 
-  /**
-   * @param values what was filled in, see `isSent`.
-   */
-  function add(run: WhatIfRun, values: string): void {
+  function add(run: WhatIfRun): void {
     const others = runs.value.filter((other) => other.taskId !== run.taskId)
     const all = [run, ...others]
     runs.value = [
       ...all.filter((item) => !item.isHidden).slice(0, MAX_ROWS),
       ...all.filter((item) => item.isHidden).slice(0, 1),
     ]
-    lastSent.value = { values, taskId: run.taskId }
     const { taskId, name, timeZeroTimestamp } = run
     monitor.followByTaskId(taskId, { name, timeZeroTimestamp })
   }
 
   /** Only from the list: the message at the end of the run still comes. */
   function remove(taskId: string): void {
+    const run = runs.value.find((item) => item.taskId === taskId)
+    if (run && !hasEnded(run) && lastSent.value?.taskId === taskId) {
+      // Still followed: the form can be sent again when this run fails
+      run.isHidden = true
+      return
+    }
     runs.value = runs.value.filter((run) => run.taskId !== taskId)
   }
 
-  function setUnknown(taskId: string): void {
-    const run = runs.value.find((item) => item.taskId === taskId)
-    if (run) update(run, { status: 'unknown' })
+  /** @param values what was filled in, see `isSent`. */
+  function setSent(values: string, taskId?: string): void {
+    lastSent.value = { values, taskId }
+  }
+
+  function startSending(values: string): void {
+    sending.value = [...sending.value, values]
+  }
+
+  function endSending(values: string): void {
+    const index = sending.value.indexOf(values)
+    if (index >= 0) sending.value = sending.value.toSpliced(index, 1)
+  }
+
+  function isSending(values: string): boolean {
+    return sending.value.includes(values)
   }
 
   /** Whether these values were sent last, and not in vain */
@@ -168,5 +190,16 @@ export const useWhatIfRunsStore = defineStore('whatIfRuns', () => {
     return lastSent.value?.values === values
   }
 
-  return { rows, runs, add, remove, setUnknown, isSent, getFailingSince }
+  return {
+    rows,
+    runs,
+    add,
+    remove,
+    setSent,
+    isSent,
+    startSending,
+    endSending,
+    isSending,
+    getFailingSince,
+  }
 })

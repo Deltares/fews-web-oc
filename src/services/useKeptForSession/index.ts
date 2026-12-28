@@ -7,7 +7,8 @@ import { authenticationManager } from '@/services/authentication/AuthenticationM
 /**
  * Something of the user that stays after a reload of the tab. One host can
  * serve several Web OCs, so each address and web service has its own. It is
- * gone after a sign-out, and another user never gets it.
+ * gone after a sign-out, and another user never gets it. It waits for the same
+ * user when the session expires.
  *
  * @param read makes a valid value of what was stored, or of nothing.
  * @returns the value, and whether it is in use: with a sign-in it is empty
@@ -33,7 +34,7 @@ export function useKeptForSession<T>(
   function stop(): void {
     isReady.value = false
     value.value = read(undefined)
-    sessionStorage.removeItem(key)
+    if (!authenticationManager.isSessionExpired) sessionStorage.removeItem(key)
   }
 
   watch(
@@ -61,7 +62,7 @@ export function useKeptForSession<T>(
     if (user) start(user.profile.sub)
   }
   manager.events.addUserLoaded(onUser)
-  // A sign-out, also one because the session has expired
+  // A sign-out, or a session that has expired
   manager.events.addUserUnloaded(stop)
   onScopeDispose(() => {
     manager.events.removeUserLoaded(onUser)
@@ -78,7 +79,9 @@ function load(key: string, userId: string | undefined): unknown {
     const stored: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null')
     if (typeof stored !== 'object' || stored === null) return undefined
     const { owner, value } = stored as { owner?: unknown; value?: unknown }
-    return owner === userId ? value : undefined
+    if (owner === userId) return value
+    sessionStorage.removeItem(key)
+    return undefined
   } catch {
     return undefined
   }

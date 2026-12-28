@@ -43,6 +43,28 @@ const POLL_INTERVAL_SECONDS = 10
 const LOOKUP_DELAYS_SECONDS = [1, 2, 4, 8, 15, 30, 60]
 /** A task or run that was just made can be missing from an answer */
 const MISSING_ANSWERS_UNTIL_UNKNOWN = 3
+/** A busy server can take a while; just under a minute, for the timers */
+const MISSING_MS_UNTIL_UNKNOWN = 55_000
+
+/** Answers in a row without the task or run that was asked for */
+interface Missing {
+  since: number
+  count: number
+}
+
+function countMissingAnswer(previous: Missing | undefined): Missing {
+  return {
+    since: previous?.since ?? performance.now(),
+    count: (previous?.count ?? 0) + 1,
+  }
+}
+
+function isGone({ since, count }: Missing): boolean {
+  return (
+    count >= MISSING_ANSWERS_UNTIL_UNKNOWN &&
+    performance.now() - since >= MISSING_MS_UNTIL_UNKNOWN
+  )
+}
 
 /** The name and T0 of a scenario, for the message at the end of its run */
 export interface TaskLabel {
@@ -146,7 +168,7 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
   const unknownTaskRunIds = ref<string[]>([])
   /** Since when asking for the task runs fails */
   const failingSince = ref<number>()
-  const missingAnswers = new Map<string, number>()
+  const missingAnswers = new Map<string, Missing>()
 
   watch(requestError, (error) => {
     if (error) failingSince.value ??= systemTimeAuthority.now().getTime()
@@ -165,18 +187,24 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
   function countMissing(answeredIds: Set<string>): void {
     for (const id of requestedTaskRunIds.value) {
       if (answeredIds.has(id)) {
-        missingAnswers.delete(id)
+        forgetMissing(id)
         continue
       }
-      const count = (missingAnswers.get(id) ?? 0) + 1
-      missingAnswers.set(id, count)
-      if (
-        count >= MISSING_ANSWERS_UNTIL_UNKNOWN &&
-        !unknownTaskRunIds.value.includes(id)
-      ) {
+      const missing = countMissingAnswer(missingAnswers.get(id))
+      missingAnswers.set(id, missing)
+      if (isGone(missing) && !unknownTaskRunIds.value.includes(id)) {
         unknownTaskRunIds.value = [...unknownTaskRunIds.value, id]
       }
     }
+  }
+
+  /** It turned up again, or someone wants to follow it again */
+  function forgetMissing(taskRunId: string): void {
+    missingAnswers.delete(taskRunId)
+    if (!unknownTaskRunIds.value.includes(taskRunId)) return
+    unknownTaskRunIds.value = unknownTaskRunIds.value.filter(
+      (id) => id !== taskRunId,
+    )
   }
 
   availableWorkflowsStore
@@ -259,7 +287,7 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
         name,
         timeZero: toHumanReadableDateTime(timeZeroTimestamp),
       }),
-      resultOf: hasResult ? taskRun : undefined,
+      result: hasResult && taskRun ? { name, taskRun } : undefined,
     })
   }
 
@@ -318,7 +346,7 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
     // unique associated taskRunId.
     const ownSession = session
     let lookup: TaskLookup = {}
-    let notFoundCount = 0
+    let missing: Missing | undefined
     let attempt = 0
     while (!isDecided(lookup)) {
       await wait(
@@ -328,18 +356,17 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
       )
       attempt++
       try {
-        lookup = await askForTaskRun(task.taskId)
-        notFoundCount = 0
+        const answer = await askForTaskRun(task.taskId)
+        missing = answer ? undefined : countMissingAnswer(missing)
+        lookup = answer ?? {}
       } catch (error) {
-        notFoundCount = isNotFound(error) ? notFoundCount + 1 : 0
-        lookup =
-          notFoundCount >= MISSING_ANSWERS_UNTIL_UNKNOWN
-            ? { isUnknown: true }
-            : {
-                failingSince:
-                  lookup.failingSince ?? systemTimeAuthority.now().getTime(),
-              }
+        missing = isNotFound(error) ? countMissingAnswer(missing) : undefined
+        lookup = {
+          failingSince:
+            lookup.failingSince ?? systemTimeAuthority.now().getTime(),
+        }
       }
+      if (missing && isGone(missing)) lookup = { isUnknown: true }
       if (ownSession !== session) return
       lookups.value[task.taskId] = lookup
     }
@@ -350,7 +377,10 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
     return !!(lookup.taskRunId || lookup.endStatus || lookup.isUnknown)
   }
 
-  async function askForTaskRun(taskId: string): Promise<TaskLookup> {
+  /** Nothing when FEWS does not know the task, or not yet */
+  async function askForTaskRun(
+    taskId: string,
+  ): Promise<TaskLookup | undefined> {
     const { taskRunId, code } = await provider.getTaskRunStatus({
       documentFormat: DocumentFormat.PI_JSON,
       taskId,
@@ -358,6 +388,8 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
     if (taskRunId) return { taskRunId }
     // Cancelled while it waited, or a server that does not give the id
     const status = getTaskStatusForCode(code)
+    // Also the code for a task that is not there
+    if (status === TaskStatus.Invalid) return undefined
     return status && isEndStatus(status) ? { endStatus: status } : {}
   }
 
@@ -377,6 +409,7 @@ export const useTaskRunMonitorStore = defineStore('taskRunMonitor', () => {
 
   function follow(taskRunId: string): void {
     if (isFollowed(taskRunId)) return
+    forgetMissing(taskRunId)
     followed.value.taskRunIds = [...followed.value.taskRunIds, taskRunId]
   }
 

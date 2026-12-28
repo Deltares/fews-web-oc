@@ -96,6 +96,10 @@ interface Server {
   taskStatus: string
   runStatus: string
   failPost: boolean
+  /** How long a post takes, in ms */
+  delay: number
+  /** Posts that arrived, also those that fail */
+  received: number
 }
 
 /** A web service with one template; the test says how the run is doing */
@@ -105,6 +109,8 @@ async function mockWebservice(page: Page): Promise<Server> {
     taskStatus: 'P',
     runStatus: 'running',
     failPost: false,
+    delay: 0,
+    received: 0,
   }
   await page.route('**/test-fews/**', async (route) => {
     const request = route.request()
@@ -113,6 +119,8 @@ async function mockWebservice(page: Page): Promise<Server> {
       if (pathname.includes('whatifscenarios')) {
         return route.fulfill({ json: { id: 'scenario' } })
       }
+      server.received++
+      await new Promise((resolve) => setTimeout(resolve, server.delay))
       if (server.failPost) return route.fulfill({ status: 500 })
       server.posted.push(search + (request.postData() ?? ''))
       return route.fulfill({ body: `task-${server.posted.length}` })
@@ -188,7 +196,7 @@ test.describe('the form', () => {
     await level.blur()
     await expect(submit).toBeDisabled()
 
-    await page.waitForTimeout(1000)
+    await page.waitForTimeout(1100)
     await component.getByRole('button', { name: 'run again' }).dblclick()
     await expect(component.getByRole('listitem')).toHaveCount(2)
     expect(server.posted).toHaveLength(2)
@@ -207,6 +215,8 @@ test.describe('the form', () => {
     await expect(submit).toBeEnabled()
     await expect(component.getByRole('listitem')).toHaveCount(0)
 
+    // Not within a second after the answer
+    await page.waitForTimeout(1100)
     server.failPost = false
     server.taskStatus = 'F'
     server.runStatus = 'failed'
@@ -225,7 +235,12 @@ test.describe('the form', () => {
     await expect(submit).toBeDisabled()
     await page.route('**/forecasttimes**', (route) =>
       route.fulfill({
-        json: { selectedTimeZero: '2025-12-31T00:00:00Z', valid: true },
+        json: {
+          selectedTimeZero: '2025-12-31T00:00:00Z',
+          // The form can ask again by itself before the click
+          previousTimeZeros: ['2025-12-31T00:00:00Z'],
+          valid: true,
+        },
       }),
     )
     await component.getByRole('button', { name: 'Previous time zero' }).click()
@@ -251,5 +266,106 @@ test.describe('the form', () => {
     await page.reload()
     const again = await mount('tasksdisplay/WhatIfDisplay/Default')
     await expect(again.getByRole('listitem')).toContainText(/Template.*Ready/)
+  })
+
+  for (const width of [420, 1200]) {
+    test(`an impatient click sends nothing more, ${width} px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 260 })
+      const server = await mockWebservice(page)
+      server.delay = 1500
+      const component = await mount('tasksdisplay/WhatIfDisplay/Default')
+      const submit = component.getByRole('button', { name: 'Submit' })
+      await expect(submit).toBeEnabled()
+      await submit.scrollIntoViewIfNeeded()
+      const box = (await submit.boundingBox())!
+      await submit.click()
+      const again = component.getByRole('button', { name: 'run again' })
+      await expect(again).toBeVisible()
+      // Everywhere where Submit was
+      for (const part of [0.1, 0.5, 0.7, 0.9]) {
+        await page.mouse.click(box.x + box.width * part, box.y + box.height / 2)
+      }
+      await again.click()
+      await page.waitForTimeout(300)
+      expect(server.received).toBe(1)
+    })
+  }
+
+  test('a key that is held sends once', async ({ mount, page }) => {
+    const server = await mockWebservice(page)
+    // Longer than the pause between two presses
+    server.delay = 1200
+    const component = await mount('tasksdisplay/WhatIfDisplay/Default')
+    const submit = component.getByRole('button', { name: 'Submit' })
+    await expect(submit).toBeEnabled()
+    // Playwright repeats a key that is pressed again before it is released
+    async function hold(key: string) {
+      for (let count = 0; count < 35; count++) {
+        await page.keyboard.down(key)
+        await page.waitForTimeout(100)
+      }
+      await page.keyboard.up(key)
+    }
+
+    server.failPost = true
+    await submit.focus()
+    await hold('Enter')
+    expect(server.received).toBe(1)
+    await page.waitForTimeout(1100)
+    server.failPost = false
+    await hold(' ')
+    // Space presses a button when it is released
+    await expect.poll(() => server.received).toBe(2)
+
+    await component.getByRole('button', { name: 'run again' }).focus()
+    await page.waitForTimeout(1100)
+    await hold('Enter')
+    expect(server.received).toBe(3)
+    await expect(component.getByRole('listitem')).toHaveCount(2)
+  })
+
+  test('is still sending when it is opened again', async ({ mount, page }) => {
+    const server = await mockWebservice(page)
+    server.delay = 1500
+    const component = await mount('tasksdisplay/WhatIfDisplay/Default')
+    const submit = component.getByRole('button', { name: 'Submit' })
+    await submit.click()
+    await expect.poll(() => server.received).toBe(1)
+    // The mount of the test loads the page again, this one keeps the stores
+    const open = (story: string) =>
+      page.evaluate((id) => (window as any).mount({ story: id }), story)
+    await open('ui/alert/UiAlert/Alerts')
+    await expect(submit).toHaveCount(0)
+    await open('tasksdisplay/WhatIfDisplay/Default')
+    await expect(submit).toBeVisible()
+    await expect(component.getByText('Sent. Change a value, or')).toBeVisible()
+    await expect(submit).toBeDisabled()
+    const again = component.getByRole('button', { name: 'run again' })
+    await expect(again).toBeDisabled()
+    await expect(component.getByRole('listitem')).toHaveCount(1)
+    // An impatient click, just after the answer
+    await again.click()
+    await page.waitForTimeout(300)
+    expect(server.received).toBe(1)
+  })
+
+  test('tells that it was sent, and keeps the focus', async ({
+    mount,
+    page,
+  }) => {
+    await mockWebservice(page)
+    const component = await mount('tasksdisplay/WhatIfDisplay/Default')
+    const told = component.locator('output').filter({ hasNotText: 'T0' }).last()
+    await expect(told).toBeAttached()
+    await expect(told).toBeEmpty()
+    await component.getByRole('button', { name: 'Submit' }).click()
+    await expect(told).toHaveText(/Sent. Change a value, or\s+run again/)
+
+    await component.getByRole('button', { name: /^Remove/ }).focus()
+    await page.keyboard.press('Enter')
+    await expect(component.locator('form')).toBeFocused()
   })
 })

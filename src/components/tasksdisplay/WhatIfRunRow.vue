@@ -250,7 +250,7 @@ const canShowDetails = computed(
 )
 
 const isAsking = ref(false)
-const lastAnswer = ref<ShowRunAnswer>()
+const lastAnswer = ref<Exclude<ShowRunAnswer, 'overtaken'>>()
 const answer = computed(() =>
   lastAnswer.value && lastAnswer.value !== 'shown'
     ? t(`whatIfRuns.answer.${lastAnswer.value}`)
@@ -266,8 +266,7 @@ async function showResult() {
   lastAnswer.value = undefined
   try {
     const result = await showRun({ taskRunId, dispatchTimestamp })
-    if (result === 'unknown') store.setUnknown(run.taskId)
-    else lastAnswer.value = result
+    if (result !== 'overtaken') lastAnswer.value = result
   } finally {
     isAsking.value = false
   }

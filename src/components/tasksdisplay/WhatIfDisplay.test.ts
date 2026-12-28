@@ -51,7 +51,7 @@ vi.mock('@/stores/workflows', () => ({
 }))
 vi.mock('./WhatIfRuns.vue', stub)
 vi.mock('@/stores/whatIfRuns', () => ({
-  useWhatIfRunsStore: () => ({ isSent: () => false }),
+  useWhatIfRunsStore: () => ({ isSent: () => false, isSending: () => false }),
 }))
 
 let cleanup: (() => void) | undefined

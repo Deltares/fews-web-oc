@@ -21,6 +21,11 @@ import { useI18n } from 'vue-i18n'
 import { useWhatIfRunsStore, type WhatIfRun } from '@/stores/whatIfRuns'
 import WhatIfRunRow from './WhatIfRunRow.vue'
 
+const emit = defineEmits<{
+  /** The last row was removed, with the focus in it */
+  emptied: []
+}>()
+
 const { t } = useI18n()
 const store = useWhatIfRunsStore()
 const list = useTemplateRef('list')
@@ -29,6 +34,10 @@ async function remove(run: WhatIfRun) {
   const index = store.rows.indexOf(run)
   store.remove(run.taskId)
   await nextTick()
+  if (store.rows.length === 0) {
+    emit('emptied')
+    return
+  }
   // The focus goes to the button that took the place of this one
   const buttons =
     list.value?.querySelectorAll<HTMLElement>('[data-remove]') ?? []

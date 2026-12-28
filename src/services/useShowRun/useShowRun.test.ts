@@ -131,3 +131,20 @@ test('a dashboard has nodes of its own', async () => {
   setRuns([], ['run'])
   expect(await show('run')).toBe('shown')
 })
+
+test('shows the last one that was asked for, not the last answer', async () => {
+  setRuns(['slow', 'fast'])
+  const answerNow = getTaskRuns.getMockImplementation()!
+  let answerSlow = () => {}
+  getTaskRuns.mockImplementationOnce(async (filter) => {
+    await new Promise<void>((resolve) => (answerSlow = resolve))
+    return answerNow(filter)
+  })
+  const slow = show('slow')
+  expect(await show('fast')).toBe('shown')
+  answerSlow()
+  expect(await slow).toBe('overtaken')
+  await nextTick()
+  expect(shownOnMap.value).toBe('fast')
+  expect(useTaskRunsStore().selectedTaskRunIds).toEqual(['fast'])
+})

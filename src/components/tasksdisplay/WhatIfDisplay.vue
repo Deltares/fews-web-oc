@@ -1,8 +1,14 @@
 <template>
   <div class="tw:flex tw:size-full tw:flex-col tw:overflow-y-hidden">
-    <WhatIfRuns v-if="!hideRuns" class="tw:w-full tw:max-w-200 tw:shrink-0" />
+    <WhatIfRuns
+      v-if="!hideRuns"
+      class="tw:w-full tw:max-w-200 tw:shrink-0"
+      @emptied="form?.focus()"
+    />
     <form
-      class="tw:flex tw:w-full tw:max-w-200 tw:flex-col tw:overflow-y-auto tw:gap-4 tw:p-4"
+      ref="form"
+      tabindex="-1"
+      class="tw:outline-none tw:flex tw:w-full tw:max-w-200 tw:flex-col tw:overflow-y-auto tw:gap-4 tw:p-4"
       @submit.prevent
     >
       <div v-if="whatIfTemplates.length === 1">
@@ -108,7 +114,8 @@
       </div>
     </form>
     <div
-      class="tw:my-2 tw:mx-4 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1"
+      class="tw:relative tw:my-2 tw:mx-4 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1"
+      @keydown.capture="ignoreHeldKey"
     >
       <UiButton
         variant="filled"
@@ -120,18 +127,23 @@
       >
         Submit
       </UiButton>
-      <div v-if="isSent" class="tw:text-sm tw:text-muted">
-        <output>{{ t('whatIfRuns.sent') }}</output>{{ ' '
-        }}<UiButton
+      <!-- Always there, so a screen reader tells what comes in it -->
+      <output
+        class="tw:text-sm tw:text-muted"
+        :class="{ 'tw:absolute': !isSent }"
+      >
+        <template v-if="isSent">{{ t('whatIfRuns.sent') }}{{ ' ' }}</template>
+        <UiButton
+          v-if="isSent"
           size="sm"
           variant="tonal"
-          :disabled="!canSubmit || isPosting"
+          :disabled="!canSubmit || isSending"
           focusable-when-disabled
           @click="runAgain"
         >
           {{ t('whatIfRuns.runAgain') }}
         </UiButton>
-      </div>
+      </output>
     </div>
   </div>
 </template>
@@ -147,7 +159,7 @@ import WhatIfRuns from './WhatIfRuns.vue'
 import WhatIfScenarioSelect from './WhatIfScenarioSelect.vue'
 import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
 
-import { computed, provide, ref, watch } from 'vue'
+import { computed, provide, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ErrorObject } from 'ajv'
 
@@ -217,6 +229,7 @@ const additionalErrors = ref<ErrorObject[]>([])
 const ajv = createJsonFormsAjv()
 
 const isPosting = ref<boolean>(false)
+const form = useTemplateRef('form')
 
 const temporaryWhatIfScenarioName = 'Temporary'
 
@@ -354,25 +367,52 @@ const sentValues = computed(() =>
     ),
   ]),
 )
+/** Also when a form that was closed since is still sending the same */
+const isSending = computed(
+  () =>
+    isPosting.value ||
+    (!isProcessDataTask.value && whatIfRuns.isSending(sentValues.value)),
+)
 const isSent = computed(
-  () => !isProcessDataTask.value && whatIfRuns.isSent(sentValues.value),
+  () =>
+    !isProcessDataTask.value &&
+    (whatIfRuns.isSent(sentValues.value) ||
+      (isSending.value && !isPosting.value)),
 )
 
-const RUN_AGAIN_PAUSE_MS = 1000
-let lastPress = -Infinity
+const PAUSE_MS = 1000
+/** Of the last press, or of the last answer when that came later */
+let lastEvent = -Infinity
+watch(
+  isSending,
+  () => (lastEvent = performance.now()),
+  // Before the answer changes the buttons
+  { flush: 'sync' },
+)
 
-/** Not for a double click, nor for a key that is held down */
+/**
+ * Whether a press is meant for what is on the button now, and not one of a
+ * double click or an impatient one just after the answer.
+ */
+function isIntended(): boolean {
+  const pause = performance.now() - lastEvent
+  lastEvent = performance.now()
+  return pause >= PAUSE_MS
+}
+
+/** A key that is held down is one press, however many runs it could start */
+function ignoreHeldKey(event: KeyboardEvent): void {
+  if (!event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 function runAgain(): Promise<void> | undefined {
-  const pause = performance.now() - lastPress
-  lastPress = performance.now()
-  if (pause < RUN_AGAIN_PAUSE_MS) return
-  return postScenario()
+  if (isIntended()) return postScenario()
 }
 
 function submit(): Promise<void> | undefined {
-  lastPress = performance.now()
-  if (isSent.value) return
-  return postScenario()
+  if (isIntended() && !isSent.value) return postScenario()
 }
 
 async function postScenario() {
@@ -398,6 +438,7 @@ async function postScenario() {
   }
 
   isPosting.value = true
+  if (!isProcessDataTask.value) whatIfRuns.startSending(values)
   try {
     const scenarioId = await submitWhatIfScenario(template)
     if (scenarioId === null) return
@@ -421,7 +462,8 @@ async function postScenario() {
       showSuccessMessage('File download completed')
     } else {
       // The result is a taskId (note: not a taskRunId!)
-      if (taskId) whatIfRuns.add({ ...run, taskId }, values)
+      whatIfRuns.setSent(values, taskId)
+      if (taskId) whatIfRuns.add({ ...run, taskId })
       showStartMessage(
         'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
       )
@@ -435,6 +477,7 @@ async function postScenario() {
     }
   } finally {
     isPosting.value = false
+    whatIfRuns.endSending(values)
   }
 }
 

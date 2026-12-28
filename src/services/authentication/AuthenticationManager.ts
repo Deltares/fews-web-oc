@@ -4,6 +4,8 @@ import { RequestHeaderAuthorization } from '../application-config/ApplicationCon
 
 export class AuthenticationManager {
   userManager!: UserManager
+  /** The user is removed for a new sign-in, not because of a sign-out */
+  isSessionExpired = false
   private user: User | null = null
   private userReady: Promise<void> | null = null
   private userLoaded: Promise<void> | null = null
@@ -46,6 +48,7 @@ export class AuthenticationManager {
     } catch (error) {
       console.error('Silent sign-in failed:', error)
       // Redirect to interactive login as a fallback
+      this.isSessionExpired = true
       await this.userManager.removeUser()
       const base = import.meta.env.BASE_URL
       const redirect =

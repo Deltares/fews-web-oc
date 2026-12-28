@@ -61,8 +61,9 @@ beforeEach(() => {
 
 test('has the last three, newest first, and hidden ones apart', () => {
   const store = useWhatIfRunsStore()
-  store.add(run('hidden', { isHidden: true }), 'h')
-  for (const id of ['a', 'b', 'c', 'd']) store.add(run(id), id)
+  store.add(run('hidden', { isHidden: true }))
+  store.setSent('h', 'hidden')
+  for (const id of ['a', 'b', 'c', 'd']) store.add(run(id))
   expect(ids(store.rows)).toEqual(['d', 'c', 'b'])
   expect(ids(store.runs)).toEqual(['d', 'c', 'b', 'hidden'])
   store.remove('c')
@@ -75,7 +76,8 @@ test('has the last three, newest first, and hidden ones apart', () => {
 
 test('follows a run until it has ended', async () => {
   const store = useWhatIfRunsStore()
-  store.add(run('a'), 'values')
+  store.add(run('a'))
+  store.setSent('values', 'a')
   expect(monitor.watched()).toEqual([])
   monitor.lookups.a = { taskRunId: 'run-a' }
   await nextTick()
@@ -97,7 +99,8 @@ test('follows a run until it has ended', async () => {
 
 test('no answer is not a failure', async () => {
   const store = useWhatIfRunsStore()
-  store.add(run('a'), 'values')
+  store.add(run('a'))
+  store.setSent('values', 'a')
   monitor.lookups.a = { failingSince: 5 }
   await nextTick()
   expect(store.rows[0].status).toBeUndefined()
@@ -124,7 +127,8 @@ test.each([
   ['unknown', () => (monitor.lookups.a = { isUnknown: true })],
 ])('the same can be sent again when it was %s', async (_, end) => {
   const store = useWhatIfRunsStore()
-  store.add(run('a'), 'values')
+  store.add(run('a'))
+  store.setSent('values', 'a')
   expect(store.isSent('values')).toBe(true)
   expect(store.isSent('other')).toBe(false)
   end()
@@ -134,8 +138,10 @@ test.each([
 
 test('an older run that fails does not free the values of the last one', async () => {
   const store = useWhatIfRunsStore()
-  store.add(run('a'), 'values')
-  store.add(run('b'), 'values')
+  store.add(run('a'))
+  store.setSent('values', 'a')
+  store.add(run('b'))
+  store.setSent('values', 'b')
   monitor.lookups.a = { endStatus: TaskStatus.Failed }
   await nextTick()
   expect(store.isSent('values')).toBe(true)
@@ -162,4 +168,41 @@ test('asks once after a reload whether FEWS still has the runs', async () => {
     TaskStatus.Approved,
     'unknown',
   ])
+})
+
+test('a run that was removed from the list still frees its values', async () => {
+  const store = useWhatIfRunsStore()
+  store.add(run('a'))
+  store.setSent('values', 'a')
+  store.remove('a')
+  expect(store.rows).toEqual([])
+  expect(store.isSent('values')).toBe(true)
+  monitor.lookups.a = { endStatus: TaskStatus.Failed }
+  await nextTick()
+  expect(store.isSent('values')).toBe(false)
+})
+
+test('a run that turns up again goes on', async () => {
+  const store = useWhatIfRunsStore()
+  store.add(run('a', { taskRunId: 'run-a' }))
+  monitor.unknownTaskRunIds = ['run-a']
+  await nextTick()
+  expect(store.rows[0].status).toBe('unknown')
+  expect(monitor.watched()).toEqual([])
+
+  // It goes along with the question for another one
+  store.add(run('b', { taskRunId: 'run-b' }))
+  expect(monitor.watched()).toEqual(['run-b', 'run-a'])
+  monitor.unknownTaskRunIds = []
+  monitor.taskRuns = [answer('run-a', TaskStatus.Running)]
+  await nextTick()
+  expect(store.rows[1].status).toBe(TaskStatus.Running)
+})
+
+test('knows what is being sent, also for another form', () => {
+  const store = useWhatIfRunsStore()
+  store.startSending('values')
+  expect(store.isSending('values')).toBe(true)
+  store.endSending('values')
+  expect(store.isSending('values')).toBe(false)
 })
