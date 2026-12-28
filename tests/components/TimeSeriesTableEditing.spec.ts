@@ -110,6 +110,50 @@ test.describe('a row that is inserted while editing', () => {
   }
 })
 
+test.describe('a row is inserted next to the row the user selected', () => {
+  const selected = (row: number) => new Date(timeOf(row)).toISOString()
+
+  for (const { side, inserted } of [
+    { side: 'before', inserted: 1.5 },
+    { side: 'after', inserted: 2.5 },
+  ]) {
+    test(`${side} it, also when the selected time moves on`, async ({
+      mount,
+    }) => {
+      const props = { irregular: true, selected: selected(7) }
+      const component = await mountEditing(mount, props)
+      const userRow = rowAt(component, timeOf(2))
+      await userRow.locator('td[data-column-id="date"]').click()
+
+      // As a following time slider does
+      await component.update({ ...props, selected: selected(8) })
+      await component
+        .getByRole('button', { name: `Insert row ${side} selected row` })
+        .click()
+
+      await expect(rowAt(component, timeOf(inserted))).toHaveCount(1)
+      await expect(userRow).toHaveAttribute('aria-selected', 'true')
+    })
+  }
+
+  test('also when the selected time is in a gap', async ({ mount }) => {
+    // No rows from 05:00 to 18:00
+    const props = { irregular: true, gap: true }
+    const component = await mountEditing(mount, props)
+    await rowAt(component, timeOf(2))
+      .locator('td[data-column-id="date"]')
+      .click()
+
+    await component.update({ ...props, selected: selected(11) })
+    await expect(component.getByTestId('return-to-selected-date')).toBeVisible()
+    await component
+      .getByRole('button', { name: 'Insert row after selected row' })
+      .click()
+
+    await expect(rowAt(component, timeOf(2.5))).toHaveCount(1)
+  })
+})
+
 test.describe('a new row without a value', () => {
   test('says at the row and near Save that it is not saved', async ({
     mount,

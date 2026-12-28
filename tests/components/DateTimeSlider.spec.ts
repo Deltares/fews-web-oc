@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
+import { expectNoViolations } from './axe'
 
 async function visibleTickLabelBoxes(component: Locator) {
   const labels = component.getByTestId('slider-tick-label')
@@ -983,9 +984,9 @@ test.describe('marks and data', () => {
   }) => {
     const component = await mount(story, { width: 1000 })
     const info = component.getByTestId('data-info')
-    await expect(info).toHaveText('Forecast · T0 26 Dec 01:00 · 16 h old')
+    await expect(info).toHaveText('Forecast · T0 26 Dec 19:00 · 14 h old')
     await component.update({ width: 560 })
-    await expect(info).toHaveText('16 h old')
+    await expect(info).toHaveText('T0 19:00 · 14 h')
     await component.update({ width: 390 })
     await expect(info).toHaveCount(0)
     for (const name of ['Previous time step', 'Play', 'Next time step']) {
@@ -1067,4 +1068,152 @@ test('autoplay starts at now again on another map', async ({ mount }) => {
   await component.update({ ...props, before: 60, mapKey: 'other' })
   await expect(slider).toHaveValue('60')
   await expect(component.getByRole('button', { name: 'Pause' })).toBeVisible()
+})
+
+test.describe('the difference of the shown step with now', () => {
+  const story = 'general/DateTimeSlider/FollowingNow'
+  test.use({ timezoneId: 'Europe/Amsterdam', locale: 'en-GB' })
+
+  test('is after the date, with now in its tooltip', async ({
+    mount,
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:32:00Z') })
+    const component = await mount(story)
+    const offset = component.getByTestId('slider-now-offset')
+    await expect(offset).toHaveText('(+28 min)')
+    await expect(component.locator('.datetime-slider__date-time')).toHaveText(
+      '27 Dec 2026, 10:00 CET',
+    )
+    await offset.click()
+    await expect(
+      page.getByRole('tooltip', {
+        name: 'Nearest time step to now, 09:32 CET',
+      }),
+    ).toBeVisible()
+  })
+
+  test('goes on with time, and nothing else moves', async ({ mount, page }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:50:00Z') })
+    const component = await mount(story, {
+      now: '2026-12-27T08:50:00.000Z',
+      withDataInfo: true,
+    })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    const play = component.getByRole('button', { name: 'Play', exact: true })
+    await expect(offset).toHaveText('(+10 min)')
+    const places = async () => [
+      (await info.boundingBox())!.x,
+      (await play.boundingBox())!.x,
+    ]
+    const before = await places()
+
+    // Within a tenth of the step it is quiet, and keeps its room
+    await page.clock.runFor(6 * 60_000)
+    await expect(offset).toHaveCount(0)
+    expect(await places()).toEqual(before)
+
+    // Twenty minutes later the same step is before now
+    await page.clock.runFor(24 * 60_000)
+    await expect(component.getByTestId('selected')).toHaveText(
+      '2026-12-27T09:00:00.000Z',
+    )
+    await expect(offset).toHaveText('(-20 min)')
+    expect(await places()).toEqual(before)
+  })
+
+  test('is quiet for a radar until its pictures run behind', async ({
+    mount,
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:28:00Z') })
+    // Pictures of every 5 minutes, up to 08:30
+    const component = await mount(story, {
+      now: '2026-12-27T08:28:00.000Z',
+      stepMinutes: 5,
+      until: '2026-12-27T08:30:00.000Z',
+      withDataInfo: true,
+    })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    await expect(component.getByTestId('selected')).toHaveText(
+      '2026-12-27T08:30:00.000Z',
+    )
+    await expect(offset).toHaveCount(0)
+    const before = (await info.boundingBox())!.x
+
+    // No newer picture comes: first still quiet, then not
+    await page.clock.runFor(6 * 60_000)
+    await expect(offset).toHaveCount(0)
+    expect((await info.boundingBox())!.x).toBe(before)
+    await page.clock.runFor(8 * 60_000)
+    await expect(offset).toHaveText('(-12 min)')
+    expect((await info.boundingBox())!.x).toBe(before)
+  })
+
+  test('takes the next step within half a minute', async ({ mount, page }) => {
+    await page.clock.install({ time: new Date('2026-12-27T08:29:40Z') })
+    const component = await mount(story, { now: '2026-12-27T08:29:40.000Z' })
+    const selected = component.getByTestId('selected')
+    await expect(selected).toHaveText('2026-12-27T08:00:00.000Z')
+    await page.clock.runFor(30_000)
+    await expect(selected).toHaveText('2026-12-27T09:00:00.000Z')
+  })
+
+  test('is not of picture B, and nothing moves', async ({ mount }) => {
+    const component = await mount(story, { withDataInfo: true })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    await expect(offset).toBeVisible()
+    const before = (await info.boundingBox())!.x
+
+    await component.update({ withDataInfo: true, isOtherShown: true })
+    await expect(offset).toHaveCount(0)
+    await expect(component).not.toContainText('Nearest time step')
+    // The mark "A" comes before the date, and takes the same room in both
+    await component.update({ withDataInfo: true, isOtherShown: false })
+    await expect(offset).toBeVisible()
+    expect((await info.boundingBox())!.x).toBe(before)
+  })
+
+  test('is not there when the user chooses a time, or FEWS specifies one', async ({
+    mount,
+  }) => {
+    const component = await mount(story, {
+      specified: '2026-12-27T08:32:00.000Z',
+    })
+    await expect(component.getByTestId('selected')).toHaveText(
+      '2026-12-27T09:00:00.000Z',
+    )
+    await expect(component.getByTestId('slider-now-offset')).toHaveCount(0)
+    await component.update({ specified: '' })
+    await component
+      .getByRole('button', { name: 'Next time step', exact: true })
+      .click()
+    await expect(component.getByTestId('slider-now-offset')).toHaveCount(0)
+  })
+
+  test('gives way before what the data is, and stays for a screen reader', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { width: 900, withDataInfo: true })
+    const offset = component.getByTestId('slider-now-offset')
+    const info = component.getByTestId('data-info')
+    await expect(offset).toBeVisible()
+    await expect(info).toHaveText('Forecast · T0 26 Dec 19:00 · 14 h old')
+
+    await component.update({ width: 640, withDataInfo: true })
+    await expect(offset).toHaveCount(0)
+    await expect(info).toHaveText('Forecast · T0 26 Dec 19:00 · 14 h old')
+    await expect(component).toContainText(
+      /\(\+28 min\) Nearest time step to now, 09:32 CET/,
+    )
+  })
+
+  test('has no accessibility violations', async ({ mount, page }) => {
+    const component = await mount(story, { theme: 'dark' })
+    await expect(component.getByTestId('slider-now-offset')).toBeVisible()
+    await expectNoViolations(page)
+  })
 })

@@ -153,7 +153,12 @@ function storyValue(row: number, column: number, base: number) {
  * forecast from T0 for two days; all other times have no value and the flag
  * FEWS gives those.
  */
-function forecastTable(rowCount: number, firstRow = 0, editable = false) {
+function forecastTable(
+  rowCount: number,
+  firstRow = 0,
+  editable = false,
+  gapHours = 0,
+) {
   const config: ChartConfig = { id: 'forecast', title: 'Forecast', series: [] }
   const series: Record<string, Series> = {}
   parameters.forEach((parameter, parameterIndex) => {
@@ -173,6 +178,8 @@ function forecastTable(rowCount: number, firstRow = 0, editable = false) {
         const events: SeriesData[] = []
         for (let row = firstRow; row < firstRow + rowCount; row++) {
           const time = start.getTime() + row * tenMinutes
+          const afterT0 = time - storyT0.getTime()
+          if (afterT0 > 0 && afterT0 < gapHours * hour) continue
           const hasValue =
             kind === 'Hindcast'
               ? time <= storyT0.getTime()
@@ -210,6 +217,8 @@ export const Forecast = defineComponent({
       default: () => [storyT0.toISOString()],
     },
     rows: { type: Number, default: 1152 },
+    /** Hours after T0 without rows */
+    gapHours: { type: Number, default: 0 },
     width: { type: String, default: '100%' },
     height: { type: String, default: '600px' },
     /** 'compact', 'comfortable' or 'touch'; empty for that of the page */
@@ -234,7 +243,7 @@ export const Forecast = defineComponent({
     systemTimeAuthority.setFallbackRunningNow(now)
     const systemTime = useSystemTimeStore()
     systemTime.systemTime = now
-    const table = forecastTable(props.rows, 0, props.editable)
+    const table = forecastTable(props.rows, 0, props.editable, props.gapHours)
     const config = ref(table.config)
     const resources = ref(table.series)
     const selectedDate = ref(

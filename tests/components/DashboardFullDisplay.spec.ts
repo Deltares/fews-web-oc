@@ -494,11 +494,11 @@ test.describe('the full display of a dashboard panel', () => {
     await page.keyboard.press('Enter')
     await expect(route).toHaveText(chosen)
 
-    // A map for every six hours: the time before, of its four
+    // A map for every six hours: the nearest of its four times
     await component.getByRole('button', { name: 'Other node' }).click()
     await expect(route).toHaveText(other)
     await expect(slider).toHaveAttribute('max', '3')
-    await expect(slider).toHaveValue('0')
+    await expect(slider).toHaveValue('1')
     await expect(follow).toHaveAttribute('aria-pressed', 'false')
 
     await component.getByRole('button', { name: 'Browser back' }).click()
@@ -512,7 +512,7 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(slider).toHaveAttribute('max', '3')
     await page.waitForTimeout(600)
     await expect(follow).toHaveAttribute('aria-pressed', 'false')
-    await expect(slider).toHaveValue('0')
+    await expect(slider).toHaveValue('1')
     await expect(route).toHaveText(other)
   })
 

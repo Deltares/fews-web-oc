@@ -315,9 +315,9 @@ export const Marks = defineComponent({
             doFollowNow: false,
             runStart: new Date(start + props.runHour * HOUR_MS),
             dataInfo: [
-              'Forecast · T0 26 Dec 01:00 · 16 h old',
-              'T0 26 Dec 01:00 · 16 h old',
-              '16 h old',
+              'Forecast · T0 26 Dec 19:00 · 14 h old',
+              'T0 26 Dec 19:00 · 14 h old',
+              'T0 19:00 · 14 h',
             ],
           },
           {
@@ -333,5 +333,74 @@ export const Marks = defineComponent({
           },
         ),
       ])
+  },
+})
+
+/**
+ * A slider that follows now, on made-up days: now is between two steps. The
+ * step that is shown is the nearest one.
+ */
+export const FollowingNow = defineComponent({
+  props: {
+    width: { type: Number, default: 900 },
+    /** ISO time of now when the story opens */
+    now: { type: String, default: '2026-12-27T08:32:00.000Z' },
+    stepMinutes: { type: Number, default: 60 },
+    /** ISO time of the last step; by default the steps go on for days */
+    until: { type: String, default: '' },
+    /** A time that FEWS specifies, which is then followed */
+    specified: { type: String, default: '' },
+    withDataInfo: { type: Boolean, default: false },
+    /** The map shows its kept picture B */
+    isOtherShown: { type: Boolean, default: false },
+    theme: {
+      type: String as PropType<'light' | 'dark'>,
+      default: 'light',
+    },
+  },
+  setup(props) {
+    systemTimeAuthority.setFallbackRunningNow(new Date(props.now))
+    const start = Date.UTC(2026, 11, 26)
+    const storyDates = computed(() => {
+      const step = props.stepMinutes * 60_000
+      const end = props.until
+        ? Date.parse(props.until) + 1
+        : start + 3 * 24 * 3_600_000
+      return Array.from(
+        { length: Math.ceil((end - start) / step) },
+        (_, i) => new Date(start + i * step),
+      )
+    })
+    const selectedDate = ref<Date>()
+    const doFollowNow = ref(true)
+    return () =>
+      h(UiThemeProvider, { theme: props.theme, withBackground: true }, () =>
+        h('div', { style: `padding-top: 120px; width: ${props.width}px` }, [
+          h(DateTimeSlider, {
+            dates: storyDates.value,
+            now: props.specified ? new Date(props.specified) : undefined,
+            selectedDate: selectedDate.value,
+            'onUpdate:selectedDate': (date: Date) =>
+              (selectedDate.value = date),
+            doFollowNow: doFollowNow.value,
+            'onUpdate:doFollowNow': (value: boolean) =>
+              (doFollowNow.value = value),
+            isCompared: props.isOtherShown,
+            isOtherShown: props.isOtherShown,
+            dataInfo: props.withDataInfo
+              ? [
+                  'Forecast · T0 26 Dec 19:00 · 14 h old',
+                  'T0 26 Dec 19:00 · 14 h old',
+                  'T0 19:00 · 14 h',
+                ]
+              : [],
+          }),
+          h(
+            'output',
+            { 'data-testid': 'selected' },
+            selectedDate.value?.toISOString(),
+          ),
+        ]),
+      )
   },
 })

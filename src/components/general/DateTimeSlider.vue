@@ -149,6 +149,7 @@
       <slot name="after-date"></slot>
       <SliderDataInfo
         :texts="dataInfo"
+        :offset="stepOffset"
         @omitted="emit('dataInfoOmitted', $event)"
       />
       <div class="play-controls">
@@ -260,7 +261,12 @@ import {
 } from '@/lib/date/formatDisplayDate'
 import { getEquallySpacedSliderTicks } from '@/lib/date/sliderTicks'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
-import { findDateIndex, findNearestDateIndex } from '@/lib/utils/dates'
+import { findNearestDateIndex, getStepAround } from '@/lib/utils/dates'
+import {
+  formatStepOffset,
+  getStepOffsetWidths,
+  type StepOffset,
+} from '@/lib/time/stepOffset'
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 import { useCurrentTime } from '@/services/useCurrentTime'
@@ -278,7 +284,6 @@ interface Properties {
   /** The time of the picture on the map, which comes after that of the slider */
   pictureDate?: Date
   playInterval?: number
-  followNowInterval?: number
   /** Play by itself from the start, over the recent part */
   autoPlay?: boolean
   /** Which map the dates are of; autoplay starts again on another one */
@@ -296,7 +301,6 @@ interface Properties {
 const props = withDefaults(defineProps<Properties>(), {
   isLoading: false,
   playInterval: 1000,
-  followNowInterval: 60000,
   autoPlay: false,
   dataInfo: () => [],
 })
@@ -326,6 +330,8 @@ const busy = defineModel<boolean>('busy', { default: false })
 const playIncrement = 1
 const stepIncrement = 1
 const dateIndex = ref(0)
+/** The now that the step was chosen for, when following */
+const followedTime = ref<number>()
 
 const defaultSpeed = 1
 const currentSpeed = ref(defaultSpeed)
@@ -333,11 +339,11 @@ const availableSpeeds = [0.5, 1, 2, 4]
 
 const playTimeoutTimer = ref<ReturnType<typeof setTimeout>>()
 
-let followNowIntervalTimer: ReturnType<typeof setInterval> | null = null
 const sliderContainer = ref<HTMLElement>()
 const dragGestureStartY = ref(0)
 const isTrackingDragGesture = ref(false)
 
+const MINUTE_MS = 60_000
 const DRAG_UP_THRESHOLD_PX = 24
 // How long the tick label under the finger stays after the finger is lifted
 const TOUCH_TICK_LABEL_HIDE_DELAY_MS = 1000
@@ -364,6 +370,11 @@ const playMenuLabel = computed(() =>
 )
 
 const currentTime = useCurrentTime()
+
+// Following keeps up with the time, which is renewed twice a minute
+watch(currentTime, () => {
+  if (doFollowNow.value) setDateToNow()
+})
 
 // What plays by itself: the recent part, unless the user chose all of it
 const loopChoice = useStorage<string>(
@@ -412,6 +423,29 @@ function isInLoop(index: number): boolean {
   return !!range && index >= range.start && index <= range.end
 }
 
+/**
+ * How far the step that is shown is from now, while the slider follows now. A
+ * time that FEWS specifies is not now.
+ */
+const stepOffset = computed<StepOffset | undefined>(() => {
+  const shown = props.dates[dateIndex.value]
+  const followed = followedTime.value
+  if (!isFollowing.value || props.now || !shown) return undefined
+  if (followed === undefined) return undefined
+  // Whole minutes, as the clock in the header shows them
+  const now = Math.floor(followed / MINUTE_MS) * MINUTE_MS
+  const step = getStepAround(props.dates, now, (date) => date.getTime())
+  const text = formatStepOffset(shown.getTime() - now, step)
+  return {
+    // Of A only: nothing is told while the map shows picture B
+    text: props.isOtherShown ? undefined : text,
+    hint: t('timeControl.nearestStepToNow', {
+      time: formatDisplayDate(now, 'timeZone'),
+    }),
+    widths: [...getStepOffsetWidths(step), ...(text ? [text] : [])],
+  }
+})
+
 // Seconds only take room, unless the dates need them
 const dateFormat = computed(() =>
   props.dates.some((date) => date.getTime() % 60_000 !== 0)
@@ -450,13 +484,18 @@ watch(
   () => props.selectedDate,
   (selectedDate) => {
     if (selectedDate === undefined) return
-    let index = findDateIndex(props.dates, selectedDate)
+    let index = nearestIndex(selectedDate)
     if (index === dateIndex.value) return
     // A time that was chosen elsewhere, such as a snapshot, ends playing
     stopPlay()
     dateIndex.value = index
   },
 )
+
+/** The step to show for a time; the first one without dates */
+function nearestIndex(date: Date): number {
+  return Math.max(findNearestDateIndex(props.dates, date), 0)
+}
 
 // The dates of another map arrive later than its key, or together with it
 let isOtherMap = false
@@ -484,8 +523,7 @@ watch(
       // the result does not depend on the order in which the dates arrive
       showRequestedDate()
     } else if (props.selectedDate) {
-      const oldDate = props.selectedDate
-      dateIndex.value = findDateIndex(props.dates, oldDate)
+      dateIndex.value = nearestIndex(props.selectedDate)
     }
     if (restartsAutoPlay && props.dates.length > 1) startAutoPlay()
   },
@@ -570,12 +608,12 @@ const dateParts = computed(() => {
 // One date of every width. All digits are equally wide, so dates that only
 // differ in their digits are too.
 const widestDates = computed(() => {
-  return widest(
+  return onePerWidth(
     props.dates.map((date) => formatDisplayDate(date, dateFormat.value)),
   )
 })
 const widestShortDates = computed(() =>
-  widest(
+  onePerWidth(
     props.dates.map((date) => {
       const parts = formatDisplayDateParts(date, dateFormat.value)
       return `${parts.shortDate}${parts.time}${parts.zone}`
@@ -583,7 +621,7 @@ const widestShortDates = computed(() =>
   ),
 )
 
-function widest(texts: string[]): string[] {
+function onePerWidth(texts: string[]): string[] {
   const dates = new Map<string, string>()
   for (const text of texts) dates.set(text.replace(/\d/g, '0'), text)
   return [...dates.values()]
@@ -667,35 +705,25 @@ watch(
   doFollowNow,
   (newVal) => {
     if (newVal) {
-      startFollowTimer()
-    } else {
-      stopFollowTimer()
+      stopPlay()
+      setDateToNow()
+    } else if (isAutoPlaying.value) {
       // A time was chosen elsewhere, such as in the address or a snapshot
-      if (isAutoPlaying.value) stopPlay()
+      stopPlay()
     }
   },
   { immediate: true },
 )
 
-function startFollowTimer(): void {
-  stopPlay()
-  setDateToNow()
-  followNowIntervalTimer = setInterval(setDateToNow, props.followNowInterval)
-}
-
 function stopFollowNow(): void {
   doFollowNow.value = false
-}
-
-function stopFollowTimer(): void {
-  if (followNowIntervalTimer) clearInterval(followNowIntervalTimer)
-  followNowIntervalTimer = null
 }
 
 function setDateToNow(): void {
   if (isAutoPlaying.value) return
   const now = props.now ?? systemTimeAuthority.now()
-  dateIndex.value = Math.max(findNearestDateIndex(props.dates, now), 0)
+  followedTime.value = now.getTime()
+  dateIndex.value = nearestIndex(now)
 }
 
 function isSliderGestureElement(target: EventTarget | null): boolean {
@@ -942,7 +970,6 @@ onUnmounted(() => {
   hideTouchTick()
   stopDragGestureTracking()
   showSnapshotFrames.value = false
-  stopFollowTimer()
 })
 </script>
 

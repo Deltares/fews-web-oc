@@ -46,7 +46,8 @@ test('says the age of a forecast in the legend when the slider cannot', async ({
   await mount(story, { layer: 'run' })
   await expect(page.getByTestId('data-info')).toHaveCount(0)
   await expect(page.getByRole('figure', { name: 'Map legend' })).toContainText(
-    /Seasonal \(max 30\)\s+· \d+ d old/,
+    // On a line of its own, as it does not fit after the title
+    /Seasonal \(max 30\)\s+T0 .+ · \d+ d/,
   )
 })
 

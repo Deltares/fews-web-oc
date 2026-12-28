@@ -12,6 +12,7 @@ export const displayDateFormats = {
   timeSeconds,
   dateTime,
   dateTimeSeconds,
+  timeZone: { ...time, ...zone },
   dateTimeZone: { ...dateTime, ...zone },
   dateTimeSecondsZone: { ...dateTimeSeconds, ...zone },
   // Without the year, for narrow lists. See `toShortHumanReadableDate`.
