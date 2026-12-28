@@ -244,6 +244,7 @@ import { menuItemClasses } from '@/components/ui/menu/classes'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import {
   computed,
+  onBeforeUnmount,
   onMounted,
   onUnmounted,
   ref,
@@ -308,8 +309,8 @@ const emit = defineEmits<{
   'update:selectedDate': [date: Date]
   /** The slider has no room for what the data is, not even its short form */
   dataInfoOmitted: [isOmitted: boolean]
-  /** The user chose a time, also when it is the one that was shown */
-  timeChosen: []
+  /** The slider goes while it plays: it did not come to a stop */
+  playAbandoned: []
 }>()
 
 const { t } = useI18n()
@@ -319,14 +320,19 @@ const showSnapshotFrames = defineModel<boolean>('showSnapshotFrames', {
   default: false,
 })
 /**
- * A time that was asked for from outside, such as the time in the URL. The
- * slider shows the date nearest to it, again each time the dates change, and
- * says so when that is another time. It is not the choice of the user: the
- * slider forgets it when the user chooses a time.
+ * The time to show whatever the dates are: the time in the URL, or the one
+ * that was chosen before in another display. The slider shows the date nearest
+ * to it, again each time the dates change, and says so when that is another
+ * time. It is forgotten when the user chooses a time in this slider.
  */
 const requestedDate = defineModel<Date | undefined>('requestedDate')
-/** The user is choosing a time: the slider plays or is dragged */
+/** The slider plays or is dragged: what it shows is not yet chosen */
 const busy = defineModel<boolean>('busy', { default: false })
+/**
+ * The time that is shown stays, but the user did not choose it: it does not go
+ * along to other displays. Cleared when the user chooses a time.
+ */
+const isHeld = defineModel<boolean>('held', { default: false })
 
 // Step size when playing an animation, and when clicking the previous and next frame buttons.
 const playIncrement = 1
@@ -340,6 +346,9 @@ const currentSpeed = ref(defaultSpeed)
 const availableSpeeds = [0.5, 1, 2, 4]
 
 const playTimeoutTimer = ref<ReturnType<typeof setTimeout>>()
+// Watch handle allows for unwatching a watch
+// https://vuejs.org/guide/essentials/watchers.html#stopping-a-watcher
+const playLoadingWatchHandle = ref<WatchHandle>()
 
 const sliderContainer = ref<HTMLElement>()
 const dragGestureStartY = ref(0)
@@ -584,10 +593,17 @@ const nowButtonIcon = computed(() => {
   const iconName = 'mdi-clock'
   return hasSpecifiedNow ? iconName : `${iconName}-outline`
 })
-const isPlaying = computed(() => playTimeoutTimer.value !== undefined)
+// Also while it waits for the picture to load before it starts
+const isPlaying = computed(
+  () =>
+    playTimeoutTimer.value !== undefined ||
+    playLoadingWatchHandle.value !== undefined,
+)
+// At once: the display must not take the first step for a chosen time
 watch(
   () => isPlaying.value || isTrackingDragGesture.value,
   (isBusy) => (busy.value = isBusy),
+  { flush: 'sync' },
 )
 const playButtonIcon = computed(() =>
   isPlaying.value ? 'mdi-pause' : 'mdi-play',
@@ -694,8 +710,18 @@ function toggleFollowNow(): void {
     setDateToNow()
     return
   }
-  if (doFollowNow.value) stopFollowNow()
-  else doFollowNow.value = true
+  if (!doFollowNow.value) {
+    doFollowNow.value = true
+    return
+  }
+  // Stays at the last step there has been, not at one that is yet to come
+  isHeld.value = true
+  doFollowNow.value = false
+  changeByHand(() => {
+    const now = (props.now ?? systemTimeAuthority.now()).getTime()
+    const last = props.dates.findLastIndex((date) => date.getTime() <= now)
+    dateIndex.value = Math.max(last, 0)
+  })
 }
 
 function changeByHand(change: () => void): void {
@@ -718,9 +744,10 @@ watch(
   { immediate: true },
 )
 
+/** For what the user does to choose a time */
 function stopFollowNow(): void {
   doFollowNow.value = false
-  emit('timeChosen')
+  isHeld.value = false
 }
 
 function setDateToNow(): void {
@@ -809,7 +836,7 @@ function onTouchEnd(): void {
 function togglePlay(): void {
   // To play or to stop is a choice of the user; to play by itself is not
   requestedDate.value = undefined
-  if (playTimeoutTimer.value) {
+  if (isPlaying.value) {
     // To stop is to choose the time on the map
     stopFollowNow()
     stopPlay()
@@ -836,10 +863,6 @@ function startAutoPlay(): void {
   schedulePlay()
 }
 
-// Watch handle allows for unwatching a watch
-// https://vuejs.org/guide/essentials/watchers.html#stopping-a-watcher
-const playLoadingWatchHandle = ref<WatchHandle>()
-
 // Stops watching the loading state and cleans up the watch handle
 function unwatchPlayLoading(): void {
   playLoadingWatchHandle.value?.()
@@ -848,11 +871,9 @@ function unwatchPlayLoading(): void {
 
 function stopPlay(): void {
   isAutoPlaying.value = false
-  if (playTimeoutTimer.value) {
-    unwatchPlayLoading()
-    clearTimeout(playTimeoutTimer.value)
-    playTimeoutTimer.value = undefined
-  }
+  unwatchPlayLoading()
+  clearTimeout(playTimeoutTimer.value)
+  playTimeoutTimer.value = undefined
 }
 
 function play(): void {
@@ -962,6 +983,14 @@ onMounted(() => {
   window.addEventListener('touchcancel', onTouchEnd)
 })
 
+onBeforeUnmount(() => {
+  const isAbandoned = isPlaying.value && !isAutoPlaying.value
+  stopPlay()
+  if (isAbandoned) emit('playAbandoned')
+  // The watcher does not report this any more
+  busy.value = false
+})
+
 onUnmounted(() => {
   sliderContainer.value?.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('pointermove', onPointerMove)
@@ -1039,9 +1068,12 @@ onUnmounted(() => {
   white-space: pre;
 }
 
+/* Takes only the room that is left, so the date of the slider loses nothing to
+   it; it comes before what the data is (SliderDataInfo) */
 .datetime-slider__unavailable {
   display: flex;
-  flex: 0 1000 auto;
+  flex: 1000 1 0;
+  max-width: max-content;
   min-width: var(--ui-icon-size-sm, 1rem);
   margin-inline-start: 0.5rem;
   color: var(--ui-muted);

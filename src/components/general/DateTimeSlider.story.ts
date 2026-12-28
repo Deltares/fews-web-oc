@@ -135,6 +135,63 @@ export const Stateful = defineComponent({
 export const NoDates = () => h(DateTimeSlider, { dates: [] })
 
 /**
+ * What the slider tells a display about the choice of the user. It follows a
+ * specified time between the hours of a made-up day.
+ */
+export const Choosing = defineComponent({
+  props: {
+    now: { type: String, default: '2026-12-25T10:40:00.000Z' },
+    autoPlay: { type: Boolean, default: false },
+    isLoading: { type: Boolean, default: false },
+    /** The display has no slider any more */
+    isRemoved: { type: Boolean, default: false },
+  },
+  setup(props) {
+    const hourly = Array.from(
+      { length: 24 },
+      (_, hour) => new Date(Date.UTC(2026, 11, 25, hour)),
+    )
+    const selectedDate = ref<Date>()
+    const doFollowNow = ref(true)
+    const busy = ref(false)
+    const held = ref(false)
+    const abandoned = ref(0)
+    const changesAtStart = dateChangesByHand.value
+    const output = (name: string, value: unknown) =>
+      h('output', { 'data-testid': name }, String(value))
+    return () =>
+      h('div', { style: 'padding-top: 120px; width: 700px' }, [
+        props.isRemoved
+          ? null
+          : h(DateTimeSlider, {
+              dates: hourly,
+              now: new Date(props.now),
+              autoPlay: props.autoPlay,
+              isLoading: props.isLoading,
+              playInterval: 100,
+              selectedDate: selectedDate.value,
+              'onUpdate:selectedDate': (date: Date) =>
+                (selectedDate.value = date),
+              doFollowNow: doFollowNow.value,
+              'onUpdate:doFollowNow': (value: boolean) =>
+                (doFollowNow.value = value),
+              busy: busy.value,
+              'onUpdate:busy': (value: boolean) => (busy.value = value),
+              held: held.value,
+              'onUpdate:held': (value: boolean) => (held.value = value),
+              onPlayAbandoned: () => abandoned.value++,
+            }),
+        output('selected', selectedDate.value?.toISOString()),
+        output('following', doFollowNow.value),
+        output('busy', busy.value),
+        output('held', held.value),
+        output('abandoned', abandoned.value),
+        output('by-hand', dateChangesByHand.value - changesAtStart),
+      ])
+  },
+})
+
+/**
  * A time that was asked for from outside, such as the time in the URL, while
  * the dates of the display arrive. `steps` are the hours between the dates
  * of each source that has answered so far, on a made-up day.

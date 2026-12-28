@@ -327,6 +327,22 @@ describe('the time in the URL', () => {
     unmount()
   })
 
+  // The write is under way while the user chooses the next time
+  it('keeps the newest time for other displays when an older one arrives in the URL', async () => {
+    const { display, linkTime, router, unmount } = await chooseLater()
+    router.beforeEach(
+      () => new Promise<void>((resolve) => setTimeout(resolve, slowMs)),
+    )
+    const newest = '2026-12-25T08:00:00.000Z'
+    // The write of `later` starts after the rest, and arrives a second on
+    await vi.advanceTimersByTimeAsync(1200)
+    display.selectedDate.value = new Date(newest)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    expect(linkTime.value).toBe(newest)
+    unmount()
+  })
+
   it('is taken over when the browser goes back within the display', async () => {
     const { display, router, unmount } = await mountDisplay(`/map?time=${time}`)
     // The user clicks a location: another entry, the same display

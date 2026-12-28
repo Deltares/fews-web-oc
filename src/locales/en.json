@@ -174,7 +174,7 @@
     "nextPeriod": "Next period",
     "enterDateTime": "Enter a date and time",
     "skippedTime": "The clock skips this time, as summer time starts",
-    "requestedUnavailable": "Requested time {time} is not available here",
+    "requestedUnavailable": "{time} is not available here",
     "browserTime": "Browser time",
     "browserTimeZone": "Browser time zone",
     "days": "Days",
