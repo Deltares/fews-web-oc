@@ -1,0 +1,207 @@
+[
+  {
+    "name": "headings",
+    "html": "<h1>Flood report</h1><h2>Meuse and Rhine</h2><h3>Stations</h3><h4>Detail level</h4><h5>Five</h5><h6>Six</h6><p>Text below.</p>",
+    "expected": "FLOOD REPORT\n\n\nMEUSE AND RHINE\n\n\nSTATIONS\n\nDETAIL LEVEL\n\nFIVE\n\nSIX\n\nText below."
+  },
+  {
+    "name": "paragraphs and blocks",
+    "html": "<div>First block</div><div>Second block</div><p>A paragraph.</p><p>Another paragraph.</p><section>Section</section><article>Article</article>",
+    "expected": "First block\nSecond block\n\nA paragraph.\n\nAnother paragraph.\n\nSection\nArticle"
+  },
+  {
+    "name": "empty paragraphs keep their blank lines",
+    "html": "<p>Above</p><p></p><p></p><p>Below</p>",
+    "expected": "Above\n\n\n\n\n\nBelow"
+  },
+  {
+    "name": "line breaks",
+    "html": "<p>Line one<br>Line two<br><br>Line four</p><br><p>After a break</p>",
+    "expected": "Line one\nLine two\n\nLine four\n\n\nAfter a break"
+  },
+  {
+    "name": "bold, italic and other inline marks",
+    "html": "<p>A <strong>bold</strong>, <em>italic</em>, <u>under</u>, <s>struck</s>, H<sub>2</sub>O, m<sup>3</sup>/s, <mark>marked</mark> and <code>code</code> word.</p><p><b>Glued</b><i>together</i></p>",
+    "expected": "A bold, italic, under, struck, H2O, m3/s, marked and code word.\n\nGluedtogether"
+  },
+  {
+    "name": "links",
+    "html": "<p>See <a href=\"https://example.com/a\">the forecast</a> now.</p><p><a href=\"https://example.com\">https://example.com</a></p><p><a href=\"mailto:duty@example.com\">duty@example.com</a></p><p><a href=\"mailto:duty@example.com\">Mail the duty officer</a></p><p><a href=\"#section\">Jump</a></p><p><a href=\"\">Empty href</a></p><p><a>No href</a></p><p><a href=\"https://example.com/empty\"></a></p><p>Glued<a href=\"/relative/path\">link</a>text</p>",
+    "expected": "See the forecast [https://example.com/a] now.\n\nhttps://example.com [https://example.com]\n\nduty@example.com [duty@example.com]\n\nMail the duty officer [duty@example.com]\n\nJump\n\nEmpty href\n\nNo href\n\nhttps://example.com/empty\n\nGluedlink [/relative/path]text"
+  },
+  {
+    "name": "link in a heading",
+    "html": "<h2>Read <a href=\"https://example.com/Path\">the Manual</a></h2>",
+    "expected": "READ THE MANUAL [https://example.com/Path]"
+  },
+  {
+    "name": "unordered list",
+    "html": "<p>Before</p><ul><li>One</li><li>Two<ul><li>Two a</li><li>Two b<ul><li>Deep</li></ul></li></ul></li><li>Three</li></ul><p>After</p>",
+    "expected": "Before\n\n * One\n * Two\n   * Two a\n   * Two b\n     * Deep\n * Three\n\nAfter"
+  },
+  {
+    "name": "ordered lists with start and type",
+    "html": "<ol><li>One</li><li>Two<ol type=\"a\"><li>sub a</li><li>sub b</li></ol></li></ol><ol start=\"9\"><li>Nine</li><li>Ten</li></ol><ol type=\"i\"><li>i</li><li>ii</li><li>iii</li><li>iv</li></ol><ol type=\"I\" start=\"4\"><li>Four</li></ol><ol type=\"A\" start=\"26\"><li>Z</li><li>AA</li></ol>",
+    "expected": " 1. One\n 2. Two\n    a. sub a\n    b. sub b\n\n 9.  Nine\n 10. Ten\n\n i.   i\n ii.  ii\n iii. iii\n iv.  iv\n\n IV. Four\n\n Z.  Z\n AA. AA"
+  },
+  {
+    "name": "list items with paragraphs, as the report editor makes them",
+    "html": "<ul><li><p>First item</p></li><li><p>Second item</p><ul><li><p>Nested item</p></li></ul></li></ul><ol><li><p>Numbered</p></li></ol>",
+    "expected": " * First item\n\n * Second item\n   \n   * Nested item\n\n 1. Numbered"
+  },
+  {
+    "name": "long list item wraps with indent",
+    "html": "<ol><li>water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising steadily </li></ol>",
+    "expected": " 1. water level rising steadily water level rising steadily water level rising steadily water level rising steadily water level\n    rising steadily water level rising steadily water level rising steadily water level rising steadily water level rising\n    steadily water level rising steadily water level rising steadily water level rising steadily"
+  },
+  {
+    "name": "empty list and list with text",
+    "html": "<ul></ul><ul>\n  <li>A</li>\n  <li></li>\n</ul><p>end</p>",
+    "expected": " * A\n * \n\nend"
+  },
+  {
+    "name": "blockquote",
+    "html": "<p>He said:</p><blockquote><p>Keep the sluices closed.</p><p>Until six.</p></blockquote><blockquote>a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river </blockquote><p>Done.</p>",
+    "expected": "He said:\n\n> Keep the sluices closed.\n> \n> Until six.\n\n> a long quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long\n> quoted sentence about the river a long quoted sentence about the river a long quoted sentence about the river a long quoted\n> sentence about the river a long quoted sentence about the river\n\nDone."
+  },
+  {
+    "name": "preformatted",
+    "html": "<p>Log:</p><pre><code>12:00  level 1.25\n13:00    level 1.40\n\n14:00 done</code></pre><p>end</p>",
+    "expected": "Log:\n\n12:00  level 1.25\n13:00    level 1.40\n\n14:00 done\n\nend"
+  },
+  {
+    "name": "horizontal rule",
+    "html": "<p>Above</p><hr><p>Below</p>",
+    "expected": "Above\n\n----------------------------------------------------------------------------------------------------------------------------------\n\nBelow"
+  },
+  {
+    "name": "entities and no-break spaces",
+    "html": "<p>Fish &amp; chips &lt;tag&gt; &quot;quoted&quot; &euro;5 &deg;C &copy; &hellip; &mdash; A&nbsp;B &nbsp;&nbsp;C</p><p>&nbsp;</p><p>after</p>",
+    "expected": "Fish & chips <tag> \"quoted\" €5 °C © … — A B   C\n\n \n\nafter"
+  },
+  {
+    "name": "whitespace collapsing",
+    "html": "  <p>\n   Lots   of\t\twhitespace\n   here  </p>\n\n  <div>  and <span> spaced </span> <span>spans</span>  </div>  ",
+    "expected": "Lots of whitespace here\n\nand spaced spans"
+  },
+  {
+    "name": "wrapping at 130 characters",
+    "html": "<p>The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. </p>",
+    "expected": "The water level at the station rises slowly during the night. The water level at the station rises slowly during the night. The\nwater level at the station rises slowly during the night. The water level at the station rises slowly during the night. The water\nlevel at the station rises slowly during the night. The water level at the station rises slowly during the night. The water level\nat the station rises slowly during the night."
+  },
+  {
+    "name": "long words are not split",
+    "html": "<p>Start xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end</p><p>yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</p><p>https://example.com/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz and more</p>",
+    "expected": "Start\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nend\n\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n\nhttps://example.com/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\nand more"
+  },
+  {
+    "name": "word built from spans at the wrap limit",
+    "html": "<p>abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd <b>half</b><i>andhalf</i> tail</p>",
+    "expected": "abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd\nhalfandhalf tail"
+  },
+  {
+    "name": "images and iframes are skipped",
+    "html": "<p>Before <img src=\"https://example.com/x.png\" alt=\"chart\"> after</p><p><img src=\"data:image/png;base64,AAAA\"></p><iframe src=\"https://example.com\">inside frame</iframe><p><a href=\"https://example.com/img\"><img src=\"a.png\"></a></p>",
+    "expected": "Before after\n\n\n\nhttps://example.com/img"
+  },
+  {
+    "name": "style and script are left out",
+    "html": "<style>p { color: red }</style><p>Visible</p><script>alert(1)</script><!-- comment --><div><style>.a{}</style>Also visible</div>",
+    "expected": "Visible\n\nAlso visible"
+  },
+  {
+    "name": "full document",
+    "html": "<!DOCTYPE html><html><head><title>Not shown</title><meta charset=\"utf-8\"><style>body{}</style></head><body><h1>Shown</h1></body></html>",
+    "expected": "SHOWN"
+  },
+  {
+    "name": "report editor output",
+    "html": "<style>.tiptap h1 { color: navy; }</style><header contenteditable=\"false\" style=\"user-select: none;\"><h1>Daily bulletin</h1></header><article><h2 style=\"text-align: center\">Summary</h2><p>Issued <time datetime=\"2026-01-05 12:00\">2026-01-05 12:00</time>, level <data value=\"1.25\">1.25</data> m.</p><p></p><p><span style=\"color: #ff0000\">Warning</span> for <strong><em>all</em></strong> areas.</p><ul><li><p>North</p></li><li><p>South</p></li></ul><small><p>Small print</p></small></article>",
+    "expected": "DAILY BULLETIN\n\n\nSUMMARY\n\nIssued 2026-01-05 12:00, level 1.25 m.\n\n\n\nWarning for all areas.\n\n * North\n\n * South\n\nSmall print"
+  },
+  {
+    "name": "Word output",
+    "html": "<div class=\"WordSection1\">\n<p class=\"MsoTitle\">Weekly overview<o:p></o:p></p>\n<p class=\"MsoNormal\"><span lang=\"EN-US\">The discharge is\nnormal for the time of\nyear.<o:p></o:p></span></p>\n<p class=\"MsoNormal\"><span lang=\"EN-US\"><o:p>&nbsp;</o:p></span></p>\n<p class=\"MsoListParagraph\"><![if !supportLists]><span style=\"mso-list:Ignore\">·<span style=\"font:7.0pt\">&nbsp;&nbsp;&nbsp; </span></span><![endif]>First point<o:p></o:p></p>\n</div>",
+    "expected": "Weekly overview\n\nThe discharge is normal for the time of year.\n\n \n\n·    First point"
+  },
+  {
+    "name": "FEWS report template",
+    "html": "<html>\n<head>\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n<style type=\"text/css\">\n  td { padding: 2px; }\n</style>\n</head>\n<body>\n<div id=\"header\">\n  <img src=\"logo.png\" alt=\"logo\"/>\n  <h1>Forecast report</h1>\n</div>\n<div class=\"content\">\n  <p>Forecast time: 05-01-2026 12:00 GMT</p>\n  <h3>Remarks</h3>\n  <span>None.</span><br/>\n  <a name=\"bottom\"></a>\n</div>\n</body>\n</html>",
+    "expected": "FORECAST REPORT\n\nForecast time: 05-01-2026 12:00 GMT\n\n\nREMARKS\n\nNone.\n"
+  },
+  {
+    "name": "unknown and phrasing elements",
+    "html": "<p><span>a</span><font face=\"x\">b</font> <abbr title=\"t\">WL</abbr></p><figure><figcaption>Figure 1</figcaption></figure><main>Main</main><nav>Nav</nav><aside>Aside</aside><footer>Foot</footer><form>Form</form>",
+    "expected": "ab WL\n\nFigure 1\nMain\nNav\nAside\nFoot\nForm"
+  },
+  {
+    "name": "nested quote and list",
+    "html": "<blockquote><ul><li>quoted item</li></ul><blockquote>deeper</blockquote></blockquote>",
+    "expected": ">  * quoted item\n> \n> > deeper"
+  },
+  {
+    "name": "heading with break and nbsp",
+    "html": "<h1>Upper<br>lower&nbsp;case straße</h1>",
+    "expected": "UPPER\nLOWER CASE STRASSE"
+  },
+  {
+    "name": "empty input",
+    "html": "",
+    "expected": ""
+  },
+  {
+    "name": "only text",
+    "html": "just some   text",
+    "expected": "just some text"
+  },
+  {
+    "name": "only whitespace",
+    "html": "   \n  ",
+    "expected": ""
+  },
+  {
+    "name": "leading break",
+    "html": "<br>after",
+    "expected": "\nafter"
+  },
+  {
+    "name": "trailing break",
+    "html": "before<br>",
+    "expected": "before\n"
+  },
+  {
+    "name": "break between paragraphs",
+    "html": "<p>a</p><br><br><p>b</p>",
+    "expected": "a\n\n\n\nb"
+  },
+  {
+    "name": "preformatted with inline and block elements",
+    "html": "<pre>a <b>b</b><br>c<div>d</div>e</pre>",
+    "expected": "a b\nc\nde"
+  },
+  {
+    "name": "list after inline text",
+    "html": "text<ul><li>a</li></ul>more",
+    "expected": "text\n * a\n\nmore"
+  },
+  {
+    "name": "text between list items",
+    "html": "<ul><li>a</li>loose <b>x</b><li>b</li></ul>",
+    "expected": " * a\n   loose\n   x\n * b"
+  },
+  {
+    "name": "ordered list in a quote in a list item",
+    "html": "<ul><li>a<blockquote>q<ol><li>n</li></ol></blockquote></li></ul>",
+    "expected": " * a\n   \n   > q\n   >  1. n"
+  },
+  {
+    "name": "nested blocks",
+    "html": "<div>x<div><p>y</p></div>z</div>",
+    "expected": "x\n\ny\n\nz"
+  },
+  {
+    "name": "text between blocks",
+    "html": "a <div>b</div> c <p>d</p> e",
+    "expected": "a\nb\nc\n\nd\n\ne"
+  }
+]
