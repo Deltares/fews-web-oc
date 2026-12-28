@@ -29,15 +29,14 @@
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
       >
-        <div
+        <output
           v-if="store.isAwaitingPeriod"
-          role="status"
           data-testid="period-loading"
           class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
         >
           <UiProgressCircular indeterminate />
           {{ $t('common.loading') }}
-        </div>
+        </output>
         <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in subplots"
@@ -86,15 +85,14 @@
         :value="DisplayType.ElevationChart"
         class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
       >
-        <div
+        <output
           v-if="store.isAwaitingPeriod"
-          role="status"
           data-testid="period-loading"
           class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
         >
           <UiProgressCircular indeterminate />
           {{ $t('common.loading') }}
-        </div>
+        </output>
         <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in elevationChartSubplots"
