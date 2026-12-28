@@ -481,9 +481,53 @@ test.describe('the full display of a dashboard panel', () => {
       await follow.click()
       await expect(route).toHaveText(to)
       await otherNode.click()
-      await page.waitForTimeout(600)
-      await expect(route).toHaveText(to)
+      await expect(route).toHaveText(from)
       await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await page.waitForTimeout(600)
+      await expect(route).toHaveText(from)
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+    })
+  }
+
+  for (const isChosenByHand of [false, true]) {
+    const origin = isChosenByHand ? 'chosen by hand' : 'of the URL'
+    test(`a time ${origin} goes along past a map without times, and the next map asks its layer once`, async ({
+      mount,
+      page,
+    }) => {
+      const asked: string[] = []
+      page.on('request', (request) => {
+        const { searchParams } = new URL(request.url())
+        if (!/getmap/i.test(searchParams.get('request') ?? '')) return
+        if (searchParams.get('layers') !== 'waves') return
+        asked.push(new Date(searchParams.get('time') ?? '').toISOString())
+      })
+      const time = new Date(mapTimes[5]).toISOString()
+      const start = new Date(mapTimes[4]).toISOString()
+      const { component, slider, follow, route } = await mountDashboard(mount, {
+        path: `${mapPath}?time=${isChosenByHand ? start : time}`,
+      })
+      await expect(slider).toHaveValue(isChosenByHand ? '4' : '5')
+      if (isChosenByHand) {
+        await component.getByRole('button', { name: 'Next time step' }).click()
+      }
+      await expect(route).toHaveText(`${mapPath}?time=${time}`)
+
+      await component
+        .getByRole('button', { name: 'Map without a layer' })
+        .click()
+      await expect(slider).toHaveCount(0)
+      await expect(route).toHaveText(`${node}/webcam/map?time=${time}`)
+
+      // A map for every six hours: the nearest of its times
+      const nearest = new Date(mapTimes[6]).toISOString()
+      await component.getByRole('button', { name: 'Other node' }).click()
+      await expect(slider).toHaveValue('1')
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+      await expect(route).toHaveText(`${node}/sea/map/waves?time=${nearest}`)
+      await expect.poll(() => asked).toEqual([nearest])
+      await page.waitForTimeout(800)
+      expect(asked).toEqual([nearest])
     })
   }
 

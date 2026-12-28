@@ -223,15 +223,28 @@ describe('the time in the URL', () => {
     display.selectedDate.value = new Date(later)
     await vi.advanceTimersByTimeAsync(1000)
     expect(url(router)).toBe('/map')
-    expect(linkTime.value).toBe(later)
+    // Nor does the link back to a dashboard
+    expect(linkTime.value).toBeUndefined()
 
     display.chooseTime()
     await vi.advanceTimersByTimeAsync(500)
     expect(url(router)).toBe(`/map?time=${later}`)
+    expect(linkTime.value).toBe(later)
     // A time that is chosen stays chosen with a run
     display.holdTime()
     await vi.advanceTimersByTimeAsync(500)
     expect(url(router)).toBe(`/map?time=${later}`)
+    expect(linkTime.value).toBe(later)
+    unmount()
+  })
+
+  it('goes back to a dashboard that had a time, also with a run', async () => {
+    const { display, linkTime, unmount } = await mountDisplay(
+      `/map?dashboard=overview&time=${time}`,
+    )
+    display.holdTime()
+    await nextTick()
+    expect(linkTime.value).toBe(time)
     unmount()
   })
 

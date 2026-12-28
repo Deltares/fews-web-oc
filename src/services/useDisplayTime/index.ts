@@ -46,7 +46,8 @@ export interface DisplayTime {
   isBusy: Ref<boolean>
   /**
    * Stops following without a choice of the user, as for a run: the time that
-   * stays is not written to the URL until `chooseTime`.
+   * stays is not in the URL, nor in links to another display, until
+   * `chooseTime`.
    */
   holdTime: () => void
   /** The user chose the time that is shown */
@@ -109,7 +110,10 @@ export function useDisplayTime(
 
   // What was asked for goes on as it is, not as the nearest date of here
   const time = computed(() =>
-    timeToQuery(requestedDate.value ?? selectedDate.value, doFollowNow.value),
+    timeToQuery(
+      requestedDate.value ?? selectedDate.value,
+      doFollowNow.value || isHeld.value,
+    ),
   )
 
   const owner = Symbol('displayTime')
@@ -121,10 +125,7 @@ export function useDisplayTime(
     if (currentTime.value?.owner === owner) currentTime.value = undefined
   })
 
-  if (route && router) {
-    const chosenTime = computed(() => (isHeld.value ? undefined : time.value))
-    keepUrlTrue(route, router, chosenTime, display)
-  }
+  if (route && router) keepUrlTrue(route, router, time, display)
 
   return display
 }
@@ -233,7 +234,8 @@ function nodeOf(route: RouteLocationNormalized): string | undefined {
 
 /**
  * The time of the current display for the URL query of a link: undefined
- * when the display follows the current time. A display without a time slider
+ * when the display follows the current time, or is at a time that the user did
+ * not choose. A display without a time slider
  * passes on the time it was opened with.
  */
 export function useCurrentDisplayTime(): ComputedRef<string | undefined> {
