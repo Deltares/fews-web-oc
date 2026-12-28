@@ -34,7 +34,8 @@ export async function fetchLocationsPerFilter(
   controller?.signal.throwIfAborted()
   const error = (
     settledResponses.find((res) => res.status === 'rejected') as
-      PromiseRejectedResult | undefined
+      | PromiseRejectedResult
+      | undefined
   )?.reason
   if (error) console.error('Error fetching locations:', error)
 

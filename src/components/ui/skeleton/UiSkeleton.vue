@@ -36,7 +36,11 @@
 
 <script setup lang="ts">
 export type UiSkeletonType =
-  'text' | 'heading' | 'list-item' | 'list-item-two-line' | 'image'
+  | 'text'
+  | 'heading'
+  | 'list-item'
+  | 'list-item-two-line'
+  | 'image'
 
 withDefaults(
   defineProps<{

@@ -89,7 +89,8 @@ export function useFilterLocations(
 
   // At most one refresh at a time
   let refreshing:
-    { controller: AbortController; result: Promise<boolean> } | undefined
+    | { controller: AbortController; result: Promise<boolean> }
+    | undefined
 
   async function requestAgain(ids: string[], controller: AbortController) {
     try {

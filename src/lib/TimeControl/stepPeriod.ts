@@ -17,7 +17,8 @@ export function toExclusiveEnd(end: Date): Date {
 
 /** The first and last day, as ISO dates, of a period of whole days */
 export function getWholeDays([start, end]: Period):
-  [string, string] | undefined {
+  | [string, string]
+  | undefined {
   if (getPeriodPrecision(start, end) === 'time') return undefined
   return [
     toDisplayDateTime(start).toFormat('yyyy-MM-dd'),

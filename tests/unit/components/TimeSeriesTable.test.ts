@@ -129,7 +129,8 @@ vi.mock('@/components/table/TableCellEdit.vue', () => ({
     setup(props, { emit }) {
       return () => {
         const cell = props.item[props.id] as
-          Partial<TableSeriesData> | undefined
+          | Partial<TableSeriesData>
+          | undefined
         return h('input', {
           'data-testid': 'table-cell-edit',
           value: cell?.y ?? '',

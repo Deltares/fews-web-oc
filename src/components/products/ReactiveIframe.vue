@@ -100,7 +100,9 @@ function revokeResizeObserverBlobUrl() {
 }
 
 function documentHead(): (
-  HTMLBaseElement | HTMLMetaElement | HTMLScriptElement
+  | HTMLBaseElement
+  | HTMLMetaElement
+  | HTMLScriptElement
 )[] {
   const children = []
 

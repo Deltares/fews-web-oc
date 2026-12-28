@@ -6,9 +6,7 @@
     :class="tabClasses(stacked, tabs?.align() === 'stretch')"
   >
     <UiIcon v-if="icon" :name="icon" />
-    <span
-      ><slot>{{ label }}</slot></span
-    >
+    <span><slot>{{ label }}</slot></span>
   </TabsTab>
 </template>
 
