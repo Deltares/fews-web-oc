@@ -60,7 +60,12 @@
         </template>
       </ProductsBrowserTable>
     </UiNavigationDrawer>
-    <div class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative">
+    <section
+      ref="productArea"
+      aria-label="Product"
+      tabindex="-1"
+      class="tw:flex-1 tw:min-w-0 tw:h-full tw:relative tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
+    >
       <EditReport
         v-if="isEditing"
         v-model="htmlContent"
@@ -140,8 +145,13 @@
           v-else
           class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
         >
+          <ReportViewState
+            v-if="hasError"
+            state="report-error"
+            @retry="retry()"
+          />
           <img
-            v-if="viewMode === 'img'"
+            v-else-if="viewMode === 'img'"
             :src="src"
             :alt="selectedProduct?.attributes.name ?? 'Product'"
           />
@@ -152,7 +162,7 @@
           ></ReactiveIframe>
         </div>
       </template>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -168,15 +178,20 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
-import { computed, ref, watch, watchEffect } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from 'vue'
 import ProductsBrowserTable, {
   type ProductBrowserTableConfig,
 } from '@/components/products/ProductsBrowserTable.vue'
 import UploadProductForm from '@/components/products/UploadProductForm.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
-import { getProductURL } from './productTools'
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { DocumentRelativeViewPeriod } from '@deltares/fews-pi-requests'
 import { useProducts } from '@/services/useProducts'
 import type {
@@ -192,10 +207,15 @@ import {
 } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
 import EditReport from '@/components/reports/EditReport.vue'
+import ReportViewState from '@/components/reports/ReportViewState.vue'
 import DOMPurify from 'dompurify'
 import { ProductMetaDataType } from '@/services/useProducts/types'
 import { useCurrentUser } from '@/services/useCurrentUser'
-import { getContentType, postProduct } from '@/lib/products/requests'
+import {
+  fetchProductBlob,
+  getContentType,
+  postProduct,
+} from '@/lib/products/requests'
 import { useReportActions } from '@/services/useReportActions'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { clickDownloadUrl } from '@/lib/download'
@@ -227,6 +247,8 @@ const {
 } = defineProps<Props>()
 const src = ref('')
 const viewMode = ref('')
+const hasError = ref(false)
+const productArea = useTemplateRef<HTMLElement>('productArea')
 
 const selectedProduct = computed(() =>
   filteredProducts.value.find((p) => p.key === productKey),
@@ -311,18 +333,54 @@ watch(
   },
 )
 
-watch(selectedProduct, async (prevProduct, newProduct) => {
-  if (prevProduct?.key !== newProduct?.key) {
-    src.value = ''
-    htmlContent.value = ''
-  }
+// Only the answer of the last request counts
+let latestRequest = 0
 
-  if (isLocalProduct(selectedProduct.value)) {
+// The product in the view or the editor. A refresh of the list can replace or
+// drop the selected product: while editing, that waits until the editor closes.
+const shownProduct = shallowRef<ProductMetaDataType>()
+
+watch(
+  [() => productKey, selectedProduct, isEditing],
+  ([key, product], [prevKey]) => {
+    if (key !== prevKey) {
+      isEditing.value = false
+    } else if (isEditing.value) {
+      // Also an answer that is under way must not replace the edited text
+      latestRequest++
+      return
+    }
+    if (product === shownProduct.value) return
+
+    // Nothing to view, edit or send until the new product is there
+    if (product?.key !== shownProduct.value?.key) clearContent()
+    shownProduct.value = product
+    void loadProduct()
+  },
+)
+
+function clearContent() {
+  src.value = ''
+  viewMode.value = ''
+  htmlContent.value = ''
+}
+
+function retry() {
+  // The button goes away, and the focus with it
+  productArea.value?.focus()
+  void loadProduct()
+}
+
+async function loadProduct() {
+  const request = ++latestRequest
+  hasError.value = false
+  const product = shownProduct.value
+
+  if (isLocalProduct(product)) {
     const fileName =
-      selectedProduct.value?.relativePathProducts[0].split('/').pop() ??
-      'unknown'
-    const content = selectedProduct.value?.relativePathProducts[1] ?? ''
-    const file = selectedProduct.value?.relativePathProducts[2] ?? ''
+      product?.relativePathProducts[0].split('/').pop() ?? 'unknown'
+    const content = product?.relativePathProducts[1] ?? ''
+    const file = product?.relativePathProducts[2] ?? ''
 
     if (content) {
       const file = new File([String(content)], fileName, {
@@ -344,31 +402,32 @@ watch(selectedProduct, async (prevProduct, newProduct) => {
     return
   }
 
-  const url = getProductURL(baseUrl, selectedProduct.value)
-  if (!url) {
-    src.value = ''
-    viewMode.value = ''
+  if (!product?.relativePathProducts[0]) {
+    clearContent()
     return
   }
 
-  const extension = getFileExtension(url)
-  const currentViewMode = getViewMode(extension)
+  const currentViewMode = getViewMode(
+    getFileExtension(product.relativePathProducts[0]),
+  )
   const urlFragments =
     currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
 
-  const transformRequest = createTransformRequestFn()
-  const request = await transformRequest(new Request(url, {}))
-  const response = await fetch(request)
-  if (currentViewMode === 'html') {
-    const clone = response.clone()
-    htmlContent.value = sanitizeHtmlContent(await clone.text())
-  } else {
-    htmlContent.value = ''
+  try {
+    const blob = await fetchProductBlob(baseUrl, product)
+    const html =
+      currentViewMode === 'html' ? sanitizeHtmlContent(await blob.text()) : ''
+    if (request !== latestRequest) return
+
+    htmlContent.value = html
+    viewMode.value = currentViewMode
+    src.value = URL.createObjectURL(blob) + urlFragments
+  } catch (error) {
+    console.error('Error loading product:', error)
+    // After a failed refresh the content that is there stays
+    if (request === latestRequest) hasError.value = !src.value
   }
-  const urlObject = URL.createObjectURL(await response.blob())
-  viewMode.value = currentViewMode
-  src.value = urlObject + urlFragments
-})
+}
 
 function sanitizeHtmlContent(content: string) {
   return DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
@@ -378,16 +437,18 @@ function downloadProduct() {
   if (!src.value) return
   if (!selectedProduct.value) return
 
-  const productUrl = getProductURL(baseUrl, selectedProduct.value)
-  const fileExtension = getFileExtension(productUrl)
-  const fileName = `${selectedProduct.value.attributes.name}.${fileExtension}`
+  const { attributes, relativePathProducts } = selectedProduct.value
+  const extension = getFileExtension(relativePathProducts[0])
+  const fileName = extension
+    ? `${attributes.name}.${extension}`
+    : attributes.name
   clickDownloadUrl(src.value, fileName)
 }
 
 async function onSave() {
   const piUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
   const archiveUrl = `${piUrl}rest/fewspiservice/v1/archive/`
-  const metaData = selectedProduct.value
+  const metaData = shownProduct.value
   if (!metaData) {
     console.error('No product selected for saving')
     return
