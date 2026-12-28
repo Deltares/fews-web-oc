@@ -8,6 +8,7 @@ export const lintConfig: OxlintConfig = {
   // Only the rules below, not the defaults of Oxlint
   plugins: [],
   categories: { correctness: 'off' },
+  options: { reportUnusedDisableDirectives: 'warn' },
   jsPlugins: ['./lint/weboc-plugin.js', '@shadcn/lint'],
   settings: {
     shadcn: {

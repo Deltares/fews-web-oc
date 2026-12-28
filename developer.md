@@ -10,8 +10,9 @@ This project is created using the Vite project template for Vue 3 and TypeScript
 ## Toolchain
 
 [Vite+](https://viteplus.dev) (the npm package `vite-plus`) brings Vite,
-Vitest, Oxlint and Oxfmt in one version. Use the npm scripts, or its command `vp` from the
-project: `npx vp dev`, `npx vp test`. A global `vp` is not needed.
+Vitest, Oxlint and Oxfmt in one version. Use the npm scripts, or its command
+`vp` from the project: `npx vp build`, `npx vp test`, not `npx vite` or
+`npx vitest`. A global `vp` is not needed. Use Node 22.18+, 24.11+ or 26+.
 
 | Task                      | Command                                                |
 | ------------------------- | ------------------------------------------------------ |
@@ -26,14 +27,19 @@ project: `npx vp dev`, `npx vp test`. A global `vp` is not needed.
   `vite-plus/test` instead of `vitest`.
 - Oxfmt formats the code, with the settings in `lint/format.ts`. `npm run
   prettier` only checks the format; the name is from before.
-- Vite starts one dev server for each checkout and configuration. A second one
-  stops with the address of the first; add `-- --bypass-lock` if you need both.
+- Vite runs one `dev`, one `build` and one `preview` at a time for each checkout,
+  configuration and mode. A second one stops with a message; add
+  `-- --bypass-lock` if you need both.
 - The rules of Oxlint are in `lint/`. Oxlint reads the `<script>` of a `.vue`
   file, not its `<template>`: check raw colors (`tw:bg-pink-500`) and
   `new Date()` in templates yourself.
+- On a branch from before Vite+, change `eslint-disable-next-line
+  no-restricted-syntax` to `oxlint-disable-next-line weboc/no-computer-clock`.
 - To update, set the version of `vite-plus` in `package.json`, and those of
   `vite` (twice) and `vitest` to what `npx vp toolchain` shows. Then run
-  `npm install --ignore-scripts`.
+  `npm install --ignore-scripts`. `npm audit` does not see Vite, because it is
+  installed under another name: compare the Vite version of `npx vp toolchain`
+  with its [advisories](https://github.com/vitejs/vite/security/advisories).
 
 In VS Code, install the recommended extensions: Oxc
 (`oxc.oxc-vscode`) replaces ESLint and Prettier. Disable those two for this
