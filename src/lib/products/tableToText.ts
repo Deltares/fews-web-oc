@@ -65,15 +65,20 @@ function readCells(
 
       // A rowspan of 0 covers all rows that are left
       const height = Math.min(cell.rowSpan || rowsLeft, rowsLeft)
-      for (const covered of grid.slice(y, y + height)) {
-        covered[x] = []
-        for (let i = 1; i < cell.colSpan; i++) covered[x + i] = null
-      }
+      cover(grid.slice(y, y + height), x, cell.colSpan)
       grid[y][x] = lines
       x += cell.colSpan
     }
   }
   return { grid, columns: [...columns].toSorted((a, b) => a - b) }
+}
+
+/** Marks the places that a cell covers, in the rows from its own one */
+function cover(rows: Grid, x: number, colSpan: number) {
+  for (const cells of rows) {
+    cells[x] = []
+    for (let i = 1; i < colSpan; i++) cells[x + i] = null
+  }
 }
 
 /** The lines of a row, more than one when a cell has several lines */
