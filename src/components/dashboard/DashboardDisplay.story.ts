@@ -340,7 +340,8 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
  * addresses the nodes together with their parent. "Location" is a click on
  * a location of the map: another entry in the history, the same display.
  * "Other node" is a click in the navigation: another node with the same
- * display, without a query, in the view that is there.
+ * display, without a query, in the view that is there; there it leads back.
+ * "Map without a layer" is such a click too.
  */
 export const FullDisplay = defineComponent({
   props: {
@@ -406,23 +407,43 @@ export const FullDisplay = defineComponent({
       }
       return undefined
     }
-    // The node with the same display that the navigation leads to
-    const otherNodes: Record<string, { nodeId: string; layerName?: string }> = {
-      TopologyDashboard: { nodeId: 'other-dashboard-node' },
-      TopologySpatialDisplay: { nodeId: 'sea', layerName: 'waves' },
-      TopologyDynamicReports: { nodeId: 'river-south' },
-      TopologySchematicStatusDisplay: { nodeId: 'pumps-south' },
+    // The nodes with the same display that the navigation leads to
+    const otherNodes: Record<
+      string,
+      { nodeId: string; layerName?: string; panelId?: string }[]
+    > = {
+      TopologyDashboard: [
+        { nodeId: 'other-dashboard-node' },
+        { nodeId: 'story-dashboard-node' },
+      ],
+      TopologySpatialDisplay: [
+        { nodeId: 'sea', layerName: 'waves' },
+        { nodeId: 'coast', layerName: 'currents' },
+      ],
+      TopologyDynamicReports: [
+        { nodeId: 'river-south' },
+        { nodeId: 'river-overview' },
+      ],
+      TopologySchematicStatusDisplay: [
+        { nodeId: 'pumps-south' },
+        { nodeId: 'pumps', panelId: 'pumps' },
+      ],
     }
-    const showOtherNode = () => {
-      const name = String(route.value.name)
-      const other = otherNodes[name]
-      if (!other) return
-      const { nodeId, ...params } = other
-      return router.push({
+    const showNode = (name: string, nodeId: string, params: object = {}) =>
+      router.push({
         name,
         params: { topologyId: 'story', nodeId: [nodeId], ...params },
       })
+    const showOtherNode = () => {
+      const name = String(route.value.name)
+      const shown = [route.value.params.nodeId].flat().at(-1)
+      const other = otherNodes[name]?.find(({ nodeId }) => nodeId !== shown)
+      if (!other) return
+      const { nodeId, ...params } = other
+      return showNode(name, nodeId, params)
     }
+    const showMapWithoutLayer = () =>
+      showNode('TopologySpatialDisplay', 'webcam', { layerName: '' })
     const display = () => {
       if (route.value.name === 'TopologyDashboard') return dashboardDisplay()
       if (isMapRoute()) return mapDisplay()
@@ -450,6 +471,7 @@ export const FullDisplay = defineComponent({
         ),
         h('button', { onClick: showLocation }, 'Location'),
         h('button', { onClick: showOtherNode }, 'Other node'),
+        h('button', { onClick: showMapWithoutLayer }, 'Map without a layer'),
         h('output', { 'data-testid': 'route' }, route.value.fullPath),
       ]),
       h('div', layoutAttributes(), [

@@ -13,6 +13,7 @@
     "vite.config.standalone.ts",
     "vitest.config.ts",
     "lint/config.ts",
+    "lint/format.ts",
     "packages/ui/package.json"
   ]
 }

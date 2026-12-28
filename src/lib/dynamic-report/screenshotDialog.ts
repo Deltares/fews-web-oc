@@ -31,7 +31,11 @@ export interface ScreenshotContext {
 
 /** Why a picture cannot be taken now */
 export type ScreenshotBlocker =
-  'loading' | 'noTimes' | 'hidden' | 'failed' | 'legendFailed'
+  | 'loading'
+  | 'noTimes'
+  | 'hidden'
+  | 'failed'
+  | 'legendFailed'
 
 export interface ScreenshotState {
   context?: ScreenshotContext

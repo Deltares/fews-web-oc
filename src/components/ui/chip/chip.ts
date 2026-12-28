@@ -2,7 +2,13 @@ import { inject, provide, type InjectionKey } from 'vue'
 import { focusRingClasses, touchTargetClasses } from '../button/variants'
 
 export type UiTokenColor =
-  'neutral' | 'primary' | 'secondary' | 'error' | 'warning' | 'success' | 'info'
+  | 'neutral'
+  | 'primary'
+  | 'secondary'
+  | 'error'
+  | 'warning'
+  | 'success'
+  | 'info'
 
 const tokenColors: ReadonlySet<string> = new Set([
   'neutral',

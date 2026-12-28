@@ -152,4 +152,5 @@ export type DefaultUserSetting = Omit<
   'items'
 > & { items?: DefaultUserSettingOption[] }
 export type DefaultUserSettings =
-  DefaultUserSetting[] | { $schema?: string; settings: DefaultUserSetting[] }
+  | DefaultUserSetting[]
+  | { $schema?: string; settings: DefaultUserSetting[] }

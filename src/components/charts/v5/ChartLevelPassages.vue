@@ -19,8 +19,7 @@
         class="tw:mt-1"
         data-level
       >
-        <span class="tw:font-medium">{{ getLevelNames(level) }}</span
-        >:
+        <span class="tw:font-medium">{{ getLevelNames(level) }}</span>:
         <ul v-if="level.above.length > 0" class="tw:m-0 tw:list-none tw:ps-3">
           <li v-for="series in level.above" :key="series.id">
             {{ getAboveText(series) }}

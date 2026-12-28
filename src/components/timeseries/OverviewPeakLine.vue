@@ -23,8 +23,7 @@
             :class="{
               'tw:@max-md:sr-only': staleSince && first.place !== 'noValue',
             }"
-            >{{ getPlaceText(first) }}</span
-          >.{{ staleText }}</template
+            >{{ getPlaceText(first) }}</span>.{{ staleText }}</template
         >
       </output>
       <UiTooltip v-if="others.length > 0" toggleable type="description">

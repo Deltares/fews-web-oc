@@ -29,7 +29,8 @@ const knownContrastIssues = new Set<string>([
 function isKnownIssue(rule: string, node: Node) {
   if (rule === 'color-contrast') {
     const data = node.any[0]?.data as
-      { fgColor?: string; bgColor?: string } | undefined
+      | { fgColor?: string; bgColor?: string }
+      | undefined
     return knownContrastIssues.has(`${data?.fgColor} on ${data?.bgColor}`)
   }
   // An expanded tree item holds the items of its group, so its text is more

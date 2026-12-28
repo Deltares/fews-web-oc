@@ -95,7 +95,8 @@ function report(items: Options[], period: [number, number] | undefined) {
     legendItems,
     getLoadState: (key) => items[Number(key.slice(1))].state ?? 'loaded',
     period: period?.map((hour) => new Date(hour * HOUR)) as
-      [Date, Date] | undefined,
+      | [Date, Date]
+      | undefined,
   })
 }
 

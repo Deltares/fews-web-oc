@@ -169,7 +169,9 @@ function onClick(event: MouseEvent, navigate?: LinkSlot['navigate']) {
     return
   }
   const listeners = attrs.onClick as
-    ((event: MouseEvent) => void) | ((event: MouseEvent) => void)[] | undefined
+    | ((event: MouseEvent) => void)
+    | ((event: MouseEvent) => void)[]
+    | undefined
   for (const listener of [listeners ?? []].flat()) listener(event)
   // A click listener may cancel the navigation with preventDefault()
   if (navigate && !event.defaultPrevented) void navigate(event)

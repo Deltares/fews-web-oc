@@ -575,6 +575,7 @@ import { createLocationToChildrenMap } from '@/lib/topology/locations'
 import { configManager } from '@/services/application-config'
 import { useSelectedElevation } from '@/services/useSelectedElevation'
 import { clamp } from '@/lib/utils/math'
+import { findNearestDateIndex } from '@/lib/utils/dates'
 import { useAggregations } from '@/services/useAggregations'
 import { provideLayerOrder } from '@/services/useLayerOrder'
 import { useOverlays } from '@/services/useOverlays'
@@ -743,10 +744,28 @@ watch(
     // The chosen time is still there when a next try succeeds
     if (props.layerState === 'failed') return
     if (!times || times.length === 0) {
+      // Nor is it lost on a map without times
+      if (!doFollowNow.value && !props.independentContext) {
+        requestedDate.value ??= selectedDateOfSlider.value
+      }
       selectedDateOfSlider.value = undefined
     }
   },
 )
+
+/**
+ * Goes to the time that the map has nearest to the chosen one, as the slider
+ * does. The slider is later: the layer would be asked for both times. A slider
+ * that plays or is dragged goes on by itself, and would stop here.
+ */
+function goToTimeOfMap(): void {
+  const date = requestedDate.value ?? selectedDateOfSlider.value
+  if (props.independentContext || doFollowNow.value || isTimeBusy.value) return
+  if (!date || !props.times?.length) return
+  const nearest = props.times[findNearestDateIndex(props.times, date)]
+  if (nearest.getTime() === selectedDateOfSlider.value?.getTime()) return
+  selectedDateOfSlider.value = nearest
+}
 
 // A map with a context of its own is for a report, see NodeScreenshotDialog
 if (props.independentContext) {
@@ -1497,6 +1516,7 @@ watch(
     maxValuesEndTime.value = props.times?.at(-1) ?? null
     maxValuesTaskRunId.value = taskRunId.value
 
+    goToTimeOfMap()
     setLayerOptions()
   },
   { immediate: true, deep: true },
@@ -1533,7 +1553,9 @@ watch(
   { deep: true },
 )
 
-watch(selectedDate, () => {
+watch(selectedDate, (date) => {
+  // Already asked for, together with the capabilities of the layer
+  if (date?.getTime() === layerOptions.value?.time?.getTime()) return
   debouncedSetLayerOptions()
 })
 

@@ -3,7 +3,9 @@
  * number. Nothing is converted or guessed: "12,5" is not 12 and not 12.5.
  */
 export type ValueInput =
-  { kind: 'empty' } | { kind: 'number'; value: number } | { kind: 'invalid' }
+  | { kind: 'empty' }
+  | { kind: 'number'; value: number }
+  | { kind: 'invalid' }
 
 /**
  * A number with a point for decimals: digits, at most one point, a sign in

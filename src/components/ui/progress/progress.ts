@@ -1,5 +1,10 @@
 export type UiProgressColor =
-  'primary' | 'secondary' | 'error' | 'warning' | 'success' | 'info'
+  | 'primary'
+  | 'secondary'
+  | 'error'
+  | 'warning'
+  | 'success'
+  | 'info'
 
 export function progressColorStyle(color: UiProgressColor | undefined) {
   return {

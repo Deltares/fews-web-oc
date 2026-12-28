@@ -110,7 +110,8 @@ export function toPlotConfig(
   config: ChartConfig,
   stores: Readonly<Record<string, SeriesStore>>,
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions = {},
   resources: Record<string, Series> = {},
 ): PlotConfig {
@@ -124,7 +125,8 @@ function buildPlotConfig(
   config: ChartConfig,
   stores: Readonly<Record<string, SeriesStore>>,
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   resources: Record<string, Series>,
   handles: HandleCache,
@@ -249,7 +251,8 @@ function createPlugins(
 
 export function getV5PlotMargins(
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: Pick<
     ToPlotConfigOptions,
     'verticalProfile' | 'isBrush' | 'hasTimeLabels' | 'corner'
@@ -344,7 +347,8 @@ function createAxes(
   xAxis: ChartAxis,
   yScales: YScale[],
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   handles: HandleCache,
   autoscales: ReadonlyMap<string, AutoscalePolicy>,
@@ -364,7 +368,8 @@ function createAxes(
 function createXAxis(
   xAxis: ChartAxis,
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   handles: HandleCache,
 ): AxisHandle {
@@ -400,7 +405,8 @@ function createXAxis(
 function createYAxes(
   yScales: YScale[],
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart'],
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart'],
   options: ToPlotConfigOptions,
   handles: HandleCache,
   autoscales: ReadonlyMap<string, AutoscalePolicy>,

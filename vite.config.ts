@@ -6,6 +6,7 @@ import {
   uiPackageEntry,
 } from './vite.shared.js'
 import { lintConfig } from './lint/config.js'
+import { formatConfig } from './lint/format.js'
 import uiPackage from './packages/ui/package.json' with { type: 'json' }
 
 export default defineConfig(({ mode }) => {
@@ -33,7 +34,6 @@ export default defineConfig(({ mode }) => {
     ...config,
     resolve: { ...config.resolve, alias },
     lint: lintConfig,
-    // `vp check` lints; Prettier formats, see `npm run format`
-    check: { fmt: false },
+    fmt: formatConfig,
   }
 })
