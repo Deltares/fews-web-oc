@@ -212,7 +212,9 @@ describe('htmlToText, tables of data', () => {
 })
 
 describe('htmlToText, tables of a page layout', () => {
-  const prose = 'The water level rises slowly during the night. '.repeat(4).trim()
+  const prose = 'The water level rises slowly during the night. '
+    .repeat(4)
+    .trim()
 
   test.each([
     {
@@ -243,12 +245,7 @@ describe('htmlToText, tables of a page layout', () => {
           table(row(['Location', 'Level']), row(['Alpha', '1.25'])),
         ]),
       ),
-      expected: lines(
-        'Menu',
-        '',
-        'Location | Level',
-        'Alpha    | 1.25',
-      ),
+      expected: lines('Menu', '', 'Location | Level', 'Alpha    | 1.25'),
     },
     {
       name: 'a heading in a cell',
@@ -296,9 +293,13 @@ describe('htmlToText, large documents', () => {
     ['quotes', nested(10_000, '<blockquote>', '</blockquote>')],
     ['lists', nested(500, '<ul><li>', '</li></ul>')],
     ['tables', nested(500, '<table><tr><td>', '</td></tr></table>')],
-  ])('reads the text of deeply nested %s', (_, html) => {
-    expect(htmlToText(html)).toContain('deepest')
-  }, 30_000)
+  ])(
+    'reads the text of deeply nested %s',
+    (_, html) => {
+      expect(htmlToText(html)).toContain('deepest')
+    },
+    30_000,
+  )
 
   test('skips scripts and styles that are nested deep', () => {
     const html = `${'<div>'.repeat(200)}a<script>b</script><style>c</style>`

@@ -276,7 +276,10 @@ function writeList(writer: Writer, list: Element, nextMarker: () => string) {
     if ((item as Element).localName !== 'li') return ''
     return isNested ? nextMarker().trimStart() : nextMarker()
   })
-  const indent = markers.reduce((max, marker) => Math.max(max, marker.length), 0)
+  const indent = markers.reduce(
+    (max, marker) => Math.max(max, marker.length),
+    0,
+  )
   const listBlock = writer.block.child({ leadingLineBreaks: isNested ? 1 : 2 })
   items.forEach((item, index) => {
     writeListItem(writer, listBlock, item, markers[index].padEnd(indent))
