@@ -7,6 +7,7 @@ import {
   Suspense,
 } from 'vue'
 import { RouterView, type RouteRecordRaw, useRouter } from 'vue-router'
+import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -17,6 +18,7 @@ import { configManager } from '@/services/application-config'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
+import { useTimeOfAddress } from '@/services/useDisplayTime'
 import { useOpenFullDisplay } from '@/services/useFullDisplay'
 import DashboardBackLink from './DashboardBackLink.vue'
 
@@ -341,7 +343,8 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
  * a location of the map: another entry in the history, the same display.
  * "Other node" is a click in the navigation: another node with the same
  * display, without a query, in the view that is there; there it leads back.
- * "Map without a layer" is such a click too.
+ * "Map without a layer" is such a click too. `links` are other clicks in the
+ * navigation: a button for each path.
  */
 export const FullDisplay = defineComponent({
   props: {
@@ -350,11 +353,15 @@ export const FullDisplay = defineComponent({
     path: { type: String, default: undefined },
     leafButtons: { type: Boolean, default: false },
     realDisplays: { type: Boolean, default: false },
+    links: { type: Array<string>, default: () => [] },
   },
   setup(props) {
     const { shownDashboard, layoutAttributes } = usePanelsStory(
       props as PanelsProps,
     )
+    // As the app does
+    useTimeOfAddress()
+    if (props.realDisplays) defineCustomElements(globalThis.window)
     // The gallery app already has a router; the story adds its routes to it
     const router = useRouter()
     for (const route of topologyRoutes) {
@@ -472,6 +479,9 @@ export const FullDisplay = defineComponent({
         h('button', { onClick: showLocation }, 'Location'),
         h('button', { onClick: showOtherNode }, 'Other node'),
         h('button', { onClick: showMapWithoutLayer }, 'Map without a layer'),
+        props.links.map((path) =>
+          h('button', { onClick: () => router.push(path) }, path),
+        ),
         h('output', { 'data-testid': 'route' }, route.value.fullPath),
       ]),
       h('div', layoutAttributes(), [

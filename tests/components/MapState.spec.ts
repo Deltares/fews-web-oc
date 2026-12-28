@@ -514,3 +514,18 @@ test('the address has a time that the user chose, not that of a run', async ({
   await press(page, 'Next time step')
   await expect(address).toHaveText(/^\/\?time=2026-/)
 })
+
+test('a run does not take the place of the time that the user chose', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await isDrawn(page)
+  const address = page.getByTestId('address')
+  await press(page, 'Previous time step')
+  await expect(address).toHaveText(/^\/\?time=2026-/)
+  const chosen = await address.textContent()
+  await press(page, 'Choose a run')
+  await page.waitForTimeout(1000)
+  await expect(address).toHaveText(chosen!)
+})

@@ -5,8 +5,8 @@ import {
   defineComponent,
   h,
   nextTick,
+  onScopeDispose,
   type App,
-  type ComputedRef,
 } from 'vue'
 import {
   createMemoryHistory,
@@ -15,8 +15,9 @@ import {
   type Router,
 } from 'vue-router'
 import {
-  useCurrentDisplayTime,
+  chosenTime,
   useDisplayTime,
+  useTimeOfAddress,
   type DisplayTime,
 } from '@/services/useDisplayTime'
 
@@ -24,27 +25,25 @@ const time = '2026-12-25T05:00:00.000Z'
 const later = '2026-12-25T07:00:00.000Z'
 const slowMs = 1000
 
-/** A display, and a link beside it that takes the time of the display along */
+/** A display; a link beside it takes the chosen time along */
 async function mountDisplay(
   path: string | undefined,
   ownsTime = true,
   fallbackDate?: Date,
 ) {
   let display!: DisplayTime
-  let linkTime!: ComputedRef<string | undefined>
   const Display = defineComponent({
     setup() {
       display = useDisplayTime(ownsTime, fallbackDate)
       return () => null
     },
   })
-  const Link = defineComponent({
-    setup() {
-      linkTime = useCurrentDisplayTime()
-      return () => null
+  const app = createApp({
+    setup: () => {
+      if (path !== undefined) useTimeOfAddress()
     },
+    render: () => h(Display),
   })
-  const app = createApp({ render: () => [h(Display), h(Link)] })
   let router: Router | undefined
   if (path !== undefined) {
     router = createRouter({
@@ -85,8 +84,16 @@ async function mountDisplay(
     app.use(router)
   }
   app.mount(document.createElement('div'))
-  return { display, linkTime, router: router!, unmount: () => app.unmount() }
+  return {
+    display,
+    linkTime: chosenTime,
+    router: router!,
+    unmount: () => app.unmount(),
+  }
 }
+
+// It is there as long as the app is
+beforeEach(() => (chosenTime.value = undefined))
 
 describe('useDisplayTime', () => {
   it('follows the current time without a time in the URL', async () => {
@@ -162,15 +169,20 @@ describe('useDisplayTime', () => {
     unmount()
   })
 
-  it('stops reporting when the display is gone, unless another took over', async () => {
+  it('keeps the chosen time when the display is gone, until another has its own', async () => {
     const first = await mountDisplay(`/map?time=${time}`)
     const second = await mountDisplay('/map?time=2026-12-25T09:00:00.000Z')
     first.unmount()
     expect(second.linkTime.value).toBe('2026-12-25T09:00:00.000Z')
     second.unmount()
     const none = await mountDisplay('/series', false)
-    expect(none.linkTime.value).toBeUndefined()
+    expect(none.linkTime.value).toBe('2026-12-25T09:00:00.000Z')
     none.unmount()
+    const next = await mountDisplay('/map')
+    expect(next.display.requestedDate.value).toEqual(
+      new Date('2026-12-25T09:00:00.000Z'),
+    )
+    next.unmount()
   })
 })
 
@@ -373,8 +385,8 @@ describe('another node in the same view', () => {
       await router.push(node('b', name))
       expect(display.doFollowNow.value).toBe(false)
       expect(display.selectedDate.value).toEqual(new Date(time))
-      // The time that is shown there, not one that was asked for
-      expect(display.requestedDate.value).toBeUndefined()
+      // As it was chosen, not as the nearest date there
+      expect(display.requestedDate.value).toEqual(new Date(time))
       expect(linkTime.value).toBe(time)
       await vi.waitFor(() =>
         expect(url()).toBe(`${node('b', name)}?time=${time}`),
@@ -442,11 +454,10 @@ describe('another node in the same view', () => {
     expect(display.doFollowNow.value).toBe(false)
     expect(display.selectedDate.value).toEqual(new Date(later))
 
-    // Back: the time of the URL is the time that is shown, not a request
     router.back()
     await vi.advanceTimersByTimeAsync(500)
     expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
-    expect(display.requestedDate.value).toBeUndefined()
+    expect(display.requestedDate.value).toEqual(new Date(later))
 
     // Forward: still the time the user chose
     router.forward()
@@ -480,20 +491,22 @@ describe('another node in the same view', () => {
     await snap(display)
     expect(display.doFollowNow.value).toBe(false)
 
-    // Back: the time of the URL, which is no longer the time that is shown
+    // The URL has the time that was chosen, not the nearest one of here
+    expect(url()).toBe(`${node('b', 'map')}?time=${later}`)
+
+    // Back: still the chosen time, which the slider goes to again
     router.back()
     await vi.advanceTimersByTimeAsync(500)
     expect(url()).toBe(`${node('a', 'map')}?time=${later}`)
-    expect(display.selectedDate.value).toEqual(new Date(later))
+    expect(display.requestedDate.value).toEqual(new Date(later))
 
-    // Forward: still a time the user chose, not the current time
     router.forward()
     await vi.advanceTimersByTimeAsync(500)
-    expect(url()).toMatch(`${node('b', 'map')}?time=`)
+    expect(url()).toBe(`${node('b', 'map')}?time=${later}`)
     expect(display.doFollowNow.value).toBe(false)
-    expect(display.selectedDate.value).toEqual(new Date(time))
     await router.push(node('c', 'map'))
     expect(display.doFollowNow.value).toBe(false)
+    expect(display.requestedDate.value).toEqual(new Date(later))
     vi.useRealTimers()
     unmount()
   })
@@ -508,17 +521,15 @@ describe('another node in the same view', () => {
     await vi.advanceTimersByTimeAsync(500)
     // Links take the time along
     await router.push(`${node('b', 'map')}?time=${linkTime.value}`)
-    expect(display.requestedDate.value).toBeUndefined()
     await router.push(`${node('c', 'map')}?time=${linkTime.value}`)
     await snap(display)
-    expect(router.currentRoute.value.query.time).toBe(time)
+    expect(router.currentRoute.value.query.time).toBe(later)
 
     router.back()
     await vi.advanceTimersByTimeAsync(500)
-    expect(display.selectedDate.value).toEqual(new Date(later))
     await router.push(node('d', 'map'))
     expect(display.doFollowNow.value).toBe(false)
-    expect(display.requestedDate.value).toBeUndefined()
+    expect(display.requestedDate.value).toEqual(new Date(later))
     vi.useRealTimers()
     unmount()
   })
@@ -559,9 +570,14 @@ describe('another node in the same view', () => {
     vi.useFakeTimers()
     display.selectedDate.value = new Date(later)
     display.holdTime()
+    // Another place on the map of the run
+    await router.push(node('a', 'map', '/currents/location/buoy'))
+    expect(display.doFollowNow.value).toBe(false)
+    // The next map has nothing to do with the run
     await router.push(node('b', 'map'))
     await vi.advanceTimersByTimeAsync(500)
     expect(url()).toBe(node('b', 'map'))
+    expect(display.doFollowNow.value).toBe(true)
 
     await router.push(`${node('c', 'map')}?time=${time}`)
     await router.push(node('d', 'map'))
@@ -676,14 +692,198 @@ describe('a chosen time, with and without a reload', () => {
       await rest()
       expect(state()).toEqual({ url: `${map('b')}?time=${time}`, time })
     })
+  }
+})
 
-    it(`ends by charts and a link to the map without a time, ${how}`, async () => {
-      const { router, rest, state } = await openMap(isReloaded)
-      await router.push(charts)
-      await rest()
-      await router.push(map('a'))
-      await rest()
-      expect(state()).toEqual({ url: map('a'), time: undefined })
+describe('a chosen time in all displays', () => {
+  const at = (display: string, id = 'a') =>
+    `/topology/main/node/${id}/${display}`
+  let app: App | undefined
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => {
+    app?.unmount()
+    app = undefined
+    vi.useRealTimers()
+  })
+
+  /** The app, where each display is a view of its own */
+  async function openApp(path: string) {
+    let display: DisplayTime | undefined
+    const withSlider = () =>
+      defineComponent({
+        setup() {
+          display = useDisplayTime(true)
+          onScopeDispose(() => (display = undefined))
+          return () => null
+        },
+      })
+    const pathOf = (name: string) =>
+      `/topology/:topologyId/node/:nodeId+/${name}`
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        ...['map', 'dashboard', 'dynamicreport', 'ssd'].map((name) => ({
+          path: pathOf(name),
+          component: withSlider(),
+        })),
+        ...['series', 'log', 'analysis'].map((name) => ({
+          path: pathOf(name),
+          component: { render: () => null },
+        })),
+      ],
+    })
+    await router.push(path)
+    app = createApp({
+      setup: () => useTimeOfAddress(),
+      render: () => h(RouterView),
+    })
+    app.use(router)
+    app.mount(document.createElement('div'))
+    const rest = () => vi.advanceTimersByTimeAsync(500)
+    await rest()
+    const state = () => ({
+      url: router.currentRoute.value.fullPath,
+      time:
+        !display || display.doFollowNow.value
+          ? undefined
+          : (
+              display.requestedDate.value ?? display.selectedDate.value
+            )?.toISOString(),
+    })
+    return {
+      state,
+      display: () => display!,
+      goTo: async (path: string) => {
+        await router.push(path)
+        await rest()
+        return state()
+      },
+      go: async (delta: number) => {
+        router.go(delta)
+        await rest()
+        return state()
+      },
+      /** As the slider does it */
+      choose: async (date: string) => {
+        display!.requestedDate.value = undefined
+        display!.doFollowNow.value = false
+        display!.selectedDate.value = new Date(date)
+        display!.chooseTime()
+        await rest()
+      },
+      follow: async () => {
+        display!.requestedDate.value = undefined
+        display!.doFollowNow.value = true
+        await rest()
+      },
+    }
+  }
+
+  const routes = [
+    ['map', 'dashboard', 'map'],
+    ['dashboard', 'map', 'dynamicreport'],
+    ['dynamicreport', 'ssd', 'map'],
+    ['ssd', 'dashboard', 'ssd'],
+    ['map', 'series', 'map'],
+    ['map', 'log', 'analysis', 'dashboard'],
+  ]
+  const hasSlider = (name: string) =>
+    ['map', 'dashboard', 'dynamicreport', 'ssd'].includes(name)
+
+  for (const [first, ...others] of routes) {
+    it(`goes along: ${[first, ...others].join(' > ')}, and back`, async () => {
+      const { goTo, go, choose, state } = await openApp(at(first))
+      await choose(time)
+      const visited = [state()]
+      expect(visited[0]).toEqual({ url: `${at(first)}?time=${time}`, time })
+      for (const [index, name] of others.entries()) {
+        const id = `next-${index}`
+        const shown = await goTo(at(name, id))
+        // Without a time slider the address stays as it is
+        expect(shown).toEqual(
+          hasSlider(name)
+            ? { url: `${at(name, id)}?time=${time}`, time }
+            : { url: at(name, id), time: undefined },
+        )
+        visited.push(shown)
+      }
+      // No extra entries in the history
+      for (const shown of visited.slice(0, -1).reverse()) {
+        expect(await go(-1)).toEqual(shown)
+      }
+      for (const shown of visited.slice(1)) expect(await go(1)).toEqual(shown)
     })
   }
+
+  it('ends everywhere when now is followed', async () => {
+    const { goTo, choose, follow } = await openApp(at('map'))
+    await choose(time)
+    await goTo(at('dashboard'))
+    await follow()
+    for (const name of ['map', 'series', 'dynamicreport', 'ssd', 'dashboard']) {
+      expect(await goTo(at(name))).toEqual({ url: at(name), time: undefined })
+    }
+  })
+
+  it('goes along from the address, also of a display without a slider', async () => {
+    const { goTo } = await openApp(`${at('series')}?time=${time}`)
+    expect(await goTo(at('map'))).toEqual({
+      url: `${at('map')}?time=${time}`,
+      time,
+    })
+  })
+
+  it('gives way to the time in the next address', async () => {
+    const { goTo, choose } = await openApp(at('map'))
+    await choose(time)
+    const own = { url: `${at('dashboard')}?time=${later}`, time: later }
+    expect(await goTo(own.url)).toEqual(own)
+    expect((await goTo(at('map'))).time).toBe(later)
+    await goTo(`${at('series')}?time=${time}`)
+    expect((await goTo(at('map'))).time).toBe(time)
+  })
+
+  it('is the time of the user, not the nearest one of a display in between', async () => {
+    const { display, goTo, choose } = await openApp(at('map'))
+    await choose(later)
+    await goTo(at('dashboard'))
+    display().goToNearest([new Date('2026-12-25T00:00:00Z'), new Date(time)])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(display().selectedDate.value).toEqual(new Date(time))
+    expect(await goTo(at('map'))).toEqual({
+      url: `${at('map')}?time=${later}`,
+      time: later,
+    })
+  })
+
+  it('stays with a run, that has other times', async () => {
+    const { display, goTo, choose, state } = await openApp(at('map'))
+    await choose(later)
+    display().holdTime()
+    display().goToNearest([new Date(time)])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(state()).toEqual({ url: `${at('map')}?time=${later}`, time: later })
+    expect((await goTo(at('dashboard'))).time).toBe(later)
+  })
+
+  it('is not the time of a run', async () => {
+    const { display, goTo } = await openApp(at('map'))
+    display().selectedDate.value = new Date(time)
+    display().holdTime()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await goTo(at('dashboard'))).toEqual({
+      url: at('dashboard'),
+      time: undefined,
+    })
+  })
+
+  it('is not that of a slider that has not yet reached the address', async () => {
+    const { display, goTo, choose } = await openApp(at('map'))
+    await choose(time)
+    display().selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(100)
+    // Before it is written to the address
+    expect((await goTo(at('dashboard'))).time).toBe(later)
+  })
 })

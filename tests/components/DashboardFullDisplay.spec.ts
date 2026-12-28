@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { expectNoViolations } from './axe'
 import { mapTimes, mockDashboardWebService } from './dashboardMocks'
 
@@ -413,13 +413,13 @@ test.describe('the full display of a dashboard panel', () => {
 
   // The view of a display is used again for the next node
   const node = '/topology/story/node'
-  for (const { name, from, to, toTime, options, storyProps } of [
+  for (const { name, from, to, isElsewhere, options, storyProps } of [
     {
       name: 'map',
       from: mapPath,
       to: `${node}/sea/map/waves`,
-      // Every six hours: the nearest of its times
-      toTime: mapTimes[6],
+      // Every six hours: it does not have the time
+      isElsewhere: true,
       options: {},
       storyProps: {},
     },
@@ -427,7 +427,7 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'dashboard',
       from: dashboardPath,
       to: `${node}/other-dashboard-node/dashboard`,
-      toTime: mapTimes[5],
+      isElsewhere: false,
       options: {},
       storyProps: {},
     },
@@ -435,7 +435,7 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'dynamic report',
       from: `${node}/river-overview/dynamicreport`,
       to: `${node}/river-south/dynamicreport`,
-      toTime: mapTimes[5],
+      isElsewhere: false,
       options: { reportTimes: true },
       storyProps: { realDisplays: true },
     },
@@ -443,7 +443,7 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'schematic',
       from: `${node}/pumps/ssd/pumps`,
       to: `${node}/pumps-south/ssd`,
-      toTime: mapTimes[5],
+      isElsewhere: false,
       options: {},
       storyProps: { realDisplays: true },
     },
@@ -461,14 +461,14 @@ test.describe('the full display of a dashboard panel', () => {
       const notAvailable = component.getByTestId('slider-requested-unavailable')
       const otherNode = component.getByRole('button', { name: 'Other node' })
       const back = component.getByRole('button', { name: 'Browser back' })
-      const target = `${to}?time=${new Date(toTime).toISOString()}`
+      const target = `${to}?time=${time}`
       await expect(follow).toHaveAttribute('aria-pressed', 'false')
 
       // A click in the navigation, which has no time in its link
       await otherNode.click()
       await expect(route).toHaveText(target)
       await expect(follow).toHaveAttribute('aria-pressed', 'false')
-      await expect(notAvailable).toHaveCount(0)
+      await expect(notAvailable).toHaveCount(isElsewhere ? 1 : 0)
 
       // One step back is the node before: there is no extra entry
       await back.click()
@@ -524,7 +524,7 @@ test.describe('the full display of a dashboard panel', () => {
       await component.getByRole('button', { name: 'Other node' }).click()
       await expect(slider).toHaveValue('1')
       await expect(follow).toHaveAttribute('aria-pressed', 'false')
-      await expect(route).toHaveText(`${node}/sea/map/waves?time=${nearest}`)
+      await expect(route).toHaveText(`${node}/sea/map/waves?time=${time}`)
       await expect.poll(() => asked).toEqual([nearest])
       await page.waitForTimeout(800)
       expect(asked).toEqual([nearest])
@@ -539,8 +539,8 @@ test.describe('the full display of a dashboard panel', () => {
       path: `${mapPath}?time=${new Date(mapTimes[3]).toISOString()}`,
     })
     const chosen = `${mapPath}?time=${new Date(mapTimes[5]).toISOString()}`
-    // The chosen time goes along, as the nearest one this map has
-    const other = `${node}/sea/map/waves?time=${new Date(mapTimes[6]).toISOString()}`
+    // The chosen time goes along; this map shows the nearest one it has
+    const other = `${node}/sea/map/waves?time=${new Date(mapTimes[5]).toISOString()}`
     const next = component.getByRole('button', { name: 'Next time step' })
     await expect(slider).toHaveValue('3')
     await next.focus()
@@ -569,6 +569,158 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(slider).toHaveValue('1')
     await expect(route).toHaveText(other)
   })
+
+  // Each display is a view of its own
+  const paths = {
+    map: mapPath,
+    dashboard: dashboardPath,
+    charts: `${node}/river-overview/series`,
+    report: `${node}/river-overview/dynamicreport`,
+    schematic: `${node}/pumps/ssd/pumps`,
+  }
+  type Display = keyof typeof paths
+
+  /** The displays at a time that is chosen by hand in the first one */
+  async function chooseIn(
+    mount: Mount,
+    page: Page,
+    first: Display,
+    links: string[],
+  ) {
+    await mockDashboardWebService(page, { reportTimes: true, ssdTimes: true })
+    const mounted = await mountDashboard(mount, {
+      realDisplays: true,
+      path: paths[first],
+      links,
+    })
+    const { component, slider, follow, route } = mounted
+    await expect(slider).toHaveValue('10')
+    await component.getByRole('button', { name: 'Previous time step' }).click()
+    const time = new Date(mapTimes[9]).toISOString()
+    await expect(route).toHaveText(`${paths[first]}?time=${time}`)
+    const goTo = (path: string) =>
+      component.getByRole('button', { name: path, exact: true }).click()
+    const expectAt = async (display: Display) => {
+      if (display === 'charts') {
+        await expect(route).toHaveText(paths.charts)
+        return
+      }
+      await expect(route).toHaveText(`${paths[display]}?time=${time}`)
+      await expect(slider).toHaveValue('9')
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    }
+    return { ...mounted, time, goTo, expectAt }
+  }
+
+  const visits: [Display, Display, Display][] = [
+    ['map', 'dashboard', 'map'],
+    ['map', 'charts', 'map'],
+    ['dashboard', 'map', 'report'],
+    ['report', 'schematic', 'dashboard'],
+  ]
+  for (const [first, second, third] of visits) {
+    test(`the chosen time goes along: ${first}, ${second}, ${third}`, async ({
+      mount,
+      page,
+    }) => {
+      const { component, slider, follow, route, goTo, expectAt } =
+        await chooseIn(mount, page, first, [paths[second], paths[third]])
+      await goTo(paths[second])
+      await expectAt(second)
+      await goTo(paths[third])
+      await expectAt(third)
+
+      // No extra entries in the history
+      const back = component.getByRole('button', { name: 'Browser back' })
+      await back.click()
+      await expectAt(second)
+      await back.click()
+      await expectAt(first)
+      const forward = component.getByRole('button', { name: 'Browser forward' })
+      await forward.click()
+      await expectAt(second)
+      await forward.click()
+      await expectAt(third)
+
+      // Following now ends it, for all of them
+      await follow.click()
+      await expect(route).toHaveText(paths[third])
+      await goTo(paths[second])
+      await expect(route).toHaveText(paths[second])
+      if (second !== 'charts') {
+        await expect(slider).toHaveValue('10')
+        await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      }
+    })
+  }
+
+  test('the time in the address of the next display wins', async ({
+    mount,
+    page,
+  }) => {
+    const own = `${dashboardPath}?time=${new Date(mapTimes[3]).toISOString()}`
+    const { slider, route, goTo } = await chooseIn(mount, page, 'map', [own])
+    await goTo(own)
+    await expect(slider).toHaveValue('3')
+    await expect(route).toHaveText(own)
+  })
+
+  test('the time that goes along is the chosen one, not the nearest one in between', async ({
+    mount,
+    page,
+  }) => {
+    const waves = `${node}/sea/map/waves`
+    const { component, slider, goTo, expectAt, route, time } = await chooseIn(
+      mount,
+      page,
+      'map',
+      [waves, dashboardPath],
+    )
+    await goTo(waves)
+    await expect(slider).toHaveAttribute('max', '3')
+    await expect(route).toHaveText(`${waves}?time=${time}`)
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toBeVisible()
+    await page.waitForTimeout(600)
+    await goTo(dashboardPath)
+    await expectAt('dashboard')
+  })
+
+  const loads: Record<string, RegExp> = {
+    map: /request=getmap/i,
+    dashboard: /request=getmap/i,
+    report: /dynamicreportdisplays(?!.*capabilities)/i,
+    schematic: /request=getdisplay/i,
+  }
+  for (const display of ['map', 'dashboard', 'report', 'schematic'] as const) {
+    test(`opens at the chosen time and loads only that: ${display}`, async ({
+      mount,
+      page,
+    }) => {
+      const first = display === 'map' ? 'dashboard' : 'map'
+      // Between two of its times: it loads the nearest one
+      const between = `${paths.charts}?time=2026-12-25T07:50:00.000Z`
+      const { slider, goTo } = await chooseIn(mount, page, first, [
+        between,
+        paths[display],
+      ])
+      await goTo(between)
+      await expect(slider).toHaveCount(0)
+      const asked: string[] = []
+      page.on('request', (request) => {
+        if (!loads[display].test(request.url())) return
+        const time = new URL(request.url()).searchParams.get('time') ?? ''
+        asked.push(new Date(time).toISOString())
+      })
+      await goTo(paths[display])
+      await expect(slider).toHaveValue('8')
+      const nearest = new Date(mapTimes[8]).toISOString()
+      await expect.poll(() => asked).toEqual([nearest])
+      await page.waitForTimeout(1000)
+      expect(asked).toEqual([nearest])
+    })
+  }
 
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,

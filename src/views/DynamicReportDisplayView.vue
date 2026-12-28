@@ -134,6 +134,7 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  goToNearest,
 } = useDisplayTime(!hasProvidedSelectedDate())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
@@ -183,6 +184,8 @@ const times = computed(() => {
 })
 
 useDateRegistry(() => times.value ?? [])
+// Before the report is asked for, which happens when its times are known
+watch(times, goToNearest, { flush: 'sync' })
 
 const maxValuesTimeSeries = ref<TimeSeriesData[]>([])
 
