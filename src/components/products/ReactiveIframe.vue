@@ -186,7 +186,28 @@ function onLoad(event: Event) {
     }
     setDocumentStyles('reactive-iframe', IFRAME_STYLE, contentDoc)
     restoreBlockedStyles(contentDoc)
+    contentDoc.addEventListener('click', followLinkWithinPage)
   }
+}
+
+/**
+ * The base element opens links in a new tab, but not those within the page.
+ * They replace the address of the frame: entries in the history would stay
+ * after the frame is gone, and Back would then seem to do nothing.
+ */
+function followLinkWithinPage(event: MouseEvent) {
+  // With these keys the browser opens a new tab or window
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return
+  const link = (event.target as Element).closest('a, area')
+  const href = link?.getAttribute('href') ?? link?.getAttribute('xlink:href')
+  const target = link?.getAttribute('target') || '_self'
+  if (event.defaultPrevented || !href?.startsWith('#') || target !== '_self') {
+    return
+  }
+  const frameLocation = iframeRef.value?.contentWindow?.location
+  if (!frameLocation) return
+  event.preventDefault()
+  frameLocation.replace(frameLocation.href.split('#')[0] + href)
 }
 
 watch(

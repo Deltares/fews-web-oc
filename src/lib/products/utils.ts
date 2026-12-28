@@ -1,16 +1,11 @@
-export function getFileExtension(url: string | undefined): string {
-  if (!url) return ''
-
-  try {
-    const pathname = new URL(url, 'https://example.invalid/').pathname
-    const filename = pathname.slice(pathname.lastIndexOf('/') + 1)
-    const extensionIndex = filename.lastIndexOf('.')
-    return extensionIndex > 0
-      ? filename.slice(extensionIndex + 1).toLowerCase()
-      : ''
-  } catch {
-    return ''
-  }
+/** Of a file name or path, not of a URL: a name can have a `#` or `?` */
+export function getFileExtension(path: string | undefined): string {
+  if (!path) return ''
+  const fileName = path.slice(path.lastIndexOf('/') + 1)
+  const extensionIndex = fileName.lastIndexOf('.')
+  return extensionIndex > 0
+    ? fileName.slice(extensionIndex + 1).toLowerCase()
+    : ''
 }
 
 export type ViewMode = 'html' | 'iframe' | 'img' | 'pdf'

@@ -167,9 +167,10 @@ export async function postFileProduct(
     url = `${url}&attribute(${key})=${attributes[key]}`
   }
   const transformRequest = createTransformRequestFn()
-  const fileExtension = getFileExtension(file.name) || ''
-  const fileName = file.name.substring(0, file.name.lastIndexOf('.'))
-  const newFileName = `${fileName}.${fileExtension}`
+  const extension = getFileExtension(file.name)
+  const newFileName = extension
+    ? file.name.slice(0, -extension.length) + extension
+    : file.name
 
   const renamedFile = new File([file], newFileName, { type: file.type })
 
@@ -198,13 +199,13 @@ export async function postFileProduct(
  * Fetches a product from the specified URL based on its metadata.
  * @param baseUrl - The base URL of the archive endpoint.
  * @param metaData - The metadata of the product to be fetched.
- * @returns A promise that resolves to the content of the fetched product as a string.
+ * @returns A promise that resolves to the content of the fetched product.
  * @throws Will throw an error if the request fails or the response is not OK.
  */
-export async function fetchProduct(
+export async function fetchProductBlob(
   baseUrl: string,
   metaData: ProductMetaDataType,
-): Promise<string> {
+): Promise<Blob> {
   const url = getProductURL(baseUrl, metaData)
   const transformRequest = createTransformRequestFn()
   const request = await transformRequest(new Request(url, {}))
@@ -215,7 +216,16 @@ export async function fetchProduct(
     throw new Error(msg || 'Failed to send request.')
   }
 
-  return await response.text()
+  return await response.blob()
+}
+
+/** Fetches a product as text, see `fetchProductBlob` */
+export async function fetchProduct(
+  baseUrl: string,
+  metaData: ProductMetaDataType,
+): Promise<string> {
+  const blob = await fetchProductBlob(baseUrl, metaData)
+  return await blob.text()
 }
 
 function isNewer(a: ProductMetaDataType, b: ProductMetaDataType): boolean {

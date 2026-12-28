@@ -140,8 +140,13 @@
           v-else
           class="products-browser-view__canvas tw:overflow-y-auto tw:w-full"
         >
+          <ReportViewState
+            v-if="hasError"
+            state="report-error"
+            @retry="loadProduct()"
+          />
           <img
-            v-if="viewMode === 'img'"
+            v-else-if="viewMode === 'img'"
             :src="src"
             :alt="selectedProduct?.attributes.name ?? 'Product'"
           />
@@ -174,7 +179,6 @@ import ProductsBrowserTable, {
 } from '@/components/products/ProductsBrowserTable.vue'
 import UploadProductForm from '@/components/products/UploadProductForm.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
-import { getProductURL } from './productTools'
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
@@ -197,10 +201,15 @@ import {
 } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
 import EditReport from '@/components/reports/EditReport.vue'
+import ReportViewState from '@/components/reports/ReportViewState.vue'
 import DOMPurify from 'dompurify'
 import { ProductMetaDataType } from '@/services/useProducts/types'
 import { useCurrentUser } from '@/services/useCurrentUser'
-import { getContentType, postProduct } from '@/lib/products/requests'
+import {
+  fetchProductBlob,
+  getContentType,
+  postProduct,
+} from '@/lib/products/requests'
 import { useLogDisplay } from '@/services/useLogDisplay'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { convert } from 'html-to-text'
@@ -234,6 +243,7 @@ const {
 } = defineProps<Props>()
 const src = ref('')
 const viewMode = ref('')
+const hasError = ref(false)
 
 const selectedProduct = computed(() =>
   filteredProducts.value.find((p) => p.key === productKey),
@@ -318,18 +328,34 @@ watch(
   },
 )
 
-watch(selectedProduct, async (prevProduct, newProduct) => {
-  if (prevProduct?.key !== newProduct?.key) {
-    src.value = ''
-    htmlContent.value = ''
-  }
+// Only the answer of the last request counts
+let latestRequest = 0
 
-  if (isLocalProduct(selectedProduct.value)) {
+watch(selectedProduct, (newProduct, prevProduct) => {
+  if (prevProduct?.key !== newProduct?.key) {
+    // Nothing to view, edit or send until the new product is there
+    isEditing.value = false
+    clearContent()
+  }
+  void loadProduct()
+})
+
+function clearContent() {
+  src.value = ''
+  viewMode.value = ''
+  htmlContent.value = ''
+}
+
+async function loadProduct() {
+  const request = ++latestRequest
+  hasError.value = false
+  const product = selectedProduct.value
+
+  if (isLocalProduct(product)) {
     const fileName =
-      selectedProduct.value?.relativePathProducts[0].split('/').pop() ??
-      'unknown'
-    const content = selectedProduct.value?.relativePathProducts[1] ?? ''
-    const file = selectedProduct.value?.relativePathProducts[2] ?? ''
+      product?.relativePathProducts[0].split('/').pop() ?? 'unknown'
+    const content = product?.relativePathProducts[1] ?? ''
+    const file = product?.relativePathProducts[2] ?? ''
 
     if (content) {
       const file = new File([String(content)], fileName, {
@@ -351,34 +377,32 @@ watch(selectedProduct, async (prevProduct, newProduct) => {
     return
   }
 
-  const url = getProductURL(baseUrl, selectedProduct.value)
-  if (!url) {
-    src.value = ''
-    viewMode.value = ''
+  if (!product?.relativePathProducts[0]) {
+    clearContent()
     return
   }
 
-  // Not of the URL: that has the file name in its query
-  const extension = getFileExtension(
-    selectedProduct.value?.relativePathProducts[0],
+  const currentViewMode = getViewMode(
+    getFileExtension(product.relativePathProducts[0]),
   )
-  const currentViewMode = getViewMode(extension)
   const urlFragments =
     currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
 
-  const transformRequest = createTransformRequestFn()
-  const request = await transformRequest(new Request(url, {}))
-  const response = await fetch(request)
-  if (currentViewMode === 'html') {
-    const clone = response.clone()
-    htmlContent.value = sanitizeHtmlContent(await clone.text())
-  } else {
-    htmlContent.value = ''
+  try {
+    const blob = await fetchProductBlob(baseUrl, product)
+    const html =
+      currentViewMode === 'html' ? sanitizeHtmlContent(await blob.text()) : ''
+    if (request !== latestRequest) return
+
+    htmlContent.value = html
+    viewMode.value = currentViewMode
+    src.value = URL.createObjectURL(blob) + urlFragments
+  } catch (error) {
+    console.error('Error loading product:', error)
+    // After a failed refresh the content that is there stays, with its edits
+    if (request === latestRequest) hasError.value = !src.value
   }
-  const urlObject = URL.createObjectURL(await response.blob())
-  viewMode.value = currentViewMode
-  src.value = urlObject + urlFragments
-})
+}
 
 function sanitizeHtmlContent(content: string) {
   return DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
