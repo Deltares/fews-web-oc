@@ -1,8 +1,8 @@
 import type { OxlintConfig } from 'vite-plus/lint'
 
 /**
- * The rules of `vp lint`. Oxlint only reads the `<script>` of a .vue file, not
- * its template.
+ * The rules of `vp lint`. Oxlint only reads the `<script>` of a .vue file, so
+ * `scripts/lint-vue.ts` gives it the template as script, with these rules.
  */
 export const lintConfig: OxlintConfig = {
   // Only the rules below, not the defaults of Oxlint
