@@ -34,7 +34,9 @@ const props = defineProps<Props>()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const productUrl = computed(() => getProductURL(baseUrl, props.product))
-const viewMode = computed(() => getViewMode(getFileExtension(productUrl.value)))
+const viewMode = computed(() =>
+  getViewMode(getFileExtension(props.product?.relativePathProducts[0])),
+)
 
 const isLoading = ref(true)
 const src = ref('')

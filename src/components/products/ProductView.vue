@@ -358,7 +358,10 @@ watch(selectedProduct, async (prevProduct, newProduct) => {
     return
   }
 
-  const extension = getFileExtension(url)
+  // Not of the URL: that has the file name in its query
+  const extension = getFileExtension(
+    selectedProduct.value?.relativePathProducts[0],
+  )
   const currentViewMode = getViewMode(extension)
   const urlFragments =
     currentViewMode === 'pdf' ? '#view=FitH&zoom=page-width' : ''
@@ -385,9 +388,11 @@ function downloadProduct() {
   if (!src.value) return
   if (!selectedProduct.value) return
 
-  const productUrl = getProductURL(baseUrl, selectedProduct.value)
-  const fileExtension = getFileExtension(productUrl)
-  const fileName = `${selectedProduct.value.attributes.name}.${fileExtension}`
+  const { attributes, relativePathProducts } = selectedProduct.value
+  const extension = getFileExtension(relativePathProducts[0])
+  const fileName = extension
+    ? `${attributes.name}.${extension}`
+    : attributes.name
   clickDownloadUrl(src.value, fileName)
 }
 
