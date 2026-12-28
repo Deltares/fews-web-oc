@@ -1,5 +1,5 @@
 import { onScopeDispose } from 'vue'
-import type { Router } from 'vue-router'
+import { createWebHistory, type Router, type RouterHistory } from 'vue-router'
 import { TIME_QUERY } from '@/lib/dashboard/fullDisplay'
 
 /**
@@ -54,16 +54,24 @@ function dropFormerTime() {
   )
 }
 
-/** Call it once, in the setup of the app. */
+/**
+ * `createWebHistory`, without the times of before now in the addresses that the
+ * router reads. The listener has to be added before that of the router: Chrome
+ * runs the listeners of `window` in that order, also a capturing one.
+ */
+export function createTimeHistory(base?: string): RouterHistory {
+  window.addEventListener('popstate', dropFormerTime)
+  return createWebHistory(base)
+}
+
+/**
+ * Marks the entries that the user is at. Call it once, in the setup of the app,
+ * with a router that has `createTimeHistory`.
+ */
 export function useFormerTimes(router: Router) {
   stampEntry()
-  // Captured: before the router reads the address
-  window.addEventListener('popstate', dropFormerTime, { capture: true })
   const stop = router.afterEach((_to, _from, failure) => {
     if (!failure) stampEntry()
   })
-  onScopeDispose(() => {
-    window.removeEventListener('popstate', dropFormerTime, { capture: true })
-    stop()
-  })
+  onScopeDispose(stop)
 }

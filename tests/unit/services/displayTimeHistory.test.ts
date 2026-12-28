@@ -7,6 +7,7 @@ import {
   RouterView,
   type Router,
 } from 'vue-router'
+import { createTimeHistory } from '@/services/useDisplayTime/formerTimes'
 import {
   chosenTime,
   useDisplayTime,
@@ -36,7 +37,7 @@ describe('a chosen time in the history, after now is followed', () => {
       },
     })
     router = createRouter({
-      history: createWebHistory(),
+      history: createTimeHistory(),
       routes: [
         { path: '/topology/:topologyId/node/:nodeId+/map', component: MapView },
         {
