@@ -326,7 +326,12 @@ test('tells the run of picture B while that is shown', async ({
   page,
 }) => {
   await chooseOlderRun(mount, page, { hasLayerControls: true })
+  // The picture of the older run is on the map, so that B is of it
+  await expect(legend(page)).toContainText('Non-current')
   await page.getByTestId('keep-picture').first().click()
+  await expect(page.getByTestId('flip-picture')).toHaveAccessibleName(
+    /^Same as B/,
+  )
   await showCurrent(page).click()
   await expect(plate(page)).toBeHidden()
   await page.getByTestId('flip-picture').click()

@@ -29,7 +29,7 @@ const readout = (page: Page) =>
   page.getByRole('region', { name: 'Value at a point' })
 const value = (page: Page) => page.getByTestId('point-value')
 const mark = (page: Page) => page.getByTestId('scale-mark')
-const spoken = (page: Page) => page.locator('[aria-live="polite"].tw\\:sr-only')
+const spoken = (page: Page) => page.getByTestId('point-spoken')
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click()
 const nextStep = (page: Page) => press(page, 'Next time step')

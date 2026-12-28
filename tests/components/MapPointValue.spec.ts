@@ -18,7 +18,7 @@ const readout = (page: Page) =>
   page.getByRole('region', { name: 'Value at a point' })
 const value = (page: Page) => page.getByTestId('point-value')
 const marker = (page: Page) => page.getByTestId('map-point')
-const spoken = (page: Page) => page.locator('[aria-live="polite"].tw\\:sr-only')
+const spoken = (page: Page) => page.getByTestId('point-spoken')
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click()
 const getQueries = (page: Page) =>
@@ -414,7 +414,7 @@ test('follows newer data without going blank, and tells only another value', asy
       })
     }
     follow('[data-testid="point-value"]', seen)
-    follow('[aria-live="polite"].tw\\:sr-only', told)
+    follow('[data-testid="point-spoken"]', told)
   })
   const getTexts = () =>
     page.evaluate(() => {

@@ -442,7 +442,9 @@ test('keeps B of the former run, until it would have to be asked for', async ({
   await flip(page).click()
   await showsB(page)
   await expect(title(page)).toHaveText(/^B\s+26 Dec.*10:00 · T0 00:00$/)
-  await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
+  await expect(page.locator('.datetime-slider')).toContainText(
+    'B: Non-current · T0 26 Dec 00:00',
+  )
 
   await pan(page)
   await expect(line(page)).toHaveText('B is gone: there is a newer run')
@@ -477,12 +479,15 @@ test('asks for B of its own run, also after a newer one', async ({
   }
   await flip(page).click()
   await showsB(page)
-  await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
-  expect(
-    await page.evaluate(
-      () => (window as unknown as StoryWindow).storyService.runQueries,
-    ),
-  ).toEqual([
+  // The made-up service no longer knows the former run: only its T0
+  await expect(page.locator('.datetime-slider')).toContainText(
+    'B: T0 26 Dec 00:00',
+  )
+  const runQueries = await page.evaluate(
+    () => (window as unknown as StoryWindow).storyService.runQueries,
+  )
+  // Those by id are for what the map says about its run
+  expect(runQueries.filter((query) => !('taskRunIds' in query))).toEqual([
     expect.objectContaining({ topologyNodeId: 'reach', onlyCurrent: 'true' }),
   ])
 })
