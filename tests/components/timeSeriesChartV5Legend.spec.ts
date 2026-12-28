@@ -505,24 +505,22 @@ for (const [title, series, hours, expected] of [
     [['value', 'gap', 'gap', 'gap', 'gap', 'value', 'value']],
   ],
   [
-    'stacked with different steps',
+    'with different steps',
     [dailyRain, fastRain],
     [12, 27, 40, 43, 47, 51, 93, 99, 130],
     [
-      // Drawn over the last 6 hours of its day; after the end of the fast one
-      // there are no other times
-      [
-        'notStarted',
-        'gap',
-        'gap',
-        'value',
-        'value',
-        'gap',
-        'value',
-        'value',
-        'ended',
-      ],
+      // Behind the fast one, over its whole day
+      ['notStarted', ...Array(7).fill('value'), 'ended'],
       ['notStarted', ...Array(6).fill('value'), 'ended', 'ended'],
+    ],
+  ],
+  [
+    'next to each other',
+    [fastRain, { ...fastRain, name: 'Other rain', from: 48, to: 120 }],
+    [25, 49, 51, 53, 55, 59, 95, 97, 121],
+    [
+      [...Array(7).fill('value'), 'ended', 'ended'],
+      ['notStarted', ...Array(7).fill('value'), 'ended'],
     ],
   ],
 ] as [string, TestSeries[], number[], string[][]][]) {

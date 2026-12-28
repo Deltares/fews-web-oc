@@ -5,7 +5,7 @@ import {
   getSeriesName,
 } from '@/lib/series/seriesHeaderName'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getResources, toMarkId } from './chartMarks'
+import { getResources } from './chartMarks'
 import type { LegendItem } from './legend'
 import { scanLevel, type LevelScan } from './levelPassages'
 import type { LegendLevel, ThresholdLevel } from './thresholds'
@@ -122,9 +122,7 @@ export function getTimeStep({ header }: Series): number | undefined {
 /** The item of the legend with the marks of a series of the chart */
 function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   const byMark = new Map(
-    items.flatMap((item) =>
-      item.markIds.map((id) => [toMarkId(id), item] as const),
-    ),
+    items.flatMap((item) => item.markIds.map((id) => [id, item] as const)),
   )
   return (series: ChartSeries) => {
     const markId = `${config.series.indexOf(series)}:${series.id}`

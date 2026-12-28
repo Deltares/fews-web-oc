@@ -1,92 +1,105 @@
 import {
   createEnsemble,
-  ensemble,
   type EnsembleInput,
-  type EnsembleMark,
-  type EnsembleStore,
-  type TooltipEntryContext,
-  type TooltipEntryOverride,
 } from '@deltares/fews-web-oc-charts'
-import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import type { Series } from '@/lib/timeseries/timeSeries'
-import { getStackedBarRows } from './barRows'
+import { getBarParts, type BarPart, type PlacedBars } from './barLayout'
+import { setBarRows, type BarRowSources } from './barTooltip'
 
 /** The members of the store */
 const LINE = 0
-const MEMBERS = [{ id: 'line' }, { id: 'base' }, { id: 'top' }]
+const MEMBERS = [{ id: 'line' }, { id: 'zero' }, { id: 'top' }]
 
-export interface OutlineRows extends EnsembleInput {
-  /** The values of the series itself, which can be on top of another one */
-  values: number[]
+/** What each row is of, and its values for the members */
+export interface OutlineRows extends BarRowSources {
+  members: number[][]
 }
 
-const ownValues = new WeakMap<EnsembleStore, number[]>()
-const outlines = new WeakSet<object>()
+/** The width of the sides of an outline, that no screen can show */
+const SIDE = 1
 
-/** Zero, with no bar beside it of which the line has to go down */
-function isEmptyRow(values: number[], row: number) {
-  return [row - 1, row, row + 1].every((index) => !values[index])
+/** An outline is at the edge of a bar, but over the interval of a whole one */
+function toEdges({ from, to, ...bars }: PlacedBars): PlacedBars {
+  const { x, start } = bars.rows
+  const rooms = x.map((end, row) =>
+    from[row] === start[row] && to[row] === end
+      ? 0
+      : Math.round(((to[row] - from[row]) * bars.padding) / 2),
+  )
+  return {
+    ...bars,
+    from: from.map((time, row) => time + rooms[row]),
+    to: to.map((time, row) => time - rooms[row]),
+  }
 }
 
 /**
- * The outlines of the bars of one run, for each of its series. They are stacked
- * as filled bars are: up from zero, and down from it for negative values. The
- * hidden ones take no room.
+ * The outline of the bars of a series: a line over each of them, with its sides
+ * down to zero. Along zero the line says nothing, and it is over the low bars
+ * there, so it is only there beside a bar that has no sides of its own.
  */
-export function getOutlineRows(
-  stack: ChartSeries[],
-  resources: Record<string, Series>,
-  isHidden: (item: ChartSeries) => boolean = () => false,
-): OutlineRows[] {
-  const { x, start: _start, ...rows } = getStackedBarRows(stack, resources)
-  const up = x.map(() => 0)
-  const down = x.map(() => 0)
-  // The start of the first bar is not known, so as a filled one it has no width.
-  // Without a row before it, it would get that of the second one.
-  const times = x.length > 0 ? [x[0] - 1, ...x] : x
-  const pad = (values: number[]) =>
-    x.length > 0 ? [Number.NaN, ...values] : values
-  return stack.map((item, index) => {
-    const values = rows[`y${index}`]
-    const top: number[] = []
-    const base: number[] = []
-    for (const [row, value] of values.entries()) {
-      const ends = value < 0 ? down : up
-      base.push(Number.isFinite(value) ? ends[row] : Number.NaN)
-      top.push(ends[row] + value)
-      if (Number.isFinite(value) && !isHidden(item)) ends[row] += value
+export function getOutlineRows(bars: PlacedBars): OutlineRows {
+  const { rows } = bars
+  const result = {
+    x: [] as number[],
+    values: [] as number[],
+    times: [] as number[],
+  }
+  const line: number[] = []
+  const zero: number[] = []
+  const top: number[] = []
+  const add = (x: number, row: number, lineY: number, y: number) => {
+    result.x.push(x)
+    result.values.push(rows.y[row] ?? Number.NaN)
+    result.times.push(rows.x[row])
+    line.push(lineY)
+    zero.push(Number.isFinite(y) ? 0 : Number.NaN)
+    top.push(y)
+  }
+  const parts = getBarParts(toEdges(bars))
+  const isDrawn = (part: BarPart | undefined) =>
+    !!part?.isBar && !!rows.y[part.row]
+  for (const [index, { start, end, row, isBar }] of parts.entries()) {
+    const next = parts[index + 1]
+    if (index === 0) {
+      // Without a row before it, the first one would get the width of the next
+      add(Math.min(start, end - 1), row, Number.NaN, Number.NaN)
     }
-    // Along zero the line says nothing, and it is over the low bars there
-    const line = top.map((value, row) =>
-      isEmptyRow(values, row) ? Number.NaN : value,
-    )
-    return {
-      x: times,
-      members: [pad(line), pad(base), pad(top)],
-      values: pad(values),
+    if (isBar) {
+      const y = rows.y[row]
+      const isBesideBar = isDrawn(parts[index - 1]) || isDrawn(next)
+      add(end, row, y === 0 && !isBesideBar ? Number.NaN : y, y)
+    } else if (next?.isBar && next.row === row) {
+      add(end - SIDE, row, Number.NaN, 0)
+      add(end, row, 0, 0)
+    } else {
+      add(start + SIDE, row, 0, 0)
+      add(end, row, Number.NaN, 0)
     }
-  })
+  }
+  return { ...result, members: [line, zero, top] }
 }
 
 /** For `handles.use`, which gives only the rows that are different */
 export function createOutlineStore({ rows }: { rows: OutlineRows }) {
-  const { values, ...input } = rows
-  const store = createEnsemble(input, {
+  const toInput = ({ x, members }: OutlineRows): EnsembleInput => ({
+    x,
+    members,
+  })
+  const store = createEnsemble(toInput(rows), {
     metadata: MEMBERS,
     precision: 'float64',
     // Its lowest and highest quantile are the lowest and highest member
     quantileMethod: 'r7',
   })
-  ownValues.set(store, values)
+  setBarRows(store, rows)
   let currentRows = rows
   return {
     store,
     update({ rows }: { rows?: Partial<OutlineRows> }) {
       if (rows) {
         currentRows = { ...currentRows, ...rows }
-        const { values, ...input } = currentRows
-        ownValues.set(store, values)
-        store.replace(input)
+        setBarRows(store, currentRows)
+        store.replace(toInput(currentRows))
       }
     },
   }
@@ -95,6 +108,7 @@ export function createOutlineStore({ rows }: { rows: OutlineRows }) {
 export interface BarOutlineOptions {
   id: string
   y: string
+  visible: boolean
   label: string
   legendGroup: string | undefined
   color: string | undefined
@@ -116,7 +130,6 @@ export const getOutlineOptions = ({
 }: BarOutlineOptions) => ({
   ...options,
   x: 'x',
-  visible: true,
   renderer: 'svg' as const,
   curve: 'step-before' as const,
   members: false as const,
@@ -136,28 +149,3 @@ export const getOutlineOptions = ({
   },
   exceedance: false as const,
 })
-
-export function createOutlineMark(
-  store: EnsembleStore,
-  options: ReturnType<typeof getOutlineOptions>,
-): EnsembleMark {
-  const mark = ensemble(store, options)
-  outlines.add(mark)
-  return mark
-}
-
-/**
- * One row for an outline, as that of a bar: with the value of the series itself
- * and not where its bar ends. Undefined for another mark.
- */
-export function formatOutlineEntry(
-  { kind, mark, hit, markLabel }: TooltipEntryContext,
-  getUnit: (markId: string) => string,
-): TooltipEntryOverride | null | undefined {
-  if (!outlines.has(mark)) return undefined
-  if (kind !== 'ensemble') return null
-  const value = ownValues.get((mark as EnsembleMark).data)?.[hit.index]
-  if (value === undefined || !Number.isFinite(value)) return null
-  const text = `${value} ${getUnit(mark.id ?? '')}`.trim()
-  return { name: markLabel ?? ' ', details: [{ key: 'value', text }] }
-}

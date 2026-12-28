@@ -1,139 +1,18 @@
-import { expect, test, type Page } from '@playwright/test'
-
-const story = 'charts/v5/ChartLegendV5/DisplayLegend'
-const HOUR = 3_600_000
-const START = Date.UTC(2026, 11, 20)
-const PERIOD_HOURS = 168
-const shots = process.env.BAR_RUNS_SHOTS
-
-interface RainSeries {
-  name: string
-  /** Undefined for a series without a run */
-  run?: string
-  color: string
-  /** By hour after the start of the period; null is a missing value */
-  values: Record<number, number | null>
-}
-
-const at = (hour: number) => {
-  const iso = new Date(START + hour * HOUR).toISOString()
-  return { date: iso.slice(0, 10), time: iso.slice(11, 19) }
-}
-
-async function display(page: Page, series: RainSeries[], inverted = false) {
-  await page.route('**/story-fews/**', (route) => {
-    const key = new URL(route.request().url()).searchParams.get('locationIds')!
-    const { values } = series[Number(key.slice(1))]
-    return route.fulfill({
-      json: {
-        timeSeries: [
-          {
-            header: {
-              stationName: key,
-              parameterId: 'P',
-              moduleInstanceId: 'module',
-              units: 'mm',
-              missVal: '-999',
-              startDate: at(0),
-              endDate: at(PERIOD_HOURS),
-            },
-            events: Object.entries(values)
-              .toSorted(([a], [b]) => Number(a) - Number(b))
-              .map(([hour, value]) => ({
-                ...at(Number(hour)),
-                value: `${value ?? -999}`,
-                flag: '0',
-              })),
-          },
-        ],
-      },
-    })
-  })
-  return series.map(({ name, run, color }, index) => ({
-    request: `s${index}`,
-    legend: name,
-    taskRunId: run,
-    type: 'line',
-    lineStyle: 'bar',
-    color,
-    inverted,
-    visibleInLegend: true,
-    visibleInPlot: true,
-    visibleInTable: true,
-    yAxis: { axisPosition: 'left', axisLabel: 'Rain' },
-  }))
-}
-
-/** Each hour of the period, zero where nothing else is given */
-const hourly = (values: Record<number, number | null>) =>
-  Object.fromEntries(
-    Array.from({ length: PERIOD_HOURS + 1 }, (_, hour) => [
-      hour,
-      hour in values ? values[hour] : 0,
-    ]),
-  )
-
-const bars = (page: Page) =>
-  page.locator('.chart-container [data-mark="bar-segment"]')
-const outlines = (page: Page) =>
-  page.locator('.chart-container [data-mark="ensemble"] [data-part="control"]')
-const entries = (page: Page) =>
-  page.locator('.chart-legend button[data-legend-entry]')
-const rows = (page: Page) => page.locator('[data-tooltip-entry]')
-
-/** Where the filled bars end and start, by the hour of their end */
-const getBars = (page: Page) =>
-  bars(page).evaluateAll((all) =>
-    all
-      .map((bar) => ({
-        top: Number(bar.getAttribute('y')),
-        height: Number(bar.getAttribute('height')),
-        x: Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')),
-      }))
-      .filter(({ height }) => height > 0.01),
-  )
-
-/** The levels of the flat parts of an outline, from left to right */
-async function getSteps(page: Page, index = 0) {
-  const d = (await outlines(page).nth(index).getAttribute('d'))!
-  const points = [...d.matchAll(/([ML])([-\d.e]+),([-\d.e]+)/g)].map(
-    ([, command, x, y]) => ({ command, x: Number(x), y: Number(y) }),
-  )
-  return points.flatMap((point, i) => {
-    const next = points[i + 1]
-    return next?.command === 'L' && next.y === point.y && next.x > point.x
-      ? [{ from: point.x, to: next.x, y: point.y }]
-      : []
-  })
-}
-
-/** The box of the plot once it is the same for some time */
-async function getSettledPlot(page: Page) {
-  const plot = page.locator('.chart-container > svg > rect:not([data-layer])')
-  await page.evaluate(() => document.fonts.ready)
-  let last = ''
-  let same = 0
-  await expect
-    .poll(
-      async () => {
-        const box = JSON.stringify(await plot.boundingBox())
-        same = box === last ? same + 1 : 0
-        last = box
-        return same
-      },
-      { intervals: [100] },
-    )
-    .toBeGreaterThanOrEqual(5)
-  return (await plot.boundingBox())!
-}
-
-async function shoot(page: Page, name: string) {
-  if (!shots) return
-  await page.waitForTimeout(250)
-  await page
-    .getByTestId('ui-frame')
-    .screenshot({ path: `${shots}/${name}.png` })
-}
+import { expect, test } from '@playwright/test'
+import {
+  display,
+  entries,
+  getBars,
+  getSettledPlot,
+  getSteps,
+  hourly,
+  outlines,
+  PERIOD_HOURS,
+  quarters,
+  rows,
+  shoot,
+  story,
+} from './barCharts'
 
 const storm = { 60: 0.4, 61: 0.9, 62: 1.5, 63: 1.5, 64: 0.7, 65: 0.2 }
 const run1 = { name: 'Rain [1]', run: 'run-1', color: '#1565c0' }
@@ -202,7 +81,7 @@ test('the legend and the tooltip have the value of each run', async ({
   const items = await display(page, [
     { ...run1, values: hourly({ 84: 1.5 }) },
     { ...run2, values: hourly({ 84: 1.25 }) },
-    // On top of the other bars of its run
+    // Next to the other bars of its run
     {
       ...run2,
       name: 'Snow [2]',
@@ -237,28 +116,24 @@ test('the legend and the tooltip have the value of each run', async ({
   await expect(rows(page).nth(2)).toContainText(/Snow \[2\]\s*0\.75 mm/)
   await shoot(page, 'legend-tooltip')
 
-  // Hidden, so what was on top of it starts at zero
+  // The room of the rain is free when it is hidden in both runs. Next to it the
+  // snow has 0.36 of the interval, as an outline needs some room at each side.
   await page.mouse.move(0, 0)
-  const getTop = async () =>
-    Math.min(...(await getSteps(page, 1)).map(({ y }) => y))
-  await expect(outlines(page)).toHaveCount(2)
+  const getSnow = async () => {
+    const steps = await getSteps(page, 1)
+    const zero = Math.max(...steps.map(({ y }) => y))
+    const top = steps.find(({ y }) => y < zero - 1)!
+    return { width: top.to - top.from, height: zero - top.y }
+  }
+  const snow = await getSnow()
+  const [bar] = await getBars(page)
+  expect(snow.height / bar.height).toBeCloseTo(0.75 / 1.5, 1)
+  await entries(page).nth(0).click()
   await entries(page).nth(1).click()
   await expect(entries(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
   await expect
-    .poll(async () => {
-      const [bar] = await getBars(page)
-      const zero = bar.top + bar.height
-      return (zero - (await getTop())) / bar.height
-    })
-    .toBeCloseTo(0.75 / 1.5, 1)
-  await entries(page).nth(1).click()
-  await expect
-    .poll(async () => {
-      const [bar] = await getBars(page)
-      const zero = bar.top + bar.height
-      return (zero - (await getTop())) / bar.height
-    })
-    .toBeCloseTo(2 / 1.5, 1)
+    .poll(async () => (await getSnow()).width / snow.width)
+    .toBeCloseTo(1 / 0.36, 1)
   await component.unmount()
 })
 
@@ -320,18 +195,6 @@ test('measurements and two runs each start at zero', async ({
     await shoot(page, `measured-${theme}`)
   }
 })
-
-/** A week of 15-minute rain in some showers, with low values between them */
-const quarters = (shift: number, scale: number) =>
-  Object.fromEntries(
-    Array.from({ length: PERIOD_HOURS * 4 + 1 }, (_, index) => {
-      const hour = index / 4
-      const shower = Math.max(0, Math.sin((hour - shift) / 7)) ** 6
-      const noise = 0.75 + 0.25 * Math.sin(index * 1.7)
-      const value = shower * noise * scale + (index % 40 < 3 ? 0.05 : 0)
-      return [hour, Number(value.toFixed(2))]
-    }),
-  )
 
 test('dense bars of two runs have no halo', async ({ mount, page }) => {
   const items = await display(page, [

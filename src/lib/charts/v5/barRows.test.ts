@@ -43,45 +43,39 @@ describe('getDrawnBars', () => {
     })
   })
 
-  it('has the times of all series for stacked bars', () => {
+  it('has the own intervals of each series', () => {
     const config = getConfig('slow', 'fast')
-    const x = [0, 10, 20, 30, 40]
-    const start = [0, 0, 10, 20, 30]
-    const none = Number.NaN
     expect(getDrawnBars(config, series).get(config.series[0])).toEqual({
-      x,
-      start,
-      y: [1, none, none, none, 2],
+      x: [0, 40],
+      start: [0, 0],
+      y: [1, 2],
     })
     expect(getDrawnBars(config, series).get(config.series[1])).toEqual({
-      x,
-      start,
-      y: [none, 3, none, 5, 6],
+      x: [10, 20, 30, 40],
+      // From the last time of the other one, as it is not more than a step
+      start: [0, 10, 20, 30],
+      y: [3, Number.NaN, 5, 6],
     })
   })
 
-  it('goes through the values once for a stack', () => {
-    const config = getConfig('slow', 'fast')
-    let reads = 0
-    const counted = Object.fromEntries(
-      Object.entries(series).map(([key, value]) => [
-        key,
-        {
-          get data() {
-            reads++
-            return value.data
-          },
-        } as Series,
-      ]),
-    )
-    const bars = [...getDrawnBars(config, counted).values()]
-    expect(bars).toHaveLength(2)
-    expect(bars[0].x).toBe(bars[1].x)
-    // To see which have data, and then their values
-    expect(reads).toBe(4)
+  it('starts the first bar at the end of another one, when that is near', () => {
+    const config = getConfig('measured', 'forecast')
+    const getStart = (first: number) =>
+      getDrawnBars(config, {
+        measured: resource([
+          [0, 1],
+          [10, 1],
+          [20, 1],
+        ]),
+        forecast: resource([
+          [first, 2],
+          [first + 10, 2],
+        ]),
+      }).get(config.series[1])?.start[0]
+    expect([20, 30, 35, 40].map(getStart)).toEqual([10, 20, 20, 40])
   })
 
-  it('does not stack with a series without data', () => {
+  it('has no bars for a series without data', () => {
     const config = getConfig('slow', 'unknown')
     expect(getDrawnBars(config, series).get(config.series[0])?.x).toEqual([
       0, 40,

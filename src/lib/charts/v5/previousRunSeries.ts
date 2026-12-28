@@ -76,6 +76,7 @@ export function addPreviousRun(
         visibleInTable: false,
         editable: false,
         isPreviousRun: true,
+        previousRunOf: source.id,
       },
     ],
   }

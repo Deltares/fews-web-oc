@@ -71,9 +71,13 @@ The period shown in the graph corresponds to the configured relative view period
 
 Changing the period in the time control updates the chart range and requested data, replacing any previous zoom selection. Ordinary data refreshes preserve the current zoom.
 
-With the v5 chart engine, bar series sharing a subplot and value axis are stacked in their configured order. At each timestamp, missing or unreliable values are skipped without hiding bars from other series. Bars on different value axes are rendered separately.
+With the v5 chart engine, bar series sharing a subplot and value axis are drawn next to each other within their interval, each from zero. They are never stacked, as the Web OC does not receive the `subPlotType` of a subplot from FEWS. Bars on different value axes are placed independently.
 
-Bars of different runs are never stacked. When an axis has bars of more than one run, there is a group for the series without a run, such as measurements, and one for each run. Each group is stacked from zero, so it can be read on the axis. The first group (the measurements, or else the first run) has filled bars, and the others are drawn over it as an outline. With one run, all bars on the axis are stacked.
+- Where only one series has a value, its bar has the full width of the interval. Missing or unreliable values and series that are hidden in the legend take no room.
+- Each series keeps its own interval. Bars of series with different time steps, for example hourly and daily, are not next to each other: the short bars are drawn in front of the long ones.
+- When many bars are in view and there is no room to have them next to each other, they are drawn over each other at full width: the first series as filled bars and the others as an outline. Zoom in to see them next to each other.
+
+When an axis has bars of more than one run, the bars of the first group are filled and those of the other runs are drawn over them as an outline. The series without a run, such as measurements, are the first group, or else the first run is. A series has the same place in each run, so its bars can be compared.
 
 Ensemble line requests use the v5 native ensemble plot to draw the returned members. Hovering identifies the nearest member and shows its value with the configured unit.
 

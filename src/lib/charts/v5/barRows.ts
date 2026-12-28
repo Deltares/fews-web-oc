@@ -1,4 +1,4 @@
-import { bisectLeft } from 'd3'
+import { bisectLeft, median } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
@@ -48,22 +48,45 @@ export function getBarRows(
   return { x, start: getStarts(x), y: [...values.values()] }
 }
 
-/** The bars of several series on the times of all of them: `y0`, `y1`, … */
-export function getStackedBarRows(
-  items: ChartSeries[],
+/** The usual width of a bar; undefined without a bar that has a width */
+export function getStep({ x, start }: BarRows): number | undefined {
+  return median(
+    x.map((time, index) => time - start[index]).filter((width) => width > 0),
+  )
+}
+
+/** More than this many steps before a bar is not the start of it */
+const MAX_FIRST_STEPS = 1.5
+
+/**
+ * The bars of the series of one group, each with its own intervals. Where the
+ * first bar of a series starts is not known from its own times. It is from those
+ * of another one that ends there, as measurements do where a forecast starts.
+ */
+export function getGroupBarRows(
+  group: ChartSeries[],
   resources: Record<string, Series>,
-): Record<string, number[]> {
-  const values = items.map((item) =>
-    getValuesByTime(resources[item.dataResources[0]].data ?? []),
+): Map<ChartSeries, BarRows> {
+  const all = group.flatMap((item) => {
+    const rows = getBarRows(item, resources)
+    return rows ? [{ item, rows, step: getStep(rows) }] : []
+  })
+  return new Map(
+    all.map(({ item, rows, step }) => {
+      const [first] = rows.x
+      const starts = all.flatMap(({ rows: { x }, step: otherStep }) => {
+        const previous = x[bisectLeft(x, first) - 1]
+        const longest = MAX_FIRST_STEPS * (step ?? otherStep ?? 0)
+        return first - previous <= longest ? [previous] : []
+      })
+      return [
+        item,
+        starts.length > 0
+          ? { ...rows, start: [Math.max(...starts), ...rows.start.slice(1)] }
+          : rows,
+      ]
+    }),
   )
-  const x = [...new Set(values.flatMap((byTime) => [...byTime.keys()]))].sort(
-    (a, b) => a - b,
-  )
-  const rows: Record<string, number[]> = { x, start: getStarts(x) }
-  for (const [index, byTime] of values.entries()) {
-    rows[`y${index}`] = x.map((time) => byTime.get(time) ?? Number.NaN)
-  }
-  return rows
 }
 
 /** The bar series on one axis */
@@ -83,13 +106,11 @@ export function getBarSeries(
 }
 
 /**
- * The bar series of one axis in groups that are each stacked from zero: the sum
- * of two forecasts for the same time has no meaning. The first group is filled,
+ * The bar series of one axis in a group for each run. The first group is filled,
  * the others are outlines over it.
  *
  * With one run there is one group. With more, those without a run, e.g.
- * measurements, are the first one: under one of the runs they would make that
- * one look higher than the others.
+ * measurements, are the first one, as they are not of one of the runs.
  */
 export function getBarGroups(
   barSeries: ChartSeries[],
@@ -106,41 +127,23 @@ export function getBarGroups(
   return groups.filter((group) => group.length > 0)
 }
 
-/** The bars that are drawn for each bar series, stacked or not */
+/** The bars that are drawn for each bar series */
 export function getDrawnBars(
   config: ChartConfig,
   resources: Record<string, Series>,
   forecastLegend?: string,
 ): Map<ChartSeries, BarRows> {
-  const drawn = new Map<ChartSeries, BarRows>()
   const yScales = getYScales(config.yAxis)
-  for (const { id: yScale } of yScales) {
-    const groups = getBarGroups(
-      getBarSeries(config.series, yScale, yScales, resources),
-      forecastLegend,
-    )
-    for (const stack of groups) {
-      addDrawnBars(drawn, stack, resources)
-    }
-  }
-  return drawn
-}
-
-function addDrawnBars(
-  drawn: Map<ChartSeries, BarRows>,
-  stack: ChartSeries[],
-  resources: Record<string, Series>,
-) {
-  if (stack.length === 1) {
-    const rows = getBarRows(stack[0], resources)
-    if (rows) drawn.set(stack[0], rows)
-  } else if (stack.length > 1) {
-    // Once for all of them, as it goes through the values of each
-    const { x, start, ...values } = getStackedBarRows(stack, resources)
-    for (const [index, item] of stack.entries()) {
-      drawn.set(item, { x, start, y: values[`y${index}`] })
-    }
-  }
+  return new Map(
+    yScales
+      .flatMap(({ id }) =>
+        getBarGroups(
+          getBarSeries(config.series, id, yScales, resources),
+          forecastLegend,
+        ),
+      )
+      .flatMap((group) => [...getGroupBarRows(group, resources)]),
+  )
 }
 
 /**
