@@ -74,7 +74,8 @@ async function showResult(
     onCloseAlert(alert)
   }
   if (answer !== 'shown') {
-    const message = `${name}: ${t(`whatIfRuns.answer.${answer}`)}`
+    const text = t(`whatIfRuns.answer.${answer}`)
+    const message = `${name}: ${text}`
     alertsStore.addAlert({ type: 'info', message })
   }
 }
