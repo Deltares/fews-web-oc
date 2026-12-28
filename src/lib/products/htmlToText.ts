@@ -281,9 +281,9 @@ function writeList(writer: Writer, list: Element, nextMarker: () => string) {
     0,
   )
   const listBlock = writer.block.child({ leadingLineBreaks: isNested ? 1 : 2 })
-  items.forEach((item, index) => {
+  for (const [index, item] of items.entries()) {
     writeListItem(writer, listBlock, item, markers[index].padEnd(indent))
-  })
+  }
 
   const text = listBlock.toString()
   if (!text) return

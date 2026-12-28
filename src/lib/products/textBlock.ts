@@ -64,10 +64,10 @@ export class TextBlock {
     this.pendingLineBreaks = 0
 
     const isSeparate = this.pendingSpace || LEADING_SPACE.test(text)
-    words.forEach((word, index) => {
+    for (const [index, word] of words.entries()) {
       if (index === 0 && !isSeparate) this.extendWord(transform(word))
       else this.addWord(transform(word))
-    })
+    }
     this.pendingSpace =
       (this.pendingSpace && words.length === 0) || TRAILING_SPACE.test(text)
   }

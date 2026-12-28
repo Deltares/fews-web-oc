@@ -128,7 +128,7 @@ function getColumnsWithText(rows: Row[]) {
       if (cell.lines.length) columns.add(cell.column)
     }
   }
-  const sorted = Array.from(columns).sort((a, b) => a - b)
+  const sorted = [...columns].toSorted((a, b) => a - b)
   return new Map(sorted.map((column, index) => [column, index]))
 }
 
