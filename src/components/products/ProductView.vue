@@ -192,13 +192,7 @@ import ProductsBrowserTable, {
 import UploadProductForm from '@/components/products/UploadProductForm.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import {
-  DocumentRelativeViewPeriod,
-  type LogDisplayDisseminationAction,
-  type LogDisplayLogsActionRequest,
-  PiWebserviceProvider,
-} from '@deltares/fews-pi-requests'
+import { DocumentRelativeViewPeriod } from '@deltares/fews-pi-requests'
 import { useProducts } from '@/services/useProducts'
 import type {
   ArchiveProduct,
@@ -222,15 +216,13 @@ import {
   getContentType,
   postProduct,
 } from '@/lib/products/requests'
-import { useLogDisplay } from '@/services/useLogDisplay'
+import { useReportActions } from '@/services/useReportActions'
 import { useBreakpoints } from '@/services/useBreakpoints'
-import { convert } from 'html-to-text'
 import { clickDownloadUrl } from '@/lib/download'
 import { useRoute, useRouter } from 'vue-router'
 import { isLocalProduct } from '@/lib/products/local'
 
 const { lgAndDown } = useBreakpoints()
-const LOG_DISPLAY_ID = 'email_reports'
 
 interface Props {
   tableConfig?: ProductBrowserTableConfig
@@ -270,8 +262,8 @@ const isEditing = ref(false)
 const drawer = ref(!lgAndDown.value)
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-const actionIsActive = ref(false) // Flag to indicate if a dissemination action is active
-const { logDisplay } = useLogDisplay(() => LOG_DISPLAY_ID)
+const { logDisplay, actionIsActive, openEmailClient, runDisseminateAction } =
+  useReportActions()
 
 const canUpload = computed(() => archiveProductSets.length > 0)
 
@@ -484,52 +476,6 @@ async function onSave() {
 
 function onClose() {
   isEditing.value = false
-}
-
-async function runDisseminateAction(
-  htmlContent: string,
-  action: LogDisplayDisseminationAction,
-) {
-  const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
-  const provider = new PiWebserviceProvider(baseUrl, {
-    transformRequestFn: createTransformRequestFn(),
-  })
-
-  const textContent = convert(htmlContent, {
-    wordwrap: 130,
-    selectors: [
-      { selector: 'img', format: 'skip' }, // Skip images
-      { selector: 'iframe', format: 'skip' }, // Skip iframes
-    ],
-  })
-
-  const request: LogDisplayLogsActionRequest = {
-    logDisplayId: LOG_DISPLAY_ID,
-    actionId: action.id,
-    logMessage: textContent,
-    logLevel: 'INFO',
-  }
-
-  try {
-    actionIsActive.value = true
-    await provider.postLogDisplaysAction(request)
-  } catch (error) {
-    console.error('Error occurred while executing runDisseminateAction:', error)
-  } finally {
-    actionIsActive.value = false
-  }
-}
-
-function openEmailClient(subject: string, content: string) {
-  const textContent = convert(content, {
-    wordwrap: 130,
-    selectors: [
-      { selector: 'img', format: 'skip' }, // Skip images
-      { selector: 'iframe', format: 'skip' }, // Skip iframes
-    ],
-  })
-  const mailtoLink = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textContent)}`
-  globalThis.location.href = mailtoLink
 }
 </script>
 
