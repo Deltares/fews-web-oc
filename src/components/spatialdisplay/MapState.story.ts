@@ -171,7 +171,7 @@ function isOutsideOutput(query: URLSearchParams): boolean {
   const run = service.chosenRun as
     | { id: string; outputStartTime: string; outputEndTime: string }
     | undefined
-  if (!run || query.get('taskRunId') !== run.id) return false
+  if (run?.id !== query.get('taskRunId')) return false
   const time = Date.parse(query.get('time') ?? '')
   return (
     time < Date.parse(run.outputStartTime) ||

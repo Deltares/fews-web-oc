@@ -70,11 +70,13 @@ export function getRunLine(
     const { edge } = noPicture
     const time = formatShortTime(noPicture.time, now, locale, true)
     const flag = t('runNotice.noPicture')
-    return [
-      `: ${t(`runNotice.${edge}`, { time })}`,
-      ` · ${t(`runNotice.${edge}Short`, { time })}`,
-      '',
-    ].map((text) => ({ flag, isWarning: true, text }))
+    const long = t(`runNotice.${edge}`, { time })
+    const short = t(`runNotice.${edge}Short`, { time })
+    return [`: ${long}`, ` · ${short}`, ''].map((text) => ({
+      flag,
+      isWarning: true,
+      text,
+    }))
   }
 
   const date = getRunDate(notice, context)
