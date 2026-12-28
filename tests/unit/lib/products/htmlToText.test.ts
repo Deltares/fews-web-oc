@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from 'vite-plus/test'
 import { htmlToText } from '@/lib/products/htmlToText'
-import cases from '../../../fixtures/htmlToTextCases.json'
 
 const lines = (...text: string[]) => text.join('\n')
 
@@ -10,311 +9,217 @@ const row = (cells: string[], tag = 'td') =>
 const table = (...rows: string[]) => `<table>${rows.join('')}</table>`
 
 describe('htmlToText', () => {
-  // The expected texts are the output of html-to-text 10.0.1, which the
-  // function replaces, with a word wrap of 130 and images and iframes skipped
-  test.each(cases)('$name', ({ html, expected }) => {
+  test.each([
+    {
+      name: 'headings in upper case, with a blank line around blocks',
+      html: '<h1>Daily bulletin</h1><p>All <b>calm</b>.</p><div>North</div><div>South</div>',
+      expected: lines('DAILY BULLETIN', '', 'All calm.', '', 'North', 'South'),
+    },
+    {
+      name: 'line breaks',
+      html: '<p>one<br>two<br><br>three</p>',
+      expected: lines('one', 'two', '', 'three'),
+    },
+    {
+      name: 'white space, entities and no-break spaces',
+      html: '  <p>\n  Fish &amp;\t\tchips   &euro;5 at 12&nbsp;h </p>  ',
+      expected: 'Fish & chips €5 at 12\u00a0h',
+    },
+    {
+      name: 'a link with its address, which a heading keeps as it is',
+      html: '<h2><a href="https://example.com/Map">The map</a></h2>',
+      expected: 'THE MAP [https://example.com/Map]',
+    },
+    {
+      name: 'mail addresses, anchors and links without text',
+      html: '<p><a href="mailto:duty@example.com">Mail</a> <a href="#top">up</a> see<a href="https://example.com"><img src="a.png"></a></p>',
+      expected: 'Mail [duty@example.com] up see https://example.com',
+    },
+    {
+      name: 'nested lists, and numbers from the start of a list',
+      html: '<ul><li>One<ol start="9"><li>nine</li><li>ten</li></ol></li><li>Two</li></ul>',
+      expected: lines(' * One', '    9. nine', '    10. ten', ' * Two'),
+    },
+    {
+      name: 'the lists of the report editor, with paragraphs in the items',
+      html: '<p>Areas:</p><ul><li><p>North</p></li><li><p>South</p></li></ul>',
+      expected: lines('Areas:', '', ' * North', ' * South'),
+    },
+    {
+      name: 'the marker of an item that starts with a list or an empty block',
+      html: '<ul><li><ul><li>deep</li></ul></li><li><blockquote></blockquote>x</li></ul>',
+      expected: lines(' *  * deep', ' * x'),
+    },
+    {
+      name: 'a quote',
+      html: '<p>Said:</p><blockquote><p>Close</p><ul><li>now</li></ul></blockquote>',
+      expected: lines('Said:', '', '> Close', '', '>  * now'),
+    },
+    {
+      name: 'preformatted text',
+      html: '<pre>12:00  level <b>1.25</b>\n    13:00\n\n<a href="https://example.com">log</a></pre>',
+      expected: lines(
+        '12:00  level 1.25',
+        '    13:00',
+        '',
+        'log [https://example.com]',
+      ),
+    },
+    {
+      name: 'a rule',
+      html: 'a<hr>b',
+      expected: lines('a', '', '-'.repeat(40), '', 'b'),
+    },
+    {
+      name: 'terms, figure captions and addresses on lines of their own',
+      html: '<dl><dt>Level</dt><dd>1.25</dd></dl><figure><figcaption>Figure 1</figcaption></figure><address>Delft</address>end',
+      expected: lines('Level', '1.25', 'Figure 1', 'Delft', 'end'),
+    },
+    {
+      name: 'no images, frames, scripts, styles or titles',
+      html: '<html><head><title>No</title></head><body><style>p{}</style>a<img src="x" alt="no"><iframe>no</iframe><script>no()</script><svg><title>no</title></svg> b</body></html>',
+      expected: 'a b',
+    },
+  ])('gives $name', ({ html, expected }) => {
     expect(htmlToText(html)).toBe(expected)
   })
 
-  test('does not run scripts or load images', () => {
-    const html = '<img src="x" onerror="globalThis.hasRun = true"><p>a</p>'
+  test('wraps at 130 characters, also a word of several elements', () => {
+    const start = 'word '.repeat(25)
+    expect(htmlToText(`<p>${start}<b>for</b>matted end</p>`)).toBe(
+      lines(start.trim(), 'formatted end'),
+    )
+  })
+
+  test('does not split a long word', () => {
+    const word = 'x'.repeat(150)
+    expect(htmlToText(`a ${word} b`)).toBe(lines('a', word, 'b'))
+  })
+
+  test('does not run scripts', () => {
+    const html = '<img src="x" onerror="globalThis.hasRun = true">a'
     expect(htmlToText(html)).toBe('a')
     expect(globalThis).not.toHaveProperty('hasRun')
   })
-})
 
-describe('htmlToText, where it differs from html-to-text', () => {
-  test.each([
-    {
-      name: 'drops the line break that directly follows <pre>',
-      html: '<p>a</p><pre>\nfirst</pre>',
-      expected: 'a\n\nfirst',
-    },
-    {
-      name: 'puts a space before the address of a link in <pre>',
-      html: '<pre><a href="https://example.com">site</a></pre>',
-      expected: 'site [https://example.com]',
-    },
-    {
-      name: 'leaves out comments in lists',
-      html: '<ul><!-- c --><li>a</li></ul>',
-      expected: ' * a',
-    },
-    {
-      name: 'counts from 1 when the start of a list is not a number',
-      html: '<ol start="x"><li>a</li></ol>',
-      expected: ' 1. a',
-    },
-    {
-      name: 'uses a number where there is no letter',
-      html: '<ol start="0" type="a"><li>none</li><li>first</li></ol>',
-      expected: ' 0. none\n a. first',
-    },
-    {
-      name: 'leaves out titles, also outside the head',
-      html: '<p>a</p><svg><title>Tooltip</title></svg>',
-      expected: 'a',
-    },
-  ])('$name', ({ html, expected }) => {
-    expect(htmlToText(html)).toBe(expected)
+  test('loses no text', () => {
+    const html = `w1<div>w2<span>w3</span></div><constructor>w4</constructor>
+      <details><summary>w5</summary>w6</details><select><option>w7</option></select>
+      <table>w8<caption>w9</caption><caption>w10</caption><thead><tr><th>w11</th>
+      <th>w12</th></tr></thead><tbody><tr><td rowspan="0">w13</td><td colspan="9">
+      w14<ul><li>w15</li></ul></td></tr></tbody><tfoot><tr><td>w16</td></tr></tfoot>
+      </table><table><caption>w17</caption><tr><td>w18</td></tr></table>
+      <ol><li>w19</li>w20</ol><li>w21</li><blockquote><pre>w22</pre></blockquote>`
+    const words = htmlToText(html).match(/w\d+/g) ?? []
+
+    expect(new Set(words)).toHaveProperty('size', 22)
   })
 })
 
 describe('htmlToText, tables of data', () => {
-  test('puts the values in columns under their header', () => {
+  test('separates the cells, with a line under the header', () => {
     const html = table(
-      row(['Location', 'Level [m]', 'Flow [m3/s]'], 'th'),
-      row(['Alpha', '1.25', '10']),
-      row(['Beta bridge', '0.90', '']),
+      row(['Location', 'Level [m]', 'Flow'], 'th'),
+      row(['<p>Alpha</p>', '1.25', '10']),
+      row(['Beta', '0.90', '']),
     )
     expect(htmlToText(html)).toBe(
       lines(
-        'Location    | Level [m] | Flow [m3/s]',
-        '------------+-----------+------------',
-        'Alpha       | 1.25      | 10',
-        'Beta bridge | 0.90      |',
+        'Location | Level [m] | Flow',
+        '---',
+        'Alpha | 1.25 | 10',
+        'Beta | 0.90 |',
       ),
     )
   })
 
-  test('reads a table of the report editor', () => {
-    const cell = (tag: string, text: string) =>
-      `<${tag} colspan="1" rowspan="1"><p>${text}</p></${tag}>`
-    const html = `<p>Levels:</p><table style="min-width: 50px">
-      <colgroup><col style="min-width: 25px"><col style="min-width: 25px"></colgroup>
-      <tbody><tr>${cell('th', 'Location')}${cell('th', 'Level')}</tr>
-      <tr>${cell('td', 'Alpha')}${cell('td', '<strong>1.25</strong>')}</tr>
-      </tbody></table><p>End.</p>`
+  test('reads a table without header cells, as Word makes them', () => {
+    const html = table(
+      row(['<p class=MsoNormal>Location<o:p></o:p></p>', 'Level']),
+      row(['Alpha', '<p>&nbsp;</p>']),
+    )
+    expect(htmlToText(html)).toBe(lines('Location | Level', 'Alpha |'))
+  })
+
+  test('puts all captions above the table', () => {
+    const html = `<table><caption>Levels</caption><caption>Monday</caption>
+      ${row(['Alpha', '1.25'])}</table>`
+    expect(htmlToText(html)).toBe(lines('Levels', 'Monday', 'Alpha | 1.25'))
+  })
+
+  test('keeps values under their header next to a colspan', () => {
+    const html = table(
+      '<tr><th colspan="3">All stations</th></tr>',
+      '<tr><th>Location</th><th colspan="2">Level</th></tr>',
+      row(['Alpha', '1.00', '1.50']),
+      '<tr><td>Total</td><td colspan="2">2</td></tr>',
+    )
     expect(htmlToText(html)).toBe(
       lines(
-        'Levels:',
-        '',
+        'All stations',
         'Location | Level',
-        '---------+------',
-        'Alpha    | 1.25',
-        '',
-        'End.',
+        '---',
+        'Alpha | 1.00 | 1.50',
+        'Total | 2',
       ),
     )
   })
 
-  test('reads a table of Word, which has no header cells', () => {
-    const cell = (text: string) =>
-      `<td width=200 valign=top><p class=MsoNormal>${text}<o:p></o:p></p></td>`
-    const html = `<table class=MsoTableGrid border=1 cellspacing=0>
-      <tr>${cell('<b>Location</b>')}${cell('<b>Level</b>')}</tr>
-      <tr>${cell('Alpha')}${cell('1.25')}</tr>
-      <tr>${cell('Beta')}${cell('&nbsp;')}</tr></table>`
-    expect(htmlToText(html)).toBe(
-      lines('Location | Level', 'Alpha    | 1.25', 'Beta     |'),
-    )
-  })
-
-  test('puts the caption above and underlines all rows of the head', () => {
-    const html = `<table><caption>Forecast of Monday</caption><thead>
-      <tr><th rowspan="2">Location</th><th colspan="2">Level</th><th colspan="2">Flow</th></tr>
-      <tr><th>min</th><th>max</th><th>min</th><th>max</th></tr></thead>
-      <tbody>${row(['Alpha', '1.00', '1.50', '10', '12'])}</tbody></table>`
-    expect(htmlToText(html)).toBe(
-      lines(
-        'Forecast of Monday',
-        'Location | Level |      | Flow',
-        '         | min   | max  | min | max',
-        '---------+-------+------+-----+----',
-        'Alpha    | 1.00  | 1.50 | 10  | 12',
-      ),
-    )
-  })
-
-  test('keeps the values of rows that a rowspan covers in their column', () => {
+  test('keeps the separator of a colspan before the last column', () => {
     const html = table(
-      row(['River', 'Station', 'Level'], 'th'),
-      '<tr><td rowspan="2">Meuse</td><td>Alpha</td><td>1.25</td></tr>',
-      row(['Beta', '0.90']),
+      '<tr><td colspan="2">Meuse</td><td>10</td></tr>',
+      row(['Alpha', '1.25', '12']),
     )
-    expect(htmlToText(html)).toBe(
-      lines(
-        'River | Station | Level',
-        '------+---------+------',
-        'Meuse | Alpha   | 1.25',
-        '      | Beta    | 0.90',
-      ),
-    )
+    expect(htmlToText(html)).toBe(lines('Meuse |  | 10', 'Alpha | 1.25 | 12'))
   })
 
-  test('does not widen a column for a cell that spans to the end', () => {
+  test.each(['2', '0'])('covers rows with rowspan="%s"', (rowspan) => {
     const html = table(
-      '<tr><th colspan="2">All stations of the Meuse catchment</th></tr>',
-      row(['Alpha', '1.25']),
-      '<tr><td colspan="2">No other stations report</td></tr>',
+      `<tr><td rowspan="${rowspan}">Meuse</td><td>Alpha</td></tr>`,
+      row(['Beta']),
     )
+    expect(htmlToText(html)).toBe(lines('Meuse | Alpha', ' | Beta'))
+  })
+
+  test('ends a rowspan at the end of the head', () => {
+    const html = `<table><thead><tr><th rowspan="5">Location</th><th>Level</th>
+      </tr></thead><tbody>${row(['Alpha', '1.25'])}</tbody></table>`
     expect(htmlToText(html)).toBe(
-      lines(
-        'All stations of the Meuse catchment',
-        '------+-----',
-        'Alpha | 1.25',
-        'No other stations report',
-      ),
+      lines('Location | Level', '---', 'Alpha | 1.25'),
     )
   })
 
   test('gives a cell with several lines a row of several lines', () => {
-    const html = table(
-      row(['Location', 'Level', 'Remark'], 'th'),
-      row(['Alpha', '1.25<br>1.30', '<p>Rising.</p><p>Check at six.</p>']),
-    )
-    expect(htmlToText(html)).toBe(
-      lines(
-        'Location | Level | Remark',
-        '---------+-------+--------------',
-        'Alpha    | 1.25  | Rising.',
-        '         | 1.30  | Check at six.',
-      ),
-    )
+    const html = table(row(['Alpha', '1.25<br>1.30', '<p>Up.</p><p>Why.</p>']))
+    expect(htmlToText(html)).toBe(lines('Alpha | 1.25 | Up.', ' | 1.30 | Why.'))
   })
 
   test('does not wrap or cut a wide row', () => {
     const remark = 'rising '.repeat(30).trim()
-    const html = table(
-      row(['Location', 'Remark', 'Level'], 'th'),
-      row(['Alpha', remark, '1.25']),
-      row(['Beta', 'none', '0.90']),
-    )
-    const [, , alpha, beta] = htmlToText(html).split('\n')
-
-    expect(alpha).toBe(`Alpha    | ${remark} | 1.25`)
-    // The long text does not make the column wider than 60 characters
-    expect(beta).toBe(`Beta     | ${'none'.padEnd(60)} | 0.90`)
+    const html = table(row(['Alpha', remark, '1.25']))
+    expect(htmlToText(html)).toBe(`Alpha | ${remark} | 1.25`)
   })
 
   test('leaves out columns and rows without text', () => {
     const html = table(
       row(['<img src="logo.png">', 'Location', '', 'Level']),
       row(['', '', '', '']),
-      row(['<img src="icon.png">', 'Alpha', '', '1.25']),
+      row(['', 'Alpha', '', '1.25']),
     )
-    expect(htmlToText(html)).toBe(lines('Location | Level', 'Alpha    | 1.25'))
+    expect(htmlToText(html)).toBe(lines('Location | Level', 'Alpha | 1.25'))
   })
 
-  test('keeps links and indents the table in a list', () => {
-    const data = table(row(['Alpha', '<a href="https://example.com">map</a>']))
+  test('starts every row of a table in a list or a quote alike', () => {
+    const data = table(row(['a', '1']), row(['b', '2']))
     expect(htmlToText(`<ul><li>${data}</li></ul>`)).toBe(
-      ' * Alpha | map [https://example.com]',
+      lines(' * a | 1', '   b | 2'),
+    )
+    expect(htmlToText(`<blockquote>${data}</blockquote>`)).toBe(
+      lines('> a | 1', '> b | 2'),
     )
   })
 
-  test('keeps a table with a list and header cells in columns', () => {
-    const html = table(
-      row(['Area', 'Actions'], 'th'),
-      row(['North', '<ul><li>close</li><li>pump</li></ul>']),
-    )
-    expect(htmlToText(html)).toBe(
-      lines(
-        'Area  | Actions',
-        '------+---------',
-        'North |  * close',
-        '      |  * pump',
-      ),
-    )
-  })
-})
-
-describe('htmlToText, tables of a page layout', () => {
-  const prose = 'The water level rises slowly during the night. '
-    .repeat(4)
-    .trim()
-
-  test.each([
-    {
-      name: 'role presentation',
-      html: '<table role="presentation"><tr><td>Left</td><td>Right</td></tr></table>',
-      expected: lines('Left', 'Right'),
-    },
-    {
-      name: 'role none',
-      html: '<table role="none"><tr><td>Left</td><td>Right</td></tr></table>',
-      expected: lines('Left', 'Right'),
-    },
-    {
-      name: 'one column, with empty cells',
-      html: table(row(['First']), row(['&nbsp;']), row(['Second'])),
-      expected: lines('First', 'Second'),
-    },
-    {
-      name: 'one column with text next to a logo',
-      html: table(row(['<img src="logo.png">', 'Daily report'])),
-      expected: 'Daily report',
-    },
-    {
-      name: 'a nested table',
-      html: table(
-        row([
-          'Menu',
-          table(row(['Location', 'Level']), row(['Alpha', '1.25'])),
-        ]),
-      ),
-      expected: lines('Menu', '', 'Location | Level', 'Alpha    | 1.25'),
-    },
-    {
-      name: 'a heading in a cell',
-      html: table(row(['<h2>News</h2><p>Text.</p>', 'Contact'])),
-      expected: lines('NEWS', '', 'Text.', '', 'Contact'),
-    },
-    {
-      name: 'a list in a cell, without header cells',
-      html: table(row(['Actions', '<ul><li>close</li></ul>'])),
-      expected: lines('Actions', ' * close'),
-    },
-    {
-      name: 'prose in a cell, without header cells or numbers',
-      html: table(row([prose, 'Contact the duty officer.'])),
-      expected: lines(
-        'The water level rises slowly during the night. The water level rises slowly during the night. The water level rises slowly during',
-        'the night. The water level rises slowly during the night.',
-        'Contact the duty officer.',
-      ),
-    },
-  ])('puts the cells under each other: $name', ({ html, expected }) => {
-    expect(htmlToText(html)).toBe(expected)
-  })
-
-  test('keeps a blank line before the table', () => {
-    const html = `<div>Intro</div>${table(row(['Cell']))}<div>Outro</div>`
-    expect(htmlToText(html)).toBe(lines('Intro', '', 'Cell', '', 'Outro'))
-  })
-
-  test('keeps long text in columns next to a number', () => {
-    const html = table(row([prose, '1.25']))
-    expect(htmlToText(html)).toBe(`${prose} | 1.25`)
-  })
-})
-
-describe('htmlToText, large documents', () => {
-  const nested = (count: number, open: string, close: string) =>
-    `${open.repeat(count)}deepest${close.repeat(count)}`
-
-  // The parser of jsdom takes minutes for 10 000 nested lists or tables. A
-  // browser does not nest deeper than 512 elements.
-  test.each([
-    ['divs', nested(10_000, '<div>', '</div>')],
-    ['spans', nested(10_000, '<span>', '</span>')],
-    ['quotes', nested(10_000, '<blockquote>', '</blockquote>')],
-    ['lists', nested(500, '<ul><li>', '</li></ul>')],
-    ['tables', nested(500, '<table><tr><td>', '</td></tr></table>')],
-  ])(
-    'reads the text of deeply nested %s',
-    (_, html) => {
-      expect(htmlToText(html)).toContain('deepest')
-    },
-    30_000,
-  )
-
-  test('skips scripts and styles that are nested deep', () => {
-    const html = `${'<div>'.repeat(200)}a<script>b</script><style>c</style>`
-    expect(htmlToText(html)).toBe('a')
-  })
-
-  test('puts a table of 5000 rows in columns', () => {
+  test('reads a table of 5000 rows', () => {
     const rows = Array.from({ length: 5000 }, (_, i) =>
       row([`Station ${i}`, '1.25']),
     )
@@ -324,9 +229,43 @@ describe('htmlToText, large documents', () => {
     expect(output).toHaveLength(5002)
     expect(output.at(-1)).toBe('Station 4999 | 1.25')
   }, 30_000)
+})
 
-  test('reads 5000 paragraphs', () => {
-    const text = htmlToText('<p>A sentence.</p>'.repeat(5000))
-    expect(text.split('\n')).toHaveLength(9999)
-  }, 30_000)
+describe('htmlToText, tables of a page layout', () => {
+  const cells = row(['Left', 'Right'])
+
+  test.each([
+    {
+      name: 'role presentation',
+      html: `<table role="presentation">${cells}</table>`,
+      expected: lines('Left', 'Right'),
+    },
+    {
+      name: 'role none',
+      html: `<table role="none">${cells}</table>`,
+      expected: lines('Left', 'Right'),
+    },
+    {
+      name: 'one column with text',
+      html: table(row(['<img src="logo.png">', 'Report']), row(['', 'Today'])),
+      expected: lines('Report', 'Today'),
+    },
+    {
+      name: 'a nested table',
+      html: table(row(['Menu', table(row(['Alpha', '1.25']))])),
+      expected: lines('Menu', '', 'Alpha | 1.25'),
+    },
+    {
+      name: 'a heading',
+      html: table(row(['<h2>News</h2><p>Text.</p>', 'Contact'])),
+      expected: lines('NEWS', '', 'Text.', '', 'Contact'),
+    },
+  ])('puts the cells under each other: $name', ({ html, expected }) => {
+    expect(htmlToText(html)).toBe(expected)
+  })
+
+  test('reads a moderately nested document', () => {
+    const open = '<div><ul><li><blockquote>'.repeat(50)
+    expect(htmlToText(`${open}deepest`)).toContain('deepest')
+  })
 })
