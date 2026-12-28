@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { format, resolveConfig } from 'prettier'
+import { format } from 'vite-plus/fmt'
 
+import { formatConfig } from '../lint/format.ts'
 import { DefaultUserSettingsSchema } from '../src/schemas/default-user-settings.typebox.ts'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
@@ -22,11 +23,14 @@ const jsonSchemaOutput = {
 mkdirSync(dirname(schemaOutputPath), { recursive: true })
 
 // Format like the rest of the repository, so `npm run lint` passes.
-const formatted = await format(JSON.stringify(jsonSchemaOutput), {
-  ...(await resolveConfig(schemaOutputPath)),
-  filepath: schemaOutputPath,
-})
+const { ignorePatterns: _, ...options } = formatConfig
+const { code, errors } = await format(
+  schemaOutputPath,
+  JSON.stringify(jsonSchemaOutput),
+  options,
+)
+if (errors.length > 0) throw new Error(errors[0].message)
 
-writeFileSync(schemaOutputPath, formatted, 'utf8')
+writeFileSync(schemaOutputPath, code, 'utf8')
 
 console.log(`Schema written to ${schemaOutputPath}`)

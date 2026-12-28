@@ -9,24 +9,24 @@ This project is created using the Vite project template for Vue 3 and TypeScript
 
 ## Toolchain
 
-[Vite+](https://viteplus.dev) (the npm package `vite-plus`) brings Vite, Vitest
-and Oxlint in one version. Use the npm scripts, or its command `vp` from the
-project: `npx vp build`, `npx vp test`, not `npx vite` or `npx vitest`. A global
-`vp` is not needed. Use Node 22.18+, 24.11+ or 26+.
+[Vite+](https://viteplus.dev) (the npm package `vite-plus`) brings Vite,
+Vitest, Oxlint and Oxfmt in one version. Use the npm scripts, or its command
+`vp` from the project: `npx vp build`, `npx vp test`, not `npx vite` or
+`npx vitest`. A global `vp` is not needed. Use Node 22.18+, 24.11+ or 26+.
 
 | Task                      | Command                                                |
 | ------------------------- | ------------------------------------------------------ |
 | Dev server                | `npm run dev`                                          |
 | Unit tests, one file      | `npm run test:unit -- src/lib/date/index.test.ts`      |
 | Unit tests in watch mode  | `npm run test:dev`                                     |
-| Prettier and Oxlint       | `npm run lint`                                         |
+| Check format and lint     | `npm run lint`                                         |
 | Oxlint, fix what it can   | `npm run lint:oxlint -- --fix`                         |
-| Format with Prettier      | `npm run format`                                       |
+| Format with Oxfmt         | `npm run format`                                       |
 
 - Import from `vite-plus` instead of `vite` and `vitest/config`, and from
   `vite-plus/test` instead of `vitest`.
-- Prettier formats the code. Do not use `vp fmt`: Oxfmt formats some code
-  differently.
+- Oxfmt formats the code, with the settings in `lint/format.ts`. `npm run
+  prettier` only checks the format; the name is from before.
 - Vite runs one `dev`, one `build` and one `preview` at a time for each checkout,
   configuration and mode. A second one stops with a message; add
   `-- --bypass-lock` if you need both.
@@ -42,9 +42,9 @@ project: `npx vp build`, `npx vp test`, not `npx vite` or `npx vitest`. A global
   with its [advisories](https://github.com/vitejs/vite/security/advisories).
 
 In VS Code, install the recommended extensions: Oxc
-(`oxc.oxc-vscode`) replaces ESLint, which you can disable for this workspace.
-Keep Prettier as the formatter. In WebStorm, install the Oxc plugin and turn off
-ESLint.
+(`oxc.oxc-vscode`) replaces ESLint and Prettier. Disable those two for this
+workspace and choose Oxc as the formatter. In WebStorm, install the Oxc plugin
+and turn off ESLint and Prettier.
 
 ## Type Support For `.vue` Imports in TS
 

@@ -58,7 +58,8 @@ export interface TimeSeriesChartProps {
   runMarks?: ChartRunMark[]
   group?: ChartGroup
   settings:
-    ChartsSettings['timeSeriesChart'] | ChartsSettings['verticalProfileChart']
+    | ChartsSettings['timeSeriesChart']
+    | ChartsSettings['verticalProfileChart']
   maximized?: boolean
   /** Whether there are other charts to hide, for the button that does that */
   canMaximize?: boolean

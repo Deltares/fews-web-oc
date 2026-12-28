@@ -22,7 +22,9 @@ export interface UiListboxSeparator {
 }
 
 export type UiListboxEntry =
-  UiListboxOption | UiListboxGroup | UiListboxSeparator
+  | UiListboxOption
+  | UiListboxGroup
+  | UiListboxSeparator
 
 /** What is selected: one value, several, or none */
 export type UiSelection = string | string[] | null

@@ -469,8 +469,7 @@
                   }}
                 </span>
                 <span v-if="selectedRowDates.size === 0">
-                  <kbd>{{ modKey }}</kbd
-                  >+click / drag: select cells
+                  <kbd>{{ modKey }}</kbd>+click / drag: select cells
                 </span>
                 <span v-if="selectedRowDates.size > 0">
                   <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd>:
@@ -489,8 +488,7 @@
                     canSaveTimeSeries(focusedEditField.seriesId)
                   "
                 >
-                  <kbd>{{ modKey }}</kbd
-                  >+<kbd>Enter</kbd>: save column
+                  <kbd>{{ modKey }}</kbd>+<kbd>Enter</kbd>: save column
                 </span>
               </span>
             </template>

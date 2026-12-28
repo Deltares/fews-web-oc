@@ -140,7 +140,8 @@ const color = themed(isHexColor, 'a hex colour like "#0b6e4f"')
 
 const image: Parser = (value, name, errors) => {
   const parsed = themed(isText, 'a non-empty string')(value, name, errors) as
-    { light: string; dark?: string } | undefined
+    | { light: string; dark?: string }
+    | undefined
   if (parsed) {
     const light = parsed.light.trim()
     return { light, dark: parsed.dark?.trim() ?? light }
@@ -188,7 +189,8 @@ const appBarObject = object({ color: appBarColor, image })
 const appBar: Parser = (value, name, errors) => {
   if (isObject(value) && ('color' in value || 'image' in value)) {
     const parsed = appBarObject(value, name, errors) as
-      BrandingAppBar | undefined
+      | BrandingAppBar
+      | undefined
     return parsed?.color || parsed?.image ? parsed : undefined
   }
   if (isObject(value) && !('light' in value)) {
@@ -204,7 +206,8 @@ const appBar: Parser = (value, name, errors) => {
 const font: Parser = (value, name, errors) => {
   if (isText(value)) return { family: value.trim() }
   const parsed = object({ family: text, url: text })(value, name, errors) as
-    Partial<BrandingFont> | undefined
+    | Partial<BrandingFont>
+    | undefined
   if (parsed?.family || parsed?.url) return parsed
   if (parsed) errors.push(`"${name}" needs a "family" or a "url"`)
 }

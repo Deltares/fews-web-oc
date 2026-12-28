@@ -45,7 +45,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type ReportViewStatus =
-  'loading' | 'empty' | 'ready' | 'reports-error' | 'report-error' | 'missing'
+  | 'loading'
+  | 'empty'
+  | 'ready'
+  | 'reports-error'
+  | 'report-error'
+  | 'missing'
 
 interface Props {
   state: ReportViewStatus

@@ -7,7 +7,11 @@ import {
 } from '@/lib/topology/nodes'
 
 export type SearchItemType =
-  'user' | 'project' | 'document' | 'location' | 'topology'
+  | 'user'
+  | 'project'
+  | 'document'
+  | 'location'
+  | 'topology'
 
 export interface SearchItem {
   id: string
