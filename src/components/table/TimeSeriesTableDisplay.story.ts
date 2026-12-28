@@ -1,11 +1,13 @@
 import { defineComponent, h, ref, shallowRef, type Component } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
+import { until } from '@vueuse/core'
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import { configManager } from '@/services/application-config'
+import { systemTimeAuthority } from '@/services/system-time'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { DisplayType, type DisplayConfig } from '@/lib/display/DisplayConfig'
 
@@ -26,12 +28,16 @@ export const displaySeries = [
  * tab, `Select time` selects a time as a click in the chart does and
  * `Refresh` loads the data again as the clock of the app does. `One more
  * series` changes the display to one with the series `level-east` added.
+ * With `movingHours` the period is that many hours until now, the rows can be
+ * edited, and `Minutes later` is the next synchronisation with FEWS, of which
+ * the time is then two minutes later.
  */
 export const FromDisplay = defineComponent({
   props: {
     /** ISO time that `Select time` selects */
     selectTime: { type: String, default: '' },
     width: { type: String, default: '700px' },
+    movingHours: { type: Number, default: 0 },
   },
   setup(props) {
     configManager.update({
@@ -71,6 +77,7 @@ export const FromDisplay = defineComponent({
       requests: series.map(({ key }) => ({
         key,
         request: `rest/fewspiservice/v1/timeseries?series=${key}`,
+        ...(props.movingHours > 0 ? { editRequest: `edit?series=${key}` } : {}),
       })),
       period: undefined,
       subplots: [timeSeriesDisplayToChartConfig(createSubplot(series))],
@@ -82,8 +89,27 @@ export const FromDisplay = defineComponent({
     const TimeSeriesComponent = shallowRef<Component>()
     const config = ref<DisplayConfig>()
     void import('@/components/timeseries/TimeSeriesComponent.vue').then(
-      (module) => (TimeSeriesComponent.value = module.default),
+      async (module) => {
+        if (props.movingHours > 0) await startMovingPeriod()
+        TimeSeriesComponent.value = module.default
+      },
     )
+    const synchronise = ref<() => void>()
+    async function startMovingPeriod() {
+      const { useSystemTimeStore } = await import('@/stores/systemTime')
+      const store = useSystemTimeStore()
+      await until(() => store.hasServerTime).toBe(true)
+      store.selectPeriod({
+        interval: { start: { hours: -props.movingHours }, end: { hours: 0 } },
+      })
+      synchronise.value = () => {
+        const next = new Date(store.systemTime.getTime() + 2 * 60_000)
+        systemTimeAuthority.setFallbackRunningNow(next)
+        store.systemTime = next
+        store.lastSyncAttemptAt = new Date()
+        systemTick.value = new Date()
+      }
+    }
     const onMounted = () => setTimeout(() => (config.value = display))
     const tab = ref(DisplayType.TimeSeriesTable)
     const currentTime = ref<Date>()
@@ -121,6 +147,8 @@ export const FromDisplay = defineComponent({
         () => (currentTime.value = new Date(props.selectTime)),
       ),
       button('refresh', 'Refresh', () => (systemTick.value = new Date())),
+      synchronise.value &&
+        button('minutes', 'Minutes later', synchronise.value),
       button(
         'more-series',
         'One more series',

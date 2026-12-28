@@ -72,7 +72,7 @@ describe.each([
       { key: 'request-2', relativeUrl: 'timeseries?fallback=true' },
     ])
     expect(toValue(piOptions.enabled)).toBe(false)
-    expect(piOptions.query).toBe(options)
+    expect(toValue(piOptions.query)).toBe(options.value)
     expect(result.requestRefresh).toBe(requestRefresh)
     expect(result.pauseRefresh).toBe(pauseRefresh)
     expect(result.resumeRefresh).toBe(resumeRefresh)

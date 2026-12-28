@@ -8,11 +8,10 @@ import {
   type DomainAxisValue,
   type DomainAxisEventValuesStringArray,
 } from '@deltares/fews-pi-requests'
-import { computed, ref, toValue, watch } from 'vue'
+import { computed, ref, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import {
   usePiTimeSeries,
-  type PiTimeSeriesQueryOptions,
   type UsePiTimeSeriesOptions,
 } from '@deltares/fews-web-oc-composables'
 import { absoluteUrl } from '../../lib/utils/absoluteUrl'
@@ -22,7 +21,11 @@ import { SeriesUrlRequest } from '../../lib/timeseries/timeSeriesResource'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
+import { clipSeries } from '@/lib/timeseries/shownPeriod'
 import { useLoadStatus } from './loadStatus'
+import { toRequestKey, type TimeSeriesQuery } from './query'
+
+export type { TimeSeriesQuery }
 
 export interface UseTimeSeriesReturn {
   series: ComputedRef<Record<string, Series>>
@@ -80,7 +83,7 @@ function getTimeSeriesResource(
 
 function useTimeSeriesData(
   requests: MaybeRefOrGetter<ActionRequest[]>,
-  options: MaybeRefOrGetter<PiTimeSeriesQueryOptions>,
+  options: MaybeRefOrGetter<TimeSeriesQuery>,
   fetchingEnabled?: MaybeRefOrGetter<boolean>,
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
@@ -139,6 +142,7 @@ function useTimeSeriesData(
   const series = computed(() => {
     const result: Record<string, Series> = {}
     const activeKeys = new Set<string>()
+    const shownPeriod = toValue(options)?.shownPeriod
     let selectedTimeLoaded = false
     let currentSelectedTime: Date | undefined
     let currentSelectedTimeMs: number | undefined
@@ -209,7 +213,7 @@ function useTimeSeriesData(
       }
 
       for (const [id, item] of convertedEntries) {
-        result[id] = item
+        result[id] = shownPeriod ? clipSeries(item, shownPeriod) : item
       }
     })
 
@@ -241,7 +245,7 @@ function useTimeSeriesData(
 
 export function useTimeSeries(
   requests: MaybeRefOrGetter<ActionRequest[]>,
-  options: MaybeRefOrGetter<PiTimeSeriesQueryOptions>,
+  options: MaybeRefOrGetter<TimeSeriesQuery>,
   fetchingEnabled?: MaybeRefOrGetter<boolean>,
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
@@ -278,7 +282,7 @@ export interface PaginatedTimeSeriesPageUpdate {
 
 export function usePaginatedTimeSeries(
   requests: MaybeRefOrGetter<ActionRequest[]>,
-  options: MaybeRefOrGetter<PiTimeSeriesQueryOptions>,
+  options: MaybeRefOrGetter<TimeSeriesQuery>,
   fetchingEnabled?: MaybeRefOrGetter<boolean>,
   selectedTime?: MaybeRefOrGetter<Date | undefined>,
   refresh?: UsePiTimeSeriesOptions['refresh'],
@@ -296,9 +300,29 @@ export function usePaginatedTimeSeries(
         boundaries: Map<string, number>
       }
     | undefined
+  /**
+   * The start when earlier rows were loaded. While the period moves it stays,
+   * as those rows are counted from it and would go.
+   */
+  const keptStart = shallowRef<Date>()
+  const query = computed<TimeSeriesQuery>(() => {
+    const current = toValue(options)
+    const { shownPeriod } = current
+    if (!shownPeriod) return current
+    // The extra rows are outside of the period
+    return {
+      ...current,
+      startTime: keptStart.value ?? current.startTime,
+      shownPeriod: {
+        startTime:
+          beforeStartTimeCount.value > 0 ? undefined : shownPeriod.startTime,
+        endTime: afterEndTimeCount.value > 0 ? undefined : shownPeriod.endTime,
+      },
+    }
+  })
   const { timeSeries, entries, enabled, requestEntries } = useTimeSeriesData(
     requests,
-    options,
+    query,
     fetchingEnabled,
     selectedTime,
     refresh,
@@ -329,16 +353,26 @@ export function usePaginatedTimeSeries(
     return boundaries
   }
 
+  function forgetPages() {
+    canLoadMore.value = { before: true, after: true }
+    pendingPage = undefined
+    isLoadingMore.value = false
+    keptStart.value = undefined
+    beforeStartTimeCount.value = 0
+    afterEndTimeCount.value = 0
+  }
+  watch(() => toValue(requests), forgetPages, { deep: true, flush: 'sync' })
   watch(
-    [() => toValue(requests), () => toValue(options)],
-    () => {
-      canLoadMore.value = { before: true, after: true }
-      pendingPage = undefined
-      isLoadingMore.value = false
-      beforeStartTimeCount.value = 0
-      afterEndTimeCount.value = 0
+    [
+      () => toValue(options).periodKey ?? '',
+      () => toRequestKey(toValue(options)),
+    ],
+    ([periodKey], [previousKey]) => {
+      if (periodKey === '' || periodKey !== previousKey) forgetPages()
+      // The same period has moved: there can be more after it by now
+      else canLoadMore.value = { ...canLoadMore.value, after: true }
     },
-    { deep: true, flush: 'sync' },
+    { flush: 'sync' },
   )
 
   watch([loading, refreshing], ([isLoading, isRefreshing]) => {
@@ -405,6 +439,7 @@ export function usePaginatedTimeSeries(
     }
     isLoadingMore.value = true
     if (direction === 'before') {
+      keptStart.value ??= toValue(options).startTime ?? undefined
       beforeStartTimeCount.value += pageSize
     } else {
       afterEndTimeCount.value += pageSize

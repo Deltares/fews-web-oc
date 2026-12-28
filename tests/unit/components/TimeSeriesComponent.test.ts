@@ -96,6 +96,10 @@ vi.mock('@/stores/systemTime', () => ({
   useSystemTimeStore: () => ({
     startTime: new Date('2025-01-01T00:00:00.000Z'),
     endTime: new Date('2025-01-02T00:00:00.000Z'),
+    requestWindow: {
+      startTime: new Date('2025-01-01T00:00:00.000Z'),
+      endTime: new Date('2025-01-02T00:00:00.000Z'),
+    },
     periodSelectionCount: 0,
     isExtended: false,
     leaveExtension: vi.fn(),

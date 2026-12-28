@@ -8,7 +8,6 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { PiTimeSeriesQueryOptions } from '@deltares/fews-web-oc-composables'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getResources } from '@/lib/charts/v5/chartMarks'
@@ -33,7 +32,7 @@ import { getSeriesName, getSeriesUnit } from '@/lib/series/seriesHeaderName'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import { useTimeSeries } from '@/services/useTimeSeries'
+import { useTimeSeries, type TimeSeriesQuery } from '@/services/useTimeSeries'
 import {
   createPreviousRunFinder,
   type NotFound,
@@ -53,7 +52,7 @@ export interface PreviousRunOptions {
   replacedRunIds: MaybeRefOrGetter<readonly string[]>
   series: MaybeRefOrGetter<Record<string, Series>>
   status: MaybeRefOrGetter<SeriesLoadStatus>
-  query: MaybeRefOrGetter<PiTimeSeriesQueryOptions>
+  query: MaybeRefOrGetter<TimeSeriesQuery>
   /** Of the display, for when the query has none */
   period: MaybeRefOrGetter<[Date, Date] | undefined>
 }
@@ -284,11 +283,11 @@ export function usePreviousRun(options: PreviousRunOptions) {
 
   const getCurrentState = useLoadedPeriods(
     () => toValue(options.status),
-    () => toValue(options.status).period,
+    () => toValue(options.status).requestedPeriod,
   )
   const getPreviousState = useLoadedPeriods(
     () => loadStatus.value,
-    () => loadStatus.value.period,
+    () => loadStatus.value.requestedPeriod,
   )
   /** A retry is loading, also while the earlier failure is still known */
   function getStates(requestKey: string) {
