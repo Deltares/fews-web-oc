@@ -108,8 +108,8 @@ onMounted(() => {
   }
 })
 
-function login(): void {
-  signIn(route.query.redirect ?? '/')
+function login(): Promise<void> {
+  return signIn(route.query.redirect ?? '/')
 }
 </script>
 
