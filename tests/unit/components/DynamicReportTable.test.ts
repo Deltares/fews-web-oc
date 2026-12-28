@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/vue-3'
 import { CellSelection } from '@tiptap/pm/tables'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { dynamicReportExtensions } from '@/components/reports/dynamic/dynamicReportExtensions'
 
 const TABLE =

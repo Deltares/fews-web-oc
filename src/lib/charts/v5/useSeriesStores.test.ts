@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'

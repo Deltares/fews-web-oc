@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
-import type { Plugin } from 'vite'
+import type { Plugin } from 'vite-plus'
 
 export const packageRoot = resolve(import.meta.dirname, '..')
 export const repositoryRoot = resolve(packageRoot, '../..')

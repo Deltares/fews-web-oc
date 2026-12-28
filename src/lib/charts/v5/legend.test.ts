@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import { fitEntries, getChartLegend, shortenAtWord, splitName } from './legend'
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import type { LocationKind } from '@/lib/map'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
 

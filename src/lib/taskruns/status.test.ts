@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import de from '@/locales/de.json'
 import en from '@/locales/en.json'

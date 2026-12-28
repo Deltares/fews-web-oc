@@ -1,5 +1,5 @@
 import { computed, effectScope, nextTick, ref, toValue } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ActionRequest } from '@deltares/fews-pi-requests'
 
 const mocks = vi.hoisted(() => ({

@@ -2,7 +2,7 @@
 import { createPinia } from 'pinia'
 import { createApp, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { usePeriodInAddress } from '@/services/usePeriodInAddress'
 import { useDisplayTime, type DisplayTime } from '@/services/useDisplayTime'

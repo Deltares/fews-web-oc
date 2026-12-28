@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, nextTick, ref, shallowRef } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useReportMapTime } from '@/services/useReportMapTime'
 

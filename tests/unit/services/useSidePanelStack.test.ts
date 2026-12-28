@@ -1,5 +1,5 @@
 import { nextTick, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import type { SidePanelType } from '@/lib/sidepanel'
 import { useSidePanelStack } from '@/services/useSidePanelStack'

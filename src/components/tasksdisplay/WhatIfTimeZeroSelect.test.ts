@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test'
 import {
   PiWebserviceProvider,
   type ForecastTimesFilter,

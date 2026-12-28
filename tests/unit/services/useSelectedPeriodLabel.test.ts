@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, type App } from 'vue'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'

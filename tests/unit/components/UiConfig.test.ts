@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiListItem from '@/components/ui/list/UiListItem.vue'

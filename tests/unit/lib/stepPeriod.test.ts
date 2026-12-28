@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { DateTime } from 'luxon'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import {

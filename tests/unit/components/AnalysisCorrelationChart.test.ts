@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vite-plus/test'
 import AnalysisCorrelationChart from '@/components/analysis/AnalysisCorrelationChart.vue'
 import type { ChartNotice } from '@/lib/charts/types/TimeSeriesChartProps'
 import { i18n } from '@/plugins/i18n'

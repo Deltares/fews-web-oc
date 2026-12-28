@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createI18n } from 'vue-i18n'
 import en from '@/locales/en.json'
 import { getLayerSummary, type LayerSummaryState } from '@/lib/map/layerSummary'

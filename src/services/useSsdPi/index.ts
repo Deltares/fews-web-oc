@@ -62,7 +62,6 @@ export function useSsdPi(
       let subplots: ChartConfig[] = []
       if (result.config.timeSeriesDisplay.subplots) {
         subplots = result.config.timeSeriesDisplay.subplots?.map((subPlot) => {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
           // @ts-ignore
           return timeSeriesDisplayToChartConfig(subPlot)
         })

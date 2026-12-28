@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { fromToggleValue, toToggleValue } from '@/components/ui/button/toggle'
 import { progressPercent } from '@/components/ui/progress/progress'
 import { chipColorStyle } from '@/components/ui/chip/chip'

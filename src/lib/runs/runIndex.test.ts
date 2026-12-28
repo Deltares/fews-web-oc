@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getMatchingIndexedString } from '@/lib/charts/tags'
 import { getLegendRunIndexes, getRunIndex } from './displayRuns'
 import { findLegendLine, findRunIndex, getLegendLineIndex } from './runIndex'

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getRequestWindow } from '@/lib/TimeControl/requestWindow'
 import { clipPeriod, clipSeries } from '@/lib/timeseries/shownPeriod'
 import { Series } from '@/lib/timeseries/timeSeries'

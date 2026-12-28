@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { mockMediaQueries } from './mockMediaQueries'
 
 /** Fresh module, so the shared window size does not leak between tests. */

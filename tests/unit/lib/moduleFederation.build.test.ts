@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { build, type Plugin } from 'vite'
+import { describe, expect, it } from 'vite-plus/test'
+import { build, type Plugin } from 'vite-plus'
 import { forbidModuleFederation } from '../../../vite.config.standalone'
 
 async function buildFixture(dependency?: string, code?: string) {

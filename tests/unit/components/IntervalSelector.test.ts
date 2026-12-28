@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { type App, createApp, h, nextTick, reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import IntervalSelector from '@/components/time-control/IntervalSelector.vue'

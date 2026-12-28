@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import en from '@/locales/en.json'
 import { provideDashboardPanel } from '@/services/useDashboardPanel'

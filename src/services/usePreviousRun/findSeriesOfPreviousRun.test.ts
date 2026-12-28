@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getSeriesIdentity } from '@/lib/timeseries/seriesIdentity'

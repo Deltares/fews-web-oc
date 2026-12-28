@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { compareRuns, getUniqueLevels, type RunValues } from './runComparison'
 
 const HOUR = 3_600_000

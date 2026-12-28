@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { useConfigStore } from '@/stores/config'
 
 vi.mock('@/views/AboutView.vue', () => ({ default: {} }))

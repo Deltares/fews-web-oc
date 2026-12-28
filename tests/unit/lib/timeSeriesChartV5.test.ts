@@ -7,7 +7,7 @@ import {
   type PlotConfig,
 } from '@deltares/fews-web-oc-charts'
 import { effectScope, nextTick, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'

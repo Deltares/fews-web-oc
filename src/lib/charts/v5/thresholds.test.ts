@@ -1,6 +1,6 @@
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
 import { handleCache, type LegendEntry } from '@deltares/fews-web-oc-charts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { LngLatBounds } from 'maplibre-gl'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, reactive, type App } from 'vue'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { i18n, loadLocale } from '@/plugins/i18n'

@@ -2,7 +2,7 @@
 import type { Location } from '@deltares/fews-pi-requests'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { effectScope, nextTick, shallowRef, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useShowOnMap, type ShowOnMapRequest } from '@/services/useShowOnMap'
 
 /** A map of 800 by 600 around 0, 0, with 10 px per degree at zoom 5 */

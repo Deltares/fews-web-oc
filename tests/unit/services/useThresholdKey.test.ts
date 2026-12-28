@@ -20,7 +20,7 @@ import {
   type EffectScope,
   type ShallowRef,
 } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useThresholdKey } from '@/services/useThresholdKey'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 

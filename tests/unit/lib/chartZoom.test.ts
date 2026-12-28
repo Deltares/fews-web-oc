@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { isSameTimeRange, overlapsTimeRange } from '@/lib/charts/zoom'
 
 const period: [Date, Date] = [

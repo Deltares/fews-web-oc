@@ -7,7 +7,7 @@ import {
   test,
   vi,
   type MockInstance,
-} from 'vitest'
+} from 'vite-plus/test'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import { createPlot, type PlotConfig } from '@deltares/fews-web-oc-charts'
 import { usePlot } from '@/lib/charts/v5/usePlot'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, ref, type PropType } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { provideMapSync, useMapSync } from '@/services/useMapSync'
 import { isAutomaticMove, moveOrigin } from '@/lib/map/moves'

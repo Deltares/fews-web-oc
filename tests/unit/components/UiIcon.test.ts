@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, type App } from 'vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { setupUi } from '@/plugins/ui'

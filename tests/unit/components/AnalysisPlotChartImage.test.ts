@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 import { createPinia } from 'pinia'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vite-plus/test'
 import AnalysisPlotChart from '@/components/analysis/AnalysisPlotChart.vue'
 import { i18n } from '@/plugins/i18n'
 import { useUserSettingsStore } from '@/stores/userSettings'

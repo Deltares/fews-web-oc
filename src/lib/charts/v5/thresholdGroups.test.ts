@@ -2,7 +2,7 @@ import type {
   ActionRequest,
   TimeSeriesThreshold,
 } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { Series } from '@/lib/timeseries/timeSeries'

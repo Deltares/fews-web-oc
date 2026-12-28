@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
-import { build } from 'vite'
-import { describe, expect, it } from 'vitest'
+import { build } from 'vite-plus'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   forbiddenReason,
   packageBoundary,

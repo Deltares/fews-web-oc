@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { type App, createApp, defineComponent, h, nextTick, ref } from 'vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { i18n } from '@/plugins/i18n'
