@@ -586,7 +586,9 @@
       "otherLayer": "B ist weg: es war von einem anderen Layer",
       "streamlines": "B ist weg: bewegte Linien sind nicht vergleichbar",
       "timeGone": "B ist weg: die Daten haben diese Zeit nicht mehr",
-      "newerRun": "B ist weg: es gibt einen neueren Lauf"
+      "newerRun": "B ist weg: es gibt einen neueren Lauf",
+      "unknownRun": "B ist weg: sein Lauf ist nicht bekannt",
+      "sumNotInRun": "B ist weg: sein Lauf hat vielleicht nicht die ganze Summe"
     }
   },
   "pointValue": {

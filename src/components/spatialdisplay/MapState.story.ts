@@ -65,6 +65,8 @@ const service = {
   lastValueTime: undefined as string | undefined,
   /** The start of a newer current run */
   runStart: undefined as string | undefined,
+  /** The queries for the current runs of the node */
+  runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
   velocities: undefined as BodyInit | undefined,
   /** The times that only the visualiser of streamlines knows */
@@ -131,6 +133,7 @@ const layers = [
   layerOf('members', 'Rain of the members', {
     ensembles: [{ ensembleId: 'spread', ensembleMemberIds: ['1', '2', '3'] }],
   }),
+  layerOf('model', 'Rain of the model'),
   // Its legend does not load
   layerOf('plain', 'Plain'),
   layerOf('stations', 'Stations', { onlyGrids: false }),
@@ -202,6 +205,23 @@ function valuesAt(query: URLSearchParams): Response {
     ensembleMemberId: query.get('ensembleMemberId') ?? undefined,
   }
   return Response.json({ timeSeries: [{ header, events }] })
+}
+
+/** Only these layers are of a run that FEWS has an id of */
+function getRuns() {
+  const time0 = service.runStart ?? hours[0]
+  return [
+    {
+      id: `run-${time0.slice(11, 13)}`,
+      current: true,
+      status: 'completed fully successful',
+      workflowId: 'rain',
+      time0,
+      outputStartTime: hours[0],
+      outputEndTime: hours.at(-1),
+      topologyAssociations: { layerIds: ['members', 'model'] },
+    },
+  ]
 }
 
 /** Pictures, legends and capabilities */
@@ -276,6 +296,7 @@ function mockRequests(locations: [number, number][]) {
   service.unit = 'mm'
   service.lastValueTime = undefined
   service.runStart = undefined
+  service.runQueries = []
   service.velocities = undefined
   service.visualiserTimes = undefined
   service.maps = []
@@ -316,6 +337,20 @@ function mockRequests(locations: [number, number][]) {
     if (url.pathname.endsWith('/timeseries/grid')) {
       service.valueQueries.push(Object.fromEntries(query))
       return answerWith(service.values, () => valuesAt(query), signal)
+    }
+    // The highest values, all above the colours
+    if (url.pathname.toLowerCase().includes('maxvalues')) {
+      const events = hours.map((time) => ({
+        date: time.slice(0, 10),
+        time: time.slice(11, 19),
+        value: '40',
+        flag: '0',
+      }))
+      return Promise.resolve(Response.json({ timeSeries: [{ events }] }))
+    }
+    if (url.pathname.endsWith('/taskruns')) {
+      service.runQueries.push(Object.fromEntries(query))
+      return Promise.resolve(Response.json({ taskRuns: getRuns() }))
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(

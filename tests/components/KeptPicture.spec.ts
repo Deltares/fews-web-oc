@@ -13,6 +13,7 @@ interface StoryService {
     taskRun: string | null
   }[]
   maps: MapLibreMap[]
+  runQueries: object[]
 }
 type StoryWindow = Window & { storyService: StoryService }
 type Mount = (id: string, props?: object) => Promise<unknown>
@@ -444,28 +445,108 @@ test('keeps B of the former run, until it would have to be asked for', async ({
   await expect.poll(() => getOpacities(page)).toEqual([1, undefined])
 })
 
-test('looks at the current run before it asks for B', async ({
+test('asks for B of its own run, also after a newer one', async ({
+  mount,
+  page,
+}) => {
+  const getRunsOfB = async () =>
+    (await getPictures(page)).filter(isOfB).map(({ taskRun }) => taskRun)
+  await open(mount, page, { layer: 'members' })
+  await keep(page).click()
+  await expect.poll(async () => (await getRunsOfB()).at(-1)).toBe('run-00')
+  await expect(flip(page)).toHaveText(/^Same as B: 26 Dec.*10:00$/)
+  await nextStep(page)
+  await expect(flip(page)).toHaveText(/^Hold for B: 26 Dec.* 10:00$/)
+
+  await press(page, 'Newer run')
+  await expect(flip(page)).toHaveText(/10:00 · T0 00:00$/)
+  const asked = (await getRunsOfB()).length
+  await pan(page)
+  await expect.poll(async () => (await getRunsOfB()).length).toBe(asked + 1)
+  expect((await getRunsOfB()).at(-1)).toBe('run-00')
+  // The map itself goes on to newer runs
+  const pictures = await getPictures(page)
+  expect(pictures.filter((picture) => !isOfB(picture))).not.toHaveLength(0)
+  for (const picture of pictures) {
+    if (!isOfB(picture)) expect(picture.taskRun).toBeNull()
+  }
+  await flip(page).click()
+  await showsB(page)
+  await expect(page.locator('.datetime-slider')).toContainText('B: T0 00:00')
+  expect(
+    await page.evaluate(
+      () => (window as unknown as StoryWindow).storyService.runQueries,
+    ),
+  ).toEqual([
+    expect.objectContaining({ topologyNodeId: 'reach', onlyCurrent: 'true' }),
+  ])
+})
+
+test('is not called the same after the map asked again', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { layer: 'model' })
+  await keep(page).click()
+  await expect
+    .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
+    .toBe('run-00')
+  await expect(flip(page)).toHaveText(/^Same as B/)
+  const asked = await count(page)
+  await nextStep(page)
+  await expect.poll(() => count(page)).toBe(asked + 1)
+  await press(page, 'Previous time step')
+  await expect.poll(() => count(page)).toBe(asked + 2)
+  await expect(line(page)).toBeHidden()
+  // A newer run can have come by now
+  await expect(flip(page)).toHaveText(/^Hold for B: .*10:00$/)
+})
+
+test('has no highest value of newer data in the legend of B', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { layer: 'model' })
+  const note = page.locator('.map-legend__note')
+  await expect(note).toHaveText(/above 30/i)
+  await keep(page).click()
+  await expect
+    .poll(async () => (await getPictures(page)).at(-1)?.taskRun)
+    .toBe('run-00')
+  await nextStep(page)
+  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await hold(page)
+  await showsB(page)
+  await expect(note).toHaveText(/above 30/i)
+  await page.waitForTimeout(400)
+  await page.mouse.up()
+
+  const asked = await count(page)
+  await press(page, 'Refresh')
+  await expect.poll(() => count(page)).toBe(asked + 1)
+  await expect(note).toHaveText(/above 30/i)
+  await hold(page)
+  await showsB(page)
+  await expect(note).toHaveCount(0)
+  await page.waitForTimeout(400)
+  await page.mouse.up()
+  await expect(note).toHaveText(/above 30/i)
+})
+
+test('ends when it has to be asked for and its run is not known', async ({
   mount,
   page,
 }) => {
   await compare(mount, page)
   await press(page, 'Choose a run')
   await expect(flip(page)).toHaveText(/T0 00:00/)
-  const getLooks = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as StoryWindow).storyService.requests.filter(
-          ({ request, taskRun }) => request === 'GetCapabilities' && !taskRun,
-        ).length,
-    )
-  const before = await getLooks()
   const asked = (await getPictures(page)).filter(isOfB).length
+  await flip(page).click()
+  await showsB(page)
   await pan(page)
-  await expect
-    .poll(async () => (await getPictures(page)).filter(isOfB).length)
-    .toBe(asked + 1)
-  expect(await getLooks()).toBe(before + 1)
-  await expect(flip(page)).toHaveText(/^Hold for B/)
+  await expect(line(page)).toHaveText('B is gone: its run is not known')
+  await expect(flip(page)).toHaveCount(0)
+  expect((await getPictures(page)).filter(isOfB)).toHaveLength(asked)
 })
 
 test('stays on when the map plays past the time of B', async ({

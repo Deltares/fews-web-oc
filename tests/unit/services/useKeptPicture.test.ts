@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick, ref, shallowRef, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Layer } from '@deltares/fews-wms-requests'
+import type { TaskRun } from '@/lib/taskruns'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'
 import { useKeptPicture } from '@/services/useKeptPicture'
 
@@ -31,6 +32,15 @@ const dataOf = (run?: string, first = '01:00', last = '23:00') =>
     keywordList: run ? [{ forecastTime: at(run).toISOString() }] : [],
   }) as unknown as Layer
 
+const runOf = (timeZero: string, first = '01:00', last = '23:00') =>
+  ({
+    taskRunId: `run ${timeZero}`,
+    workflowId: 'Rain',
+    timeZeroTimestamp: at(timeZero).getTime(),
+    outputStartTimestamp: at(first).getTime(),
+    outputEndTimestamp: at(last).getTime(),
+  }) as TaskRun
+
 let scope: EffectScope
 beforeEach(() => {
   vi.useFakeTimers()
@@ -55,7 +65,7 @@ function setup(run?: string) {
     isTimeBusy: ref(false),
     isMapHidden: ref(false),
     elevationUnit: '',
-    fetchCurrentRun: vi.fn(async () => dataOf(run)),
+    fetchRunOfLayer: vi.fn(async (): Promise<TaskRun | undefined> => undefined),
   }
   const compare = scope.run(() => useKeptPicture(state))!
   /** As the layer of the kept picture does */
@@ -177,7 +187,11 @@ describe('useKeptPicture', () => {
     expect(map.layer.value).toBe(before)
     expect(map.keptData.value).toEqual(dataOf())
     expect(map.isOfSameRun.value).toBe(false)
+    map.data.value = { ...dataOf(), title: 'of run, newer' } as Layer
+    await nextTick()
+    expect(map.layer.value).toBe(before)
 
+    map.taskRunId.value = undefined
     map.data.value = dataOf()
     await nextTick()
     expect(map.layer.value).not.toBe(before)
@@ -349,77 +363,326 @@ describe('useKeptPicture', () => {
     })
   })
 
-  describe('while the map has a chosen run', () => {
-    async function setupOther(answer = async () => dataOf('06:00')) {
+  describe('with a run that FEWS has an id of', () => {
+    async function setupPinned(run: TaskRun | undefined = runOf('06:00')) {
       const map = setup('06:00')
-      map.fetchCurrentRun.mockImplementationOnce(answer)
+      map.fetchRunOfLayer.mockResolvedValue(run)
+      await map.keepAndMoveOn()
+      await vi.advanceTimersByTimeAsync(0)
+      map.load()
+      map.onDrawn(map.layer.value)
+      return map
+    }
+
+    it('asks for that run, and looks it up once', async () => {
+      const map = await setupPinned()
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      expect(map.name.value).not.toContain('T0')
+      expect(map.isOfSameRun.value).toBe(true)
+      map.requested.value = rain('17:00')
+      expect(map.status.value).toBe('same')
+      map.data.value = dataOf('12:00')
+      await nextTick()
+      expect(map.fetchRunOfLayer).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays that run after a newer one, also when it is asked again', async () => {
+      const map = await setupPinned()
+      const { value: before } = map.layer
+      map.data.value = dataOf('12:00', '18:00')
+      await nextTick()
+      expect(map.layer.value).toBe(before)
+      expect(map.isPaused.value).toBe(false)
+      expect(map.isOfSameRun.value).toBe(false)
+      expect(map.name.value).toMatch(/ · T0 \d\d:00$/)
+      map.onDrawn()
+      map.requested.value = rain('18:00', { aggregationLabel: '1 hour' })
+      await nextTick()
+      expect(map.layer.value).toEqual(
+        rain('17:00', { aggregationLabel: '1 hour', taskRunId: 'run 06:00' }),
+      )
+    })
+
+    it('does not call a rerun with the same T0 the same', async () => {
+      const map = await setupPinned()
+      map.requested.value = rain('17:00')
+      map.data.value = dataOf('06:00')
+      await nextTick()
+      expect(map.status.value).toBe('ready')
+      map.load()
+      map.onDrawn(map.layer.value)
+      expect(map.status.value).toBe('ready')
+      // The run itself, chosen by the user
+      map.taskRunId.value = 'run 06:00'
+      map.requested.value = rain('17:00', { taskRunId: 'run 06:00' })
+      expect(map.status.value).toBe('same')
+    })
+
+    it.each([
+      ['no run', undefined],
+      ['another run by now', runOf('12:00')],
+      ['a time before the run', runOf('06:00', '18:00')],
+      ['a time after the run', runOf('06:00', '01:00', '16:00')],
+      ['no output period', { ...runOf('06:00'), outputEndTimestamp: null }],
+    ])('stays of the current run with %s', async (_, run) => {
+      const map = setup('06:00')
+      map.fetchRunOfLayer.mockResolvedValue(run)
+      await map.keepAndMoveOn()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBeUndefined()
+      expect(map.status.value).toBe('ready')
+    })
+
+    it.each([
+      ['first', runOf('06:00', '17:00')],
+      ['last', runOf('06:00', '01:00', '17:00')],
+    ])('has the id at the %s time of the output', async (_, run) => {
+      const map = await setupPinned(run)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+    })
+
+    it.each([
+      ['3 hours', '14:00', 'run 06:00'],
+      ['3 hours', '15:00', undefined],
+      ['to Display Time', '06:00', 'run 06:00'],
+      ['to Display Time', '07:00', undefined],
+      ['of the season', '01:00', undefined],
+    ])('a sum of %s with output from %s', async (sum, first, id) => {
+      const map = setup('06:00')
+      map.fetchRunOfLayer.mockResolvedValue(runOf('06:00', first))
+      map.requested.value = rain('17:00', { aggregationLabel: sum })
+      map.keep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.aggregationLabel).toBe(sum)
+      expect(map.layer.value?.taskRunId).toBe(id)
+    })
+
+    it.each([
+      ['at once', () => {}],
+      [
+        'after a newer run',
+        (map: ReturnType<typeof setup>) => (map.data.value = dataOf('12:00')),
+      ],
+      // As after a rerun
+      [
+        'after a refresh',
+        (map: ReturnType<typeof setup>) => (map.data.value = dataOf('06:00')),
+      ],
+      [
+        'after a chosen run',
+        (map: ReturnType<typeof setup>) => {
+          map.taskRunId.value = 'other'
+          map.data.value = dataOf('12:00')
+        },
+      ],
+      // The map can have a rerun before the refresh that tells of it
+      [
+        'after another time',
+        (map: ReturnType<typeof setup>) => {
+          map.requested.value = rain('19:00')
+          map.onMapRequest()
+        },
+      ],
+    ])('is gone for a longer sum %s', async (_, change) => {
+      const map = await setupPinned(runOf('06:00', '15:00'))
+      change(map)
+      await nextTick()
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      map.requested.value = rain('18:00', { aggregationLabel: '6 hours' })
+      await nextTick()
+      expect(map.kept.value).toBeUndefined()
+      expect(map.note.value).toBe('keptPicture.gone.sumNotInRun')
+    })
+
+    it('keeps the id with another level, range, unit or while it plays', async () => {
+      const map = await setupPinned()
+      map.isTimeBusy.value = true
+      for (const more of [
+        { elevation: 5 },
+        { colorScaleRange: '0,50' },
+        { useDisplayUnits: true },
+        { style: 'reds' },
+        { aggregationLabel: '6 hours' },
+      ]) {
+        map.requested.value = rain('19:00', more)
+        await nextTick()
+        expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      }
+    })
+
+    it('knows of a rerun that came before the answer', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.data.value = dataOf('06:00')
+      map.onMapRequest()
+      await nextTick()
+      // The map moves, so both are asked for
+      map.load()
+      map.onDrawn(map.layer.value)
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      expect(map.canMapDiffer.value).toBe(true)
+    })
+
+    it('is of its run when a newer one came before the answer', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.data.value = dataOf('06:00')
+      await nextTick()
+      map.data.value = dataOf('12:00')
+      await nextTick()
+      expect(map.isPaused.value).toBe(true)
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+      expect(map.isPaused.value).toBe(false)
+    })
+
+    it('waits with the id until the time rests', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.isTimeBusy.value = true
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.status.value).toBe('ready')
+      map.isTimeBusy.value = false
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+    })
+
+    it('is not called the same once the map asked again', async () => {
+      const map = await setupPinned()
+      map.requested.value = rain('17:00')
+      expect(map.status.value).toBe('same')
+      map.onMapRequest()
+      expect(map.status.value).toBe('ready')
+      // What is known of the data is still of both
+      expect(map.canMapDiffer.value).toBe(false)
+      map.data.value = dataOf('06:00')
+      await nextTick()
+      expect(map.canMapDiffer.value).toBe(true)
+    })
+
+    it('stays of the current run when the lookup fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const map = setup('06:00')
+      map.fetchRunOfLayer.mockRejectedValue(new Error('none'))
+      await map.keepAndMoveOn()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(error).toHaveBeenCalled()
+      expect(map.status.value).toBe('ready')
+    })
+
+    it('looks nothing up for a chosen run or without a T0', async () => {
+      const chosen = setup('06:00')
+      chosen.picture.value = rain('17:00', { taskRunId: 'run' })
+      chosen.keep()
+      const imported = setup()
+      imported.keep()
+      expect(chosen.fetchRunOfLayer).not.toHaveBeenCalled()
+      expect(imported.fetchRunOfLayer).not.toHaveBeenCalled()
+    })
+
+    it('can be used while the answer is slow, which does not take it away', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.isWanted.value = true
+      expect(map.isShown.value).toBe(true)
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.isShown.value).toBe(true)
+      map.isWanted.value = false
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value?.taskRunId).toBe('run 06:00')
+    })
+
+    it('leaves another picture alone when the answer is late', async () => {
+      const map = setup('06:00')
+      let answer = (_: TaskRun) => {}
+      map.fetchRunOfLayer.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      await map.keepAndMoveOn()
+      map.picture.value = rain('18:00')
+      map.keep()
+      answer(runOf('06:00'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(map.layer.value).toEqual(rain('18:00'))
+    })
+  })
+
+  describe('without an id, while the map has a chosen run', () => {
+    async function setupOther() {
+      const map = setup('06:00')
       await map.keepAndMoveOn()
       map.taskRunId.value = 'run'
       map.data.value = dataOf('03:00')
       await nextTick()
-      expect(map.isPaused.value).toBe(true)
-      expect(map.fetchCurrentRun).not.toHaveBeenCalled()
-      // The map has moved
-      map.onDrawn()
-      map.onBlocked()
       return map
     }
 
-    it('asks for B only after a look at the current run', async () => {
+    it('stays as long as it is on the map', async () => {
       const map = await setupOther()
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.fetchCurrentRun).toHaveBeenCalledTimes(1)
-      expect(map.isPaused.value).toBe(false)
-      map.onRequest(false)
+      expect(map.status.value).toBe('ready')
       expect(map.isPaused.value).toBe(true)
+      map.data.value = dataOf('03:00', '01:00', '18:00')
+      await nextTick()
+      expect(map.status.value).toBe('ready')
+      // The current run again
+      map.taskRunId.value = undefined
+      map.data.value = dataOf('06:00')
+      await nextTick()
+      expect(map.status.value).toBe('ready')
+      expect(map.isPaused.value).toBe(false)
     })
 
     it.each([
-      ['newerRun', dataOf('12:00')],
-      ['timeGone', dataOf('06:00', '18:00')],
-    ])('does not ask for B: %s', async (reason, data) => {
-      const map = await setupOther(async () => data)
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.note.value).toBe(`keptPicture.gone.${reason}`)
-    })
-
-    it('has one check at a time, also when the time plays shortly', async () => {
-      const answers: ((data: Layer) => void)[] = []
-      const ask = () =>
-        new Promise<Layer>((resolve) => void answers.push(resolve))
-      const map = await setupOther(ask)
-      map.fetchCurrentRun.mockImplementation(ask)
-      await nextTick()
-      for (const isBusy of [true, false]) {
-        map.isTimeBusy.value = isBusy
-        await nextTick()
-      }
-      expect(answers).toHaveLength(1)
-      answers[0](dataOf('06:00'))
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.isPaused.value).toBe(false)
-    })
-
-    it('checks again when the answer came while the time plays', async () => {
+      ['the map moves', (map: ReturnType<typeof setup>) => map.onDrawn()],
+      ['it fails', (map: ReturnType<typeof setup>) => map.onFailed()],
+      [
+        'the period changes',
+        (map: ReturnType<typeof setup>) =>
+          (map.requested.value = rain('18:00', { aggregationLabel: '1 hour' })),
+      ],
+    ])('is gone as soon as %s', async (_, change) => {
       const map = await setupOther()
+      change(map)
       await nextTick()
-      map.isTimeBusy.value = true
-      await vi.advanceTimersByTimeAsync(0)
-      map.isTimeBusy.value = false
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.fetchCurrentRun).toHaveBeenCalledTimes(2)
-      expect(map.isPaused.value).toBe(false)
+      expect(map.kept.value).toBeUndefined()
+      expect(map.note.value).toBe('keptPicture.gone.unknownRun')
     })
 
-    it('says that it failed without an answer, and tries again', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      const map = await setupOther(() => Promise.reject(new Error('none')))
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.status.value).toBe('failed')
-      expect(map.isPaused.value).toBe(true)
-      map.onBlocked()
-      await vi.advanceTimersByTimeAsync(0)
-      expect(map.isPaused.value).toBe(false)
+    it('may still come when it was asked for before', async () => {
+      const map = setup('06:00')
+      map.keep()
+      await nextTick()
+      map.load()
+      map.taskRunId.value = 'run'
+      map.requested.value = rain('17:00', { taskRunId: 'run' })
+      map.data.value = dataOf('03:00')
+      await nextTick()
+      expect(map.status.value).toBe('loading')
+      map.onDrawn(map.layer.value)
+      await nextTick()
+      expect(map.kept.value).toBeDefined()
+      expect(map.status.value).toBe('ready')
     })
   })
 })
