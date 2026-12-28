@@ -15,8 +15,6 @@
     "start": "Start",
     "unsavedChanges": "Ungespeicherte Änderungen",
     "unsavedChangesExitWarning": "Sie haben ungespeicherte Änderungen. Ohne Speichern verlassen?",
-    "finished": "abgeschlossen",
-    "failed": "fehlgeschlagen",
     "maximizeChart": "Nur dieses Diagramm anzeigen",
     "restoreChart": "Alle Diagramme anzeigen",
     "chartUnavailable": "Dieses Diagramm kann nicht angezeigt werden.",
@@ -729,6 +727,13 @@
     "startedByMe": "Von mir gestartet",
     "unknownWorkflow": "Unbekannter Workflow",
     "taskRunFinishedMessage": "Die Aufgabenausführung für Workflow {name}, gestartet am {datetime}, ist {statusVerb}.",
+    "endedAs": {
+      "completed": "abgeschlossen",
+      "partlyCompleted": "teilweise erfolgreich abgeschlossen",
+      "failed": "fehlgeschlagen",
+      "terminated": "abgebrochen"
+    },
+    "taskRunUnknownMessage": "Eine Aufgabenausführung, der Sie gefolgt sind, ist FEWS nicht mehr bekannt.",
     "following": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird angezeigt",
     "notFollowing": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird nicht angezeigt",
     "workflows": "Workflows",
@@ -746,6 +751,48 @@
     "outputTimeSpan": "Ausgabezeitraum",
     "taskDuration": "Taskdauer",
     "expectedCompletionTime": "Erwartete Fertigstellung"
+  },
+  "whatIfRuns": {
+    "label": "Gesendete Szenarien",
+    "timeZero": "T0 {time}",
+    "status": {
+      "submitted": "Gesendet",
+      "running": "Läuft",
+      "ready": "Fertig",
+      "readyAt": "Fertig {time}",
+      "partlyCompleted": "Teilweise erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "terminated": "Abgebrochen",
+      "unknown": "FEWS nicht mehr bekannt",
+      "notKnownSince": "Status nicht bekannt seit {time}"
+    },
+    "runningFor": "Läuft seit {duration}",
+    "longerThanExpected": "länger als erwartet",
+    "left": "noch etwa {duration}",
+    "almostReady": "noch weniger als 1 min",
+    "minutes": "{minutes} min",
+    "hours": "{hours} h {minutes} min",
+    "showResult": "Ergebnis zeigen",
+    "details": "Details",
+    "remove": "{name} aus dieser Liste entfernen",
+    "answer": {
+      "current": "Dies ist jetzt der aktuelle Lauf: Karte und Diagramme zeigen ihn.",
+      "currentBehindPicked": "Dies ist jetzt der aktuelle Lauf. Die Karte zeigt einen ausgewählten Lauf: Schalten Sie diesen aus, um den aktuellen zu sehen.",
+      "noData": "Diese Anzeige hat keine Daten dieses Laufs.",
+      "elsewhere": "Der Lauf ist ausgewählt. Öffnen Sie die Karte oder die Diagramme, um ihn zu sehen.",
+      "unknown": "FEWS kennt diesen Lauf nicht mehr.",
+      "failed": "FEWS hat nicht geantwortet. Versuchen Sie es erneut."
+    },
+    "ended": {
+      "completed": "{name} (T0 {timeZero}) ist fertig.",
+      "partlyCompleted": "{name} (T0 {timeZero}) ist teilweise erfolgreich.",
+      "failed": "{name} (T0 {timeZero}) ist fehlgeschlagen.",
+      "terminated": "{name} (T0 {timeZero}) wurde abgebrochen.",
+      "unknown": "{name} (T0 {timeZero}) ist FEWS nicht mehr bekannt."
+    },
+    "sent": "Gesendet. Ändern Sie einen Wert oder",
+    "runAgain": "erneut ausführen",
+    "descriptionHint": "Damit lässt sich dieser Lauf später unterscheiden"
   },
   "taskDuration": {
     "noExpectedRuntime": "Keine erwartete Laufzeit",

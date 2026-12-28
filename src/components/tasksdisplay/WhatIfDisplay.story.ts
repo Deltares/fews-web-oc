@@ -7,13 +7,20 @@ import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import type { WorkflowItem } from '@/lib/workflows'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { configManager } from '@/services/application-config'
+import { provideStoryRoute } from './whatIfStoryRoute'
 
 // It makes its webservice clients when it is imported, after the URL is set
 const WhatIfDisplay = defineAsyncComponent(() => import('./WhatIfDisplay.vue'))
 
 /** The What-if form; the test answers the requests to /test-fews */
 export const Default = defineComponent({
-  props: { ...frameProps, locale: { type: String, default: 'en-GB' } },
+  props: {
+    ...frameProps,
+    locale: { type: String, default: 'en-GB' },
+    hideTimeZeroSelect: { type: Boolean, default: true },
+    /** The name of the route of the display next to the form */
+    display: { type: String, default: 'TopologySpatialDisplay' },
+  },
   setup(props) {
     configManager.update({
       VITE_FEWS_WEBSERVICES_URL: `${window.location.origin}/test-fews`,
@@ -23,13 +30,17 @@ export const Default = defineComponent({
       getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
     provideHostRefreshContext({ systemTick: ref<Date>() })
+    provideStoryRoute(() => props.display)
     void setI18nLanguage(i18n, props.locale)
     const workflows = [
       { id: 'workflow', name: 'Workflow', whatIfTemplateId: 'template' },
     ] as WorkflowItem[]
     return () =>
       frame(props as FrameProps, () =>
-        h(WhatIfDisplay, { workflows, hideTimeZeroSelect: true }),
+        h(WhatIfDisplay, {
+          workflows,
+          hideTimeZeroSelect: props.hideTimeZeroSelect,
+        }),
       )
   },
 })

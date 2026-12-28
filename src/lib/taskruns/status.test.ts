@@ -4,7 +4,9 @@ import de from '@/locales/de.json'
 import en from '@/locales/en.json'
 import {
   getExhaustiveTaskStatusCategories,
+  getTaskStatusForCode,
   getTaskStatusLabelKey,
+  isEndStatus,
 } from './status'
 import { TaskStatus, TaskStatusCategory } from './types'
 
@@ -55,4 +57,17 @@ test('every status and category has a label in each locale', () => {
       expect(locale.taskStatus, value).toHaveProperty(key)
     }
   }
+})
+
+test('only a run that is pending or running can still change', () => {
+  const changing = Object.values(TaskStatus).filter(
+    (status) => !isEndStatus(status),
+  )
+  expect(changing).toEqual([TaskStatus.Pending, TaskStatus.Running])
+})
+
+test('knows the status of a code', () => {
+  expect(getTaskStatusForCode('D')).toBe(TaskStatus.CompletePartlySuccessful)
+  expect(getTaskStatusForCode('null')).toBeUndefined()
+  expect(getTaskStatusForCode(null)).toBeUndefined()
 })

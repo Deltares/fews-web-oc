@@ -101,7 +101,7 @@ afterEach(() => {
 })
 
 /** The button subscribes, then the panel mounts, as with `?sidePanel=` */
-function mount() {
+function mount(props: object = {}) {
   const pinia = createPinia()
   let store!: ReturnType<typeof useFailedTasksStore>
   app = createApp(
@@ -109,7 +109,7 @@ function mount() {
       setup() {
         store = useFailedTasksStore()
         store.subscribe(60_000)
-        return () => h(TaskOverviewSidePanel)
+        return () => h(TaskOverviewSidePanel, props)
       },
     }),
   )
@@ -173,4 +173,9 @@ test('keeps a selection the user made when the workflows change', async () => {
   workflows.workflowIds = ['a', 'b', 'c']
   await nextTick()
   expect(panel.selected!.value).toEqual(['a'])
+})
+
+test('opens with a run of which the workflow is not of this node', () => {
+  mount({ shownRun: { taskRunId: '1', workflowId: 'c' } })
+  expect(panel.selected!.value).toEqual(['a', 'b', 'c'])
 })

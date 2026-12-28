@@ -4,6 +4,7 @@
     configuration-title="Configuration"
     hide-scenario-select
     hide-description
+    hide-runs
     @postTask="addChart"
   />
 </template>

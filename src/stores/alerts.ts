@@ -1,3 +1,4 @@
+import type { TaskRun } from '@/lib/taskruns'
 import { uid } from '@/lib/utils/uid'
 import { defineStore } from 'pinia'
 
@@ -7,6 +8,8 @@ export interface Alert {
   id: string
   type: AlertType
   message: string
+  /** The task run of which the alert can show the result */
+  resultOf?: TaskRun
 }
 
 interface AlertState {
