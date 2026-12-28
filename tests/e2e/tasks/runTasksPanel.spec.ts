@@ -121,7 +121,7 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
     await expect(xCellSize).toHaveValue('0.5')
     await expect(yCellSize).toHaveValue('0.5')
 
-    const timeZero = page.getByRole('textbox', {
+    const timeZero = page.getByRole('group', {
       name: 'Time zero',
     })
     await expect(timeZero).toBeVisible()
@@ -193,7 +193,7 @@ describeFromVersion('202402', 'Run Tasks Panel', () => {
     await expect(totalMassBox).toHaveValue('30')
     await expect(simulationPeriodBox).toHaveValue('86400')
 
-    const timeZero = page.getByRole('textbox', {
+    const timeZero = page.getByRole('group', {
       name: 'Time zero',
     })
     await expect(timeZero).not.toBeVisible()

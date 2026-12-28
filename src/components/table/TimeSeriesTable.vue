@@ -250,18 +250,11 @@
         </div>
       </template>
       <template #cell-date="{ row }">
-        <input
+        <TableDateField
           v-if="isEditing && row.isNewRow"
-          :defaultValue="toISOString(row.date)"
+          :date="row.date"
           :readonly="isRowBeingSaved(row)"
-          @blur="updateNewRowDate(row, $event)"
-          @keydown.up.stop
-          @keydown.down.stop
-          step="1"
-          class="ui-table__input"
-          aria-label="Date for new row"
-          type="datetime-local"
-          required
+          @commit="updateNewRowDate(row, $event)"
         />
         <template v-else>
           <!-- One line: the strip for the labels stays next to the date -->
@@ -598,6 +591,7 @@ import { useAlertsStore } from '@/stores/alerts'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import TableCellEdit from '@/components/table/TableCellEdit.vue'
 import TableCell from '@/components/table/TableCell.vue'
+import TableDateField from './TableDateField.vue'
 import TableDateMarks from '@/components/table/TableDateMarks.vue'
 import TableToCheck from '@/components/table/TableToCheck.vue'
 import { useTableToCheck } from './useTableToCheck'
@@ -635,16 +629,11 @@ import {
   type RowSelectionState,
 } from '@tanstack/vue-table'
 import { createTableCellTexts, tableCellTextsKey } from './tableCellTexts'
-import {
-  getDateWithMinutesOffset,
-  getMidpointOfDates,
-  toISOString,
-} from '@/lib/date'
+import { getDateWithMinutesOffset, getMidpointOfDates } from '@/lib/date'
 import { type ChartsSettings } from '@/lib/topology/componentSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import type { PaginatedTimeSeriesPageUpdate } from '@/services/useTimeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import { fromDisplayDateTimeInputValue } from '@/lib/date/timeZone'
 import { useShortcutHint } from '@ui-sdk/vue/shortcuts'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useI18n } from 'vue-i18n'
@@ -2477,29 +2466,20 @@ function isRowBeingSaved(row: TableData) {
   )
 }
 
-function updateNewRowDate(item: TableData, event: Event) {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  if (isRowBeingSaved(item)) {
-    input.value = toISOString(item.date)
-    return
-  }
+function updateNewRowDate(item: TableData, date: Date) {
+  if (isRowBeingSaved(item)) return
   dateError.value = ''
-  const date = fromDisplayDateTimeInputValue(input.value)
   const previous = item.date.getTime()
   const next = date.getTime()
   if (previous === next) return
-  if (!input.validity.valid || !Number.isFinite(next)) {
+  if (!Number.isFinite(next)) {
     dateError.value =
       'Enter a valid date and time. The previous date was restored.'
   } else if (tableData.value.some((row) => row.date.getTime() === next)) {
     dateError.value =
       'A row already exists at that time. The previous date was restored.'
   }
-  if (dateError.value) {
-    input.value = toISOString(item.date)
-    return
-  }
+  if (dateError.value) return
 
   const staged = newTableData.value.find(
     (row) => row.date.getTime() === previous,
@@ -2798,11 +2778,7 @@ async function handleEditFieldKeydown(event: KeyboardEvent, item: TableData) {
 
   if (
     ['ArrowUp', 'ArrowDown'].includes(event.key) &&
-    !(event.target instanceof HTMLSelectElement) &&
-    !(
-      event.target instanceof HTMLInputElement &&
-      event.target.type === 'datetime-local'
-    )
+    !(event.target instanceof HTMLSelectElement)
   ) {
     await selectEditRowWithKeyboard(event, item, false)
     return
