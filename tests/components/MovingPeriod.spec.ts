@@ -5,6 +5,7 @@ const story = 'table/TimeSeriesTableDisplay/FromDisplay'
 const minute = 60_000
 /** The time of FEWS when the display opens */
 const now = Date.UTC(2025, 2, 3, 12, 0, 30)
+const displayPeriod = ['2025-03-03T06:00:00Z', '2025-03-03T14:00:00Z']
 
 function piDate(time: number) {
   const [date, rest] = new Date(time).toISOString().split('T')
@@ -16,8 +17,8 @@ function answer(url: URL) {
   const get = (name: string) => url.searchParams.get(name)
   const step = 2 * minute
   const extra = Number(get('beforeStartTimeCount') ?? 0) * step
-  const start = Date.parse(get('startTime')!) - extra
-  const end = Date.parse(get('endTime')!)
+  const start = Date.parse(get('startTime') ?? displayPeriod[0]) - extra
+  const end = Date.parse(get('endTime') ?? displayPeriod[1])
   const events = []
   for (let time = Math.ceil(start / step) * step; time <= end; time += step) {
     events.push({ ...piDate(time), value: '1.25', flag: '0' })
@@ -41,6 +42,7 @@ function answer(url: URL) {
 async function open(
   page: Page,
   mount: (story: string, props: object) => Promise<Locator>,
+  props = {},
 ) {
   const asked: URL[] = []
   await page.route('**/test-fews/**', (route) => {
@@ -55,7 +57,7 @@ async function open(
     if (url.searchParams.get('series') === 'rainfall') asked.push(url)
     return route.fulfill({ json: answer(url) })
   })
-  const component = await mount(story, { movingHours: 8 })
+  const component = await mount(story, { movingHours: 8, ...props })
   await expect(component.locator('tbody td .value')).not.toHaveCount(0)
   return { component, asked }
 }
@@ -122,6 +124,23 @@ test('an edit that is not saved stays, and nothing is asked for it', async ({
   expect(await ids()).toEqual(before)
 })
 
+/** Zooms the chart to a part in the middle, and gives the button of the zoom */
+async function zoom(component: Locator) {
+  const plot = component.locator('.chart-v5 .chart-container > svg').first()
+  const box = (await plot.boundingBox())!
+  const y = box.y + box.height / 2
+  const { mouse } = component.page()
+  await mouse.move(box.x + box.width * 0.4, y)
+  await mouse.down()
+  await mouse.move(box.x + box.width * 0.7, y, { steps: 5 })
+  await mouse.up()
+  const reset = component
+    .locator('.chart-v5 button', { hasText: /–|Reset/ })
+    .first()
+  await expect(reset).toBeVisible()
+  return reset
+}
+
 test('the zoom of a chart stays, and the axis moves without it', async ({
   mount,
   page,
@@ -140,19 +159,42 @@ test('the zoom of a chart stays, and the axis moves without it', async ({
   await synchronise(component, asked)
   await expect.poll(tickLeft).toBeLessThan(left - 1)
 
-  const box = (await plot.boundingBox())!
-  const y = box.y + box.height / 2
-  await page.mouse.move(box.x + box.width * 0.4, y)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.7, y, { steps: 5 })
-  await page.mouse.up()
-  const reset = component.locator('.chart-v5 button', { hasText: /–|Reset/ })
-  await expect(reset.first()).toBeVisible()
+  const reset = await zoom(component)
   await page.waitForTimeout(900)
-  const zoomed = await reset.first().textContent()
+  const zoomed = await reset.textContent()
   const count = asked.length
   await synchronise(component, asked)
-  expect(await reset.first().textContent()).toBe(zoomed)
+  expect(await reset.textContent()).toBe(zoomed)
   // The same part is asked again, not that of the period
   expect(asked[count].search).toBe(asked[count - 1].search)
 })
+
+for (const [name, openSide] of [
+  ['only a start', 'end'],
+  ['only an end', 'start'],
+]) {
+  test(`the zoom stays with a period that has ${name}`, async ({
+    mount,
+    page,
+  }) => {
+    const props = { openSides: [openSide], displayPeriod }
+    const { component, asked } = await open(page, mount, props)
+    await component.getByTestId('chart').click()
+    await expect(component.locator('.chart-v5 svg').first()).toBeVisible()
+    await page.waitForTimeout(500)
+
+    const reset = await zoom(component)
+    await page.waitForTimeout(900)
+    const zoomed = await reset.textContent()
+    for (let i = 0; i < 2; i++) await synchronise(component, asked)
+    await expect(reset).toHaveText(zoomed!, { timeout: 1000 })
+
+    // Another configured period and a new choice show the whole period
+    await component.getByTestId('other-period').click()
+    await expect(reset).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await zoom(component)
+    await component.getByTestId('select-period').click()
+    await expect(reset).toHaveCount(0)
+  })
+}

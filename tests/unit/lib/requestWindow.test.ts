@@ -88,12 +88,23 @@ describe('clipSeries', () => {
     expect(times(clipSeries(series, { startTime: at(5) }))).toEqual([])
   })
 
-  it('gives the same object when all is shown, and for a profile', () => {
+  it('gives the same object when all is shown', () => {
     const series = create([-1, 0])
     expect(clipSeries(series, { startTime: at(-1) })).toBe(series)
     expect(clipSeries(series, {})).toBe(series)
-    series.domains = []
-    expect(clipSeries(series, { endTime: at(-9) })).toBe(series)
+  })
+
+  it('leaves out a profile of a time that is not shown', () => {
+    const profile = create([0])
+    profile.data = [{ x: 1.5, y: 2, flag: '0' }]
+    profile.domains = []
+    profile.profileTime = at(0)
+    expect(clipSeries(profile, { startTime: at(-9), endTime: at(0) })).toBe(
+      profile,
+    )
+    const clipped = clipSeries(profile, { endTime: at(-1) })
+    expect(clipped.data).toEqual([])
+    expect(clipped.profileTime).toBeUndefined()
   })
 
   it('clips a period', () => {

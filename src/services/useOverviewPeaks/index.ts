@@ -38,6 +38,8 @@ export interface OverviewPeaksOptions {
   status: MaybeRefOrGetter<SeriesLoadStatus | undefined>
   /** The whole period of the charts */
   period: MaybeRefOrGetter<[Date, Date] | undefined>
+  /** Changes with another period, but not when a running one moves */
+  periodKey?: MaybeRefOrGetter<string>
   /** The range that the user zoomed or moved to */
   visible: MaybeRefOrGetter<[Date, Date] | undefined>
 }
@@ -130,10 +132,12 @@ export function useOverviewPeaks(options: OverviewPeaksOptions) {
         isComparable: !!parameter && !converted,
       })
       if (!place) continue
-      const key = `${peak.id} ${period.map(Number)}`
+      const key = `${peak.id} ${toValue(options.periodKey) ?? period.map(Number)}`
       if (place === 'unknown') {
         // The same values that load again do not make the line come and go
-        result.set(key, previous?.get(key))
+        const earlier = previous?.get(key)
+        // A period that moved can have a peak now that was outside of it
+        result.set(key, earlier?.place === 'noValue' ? earlier : undefined)
         continue
       }
       const isClear = found.hasParameter && charts.length === 1

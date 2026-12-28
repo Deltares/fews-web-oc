@@ -10,10 +10,19 @@ const toStart = (date: Date) => Math.floor(date.getTime() / 1000) * 1000
  */
 export function clipSeries(series: Series, period: TimeWindow): Series {
   const { data } = series
-  // The values of a vertical profile have no time
-  if (!data?.length || series.domains) return series
+  if (!data?.length) return series
   const start = period.startTime ? toStart(period.startTime) : -Infinity
   const end = period.endTime?.getTime() ?? Infinity
+
+  if (series.domains) {
+    // All values of a vertical profile are of one time
+    const time = Number(series.profileTime ?? start)
+    if (time >= start && time <= end) return series
+    const empty = series.clone()
+    empty.data = []
+    empty.profileTime = undefined
+    return empty
+  }
 
   let from = 0
   while (from < data.length && Number(data[from].x) < start) from++

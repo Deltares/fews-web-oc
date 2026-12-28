@@ -350,25 +350,38 @@ const tab = defineModel<DisplayType>('displayType', {
 const fullDomain = computed(() =>
   getDomainWithConfigFallback(store.startTime, store.endTime, props.config),
 )
+const configuredDomain = computed(() =>
+  getDomainWithConfigFallback(undefined, undefined, props.config),
+)
 useHeaderPeriod(
   () =>
     tab.value === DisplayType.TimeSeriesChart ||
     tab.value === DisplayType.TimeSeriesTable ||
     tab.value === DisplayType.ElevationChart,
-  () => getDomainWithConfigFallback(undefined, undefined, props.config),
+  configuredDomain,
 )
+// Another selection or another configured period, but not a running period that
+// moves. That can change its length: a side it does not have is the one of the
+// configuration, which stays.
+const periodKey = computed(() => {
+  const [start, end] = fullDomain.value ?? []
+  const configured = configuredDomain.value
+  return JSON.stringify([
+    store.periodSelectionCount,
+    store.isRunningWindow
+      ? [
+          store.startTime ? 'running' : configured?.[0],
+          store.endTime ? 'running' : configured?.[1],
+        ]
+      : Number(end) - Number(start),
+  ])
+})
 // The time range the user zoomed, panned or brushed to, or undefined to show
 // the whole period. Selecting a period, also the current one again, shows the
-// whole period. So does a configured period of another length, e.g. of
-// another display; a running period keeps its length when it moves.
+// whole period. So does another configured period, e.g. of another display.
 const { visibleDomain, fetchDomain: domain } = useChartZoom({
   period: fullDomain,
-  periodKey: () => [
-    store.periodSelectionCount,
-    fullDomain.value
-      ? fullDomain.value[1].getTime() - fullDomain.value[0].getTime()
-      : undefined,
-  ],
+  periodKey,
 })
 
 // What is shown moves with the time; what is asked has some room and changes
@@ -594,6 +607,7 @@ const {
   series: chartSeries,
   status: () => chartLoadStatus?.value,
   period: fullDomain,
+  periodKey,
   visible: visibleDomain,
 })
 
