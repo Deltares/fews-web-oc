@@ -1,4 +1,10 @@
-import { computed, onScopeDispose, watch } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   isNavigationFailure,
@@ -6,6 +12,7 @@ import {
   useRouter,
   type RouteLocationNormalized,
 } from 'vue-router'
+import { getDisplayTimeZone } from '@/lib/date/timeZone'
 import { periodPresetToIntervalItem } from '@/lib/TimeControl/interval'
 import {
   getPeriodKey,
@@ -15,7 +22,7 @@ import {
 } from '@/lib/TimeControl/periodQuery'
 import { useAlertsStore } from '@/stores/alerts'
 import { useConfigStore } from '@/stores/config'
-import { useSystemTimeStore } from '@/stores/systemTime'
+import { useSystemTimeStore, type SelectedPeriod } from '@/stores/systemTime'
 
 /** Not on the pages to sign in, where the address is of someone else */
 const hasPeriod = (route: RouteLocationNormalized) =>
@@ -31,8 +38,13 @@ const hasPeriod = (route: RouteLocationNormalized) =>
  *   the period of the app is written to it.
  * - The period is written when the user chooses one, not when a moving period
  *   moves, and the longer period that a chart asks for is not written.
+ *
+ * @param isZoneKnown - Whether the display time zone is that of the user. The
+ * defaults of the configuration arrive after the start of the app.
  */
-export function usePeriodInAddress() {
+export function usePeriodInAddress(
+  isZoneKnown: MaybeRefOrGetter<boolean> = true,
+) {
   const router = useRouter()
   const store = useSystemTimeStore()
   const configStore = useConfigStore()
@@ -55,10 +67,32 @@ export function usePeriodInAddress() {
     return !!period && getPeriodKey(period) === getPeriodKey(store.userPeriod)
   }
 
+  // A fixed period from the address, as long as it is the one selected
+  let arrived: { period: SelectedPeriod; selection: number } | undefined
+
+  function select(period: SelectedPeriod) {
+    const { start, end } = period
+    // Whole days are again those of the calendar, which move along when the
+    // user chooses another time zone
+    if (start && end) store.selectRange([start, end])
+    else store.selectPeriod(period)
+    arrived = { period, selection: store.periodSelectionCount }
+  }
+
+  // The address is about moments: these stay when only now is known in which
+  // zone they are days
+  watch(getDisplayTimeZone, () => {
+    if (toValue(isZoneKnown) || !arrived?.period.start) return
+    if (arrived.selection === store.periodSelectionCount) select(arrived.period)
+  })
+
   function takeOver(value: unknown) {
     const period = read(value)
-    store.selectPeriod(period ?? { interval: 'default' })
-    if (period) return
+    if (period) {
+      select(period)
+      return
+    }
+    store.selectPeriod({ interval: 'default' })
     alerts.addAlert({
       type: 'warning',
       message: t('timeControl.unreadablePeriod'),
@@ -67,8 +101,9 @@ export function usePeriodInAddress() {
 
   // The navigation under way, which an update of the URL would cancel
   let pending: RouteLocationNormalized | undefined
-  // The period on its way to the URL
-  let writing: string | undefined
+  // The period on its way to the URL. One at a time, as each navigation cancels
+  // the one before it.
+  let writing: { period: string | undefined } | undefined
   // What was tried last: not again when the page does not keep it
   let tried: string | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -76,21 +111,26 @@ export function usePeriodInAddress() {
   async function write() {
     const route = router.currentRoute.value
     const inUrl = route.query[PERIOD_QUERY]
-    if (pending || !hasPeriod(route)) return
+    if (pending || writing || !hasPeriod(route)) return
     if (inUrl === text.value || isPeriodOfApp(inUrl)) return
     const attempt = JSON.stringify([route.fullPath, text.value])
     if (attempt === tried) return
     tried = attempt
-    writing = text.value
-    const failure = await router.replace({
-      path: route.path,
-      query: { ...route.query, [PERIOD_QUERY]: text.value },
-      hash: route.hash,
-    })
-    writing = undefined
+    const period = text.value
+    writing = { period }
+    const failure = await router
+      .replace({
+        path: route.path,
+        query: { ...route.query, [PERIOD_QUERY]: period },
+        hash: route.hash,
+      })
+      .finally(() => (writing = undefined))
     if (isNavigationFailure(failure, NavigationFailureType.cancelled)) {
       tried = undefined
       writeSoon()
+    } else if (router.currentRoute.value.query[PERIOD_QUERY] === period) {
+      // The same address can lose it again, by a link to the page itself
+      tried = undefined
     }
   }
 
@@ -117,7 +157,8 @@ export function usePeriodInAddress() {
       pending = undefined
       const value = to.query[PERIOD_QUERY]
       // Links within the app copy the query, also just after another choice
-      const isCopy = value === from.query[PERIOD_QUERY] || value === writing
+      const isCopy =
+        value === from.query[PERIOD_QUERY] || value === writing?.period
       const isNew = !failure && value !== undefined && !isCopy
       if (isNew && hasPeriod(to) && !isPeriodOfApp(value)) takeOver(value)
       writeSoon()

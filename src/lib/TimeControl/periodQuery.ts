@@ -22,7 +22,6 @@ import { toExclusiveEnd } from './stepPeriod'
 export const PERIOD_QUERY = 'period'
 
 const OPEN = '..'
-const MAX_LENGTH = 100
 const TIME_WITH_OFFSET =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[\d:.]*(?:Z|[+-]\d{2}:\d{2})$/
 
@@ -107,7 +106,7 @@ export function periodFromQuery(
   now: Date,
   presets: LabeledIntervalItem[] = [],
 ): SelectedPeriod | undefined {
-  if (typeof value !== 'string' || value.length > MAX_LENGTH) return undefined
+  if (typeof value !== 'string') return undefined
   // A plus that is not encoded arrives as a space
   const sides = value.replaceAll(' ', '+').split('/')
   if (sides.length !== 2) return undefined

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia } from 'pinia'
-import { createApp, h } from 'vue'
+import { createApp, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -8,7 +8,7 @@ import { usePeriodInAddress } from '@/services/usePeriodInAddress'
 import { useDisplayTime, type DisplayTime } from '@/services/useDisplayTime'
 import { useAlertsStore } from '@/stores/alerts'
 import { useConfigStore } from '@/stores/config'
-import { useSystemTimeStore } from '@/stores/systemTime'
+import { useSystemTimeStore, type SelectedPeriod } from '@/stores/systemTime'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 
 const backend = vi.hoisted(() => ({
@@ -39,7 +39,9 @@ const empty = { render: () => null }
 let unmount: () => void
 
 /** The app at an address; the display has a time slider */
-async function open(path: string) {
+async function open(path: string, isZoneKnown = ref(true)) {
+  // How long the page takes for another query
+  const slow = { ms: 0 }
   let display!: DisplayTime
   const Display = {
     setup() {
@@ -52,6 +54,7 @@ async function open(path: string) {
     routes: [
       { path: '/login', component: empty, meta: { layout: 'EmptyLayout' } },
       { path: '/slow', component: empty, beforeEnter: () => wait(1000) },
+      { path: '/refused', component: empty, beforeEnter: () => false },
       { path: '/strips', component: empty },
       { path: '/:path(.*)*', component: Display },
     ],
@@ -59,6 +62,11 @@ async function open(path: string) {
   // A page that does not keep the query
   router.beforeEach((to) =>
     to.path === '/strips' && to.query.period ? '/strips' : undefined,
+  )
+  router.beforeEach((to, from) =>
+    to.path === from.path && slow.ms
+      ? new Promise<void>((resolve) => setTimeout(resolve, slow.ms))
+      : undefined,
   )
   const app = createApp({
     setup() {
@@ -71,7 +79,7 @@ async function open(path: string) {
           ],
         },
       } as typeof config.general
-      usePeriodInAddress()
+      usePeriodInAddress(isZoneKnown)
       return () => h(RouterView)
     },
   })
@@ -91,6 +99,7 @@ async function open(path: string) {
     store,
     replace,
     display,
+    slow,
     period: () => router.currentRoute.value.query.period,
     path: () => router.currentRoute.value.path,
     alerts: useAlertsStore(),
@@ -122,6 +131,66 @@ describe('an address with a period', () => {
     expect(store.startTime).toEqual(new Date('2026-10-22T11:00:00Z'))
     expect(replace).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['whole days', { days: ['2026-12-03', '2026-12-05'] }],
+    [
+      'with hours',
+      {
+        start: new Date('2026-12-03T06:30:00Z'),
+        end: new Date('2026-12-05T10:00:00Z'),
+      },
+    ],
+    ['moving', { interval }],
+  ])('asks the same data after a reload, %s', async (_, choice) => {
+    const { store, router } = await open('/map')
+    store.selectPeriod({ interval: 'custom', ...choice } as SelectedPeriod)
+    await wait(50)
+    const asked = { ...store.requestWindow }
+    const days = store.customDays
+    const address = router.currentRoute.value.fullPath
+    unmount()
+
+    const reloaded = await open(address)
+    expect(reloaded.store.requestWindow).toEqual(asked)
+    expect(reloaded.store.customDays).toEqual(days)
+    // Days are those of the zone the user chooses; times stay
+    setDisplayTimeZone('UTC')
+    await wait(50)
+    expect(reloaded.store.startTime).toEqual(
+      days
+        ? new Date('2026-12-03T00:00:00Z')
+        : asked.startTime && expect.any(Date),
+    )
+    if (!days) expect(reloaded.store.requestWindow).toEqual(asked)
+  })
+
+  it.each([
+    // The zone of the user is not that of the browser: once it is known the
+    // days are there again
+    [
+      'UTC',
+      '2026-12-03T00:00Z/2026-12-06T00:00Z',
+      ['2026-12-03', '2026-12-05'],
+    ],
+    // Days of another zone: the same moments
+    ['UTC', '2026-12-03T00:00+01:00/2026-12-06T00:00+01:00', undefined],
+  ])(
+    'keeps its moments when the zone is known later',
+    async (zone, text, days) => {
+      const isZoneKnown = ref(false)
+      const { store } = await open(
+        `/map?period=${encodeURIComponent(text)}`,
+        isZoneKnown,
+      )
+      setDisplayTimeZone(zone)
+      await wait(50)
+      isZoneKnown.value = true
+      await wait(50)
+      expect(store.startTime).toEqual(new Date(text.split('/')[0]))
+      expect(store.customDays).toEqual(days)
+    },
+  )
 
   it('has a fixed period, also for a reader in another zone', async () => {
     setDisplayTimeZone('UTC')
@@ -207,6 +276,46 @@ describe('the period of the user', () => {
     await wait(50)
     expect(period()).toBe(week)
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('does not get the longer period of a chart, also not as the only one', async () => {
+    const { store, period } = await open('/map')
+    store.extendPeriod(Symbol('chart'), ['2026-10-01', '2026-10-29'])
+    await wait(50)
+    expect(period()).toBeUndefined()
+  })
+
+  it('comes back each time a link to the page itself drops it', async () => {
+    const { router, store, period } = await open('/map')
+    store.selectPeriod({ interval })
+    await wait(50)
+    for (let i = 0; i < 3; i++) {
+      await router.push('/map')
+      expect(period()).toBeUndefined()
+      await wait(50)
+      expect(period()).toBe(week)
+    }
+  })
+
+  it('is the newest one when it changes while the former is written', async () => {
+    const { store, period, slow } = await open('/map')
+    slow.ms = 100
+    store.selectPeriod({ interval: { ...interval, start: { months: -1 } } })
+    await wait(50)
+    store.selectPeriod({ interval })
+    await wait(500)
+    expect(period()).toBe(week)
+    expect(store.startTime).toEqual(new Date('2026-10-22T11:00:00Z'))
+  })
+
+  it('is written after a navigation that took its place and was refused', async () => {
+    const { router, store, period, path, slow } = await open('/map')
+    slow.ms = 100
+    store.selectPeriod({ interval })
+    await wait(50)
+    expect(await router.push('/refused')).toBeDefined()
+    await wait(500)
+    expect([path(), period()]).toEqual(['/map', week])
   })
 
   it('goes along to another page, but not to the login', async () => {

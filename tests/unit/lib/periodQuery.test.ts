@@ -103,6 +103,7 @@ it.each([
   '2026-05-23T00:00Z/2026-05-23T00:00Z',
   '<img src=x onerror=alert(1)>/PT0S',
   `-P${'1'.repeat(200)}D/PT0S`,
+  `2026-05-03T00:00:00.${'0'.repeat(200)}Z/2026-05-23T00:00Z`,
   [['-P7D/PT0S', '-P1D/PT0S']],
 ])('does not read %j', (value) => {
   expect(periodFromQuery(value, now)).toBeUndefined()
