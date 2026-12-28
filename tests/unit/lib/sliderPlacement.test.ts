@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { maxLegendHeight, placeSlider } from '@/lib/legend/sliderPlacement'
 
 describe('placeSlider', () => {

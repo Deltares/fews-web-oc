@@ -1,5 +1,5 @@
 import { effectScope, type EffectScope } from 'vue'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vite-plus/test'
 import { sharedRequest } from '@deltares/fews-web-oc-composables'
 import {
   clearEndedSharedRequestHistory,

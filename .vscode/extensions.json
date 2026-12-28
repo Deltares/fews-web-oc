@@ -1,7 +1,7 @@
 {
   "recommendations": [
     "vue.volar",
-    "dbaeumer.vscode-eslint",
+    "oxc.oxc-vscode",
     "esbenp.prettier-vscode",
     "ms-playwright.playwright",
     "vitest.explorer"

@@ -2,7 +2,7 @@
 import { type Component, createApp, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import en from '@/locales/en.json'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import DynamicReportContent from '@/components/reports/DynamicReportContent.vue'
 import { createDynamicReportStyleSheets } from '@/lib/dynamic-report/styles'
 

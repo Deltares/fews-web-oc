@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vite-plus/test'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { useDisplayDateFormat } from './index'
 

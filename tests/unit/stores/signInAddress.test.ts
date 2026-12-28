@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** An address with a period and a time survives signing in */
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useConfigStore } from '@/stores/config'
 import { AuthenticationManager } from '@/services/authentication/AuthenticationManager'
 

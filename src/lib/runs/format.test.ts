@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import type { DisplayRun } from './displayRuns'
 import {

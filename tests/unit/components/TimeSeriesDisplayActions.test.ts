@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createApp, defineComponent, type App } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import TimeSeriesDisplayActions from '@/components/timeseries/TimeSeriesDisplayActions.vue'
 import { defaultChartSettings } from '@/lib/topology/componentSettings'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'

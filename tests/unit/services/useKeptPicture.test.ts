@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick, ref, shallowRef, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Layer } from '@deltares/fews-wms-requests'
 import type { TaskRun } from '@/lib/taskruns'
 import type { AnimatedRasterLayerOptions } from '@/components/wms/AnimatedRasterLayer.vue'

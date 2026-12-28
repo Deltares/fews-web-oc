@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
 import { useMainNavigation } from '@/layouts/useMainNavigation'
 import type { NavigationMode } from '@/layouts/navigationMode'

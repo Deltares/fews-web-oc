@@ -1,5 +1,5 @@
 import { effectScope, nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { useSsdCapabilities } from '@/services/useSsd'
 
 const period = vi.hoisted(() => ({ value: '' }))

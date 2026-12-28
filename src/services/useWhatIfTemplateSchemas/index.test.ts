@@ -1,5 +1,5 @@
 import { effectScope, type EffectScope } from 'vue'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vite-plus/test'
 import type { WhatIfTemplate } from '@deltares/fews-pi-requests'
 import { useWhatIfTemplateSchemas } from './index'
 

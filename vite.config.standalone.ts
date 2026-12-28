@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite-plus'
 import { createWebOCConfig } from './vite.shared.js'
 
 export function forbidModuleFederation(): Plugin {

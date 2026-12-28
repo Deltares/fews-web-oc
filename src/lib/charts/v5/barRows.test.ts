@@ -1,5 +1,5 @@
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { findBarRow, getDrawnBars } from './barRows'

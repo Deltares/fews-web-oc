@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { featureFilter } from '@maplibre/maplibre-gl-style-spec'
 import type { Location } from '@deltares/fews-pi-requests'
 import type { FeatureCollection, Geometry, Polygon } from 'geojson'

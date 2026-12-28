@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { displayTabsLayout } from '@/lib/topology/displayTabsLayout'
 
 const three = ['Map', 'Charts', 'Reports']

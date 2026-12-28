@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getEditorHtml } from '@/components/reports/dynamic/editorHtml'
 import { buildEditedReport } from '@/lib/dynamic-report/edits'
 

@@ -35,7 +35,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "vite build && node build/types.ts && node build/licence.ts",
+    "build": "vp build && node build/types.ts && node build/licence.ts",
     "test:install": "node tests/install.ts",
     "test": "playwright test -c playwright.config.ts"
   },

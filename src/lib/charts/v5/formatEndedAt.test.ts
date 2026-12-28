@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { setDisplayTimeZone } from '@/lib/date/timeZone'
 import { formatCrossSectionEndedAt } from './formatEndedAt'

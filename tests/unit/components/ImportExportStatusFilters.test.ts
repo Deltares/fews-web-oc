@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vite-plus/test'
 import { createI18n } from 'vue-i18n'
 import en from '@/locales/en.json'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'

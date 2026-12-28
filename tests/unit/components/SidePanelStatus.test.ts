@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia } from 'pinia'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 import { createI18n } from 'vue-i18n'
 

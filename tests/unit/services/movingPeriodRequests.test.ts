@@ -2,7 +2,7 @@
 /** What a moving period asks FEWS, with the real store and composables */
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, toRef, type EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,

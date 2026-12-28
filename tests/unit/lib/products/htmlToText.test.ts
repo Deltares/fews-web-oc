@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { htmlToText } from '@/lib/products/htmlToText'
 import cases from '../../../fixtures/htmlToTextCases.json'
 

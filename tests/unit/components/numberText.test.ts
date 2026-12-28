@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { createNumberTextFormat } from '@/components/ui/field/numberText'
 
 const plain = { maximumFractionDigits: 20, useGrouping: false }

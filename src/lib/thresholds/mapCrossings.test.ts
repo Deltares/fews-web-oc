@@ -1,5 +1,5 @@
 import type { Location } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { Crossing } from './model'
 import {
   applyCrossingsToFeatures,

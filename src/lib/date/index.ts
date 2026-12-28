@@ -250,7 +250,7 @@ export function isInDatesRange(
  */
 export function getFilenameTimestamp() {
   // The name of a download says when the user made it
-  // eslint-disable-next-line no-restricted-syntax -- not a time of the data
+  // oxlint-disable-next-line weboc/no-computer-clock -- not a time of the data
   return DateTime.now().toFormat('yyyyMMddHHmmss')
 }
 

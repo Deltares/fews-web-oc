@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { expect, test } from 'vitest'
+import { expect, test } from 'vite-plus/test'
 import { absoluteUrl } from './absoluteUrl'
 
 test("absolute url from '/'", () => {

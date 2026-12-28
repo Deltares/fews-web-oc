@@ -5,7 +5,7 @@ import type {
   TooltipMissingFormatter,
   TooltipMoreContext,
 } from '@deltares/fews-web-oc-charts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createTooltipFormatters, createTooltipRows } from './tooltipText'
 
 const t = (key: string, values?: Record<string, string | number>) =>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
 import { toZonedDateRangeString } from '@/lib/date'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vite-plus/test'
 import { createApp, h, ref, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createAgent } from '@ui-sdk/vue/agent'

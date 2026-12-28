@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { nextTick, ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   DocumentFormat,
   PiWebserviceProvider,

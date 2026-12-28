@@ -1,5 +1,5 @@
 import { effectScope } from 'vue'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vite-plus/test'
 import { useFilterLocations } from '@/services/useFilterLocations'
 
 vi.mock('@/lib/topology/locations', async (importOriginal) => ({

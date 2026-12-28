@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import type { Report, ReportItem } from '@deltares/fews-pi-requests'
 import {
   buildReportQuerySelection,

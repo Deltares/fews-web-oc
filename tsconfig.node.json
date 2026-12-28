@@ -12,6 +12,7 @@
     "vite.shared.ts",
     "vite.config.standalone.ts",
     "vitest.config.ts",
+    "lint/config.ts",
     "packages/ui/package.json"
   ]
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vite-plus/test'
 import { DateTime } from 'luxon'
 import { getEquallySpacedSliderTicks } from './sliderTicks'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from './timeZone'

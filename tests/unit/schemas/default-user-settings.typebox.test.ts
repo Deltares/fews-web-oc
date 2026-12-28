@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { Value } from 'typebox/value'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import DefaultUserSettings from '@/assets/DefaultUserSettings.json'
 import {
   DefaultUserSettingSchemas,

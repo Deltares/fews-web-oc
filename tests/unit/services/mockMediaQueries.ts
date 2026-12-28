@@ -1,4 +1,4 @@
-import { vi } from 'vitest'
+import { vi } from 'vite-plus/test'
 
 type Listener = (event: { matches: boolean; media: string }) => void
 

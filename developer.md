@@ -7,6 +7,45 @@ This project is created using the Vite project template for Vue 3 and TypeScript
 
 - [VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
 
+## Toolchain
+
+[Vite+](https://viteplus.dev) (the npm package `vite-plus`) brings Vite, Vitest
+and Oxlint in one version. Use the npm scripts, or its command `vp` from the
+project: `npx vp build`, `npx vp test`, not `npx vite` or `npx vitest`. A global
+`vp` is not needed. Use Node 22.18+, 24.11+ or 26+.
+
+| Task                      | Command                                                |
+| ------------------------- | ------------------------------------------------------ |
+| Dev server                | `npm run dev`                                          |
+| Unit tests, one file      | `npm run test:unit -- src/lib/date/index.test.ts`      |
+| Unit tests in watch mode  | `npm run test:dev`                                     |
+| Prettier and Oxlint       | `npm run lint`                                         |
+| Oxlint, fix what it can   | `npm run lint:oxlint -- --fix`                         |
+| Format with Prettier      | `npm run format`                                       |
+
+- Import from `vite-plus` instead of `vite` and `vitest/config`, and from
+  `vite-plus/test` instead of `vitest`.
+- Prettier formats the code. Do not use `vp fmt`: Oxfmt formats some code
+  differently.
+- Vite runs one `dev`, one `build` and one `preview` at a time for each checkout,
+  configuration and mode. A second one stops with a message; add
+  `-- --bypass-lock` if you need both.
+- The rules of Oxlint are in `lint/`. Oxlint reads the `<script>` of a `.vue`
+  file, not its `<template>`: check raw colors (`tw:bg-pink-500`) and
+  `new Date()` in templates yourself.
+- On a branch from before Vite+, change `eslint-disable-next-line
+  no-restricted-syntax` to `oxlint-disable-next-line weboc/no-computer-clock`.
+- To update, set the version of `vite-plus` in `package.json`, and those of
+  `vite` (twice) and `vitest` to what `npx vp toolchain` shows. Then run
+  `npm install --ignore-scripts`. `npm audit` does not see Vite, because it is
+  installed under another name: compare the Vite version of `npx vp toolchain`
+  with its [advisories](https://github.com/vitejs/vite/security/advisories).
+
+In VS Code, install the recommended extensions: Oxc
+(`oxc.oxc-vscode`) replaces ESLint, which you can disable for this workspace.
+Keep Prettier as the formatter. In WebStorm, install the Oxc plugin and turn off
+ESLint.
+
 ## Type Support For `.vue` Imports in TS
 
 TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin) to make the TypeScript language service aware of `.vue` types.

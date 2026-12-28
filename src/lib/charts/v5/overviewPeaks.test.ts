@@ -2,7 +2,7 @@ import type {
   TimeSeriesDisplaySubplotItem,
   TimeSeriesParameter,
 } from '@deltares/fews-pi-requests'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Crossing } from '@/lib/thresholds/model'

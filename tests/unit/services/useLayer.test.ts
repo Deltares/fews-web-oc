@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import type { AddLayerObject } from 'maplibre-gl'
 import { isLoadedSymbol } from '@indoorequal/vue-maplibre-gl'
