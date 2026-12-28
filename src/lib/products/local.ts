@@ -75,7 +75,7 @@ function isSameProductMetaData(
   return true
 }
 
-export async function storeLocalProductsMetaData(
+export function storeLocalProductsMetaData(
   product: PostResponse,
   options?: {
     content?: string
@@ -92,7 +92,7 @@ export async function storeLocalProductsMetaData(
         product.attributes.find((attr) => attr.key === 'productId')?.value,
     ).length + 1
 
-  const metaData = await convertToProductMetaDataType({
+  const metaData = convertToProductMetaDataType({
     ...product,
     // Add 999 to the version to ensure that local products are always considered newer than remote products with the same version
     version: String(version + 999),

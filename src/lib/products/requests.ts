@@ -136,7 +136,7 @@ export async function postProduct(
 
   const responseData = await response.json()
   const metadata = responseData.productsMetadata[0]
-  await storeLocalProductsMetaData(metadata, { content: String(content) })
+  storeLocalProductsMetaData(metadata, { content: String(content) })
   return metadata
 }
 
@@ -190,7 +190,7 @@ export async function postFileProduct(
 
   const responseData = await response.json()
   const metadata = responseData.productsMetadata[0]
-  await storeLocalProductsMetaData(metadata, { file: renamedFile })
+  storeLocalProductsMetaData(metadata, { file: renamedFile })
   return metadata
 }
 

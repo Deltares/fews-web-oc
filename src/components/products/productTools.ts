@@ -88,7 +88,7 @@ export async function getLastProductsMetaData(
 
   const response = await provider.getProductsMetaData(filter)
   const products = response.productsMetadata.map(convertToProductMetaDataType)
-  const latestProducts = getLatestProducts(products as any)
+  const latestProducts = getLatestProducts(products)
   return latestProducts[0]
 }
 
