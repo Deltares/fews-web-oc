@@ -9,7 +9,7 @@
   >
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="hasColourPart || hasKey || hasReadout"
+      v-if="hasColourPart || hasKey || hasReadout || run"
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{
@@ -21,18 +21,36 @@
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
+      <!-- On top, so that a picture of the map has it too -->
+      <div
+        v-if="run"
+        ref="runPart"
+        class="map-legend__run"
+        data-testid="legend-run"
+      >
+        <p class="map-legend__run-line">
+          {{ run.prefix
+          }}<NoticeFlag
+            v-if="run.flag"
+            :word="run.flag"
+            :isWarning="run.isWarning"
+          />{{ run.text }}
+        </p>
+        <p v-if="runNote" class="map-legend__run-note">{{ runNote }}</p>
+      </div>
       <!-- First, so that it is in view when the legend scrolls -->
       <div
         v-if="hasReadout"
         ref="readout"
         class="map-legend__readout"
+        :class="{ 'map-legend__part--next': run }"
         :style="{ minHeight: heldHeight && `${heldHeight}px` }"
       >
         <slot name="readout" />
       </div>
       <ThresholdKey
         v-if="hasKey"
-        :class="{ 'map-legend__part--next': hasReadout }"
+        :class="{ 'map-legend__part--next': hasReadout || run }"
         v-model:selected="selectedLevels"
         :levels="levels"
         :canSelect="canSelectLevels"
@@ -49,7 +67,7 @@
         ref="colours"
         class="map-legend__colours"
         data-legend-part
-        :class="{ 'map-legend__part--next': hasKey || hasReadout }"
+        :class="{ 'map-legend__part--next': hasKey || hasReadout || run }"
         :style="coloursStyle"
       >
         <figcaption
@@ -160,6 +178,8 @@ import { useElementSize, useStorage } from '@vueuse/core'
 import type { ColourMap } from '@deltares/fews-wms-requests'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import NoticeFlag from '@/components/general/NoticeFlag.vue'
+import type { DataText } from '@/lib/runs/noticeText'
 import ColourBar from '@/components/wms/ColourBar.vue'
 import ThresholdKey from '@/components/wms/ThresholdKey.vue'
 import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
@@ -207,6 +227,10 @@ interface Props {
   note?: string
   /** How old the data is, for a map that says it nowhere else */
   age?: string
+  /** That the map does not show the current run */
+  run?: DataText
+  /** What does not go along with that run */
+  runNote?: string
   /** The colours are not yet, or could not be, those of the picture */
   pending?: 'loading' | 'failed'
   /** What else the layer draws, such as lines that move */
@@ -235,6 +259,8 @@ const props = withDefaults(defineProps<Props>(), {
   mark: undefined,
   note: '',
   age: '',
+  run: undefined,
+  runNote: '',
   caption: undefined,
   pending: undefined,
   colourMap: () => [],
@@ -337,6 +363,15 @@ const titleAgeWidth = (texts: (string | undefined)[]) =>
 const ageLineWidth = computed(() =>
   props.age ? titleAgeWidth([props.title, props.age]) : 0,
 )
+/** Room for the icon in front of the run */
+const ICON_WIDTH = 24
+const runWidth = computed(() => {
+  const { flag = '', text = '' } = props.run ?? {}
+  const widths = [flag + text, props.runNote].map((line) =>
+    line ? Math.ceil(measure.value(line) * HEADING_FONT_SCALE) + 16 : 0,
+  )
+  return widths[0] ? Math.max(widths[0] + ICON_WIDTH, widths[1]) : 0
+})
 /** The period, with what separates it from the unit */
 const beforeUnit = computed(() => {
   const { period, unit } = props.heading ?? {}
@@ -350,7 +385,7 @@ const coloursWidth = computed(() => {
   return Math.max(
     layout.value.width,
     Math.min(
-      Math.max(headingWidth, ageLineWidth.value),
+      Math.max(headingWidth, ageLineWidth.value, runWidth.value),
       available.value - BORDER,
       MAX_WIDTH,
     ),
@@ -375,7 +410,7 @@ const shownAge = computed(() =>
 
 const plateStyle = computed(() => {
   const maxHeight = heightLimit.value && `${heightLimit.value}px`
-  if (props.useGradients && !hasKey.value) {
+  if (props.useGradients && !hasKey.value && hasColourPart.value) {
     return { width: `${coloursWidth.value + BORDER}px`, maxHeight }
   }
   const width = hasKey.value
@@ -472,9 +507,14 @@ watch(
     }
   },
 )
+const runPart = ref<HTMLElement>()
+const { height: runHeight } = useElementSize(runPart, undefined, {
+  box: 'border-box',
+})
 /** All but the levels */
 const otherHeight = computed(
   () =>
+    (props.run ? runHeight.value : 0) +
     (hasColourPart.value ? coloursHeight.value : 0) +
     (props.hasReadout ? readoutHeight.value : 0),
 )
@@ -686,6 +726,20 @@ const barLabel = computed(
 
 .map-legend__plate--cramped .map-legend__heading {
   margin-bottom: 0;
+}
+
+.map-legend__run {
+  max-width: min(100%, 360px);
+  padding-inline: 8px;
+}
+
+.map-legend__run p {
+  margin: 0;
+}
+
+.map-legend__run-note {
+  color: var(--ui-muted);
+  font-size: 0.85em;
 }
 
 .map-legend__heading,

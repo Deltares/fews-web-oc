@@ -26,7 +26,11 @@ export function formatShortTime(
  * Like `formatShortTime`, and only the time for yesterday: beside the age it
  * is clear which day is meant
  */
-function formatRecentTime(date: Date, now: Date, locale: string): string {
+export function formatRecentTime(
+  date: Date,
+  now: Date,
+  locale: string,
+): string {
   const time = toDisplayDateTime(date)
   const yesterday = toDisplayDateTime(now).minus({ days: 1 })
   if (date <= now && time.hasSame(yesterday, 'day')) {

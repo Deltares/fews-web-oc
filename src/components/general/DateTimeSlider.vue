@@ -11,6 +11,7 @@
         :dates="dates"
         :now="currentTime"
         :runStart="runStart"
+        :output="output"
         :loop="shownLoop"
         :canToggleLoop="!showSpeedControls && !!loopRange"
         :isWholeRepeated="loopChoice === 'whole'"
@@ -150,6 +151,8 @@
       <SliderDataInfo
         :texts="dataInfo"
         :offset="stepOffset"
+        :announce="announceDataInfo"
+        :quiet="busy"
         @omitted="emit('dataInfoOmitted', $event)"
       />
       <div class="play-controls">
@@ -270,6 +273,8 @@ import {
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 import { useCurrentTime } from '@/services/useCurrentTime'
+import type { DataText } from '@/lib/runs/noticeText'
+import type { OutputTimes } from '@/lib/runs/shownRun'
 import SliderRail from './SliderRail.vue'
 import SliderDataInfo from './SliderDataInfo.vue'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -291,7 +296,11 @@ interface Properties {
   /** The start of the forecast run of the data, T0 */
   runStart?: Date
   /** What the data is, from long to short */
-  dataInfo?: string[]
+  dataInfo?: (string | DataText)[]
+  /** Say the warning of the data when it appears */
+  announceDataInfo?: boolean
+  /** The first and last time that the run of the data has made */
+  output?: OutputTimes
   /** The map is compared with a kept picture B: this is the time of A */
   isCompared?: boolean
   /** The map shows B now */

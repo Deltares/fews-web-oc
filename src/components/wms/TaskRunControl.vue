@@ -15,6 +15,9 @@
           <UiButton
             v-bind="activatorProps"
             :aria-label="t('wms.selectTaskRun')"
+            :aria-describedby="
+              isNonCurrent(selectedTaskRun) ? stateId : undefined
+            "
             class="tw:min-w-0 tw:pe-1"
           >
             <TaskRunControlItem :item="selectedTaskRun">
@@ -23,6 +26,10 @@
               </template>
             </TaskRunControlItem>
           </UiButton>
+          <!-- The name of the button hides what is in it -->
+          <span v-if="isNonCurrent(selectedTaskRun)" :id="stateId" hidden>{{
+            t('runNotice.nonCurrent')
+          }}</span>
         </template>
         <UiList>
           <UiListSubheader>{{ t('wms.currentTaskRuns') }}</UiListSubheader>
@@ -32,7 +39,7 @@
             :active="item.taskRunId === taskRunId"
             @click="selectTaskRun(item.taskRunId)"
           >
-            <TaskRunControlItem :item="item" />
+            <TaskRunControlItem :item="item" :nonCurrent="isNonCurrent(item)" />
           </UiListItem>
           <UiListSubheader>{{ t('wms.nonCurrentTaskRuns') }}</UiListSubheader>
           <UiListItem
@@ -41,7 +48,7 @@
             :active="item.taskRunId === taskRunId"
             @click="selectTaskRun(item.taskRunId)"
           >
-            <TaskRunControlItem :item="item" />
+            <TaskRunControlItem :item="item" :nonCurrent="isNonCurrent(item)" />
           </UiListItem>
         </UiList>
       </MapControlPanel>
@@ -59,9 +66,14 @@ import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import TaskRunControlItem from '@/components/wms/TaskRunControlItem.vue'
 import { useTaskRunsStore } from '@/stores/taskRuns'
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
+import type { TaskRun } from '@/lib/taskruns'
 import { useI18n } from 'vue-i18n'
 
+const props = defineProps<{
+  /** The runs that FEWS says are not current (any more) */
+  nonCurrentIds?: string[]
+}>()
 const taskRunId = defineModel<string>('taskRunId')
 const emit = defineEmits<{
   /** Off, or on again, see useTaskRunSelection */
@@ -70,6 +82,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const showMenu = ref(false)
+const stateId = useId()
+
+// The copy of the store can be old
+function isNonCurrent(run: TaskRun | undefined): boolean {
+  return (
+    !!run && (!run.isCurrent || !!props.nonCurrentIds?.includes(run.taskRunId))
+  )
+}
 
 const taskRunsStore = useTaskRunsStore()
 

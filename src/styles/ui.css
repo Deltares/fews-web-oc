@@ -70,6 +70,7 @@
   --color-on-error: var(--ui-on-error);
   --color-warning: var(--ui-warning);
   --color-on-warning: var(--ui-on-warning);
+  --color-warning-text: var(--ui-warning-text);
   --color-success: var(--ui-success);
   --color-on-success: var(--ui-on-success);
   --color-info: var(--ui-info);
@@ -211,6 +212,12 @@
       var(--ui-contrast)
     );
     --ui-ring: var(--ui-brand);
+    /* Warning text and icons: plain warning is below 4.5:1 on a light surface */
+    --ui-warning-text: color-mix(
+      in srgb,
+      var(--ui-warning) 60%,
+      var(--ui-contrast)
+    );
     /* The outline of inputs, selects and checkboxes, and the slider track */
     --ui-control-border: var(--ui-border);
     /* Menus, selects and popovers */

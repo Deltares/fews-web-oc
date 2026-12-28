@@ -69,6 +69,11 @@ export interface DisplayTime {
    * plays or is dragged goes on by itself, and would stop here.
    */
   goToNearest: (dates: Date[] | undefined) => void
+  /**
+   * Follows the current time again, when it was `holdTime` that stopped that
+   * and the user has not chosen a time since.
+   */
+  releaseTime: () => void
 }
 
 /**
@@ -102,6 +107,8 @@ export function useDisplayTime(
   const requestedDate = ref<Date | undefined>(initialDate)
   const isBusy = ref(false)
   const isHeld = ref(false)
+  /** `holdTime` has stopped the following */
+  let isStoppedByHold = false
   // The nearest date of the next layer, run or node does not take the place of
   // the time that was chosen
   function keepChosenTime() {
@@ -117,6 +124,7 @@ export function useDisplayTime(
     }
     doFollowNow.value = false
     isHeld.value = true
+    isStoppedByHold = true
   }
   const chooseTime = () => {
     isHeld.value = false
@@ -129,6 +137,16 @@ export function useDisplayTime(
     if (nearest.getTime() === selectedDate.value?.getTime()) return
     selectedDate.value = nearest
   }
+  function releaseTime() {
+    if (!isStoppedByHold || !isHeld.value) return
+    requestedDate.value = undefined
+    doFollowNow.value = true
+    chooseTime()
+  }
+  // Following again, by whatever means: a later stop is of the user
+  watch(doFollowNow, (isFollowing) => {
+    if (isFollowing) isStoppedByHold = false
+  })
   const display: DisplayTime = {
     selectedDate,
     doFollowNow,
@@ -137,6 +155,7 @@ export function useDisplayTime(
     holdTime,
     chooseTime,
     goToNearest,
+    releaseTime,
   }
   if (!ownsTime) return display
   watch(doFollowNow, (isFollowing) => {

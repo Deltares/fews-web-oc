@@ -459,6 +459,8 @@ export function useKeptPicture(options: Options) {
     isWanted,
     isShown,
     isOfSameRun,
+    /** The current run is a newer one than that of B, which has no id */
+    isOfFormerRun,
     canMapDiffer,
     canKeep,
     keep,

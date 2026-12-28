@@ -58,7 +58,11 @@
     />
     <MapThemeProvider
       v-if="
-        currentColourScale || legendPending || crossedLevels.length || pointText
+        currentColourScale ||
+        legendPending ||
+        crossedLevels.length ||
+        pointText ||
+        legendRun
       "
       class="tw:contents"
     >
@@ -70,6 +74,8 @@
         :swatches="legendSwatches"
         :note="legendNote"
         :age="legendAge"
+        :run="legendRun"
+        :runNote="legendRunNote"
         :pending="legendPending"
         @retry="retryLegend"
         :caption="streamlinesCaption"
@@ -272,6 +278,7 @@
               <template v-if="isLayerOneButton">
                 <TaskRunControl
                   v-model:taskRunId="taskRunId"
+                  :nonCurrentIds="nonCurrentRunIds"
                   class="tw:m-2"
                   @toggle="toggleTaskRun"
                 />
@@ -338,6 +345,7 @@
             <TaskRunControl
               v-if="!isLayerOneButton"
               v-model:taskRunId="taskRunId"
+              :nonCurrentIds="nonCurrentRunIds"
               @toggle="toggleTaskRun"
             />
           </template>
@@ -386,6 +394,9 @@
         :top="statusTop"
         :quiet="isAnyTimeBusy"
         :isRetrying="isLayerRequested"
+        :run="runPlate"
+        :canShowCurrent="taskRunId !== undefined && !isKeptShown"
+        @showCurrent="showCurrentRun"
         @retry="onRetry"
         @zoomToLayer="extentControl?.zoomToLayer()"
       >
@@ -427,6 +438,8 @@
       :mapKey="layerName"
       :runStart="runStart"
       :dataInfo="dataInfo"
+      :announceDataInfo="!!runNotice?.noPicture && !runPlate"
+      :output="runOutput"
       :isCompared="!!keptLayer && showLayer"
       :isOtherShown="isKeptShown"
       @timeChosen="chooseTime"
@@ -476,6 +489,13 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useCurrentTime } from '@/services/useCurrentTime'
 import { formatShortTime, getDataInfo, getRunStart } from '@/lib/time/dataInfo'
+import {
+  getLegendRun,
+  getRunLine,
+  getRunPlate,
+  type DataText,
+} from '@/lib/runs/noticeText'
+import { useRunNotice, type ShownPicture } from '@/services/useRunNotice'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
 import {
   getExceededTop,
@@ -691,6 +711,7 @@ const {
   holdTime,
   chooseTime,
   goToNearest,
+  releaseTime,
 } = useDisplayTime(!props.independentContext && !hasProvidedSelectedDate())
 if (taskRunId.value !== undefined) holdTime()
 // Set follow now to false when a task run is selected because taskRun data is typically historical data,
@@ -893,6 +914,7 @@ const {
   isWanted: isKeptWanted,
   isShown: isKeptShown,
   isOfSameRun: isKeptOfSameRun,
+  isOfFormerRun: isKeptOfFormerRun,
   canMapDiffer: canMapDifferFromKept,
   canKeep,
   keep: keepPicture,
@@ -1316,25 +1338,136 @@ const specifiedTime = computed(() => {
 })
 
 const runStart = computed(() => getRunStart(props.layerCapabilities))
-const dataInfo = computed(() => {
-  if (!showLayer.value) return []
-  const now = currentTime.value
-  if (!isKeptShown.value || isKeptOfSameRun.value) {
-    return getDataInfo(props.layerCapabilities, now, locale.value, t)
+
+/** The run that the capabilities are of, which follow the choice of a run */
+const runOfData = ref(taskRunId.value)
+watch(
+  () => props.layerCapabilities,
+  () => (runOfData.value = taskRunId.value),
+)
+/**
+ * The capabilities that go with the picture on the map: those of the next run
+ * are here before its picture is
+ */
+const dataOfPicture = computed<{ taskRunId?: string; data?: Layer }>(
+  (former) => {
+    const onMap = picture.value
+    if (!onMap || onMap.taskRunId === runOfData.value) {
+      return { taskRunId: runOfData.value, data: props.layerCapabilities }
+    }
+    return former && former.taskRunId === onMap.taskRunId
+      ? former
+      : { taskRunId: onMap.taskRunId }
+  },
+)
+
+const shownPicture = computed<ShownPicture | undefined>(() => {
+  if (!showLayer.value || !props.layerName) return undefined
+  const keptPictureB = isKeptShown.value ? kept.value : undefined
+  if (keptPictureB) {
+    return {
+      taskRunId: keptPictureB.taskRunId,
+      time: keptPictureB.time,
+      data: keptCapabilities.value,
+      formerRun:
+        !keptPictureB.taskRunId && isKeptOfFormerRun.value
+          ? { timeZero: keptPictureB.run?.timeZero }
+          : undefined,
+    }
   }
-  // Beside the time of A
-  return getDataInfo(keptCapabilities.value, now, locale.value, t).map(
-    (text) => `B: ${text}`,
+  const onMap = picture.value
+  const chosen = onMap ?? layerOptions.value
+  return {
+    taskRunId: chosen ? chosen.taskRunId : taskRunId.value,
+    time: onMap ? pictureTime.value : undefined,
+    data: dataOfPicture.value.data,
+  }
+})
+
+const {
+  notice: runNotice,
+  output: runOutput,
+  nonCurrentIds: nonCurrentRunIds,
+} = useRunNotice({
+  nodeId: () => props.nodeId,
+  layerName: () => props.layerName,
+  shown: shownPicture,
+  otherTaskRunIds: () => [taskRunId.value, kept.value?.taskRunId],
+})
+
+const textContext = computed(() => ({
+  now: currentTime.value,
+  locale: locale.value,
+  t: (key: string, named?: Record<string, unknown>) => t(key, named ?? {}),
+}))
+// Beside the time of A
+const sidePrefix = computed(() =>
+  isKeptShown.value && !isKeptOfSameRun.value ? 'B: ' : '',
+)
+
+const dataInfo = computed<(string | DataText)[]>(() => {
+  if (!showLayer.value) return []
+  const notice = runNotice.value
+  const prefix = sidePrefix.value
+  // The current run is said as ever
+  if (
+    notice &&
+    (notice.kind || notice.noPicture || notice.isCurrent === undefined)
+  ) {
+    return getRunLine(notice, textContext.value).map((line) =>
+      prefix ? { ...line, prefix } : line,
+    )
+  }
+  const data = prefix ? keptCapabilities.value : dataOfPicture.value.data
+  return getDataInfo(data, currentTime.value, locale.value, t).map(
+    (text) => `${prefix}${text}`,
   )
 })
 
+const runPlate = computed(() =>
+  showLayer.value && runNotice.value
+    ? getRunPlate(runNotice.value, textContext.value, shownPicture.value?.time)
+    : undefined,
+)
+
 // A slider without room for it, as on a phone, leaves the age to the legend
 const isDataInfoOmitted = ref(false)
-const legendAge = computed(() =>
-  showDateTimeSlider.value && isDataInfoOmitted.value
-    ? (dataInfo.value.at(-1) ?? '')
+const isAgeLeftToLegend = computed(
+  () => !!showDateTimeSlider.value && isDataInfoOmitted.value,
+)
+const legendRun = computed(() => {
+  if (!showLayer.value || !runNotice.value) return undefined
+  const line = getLegendRun(
+    runNotice.value,
+    textContext.value,
+    isAgeLeftToLegend.value,
+  )
+  return line && { ...line, prefix: sidePrefix.value }
+})
+// The icons are of the current run, whatever the picture is of
+const legendRunNote = computed(() =>
+  legendRun.value &&
+  shownPicture.value?.taskRunId !== undefined &&
+  crossedLevels.value.length > 0
+    ? t('runNotice.iconsNotFollowing')
     : '',
 )
+const legendAge = computed(() => {
+  // The line of the run has it
+  if (!isAgeLeftToLegend.value || legendRun.value) return ''
+  const line = runNotice.value?.noPicture
+    ? dataInfo.value[0]
+    : dataInfo.value.at(-1)
+  if (typeof line !== 'object') return line ?? ''
+  return `${line.prefix ?? ''}${line.flag ?? ''}${line.text}`
+})
+
+/** Back to the current run, and to now when the run had stopped that */
+function showCurrentRun(): void {
+  if (taskRunId.value === undefined) return
+  toggleTaskRun()
+  releaseTime()
+}
 
 // What the legend says is of the picture, which follows the slider with a delay
 const shownDate = computed(() =>

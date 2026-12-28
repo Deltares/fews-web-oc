@@ -13,6 +13,9 @@
       <span class="selected-task-run-subtitle tw:truncate tw:text-(--ui-muted)">
         {{ timeZeroString }}
       </span>
+      <span v-if="nonCurrent" class="tw:sr-only">{{
+        t('runNotice.nonCurrent')
+      }}</span>
     </span>
     <slot name="append" />
   </span>
@@ -25,11 +28,15 @@ import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   item: TaskRun | undefined
+  /** Said to a screen reader; the dot alone does not tell */
+  nonCurrent?: boolean
 }
 const { item } = defineProps<Props>()
+const { t } = useI18n()
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()
 const taskRunColorsStore = useTaskRunColorsStore()

@@ -583,6 +583,25 @@
     "zoomToData": "Zoom to it",
     "retry": "Retry"
   },
+  "runNotice": {
+    "nonCurrent": "Non-current",
+    "whatIf": "What-if",
+    "notCurrentRun": "Not the current run",
+    "notCurrent": "Not current",
+    "oldRun": "Old run",
+    "noPicture": "No picture",
+    "starts": "this run starts {time}",
+    "ends": "this run ends {time}",
+    "startsShort": "starts {time}",
+    "endsShort": "ends {time}",
+    "noPictureAt": {
+      "starts": "No picture for {time}: this run starts {edge}",
+      "ends": "No picture for {time}: this run ends {edge}"
+    },
+    "showCurrentRun": "Show current run",
+    "showCurrent": "Show current",
+    "iconsNotFollowing": "Icons do not follow this run"
+  },
   "keptPicture": {
     "keep": "Keep as B",
     "keepHint": "Keep this picture as B, to compare the map with it",

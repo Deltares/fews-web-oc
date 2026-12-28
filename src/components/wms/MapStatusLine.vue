@@ -6,6 +6,49 @@
     @focusout="onFocusout"
   >
     <div class="map-status-line__stack" data-testid="map-status-stack">
+      <!-- As long as the map shows such a run -->
+      <div class="map-status-line__run-slot">
+        <div
+          v-if="run"
+          class="map-control map-status-line__plate map-status-line__run"
+          data-testid="map-run"
+        >
+          <p class="map-status-line__run-text">
+            <span aria-live="polite" aria-atomic="true">
+              <span class="map-status-line__long"
+                ><NoticeFlag :word="run.flag" isWarning />{{ run.text }}</span
+              >
+              <span class="map-status-line__short"
+                ><NoticeFlag :word="run.shortFlag" isWarning />{{
+                  run.shortText
+                }}</span
+              >
+            </span>
+            <span v-if="run.age" class="map-status-line__long">
+              · {{ run.age }}</span
+            >
+            <span
+              class="map-status-line__run-gap"
+              :aria-live="quiet ? 'off' : 'polite'"
+              >{{ run.noPicture }}</span
+            >
+          </p>
+          <UiButton
+            v-if="canShowCurrent"
+            size="sm"
+            variant="outlined"
+            :aria-label="t('runNotice.showCurrentRun')"
+            @click="emit('showCurrent')"
+          >
+            <span class="map-status-line__long">{{
+              t('runNotice.showCurrentRun')
+            }}</span>
+            <span class="map-status-line__short">{{
+              t('runNotice.showCurrent')
+            }}</span>
+          </UiButton>
+        </div>
+      </div>
       <!-- What stays at the top of the map, whatever the line says -->
       <slot />
       <div
@@ -54,6 +97,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import NoticeFlag from '@/components/general/NoticeFlag.vue'
+import type { RunPlate } from '@/lib/runs/noticeText'
 import type { ExtentHint } from '@/lib/map/extent'
 import { formatPictureTimes, type PictureStatus } from '@/lib/map/pictureStatus'
 import { useMapFocusReturn } from '@/services/useMapFocusReturn'
@@ -70,9 +115,17 @@ const props = defineProps<{
   /** While playing the changes are not announced */
   quiet?: boolean
   isRetrying?: boolean
+  /** The run that the map shows is not the current one */
+  run?: RunPlate
+  /** The current run can be asked for */
+  canShowCurrent?: boolean
 }>()
 
-const emit = defineEmits<{ retry: []; zoomToLayer: [] }>()
+const emit = defineEmits<{
+  retry: []
+  zoomToLayer: []
+  showCurrent: []
+}>()
 
 const { t } = useI18n()
 const { onFocusin, onFocusout } = useMapFocusReturn()
@@ -113,6 +166,8 @@ const text = computed(() => {
   display: flex;
   justify-content: center;
   pointer-events: none;
+  /* For the texts of the run, which are shorter on a narrow map */
+  container-type: inline-size;
 }
 
 .map-status-line__stack {
@@ -120,14 +175,48 @@ const text = computed(() => {
   flex-direction: column;
   align-items: center;
   min-width: 0;
+  max-width: 100%;
 }
 
 .map-status-line__stack > :deep(*) {
   pointer-events: auto;
 }
 
-.map-status-line__stack > .map-status-line__plate:not(:first-child) {
+/* Below a kept picture; the run has its own space below it */
+.map-status-line__stack
+  > :not(.map-status-line__run-slot)
+  ~ .map-status-line__plate {
   margin-top: 8px;
+}
+
+.map-status-line__run {
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.map-status-line__run-text {
+  flex: 1 1 9em;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.map-status-line__run-gap {
+  display: block;
+}
+
+.map-status-line__short {
+  display: none;
+}
+
+@container (max-width: 34em) {
+  .map-status-line__long {
+    display: none;
+  }
+
+  .map-status-line__short {
+    display: inline;
+  }
 }
 
 .map-status-line__plate {
