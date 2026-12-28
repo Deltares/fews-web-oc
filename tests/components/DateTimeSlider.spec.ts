@@ -562,7 +562,7 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByTestId('requested')).toHaveText(at(8))
     const note = component.getByTestId('slider-requested-unavailable')
     await expect(note).toHaveText(
-      /^25 Dec 2026, \d{2}:00 \S+ is not available here$/,
+      /^25 Dec 2026, \d{2}:\d{2} \S+ is not available here$/,
     )
     await expect(note).toHaveRole('status')
     await expect(component.getByRole('slider')).toHaveValue('1')
@@ -702,7 +702,8 @@ test.describe('a time that was asked for', () => {
         const { right } = range.getBoundingClientRect()
         return Math.max(right - element.getBoundingClientRect().right, 0)
       }, length)
-    const date = /^25 Dec 2026, \d{2}:00 \S+/.exec(await note.innerText())![0]
+    // Without the zone: a long one, such as GMT+5:30, can be cut at its end
+    const date = /^25 Dec 2026, \d{2}:\d{2}/.exec(await note.innerText())![0]
     expect(
       await cutOff('.datetime-slider__unavailable-text', date.length),
     ).toBe(0)

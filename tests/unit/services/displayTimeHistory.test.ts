@@ -7,7 +7,10 @@ import {
   RouterView,
   type Router,
 } from 'vue-router'
-import { createTimeHistory } from '@/services/useDisplayTime/formerTimes'
+import {
+  createTimeHistory,
+  forgetFormerTimes,
+} from '@/services/useDisplayTime/formerTimes'
 import {
   chosenTime,
   useDisplayTime,
@@ -145,6 +148,31 @@ describe('a chosen time in the history, after now is followed', () => {
     // Back to an entry from before: the new choice, not the former one
     await go(-2)
     expect(state()).toEqual({ url: `${map('a')}?time=${later}`, time: later })
+  })
+
+  it('keeps the time of an entry after it, also with a newer choice', async () => {
+    const newest = '2026-12-25T09:00:00.000Z'
+    await open(map('a'))
+    await choose(time)
+    await goTo(map('b'))
+    await follow()
+    await choose(later)
+    await goTo(map('c'))
+    await choose(newest)
+    await go(-1)
+    expect(state()).toEqual({ url: `${map('b')}?time=${later}`, time: later })
+  })
+
+  // Back from another page to an entry of before: the app loads anew there
+  it('is not in the address of an entry that the app loads on', async () => {
+    await open(map('a'))
+    await choose(time)
+    app!.unmount()
+    // As after following on a later entry
+    forgetFormerTimes()
+    chosenTime.value = undefined
+    await open()
+    expect(state()).toEqual({ url: map('a'), time: undefined })
   })
 
   it('is not in an entry that was left before the URL had lost it', async () => {

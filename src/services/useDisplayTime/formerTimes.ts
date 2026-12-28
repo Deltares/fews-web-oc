@@ -60,6 +60,8 @@ function dropFormerTime() {
  * runs the listeners of `window` in that order, also a capturing one.
  */
 export function createTimeHistory(base?: string): RouterHistory {
+  // Back from another page loads the app anew, without a `popstate`
+  dropFormerTime()
   window.addEventListener('popstate', dropFormerTime)
   return createWebHistory(base)
 }
