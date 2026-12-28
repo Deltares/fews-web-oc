@@ -3,7 +3,7 @@
     <TimeSeriesSplit :open="!!objectId" :selection="objectId">
       <div class="child-container" ref="ssdContainer">
         <SsdComponent
-          :src="src"
+          :src="isWaitingForDates ? undefined : src"
           :key="panelId"
           :mobile="ssdMobile"
           :allowZooming="settings.ssd.zoomEnabled"
@@ -113,7 +113,10 @@ const alertsStore = useAlertsStore()
 const ssdComponent = ref<InstanceType<typeof SsdComponent> | null>(null)
 const ssdContainer = ref<HTMLElement | null>(null)
 
-const { capabilities, dates } = useSsdCapabilities(baseUrl, () => props.panelId)
+const { capabilities, dates, error } = useSsdCapabilities(
+  baseUrl,
+  () => props.panelId,
+)
 useDateRegistry(dates)
 
 // A display with a time slider of its own starts at the time of the URL
@@ -122,9 +125,18 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  goToNearest,
 } = useDisplayTime(!hasProvidedSelectedDate(), systemTimeAuthority.now())
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
+
+// Only with its dates the display can tell what to load for a chosen time.
+// Until then it would load its latest state first.
+const isWaitingForDates = ref(!doFollowNow.value)
+watch(dates, goToNearest)
+watch([capabilities, error], () => (isWaitingForDates.value = false), {
+  flush: 'post',
+})
 
 const selectedDateString = computed(() => {
   const isInvalidDate =
@@ -141,9 +153,8 @@ const selectedDateString = computed(() => {
 
 // Debounce the selected date string from the slider input,
 // so we do not send hundreds of requests when dragging the slider around.
-const debouncedDateString = refDebounced(
-  selectedDateString,
-  sliderDebounceInterval,
+const debouncedDateString = refDebounced(selectedDateString, () =>
+  isWaitingForDates.value ? 0 : sliderDebounceInterval,
 )
 
 const { src } = useSsd(

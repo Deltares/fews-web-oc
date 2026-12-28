@@ -33,7 +33,7 @@ import {
   dashboardReturnRoute,
 } from '@/lib/dashboard/fullDisplay'
 import { nodeHasDashboard } from '@/lib/topology/nodes'
-import { useCurrentDisplayTime } from '@/services/useDisplayTime'
+import { chosenTime } from '@/services/useDisplayTime'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 
 interface Props {
@@ -44,7 +44,6 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 const route = useRoute()
 const topologyNodesStore = useTopologyNodesStore()
-const time = useCurrentDisplayTime()
 
 // Only a dashboard that exists has a way back
 const dashboardName = computed(() => {
@@ -57,7 +56,7 @@ const dashboardName = computed(() => {
 const to = computed(() =>
   dashboardName.value === undefined
     ? undefined
-    : dashboardReturnRoute(route.query, props.topologyId, time.value),
+    : dashboardReturnRoute(route.query, props.topologyId, chosenTime.value),
 )
 
 const label = computed(() =>

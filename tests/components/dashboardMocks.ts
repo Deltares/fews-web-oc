@@ -13,6 +13,11 @@ export const mapTimes = Array.from(
   (_, hour) => `2026-12-25T${String(hour).padStart(2, '0')}:00:00Z`,
 )
 
+const hourly = {
+  name: 'time',
+  period: `${mapTimes[0]}/${mapTimes.at(-1)}/PT1H`,
+}
+
 /** When the tests start: halfway the times of the map, whatever day it is */
 const startTime = '2026-12-25T10:00:00Z'
 
@@ -74,6 +79,8 @@ export async function mockDashboardWebService(
     reportOlder?: boolean
     /** The dynamic report is for a time: one for every hour of the day */
     reportTimes?: boolean
+    /** The schematic is for a time as well */
+    ssdTimes?: boolean
     /** The map layer whose dates arrive late */
     slowLayer?: 'currents' | 'waves'
   } = {},
@@ -114,7 +121,13 @@ export async function mockDashboardWebService(
               {
                 name: 'pumps',
                 title: 'Pumps',
-                displayPanels: [{ name: 'pumps', title: 'Pumping station' }],
+                displayPanels: [
+                  {
+                    name: 'pumps',
+                    title: 'Pumping station',
+                    ...(options.ssdTimes ? { dimension: hourly } : {}),
+                  },
+                ],
               },
             ],
           },
@@ -181,15 +194,11 @@ export async function mockDashboardWebService(
       })
     }
     if (url.includes('/dynamicreportdisplays')) {
-      const dimension = {
-        name: 'time',
-        period: `${mapTimes[0]}/${mapTimes.at(-1)}/PT1H`,
-      }
       return url.includes('capabilities')
         ? route.fulfill({
             json: {
               dynamicReportDisplayCapabilities: options.reportTimes
-                ? { dimension }
+                ? { dimension: hourly }
                 : {},
             },
           })
