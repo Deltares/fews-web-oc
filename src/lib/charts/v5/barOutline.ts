@@ -32,12 +32,17 @@ function toEdges({ from, to, ...bars }: PlacedBars): PlacedBars {
   }
 }
 
+const outlines = new WeakMap<PlacedBars, OutlineRows>()
+
 /**
  * The outline of the bars of a series: a line over each of them, with its sides
  * down to zero. Along zero the line says nothing, and it is over the low bars
  * there, so it is only there beside a bar that has no sides of its own.
+ * The same object for the same bars.
  */
 export function getOutlineRows(bars: PlacedBars): OutlineRows {
+  const known = outlines.get(bars)
+  if (known) return known
   const { rows } = bars
   const result = {
     x: [] as number[],
@@ -76,10 +81,12 @@ export function getOutlineRows(bars: PlacedBars): OutlineRows {
       add(end, row, Number.NaN, 0)
     }
   }
-  return { ...result, members: [line, zero, top] }
+  // Frozen, so `handles.use` does not look at each of its values
+  const outline = Object.freeze({ ...result, members: [line, zero, top] })
+  outlines.set(bars, outline)
+  return outline
 }
 
-/** For `handles.use`, which gives only the rows that are different */
 export function createOutlineStore({ rows }: { rows: OutlineRows }) {
   const toInput = ({ x, members }: OutlineRows): EnsembleInput => ({
     x,
@@ -92,15 +99,12 @@ export function createOutlineStore({ rows }: { rows: OutlineRows }) {
     quantileMethod: 'r7',
   })
   setBarRows(store, rows)
-  let currentRows = rows
   return {
     store,
-    update({ rows }: { rows?: Partial<OutlineRows> }) {
-      if (rows) {
-        currentRows = { ...currentRows, ...rows }
-        setBarRows(store, currentRows)
-        store.replace(toInput(currentRows))
-      }
+    update({ rows }: { rows?: OutlineRows }) {
+      if (!rows) return
+      setBarRows(store, rows)
+      store.replace(toInput(rows))
     },
   }
 }

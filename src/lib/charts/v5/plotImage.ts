@@ -18,6 +18,7 @@ import {
 import {
   getLegendSymbol,
   getMarkEntries,
+  sortEntries,
   isNamedEntry,
   type LegendItem,
 } from '@/lib/charts/v5/legend'
@@ -339,11 +340,13 @@ export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
 }
 
 function getShownEntries(entries: readonly LegendEntry[]) {
-  return entries.filter(
-    (entry) =>
-      isNamedEntry(entry) &&
-      !isThresholdEntry(entry) &&
-      entry.visibility !== 'hidden',
+  return sortEntries(
+    entries.filter(
+      (entry) =>
+        isNamedEntry(entry) &&
+        !isThresholdEntry(entry) &&
+        entry.visibility !== 'hidden',
+    ),
   )
 }
 

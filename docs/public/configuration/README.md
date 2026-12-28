@@ -74,7 +74,7 @@ Changing the period in the time control updates the chart range and requested da
 With the v5 chart engine, bar series sharing a subplot and value axis are drawn next to each other within their interval, each from zero. They are never stacked, as the Web OC does not receive the `subPlotType` of a subplot from FEWS. Bars on different value axes are placed independently.
 
 - Where only one series has a value, its bar has the full width of the interval. Missing or unreliable values and series that are hidden in the legend take no room.
-- Each series keeps its own interval. Bars of series with different time steps, for example hourly and daily, are not next to each other: the short bars are drawn in front of the long ones.
+- Each series keeps its own interval. After a gap in a series, its next bar is one step wide when another series with the same step has times in that gap. Bars of series with different time steps, for example hourly and daily, are not next to each other: the short bars are drawn in front of the long ones.
 - When many bars are in view and there is no room to have them next to each other, they are drawn over each other at full width: the first series as filled bars and the others as an outline. Zoom in to see them next to each other.
 
 When an axis has bars of more than one run, the bars of the first group are filled and those of the other runs are drawn over them as an outline. The series without a run, such as measurements, are the first group, or else the first run is. A series has the same place in each run, so its bars can be compared.

@@ -44,13 +44,19 @@ import {
   createSeriesLookup,
   getSeriesName,
 } from '@/lib/series/seriesHeaderName'
-import { getBarLayout, getBarParts, type PlacedBars } from './barLayout'
+import {
+  countInView,
+  getCachedBarLayout,
+  type BarLayoutOptions,
+  type PlacedBars,
+} from './barLayout'
 import {
   createOutlineStore,
   getOutlineOptions,
   getOutlineRows,
 } from './barOutline'
 import { getBarGroups, getBarSeries, getValuesByTime } from './barRows'
+import { getBarTableRows, type BarTableRows } from './barTableRows'
 import { setBarRows } from './barTooltip'
 import {
   createThresholdMarks,
@@ -109,8 +115,7 @@ type MarkContext = {
   verticalProfile: boolean
   hiddenMarks?: ReadonlySet<string>
   forecastLegend?: string
-  /** The number of these times that are in view; infinite in the brush */
-  countInView: (times: ArrayLike<number>) => number
+  view: BarLayoutOptions['view']
   /** Of which the bars are drawn: all at once, at the first series */
   barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
@@ -174,18 +179,13 @@ function buildPlotConfig(
     -Infinity,
     Infinity,
   ]
-  // Bars are always narrow in the brush
-  const countInView = (times: ArrayLike<number>) =>
-    options.isBrush
-      ? Infinity
-      : Array.from(times).filter((time) => time >= start && time <= end).length
   const { marks, ensembleMarks } = createMarks(
     config.series,
     stores,
     resources,
     yScales,
     handles,
-    { ...options, countInView },
+    { ...options, view: options.isBrush ? 'brush' : [start, end] },
   )
 
   return {
@@ -473,12 +473,12 @@ function createMarks(
     verticalProfile = false,
     hiddenMarks,
     forecastLegend,
-    countInView,
+    view,
   }: Pick<
     ToPlotConfigOptions,
     'verticalProfile' | 'hiddenMarks' | 'forecastLegend'
   > &
-    Pick<MarkContext, 'countInView'>,
+    Pick<MarkContext, 'view'>,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
@@ -490,7 +490,7 @@ function createMarks(
     verticalProfile,
     hiddenMarks,
     forecastLegend,
-    countInView,
+    view,
     barAxes: new Set<string>(),
     ensembleMarks: [],
   }
@@ -653,11 +653,11 @@ function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
     getBarSeries(chartSeries, yScale, yScales, resources),
     forecastLegend,
   )
-  const layout = getBarLayout(groups, {
+  const layout = getCachedBarLayout(context.handles, yScale, groups, {
     resources,
     forecastLegend,
     isHidden: (item) => isHidden(item, context),
-    countInView: context.countInView,
+    view: context.view,
   })
   const bars = groups.flatMap((group, index) =>
     group.flatMap((item) => {
@@ -701,7 +701,7 @@ function createOutlineMark(
   context: MarkContext,
   others: ChartSeries[],
 ): EnsembleMark {
-  const { handles, countInView } = context
+  const { handles, view } = context
   const id = getItemMarkId(item, context)
   const data = handles.use(`outline:${id}`, createOutlineStore, {
     rows: getOutlineRows(placed),
@@ -725,7 +725,7 @@ function createOutlineMark(
         ? '5 3'
         : undefined,
       // Wider than narrow bars, so it would hide them
-      halo: countInView(placed.rows.x) > MAX_WIDE_BARS ? 0 : 1,
+      halo: countInView(placed.rows.x, view) > MAX_WIDE_BARS ? 0 : 1,
     }),
   )
 }
@@ -738,16 +738,9 @@ function createBarMark(
 ): BarMark {
   const { handles } = context
   const markId = getItemMarkId(item, context)
-  const { x, y } = placed.rows
-  const parts = getBarParts(placed)
-  const rows: BarTableRows = {
-    x: parts.map(({ end }) => end),
-    start: parts.map(({ start }) => start),
-    y: parts.map(({ row, isBar }) => (isBar ? y[row] : 0)),
-    values: parts.map(({ row }) => y[row]),
-    times: parts.map(({ row }) => x[row]),
-  }
-  const data = handles.use(`table:${markId}`, createBarStore, { rows })
+  const data = handles.use(`table:${markId}`, createBarStore, {
+    rows: getBarTableRows(placed),
+  })
   return handles.use(`mark:${markId}`, bar, data.store, {
     id: markId,
     x: 'x',
@@ -935,22 +928,16 @@ function createEnsembleStore({
   }
 }
 
-type BarTableRows = Record<'x' | 'start' | 'y' | 'values' | 'times', number[]>
-
 function createBarStore({ rows }: { rows: BarTableRows }) {
   const toTable = ({ x, start, y }: BarTableRows) => ({ x, start, y })
   const store = createTable(toTable(rows), { x: 'x' })
   setBarRows(store, rows)
-  let currentRows = rows
   return {
     store,
-    update({ rows }: { rows?: Partial<BarTableRows> }) {
-      if (rows) {
-        // handleCache patches only changed columns; replace needs all columns.
-        currentRows = { ...currentRows, ...rows }
-        setBarRows(store, currentRows)
-        store.replace(toTable(currentRows))
-      }
+    update({ rows }: { rows?: BarTableRows }) {
+      if (!rows) return
+      setBarRows(store, rows)
+      store.replace(toTable(rows))
     },
   }
 }

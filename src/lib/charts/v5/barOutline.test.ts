@@ -120,7 +120,8 @@ describe('getDrawnBars with several runs', () => {
     expect(bars.get(config.series[0])?.x).toEqual([0, HOUR])
     expect(bars.get(config.series[1])).toEqual({
       x: [HOUR, 2 * HOUR],
-      start: [HOUR, HOUR],
+      // Where the bar of the other run ends
+      start: [0, HOUR],
       y: [3, 4],
     })
   })

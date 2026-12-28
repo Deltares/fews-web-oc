@@ -103,9 +103,7 @@ export function usePlotLegend(
   })
 
   // Not again when the time or the legend changes
-  const bars = computed(() =>
-    getDrawnBars(options.config(), options.series(), options.forecastLegend()),
-  )
+  const bars = computed(() => getDrawnBars(options.config(), options.series()))
   const getBars = (markId: string) => {
     const item = getSource(markId)?.item
     return item && bars.value.get(item)

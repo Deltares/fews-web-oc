@@ -67,11 +67,16 @@ test('missing and negative values', async ({ mount, page }) => {
   const filled = await getBars(page)
   const steps = await getSteps(page)
   const wide = steps.filter(({ from, to }) => to - from > 1)
-  expect(wide).toHaveLength(2)
+  // The first one starts where a bar of the other run ends
+  expect(wide).toHaveLength(3)
+  const [first, second, last] = wide
   const negative = filled.at(-1)!
-  expect(wide[0].y).toBeCloseTo(negative.top + negative.height, 1)
-  expect(wide[0].to - wide[0].from).toBeCloseTo(wide[1].to - wide[1].from, 1)
-  expect(wide[1].y).toBeLessThan(negative.top)
+  expect(second.y).toBeCloseTo(negative.top + negative.height, 1)
+  for (const { from, to } of [first, last]) {
+    expect(to - from).toBeCloseTo(second.to - second.from, 1)
+  }
+  expect(first.y).toBeLessThan(negative.top)
+  expect(last.y).toBeLessThan(first.y)
 })
 
 test('the legend and the tooltip have the value of each run', async ({

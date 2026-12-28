@@ -266,6 +266,15 @@ describe('an image of many series', () => {
     expect(legend.at(-1)).toEqual({ label: 'charts.image.moreSeries|10' })
   })
 
+  it('has the order of the display', () => {
+    const legend = getPlotImageLegend([entries[2], entries[0], entries[1]], t)
+    expect(legend.map(({ label }) => label)).toEqual([
+      'Series 0',
+      'Series 1',
+      'Series 2',
+    ])
+  })
+
   it('is wider', () => {
     expect(getImageWidth(300, entries.slice(0, 20))).toBe(640)
     expect(getImageWidth(300, entries.slice(0, 21))).toBe(1200)

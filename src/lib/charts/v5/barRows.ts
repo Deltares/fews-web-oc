@@ -1,4 +1,4 @@
-import { bisectLeft, median } from 'd3'
+import { bisectLeft, bisectRight, median } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
@@ -48,45 +48,89 @@ export function getBarRows(
   return { x, start: getStarts(x), y: [...values.values()] }
 }
 
-/** The usual width of a bar; undefined without a bar that has a width */
-export function getStep({ x, start }: BarRows): number | undefined {
-  return median(
-    x.map((time, index) => time - start[index]).filter((width) => width > 0),
+/**
+ * The usual width of a bar, or else of the intervals without a value; undefined
+ * when none of them has a width
+ */
+export function getStep({ x, start, y }: BarRows): number | undefined {
+  const getWidths = (rows: number[]) =>
+    rows.map((row) => x[row] - start[row]).filter((width) => width > 0)
+  const rows = [...x.keys()]
+  return (
+    median(getWidths(rows.filter((row) => Number.isFinite(y[row])))) ??
+    median(getWidths(rows))
   )
 }
 
-/** More than this many steps before a bar is not the start of it */
-const MAX_FIRST_STEPS = 1.5
+/** Steps that differ less are the same, e.g. of months */
+const MAX_STEP_RATIO = 1.5
+
+export const isSameStep = (a: number, b: number) =>
+  a <= b * MAX_STEP_RATIO && b <= a * MAX_STEP_RATIO
 
 /**
- * The bars of the series of one group, each with its own intervals. Where the
- * first bar of a series starts is not known from its own times. It is from those
- * of another one that ends there, as measurements do where a forecast starts.
+ * The bars of the series of one axis, each with its own intervals. Where a bar
+ * starts is not known from its own series when that has no time before it: it is
+ * the first one, or it comes after a gap. It is then from a series with the same
+ * step, as of measurements that end where a forecast starts. Else one bar over
+ * the whole gap would hide those of the others.
  */
-export function getGroupBarRows(
-  group: ChartSeries[],
+export function getAxisBarRows(
+  series: ChartSeries[],
   resources: Record<string, Series>,
 ): Map<ChartSeries, BarRows> {
-  const all = group.flatMap((item) => {
+  const all = series.flatMap((item) => {
     const rows = getBarRows(item, resources)
     return rows ? [{ item, rows, step: getStep(rows) }] : []
   })
   return new Map(
     all.map(({ item, rows, step }) => {
-      const [first] = rows.x
-      const starts = all.flatMap(({ rows: { x }, step: otherStep }) => {
-        const previous = x[bisectLeft(x, first) - 1]
-        const longest = MAX_FIRST_STEPS * (step ?? otherStep ?? 0)
-        return first - previous <= longest ? [previous] : []
+      const others = all.flatMap((other) => {
+        const otherStep = step ?? other.step
+        return other.item !== item &&
+          otherStep &&
+          isSameStep(otherStep, other.step ?? otherStep)
+          ? [{ x: other.rows.x, step: otherStep }]
+          : []
       })
-      return [
-        item,
-        starts.length > 0
-          ? { ...rows, start: [Math.max(...starts), ...rows.start.slice(1)] }
-          : rows,
-      ]
+      return [item, others.length > 0 ? closeGaps(rows, others) : rows]
     }),
   )
+}
+
+/** With an empty row for the part of a gap before the start of a bar */
+function closeGaps(
+  { x, start, y }: BarRows,
+  others: { x: number[]; step: number }[],
+): BarRows {
+  const rows: BarRows = { x: [], start: [], y: [] }
+  const add = (from: number, to: number, value: number) => {
+    rows.start.push(from)
+    rows.x.push(to)
+    rows.y.push(value)
+  }
+  for (const [row, end] of x.entries()) {
+    const ownStart = start[row]
+    const isFirst = row === 0
+    const starts = others.flatMap(({ x: times, step }) => {
+      if (!isFirst && end - ownStart <= step * MAX_STEP_RATIO) return []
+      // Not just before the end, as of a series that has other times
+      const previous =
+        times[bisectRight(times, end - step / MAX_STEP_RATIO) - 1]
+      const isNear = !isFirst || end - previous <= step * MAX_STEP_RATIO
+      return previous !== undefined && isNear ? [previous] : []
+    })
+    const last = starts.length > 0 ? Math.max(...starts) : ownStart
+    if (isFirst) {
+      add(last, end, y[row])
+    } else if (last > ownStart) {
+      add(ownStart, last, Number.NaN)
+      add(last, end, y[row])
+    } else {
+      add(ownStart, end, y[row])
+    }
+  }
+  return rows
 }
 
 /** The bar series on one axis */
@@ -131,18 +175,12 @@ export function getBarGroups(
 export function getDrawnBars(
   config: ChartConfig,
   resources: Record<string, Series>,
-  forecastLegend?: string,
 ): Map<ChartSeries, BarRows> {
   const yScales = getYScales(config.yAxis)
   return new Map(
     yScales
-      .flatMap(({ id }) =>
-        getBarGroups(
-          getBarSeries(config.series, id, yScales, resources),
-          forecastLegend,
-        ),
-      )
-      .flatMap((group) => [...getGroupBarRows(group, resources)]),
+      .map(({ id }) => getBarSeries(config.series, id, yScales, resources))
+      .flatMap((series) => [...getAxisBarRows(series, resources)]),
   )
 }
 

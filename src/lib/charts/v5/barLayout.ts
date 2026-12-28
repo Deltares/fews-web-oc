@@ -1,7 +1,8 @@
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getNameWithoutRun } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getGroupBarRows, getStep, type BarRows } from './barRows'
+import { bisectLeft, bisectRight } from 'd3'
+import { getAxisBarRows, getStep, isSameStep, type BarRows } from './barRows'
 
 /** The part of an interval beside its bars */
 const PADDING = 0.1
@@ -15,9 +16,6 @@ const MAX_GROUPED_BARS = 500
 
 /** Below this part of the intervals, other bars are hardly ever beside a bar */
 const MIN_SHARED_PART = 0.1
-
-/** Steps that differ less are the same, e.g. of months */
-const MAX_STEP_RATIO = 1.5
 
 /** Shorter intervals are not divided, as their parts have no whole numbers */
 const MIN_DIVIDED_WIDTH = 100
@@ -38,8 +36,8 @@ export interface BarLayoutOptions {
   resources: Record<string, Series>
   forecastLegend?: string
   isHidden?: (item: ChartSeries) => boolean
-  /** The number of these times that are in view */
-  countInView?: (times: number[]) => number
+  /** The times that are in view; in the brush bars never have enough room */
+  view?: [start: number, end: number] | 'brush'
 }
 
 interface Bars {
@@ -47,10 +45,22 @@ interface Bars {
   /** The index of its group */
   group: number
   rows: BarRows
-  step: number | undefined
+  step: number
   /** Bars with the same column are of one series, in different runs */
   column: string
   isHidden: boolean
+}
+
+/** How many bars can be next to each other, at the times of a grid */
+interface Crowd {
+  /** In order of time */
+  times: number[]
+  mostColumns: number
+}
+
+interface BarLayout {
+  bars: Map<ChartSeries, PlacedBars>
+  crowds: Crowd[]
 }
 
 /**
@@ -64,19 +74,41 @@ interface Bars {
  * Series with another step are not next to each other either: each of their bars
  * has its own interval, with the short ones in front of the long ones.
  */
-export function getBarLayout(
+export const getBarLayout = (
   groups: ChartSeries[][],
   options: BarLayoutOptions,
-): Map<ChartSeries, PlacedBars> {
-  const layout = new Map<ChartSeries, PlacedBars>()
-  const bars = groups.map((group, index) => getGroupBars(group, index, options))
+): Map<ChartSeries, PlacedBars> => createBarLayout(groups, options).bars
+
+function createBarLayout(
+  groups: ChartSeries[][],
+  options: BarLayoutOptions,
+): BarLayout {
+  const layout: BarLayout = { bars: new Map(), crowds: [] }
+  const rows = getAxisBarRows(groups.flat(), options.resources)
+  const bars = groups.map((group, index) =>
+    getGroupBars(group, index, rows, options),
+  )
   for (const previous of bars.flat()) {
     const source = bars
       .flat()
       .find(({ item }) => item.id === previous.item.previousRunOf)
     if (source) previous.column = source.column
   }
-  const sets = mergeWhere(bars, (a, b) =>
+  for (const { item, rows, step } of bars.flat()) {
+    const { start: from, x: to } = rows
+    const whole = { from, to, padding: PADDING, step, isOverlaid: false }
+    layout.bars.set(item, { rows, ...whole })
+  }
+  // One that is hidden or that has no bars has no say in the place of the others
+  const shown = bars
+    .map((group) =>
+      group.filter(
+        ({ step, isHidden, rows }) =>
+          step > 0 && !isHidden && rows.y.some(Number.isFinite),
+      ),
+    )
+    .filter((group) => group.length > 0)
+  const sets = mergeWhere(shown, (a, b) =>
     a.some(({ column }) => b.some((other) => other.column === column)),
   )
   for (const set of sets) {
@@ -85,21 +117,94 @@ export function getBarLayout(
       (a, b) => a.some((item) => b.some((other) => isSameGrid(item, other))),
     ).sort((a, b) => getGridStep(b) - getGridStep(a))
     const isWithOutlines = set.some(({ group }) => group !== set[0].group)
-    const shortest = grids.map(getGridStep).findLast((step) => step > 0) ?? 0
+    const shortest = getGridStep(grids.at(-1)!)
     let share = 1
     for (const [index, grid] of grids.entries()) {
       // Bars that are as wide would hide those behind them
       const behind = grids[index - 1]
-      const isNarrower = behind && getGridStep(grid) <= getGridStep(behind) / 2
-      share = !behind || isNarrower ? 1 : share / 2
-      // As much room beside a long bar as beside the short ones in front of it
       const step = getGridStep(grid)
-      const padding =
-        step > 0 ? Math.max(MIN_PADDING, (PADDING * shortest) / step) : PADDING
+      share = !behind || step <= getGridStep(behind) / 2 ? 1 : share / 2
+      // As much room beside a long bar as beside the short ones in front of it
+      const padding = Math.max(MIN_PADDING, (PADDING * shortest) / step)
       placeGrid(grid, { share, padding, isWithOutlines }, options, layout)
     }
   }
   return layout
+}
+
+/** The number of these times, in their order, that are in view */
+export function countInView(
+  times: number[],
+  view: BarLayoutOptions['view'] = [-Infinity, Infinity],
+): number {
+  if (view === 'brush') return Infinity
+  const [start, end] = view
+  return bisectRight(times, end) - bisectLeft(times, start)
+}
+
+const isCrowded = (
+  { times, mostColumns }: Crowd,
+  view: BarLayoutOptions['view'],
+) => countInView(times, view) * mostColumns > MAX_GROUPED_BARS
+
+interface CachedLayout {
+  input: unknown[]
+  crowded: boolean[]
+  layout: BarLayout
+}
+
+const layouts = new WeakMap<object, Map<string, CachedLayout>>()
+
+/**
+ * As `getBarLayout`, but the bars are the same objects as before when nothing
+ * is drawn otherwise, as while a chart is zoomed. For one axis of one owner.
+ */
+export function getCachedBarLayout(
+  owner: object,
+  axisId: string,
+  groups: ChartSeries[][],
+  options: BarLayoutOptions,
+): Map<ChartSeries, PlacedBars> {
+  const items = groups.flat()
+  const input = [
+    options.forecastLegend,
+    ...groups.flatMap((group, index) =>
+      group.flatMap((item) => {
+        const { data, lastUpdated } = options.resources[item.dataResources[0]]
+        return [
+          index,
+          item.id,
+          item.name,
+          item.taskRunId,
+          item.previousRunOf,
+          !!options.isHidden?.(item),
+          data,
+          data?.length,
+          lastUpdated?.getTime(),
+        ]
+      }),
+    ),
+  ]
+  const getCrowded = ({ crowds }: BarLayout) =>
+    crowds.map((crowd) => isCrowded(crowd, options.view))
+  const isSame = (a: unknown[], b: unknown[]) =>
+    a.length === b.length && a.every((value, index) => value === b[index])
+
+  const ofOwner = layouts.get(owner) ?? new Map<string, CachedLayout>()
+  layouts.set(owner, ofOwner)
+  const cached = ofOwner.get(axisId)
+  if (
+    cached &&
+    isSame(cached.input, input) &&
+    isSame(cached.crowded, getCrowded(cached.layout))
+  ) {
+    // The items can be copies of those before
+    const bars = [...cached.layout.bars.values()]
+    return new Map(items.map((item, index) => [item, bars[index]]))
+  }
+  const layout = createBarLayout(groups, options)
+  ofOwner.set(axisId, { input, crowded: getCrowded(layout), layout })
+  return layout.bars
 }
 
 /** The lists together that belong together, in the order of their first ones */
@@ -120,11 +225,12 @@ function mergeWhere<T>(
 function getGroupBars(
   group: ChartSeries[],
   groupIndex: number,
-  { resources, forecastLegend, isHidden }: BarLayoutOptions,
+  rows: Map<ChartSeries, BarRows>,
+  { forecastLegend, isHidden }: BarLayoutOptions,
 ): Bars[] {
-  const rows = getGroupBarRows(group, resources)
   const counts = new Map<string, number>()
-  return [...rows].map(([item, itemRows]) => {
+  return group.map((item) => {
+    const itemRows = rows.get(item)!
     const name = getNameWithoutRun(item, forecastLegend)
     // Two series of one run are never one column, also with the same name
     const count = counts.get(name) ?? 0
@@ -133,22 +239,18 @@ function getGroupBars(
       item,
       group: groupIndex,
       rows: itemRows,
-      step: getStep(itemRows),
+      step: getStep(itemRows) ?? 0,
       column: `${count}:${name}`,
       isHidden: !!isHidden?.(item),
     }
   })
 }
 
-const getGridStep = (grid: Bars[]) =>
-  Math.max(...grid.map(({ step }) => step ?? 0))
+const getGridStep = (grid: Bars[]) => Math.max(...grid.map(({ step }) => step))
 
 /** Whether two series have about the same step, and end at the same times */
 function isSameGrid(a: Bars, b: Bars): boolean {
-  if (a.step && b.step) {
-    const ratio = a.step / b.step
-    if (Math.max(ratio, 1 / ratio) > MAX_STEP_RATIO) return false
-  }
+  if (!isSameStep(a.step, b.step)) return false
   const getOverlap = ({ rows }: Bars, { rows: { x } }: Bars) =>
     rows.x.filter((time) => time >= x[0] && time <= x.at(-1)!)
   const overlaps = [getOverlap(a, b), getOverlap(b, a)]
@@ -187,24 +289,27 @@ function getIntervals(bars: Bars[]): Map<number, Interval> {
 function placeGrid(
   grid: Bars[],
   size: PlaceSize,
-  { countInView = (times) => times.length }: BarLayoutOptions,
-  layout: Map<ChartSeries, PlacedBars>,
+  { view }: BarLayoutOptions,
+  layout: BarLayout,
 ) {
-  const visible = grid.filter(({ isHidden }) => !isHidden)
-  const intervals = getIntervals(visible)
+  const intervals = getIntervals(grid)
   const counts = [...intervals.values()].map(({ columns }) => columns.length)
   const shared = counts.filter((count) => count > 1).length
   const mostColumns = counts.reduce((most, count) => Math.max(most, count), 0)
-  const isTooDense =
-    shared > MIN_SHARED_PART * counts.length &&
-    countInView([...intervals.keys()]) * mostColumns > MAX_GROUPED_BARS
+  let isTooDense = false
+  if (shared > MIN_SHARED_PART * counts.length) {
+    const times = [...intervals.keys()].sort((a, b) => a - b)
+    const crowd = { times, mostColumns }
+    layout.crowds.push(crowd)
+    isTooDense = isCrowded(crowd, view)
+  }
 
-  for (const { item, rows, step, column, isHidden } of grid) {
+  for (const { item, rows, step, column } of grid) {
     const from = [...rows.start]
     const to = [...rows.x]
     for (const [row, end] of rows.x.entries()) {
       const interval = intervals.get(end)
-      if (!interval || isHidden || !Number.isFinite(rows.y[row])) continue
+      if (!interval || !Number.isFinite(rows.y[row])) continue
       const { columns } = interval
       const place = getPlace(
         // Of the shortest one, else a bar after a gap is over those of others
@@ -217,13 +322,13 @@ function placeGrid(
       from[row] = place.from
       to[row] = place.to
     }
-    layout.set(item, {
+    layout.bars.set(item, {
       rows,
       from,
       to,
       padding: size.padding,
-      step: step ?? 0,
-      isOverlaid: isTooDense && !isHidden && column !== visible[0].column,
+      step,
+      isOverlaid: isTooDense && column !== grid[0].column,
     })
   }
 }

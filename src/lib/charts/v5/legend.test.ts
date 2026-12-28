@@ -57,6 +57,15 @@ describe('getChartLegend', () => {
     expect(items.map((item) => item.unit)).toEqual(units)
   })
 
+  it('has the order of the display, also when it is drawn otherwise', () => {
+    const names = ['10:daily', '2:hourly:0', '0:level:0'].map((id, index) =>
+      entry(id, `Name ${index}`),
+    )
+    expect(
+      getChartLegend(names, inMeters).items.map(({ name }) => name),
+    ).toEqual(['Name 2', 'Name 1', 'Name 0'])
+  })
+
   it('leaves out marks without a name', () => {
     expect(
       getChartLegend([entry('a', ' '), entry('b', 'b')], inMeters).items,

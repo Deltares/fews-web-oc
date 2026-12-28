@@ -2,7 +2,12 @@ import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
 import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getBarLayout, getBarParts, type PlacedBars } from './barLayout'
+import {
+  getBarLayout,
+  getBarParts,
+  getCachedBarLayout,
+  type PlacedBars,
+} from './barLayout'
 import { getBarGroups } from './barRows'
 import { addPreviousRun } from './previousRunSeries'
 
@@ -140,6 +145,50 @@ describe('getBarLayout', () => {
     expect([hourly.padding, daily.padding]).toEqual([0.1, 0.02])
   })
 
+  it.each<[string, Values]>([
+    ['no values', []],
+    ['one value', [[30, 3]]],
+    ['only a missing value', [[30, null]]],
+    ['only missing values', every(1, 0, 48).map(([hour]) => [hour, null])],
+  ])('does not join different steps by a series with %s', (_, values) => {
+    const items = [
+      { name: 'Hourly', values: every(1, 0, 48) },
+      { name: 'Other', values },
+      { name: 'Daily', values: every(24, 0, 48) },
+    ]
+    const [hourly, , daily] = getLayout(items)
+    expect(getBar(hourly, 24)).toEqual([23, 24])
+    expect(getBar(daily, 24)).toEqual([0, 24])
+  })
+
+  it('has one value next to the others', () => {
+    const [hourly, one] = getLayout([
+      { name: 'Hourly', values: every(1, 0, 5) },
+      { name: 'One', values: [[2, 3]] },
+    ])
+    expect([getBar(hourly, 2), getBar(one, 2)]).toEqual(HALF)
+    expect(getBar(hourly, 3)).toEqual([2, 3])
+  })
+
+  it('has the first long bar as a series alone has it', () => {
+    const [, daily] = getLayout([
+      { name: 'Hourly', values: every(1, -30, 48) },
+      { name: 'Daily', values: every(24, 0, 48) },
+    ])
+    // Its start is not known, and an hour would be wrong
+    expect(getBar(daily, 0)).toEqual([0, 0])
+    expect(getBar(daily, 24)).toEqual([0, 24])
+  })
+
+  it('has the full width beside a hidden series with other times', () => {
+    const items = [
+      { name: 'First', values: every(1, 0, 6) },
+      { name: 'Second', values: every(1, 0.5, 6.5) },
+    ]
+    const [, second] = getLayout(items, { hidden: [0] })
+    expect(getBar(second, 2.5)).toEqual([1.5, 2.5])
+  })
+
   it('has narrower bars in front of bars that end at other times', () => {
     const [first, second] = getLayout([
       { name: 'First', values: every(1, 0, 6) },
@@ -154,8 +203,9 @@ describe('getBarLayout', () => {
       { name: 'First', values: every(1, 0, 4) },
       { name: 'Second', values: every(1, 0, 4).filter(([hour]) => hour !== 1) },
     ])
-    expect(second.rows.start[1]).toBe(0)
+    expect(getBar(second, 1)).toEqual([0, 1])
     expect(getBar(second, 2)).toEqual(HALF[1])
+    expect(second.rows.y[1]).toBeNaN()
   })
 
   it('has a series at the same place in each run', () => {
@@ -238,6 +288,42 @@ it('has a place for each of many series, also with outlines', () => {
     expect(to).toBeGreaterThan(from)
     expect(from).toBeGreaterThanOrEqual(starts[index - 1]?.[1] ?? 1)
   }
+})
+
+describe('getCachedBarLayout', () => {
+  const items = [
+    { name: 'a', values: every(1, 0, 400) },
+    { name: 'b', values: every(1, 0, 400) },
+  ]
+  const { series } = getChart(items)
+  const groups = getBarGroups(series)
+  const resources = getResources(items)
+  const owner = {}
+  const get = (hours: number, hidden = '', data = resources) => [
+    ...getCachedBarLayout(owner, 'y0', groups, {
+      resources: data,
+      isHidden: ({ id }) => id === hidden,
+      view: [0, hours * HOUR],
+    }).values(),
+  ]
+
+  it('has the same bars until they are drawn otherwise', () => {
+    const near = get(100)
+    expect(get(50)[0]).toBe(near[0])
+    expect(near.map(({ isOverlaid }) => isOverlaid)).toEqual([false, false])
+    const far = get(400)
+    expect(far.map(({ isOverlaid }) => isOverlaid)).toEqual([false, true])
+    expect(get(390)[1]).toBe(far[1])
+    expect(getBar(get(100)[0], 2)).toEqual(HALF[0])
+  })
+
+  it('has other bars for other values and hidden series', () => {
+    expect(getBar(get(50)[0], 2)).toEqual(HALF[0])
+    expect(getBar(get(50, 's1')[0], 2)).toEqual([1, 2])
+    const next = { ...resources, s1: { data: [] } as unknown as Series }
+    expect(getBar(get(50, '', next)[0], 2)).toEqual([1, 2])
+    expect(getBar(get(50)[0], 2)).toEqual(HALF[0])
+  })
 })
 
 describe('getBarParts', () => {

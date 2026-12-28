@@ -99,6 +99,49 @@ for (const theme of ['light', 'dark']) {
   })
 }
 
+test('the legend has the order of the display, and not of drawing', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, scenes.steps)
+  await mount(story, { items, period: days })
+  await expect(entries(page)).toHaveCount(2)
+  await expect(entries(page).nth(0)).toContainText('measured')
+  await expect(entries(page).nth(1)).toContainText('per day')
+  await getSettledPlot(page)
+  // The long ones are behind the others
+  const [first] = await getBars(page)
+  expect(first.width).toBeGreaterThan(100)
+})
+
+test('images of an empty series and of a gap', async ({ mount, page }) => {
+  const gap = rain(40, 80, 0.5, 2)
+  for (let hour = 53; hour < 68; hour++) delete gap[hour]
+  for (const [name, series, shown] of [
+    ['empty', [...scenes.steps, { ...forecast, values: {} }], days],
+    [
+      'gap',
+      [
+        { ...measured, values: rain(40, 80, 0.7) },
+        { ...forecast, values: gap },
+      ],
+      period,
+    ],
+  ] as [string, RainSeries[], string[]][]) {
+    await page.unroute('**/story-fews/**')
+    const items = await display(page, series)
+    const component = await mount(story, { items, period: shown })
+    await expect(entries(page)).toHaveCount(series.length)
+    await expect(bars(page).first()).toBeAttached()
+    const plot = await getSettledPlot(page)
+    const widest = Math.max(...(await getBars(page)).map(({ width }) => width))
+    // A day of four, or an hour of 24
+    expect(widest / plot.width).toBeCloseTo(name === 'gap' ? 0.0375 : 0.245, 2)
+    await shoot(page, name)
+    await component.unmount()
+  }
+})
+
 test('bars have half of the width only where both have a value', async ({
   mount,
   page,

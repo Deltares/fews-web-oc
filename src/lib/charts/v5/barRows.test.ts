@@ -52,8 +52,8 @@ describe('getDrawnBars', () => {
     })
     expect(getDrawnBars(config, series).get(config.series[1])).toEqual({
       x: [10, 20, 30, 40],
-      // From the last time of the other one, as it is not more than a step
-      start: [0, 10, 20, 30],
+      // The other one has another step, so it does not say where this starts
+      start: [10, 10, 20, 30],
       y: [3, Number.NaN, 5, 6],
     })
   })
@@ -81,6 +81,39 @@ describe('getDrawnBars', () => {
       0, 40,
     ])
     expect(getDrawnBars(config, series).get(config.series[1])).toBeUndefined()
+  })
+})
+
+describe('getDrawnBars of a series with a gap', () => {
+  const gappy = resource([
+    [0, 1],
+    [10, 1],
+    [20, 1],
+    [60, 1],
+    [70, 1],
+  ])
+  const full = resource(
+    [0, 10, 20, 30, 40, 50, 60, 70].map((time) => [time, 2]),
+  )
+
+  it('has no bar in the gap, when another one says where it starts', () => {
+    const config = getConfig('gappy', 'full')
+    const bars = getDrawnBars(config, { gappy, full })
+    expect(bars.get(config.series[0])).toEqual({
+      x: [0, 10, 20, 50, 60, 70],
+      start: [0, 0, 10, 20, 50, 60],
+      y: [1, 1, 1, Number.NaN, 1, 1],
+    })
+  })
+
+  it('stays as it is by itself', () => {
+    const config = getConfig('gappy')
+    const bars = getDrawnBars(config, { gappy })
+    expect(bars.get(config.series[0])).toEqual({
+      x: [0, 10, 20, 60, 70],
+      start: [0, 0, 10, 20, 60],
+      y: [1, 1, 1, 1, 1],
+    })
   })
 })
 
