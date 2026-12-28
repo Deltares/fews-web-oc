@@ -413,11 +413,13 @@ test.describe('the full display of a dashboard panel', () => {
 
   // The view of a display is used again for the next node
   const node = '/topology/story/node'
-  for (const { name, from, to, options, storyProps } of [
+  for (const { name, from, to, toTime, options, storyProps } of [
     {
       name: 'map',
       from: mapPath,
       to: `${node}/sea/map/waves`,
+      // Every six hours: the nearest of its times
+      toTime: mapTimes[6],
       options: {},
       storyProps: {},
     },
@@ -425,6 +427,7 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'dashboard',
       from: dashboardPath,
       to: `${node}/other-dashboard-node/dashboard`,
+      toTime: mapTimes[5],
       options: {},
       storyProps: {},
     },
@@ -432,6 +435,7 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'dynamic report',
       from: `${node}/river-overview/dynamicreport`,
       to: `${node}/river-south/dynamicreport`,
+      toTime: mapTimes[5],
       options: { reportTimes: true },
       storyProps: { realDisplays: true },
     },
@@ -439,11 +443,12 @@ test.describe('the full display of a dashboard panel', () => {
       name: 'schematic',
       from: `${node}/pumps/ssd/pumps`,
       to: `${node}/pumps-south/ssd`,
+      toTime: mapTimes[5],
       options: {},
       storyProps: { realDisplays: true },
     },
   ]) {
-    test(`another node without a time in the URL follows the current time, also after browser back: ${name}`, async ({
+    test(`the time of the URL goes along to another node, until now is followed: ${name}`, async ({
       mount,
       page,
     }) => {
@@ -456,25 +461,29 @@ test.describe('the full display of a dashboard panel', () => {
       const notAvailable = component.getByTestId('slider-requested-unavailable')
       const otherNode = component.getByRole('button', { name: 'Other node' })
       const back = component.getByRole('button', { name: 'Browser back' })
+      const target = `${to}?time=${new Date(toTime).toISOString()}`
       await expect(follow).toHaveAttribute('aria-pressed', 'false')
 
-      // A click in the navigation: no time in the URL, so none is shown
+      // A click in the navigation, which has no time in its link
       await otherNode.click()
-      await expect(route).toHaveText(to)
-      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(route).toHaveText(target)
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
       await expect(notAvailable).toHaveCount(0)
 
-      // The entry before has its time, and the entry after has none
+      // One step back is the node before: there is no extra entry
       await back.click()
       await expect(route).toHaveText(`${from}?time=${time}`)
-      await expect(follow).toHaveAttribute('aria-pressed', 'false')
       await component.getByRole('button', { name: 'Browser forward' }).click()
+      await expect(route).toHaveText(target)
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+
+      // Following now ends it, also in the URL
+      await follow.click()
       await expect(route).toHaveText(to)
-      await expect(follow).toHaveAttribute('aria-pressed', 'true')
-      await expect(notAvailable).toHaveCount(0)
-      // And it stays without one
+      await otherNode.click()
       await page.waitForTimeout(600)
       await expect(route).toHaveText(to)
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
     })
   }
 

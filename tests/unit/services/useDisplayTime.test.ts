@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, type ComputedRef } from 'vue'
-import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  type App,
+  type ComputedRef,
+} from 'vue'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterView,
+  type Router,
+} from 'vue-router'
 import {
   useCurrentDisplayTime,
   useDisplayTime,
@@ -337,38 +349,36 @@ describe('another node in the same view', () => {
   ]
 
   for (const { display: name, within } of displays) {
-    it(`forgets the time of the URL and follows the current time again, ${name}`, async () => {
+    it(`takes the time of the URL along to the next node, ${name}`, async () => {
       const { display, linkTime, router, unmount } = await mountDisplay(
         `${node('a', name)}?time=${time}`,
       )
+      const url = () => router.currentRoute.value.fullPath
       expect(display.doFollowNow.value).toBe(false)
 
       // The sidebar: another node, without a time
       await router.push(node('b', name))
+      expect(display.doFollowNow.value).toBe(false)
+      expect(display.selectedDate.value).toEqual(new Date(time))
+      // The time that is shown there, not one that was asked for
       expect(display.requestedDate.value).toBeUndefined()
-      expect(display.doFollowNow.value).toBe(true)
-      expect(linkTime.value).toBeUndefined()
-      expect(router.currentRoute.value.query.time).toBeUndefined()
+      expect(linkTime.value).toBe(time)
+      await vi.waitFor(() =>
+        expect(url()).toBe(`${node('b', name)}?time=${time}`),
+      )
 
-      // Back with the browser: the time of that entry again
+      // One step back is the node before: the time made no entry of its own
       router.back()
       await vi.waitFor(() =>
-        expect(router.currentRoute.value.fullPath).toBe(
-          `${node('a', name)}?time=${time}`,
-        ),
+        expect(url()).toBe(`${node('a', name)}?time=${time}`),
       )
-      await vi.waitFor(() =>
-        expect(display.requestedDate.value).toEqual(new Date(time)),
-      )
-      expect(display.doFollowNow.value).toBe(false)
-
-      // And forward to the node without a time: forgotten again
+      expect(display.selectedDate.value).toEqual(new Date(time))
       router.forward()
       await vi.waitFor(() =>
-        expect(router.currentRoute.value.fullPath).toBe(node('b', name)),
+        expect(url()).toBe(`${node('b', name)}?time=${time}`),
       )
-      await vi.waitFor(() => expect(display.doFollowNow.value).toBe(true))
-      expect(display.requestedDate.value).toBeUndefined()
+      expect(display.selectedDate.value).toEqual(new Date(time))
+      expect(display.doFollowNow.value).toBe(false)
       unmount()
     })
 
@@ -500,7 +510,7 @@ describe('another node in the same view', () => {
     unmount()
   })
 
-  it('still forgets a time of a link after the user chose another time before', async () => {
+  it('takes a time of a link along after the user chose another time before', async () => {
     const { display, router, unmount } = await mountDisplay(
       `${node('a', 'map')}?time=${time}`,
     )
@@ -513,8 +523,154 @@ describe('another node in the same view', () => {
     await router.push(`${node('b', 'map')}?time=${linked}`)
     expect(display.requestedDate.value).toEqual(new Date(linked))
     await router.push(node('c', 'map'))
-    expect(display.doFollowNow.value).toBe(true)
+    expect(display.doFollowNow.value).toBe(false)
+    expect(display.selectedDate.value).toEqual(new Date(linked))
     vi.useRealTimers()
     unmount()
   })
+
+  it('takes the time of the URL along from a node that has no times', async () => {
+    const { display, router, unmount } = await mountDisplay(
+      `${node('a', 'map')}?time=${time}`,
+    )
+    // As a map without a time slider reports it
+    display.selectedDate.value = undefined
+    await router.push(node('b', 'map'))
+    expect(display.selectedDate.value).toEqual(new Date(time))
+    unmount()
+  })
+
+  it('takes a time of the URL along after a run was chosen, and not the time of the run', async () => {
+    const { display, router, unmount } = await mountDisplay(node('a', 'map'))
+    const url = () => router.currentRoute.value.fullPath
+    vi.useFakeTimers()
+    display.selectedDate.value = new Date(later)
+    display.holdTime()
+    await router.push(node('b', 'map'))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(node('b', 'map'))
+
+    await router.push(`${node('c', 'map')}?time=${time}`)
+    await router.push(node('d', 'map'))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url()).toBe(`${node('d', 'map')}?time=${time}`)
+    vi.useRealTimers()
+    unmount()
+  })
+})
+
+describe('a chosen time, with and without a reload', () => {
+  const map = (id: string) => `/topology/main/node/${id}/map`
+  const charts = '/topology/main/node/a/series'
+  let app: App | undefined
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => {
+    app?.unmount()
+    app = undefined
+    vi.useRealTimers()
+  })
+
+  /** Maps that share a view, and charts, which have no time slider */
+  async function openMap(isReloaded: boolean) {
+    let display!: DisplayTime
+    const MapView = defineComponent({
+      setup() {
+        display = useDisplayTime(true)
+        return () => null
+      },
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/topology/:topologyId/node/:nodeId+/map', component: MapView },
+        {
+          path: '/topology/:topologyId/node/:nodeId+/series',
+          component: { render: () => null },
+        },
+      ],
+    })
+    await router.push(isReloaded ? `${map('a')}?time=${time}` : map('a'))
+    app = createApp({ render: () => h(RouterView) })
+    app.use(router)
+    app.mount(document.createElement('div'))
+    if (!isReloaded) {
+      display.doFollowNow.value = false
+      display.selectedDate.value = new Date(time)
+    }
+    const rest = () => vi.advanceTimersByTimeAsync(500)
+    await rest()
+    return {
+      router,
+      rest,
+      display: () => display,
+      /** The address, and the time the map shows; undefined at now */
+      state: () => ({
+        url: router.currentRoute.value.fullPath,
+        time: display.doFollowNow.value
+          ? undefined
+          : display.selectedDate.value?.toISOString(),
+      }),
+    }
+  }
+
+  for (const isReloaded of [false, true]) {
+    const how = isReloaded ? 'after a reload' : 'without a reload'
+
+    it(`goes along to the next map, and back and forward, ${how}`, async () => {
+      const { router, rest, state } = await openMap(isReloaded)
+      await router.push(map('b'))
+      await rest()
+      expect(state()).toEqual({ url: `${map('b')}?time=${time}`, time })
+      router.back()
+      await rest()
+      expect(state()).toEqual({ url: `${map('a')}?time=${time}`, time })
+      router.forward()
+      await rest()
+      expect(state()).toEqual({ url: `${map('b')}?time=${time}`, time })
+    })
+
+    it(`does not come back on another map after now, ${how}`, async () => {
+      const { router, rest, display, state } = await openMap(isReloaded)
+      await router.push(map('b'))
+      await rest()
+      // As the slider does it
+      display().requestedDate.value = undefined
+      display().doFollowNow.value = true
+      await rest()
+      expect(state()).toEqual({ url: map('b'), time: undefined })
+      await router.push(map('c'))
+      await rest()
+      expect(state()).toEqual({ url: map('c'), time: undefined })
+    })
+
+    it(`gives way to the time in the address of the next map, ${how}`, async () => {
+      const { router, rest, state } = await openMap(isReloaded)
+      await router.push(`${map('b')}?time=${later}`)
+      await rest()
+      expect(state()).toEqual({ url: `${map('b')}?time=${later}`, time: later })
+    })
+
+    it(`by charts and back with the browser, and on to the next map, ${how}`, async () => {
+      const { router, rest, state } = await openMap(isReloaded)
+      await router.push(charts)
+      await rest()
+      expect(router.currentRoute.value.fullPath).toBe(charts)
+      router.back()
+      await rest()
+      expect(state()).toEqual({ url: `${map('a')}?time=${time}`, time })
+      await router.push(map('b'))
+      await rest()
+      expect(state()).toEqual({ url: `${map('b')}?time=${time}`, time })
+    })
+
+    it(`ends by charts and a link to the map without a time, ${how}`, async () => {
+      const { router, rest, state } = await openMap(isReloaded)
+      await router.push(charts)
+      await rest()
+      await router.push(map('a'))
+      await rest()
+      expect(state()).toEqual({ url: map('a'), time: undefined })
+    })
+  }
 })
