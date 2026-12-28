@@ -169,6 +169,7 @@
     "from": "Von",
     "to": "Bis",
     "typePeriod": "Zeitraum eingeben",
+    "unreadablePeriod": "Der Zeitraum in der Adresse ist nicht verwendbar. Der Standardzeitraum wird angezeigt.",
     "previousPeriod": "Vorheriger Zeitraum",
     "nextPeriod": "Nächster Zeitraum",
     "enterDateTime": "Datum und Uhrzeit eingeben",

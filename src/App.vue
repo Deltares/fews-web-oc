@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, watch, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue'
 import DefaultLayout from './layouts/DefaultLayout.vue'
 import EmptyLayout from './layouts/EmptyLayout.vue'
 import Alerts from '@/components/general/Alerts.vue'
@@ -34,6 +34,7 @@ import { useShapeFromUserSettings } from './services/useShape/userSettings'
 import { usePresetFromUserSettings } from './services/usePreset/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useSystemTimeStore } from './stores/systemTime'
+import { usePeriodInAddress } from './services/usePeriodInAddress'
 
 import '@/assets/fews-flags.css'
 import { useBaseMapsStore } from './stores/baseMaps'
@@ -61,9 +62,21 @@ useTaskRunMonitorStore()
 const permissionsStore = usePermissionsStore()
 // Initialise FEWS system time authority.
 useSystemTimeStore()
+const areSettingsLoaded = ref(false)
+usePeriodInAddress(areSettingsLoaded)
+
+async function loadSettings() {
+  try {
+    await userSettingsStore.initializeWithWebResources()
+    // What follows the settings, such as the time zone, is set after this
+    await nextTick()
+  } finally {
+    areSettingsLoaded.value = true
+  }
+}
 
 onMounted(() => {
-  userSettingsStore.initializeWithWebResources()
+  void loadSettings()
 
   // Process mapLayerConfig if already loaded by router bootstrap.
   // The router loads the config before App.vue mounts, so we need to

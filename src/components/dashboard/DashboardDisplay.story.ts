@@ -318,10 +318,17 @@ const topologyRoutes: (RouteRecordRaw & { name: string })[] = [
   { path: `${nodePath}/reports`, name: 'TopologyReports' },
   { path: `${nodePath}/dynamicreport`, name: 'TopologyDynamicReports' },
   { path: `${nodePath}/ssd/:panelId?`, name: 'TopologySchematicStatusDisplay' },
-  { path: `${nodePath}/map/:layerName?`, name: 'TopologySpatialDisplay' },
   {
-    path: `${nodePath}/map/:layerName?/location/:locationIds`,
-    name: 'TopologySpatialDisplayWithLocation',
+    path: `${nodePath}/map/:layerName?`,
+    name: 'TopologySpatialDisplay',
+    // The same page with a location, as in the app
+    children: [
+      {
+        path: 'location/:locationIds',
+        name: 'TopologySpatialDisplayWithLocation',
+        component: emptyView,
+      },
+    ],
   },
 ].map((route) => ({ ...route, component: emptyView }))
 

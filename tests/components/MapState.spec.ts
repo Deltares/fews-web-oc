@@ -411,3 +411,19 @@ test('streamlines of the nearest time are not a failure', async ({
   await expect(line(page)).toHaveText(/^Map shows/)
   expect(await getLines(page)).toBe('visible')
 })
+
+test('the address has a time that the user chose, not that of a run', async ({
+  mount,
+  page,
+}) => {
+  await mount(story)
+  await isDrawn(page)
+  const address = page.getByTestId('address')
+  const follow = page.getByRole('button', { name: /^Follow/ })
+  await press(page, 'Choose a run')
+  await expect(follow).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(1000)
+  await expect(address).toHaveText('/')
+  await press(page, 'Next time step')
+  await expect(address).toHaveText(/^\/\?time=2026-/)
+})

@@ -6,6 +6,7 @@ import {
 } from '@deltares/fews-web-oc-composables'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { defineComponent, h, ref, Suspense, type PropType } from 'vue'
+import { useRouter } from 'vue-router'
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 
@@ -581,8 +582,14 @@ export const Default = defineComponent({
         onNavigate: (to: NavigateRoute) => (chart.value = to.params),
       })
 
+    const router = useRouter()
     return () =>
       frame(props as unknown as FrameProps, () => [
+        h(
+          'output',
+          { 'data-testid': 'address', hidden: true },
+          router.currentRoute.value.fullPath,
+        ),
         h(
           'div',
           {

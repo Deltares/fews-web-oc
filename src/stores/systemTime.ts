@@ -48,6 +48,8 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   // The period that is shown. Both ends change at once: in between it would have
   // another length, which is another period for the zoom of a chart.
   const shownWindow = shallowRef<TimeWindow>({})
+  // Until the first answer of FEWS, or until that takes too long
+  const isAwaitingFews = ref(true)
   const startTime = computed({
     get: () => shownWindow.value.startTime,
     set: (start) =>
@@ -73,6 +75,11 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   // A preset period is a running window, which moves with the system time
   const isRunningWindow = computed(
     () => typeof selectedInterval.value === 'object',
+  )
+  // A moving period of the clock of this computer is not asked, as it can be
+  // another one a moment later
+  const isAwaitingPeriod = computed(
+    () => isRunningWindow.value && isAwaitingFews.value,
   )
   // Counts the periods the user selected, including selecting the current
   // period again. It does not change when a running window moves with the
@@ -165,6 +172,10 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
       : undefined,
   )
   const isExtended = computed(() => !!activeExtension.value)
+  /** What the user selected, without the longer period of a chart */
+  const userPeriod = computed(
+    () => activeExtension.value?.previous ?? getSelectedPeriod(),
+  )
   const isExtendedBy = (owner: symbol) =>
     !!activeExtension.value?.owners.has(owner)
 
@@ -206,10 +217,10 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     // so when it takes longer than what waits for it
     clearTimeout(noAnswer)
     if (!hasServerTime.value) {
-      noAnswer = setTimeout(
-        () => (syncError.value = 'No answer yet'),
-        MAX_WAIT_MS,
-      )
+      noAnswer = setTimeout(() => {
+        syncError.value = 'No answer yet'
+        isAwaitingFews.value = false
+      }, MAX_WAIT_MS)
     }
 
     let snapshot: SystemTimeSyncSnapshot
@@ -303,7 +314,11 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
 
   // Move the running window on each sync, also a failed one, not every clock
   // tick, as the charts are drawn again
-  watch(lastSyncAttemptAt, () => updateRunningWindow(runningRequest.value))
+  watch(lastSyncAttemptAt, () => {
+    updateRunningWindow(runningRequest.value)
+    // Not before the window has the time of FEWS
+    isAwaitingFews.value = false
+  })
 
   void startClock()
 
@@ -319,6 +334,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     requestWindow,
     selectedInterval,
     isRunningWindow,
+    isAwaitingPeriod,
     periodSelectionCount,
     notifyPeriodSelected,
     customDays,
@@ -327,6 +343,7 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     getSelectedPeriod,
     selectPeriod,
     isExtended,
+    userPeriod,
     isExtendedBy,
     extendPeriod,
     restorePeriod,

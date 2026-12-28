@@ -286,7 +286,7 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(route).toHaveText(`${dashboardPath}?time=${time}`)
   })
 
-  test('a time in the URL stays true, and a URL without one gets none', async ({
+  test('the URL has the chosen time, and none while following', async ({
     mount,
     page,
   }) => {
@@ -331,11 +331,11 @@ test.describe('the full display of a dashboard panel', () => {
     // Following the current time has no time in the URL
     await follow.click()
     await expect(route).toHaveText(`${mapPath}${query()}`)
-    // And the URL gets none when a time is chosen again
+    // And the time again when one is chosen
     await component.getByRole('button', { name: 'Previous time step' }).click()
     await expect(follow).toHaveAttribute('aria-pressed', 'false')
-    await page.waitForTimeout(800)
-    await expect(route).toHaveText(`${mapPath}${query()}`)
+    const again = await sliderTime(slider)
+    await expect(route).toHaveText(`${mapPath}${query(again)}`)
   })
 
   test('browser back within the map shows the time of the URL', async ({
@@ -486,7 +486,8 @@ test.describe('the full display of a dashboard panel', () => {
       path: `${mapPath}?time=${new Date(mapTimes[3]).toISOString()}`,
     })
     const chosen = `${mapPath}?time=${new Date(mapTimes[5]).toISOString()}`
-    const other = `${node}/sea/map/waves`
+    // The chosen time goes along, as the nearest one this map has
+    const other = `${node}/sea/map/waves?time=${new Date(mapTimes[6]).toISOString()}`
     const next = component.getByRole('button', { name: 'Next time step' })
     await expect(slider).toHaveValue('3')
     await next.focus()

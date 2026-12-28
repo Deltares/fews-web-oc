@@ -308,6 +308,8 @@ const emit = defineEmits<{
   'update:selectedDate': [date: Date]
   /** The slider has no room for what the data is, not even its short form */
   dataInfoOmitted: [isOmitted: boolean]
+  /** The user chose a time, also when it is the one that was shown */
+  timeChosen: []
 }>()
 
 const { t } = useI18n()
@@ -692,7 +694,8 @@ function toggleFollowNow(): void {
     setDateToNow()
     return
   }
-  doFollowNow.value = !doFollowNow.value
+  if (doFollowNow.value) stopFollowNow()
+  else doFollowNow.value = true
 }
 
 function changeByHand(change: () => void): void {
@@ -717,6 +720,7 @@ watch(
 
 function stopFollowNow(): void {
   doFollowNow.value = false
+  emit('timeChosen')
 }
 
 function setDateToNow(): void {

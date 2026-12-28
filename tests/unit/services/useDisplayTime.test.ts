@@ -185,10 +185,55 @@ describe('the time in the URL', () => {
     unmount()
   })
 
-  it('gets no time when it had none', async () => {
-    const { router, unmount } = await chooseLater('/map')
+  it('gets the chosen time when it had none, and none while following', async () => {
+    const { display, router, unmount } = await chooseLater('/map?period=x#top')
+    // The current time that is followed
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(url(router)).toBe('/map?period=x#top')
+
+    display.doFollowNow.value = false
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?period=x&time=${later}#top`)
+
+    display.doFollowNow.value = true
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe('/map?period=x#top')
+    unmount()
+  })
+
+  it('gets no time that the user did not choose, as for a run', async () => {
+    const { display, linkTime, router, unmount } = await mountDisplay('/map')
+    vi.useFakeTimers()
+    display.selectedDate.value = new Date(time)
+    display.holdTime()
+    expect(display.doFollowNow.value).toBe(false)
+    // The run has other dates
+    display.selectedDate.value = new Date(later)
     await vi.advanceTimersByTimeAsync(1000)
     expect(url(router)).toBe('/map')
+    expect(linkTime.value).toBe(later)
+
+    display.chooseTime()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    // A time that is chosen stays chosen with a run
+    display.holdTime()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    unmount()
+  })
+
+  it('gets no time while the slider plays or is dragged', async () => {
+    const { display, router, unmount } = await mountDisplay('/map')
+    vi.useFakeTimers()
+    display.isBusy.value = true
+    display.doFollowNow.value = false
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(url(router)).toBe('/map')
+    display.isBusy.value = false
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
     unmount()
   })
 
@@ -383,7 +428,7 @@ describe('another node in the same view', () => {
     // Forward: still the time the user chose
     router.forward()
     await vi.advanceTimersByTimeAsync(500)
-    expect(url()).toBe(node('b', 'map'))
+    expect(url()).toMatch(`${node('b', 'map')}?time=`)
     expect(display.doFollowNow.value).toBe(false)
     expect(display.selectedDate.value).toEqual(new Date(later))
     vi.useRealTimers()
@@ -421,9 +466,11 @@ describe('another node in the same view', () => {
     // Forward: still a time the user chose, not the current time
     router.forward()
     await vi.advanceTimersByTimeAsync(500)
-    expect(url()).toBe(node('b', 'map'))
+    expect(url()).toMatch(`${node('b', 'map')}?time=`)
     expect(display.doFollowNow.value).toBe(false)
-    expect(display.requestedDate.value).toBeUndefined()
+    expect(display.selectedDate.value).toEqual(new Date(time))
+    await router.push(node('c', 'map'))
+    expect(display.doFollowNow.value).toBe(false)
     vi.useRealTimers()
     unmount()
   })

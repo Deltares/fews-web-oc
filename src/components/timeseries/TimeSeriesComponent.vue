@@ -29,7 +29,15 @@
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
       >
-        <KeepAlive>
+        <output
+          v-if="store.isAwaitingPeriod"
+          data-testid="period-loading"
+          class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
+        >
+          <UiProgressCircular indeterminate />
+          {{ $t('common.loading') }}
+        </output>
+        <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in subplots"
             v-model:domain="visibleDomain"
@@ -77,7 +85,15 @@
         :value="DisplayType.ElevationChart"
         class="tw:flex tw:flex-row tw:h-full tw:overflow-x-auto"
       >
-        <KeepAlive>
+        <output
+          v-if="store.isAwaitingPeriod"
+          data-testid="period-loading"
+          class="tw:flex tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:text-(--ui-muted)"
+        >
+          <UiProgressCircular indeterminate />
+          {{ $t('common.loading') }}
+        </output>
+        <KeepAlive v-else>
           <TimeSeriesChart
             v-for="subplot in elevationChartSubplots"
             v-show="
@@ -196,6 +212,7 @@
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import { getChartImageTitle } from '@/lib/charts/v5/plotImage'
@@ -453,6 +470,8 @@ const tableOptions = computed<TimeSeriesQuery>((previous) => {
 })
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
+const isLoadedTab = (type: DisplayType) =>
+  tab.value === type && !store.isAwaitingPeriod
 const {
   series: chartSeries,
   loading: isChartLoading,
@@ -463,12 +482,12 @@ const {
       ? getRequestsWithThresholds(props.config)
       : props.config.requests,
   chartOptions,
-  () => tab.value === DisplayType.TimeSeriesChart,
+  () => isLoadedTab(DisplayType.TimeSeriesChart),
 )
 const { series: brushChartSeries } = useTimeSeries(
   () => props.config.requests,
   brushOptions,
-  () => tab.value === DisplayType.TimeSeriesChart && showBrush.value,
+  () => isLoadedTab(DisplayType.TimeSeriesChart) && showBrush.value,
 )
 const {
   series: tableSeries,
@@ -484,16 +503,17 @@ const {
 } = usePaginatedTimeSeries(
   () => props.config.requests,
   tableOptions,
-  () => tab.value === DisplayType.TimeSeriesTable,
+  () => isLoadedTab(DisplayType.TimeSeriesTable),
 )
 const { series: elevationChartSeries } = useTimeSeries(
   () => props.elevationChartConfig.requests,
   chartOptions,
-  () => tab.value === DisplayType.ElevationChart,
+  () => isLoadedTab(DisplayType.ElevationChart),
   selectedDate,
 )
 const isLoadingTableSeries = computed(
-  () => isTableLoading.value || isTableRefreshing.value,
+  () =>
+    store.isAwaitingPeriod || isTableLoading.value || isTableRefreshing.value,
 )
 
 // The runs of the display, from the series of the tab that is shown: the
