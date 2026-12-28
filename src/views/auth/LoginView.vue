@@ -37,11 +37,12 @@ import UiMain from '@/components/ui/layout/UiMain.vue'
 import { computed, onMounted, ref } from 'vue'
 import { configManager } from '@/services/application-config'
 import { useRoute } from 'vue-router'
-import { authenticationManager } from '@/services/authentication/AuthenticationManager.js'
+import { useSignIn } from '@/services/useSignIn'
 
 import { useBranding } from '@/services/useBranding'
 
 const route = useRoute()
+const { signIn } = useSignIn()
 
 const buttonProps = ref({
   prependIcon: 'mdi-login',
@@ -108,8 +109,7 @@ onMounted(() => {
 })
 
 function login(): void {
-  const redirect = route.query.redirect ?? '/'
-  authenticationManager.userManager.signinRedirect({ state: redirect })
+  signIn(route.query.redirect ?? '/')
 }
 </script>
 
