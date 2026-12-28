@@ -259,6 +259,40 @@ describe('useSystemTimeStore', () => {
     expect(store.endTime).toEqual(new Date('2026-10-29T23:59:59.999Z'))
   })
 
+  it('selects a period with times, which moves no more', async () => {
+    setDisplayTimeZone('UTC')
+    const store = useSystemTimeStore()
+    await flush()
+    store.selectPeriod({ interval: { start: { days: -1 }, end: { hours: 6 } } })
+    const count = store.periodSelectionCount
+    const [start, end] = ['2026-10-01T14:00:00Z', '2026-10-01T20:00:00Z'].map(
+      (text) => new Date(text),
+    )
+    store.selectRange([start, end])
+    expect(store.periodSelectionCount).toBe(count + 1)
+    expect(store.customDays).toBeUndefined()
+
+    backendTime = new Date('2026-10-29T12:01:00Z')
+    await vi.advanceTimersByTimeAsync(60_000)
+    // The same moments in another display time zone
+    setDisplayTimeZone('Etc/GMT-1')
+    await flush()
+    expect(store.requestWindow).toEqual({ startTime: start, endTime: end })
+
+    const typed = store.getSelectedPeriod()
+    store.selectDays(['2026-01-01', '2026-01-03'])
+    store.selectPeriod(typed)
+    expect(store.requestWindow).toEqual({ startTime: start, endTime: end })
+  })
+
+  it('selects typed whole days as the calendar does', () => {
+    setDisplayTimeZone('UTC')
+    const store = useSystemTimeStore()
+    store.selectRange([new Date('2026-10-01Z'), new Date('2026-10-04Z')])
+    expect(store.customDays).toEqual(['2026-10-01', '2026-10-03'])
+    expect(store.endTime).toEqual(new Date('2026-10-03T23:59:59.999Z'))
+  })
+
   it('goes back to a custom period without days', async () => {
     const store = useSystemTimeStore()
     await flush()

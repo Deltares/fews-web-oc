@@ -51,6 +51,8 @@
         <UiIcon :name="icon" color="warning" class="tw:shrink-0" />{{ text }}
       </div>
     </div>
+    <PeriodRow :period="period.shownPeriod.value" :stacked="!smAndUp" />
+    <UiDivider />
     <div
       class="tw:flex"
       :class="smAndUp ? 'tw:flex-row' : 'tw:flex-col'"
@@ -221,12 +223,14 @@
     :label="t('timeControl.title')"
     align="end"
     max-width="35rem"
+    :initial-focus="getSelectedItem"
   >
     <template #activator="{ props: triggerProps }">
       <ReuseActivator :trigger-props="triggerProps" />
     </template>
     <!-- As wide as the popover inside its borders, or it scrolls sideways -->
     <div
+      ref="popoverContent"
       class="tw:-m-3 tw:w-[calc(35rem-2*var(--ui-border-width))] tw:max-w-[calc(100vw-1rem-2*var(--ui-border-width))] tw:max-h-[calc(100dvh-72px)] tw:overflow-y-auto"
     >
       <ReuseContent />
@@ -235,7 +239,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, mergeProps, watch } from 'vue'
+import { ref, computed, mergeProps, useTemplateRef, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { MenuGroupLabel, MenuRadioGroup, MenuTrigger } from '@ui-sdk/vue/menu'
 import { UiSegmentedControl } from '@/components/ui/segmented'
@@ -261,6 +265,7 @@ import { UiMenu, UiMenuContent, UiMenuRadioItem } from '@/components/ui/menu'
 import { UiPopover } from '@/components/ui/popover'
 import { UiTooltip } from '@/components/ui/tooltip'
 import IntervalSelector from './IntervalSelector.vue'
+import PeriodRow from './PeriodRow.vue'
 import TimeControlStatus from './TimeControlStatus.vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
@@ -282,11 +287,7 @@ import {
 } from '@/lib/TimeControl/interval'
 import { useSelectedPeriodLabel } from '@/services/useSelectedPeriodLabel'
 import { DateTime } from 'luxon'
-import {
-  getDisplayTimeZone,
-  SYSTEM_TIME_ZONE,
-  toDisplayDateTime,
-} from '@/lib/date/timeZone'
+import { SYSTEM_TIME_ZONE, toDisplayDateTime } from '@/lib/date/timeZone'
 
 const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
@@ -337,10 +338,11 @@ watch([() => store.periodSelectionCount, isOpen], () => {
 })
 
 function onSelectInterval(interval: Interval) {
-  if (interval === 'custom' && period.isDefault.value) {
+  if (interval === 'custom' && !period.isCustom.value) {
     // The days in view, or none as long as those are not known
+    const { displayPeriod } = period
     const days =
-      period.displayPeriod.value && toDays(period.displayPeriod.value)
+      pickerDays.value ?? (displayPeriod.value && toDays(displayPeriod.value))
     if (days) store.selectDays(days)
     else isChoosingDays.value = true
     return
@@ -349,6 +351,13 @@ function onSelectInterval(interval: Interval) {
   store.notifyPeriodSelected()
 }
 
+// The way to the presets with the keyboard is as short as without the fields
+const popoverContent = useTemplateRef('popoverContent')
+const getSelectedItem = () =>
+  popoverContent.value?.querySelector<HTMLElement>(
+    '[data-name=interval-selector] [tabindex="0"]',
+  ) ?? null
+
 /** The first and last day of a period, as ISO dates */
 function toDays([start, end]: [Date, Date]): [string, string] {
   // A period ending at midnight does not include the day it ends on
@@ -356,8 +365,22 @@ function toDays([start, end]: [Date, Date]): [string, string] {
 }
 
 // First and last day of the period in the picker, as ISO dates in the
-// display time zone. The last day is included in the period.
-const pickerDays = ref<[string, string] | null>(null)
+// display time zone, none for the default. The last day is included. The picker
+// only reports a complete range, after the second press; see ADR 0001 (#2439).
+const pickerDays = computed<[string, string] | null>((previous) => {
+  const days = getPickerDays()
+  // Not another range at each tick of the clock
+  return days?.join() === previous?.join() ? (previous ?? null) : days
+})
+
+function getPickerDays(): [string, string] | null {
+  if (!store.startTime && !store.endTime) return null
+  if (isCustomInterval.value && store.customDays) return store.customDays
+  // A side that is not known is open until or from the system time
+  const { startTime = store.systemTime, endTime = store.systemTime } =
+    period.shownPeriod.value
+  return toDays([startTime, endTime])
+}
 const pickerUnit = ref<UiPeriodUnit>('day')
 
 // The toggle group also emits null and arrays, which are not a unit
@@ -540,45 +563,18 @@ const runningDotStyle = computed(() => ({
   animationDuration: `${CLOCK_TICK_MS}ms`,
 }))
 
-// Show the days of the default or preset period, none for the default
-// A preset without a start or end is open until or from the system time
-watch(
-  () => [
-    store.startTime,
-    store.endTime,
-    getDisplayTimeZone(),
-    toIsoDate(store.systemTime),
-    store.customDays,
-  ],
-  () => {
-    // The picker only reports a complete range, after the second press; see
-    // ADR 0001 (#2439). The chart can select one too.
-    if (isCustomInterval.value && store.customDays) {
-      pickerDays.value = store.customDays
-      return
-    }
-    const { startTime, endTime } = store
-    if (!startTime && !endTime) {
-      pickerDays.value = null
-      return
-    }
-    pickerDays.value = toDays([
-      startTime ?? store.systemTime,
-      endTime ?? store.systemTime,
-    ])
-  },
-  { immediate: true },
-)
-
-// Show the end of a default or preset period in the calendar, e.g. the
-// current month for the last 6 months. Custom periods show where they start.
+// Show the end of the period in the calendar, e.g. the current month for the
+// last 6 months. Days that are picked in the calendar itself do not move it.
+const pickedDays = ref<string>()
 const calendarAnchor = computed(() =>
-  isCustomInterval.value ? undefined : pickerDays.value?.[1],
+  isCustomInterval.value && pickerDays.value?.join() === pickedDays.value
+    ? undefined
+    : pickerDays.value?.[1],
 )
 
 function onPickerUpdate(days: [string, string] | null) {
   if (!days) return
-  pickerDays.value = days
+  pickedDays.value = days.join()
   store.selectDays(days)
 }
 

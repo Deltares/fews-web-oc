@@ -166,6 +166,13 @@
     "signOut": "Sign out"
   },
   "timeControl": {
+    "from": "From",
+    "to": "To",
+    "typePeriod": "Type a period",
+    "previousPeriod": "Previous period",
+    "nextPeriod": "Next period",
+    "enterDateTime": "Enter a date and time",
+    "skippedTime": "The clock skips this time, as summer time starts",
     "requestedUnavailable": "Requested time {time} is not available here",
     "browserTime": "Browser time",
     "browserTimeZone": "Browser time zone",

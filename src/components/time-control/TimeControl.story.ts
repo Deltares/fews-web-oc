@@ -220,6 +220,13 @@ export const Header = defineComponent({
         ),
         h(
           'output',
+          { 'data-testid': 'window', hidden: true },
+          [store.startTime, store.endTime]
+            .map((date) => date?.toISOString() ?? '')
+            .join(' '),
+        ),
+        h(
+          'output',
           { 'data-testid': 'selections', hidden: true },
           String(store.periodSelectionCount),
         ),

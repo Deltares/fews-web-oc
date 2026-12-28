@@ -1188,6 +1188,12 @@ the ui library. Stories: `time-control/TimeControl` and
   needs `UiPeriodPicker` to report the pending start (for example a
   `pending` event), which `onPickerUpdate` in `TimeControlMenu` would apply
   as a period of one unit.
+- **Typed period (#1286).** `PeriodRow` has two `UiDateInput`s, always filled
+  with the period in use, and buttons that move by its length (`stepPeriod`).
+  What is typed is a draft (`usePeriodDraft`) until Enter or Apply; several
+  steps in a row are one choice, after a pause. The end is exclusive: whole
+  days end at 00:00 of the next day and are the same period as in the
+  calendar. The popover still opens at the selected entry of the list.
 - **Time zone and sync status.** The time zone is a menu of radio items
   (`MenuRadioGroup`), closed on a pick. The sync status is a button with a
   `toggleable` tooltip, so its explanation is also reachable on touch.
