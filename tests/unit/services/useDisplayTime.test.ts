@@ -201,6 +201,28 @@ describe('the time in the URL', () => {
     unmount()
   })
 
+  it('gets no time that the user did not choose, as for a run', async () => {
+    const { display, linkTime, router, unmount } = await mountDisplay('/map')
+    vi.useFakeTimers()
+    display.selectedDate.value = new Date(time)
+    display.holdTime()
+    expect(display.doFollowNow.value).toBe(false)
+    // The run has other dates
+    display.selectedDate.value = new Date(later)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(url(router)).toBe('/map')
+    expect(linkTime.value).toBe(later)
+
+    display.chooseTime()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    // A time that is chosen stays chosen with a run
+    display.holdTime()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(url(router)).toBe(`/map?time=${later}`)
+    unmount()
+  })
+
   it('gets no time while the slider plays or is dragged', async () => {
     const { display, router, unmount } = await mountDisplay('/map')
     vi.useFakeTimers()

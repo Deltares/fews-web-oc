@@ -44,6 +44,13 @@ export interface DisplayTime {
   requestedDate: Ref<Date | undefined>
   /** The slider plays or is dragged: the time is not yet chosen */
   isBusy: Ref<boolean>
+  /**
+   * Stops following without a choice of the user, as for a run: the time that
+   * stays is not written to the URL until `chooseTime`.
+   */
+  holdTime: () => void
+  /** The user chose the time that is shown */
+  chooseTime: () => void
 }
 
 /**
@@ -80,7 +87,27 @@ export function useDisplayTime(
   const doFollowNow = ref(initialDate === undefined)
   const requestedDate = ref<Date | undefined>(initialDate)
   const isBusy = ref(false)
-  if (!ownsTime) return { selectedDate, doFollowNow, requestedDate, isBusy }
+  const isHeld = ref(false)
+  function holdTime() {
+    if (!doFollowNow.value) return
+    doFollowNow.value = false
+    isHeld.value = true
+  }
+  const chooseTime = () => {
+    isHeld.value = false
+  }
+  const display: DisplayTime = {
+    selectedDate,
+    doFollowNow,
+    requestedDate,
+    isBusy,
+    holdTime,
+    chooseTime,
+  }
+  if (!ownsTime) return display
+  watch(doFollowNow, (isFollowing) => {
+    if (isFollowing) chooseTime()
+  })
 
   // What was asked for goes on as it is, not as the nearest date of here
   const time = computed(() =>
@@ -97,15 +124,13 @@ export function useDisplayTime(
   })
 
   if (route && router) {
-    keepUrlTrue(route, router, time, {
-      selectedDate,
-      doFollowNow,
-      requestedDate,
-      isBusy,
-    })
+    const chosenTime = computed(() =>
+      isHeld.value && !requestedDate.value ? undefined : time.value,
+    )
+    keepUrlTrue(route, router, chosenTime, display)
   }
 
-  return { selectedDate, doFollowNow, requestedDate, isBusy }
+  return display
 }
 
 /**
@@ -138,7 +163,7 @@ function keepUrlTrue(
     const resting = restingTime.value
     if (display.isBusy.value || resting !== time.value || pending) return
     const inUrl = route.query[TIME_QUERY]
-    if (inUrl === resting || !route.matched.includes(page)) return
+    if (inUrl === resting || (page && !route.matched.includes(page))) return
     const target = router.resolve({
       query: withTime(route.query, resting),
       hash: route.hash,

@@ -429,6 +429,7 @@
       :dataInfo="dataInfo"
       :isCompared="!!keptLayer && showLayer"
       :isOtherShown="isKeptShown"
+      @timeChosen="chooseTime"
       @dataInfoOmitted="isDataInfoOmitted = $event"
     >
       <template #below-track>
@@ -687,14 +688,14 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  holdTime,
+  chooseTime,
 } = useDisplayTime(!props.independentContext && !hasProvidedSelectedDate())
-if (taskRunId.value !== undefined) doFollowNow.value = false
+if (taskRunId.value !== undefined) holdTime()
 // Set follow now to false when a task run is selected because taskRun data is typically historical data,
 // so it doesn't make sense to follow now.
 watch(taskRunId, () => {
-  if (taskRunId.value !== undefined) {
-    doFollowNow.value = false
-  }
+  if (taskRunId.value !== undefined) holdTime()
 })
 
 const locationToChildrenMap = computed(() =>
@@ -721,6 +722,7 @@ function onSnapshotSelectTime(date: Date): void {
   requestedDate.value = undefined
   doFollowNow.value = false
   selectedDateOfSlider.value = date
+  chooseTime()
 }
 
 watch(selectedDate, () => {
