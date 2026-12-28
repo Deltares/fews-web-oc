@@ -755,11 +755,12 @@ watch(
 
 /**
  * Goes to the time that the map has nearest to the chosen one, as the slider
- * does. The slider is later: the layer would be asked for both times.
+ * does. The slider is later: the layer would be asked for both times. A slider
+ * that plays or is dragged goes on by itself, and would stop here.
  */
 function goToTimeOfMap(): void {
   const date = requestedDate.value ?? selectedDateOfSlider.value
-  if (props.independentContext || doFollowNow.value) return
+  if (props.independentContext || doFollowNow.value || isTimeBusy.value) return
   if (!date || !props.times?.length) return
   const nearest = props.times[findNearestDateIndex(props.times, date)]
   if (nearest.getTime() === selectedDateOfSlider.value?.getTime()) return
