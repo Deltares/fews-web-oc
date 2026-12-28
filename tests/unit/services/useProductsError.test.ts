@@ -19,7 +19,7 @@ test('only the last request for products sets the error', async () => {
   })
   const period = { start: { days: -1 }, end: { days: 0 } }
   const scope = effectScope()
-  const { error, refresh } = scope.run(() =>
+  const { error, isLoading, refresh } = scope.run(() =>
     useProducts('https://example.test', period, [{ id: 'product' }] as never),
   )!
   // A request that the next one overtakes
@@ -28,10 +28,12 @@ test('only the last request for products sets the error', async () => {
   requests.at(-2)!.reject(new Error('offline'))
   await expect(first).rejects.toThrow()
   expect(error.value).toBeNull()
+  expect(isLoading.value).toBe(true)
 
   requests.at(-1)!.reject(new Error('offline'))
   await expect(second).rejects.toThrow()
   expect(error.value).not.toBeNull()
+  expect(isLoading.value).toBe(false)
 
   // A new request starts without the old error
   void refresh()

@@ -11,10 +11,12 @@ import {
   PiArchiveWebserviceProvider,
   type ArchiveProductsMetadataEntry,
 } from '@deltares/fews-pi-requests'
+import { createPinia } from 'pinia'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import type { ReportDisplay } from '@/lib/products/documentDisplay'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { systemTimeAuthority } from '@/services/system-time'
+import { useAlertsStore } from '@/stores/alerts'
 import ProductReportView from '@/views/ProductReportView.vue'
 
 vi.mock('vue-router', () => ({
@@ -80,6 +82,7 @@ const listRequest = vi.fn(async (_filter: unknown) => ({
 /** Requests that the test answers itself, by the end of the URL */
 let answers: Map<string, (response: Response) => void>
 const posted: URL[] = []
+let isSaveFailing = false
 
 async function answer(file: string, body: string, status = 200) {
   const isAsked = (url: string) => url.endsWith(file)
@@ -108,6 +111,7 @@ beforeEach(async () => {
     if (request.method === 'POST') {
       const url = new URL(request.url)
       posted.push(url)
+      if (isSaveFailing) return new Response('No', { status: 500 })
       const saved = [older, newer].find((item) =>
         item.relativePathProducts[0].endsWith(
           url.searchParams.get('fileName')!,
@@ -127,6 +131,7 @@ afterEach(() => {
   unmount()
   sessionStorage.clear()
   posted.length = 0
+  isSaveFailing = false
   listRequest.mockClear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -143,6 +148,7 @@ async function mount(
   })
   app.config.errorHandler = errorHandler
   app.use(i18n)
+  app.use(createPinia())
   app.mount(root)
   unmount = () => {
     app.unmount()
@@ -395,6 +401,44 @@ describe('the editor', () => {
     expect(posted[0].searchParams.get('timeZero')).toBe(older.timeZero)
     expect(header()).toBe(before!.replace('Version 1', 'Version 1000'))
     expect(await lastBlob().text()).toContain('My edit')
+  })
+
+  test('stays open with the text when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await mount(makeConfig())
+    await answer('b.html', '<p>Report B</p>')
+    await edit()
+    const edited = editor()!.textContent
+    isSaveFailing = true
+    await save()
+    await settle()
+
+    expect(useAlertsStore().alerts).toMatchObject([
+      { type: 'error', message: expect.stringContaining('not be saved') },
+    ])
+    expect(editor()!.textContent).toBe(edited)
+
+    // The text is still unsaved, so it can be saved again
+    isSaveFailing = false
+    await save()
+    await vi.waitFor(() => expect(editor()).toBeNull())
+    expect(posted).toHaveLength(2)
+    expect(await lastBlob().text()).toContain('My edit')
+  })
+
+  test('says that it saved when only the list fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await mount(makeConfig())
+    await answer('b.html', '<p>Report B</p>')
+    await edit()
+    listRequest.mockRejectedValueOnce(new Error('offline'))
+    await save()
+    await vi.waitFor(() => expect(editor()).toBeNull())
+
+    expect(useAlertsStore().alerts).toMatchObject([
+      { type: 'error', message: expect.stringContaining('was saved, but') },
+    ])
+    expect(header()).toContain('Version 1')
   })
 
   test('closes without saving', async () => {

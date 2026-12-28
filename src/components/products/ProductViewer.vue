@@ -7,7 +7,8 @@
   >
     <EditReport
       v-if="isEditing"
-      v-model="htmlContent"
+      :modelValue="htmlContent"
+      :saving="isSaving"
       @save="onSave"
       @close="onClose"
     />
@@ -128,6 +129,8 @@ import {
 import { useReportActions } from '@/services/useReportActions'
 import { clickDownloadUrl } from '@/lib/download'
 import { isLocalProduct } from '@/lib/products/local'
+import { useAlertsStore } from '@/stores/alerts'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   product?: ProductMetaDataType
@@ -155,10 +158,13 @@ const src = ref('')
 const viewMode = ref('')
 const htmlContent = ref('')
 const isEditing = ref(false)
+const isSaving = ref(false)
 const isLoading = ref(false)
 const hasError = ref(false)
 const productArea = useTemplateRef<HTMLElement>('productArea')
 
+const { t } = useI18n()
+const alertsStore = useAlertsStore()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const { logDisplay, actionIsActive, openEmailClient, runDisseminateAction } =
   useReportActions()
@@ -286,7 +292,7 @@ function downloadProduct() {
   clickDownloadUrl(src.value, fileName)
 }
 
-async function onSave() {
+async function onSave(html: string) {
   const piUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
   const archiveUrl = `${piUrl}rest/fewspiservice/v1/archive/`
   const metaData = shownProduct.value
@@ -296,23 +302,37 @@ async function onSave() {
   }
   const fileName =
     metaData.relativePathProducts[0].split('/').pop() ?? 'unknown'
+  isSaving.value = true
   try {
     await postProduct(
       archiveUrl,
       metaData.areaId,
       metaData.sourceId,
       metaData.timeZero,
-      htmlContent.value,
+      html,
       fileName,
       metaData.attributes,
     )
-    await refresh()
   } catch (error) {
     console.error('Error saving report:', error)
+    showError(t('reports.saveFailed'))
+    isSaving.value = false
     return
-  } finally {
-    isEditing.value = false
   }
+
+  try {
+    await refresh()
+  } catch (error) {
+    console.error('Error loading the saved report:', error)
+    showError(t('reports.savedNotRefreshed'))
+  }
+  isSaving.value = false
+  // Not the editor of another product that was opened in the meantime
+  if (shownProduct.value === metaData) isEditing.value = false
+}
+
+function showError(message: string) {
+  alertsStore.addAlert({ type: 'error', message })
 }
 
 function onClose() {

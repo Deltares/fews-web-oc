@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import { createPinia } from 'pinia'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import Product from '@/components/products/Product.vue'
 import ProductView from '@/components/products/ProductView.vue'
@@ -77,6 +78,7 @@ function mount(render: () => ReturnType<typeof h>) {
   const root = document.body.appendChild(document.createElement('div'))
   const app = createApp({ render })
   app.use(i18n)
+  app.use(createPinia())
   app.mount(root)
   unmount = () => {
     app.unmount()
@@ -355,4 +357,16 @@ test('closes the editor when another product is chosen', async () => {
   expect(editorOf(root)).toBeNull()
   expect(shownAs(root)).toBe('html')
   expect(await lastBlob().text()).toBe('<p>Report B</p>')
+})
+
+test('shows the saved version 1000 instead of version 2', async () => {
+  const { answer } = stubAnswers()
+  const version = (number: string) => ({
+    ...product([`v${number}.html`], {}, `v${number}`),
+    version: number,
+  })
+  mount(() => h(ProductView, { productKey: 'v1000' }))
+  products.value = [version('2'), version('1000')]
+  await answer('v1000.html', new Response('<p>Saved</p>'))
+  expect(await lastBlob().text()).toBe('<p>Saved</p>')
 })

@@ -78,6 +78,8 @@
     "loadErrorTitle": "This report could not be loaded.",
     "listLoadErrorTitle": "The list of reports could not be loaded.",
     "analysisTimeLabel": "Analysis time {time}",
+    "saveFailed": "The report could not be saved. Your changes are still in the editor.",
+    "savedNotRefreshed": "The report was saved, but the list could not be refreshed. You may still see the previous version.",
     "tryAgain": "Try again",
     "noReportAvailable": "No report available",
     "noLongerAvailableTitle": "This report is no longer available.",

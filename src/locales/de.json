@@ -78,6 +78,8 @@
     "loadErrorTitle": "Dieser Bericht konnte nicht geladen werden.",
     "listLoadErrorTitle": "Die Berichtsliste konnte nicht geladen werden.",
     "analysisTimeLabel": "Analysezeit {time}",
+    "saveFailed": "Der Bericht konnte nicht gespeichert werden. Ihre Änderungen sind noch im Editor.",
+    "savedNotRefreshed": "Der Bericht wurde gespeichert, aber die Liste konnte nicht aktualisiert werden. Möglicherweise sehen Sie noch die vorherige Version.",
     "tryAgain": "Erneut versuchen",
     "noReportAvailable": "Kein Bericht verfügbar",
     "noLongerAvailableTitle": "Dieser Bericht ist nicht mehr verfügbar.",

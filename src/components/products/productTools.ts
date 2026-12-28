@@ -1,5 +1,6 @@
 import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { compareVersions } from '@/lib/products/utils'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { convertToProductMetaDataType } from '@/services/useProducts/'
 import {
@@ -59,8 +60,7 @@ export function sortProducts(
   const sorted = products.toSorted(
     (a, b) =>
       Date.parse(b.timeZero) - Date.parse(a.timeZero) ||
-      // Numbers as text: version 10 is later than 9
-      Number(b.version) - Number(a.version),
+      compareVersions(b.version, a.version),
   )
   if (showAllVersions) return sorted
   return sorted.filter(

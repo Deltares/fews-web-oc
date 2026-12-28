@@ -6,7 +6,7 @@ import {
   FEWS_PRODUCT_ATTRIBUTE_DELETE,
   getArchiveProducts,
 } from '@/services/useProducts/index.js'
-import { getFileExtension } from '@/lib/products/utils'
+import { compareVersions, getFileExtension } from '@/lib/products/utils'
 import { getProductURL } from '@/components/products/productTools'
 import { type ArchiveProduct } from '@/lib/products/documentDisplay'
 import { type IntervalItem } from '@/lib/TimeControl/interval'
@@ -87,6 +87,21 @@ export function getContentExtension(contentType: string): string {
   }
 }
 
+/** Encoded, as names and attributes can have a `&`, `#` or `+` */
+function postProductUrl(
+  archiveUrl: string,
+  parameters: Record<string, string>,
+  attributes: Record<string, string | boolean>,
+) {
+  const query = new URLSearchParams(parameters)
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === FEWS_PRODUCT_ATTRIBUTE_LOCAL) continue
+    query.append(`attribute(${key})`, String(value))
+  }
+  // A space as %20, as in the other requests; a real + is already %2B
+  return `${archiveUrl}products?${query.toString().replaceAll('+', '%20')}`
+}
+
 /**
  * Sends a product to the specified archive URL using a POST request.
  *
@@ -108,12 +123,11 @@ export async function postProduct(
   filename: string,
   attributes: Record<string, string | boolean>,
 ): Promise<PostResponse> {
-  let url = `${archiveUrl}products?areaId=${areaId}&sourceId=${sourceId}&timeZero=${timeZero}&fileName=${filename}`
-
-  for (const key in attributes) {
-    if (key === FEWS_PRODUCT_ATTRIBUTE_LOCAL) continue
-    url = `${url}&attribute(${key})=${attributes[key]}`
-  }
+  const url = postProductUrl(
+    archiveUrl,
+    { areaId, sourceId, timeZero, fileName: filename },
+    attributes,
+  )
 
   const encodedKey = encodeURIComponent('productContent')
   const encodedValue = encodeURIComponent(content)
@@ -160,12 +174,11 @@ export async function postFileProduct(
   file: File,
   attributes: Record<string, string | boolean>,
 ): Promise<PostResponse> {
-  let url = `${archiveUrl}products?areaId=${areaId}&sourceId=${sourceId}&timeZero=${timeZero}`
-
-  for (const key in attributes) {
-    if (key === FEWS_PRODUCT_ATTRIBUTE_LOCAL) continue
-    url = `${url}&attribute(${key})=${attributes[key]}`
-  }
+  const url = postProductUrl(
+    archiveUrl,
+    { areaId, sourceId, timeZero },
+    attributes,
+  )
   const transformRequest = createTransformRequestFn()
   const extension = getFileExtension(file.name)
   const newFileName = extension
@@ -229,9 +242,8 @@ export async function fetchProduct(
 }
 
 function isNewer(a: ProductMetaDataType, b: ProductMetaDataType): boolean {
-  if (a.version !== b.version) {
-    return a.version > b.version
-  }
+  const difference = compareVersions(a.version, b.version)
+  if (difference !== 0) return difference > 0
   return new Date(a.timeZero).getTime() > new Date(b.timeZero).getTime()
 }
 

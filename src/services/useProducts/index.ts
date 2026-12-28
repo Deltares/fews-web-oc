@@ -74,7 +74,10 @@ export function useProducts(
         ? await getArchiveProductSets(baseUrl, _archiveProducts, period)
         : await getArchiveProducts(baseUrl, _archiveProducts, period)
     } catch (err) {
-      if (current === request) error.value = String(err)
+      if (current === request) {
+        error.value = String(err)
+        isLoading.value = false
+      }
       throw err
     }
     if (current !== request) return false

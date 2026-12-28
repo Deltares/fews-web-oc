@@ -97,6 +97,7 @@ import type {
   DocumentCompose,
 } from '@/lib/products/documentDisplay'
 import { toHumanReadableDateTime } from '@/lib/date'
+import { compareVersions } from '@/lib/products'
 import {
   type IntervalItem,
   periodToIntervalItem,
@@ -180,7 +181,7 @@ const filteredProducts = computed(() => {
   const latestMap = new Map<string, ProductMetaDataType>()
   for (const product of products.value) {
     const existing = latestMap.get(product.timeZero)
-    if (!existing || product.version > existing.version) {
+    if (!existing || compareVersions(product.version, existing.version) > 0) {
       latestMap.set(product.timeZero, product)
     }
   }

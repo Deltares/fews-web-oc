@@ -22,6 +22,7 @@
       variant="filled"
       class="tw:mr-1"
       :disabled="!hasChanges"
+      :loading="saving"
     >
       Save
     </UiButton>
@@ -29,6 +30,7 @@
       icon="mdi-close"
       :label="t('common.close')"
       size="sm"
+      :disabled="saving"
       @click="onClose"
     />
   </div>
@@ -54,10 +56,14 @@ const REPORT_STYLES_ID = 'tiptap-injected-styles'
 
 const { t } = useI18n()
 
-const modelValue = defineModel<string>()
+const { modelValue, saving = false } = defineProps<{
+  modelValue?: string
+  /** While it is being saved; the editor stays open until that worked */
+  saving?: boolean
+}>()
 
 interface Emits {
-  save: []
+  save: [html: string]
   close: []
   change: [isDirty: boolean]
 }
@@ -129,12 +135,12 @@ function applyCssToEditor(css: string) {
 
 // Process modelValue when it changes
 watch(
-  () => modelValue.value,
+  () => modelValue,
   (newValue) => {
     if (!newValue) return
     const { html, css } = extractStylesFromHTML(newValue)
     if (editor.value && editor.value.getHTML() !== html) {
-      editor.value.commands.setContent(modelValue.value || '')
+      editor.value.commands.setContent(modelValue || '')
       initialContent.value = editor.value.getHTML()
     }
 
@@ -144,10 +150,10 @@ watch(
 )
 
 onMounted(() => {
-  if (!modelValue.value) return
-  const { html, css } = extractStylesFromHTML(modelValue.value)
+  if (!modelValue) return
+  const { html, css } = extractStylesFromHTML(modelValue)
   if (editor.value && editor.value.getHTML() !== html) {
-    editor.value.commands.setContent(modelValue.value)
+    editor.value.commands.setContent(modelValue)
     initialContent.value = editor.value.getHTML()
   }
   applyCssToEditor(css)
@@ -167,9 +173,7 @@ function onSave() {
   // This is a workaround for the Tiptap editor, which adds <p> tags around table cell content
   html = html.replace(/<td([^>]*)><p>(.*?)<\/p><\/td>/g, '<td$1>$2</td>')
   html = html.replace(/<th([^>]*)><p>(.*?)<\/p><\/th>/g, '<th$1>$2</th>')
-  modelValue.value = html
-  emit('save')
-  initialContent.value = editor.value.getHTML()
+  emit('save', html)
 }
 
 function onClose() {
