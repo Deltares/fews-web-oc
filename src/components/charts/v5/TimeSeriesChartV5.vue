@@ -132,10 +132,7 @@
 import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import {
-  formatOutlineEntry,
-  formatOutlineValue,
-} from '@/lib/charts/v5/barOutline'
+import { formatOutlineEntry } from '@/lib/charts/v5/barOutline'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import {
@@ -154,6 +151,7 @@ import {
   type DomainChangeSource,
   type LegendEntry,
   type TimeMarker,
+  type TooltipEntryContext,
   crosshair,
   crossSectionSelect,
   currentTime,
@@ -385,18 +383,25 @@ const crossSectionInteraction = crossSectionSelect(
     formatEndedAt: createFormatEndedAt(),
   },
 )
+const getUnit = (markId: string) =>
+  getMarkUnit(findMarkSource(markId, props.config, props.series))
+
 function getTooltipOptions() {
   return isTimeAxis.value
     ? {
         layout: 'columns' as const,
-        ...createTooltipFormatters(t, d, (formatMissing) =>
-          tooltipInteraction.update({ formatMissing }),
+        ...createTooltipFormatters(
+          t,
+          d,
+          (formatMissing) => tooltipInteraction.update({ formatMissing }),
+          getUnit,
         ),
       }
     : {
         layout: 'inline' as const,
         formatHeader: undefined,
-        formatEntry: formatOutlineEntry,
+        formatEntry: (_entry: unknown, context: TooltipEntryContext) =>
+          formatOutlineEntry(context, getUnit),
       }
 }
 
@@ -411,12 +416,10 @@ const tooltipInteraction = tooltip({
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
-      : formatOutlineValue(value, context),
+      : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
-    return axis === valueAxis && mark.id
-      ? getMarkUnit(findMarkSource(mark.id, props.config, props.series))
-      : ''
+    return axis === valueAxis && mark.id ? getUnit(mark.id) : ''
   },
 })
 const baseInteractions = [
@@ -721,6 +724,7 @@ function getPlotConfig() {
       thresholds: thresholds.levels.value,
       hiddenThresholds: thresholds.hiddenIds.value,
       hiddenMarks: hiddenMarks.value,
+      forecastLegend: props.forecastLegend,
       hasThresholdUnitRoom: hasUnitRoom.value,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
       sharedElevationScale: chartGroup.v5?.elevationScale,

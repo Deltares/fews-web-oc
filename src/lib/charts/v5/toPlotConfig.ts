@@ -53,7 +53,7 @@ import {
 } from './barOutline'
 import {
   getBarRows,
-  getBarRuns,
+  getBarGroups,
   getBarSeries,
   getStackedBarRows,
   getValuesByTime,
@@ -98,6 +98,8 @@ export interface ToPlotConfigOptions {
   hiddenThresholds?: ReadonlySet<string>
   /** Marks that are hidden in the legend, so bars on top of them move down */
   hiddenMarks?: ReadonlySet<string>
+  /** Has the numbers of the runs, to know which bars are of one run */
+  forecastLegend?: string
   /** False leaves different units out of the names in a small chart */
   hasThresholdUnitRoom?: boolean
 }
@@ -112,10 +114,16 @@ type MarkContext = {
   handles: HandleCache
   verticalProfile: boolean
   hiddenMarks?: ReadonlySet<string>
+  forecastLegend?: string
+  /** Whether so many times are in view that their bars are narrow */
+  isDense: (times: ArrayLike<number | Date>) => boolean
   /** Of which the bars are drawn: all at once, at the first series */
   barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
 }
+
+/** With more in view a bar is about 3 pixels or less in most charts */
+const MAX_WIDE_BARS = 250
 
 export function toPlotConfig(
   config: ChartConfig,
@@ -168,13 +176,21 @@ function buildPlotConfig(
   }
 
   const { thresholds = [], hiddenThresholds = new Set() } = options
+  const [start, end] = toNumberRange(options.domain ?? xAxis.domain) ?? [
+    -Infinity,
+    Infinity,
+  ]
+  const isDense = (times: ArrayLike<number | Date>) =>
+    options.isBrush ||
+    Array.from(times, Number).filter((time) => time >= start && time <= end)
+      .length > MAX_WIDE_BARS
   const { marks, ensembleMarks } = createMarks(
     config.series,
     stores,
     resources,
     yScales,
     handles,
-    options,
+    { ...options, isDense },
   )
 
   return {
@@ -461,7 +477,13 @@ function createMarks(
   {
     verticalProfile = false,
     hiddenMarks,
-  }: Pick<ToPlotConfigOptions, 'verticalProfile' | 'hiddenMarks'>,
+    forecastLegend,
+    isDense,
+  }: Pick<
+    ToPlotConfigOptions,
+    'verticalProfile' | 'hiddenMarks' | 'forecastLegend'
+  > &
+    Pick<MarkContext, 'isDense'>,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
@@ -472,6 +494,8 @@ function createMarks(
     handles,
     verticalProfile,
     hiddenMarks,
+    forecastLegend,
+    isDense,
     barAxes: new Set<string>(),
     ensembleMarks: [],
   }
@@ -627,11 +651,12 @@ function createBandMark(
 
 /** All bars of an axis: first the filled ones, so the outlines are over them */
 function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
-  const { chartSeries, resources, yScales, barAxes } = context
+  const { chartSeries, resources, yScales, barAxes, forecastLegend } = context
   if (barAxes.has(yScale)) return []
   barAxes.add(yScale)
-  const { filled, outlined } = getBarRuns(
+  const [filled = [], ...outlined] = getBarGroups(
     getBarSeries(chartSeries, yScale, yScales, resources),
+    forecastLegend,
   )
   const mark =
     filled.length > 1
@@ -639,14 +664,20 @@ function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
       : filled.length === 1 && createBarMark(filled[0], yScale, context)
   return [
     ...(mark ? [mark] : []),
-    ...outlined.flatMap((run) => createOutlineMarks(run, yScale, context)),
+    ...outlined.flatMap((run, index) =>
+      createOutlineMarks(run, yScale, context, outlined.slice(0, index).flat()),
+    ),
   ]
 }
+
+const getBarColor = (item: ChartSeries) =>
+  styleValue(item, 'fill') ?? styleValue(item, 'stroke')
 
 function createOutlineMarks(
   run: ChartSeries[],
   yScale: string,
-  { chartSeries, resources, handles, hiddenMarks }: MarkContext,
+  { chartSeries, resources, handles, hiddenMarks, isDense }: MarkContext,
+  others: ChartSeries[],
 ): EnsembleMark[] {
   const getId = (item: ChartSeries) =>
     getMarkId(item, chartSeries.indexOf(item))
@@ -661,6 +692,7 @@ function createOutlineMarks(
       rows: outlines[index],
     })
     const isNamed = item.visibleInLegend !== false
+    const color = getBarColor(item)
     return handles.use(
       `mark:outline:${id}`,
       createOutlineMark,
@@ -670,7 +702,13 @@ function createOutlineMarks(
         y: yScale,
         label: isNamed ? item.name : '',
         legendGroup: isNamed ? nonEmptyLabel(item.name) : undefined,
-        color: styleValue(item, 'fill') ?? styleValue(item, 'stroke'),
+        color,
+        // Else two outlines of one color are the same, as for a previous run
+        dash: others.some((other) => getBarColor(other) === color)
+          ? '5 3'
+          : undefined,
+        // Wider than narrow bars, so it would hide them
+        halo: isDense(outlines[index].x) ? 0 : 1,
       }),
     )
   })

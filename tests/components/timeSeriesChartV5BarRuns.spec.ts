@@ -37,11 +37,13 @@ async function display(page: Page, series: RainSeries[], inverted = false) {
               startDate: at(0),
               endDate: at(PERIOD_HOURS),
             },
-            events: Object.entries(values).map(([hour, value]) => ({
-              ...at(Number(hour)),
-              value: `${value ?? -999}`,
-              flag: '0',
-            })),
+            events: Object.entries(values)
+              .toSorted(([a], [b]) => Number(a) - Number(b))
+              .map(([hour, value]) => ({
+                ...at(Number(hour)),
+                value: `${value ?? -999}`,
+                flag: '0',
+              })),
           },
         ],
       },
@@ -105,6 +107,26 @@ async function getSteps(page: Page, index = 0) {
   })
 }
 
+/** The box of the plot once it is the same for some time */
+async function getSettledPlot(page: Page) {
+  const plot = page.locator('.chart-container > svg > rect:not([data-layer])')
+  await page.evaluate(() => document.fonts.ready)
+  let last = ''
+  let same = 0
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await plot.boundingBox())
+        same = box === last ? same + 1 : 0
+        last = box
+        return same
+      },
+      { intervals: [100] },
+    )
+    .toBeGreaterThanOrEqual(5)
+  return (await plot.boundingBox())!
+}
+
 async function shoot(page: Page, name: string) {
   if (!shots) return
   await page.waitForTimeout(250)
@@ -155,18 +177,14 @@ for (const inverted of [false, true]) {
   })
 }
 
-test('missing and negative values, and a series without a run', async ({
-  mount,
-  page,
-}) => {
+test('missing and negative values', async ({ mount, page }) => {
   const items = await display(page, [
-    { name: 'Measured', color: '#2e7d32', values: { 10: 1, 20: 2, 30: 1 } },
-    { ...run1, values: { 40: 2, 50: 1, 60: -1 } },
+    { ...run1, values: { 10: 1, 20: 2, 30: 1, 40: 2, 50: 1, 60: -1 } },
     { ...run2, values: { 40: 1, 50: null, 60: -1, 70: 2 } },
   ])
   await mount(story, { items })
   await expect(outlines(page)).toHaveCount(1)
-  // The first bar of the measurements has no width
+  // The first one has no width
   await expect.poll(async () => (await getBars(page)).length).toBe(6)
   const filled = await getBars(page)
   const steps = await getSteps(page)
@@ -186,7 +204,12 @@ test('the legend and the tooltip have the value of each run', async ({
     { ...run1, values: hourly({ 84: 1.5 }) },
     { ...run2, values: hourly({ 84: 1.25 }) },
     // On top of the other bars of its run
-    { ...run2, name: 'Snow [2]', color: '#8e24aa', values: hourly({ 84: 2 }) },
+    {
+      ...run2,
+      name: 'Snow [2]',
+      color: '#8e24aa',
+      values: hourly({ 84: 0.75 }),
+    },
   ])
   const component = await mount(story, {
     items,
@@ -196,7 +219,7 @@ test('the legend and the tooltip have the value of each run', async ({
   await expect(entries(page)).toHaveCount(3)
   await expect(entries(page).nth(0)).toHaveAccessibleName(/^Rain \[1\] 1\.50/)
   await expect(entries(page).nth(1)).toHaveAccessibleName(/^Rain \[2\] 1\.25/)
-  await expect(entries(page).nth(2)).toHaveAccessibleName(/^Snow \[2\] 2\.00/)
+  await expect(entries(page).nth(2)).toHaveAccessibleName(/^Snow \[2\] 0\.75/)
   // Filled, and a line over a light area
   await expect(entries(page).nth(0).locator('svg line')).toHaveCount(0)
   await expect(entries(page).nth(1).locator('svg line')).toHaveCount(1)
@@ -214,7 +237,7 @@ test('the legend and the tooltip have the value of each run', async ({
   await expect(rows(page)).toHaveCount(3)
   await expect(rows(page).nth(0)).toContainText(/Rain \[1\].*1\.50? mm/)
   await expect(rows(page).nth(1)).toContainText(/Rain \[2\].*1\.25? mm/)
-  await expect(rows(page).nth(2)).toContainText(/Snow \[2\].*2(\.00?)? mm/)
+  await expect(rows(page).nth(2)).toContainText(/Snow \[2\]\s*0\.75 mm/)
   await shoot(page, 'legend-tooltip')
 
   // Hidden, so what was on top of it starts at zero
@@ -230,7 +253,7 @@ test('the legend and the tooltip have the value of each run', async ({
       const zero = bar.top + bar.height
       return (zero - (await getTop())) / bar.height
     })
-    .toBeCloseTo(2 / 1.5, 1)
+    .toBeCloseTo(0.75 / 1.5, 1)
   await entries(page).nth(1).click()
   await expect
     .poll(async () => {
@@ -238,7 +261,7 @@ test('the legend and the tooltip have the value of each run', async ({
       const zero = bar.top + bar.height
       return (zero - (await getTop())) / bar.height
     })
-    .toBeCloseTo(3.25 / 1.5, 1)
+    .toBeCloseTo(2 / 1.5, 1)
   await component.unmount()
 })
 
@@ -253,9 +276,8 @@ test('a run stays an outline when the chart is zoomed', async ({
   await mount(story, { items })
   await expect(outlines(page)).toHaveCount(1)
   await shoot(page, 'narrow')
-  const plot = (await page
-    .locator('.chart-container > svg > rect:not([data-layer])')
-    .boundingBox())!
+  // A plot that is resized during a drag drops the drag
+  const plot = await getSettledPlot(page)
   const x = (hour: number) => plot.x + (plot.width * hour) / PERIOD_HOURS
   await page.mouse.move(x(48), plot.y + 100)
   await page.mouse.down()
@@ -269,4 +291,64 @@ test('a run stays an outline when the chart is zoomed', async ({
     )
     .toBeGreaterThan(15)
   await shoot(page, 'zoomed')
+})
+
+test('measurements and two runs each start at zero', async ({
+  mount,
+  page,
+}) => {
+  const series = [
+    {
+      name: 'Measured',
+      color: '#2e7d32',
+      values: hourly({ 60: 0.3, 61: 0.8, 62: 0.8, 63: 0.5 }),
+    },
+    { ...run1, values: hourly({ 61: 0.5, 62: 1, 63: 0.9, 64: 0.4 }) },
+    { ...run2, values: hourly({ 61: 0.6, 62: 1.2, 63: 0.7, 64: 0.7 }) },
+  ]
+  const items = await display(page, series)
+  const period = ['2026-12-22T06:00:00Z', '2026-12-22T22:00:00Z']
+  for (const theme of ['light', 'dark']) {
+    await mount(story, { items, theme, period })
+    await expect(outlines(page)).toHaveCount(2)
+    await expect.poll(async () => (await getBars(page)).length).toBe(4)
+    const heights = (await getBars(page)).map(({ height }) => height)
+    const pixels = heights[1] / 0.8
+    for (const [index, highest] of [1, 1.2].entries()) {
+      const levels = (await getSteps(page, index)).map(({ y }) => y)
+      const height = Math.max(...levels) - Math.min(...levels)
+      expect(height / pixels).toBeCloseTo(highest, 1)
+    }
+    await shoot(page, `measured-${theme}`)
+  }
+})
+
+/** A week of 15-minute rain in some showers, with low values between them */
+const quarters = (shift: number, scale: number) =>
+  Object.fromEntries(
+    Array.from({ length: PERIOD_HOURS * 4 + 1 }, (_, index) => {
+      const hour = index / 4
+      const shower = Math.max(0, Math.sin((hour - shift) / 7)) ** 6
+      const noise = 0.75 + 0.25 * Math.sin(index * 1.7)
+      const value = shower * noise * scale + (index % 40 < 3 ? 0.05 : 0)
+      return [hour, Number(value.toFixed(2))]
+    }),
+  )
+
+test('dense bars of two runs have no halo', async ({ mount, page }) => {
+  const items = await display(page, [
+    { ...run1, values: quarters(0, 3) },
+    { ...run2, values: quarters(2, 2.4) },
+  ])
+  const same = items.map((item) => ({ ...item, color: run1.color }))
+  for (const theme of ['light', 'dark']) {
+    for (const [name, shown] of Object.entries({ two: items, same })) {
+      await mount(story, { items: shown, theme })
+      await expect(outlines(page)).toHaveCount(1)
+      await expect(
+        page.locator('.chart-container [data-part="control-halo"]'),
+      ).toHaveAttribute('d', '')
+      await shoot(page, `dense-${name}-${theme}`)
+    }
+  }
 })

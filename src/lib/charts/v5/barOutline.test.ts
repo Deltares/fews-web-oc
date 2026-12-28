@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { createPlot, handleCache } from '@deltares/fews-web-oc-charts'
+import {
+  createPlot,
+  handleCache,
+  type EnsembleMark,
+  type TooltipEntryContext,
+} from '@deltares/fews-web-oc-charts'
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getOutlineRows } from './barOutline'
-import { getBarRuns, getDrawnBars } from './barRows'
+import { formatOutlineEntry, getOutlineRows } from './barOutline'
+import { getBarGroups, getDrawnBars } from './barRows'
 import { toPlotConfig } from './toPlotConfig'
 
 const HOUR = 3_600_000
@@ -42,30 +47,48 @@ const resource = (values: (number | null)[], first = 0) =>
 
 const getIds = (items: { id: string }[]) => items.map(({ id }) => id)
 
-describe('getBarRuns', () => {
-  it('stacks one run, and outlines each other one', () => {
-    const { series } = getConfig([
-      ['hindcast 1', 'a'],
-      ['hindcast 2', 'b'],
-      ['forecast 1', 'a'],
-      ['forecast 2', 'b'],
-      ['forecast 3', 'c'],
-    ])
-    const { filled, outlined } = getBarRuns(series)
-    expect(getIds(filled)).toEqual(['hindcast 1', 'forecast 1'])
-    expect(outlined.map(getIds)).toEqual([
+describe('getBarGroups', () => {
+  const getGroups = (
+    items: [name: string, run?: string][],
+    forecastLegend?: string,
+  ) => getBarGroups(getConfig(items).series, forecastLegend).map(getIds)
+
+  it('has a group for each run', () => {
+    expect(
+      getGroups([
+        ['hindcast 1', 'a'],
+        ['hindcast 2', 'b'],
+        ['forecast 1', 'a'],
+        ['forecast 2', 'b'],
+        ['forecast 3', 'c'],
+      ]),
+    ).toEqual([
+      ['hindcast 1', 'forecast 1'],
       ['hindcast 2', 'forecast 2'],
       ['forecast 3'],
     ])
   })
 
-  it('keeps series without a run with the first one', () => {
-    const { series } = getConfig([['measured'], ['one', 'a'], ['two', 'b']])
-    const { filled, outlined } = getBarRuns(series)
-    expect(getIds(filled)).toEqual(['measured', 'one'])
-    expect(outlined.map(getIds)).toEqual([['two']])
-    expect(getBarRuns(series.slice(0, 1)).outlined).toEqual([])
-    expect(getBarRuns([])).toEqual({ filled: [], outlined: [] })
+  it('stacks series without a run on the one run, but not on one of several', () => {
+    expect(getGroups([['one', 'a'], ['measured']])).toEqual([
+      ['one', 'measured'],
+    ])
+    expect(getGroups([['one', 'a'], ['measured'], ['two', 'b']])).toEqual([
+      ['measured'],
+      ['one'],
+      ['two'],
+    ])
+    expect(getGroups([])).toEqual([])
+  })
+
+  it('knows runs by their number when they have no task run', () => {
+    const items: [string][] = [['Rain [1]'], ['Rain [2]'], ['Gauge [7]']]
+    expect(getGroups(items, 'Model: [1] a\nModel: [2] b')).toEqual([
+      ['Gauge [7]'],
+      ['Rain [1]'],
+      ['Rain [2]'],
+    ])
+    expect(getGroups(items)).toEqual([['Rain [1]', 'Rain [2]', 'Gauge [7]']])
   })
 })
 
@@ -105,12 +128,16 @@ describe('getOutlineRows', () => {
       members: [
         [none, 1, none, -2, 3],
         [none, 0, none, 0, 0],
+        [none, 1, none, -2, 3],
       ],
+      values: [none, 1, none, -2, 3],
     })
     expect(snow.members).toEqual([
       [none, 5, 5, -3, none],
       [none, 1, 0, -2, none],
+      [none, 5, 5, -3, none],
     ])
+    expect(snow.values).toEqual([none, 4, 5, -1, none])
   })
 
   it('gives a hidden series no room', () => {
@@ -122,13 +149,94 @@ describe('getOutlineRows', () => {
     expect(snow.members).toEqual([
       [none, 4, 5, -1, none],
       [none, 0, 0, 0, none],
+      [none, 4, 5, -1, none],
     ])
+  })
+
+  it('has no line along zero, only beside a bar', () => {
+    const [{ members }] = getOutlineRows(series.slice(0, 1), {
+      rain: resource([0, 0, 0, 2, 0, 0, 0]),
+    })
+    const [line, , top] = members as number[][]
+    expect(line).toEqual([none, none, none, 0, 2, 0, none, none])
+    expect(top).toEqual([none, 0, 0, 0, 2, 0, 0, 0])
   })
 
   it('has no rows without values', () => {
     expect(getOutlineRows(series.slice(0, 1), { rain: resource([]) })).toEqual([
-      { x: [], members: [[], []] },
+      { x: [], members: [[], [], []], values: [] },
     ])
+  })
+})
+
+describe('the line of an outline', () => {
+  const getControls = (count: number, domain?: [Date, Date]) => {
+    const values = Array.from({ length: count }, () => 1)
+    const config = getConfig([['measured'], ['one', 'a'], ['two', 'b']])
+    const { marks } = toPlotConfig(
+      config,
+      {},
+      defaultChartSettings.timeSeriesChart,
+      { domain },
+      {
+        measured: resource(values),
+        one: resource(values),
+        two: resource(values),
+      },
+    )
+    return (marks!.slice(1) as EnsembleMark[]).map(
+      (mark) => mark.options.get().resolved.control,
+    )
+  }
+
+  it('is dashed when another outline has the same color', () => {
+    const [one, two] = getControls(3)
+    expect(one).toMatchObject({ halo: 1 })
+    expect(one).not.toHaveProperty('strokeDasharray', '5 3')
+    expect(two).toMatchObject({ halo: 1, strokeDasharray: '5 3' })
+  })
+
+  it('has no halo while many bars are in view', () => {
+    expect(getControls(300)).toMatchObject([{ halo: 0 }, { halo: 0 }])
+    expect(getControls(300, [new Date(0), new Date(24 * HOUR)])).toMatchObject([
+      { halo: 1 },
+      { halo: 1 },
+    ])
+  })
+})
+
+describe('formatOutlineEntry', () => {
+  it.each([
+    [1.25, 0.75],
+    [0.1, 0.2],
+    [0.005, 0.995],
+  ])('has the value itself of %s with %s on it', (rain, snow) => {
+    const config = getConfig([
+      ['one', 'a'],
+      ['rain', 'b'],
+      ['snow', 'b'],
+    ])
+    const { marks } = toPlotConfig(
+      config,
+      {},
+      defaultChartSettings.timeSeriesChart,
+      {},
+      { one: resource([1]), rain: resource([rain]), snow: resource([snow]) },
+    )
+    const format = (index: number, kind = 'ensemble') =>
+      formatOutlineEntry(
+        {
+          kind,
+          mark: marks![index],
+          hit: { index: 1 },
+          markLabel: 'Name',
+        } as unknown as TooltipEntryContext,
+        () => 'mm',
+      )
+    expect(format(0)).toBeUndefined()
+    expect(format(1)?.details).toEqual([{ key: 'value', text: `${rain} mm` }])
+    expect(format(2)?.details).toEqual([{ key: 'value', text: `${snow} mm` }])
+    expect(format(2, 'ensemblePart')).toBeNull()
   })
 })
 

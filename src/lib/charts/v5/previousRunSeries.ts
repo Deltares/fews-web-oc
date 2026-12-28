@@ -34,8 +34,9 @@ function getStyle(
 }
 
 /**
- * The chart with the previous run of one of its series after all others, so those keep their place and with it what is hidden. The same chart
- * when the series is not in it.
+ * The chart with the previous run of one of its series after all others, so
+ * those keep their place and with it what is hidden. The same chart when the
+ * series is not in it.
  */
 export function addPreviousRun(
   chart: ChartConfig,

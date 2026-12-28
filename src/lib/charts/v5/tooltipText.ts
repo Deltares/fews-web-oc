@@ -64,6 +64,7 @@ export function createTooltipFormatters(
   t: Translate,
   d: FormatDate,
   refresh: (formatMissing: TooltipMissingFormatter) => void = () => undefined,
+  getUnit: (markId: string) => string = () => '',
 ) {
   let rows: MissingRows = 'all'
   let counts: RowCounts | undefined
@@ -103,14 +104,20 @@ export function createTooltipFormatters(
 
   // Ensembles describe a distribution and keep their own details
   const formatEntry: TooltipEntryFormatter = (entry, context) => {
-    const outline = formatOutlineEntry(entry, context)
+    const outline = formatOutlineEntry(context, getUnit)
     if (outline === null) return null
     getCounts().values++
     const { kind, ownX } = context
     return ownX === undefined ||
       (kind !== 'series' && kind !== 'layer' && !outline)
       ? outline
-      : { ...outline, details: [...entry.details, d(ownX, 'shortDateTime')] }
+      : {
+          ...outline,
+          details: [
+            ...(outline?.details ?? entry.details),
+            d(ownX, 'shortDateTime'),
+          ],
+        }
   }
 
   function hasRow(hasValues: boolean): boolean {

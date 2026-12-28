@@ -73,7 +73,7 @@ Changing the period in the time control updates the chart range and requested da
 
 With the v5 chart engine, bar series sharing a subplot and value axis are stacked in their configured order. At each timestamp, missing or unreliable values are skipped without hiding bars from other series. Bars on different value axes are rendered separately.
 
-Only bars of the same task run are stacked, together with series without a task run such as measurements. When a chart has series of several runs, the bars of the first run are filled and those of each other run are drawn over them as an outline from zero, so each can be read on the axis.
+Bars of different runs are never stacked. When an axis has bars of more than one run, there is a group for the series without a run, such as measurements, and one for each run. Each group is stacked from zero, so it can be read on the axis. The first group (the measurements, or else the first run) has filled bars, and the others are drawn over it as an outline. With one run, all bars on the axis are stacked.
 
 Ensemble line requests use the v5 native ensemble plot to draw the returned members. Hovering identifies the nearest member and shows its value with the configured unit.
 

@@ -2,6 +2,7 @@ import { bisectLeft } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import { getRunKeys } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getYScaleId, getYScales, type YScale } from './yScales'
@@ -81,43 +82,44 @@ export function getBarSeries(
   )
 }
 
-export interface BarRuns {
-  /** Of the first run, and those without a run, e.g. measurements */
-  filled: ChartSeries[]
-  /** Of each other run, which are drawn as outlines over the filled ones */
-  outlined: ChartSeries[][]
-}
-
 /**
- * The bar series of one axis by task run. Only the bars of one run are stacked:
- * the sum of two forecasts for the same time has no meaning.
+ * The bar series of one axis in groups that are each stacked from zero: the sum
+ * of two forecasts for the same time has no meaning. The first group is filled,
+ * the others are outlines over it.
+ *
+ * With one run there is one group. With more, those without a run, e.g.
+ * measurements, are the first one: under one of the runs they would make that
+ * one look higher than the others.
  */
-export function getBarRuns(barSeries: ChartSeries[]): BarRuns {
-  const [first, ...others] = new Set(
-    barSeries.flatMap(({ taskRunId }) => taskRunId || []),
-  )
-  return {
-    filled: barSeries.filter(
-      ({ taskRunId }) => !taskRunId || taskRunId === first,
-    ),
-    outlined: others.map((run) =>
-      barSeries.filter(({ taskRunId }) => taskRunId === run),
-    ),
-  }
+export function getBarGroups(
+  barSeries: ChartSeries[],
+  forecastLegend?: string,
+): ChartSeries[][] {
+  const keys = getRunKeys(barSeries, forecastLegend)
+  const runs = new Set(keys.filter((key) => key !== undefined))
+  const groups =
+    runs.size > 1
+      ? [undefined, ...runs].map((run) =>
+          barSeries.filter((_, index) => keys[index] === run),
+        )
+      : [barSeries]
+  return groups.filter((group) => group.length > 0)
 }
 
 /** The bars that are drawn for each bar series, stacked or not */
 export function getDrawnBars(
   config: ChartConfig,
   resources: Record<string, Series>,
+  forecastLegend?: string,
 ): Map<ChartSeries, BarRows> {
   const drawn = new Map<ChartSeries, BarRows>()
   const yScales = getYScales(config.yAxis)
   for (const { id: yScale } of yScales) {
-    const { filled, outlined } = getBarRuns(
+    const groups = getBarGroups(
       getBarSeries(config.series, yScale, yScales, resources),
+      forecastLegend,
     )
-    for (const stack of [filled, ...outlined]) {
+    for (const stack of groups) {
       addDrawnBars(drawn, stack, resources)
     }
   }
