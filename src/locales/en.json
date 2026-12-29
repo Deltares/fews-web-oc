@@ -751,6 +751,7 @@
   "sidePanel": {
     "resize": "Resize side panel",
     "more": "More side panels",
+    "panels": "Side panels",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
     "refreshFailed": "Refresh failed",
