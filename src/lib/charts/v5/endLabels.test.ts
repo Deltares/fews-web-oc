@@ -139,6 +139,12 @@ describe('placeEndLabels', () => {
     })
   })
 
+  it('is not on a line that goes on after the end at the same height', () => {
+    const { a } = place([flat('a', 50, 50), flat('b', 50)])
+    expect(Math.abs(a.y - 50)).toBeGreaterThanOrEqual(6)
+    expect(a.x).toBe(54)
+  })
+
   it('is never nearer to the line of another run', () => {
     const lines = [30, 33, 36, 39].map((y, index) => flat(`${index}`, y))
     const places = place(lines)

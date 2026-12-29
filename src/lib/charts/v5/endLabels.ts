@@ -194,7 +194,7 @@ export function placeEndLabels(
       })
       .map((place) => ({
         ...place,
-        cost: place.cost + getCrossedCost(line, place),
+        cost: place.cost + getCrossedCost(line, place, lines),
       }))
       .toSorted((a, b) => a.cost - b.cost)
     if (!best) return []
@@ -300,8 +300,9 @@ function isNearest(
   })
 }
 
-const getCrossedCost = ({ path, width }: Line, place: Place) =>
-  getGap(path, place, width) === 0 ? COSTS.crossed : 0
+/** Of the others only those at the place of its own line can go through it */
+const getCrossedCost = ({ width }: Line, place: Place, lines: Line[]) =>
+  lines.some(({ path }) => getGap(path, place, width) === 0) ? COSTS.crossed : 0
 
 /** From the value that is nearest, so it goes with its line in a zoom */
 function toLabel({ end, path, width }: Line, { left, y }: Place): EndLabel {
