@@ -30,10 +30,10 @@
         >
           <p class="map-status-line__run-text" :title="run.name">
             <span class="map-status-line__long" aria-hidden="true"
-              ><NoticeFlag :word="run.flag" isWarning
+              ><NoticeFlag :word="run.flag" :isWarning="!run.isNote"
             /></span>
             <span class="map-status-line__short" aria-hidden="true"
-              ><NoticeFlag :word="run.shortFlag" isWarning
+              ><NoticeFlag :word="run.shortFlag" :isWarning="!run.isNote"
             /></span>
             <span
               v-if="run.name"

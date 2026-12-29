@@ -5,7 +5,15 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { defineComponent, h, ref, Suspense, type PropType } from 'vue'
+import {
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  onUnmounted,
+  ref,
+  Suspense,
+  type PropType,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -18,6 +26,8 @@ import type { NavigateRoute } from '@/lib/router'
 import { provideMapSync } from '@/services/useMapSync'
 import { provideSelectedElevation } from '@/services/useSelectedElevation'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { usePickedRunsInAddress } from '@/services/usePickedRunsInAddress'
+import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useWorkflowsStore } from '@/stores/workflows'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -73,12 +83,15 @@ const service = {
   chosenStart: '',
   /** Whether the panel knew the chosen run as the current one */
   chosenIsCurrent: undefined as boolean | undefined,
-  /** Requests for runs by id fail */
+  /** Requests for runs by id fail, or wait */
   runsFail: false,
+  runsWait: false,
   /** The layer is observed: it has no run */
   observed: false,
   /** What FEWS says of the run to choose; without it that is not known */
   chosenRun: undefined as object | undefined,
+  /** The node has no data of the run to choose */
+  isChosenUnlisted: false,
   /** The current runs of the node, in place of those of the layers with one */
   currentRuns: undefined as object[] | undefined,
   /** The queries for the current runs of the node */
@@ -400,9 +413,36 @@ function getRunKeywords(query: URLSearchParams) {
 /** By id, or the current ones of the node */
 function answerRuns(query: URLSearchParams) {
   const ids = query.getAll('taskRunIds').flatMap((id) => id.split(','))
-  if (ids.length === 0) return service.currentRuns ?? getRuns()
+  if (ids.length === 0) {
+    const current = service.currentRuns ?? getRuns()
+    // The list of the panel has the older ones too
+    const hasOlder =
+      query.has('startDispatchTime') &&
+      service.chosenRun &&
+      !service.isChosenUnlisted &&
+      !service.runsFail &&
+      !service.runsWait
+    return hasOlder ? [...current, service.chosenRun] : current
+  }
   const known = [service.chosenRun, ...(service.currentRuns ?? getRuns())]
   return known.filter((run) => run && ids.includes((run as { id: string }).id))
+}
+
+function answerRunsRequest(
+  query: URLSearchParams,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const ids = query.getAll('taskRunIds')
+  const hasIds = ids.length > 0
+  service.runQueries.push({
+    ...Object.fromEntries(query),
+    ...(hasIds && { taskRunIds: ids.join(',') }),
+  })
+  let kind: Answer = 'ok'
+  if (hasIds && service.runsFail) kind = 'fail'
+  else if (hasIds && service.runsWait) kind = 'wait'
+  const answer = () => Response.json({ taskRuns: answerRuns(query) })
+  return answerWith(kind, answer, signal)
 }
 
 /** Pictures, legends and capabilities */
@@ -474,10 +514,12 @@ function mockRequests(locations: [number, number][]) {
   service.runStart = undefined
   service.runQueries = []
   service.chosenRun = undefined
+  service.isChosenUnlisted = false
   service.currentRuns = undefined
   service.chosenStart = '2026-12-26T03:00:00Z'
   service.chosenIsCurrent = undefined
   service.runsFail = false
+  service.runsWait = false
   service.observed = false
   service.velocities = undefined
   service.times = undefined
@@ -544,11 +586,7 @@ function mockRequests(locations: [number, number][]) {
       )
     }
     if (url.pathname.endsWith('/taskruns')) {
-      service.runQueries.push(Object.fromEntries(query))
-      if (service.runsFail && query.has('taskRunIds')) {
-        return Promise.resolve(new Response('', { status: 500 }))
-      }
-      return Promise.resolve(Response.json({ taskRuns: answerRuns(query) }))
+      return answerRunsRequest(query, signal)
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(
@@ -573,6 +611,24 @@ const nodeBoxes = {
   basin: { ...reach, minx: '200000', maxx: '900000', miny: '6600000' },
   far: { ...reach, minx: '9000000', maxx: '9400000' },
 }
+
+const RunsPanel = defineAsyncComponent(
+  () => import('@/components/compare/NonCurrentDataPanel.vue'),
+)
+
+/** Opens an address and keeps its runs, as src/App.vue does */
+const RunsInAddress = defineComponent({
+  props: { address: { type: String, required: true } },
+  emits: ['open'],
+  setup(props, { emit }) {
+    usePickedRunsInAddress()
+    void useRouter()
+      .push(props.address)
+      .then(() => emit('open'))
+    onUnmounted(() => useTaskRunsStore().clearPicks())
+    return () => undefined
+  },
+})
 
 /** A map of a node, with buttons for what its web service answers */
 export const Default = defineComponent({
@@ -602,6 +658,15 @@ export const Default = defineComponent({
       type: String as PropType<keyof typeof runSituations>,
       default: undefined,
     },
+    /** Opened at this address, with the picked runs in it */
+    address: { type: String, default: undefined },
+    /** What happens to the request for the runs of the address */
+    runsAnswer: { type: String as PropType<Answer>, default: 'ok' },
+    /** The side panel beside the map */
+    panel: {
+      type: String as PropType<'runs'>,
+      default: undefined,
+    },
   },
   setup(props) {
     mockRequests(props.locations)
@@ -618,6 +683,8 @@ export const Default = defineComponent({
         : []),
     ] as never
     if (props.runs) runSituations[props.runs]()
+    service.runsFail = props.runsAnswer === 'fail'
+    service.runsWait = props.runsAnswer === 'wait'
     void setI18nLanguage(i18n, props.locale)
     const systemTime = useSystemTimeStore()
     const userSettings = useUserSettingsStore()
@@ -747,6 +814,27 @@ export const Default = defineComponent({
       })
 
     const router = useRouter()
+    const isMapShown = ref(true)
+    const isAtAddress = ref(props.address === undefined)
+    if (props.address !== undefined) {
+      const colors = useTaskRunColorsStore()
+      colors.clearColors()
+      colors.colors = ['#2e7d32', '#ffa000', '#8e24aa']
+      choices.push(
+        ['Charts', () => (isMapShown.value = false)],
+        ['Map', () => (isMapShown.value = true)],
+      )
+    }
+    const getPanel = () =>
+      h(
+        'div',
+        {
+          'data-testid': 'panel',
+          style: 'width: 360px; max-width: 100%; height: 100%',
+        },
+        h(RunsPanel, { topologyNode: getNode() }),
+      )
+
     return () =>
       frame(props as unknown as FrameProps, () => [
         h(
@@ -766,13 +854,26 @@ export const Default = defineComponent({
               width: props.width && `${props.width}px`,
             },
           },
-          Array.from({ length: props.maps }, (_, key) =>
-            h('div', { key, style: 'flex: 1; min-width: 0' }, [
-              props.hasLayerControls
-                ? h(Suspense, null, { default: getDisplay })
-                : getDisplay(),
-            ]),
-          ),
+          [
+            // Before the map, as the app is there before its pages
+            props.address !== undefined &&
+              h(RunsInAddress, {
+                address: props.address,
+                onOpen: () => (isAtAddress.value = true),
+              }),
+            ...Array.from(
+              {
+                length: isMapShown.value && isAtAddress.value ? props.maps : 0,
+              },
+              (_, key) =>
+                h('div', { key, style: 'flex: 1; min-width: 0' }, [
+                  props.hasLayerControls
+                    ? h(Suspense, null, { default: getDisplay })
+                    : getDisplay(),
+                ]),
+            ),
+            props.panel && isAtAddress.value && getPanel(),
+          ],
         ),
         h(
           'div',

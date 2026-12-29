@@ -2,9 +2,13 @@
   <div class="non-current-data__panel">
     <div class="tw:flex tw:shrink-0 tw:flex-col tw:gap-2 tw:p-2">
       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <template v-if="runs.picked.length > 0">
+        <template v-if="taskRunsStore.pickedIds.length > 0">
           <output class="tw:text-sm tw:font-semibold">
-            {{ t('workflow.pickedCount', { count: runs.picked.length }) }}
+            {{
+              t('workflow.pickedCount', {
+                count: taskRunsStore.pickedIds.length,
+              })
+            }}
           </output>
           <UiButton
             size="sm"
@@ -73,6 +77,14 @@
               {{ periodTitle(row.period) }}
             </UiButton>
           </div>
+          <div v-else-if="row.kind === 'unknown'" class="tw:my-1 tw:mx-2">
+            <UnknownRunRow
+              :pick="row.pick"
+              :tabbable="tabStop"
+              @remove="removeUnknown(row.pick.taskRunId)"
+              @retry="retryUnknownPicks"
+            />
+          </div>
           <div v-else class="tw:my-1 tw:mx-2">
             <ForecastSummary
               :task="row.run"
@@ -80,7 +92,8 @@
               :startTime="outputRange.outputStartTime"
               :endTime="outputRange.outputEndTime"
               :is-current-users-task="user.isCurrentUser(row.run.userId)"
-              :outside-period="row.outsidePeriod"
+              :outside-period="row.absence === 'outsidePeriod'"
+              :no-data-here="row.absence === 'noDataHere'"
               :on-map="getOnMap(row)"
               :tabbable="tabStop"
               :key="row.run.taskRunId"
@@ -125,6 +138,8 @@ import { toHumanReadableDateTime } from '@/lib/date'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useRunName } from '@/services/useRunName'
+import { retryUnknownPicks } from '@/services/usePickedRuns'
+import { systemTimeAuthority } from '@/services/system-time'
 import { useTasksRuns } from '@/services/useTasksRuns'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -132,9 +147,10 @@ import { useMapRunsStore } from '@/stores/mapRuns'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 
 import ForecastSummary from './ForecastSummary.vue'
+import UnknownRunRow from './UnknownRunRow.vue'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 import { TaskStatus, type TopologyNode } from '@deltares/fews-pi-requests'
-import { useTaskRunsStore } from '@/stores/taskRuns'
+import { useTaskRunsStore, type UnknownPick } from '@/stores/taskRuns'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -167,6 +183,7 @@ const {
   isLoading,
   lastUpdatedTimestamp,
   listPeriod,
+  listNodeId,
   fetch: refreshTaskRuns,
 } = useTasksRuns(period, availableWorkflowsStore.workflowIds, {
   topologyNodeId: () => props.topologyNode?.id,
@@ -208,8 +225,25 @@ function getUnlistedMapRuns(listed: TaskRun[]): TaskRun[] {
   )
 }
 const listedIds = computed(
-  () => new Set(filteredTaskRuns.value.map((run) => run.taskRunId)),
+  () => new Set(allTaskRuns.value.map((run) => run.taskRunId)),
 )
+
+type Absence = 'outsidePeriod' | 'noDataHere'
+
+/** Why the list does not hold a run. Not before FEWS has answered */
+function getAbsence(run: TaskRun): Absence | undefined {
+  const nodeId = props.topologyNode?.id
+  if (listedIds.value.has(run.taskRunId)) return
+  if (lastUpdatedTimestamp.value === null || listNodeId.value !== nodeId) return
+  // FEWS lists the runs with data for the node, from the start of the period
+  const offset = listPeriod.value?.startOffsetSeconds
+  const isInPeriod =
+    offset === undefined ||
+    (run.dispatchTimestamp !== null &&
+      run.dispatchTimestamp >=
+        systemTimeAuthority.now().getTime() + offset * 1000)
+  return nodeId && isInPeriod ? 'noDataHere' : 'outsidePeriod'
+}
 // The time axis of the bars has the picked runs and those of a map too, also
 // outside the period of the list
 const outputRange = computed(() =>
@@ -248,8 +282,9 @@ type Row =
       key: string
       run: TaskRun
       group: 'current' | 'picked' | 'older'
-      outsidePeriod?: boolean
+      absence?: Absence
     }
+  | { kind: 'unknown'; key: string; pick: UnknownPick }
 
 /** Apart from the keys of the other rows */
 const runKey = (taskRunId: string) => `run:${taskRunId}`
@@ -291,8 +326,8 @@ const rows = computed<Row[]>(() => {
   function addRuns(group: 'current' | 'picked' | 'older', items: TaskRun[]) {
     for (const run of items) {
       const id = run.taskRunId
-      const outsidePeriod = group !== 'current' && !listedIds.value.has(id)
-      list.push({ kind: 'run', key: runKey(id), run, group, outsidePeriod })
+      const absence = group === 'current' ? undefined : getAbsence(run)
+      list.push({ kind: 'run', key: runKey(id), run, group, absence })
     }
   }
   if (current.length > 0) {
@@ -300,10 +335,14 @@ const rows = computed<Row[]>(() => {
     list.push({ kind: 'heading', key: 'heading-current', label })
     addRuns('current', current)
   }
-  if (picked.length > 0) {
+  const { unknownPicks } = taskRunsStore
+  if (picked.length > 0 || unknownPicks.length > 0) {
     const label = t('workflow.picked')
     list.push({ kind: 'heading', key: 'heading-picked', label })
     addRuns('picked', picked)
+    for (const pick of unknownPicks) {
+      list.push({ kind: 'unknown', key: runKey(pick.taskRunId), pick })
+    }
   }
   if (older.length > 0) {
     list.push({ kind: 'older', key: 'older' })
@@ -379,14 +418,20 @@ function getOnMap(row: Extract<Row, { kind: 'run' }>): boolean | undefined {
 
 async function clearPicks(): Promise<void> {
   const isKeyboard = document.activeElement?.matches(':focus-visible')
-  for (const run of taskRunsStore.selectedTaskRuns) {
-    taskRunColorsStore.releaseColor(run.taskRunId)
+  for (const id of taskRunsStore.pickedIds) {
+    taskRunColorsStore.releaseColor(id)
   }
-  taskRunsStore.clearSelectedTaskRuns()
+  taskRunsStore.clearPicks()
   // The button goes, so the focus of the keyboard goes into the list
   if (!isKeyboard) return
   await nextTick()
   await list.value?.focusRow(0)
+}
+
+function removeUnknown(taskRunId: string): void {
+  void keepFocus(taskRunId)
+  taskRunsStore.removeUnknownPick(taskRunId)
+  taskRunColorsStore.releaseColor(taskRunId)
 }
 
 const list = useTemplateRef('list')
@@ -409,6 +454,22 @@ async function keepFocus(taskRunId: string): Promise<void> {
   const fallback = Math.min(former, rows.value.length - 1)
   await list.value?.focusRow(index === -1 ? fallback : index)
 }
+
+// The row of a run changes when FEWS answers after "Try again"
+watch(
+  () => taskRunsStore.unknownPicks,
+  (picks, oldPicks) => {
+    const failed = new Set(
+      picks
+        .filter(({ state }) => state === 'failed' || state === 'retrying')
+        .map(({ taskRunId }) => taskRunId),
+    )
+    for (const { taskRunId } of oldPicks) {
+      const isPicked = taskRunsStore.pickedIds.includes(taskRunId)
+      if (isPicked && !failed.has(taskRunId)) void keepFocus(taskRunId)
+    }
+  },
+)
 
 // Only what FEWS answers now says which runs are current
 const currentTasks = computed(() =>

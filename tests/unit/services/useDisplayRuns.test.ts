@@ -57,9 +57,15 @@ test('renews the picks with the task runs of the display', async () => {
   const picks = useTaskRunsStore()
   picks.toggleTaskRun({ taskRunId: 'run-a', isCurrent: true } as TaskRun)
 
+  // From an address, and not in FEWS
+  picks.unknownPicks = [{ taskRunId: 'run-b', state: 'gone' }]
+
   const app = createApp({
     setup() {
-      useDisplayRuns(config, {})
+      const { missingPicks } = useDisplayRuns(config, {})
+      expect(missingPicks.value).toEqual([
+        { taskRunId: 'run-b', reason: 'gone' },
+      ])
       return () => null
     },
   })

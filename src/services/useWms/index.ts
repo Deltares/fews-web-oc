@@ -16,6 +16,8 @@ import {
   provide,
   ref,
   Ref,
+  shallowRef,
+  type ShallowRef,
   toValue,
   watchEffect,
 } from 'vue'
@@ -34,6 +36,7 @@ import { TimeSeriesData } from '@/lib/timeseries/types/SeriesData'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getTimesFromCapabilities } from '@/lib/capabilities'
 import type { LayerState } from '@/lib/map/pictureStatus'
+import type { LayerAnswer } from '@/services/useRunOfMap'
 
 const WMS_LAYER_CAPABILITIES_KEY: InjectionKey<UseWmsReturn> = Symbol(
   'wmsLayerCapabilities',
@@ -50,6 +53,8 @@ export interface UseWmsReturn {
    * again; `failed` until a request succeeds, also with the former capabilities
    */
   state: Ref<LayerState>
+  /** The last answer, with what was asked for it */
+  answer: Readonly<ShallowRef<LayerAnswer | undefined>>
 }
 
 /** The capabilities of a layer, of the current run without a task run */
@@ -75,9 +80,13 @@ async function fetchWmsLayer(
   return layers?.find(({ name }) => name === layerName) ?? layers?.[0]
 }
 
+/**
+ * @param layerName undefined while it is not clear yet what to ask: the layer
+ * is then said to load
+ */
 export function useWmsLayerCapabilities(
   baseUrl: string,
-  layerName: MaybeRefOrGetter<string>,
+  layerName: MaybeRefOrGetter<string | undefined>,
   taskRunId: MaybeRefOrGetter<string | undefined>,
   inheritCapabilities = true,
 ): UseWmsReturn {
@@ -93,6 +102,7 @@ export function useWmsLayerCapabilities(
   const times = ref<Date[]>()
   const timesDefault = ref<Date>()
   const layerCapabilities = ref<Layer>()
+  const answer = shallowRef<LayerAnswer>()
   // Answers can arrive in another order: only the last request counts
   let lastRequest = 0
   /** The layer and task run that the present capabilities are for */
@@ -113,6 +123,12 @@ export function useWmsLayerCapabilities(
     const _layerName = toValue(layerName)
 
     const _taskRunId = toValue(taskRunId)
+    if (_layerName === undefined) {
+      requestedKey = undefined
+      state.value = 'loading'
+      loading.value = false
+      return
+    }
     const key = JSON.stringify([_layerName, _taskRunId])
     if (key !== requestedKey) state.value = _layerName ? 'loading' : 'ready'
     requestedKey = key
@@ -131,6 +147,7 @@ export function useWmsLayerCapabilities(
       loadedKey = key
       setCapabilities(layer)
       state.value = 'ready'
+      answer.value = { layerName: _layerName, taskRunId: _taskRunId, layer }
     } catch (error) {
       console.error(error)
       if (request !== lastRequest) return
@@ -161,6 +178,7 @@ export function useWmsLayerCapabilities(
     refresh,
     loading,
     state,
+    answer,
   }
   provide(WMS_LAYER_CAPABILITIES_KEY, result)
   return result

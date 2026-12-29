@@ -38,6 +38,8 @@ export interface TaskRun {
   whatIfScenario: WhatIfScenarioDescriptor | null
   /** Only of a what-if run, also when its scenario is not looked up */
   isWhatIf?: boolean
+  /** The map layers that the run made; absent when FEWS does not tell */
+  layerIds?: string[]
 }
 
 export function isTaskStatus(value: string): value is TaskStatus {

@@ -14,7 +14,8 @@
             :latitude="props.latitude"
             :longitude="props.longitude"
             :group-id="groupId"
-            v-model:task-run-id="taskRunId"
+            v-model:task-run-id="chosenRunId"
+            :missing-run="missingRun"
             :locations="thresholdLocations"
             :geojson="thresholdGeojson"
             :location-threshold-filter="locationThresholdFilter"
@@ -101,8 +102,10 @@ import type { ScreenshotState } from '@/lib/dynamic-report/screenshotDialog'
 import type { EnsembleSelection } from '@/lib/ensemble'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { useMapThresholds } from '@/services/useMapThresholds'
+import { useRunOfMap } from '@/services/useRunOfMap'
 import { useThresholdKey } from '@/services/useThresholdKey'
 import { useLocationNamesStore } from '@/stores/locationNames'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { roundCoordinateToString } from '@/lib/coordinates'
 
 const SpatialTimeSeriesDisplay = defineAsyncComponent(
@@ -140,13 +143,26 @@ defineExpose({
   },
 })
 
-const taskRunId = ref<string>()
+const taskRunsStore = useTaskRunsStore()
+// A map for a report does not follow the page behind it
+const chosenRunId = ref(
+  props.independentContext ? undefined : taskRunsStore.mapRunId,
+)
+// A pick stays for the next layer. The current run of this layer is not that of
+// the next one, so without a pick the map follows the current run there
 watch(
   () => props.layerName,
   () => {
-    taskRunId.value = undefined
+    const id = chosenRunId.value
+    const isPick = id !== undefined && taskRunsStore.pickedIds.includes(id)
+    if (props.independentContext || !isPick) chosenRunId.value = undefined
   },
 )
+const {
+  shownId: taskRunId,
+  missingRun,
+  noteAnswer,
+} = useRunOfMap(chosenRunId, () => props.layerName)
 
 const locationNamesStore = useLocationNamesStore()
 const userSettings = useUserSettingsStore()
@@ -178,12 +194,14 @@ const {
   loading,
   state: layerState,
   refresh: refreshLayer,
+  answer: layerAnswer,
 } = useWmsLayerCapabilities(
   baseUrl,
-  () => props.layerName,
+  () => (missingRun.value?.reason === 'loading' ? undefined : props.layerName),
   taskRunId,
   !props.independentContext,
 )
+watch(layerAnswer, (answer) => answer && noteAnswer(answer), { flush: 'sync' })
 
 function getDisplayEnabledFromLocationAttributes(
   locations: Location[],

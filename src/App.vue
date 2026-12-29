@@ -37,6 +37,7 @@ import { useWhatIfRunsStore } from './stores/whatIfRuns'
 import { useSystemTimeStore } from './stores/systemTime'
 import { useTimeOfAddress } from './services/useDisplayTime'
 import { usePeriodInAddress } from './services/usePeriodInAddress'
+import { usePickedRunsInAddress } from './services/usePickedRunsInAddress'
 
 import '@/assets/fews-flags.css'
 import { useBaseMapsStore } from './stores/baseMaps'
@@ -68,6 +69,7 @@ const permissionsStore = usePermissionsStore()
 useSystemTimeStore()
 const areSettingsLoaded = ref(false)
 usePeriodInAddress(areSettingsLoaded)
+usePickedRunsInAddress()
 useTimeOfAddress()
 
 async function loadSettings() {

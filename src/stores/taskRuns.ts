@@ -3,9 +3,26 @@ import { isEqual } from 'lodash-es'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+/** A picked run of which only the id is known, as it came in an address */
+export interface UnknownPick {
+  taskRunId: string
+  /**
+   * `retrying` is asked for once more, while all is shown as after the failure.
+   * `gone` only when FEWS has answered, and does not have the run
+   */
+  state: 'loading' | 'failed' | 'retrying' | 'gone'
+}
+
 export const useTaskRunsStore = defineStore('taskRuns', () => {
   const currentTaskRuns = ref<TaskRun[]>([])
   const selectedTaskRuns = ref<TaskRun[]>([])
+  /** Also picked, but not to ask charts and maps for */
+  const unknownPicks = ref<UnknownPick[]>([])
+  /**
+   * The picked run that the maps show, for the next map and the address.
+   * Undefined while they show the current run, whichever that is by then.
+   */
+  const mapRunId = ref<string>()
   /**
    * Current runs that a map was asked to show. A newer run takes their place
    * among the current ones, while the map keeps them.
@@ -43,10 +60,67 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     idsLeftOffMaps.value.delete(taskRun.taskRunId)
     if (index === -1) {
       if (leaveMaps) idsLeftOffMaps.value.add(taskRun.taskRunId)
+      unknownPicks.value = unknownPicks.value.filter(
+        (pick) => pick.taskRunId !== taskRun.taskRunId,
+      )
       selectedTaskRuns.value.push(taskRun)
     } else {
       selectedTaskRuns.value.splice(index, 1)
+      if (mapRunId.value === taskRun.taskRunId) mapRunId.value = undefined
     }
+  }
+
+  /**
+   * Picks the runs of an address, and only those. Of a run that is not known
+   * yet the id is kept, see `unknownPicks`. No map goes to one by itself,
+   * except to `mapId`.
+   */
+  function pickByIds(ids: string[], mapId: string | undefined) {
+    const known = new Map(
+      ids.flatMap((id) => {
+        const run = getTaskRunById(id)
+        return run ? [[id, { ...run }] as const] : []
+      }),
+    )
+    unknownPicks.value = ids
+      .filter((id) => !known.has(id))
+      .map((taskRunId) => ({
+        taskRunId,
+        state: getUnknownPick(taskRunId)?.state === 'gone' ? 'gone' : 'loading',
+      }))
+    selectedTaskRuns.value = [...known.values()]
+    idsLeftOffMaps.value = new Set(ids.filter((id) => id !== mapId))
+    mapRunId.value = mapId
+  }
+
+  function getUnknownPick(taskRunId: string | undefined) {
+    return unknownPicks.value.find((pick) => pick.taskRunId === taskRunId)
+  }
+
+  /** For the picks among these that are still not known */
+  function setPickState(ids: readonly string[], state: UnknownPick['state']) {
+    unknownPicks.value = unknownPicks.value.map((pick) =>
+      ids.includes(pick.taskRunId) ? { ...pick, state } : pick,
+    )
+  }
+
+  function removeUnknownPick(taskRunId: string) {
+    unknownPicks.value = unknownPicks.value.filter(
+      (pick) => pick.taskRunId !== taskRunId,
+    )
+    idsLeftOffMaps.value.delete(taskRunId)
+    if (mapRunId.value === taskRunId) mapRunId.value = undefined
+  }
+
+  /** The picks that an answer tells of are known from now on */
+  function learnUnknownPicks(taskRuns: TaskRun[]) {
+    const learned = taskRuns.filter((run) => getUnknownPick(run.taskRunId))
+    if (learned.length === 0) return
+    const ids = new Set(learned.map((run) => run.taskRunId))
+    unknownPicks.value = unknownPicks.value.filter(
+      (pick) => !ids.has(pick.taskRunId),
+    )
+    selectedTaskRuns.value.push(...learned.map((run) => ({ ...run })))
   }
 
   /**
@@ -93,6 +167,7 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
    * e.g. that it is no longer current. A copy that says the same is left alone.
    */
   function renewTaskRuns(taskRuns: TaskRun[]) {
+    learnUnknownPicks(taskRuns)
     renewCopies(selectedTaskRuns.value, taskRuns)
     renewCopies(keptTaskRuns.value, taskRuns)
   }
@@ -111,8 +186,19 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
   function clearSelectedTaskRuns() {
     // Avoid unnecessary reactivity
     if (selectedTaskRuns.value.length === 0) return
+    if (selectedTaskRuns.value.some((run) => run.taskRunId === mapRunId.value))
+      mapRunId.value = undefined
     selectedTaskRuns.value = []
-    idsLeftOffMaps.value.clear()
+    idsLeftOffMaps.value = new Set(
+      unknownPicks.value.map((pick) => pick.taskRunId),
+    )
+  }
+
+  /** Also those of which only the id is known */
+  function clearPicks() {
+    unknownPicks.value = []
+    mapRunId.value = undefined
+    clearSelectedTaskRuns()
   }
 
   const sortedCurrentTaskRuns = computed(() =>
@@ -129,6 +215,19 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     return previous?.join() === ids.join() ? previous : ids
   })
 
+  /** All picks, in the order in which they were picked */
+  const pickedIds = computed<string[]>((previous) => {
+    const ids = [...selectedTaskRuns.value, ...unknownPicks.value].map(
+      (pick) => pick.taskRunId,
+    )
+    return previous?.join() === ids.join() ? previous : ids
+  })
+
+  /** FEWS is asked for the first time which runs the picks of an address are */
+  const isLoadingPicks = computed(() =>
+    unknownPicks.value.some((pick) => pick.state === 'loading'),
+  )
+
   /** The picked runs that a map goes to by itself */
   const mapTaskRunIds = computed<string[]>((previous) => {
     const ids = selectedTaskRunIds.value.filter(
@@ -141,16 +240,25 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     currentTaskRuns,
     selectedTaskRuns,
     selectedTaskRunIds,
+    unknownPicks,
+    pickedIds,
+    isLoadingPicks,
+    mapRunId,
     mapTaskRunIds,
     previousRunIds,
     sortedCurrentTaskRuns,
     sortedSelectedTaskRuns,
     getTaskRunById,
+    getUnknownPick,
+    pickByIds,
+    setPickState,
+    removeUnknownPick,
     keepTaskRun,
     renewTaskRuns,
     setCurrentTaskRuns,
     taskRunIsSelected,
     toggleTaskRun,
     clearSelectedTaskRuns,
+    clearPicks,
   }
 })

@@ -7,6 +7,7 @@ import {
   type FrameProps,
 } from '@/components/ui/storyFrame'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
+import type { MissingPick } from '@/lib/runs/missingPicks'
 import RunLine from './RunLine.vue'
 
 const NOW = new Date('2026-12-24T18:20:00Z')
@@ -64,6 +65,23 @@ const runsByCase: Record<string, DisplayRun[]> = {
   loading: [],
 }
 
+const missingByCase: Record<string, MissingPick[]> = {
+  gone: [{ taskRunId: 'mc0:7', reason: 'gone' }],
+  several: [
+    { taskRunId: 'mc0:7', reason: 'gone' },
+    { taskRunId: 'mc0:8', reason: 'failed' },
+    {
+      taskRunId: 'mc0:9',
+      reason: 'noData',
+      run: {
+        taskRunId: 'mc0:9',
+        workflowId: 'coastal',
+        timeZeroTimestamp: NOW.getTime() - 30 * HOUR,
+      } as MissingPick['run'],
+    },
+  ],
+}
+
 /** The run line of a time series window */
 export const Line = defineComponent({
   props: {
@@ -76,6 +94,8 @@ export const Line = defineComponent({
     locale: { type: String, default: 'en-GB' },
     /** The display has series of more runs than the line shows */
     severalRuns: { type: Boolean, default: false },
+    /** Picked runs that the display does not show */
+    missing: { type: String, default: undefined },
   },
   setup(props) {
     const opened = ref(0)
@@ -105,6 +125,7 @@ export const Line = defineComponent({
         h('div', { style: { width: props.width }, 'data-testid': 'width' }, [
           h(RunLine, {
             runs: runs.value,
+            missingPicks: missingByCase[props.missing ?? ''],
             now: now.value,
             severalRuns: props.severalRuns,
             newerRun: props.newerRun

@@ -43,7 +43,7 @@
           level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'
         "
       />
-      <template v-if="listCount > 0">
+      <template v-if="hasList">
         <!-- The copy for measuring has the button without its list -->
         <UiButton
           v-if="probe"
@@ -55,7 +55,7 @@
         >
           <RunLineMore
             :text="moreShown"
-            :warning="listHasNonCurrent"
+            :warnings="moreWarnings"
             :warning-text="level < Level.Icons"
             probe
           />
@@ -77,7 +77,7 @@
             >
               <RunLineMore
                 :text="moreShown"
-                :warning="listHasNonCurrent"
+                :warnings="moreWarnings"
                 :warning-text="level < Level.Icons"
               />
             </UiButton>
@@ -85,6 +85,14 @@
           <ul class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0">
             <li v-for="run in runsByIndex" :key="run.key">
               <RunLineEntry :run="run" :now="now" show-index wrap />
+            </li>
+            <li
+              v-for="{ taskRunId, reason, run } in missingPicks"
+              :key="`missing-${taskRunId}`"
+              data-testid="run-line-missing"
+            >
+              {{ run ? getRunName(run) : taskRunId }} ·
+              <span class="tw:text-muted">{{ t(REASONS[reason]) }}</span>
             </li>
           </ul>
         </UiPopover>
@@ -149,6 +157,8 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
+import type { MissingPick } from '@/lib/runs/missingPicks'
+import { useRunName } from '@/services/useRunName'
 import RunLineEntry from './RunLineEntry.vue'
 import RunLineMore from './RunLineMore.vue'
 import RunLineSwitch from './RunLineSwitch.vue'
@@ -158,6 +168,8 @@ import { RunLineLevel as Level } from './runLineLevel'
 const props = defineProps<{
   /** The newest first */
   runs: DisplayRun[]
+  /** The picks that the display shows nothing of */
+  missingPicks?: MissingPick[]
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
@@ -182,6 +194,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { getRunName } = useRunName()
+const REASONS = {
+  gone: 'workflow.runGone',
+  failed: 'workflow.runNotLoaded',
+  noData: 'workflow.noDataHere',
+}
 const selection = computed(() => selectShownRuns(props.runs))
 const newest = computed(() => selection.value.shown.at(0))
 const oldest = computed(() => selection.value.shown.at(1))
@@ -229,17 +247,33 @@ const listHasNonCurrent = computed(() =>
       (run !== oldest.value || props.level >= Level.List),
   ),
 )
+const hasList = computed(
+  () => listCount.value > 0 || !!props.missingPicks?.length,
+)
 const moreText = computed(() =>
-  t('runLine.moreRuns', { count: listCount.value }),
+  listCount.value > 0 ? t('runLine.moreRuns', { count: listCount.value }) : '',
 )
 const moreShown = computed(() =>
-  props.level >= Level.Compact ? `+${listCount.value}` : moreText.value,
+  moreText.value && props.level >= Level.Compact
+    ? `+${listCount.value}`
+    : moreText.value,
+)
+const missingText = computed(() => {
+  const reasons = (props.missingPicks ?? []).map(({ reason }) => reason)
+  const count = reasons.length
+  if (count === 0) return ''
+  const key = new Set(reasons).size > 1 ? 'several' : reasons[0]
+  return t(`runLine.missing.${key}`, { count })
+})
+const moreWarnings = computed(() =>
+  [
+    listHasNonCurrent.value ? t('workflow.nonCurrent') : '',
+    missingText.value,
+  ].filter(Boolean),
 )
 // The name of the button, also when it shows less than this
 const moreLabel = computed(() =>
-  listHasNonCurrent.value
-    ? `${moreText.value}, ${t('workflow.nonCurrent')}`
-    : moreText.value,
+  [moreText.value, ...moreWarnings.value].filter(Boolean).join(', '),
 )
 const runsByIndex = computed(() =>
   props.runs.toSorted((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity)),
@@ -251,16 +285,13 @@ const runsByIndex = computed(() =>
 const row = useTemplateRef<HTMLElement>('row')
 const isListOpen = ref(false)
 let hadFocus = false
+watch(hasList, (hasList) => {
+  hadFocus =
+    !hasList &&
+    (isListOpen.value || !!row.value?.contains(document.activeElement))
+})
 watch(
-  () => listCount.value > 0,
-  (hasList) => {
-    hadFocus =
-      !hasList &&
-      (isListOpen.value || !!row.value?.contains(document.activeElement))
-  },
-)
-watch(
-  () => listCount.value > 0,
+  hasList,
   async (hasList) => {
     if (hasList || !hadFocus || props.probe) return
     isListOpen.value = false

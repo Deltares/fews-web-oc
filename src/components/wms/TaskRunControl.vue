@@ -18,7 +18,7 @@
             :aria-describedby="selectedState ? stateId : undefined"
             class="tw:min-w-0 tw:pe-1"
           >
-            <TaskRunControlItem :item="selectedTaskRun" :warning="warning">
+            <TaskRunControlItem :item="selectedTaskRun" :warning :missing>
               <template #append>
                 <SelectIcon :active="open" />
               </template>
@@ -73,6 +73,8 @@ const props = defineProps<{
   nonCurrentIds?: string[]
   /** What the control has to warn of, in place of the name of the workflow */
   warning?: string
+  /** Why the map does not show the chosen run */
+  missing?: string
 }>()
 const taskRunId = defineModel<string>('taskRunId')
 const emit = defineEmits<{
@@ -125,6 +127,7 @@ const selectedTaskRun = computed(() =>
 /** What is said of the chosen run besides its name */
 const selectedState = computed(
   () =>
+    props.missing ??
     props.warning ??
     (isNonCurrent(selectedTaskRun.value)
       ? t('runNotice.nonCurrent')

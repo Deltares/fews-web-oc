@@ -66,7 +66,7 @@ export function useTasksRuns(
   /** The last answer was a failure; kept while the next request is out */
   const hasFailed = ref(false)
   /** The node of the runs in the list */
-  let listNodeId: string | undefined
+  const listNodeId = shallowRef<string>()
   /** The period of the runs in the list, and that of the request */
   const listPeriod = shallowRef(toValue(dispatchPeriod))
   let filterPeriod = listPeriod.value
@@ -162,7 +162,7 @@ export function useTasksRuns(
         if (currentConversionId !== conversionId) return
 
         allTaskRuns.value = converted
-        listNodeId = nodeId
+        listNodeId.value = nodeId
         listPeriod.value = period
         hasFailed.value = false
 
@@ -210,7 +210,7 @@ export function useTasksRuns(
       isConverting.value = false
     }
     // The list of another node would be read as that of this one
-    if (nodeId === listNodeId) return
+    if (nodeId === listNodeId.value) return
     allTaskRuns.value = []
     lastUpdatedTimestamp.value = null
   })
@@ -281,6 +281,7 @@ export function useTasksRuns(
     lastUpdatedTimestamp,
     /** Undefined or null for all */
     listPeriod,
+    listNodeId,
     outputStartTime,
     outputEndTime,
     isLoading,

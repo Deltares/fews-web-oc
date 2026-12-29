@@ -141,7 +141,7 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
 
   // The picks stay while the panel is closed, so its button says there are
   function pickedRunsStatus(): SidePanelStatus {
-    const count = taskRuns.selectedTaskRuns.length
+    const count = taskRuns.pickedIds.length
     return {
       count,
       color: 'primary',

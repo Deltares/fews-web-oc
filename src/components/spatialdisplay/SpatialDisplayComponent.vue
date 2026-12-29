@@ -280,8 +280,9 @@
               </template>
               <template v-if="isLayerOneButton">
                 <TaskRunControl
-                  v-model:taskRunId="taskRunId"
+                  v-model:taskRunId="chosenRunId"
                   :nonCurrentIds="nonCurrentRunIds"
+                  :missing="missingRunText"
                   class="tw:m-2"
                   @toggle="toggleTaskRun"
                   @pickCurrent="onPickCurrentRun"
@@ -348,9 +349,10 @@
           <template v-if="showLayerControls" #taskRuns>
             <TaskRunControl
               v-if="!isLayerOneButton"
-              v-model:taskRunId="taskRunId"
+              v-model:taskRunId="chosenRunId"
               :nonCurrentIds="nonCurrentRunIds"
               :warning="runSelectWarning"
+              :missing="missingRunText"
               @toggle="toggleTaskRun"
               @pickCurrent="onPickCurrentRun"
             />
@@ -501,10 +503,12 @@ import { useCurrentTime } from '@/services/useCurrentTime'
 import { formatShortTime, getDataInfo, getRunStart } from '@/lib/time/dataInfo'
 import {
   getLegendRun,
+  getMissingRunPlate,
   getRunLine,
   getRunPlate,
   type DataText,
 } from '@/lib/runs/noticeText'
+import type { MissingRun } from '@/lib/runs/missingRun'
 import { useRunNotice, type ShownPicture } from '@/services/useRunNotice'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
 import {
@@ -580,6 +584,7 @@ import { useTaskRunSelection } from '@/services/useTaskRunSelection'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
 import type { ShowOnMapRequest } from '@/services/useShowOnMap'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
+import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useWorkflowsStore } from '@/stores/workflows'
 import CoordinateSelectorMarker from '@/components/wms/CoordinateSelectorMarker.vue'
 import CoordinateSelectorControl from '@/components/map/CoordinateSelectorControl.vue'
@@ -643,6 +648,8 @@ interface Props {
   timesDefault?: Date
   layerCapabilities?: Layer
   layerState?: LayerState
+  /** The chosen run is not there, and the map shows the current one */
+  missingRun?: MissingRun
   /** The capabilities of the layer are asked for now */
   isLayerRequested?: boolean
   /** The node has a grid, also when the name of its layer is not known */
@@ -696,8 +703,16 @@ const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
   trailing: true,
 })
 
-const taskRunId = defineModel<string>('taskRunId')
-const { toggleTaskRun } = useTaskRunSelection(taskRunId, onPickCurrentRun)
+const chosenRunId = defineModel<string>('taskRunId')
+/** The run that the map shows, undefined for the current one */
+const taskRunId = computed(() =>
+  props.missingRun ? undefined : chosenRunId.value,
+)
+const { toggleTaskRun } = useTaskRunSelection(chosenRunId, {
+  onPickCurrent: onPickCurrentRun,
+  isKept: !props.independentContext,
+  getShownId: () => taskRunId.value,
+})
 
 const currentElevation = useSelectedElevation()
 const minElevation = ref<number>(-Infinity)
@@ -726,11 +741,21 @@ const {
   goToNearest,
   releaseTime,
 } = useDisplayTime(!props.independentContext && !hasProvidedSelectedDate())
-if (taskRunId.value !== undefined) holdTime()
 // Set follow now to false when a task run is selected because taskRun data is typically historical data,
-// so it doesn't make sense to follow now.
-watch(taskRunId, () => {
-  if (taskRunId.value !== undefined) holdTime()
+// so it doesn't make sense to follow now. The same for the next node, which starts to follow now.
+// A map that opens with a run first follows, as it has no time yet to stay at.
+let isHoldWanted = taskRunId.value !== undefined
+function holdTimeOfRun() {
+  if (!isHoldWanted || !selectedDateOfSlider.value) return
+  isHoldWanted = false
+  holdTime()
+}
+holdTimeOfRun()
+watch(selectedDateOfSlider, holdTimeOfRun)
+watch([taskRunId, () => props.nodeId, () => props.layerName], ([id]) => {
+  isHoldWanted = id !== undefined
+  if (isHoldWanted) holdTimeOfRun()
+  else if (props.missingRun) releaseTime()
 })
 
 const locationToChildrenMap = computed(() =>
@@ -777,6 +802,11 @@ watch(
   (times) => {
     // The chosen time is still there when a next try succeeds
     if (props.layerState === 'failed') return
+    // After a layer without times there is no time to stay at
+    if (times?.length && isTimeHeld.value && !selectedDateOfSlider.value) {
+      isHoldWanted = taskRunId.value !== undefined
+      releaseTime()
+    }
     if (!times || times.length === 0) {
       // Nor is it lost on a map without times
       if (!doFollowNow.value && !props.independentContext) {
@@ -1055,6 +1085,7 @@ const screenshotState = useScreenshotState({
 defineExpose({ getScreenshotState: () => screenshotState.value })
 
 const workflowsStore = useWorkflowsStore()
+const workflowsOfRuns = useAvailableWorkflowsStore()
 
 const showLocationsLayer = ref<boolean>(props.settings.locationsLayer.show)
 watch(
@@ -1445,10 +1476,24 @@ const dataInfo = computed<(string | DataText)[]>(() => {
   return info.map((text) => `${prefix}${text}`)
 })
 
-const runPlate = computed(() =>
-  showLayer.value && runNotice.value
-    ? getRunPlate(runNotice.value, textContext.value)
-    : undefined,
+const missingRunPlate = computed(() => {
+  const { missingRun: missing } = props
+  if (!missing || !showLayer.value || isKeptShown.value) return undefined
+  // A layer without a run, such as observed rain, shows no current run either
+  if (props.layerState === 'loading' || !runStart.value) return undefined
+  const workflow = workflowsOfRuns.byId(missing.run?.workflowId ?? '')?.name
+  return getMissingRunPlate(missing, workflow, textContext.value)
+})
+/** In place of the name of the run, which the map does not show */
+const missingRunText = computed(() => {
+  const reason = props.missingRun?.reason
+  return reason && t(`runNotice.missingShort.${reason}`)
+})
+const runPlate = computed(
+  () =>
+    (showLayer.value && runNotice.value
+      ? getRunPlate(runNotice.value, textContext.value)
+      : undefined) ?? missingRunPlate.value,
 )
 
 // Where the plate would cover the legend, it is left out, and the select of
@@ -1472,7 +1517,7 @@ const runSelectWarning = computed(() => {
   if (!runPlate.value || isPlateIn.value || !hasRunSelect.value) {
     return undefined
   }
-  const { kind, name } = runNotice.value!
+  const { kind, name } = runNotice.value ?? {}
   return kind === 'whatIf'
     ? (name ?? t('runNotice.whatIf'))
     : t('runNotice.notCurrent')
@@ -1490,6 +1535,8 @@ const isAgeLeftToLegend = computed(
   () => !!showDateTimeSlider.value && isDataInfoOmitted.value,
 )
 const legendRun = computed(() => {
+  const missing = missingRunPlate.value
+  if (missing) return { flag: missing.shortFlag, text: missing.t0 }
   if (!showLayer.value || !runNotice.value) return undefined
   const line = getLegendRun(
     runNotice.value,

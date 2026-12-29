@@ -5,11 +5,18 @@
       <!-- A warning lies over the name, so that the control keeps its size and
            nothing around it moves -->
       <span class="selected-task-run-title tw:relative">
-        <span class="tw:block tw:truncate" :class="{ 'tw:invisible': warning }">
+        <span v-if="missing" class="tw:block tw:truncate" :title="missing">
+          {{ missing }}
+        </span>
+        <span
+          v-else
+          class="tw:block tw:truncate"
+          :class="{ 'tw:invisible': warning }"
+        >
           {{ workflowName }}
         </span>
         <span
-          v-if="warning"
+          v-if="warning && !missing"
           class="tw:absolute tw:inset-0 tw:truncate"
           :title="warning"
           data-testid="run-select-warning"
@@ -47,6 +54,8 @@ interface Props {
   nonCurrent?: boolean
   /** Shown in place of the name of the workflow */
   warning?: string
+  /** The same, when the map does not show this run at all */
+  missing?: string
 }
 const { item } = defineProps<Props>()
 const { t } = useI18n()

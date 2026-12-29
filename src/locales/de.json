@@ -602,7 +602,19 @@
     "showCurrent": "Aktuellen anzeigen",
     "current": "Aktuell",
     "iconsNotFollowing": "Symbole folgen diesem Lauf nicht",
-    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf"
+    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf",
+    "showsCurrent": "Zeigt den aktuellen Lauf",
+    "missing": {
+      "noPicture": "{run} hat hier kein Bild",
+      "failed": "der ausgewählte Lauf ist nicht geladen",
+      "gone": "der ausgewählte Lauf ist nicht mehr in FEWS"
+    },
+    "missingShort": {
+      "noPicture": "Hier kein Bild",
+      "loading": "Wird geladen…",
+      "failed": "Lauf nicht geladen",
+      "gone": "Nicht mehr in FEWS"
+    }
   },
   "keptPicture": {
     "keep": "Als B behalten",
@@ -796,7 +808,14 @@
     },
     "outputStart": "Hindcast ab {time}",
     "outputEnd": "Vorhersage bis {time}",
-    "dispatched": "gestartet {time}"
+    "dispatched": "gestartet {time}",
+    "noDataHere": "keine Daten in dieser Anzeige",
+    "runGone": "Lauf nicht mehr in FEWS",
+    "runGoneHint": "Oder Sie haben keinen Zugriff darauf",
+    "runNotLoaded": "Lauf nicht geladen",
+    "runLoading": "Lauf wird geladen…",
+    "picksNotInAddress": "Nicht alle ausgewählten Läufe passen in die Adresse: Ein Link oder ein Neuladen behält höchstens {max}.",
+    "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele."
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -856,6 +875,12 @@
     "old": "{age} alt",
     "ahead": "in {age}",
     "moreRuns": "+{count} Lauf | +{count} Läufe",
+    "missing": {
+      "gone": "+{count} Lauf nicht mehr in FEWS | +{count} Läufe nicht mehr in FEWS",
+      "failed": "+{count} Lauf nicht geladen | +{count} Läufe nicht geladen",
+      "noData": "+{count} Lauf ohne Daten hier | +{count} Läufe ohne Daten hier",
+      "several": "+{count} Läufe nicht gezeigt"
+    },
     "allRuns": "Läufe in dieser Anzeige",
     "newerRunInProgress": "Neuerer Lauf in Arbeit",
     "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."

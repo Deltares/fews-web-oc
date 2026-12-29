@@ -22,6 +22,7 @@ import {
   getReplacedRunIds,
   type DisplayRun,
 } from '@/lib/runs/displayRuns'
+import { getMissingPicks } from '@/lib/runs/missingPicks'
 import {
   formatRunSummary,
   formatRunDate,
@@ -227,8 +228,17 @@ export function useDisplayRuns(
   })
   useShownRunNumbers(numbers)
 
+  /** The picks that the display shows nothing of */
+  const missingPicks = computed(() =>
+    getMissingPicks(toValue(config), {
+      known: taskRunsStore.selectedTaskRuns,
+      unknown: taskRunsStore.unknownPicks,
+    }),
+  )
+
   return {
     runs,
+    missingPicks,
     replacedRunIds,
     severalRuns,
     runMarks,
