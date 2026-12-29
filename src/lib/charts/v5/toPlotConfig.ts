@@ -698,6 +698,10 @@ function createEnsembleMark(
       stroke: styleValue(item, 'stroke'),
       width: styleNumber(item, 'stroke-width', 1),
       opacity: 1,
+      // The pattern of a run; with one run the members stay as they were
+      strokeDasharray: item.runLabel
+        ? styleValue(item, 'stroke-dasharray')
+        : undefined,
     },
     spread: false,
     median: false,

@@ -66,6 +66,30 @@ const toStyle = (type: string, color: string, isDashed: boolean) => ({
   ...(isDashed ? { 'stroke-dasharray': '5 5' } : {}),
 })
 
+interface Forecast {
+  place: string
+  hours: [number, number]
+  value: Wave
+  step: number
+}
+
+/** One line, or the members of an ensemble around it */
+function addForecast(
+  all: Record<string, Series>,
+  key: string,
+  { place, hours, value, step }: Forecast,
+  members: number,
+) {
+  if (members === 0) all[key] = toSeries(place, hours, value, step)
+  for (let member = 0; member < members; member++) {
+    const part = members === 1 ? 0 : member / (members - 1) - 0.5
+    const wave: Wave = (hour) => 1 + (value(hour) - 1) * (1 + part / 3)
+    const series = toSeries(place, hours, wave, step)
+    series.ensemble = { requestKey: key, memberId: `${member}` }
+    all[`${key}[made-up:${member}]`] = series
+  }
+}
+
 /** A line without a run, close to that of the first run */
 const MEASURED: ChartSeries = {
   id: 'measured',
@@ -108,6 +132,8 @@ export const Runs = defineComponent({
     unnumbered: { type: Boolean, default: false },
     /** All runs have the same values at their end */
     sameEnd: { type: Boolean, default: false },
+    /** Of each forecast, which is an ensemble then */
+    members: { type: Number, default: 0 },
     /** A line of measurements just below that of the first run */
     measured: { type: Boolean, default: false },
     /** The value of a threshold */
@@ -160,7 +186,13 @@ export const Runs = defineComponent({
           const place = `place-${line}`
           const id = `${index}-${line}`
           all[`h${id}`] = toSeries(place, [-72, first], value, step)
-          all[`f${id}`] = toSeries(place, [first, last], value, step)
+          const hours: [number, number] = [first, last]
+          addForecast(
+            all,
+            `f${id}`,
+            { place, hours, value, step },
+            props.members,
+          )
         }
       }
       if (props.measured)
