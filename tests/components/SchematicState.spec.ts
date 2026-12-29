@@ -49,18 +49,24 @@ const caches = (page: Page) =>
       .map(({ cache }) => cache),
   )
 
-/** The page is hidden and visible again, after a while */
-async function comeBack(page: Page) {
-  await page.clock.fastForward(15_000)
-  await page.evaluate(() => {
-    for (const state of ['hidden', 'visible']) {
+/** Another tab is in front, or this one again */
+const setVisible = (page: Page, isVisible: boolean) =>
+  page.evaluate(
+    (state) => {
       Object.defineProperty(document, 'visibilityState', {
         configurable: true,
         get: () => state,
       })
       document.dispatchEvent(new Event('visibilitychange'))
-    }
-  })
+    },
+    isVisible ? 'visible' : 'hidden',
+  )
+
+/** The page is hidden and visible again, after a while */
+async function comeBack(page: Page, ms = 15_000) {
+  await setVisible(page, false)
+  await page.clock.fastForward(ms)
+  await setVisible(page, true)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -135,6 +141,33 @@ test.describe('a schematic with a time slider', () => {
     await expect(spinner(page)).toBeHidden()
   })
 
+  test('offers no Retry while another time loads', async ({ mount, page }) => {
+    await open(mount, page)
+    await set(page, { drawings: 'fail' })
+    await press(page, 'Next time step')
+    const retry = page.getByRole('button', { name: 'Retry' })
+    await expect(retry).toBeVisible()
+    await set(page, { drawings: 'wait' })
+    await press(page, 'Next time step')
+    await expect(retry).toHaveCount(0)
+    await expect(says(page)).toContainText('Still showing 18:00.')
+    await expect.poll(() => lastAsked(page)).toBe('20')
+    await answer(page)
+    await expect(says(page)).toHaveText('')
+  })
+
+  test('says it when the list of drawings never comes', async ({
+    mount,
+    page,
+  }) => {
+    await mount(`${story}/Default`, { server: { list: 'wait' } })
+    await page.clock.fastForward(61_000)
+    await expect(says(page)).toContainText(
+      'Could not load the list of drawings.',
+    )
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+  })
+
   test('shows no drawing of another panel', async ({ mount, page }) => {
     await open(mount, page)
     await set(page, { drawings: 'fail' })
@@ -207,6 +240,29 @@ test.describe('a schematic with a time slider', () => {
       await expect(alerts(page)).toHaveCount(2)
     })
 
+    test('without an answer does not count for the next one', async ({
+      mount,
+      page,
+    }) => {
+      const gate = page.locator('#gate rect')
+      const opened = page.getByTestId('opened')
+      await open(mount, page, {
+        server: { clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'wait' } },
+      })
+      await gate.click()
+      await page.waitForTimeout(300)
+      await set(page, {
+        clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'works' },
+      })
+      await gate.click()
+      await expect(opened).toHaveText('gate-1')
+      await set(page, {
+        clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'nothing' },
+      })
+      await gate.click()
+      await expect(alerts(page)).toHaveCount(1)
+    })
+
     for (const [works, fails] of [
       ['LEFTSINGLECLICK', 'WEBOCDASHBOARD'],
       ['WEBOCDASHBOARD', 'LEFTSINGLECLICK'],
@@ -256,6 +312,47 @@ test.describe('a schematic with a time slider', () => {
       await set(page, { drawings: 'ok' })
       await comeBack(page)
       await expect(says(page)).toHaveText('')
+    })
+
+    test('says the day of a drawing that is not refreshed for long', async ({
+      mount,
+      page,
+    }) => {
+      await open(mount, page, { panel: 'pumps' })
+      await set(page, { drawings: 'fail' })
+      await comeBack(page)
+      await expect(says(page)).toContainText('loaded at 18:00.')
+      await page.clock.fastForward('25:00:00')
+      await expect(says(page)).toHaveText(
+        'Could not refresh. This drawing was loaded at Dec 29, 18:00.',
+      )
+    })
+
+    test('tells that a drawing is old while the next one loads', async ({
+      mount,
+      page,
+    }) => {
+      await open(mount, page, { panel: 'pumps' })
+      await set(page, { drawings: 'wait' })
+      await comeBack(page, 3 * 3_600_000)
+      await expect(says(page)).toHaveText('This drawing was loaded at 18:00.')
+      await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+      await answer(page)
+      await expect(says(page)).toHaveText('')
+    })
+
+    test('of a fixed time is every five minutes', async ({ mount, page }) => {
+      await open(mount, page)
+      await press(page, 'Previous time step')
+      await expect(drawing(page)).toContainText('T17:00')
+      for (let minute = 1; minute <= 4; minute++) {
+        await page.clock.fastForward(60_000)
+        await page.waitForTimeout(100)
+      }
+      expect(await asked(page)).toEqual(['18', '17'])
+      await page.clock.fastForward(60_000)
+      await page.clock.fastForward(5000)
+      await expect.poll(() => asked(page)).toEqual(['18', '17', '17'])
     })
 
     test('loads again when the display goes back to now', async ({
@@ -449,6 +546,48 @@ test.describe('schematics in a dashboard with one time', () => {
     await expect(time).toContainText('T19:00')
     await expect(time).toContainText(/T2[0-2]:00/)
     await press(page, 'Pause')
+  })
+
+  test('loads from the server again when the dashboard goes back to now', async ({
+    mount,
+    page,
+  }) => {
+    await open(mount, page, { panels: ['river'] })
+    expect(await caches(page)).toEqual(['reload'])
+    const follow = page.getByRole('button', { name: /^Follow/ })
+    await follow.click()
+    await page.clock.fastForward(15_000)
+    expect(await asked(page)).toEqual(['18'])
+    await follow.click()
+    await expect.poll(() => asked(page)).toEqual(['18', '18'])
+  })
+
+  test('refreshes the panels one after the other', async ({ mount, page }) => {
+    await open(mount, page, { panels: ['river', 'canal', 'pumps'] })
+    await page.clock.fastForward(60_000)
+    for (let second = 0; second < 5; second++) await page.clock.runFor(1000)
+    const times = await page.evaluate(() =>
+      (globalThis as unknown as ServerWindow).ssdServer.requests
+        .filter(({ request }) => request === 'GetDisplay')
+        .slice(3)
+        .map(({ at }) => at),
+    )
+    expect(times).toHaveLength(3)
+    const [first, second, third] = times.toSorted((a, b) => a - b)
+    expect(second - first).toBeGreaterThanOrEqual(400)
+    expect(third - second).toBeGreaterThanOrEqual(400)
+  })
+
+  test('a covered panel does not play along', async ({ mount, page }) => {
+    await open(mount, page, { panels: ['river', 'canal'] })
+    await press(page, 'Enlarge river')
+    await press(page, 'Play')
+    await expect.poll(async () => (await asked(page, 'river')).length).toBe(3)
+    await press(page, 'Pause')
+    const last = await asked(page, 'river').then((times) => times.at(-1))
+    expect(await asked(page, 'canal')).toEqual(['18'])
+    await press(page, 'Restore river')
+    await expect.poll(() => asked(page, 'canal')).toEqual(['18', last])
   })
 
   test('does not refresh a panel that is covered, until it is seen', async ({

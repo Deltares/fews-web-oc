@@ -24,8 +24,10 @@ export interface UseSsdCapabilitiesReturn {
   reload: () => Promise<void>
 }
 
-/** When the list of drawings and the drawing itself are loaded again */
-export const ssdRefreshOptions = {
+/** Then the list of drawings has failed, instead of loading for ever */
+const LIST_TIMEOUT_MS = 60_000
+
+const refreshOptions = {
   policies: [
     'onSystemTick',
     'onInterval',
@@ -49,10 +51,6 @@ export function useSsdCapabilities(
   baseUrl: string,
   panelId: MaybeRefOrGetter<string>,
 ): UseSsdCapabilitiesReturn {
-  const ssdProvider = new SsdWebserviceProvider(baseUrl, {
-    transformRequestFn: createTransformRequestFn(),
-  })
-
   const isReady = ref(false)
   const isLoading = ref(false)
   const capabilities = ref<SsdGetCapabilitiesResponse>()
@@ -69,19 +67,35 @@ export function useSsdCapabilities(
     isLoading.value = true
     isReady.value = false
 
+    const controller = new AbortController()
+    const ssdProvider = new SsdWebserviceProvider(baseUrl, {
+      transformRequestFn: createTransformRequestFn({ controller }),
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const isLate = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('No answer in time'))
+        controller.abort()
+      }, LIST_TIMEOUT_MS)
+    })
+
     try {
-      capabilities.value = await ssdProvider.getCapabilities()
+      capabilities.value = await Promise.race([
+        ssdProvider.getCapabilities(),
+        isLate,
+      ])
       error.value = undefined
     } catch {
       error.value = 'error-loading'
     } finally {
+      clearTimeout(timer)
       isLoading.value = false
       isReady.value = true
     }
   }
 
   useRefreshCoordinator(loadCapabilities, {
-    ...ssdRefreshOptions,
+    ...refreshOptions,
     immediateCallback: true,
   })
 

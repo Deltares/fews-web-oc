@@ -17,9 +17,10 @@ async function setup({ isKnown = true } = {}) {
   const wanted = ref(isKnown ? '1' : undefined)
   const isTimeBusy = ref(false)
   const isHidden = ref(false)
+  const isLive = ref(true)
   const reload = vi.fn(() => Promise.resolve())
   const display = scope.run(() =>
-    useSsdDrawing({ panelId, wanted, isTimeBusy, isHidden, reload }),
+    useSsdDrawing({ panelId, wanted, isTimeBusy, isHidden, isLive, reload }),
   )!
   const pass = async (ms: number) => {
     await nextTick()
@@ -30,7 +31,16 @@ async function setup({ isKnown = true } = {}) {
     await pass(0)
   }
   await pass(0)
-  return { ...display, panelId, isTimeBusy, isHidden, reload, pass, want }
+  return {
+    ...display,
+    panelId,
+    isTimeBusy,
+    isHidden,
+    isLive,
+    reload,
+    pass,
+    want,
+  }
 }
 
 describe('what a schematic display asks for', () => {
@@ -123,35 +133,106 @@ describe('what is drawn', () => {
   })
 })
 
-describe('a refresh', () => {
-  it('is not for a drawing that is new or still loads', async () => {
-    const { reload, refreshWhenNeeded, onLoad, pass } = await setup()
+describe('a hidden display', () => {
+  it('loads once when it can be seen again', async () => {
+    const { asked, want, pass, onLoad, isHidden, isTimeBusy } = await setup()
     onLoad('1')
-    refreshWhenNeeded()
+    isHidden.value = true
+    isTimeBusy.value = true
+    for (const src of ['2', '3', '4']) {
+      await want(src)
+      await pass(1000)
+      expect(asked.value).toBe('1')
+    }
+    isHidden.value = false
+    await pass(0)
+    expect(asked.value).toBe('4')
+  })
+})
+
+describe('a refresh', () => {
+  const minute = 60_000
+
+  it('is not for a drawing that is new or still loads', async () => {
+    const { reload, refreshSoon, onLoad, pass } = await setup()
+    await pass(30_000)
+    refreshSoon()
     expect(reload).not.toHaveBeenCalled()
-    await pass(10_000)
-    refreshWhenNeeded()
-    refreshWhenNeeded()
+    onLoad('1')
+    refreshSoon()
+    refreshSoon()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('does not take the place of a slow request', async () => {
-    const { reload, refreshWhenNeeded, pass } = await setup()
-    await pass(30_000)
-    refreshWhenNeeded()
-    expect(reload).not.toHaveBeenCalled()
+  it('is each minute for a drawing of now, and every five for a fixed time', async () => {
+    const { reload, refreshRegularly, onLoad, isLive, pass } = await setup()
+    onLoad('1')
+    const passMinutes = async (count: number) => {
+      for (let index = 0; index < count; index++) {
+        await pass(minute - 5000)
+        refreshRegularly()
+        await pass(5000)
+      }
+    }
+    await passMinutes(3)
+    expect(reload).toHaveBeenCalledTimes(3)
+    isLive.value = false
+    await passMinutes(4)
+    expect(reload).toHaveBeenCalledTimes(3)
+    await passMinutes(1)
+    expect(reload).toHaveBeenCalledTimes(4)
+    await passMinutes(5)
+    expect(reload).toHaveBeenCalledTimes(5)
+  })
+
+  it('is not at the same moment for several displays', async () => {
+    const displays = [await setup(), await setup(), await setup()]
+    for (const { onLoad } of displays) onLoad('1')
+    await displays[0].pass(minute)
+    for (const { refreshRegularly } of displays) refreshRegularly()
+    const isLoaded = () =>
+      displays.filter(({ reload }) => reload.mock.calls.length > 0).length
+    const counts = new Set<number>()
+    for (let ms = 0; ms <= 5000; ms += 250) {
+      await displays[0].pass(ms === 0 ? 0 : 250)
+      counts.add(isLoaded())
+    }
+    expect(counts).toContain(1)
+    expect(counts).toContain(2)
+    expect(isLoaded()).toBe(3)
   })
 
   it('of a hidden drawing waits until it can be seen', async () => {
-    const { reload, refreshWhenNeeded, onLoad, isHidden, pass } = await setup()
+    const { reload, refreshRegularly, onLoad, isHidden, pass } = await setup()
     onLoad('1')
     isHidden.value = true
-    await pass(10_000)
-    refreshWhenNeeded()
-    refreshWhenNeeded()
+    await pass(minute)
+    refreshRegularly()
+    await pass(5000)
     expect(reload).not.toHaveBeenCalled()
     isHidden.value = false
     await nextTick()
     expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells that the drawing is old, only as long as it takes', async () => {
+    const { reload, refreshSoon, onLoad, isOld, pass } = await setup()
+    onLoad('1')
+    let answer = () => {}
+    reload.mockImplementation(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    )
+    await pass(5 * minute)
+    refreshSoon()
+    expect(isOld.value).toBe(false)
+    answer()
+    await pass(60 * minute)
+    expect(isOld.value).toBe(false)
+    refreshSoon()
+    expect(isOld.value).toBe(true)
+    onLoad('1')
+    answer()
+    await pass(0)
+    expect(isOld.value).toBe(false)
   })
 })

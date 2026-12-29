@@ -39,7 +39,7 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { formatPictureTimes } from '@/lib/map/pictureStatus'
 import type { DrawingStatus } from '@/lib/ssd/drawingStatus'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
-import { systemTimeAuthority } from '@/services/system-time'
+import { useCurrentTime } from '@/services/useCurrentTime'
 
 const props = defineProps<{
   status?: DrawingStatus
@@ -56,9 +56,14 @@ const { t } = useI18n()
 const panel = useDashboardPanel()
 const hasCorner = computed(() => !!panel && !panel.hasActions.value)
 
-const canRetry = computed(
-  () => props.status !== undefined && props.status.kind !== 'outside',
-)
+const canRetry = computed(() => {
+  const { status } = props
+  if (status?.kind === 'failed') return status.canRetry
+  return status?.kind === 'notRefreshed' || status?.kind === 'listFailed'
+})
+
+// The text gets a date when the day changes, also when nothing else does
+const currentTime = useCurrentTime()
 
 const text = computed(() => (props.status ? getText(props.status) : undefined))
 
@@ -67,7 +72,9 @@ function getText(status: DrawingStatus): string {
     case 'failed':
       return getFailedText(status)
     case 'notRefreshed':
-      return t('ssd.notRefreshed', { time: getLoadedTime(status.loadedAt) })
+      return `${t('ssd.notRefreshed')} ${t('ssd.loadedAt', { time: getLoadedTime(status.loadedAt) })}`
+    case 'old':
+      return t('ssd.loadedAt', { time: getLoadedTime(status.loadedAt) })
     case 'listFailed':
       return status.isLatestShown
         ? `${t('ssd.listFailed')} ${t('ssd.showingLatest')}`
@@ -97,7 +104,7 @@ function getFailedText({
 }
 
 function getLoadedTime(loadedAt: Date): string {
-  const dates = [loadedAt, systemTimeAuthority.now()] as const
+  const dates = [loadedAt, currentTime.value] as const
   // In whole minutes: seconds say no more here
   const [loaded, now] = dates.map((date) => new Date(date).setSeconds(0, 0))
   return formatPictureTimes(new Date(loaded), new Date(now))[0]

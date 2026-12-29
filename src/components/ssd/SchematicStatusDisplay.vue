@@ -82,11 +82,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useAlertsStore } from '@/stores/alerts.ts'
 import { configManager } from '@/services/application-config/index.ts'
-import {
-  ssdRefreshOptions,
-  useSsd,
-  useSsdCapabilities,
-} from '@/services/useSsd/index.ts'
+import { useSsd, useSsdCapabilities } from '@/services/useSsd/index.ts'
 import { useSsdDrawing } from '@/services/useSsdDrawing'
 import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
@@ -98,7 +94,11 @@ import SsdComponent, {
 } from '@/components/ssd/SsdComponent.vue'
 import SsdStatusLine from '@/components/ssd/SsdStatusLine.vue'
 import { breakpoints } from '@/services/useBreakpoints'
-import { useElementSize } from '@vueuse/core'
+import {
+  useDocumentVisibility,
+  useElementSize,
+  useElementVisibility,
+} from '@vueuse/core'
 import {
   getDefaultSettings,
   type ComponentSettings,
@@ -107,6 +107,7 @@ import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import {
   hasProvidedSelectedDate,
   useIsProvidedDateBusy,
+  useIsProvidedDateFollowingNow,
   useSelectedDate,
 } from '@/services/useSelectedDate'
 import { useDisplayTime } from '@/services/useDisplayTime'
@@ -182,6 +183,14 @@ const isAnyTimeBusy = computed(
   () => isTimeBusy.value || isProvidedDateBusy.value,
 )
 
+// The slider can be that of the dashboard
+const isProvidedDateFollowingNow = useIsProvidedDateFollowingNow()
+const isFollowingNow = computed(() =>
+  dateTimeSliderEnabled.value
+    ? doFollowNow.value
+    : isProvidedDateFollowingNow.value,
+)
+
 // Only with its dates the display can tell what to load for the time. Until
 // then it would load its latest state first, which is wrong for a chosen time
 // and double for now. A list that does not come does not hold up now.
@@ -196,9 +205,7 @@ const isWaitingForDates = computed(() => {
     // The slider is about to go to one of the dates
     return dates.value.length > 0 && !selectedDate.value
   }
-  const isTimeChosen = dateTimeSliderEnabled.value
-    ? !doFollowNow.value
-    : selectedDate.value !== undefined
+  const isTimeChosen = selectedDate.value !== undefined && !isFollowingNow.value
   return isTimeChosen || !isTooLate.value
 })
 
@@ -221,38 +228,56 @@ const wantedSrc = computed(() =>
   isWaitingForDates.value || !props.panelId ? undefined : src.value,
 )
 
+const drawingArea = useTemplateRef('drawingArea')
 const panel = useDashboardPanel()
+const pageVisibility = useDocumentVisibility()
+const isInView = useElementVisibility(drawingArea, { initialValue: true })
+/** Behind another tab, behind an enlarged panel or scrolled out of sight */
+const isHidden = computed(
+  () =>
+    pageVisibility.value !== 'visible' ||
+    !!panel?.hidden.value ||
+    !isInView.value,
+)
+
+/** What is asked for is of now, so the browser must not have it in its cache */
+const isLive = computed(
+  () =>
+    isFollowingNow.value ||
+    (wantedSrc.value !== undefined && !getDrawingTime(wantedSrc.value)),
+)
+
 const {
   asked: askedSrc,
   drawn,
   drawnTime,
   failed,
   isLoading,
+  isOld,
   onLoad,
   onLoadError,
   refresh,
-  refreshWhenNeeded,
+  refreshSoon,
+  refreshRegularly,
 } = useSsdDrawing({
   panelId: () => props.panelId,
   wanted: wantedSrc,
   isTimeBusy: isAnyTimeBusy,
-  isHidden: () => !!panel?.hidden.value,
+  isLive,
+  isHidden,
   reload: () => ssdComponent.value?.refresh(),
 })
-useRefreshCoordinator(refreshWhenNeeded, ssdRefreshOptions)
-
-/** What is asked for is of now, so the browser must not have it in its cache */
-const isLive = computed(
-  () =>
-    (dateTimeSliderEnabled.value && doFollowNow.value) ||
-    (askedSrc.value !== undefined && !getDrawingTime(askedSrc.value)),
-)
+// Every minute, and also when FEWS does not answer what time it is
+useRefreshCoordinator(refreshRegularly, {
+  policies: ['onSystemTick', 'onInterval'],
+  intervalMs: 1000 * 60 * 5,
+})
 // Back to now can be at the same drawing, which then has to be loaded again.
 // The slider first gets to go to another one.
 let followTimer: ReturnType<typeof setTimeout> | undefined
-watch(doFollowNow, (isFollowing) => {
+watch(isFollowingNow, (isFollowing) => {
   clearTimeout(followTimer)
-  if (isFollowing) followTimer = setTimeout(refreshWhenNeeded)
+  if (isFollowing) followTimer = setTimeout(refreshSoon)
 })
 onScopeDispose(() => clearTimeout(followTimer))
 
@@ -261,6 +286,8 @@ const status = computed(() =>
     wanted: wantedSrc.value,
     drawn: drawn.value,
     failed: failed.value,
+    isLoading: isLoading.value,
+    isOld: isOld.value,
     hasListFailed: error.value !== undefined,
     outsideTime: outsideTime.value,
   }),
@@ -281,7 +308,7 @@ const { height: lineHeight } = useElementSize(
   undefined,
   { box: 'border-box' },
 )
-const { height: drawingHeight } = useElementSize(useTemplateRef('drawingArea'))
+const { height: drawingHeight } = useElementSize(drawingArea)
 
 const { width: ssdContainerWidth } = useElementSize(ssdContainer)
 const ssdMobile = computed(() => {

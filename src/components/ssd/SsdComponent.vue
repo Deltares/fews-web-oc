@@ -37,7 +37,7 @@ import {
   getZoomTransform,
   isSVGElement,
 } from '@/lib/svg'
-import { createClickOutcomes } from '@/lib/ssd/clickOutcomes'
+import { createClickOutcomes, type ClickOutcome } from '@/lib/ssd/clickOutcomes'
 import {
   FEWS_NAMESPACE,
   type SsdActionResult,
@@ -124,8 +124,16 @@ watch([shouldFitWidth, () => props.lineHeight], setDimensions)
 
 const transformWithHeaders = createTransformRequestFn()
 async function transformRequest(request: Request): Promise<Request> {
+  const query = new URL(request.url).searchParams
+  if (query.get('request') === 'GetAction') {
+    clickOutcomes.onAsked({
+      panelId: query.get('ssd') ?? '',
+      objectId: query.get('objectid') ?? '',
+      clickType: query.get('action') ?? '',
+    })
+  }
   const transformed = await transformWithHeaders(request)
-  const isDrawing = /[?&]request=GetDisplay(&|$)/.test(request.url)
+  const isDrawing = query.get('request') === 'GetDisplay'
   return props.isLive && isDrawing
     ? new Request(transformed, { cache: 'reload' })
     : transformed
@@ -218,22 +226,32 @@ function onLoadError(
   emit('loadError', event.detail.src)
 }
 
-const addClickOutcome = createClickOutcomes((objectId) =>
+const clickOutcomes = createClickOutcomes((objectId) =>
   emit('actionFailed', objectId),
 )
+onUnmounted(clickOutcomes.stop)
+
+type ActionOfClick = Omit<SsdActionEventPayload, 'results'>
+
+function onOutcome(action: ActionOfClick, outcome: ClickOutcome) {
+  // As the address of the request has them
+  const asInAddress = (id: string) =>
+    new URLSearchParams(`id=${id}`).get('id') ?? ''
+  const panelId = asInAddress(action.panelId)
+  const objectId = asInAddress(action.objectId)
+  clickOutcomes.onOutcome({ ...action, panelId, objectId }, outcome)
+}
 
 function onAction(event: CustomEvent<SsdActionEventPayload>): void {
   const hasResults = event.detail.results.length > 0
-  addClickOutcome(event.detail, hasResults ? 'worked' : 'nothing')
+  onOutcome(event.detail, hasResults ? 'worked' : 'nothing')
   emit('action', event)
 }
 
 function onActionError(
-  event: SchematicStatusDisplayCustomEvent<
-    Omit<SsdActionEventPayload, 'results'>
-  >,
+  event: SchematicStatusDisplayCustomEvent<ActionOfClick>,
 ): void {
-  addClickOutcome(event.detail, 'failed')
+  onOutcome(event.detail, 'failed')
 }
 
 async function resize() {

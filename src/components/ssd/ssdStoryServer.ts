@@ -8,6 +8,8 @@ interface SsdRequest {
   /** `latest`, or the time that was asked for */
   time: string
   cache: RequestCache
+  /** When it was asked for */
+  at: number
 }
 
 const HOUR_MS = 3_600_000
@@ -19,7 +21,7 @@ export interface SsdStoryServer {
   /** How long a drawing takes */
   delay: number
   /** By click type; without results there is nothing to do */
-  clicks: Record<string, 'works' | 'nothing' | 'fail'>
+  clicks: Record<string, 'works' | 'nothing' | 'fail' | 'wait'>
   /** Width and height of the drawings */
   size: [number, number]
   requests: SsdRequest[]
@@ -118,8 +120,9 @@ export function useSsdStoryServer(start: Partial<SsdStoryServer>) {
       : new Response(body)
   }
 
-  function answerClick(clickType: string): Response {
+  async function answerClick(clickType: string): Promise<Response> {
     const kind = server.clicks[clickType] ?? 'nothing'
+    if (kind === 'wait') await new Promise(() => {})
     if (kind === 'fail') return new Response('', { status: 500 })
     const result = { type: 'PI', requests: [] }
     return Response.json({ results: kind === 'works' ? [result] : [] })
@@ -131,13 +134,15 @@ export function useSsdStoryServer(start: Partial<SsdStoryServer>) {
     const panel = query.get('ssd') ?? ''
     const asked = query.get('time') ?? ''
     const time = !asked || asked.startsWith('1970') ? 'latest' : asked
-    server.requests.push({ request: kind, panel, time, cache: request.cache })
+    const at = systemTimeAuthority.now().getTime()
+    const { cache } = request
+    server.requests.push({ request: kind, panel, time, cache, at })
     if (kind === 'GetCapabilities') {
       const list = JSON.stringify(getList())
       return answerWith(server.list, list, request.signal)
     }
     if (kind === 'GetAction') {
-      return Promise.resolve(answerClick(query.get('action') ?? ''))
+      return answerClick(query.get('action') ?? '')
     }
     count += 1
     const drawing = draw(server.size, panel, time, count)

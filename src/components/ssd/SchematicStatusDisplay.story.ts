@@ -1,4 +1,5 @@
 import {
+  computed,
   defineAsyncComponent,
   defineComponent,
   h,
@@ -133,10 +134,13 @@ export const InDashboard = defineComponent({
     }
     const selectedDate = ref<Date>()
     const isBusy = ref(false)
-    provideSelectedDate(selectedDate, isBusy)
+    const doFollowNow = ref(true)
+    provideSelectedDate(selectedDate, isBusy, doFollowNow)
     provideDashboardPanels()
     const { combinedDates } = createDateRegistry()
-    const outerDates = () => {
+    // The same list until the dates change: with another one the slider goes
+    // to the time that it had before
+    const outerDates = computed(() => {
       const first = combinedDates.value.at(0)
       const last = combinedDates.value.at(-1)
       if (!first || !last) return []
@@ -149,7 +153,7 @@ export const InDashboard = defineComponent({
         later(last, 7),
         later(last, 24),
       ]
-    }
+    })
     const actionEventBus = { trigger: 0, payload: {} }
     const items = props.panels.map((panel) => ({
       component: 'schematic-status-display',
@@ -185,10 +189,13 @@ export const InDashboard = defineComponent({
           ? [
               h(DateTimeSlider, {
                 style: { width: `${props.width}px` },
-                dates: outerDates(),
+                dates: outerDates.value,
                 selectedDate: selectedDate.value,
                 'onUpdate:selectedDate': (date: Date) =>
                   (selectedDate.value = date),
+                doFollowNow: doFollowNow.value,
+                'onUpdate:doFollowNow': (isFollowing: boolean) =>
+                  (doFollowNow.value = isFollowing),
                 busy: isBusy.value,
                 'onUpdate:busy': (busy: boolean) => (isBusy.value = busy),
               }),

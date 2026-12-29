@@ -11,9 +11,17 @@ export interface Drawing {
 /** Why the drawing is not what the controls say */
 export type DrawingStatus =
   /** Without `shown` there is no drawing */
-  | { kind: 'failed'; time?: Date; shown?: { time?: Date; loadedAt: Date } }
+  | {
+      kind: 'failed'
+      time?: Date
+      shown?: { time?: Date; loadedAt: Date }
+      /** Not while another time loads */
+      canRetry: boolean
+    }
   /** The drawing is the right one, but it can be of a while ago */
   | { kind: 'notRefreshed'; loadedAt: Date }
+  /** The drawing is of a while ago, and the next one is on its way */
+  | { kind: 'old'; loadedAt: Date }
   | { kind: 'listFailed'; isLatestShown: boolean }
   /** The chosen time is outside the dates of the display */
   | { kind: 'outside'; time: Date }
@@ -25,6 +33,10 @@ export interface DrawingState {
   drawn?: Drawing
   /** What could not be loaded, since the last drawing */
   failed?: string
+  /** The wanted drawing is on its way */
+  isLoading: boolean
+  /** A request is under way, and what is drawn was loaded a while ago */
+  isOld: boolean
   hasListFailed: boolean
   /** The chosen time, when that is outside the dates of the display */
   outsideTime?: Date
@@ -51,13 +63,13 @@ export function getOutsideTime(
 export function getDrawingStatus(
   state: DrawingState,
 ): DrawingStatus | undefined {
-  const { wanted, drawn, failed } = state
+  const { wanted, drawn, failed, isLoading } = state
   const isWantedShown = wanted !== undefined && drawn?.src === wanted
   if (failed !== undefined && failed === drawn?.src && isWantedShown) {
     return { kind: 'notRefreshed', loadedAt: drawn.loadedAt }
   }
   // Back at what is drawn, the failure of another time is no longer of interest
-  if (failed !== undefined && !isWantedShown) {
+  if (failed !== undefined && !isWantedShown && (drawn || !isLoading)) {
     return {
       kind: 'failed',
       time: getDrawingTime(failed),
@@ -65,8 +77,10 @@ export function getDrawingStatus(
         time: getDrawingTime(drawn.src),
         loadedAt: drawn.loadedAt,
       },
+      canRetry: !isLoading,
     }
   }
+  if (state.isOld && drawn) return { kind: 'old', loadedAt: drawn.loadedAt }
   const isLatestShown = isWantedShown && !getDrawingTime(wanted)
   if (state.hasListFailed) return { kind: 'listFailed', isLatestShown }
   if (state.outsideTime && isLatestShown) {

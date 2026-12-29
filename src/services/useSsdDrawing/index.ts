@@ -16,6 +16,18 @@ const REST_MS = 500
 const GAP_MS = 250
 /** A drawing that was asked for so recently is not refreshed */
 const RECENT_MS = 10_000
+/**
+ * The drawing of a fixed time is refreshed every five minutes, at the regular
+ * refresh of each minute that is nearest to that
+ */
+const FIXED_TIME_REFRESH_MS = 4.5 * 60_000
+/** Longer ago than any regular refresh, or this would be said at each of them */
+const OLD_MS = 5.5 * 60_000
+
+/** The displays on a page do not all refresh at the same moment */
+const SPREAD_MS = 500
+const SPREAD_STEPS = 10
+let displayCount = 0
 
 interface Options {
   panelId: MaybeRefOrGetter<string>
@@ -23,7 +35,9 @@ interface Options {
   wanted: MaybeRefOrGetter<string | undefined>
   /** The time plays or is dragged */
   isTimeBusy: MaybeRefOrGetter<boolean>
-  /** Nobody can see the drawing */
+  /** The drawing is the latest one, or of a time that follows now */
+  isLive: MaybeRefOrGetter<boolean>
+  /** Nobody can see the drawing: nothing loads until somebody does */
   isHidden: MaybeRefOrGetter<boolean>
   /** Loads the drawing that was asked for again, from the server */
   reload: () => Promise<void> | undefined
@@ -45,16 +59,28 @@ export function useSsdDrawing(options: Options) {
   /** What could not be loaded, since the last drawing */
   const failed = shallowRef<string>()
   const isUnanswered = ref(false)
+  /** The drawing that is refreshed now */
+  const refreshed = shallowRef<symbol>()
+  const wasOld = ref(false)
   let askedAt = -Infinity
   let changedAt = -Infinity
-  let isBehind = false
+  // On the clock of FEWS: that of `performance` can stand still in sleep
+  let requestedAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+
+  function onRequest() {
+    const now = systemTimeAuthority.now().getTime()
+    requestedAt = now
+    const loadedAt = drawn.value?.loadedAt.getTime()
+    wasOld.value = loadedAt !== undefined && now - loadedAt > OLD_MS
+  }
 
   function ask() {
     asked.value = toValue(options.wanted)
     isUnanswered.value = asked.value !== undefined
     askedAt = performance.now()
-    isBehind = false
+    refreshed.value = undefined
+    onRequest()
   }
 
   /** Undefined to wait for the answer, however long that takes */
@@ -68,6 +94,7 @@ export function useSsdDrawing(options: Options) {
   function update() {
     clearTimeout(timer)
     if (toValue(options.wanted) === asked.value) return
+    if (toValue(options.isHidden) && asked.value !== undefined) return
     // The first one waits for the slider to go to one of the dates
     const delay = asked.value === undefined ? 0 : getDelay()
     if (delay !== undefined) timer = setTimeout(ask, delay)
@@ -81,6 +108,7 @@ export function useSsdDrawing(options: Options) {
       drawn.value = undefined
       failed.value = undefined
       isUnanswered.value = false
+      refreshed.value = undefined
       update()
     },
   )
@@ -115,21 +143,44 @@ export function useSsdDrawing(options: Options) {
     // Another drawing is on its way
     if (isUnanswered.value || !asked.value) return
     if (toValue(options.wanted) !== asked.value) return
-    askedAt = performance.now()
-    isBehind = false
+    const refresh = Symbol('refresh')
+    refreshed.value = refresh
+    onRequest()
     await options.reload()
+    if (refreshed.value === refresh) refreshed.value = undefined
   }
 
-  /** For what comes by itself, such as the regular refresh */
-  function refreshWhenNeeded() {
-    if (performance.now() - askedAt < RECENT_MS) return
-    if (toValue(options.isHidden)) isBehind = true
-    else void refresh()
+  function refreshAfter(ms: number) {
+    const passed = systemTimeAuthority.now().getTime() - requestedAt
+    // The clock of FEWS can also be set back
+    if (passed >= 0 && passed < ms) return
+    if (!toValue(options.isHidden)) void refresh()
   }
+
+  /** For what makes the drawing important now, such as going back to now */
+  const refreshSoon = () => refreshAfter(RECENT_MS)
+
+  const spread = (displayCount++ % SPREAD_STEPS) * SPREAD_MS
+  let spreadTimer: ReturnType<typeof setTimeout> | undefined
+  /** For the regular refresh, each minute */
+  function refreshRegularly() {
+    clearTimeout(spreadTimer)
+    spreadTimer = setTimeout(
+      () =>
+        refreshAfter(
+          toValue(options.isLive) ? RECENT_MS : FIXED_TIME_REFRESH_MS,
+        ),
+      spread,
+    )
+  }
+  onScopeDispose(() => clearTimeout(spreadTimer))
+
   watch(
     () => toValue(options.isHidden),
     (isHidden) => {
-      if (!isHidden && isBehind) refreshWhenNeeded()
+      if (isHidden) return
+      if (toValue(options.wanted) === asked.value) refreshSoon()
+      else update()
     },
   )
 
@@ -145,11 +196,16 @@ export function useSsdDrawing(options: Options) {
       if (drawn.value?.src === wanted) return false
       return isUnanswered.value || failed.value !== wanted
     }),
+    /** A request is under way, and what is drawn was loaded a while ago */
+    isOld: computed(
+      () => wasOld.value && (isUnanswered.value || !!refreshed.value),
+    ),
     /** The time of what is drawn; undefined for the latest */
     drawnTime: computed(() => drawn.value && getDrawingTime(drawn.value.src)),
     onLoad,
     onLoadError,
     refresh,
-    refreshWhenNeeded,
+    refreshSoon,
+    refreshRegularly,
   }
 }

@@ -45,10 +45,10 @@ describe('a time outside the dates', () => {
 })
 
 describe('the status of a drawing', () => {
-  const hasListFailed = false
+  const calm = { hasListFailed: false, isLoading: false, isOld: false }
 
   it('is nothing for the wanted drawing, and while it loads', () => {
-    const state = { wanted: eighteen, hasListFailed }
+    const state = { wanted: eighteen, ...calm }
     expect(getDrawingStatus(state)).toBeUndefined()
     expect(
       getDrawingStatus({ ...state, drawn: drawn(eighteen) }),
@@ -64,19 +64,43 @@ describe('the status of a drawing', () => {
         wanted: nineteen,
         failed: nineteen,
         drawn: drawn(eighteen),
-        hasListFailed,
+        ...calm,
       }),
     ).toEqual({
       kind: 'failed',
       time: at(19),
       shown: { time: at(18), loadedAt: at(20) },
+      canRetry: true,
     })
+  })
+
+  it('has no retry while another time loads', () => {
+    const state = { ...calm, wanted: latest, failed: nineteen, isLoading: true }
+    expect(
+      getDrawingStatus({ ...state, drawn: drawn(eighteen) }),
+    ).toMatchObject({ kind: 'failed', time: at(19), canRetry: false })
+    // Without a drawing that would say the same of the time that loads
+    expect(getDrawingStatus(state)).toBeUndefined()
+  })
+
+  it('says that a drawing is old until the next one is there', () => {
+    const state = { ...calm, wanted: latest, drawn: drawn(latest) }
+    const old = { kind: 'old', loadedAt: at(20) }
+    expect(getDrawingStatus({ ...state, isOld: true })).toEqual(old)
+    expect(
+      getDrawingStatus({ ...state, isOld: true, wanted: eighteen }),
+    ).toEqual(old)
   })
 
   it('has no former drawing when there is none', () => {
     expect(
-      getDrawingStatus({ wanted: nineteen, failed: nineteen, hasListFailed }),
-    ).toEqual({ kind: 'failed', time: at(19), shown: undefined })
+      getDrawingStatus({ wanted: nineteen, failed: nineteen, ...calm }),
+    ).toEqual({
+      kind: 'failed',
+      time: at(19),
+      shown: undefined,
+      canRetry: true,
+    })
   })
 
   it('forgets the failure of another time at what is drawn', () => {
@@ -85,7 +109,7 @@ describe('the status of a drawing', () => {
         wanted: eighteen,
         failed: nineteen,
         drawn: drawn(eighteen),
-        hasListFailed,
+        ...calm,
       }),
     ).toBeUndefined()
   })
@@ -96,13 +120,14 @@ describe('the status of a drawing', () => {
         wanted: latest,
         failed: latest,
         drawn: drawn(latest),
+        ...calm,
         hasListFailed: true,
       }),
     ).toEqual({ kind: 'notRefreshed', loadedAt: at(20) })
   })
 
   it('says that the list failed', () => {
-    const state = { drawn: drawn(latest), hasListFailed: true }
+    const state = { drawn: drawn(latest), ...calm, hasListFailed: true }
     expect(getDrawingStatus({ ...state, wanted: latest })).toEqual({
       kind: 'listFailed',
       isLatestShown: true,
@@ -114,7 +139,7 @@ describe('the status of a drawing', () => {
   })
 
   it('says that the time is outside, once the latest is really drawn', () => {
-    const state = { wanted: latest, outsideTime: at(23), hasListFailed }
+    const state = { wanted: latest, outsideTime: at(23), ...calm }
     expect(
       getDrawingStatus({ ...state, drawn: drawn(eighteen) }),
     ).toBeUndefined()
