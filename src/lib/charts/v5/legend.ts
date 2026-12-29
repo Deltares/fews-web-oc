@@ -48,6 +48,17 @@ export function getMarkEntries(entry: LegendEntry): LegendEntry[] {
   return isOneSeries(entry) ? [entry] : entry.children.flatMap(getMarkEntries)
 }
 
+/** The place of the first series of an entry, from the "index:id" of its marks */
+const getFirstIndex = (entry: LegendEntry) =>
+  Math.min(...getMarkEntries(entry).map(({ id }) => Number.parseInt(id, 10)))
+
+/**
+ * In the order of the display. Bars with a long step are drawn first, as they
+ * are behind the others, and outlines last.
+ */
+export const sortEntries = (entries: readonly LegendEntry[]) =>
+  entries.toSorted((a, b) => getFirstIndex(a) - getFirstIndex(b) || 0)
+
 /** The unit when all marks have the same one */
 function getSharedUnit(ids: string[], getUnit: (markId: string) => string) {
   const [unit = '', ...others] = new Set(ids.map(getUnit))
@@ -59,7 +70,7 @@ export function getChartLegend(
   getUnit: (markId: string) => string,
   forecastLegend?: string,
 ): ChartLegendModel {
-  const items = entries.filter(isNamedEntry).map((entry) => {
+  const items = sortEntries(entries.filter(isNamedEntry)).map((entry) => {
     const markIds = getMarkEntries(entry).map(({ id }) => id)
     return {
       id: entry.id,

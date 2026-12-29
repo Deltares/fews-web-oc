@@ -36,11 +36,6 @@ describe('findMarkSource', () => {
     expect(find('5:unknown:0')).toBeUndefined()
   })
 
-  it('finds the series of a layer of stacked bars', () => {
-    const id = `bars::layer:${encodeURIComponent('1:b')}`
-    expect(find(id)?.resources).toEqual([series.b])
-  })
-
   it('has all members of an ensemble', () => {
     expect(find('2:c')?.resources).toHaveLength(2)
   })

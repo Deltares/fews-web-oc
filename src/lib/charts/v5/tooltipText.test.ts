@@ -19,7 +19,11 @@ const { formatHeader, formatEntry, formatMissing } = createTooltipFormatters(
 const header = (context: object) =>
   formatHeader(context as TooltipHeaderContext)
 const missing = (context: object) =>
-  formatMissing({ name: 'Level', ...context } as TooltipMissingContext)
+  formatMissing({
+    mark: {},
+    name: 'Level',
+    ...context,
+  } as TooltipMissingContext)
 
 describe('createTooltipFormatters', () => {
   it('has the time of the pointer as header', () => {
@@ -33,7 +37,7 @@ describe('createTooltipFormatters', () => {
       details: [{ key: 'y' as const, text: '1.2 m' }],
     }
     const format = (context: object) =>
-      formatEntry(entry, context as TooltipEntryContext)
+      formatEntry(entry, { mark: {}, ...context } as TooltipEntryContext)
     expect(format({ kind: 'series', ownX: 7 })).toEqual({
       details: [entry.details[0], 'shortDateTime(7)'],
     })
@@ -82,10 +86,15 @@ describe('series without a value in the tooltip', () => {
       for (let index = 0; index < values; index++) {
         formatters.formatEntry({ name: 'a', details: [] }, {
           kind: 'series',
+          mark: {},
         } as unknown as TooltipEntryContext)
       }
       texts = contexts.map((context) =>
-        current({ name: 'Level', ...context } as TooltipMissingContext),
+        current({
+          mark: {},
+          name: 'Level',
+          ...context,
+        } as TooltipMissingContext),
       )
       const hasRows = values > 0 || texts.some((text) => text !== null)
       head = hasRows

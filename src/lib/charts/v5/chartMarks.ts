@@ -11,8 +11,6 @@ export interface MarkSource {
   isLine: boolean
 }
 
-const LAYER = '::layer:'
-
 /** The series of a request: several for an ensemble */
 export function getResources(id: string, resources: Record<string, Series>) {
   const resource = resources[id]
@@ -22,21 +20,12 @@ export function getResources(id: string, resources: Record<string, Series>) {
   )
 }
 
-/** The id of a mark, or of the layer of stacked bars: "index:id[:n]" */
-export function toMarkId(entryId: string): string {
-  const layer = entryId.lastIndexOf(LAYER)
-  return layer === -1
-    ? entryId
-    : decodeURIComponent(entryId.slice(layer + LAYER.length))
-}
-
-/** The series of a mark, or of a layer of stacked bars, of `toPlotConfig` */
+/** The series of a mark of `toPlotConfig`, with the id "index:id[:n]" */
 export function findMarkSource(
-  entryId: string,
+  markId: string,
   config: ChartConfig,
   resources: Record<string, Series>,
 ): MarkSource | undefined {
-  const markId = toMarkId(entryId)
   for (const [index, item] of config.series.entries()) {
     const prefix = `${index}:${item.id}`
     const ids =

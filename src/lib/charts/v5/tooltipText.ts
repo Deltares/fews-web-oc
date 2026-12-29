@@ -4,7 +4,7 @@ import type {
   TooltipMissingFormatter,
   TooltipMoreFormatter,
 } from '@deltares/fews-web-oc-charts'
-import { formatOutlineEntry } from './barOutline'
+import { formatBarEntry, getBarTime } from './barTooltip'
 
 type Translate = (
   key: string,
@@ -104,18 +104,20 @@ export function createTooltipFormatters(
 
   // Ensembles describe a distribution and keep their own details
   const formatEntry: TooltipEntryFormatter = (entry, context) => {
-    const outline = formatOutlineEntry(context, getUnit)
-    if (outline === null) return null
+    const bar = formatBarEntry(context, getUnit)
+    if (bar === null) return null
     getCounts().values++
-    const { kind, ownX } = context
-    return ownX === undefined ||
-      (kind !== 'series' && kind !== 'layer' && !outline)
-      ? outline
+    const { kind, mark, hit, ownX } = context
+    // Beside a bar the plot has the time of that place, not of the value
+    const barTime = bar && getBarTime(mark, Number(hit.x))
+    const time = bar && barTime !== hit.x ? barTime : ownX
+    return time === undefined || (kind !== 'series' && kind !== 'layer' && !bar)
+      ? bar
       : {
-          ...outline,
+          ...bar,
           details: [
-            ...(outline?.details ?? entry.details),
-            d(ownX, 'shortDateTime'),
+            ...(bar?.details ?? entry.details),
+            d(time, 'shortDateTime'),
           ],
         }
   }
@@ -126,6 +128,7 @@ export function createTooltipFormatters(
   }
 
   const formatMissing: TooltipMissingFormatter = ({
+    mark,
     name,
     state,
     lastX,
@@ -144,7 +147,9 @@ export function createTooltipFormatters(
       return t('charts.endedAt', { time: d(lastX, 'shortDateTime') })
     }
     if (state === 'notStarted' && nextX !== undefined) {
-      return t('charts.startsAt', { time: d(nextX, 'shortDateTime') })
+      return t('charts.startsAt', {
+        time: d(getBarTime(mark, nextX), 'shortDateTime'),
+      })
     }
     return t('charts.noValue')
   }

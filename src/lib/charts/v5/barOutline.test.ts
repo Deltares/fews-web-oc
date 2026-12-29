@@ -10,8 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { formatOutlineEntry, getOutlineRows } from './barOutline'
+import { getBarLayout } from './barLayout'
+import { getOutlineRows } from './barOutline'
 import { getBarGroups, getDrawnBars } from './barRows'
+import { formatBarEntry, getBarTime } from './barTooltip'
 import { toPlotConfig } from './toPlotConfig'
 
 const HOUR = 3_600_000
@@ -69,7 +71,7 @@ describe('getBarGroups', () => {
     ])
   })
 
-  it('stacks series without a run on the one run, but not on one of several', () => {
+  it('has series without a run with the one run, but not with one of several', () => {
     expect(getGroups([['one', 'a'], ['measured']])).toEqual([
       ['one', 'measured'],
     ])
@@ -81,7 +83,7 @@ describe('getBarGroups', () => {
     expect(getGroups([])).toEqual([])
   })
 
-  it('does not add up a run without a number and one with a number', () => {
+  it('has a run without a number apart from one with a number', () => {
     expect(getGroups([['measured'], ['Rain', 'a'], ['Rain [2]', 'b']])).toEqual(
       [['measured'], ['Rain'], ['Rain [2]']],
     )
@@ -118,7 +120,8 @@ describe('getDrawnBars with several runs', () => {
     expect(bars.get(config.series[0])?.x).toEqual([0, HOUR])
     expect(bars.get(config.series[1])).toEqual({
       x: [HOUR, 2 * HOUR],
-      start: [HOUR, HOUR],
+      // Where the bar of the other run ends
+      start: [0, HOUR],
       y: [3, 4],
     })
   })
@@ -129,13 +132,17 @@ describe('getOutlineRows', () => {
     ['rain', 'b'],
     ['snow', 'b'],
   ])
-  const resources = {
-    rain: resource([1, null, -2, 3]),
-    snow: resource([4, 5, -1, null]),
+  const getRows = (values: Record<string, (number | null)[]>) => {
+    const items = series.filter(({ id }) => id in values)
+    const resources = Object.fromEntries(
+      Object.entries(values).map(([id, all]) => [id, resource(all)]),
+    )
+    const layout = getBarLayout([items], { resources })
+    return items.map((item) => getOutlineRows(layout.get(item)!))
   }
 
-  it('stacks up and down from zero, and skips missing values', () => {
-    const [rain, snow] = getOutlineRows(series, resources)
+  it('goes up and down from zero, and skips missing values', () => {
+    const [rain] = getRows({ rain: [1, null, -2, 3] })
     expect(rain).toEqual({
       x: [-1, 0, HOUR, 2 * HOUR, 3 * HOUR],
       members: [
@@ -143,41 +150,38 @@ describe('getOutlineRows', () => {
         [none, 0, none, 0, 0],
         [none, 1, none, -2, 3],
       ],
-      values: [none, 1, none, -2, 3],
+      values: [1, 1, none, -2, 3],
+      times: [0, 0, HOUR, 2 * HOUR, 3 * HOUR],
     })
-    expect(snow.members).toEqual([
-      [none, 5, 5, -3, none],
-      [none, 1, 0, -2, none],
-      [none, 5, 5, -3, none],
-    ])
-    expect(snow.values).toEqual([none, 4, 5, -1, none])
   })
 
-  it('gives a hidden series no room', () => {
-    const [, snow] = getOutlineRows(
-      series,
-      resources,
-      ({ id }) => id === 'rain',
-    )
-    expect(snow.members).toEqual([
-      [none, 4, 5, -1, none],
-      [none, 0, 0, 0, none],
-      [none, 4, 5, -1, none],
-    ])
+  it('has sides where it is not over the whole interval', () => {
+    const [, snow] = getRows({ rain: [0, 1], snow: [0, 2] })
+    // The edges of the bar in its place
+    const from = 0.5 * HOUR
+    const to = 0.95 * HOUR
+    expect(snow).toEqual({
+      x: [-1, 0, from - 1, from, to, to + 1, HOUR],
+      members: [
+        [none, none, none, 0, 2, 0, none],
+        [none, 0, 0, 0, 0, 0, 0],
+        [none, 0, 0, 0, 2, 0, 0],
+      ],
+      values: [0, 0, 2, 2, 2, 2, 2],
+      times: [0, 0, HOUR, HOUR, HOUR, HOUR, HOUR],
+    })
   })
 
   it('has no line along zero, only beside a bar', () => {
-    const [{ members }] = getOutlineRows(series.slice(0, 1), {
-      rain: resource([0, 0, 0, 2, 0, 0, 0]),
-    })
-    const [line, , top] = members as number[][]
+    const [{ members }] = getRows({ rain: [0, 0, 0, 2, 0, 0, 0] })
+    const [line, , top] = members
     expect(line).toEqual([none, none, none, 0, 2, 0, none, none])
     expect(top).toEqual([none, 0, 0, 0, 2, 0, 0, 0])
   })
 
   it('has no rows without values', () => {
-    expect(getOutlineRows(series.slice(0, 1), { rain: resource([]) })).toEqual([
-      { x: [], members: [[], [], []], values: [] },
+    expect(getRows({ rain: [] })).toEqual([
+      { x: [], members: [[], [], []], values: [], times: [] },
     ])
   })
 })
@@ -218,38 +222,54 @@ describe('the line of an outline', () => {
   })
 })
 
-describe('formatOutlineEntry', () => {
-  it.each([
-    [1.25, 0.75],
-    [0.1, 0.2],
-    [0.005, 0.995],
-  ])('has the value itself of %s with %s on it', (rain, snow) => {
-    const config = getConfig([
-      ['one', 'a'],
-      ['rain', 'b'],
-      ['snow', 'b'],
-    ])
-    const { marks } = toPlotConfig(
-      config,
-      {},
-      defaultChartSettings.timeSeriesChart,
-      {},
-      { one: resource([1]), rain: resource([rain]), snow: resource([snow]) },
+describe('the tooltip of bars', () => {
+  const config = getConfig([
+    ['one', 'a'],
+    ['rain', 'b'],
+    ['snow', 'b'],
+  ])
+  const { marks } = toPlotConfig(
+    config,
+    {},
+    defaultChartSettings.timeSeriesChart,
+    {},
+    {
+      one: resource([1, 0.1]),
+      rain: resource([0, 0.2]),
+      snow: resource([0, 0.7]),
+    },
+  )
+  const format = (index: number, hitIndex: number, kind: string) =>
+    formatBarEntry(
+      {
+        kind,
+        mark: marks![index],
+        hit: { index: hitIndex },
+        markLabel: 'Name',
+      } as unknown as TooltipEntryContext,
+      () => 'mm',
     )
-    const format = (index: number, kind = 'ensemble') =>
-      formatOutlineEntry(
-        {
-          kind,
-          mark: marks![index],
-          hit: { index: 1 },
-          markLabel: 'Name',
-        } as unknown as TooltipEntryContext,
-        () => 'mm',
-      )
-    expect(format(0)).toBeUndefined()
-    expect(format(1)?.details).toEqual([{ key: 'value', text: `${rain} mm` }])
-    expect(format(2)?.details).toEqual([{ key: 'value', text: `${snow} mm` }])
-    expect(format(2, 'ensemblePart')).toBeNull()
+
+  it('has the value of the series also beside its bar', () => {
+    const getTexts = (index: number, rows: number[], kind: string) =>
+      rows.map((row) => format(index, row, kind)?.details)
+    const text = (value: string) => [{ key: 'value', text: value }]
+    expect(getTexts(0, [0, 1], 'layer')).toEqual([text('1 mm'), text('0.1 mm')])
+    // The room before the bar of the snow, the bar and the room after it
+    expect(getTexts(2, [2, 3, 4, 5, 6], 'ensemble')).toEqual(
+      Array(5).fill(text('0.7 mm')),
+    )
+  })
+
+  it('has one row for an outline', () => {
+    expect(format(1, 2, 'ensemblePart')).toBeNull()
+  })
+
+  it('has the time of the value also beside its bar', () => {
+    const mark = marks![2] as EnsembleMark
+    expect(getBarTime(mark, 0)).toBe(0)
+    expect(getBarTime(mark, 0.475 * HOUR)).toBe(HOUR)
+    expect(getBarTime(mark, HOUR)).toBe(HOUR)
   })
 })
 

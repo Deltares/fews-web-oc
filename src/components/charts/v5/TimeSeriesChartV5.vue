@@ -132,7 +132,7 @@
 import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
-import { formatOutlineEntry } from '@/lib/charts/v5/barOutline'
+import { formatBarEntry } from '@/lib/charts/v5/barTooltip'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import {
@@ -401,7 +401,7 @@ function getTooltipOptions() {
         layout: 'inline' as const,
         formatHeader: undefined,
         formatEntry: (_entry: unknown, context: TooltipEntryContext) =>
-          formatOutlineEntry(context, getUnit),
+          formatBarEntry(context, getUnit),
       }
 }
 
@@ -753,7 +753,7 @@ const {
   getThresholdItems,
   selection: crossSectionInteraction,
 })
-// Only of bars, as the bars on top of a hidden one move down
+// Only of bars, as those next to a hidden one get its room
 watch(
   () =>
     legend.value.items

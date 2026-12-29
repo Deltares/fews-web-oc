@@ -82,6 +82,15 @@ export function getRunIndex(
     : undefined
 }
 
+/** The name that a series has in each run: "Rain Forecast" for "Rain [2] Forecast" */
+export function getNameWithoutRun(
+  series: Pick<RunSeries, 'name' | 'taskRunId'>,
+  forecastLegend?: string,
+): string {
+  const index = getRunIndex(series, getLegendRunIndexes(forecastLegend))
+  return series.name.replace(`[${index}]`, '').replaceAll(/\s+/g, ' ').trim()
+}
+
 /**
  * What tells the runs of these series apart; undefined for a series that is not
  * of a run. As in the run line: the task run, or else the run index, which is

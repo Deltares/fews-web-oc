@@ -34,7 +34,6 @@ import {
   type SeriesOptions,
   type SeriesStore,
   type ThemeMode,
-  type TableInput,
 } from '@deltares/fews-web-oc-charts'
 import type { ChartAxis } from '@/lib/charts/types/ChartAxis'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
@@ -46,18 +45,19 @@ import {
   getSeriesName,
 } from '@/lib/series/seriesHeaderName'
 import {
-  createOutlineMark,
+  countInView,
+  getCachedBarLayout,
+  type BarLayoutOptions,
+  type PlacedBars,
+} from './barLayout'
+import {
   createOutlineStore,
   getOutlineOptions,
   getOutlineRows,
 } from './barOutline'
-import {
-  getBarRows,
-  getBarGroups,
-  getBarSeries,
-  getStackedBarRows,
-  getValuesByTime,
-} from './barRows'
+import { getBarGroups, getBarSeries, getValuesByTime } from './barRows'
+import { getBarTableRows, type BarTableRows } from './barTableRows'
+import { setBarRows } from './barTooltip'
 import {
   createThresholdMarks,
   getThresholdAutoscale,
@@ -96,7 +96,7 @@ export interface ToPlotConfigOptions {
   thresholds?: ThresholdLevel[]
   /** Ids of those that are hidden in the legend, so the axes leave them out */
   hiddenThresholds?: ReadonlySet<string>
-  /** Marks that are hidden in the legend, so bars on top of them move down */
+  /** Marks that are hidden in the legend, so other bars get their room */
   hiddenMarks?: ReadonlySet<string>
   /** Has the numbers of the runs, to know which bars are of one run */
   forecastLegend?: string
@@ -115,8 +115,7 @@ type MarkContext = {
   verticalProfile: boolean
   hiddenMarks?: ReadonlySet<string>
   forecastLegend?: string
-  /** Whether so many times are in view that their bars are narrow */
-  isDense: (times: ArrayLike<number | Date>) => boolean
+  view: BarLayoutOptions['view']
   /** Of which the bars are drawn: all at once, at the first series */
   barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
@@ -180,17 +179,13 @@ function buildPlotConfig(
     -Infinity,
     Infinity,
   ]
-  const isDense = (times: ArrayLike<number | Date>) =>
-    options.isBrush ||
-    Array.from(times, Number).filter((time) => time >= start && time <= end)
-      .length > MAX_WIDE_BARS
   const { marks, ensembleMarks } = createMarks(
     config.series,
     stores,
     resources,
     yScales,
     handles,
-    { ...options, isDense },
+    { ...options, view: options.isBrush ? 'brush' : [start, end] },
   )
 
   return {
@@ -478,12 +473,12 @@ function createMarks(
     verticalProfile = false,
     hiddenMarks,
     forecastLegend,
-    isDense,
+    view,
   }: Pick<
     ToPlotConfigOptions,
     'verticalProfile' | 'hiddenMarks' | 'forecastLegend'
   > &
-    Pick<MarkContext, 'isDense'>,
+    Pick<MarkContext, 'view'>,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
@@ -495,7 +490,7 @@ function createMarks(
     verticalProfile,
     hiddenMarks,
     forecastLegend,
-    isDense,
+    view,
     barAxes: new Set<string>(),
     ensembleMarks: [],
   }
@@ -654,76 +649,98 @@ function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
   const { chartSeries, resources, yScales, barAxes, forecastLegend } = context
   if (barAxes.has(yScale)) return []
   barAxes.add(yScale)
-  const [filled = [], ...outlined] = getBarGroups(
+  const groups = getBarGroups(
     getBarSeries(chartSeries, yScale, yScales, resources),
     forecastLegend,
   )
-  const mark =
-    filled.length > 1
-      ? createStackedBarMark(filled, yScale, context)
-      : filled.length === 1 && createBarMark(filled[0], yScale, context)
+  const layout = getCachedBarLayout(context.handles, yScale, groups, {
+    resources,
+    forecastLegend,
+    isHidden: (item) => isHidden(item, context),
+    view: context.view,
+  })
+  const bars = groups.flatMap((group, index) =>
+    group.flatMap((item) => {
+      const placed = layout.get(item)
+      const isFilled = index === 0 && !placed?.isOverlaid
+      return placed ? [{ item, placed, isFilled }] : []
+    }),
+  )
+  const outlined = bars.filter(({ isFilled }) => !isFilled)
   return [
-    ...(mark ? [mark] : []),
-    ...outlined.flatMap((run, index) =>
-      createOutlineMarks(run, yScale, context, outlined.slice(0, index).flat()),
+    ...bars
+      .filter(({ isFilled }) => isFilled)
+      // The short ones are in front of the long ones
+      .sort((a, b) => b.placed.step - a.placed.step)
+      .map(({ item, placed }) => createBarMark(item, placed, yScale, context)),
+    ...outlined.map(({ item, placed }, index) =>
+      createOutlineMark(
+        item,
+        placed,
+        yScale,
+        context,
+        outlined.slice(0, index).map((other) => other.item),
+      ),
     ),
   ]
 }
 
+const getItemMarkId = (item: ChartSeries, { chartSeries }: MarkContext) =>
+  getMarkId(item, chartSeries.indexOf(item))
+
+const isHidden = (item: ChartSeries, context: MarkContext) =>
+  !!context.hiddenMarks?.has(getItemMarkId(item, context))
+
 const getBarColor = (item: ChartSeries) =>
   styleValue(item, 'fill') ?? styleValue(item, 'stroke')
 
-function createOutlineMarks(
-  run: ChartSeries[],
+function createOutlineMark(
+  item: ChartSeries,
+  placed: PlacedBars,
   yScale: string,
-  { chartSeries, resources, handles, hiddenMarks, isDense }: MarkContext,
+  context: MarkContext,
   others: ChartSeries[],
-): EnsembleMark[] {
-  const getId = (item: ChartSeries) =>
-    getMarkId(item, chartSeries.indexOf(item))
-  const outlines = getOutlineRows(
-    run,
-    resources,
-    (item) => !!hiddenMarks?.has(getId(item)),
-  )
-  return run.map((item, index) => {
-    const id = getId(item)
-    const data = handles.use(`outline:${id}`, createOutlineStore, {
-      rows: outlines[index],
-    })
-    const isNamed = item.visibleInLegend !== false
-    const color = getBarColor(item)
-    return handles.use(
-      `mark:outline:${id}`,
-      createOutlineMark,
-      data.store,
-      getOutlineOptions({
-        id,
-        y: yScale,
-        label: isNamed ? item.name : '',
-        legendGroup: isNamed ? nonEmptyLabel(item.name) : undefined,
-        color,
-        // Else two outlines of one color are the same, as for a previous run
-        dash: others.some((other) => getBarColor(other) === color)
-          ? '5 3'
-          : undefined,
-        // Wider than narrow bars, so it would hide them
-        halo: isDense(outlines[index].x) ? 0 : 1,
-      }),
-    )
+): EnsembleMark {
+  const { handles, view } = context
+  const id = getItemMarkId(item, context)
+  const data = handles.use(`outline:${id}`, createOutlineStore, {
+    rows: getOutlineRows(placed),
   })
+  const isNamed = item.visibleInLegend !== false
+  const color = getBarColor(item)
+  return handles.use(
+    `mark:outline:${id}`,
+    ensemble,
+    data.store,
+    getOutlineOptions({
+      id,
+      y: yScale,
+      // Bars can become an outline while they are hidden
+      visible: !isHidden(item, context),
+      label: isNamed ? item.name : '',
+      legendGroup: isNamed ? nonEmptyLabel(item.name) : undefined,
+      color,
+      // Else two outlines of one color are the same, as for a previous run
+      dash: others.some((other) => getBarColor(other) === color)
+        ? '5 3'
+        : undefined,
+      // Wider than narrow bars, so it would hide them
+      halo: countInView(placed.rows.x, view) > MAX_WIDE_BARS ? 0 : 1,
+    }),
+  )
 }
 
 function createBarMark(
   item: ChartSeries,
+  placed: PlacedBars,
   yScale: string,
-  { chartSeries, resources, handles }: MarkContext,
-): BarMark | undefined {
-  const markId = getMarkId(item, chartSeries.indexOf(item))
-  const bars = getBarRows(item, resources)
-  if (!bars) return undefined
-  const rows = { ...bars }
-  const data = handles.use(`table:${markId}`, createBarStore, { rows })
+  context: MarkContext,
+): BarMark {
+  const { handles } = context
+  const markId = getItemMarkId(item, context)
+  const data = handles.use(`table:${markId}`, createBarStore, {
+    rows: getBarTableRows(placed),
+  })
   return handles.use(`mark:${markId}`, bar, data.store, {
     id: markId,
     x: 'x',
@@ -732,9 +749,9 @@ function createBarMark(
     renderer: 'svg',
     orientation: 'vertical',
     interval: { start: 'start', end: 'x' },
-    groupPadding: 0.1,
+    groupPadding: placed.padding,
     layerPadding: 0,
-    visible: true,
+    visible: !isHidden(item, context),
     label: item.visibleInLegend === false ? '' : item.name,
     legendGroup:
       item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
@@ -742,38 +759,6 @@ function createBarMark(
     opacity: 1,
     stroke: styleValue(item, 'stroke'),
     strokeWidth: styleNumber(item, 'stroke-width', 1),
-  })
-}
-
-function createStackedBarMark(
-  barSeries: ChartSeries[],
-  yScale: string,
-  { chartSeries, resources, yScales, handles }: MarkContext,
-): BarMark {
-  const stackId = `stack:${yScale}:${barSeries.map((series) => series.id).join(':')}`
-  const rows = getStackedBarRows(barSeries, resources)
-  const data = handles.use(`table:${stackId}`, createBarStore, { rows })
-  return handles.use(`mark:${stackId}`, bar, data.store, {
-    id: `${yScales.find(({ id }) => id === yScale)?.axis.label || 'Stacked bars'} (${yScale})`,
-    x: 'x',
-    scales: { x: 'x', y: yScale },
-    renderer: 'svg',
-    orientation: 'vertical',
-    interval: { start: 'start', end: 'x' },
-    layout: 'stacked',
-    layers: barSeries.map((series, index) => ({
-      id: getMarkId(series, chartSeries.indexOf(series)),
-      y: `y${index}`,
-      label: series.visibleInLegend === false ? undefined : series.name,
-      fill: styleValue(series, 'fill'),
-      stroke: styleValue(series, 'stroke'),
-      strokeWidth: styleNumber(series, 'stroke-width', 1),
-    })),
-    groupPadding: 0.1,
-    layerPadding: 0,
-    visible: true,
-    label: '',
-    opacity: 1,
   })
 }
 
@@ -943,17 +928,16 @@ function createEnsembleStore({
   }
 }
 
-function createBarStore({ rows }: { rows: TableInput }) {
-  const store = createTable(rows, { x: 'x' })
-  let currentRows = rows
+function createBarStore({ rows }: { rows: BarTableRows }) {
+  const toTable = ({ x, start, y }: BarTableRows) => ({ x, start, y })
+  const store = createTable(toTable(rows), { x: 'x' })
+  setBarRows(store, rows)
   return {
     store,
-    update({ rows }: { rows?: TableInput }) {
-      if (rows) {
-        // handleCache patches only changed columns; replace needs all columns.
-        currentRows = { ...currentRows, ...rows }
-        store.replace(currentRows)
-      }
+    update({ rows }: { rows?: BarTableRows }) {
+      if (!rows) return
+      setBarRows(store, rows)
+      store.replace(toTable(rows))
     },
   }
 }

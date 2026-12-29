@@ -223,25 +223,6 @@ describe('the run lines', () => {
     expect(text.runs).toEqual([])
   })
 
-  it('knows the series of the layers of stacked bars', () => {
-    const entry = (id: string) =>
-      ({
-        id,
-        label: id,
-        visibility: 'visible',
-        children: [],
-      }) as unknown as LegendEntry
-    const ids = getVisibleMarkIds([
-      entry('0:a:0'),
-      entry(`Flow (y0)::layer:${encodeURIComponent('1:b')}`),
-    ])
-    const text = getPlotImageText(context({ visibleIds: ids }), t)
-
-    expect(ids).toEqual(['0:a:0', '1:b'])
-    expect(runLines(text.lines)).toHaveLength(2)
-    expect(text.lines[0]).toBe('charts.image.location|Harbour, Weir')
-  })
-
   it('says that a run is not current', () => {
     const text = getPlotImageText(
       context({ runs: [{ ...runs[0], isCurrent: false }] }),
@@ -283,6 +264,15 @@ describe('an image of many series', () => {
 
     expect(legend).toHaveLength(41)
     expect(legend.at(-1)).toEqual({ label: 'charts.image.moreSeries|10' })
+  })
+
+  it('has the order of the display', () => {
+    const legend = getPlotImageLegend([entries[2], entries[0], entries[1]], t)
+    expect(legend.map(({ label }) => label)).toEqual([
+      'Series 0',
+      'Series 1',
+      'Series 2',
+    ])
   })
 
   it('is wider', () => {

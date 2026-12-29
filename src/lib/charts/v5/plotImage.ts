@@ -13,12 +13,12 @@ import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import {
   findMarkSource,
   getMarkUnit,
-  toMarkId,
   type MarkSource,
 } from '@/lib/charts/v5/chartMarks'
 import {
   getLegendSymbol,
   getMarkEntries,
+  sortEntries,
   isNamedEntry,
   type LegendItem,
 } from '@/lib/charts/v5/legend'
@@ -336,15 +336,17 @@ export function getVisibleMarkIds(entries: readonly LegendEntry[]): string[] {
     .filter((entry) => !isThresholdEntry(entry))
     .flatMap(getMarkEntries)
     .filter((entry) => entry.visibility !== 'hidden')
-    .map((entry) => toMarkId(entry.id))
+    .map((entry) => entry.id)
 }
 
 function getShownEntries(entries: readonly LegendEntry[]) {
-  return entries.filter(
-    (entry) =>
-      isNamedEntry(entry) &&
-      !isThresholdEntry(entry) &&
-      entry.visibility !== 'hidden',
+  return sortEntries(
+    entries.filter(
+      (entry) =>
+        isNamedEntry(entry) &&
+        !isThresholdEntry(entry) &&
+        entry.visibility !== 'hidden',
+    ),
   )
 }
 
