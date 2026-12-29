@@ -332,6 +332,19 @@ MapLibreMap.prototype.addLayer = function (...args) {
   return addLayer.apply(this, args)
 }
 
+/** What is asked beside the map and its locations */
+function answerOther(url: URL): Response {
+  if (url.pathname.endsWith('/taskruns')) {
+    const run = url.searchParams.has('taskRunIds') ? [chosenRun()] : []
+    return Response.json({ taskRuns: run })
+  }
+  if (url.pathname.endsWith('/actions')) return Response.json({ results: [] })
+  if (url.pathname.endsWith('/parameters')) {
+    return Response.json({ timeSeriesParameters: [] })
+  }
+  return Response.json({})
+}
+
 function mockRequests(
   locations: StoryLocation[],
   countOnly: boolean,
@@ -408,17 +421,7 @@ function mockRequests(
         }),
       )
     }
-    if (url.pathname.endsWith('/taskruns')) {
-      const run = url.searchParams.has('taskRunIds') ? [chosenRun()] : []
-      return Promise.resolve(Response.json({ taskRuns: run }))
-    }
-    if (url.pathname.endsWith('/actions')) {
-      return Promise.resolve(Response.json({ results: [] }))
-    }
-    if (url.pathname.endsWith('/parameters')) {
-      return Promise.resolve(Response.json({ timeSeriesParameters: [] }))
-    }
-    return Promise.resolve(Response.json({}))
+    return Promise.resolve(answerOther(url))
   }) as typeof window.fetch
   return systemTick
 }
