@@ -1,17 +1,5 @@
-import {
-  computed,
-  onScopeDispose,
-  toValue,
-  watch,
-  type MaybeRefOrGetter,
-} from 'vue'
+import { toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  isNavigationFailure,
-  NavigationFailureType,
-  useRouter,
-  type RouteLocationNormalized,
-} from 'vue-router'
 import { getDisplayTimeZone } from '@/lib/date/timeZone'
 import { periodPresetToIntervalItem } from '@/lib/TimeControl/interval'
 import {
@@ -20,13 +8,10 @@ import {
   periodFromQuery,
   periodToQuery,
 } from '@/lib/TimeControl/periodQuery'
+import { useStateInAddress } from '@/services/useStateInAddress'
 import { useAlertsStore } from '@/stores/alerts'
 import { useConfigStore } from '@/stores/config'
 import { useSystemTimeStore, type SelectedPeriod } from '@/stores/systemTime'
-
-/** Not on the pages to sign in, where the address is of someone else */
-const hasPeriod = (route: RouteLocationNormalized) =>
-  route.matched.length > 0 && route.meta.layout !== 'EmptyLayout'
 
 /**
  * Keeps the period of the header in the URL query, for the whole app. Call it
@@ -45,13 +30,10 @@ const hasPeriod = (route: RouteLocationNormalized) =>
 export function usePeriodInAddress(
   isZoneKnown: MaybeRefOrGetter<boolean> = true,
 ) {
-  const router = useRouter()
   const store = useSystemTimeStore()
   const configStore = useConfigStore()
   const alerts = useAlertsStore()
   const { t } = useI18n()
-
-  const text = computed(() => periodToQuery(store.userPeriod))
 
   function read(value: unknown) {
     const presets = configStore.general.timeSettings?.viewPeriodPresets
@@ -99,76 +81,10 @@ export function usePeriodInAddress(
     })
   }
 
-  // The navigation under way, which an update of the URL would cancel
-  let pending: RouteLocationNormalized | undefined
-  // The period on its way to the URL. One at a time, as each navigation cancels
-  // the one before it.
-  let writing: { period: string | undefined } | undefined
-  // What was tried last: not again when the page does not keep it
-  let tried: string | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
-
-  async function write() {
-    const route = router.currentRoute.value
-    const inUrl = route.query[PERIOD_QUERY]
-    if (pending || writing || !hasPeriod(route)) return
-    if (inUrl === text.value || isPeriodOfApp(inUrl)) return
-    const attempt = JSON.stringify([route.fullPath, text.value])
-    if (attempt === tried) return
-    tried = attempt
-    const period = text.value
-    writing = { period }
-    const failure = await router
-      .replace({
-        path: route.path,
-        query: { ...route.query, [PERIOD_QUERY]: period },
-        hash: route.hash,
-      })
-      .finally(() => (writing = undefined))
-    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) {
-      tried = undefined
-      writeSoon()
-    } else if (router.currentRoute.value.query[PERIOD_QUERY] === period) {
-      // The same address can lose it again, by a link to the page itself
-      tried = undefined
-    }
-  }
-
-  // After the navigations that others start at the same moment
-  function writeSoon() {
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      write().catch((error) => console.error(error))
-    })
-  }
-  watch(text, writeSoon)
-
-  const stops = [
-    router.beforeEach((to) => {
-      pending = to
-    }),
-    router.afterEach((to, from, failure) => {
-      // A redirect back to where the user is ends with another target
-      const isDuplicate = isNavigationFailure(
-        failure,
-        NavigationFailureType.duplicated,
-      )
-      if (to !== pending && !isDuplicate) return
-      pending = undefined
-      const value = to.query[PERIOD_QUERY]
-      // Links within the app copy the query, also just after another choice
-      const isCopy =
-        value === from.query[PERIOD_QUERY] || value === writing?.period
-      const isNew = !failure && value !== undefined && !isCopy
-      if (isNew && hasPeriod(to) && !isPeriodOfApp(value)) takeOver(value)
-      writeSoon()
-    }),
-    router.onError(() => {
-      pending = undefined
-    }),
-  ]
-  onScopeDispose(() => {
-    clearTimeout(timer)
-    stops.forEach((stop) => stop())
+  useStateInAddress({
+    names: [PERIOD_QUERY],
+    toQuery: () => ({ [PERIOD_QUERY]: periodToQuery(store.userPeriod) }),
+    isOfApp: (query) => isPeriodOfApp(query[PERIOD_QUERY]),
+    takeOver: (query) => takeOver(query[PERIOD_QUERY]),
   })
 }
