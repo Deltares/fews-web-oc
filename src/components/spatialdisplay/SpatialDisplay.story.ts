@@ -29,6 +29,7 @@ import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import type { TaskRun } from '@/lib/taskruns'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
 import SpatialDisplay from './SpatialDisplay.vue'
@@ -158,6 +159,28 @@ const colours: Record<string, string> = {
   'extreme.svg': '#d00000',
 }
 
+const drawIcon = (colour: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="${colour}" d="M12 2 22 21H2Z"/></svg>`
+
+/**
+ * Images are not asked for with fetch: those of the icons get their drawing
+ * once they are on the page
+ */
+function showIconImages(): void {
+  new MutationObserver(() => {
+    const icons = 'img[src*="/resources/icons/"]'
+    for (const image of document.querySelectorAll<HTMLImageElement>(icons)) {
+      const colour = colours[new URL(image.src).pathname.split('/').at(-1)!]
+      if (!colour) continue
+      image.src = `data:image/svg+xml,${encodeURIComponent(drawIcon(colour))}`
+    }
+  }).observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['src'],
+  })
+}
+
 const toId = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 
 /** As the locations request of FEWS gives them */
@@ -234,6 +257,28 @@ const layerBox = {
   maxy: '6900000',
 }
 
+/** What FEWS says of the run that is chosen in the story `WithRun` */
+function chosenRun() {
+  // A test sets this to 'whatIf' or 'outside'
+  const { storyRun } = window as { storyRun?: string }
+  return {
+    id: 'chosen',
+    current: false,
+    status: 'completed fully successful',
+    workflowId: 'made-up',
+    time0: '2026-01-05T00:00:00Z',
+    outputStartTime: '2026-01-05T00:00:00Z',
+    // 'outside': only the first time of the layer is one of the run
+    outputEndTime:
+      storyRun === 'outside' ? '2026-01-05T00:00:00Z' : '2026-01-05T23:00:00Z',
+    topologyAssociations: { layerIds: ['grid'] },
+    ...(storyRun === 'whatIf' && {
+      whatIfScenarioId: 'spill-1',
+      description: 'Spill at the weir',
+    }),
+  }
+}
+
 function capabilities(story: StoryLayer) {
   const { title, members, periods, animated, hasBox } = story
   const times = Array.from({ length: 24 }, (_, hour) =>
@@ -284,7 +329,13 @@ const legend = {
  */
 async function picture(): Promise<Response> {
   const { storyPictures } = window as { storyPictures?: string }
-  if (storyPictures === 'wait') return new Promise(() => {})
+  // Until a test asks for the answers that wait
+  if (storyPictures === 'wait') {
+    return new Promise((resolve) => {
+      const answer = () => resolve(picture())
+      window.addEventListener('story-answer', answer, { once: true })
+    })
+  }
   if (storyPictures === 'fail') return new Response('', { status: 500 })
   const canvas = new OffscreenCanvas(8, 8)
   const context = canvas.getContext('2d')!
@@ -307,6 +358,25 @@ const { addLayer } = MapLibreMap.prototype
 MapLibreMap.prototype.addLayer = function (...args) {
   Object.assign(window, { storyMap: this })
   return addLayer.apply(this, args)
+}
+
+/** What is asked beside the map and its locations */
+function answerOther(url: URL): Response {
+  if (url.pathname.endsWith('/taskruns')) {
+    const ids = new Set(
+      url.searchParams.getAll('taskRunIds').join(',').split(','),
+    )
+    const run = chosenRun()
+    const known = [run, { ...run, id: 'current', current: true }]
+    return Response.json({
+      taskRuns: known.filter(({ id }) => ids.has(id)),
+    })
+  }
+  if (url.pathname.endsWith('/actions')) return Response.json({ results: [] })
+  if (url.pathname.endsWith('/parameters')) {
+    return Response.json({ timeSeriesParameters: [] })
+  }
+  return Response.json({})
 }
 
 function mockRequests(
@@ -353,10 +423,9 @@ function mockRequests(
     const colour = colours[url.pathname.split('/').at(-1)!]
     if (colour) {
       return Promise.resolve(
-        new Response(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="${colour}" d="M12 2 22 21H2Z"/></svg>`,
-          { headers: { 'Content-Type': 'image/svg+xml' } },
-        ),
+        new Response(drawIcon(colour), {
+          headers: { 'Content-Type': 'image/svg+xml' },
+        }),
       )
     }
     if (layer && url.pathname.endsWith('/wms')) {
@@ -385,18 +454,18 @@ function mockRequests(
         }),
       )
     }
-    if (url.pathname.endsWith('/actions')) {
-      return Promise.resolve(Response.json({ results: [] }))
-    }
-    if (url.pathname.endsWith('/parameters')) {
-      return Promise.resolve(Response.json({ timeSeriesParameters: [] }))
-    }
-    return Promise.resolve(Response.json({}))
+    return Promise.resolve(answerOther(url))
   }) as typeof window.fetch
   return systemTick
 }
 
-function getMapStyle({ framed, fullWidth }: Record<string, unknown>): string {
+function getMapStyle(props: Record<string, unknown>): string {
+  const { framed, fullWidth, size } = props as {
+    framed?: boolean
+    fullWidth?: boolean
+    size?: [number, number]
+  }
+  if (size) return `flex: none; width: ${size[0]}px; height: ${size[1]}px`
   // As wide as a test makes it, with the toolbar
   if (framed) return 'flex: none; width: 900px; height: 420px'
   if (fullWidth) return 'position: fixed; inset: 0; max-height: 560px'
@@ -423,6 +492,8 @@ const Scenario = defineComponent({
     canClick: { type: Boolean, default: true },
     /** The id of a chosen threshold level */
     level: { type: String, default: undefined },
+    /** Width and height of the map in px */
+    size: { type: Array as unknown as PropType<[number, number]> },
   },
   setup(props) {
     ahead = undefined
@@ -587,6 +658,28 @@ const Scenario = defineComponent({
                   `Phone controls: ${value}`,
                 ),
               ),
+              h(
+                'button',
+                {
+                  onClick: () =>
+                    (useTaskRunsStore().selectedTaskRuns = [
+                      { ...taskRun, taskRunId: 'chosen' },
+                    ] as TaskRun[]),
+                },
+                'Choose a run',
+              ),
+              // As while a place is picked, when the layer has no controls
+              h(
+                'button',
+                {
+                  onClick: () => {
+                    const workflows = useWorkflowsStore()
+                    workflows.isSelectingCoordinate =
+                      !workflows.isSelectingCoordinate
+                  },
+                },
+                'Pick a place',
+              ),
               // What search offers
               h(
                 'output',
@@ -722,3 +815,51 @@ export const CountOnly = withRouter(() =>
 )
 
 export const ManyLocations = withRouter(() => h(Scenario, { locations: many }))
+
+/** A map of a given size, with crossed levels and a run that can be chosen */
+export const WithRun = defineComponent({
+  props: {
+    width: { type: Number, default: 900 },
+    height: { type: Number, default: 420 },
+    /** So many levels are crossed, 1 or 3 */
+    levels: { type: Number, default: 1 },
+    longName: Boolean,
+  },
+  setup(props) {
+    showIconImages()
+    // As the list of current runs has it
+    useTaskRunsStore().setCurrentTaskRuns([
+      {
+        taskRunId: 'current',
+        workflowId: 'made-up',
+        timeZeroTimestamp: Date.parse('2026-01-05T00:00:00Z'),
+        isCurrent: true,
+      } as TaskRun,
+    ])
+    useAvailableWorkflowsStore().workflows = [
+      {
+        id: 'made-up',
+        name: props.longName ? LONG_NAME : 'Reach model',
+      },
+    ] as never
+    const locations = [
+      few[1],
+      few[0],
+      { ...few[3], name: 'Sluice', level: 'extreme' },
+    ].slice(0, props.levels)
+    const Routed = withRouter(() =>
+      h(Scenario, {
+        locations,
+        layer: {
+          title: 'Precipitation',
+          members: [],
+          periods: [],
+          animated: false,
+          hasBox: true,
+        },
+        size: [props.width, props.height],
+      }),
+    )
+    return () => h(Routed)
+  },
+})

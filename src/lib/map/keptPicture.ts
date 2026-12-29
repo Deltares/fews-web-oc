@@ -66,7 +66,8 @@ export function isWithinOutput(
   return !!from && from.getTime() >= start && time.getTime() <= end
 }
 
-function getSumStart(label: string, time: Date, timeZero?: Date) {
+/** Where the window of a sum starts, undefined when that is not known */
+export function getSumStart(label: string, time: Date, timeZero?: Date) {
   if (label !== 'to Display Time') {
     return getRelativeStartDateForLabel(label, time)
   }

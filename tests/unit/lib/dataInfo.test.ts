@@ -37,6 +37,16 @@ describe('what the data of a layer is', () => {
     ])
   })
 
+  it('finds the start of a run in any of the keywords', () => {
+    const value = {
+      keywordList: [
+        { timeSeriesType: 'EXTERNAL_FORECASTING' },
+        { forecastTime: at(26, 1).toISOString() },
+      ],
+    } as Layer
+    expect(info(value)).toContain('T0 01:00 · 16 h old')
+  })
+
   it('leaves out the day of T0 for today and yesterday only', () => {
     const short = (runStart: Date) =>
       info(layer('EXTERNAL_FORECASTING', runStart)).at(-1)

@@ -20,6 +20,7 @@ import { provideSelectedElevation } from '@/services/useSelectedElevation'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useWorkflowsStore } from '@/stores/workflows'
+import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import type { TaskRun } from '@/lib/taskruns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import SpatialDisplay from './SpatialDisplay.vue'
@@ -70,6 +71,16 @@ const service = {
   runStart: undefined as string | undefined,
   /** The T0 of the run to choose */
   chosenStart: '',
+  /** Whether the panel knew the chosen run as the current one */
+  chosenIsCurrent: undefined as boolean | undefined,
+  /** Requests for runs by id fail */
+  runsFail: false,
+  /** The layer is observed: it has no run */
+  observed: false,
+  /** What FEWS says of the run to choose; without it that is not known */
+  chosenRun: undefined as object | undefined,
+  /** The current runs of the node, in place of those of the layers with one */
+  currentRuns: undefined as object[] | undefined,
   /** The queries for the current runs of the node */
   runQueries: [] as Record<string, string>[],
   /** The answer to a request for velocities, which a test can give */
@@ -162,12 +173,29 @@ const layers = [
   layerOf('arrows', 'Arrows'),
 ]
 
+function isOutsideOutput(query: URLSearchParams): boolean {
+  const run = service.chosenRun as
+    | { id: string; outputStartTime: string; outputEndTime: string }
+    | undefined
+  if (run?.id !== query.get('taskRunId')) return false
+  const time = Date.parse(query.get('time') ?? '')
+  return (
+    time < Date.parse(run.outputStartTime) ||
+    time > Date.parse(run.outputEndTime)
+  )
+}
+
 /** A shower that moves with the hours, and is lower for a higher member */
 async function draw(url: URL): Promise<Response> {
   const width = Number(url.searchParams.get('width'))
   const height = Number(url.searchParams.get('height'))
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')!
+  // As FEWS does for a time that the chosen run has nothing for
+  if (isOutsideOutput(url.searchParams)) {
+    const empty = await canvas.convertToBlob()
+    return new Response(empty, { headers: { 'Content-Type': 'image/png' } })
+  }
   const hour = new Date(url.searchParams.get('time') ?? '').getUTCHours()
   const x = width * (0.2 + (hour / 24) * 0.6)
   const member = Number(url.searchParams.get('ensembleMemberId') ?? 1)
@@ -286,6 +314,97 @@ function getRuns() {
   ]
 }
 
+/** A what-if run of the made-up model */
+const scenario = {
+  workflowId: 'spill',
+  whatIfScenarioId: 'spill-1',
+  description: 'Spill at the weir',
+}
+/** A run of all layers, which has made a picture for each of their times */
+const runOfAll = (more: object) => ({
+  status: 'completed fully successful',
+  workflowId: 'rain',
+  time0: hours[0],
+  dispatchTime: '2026-12-25T20:30:00Z',
+  outputStartTime: hours[0],
+  outputEndTime: hours.at(-1),
+  topologyAssociations: { layerIds: layers.map(({ name }) => name) },
+  ...more,
+})
+
+/** What FEWS knows of runs, for a map that has to say what it shows */
+const runSituations = {
+  /** The chosen run is an older one */
+  older: () => {
+    service.chosenStart = '2026-12-25T00:00:00Z'
+    service.chosenRun = runOfAll({
+      id: 'chosen',
+      current: false,
+      time0: service.chosenStart,
+      outputStartTime: service.chosenStart,
+    })
+  },
+  /** The chosen run is a what-if beside the forecast */
+  whatIf: () => {
+    service.chosenStart = '2026-12-25T00:00:00Z'
+    service.chosenRun = runOfAll({
+      ...scenario,
+      id: 'chosen',
+      current: false,
+      time0: service.chosenStart,
+    })
+    service.currentRuns = [runOfAll({ id: 'forecast', current: true })]
+  },
+  /** An observed layer, which the chosen run did not make */
+  observed: () => {
+    runSituations.older()
+    service.observed = true
+    service.chosenRun = {
+      ...service.chosenRun,
+      topologyAssociations: { layerIds: ['other'] },
+    }
+  },
+  /** Two scenarios are current, and they start together */
+  twoScenarios: () => {
+    runSituations.scenarios()
+    service.currentRuns = ['weir', 'bridge'].map((place) =>
+      runOfAll({
+        ...scenario,
+        description: `Spill at the ${place}`,
+        id: place,
+        current: true,
+      }),
+    )
+  },
+  /** There is nothing else than scenarios, the current one as well */
+  scenarios: () => {
+    service.chosenStart = '2026-12-25T00:00:00Z'
+    service.chosenRun = runOfAll({
+      ...scenario,
+      id: 'chosen',
+      current: false,
+      time0: service.chosenStart,
+    })
+    service.currentRuns = [
+      runOfAll({ ...scenario, id: 'scenario', current: true }),
+    ]
+  },
+}
+
+/** A layer of a chosen run has its start, as FEWS answers for that run */
+function getRunKeywords(query: URLSearchParams) {
+  if (query.get('taskRunId') !== 'chosen') return {}
+  return { keywordList: [{ forecastTime: service.chosenStart }] }
+}
+
+/** By id, or the current ones of the node */
+function answerRuns(query: URLSearchParams) {
+  const ids = query.getAll('taskRunIds').flatMap((id) => id.split(','))
+  if (ids.length === 0) return service.currentRuns ?? getRuns()
+  const known = [service.chosenRun, ...(service.currentRuns ?? getRuns())]
+  return known.filter((run) => run && ids.includes((run as { id: string }).id))
+}
+
 /** Pictures, legends and capabilities */
 async function answerWms(
   wms: string,
@@ -328,6 +447,11 @@ async function answerWms(
           !query.has('taskRunId') && {
             keywordList: [{ forecastTime: service.runStart }],
           }),
+        ...getRunKeywords(query),
+        ...(service.observed && {
+          keywordList: [{ timeSeriesType: 'external historical' }],
+          lastValueTime: '2026-12-26T10:00:00Z',
+        }),
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     const isOfVisualiser = name && !query.has('forecastCount')
@@ -349,7 +473,12 @@ function mockRequests(locations: [number, number][]) {
   service.lastValueTime = undefined
   service.runStart = undefined
   service.runQueries = []
+  service.chosenRun = undefined
+  service.currentRuns = undefined
   service.chosenStart = '2026-12-26T03:00:00Z'
+  service.chosenIsCurrent = undefined
+  service.runsFail = false
+  service.observed = false
   service.velocities = undefined
   service.times = undefined
   service.visualiserTimes = undefined
@@ -407,9 +536,19 @@ function mockRequests(locations: [number, number][]) {
       }))
       return Promise.resolve(Response.json({ timeSeries: [{ events }] }))
     }
+    if (url.pathname.endsWith('/whatiftemplates')) {
+      return Promise.resolve(
+        Response.json({
+          whatIfTemplates: [{ id: 'spill-template', name: 'Spill template' }],
+        }),
+      )
+    }
     if (url.pathname.endsWith('/taskruns')) {
       service.runQueries.push(Object.fromEntries(query))
-      return Promise.resolve(Response.json({ taskRuns: getRuns() }))
+      if (service.runsFail && query.has('taskRunIds')) {
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
+      return Promise.resolve(Response.json({ taskRuns: answerRuns(query) }))
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(
@@ -458,9 +597,27 @@ export const Default = defineComponent({
     canDoubleClick: { type: Boolean, default: true },
     /** With the controls of the layer, which wait for the list of layers */
     hasLayerControls: Boolean,
+    /** What FEWS knows of the runs, see `runSituations` */
+    runs: {
+      type: String as PropType<keyof typeof runSituations>,
+      default: undefined,
+    },
   },
   setup(props) {
     mockRequests(props.locations)
+    useAvailableWorkflowsStore().workflows = [
+      { id: 'rain', name: 'Reach model' },
+      ...(props.runs && props.runs !== 'older'
+        ? [
+            {
+              id: 'spill',
+              name: 'Spill model',
+              whatIfTemplateId: 'spill-template',
+            },
+          ]
+        : []),
+    ] as never
+    if (props.runs) runSituations[props.runs]()
     void setI18nLanguage(i18n, props.locale)
     const systemTime = useSystemTimeStore()
     const userSettings = useUserSettingsStore()
@@ -529,6 +686,7 @@ export const Default = defineComponent({
               taskRunId: 'chosen',
               workflowId: 'rain',
               timeZeroTimestamp: Date.parse(service.chosenStart),
+              isCurrent: service.chosenIsCurrent,
             } as TaskRun,
           ]
         },

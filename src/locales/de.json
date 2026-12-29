@@ -582,6 +582,26 @@
     "zoomToData": "Dorthin zoomen",
     "retry": "Erneut versuchen"
   },
+  "runNotice": {
+    "nonCurrent": "Nicht aktuell",
+    "whatIf": "What-if",
+    "notCurrentRun": "Nicht der aktuelle Lauf",
+    "notCurrent": "Nicht aktuell",
+    "oldRun": "Alter Lauf",
+    "outside": "Außerhalb dieses Laufs",
+    "outsideShort": "Außerhalb",
+    "starts": "er beginnt {time}",
+    "ends": "er endet {time}",
+    "startsShort": "beginnt {time}",
+    "endsShort": "endet {time}",
+    "runStarts": "Lauf ab {time}",
+    "runEnds": "Lauf bis {time}",
+    "showCurrentRun": "Aktuellen Lauf anzeigen",
+    "showCurrent": "Aktuellen anzeigen",
+    "current": "Aktuell",
+    "iconsNotFollowing": "Symbole folgen diesem Lauf nicht",
+    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf"
+  },
   "keptPicture": {
     "keep": "Als B behalten",
     "keepHint": "Dieses Bild als B behalten, um die Karte damit zu vergleichen",

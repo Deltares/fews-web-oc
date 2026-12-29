@@ -12,6 +12,7 @@ import type { Layer } from '@deltares/fews-wms-requests'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { useColourScalesStore } from '@/stores/colourScales'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import type { ThresholdKey } from '@/lib/thresholds/thresholdKey'
 import SpatialDisplayComponent from './SpatialDisplayComponent.vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -108,6 +109,17 @@ function mockRequests() {
         }),
       )
     }
+    if (url.pathname.endsWith('/taskruns')) {
+      const run = {
+        id: 'older',
+        current: false,
+        status: 'completed fully successful',
+        workflowId: 'rain',
+        time0: times[0].toISOString(),
+        topologyAssociations: { layerIds: Object.keys(layers) },
+      }
+      return Promise.resolve(Response.json({ taskRuns: [run] }))
+    }
     if (url.pathname.toLowerCase().includes('maxvalues')) {
       const events = times.map((time) => ({
         date: time.toISOString().slice(0, 10),
@@ -137,6 +149,28 @@ const layerProps = {
   layer: { type: String, default: 'rain' },
   /** A map for a picture in a report */
   report: Boolean,
+  /** A threshold level is crossed, so icons of the map show it */
+  crossed: Boolean,
+  /** An older run that the map is asked to show */
+  taskRunId: { type: String, default: undefined },
+}
+
+const crossedKey: ThresholdKey = {
+  levels: [
+    {
+      id: 'warning',
+      name: 'Warning level',
+      severity: 1,
+      count: 2,
+      isCrossed: true,
+      isListed: false,
+      marks: [{ kindIds: [] }],
+    },
+  ],
+  canSelect: false,
+  isLoading: false,
+  crossings: [],
+  levelOrder: ['warning'],
 }
 
 const Scenario = defineComponent({
@@ -160,16 +194,22 @@ const Scenario = defineComponent({
       } as unknown as Layer
     })
     return () =>
-      h('div', { style: 'height: 600px; display: flex' }, [
-        h(SpatialDisplayComponent, {
-          layerName: props.layer,
-          layerCapabilities: capabilities.value,
-          times,
-          geojson: { type: 'FeatureCollection', features: [] },
-          settings: getDefaultSettings().map,
-          independentContext: props.report,
-        }),
-      ])
+      h(
+        'div',
+        { style: 'height: 600px; display: flex; flex-direction: column' },
+        [
+          h(SpatialDisplayComponent, {
+            layerName: props.layer,
+            layerCapabilities: capabilities.value,
+            times,
+            geojson: { type: 'FeatureCollection', features: [] },
+            thresholdKey: props.crossed ? crossedKey : undefined,
+            taskRunId: props.taskRunId,
+            settings: getDefaultSettings().map,
+            independentContext: props.report,
+          }),
+        ],
+      )
   },
 })
 

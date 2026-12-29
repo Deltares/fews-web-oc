@@ -29,5 +29,11 @@ export function useMapFocusReturn() {
   onUpdated(returnFocus)
   onUnmounted(returnFocus)
 
-  return { onFocusin, onFocusout }
+  /** For a part that goes out of sight while it stays on the page */
+  function returnFocusFrom(part: HTMLElement | null) {
+    if (!part?.contains(document.activeElement)) return
+    map?.getCanvas().focus({ preventScroll: true })
+  }
+
+  return { onFocusin, onFocusout, returnFocusFrom }
 }

@@ -9,6 +9,16 @@
       :style="{ insetInlineStart: percentage(tintFrom) }"
     />
     <span
+      v-for="part in outside"
+      :key="part.id"
+      class="slider-rail__outside"
+      :data-testid="`rail-outside-${part.id}`"
+      :style="{
+        insetInlineStart: percentage(part.from),
+        width: percentage(part.to - part.from),
+      }"
+    />
+    <span
       v-if="loop"
       class="slider-rail__loop"
       data-testid="rail-loop"
@@ -58,12 +68,15 @@ import {
   type LoopRange,
 } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
+import type { OutputTimes } from '@/lib/runs/shownRun'
 
 interface Props {
   dates: Date[]
   now: Date
   /** The start of the forecast run, T0 */
   runStart?: Date
+  /** The first and last time that the run has made */
+  output?: OutputTimes
   loop?: LoopRange
   /** The length of the loop is a button for what repeats */
   canToggleLoop?: boolean
@@ -97,6 +110,23 @@ const isRunBefore = computed(() => {
 const tintFrom = computed(() => {
   if (nowPosition.value !== undefined) return nowPosition.value
   return props.dates[0] && props.now < props.dates[0] ? 0 : undefined
+})
+
+/** The dates that the run has nothing for; they can still be chosen */
+const outside = computed(() => {
+  const { start, end } = props.output ?? {}
+  const [first, last] = [props.dates[0], props.dates.at(-1)]
+  if (!first || !last) return []
+  const parts: { id: string; from: number; to: number }[] = []
+  if (start && first < start) {
+    const to = getStepPosition(props.dates, start) ?? maxIndex.value
+    parts.push({ id: 'before', from: 0, to })
+  }
+  if (end && last > end) {
+    const from = getStepPosition(props.dates, end) ?? 0
+    parts.push({ id: 'after', from, to: maxIndex.value })
+  }
+  return parts
 })
 
 const lines = computed(() =>
@@ -194,6 +224,17 @@ const shownLabels = computed(() => {
   top: var(--datetime-slider-rail-height);
   height: 18px;
   background-color: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}
+
+/* Grey over the track, also over the tint of what is still to come */
+.slider-rail__outside {
+  top: var(--datetime-slider-rail-height);
+  height: 18px;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ui-contrast) 45%, transparent) 0 2px,
+    color-mix(in srgb, var(--ui-contrast) 20%, transparent) 2px 5px
+  );
 }
 
 .slider-rail__loop {

@@ -16,7 +16,11 @@
     }}</span>
   </div>
   <!-- Always there, so that a screen reader says a text that appears in it -->
-  <div class="tw:sr-only" :aria-live="quiet ? 'off' : 'polite'">
+  <div
+    class="tw:sr-only"
+    :aria-live="quiet ? 'off' : 'polite'"
+    data-testid="point-spoken"
+  >
     {{ spoken }}
   </div>
 </template>

@@ -26,7 +26,11 @@ export function formatShortTime(
  * Like `formatShortTime`, and only the time for yesterday: beside the age it
  * is clear which day is meant
  */
-function formatRecentTime(date: Date, now: Date, locale: string): string {
+export function formatRecentTime(
+  date: Date,
+  now: Date,
+  locale: string,
+): string {
   const time = toDisplayDateTime(date)
   const yesterday = toDisplayDateTime(now).minus({ days: 1 })
   if (date <= now && time.hasSame(yesterday, 'day')) {
@@ -42,7 +46,10 @@ function parseTime(value: string | null | undefined): Date | undefined {
 }
 
 export function getRunStart(layer: Layer | undefined): Date | undefined {
-  return parseTime(layer?.keywordList?.[0]?.forecastTime)
+  // It need not be in the first entry
+  return layer?.keywordList
+    ?.map(({ forecastTime }) => parseTime(forecastTime))
+    .find(Boolean)
 }
 
 /**

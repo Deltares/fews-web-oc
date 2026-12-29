@@ -9,18 +9,44 @@
   >
     <!-- colourbar-container marks what is part of a map screenshot -->
     <figure
-      v-if="hasColourPart || hasKey || hasReadout"
+      v-if="hasColourPart || hasKey || hasReadout || run"
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{
         'map-legend__plate--cramped': isCramped,
         'map-legend__plate--reading': hasReadout && isScrolling,
+        'map-legend__plate--run-below': isRunBelow,
+        'map-legend__plate--run-before-colours': isRunBeforeColours,
+        'map-legend__plate--scale-first': isScaleFirst,
       }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
+      <!-- On top, so that a picture of the map has it too. With little room it
+           goes below: left out while the map says it at its top, after all
+           else while the toolbar says it, and else after the levels -->
+      <div
+        v-if="run && !(isRunLineLeftOut && !runNote)"
+        ref="runPart"
+        class="map-legend__run"
+        :class="{
+          'map-legend__run--above': isRunOnTop && hasMoreThanRun,
+          'map-legend__part--next': isRunBelow && hasMoreThanRun,
+        }"
+        data-testid="legend-run"
+      >
+        <p v-if="!isRunLineLeftOut" class="map-legend__run-line">
+          {{ run.prefix
+          }}<NoticeFlag
+            v-if="run.flag"
+            :word="run.flag"
+            :isWarning="run.isWarning"
+          />{{ run.text }}
+        </p>
+        <p v-if="runNote" class="map-legend__run-note">{{ runNote }}</p>
+      </div>
       <!-- First, so that it is in view when the legend scrolls -->
       <div
         v-if="hasReadout"
@@ -32,6 +58,7 @@
       </div>
       <ThresholdKey
         v-if="hasKey"
+        ref="keyPart"
         :class="{ 'map-legend__part--next': hasReadout }"
         v-model:selected="selectedLevels"
         :levels="levels"
@@ -49,7 +76,9 @@
         ref="colours"
         class="map-legend__colours"
         data-legend-part
-        :class="{ 'map-legend__part--next': hasKey || hasReadout }"
+        :class="{
+          'map-legend__part--next': hasKey || hasReadout || isRunBeforeColours,
+        }"
         :style="coloursStyle"
       >
         <figcaption
@@ -74,9 +103,12 @@
         </figcaption>
         <component
           :is="heading ? 'div' : 'figcaption'"
-          v-if="(title && !(isCramped && heading)) || shownAge"
+          v-if="title || shownAge"
           class="map-legend__title"
-          :class="{ 'map-legend__title--below': heading }"
+          :class="{
+            'map-legend__title--below': heading,
+            'map-legend__title--extra': heading && !shownAge,
+          }"
         >
           {{ title }}
           <span
@@ -101,6 +133,7 @@
         <!-- Unseen while loading, so that the legend keeps its size -->
         <div
           v-else-if="hasColours"
+          class="map-legend__scale"
           :class="{ 'map-legend__scale--loading': pending === 'loading' }"
         >
           <ColourBar
@@ -147,9 +180,11 @@
  * the icons, and the colours of the grid layer. Each part is only there when it
  * has something to explain.
  */
+import type { LegendRoom } from '@/lib/map/legendRoom'
 import {
   computed,
   onBeforeUnmount,
+  type ComponentPublicInstance,
   onMounted,
   ref,
   shallowRef,
@@ -160,6 +195,8 @@ import { useElementSize, useStorage } from '@vueuse/core'
 import type { ColourMap } from '@deltares/fews-wms-requests'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import NoticeFlag from '@/components/general/NoticeFlag.vue'
+import type { DataText } from '@/lib/runs/noticeText'
 import ColourBar from '@/components/wms/ColourBar.vue'
 import ThresholdKey from '@/components/wms/ThresholdKey.vue'
 import ColourLegendTable from '@/components/wms/ColourLegendTable.vue'
@@ -207,6 +244,14 @@ interface Props {
   note?: string
   /** How old the data is, for a map that says it nowhere else */
   age?: string
+  /** That the map does not show the current run */
+  run?: DataText
+  /** What does not go along with that run */
+  runNote?: string
+  /** The top of the map says the same as `run` */
+  runSaidAbove?: boolean
+  /** The toolbar of the map can warn of the run in its select */
+  hasRunSelect?: boolean
   /** The colours are not yet, or could not be, those of the picture */
   pending?: 'loading' | 'failed'
   /** What else the layer draws, such as lines that move */
@@ -235,6 +280,8 @@ const props = withDefaults(defineProps<Props>(), {
   mark: undefined,
   note: '',
   age: '',
+  run: undefined,
+  runNote: '',
   caption: undefined,
   pending: undefined,
   colourMap: () => [],
@@ -251,6 +298,8 @@ const emit = defineEmits<{
   retry: []
   /** Where the slider goes, nothing when it can stay at its base */
   placeSlider: [placement: SliderPlacement | undefined]
+  /** Where the legend is without the run, nothing without a legend */
+  room: [room: LegendRoom | undefined]
 }>()
 
 const { t } = useI18n()
@@ -337,6 +386,17 @@ const titleAgeWidth = (texts: (string | undefined)[]) =>
 const ageLineWidth = computed(() =>
   props.age ? titleAgeWidth([props.title, props.age]) : 0,
 )
+/** On a low map, see `isCramped` */
+const CRAMPED = 'map-legend__plate--cramped'
+/** Room for the icon in front of the run */
+const ICON_WIDTH = 24
+const runWidth = computed(() => {
+  const { flag = '', text = '' } = props.run ?? {}
+  const widths = [flag + text, props.runNote].map((line) =>
+    line ? Math.ceil(measure.value(line) * HEADING_FONT_SCALE) + 16 : 0,
+  )
+  return widths[0] ? Math.max(widths[0] + ICON_WIDTH, widths[1]) : 0
+})
 /** The period, with what separates it from the unit */
 const beforeUnit = computed(() => {
   const { period, unit } = props.heading ?? {}
@@ -350,7 +410,7 @@ const coloursWidth = computed(() => {
   return Math.max(
     layout.value.width,
     Math.min(
-      Math.max(headingWidth, ageLineWidth.value),
+      Math.max(headingWidth, ageLineWidth.value, runWidth.value),
       available.value - BORDER,
       MAX_WIDTH,
     ),
@@ -374,8 +434,10 @@ const shownAge = computed(() =>
 )
 
 const plateStyle = computed(() => {
-  const maxHeight = heightLimit.value && `${heightLimit.value}px`
-  if (props.useGradients && !hasKey.value) {
+  const limit = heightLimit.value
+  const maxHeight =
+    limit && `${Math.min(limit, roomBelowRun.value ?? Infinity)}px`
+  if (props.useGradients && !hasKey.value && hasColourPart.value) {
     return { width: `${coloursWidth.value + BORDER}px`, maxHeight }
   }
   const width = hasKey.value
@@ -428,6 +490,19 @@ const { width: statusWidth, height: statusHeight } = useElementSize(
   undefined,
   { box: 'border-box' },
 )
+// The notice moves down when the controls take another line
+const controlsAtTop = shallowRef<HTMLElement>()
+onMounted(() => {
+  controlsAtTop.value =
+    mapElement.value?.querySelector<HTMLElement>(
+      '.mapcomponent__controls-container',
+    ) ?? undefined
+})
+const { height: controlsOnTopHeight } = useElementSize(
+  controlsAtTop,
+  undefined,
+  { box: 'border-box' },
+)
 
 function updateCramped(): void {
   const status = statusPlate.value?.getBoundingClientRect()
@@ -448,6 +523,10 @@ function updateCramped(): void {
 
 const colours = ref<HTMLElement>()
 const { height: coloursHeight } = useElementSize(colours, undefined, {
+  box: 'border-box',
+})
+const keyPart = ref<ComponentPublicInstance>()
+const { height: keyPartHeight } = useElementSize(keyPart, undefined, {
   box: 'border-box',
 })
 const readout = ref<HTMLElement>()
@@ -472,11 +551,25 @@ watch(
     }
   },
 )
-/** All but the levels */
-const otherHeight = computed(
+const runPart = ref<HTMLElement>()
+const { height: runHeight } = useElementSize(runPart, undefined, {
+  box: 'border-box',
+})
+const coloursAndReadoutHeight = computed(
   () =>
     (hasColourPart.value ? coloursHeight.value : 0) +
     (props.hasReadout ? readoutHeight.value : 0),
+)
+/** Of all but the run, as the legend is */
+const contentHeight = ref<number>()
+const crampedColoursHeight = ref<number>()
+const hasMoreThanRun = computed(
+  () => hasKey.value || props.hasReadout || hasColourPart.value,
+)
+/** All but the levels */
+const otherHeight = computed(
+  () =>
+    (isRunOnTop.value ? runHeight.value : 0) + coloursAndReadoutHeight.value,
 )
 const keyRow = ref(0)
 /** The padding of the plate and of the levels, and the lines */
@@ -493,26 +586,69 @@ const keyChoice = useStorage<KeyChoice>(
 const isUnfoldedHere = ref(false)
 
 const legendRoom = ref(0)
-const isKeyFolded = computed(() => {
-  if (props.isPicture || isUnfoldedHere.value) return false
+/** Whether the key is one line, with so much else in the legend */
+function isFoldedWith(legendHeight: number): boolean {
   return isFoldedFor(
     {
       mapWidth: mapWidth.value,
       mapHeight: mapHeight.value,
       height: legendRoom.value,
-      legendHeight: otherHeight.value,
+      legendHeight,
       heading: keyHeading.value,
       row: keyRow.value,
       levels: props.levels.length,
     },
     keyChoice.value,
   )
+}
+const isKeyFolded = computed(() => {
+  if (props.isPicture || isUnfoldedHere.value) return false
+  // The run never folds the key, or the map could not tell its size
+  if (!props.run) return isFoldedWith(coloursAndReadoutHeight.value)
+  const colours = crampedColoursHeight.value ?? coloursHeight.value
+  const readout = props.hasReadout ? readoutHeight.value : 0
+  return isFoldedWith(colours + readout)
 })
+
+// A run line must not push the levels or the colours out of view
+
+/** As high as the run line is with its note */
+const runEstimate = computed(() => {
+  const width = Math.min(coloursWidth.value, MAX_WIDTH) || MAX_WIDTH
+  const lines = Math.ceil(runWidth.value / width) + (props.runNote ? 1 : 0)
+  return lines * lineHeight.value * 1.25 + PLATE_EDGE / 2
+})
+/** Down to the run at the top of the map, when that is over the legend */
+const roomBelowRun = ref<number>()
+const isRunBelow = computed(() => {
+  if (!props.run || props.isPicture) return false
+  if (heightLimit.value === undefined) return false
+  const room = Math.min(heightLimit.value, roomBelowRun.value ?? Infinity)
+  return (contentHeight.value ?? 0) + runEstimate.value > room
+})
+const isRunOnTop = computed(() => !!props.run && !isRunBelow.value)
+const isRunLineLeftOut = computed(() => isRunBelow.value && props.runSaidAbove)
+/** Where nothing else warns, the run stays in view before the colours */
+const isRunBeforeColours = computed(
+  () => isRunBelow.value && !props.runSaidAbove && !props.hasRunSelect,
+)
 const keyWidth = computed(
   () =>
     Math.min(available.value, isKeyFolded.value ? MAX_LINE_WIDTH : MAX_WIDTH) -
     BORDER,
 )
+// Where the select in the toolbar warns of the run, the legend has the room of
+// a legend without that warning. Where that room is not enough for the levels
+// and all of the colours, the scale comes before what says what it is of, so
+// that both are in view. Its order does not change what is measured here
+const isScaleFirst = computed(() => {
+  if (!props.run || props.runSaidAbove || !props.hasRunSelect) return false
+  if (props.isPicture || !hasKey.value) return false
+  return (
+    keyPartHeight.value + coloursHeight.value + BORDER >
+    (heightLimit.value ?? Infinity)
+  )
+})
 /** At least one level; when that does not fit the whole legend scrolls */
 const keyListHeight = computed(() => {
   const room =
@@ -540,6 +676,65 @@ function sliderLeft(element: HTMLElement): number {
   return Math.min(left, right - closedValueReach)
 }
 
+/** Where the run at the top of the map ends, when it is over the legend */
+function getRoomBelowRun(legendBottom: number): number | undefined {
+  if (!props.runSaidAbove || !plate.value) return undefined
+  const run = mapElement.value?.querySelector<HTMLElement>(
+    '[data-testid="map-run"]',
+  )
+  if (!run) return undefined
+  const { left, right, bottom } = run.getBoundingClientRect()
+  const legend = plate.value.getBoundingClientRect()
+  if (left >= legend.right || right <= legend.left) return undefined
+  const top = bottom - mapElement.value!.getBoundingClientRect().top
+  return mapHeight.value - legendBottom - top - PLATE_EDGE / 2
+}
+
+/**
+ * The least that the legend needs without the run, as on a low map with the
+ * status of the map coming down to it. The plate is changed and put back
+ * before it is drawn: what is found does not depend on what the map says of
+ * the run, or the two would keep changing each other
+ */
+function measureWithoutRun(): number {
+  const element = plate.value!
+  const { scrollTop, classList } = element
+  const wasCramped = classList.contains(CRAMPED)
+  classList.add(CRAMPED)
+  if (runPart.value) runPart.value.style.display = 'none'
+  const height = element.scrollHeight
+  crampedColoursHeight.value = colours.value?.offsetHeight ?? 0
+  if (!wasCramped) classList.remove(CRAMPED)
+  if (runPart.value) runPart.value.style.display = ''
+  element.scrollTop = scrollTop
+  return height + BORDER
+}
+
+let room: LegendRoom | undefined
+/** Tells the map where the legend is without the run, when that has changed */
+function updateRoom(limit: number): void {
+  if (!props.run) return
+  contentHeight.value =
+    plate.value!.scrollHeight - (runPart.value?.offsetHeight ?? 0) + BORDER
+  const needed = Math.min(measureWithoutRun(), limit)
+  const map = mapElement.value
+  if (!map) return
+  const mapRect = map.getBoundingClientRect()
+  const rect = plate.value!.getBoundingClientRect()
+  const bottom = Math.round(rect.bottom - mapRect.top)
+  const next = {
+    map,
+    left: Math.round(rect.left - mapRect.left),
+    right: Math.round(rect.right - mapRect.left),
+    top: bottom - Math.ceil(needed),
+    bottom,
+  }
+  const sides = ['left', 'right', 'top', 'bottom'] as const
+  if (room && sides.every((side) => room![side] === next[side])) return
+  room = next
+  emit('room', next)
+}
+
 function updateHeights(): void {
   updateCramped()
   const height = mapHeight.value
@@ -557,19 +752,17 @@ function updateHeights(): void {
     '.mapcomponent__controls-container',
   )
   const topInset = Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
-  heightLimit.value = maxLegendHeight(
-    height,
-    legendBottom,
-    underSlider,
-    topInset,
-  )
+  const limit = maxLegendHeight(height, legendBottom, underSlider, topInset)
+  heightLimit.value = limit
   // Without the slider: whether the legend is under it depends on its width,
   // so on whether the levels are folded
   legendRoom.value = maxLegendHeight(height, legendBottom, false, topInset)
-  isScrolling.value = plate.value.scrollHeight > heightLimit.value
+  updateRoom(limit)
+  roomBelowRun.value = getRoomBelowRun(legendBottom)
+  const shownLimit = Math.min(limit, roomBelowRun.value ?? Infinity)
+  isScrolling.value = plate.value.scrollHeight > shownLimit
   const legendTop =
-    legendBottom +
-    Math.min(plate.value.scrollHeight + BORDER, heightLimit.value)
+    legendBottom + Math.min(plate.value.scrollHeight + BORDER, shownLimit)
   emit(
     'placeSlider',
     underSlider
@@ -590,13 +783,27 @@ watch(
     sliderValueWidth,
     statusWidth,
     statusHeight,
+    isRunBelow,
+    isRunBeforeColours,
+    coloursAndReadoutHeight,
+    // The toolbar takes another line when a run is chosen
+    () => props.run && controlsOnTopHeight.value,
+    runHeight,
+    keyRow,
+    isKeyFolded,
+    () => props.levels.length,
+    () => props.runSaidAbove,
+    () => props.run,
     () => props.slider?.element,
     () => props.slider?.base,
   ],
   updateHeights,
   { flush: 'post' },
 )
-onBeforeUnmount(() => emit('placeSlider', undefined))
+onBeforeUnmount(() => {
+  emit('placeSlider', undefined)
+  emit('room', undefined)
+})
 
 // Keys that scroll the legend must not reach the shortcuts of the map
 function onKeydown(event: KeyboardEvent): void {
@@ -686,6 +893,65 @@ const barLabel = computed(
 
 .map-legend__plate--cramped .map-legend__heading {
   margin-bottom: 0;
+}
+
+/* The configured title of the scale, below what says what the colours are of */
+.map-legend__plate--cramped .map-legend__title--extra {
+  display: none;
+}
+
+/* The line between the run and the rest is part of the run, so that the legend
+   without the run has the same size wherever the run is */
+.map-legend__run--above {
+  margin-bottom: 3px;
+  padding-bottom: 3px;
+  border-bottom: var(--ui-border-width) solid var(--ui-border);
+}
+
+.map-legend__plate--cramped .map-legend__run--above {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+}
+
+.map-legend__run {
+  max-width: min(100%, 360px);
+  padding-inline: 8px;
+}
+
+/* The levels come first; what the legend says of the run is below the rest */
+.map-legend__plate--run-below {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-legend__plate--run-below > * {
+  flex: none;
+}
+
+.map-legend__plate--run-below > .map-legend__run {
+  order: 1;
+}
+
+.map-legend__plate--run-before-colours > .map-legend__colours {
+  order: 2;
+}
+
+.map-legend__plate--scale-first > .map-legend__colours {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-legend__plate--scale-first .map-legend__scale {
+  order: -1;
+}
+
+.map-legend__run p {
+  margin: 0;
+}
+
+.map-legend__run-note {
+  color: var(--ui-muted);
+  font-size: 0.85em;
 }
 
 .map-legend__heading,

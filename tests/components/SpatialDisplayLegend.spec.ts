@@ -206,3 +206,27 @@ for (const phoneControls of ['button', 'row']) {
     })
   })
 }
+
+test('says that the threshold icons do not follow a chosen run', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 700 })
+  const older = { layer: 'rain', taskRunId: 'older' }
+  const component = await mount(story, { ...older, crossed: true })
+  const run = page.getByTestId('legend-run')
+  await expect(run).toContainText('Non-current · T0 1 Mar 2025 00:00')
+  await expect(run).toContainText('Icons do not follow this run')
+
+  // Without a crossed level there is no icon that could mislead
+  await component.update({ ...older, crossed: false })
+  await expect(run).toContainText('Non-current')
+  await expect(run).not.toContainText('Icons do not follow')
+
+  // Nor is there anything to say with the current run
+  await mount(story, { layer: 'rain', crossed: true, key: 1 })
+  await expect(page.getByRole('figure', { name: 'Map legend' })).toContainText(
+    'Warning level',
+  )
+  await expect(run).toHaveCount(0)
+})

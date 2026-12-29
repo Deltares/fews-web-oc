@@ -32,11 +32,32 @@
     <span v-else-if="offset?.text" class="tw:sr-only"
       >{{ offset.text }} {{ offset.hint }}</span
     >
-    <span v-if="shown" class="slider-data-info__text" data-testid="data-info">{{
-      shown
+    <span
+      v-if="shown"
+      class="slider-data-info__text"
+      data-testid="data-info"
+      :aria-hidden="spoken || announcement ? 'true' : undefined"
+      >{{ shown.prefix
+      }}<NoticeFlag
+        v-if="shown.flag"
+        :word="shown.flag"
+        :isWarning="shown.isWarning"
+      />{{ shown.text }}</span
+    >
+    <!-- A warning is told in full, also when it is shortened or has no room -->
+    <span v-if="spoken" class="tw:sr-only">{{ spoken }}</span>
+    <span class="tw:sr-only" :aria-live="quiet ? 'off' : 'polite'">{{
+      announcement
     }}</span>
     <span ref="measures" class="slider-data-info__measures" aria-hidden="true">
-      <span v-for="text in texts" :key="text" :data-text="text" />
+      <span v-for="(line, index) in lines" :key="index">
+        <span v-if="line.prefix" :data-text="line.prefix" />
+        <span v-if="line.isWarning" class="tw:me-1">
+          <UiIcon name="mdi-alert" size="sm" />
+        </span>
+        <span v-if="line.flag" :data-text="line.flag" />
+        <span :data-text="line.text" />
+      </span>
     </span>
     <span
       ref="offsetMeasure"
@@ -51,12 +72,19 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import NoticeFlag from '@/components/general/NoticeFlag.vue'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import type { DataText } from '@/lib/runs/noticeText'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import type { StepOffset } from '@/lib/time/stepOffset'
 
 interface Props {
   /** From long to short */
-  texts: string[]
+  texts: (string | DataText)[]
+  /** Say the warning when it appears, as nothing else does */
+  announce?: boolean
+  /** While playing nothing is announced */
+  quiet?: boolean
   /** The difference of the shown step with now */
   offset?: StepOffset
 }
@@ -69,9 +97,12 @@ const offsetMeasure = useTemplateRef('offsetMeasure')
 const offsetWidth = ref(0)
 
 const offsetWidths = computed(() => [...new Set(props.offset?.widths)])
+const lines = computed<DataText[]>(() =>
+  props.texts.map((line) => (typeof line === 'string' ? { text: line } : line)),
+)
 
 watch(
-  [() => props.texts, offsetWidths, width],
+  [lines, offsetWidths, width],
   () => {
     widths.value = [...(measures.value?.children ?? [])].map(
       (element) => element.getBoundingClientRect().width,
@@ -89,7 +120,18 @@ const isOffsetShown = computed(
     offsetWidth.value + (widths.value[0] ?? 0) <= width.value,
 )
 const shown = computed(() =>
-  props.texts.find((_, index) => widths.value[index] <= width.value),
+  lines.value.find((_, index) => widths.value[index] <= width.value),
+)
+
+/** The whole of a warning */
+const warning = computed(() => {
+  const [first] = lines.value
+  if (!first?.isWarning) return ''
+  return `${first.prefix ?? ''}${first.flag ?? ''}${first.text}`
+})
+const announcement = computed(() => (props.announce ? warning.value : ''))
+const spoken = computed(() =>
+  announcement.value || shown.value === lines.value[0] ? '' : warning.value,
 )
 
 /** There is something to say, and no room for any of it */
@@ -124,7 +166,7 @@ watch(
 
 .slider-data-info__text {
   padding-inline: 8px;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 .slider-data-info__measures,
@@ -139,7 +181,7 @@ watch(
 .slider-data-info__measures > * {
   position: absolute;
   padding-inline: 8px;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 /* As wide as the widest of its texts, with the space after the date */
@@ -170,7 +212,7 @@ watch(
 }
 
 .slider-data-info__offset-room > *::before,
-.slider-data-info__measures > *::before,
+.slider-data-info__measures [data-text]::before,
 .slider-data-info__offset-measure > *::before {
   content: attr(data-text);
 }
