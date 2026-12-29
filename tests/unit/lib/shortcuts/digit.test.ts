@@ -28,6 +28,13 @@ describe('pressedDigit', () => {
     expect(press(key, `Digit${digit}`)).toBe(digit)
   })
 
+  it('takes only a typed digit when the place of the key is not used', () => {
+    const event = (key: string) =>
+      new KeyboardEvent('keydown', { key, code: 'Digit8' })
+    expect(pressedDigit(event('_'), { byPlace: false })).toBeUndefined()
+    expect(pressedDigit(event('8'), { byPlace: false })).toBe('8')
+  })
+
   it('leaves a character of Shift', () => {
     expect(press('!', 'Digit1', { shiftKey: true })).toBeUndefined()
     expect(press('@', 'Digit2', { shiftKey: true })).toBeUndefined()

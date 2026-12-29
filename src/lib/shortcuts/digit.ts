@@ -15,10 +15,15 @@ const SHORTCUT_CHARACTERS = new Set(
 /**
  * The digit that a key press is for. On some layouts, such as French AZERTY,
  * the digit keys write another character without Shift; then it is the digit
- * of the key. Not with a modifier: that is a chord or another character.
+ * of the key, when `byPlace`. In a name such a character, like "_" or "-", is
+ * meant as typed. Not with a modifier: that is a chord or another character.
  */
-export function pressedDigit(event: KeyboardEvent): string | undefined {
+export function pressedDigit(
+  event: KeyboardEvent,
+  { byPlace = true } = {},
+): string | undefined {
   if (/^\d$/.test(event.key)) return event.key
+  if (!byPlace) return
   const hasModifier =
     event.shiftKey ||
     event.ctrlKey ||

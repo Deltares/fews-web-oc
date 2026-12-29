@@ -405,7 +405,8 @@ const onMenuKeydown = (event: KeyboardEvent) => {
     return
   }
 
-  const digit = pressedDigit(event)
+  // Within a name the keys of the digit row are its characters
+  const digit = pressedDigit(event, { byPlace: !displaySearchBuffer.value })
   if (digit !== undefined) {
     displayIndexBuffer.value += digit
     scheduleIndexSelection()

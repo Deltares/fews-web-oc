@@ -508,6 +508,50 @@ test.describe('TimeSeriesDisplay selection menu', () => {
     await expect(displayItem(page, 12)).toBeFocused()
   })
 
+  // On a French keyboard _ and - are on digit keys too
+  for (const [name, keys] of [
+    [
+      'q_o river',
+      [
+        ['q', 'KeyA'],
+        ['_', 'Digit8'],
+        ['o', 'KeyO'],
+      ],
+    ],
+    [
+      'h-b gauge',
+      [
+        ['h', 'KeyH'],
+        ['-', 'Digit6'],
+        ['b', 'KeyB'],
+      ],
+    ],
+  ] as const) {
+    test(`typing ${name.slice(0, 3)} in the list searches the name`, async ({
+      mount,
+      page,
+    }) => {
+      await mockDisplays(page, 30, { 20: name })
+      const component = await mount(
+        'timeseries/TimeSeriesDisplay/SelectionMenu',
+      )
+      await component
+        .getByRole('button', { name: 'Display 1', exact: true })
+        .click()
+      await expect(menu(page)).toBeVisible()
+      await freezeClock(page)
+      const list = menu(page).getByRole('option').first()
+      for (const [key, code] of keys) {
+        await list.dispatchEvent('keydown', { key, code })
+      }
+      await expect(menu(page).getByLabel('Plot selection input')).toHaveText(
+        name.slice(0, 3),
+      )
+      await page.clock.runFor(220)
+      await expect(activeItem(page)).toContainText(name)
+    })
+  }
+
   test('ambiguous numeric prefixes wait 450 ms after the last digit', async ({
     mount,
     page,
