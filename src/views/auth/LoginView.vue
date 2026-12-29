@@ -12,8 +12,9 @@
           :alt="`${appName} logo`"
           class="weboc-login__logo"
         />
+        <!-- The screen says it with the button -->
         <h1 class="weboc-login__title">
-          {{ appName }}
+          <span class="tw:sr-only">{{ t('auth.signIn') }} – </span>{{ appName }}
         </h1>
         <UiButton
           @click="login"
@@ -36,11 +37,13 @@ import UiMain from '@/components/ui/layout/UiMain.vue'
 
 import { computed, onMounted, ref } from 'vue'
 import { configManager } from '@/services/application-config'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useSignIn } from '@/services/useSignIn'
 
 import { useBranding } from '@/services/useBranding'
 
+const { t } = useI18n()
 const route = useRoute()
 const { signIn } = useSignIn()
 
@@ -91,8 +94,6 @@ const backgroundStyle = computed(() =>
 )
 
 onMounted(() => {
-  document.title = appName.value
-
   const buttonPropsSetting = configManager.getWithDefault(
     'VITE_LOGIN_BUTTON_PROPS',
     {},

@@ -96,7 +96,24 @@
     "views": "Views",
     "changeView": "change view",
     "about": "About",
-    "switchTo": "Switch to"
+    "switchTo": "Switch to",
+    "viewNames": {
+      "dashboard": "Dashboard",
+      "micro-frontend-display": "Micro Frontend",
+      "map": "Map",
+      "charts": "Charts",
+      "data-analysis-display": "Data Analysis",
+      "data-download-display": "Download",
+      "report": "Reports",
+      "schematic-status-display": "Schematic",
+      "system-monitor": "System Monitor",
+      "html-display": "Web Display",
+      "dynamic-report-display": "Dynamic Report",
+      "runtask-display": "Run Task",
+      "log-display": "Log",
+      "documents-display": "Documents Browser",
+      "embed-url": "Embedded Content"
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

@@ -12,7 +12,7 @@ import { ref, watch } from 'vue'
 import type { ColumnItem } from '../components/general/ColumnItem'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import TimeSeriesDisplay from '../components/timeseries/TimeSeriesDisplay.vue'
-import { getTopologyNodes } from '@/lib/topology/getTopologyNodes'
+import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { useRoute, useRouter } from 'vue-router'
 import type { NavigateRoute } from '@/lib/router'
 
@@ -29,6 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const route = useRoute()
 const router = useRouter()
+const topologyNodesStore = useTopologyNodesStore()
 
 function onNavigate(to: NavigateRoute) {
   void router.replace({
@@ -117,7 +118,9 @@ function updateItems(): void {
 
 watch(topologyNodes, updateItems)
 try {
-  topologyNodes.value = await getTopologyNodes()
+  // In the store, so the title of the page has the name of the node
+  await topologyNodesStore.fetch()
+  topologyNodes.value = topologyNodesStore.nodes
 } catch (error) {
   console.error('Failed to fetch topology nodes.', error)
 }

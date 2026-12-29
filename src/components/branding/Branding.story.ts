@@ -17,6 +17,7 @@ import LoginView from '@/views/auth/LoginView.vue'
 import { setBranding } from '@/services/useBranding'
 import { useTheme, type ThemeName } from '@/services/useTheme'
 import { useDynamicCss } from '@/services/useDynamicCss'
+import { usePageMetadata } from '@/services/usePageMetadata'
 import { DEFAULT_SHAPE, setShape } from '@/services/useShape'
 import { useShapeFromUserSettings } from '@/services/useShape/userSettings'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -172,6 +173,8 @@ export const Login = defineComponent({
     useStoryBranding(props)
     // The default login style sheet, added by the WebOC at startup
     useDynamicCss(`${import.meta.env.BASE_URL}css/login.css`)
+    // As in App.vue
+    usePageMetadata({}, { pageName: 'Sign in' })
     return () => h(LoginView)
   },
 })
