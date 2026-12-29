@@ -103,9 +103,18 @@ const groups = computed(() => {
     taskRunsStore.sortedCurrentTaskRuns,
     taskRuns.value,
   )
+  // The run of the map can be neither, as a current run that was replaced
+  const shown = selectedTaskRun.value
+  const isListed = [...current, ...picked].some(
+    (run) => run.taskRunId === shown?.taskRunId,
+  )
   return [
     { title: t('wms.currentTaskRuns'), items: current },
     { title: t('workflow.picked'), items: picked },
+    {
+      title: t('workflow.nonCurrent'),
+      items: shown && !isListed ? [shown] : [],
+    },
   ]
 })
 

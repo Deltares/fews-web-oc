@@ -46,11 +46,7 @@
               size="sm"
               :variant="onMap ? 'filled' : 'text'"
               :icon="onMap ? 'mdi-map' : 'mdi-map-outline'"
-              :label="
-                t(onMap ? 'workflow.onMapRun' : 'workflow.showOnMapRun', {
-                  run: runName,
-                })
-              "
+              :label="t('workflow.showOnMapRun', { run: runName })"
               :aria-pressed="onMap"
               data-list-action
               :tabindex="tabindex"
@@ -245,10 +241,10 @@ function toggleTaskSelection() {
 /* A little smaller than other small buttons, and down into the space above the
    T0: the row keeps its height and the card does not cut it off */
 .forecast-summary__map {
-  width: calc(var(--ui-control-height-sm) - 0.25rem);
-  height: calc(var(--ui-control-height-sm) - 0.25rem);
+  width: calc(var(--ui-control-height-sm) - 0.375rem);
+  height: calc(var(--ui-control-height-sm) - 0.375rem);
   align-self: flex-start;
-  margin-block-end: -0.25rem;
+  margin-block-end: -0.125rem;
 }
 
 /* The target stays as large as that of a small button */

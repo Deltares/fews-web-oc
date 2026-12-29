@@ -142,7 +142,7 @@ const older = aged('older', 14, false, 'Yesterday evening')
 const oldest = aged('oldest', 20, false, 'Yesterday noon')
 const lastWeek = aged('last-week', 150, false, 'Last week')
 
-const onMapName = /^(Show on|On) map: /
+const onMapName = /^Show on map: /
 
 /** The button of a row that puts its run on the map */
 function mapButton(component: Locator, description: string) {
@@ -233,13 +233,14 @@ test('chooses which picked run is on the map, the same list as the map', async (
   await component.getByRole('checkbox', { name: /Yesterday noon/ }).click()
   await expect(map).toHaveText('oldest')
   await component.getByRole('checkbox', { name: /Yesterday evening/ }).click()
-  await expect(onMap('Yesterday noon')).toHaveAttribute('aria-pressed', 'true')
-  // The name says whether the run is on the map
-  await expect(onMap('Yesterday evening')).toHaveAccessibleName(
+  // One name; whether the run is on the map is the pressed state
+  await expect(onMap('Yesterday noon')).toHaveAccessibleName(
     /^Show on map: Forecast workflow, T0 /,
   )
-  await expect(onMap('Yesterday noon')).toHaveAccessibleName(
-    /^On map: Forecast workflow, T0 /,
+  await expect(onMap('Yesterday noon')).toHaveAttribute('aria-pressed', 'true')
+  await expect(onMap('Yesterday evening')).toHaveAttribute(
+    'aria-pressed',
+    'false',
   )
   await onMap('Yesterday evening').click()
   await expect(map).toHaveText('older')
@@ -371,6 +372,43 @@ test('keeps the run of the map when a newer one is current', async ({
   await toggle.click()
   await toggle.click()
   await expect(map).toHaveText('newer')
+})
+
+test('shows the run of the map that no other group holds', async ({
+  mount,
+  page,
+}) => {
+  const lastDay: object[] = [now, older]
+  await mockPeriods(page, lastDay)
+  const component = await mount(runs, { map: true })
+  await component.getByRole('checkbox', { name: /Yesterday evening/ }).click()
+  await mapButton(component, 'Latest').click()
+
+  // Replaced, and outside the period of the list
+  lastDay.splice(0, 1, aged('newer', 1, true, 'Newer'))
+  await component.getByRole('button', { name: 'Refresh forecasts' }).click()
+  await expect(component.getByText('Newer').first()).toBeVisible()
+
+  const card = component.locator('[data-task-run-id="now"]')
+  await expect(
+    component.getByRole('button', { name: 'Non-current' }),
+  ).toBeVisible()
+  await expect(card).toContainText('outside this period')
+  await expect(mapButton(component, 'Latest')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  await component.getByRole('button', { name: 'Select task run' }).click()
+  const list = page.locator('.map-control-panel')
+  await expect(list.locator('[data-name="ui-list-subheader"]')).toHaveText([
+    'Current',
+    'Picked',
+    'Non-current',
+  ])
+  await expect(list.getByRole('button', { pressed: true })).toContainText(
+    'Latest',
+  )
 })
 
 test('takes a double click as one pick', async ({ mount, page }) => {

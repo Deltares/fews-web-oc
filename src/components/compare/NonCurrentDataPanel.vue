@@ -186,16 +186,38 @@ function refresh(): void {
 // Of the picked runs among them
 watch(allTaskRuns, (runs) => taskRunsStore.renewTaskRuns(runs))
 
-const runs = computed(() =>
-  getPanelRuns(filteredTaskRuns.value, taskRunsStore.selectedTaskRuns),
-)
+const runs = computed(() => {
+  const groups = getPanelRuns(
+    filteredTaskRuns.value,
+    taskRunsStore.selectedTaskRuns,
+  )
+  const unlisted = getUnlistedMapRuns(Object.values(groups).flat())
+  return { ...groups, older: [...groups.older, ...unlisted] }
+})
+
+/**
+ * The runs on a map that no group holds, such as a current run that was chosen
+ * and then replaced, outside the period of the list
+ */
+function getUnlistedMapRuns(listed: TaskRun[]): TaskRun[] {
+  // Not before FEWS has answered
+  if (lastUpdatedTimestamp.value === null) return []
+  const ids = new Set(listed.map((run) => run.taskRunId))
+  return [...mapRunsStore.shownIds].flatMap((id) =>
+    id && !ids.has(id) ? (taskRunsStore.getTaskRunById(id) ?? []) : [],
+  )
+}
 const listedIds = computed(
   () => new Set(filteredTaskRuns.value.map((run) => run.taskRunId)),
 )
-// The time axis of the bars has the picked runs too, also those outside the
-// period of the list
+// The time axis of the bars has the picked runs and those of a map too, also
+// outside the period of the list
 const outputRange = computed(() =>
-  getTasksOutputTimeRange([...allTaskRuns.value, ...runs.value.picked]),
+  getTasksOutputTimeRange([
+    ...allTaskRuns.value,
+    ...runs.value.picked,
+    ...runs.value.older,
+  ]),
 )
 
 const query = ref('')
@@ -269,7 +291,7 @@ const rows = computed<Row[]>(() => {
   function addRuns(group: 'current' | 'picked' | 'older', items: TaskRun[]) {
     for (const run of items) {
       const id = run.taskRunId
-      const outsidePeriod = group === 'picked' && !listedIds.value.has(id)
+      const outsidePeriod = group !== 'current' && !listedIds.value.has(id)
       list.push({ kind: 'run', key: runKey(id), run, group, outsidePeriod })
     }
   }

@@ -780,7 +780,6 @@
     "clearPicked": "Leeren",
     "clearPickedRuns": "Ausgewählte Läufe entfernen",
     "outsidePeriod": "außerhalb dieses Zeitraums",
-    "onMapRun": "Auf der Karte: {run}",
     "showOnMapRun": "Auf der Karte anzeigen: {run}",
     "visualizeRunInCharts": "In Diagrammen anzeigen: {run}",
     "runDetails": "Details: {run}",

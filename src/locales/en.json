@@ -781,7 +781,6 @@
     "clearPicked": "Clear",
     "clearPickedRuns": "Clear picked runs",
     "outsidePeriod": "outside this period",
-    "onMapRun": "On map: {run}",
     "showOnMapRun": "Show on map: {run}",
     "visualizeRunInCharts": "Visualize in charts: {run}",
     "runDetails": "Details: {run}",
