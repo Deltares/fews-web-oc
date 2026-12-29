@@ -32,12 +32,17 @@ export interface RunStyleOptions {
 /** What two series of a run are, by what the display says of both */
 export type KnownPairs = Map<string, KnownPair>
 
-interface KnownPair {
+interface KnownPair extends Verdict {
   /** The keys of the two series */
   keys: string[]
-  /** Of which series this is known: another run can have the same request */
-  versions: [string, string]
+  /** Of which series this is known: others can have the same request */
+  series: Pick<SeriesFacts, 'identity' | 't0'>[]
+}
+
+interface Verdict {
   isOneLine: boolean
+  /** The values did not say it, so any values that do are better */
+  isGuess: boolean
   /** The time that both cover together: more says more */
   span: number
   /** Only known of the time up to this one: values after it say more */
@@ -57,7 +62,7 @@ interface SeriesFacts {
   values: Map<number, number>
   t0: number | undefined
   place: string | undefined
-  version: string
+  identity: string | undefined
 }
 const factsOfSeries = new WeakMap<Series, SeriesFacts>()
 
@@ -75,10 +80,7 @@ function getFacts(series: Series): SeriesFacts {
     values,
     t0: header?.forecastDate?.getTime(),
     place: getSeriesPlace(header),
-    version: JSON.stringify([
-      header?.identity,
-      header?.forecastDate?.getTime(),
-    ]),
+    identity: header?.identity,
   }
   factsOfSeries.set(series, facts)
   return facts
@@ -113,41 +115,39 @@ function follow(a: number[], b: number[], type: ChartSeries['type']): boolean {
 const isEqual = (a: number, b: number) =>
   Math.abs(a - b) <= 1e-6 * Math.max(Math.abs(a), Math.abs(b))
 
+/** Undefined with a few shared times: such values can be equal by chance */
+function haveEqualValues(a: SeriesFacts, b: SeriesFacts): boolean | undefined {
+  const shared = a.times.filter((time) => b.values.has(time))
+  if (shared.length <= MAX_SHARED_VALUES + 1) return undefined
+  return shared.every((time) =>
+    isEqual(a.values.get(time)!, b.values.get(time)!),
+  )
+}
+
 /**
- * Whether one stops at T0 and the other has the same history and goes on, as a
- * hindcast and a forecast with its history. Undefined when these values do not
- * say it, as those of a period before T0.
+ * Whether one stops at T0 and the other goes on, as a hindcast and a forecast
+ * with its history. Undefined when these times do not say it, as those of a
+ * period before T0.
  */
-function hasEqualHistory(
-  a: SeriesFacts,
-  b: SeriesFacts,
+function stopsAtT0(
+  a: number[],
+  b: number[],
   t0s: number[],
 ): boolean | undefined {
   const [short, long] = [a, b].toSorted(
-    (one, other) => one.times.at(-1)! - other.times.at(-1)!,
+    (one, other) => one.at(-1)! - other.at(-1)!,
   )
-  let equal = 0
-  for (const [time, value] of short.values) {
-    const other = long.values.get(time)
-    if (other === undefined) continue
-    if (!isEqual(value, other)) return false
-    equal++
-  }
-  // A few can be equal by chance, as of two series with other times
-  if (equal <= MAX_SHARED_VALUES + 1) return undefined
-
-  const end = short.times.at(-1)!
-  const last = long.times.at(-1)!
+  const end = short.at(-1)!
   const isFew = (times: number[], from: number, to: number) =>
     times.filter((time) => time > from && time <= to).length <=
     MAX_SHARED_VALUES
   const stopsAt = (t0: number) =>
-    last > Math.max(end, t0) &&
-    isFew(short.times, t0, end) &&
-    isFew(long.times, end, t0)
+    long.at(-1)! > Math.max(end, t0) &&
+    isFew(short, t0, end) &&
+    isFew(long, end, t0)
   if (t0s.some(stopsAt)) return true
   // Two models that are both dry or flat go on after T0
-  const goOn = t0s.length > 0 && t0s.every((t0) => !isFew(short.times, t0, end))
+  const goOn = t0s.length > 0 && t0s.every((t0) => !isFew(short, t0, end))
   return goOn ? false : undefined
 }
 
@@ -167,6 +167,54 @@ const getItemKey = ({
   locationId,
 }: ChartSeries) => JSON.stringify([dataResources, name, taskRunId, locationId])
 
+/** What is known of two series; of those of an older T0 it is a guess */
+function getKnown(
+  found: KnownPair | undefined,
+  facts: (SeriesFacts | undefined)[],
+): KnownPair | undefined {
+  const isAll = (key: 'identity' | 't0') =>
+    facts.every((one, index) => !one || one[key] === found?.series[index][key])
+  if (!found || !isAll('identity')) return undefined
+  return isAll('t0') ? found : { ...found, isGuess: true }
+}
+
+const toVerdict = (isOneLine: boolean, span: number): Verdict => ({
+  isOneLine,
+  isGuess: false,
+  span,
+  until: Infinity,
+})
+
+/** What the values of two series say, or else what is known, or else a guess */
+function compareValues(
+  a: SeriesFacts,
+  b: SeriesFacts,
+  type: ChartSeries['type'],
+  known: KnownPair | undefined,
+  runT0: Date | undefined,
+): Verdict {
+  const end = Math.max(a.times.at(-1)!, b.times.at(-1)!)
+  const span = end - Math.min(a.times[0], b.times[0])
+  // Not for bars, for the same reason as in `follow`
+  const isLine = type === 'line'
+  const areEqual = isLine ? haveEqualValues(a, b) : undefined
+  // Whatever is known: that can be of the values of two periods, after a move
+  if (areEqual === false)
+    return toVerdict(false, Math.max(span, known?.span ?? 0))
+  const isPart = !!known && span < known.span && end <= known.until
+  if (isPart && !known.isGuess) return known
+  if (!isPart && follow(a.times, b.times, type)) return toVerdict(true, span)
+  if (!isLine) return toVerdict(false, span)
+  // Its values can be of a newer run than the display was made with
+  const t0s = [runT0?.getTime(), a.t0, b.t0].filter((t0) => t0 !== undefined)
+  const isOne = areEqual ? stopsAtT0(a.times, b.times, t0s) : undefined
+  if (isOne !== undefined) return toVerdict(isOne, span)
+  if (known) return known
+  const t0 = Math.max(...t0s)
+  const until = end <= t0 ? t0 : Infinity
+  return { isOneLine: false, isGuess: true, span, until }
+}
+
 /**
  * Whether two series are parts of one line. They are unless both are loaded and
  * say otherwise, so also while one of them loads or when it has failed.
@@ -183,35 +231,19 @@ function isOneLine(
     const series = getSeries(item)
     return series && getFacts(series)
   })
-  const found = knownPairs.get(key)
-  const isSame = [a, b].every(
-    (facts, index) => !facts || facts.version === found?.versions[index],
-  )
-  const known = isSame ? found : undefined
+  const known = getKnown(knownPairs.get(key), [a, b])
   if (!a || !b) return known?.isOneLine ?? true
 
-  const learn = (isOne: boolean, span: number, until = Infinity) => {
-    const versions: KnownPair['versions'] = [a.version, b.version]
-    knownPairs.set(key, { keys, versions, isOneLine: isOne, span, until })
-    return isOne
+  const learn = (verdict: Verdict) => {
+    const series = [a, b].map(({ identity, t0 }) => ({ identity, t0 }))
+    knownPairs.set(key, { ...verdict, keys, series })
+    return verdict.isOneLine
   }
   if (getItemPlace(items[0], getSeries) !== getItemPlace(items[1], getSeries))
-    return learn(false, Infinity)
+    return learn(toVerdict(false, Infinity))
   if (a.times.length === 0 || b.times.length === 0)
-    return known?.isOneLine ?? true
-  const end = Math.max(a.times.at(-1)!, b.times.at(-1)!)
-  const span = end - Math.min(a.times[0], b.times[0])
-  if (known && span < known.span && end <= known.until) return known.isOneLine
-  if (follow(a.times, b.times, items[0].type)) return learn(true, span)
-  // Not for bars, for the same reason as in `follow`
-  if (items[0].type !== 'line') return learn(false, span)
-  // Its values can be of a newer run than the display was made with
-  const t0s = [runT0?.getTime(), a.t0, b.t0].filter((t0) => t0 !== undefined)
-  const isOne = hasEqualHistory(a, b, t0s)
-  if (isOne !== undefined) return learn(isOne, span)
-  if (known) return known.isOneLine
-  const t0 = Math.max(...t0s)
-  return learn(false, span, end <= t0 ? t0 : Infinity)
+    return !known || known.isGuess || known.isOneLine
+  return learn(compareValues(a, b, items[0].type, known, runT0))
 }
 
 /**
@@ -358,7 +390,7 @@ function getRunLabels(
  * from the others without its color: by the pattern of its lines, the number at
  * their end and its T0 in the legend. A run has a color of its own only in a
  * chart in which each run has one line; else a color is that of a series, which is
- * the one that it has in the first run. With one run the same charts.
+ * the one in the first run that has it. With one run the same charts.
  */
 export function addRunStyles({
   charts,
@@ -388,6 +420,7 @@ export function addRunStyles({
 
   const numbers = getRunNumbers(keys, runOfKey)
   const labels = getRunLabels(keys, runOfKey, getRunLabel)
+  const sortedKeys = keys.toSorted((a, b) => numbers.get(a)! - numbers.get(b)!)
 
   return charts.map((chart) => {
     const linesOfRun = keys.map((key) =>
@@ -404,21 +437,24 @@ export function addRunStyles({
       for (const [index, items] of lines.entries())
         for (const item of items) lineOf.set(item, `${run}:${index}`)
 
-    const [firstKey] = keys
-      .filter((_, run) => linesOfRun[run].length > 0)
-      .toSorted((a, b) => numbers.get(a)! - numbers.get(b)!)
-    const getOfRun = (key: string | undefined) =>
+    const getOfRun = (key: string) =>
       chart.series.filter((item) => keyOf.get(item) === key)
-    const first = getOfRun(firstKey)
-    /** The colors of its series and not of its run */
+    /** The colors of its series, as in the first run that has it */
     const getSeriesLook = (item: ChartSeries, key: string): Look => {
       const own = item.ownStyle ?? item
-      const counterpart =
-        key !== firstKey &&
-        findCounterpart(item, getOfRun(key), first, getSeries, forecastLegend)
-      return counterpart
-        ? withColorsOf(own, counterpart.ownStyle ?? counterpart)
-        : own
+      const ofRun = getOfRun(key)
+      for (const other of sortedKeys.slice(0, sortedKeys.indexOf(key))) {
+        const counterpart = findCounterpart(
+          item,
+          ofRun,
+          getOfRun(other),
+          getSeries,
+          forecastLegend,
+        )
+        if (counterpart)
+          return withColorsOf(own, counterpart.ownStyle ?? counterpart)
+      }
+      return own
     }
 
     const styled = chart.series.map((item): ChartSeries => {

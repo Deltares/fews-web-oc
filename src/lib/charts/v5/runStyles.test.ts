@@ -605,6 +605,53 @@ describe('a forecast with the history of its hindcast', () => {
     expect(getColors(apart)).toEqual(OF_SERIES)
   })
 
+  it('is one line in a zoom that says so after one with few shared times', () => {
+    const knownPairs: KnownPairs = new Map()
+    const thinned = getAll({}, { step: 11 }, { step: 7 })
+    expect(getColors(thinned, knownPairs)).toEqual(OF_SERIES)
+    const zoomed = getAll({ from: 190, to: 300 })
+    expect(getColors(zoomed, knownPairs)).toEqual(OF_RUNS)
+  })
+
+  it('is one line where its hindcast has no values, unless they are two', () => {
+    const past = getAll({ from: 0, to: 200 })
+    const future = getAll({ from: 240, to: 300 })
+    const knownPairs: KnownPairs = new Map()
+    expect(getColors(past, knownPairs)).toEqual(OF_SERIES)
+    expect(getColors(future, knownPairs)).toEqual(OF_RUNS)
+    const others: KnownPairs = new Map()
+    getColors(getAll({}, { value: (hour) => wave(hour) + 1 }), others)
+    expect(getColors(future, others)).toEqual(OF_SERIES)
+  })
+
+  it('stays one line when a newer run comes in a zoom before T0', () => {
+    const knownPairs: KnownPairs = new Map()
+    getColors(getAll(), knownPairs)
+    const newer = { t0: new Date(START + 247 * HOUR) }
+    const zoomed = getAll({ from: 50, to: 120 }, newer, newer)
+    expect(getColors(zoomed, knownPairs)).toEqual(OF_RUNS)
+    // Until the values of that run say something else
+    const other = { ...newer, value: (hour: number) => wave(hour) + 1 }
+    const changed = getAll({ from: 50, to: 120 }, other, newer)
+    expect(getColors(changed, knownPairs)).toEqual(OF_SERIES)
+  })
+
+  it('is another line with other values, also after a move to another time', () => {
+    const knownPairs: KnownPairs = new Map()
+    const value = (hour: number) => wave(hour) + 1
+    const getPeriod = (from: number, to: number) =>
+      getAll({}, { from, to, value }, { from, to })
+    const before = getPeriod(0, 90)
+    const after = getPeriod(100, 190)
+    expect(getColors(before, knownPairs)).toEqual(OF_SERIES)
+    // The forecasts are of the new period first
+    const { F1, F2, F3 } = after
+    getColors({ ...before, F1, F2, F3 }, knownPairs)
+    expect(getColors(after, knownPairs)).toEqual(OF_SERIES)
+    // Also when only a few values are left
+    expect(getColors(getPeriod(150, 151), knownPairs)).toEqual(OF_SERIES)
+  })
+
   it('is another line than a hindcast with other values', () => {
     const calculatedAgain = (hour: number) =>
       wave(hour) + (hour === 100 ? 0.01 : 0)
@@ -706,6 +753,16 @@ describe('the colors of runs with several lines', () => {
     const { resources } = getAll(items, places)
     resources.H2 = toSeries('west', 0, 9)
     expect(getOwn(style(items, { resources }).series)[4]).toBe('green')
+  })
+
+  it('are those of the first run that has the series', () => {
+    const added = [
+      ...items,
+      colored('Level [3]', 'X3', 'brown'),
+      colored('Level [2]', 'X2', 'orange'),
+    ]
+    const { series } = style(added, getAll(added, places))
+    expect(getOwn(series).slice(-2)).toEqual(['orange', 'orange'])
   })
 
   it('go by the order of series with one name', () => {
