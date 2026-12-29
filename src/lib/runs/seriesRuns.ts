@@ -28,14 +28,16 @@ export function getSeriesRuns(
   return getRunKeys(series, forecastLegend).map((key, place) => {
     if (key === undefined) return undefined
     const item = series[place]
-    if (item.taskRunId === key && !item.isPreviousRun) {
+    const index = getRunIndex(item, legendIndexes)
+    // Also one without a task run id beside others of its run that have one
+    if (key !== `[${index}]` && !item.isPreviousRun) {
       const t0 = getSeries(item)?.header.forecastDate?.getTime()
-      const newerKey = `${getRunIndex(item, legendIndexes)}:${t0}`
+      const newerKey = `${index}:${t0}`
       const newer = runs.find((run) => run.key === newerKey)
       if (newer) return { key: newerKey, run: newer }
     }
     const run = runs.find(
-      ({ taskRunId, index }) => taskRunId === key || `[${index}]` === key,
+      (run) => run.taskRunId === key || `[${run.index}]` === key,
     )
     return { key, run }
   })
