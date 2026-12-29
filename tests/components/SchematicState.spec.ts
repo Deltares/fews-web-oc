@@ -245,21 +245,21 @@ test.describe('a schematic with a time slider', () => {
       page,
     }) => {
       const gate = page.locator('#gate rect')
-      const opened = page.getByTestId('opened')
       await open(mount, page, {
         server: { clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'wait' } },
       })
       await gate.click()
       await page.waitForTimeout(300)
+      // This one works: what failed is not the other half of the first click
       await set(page, {
-        clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'works' },
+        clicks: { LEFTSINGLECLICK: 'works', WEBOCDASHBOARD: 'fail' },
       })
       await gate.click()
-      await expect(opened).toHaveText('gate-1')
-      await set(page, {
-        clicks: { LEFTSINGLECLICK: 'fail', WEBOCDASHBOARD: 'nothing' },
-      })
-      await gate.click()
+      await expect(page.getByTestId('opened')).toHaveText('gate-1')
+      await page.waitForTimeout(300)
+      await expect(alerts(page)).toHaveCount(0)
+      // The first one has failed when its answer does not come
+      await page.clock.fastForward(61_000)
       await expect(alerts(page)).toHaveCount(1)
     })
 
@@ -522,6 +522,23 @@ test.describe('schematics in a dashboard with one time', () => {
 
     await slider.press('PageDown')
     await expect(first.getByRole('status')).toHaveText('')
+  })
+
+  test('says the day that the latest drawing was loaded, after midnight', async ({
+    mount,
+    page,
+  }) => {
+    await open(mount, page)
+    const first = panels(page).first()
+    const slider = page.getByRole('slider')
+    await slider.press('End')
+    await expect(first.locator('#time')).toContainText('latest')
+    await set(page, { drawings: 'fail' })
+    await slider.press('PageDown')
+    const status = first.getByRole('status')
+    await expect(status).toContainText('Still showing the one loaded at 18:00.')
+    await page.clock.fastForward('06:10:00')
+    await expect(status).toContainText('loaded at Dec 29, 18:00.')
   })
 
   test('loads the latest once for a display without dates', async ({
