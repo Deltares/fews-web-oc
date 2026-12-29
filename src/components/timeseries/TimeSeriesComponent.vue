@@ -11,8 +11,10 @@
       :now="now"
       :newer-run="newerRun"
       :previous-run="previousRunSwitch"
+      :comparison="comparisonSwitch"
       @open-task-overview="openTaskOverview"
       @toggle-previous-run="togglePreviousRun"
+      @toggle-comparison="toggleComparison"
     />
     <OverviewPeakLine
       v-if="tab === DisplayType.TimeSeriesChart"
@@ -176,12 +178,23 @@
         />
       </UiWindowItem>
     </UiWindow>
-    <PreviousRunNote
-      v-if="previousRunState"
+    <RunComparisonNote
+      v-if="comparison"
+      v-model:choice="comparisonChoice"
+      :state="comparison.state"
+      :names="comparison.names"
+      :choices="comparisonChoices"
+      :has-ensembles="hasComparedEnsembles"
+    />
+    <!-- With a comparison only what that does not say, e.g. that it loads -->
+    <RunComparisonNote
+      v-if="
+        previousRunState && !(comparison && previousRunState.type === 'ready')
+      "
       v-model:choice="previousRunChoice"
       :state="previousRunState"
-      :choices="previousRunChoices"
-      :has-ensembles="hasEnsembles"
+      :choices="comparison ? [] : previousRunChoices"
+      :has-ensembles="hasEnsembles && !comparison"
       @retry="retryPreviousRun"
     />
   </div>
@@ -221,11 +234,12 @@ import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
 import TimeSeriesTable from '../table/TimeSeriesTable.vue'
 import DynamicReportPanel from './DynamicReportPanel.vue'
 import OverviewPeakLine from './OverviewPeakLine.vue'
-import PreviousRunNote from './PreviousRunNote.vue'
+import RunComparisonNote from './RunComparisonNote.vue'
 import RunLine from './RunLine.vue'
 import { useOverviewPeaks } from '@/services/useOverviewPeaks'
 import { usePreviousRun } from '@/services/usePreviousRun'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
+import { useRunComparison, type NamedRun } from '@/services/useRunComparison'
 import { useRunStyles } from '@/services/useRunStyles'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -243,6 +257,7 @@ import {
 import { configManager } from '../../services/application-config'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useHeaderPeriod } from '@/services/usePeriodUse'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { useBreakpoints } from '@/services/useBreakpoints'
@@ -261,6 +276,7 @@ import {
   getDomainWithConfigFallback,
   getSubplotWithDomain,
 } from '@/lib/display/utils'
+import { getViewKey } from '@/lib/display/viewKey'
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
@@ -337,6 +353,7 @@ const props = withDefaults(defineProps<Props>(), {
 const { selectedDate } = useSelectedDate(() => props.currentTime)
 const store = useSystemTimeStore()
 const userSettings = useUserSettingsStore()
+const taskRunsStore = useTaskRunsStore()
 const isEditing = ref(false)
 const confirmationDialog = ref(false)
 const { xs } = useBreakpoints()
@@ -602,13 +619,7 @@ const subplots = computed(() =>
 )
 
 /** Another display or location, not another period of the same one */
-const viewKey = computed(() => {
-  const { nodeId, plotId, title } = props.config
-  const locationIds = props.config.subplots.flatMap(({ series }) =>
-    series.map(({ locationId }) => locationId),
-  )
-  return JSON.stringify([nodeId, plotId, title, ...new Set(locationIds)])
-})
+const viewKey = computed(() => getViewKey(props.config))
 const shownSubplots = computed(() =>
   subplots.value.filter(
     ({ id }) =>
@@ -658,6 +669,8 @@ const {
   retry: retryPreviousRun,
   addTo: addPreviousRunTo,
   series: previousRunSeries,
+  added: addedRun,
+  chooseSeries: choosePreviousRunOf,
 } = usePreviousRun({
   baseUrl,
   // The other engine does not draw what is added to a chart
@@ -676,6 +689,51 @@ const {
 const previousRunSwitch = computed(() =>
   hasPreviousRun.value ? { isOn: isPreviousRunOn.value } : null,
 )
+
+const {
+  isAvailable: hasComparison,
+  isOn: isComparisonOn,
+  toggle: toggleComparison,
+  choices: comparisonChoices,
+  choice: comparisonChoice,
+  sourceKey: comparedSeriesKey,
+  hasEnsembles: hasComparedEnsembles,
+  state: comparisonState,
+} = useRunComparison({
+  enabled: () =>
+    tab.value === DisplayType.TimeSeriesChart &&
+    userSettings.chartEngine === 'v5',
+  viewKey,
+  charts: shownSubplots,
+  runs,
+  pickedRunIds: () => taskRunsStore.selectedTaskRunIds,
+  forecastLegend,
+  series: chartSeries,
+  status: chartLoadStatus,
+  period: fullDomain,
+  added: addedRun,
+  hasPreviousRun: () => previousRunState.value?.type === 'alreadyShown',
+})
+const comparisonSwitch = computed(() =>
+  hasComparison.value ? { isOn: isComparisonOn.value } : null,
+)
+const NO_NAME: NamedRun = { name: '', title: '', state: 'loaded' }
+/** Two runs are compared in sentences, more in a table */
+const comparison = computed(() => {
+  const { value: state } = comparisonState
+  if (!state) return undefined
+  if (state.type === 'several') return { state }
+  const [current, previous] =
+    state.type === 'two' ? state.runs : [NO_NAME, NO_NAME]
+  const names = { current, previous }
+  return state.type === 'two'
+    ? { state: { ...state, type: 'ready' as const, t0: '' }, names }
+    : { state, names }
+})
+// The previous run is one of the same series
+watch([isPreviousRunOn, comparedSeriesKey], ([isOn, key]) => {
+  if (isOn && key !== undefined) choosePreviousRunOf(key)
+})
 const shownCharts = computed(
   () =>
     new Map(

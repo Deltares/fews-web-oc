@@ -867,7 +867,7 @@
     "heading": "Compared with the previous run, {t0}",
     "series": "Series to compare",
     "range": "{start} – {end}, the forecast time that both runs have",
-    "level": "Above {level}: this run {current}; previous run {previous}",
+    "level": "Above {level}: {thisRun} {current}; {otherRun} {previous}",
     "passage": {
       "from": "first on {time}",
       "fromStart": "already at the start",
@@ -876,7 +876,7 @@
     },
     "bothBelow": "Both runs stay below {levels} in this time.",
     "neitherAbove": "Neither run has a value above {levels} in this time.",
-    "highest": "Highest in this time: this run {current}; previous run {previous}",
+    "highest": "Highest in this time: {thisRun} {current}; {otherRun} {previous}",
     "valueOn": "{value} on {time}",
     "higher": "{value} higher",
     "lower": "{value} lower",
@@ -890,6 +890,8 @@
     },
     "ends": "{run} has values until {time}.",
     "endsRising": "{run} has values until {time} and is still rising there, so its maximum cannot be compared.",
+    "endsFlat": "{run} has values until {time} and is still as high as its maximum there, so that cannot be compared.",
+    "flat": "{run} is still as high as its maximum at the last loaded value, {time}, so that cannot be compared.",
     "rising": "{run} is still rising at the last loaded value, {time}, so its maximum cannot be compared.",
     "higherAfter": "{run} gets higher after this time: {value} on {time}.",
     "gaps": "{run} has missing values in this time: it can be above a level earlier, or above one that is given here as not passed, and its maximum can be higher.",
@@ -906,9 +908,47 @@
       "onlyEnsembles": "Ensembles cannot be compared yet.",
       "currentFailed": "The values of this run could not be loaded.",
       "bothFailed": "The values of both runs could not be loaded.",
-      "newerRun": "The chart has values of a newer run than the one this display was opened with. Open the display again to compare."
+      "newerRun": "The chart has values of a newer run than the one this display was opened with. Open the display again to compare.",
+      "alreadyShown": "This run is in the chart already, as {run}."
     },
-    "thisRun": "this run {difference}"
+    "thisRun": "{run} {difference}",
+    "inText": {
+      "current": "this run",
+      "previous": "previous run"
+    }
+  },
+  "runComparison": {
+    "show": "Compare runs",
+    "heading": "{run} compared with {other}",
+    "caption": "Compared from {start} to {end}, the forecast time that all compared runs have",
+    "run": "Run",
+    "highest": "Highest",
+    "when": "When",
+    "against": "Against {run}",
+    "above": "Above {level}",
+    "rising": "still rising then: not compared",
+    "flat": "still as high at its end: not compared",
+    "noForecast": "No forecast values in this time: not compared",
+    "from": "from {time}",
+    "fromStart": "already at the start",
+    "fromFirst": "already on {time}, since when is not known",
+    "later": "only after this time, from {time}",
+    "never": "not",
+    "notAbove": "None of the loaded values is above {levels} in this time.",
+    "below": "All compared runs stay below {levels} in this time.",
+    "otherModels": "The runs are of different models.",
+    "notLoaded": "Its values could not be loaded: not compared",
+    "notYet": "not yet",
+    "loading": "Loading…",
+    "nothingCompared": "Values from {start} to {end}; no two runs can be compared",
+    "state": {
+      "loading": "Loading…",
+      "noValues": "No values to compare in this period.",
+      "noSharedTime": "The runs have no forecast values for the same time in this period.",
+      "otherUnit": "The runs have this series in different units, so they cannot be compared.",
+      "notLoaded": "The values of {run} could not be loaded.",
+      "onlyEnsembles": "Ensembles cannot be compared yet."
+    }
   },
   "timeSeries": {
     "close": "Close time series",

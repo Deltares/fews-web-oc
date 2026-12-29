@@ -79,15 +79,56 @@ describe('compareRuns', () => {
     expect(previous.endsAt).toBeUndefined()
   })
 
-  it('does not call a run rising that stays at its maximum', () => {
+  it('does not compare a run that is as high as its maximum at its end', () => {
+    for (const values of [
+      [230, 239, 239],
+      [230, 239, 239, 239],
+      [239, 230, 239],
+    ]) {
+      const result = compareRuns({
+        current: run(0, [1, 250, 1, 1]),
+        previous: run(0, values),
+        levels: [],
+      })!
+      expect(result.previous).toMatchObject({
+        isRising: true,
+        flatUntil: at(values.length - 1),
+      })
+      expect(result.difference).toBeUndefined()
+    }
+  })
+
+  it('compares a run that is the same all the time, or falls at its end', () => {
+    for (const values of [
+      [2, 2, 2],
+      [1, 2, 2, 1],
+    ]) {
+      const result = compareRuns({
+        current: run(0, [1, 3, 1, 1]),
+        previous: run(0, values),
+        levels: [],
+      })!
+      expect(result.previous.isRising).toBe(false)
+      expect(result.previous.flatUntil).toBeUndefined()
+      expect(result.difference?.value).toBe(1)
+    }
+  })
+
+  it('knows that a run rose before the shared time', () => {
     const result = compareRuns({
-      current: run(0, [1, 3, 3]),
-      previous: run(0, [2, 2, 2]),
+      current: run(2, [3, 4, 1]),
+      previous: run(0, [1, 1, 1, 2, 2], { first: 0 }),
       levels: [],
     })!
-    expect(result.current.isRising).toBe(false)
-    expect(result.previous.isRising).toBe(false)
-    expect(result.difference?.value).toBe(1)
+    expect(result.previous.isRising).toBe(true)
+    const later = compareRuns({
+      // Its first value is after that of the other one
+      current: { ...run(0, [3, 4, 1], { first: 2 }), t0: new Date(at(0)) },
+      previous: run(0, [1, 2, 2, 2, 2]),
+      levels: [],
+    })!
+    expect(later.start).toBe(at(2))
+    expect(later.previous.isRising).toBe(true)
   })
 
   it('gives no differences when values are missing', () => {

@@ -1,4 +1,14 @@
-import { computed, defineAsyncComponent, defineComponent, h, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  onUnmounted,
+  ref,
+  watchEffect,
+  type PropType,
+  type VNode,
+} from 'vue'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -9,16 +19,24 @@ import {
   matrixOf,
   type FrameProps,
 } from '@/components/ui/storyFrame'
+import NonCurrentDataPanel from '@/components/compare/NonCurrentDataPanel.vue'
+import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { setThemeSetting } from '@/services/useTheme'
 import { configManager } from '@/services/application-config'
 import {
   useDisplayConfig,
   useDisplayConfigFilter,
 } from '@/services/useDisplayConfig'
 import type { PreviousRunState } from '@/services/usePreviousRun'
+import type { TaskRun } from '@/lib/taskruns'
+import { useTaskRunSelection } from '@/services/useTaskRunSelection'
+import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import { useTaskRunColorsStore } from '@/stores/taskRunColors'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
-import PreviousRunNote from './PreviousRunNote.vue'
+import RunComparisonNote from './RunComparisonNote.vue'
 
 const TimeSeriesWindowComponent = defineAsyncComponent(
   () => import('./TimeSeriesWindowComponent.vue'),
@@ -36,8 +54,20 @@ export const Window = defineComponent({
     engine: { type: String, default: 'v5' },
     /** The display of a node in place of that of a filter */
     node: { type: Boolean, default: false },
+    /** The task runs that the user picked */
+    picked: { type: Array as PropType<string[]>, default: () => [] },
+    /** The colors that FEWS gives the picked runs, the last one first */
+    colors: { type: Array as PropType<string[]>, default: () => [] },
+    /** Beside the panel with the runs, and the control of a map */
+    panel: { type: Boolean, default: false },
   },
   setup(props) {
+    const taskRunsStore = useTaskRunsStore()
+    taskRunsStore.clearSelectedTaskRuns()
+    watchEffect(() =>
+      setThemeSetting(props.theme === 'dark' ? 'dark' : 'light'),
+    )
+    onUnmounted(() => setThemeSetting('auto'))
     const baseUrl = `${window.location.origin}/test-fews`
     configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
     provideHostWebserviceContext({
@@ -45,6 +75,21 @@ export const Window = defineComponent({
       getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
     provideHostRefreshContext({ systemTick: ref<Date>() })
+    const colors = useTaskRunColorsStore()
+    colors.clearColors()
+    colors.colors = props.colors
+    const mapRunId = ref<string>()
+    const { toggleTaskRun } = useTaskRunSelection(mapRunId)
+    for (const taskRunId of props.picked) {
+      taskRunsStore.toggleTaskRun({ taskRunId } as TaskRun)
+      colors.assignColor(taskRunId)
+    }
+    const isPanelReady = ref(false)
+    if (props.panel) {
+      void useAvailableWorkflowsStore()
+        .waitForFetch()
+        .then(() => (isPanelReady.value = true))
+    }
     const userSettings = useUserSettingsStore()
     const engine = userSettings.get('charts.engine')
     if (engine?.type === 'oneOfMultiple') {
@@ -69,19 +114,52 @@ export const Window = defineComponent({
 
     const button = (text: string, onClick: () => void) =>
       h('button', { type: 'button', onClick }, text)
+    const box = {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '8px',
+      width: '380px',
+      height: props.height,
+    }
+    // The charts stand on the same surface as in the app
+    const beside = {
+      display: 'flex',
+      gap: '12px',
+      '--canvas-fill': 'var(--ui-surface)',
+    }
+    const panel = () =>
+      h('div', { style: box }, [
+        h(
+          'div',
+          { style: { flex: '1', minHeight: '0' }, 'data-testid': 'panel' },
+          isPanelReady.value ? h(NonCurrentDataPanel) : undefined,
+        ),
+        h('div', { 'data-testid': 'map' }, [
+          h(TaskRunControl, {
+            taskRunId: mapRunId.value,
+            'onUpdate:taskRunId': (id: string | undefined) =>
+              (mapRunId.value = id),
+            onToggle: toggleTaskRun,
+          }),
+        ]),
+      ])
+    const besidePanel = (content: VNode) =>
+      props.panel ? h('div', { style: beside }, [panel(), content]) : content
     return () =>
       frame(props as FrameProps, () => [
         button('Other location', () => (locationIds.value = 'south')),
         button('Ask again', () => refreshes.value++),
-        h('div', { style: { height: props.height, width: props.width } }, [
-          displayConfig.value &&
-            h(TimeSeriesWindowComponent, {
-              settings,
-              displayConfig: displayConfig.value,
-              elevationChartDisplayconfig: null,
-              informationContent: '',
-            }),
-        ]),
+        besidePanel(
+          h('div', { style: { height: props.height, width: props.width } }, [
+            displayConfig.value &&
+              h(TimeSeriesWindowComponent, {
+                settings,
+                displayConfig: displayConfig.value,
+                elevationChartDisplayconfig: null,
+                informationContent: '',
+              }),
+          ]),
+        ),
       ])
   },
 })
@@ -204,7 +282,7 @@ export const States = defineComponent({
               marginBottom: '12px',
             },
           },
-          h(PreviousRunNote, {
+          h(RunComparisonNote, {
             state,
             choices: name === 'imprecise' ? choices : [],
             choice: choices[0].value,

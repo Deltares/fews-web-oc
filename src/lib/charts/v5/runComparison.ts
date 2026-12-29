@@ -21,6 +21,11 @@ export type RunPassage =
   | { type: 'from'; time: number }
   /** Above at the first value: when it came above is not in this time */
   | { type: 'fromStart' }
+  /**
+   * Above at this value, its first one, which is not at the start of the time:
+   * when it came above is not known. Two runs share no such time.
+   */
+  | { type: 'fromFirst'; time: number }
   /** Only above after the time that both runs cover, first at this value */
   | { type: 'later'; time: number }
   | { type: 'below' }
@@ -43,6 +48,8 @@ export interface RunMaximum {
   hasGaps: boolean
   /** The highest value is its last one, so how high it gets is not known */
   isRising: boolean
+  /** The end of a run that is as high there as at `maxTime`, so not rising */
+  flatUntil?: number
   /** The last value of the run, when that is before the end of the period */
   endsAt?: number
   /** A higher value after the time that both runs cover */
@@ -68,6 +75,15 @@ export interface CompareOptions {
   levels: ComparedLevel[]
   /** The end of the period of the values */
   periodEnd?: Date
+  /** The time to compare, when more runs than these two have to share it */
+  shared?: SharedTime
+}
+
+export interface SharedTime {
+  /** The latest T0: the values before it are not of a forecast in each run */
+  t0: number
+  start: number
+  end: number
 }
 
 /** All digits that FEWS gives, as numbers of single precision */
@@ -129,12 +145,14 @@ function getPassage(
   level: number,
 ): RunPassage {
   const { first, start, startsAbove, isBelow } = scanLevel(shared, level)!
-  // Without a value at the shared start, the one before it says whether the
-  // run was above already
-  const isAboveAtStart =
-    startsAbove &&
-    (first === sharedStart || scanLevel(before, level)?.endsAbove !== false)
-  if (isAboveAtStart) return { type: 'fromStart' }
+  if (startsAbove) {
+    // Without a value at the shared start, the one before it says whether the
+    // run was above already
+    const wasAbove =
+      first === sharedStart || scanLevel(before, level)?.endsAbove
+    if (wasAbove === undefined) return { type: 'fromFirst', time: first }
+    if (wasAbove) return { type: 'fromStart' }
+  }
   if (start !== undefined) return { type: 'from', time: start }
   const later = scanLevel(fromStart, level)?.start
   if (later !== undefined) return { type: 'later', time: later }
@@ -150,13 +168,16 @@ function getMaximum(
   periodEnd: Date | undefined,
 ): RunMaximum {
   const { max, maxTime } = shared
-  const { first, last } = forecast
+  const { last } = forecast
+  // It can have risen before the shared time
+  const isRising = last === end && (shared.endsAtMax || forecast.endsAtMax)
   const reach = Math.max(step, forecast.longestStep)
   return {
     max,
     maxTime,
     hasGaps,
-    isRising: last === end && maxTime === last && first < last,
+    isRising,
+    ...(isRising && maxTime < last ? { flatUntil: last } : {}),
     ...(periodEnd && last + reach < periodEnd.getTime()
       ? { endsAt: last }
       : {}),
@@ -199,27 +220,41 @@ export function getUniqueLevels(
   return unique.toSorted((a, b) => a.value - b.value)
 }
 
+export const getForecast = ({ data }: RunValues, t0: number) => {
+  const values = slice(data, t0)
+  return { data: values, scan: scanLevel(values, NO_LEVEL) }
+}
+
 /**
  * Two runs of one series, only over the time that the forecasts of both have
  * values for: neither the values before T0 nor those that only one of them has
  * say anything about the difference. Undefined without such a time.
  */
-export function compareRuns({
+export function compareRuns(
+  options: CompareOptions,
+): RunComparison | undefined {
+  const comparison = compareEachLevel(options)
+  return comparison && { ...comparison, levels: mergeLevels(comparison.levels) }
+}
+
+/** As `compareRuns`, with each of the levels in their own order */
+export function compareEachLevel({
   current,
   previous,
   levels,
   periodEnd,
+  shared,
 }: CompareOptions): RunComparison | undefined {
-  const t0 = Math.max(current.t0.getTime(), previous.t0.getTime())
+  const t0 = shared?.t0 ?? Math.max(current.t0.getTime(), previous.t0.getTime())
   const runs = [current, previous].map((run) => {
-    const data = slice(run.data, t0)
-    return { run, data, forecast: scanLevel(data, NO_LEVEL) }
+    const { data, scan } = getForecast(run, t0)
+    return { run, data, forecast: scan }
   })
   const [first, second] = runs.map(({ forecast }) => forecast)
   if (!first || !second) return undefined
 
-  const start = Math.max(first.first, second.first)
-  const end = Math.min(first.last, second.last)
+  const start = shared?.start ?? Math.max(first.first, second.first)
+  const end = shared?.end ?? Math.min(first.last, second.last)
   // Once, as a scan is kept by its values
   const split = runs.map(({ data }) => splitValues(data, start, end))
   const [ofCurrent, ofPrevious] = split
@@ -284,7 +319,7 @@ export function compareRuns({
   return {
     start,
     end,
-    levels: mergeLevels(compared),
+    levels: compared,
     ...maxima,
     ...(canCompare
       ? {

@@ -25,6 +25,7 @@ import {
 import type { LoadState } from '@/lib/charts/v5/levelReport'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
+import { getViewKey } from '@/lib/display/viewKey'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
 import { getNameWithoutIndex } from '@/lib/runs/previousRun'
@@ -33,6 +34,7 @@ import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { useTimeSeries, type TimeSeriesQuery } from '@/services/useTimeSeries'
+import type { AddedRun } from '@/services/useRunComparison'
 import {
   createPreviousRunFinder,
   type NotFound,
@@ -67,6 +69,8 @@ export type PreviousRunState =
   /** Which of the runs could not be loaded */
   | { type: 'failed' | 'currentFailed' | 'bothFailed'; t0?: string }
   | { type: NotFound | 'otherUnit' | 'noValues' | 'noSharedTime'; t0?: string }
+  /** The user picked that run too, so its values are not asked again */
+  | { type: 'alreadyShown'; t0?: string; shownAs: string }
   | { type: 'ready'; t0: string; comparison: RunComparison; unit: string }
 
 interface Choice extends PreviousRunChoice {
@@ -77,17 +81,6 @@ interface Choice extends PreviousRunChoice {
 interface Target extends PreviousRunQuery {
   key: string
   t0: Date
-}
-
-/**
- * Other than the id of the plot, which is another one after each answer for a
- * display that FEWS gives none
- */
-function getViewKey({ nodeId, title, index, subplots }: DisplayConfig) {
-  const locationIds = subplots.flatMap(({ series }) =>
-    series.map(({ locationId }) => locationId),
-  )
-  return JSON.stringify([nodeId, title, index, ...new Set(locationIds)])
 }
 
 function getFailure(current: LoadState, previous: LoadState) {
@@ -267,8 +260,19 @@ export function usePreviousRun(options: PreviousRunOptions) {
     return result?.type === 'found' ? result : undefined
   })
 
+  /** The same series of that run, when the display has it already */
+  const shownItem = computed(() =>
+    candidates.value.find(
+      (item) =>
+        item.taskRunId === found.value?.taskRunId &&
+        getLoaded(item).some(
+          ({ header }) => header.identity === target.value?.identity,
+        ),
+    ),
+  )
+
   const requests = computed(() =>
-    found.value
+    found.value && !shownItem.value
       ? [
           {
             key: `previous-run:${found.value.taskRunId}:${found.value.request}`,
@@ -335,6 +339,17 @@ export function usePreviousRun(options: PreviousRunOptions) {
     }
   })
 
+  /** "[2]", or else the name of its series */
+  function getShownName(): string {
+    const { taskRunId } = shownItem.value!
+    const run = toValue(options.runs).find(
+      (other) => other.taskRunId === taskRunId,
+    )
+    return run?.index === undefined
+      ? getSeriesName(shownItem.value!, toValue(options.series))
+      : `[${run.index}]`
+  }
+
   function compare(): RunComparison | undefined {
     if (!target.value || !found.value) return undefined
     const { item, t0 } = target.value
@@ -371,9 +386,15 @@ export function usePreviousRun(options: PreviousRunOptions) {
         : 'unknownRun'
     }
     if (!answered.value) return 'loading'
-    const { result } = answered.value
+    return getStateOfAnswer(answered.value.result)
+  }
+
+  function getStateOfAnswer(
+    result: PreviousRunResult | undefined,
+  ): PreviousRunState['type'] | undefined {
     if (!result) return 'failed'
-    return result.type === 'found' ? undefined : result.type
+    if (result.type !== 'found') return result.type
+    return shownItem.value ? 'alreadyShown' : undefined
   }
 
   /** The last one stays while the same series load over another period */
@@ -388,6 +409,8 @@ export function usePreviousRun(options: PreviousRunOptions) {
     const stateKey = JSON.stringify([target.value?.key, key.value, t0])
     const asState = (state: PreviousRunState) => ({ key: stateKey, state })
     const type = getStateBefore()
+    if (type === 'alreadyShown')
+      return asState({ type, t0, shownAs: getShownName() })
     if (type) return asState({ type, t0 } as PreviousRunState)
 
     const states = getStates(target.value!.item.dataResources[0])
@@ -440,9 +463,29 @@ export function usePreviousRun(options: PreviousRunOptions) {
       get: () => choice.value?.value,
       set: (value) => (chosen.value = value),
     }),
+    /** Chooses the series with this key, when it can be chosen */
+    chooseSeries: (seriesKey: string) => {
+      const same = choices.value.find(
+        ({ item }) => item.dataResources[0] === seriesKey,
+      )
+      if (same) chosen.value = same.value
+    },
     hasEnsembles,
     state,
     retry,
+    /** The run that is drawn, to compare it with the others of its series */
+    added: computed<AddedRun | undefined>(() =>
+      drawn.value && found.value
+        ? {
+            taskRunId: found.value.taskRunId,
+            t0: found.value.t0,
+            sourceKey: drawn.value.item.dataResources[0],
+            key: drawn.value.key,
+            series: previous.value,
+            state: getStates(drawn.value.item.dataResources[0]).previous,
+          }
+        : undefined,
+    ),
     /** The chart itself as long as there is nothing to add to it */
     addTo: (chart: ChartConfig) =>
       drawn.value ? addPreviousRun(chart, drawn.value) : chart,

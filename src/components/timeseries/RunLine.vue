@@ -9,10 +9,12 @@
       :now="now"
       :newer-run="newerRun"
       :previous-run="previousRun"
+      :comparison="comparison"
       :level="level"
       :show-index="showIndex"
       @open-task-overview="emit('open-task-overview')"
       @toggle-previous-run="emit('toggle-previous-run')"
+      @toggle-comparison="emit('toggle-comparison')"
     />
     <!--
       A copy that nobody sees or reads, to find out what fits. The row that
@@ -30,6 +32,7 @@
         :now="now"
         :newer-run="newerRun"
         :previous-run="previousRun"
+        :comparison="comparison"
         :level="probeLevel"
         :show-index="showIndex"
         :class="isFitting ? '' : 'tw:w-max'"
@@ -70,6 +73,8 @@ const props = defineProps<{
   newerRun?: { hint: string } | null
   /** The switch for the previous run in the chart, when it can have one */
   previousRun?: { isOn: boolean } | null
+  /** The switch for the comparison of the runs, when there is one */
+  comparison?: { isOn: boolean } | null
   /**
    * The display has series of more than one run, also when the line shows
    * one of them. That one then keeps its index, so it is not read as the
@@ -80,6 +85,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'open-task-overview': []
   'toggle-previous-run': []
+  'toggle-comparison': []
 }>()
 
 const { locale } = useI18n()
@@ -143,6 +149,7 @@ watch(
     () => props.now,
     () => props.newerRun,
     () => !!props.previousRun,
+    () => !!props.comparison,
     locale,
   ],
   fit,

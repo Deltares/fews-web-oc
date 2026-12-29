@@ -3,9 +3,12 @@ import {
   createApp,
   defineComponent,
   h,
+  nextTick,
   ref,
+  shallowRef,
   type App,
   type PropType,
+  type Ref,
 } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ActionRequest, TimeSeriesEvent } from '@deltares/fews-pi-requests'
@@ -20,6 +23,7 @@ const mocks = vi.hoisted(() => ({
     typeof ref<Record<string, Series>>
   >,
   chartEngine: 'v4',
+  viewKey: undefined as Ref<string> | undefined,
   /** What each use of the time series asks */
   requests: [] as (() => ActionRequest[])[],
   paginatedRequests: [] as (() => ActionRequest[])[],
@@ -149,6 +153,24 @@ vi.mock('@/services/usePreviousRun', () => ({
     addTo: (chart: unknown) => chart,
     series: ref({}),
   }),
+}))
+vi.mock('@/stores/taskRuns', () => ({
+  useTaskRunsStore: () => ({ selectedTaskRunIds: [] }),
+}))
+vi.mock('@/services/useRunComparison', () => ({
+  useRunComparison: ({ viewKey }: { viewKey: Ref<string> }) => {
+    mocks.viewKey = viewKey
+    return {
+      isAvailable: ref(false),
+      isOn: ref(false),
+      toggle: vi.fn(),
+      choices: ref([]),
+      choice: ref(undefined),
+      sourceKey: ref(undefined),
+      hasEnsembles: ref(false),
+      state: ref(undefined),
+    }
+  },
 }))
 vi.mock('@/services/useEnsembleChartConfig', () => ({
   useEnsembleChartConfig: (config: unknown) => config,
@@ -440,5 +462,40 @@ describe('TimeSeriesComponent requests', () => {
   it('does not ask them for the v4 charts', () => {
     const { request, charts } = getRequests('v4')
     expect(charts).toEqual([request, request])
+  })
+})
+
+describe('TimeSeriesComponent choices for a display', () => {
+  it('keeps them after another answer, and not for another location', async () => {
+    mocks.chartSeries = ref({})
+    mocks.tableSeries = ref({})
+    // Without an id from FEWS each answer has a new one
+    const toConfig = (plotId: string, locationId: string) =>
+      ({
+        nodeId: 'node',
+        title: 'Flow',
+        plotId,
+        requests: [],
+        subplots: [
+          { id: 'chart', title: '', series: [{ id: 'series-1', locationId }] },
+        ],
+      }) as unknown as DisplayConfig
+    const config = shallowRef(toConfig('id-1', 'north'))
+    const app = createApp({
+      render: () =>
+        h(TimeSeriesComponent, {
+          config: config.value,
+          displayType: DisplayType.TimeSeriesTable,
+        }),
+    })
+    app.mount(document.createElement('div'))
+    const key = mocks.viewKey!.value
+    config.value = toConfig('id-2', 'north')
+    await nextTick()
+    expect(mocks.viewKey!.value).toBe(key)
+    config.value = toConfig('id-3', 'south')
+    await nextTick()
+    expect(mocks.viewKey!.value).not.toBe(key)
+    app.unmount()
   })
 })

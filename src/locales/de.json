@@ -866,7 +866,7 @@
     "heading": "Verglichen mit dem vorigen Lauf, {t0}",
     "series": "Zu vergleichende Reihe",
     "range": "{start} – {end}, der Vorhersagezeitraum, den beide Läufe haben",
-    "level": "Über {level}: dieser Lauf {current}; voriger Lauf {previous}",
+    "level": "Über {level}: {thisRun} {current}; {otherRun} {previous}",
     "passage": {
       "from": "zuerst am {time}",
       "fromStart": "schon zu Beginn",
@@ -875,7 +875,7 @@
     },
     "bothBelow": "Beide Läufe bleiben in diesem Zeitraum unter {levels}.",
     "neitherAbove": "Kein Lauf hat in diesem Zeitraum einen Wert über {levels}.",
-    "highest": "Höchster Wert in diesem Zeitraum: dieser Lauf {current}; voriger Lauf {previous}",
+    "highest": "Höchster Wert in diesem Zeitraum: {thisRun} {current}; {otherRun} {previous}",
     "valueOn": "{value} am {time}",
     "higher": "{value} höher",
     "lower": "{value} niedriger",
@@ -889,9 +889,11 @@
     },
     "ends": "{run} hat Werte bis {time}.",
     "endsRising": "{run} hat Werte bis {time} und steigt dort noch, daher ist sein Maximum nicht vergleichbar.",
+    "endsFlat": "{run} hat Werte bis {time} und ist dort noch so hoch wie sein Maximum, daher ist dieses nicht vergleichbar.",
+    "flat": "{run} ist beim letzten geladenen Wert, {time}, noch so hoch wie sein Maximum, daher ist dieses nicht vergleichbar.",
     "rising": "{run} steigt beim letzten geladenen Wert, {time}, noch, daher ist sein Maximum nicht vergleichbar.",
     "higherAfter": "{run} wird nach diesem Zeitraum höher: {value} am {time}.",
-    "gaps": "{run} hat fehlende Werte in diesem Zeitraum: Er kann früher über einem Schwellenwert liegen oder über einem, für den hier „nicht darüber“ steht, und sein Maximum kann höher sein.",
+    "gaps": "{run} hat fehlende Werte in diesem Zeitraum: Er kann früher über einem Schwellenwert liegen oder über einem, der hier als nicht überschritten gilt, und sein Maximum kann höher sein.",
     "noEnsembles": "Ensembles können noch nicht verglichen werden.",
     "state": {
       "loading": "Wird geladen…",
@@ -905,9 +907,47 @@
       "onlyEnsembles": "Ensembles können noch nicht verglichen werden.",
       "currentFailed": "Die Werte dieses Laufs konnten nicht geladen werden.",
       "bothFailed": "Die Werte beider Läufe konnten nicht geladen werden.",
-      "newerRun": "Das Diagramm hat Werte eines Laufs, der neuer ist als der, mit dem diese Anzeige geöffnet wurde. Öffnen Sie die Anzeige erneut, um zu vergleichen."
+      "newerRun": "Das Diagramm hat Werte eines Laufs, der neuer ist als der, mit dem diese Anzeige geöffnet wurde. Öffnen Sie die Anzeige erneut, um zu vergleichen.",
+      "alreadyShown": "Dieser Lauf ist schon im Diagramm, als {run}."
     },
-    "thisRun": "dieser Lauf {difference}"
+    "thisRun": "{run} {difference}",
+    "inText": {
+      "current": "dieser Lauf",
+      "previous": "voriger Lauf"
+    }
+  },
+  "runComparison": {
+    "show": "Läufe vergleichen",
+    "heading": "{run} verglichen mit {other}",
+    "caption": "Verglichen von {start} bis {end}, dem Vorhersagezeitraum, den alle verglichenen Läufe haben",
+    "run": "Lauf",
+    "highest": "Höchster Wert",
+    "when": "Wann",
+    "against": "Gegenüber {run}",
+    "above": "Über {level}",
+    "rising": "steigt da noch: nicht verglichen",
+    "flat": "am Ende noch so hoch: nicht verglichen",
+    "noForecast": "Keine Vorhersagewerte in diesem Zeitraum: nicht verglichen",
+    "from": "ab {time}",
+    "fromStart": "schon zu Beginn",
+    "fromFirst": "schon am {time}, seit wann ist nicht bekannt",
+    "later": "erst nach diesem Zeitraum, ab {time}",
+    "never": "nicht",
+    "notAbove": "Keiner der geladenen Werte liegt in diesem Zeitraum über {levels}.",
+    "below": "Alle verglichenen Läufe bleiben in diesem Zeitraum unter {levels}.",
+    "otherModels": "Die Läufe sind von verschiedenen Modellen.",
+    "notLoaded": "Die Werte konnten nicht geladen werden: nicht verglichen",
+    "notYet": "noch nicht",
+    "loading": "Wird geladen…",
+    "nothingCompared": "Werte von {start} bis {end}; keine zwei Läufe sind vergleichbar",
+    "state": {
+      "loading": "Wird geladen…",
+      "noValues": "Keine Werte zum Vergleichen in diesem Zeitraum.",
+      "noSharedTime": "Die Läufe haben in diesem Zeitraum keine Vorhersagewerte für die gleiche Zeit.",
+      "otherUnit": "Die Läufe haben diese Reihe in verschiedenen Einheiten, daher sind sie nicht vergleichbar.",
+      "notLoaded": "Die Werte von {run} konnten nicht geladen werden.",
+      "onlyEnsembles": "Ensembles können noch nicht verglichen werden."
+    }
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",
