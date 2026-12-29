@@ -618,6 +618,7 @@ function convertTimeSeriesResultToSeries(
 
   series.header.unit = header.units
   series.header.timeStep = header.timeStep
+  series.header.valueType = header.type
   series.header.parameter = header.parameterId
   series.header.location = header.stationName
   series.header.locationId = header.locationId

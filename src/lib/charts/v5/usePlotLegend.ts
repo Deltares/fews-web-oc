@@ -181,5 +181,13 @@ export function usePlotLegend(
     return formatValue(value, item.unit)
   }
 
-  return { legend, values, valueRooms, isTimeInView, labelCount, getValueText }
+  return {
+    legend,
+    values,
+    valueRooms,
+    isTimeInView,
+    labelCount,
+    getValueText,
+    getDigits,
+  }
 }

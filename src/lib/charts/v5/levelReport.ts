@@ -119,8 +119,14 @@ export function getTimeStep({ header }: Series): number | undefined {
   return Number.isFinite(step) ? step : undefined
 }
 
+const HOUR = 3_600_000
+
+/** A day has an hour more when the clock goes back, so no step is left out */
+export const getLongestStep = (step: number) =>
+  step >= 24 * HOUR ? step + HOUR : step
+
 /** The item of the legend with the marks of a series of the chart */
-function createLegendLookup(items: LegendItem[], config: ChartConfig) {
+export function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   const byMark = new Map(
     items.flatMap((item) => item.markIds.map((id) => [id, item] as const)),
   )
@@ -139,6 +145,10 @@ function getUnique(items: ChartSeries[]): ChartSeries[] {
     ...new Map(items.map((item) => [item.dataResources.join(), item])).values(),
   ]
 }
+
+/** The series of a chart that are drawn, each of them once */
+export const getDrawnSeries = (config: ChartConfig): ChartSeries[] =>
+  getUnique(config.series.filter(isDrawn))
 
 /**
  * Whether the values of a series cover the start and end of the period. The
@@ -216,7 +226,7 @@ export function getLevelReport({
 }: LevelReportOptions): LevelReport {
   const findLegendItem = createLegendLookup(legendItems, config)
   const lookup = createSeriesLookup(resources)
-  const drawn = getUnique(config.series.filter(isDrawn))
+  const drawn = getDrawnSeries(config)
   const byLine = new Map(levels.map((level) => [level.id, level]))
   const keysWithLevels = new Set(
     levels
@@ -244,7 +254,8 @@ export function getLevelReport({
 
   function addScan(result: LevelPassages, item: ChartSeries, scan: LevelScan) {
     const step = getTimeStep(resources[item.dataResources[0]])
-    if (step) imprecision = Math.max(imprecision, scan.longestStep - step)
+    if (step && scan.longestStep > getLongestStep(step))
+      imprecision = Math.max(imprecision, scan.longestStep - step)
     const coverage = getCoverage(scan, period, step)
     if (scan.passages > 0) {
       result.above.push({

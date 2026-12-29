@@ -1,4 +1,4 @@
-import { isReliableData } from '@/lib/charts/dataFromResources'
+import { isValue } from '@/lib/charts/dataFromResources'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { isSameValue } from './thresholdGroups'
 
@@ -16,6 +16,8 @@ export interface LevelScan {
   /** The highest value of the series and when it is first reached */
   max: number
   maxTime: number
+  /** The lowest value of the series */
+  min: number
   /**
    * The last value is as high as the highest one, after a lower one: how high it
    * gets after that is not known
@@ -49,12 +51,11 @@ function toValues(data: SeriesData[]): Values {
   const values = new Float64Array(data.length)
   let count = 0
   for (const event of data) {
-    const { x, y } = event
+    const { x } = event
     const time = Number(x)
     if (x === null || !Number.isFinite(time)) continue
     times[count] = time
-    values[count] =
-      y !== null && Number.isFinite(y) && isReliableData(event) ? y : Number.NaN
+    values[count] = isValue(event) ? event.y : Number.NaN
     count++
   }
   return { times: times.subarray(0, count), values: values.subarray(0, count) }
@@ -66,6 +67,7 @@ const createScan = (time: number, value: number): LevelScan => ({
   endsAbove: false,
   max: value,
   maxTime: time,
+  min: value,
   endsAtMax: false,
   isBelow: true,
   hasGaps: false,
@@ -96,6 +98,7 @@ function addValue(
     result.max = value
     result.maxTime = time
   }
+  result.min = Math.min(result.min, value)
   if (isAbove && !result.endsAbove) startPassage(result, time)
   if (isAbove && result.passages === 1) result.end = time
   if (isAbove || isEqual) result.isBelow = false
@@ -108,7 +111,6 @@ function scan({ times, values }: Values, level: number): LevelScan | undefined {
   let isMissing = false
   let hasGaps = false
   let longestStep = 0
-  let min = Infinity
   let lastValue = Number.NaN
   for (let index = 0; index < times.length; index++) {
     const time = times[index]
@@ -122,11 +124,10 @@ function scan({ times, values }: Values, level: number): LevelScan | undefined {
     isMissing = false
     result ??= createScan(time, value)
     addValue(result, time, value, level)
-    min = Math.min(min, value)
     lastValue = value
   }
   if (!result) return undefined
-  const { max } = result
+  const { min, max } = result
   const endsAtMax = isSameValue(lastValue, max) && !isSameValue(min, max)
   return { ...result, endsAtMax, hasGaps, longestStep }
 }
