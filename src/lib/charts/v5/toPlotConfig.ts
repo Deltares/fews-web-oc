@@ -46,7 +46,14 @@ import {
   getSeriesName,
 } from '@/lib/series/seriesHeaderName'
 import {
+  createOutlineMark,
+  createOutlineStore,
+  getOutlineOptions,
+  getOutlineRows,
+} from './barOutline'
+import {
   getBarRows,
+  getBarGroups,
   getBarSeries,
   getStackedBarRows,
   getValuesByTime,
@@ -89,6 +96,10 @@ export interface ToPlotConfigOptions {
   thresholds?: ThresholdLevel[]
   /** Ids of those that are hidden in the legend, so the axes leave them out */
   hiddenThresholds?: ReadonlySet<string>
+  /** Marks that are hidden in the legend, so bars on top of them move down */
+  hiddenMarks?: ReadonlySet<string>
+  /** Has the numbers of the runs, to know which bars are of one run */
+  forecastLegend?: string
   /** False leaves different units out of the names in a small chart */
   hasThresholdUnitRoom?: boolean
 }
@@ -102,9 +113,17 @@ type MarkContext = {
   yScales: YScale[]
   handles: HandleCache
   verticalProfile: boolean
-  stackedBarAxes: Set<string>
+  hiddenMarks?: ReadonlySet<string>
+  forecastLegend?: string
+  /** Whether so many times are in view that their bars are narrow */
+  isDense: (times: ArrayLike<number | Date>) => boolean
+  /** Of which the bars are drawn: all at once, at the first series */
+  barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
 }
+
+/** With more in view a bar is about 3 pixels or less in most charts */
+const MAX_WIDE_BARS = 250
 
 export function toPlotConfig(
   config: ChartConfig,
@@ -157,13 +176,21 @@ function buildPlotConfig(
   }
 
   const { thresholds = [], hiddenThresholds = new Set() } = options
+  const [start, end] = toNumberRange(options.domain ?? xAxis.domain) ?? [
+    -Infinity,
+    Infinity,
+  ]
+  const isDense = (times: ArrayLike<number | Date>) =>
+    options.isBrush ||
+    Array.from(times, Number).filter((time) => time >= start && time <= end)
+      .length > MAX_WIDE_BARS
   const { marks, ensembleMarks } = createMarks(
     config.series,
     stores,
     resources,
     yScales,
     handles,
-    options.verticalProfile,
+    { ...options, isDense },
   )
 
   return {
@@ -447,7 +474,16 @@ function createMarks(
   resources: Record<string, Series>,
   yScales: YScale[],
   handles: HandleCache,
-  verticalProfile = false,
+  {
+    verticalProfile = false,
+    hiddenMarks,
+    forecastLegend,
+    isDense,
+  }: Pick<
+    ToPlotConfigOptions,
+    'verticalProfile' | 'hiddenMarks' | 'forecastLegend'
+  > &
+    Pick<MarkContext, 'isDense'>,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
   const marks: PlotMark[] = []
   const context: MarkContext = {
@@ -457,7 +493,10 @@ function createMarks(
     yScales,
     handles,
     verticalProfile,
-    stackedBarAxes: new Set<string>(),
+    hiddenMarks,
+    forecastLegend,
+    isDense,
+    barAxes: new Set<string>(),
     ensembleMarks: [],
   }
 
@@ -475,6 +514,10 @@ function createMarks(
   return { marks, ensembleMarks: context.ensembleMarks }
 }
 
+/** The place in the chart, then the series */
+const getMarkId = (item: ChartSeries, seriesIndex: number) =>
+  `${seriesIndex}:${item.id}`
+
 function createMarksForItem(
   item: ChartSeries,
   seriesIndex: number,
@@ -482,7 +525,7 @@ function createMarksForItem(
 ): PlotMark[] {
   const { resources, yScales, handles, verticalProfile } = context
   if (item.visibleInPlot === false || item.type === 'dummy') return []
-  const markId = `${seriesIndex}:${item.id}`
+  const markId = getMarkId(item, seriesIndex)
   const yScale = getYScaleId(item, yScales)
 
   if (
@@ -501,8 +544,7 @@ function createMarksForItem(
     return mark ? [mark] : []
   }
   if (item.type === 'bar') {
-    const mark = createBarMark(item, markId, yScale, context)
-    return mark ? [mark] : []
+    return createBarMarks(yScale, context)
   }
 
   const markerItem =
@@ -607,19 +649,77 @@ function createBandMark(
   })
 }
 
+/** All bars of an axis: first the filled ones, so the outlines are over them */
+function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
+  const { chartSeries, resources, yScales, barAxes, forecastLegend } = context
+  if (barAxes.has(yScale)) return []
+  barAxes.add(yScale)
+  const [filled = [], ...outlined] = getBarGroups(
+    getBarSeries(chartSeries, yScale, yScales, resources),
+    forecastLegend,
+  )
+  const mark =
+    filled.length > 1
+      ? createStackedBarMark(filled, yScale, context)
+      : filled.length === 1 && createBarMark(filled[0], yScale, context)
+  return [
+    ...(mark ? [mark] : []),
+    ...outlined.flatMap((run, index) =>
+      createOutlineMarks(run, yScale, context, outlined.slice(0, index).flat()),
+    ),
+  ]
+}
+
+const getBarColor = (item: ChartSeries) =>
+  styleValue(item, 'fill') ?? styleValue(item, 'stroke')
+
+function createOutlineMarks(
+  run: ChartSeries[],
+  yScale: string,
+  { chartSeries, resources, handles, hiddenMarks, isDense }: MarkContext,
+  others: ChartSeries[],
+): EnsembleMark[] {
+  const getId = (item: ChartSeries) =>
+    getMarkId(item, chartSeries.indexOf(item))
+  const outlines = getOutlineRows(
+    run,
+    resources,
+    (item) => !!hiddenMarks?.has(getId(item)),
+  )
+  return run.map((item, index) => {
+    const id = getId(item)
+    const data = handles.use(`outline:${id}`, createOutlineStore, {
+      rows: outlines[index],
+    })
+    const isNamed = item.visibleInLegend !== false
+    const color = getBarColor(item)
+    return handles.use(
+      `mark:outline:${id}`,
+      createOutlineMark,
+      data.store,
+      getOutlineOptions({
+        id,
+        y: yScale,
+        label: isNamed ? item.name : '',
+        legendGroup: isNamed ? nonEmptyLabel(item.name) : undefined,
+        color,
+        // Else two outlines of one color are the same, as for a previous run
+        dash: others.some((other) => getBarColor(other) === color)
+          ? '5 3'
+          : undefined,
+        // Wider than narrow bars, so it would hide them
+        halo: isDense(outlines[index].x) ? 0 : 1,
+      }),
+    )
+  })
+}
+
 function createBarMark(
   item: ChartSeries,
-  markId: string,
   yScale: string,
-  context: MarkContext,
+  { chartSeries, resources, handles }: MarkContext,
 ): BarMark | undefined {
-  const { chartSeries, resources, yScales, handles, stackedBarAxes } = context
-  if (stackedBarAxes.has(yScale)) return undefined
-  const barSeries = getBarSeries(chartSeries, yScale, yScales, resources)
-  if (barSeries.length > 1) {
-    stackedBarAxes.add(yScale)
-    return createStackedBarMark(barSeries, yScale, context)
-  }
+  const markId = getMarkId(item, chartSeries.indexOf(item))
   const bars = getBarRows(item, resources)
   if (!bars) return undefined
   const rows = { ...bars }
@@ -662,8 +762,7 @@ function createStackedBarMark(
     interval: { start: 'start', end: 'x' },
     layout: 'stacked',
     layers: barSeries.map((series, index) => ({
-      // As the ids of other marks: the place in the chart, then the series
-      id: `${chartSeries.indexOf(series)}:${series.id}`,
+      id: getMarkId(series, chartSeries.indexOf(series)),
       y: `y${index}`,
       label: series.visibleInLegend === false ? undefined : series.name,
       fill: styleValue(series, 'fill'),

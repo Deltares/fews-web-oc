@@ -29,6 +29,7 @@ interface Props {
   settings: ChartsSettings['timeSeriesChart']
   fullDomain: [Date, Date]
   group?: ChartGroup
+  forecastLegend?: string
 }
 
 const props = defineProps<Props>()
@@ -69,6 +70,7 @@ function getPlotConfig() {
       align: sync?.align,
       autoMargins: false,
       isBrush: true,
+      forecastLegend: props.forecastLegend,
       plugins: [interaction],
       handles,
     },

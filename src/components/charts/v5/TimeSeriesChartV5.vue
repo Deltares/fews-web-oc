@@ -132,6 +132,7 @@
 import ChartImageActions from '@/components/charts/v5/ChartImageActions.vue'
 import ChartStateMessage from '@/components/charts/ChartStateMessage.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { formatOutlineEntry } from '@/lib/charts/v5/barOutline'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import {
@@ -150,6 +151,7 @@ import {
   type DomainChangeSource,
   type LegendEntry,
   type TimeMarker,
+  type TooltipEntryContext,
   crosshair,
   crossSectionSelect,
   currentTime,
@@ -381,15 +383,26 @@ const crossSectionInteraction = crossSectionSelect(
     formatEndedAt: createFormatEndedAt(),
   },
 )
+const getUnit = (markId: string) =>
+  getMarkUnit(findMarkSource(markId, props.config, props.series))
+
 function getTooltipOptions() {
   return isTimeAxis.value
     ? {
         layout: 'columns' as const,
-        ...createTooltipFormatters(t, d, (formatMissing) =>
-          tooltipInteraction.update({ formatMissing }),
+        ...createTooltipFormatters(
+          t,
+          d,
+          (formatMissing) => tooltipInteraction.update({ formatMissing }),
+          getUnit,
         ),
       }
-    : { layout: 'inline' as const, formatHeader: undefined }
+    : {
+        layout: 'inline' as const,
+        formatHeader: undefined,
+        formatEntry: (_entry: unknown, context: TooltipEntryContext) =>
+          formatOutlineEntry(context, getUnit),
+      }
 }
 
 const tooltipInteraction = tooltip({
@@ -406,9 +419,7 @@ const tooltipInteraction = tooltip({
       : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
-    return axis === valueAxis && mark.id
-      ? getMarkUnit(findMarkSource(mark.id, props.config, props.series))
-      : ''
+    return axis === valueAxis && mark.id ? getUnit(mark.id) : ''
   },
 })
 const baseInteractions = [
@@ -691,6 +702,7 @@ const thresholds = useThresholds({
 })
 const getThresholdItems = (entries: readonly LegendEntry[]) =>
   thresholds.getLegendItems(entries, t('charts.thresholds'))
+const hiddenMarks = shallowRef<ReadonlySet<string>>(new Set())
 const handles = handleCache()
 function getPlotConfig() {
   return toPlotConfig(
@@ -711,6 +723,8 @@ function getPlotConfig() {
       handles,
       thresholds: thresholds.levels.value,
       hiddenThresholds: thresholds.hiddenIds.value,
+      hiddenMarks: hiddenMarks.value,
+      forecastLegend: props.forecastLegend,
       hasThresholdUnitRoom: hasUnitRoom.value,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
       sharedElevationScale: chartGroup.v5?.elevationScale,
@@ -739,6 +753,23 @@ const {
   getThresholdItems,
   selection: crossSectionInteraction,
 })
+// Only of bars, as the bars on top of a hidden one move down
+watch(
+  () =>
+    legend.value.items
+      .filter(({ hidden }) => hidden)
+      .flatMap(({ markIds }) => markIds)
+      .filter(
+        (id) =>
+          findMarkSource(id, props.config, props.series)?.item.type === 'bar',
+      ),
+  (ids) => {
+    const isSame =
+      ids.length === hiddenMarks.value.size &&
+      ids.every((id) => hiddenMarks.value.has(id))
+    if (!isSame) hiddenMarks.value = new Set(ids)
+  },
+)
 const getLoadState = useLoadedPeriods(
   () => props.loadStatus,
   () => props.loadStatus?.requestedPeriod ?? getLoadedPeriod(),

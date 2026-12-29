@@ -75,6 +75,7 @@
                 :settings="settings.timeSeriesChart"
                 :mainChartMargin="chartMargin"
                 :group="chartGroup"
+                :forecastLegend="forecastLegend"
               />
             </template>
           </TimeSeriesChart>

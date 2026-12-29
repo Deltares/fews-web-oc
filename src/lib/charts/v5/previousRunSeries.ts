@@ -19,7 +19,12 @@ const LONG_DASH = '12 4'
 const isSolid = (dash: unknown) => !dash || dash === 'none' || dash === '0'
 
 /** Thinner and dashed, so it is another line without its color too */
-function getStyle({ style }: ChartSeries, dash: string): ChartSeries['style'] {
+function getStyle(
+  { type, style }: ChartSeries,
+  dash: string,
+): ChartSeries['style'] {
+  // The bars of another run are drawn as an outline already
+  if (type === 'bar') return style
   const width = Number.parseFloat(String(style['stroke-width'] ?? '')) || 1
   return {
     ...style,
@@ -29,9 +34,9 @@ function getStyle({ style }: ChartSeries, dash: string): ChartSeries['style'] {
 }
 
 /**
- * The chart with the previous run of one of its series as a line after all
- * others, so those keep their place and with it what is hidden. The same chart
- * when the series is not in it.
+ * The chart with the previous run of one of its series after all others, so
+ * those keep their place and with it what is hidden. The same chart when the
+ * series is not in it.
  */
 export function addPreviousRun(
   chart: ChartConfig,

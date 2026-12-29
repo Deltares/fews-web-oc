@@ -83,6 +83,42 @@ export function getRunIndex(
 }
 
 /**
+ * What tells the runs of these series apart; undefined for a series that is not
+ * of a run. As in the run line: the task run, or else the run index, which is
+ * that of a task run when exactly one has it.
+ *
+ * FEWS also gives a task run to e.g. measurements, of their import. The backend
+ * numbers the runs of a display, so beside only run 1 a task run without an index
+ * is not a run to compare with. Beside a higher index it can be the current run.
+ */
+export function getRunKeys(
+  series: Pick<ChartSeries, 'name' | 'taskRunId' | 'isPreviousRun'>[],
+  forecastLegend?: string,
+): (string | undefined)[] {
+  const legendIndexes = getLegendRunIndexes(forecastLegend)
+  const links = series.map(({ name, taskRunId, isPreviousRun }) => ({
+    index: getRunIndex({ name, taskRunId }, legendIndexes),
+    taskRunId: taskRunId || undefined,
+    isPreviousRun,
+  }))
+  const taskRunsOfIndex = getTaskRunsOfIndex(links)
+  const numbered = new Set(
+    [...taskRunsOfIndex.values()].flatMap((ids) => [...ids]),
+  )
+  const indexes = new Set(links.flatMap(({ index }) => index ?? []))
+  const hasOnlyFirst = indexes.size === 1 && indexes.has(1)
+  return links.map((link) => {
+    const taskRunId = getLinkTaskRunId(link, taskRunsOfIndex)
+    if (taskRunId) {
+      return !hasOnlyFirst || link.isPreviousRun || numbered.has(taskRunId)
+        ? taskRunId
+        : undefined
+    }
+    return link.index === undefined ? undefined : `[${link.index}]`
+  })
+}
+
+/**
  * Whether the configuration of a display has series of runs, before their
  * data is loaded.
  */
@@ -408,7 +444,9 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
 }
 
 /** The task runs per run index, of the series that have both. */
-function getTaskRunsOfIndex(links: RunLink[]): Map<number, Set<string>> {
+function getTaskRunsOfIndex(
+  links: Pick<RunLink, 'index' | 'taskRunId'>[],
+): Map<number, Set<string>> {
   const taskRunsOfIndex = new Map<number, Set<string>>()
   for (const link of links) {
     if (link.index === undefined || !link.taskRunId) continue
@@ -424,7 +462,7 @@ function getTaskRunsOfIndex(links: RunLink[]): Map<number, Set<string>> {
  * when that index has exactly one.
  */
 function getLinkTaskRunId(
-  link: RunLink,
+  link: Pick<RunLink, 'index' | 'taskRunId'>,
   taskRunsOfIndex: Map<number, Set<string>>,
 ): string | undefined {
   if (link.taskRunId || link.index === undefined) return link.taskRunId

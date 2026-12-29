@@ -47,6 +47,8 @@ interface MockOptions {
   runs?: Record<string, RunMock>
   taskRuns?: object[]
   ensemble?: boolean
+  /** The second series is drawn as bars */
+  bars?: boolean
   withoutFilterRuns?: boolean
   /** Called for each request before it is answered, to wait or to fail */
   onRequest?: (name: string, url: URL) => Promise<'fail' | void>
@@ -71,7 +73,7 @@ const taskRun = (id: string, options: object = {}) => ({
 })
 
 /** The display of a location, with the series of a run */
-function actions(location: string, run: string) {
+function actions(location: string, run: string, bars = false) {
   const items = [
     ['flow', 'Flow', '#0000ff'],
     ['level', 'Level', '#009900'],
@@ -80,7 +82,7 @@ function actions(location: string, run: string) {
     legend: `${name} ${location} [1]`,
     color,
     type: 'line',
-    lineStyle: 'solid;thick',
+    lineStyle: bars && parameter === 'level' ? 'bar' : 'solid;thick',
     visibleInLegend: true,
     visibleInPlot: true,
     visibleInTable: true,
@@ -189,7 +191,8 @@ async function mockWebService(page: Page, options: MockOptions = {}) {
       if (name === 'timeseries') return timeSeries(url, options)
       if (name === 'actions') {
         const run = ids.replace('run-', '') || (options.current?.() ?? 'now')
-        return actions(url.searchParams.get('locationIds') ?? 'north', run)
+        const location = url.searchParams.get('locationIds') ?? 'north'
+        return actions(location, run, options.bars)
       }
       if (name === 'taskruns') {
         const taskRuns = options.taskRuns ?? [taskRun('now'), taskRun('before')]
@@ -315,6 +318,29 @@ test('has another series when the user chooses it', async ({ mount, page }) => {
   await expect(note(page)).toContainText(
     '200 m3/s on 26 Dec, 08:00 (equally high',
   )
+})
+
+test('shows the previous run of bars as an outline', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page, { bars: true })
+  await mount(story)
+  const outlines = page.locator(
+    '.chart-container [data-mark="ensemble"] [data-part="control"]',
+  )
+  await button(page).click()
+  // First the line, as before
+  await expect(note(page)).toContainText('Highest in this time: this run 500')
+  await expect(outlines).toHaveCount(0)
+  await note(page).getByRole('combobox').click()
+  await page.getByRole('option', { name: 'Level north [1]' }).click()
+  await expect(note(page)).toContainText('(equally high')
+  await expect(outlines).toHaveCount(1)
+  await expect(legendNames(page)).toContainText(
+    'Previous run, T0 25 Dec, 20:00',
+  )
+  if (shots) await page.screenshot({ path: `${shots}/bars.png` })
 })
 
 test('does not compare the maximum of a run that ends while it rises', async ({

@@ -8,6 +8,7 @@
       :settings
       :full-domain="fullDomain"
       :group
+      :forecast-legend="forecastLegend"
     />
   </div>
   <TimeSeriesChartBrushV4
@@ -40,6 +41,7 @@ interface Props {
   fullDomain: [Date, Date]
   mainChartMargin?: ChartMargin
   group?: ChartGroup
+  forecastLegend?: string
 }
 
 defineProps<Props>()

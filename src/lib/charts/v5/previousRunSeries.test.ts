@@ -61,6 +61,15 @@ describe('addPreviousRun', () => {
     })
   })
 
+  it('keeps the style of bars, which are drawn as an outline', () => {
+    const style = { fill: 'blue' }
+    const item = line('a', { type: 'bar', style })
+    const chart = { id: 'chart', title: '', series: [item] }
+    const { series } = addPreviousRun(chart, { ...added, item })
+    expect(series[1]).toMatchObject({ type: 'bar', taskRunId: 'run-1' })
+    expect(series[1].style).toEqual(style)
+  })
+
   it('leaves a chart without the series as it is', () => {
     const chart = { id: 'chart', title: '', series: [line('b')] }
     expect(addPreviousRun(chart, { ...added, item: line('a') })).toBe(chart)

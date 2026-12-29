@@ -4,6 +4,7 @@ import type {
   TooltipMissingFormatter,
   TooltipMoreFormatter,
 } from '@deltares/fews-web-oc-charts'
+import { formatOutlineEntry } from './barOutline'
 
 type Translate = (
   key: string,
@@ -63,6 +64,7 @@ export function createTooltipFormatters(
   t: Translate,
   d: FormatDate,
   refresh: (formatMissing: TooltipMissingFormatter) => void = () => undefined,
+  getUnit: (markId: string) => string = () => '',
 ) {
   let rows: MissingRows = 'all'
   let counts: RowCounts | undefined
@@ -101,11 +103,21 @@ export function createTooltipFormatters(
   }
 
   // Ensembles describe a distribution and keep their own details
-  const formatEntry: TooltipEntryFormatter = ({ details }, { kind, ownX }) => {
+  const formatEntry: TooltipEntryFormatter = (entry, context) => {
+    const outline = formatOutlineEntry(context, getUnit)
+    if (outline === null) return null
     getCounts().values++
-    return ownX === undefined || (kind !== 'series' && kind !== 'layer')
-      ? undefined
-      : { details: [...details, d(ownX, 'shortDateTime')] }
+    const { kind, ownX } = context
+    return ownX === undefined ||
+      (kind !== 'series' && kind !== 'layer' && !outline)
+      ? outline
+      : {
+          ...outline,
+          details: [
+            ...(outline?.details ?? entry.details),
+            d(ownX, 'shortDateTime'),
+          ],
+        }
   }
 
   function hasRow(hasValues: boolean): boolean {

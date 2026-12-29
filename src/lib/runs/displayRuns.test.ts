@@ -9,6 +9,7 @@ import {
   getDisplayRuns,
   getDisplayTaskRunIds,
   getRunAge,
+  getRunKeys,
   getLegendRunIndexes,
   getReplacedRunIds,
   getRunIndex,
@@ -678,5 +679,60 @@ describe('findNewerRun', () => {
     expect(
       findNewerRun([run()], [taskRun({ timeZeroTimestamp: later })]),
     ).toBeUndefined()
+  })
+})
+
+describe('getRunKeys', () => {
+  const run = (name: string, taskRunId?: string, isPreviousRun?: boolean) => ({
+    name,
+    taskRunId,
+    isPreviousRun,
+  })
+
+  it('has the task run, also for a series that only has its number', () => {
+    expect(
+      getRunKeys(
+        [run('Rain [1]', 'a'), run('Snow [1]'), run('Rain [2]')],
+        'Model: [1] a\nModel: [2] b',
+      ),
+    ).toEqual(['a', 'a', '[2]'])
+  })
+
+  it('has the task run also when two runs have one number', () => {
+    expect(getRunKeys([run('Rain [1]', 'a'), run('Rain [1]', 'b')])).toEqual([
+      'a',
+      'b',
+    ])
+  })
+
+  it('leaves out the import of measurements beside numbered runs', () => {
+    expect(
+      getRunKeys([
+        run('Measured', 'import'),
+        run('Rain [1]', 'a'),
+        run('Hindcast', 'a'),
+        run('Rain', 'b', true),
+      ]),
+    ).toEqual([undefined, 'a', 'a', 'b'])
+  })
+
+  it('has a run without a number beside one with a higher number', () => {
+    expect(
+      getRunKeys([run('Measured'), run('Rain', 'a'), run('Rain [2]', 'b')]),
+    ).toEqual([undefined, 'a', 'b'])
+    expect(
+      getRunKeys([
+        run('Rain', 'a'),
+        run('Rain [2]', 'b'),
+        run('Rain [3]', 'c'),
+      ]),
+    ).toEqual(['a', 'b', 'c'])
+  })
+
+  it('cannot tell an import from a run without numbers', () => {
+    expect(getRunKeys([run('Measured', 'import'), run('Rain', 'a')])).toEqual([
+      'import',
+      'a',
+    ])
   })
 })
