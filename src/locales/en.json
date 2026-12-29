@@ -763,7 +763,6 @@
     "notFollowing": "Not showing notification upon task completion or failure",
     "workflows": "Workflows",
     "current": "Current",
-    "currentDefaultView": "Current (default view)",
     "nonCurrent": "Non-current",
     "forecasts": "Forecasts",
     "noTasksToVisualize": "No tasks with data to visualize for this display.",
@@ -782,8 +781,8 @@
     "clearPicked": "Clear",
     "clearPickedRuns": "Clear picked runs",
     "outsidePeriod": "outside this period",
-    "onMap": "on map",
-    "onMapRun": "on map: {run}",
+    "onMapRun": "On map: {run}",
+    "showOnMapRun": "Show on map: {run}",
     "visualizeRunInCharts": "Visualize in charts: {run}",
     "runDetails": "Details: {run}",
     "searchRuns": "Search non-current runs",
@@ -797,7 +796,9 @@
       "-1y": "No older run in the last year",
       "all": "No older run"
     },
-    "outputRange": "Hindcast from {start}, T0 {t0}, forecast to {end}"
+    "outputStart": "Hindcast from {time}",
+    "outputEnd": "forecast to {time}",
+    "dispatched": "dispatched {time}"
   },
   "whatIfRuns": {
     "label": "Sent scenarios",

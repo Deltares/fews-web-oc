@@ -26,8 +26,9 @@ interface Props {
   startTime: Date
   endTime: Date
   timeZero: Date
-  startForecastTime: Date
-  endForecastTime: Date
+  /** Undefined when the run does not say */
+  startForecastTime?: Date
+  endForecastTime?: Date
   details?: string
 }
 
@@ -37,11 +38,19 @@ const { startTime, endTime, startForecastTime, endForecastTime, timeZero } =
 const { t } = useI18n()
 
 const dates = computed(() =>
-  t('workflow.outputRange', {
-    start: toShortHumanReadableDate(startForecastTime),
-    t0: toShortHumanReadableDate(timeZero),
-    end: toShortHumanReadableDate(endForecastTime),
-  }),
+  [
+    startForecastTime &&
+      t('workflow.outputStart', {
+        time: toShortHumanReadableDate(startForecastTime),
+      }),
+    `T0 ${toShortHumanReadableDate(timeZero)}`,
+    endForecastTime &&
+      t('workflow.outputEnd', {
+        time: toShortHumanReadableDate(endForecastTime),
+      }),
+  ]
+    .filter(Boolean)
+    .join(', '),
 )
 
 const forecastStyle = computed(() => ({

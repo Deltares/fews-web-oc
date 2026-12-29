@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import { useMapRunsStore, type MapOfRuns } from '@/stores/mapRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
+import type { TaskRun } from '@/lib/taskruns'
 
 /**
  * Keeps the task run of the map one of those that are picked in the task
@@ -53,21 +54,52 @@ export function useTaskRunSelection(
 
   addToMaps({ getTaskRunId: () => taskRunId.value, select })
 
-  let last: { taskRunId: string; currentOf?: string } | undefined
+  /**
+   * The run to go back to after switching off. `current` when it was chosen as
+   * the current run of its workflow, not as a pick.
+   */
+  let last: { taskRunId: string; current?: TaskRun } | undefined
+
+  function remember(id: string): void {
+    const run = taskRunsStore.getTaskRunById(id)
+    const isCurrentChoice =
+      !!run?.isCurrent && !taskRunsStore.taskRunIsSelected(run)
+    // A newer run takes its place among the current ones, not on the map
+    if (isCurrentChoice) taskRunsStore.keepTaskRun(run)
+    last = { taskRunId: id, current: isCurrentChoice ? run : undefined }
+  }
+
+  // At the moment of choosing: from the panel, the toolbar or elsewhere
+  watch(
+    taskRunId,
+    (id) => {
+      if (id !== undefined && id !== last?.taskRunId) remember(id)
+    },
+    { immediate: true, flush: 'sync' },
+  )
+
+  /** The current run of the workflow now, also when it is a newer one */
+  function findCurrentOf(chosen: TaskRun): TaskRun | undefined {
+    const current = taskRunsStore.sortedCurrentTaskRuns
+    const { taskRunId: id, workflowId, isWhatIf } = chosen
+    return (
+      current.find((run) => run.taskRunId === id) ??
+      // What-if runs can be current next to each other
+      (isWhatIf
+        ? undefined
+        : current.find(
+            (run) => run.workflowId === workflowId && !run.isWhatIf,
+          )) ??
+      taskRunsStore.getTaskRunById(id)
+    )
+  }
 
   /** The run to show when switched on again */
   function findLast(): string | undefined {
-    const { picked, current } = {
-      picked: taskRuns.value,
-      current: taskRunsStore.sortedCurrentTaskRuns,
-    }
-    const found =
-      [...picked, ...current].find(
-        (run) => run.taskRunId === last?.taskRunId,
-      ) ??
-      // The current run can be replaced meanwhile
-      current.find((run) => run.workflowId === last?.currentOf)
-    return (found ?? picked[0])?.taskRunId
+    const found = last?.current
+      ? findCurrentOf(last.current)
+      : taskRuns.value.find((run) => run.taskRunId === last?.taskRunId)
+    return (found ?? taskRuns.value[0])?.taskRunId
   }
 
   /** Off, or on again with the run it had before */
@@ -77,12 +109,12 @@ export function useTaskRunSelection(
       taskRunId.value = findLast()
       return
     }
+    // As it is now: ticked since it was chosen it is a pick, and one that is
+    // current may not have been known then. A run that was replaced meanwhile
+    // stays the choice of the current one
     const run = taskRunsStore.getTaskRunById(shown)
-    const isCurrentChoice =
-      run?.isCurrent && !taskRunsStore.taskRunIsSelected(run)
-    last = {
-      taskRunId: shown,
-      currentOf: isCurrentChoice ? run.workflowId : undefined,
+    if (run?.isCurrent || (run && taskRunsStore.taskRunIsSelected(run))) {
+      remember(shown)
     }
     taskRunId.value = undefined
   }

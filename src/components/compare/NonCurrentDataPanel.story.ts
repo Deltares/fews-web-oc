@@ -7,6 +7,7 @@ import { defineComponent, h, ref, type PropType } from 'vue'
 import NonCurrentDataPanel from './NonCurrentDataPanel.vue'
 import { storyTaskRun } from '@/components/tasks/taskRunStoryFixtures'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import type { TaskRun } from '@/lib/taskruns'
 import { configManager } from '@/services/application-config'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
@@ -74,8 +75,10 @@ export const Runs = defineComponent({
     map: Boolean,
     width: { type: Number, default: 400 },
     height: { type: Number, default: 640 },
+    locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
+    void setI18nLanguage(i18n, props.locale)
     provideFews()
     const taskRuns = useTaskRunsStore()
     const colors = useTaskRunColorsStore()

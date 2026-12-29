@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const story = 'components/compare/NonCurrentDataPanel/Picked'
 
@@ -142,6 +142,15 @@ const older = aged('older', 14, false, 'Yesterday evening')
 const oldest = aged('oldest', 20, false, 'Yesterday noon')
 const lastWeek = aged('last-week', 150, false, 'Last week')
 
+const onMapName = /^(Show on|On) map: /
+
+/** The button of a row that puts its run on the map */
+function mapButton(component: Locator, description: string) {
+  return component.getByRole('button', {
+    name: new RegExp(`${onMapName.source}.*${description}`),
+  })
+}
+
 /** The list of the last day, or of a longer period with the older runs */
 async function mockPeriods(
   page: Page,
@@ -186,7 +195,7 @@ test('shows the current run as a mark and the picks on top', async ({
   await expect(cards.nth(2)).toContainText('outside this period')
   await expect(component.getByText('2 picked')).toBeVisible()
   // No map, no choice for it
-  await expect(component.getByRole('button', { name: /^on map/ })).toHaveCount(
+  await expect(component.getByRole('button', { name: onMapName })).toHaveCount(
     0,
   )
 
@@ -216,9 +225,8 @@ test('chooses which picked run is on the map, the same list as the map', async (
   await mockPeriods(page, [now, older, oldest])
   const component = await mount(runs, { map: true })
   const map = component.getByTestId('map-run')
-  const onMap = (name: string) =>
-    component.getByRole('button', { name: new RegExp(`^on map: .*${name}`) })
-  await expect(component.getByRole('button', { name: /^on map/ })).toHaveCount(
+  const onMap = (name: string) => mapButton(component, name)
+  await expect(component.getByRole('button', { name: onMapName })).toHaveCount(
     0,
   )
 
@@ -226,8 +234,20 @@ test('chooses which picked run is on the map, the same list as the map', async (
   await expect(map).toHaveText('oldest')
   await component.getByRole('checkbox', { name: /Yesterday evening/ }).click()
   await expect(onMap('Yesterday noon')).toHaveAttribute('aria-pressed', 'true')
+  // The name says whether the run is on the map
+  await expect(onMap('Yesterday evening')).toHaveAccessibleName(
+    /^Show on map: Forecast workflow, T0 /,
+  )
+  await expect(onMap('Yesterday noon')).toHaveAccessibleName(
+    /^On map: Forecast workflow, T0 /,
+  )
   await onMap('Yesterday evening').click()
   await expect(map).toHaveText('older')
+  // The arrow keys work from this button too
+  await onMap('Yesterday evening').press('ArrowDown')
+  await expect(
+    component.getByRole('checkbox', { name: /Yesterday noon/ }),
+  ).toBeFocused()
 
   await onMap('Latest').click()
   await expect(map).toHaveText('now')
@@ -258,11 +278,12 @@ test('offers a longer period when there is no older run', async ({
   await expect(
     component.getByText('No older run in the last day'),
   ).toBeVisible()
-  await component.getByRole('button', { name: 'Last week' }).click()
+  await component.getByRole('button', { name: 'Last week' }).press('Enter')
   await expect(component.getByText('No older run')).toHaveCount(0)
+  // The button is gone, and the keyboard goes on from the older runs
   await expect(
     component.getByRole('button', { name: 'Non-current' }),
-  ).toBeVisible()
+  ).toBeFocused()
   await expect(
     component.getByRole('combobox', { name: 'Period' }),
   ).toContainText('Last week')
@@ -317,4 +338,141 @@ test('moves through the list with the arrow keys', async ({ mount, page }) => {
   await page.keyboard.press('Space')
   await expect(box('Yesterday noon')).toBeChecked()
   await expect(box('Yesterday noon')).toBeFocused()
+})
+
+test('keeps the run of the map when a newer one is current', async ({
+  mount,
+  page,
+}) => {
+  const lastDay: object[] = [now, older]
+  await mockPeriods(page, lastDay)
+  const component = await mount(runs, { map: true })
+  const map = component.getByTestId('map-run')
+  await component.getByRole('checkbox', { name: /Yesterday evening/ }).click()
+  await mapButton(component, 'Latest').click()
+  await expect(map).toHaveText('now')
+
+  const newer = aged('newer', 1, true, 'Newer')
+  lastDay.splice(0, 1, newer, { ...now, current: false })
+  await component.getByRole('button', { name: 'Refresh forecasts' }).click()
+  await expect(component.getByText('Newer').first()).toBeVisible()
+
+  // Nothing moves on the map, and the run keeps its name
+  await expect(map).toHaveText('now')
+  const select = component.getByRole('button', { name: 'Select task run' })
+  await expect(select).toContainText('Forecast workflow')
+  await expect(select).toContainText('Latest')
+  await expect(mapButton(component, 'Latest')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  const toggle = component.getByRole('button', { name: 'Show task runs' })
+  await toggle.click()
+  await toggle.click()
+  await expect(map).toHaveText('newer')
+})
+
+test('takes a double click as one pick', async ({ mount, page }) => {
+  await mockPeriods(page, [now, older, oldest])
+  const component = await mount(runs)
+  const card = (id: string) => component.locator(`[data-task-run-id="${id}"]`)
+
+  // The second click comes where the first one was, after the rows have moved
+  async function doubleClick(target: Locator) {
+    await target.click()
+    await expect(component.getByText('1 picked')).toBeVisible()
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+  }
+  async function expectOnePick() {
+    await expect(component.getByText('1 picked')).toBeVisible()
+    await expect(
+      component.getByRole('button', { name: 'Non-current' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(
+      component.getByRole('checkbox', { checked: true }),
+    ).toHaveCount(1)
+  }
+  // The row itself comes under the mouse again
+  const first = component.getByRole('checkbox', { name: /Yesterday evening/ })
+  await doubleClick(first)
+  await expectOnePick()
+
+  // What was above the last row comes under the mouse
+  await component.getByRole('button', { name: 'Clear picked runs' }).click()
+  await doubleClick(
+    card('oldest').getByText('Forecast workflow'),
+    card('oldest'),
+  )
+  await expectOnePick()
+})
+
+test('leaves out the output dates that a run does not have', async ({
+  mount,
+  page,
+}) => {
+  const { outputStartTime, outputEndTime, ...without } = aged(
+    'without',
+    14,
+    false,
+    'No output dates',
+  )
+  await mockPeriods(page, [now, without])
+  const component = await mount(runs)
+  const card = component.locator('[data-task-run-id="without"]')
+  await expect(card.getByTitle(/^T0 /)).toHaveText(
+    /^T0 [^a-z]*[A-Z][a-z]+, \d\d:\d\d$/,
+  )
+  await expect(card).not.toContainText('1970')
+})
+
+test('keeps names and rows as they are with a map', async ({ mount, page }) => {
+  await mockPeriods(page, [now, older])
+  const picks = [picked(older)]
+  async function measure(map: boolean) {
+    const component = await mount(runs, { map, picked: picks })
+    const card = component.locator('[data-task-run-id="older"]')
+    await expect(card.getByText('Yesterday evening').first()).toBeVisible()
+    await expect(mapButton(component, 'Yesterday evening')).toHaveCount(
+      map ? 1 : 0,
+    )
+    const name = await card.getByText('Forecast workflow').boundingBox()
+    const row = await card.boundingBox()
+    await component.unmount()
+    return { width: name?.width, height: row?.height }
+  }
+  const without = await measure(false)
+  expect(await measure(true)).toEqual(without)
+})
+
+test('fits the narrowest panel in German', async ({ mount, page }) => {
+  await mockPeriods(page, [now, older])
+  const component = await mount(runs, {
+    locale: 'de',
+    width: 280,
+    map: true,
+    picked: [picked(older), picked(lastWeek)],
+  })
+  await expect(component.getByText('2 ausgewählt')).toBeVisible()
+  await expect(component.getByText(/^Zuletzt aktualisiert/)).toBeVisible()
+  const content = component.locator('.non-current-data__content')
+  expect((await content.boundingBox())?.width).toBeLessThanOrEqual(280)
+})
+
+test('tells apart checkboxes of runs that are alike', async ({
+  mount,
+  page,
+}) => {
+  const first = aged('first', 14, false, 'Twin')
+  const later = new Date(Date.parse(first.dispatchTime) + 60_000)
+  const second = { ...first, id: 'second', dispatchTime: later.toISOString() }
+  await mockPeriods(page, [now, first, second])
+  const component = await mount(runs)
+  const boxes = component.getByRole('checkbox')
+  await expect(boxes).toHaveCount(2)
+  const names = await boxes.evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('aria-label')),
+  )
+  expect(new Set(names).size).toBe(2)
 })

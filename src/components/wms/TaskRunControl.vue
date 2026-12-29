@@ -38,6 +38,7 @@
               v-for="item in group.items"
               :key="item.taskRunId"
               :active="item.taskRunId === taskRunId"
+              :aria-pressed="item.taskRunId === taskRunId"
               @click="selectTaskRun(item.taskRunId)"
             >
               <TaskRunControlItem

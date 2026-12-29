@@ -36,6 +36,7 @@
         :item-key="(row) => row.key"
         :items="rows"
         :item-height="48"
+        @click.capture="ignoreSecondClick"
       >
         <template #default="{ item: row, tabStop }">
           <h3
@@ -67,7 +68,7 @@
               size="sm"
               variant="outlined"
               data-list-action
-              @click="showPeriod(row.period)"
+              @click="showPeriod(row.period, $event)"
             >
               {{ periodTitle(row.period) }}
             </UiButton>
@@ -75,6 +76,7 @@
           <div v-else class="tw:my-1 tw:mx-2">
             <ForecastSummary
               :task="row.run"
+              :name="names.get(row.run.taskRunId)"
               :startTime="outputRange.outputStartTime"
               :endTime="outputRange.outputEndTime"
               :is-current-users-task="user.isCurrentUser(row.run.userId)"
@@ -147,7 +149,7 @@ const taskRunsStore = useTaskRunsStore()
 const taskRunColorsStore = useTaskRunColorsStore()
 const mapRunsStore = useMapRunsStore()
 const user = useCurrentUser()
-const { getRunName } = useRunName()
+const { getRunName, getRunNames } = useRunName()
 
 const expandedItems = ref<Record<string, boolean>>({})
 const isOlderExpanded = ref(true)
@@ -255,6 +257,12 @@ function getNoOlderRow(): Row | undefined {
   }
 }
 
+/** The names of the controls of the rows */
+const names = computed(() => {
+  const { current, picked, older } = runs.value
+  return getRunNames([...current, ...picked, ...older])
+})
+
 const rows = computed<Row[]>(() => {
   const { current, picked, older } = runs.value
   const list: Row[] = []
@@ -294,11 +302,39 @@ function periodTitle(option: RelativePeriodOption): string {
   return formatPeriodTitle(option.duration, t, locale.value)
 }
 
-function showPeriod({ numSecondsBack }: RelativePeriodOption): void {
+/** The button that asked for a longer period, until that list is there */
+let periodButton: EventTarget | null = null
+
+function showPeriod(
+  { numSecondsBack }: RelativePeriodOption,
+  event: Event,
+): void {
+  periodButton = event.currentTarget
   period.value =
     numSecondsBack === null
       ? null
       : { startOffsetSeconds: -numSecondsBack, endOffsetSeconds: 0 }
+}
+
+// The button goes with the note once the longer list is there, and the focus
+// of the keyboard goes to the older runs
+watch(listPeriod, async () => {
+  const button = periodButton
+  periodButton = null
+  if (!button || button !== document.activeElement) return
+  await nextTick()
+  // Still there, to ask for an even longer one
+  if ((button as Element).isConnected) return
+  const older = rows.value.findIndex((row) => row.kind === 'older')
+  await list.value?.focusRow(Math.max(0, older))
+})
+
+/**
+ * The second click of a double click would be on the row that moved under the
+ * mouse.
+ */
+function ignoreSecondClick(event: MouseEvent): void {
+  if (event.detail > 1) event.stopPropagation()
 }
 
 /**
@@ -307,11 +343,11 @@ function showPeriod({ numSecondsBack }: RelativePeriodOption): void {
  */
 function getOnMap(row: Extract<Row, { kind: 'run' }>): boolean | undefined {
   const { current, picked } = runs.value
-  if (!mapRunsStore.hasMap || picked.length === 0 || row.group === 'older') {
-    return
-  }
+  if (!mapRunsStore.hasMap || picked.length === 0) return
   const { shownIds } = mapRunsStore
+  // Also a run that the map keeps while a newer one is current
   if (shownIds.has(row.run.taskRunId)) return true
+  if (row.group === 'older') return
   // Without a run the map shows the current one, when it is clear which
   const isOnlyCurrent =
     row.run.isCurrent &&
@@ -369,6 +405,8 @@ watch(
 <style scoped>
 .non-current-data__panel {
   display: grid;
+  /* Not wider than the panel for a long text that does not wrap */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;

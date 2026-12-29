@@ -21,14 +21,23 @@ export const useShownRunsStore = defineStore('shownRuns', () => {
     numbersOfDisplay.value = next
   }
 
-  /** Undefined when no chart has the run, or when two have another number */
+  /**
+   * Undefined when no chart has the run, when two number it differently, or
+   * when a chart has another run with its number
+   */
   function getNumber(taskRunId: string): number | undefined {
+    const shown = [...numbersOfDisplay.value.values()].flatMap((runs) => [
+      ...runs,
+    ])
     const numbers = new Set(
-      [...numbersOfDisplay.value.values()].flatMap(
-        (runs) => runs.get(taskRunId) ?? [],
-      ),
+      shown.flatMap(([id, number]) => (id === taskRunId ? number : [])),
     )
-    return numbers.size === 1 ? [...numbers][0] : undefined
+    if (numbers.size !== 1) return
+    const [number] = numbers
+    const isShared = shown.some(
+      ([id, other]) => id !== taskRunId && other === number,
+    )
+    return isShared ? undefined : number
   }
 
   return { setRuns, getNumber }

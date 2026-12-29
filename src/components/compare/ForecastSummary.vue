@@ -27,13 +27,36 @@
           :label="t('workflow.alwaysShown')"
           :title="t('workflow.alwaysShown')"
         />
-        <!-- Above the T0, which leaves the name its room -->
+        <!-- The mark and the choice of the map above the T0, so that the name
+             keeps its room and the row its height -->
         <span class="tw:flex tw:flex-none tw:flex-col">
-          <RunMark
-            v-if="isAlwaysShown || isPicked"
-            :task-run-id="task.taskRunId"
-            :color="color"
-          />
+          <span
+            v-if="isAlwaysShown || isPicked || onMap !== undefined"
+            class="tw:flex tw:items-center tw:justify-between tw:gap-1"
+          >
+            <RunMark
+              v-if="isAlwaysShown || isPicked"
+              :task-run-id="task.taskRunId"
+              :color="color"
+            />
+            <UiIconButton
+              v-if="onMap !== undefined"
+              class="forecast-summary__map tw:ms-auto"
+              :class="{ 'tw:text-muted!': !onMap }"
+              size="sm"
+              :variant="onMap ? 'filled' : 'text'"
+              :icon="onMap ? 'mdi-map' : 'mdi-map-outline'"
+              :label="
+                t(onMap ? 'workflow.onMapRun' : 'workflow.showOnMapRun', {
+                  run: runName,
+                })
+              "
+              :aria-pressed="onMap"
+              data-list-action
+              :tabindex="tabindex"
+              @click.stop="emit('chooseMap')"
+            />
+          </span>
           <span
             class="tw:text-xs tw:text-muted tw:tabular-nums"
             :title="`T0: ${timeZeroString}`"
@@ -41,46 +64,27 @@
             {{ shortTimeZeroString }}
           </span>
         </span>
-        <!-- The choice of the map wraps below the name where it is narrow -->
-        <div
-          class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-x-1 tw:py-1 tw:text-sm"
-        >
-          <div class="tw:min-w-0 tw:grow tw:basis-24">
-            <div
-              :class="{ 'tw:truncate': !expanded }"
-              :title="expanded ? undefined : workflowTitle"
-            >
-              {{ workflowTitle }}
-            </div>
-            <div
-              v-if="whatIfName"
-              class="tw:text-xs tw:text-muted"
-              :class="{ 'tw:truncate': !expanded }"
-              :title="expanded ? undefined : whatIfName"
-            >
-              {{ whatIfName }}
-            </div>
-            <SingleLineWithOverflowTooltip
-              v-if="task.description"
-              class="tw:text-xs tw:text-muted"
-              :text="task.description"
-            />
-            <div v-if="state" class="tw:text-xs tw:text-muted">{{ state }}</div>
-          </div>
-          <UiButton
-            v-if="onMap !== undefined"
-            class="tw:ms-auto tw:flex-none tw:px-1!"
-            :class="{ 'tw:text-muted!': !onMap }"
-            size="sm"
-            :prepend-icon="onMap ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank'"
-            :aria-pressed="onMap"
-            :aria-label="t('workflow.onMapRun', { run: runName })"
-            :data-list-action="isAlwaysShown ? '' : undefined"
-            :tabindex="tabindex"
-            @click.stop="emit('chooseMap')"
+        <div class="tw:min-w-0 tw:flex-1 tw:py-1 tw:text-sm">
+          <div
+            :class="{ 'tw:truncate': !expanded }"
+            :title="expanded ? undefined : workflowTitle"
           >
-            {{ t('workflow.onMap') }}
-          </UiButton>
+            {{ workflowTitle }}
+          </div>
+          <div
+            v-if="whatIfName"
+            class="tw:text-xs tw:text-muted"
+            :class="{ 'tw:truncate': !expanded }"
+            :title="expanded ? undefined : whatIfName"
+          >
+            {{ whatIfName }}
+          </div>
+          <SingleLineWithOverflowTooltip
+            v-if="task.description"
+            class="tw:text-xs tw:text-muted"
+            :text="task.description"
+          />
+          <div v-if="state" class="tw:text-xs tw:text-muted">{{ state }}</div>
         </div>
         <UiTooltip v-if="isCurrentUsersTask" :text="t('workflow.startedByMe')">
           <template #activator="{ props }">
@@ -126,14 +130,13 @@
       :startTime="startTime"
       :endTime="endTime"
       :timeZero="new Date(task.timeZeroTimestamp ?? 0)"
-      :startForecastTime="new Date(task.outputStartTimestamp ?? 0)"
-      :endForecastTime="new Date(task.outputEndTimestamp ?? 0)"
+      :startForecastTime="toDate(task.outputStartTimestamp)"
+      :endForecastTime="toDate(task.outputEndTimestamp)"
     />
   </UiCard>
 </template>
 <script setup lang="ts">
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
-import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
@@ -164,6 +167,8 @@ const taskRunColorsStore = useTaskRunColorsStore()
 
 interface Props {
   task: TaskRun
+  /** The name of its controls, which tells it from the other runs */
+  name?: string
   startTime: Date | null
   endTime: Date | null
   isCurrentUsersTask?: boolean
@@ -177,6 +182,7 @@ interface Props {
 
 const {
   task,
+  name = undefined,
   startTime,
   endTime,
   isCurrentUsersTask = false,
@@ -208,7 +214,7 @@ const { workflowTitle, timeZeroString, shortTimeZeroString, tableData } =
   useTaskRunDetails(() => task)
 
 const { getRunName, getWhatIfName } = useRunName()
-const runName = computed(() => getRunName(task))
+const runName = computed(() => name ?? getRunName(task))
 const whatIfName = computed(() => getWhatIfName(task))
 
 /** In words what the place in the list alone does not tell */
@@ -221,6 +227,10 @@ const state = computed(() =>
     .join(' · '),
 )
 
+function toDate(timestamp: number | null): Date | undefined {
+  return timestamp === null ? undefined : new Date(timestamp)
+}
+
 function toggleTaskSelection() {
   if (isAlwaysShown.value) return
   taskRunsStore.toggleTaskRun(task)
@@ -230,3 +240,20 @@ function toggleTaskSelection() {
   emit('toggled')
 }
 </script>
+
+<style scoped>
+/* A little smaller than other small buttons, and down into the space above the
+   T0: the row keeps its height and the card does not cut it off */
+.forecast-summary__map {
+  width: calc(var(--ui-control-height-sm) - 0.25rem);
+  height: calc(var(--ui-control-height-sm) - 0.25rem);
+  align-self: flex-start;
+  margin-block-end: -0.25rem;
+}
+
+/* The target stays as large as that of a small button */
+.forecast-summary__map::before {
+  min-width: max(1.5rem, var(--ui-target-size));
+  min-height: max(1.5rem, var(--ui-target-size));
+}
+</style>

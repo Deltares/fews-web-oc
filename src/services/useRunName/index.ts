@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n'
 
-import { toShortHumanReadableDate } from '@/lib/date'
+import { toHumanReadableDateTime, toShortHumanReadableDate } from '@/lib/date'
 import type { TaskRun } from '@/lib/taskruns'
 import { useAvailableWhatIfTemplatesStore } from '@/stores/availableWhatIfTemplates'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -38,5 +38,40 @@ export function useRunName() {
       .join(', ')
   }
 
-  return { getWorkflowName, getWhatIfName, getRunName }
+  /**
+   * The names of runs that are listed together, by id. Runs of one workflow,
+   * T0 and description get their time of dispatch too.
+   */
+  function getRunNames(runs: readonly TaskRun[]): Map<string, string> {
+    const names = new Map(runs.map((run) => [run.taskRunId, getRunName(run)]))
+    addWhereAlike(names, runs, ({ dispatchTimestamp }) =>
+      dispatchTimestamp
+        ? t('workflow.dispatched', {
+            time: toHumanReadableDateTime(dispatchTimestamp),
+          })
+        : undefined,
+    )
+    // Dispatched at the same moment, or not known when
+    addWhereAlike(names, runs, (run) => run.taskRunId)
+    return names
+  }
+
+  return { getWorkflowName, getWhatIfName, getRunName, getRunNames }
+}
+
+/** Adds to each name that another run has too */
+function addWhereAlike(
+  names: Map<string, string>,
+  runs: readonly TaskRun[],
+  getAddition: (run: TaskRun) => string | undefined,
+) {
+  const counts = new Map<string, number>()
+  for (const name of names.values()) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  for (const run of runs) {
+    const name = names.get(run.taskRunId)!
+    const addition = counts.get(name)! > 1 ? getAddition(run) : undefined
+    if (addition) names.set(run.taskRunId, `${name}, ${addition}`)
+  }
 }

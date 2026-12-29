@@ -762,7 +762,6 @@
     "notFollowing": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird nicht angezeigt",
     "workflows": "Workflows",
     "current": "Aktuell",
-    "currentDefaultView": "Aktuell (Standardansicht)",
     "nonCurrent": "Nicht aktuell",
     "forecasts": "Vorhersagen",
     "noTasksToVisualize": "Keine Tasks mit darstellbaren Daten für diese Anzeige.",
@@ -781,8 +780,8 @@
     "clearPicked": "Leeren",
     "clearPickedRuns": "Ausgewählte Läufe entfernen",
     "outsidePeriod": "außerhalb dieses Zeitraums",
-    "onMap": "auf der Karte",
-    "onMapRun": "auf der Karte: {run}",
+    "onMapRun": "Auf der Karte: {run}",
+    "showOnMapRun": "Auf der Karte anzeigen: {run}",
     "visualizeRunInCharts": "In Diagrammen anzeigen: {run}",
     "runDetails": "Details: {run}",
     "searchRuns": "Nicht aktuelle Läufe suchen",
@@ -796,7 +795,9 @@
       "-1y": "Kein älterer Lauf im letzten Jahr",
       "all": "Kein älterer Lauf"
     },
-    "outputRange": "Hindcast ab {start}, T0 {t0}, Vorhersage bis {end}"
+    "outputStart": "Hindcast ab {time}",
+    "outputEnd": "Vorhersage bis {time}",
+    "dispatched": "gestartet {time}"
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",

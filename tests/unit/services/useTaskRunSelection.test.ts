@@ -133,3 +133,48 @@ it('lets the panel choose the run, for as long as the map is there', () => {
   scope.stop()
   expect(maps.hasMap).toBe(false)
 })
+
+it('keeps the current run that was chosen when a newer one is current', async () => {
+  const taskRunId = ref<string>()
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  await nextTick()
+  // As the select in the toolbar does
+  taskRunId.value = 'now'
+
+  store.setCurrentTaskRuns([current('newer', 'wf')])
+  await nextTick()
+  expect(taskRunId.value).toBe('now')
+  // The map can still name it, as a run that is not current
+  expect(store.getTaskRunById('now')).toMatchObject({ isCurrent: false })
+
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('newer')
+})
+
+it('takes over what a later answer says of a chosen current run', () => {
+  const taskRunId = ref<string>()
+  useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  taskRunId.value = 'now'
+  store.setCurrentTaskRuns([])
+
+  store.renewTaskRuns([{ ...current('now', 'wf'), isCurrent: false }])
+  expect(store.getTaskRunById('now')).toMatchObject({ isCurrent: false })
+})
+
+it('goes back to a current run that it only learned of later', () => {
+  const taskRunId = ref<string | undefined>('now')
+  const store = useTaskRunsStore()
+  store.selectedTaskRuns = [run('a', 1)]
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  store.setCurrentTaskRuns([current('now', 'wf')])
+
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('now')
+})
