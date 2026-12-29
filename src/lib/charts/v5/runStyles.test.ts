@@ -4,7 +4,7 @@ import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { getRunPattern } from './runPattern'
-import { addRunStyles } from './runStyles'
+import { addRunStyles, type KnownPairs } from './runStyles'
 
 const LEGEND = 'River: [1] a\nRiver: [2] b\nRiver: [3] c'
 
@@ -54,7 +54,7 @@ function style(
     runs = [run(1), run(2), run(3)],
     forecastLegend = LEGEND,
     resources = {} as Record<string, Series>,
-    severalLines = new Set<string>(),
+    knownPairs = new Map() as KnownPairs,
   } = {},
 ) {
   const chart = { id: 'chart', title: '', series }
@@ -64,7 +64,7 @@ function style(
     runs,
     forecastLegend,
     resources,
-    severalLines,
+    knownPairs,
     getRunLabel: ({ t0, isWhatIf }) =>
       `${isWhatIf ? 'What-if ' : ''}${t0.getUTCDate()} Dec`,
   })
@@ -77,6 +77,156 @@ describe('getRunPattern', () => {
     expect(new Set(dashes).size).toBe(5)
     expect(dashes[0]).toBeUndefined()
     expect(getRunPattern(6)).toEqual(getRunPattern(5))
+  })
+})
+
+/** The colors in a chart: red is that of the run, blue that of the series */
+const getStrokes = ({ series }: { series: ChartSeries[] }) => [
+  ...new Set(series.map((item) => item.style.stroke)),
+]
+
+/** With a value for each hour */
+function toHourly(place: string, from: number, to: number, module?: string) {
+  const series = toSeries(place, from, to, module)
+  series.data = Array.from({ length: to - from + 1 }, (_, index) => ({
+    x: new Date(from + index),
+    y: 1,
+    flag: '0',
+  }))
+  return series
+}
+
+/** The hindcast and forecast of two runs; the forecasts start at hour 24 */
+const parts = [1, 2].flatMap((index) => [
+  line(`Hindcast [${index}]`, `h${index}`),
+  line(`Forecast [${index}]`, `f${index}`),
+])
+/** The values from one hour to another, with `shared` hours in both */
+function getParts([from, to]: [number, number], shared = 0) {
+  const hindcast = () =>
+    toHourly('north', from, Math.min(to, 24 + shared), 'hindcast')
+  const forecast = () => toHourly('north', Math.max(from, 24), to)
+  return { h1: hindcast(), f1: forecast(), h2: hindcast(), f2: forecast() }
+}
+
+describe('the colors while series load', () => {
+  const orders = [
+    ['h1', 'f1', 'h2', 'f2'],
+    ['f1', 'h1', 'f2', 'h2'],
+    ['h2', 'h1', 'f2', 'f1'],
+    ['f2', 'f1', 'h2', 'h1'],
+  ]
+
+  it.each(orders)('are always those of the runs, with %s first', (...order) => {
+    const all: Record<string, Series> = getParts([0, 72])
+    const knownPairs: KnownPairs = new Map()
+    const resources: Record<string, Series> = {}
+    for (const key of ['', ...order]) {
+      if (key) resources[key] = all[key]
+      const styled = style(parts, { resources, knownPairs })
+      expect(getStrokes(styled)).toEqual(['red'])
+    }
+  })
+
+  it.each(orders)(
+    'change once to those of the series with several lines, with %s first',
+    (...order) => {
+      const knownPairs: KnownPairs = new Map()
+      const resources: Record<string, Series> = {}
+      const strokes = order.map((key) => {
+        const place = key.startsWith('h') ? 'north' : 'south'
+        resources[key] = toHourly(place, 0, 72)
+        return getStrokes(style(parts, { resources, knownPairs })).join()
+      })
+      expect(strokes.at(-1)).toBe('blue')
+      expect(strokes.join(' ')).toMatch(/^red( red)*( blue)+$/)
+    },
+  )
+
+  it('are those of the runs when a series fails or has no values', () => {
+    const { h1, h2, f2 } = getParts([0, 72])
+    expect(getStrokes(style(parts, { resources: { h1, h2, f2 } }))).toEqual([
+      'red',
+    ])
+    const empty = toSeries('north', 0, 0)
+    empty.data = undefined
+    const resources = { h1, f1: empty, h2, f2 }
+    expect(getStrokes(style(parts, { resources }))).toEqual(['red'])
+  })
+
+  it('are those of the series for two models of one place', () => {
+    const knownPairs: KnownPairs = new Map()
+    const getModels = (from: number, to: number) =>
+      Object.fromEntries(
+        parts.map(({ id }) => [id, toHourly('north', from, to, id[0])]),
+      )
+    const resources = getModels(0, 72)
+    expect(getStrokes(style(parts, { resources, knownPairs }))).toEqual([
+      'blue',
+    ])
+    // Also after a zoom to a time in which one has a value or none
+    const { h1, h2 } = getModels(70, 72)
+    for (const f1 of [toHourly('north', 71, 72, 'f'), undefined]) {
+      const zoomed = { h1, h2, ...(f1 ? { f1 } : {}) }
+      expect(
+        getStrokes(style(parts, { resources: zoomed, knownPairs })),
+      ).toEqual(['blue'])
+    }
+  })
+
+  it('are those of the runs in a short period around T0', () => {
+    // The hindcast has two values in the time of the forecast
+    for (const period of [
+      [20, 30],
+      [23, 26],
+      [24, 40],
+    ] satisfies [number, number][]) {
+      const resources = getParts(period, 2)
+      expect(getStrokes(style(parts, { resources }))).toEqual(['red'])
+    }
+  })
+
+  it('go by the longest period, whichever comes first', () => {
+    // In the short one the hindcast is as long as the forecast
+    const short = getParts([24, 30], 6)
+    const long = getParts([-72, 96], 6)
+    const knownPairs: KnownPairs = new Map()
+    const getColors = (resources: Record<string, Series>) =>
+      getStrokes(style(parts, { resources, knownPairs }))
+    expect(getColors(short)).toEqual(['blue'])
+    expect(getColors(long)).toEqual(['red'])
+    expect(getColors(short)).toEqual(['red'])
+  })
+
+  it('forget what was of other series with the same requests', () => {
+    const knownPairs: KnownPairs = new Map()
+    const several = Object.fromEntries(
+      parts.map(({ id }) => [id, toHourly(id[0], 0, 72)]),
+    )
+    expect(
+      getStrokes(style(parts, { resources: several, knownPairs })),
+    ).toEqual(['blue'])
+    const { h1, h2, f1, f2 } = getParts([0, 72])
+    const steps: Record<string, Series>[] = [
+      { h1, h2 },
+      { h1, h2, f1, f2 },
+    ]
+    for (const resources of steps)
+      expect(getStrokes(style(parts, { resources, knownPairs }))).toEqual([
+        'red',
+      ])
+  })
+
+  it('stay those of the series when another run is picked', () => {
+    const knownPairs: KnownPairs = new Map()
+    const resources = Object.fromEntries(
+      parts.map(({ id }) => [id, toHourly(id[0], 0, 72)]),
+    )
+    style(parts, { resources, knownPairs })
+    const picked = [...parts, line('Hindcast [3]', 'h3')]
+    expect(getStrokes(style(picked, { resources, knownPairs }))).toEqual([
+      'blue',
+    ])
   })
 })
 
@@ -153,15 +303,16 @@ describe('addRunStyles', () => {
     const resources = Object.fromEntries(
       items.map(({ id }) => [id, toSeries(id.slice(0, -1), 0, 9)]),
     )
-    const severalLines = new Set<string>()
-    const { series } = style(items, { resources, severalLines })
+    const knownPairs: KnownPairs = new Map()
+    const { series } = style(items, { resources, knownPairs })
     expect(series.map((item) => item.style.stroke)).toEqual(
       Array(4).fill('blue'),
     )
     expect(new Set(series.map(({ runLine }) => runLine?.line)).size).toBe(4)
     // Also after a zoom to a time without the values of one
-    const zoomed = style(items.slice(0, 2), { resources, severalLines })
-    expect(zoomed.series[0].style.stroke).toBe('blue')
+    const { North1, North2 } = resources
+    const zoomed = style(items, { resources: { North1, North2 }, knownPairs })
+    expect(getStrokes(zoomed)).toEqual(['blue'])
   })
 
   it.each(['line', 'bar'] as const)(

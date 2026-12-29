@@ -20,41 +20,103 @@ export interface RunStyleOptions {
   /** "28 Dec, 00:00", or "What-if 28 Dec, 00:00" */
   getRunLabel: (run: DisplayRun) => string
   /**
-   * The ids of the charts in which a run has several lines. Kept by the caller,
-   * as a zoom can leave out the values that say so, and colors must not change
-   * by a zoom.
+   * Kept by the caller, as a zoom can leave out the values that say what is one
+   * line, and colors must not change by a zoom.
    */
-  severalLines: Set<string>
+  knownPairs: KnownPairs
+}
+
+/** What two series of a run are, by what the display says of both */
+export type KnownPairs = Map<string, KnownPair>
+
+interface KnownPair {
+  /** Of which series this is known: another run can have the same request */
+  versions: [string, string]
+  isOneLine: boolean
+  /** The time that both cover together: more says more */
+  span: number
 }
 
 const isDrawn = (item: ChartSeries) =>
   item.visibleInPlot !== false && item.type !== 'dummy' && !item.isPreviousRun
 
-function getPeriod(series: Series | undefined): [number, number] | undefined {
-  const values = series?.data?.filter(
-    ({ x, y }) => x !== null && y !== null && Number.isFinite(y),
-  )
-  if (!values?.length) return undefined
-  return [Number(values[0].x), Number(values.at(-1)!.x)]
-}
+/** The times of the values, in order */
+const getTimes = (series: Series): number[] =>
+  (series.data ?? [])
+    .filter(({ x, y }) => x !== null && y !== null && Number.isFinite(y))
+    .map(({ x }) => Number(x))
 
 /** A hindcast can have a value or two in the time of its forecast */
 const MAX_SHARED_PART = 0.1
+const MAX_SHARED_VALUES = 2
 
 /** One ends where the other starts, as a hindcast and its forecast */
-function follow(a: Series | undefined, b: Series | undefined): boolean {
-  const [first, second] = [getPeriod(a), getPeriod(b)]
-  // Unknown as long as one of them has no values
-  if (!first || !second) return true
-  const shared = Math.min(first[1], second[1]) - Math.max(first[0], second[0])
-  const shortest = Math.min(first[1] - first[0], second[1] - second[0])
-  return shared <= Math.max(0, shortest * MAX_SHARED_PART)
+function follow(a: number[], b: number[]): boolean {
+  const [first, second] = [a, b].toSorted(
+    (one, other) => one[0] - other[0] || one.at(-1)! - other.at(-1)!,
+  )
+  const [start, end] = [second[0], second.at(-1)!]
+  const firstEnd = first.at(-1)!
+  const shared = Math.min(firstEnd, end) - start
+  const shortest = Math.min(firstEnd - first[0], end - start)
+  if (shared <= Math.max(0, shortest * MAX_SHARED_PART)) return true
+  // That can be a large part of a short period
+  const isSamePeriod = first[0] === start && firstEnd === end
+  return (
+    !isSamePeriod &&
+    firstEnd <= end &&
+    first.filter((time) => time > start).length <= MAX_SHARED_VALUES
+  )
 }
 
-/** What a series says something about, also before it is loaded */
+/** What a loaded series says something about */
 export const getItemPlace = (item: ChartSeries, getSeries: SeriesLookup) =>
   getSeriesPlace(getSeries(item)?.header) ??
   JSON.stringify([item.locationId, item.options?.y?.axisIndex])
+
+const getItemKey = ({
+  dataResources,
+  name,
+  taskRunId,
+  locationId,
+}: ChartSeries) => JSON.stringify([dataResources, name, taskRunId, locationId])
+
+const getVersion = ({ header }: Series) =>
+  JSON.stringify([header?.identity, header?.forecastDate?.getTime()])
+
+/**
+ * Whether two series are parts of one line. They are unless both are loaded and
+ * say otherwise, so also while one of them loads or when it has failed.
+ */
+function isOneLine(
+  items: [ChartSeries, ChartSeries],
+  getSeries: SeriesLookup,
+  knownPairs: KnownPairs,
+): boolean {
+  const key = JSON.stringify(items.map(getItemKey))
+  const [a, b] = items.map(getSeries)
+  const found = knownPairs.get(key)
+  const isSame = [a, b].every(
+    (series, index) => !series || getVersion(series) === found?.versions[index],
+  )
+  const known = isSame ? found : undefined
+  if (!a || !b) return known?.isOneLine ?? true
+
+  const learn = (isOne: boolean, span: number) => {
+    const versions: KnownPair['versions'] = [getVersion(a), getVersion(b)]
+    knownPairs.set(key, { versions, isOneLine: isOne, span })
+    return isOne
+  }
+  if (getItemPlace(items[0], getSeries) !== getItemPlace(items[1], getSeries))
+    return learn(false, Infinity)
+  const times = [getTimes(a), getTimes(b)]
+  if (times.some(({ length }) => length === 0)) return known?.isOneLine ?? true
+  const span =
+    Math.max(...times.map((all) => all.at(-1)!)) -
+    Math.min(...times.map(([first]) => first))
+  if (known && span < known.span) return known.isOneLine
+  return learn(follow(times[0], times[1]), span)
+}
 
 /**
  * The lines of one run in a chart, each with its series: a hindcast and a
@@ -63,19 +125,18 @@ export const getItemPlace = (item: ChartSeries, getSeries: SeriesLookup) =>
 export function groupRunLines(
   items: readonly ChartSeries[],
   getSeries: SeriesLookup,
+  knownPairs: KnownPairs = new Map(),
 ): ChartSeries[][] {
   const lines: ChartSeries[][] = []
   for (const item of items) {
-    const line = lines.find(([first, ...others]) => {
+    const line = lines.find((others) => {
+      const [first] = others
       // A line and its points can be two series of the same values
       if (first.dataResources.join() === item.dataResources.join()) return true
       if (first.type !== item.type || !['line', 'bar'].includes(item.type))
         return false
-      return (
-        getItemPlace(first, getSeries) === getItemPlace(item, getSeries) &&
-        [first, ...others].every((other) =>
-          follow(getSeries(other), getSeries(item)),
-        )
+      return others.every((other) =>
+        isOneLine([other, item], getSeries, knownPairs),
       )
     })
     if (line) line.push(item)
@@ -162,7 +223,7 @@ export function addRunStyles({
   forecastLegend,
   resources,
   getRunLabel,
-  severalLines,
+  knownPairs,
 }: RunStyleOptions): readonly ChartConfig[] {
   const all = charts.flatMap(({ series }) => series)
   const getSeries = createSeriesLookup(resources)
@@ -186,10 +247,10 @@ export function addRunStyles({
       groupRunLines(
         chart.series.filter((item) => isDrawn(item) && keyOf.get(item) === key),
         getSeries,
+        knownPairs,
       ),
     )
-    if (linesOfRun.some((lines) => lines.length > 1)) severalLines.add(chart.id)
-    const hasRunColors = !severalLines.has(chart.id)
+    const hasRunColors = linesOfRun.every((lines) => lines.length <= 1)
     const lineOf = new Map<ChartSeries, string>()
     for (const [run, lines] of linesOfRun.entries())
       for (const [index, items] of lines.entries())

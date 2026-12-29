@@ -1,7 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
-import { addRunStyles } from '@/lib/charts/v5/runStyles'
+import { addRunStyles, type KnownPairs } from '@/lib/charts/v5/runStyles'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -37,7 +37,7 @@ export function useRunDates(
 export function useRunStyles(options: RunStylesOptions) {
   const { t } = useI18n()
   const formatDate = useRunDates(options.runs)
-  const severalLines = new Set<string>()
+  const knownPairs: KnownPairs = new Map()
   const charts = computed(() => {
     const all = toValue(options.charts)
     if (!toValue(options.enabled)) return all
@@ -50,7 +50,7 @@ export function useRunStyles(options: RunStylesOptions) {
         [isWhatIf ? t('runNotice.whatIf') : '', formatDate(t0)]
           .filter(Boolean)
           .join(' '),
-      severalLines,
+      knownPairs,
     })
   })
 

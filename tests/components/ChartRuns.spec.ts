@@ -188,3 +188,50 @@ test('a number stays at its place in a zoom', async ({ mount, page }) => {
   }
   expect(kept).toBeGreaterThan(5)
 })
+
+/** The colors of the lines of the series, each once */
+const getColors = (component: Locator) =>
+  getPlot(component).evaluate((svg) => {
+    const colors = ['#1565c0', '#8e24aa', '#e65100', '#2e7d32']
+    return colors.filter((color) =>
+      svg.querySelector(`path[stroke="${color}"]`),
+    )
+  })
+
+test('each run has its own color while the series load one by one', async ({
+  mount,
+}) => {
+  const [first, second, third] = ['#1565c0', '#e65100', '#2e7d32']
+  const loaded = ['f1-0']
+  const component = await mount(story, { runs: 3, loaded })
+  await expect.poll(() => getColors(component)).toEqual([second])
+  for (const [id, colors] of [
+    ['h0-0', [first, second]],
+    ['f2-0', [first, second, third]],
+    ['h1-0', [first, second, third]],
+    ['f0-0', [first, second, third]],
+    ['h2-0', [first, second, third]],
+  ] as const) {
+    loaded.push(id)
+    await component.update({ runs: 3, loaded })
+    await expect(component.locator('[data-legend-entry]')).toHaveCount(
+      loaded.length,
+    )
+    await expect.poll(() => getColors(component)).toEqual(colors)
+  }
+  await expect(getTexts(component, /^\[\d\]$/)).toHaveCount(3)
+})
+
+test('runs of several lines get the colors of the series once that is known', async ({
+  mount,
+}) => {
+  const props = { runs: 2, lines: 2 }
+  const component = await mount(story, { ...props, loaded: ['f1-0'] })
+  await expect.poll(() => getColors(component)).toEqual(['#e65100'])
+  const series = ['#1565c0', '#8e24aa']
+  await component.update({ ...props, loaded: ['f1-0', 'f1-1'] })
+  await expect.poll(() => getColors(component)).toEqual(series)
+  // Also when the values that say so are gone
+  await component.update({ ...props, loaded: ['f1-1', 'h0-0'] })
+  await expect.poll(() => getColors(component)).toEqual(series)
+})

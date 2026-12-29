@@ -118,6 +118,8 @@ const states = {
     { ...three[1], name: 'Example river model' },
     { ...three[2], name: 'What-if 28 Dec, other model' },
   ]),
+  /** Without columns for levels, so the table is narrow */
+  low: getState(three.map((run) => ({ ...run, peak: run.peak - 200 }))),
   manyLevels: getState(three, true),
 }
 
