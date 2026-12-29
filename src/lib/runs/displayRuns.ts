@@ -486,18 +486,7 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
       follows: !namesTaskRun,
       modules: [],
     }
-    for (const { header } of resources) {
-      if (header.forecastDate) {
-        link.t0s.add(header.forecastDate.getTime())
-        if (!namesTaskRun) {
-          const modules = header.source ? [header.source] : []
-          addModules(link.followingT0s, header.forecastDate.getTime(), modules)
-        }
-      }
-      if (header.source && !link.modules.includes(header.source)) {
-        link.modules.push(header.source)
-      }
-    }
+    addHeaders(link, resources)
     // Not loaded: only a run when the display configuration names it and
     // its request can only give the series of that run
     if (resources.length === 0 && !(item.taskRunId && namesTaskRun)) return []
@@ -509,6 +498,19 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
       followingT0s: new Map([[t0, new Set(link.modules)]]),
     }))
   })
+}
+
+/** Adds the forecast dates and module instances of the series to their link */
+function addHeaders(link: RunLink, resources: Series[]): void {
+  for (const { header } of resources) {
+    const modules = header.source ? [header.source] : []
+    const t0 = header.forecastDate?.getTime()
+    if (t0 !== undefined) {
+      link.t0s.add(t0)
+      if (link.follows) addModules(link.followingT0s, t0, modules)
+    }
+    link.modules = [...new Set([...link.modules, ...modules])]
+  }
 }
 
 /** Adds to the module instances of a forecast date, without changing a set */
