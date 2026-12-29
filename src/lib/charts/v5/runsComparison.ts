@@ -125,7 +125,8 @@ export function compareManyRuns({
     ),
   )
   return {
-    ...{ start: shared.start, end: shared.end },
+    start: shared.start,
+    end: shared.end,
     runs: compared.map((run) => ({
       ...run,
       passages: run.passages.filter((_, index) => isPassed[index]),

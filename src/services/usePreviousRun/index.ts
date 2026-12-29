@@ -396,7 +396,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
         : 'unknownRun'
     }
     if (!answered.value) return 'loading'
-    const { result } = answered.value
+    return getStateOfAnswer(answered.value.result)
+  }
+
+  function getStateOfAnswer(
+    result: PreviousRunResult | undefined,
+  ): PreviousRunState['type'] | undefined {
     if (!result) return 'failed'
     if (result.type !== 'found') return result.type
     return shownItem.value ? 'alreadyShown' : undefined
