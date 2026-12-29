@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { type App, createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createPinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import { i18n } from '@/plugins/i18n'
 import { dateChangesByHand } from '@/services/useSelectedDate/dateChangesByHand'
@@ -45,6 +47,14 @@ describe('changes of the date by hand', () => {
       },
     })
     app.use(i18n)
+    // For the single key shortcuts setting
+    app.use(createPinia())
+    app.use(
+      createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/', component: { render: () => null } }],
+      }),
+    )
     app.mount(container)
   }
 

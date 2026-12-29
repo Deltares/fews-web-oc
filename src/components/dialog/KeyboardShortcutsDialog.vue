@@ -52,6 +52,7 @@
 <script setup lang="ts">
 /**
  * Lists every keyboard shortcut of the app, from the definitions, by group.
+ * Those of the time slider only while there is one on the page.
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -68,6 +69,7 @@ import {
   shortcutGroups,
 } from '@/lib/shortcuts/definitions'
 import { useSingleKeyShortcutsEnabled } from '@/services/useShortcut'
+import { hasTimeSlider } from '@/services/useShortcut/timeSlider'
 
 const open = defineModel<boolean>({ default: false })
 
@@ -80,8 +82,14 @@ function showOnPage() {
   showShortcutHints()
 }
 
+const groups = computed(() =>
+  shortcutGroups().filter(
+    ({ group }) => group !== 'time' || hasTimeSlider.value,
+  ),
+)
+
 const sections = computed(() =>
-  shortcutGroups().map(({ group, ids }) => ({
+  groups.value.map(({ group, ids }) => ({
     title: t(shortcutGroupKey(group)),
     items: ids.map((id) => {
       const definition = getShortcutDefinition(id)
