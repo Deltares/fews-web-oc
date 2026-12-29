@@ -599,7 +599,8 @@
     "showCurrentRun": "Aktuellen Lauf anzeigen",
     "showCurrent": "Aktuellen anzeigen",
     "current": "Aktuell",
-    "iconsNotFollowing": "Symbole folgen diesem Lauf nicht"
+    "iconsNotFollowing": "Symbole folgen diesem Lauf nicht",
+    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf"
   },
   "keptPicture": {
     "keep": "Als B behalten",

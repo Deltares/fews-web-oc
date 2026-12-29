@@ -76,7 +76,9 @@
         :age="legendAge"
         :run="legendRun"
         :runNote="legendRunNote"
-        :runSaidAbove="!!runPlate"
+        :runSaidAbove="!!runPlate && isPlateIn"
+        :hasRunSelect="hasRunSelect"
+        @room="legendRoom = $event"
         :pending="legendPending"
         @retry="retryLegend"
         :caption="streamlinesCaption"
@@ -282,6 +284,7 @@
                   :nonCurrentIds="nonCurrentRunIds"
                   class="tw:m-2"
                   @toggle="toggleTaskRun"
+                  @pickCurrent="onPickCurrentRun"
                 />
                 <template v-if="hasOverlays">
                   <UiDivider />
@@ -347,7 +350,9 @@
               v-if="!isLayerOneButton"
               v-model:taskRunId="taskRunId"
               :nonCurrentIds="nonCurrentRunIds"
+              :warning="runSelectWarning"
               @toggle="toggleTaskRun"
+              @pickCurrent="onPickCurrentRun"
             />
           </template>
           <!-- What a filter hides is said at all times -->
@@ -397,7 +402,9 @@
         :isRetrying="isLayerRequested"
         :run="runPlate"
         :canShowCurrent="taskRunId !== undefined && !isKeptShown"
+        :legendRoom="legendRoom"
         @showCurrent="showCurrentRun"
+        @placeRun="isPlateIn = $event"
         @retry="onRetry"
         @zoomToLayer="extentControl?.zoomToLayer()"
       >
@@ -486,6 +493,7 @@ import {
   shallowRef,
   type ComponentPublicInstance,
   useTemplateRef,
+  nextTick,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCurrentTime } from '@/services/useCurrentTime'
@@ -607,6 +615,7 @@ import PointReadout from '@/components/wms/PointReadout.vue'
 import type { AskedLocation } from '@/services/usePointedLocation'
 import { usePointReadout } from '@/services/usePointReadout'
 import MapStatusLine from '@/components/wms/MapStatusLine.vue'
+import type { LegendRoom } from '@/lib/map/legendRoom'
 import { toValidBox, type ExtentHint } from '@/lib/map/extent'
 import type { LayerState } from '@/lib/map/pictureStatus'
 import { useKeptPicture } from '@/services/useKeptPicture'
@@ -1392,6 +1401,7 @@ const {
   notice: runNotice,
   output: runOutput,
   nonCurrentIds: nonCurrentRunIds,
+  isOfOtherRun,
 } = useRunNotice({
   nodeId: () => props.nodeId,
   layerName: () => props.layerName,
@@ -1423,9 +1433,13 @@ const dataInfo = computed<(string | DataText)[]>(() => {
     )
   }
   const data = prefix ? keptCapabilities.value : dataOfPicture.value.data
-  return getDataInfo(data, currentTime.value, locale.value, t).map(
-    (text) => `${prefix}${text}`,
-  )
+  const info = getDataInfo(data, currentTime.value, locale.value, t)
+  if (isOfOtherRun.value) {
+    // Said when there is room for it
+    const note = t('runNotice.layerNotOfRun')
+    info.unshift(...(info[0] ? [`${info[0]} · ${note}`] : []), note)
+  }
+  return info.map((text) => `${prefix}${text}`)
 })
 
 const runPlate = computed(() =>
@@ -1433,6 +1447,34 @@ const runPlate = computed(() =>
     ? getRunPlate(runNotice.value, textContext.value)
     : undefined,
 )
+
+// Where the plate would cover the legend, it is left out, and the select of
+// the run in the toolbar warns instead
+const legendRoom = shallowRef<LegendRoom>()
+const isPlateIn = ref(true)
+/** A phone does not always show the select, and B is not of the run in it */
+const hasRunSelect = computed(
+  () =>
+    showLayerControls.value &&
+    !phoneControls.value &&
+    !isKeptShown.value &&
+    taskRunId.value !== undefined,
+)
+const runSelectWarning = computed(() => {
+  if (!runPlate.value || isPlateIn.value || !hasRunSelect.value) {
+    return undefined
+  }
+  const { kind, name } = runNotice.value!
+  return kind === 'whatIf'
+    ? (name ?? t('runNotice.whatIf'))
+    : t('runNotice.notCurrent')
+})
+
+/** Picked in the select, it is the way back, like the button on the plate */
+function onPickCurrentRun(): void {
+  // After picking it has held the time, as picking any run does
+  void nextTick(releaseTime)
+}
 
 // A slider without room for it, as on a phone, leaves the age to the legend
 const isDataInfoOmitted = ref(false)

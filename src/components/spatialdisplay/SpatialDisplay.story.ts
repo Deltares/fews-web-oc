@@ -159,6 +159,28 @@ const colours: Record<string, string> = {
   'extreme.svg': '#d00000',
 }
 
+const drawIcon = (colour: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="${colour}" d="M12 2 22 21H2Z"/></svg>`
+
+/**
+ * Images are not asked for with fetch: those of the icons get their drawing
+ * once they are on the page
+ */
+function showIconImages(): void {
+  new MutationObserver(() => {
+    const icons = 'img[src*="/resources/icons/"]'
+    for (const image of document.querySelectorAll<HTMLImageElement>(icons)) {
+      const colour = colours[new URL(image.src).pathname.split('/').at(-1)!]
+      if (!colour) continue
+      image.src = `data:image/svg+xml,${encodeURIComponent(drawIcon(colour))}`
+    }
+  }).observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['src'],
+  })
+}
+
 const toId = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 
 /** As the locations request of FEWS gives them */
@@ -335,8 +357,12 @@ MapLibreMap.prototype.addLayer = function (...args) {
 /** What is asked beside the map and its locations */
 function answerOther(url: URL): Response {
   if (url.pathname.endsWith('/taskruns')) {
-    const run = url.searchParams.has('taskRunIds') ? [chosenRun()] : []
-    return Response.json({ taskRuns: run })
+    const ids = url.searchParams.getAll('taskRunIds').join(',').split(',')
+    const run = chosenRun()
+    const known = [run, { ...run, id: 'current', current: true }]
+    return Response.json({
+      taskRuns: known.filter(({ id }) => ids.includes(id)),
+    })
   }
   if (url.pathname.endsWith('/actions')) return Response.json({ results: [] })
   if (url.pathname.endsWith('/parameters')) {
@@ -389,10 +415,9 @@ function mockRequests(
     const colour = colours[url.pathname.split('/').at(-1)!]
     if (colour) {
       return Promise.resolve(
-        new Response(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="${colour}" d="M12 2 22 21H2Z"/></svg>`,
-          { headers: { 'Content-Type': 'image/svg+xml' } },
-        ),
+        new Response(drawIcon(colour), {
+          headers: { 'Content-Type': 'image/svg+xml' },
+        }),
       )
     }
     if (layer && url.pathname.endsWith('/wms')) {
@@ -635,6 +660,18 @@ const Scenario = defineComponent({
                 },
                 'Choose a run',
               ),
+              // As while a place is picked, when the layer has no controls
+              h(
+                'button',
+                {
+                  onClick: () => {
+                    const workflows = useWorkflowsStore()
+                    workflows.isSelectingCoordinate =
+                      !workflows.isSelectingCoordinate
+                  },
+                },
+                'Pick a place',
+              ),
               // What search offers
               h(
                 'output',
@@ -781,6 +818,16 @@ export const WithRun = defineComponent({
     longName: Boolean,
   },
   setup(props) {
+    showIconImages()
+    // As the list of current runs has it
+    useTaskRunsStore().setCurrentTaskRuns([
+      {
+        taskRunId: 'current',
+        workflowId: 'made-up',
+        timeZeroTimestamp: Date.parse('2026-01-05T00:00:00Z'),
+        isCurrent: true,
+      } as TaskRun,
+    ])
     useAvailableWorkflowsStore().workflows = [
       {
         id: 'made-up',

@@ -149,7 +149,7 @@ export function useRunNotice(options: Options) {
 
   /** Only of a layer that the run is known to have made */
   function getOutput(run: ModelRun): OutputTimes | undefined {
-    const layerIds = run.topologyAssociations?.layerIds
+    const layerIds = getLayerIds(run)
     if (!layerIds?.includes(toValue(options.layerName))) return undefined
     return {
       start: parseTime(run.outputStartTime),
@@ -196,7 +196,7 @@ export function useRunNotice(options: Options) {
     if (taskRunId === undefined) return findCurrentRun(data)
     const run = runs.value.get(taskRunId)
     if (!run) return describeCopy(taskRunId, data)
-    const layerIds = run.topologyAssociations?.layerIds
+    const layerIds = getLayerIds(run)
     return isRunOfPicture(parseTime(run.time0), layerIds, data)
       ? { ...describe(run), output: getOutput(run) }
       : undefined
@@ -217,6 +217,22 @@ export function useRunNotice(options: Options) {
     })
   })
 
+  /**
+   * The picked run is not current, and the layer is of another run than it:
+   * nothing is said of the run itself
+   */
+  const isOfOtherRun = computed(() => {
+    const shown = toValue(options.shown)
+    if (!shown?.taskRunId) return false
+    const run = runs.value.get(shown.taskRunId)
+    if (run?.current !== false) return false
+    const layerIds = getLayerIds(run)
+    if (layerIds && !layerIds.includes(toValue(options.layerName))) return false
+    const timeZero = parseTime(run.time0)?.getTime()
+    const dataStart = getRunStart(shown.data)?.getTime()
+    return !!timeZero && !!dataStart && timeZero !== dataStart
+  })
+
   /** Of the runs that were asked for, those that are known not to be current */
   const nonCurrentIds = computed(() =>
     [...runs.value.values()]
@@ -227,7 +243,13 @@ export function useRunNotice(options: Options) {
   /** Of the run of the picture, see `ShownRun` */
   const output = computed(() => shownRun.value?.output)
 
-  return { notice, output, nonCurrentIds }
+  return { notice, output, nonCurrentIds, isOfOtherRun }
+}
+
+/** Undefined when the run names no layers: then they are not known */
+function getLayerIds(run: ModelRun): string[] | undefined {
+  const layerIds = run.topologyAssociations?.layerIds
+  return layerIds?.length ? layerIds : undefined
 }
 
 function isWhatIf(run: ModelRun): boolean {

@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="line"
     class="map-status-line"
     :style="{ top }"
     @focusin="onFocusin"
@@ -18,9 +19,13 @@
           <span>{{ run?.spoken }}</span>
           <span>{{ run?.outside?.text }}</span>
         </span>
+        <!-- Out of sight where it would cover the legend. It keeps its size,
+             to know when there is room for it again -->
         <div
           v-if="run"
+          ref="runPlate"
           class="map-control map-status-line__plate map-status-line__run"
+          :class="{ 'map-status-line__run--out': !isRunIn }"
           data-testid="map-run"
         >
           <p class="map-status-line__run-text" :title="run.name">
@@ -74,6 +79,7 @@
       <!-- What stays at the top of the map, whatever the line says -->
       <slot />
       <div
+        ref="statusPlate"
         :class="{
           'map-control map-status-line__plate': text,
           'map-status-line__plate--failed': isFailure,
@@ -115,7 +121,9 @@
  * else that the data cannot be seen in this view. It never says what the
  * weather is: without a picture nobody knows.
  */
-import { computed } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import type { LegendRoom } from '@/lib/map/legendRoom'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
@@ -141,12 +149,16 @@ const props = defineProps<{
   run?: RunPlate
   /** The current run can be asked for */
   canShowCurrent?: boolean
+  /** The legend, which the run must not cover */
+  legendRoom?: LegendRoom
 }>()
 
 const emit = defineEmits<{
   retry: []
   zoomToLayer: []
   showCurrent: []
+  /** Whether there is room for what is said of the run */
+  placeRun: [isIn: boolean]
 }>()
 
 const { t } = useI18n()
@@ -176,6 +188,65 @@ const text = computed(() => {
   else if (status.isEarlier) parts.push(t('mapStatus.showsEarlier'))
   return parts.join(' · ')
 })
+
+// The run is only said here where there is room between the controls above and
+// the legend. Nothing that is measured for that depends on the answer
+const GAP = 8
+const line = useTemplateRef('line')
+const runPlate = useTemplateRef('runPlate')
+const statusPlate = useTemplateRef('statusPlate')
+const borderBox = { box: 'border-box' } as const
+const { width: lineWidth } = useElementSize(line, undefined, borderBox)
+const { width: runWidth, height: runHeight } = useElementSize(
+  runPlate,
+  undefined,
+  borderBox,
+)
+const { height: statusHeight } = useElementSize(
+  statusPlate,
+  undefined,
+  borderBox,
+)
+// As high as it has been, or it would come and go while the slider plays
+const neededHeight = computed<{ of: string; height: number }>((former) => {
+  const of = `${lineWidth.value} ${props.run?.t0} ${props.run?.name}`
+  const height = runHeight.value
+  return former?.of === of && former.height > height ? former : { of, height }
+})
+/** What stays below the run; what loads comes and goes */
+const stayingHeight = computed(() =>
+  text.value && props.status?.kind !== 'loading' ? statusHeight.value + GAP : 0,
+)
+
+function hasRoomForRun(): boolean {
+  const { legendRoom } = props
+  if (!legendRoom || !line.value || !runPlate.value) return true
+  const map = legendRoom.map.getBoundingClientRect()
+  const top = line.value.getBoundingClientRect().top - map.top
+  const plate = runPlate.value.getBoundingClientRect()
+  const isOverLegend =
+    plate.left - map.left < legendRoom.right &&
+    plate.right - map.left > legendRoom.left
+  const end = isOverLegend ? legendRoom.top : legendRoom.bottom
+  return top + neededHeight.value.height + GAP + stayingHeight.value <= end
+}
+
+const isRunIn = ref(true)
+watch(
+  [
+    () => props.legendRoom,
+    () => props.top,
+    () => props.run,
+    neededHeight,
+    runWidth,
+    stayingHeight,
+  ],
+  () => {
+    isRunIn.value = hasRoomForRun()
+    emit('placeRun', isRunIn.value)
+  },
+  { flush: 'post' },
+)
 </script>
 
 <style scoped>
@@ -292,6 +363,14 @@ const text = computed(() => {
   row-gap: 0;
   margin-bottom: 8px;
   padding-block: 1px;
+}
+
+.map-status-line__run.map-status-line__run--out {
+  position: absolute;
+  inset-inline: 0;
+  width: fit-content;
+  margin-inline: auto;
+  visibility: hidden;
 }
 
 .map-status-line__plate--failed {

@@ -394,10 +394,7 @@ const runSituations = {
 /** A layer of a chosen run has its start, as FEWS answers for that run */
 function getRunKeywords(query: URLSearchParams) {
   if (query.get('taskRunId') !== 'chosen') return {}
-  const run = service.chosenRun as { time0: string } | undefined
-  return {
-    keywordList: [{ forecastTime: run?.time0 ?? service.chosenStart }],
-  }
+  return { keywordList: [{ forecastTime: service.chosenStart }] }
 }
 
 /** By id, or the current ones of the node */

@@ -46,7 +46,10 @@ function parseTime(value: string | null | undefined): Date | undefined {
 }
 
 export function getRunStart(layer: Layer | undefined): Date | undefined {
-  return parseTime(layer?.keywordList?.[0]?.forecastTime)
+  // It need not be in the first entry
+  return layer?.keywordList
+    ?.map(({ forecastTime }) => parseTime(forecastTime))
+    .find(Boolean)
 }
 
 /**

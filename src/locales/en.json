@@ -600,7 +600,8 @@
     "showCurrentRun": "Show current run",
     "showCurrent": "Show current",
     "current": "Current",
-    "iconsNotFollowing": "Icons do not follow this run"
+    "iconsNotFollowing": "Icons do not follow this run",
+    "layerNotOfRun": "Layer not from the picked run"
   },
   "keptPicture": {
     "keep": "Keep as B",

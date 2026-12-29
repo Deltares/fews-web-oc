@@ -7,8 +7,20 @@
       :style="{ color, opacity: item?.isCurrent ? 0.38 : undefined }"
     />
     <span class="tw:flex tw:min-w-0 tw:flex-col">
-      <span class="selected-task-run-title tw:truncate">
-        {{ workflowName }}
+      <!-- A warning lies over the name, so that the control keeps its size and
+           nothing around it moves -->
+      <span class="selected-task-run-title tw:relative">
+        <span class="tw:block tw:truncate" :class="{ 'tw:invisible': warning }">
+          {{ workflowName }}
+        </span>
+        <span
+          v-if="warning"
+          class="tw:absolute tw:inset-0 tw:truncate"
+          :title="warning"
+          data-testid="run-select-warning"
+        >
+          <NoticeFlag :word="warning" isWarning />
+        </span>
       </span>
       <span class="selected-task-run-subtitle tw:truncate tw:text-(--ui-muted)">
         {{ timeZeroString }}
@@ -22,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import NoticeFlag from '@/components/general/NoticeFlag.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -34,6 +47,8 @@ interface Props {
   item: TaskRun | undefined
   /** Said to a screen reader; the dot alone does not tell */
   nonCurrent?: boolean
+  /** Shown in place of the name of the workflow */
+  warning?: string
 }
 const { item } = defineProps<Props>()
 const { t } = useI18n()

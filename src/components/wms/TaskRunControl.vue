@@ -15,20 +15,18 @@
           <UiButton
             v-bind="activatorProps"
             :aria-label="t('wms.selectTaskRun')"
-            :aria-describedby="
-              isNonCurrent(selectedTaskRun) ? stateId : undefined
-            "
+            :aria-describedby="selectedState ? stateId : undefined"
             class="tw:min-w-0 tw:pe-1"
           >
-            <TaskRunControlItem :item="selectedTaskRun">
+            <TaskRunControlItem :item="selectedTaskRun" :warning="warning">
               <template #append>
                 <SelectIcon :active="open" />
               </template>
             </TaskRunControlItem>
           </UiButton>
           <!-- The name of the button hides what is in it -->
-          <span v-if="isNonCurrent(selectedTaskRun)" :id="stateId" hidden>{{
-            t('runNotice.nonCurrent')
+          <span v-if="selectedState" :id="stateId" hidden>{{
+            selectedState
           }}</span>
         </template>
         <UiList>
@@ -73,11 +71,15 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps<{
   /** The runs that FEWS says are not current (any more) */
   nonCurrentIds?: string[]
+  /** What the control has to warn of, in place of the name of the workflow */
+  warning?: string
 }>()
 const taskRunId = defineModel<string>('taskRunId')
 const emit = defineEmits<{
   /** Off, or on again, see useTaskRunSelection */
   toggle: []
+  /** A current run was picked from the list */
+  pickCurrent: []
 }>()
 
 const { t } = useI18n()
@@ -100,8 +102,21 @@ const selectedTaskRun = computed(() =>
   taskRunsStore.getTaskRunById(taskRunId.value),
 )
 
+/** What is said of the chosen run besides its name */
+const selectedState = computed(
+  () =>
+    props.warning ??
+    (isNonCurrent(selectedTaskRun.value)
+      ? t('runNotice.nonCurrent')
+      : undefined),
+)
+
 function selectTaskRun(id: string): void {
   taskRunId.value = id
   showMenu.value = false
+  const isListedAsCurrent = currentTaskRuns.value.some(
+    (run) => run.taskRunId === id && !isNonCurrent(run),
+  )
+  if (isListedAsCurrent) emit('pickCurrent')
 }
 </script>

@@ -350,22 +350,36 @@ test('says nothing of a run for a layer that it did not make', async ({
   await expectNoRun(page)
 })
 
-test('says nothing of a run that starts at another time than the layer', async ({
+test('says only that a layer is not of the picked run when T0 differs', async ({
   mount,
   page,
 }) => {
   await open(mount, page, { runs: 'older' })
-  // The layer of the run has its T0; FEWS names no layers of the run
-  await setRun(page, { topologyAssociations: undefined })
-  await page.evaluate(() => {
-    const service = (window as unknown as StoryWindow).storyService
-    const run = service.chosenRun as { id: string }
-    // The layer keeps its own T0 for this run
-    service.chosenRun = { ...run, id: run.id, time0: '2026-12-24T00:00:00Z' }
+  // FEWS names no layers of the run, and the layer has another T0
+  await setRun(page, {
+    topologyAssociations: undefined,
+    time0: '2026-12-24T00:00:00Z',
   })
   await press(page, 'Choose a run')
   await expect.poll(() => getLastPicture(page)).toMatch(/^chosen /)
-  await expect(line(page)).toContainText('T0')
+  await expect(line(page)).toContainText('Layer not from the picked run')
+  await expectNoRun(page)
+})
+
+test('takes an empty list of layers of a run as not known', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { runs: 'older' })
+  await setRun(page, {
+    topologyAssociations: { layerIds: [] },
+    outputEndTime: '2026-12-26T12:00:00Z',
+  })
+  await press(page, 'Choose a run')
+  await slider(page).press('End')
+  await expect(line(page)).toContainText('Non-current')
+  await expect(line(page)).not.toContainText('Outside')
+  await expect(plate(page)).toBeVisible()
 })
 
 test('claims no end of a run without knowing its layers', async ({
@@ -591,95 +605,210 @@ async function expectPlateApart(page: Page) {
   }
 }
 
-// The toolbar is one line when the list of runs is not in it, as with less in it
+const levelsOf = (page: Page) => page.locator('.threshold-key__level')
+const selectWarning = (page: Page) => page.getByTestId('run-select-warning')
+
+/** A map of a small panel, with crossed levels and a picked older run */
 async function openSized(
   mount: Mount,
   page: Page,
   [width, height]: number[],
-  props: { levels?: number; longName?: boolean },
-  isOutside = false,
+  props: { levels?: number; longName?: boolean } = {},
+  run: 'older' | 'outside' | 'whatIf' = 'older',
 ) {
   await page.setViewportSize({ width: 1300, height: 800 })
   await mount(sized, { width, height, ...props })
-  await page.evaluate(
-    (run) => Object.assign(window, { storyRun: run }),
-    isOutside ? 'outside' : 'older',
-  )
-  await expect(levelsOf(page).first()).toBeVisible()
+  await page.evaluate((run) => Object.assign(window, { storyRun: run }), run)
+  await expect(levelsOf(page).first()).toBeAttached()
   await press(page, 'Choose a run')
-  await expect(plate(page)).toBeVisible()
-  await page.evaluate(() => {
-    const select = document.querySelector('[aria-label="Select task run"]')
-    ;(select!.closest('.map-control') as HTMLElement).style.display = 'none'
-  })
-  if (isOutside) {
-    await slider(page).press('End')
-    await expect(plate(page)).toContainText(
-      /Outside this run|Run (ends|starts)/,
-      {
-        useInnerText: true,
-      },
-    )
-  }
+  // Said on the plate, or else in the select of the run
+  await expect(plate(page).or(selectWarning(page)).first()).toBeVisible()
+  if (run !== 'outside') return
+  await slider(page).press('End')
+  await expect(page.getByTestId('map-run-spoken')).toContainText('Outside')
 }
 
-const levelsOf = (page: Page) => page.locator('.threshold-key__level')
+/**
+ * The share of the levels of the key, and of the colour scale, with nothing
+ * over them
+ */
+const measureLegend = (page: Page) =>
+  page.evaluate(() => {
+    function share(element: Element | null, inside = element): number {
+      if (!element || !inside) return 0
+      const { left, top, width, height } = element.getBoundingClientRect()
+      let seen = 0
+      for (let x = 0; x < 10; x++) {
+        for (let y = 0; y < 5; y++) {
+          const hit = document.elementFromPoint(
+            left + ((x + 0.5) * width) / 10,
+            top + ((y + 0.5) * height) / 5,
+          )
+          if (inside.contains(hit)) seen++
+        }
+      }
+      return seen / 50
+    }
+    const levels = [...document.querySelectorAll('.threshold-key__level')]
+    const shares = levels.map((level) =>
+      share(level.querySelector('.threshold-key__entry') ?? level, level),
+    )
+    return {
+      levels: shares.reduce((sum, part) => sum + part, 0) / levels.length,
+      colours: share(document.querySelector('.map__colour-bar')),
+    }
+  })
 
-/** How many of the levels of the key are seen whole, with nothing over them */
-const countSeenLevels = (page: Page) =>
-  levelsOf(page).evaluateAll(
-    (levels) =>
-      levels.filter((level) => {
-        const entry = level.querySelector('.threshold-key__entry') ?? level
-        const { left, top, bottom, width, height } =
-          entry.getBoundingClientRect()
-        return [
-          [left + 3, top + 2],
-          [left + width / 2, top + height / 2],
-          [left + 3, bottom - 2],
-        ].every(([x, y]) => level.contains(document.elementFromPoint(x, y)))
-      }).length,
-  )
+/** The plate is either over none of the legend, or left to the select */
+async function expectLegendUncovered(page: Page) {
+  if (!(await plate(page).isVisible())) {
+    await expect(selectWarning(page)).toHaveText('Not current')
+    return
+  }
+  await expect(selectWarning(page)).toHaveCount(0)
+  const above = (await plate(page).boundingBox())!
+  const below = (await page.locator('.map-legend__plate').boundingBox())!
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y)
+}
 
-for (const size of [
-  [900, 260],
-  [560, 240],
-  [400, 300],
-  [400, 260],
-  [320, 300],
+// What is in view on next, and more: with the toolbar as it is, the select of
+// the run in it
+for (const { size, levels, least } of [
+  { size: [900, 260], levels: [1, 3], least: { levels: 1, colours: 1 } },
+  { size: [560, 240], levels: [1, 3], least: { levels: 1, colours: 0.6 } },
+  { size: [400, 300], levels: [1, 3], least: { levels: 1, colours: 1 } },
+  { size: [400, 260], levels: [1], least: { levels: 1, colours: 1 } },
+  // The toolbar has three rows here, and covers part of the legend
+  { size: [400, 260], levels: [3], least: { levels: 0.3, colours: 0.5 } },
+  { size: [320, 300], levels: [1, 3], least: { levels: 1, colours: 1 } },
 ]) {
-  for (const levels of [1, 3]) {
-    for (const isOutside of [false, true]) {
-      const where = isOutside ? 'outside' : 'inside'
-      test(`shows the levels on a map of ${size.join(' by ')}, ${levels} crossed, ${where} the run`, async ({
+  for (const count of levels) {
+    for (const run of ['older', 'outside'] as const) {
+      test(`shows the levels and colours on a map of ${size.join(' by ')}, ${count} crossed, ${run} run`, async ({
         mount,
         page,
       }) => {
-        await openSized(mount, page, size, { levels }, isOutside)
-        // All that the key shows, which is one line where there is little room
+        await openSized(mount, page, size, { levels: count }, run)
         await expect
-          .poll(async () => (await countSeenLevels(page)) > 0)
-          .toBe(true)
+          .poll(async () => (await measureLegend(page)).levels)
+          .toBeGreaterThanOrEqual(least.levels)
         await expect
-          .poll(() => countSeenLevels(page))
-          .toBe(await levelsOf(page).count())
-        // The plate says it, so the legend does not
-        await expect(legend(page).locator('p', { hasText: 'T0' })).toHaveCount(
-          0,
-        )
+          .poll(async () => (await measureLegend(page)).colours)
+          .toBeGreaterThanOrEqual(least.colours)
+        await expectLegendUncovered(page)
       })
     }
   }
 }
 
-test('keeps the plate above the slider on a very small map', async ({
+for (const [size, isPlate] of [
+  [[900, 260], true],
+  [[400, 300], false],
+  [[400, 420], true],
+  [[560, 240], false],
+  [[560, 420], true],
+  [[320, 220], false],
+] as const) {
+  test(`says the run ${isPlate ? 'on the plate' : 'in the select'} on a map of ${size.join(' by ')}`, async ({
+    mount,
+    page,
+  }) => {
+    await openSized(mount, page, [...size])
+    await expect(plate(page)).toBeVisible({ visible: isPlate })
+    await expect(selectWarning(page)).toHaveCount(isPlate ? 0 : 1)
+  })
+}
+
+// The size of the legend must not follow from where the run is said
+for (const size of [
+  [400, 340],
+  [400, 370],
+  [560, 310],
+  [900, 260],
+]) {
+  test(`keeps the run in its place on a map of ${size.join(' by ')}`, async ({
+    mount,
+    page,
+  }) => {
+    await openSized(mount, page, size, { levels: 3 }, 'outside')
+    await page.waitForTimeout(500)
+    const changes = await page.evaluate(async () => {
+      let count = 0
+      const observer = new MutationObserver((all) => (count += all.length))
+      for (const selector of [
+        '[data-testid="map-run"]',
+        '.map-legend__plate',
+      ]) {
+        observer.observe(document.querySelector(selector)!, {
+          attributeFilter: ['class'],
+        })
+      }
+      await new Promise((done) => setTimeout(done, 500))
+      observer.disconnect()
+      return count
+    })
+    expect(changes).toBe(0)
+  })
+}
+
+test('keeps the toolbar as it was when the select warns', async ({
   mount,
   page,
 }) => {
-  await openSized(mount, page, [320, 220], { levels: 1 }, true)
-  const box = (await plate(page).boundingBox())!
-  const rail = (await page.locator('.datetime-slider').boundingBox())!
-  expect(box.y + box.height).toBeLessThanOrEqual(rail.y)
+  await openSized(mount, page, [400, 300])
+  const select = page.getByRole('button', { name: 'Select task run' })
+  await expect(selectWarning(page)).toHaveText('Not current')
+  await expect(select).toHaveAccessibleDescription('Not current')
+  const warned = (await select.boundingBox())!
+  await page.evaluate(() => {
+    const warning = document.querySelector<HTMLElement>(
+      '[data-testid="run-select-warning"]',
+    )!
+    warning.style.display = 'none'
+    warning.previousElementSibling!.classList.remove('tw:invisible')
+  })
+  expect(await select.boundingBox()).toEqual(warned)
+})
+
+test('names a what-if in the select where the plate has no room', async ({
+  mount,
+  page,
+}) => {
+  await openSized(mount, page, [400, 300], {}, 'whatIf')
+  await expect(plate(page)).toBeHidden()
+  await expect(selectWarning(page)).toHaveText('Spill at the weir')
+})
+
+test('goes back to the current run by picking it in the select', async ({
+  mount,
+  page,
+}) => {
+  await openSized(mount, page, [400, 300])
+  await page.getByRole('button', { name: 'Select task run' }).click()
+  // The first is that of the current runs
+  await page.locator('.map-control-panel').getByRole('button').first().click()
+  await expect(selectWarning(page)).toHaveCount(0)
+  await expect(plate(page)).toBeHidden()
+  await expect(legend(page)).toHaveCount(0)
+  await expect(follow(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('leaves the run in the legend where there is no select of it', async ({
+  mount,
+  page,
+}) => {
+  await openSized(mount, page, [320, 220], { levels: 3 })
+  await press(page, 'Pick a place')
+  await expect(
+    page.getByRole('button', { name: 'Select task run' }),
+  ).toHaveCount(0)
+  await expect(plate(page)).toBeHidden()
+  await expect(legend(page)).toContainText('Non-current · T0')
+  const key = (await page.locator('.threshold-key').boundingBox())!
+  const run = (await legend(page).boundingBox())!
+  const colours = (await page.locator('.map-legend__colours').boundingBox())!
+  expect(run.y).toBeGreaterThan(key.y)
+  expect(colours.y).toBeGreaterThan(run.y)
 })
 
 test('cuts off a long name of a workflow, and keeps it at hand', async ({
