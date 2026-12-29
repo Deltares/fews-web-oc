@@ -110,8 +110,7 @@ describe('usePageMetadata', () => {
     expect(document.title).toBe('App')
   })
 
-  it('leaves the title of an embedded page alone', async () => {
-    document.title = 'Host page'
+  it('has only the name of the app for an embedded page', async () => {
     const pageName = ref('Inland – Charts')
     scope.run(() =>
       usePageMetadata({ title: 'App' }, { pageName, isEmbedded: true }),
@@ -119,6 +118,6 @@ describe('usePageMetadata', () => {
     pageName.value = 'Coastal – Map'
     await nextTick()
 
-    expect(document.title).toBe('Host page')
+    expect(document.title).toBe('App')
   })
 })

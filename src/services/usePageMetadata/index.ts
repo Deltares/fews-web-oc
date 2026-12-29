@@ -1,5 +1,5 @@
 import type { WebOcGeneralConfig } from '@deltares/fews-pi-requests'
-import { toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { brandingFavicon, useBranding } from '@/services/useBranding'
@@ -7,8 +7,16 @@ import { brandingFavicon, useBranding } from '@/services/useBranding'
 interface PageMetadataOptions {
   /** What the page shows, see usePageName; undefined while it is not known */
   pageName?: MaybeRefOrGetter<string | undefined>
-  /** Inside another page, which keeps its own title */
+  /** Shown by another page: the title is only the name of the app */
   isEmbedded?: MaybeRefOrGetter<boolean>
+}
+
+/** The name of the app: the branding wins over the title of the FEWS config */
+export function useAppTitle(general: MaybeRefOrGetter<WebOcGeneralConfig>) {
+  const { config: branding, appName } = useBranding()
+  return computed(
+    () => branding.value.appName ?? toValue(general).title ?? appName.value,
+  )
 }
 
 /**
@@ -20,18 +28,15 @@ export function usePageMetadata(
   general: MaybeRefOrGetter<WebOcGeneralConfig>,
   { pageName, isEmbedded = false }: PageMetadataOptions = {},
 ) {
-  const { config: branding, appName: defaultAppName } = useBranding()
+  const appTitle = useAppTitle(general)
 
   watch(
     () => {
-      if (toValue(isEmbedded)) return undefined
-      const appName =
-        branding.value.appName ?? toValue(general).title ?? defaultAppName.value
-      const page = toValue(pageName)
-      return page ? `${page} – ${appName}` : appName
+      const page = toValue(isEmbedded) ? undefined : toValue(pageName)
+      return page ? `${page} – ${appTitle.value}` : appTitle.value
     },
     (title) => {
-      if (title !== undefined) document.title = title
+      document.title = title
     },
     { immediate: true },
   )
