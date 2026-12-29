@@ -218,14 +218,14 @@ describe('a chart in words', () => {
     expect(describeChart(items, chart)).toBe(
       'Q [m3/s], Example model, T0 29 Dec, 12:00, current. ' +
         'Forecast: 0.2 now, highest 5.7 on 1 Jan, 12:00, still rising at the end. ' +
-        'No level crossed: all values are below their levels. ' +
+        'All values are below their levels. ' +
         'Period in view: 28 Dec, 12:00 to 1 Jan, 12:00. ' +
         'The values are in the view “Table”.',
     )
     expect(describeChart(items, { ...chart, locale: 'de' })).toBe(
       'Q [m3/s], Example model, T0 29. Dez., 12:00, aktuell. ' +
         'Vorhersage: jetzt 0.2, Höchstwert 5.7 am 1. Jan., 12:00, am Ende noch steigend. ' +
-        'Kein Schwellenwert über- oder unterschritten: Alle Werte liegen unter ihren Schwellenwerten. ' +
+        'Alle Werte liegen unter ihren Schwellenwerten. ' +
         'Sichtbarer Zeitraum: 28. Dez., 12:00 bis 1. Jan., 12:00. ' +
         'Die Werte stehen in der Ansicht „Tabelle“.',
     )
@@ -355,7 +355,7 @@ describe('a chart in words', () => {
     const items = [{ from: -24, values: peak(4.4), levels: [HIGH] }]
     const text = describeChart(items, { view: [30, 48] })
     expect(text).toContain('highest 3.8 on 30 Dec, 18:00')
-    expect(text).toContain('No level crossed:')
+    expect(text).toContain('All values are below their levels.')
     expect(text).toContain('Period in view: 30 Dec, 18:00 to 31 Dec, 12:00.')
     expect(describeChart(items, { view: [30, 100] })).toBe(
       'Not all values of the period in view are loaded.',
@@ -529,9 +529,7 @@ describe('what is easily wrong', () => {
       new Set([24, 25]),
     )
     expect(text).toMatch(/total 2\d\.0, highest time step 4\.0 on/)
-    expect(text).toMatch(
-      /No level crossed: all values are below their levels\.$/,
-    )
+    expect(text).toMatch(/All values are below their levels\.$/)
     expect(text).not.toMatch(/about|missing|every time step/)
     // The middle of the long day is not far from its values
     expect(inWords([series], { ...chart, now: hours[5] + 12.4 })).toContain(
@@ -657,9 +655,7 @@ describe('levels in words', () => {
   it('says of which values it is when no level is crossed', () => {
     const calm = { from: -24, values: peak(3), levels: [HIGH] }
     const withGap = (hour: number) => (hour === 6 ? null : 2)
-    expect(inWords([calm])).toMatch(
-      /No level crossed: all values are below their levels\.$/,
-    )
+    expect(inWords([calm])).toMatch(/All values are below their levels\.$/)
     expect(inWords([calm, { state: 'failed', levels: [HIGH] }])).toMatch(
       /but some values are missing\.$/,
     )
@@ -818,6 +814,41 @@ describe('getTrend', () => {
     expect(trend((hour) => (hour < 67 ? 3 : 5 + hour / 1e6))).toBe('atHighest')
     expect(trend([6, 6, 3, 3, 6, 6])).toBe('atHighest')
     expect(trend((hour) => (hour < 67 ? 5 : 3))).toBeUndefined()
+  })
+
+  it('is not rising or falling when it is flat for some time steps', () => {
+    const DAYS = 30 * 24
+    const month = (value: (hour: number) => number) =>
+      trend(Array.from({ length: DAYS + 1 }, (_, hour) => value(hour)))
+    const until = (hours: number) => (hour: number) =>
+      5 + (3 * Math.min(hour, DAYS - hours)) / (DAYS - hours)
+    for (const flat of [3, 5, 30]) {
+      expect(month(until(flat))).toBe('atHighest')
+      expect(month((hour) => -until(flat)(hour))).toBeUndefined()
+      // Almost flat
+      expect(month((hour) => until(flat)(hour) + hour / 1e6)).toBe('atHighest')
+    }
+    // Slow, but it goes on
+    expect(month(until(0))).toBe('rising')
+    expect(month((hour) => -until(0)(hour))).toBe('falling')
+  })
+
+  it('says nothing after a gap', () => {
+    const missing = Array.from({ length: 61 }, () => null)
+    const before = [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1]
+    expect(trend([...before, ...missing, 3])).toBeUndefined()
+    const hours = [...before.keys(), 72]
+    const { data } = toSeries({ hours, values: [...before, 3] })
+    expect(getTrend(data!, 2)).toBeUndefined()
+    expect(inWords([{ hours, values: [...before, 3] }])).toBe(
+      'Q [m3/s]. Values: highest 3.0 on 1 Jan, 12:00, with gaps in the values, no values before 29 Dec, 12:00.',
+    )
+  })
+
+  it('is at its highest when it was as high before', () => {
+    expect(trend([5, 4, 3, 2, 1, 1, 2, 3, 4, 5])).toBe('atHighest')
+    // Not as high as before
+    expect(trend([5, 4, 3, 2, 1, 1, 2, 3, 4, 4.5])).toBe('rising')
   })
 
   it('says nothing about an end that is not clear', () => {

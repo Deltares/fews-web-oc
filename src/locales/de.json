@@ -1337,7 +1337,7 @@
         }
       },
       "noCrossing": {
-        "none": "Kein Schwellenwert über- oder unterschritten: Alle Werte liegen unter ihren Schwellenwerten.",
+        "none": "Alle Werte liegen unter ihren Schwellenwerten.",
         "shown": "Alle angezeigten Werte liegen unter ihren angezeigten Schwellenwerten.",
         "comparable": "Die verglichenen Reihen liegen unter ihren angezeigten Schwellenwerten.",
         "missing": "Die verglichenen Werte liegen unter ihren angezeigten Schwellenwerten, aber einige Werte fehlen.",

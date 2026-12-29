@@ -1338,7 +1338,7 @@
         }
       },
       "noCrossing": {
-        "none": "No level crossed: all values are below their levels.",
+        "none": "All values are below their levels.",
         "shown": "All values shown are below their levels shown.",
         "comparable": "The compared series are below their levels shown.",
         "missing": "The compared values are below their levels shown, but some values are missing.",

@@ -163,6 +163,9 @@ const NO_CHANGE = 0.01
 const MIN_GAP = 3
 /** The view and the period of the values are not exactly equal */
 const PERIOD_TOLERANCE = 60_000
+/** The last time steps, and how fast it changes in these at least */
+const RECENT_STEPS = 3
+const MIN_PACE = 0.25
 /** At most, of a value without a fixed time step to be the one of now */
 const NOW_DISTANCE = 3_600_000
 /** More than the legend has, only to tell a value from a level */
@@ -269,18 +272,45 @@ function getEnd(values: ValueAt[], { first, last }: LevelScan): ValueAt[] {
   return values.slice(-Math.max(count, MIN_END_VALUES))
 }
 
-/** Not when it was almost the same as its last value for a while */
+/** Some of these values are far apart, or one is missing in between */
+function hasGapIn(data: SeriesData[], values: ValueAt[]): boolean {
+  const longest = getLongestStep(getPoints(data).usualStep * MIN_GAP)
+  const [first, last] = [values[0].time, values.at(-1)!.time]
+  return (
+    values.some(
+      ({ time }, index) => index > 0 && time - values[index - 1].time > longest,
+    ) ||
+    data.some(
+      (event) =>
+        Number(event.x) > first && Number(event.x) < last && !isValue(event),
+    )
+  )
+}
+
+/**
+ * Not when it was almost the same as its last value for a while, nor when it
+ * hardly changed in the last time steps, compared with the end as a whole
+ */
 function isStillChanging(
   values: ValueAt[],
+  end: ValueAt[],
   { min, max, first, last }: LevelScan,
+  usualStep: number,
   digits: number,
 ): boolean {
-  const end = values.at(-1)!.value
+  const { value: lastValue } = values.at(-1)!
+  const longest = ((last - first) * END_PART) / 2
   const isOther = ({ value }: ValueAt) =>
-    Math.abs(value - end) > (max - min) * NO_CHANGE &&
-    !isSameText(value, end, digits)
+    Math.abs(value - lastValue) > (max - min) * NO_CHANGE &&
+    !isSameText(value, lastValue, digits)
   const reached = values[values.findLastIndex(isOther) + 1]
-  return last - reached.time <= ((last - first) * END_PART) / 2
+  if (last - reached.time > longest) return false
+
+  const recent = last - Math.min(longest, usualStep * RECENT_STEPS)
+  const before = values.slice(0, -1).findLast(({ time }) => time <= recent)
+  const getPace = ({ time, value }: ValueAt) =>
+    Math.abs(lastValue - value) / (last - time)
+  return !!before && getPace(before) > getPace(end[0]) * MIN_PACE
 }
 
 /** The last value is the only highest one, by a visible amount */
@@ -294,17 +324,12 @@ function isNewHighest(
 }
 
 function getEndTrend(
-  data: SeriesData[],
   values: ValueAt[],
   end: ValueAt[],
   range: number,
 ): Trend | undefined {
   if (end.length < MIN_END_VALUES || end.length === values.length)
     return undefined
-  // A value is missing in between
-  if (data.some((event) => Number(event.x) > end[0].time && !isValue(event)))
-    return undefined
-
   const levels = end.map(({ value }) => value)
   if (Math.max(...levels) - Math.min(...levels) <= range * NO_CHANGE)
     return 'steady'
@@ -320,11 +345,11 @@ function getEndTrend(
 
 /**
  * Only what is clear, from the last tenth of the time, with four values at
- * least. It is steady when all of these are within 1% of the range of all
- * values. It is rising or falling when these only go one way, together by 5% of
- * that range, and also rising when the last value is higher than all others and
- * that much above the lowest one of these. But not when it was almost the same,
- * by what can be seen, for more than half of that time.
+ * least and no gap in it. It is steady when all of these are within 1% of the
+ * range of all values. It is rising or falling when these only go one way,
+ * together by 5% of that range, and also rising when the last value is that much
+ * above the lowest one of these. But not when `isStillChanging` says no, and it
+ * is not rising to a value that it had before as its highest one.
  */
 export function getTrend(
   data: SeriesData[],
@@ -332,14 +357,14 @@ export function getTrend(
 ): Trend | undefined {
   const scan = scanLevel(data, NO_LEVEL)
   if (!scan) return undefined
-  const { values } = getPoints(data)
+  const { values, usualStep } = getPoints(data)
   const end = getEnd(values, scan)
-  const trend = isNewHighest(end, scan)
-    ? 'rising'
-    : getEndTrend(data, values, end, scan.max - scan.min)
-  if (trend === 'steady' || (trend && isStillChanging(values, scan, digits)))
-    return trend
-  return scan.endsAtMax ? 'atHighest' : undefined
+  if (hasGapIn(data, end)) return undefined
+  const trend = getEndTrend(values, end, scan.max - scan.min)
+  if (trend === 'steady') return trend
+  const isChanging = isStillChanging(values, end, scan, usualStep, digits)
+  if (!scan.endsAtMax) return isChanging ? trend : undefined
+  return isChanging && isNewHighest(end, scan) ? 'rising' : 'atHighest'
 }
 
 /** What is known of a series before it is described */
