@@ -36,6 +36,15 @@ export interface ChartSeries extends SubplotItem {
   locationId?: string
   /** The task run the series is of, when the display configuration gives it */
   taskRunId?: string
+  /** Without the color of its run, when that has replaced its own */
+  ownStyle?: Pick<ChartSeries, 'style' | 'markerStyle'>
+  /** What the legend says of the run after the name, with several runs */
+  runLabel?: string
+  /**
+   * The number of its run, for the end of the line. Series with the same `line`
+   * are parts of one line, as a hindcast and its forecast: one number.
+   */
+  runLine?: { text: string; line: string }
   /** Added to compare another series with, so not a series of the display */
   isPreviousRun?: boolean
   /** The id of the series that this one is the previous run of */

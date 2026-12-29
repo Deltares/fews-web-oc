@@ -150,7 +150,6 @@ import {
   handleCache,
   type DomainChangeSource,
   type LegendEntry,
-  type TimeMarker,
   type TooltipEntryContext,
   crosshair,
   crossSectionSelect,
@@ -199,6 +198,8 @@ import {
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
+import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
+import type { EndLabel, UprightLabel } from '@/lib/charts/v5/endLabels'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
@@ -340,15 +341,6 @@ const crosshairInteraction = crosshair({
     : chartGroup.v5?.pointer,
   labels: props.verticalProfile ? { y: 'y0' } : { x: 'x' },
 })
-function getTimeMarkers(): TimeMarker[] {
-  if (props.verticalProfile || !props.runMarks?.length) return []
-  return props.runMarks.map((mark) => ({
-    id: mark.id,
-    time: mark.time.getTime(),
-    label: mark.label,
-  }))
-}
-
 function createFormatEndedAt() {
   return (endedAt: number) =>
     formatCrossSectionEndedAt(
@@ -368,7 +360,7 @@ const currentTimeInteraction = currentTime({
 })
 const timeMarkersInteraction = timeMarkers({
   x: 'x',
-  markers: getTimeMarkers(),
+  markers: [],
   style: 'plain',
 })
 const crossSectionInteraction = crossSectionSelect(
@@ -703,6 +695,8 @@ const thresholds = useThresholds({
 const getThresholdItems = (entries: readonly LegendEntry[]) =>
   thresholds.getLegendItems(entries, t('charts.thresholds'))
 const hiddenMarks = shallowRef<ReadonlySet<string>>(new Set())
+const endLabels = shallowRef<EndLabel[]>([])
+const uprightLabels = shallowRef<UprightLabel[]>([])
 const handles = handleCache()
 function getPlotConfig() {
   return toPlotConfig(
@@ -725,6 +719,8 @@ function getPlotConfig() {
       hiddenThresholds: thresholds.hiddenIds.value,
       hiddenMarks: hiddenMarks.value,
       forecastLegend: props.forecastLegend,
+      endLabels: endLabels.value,
+      uprightLabels: uprightLabels.value,
       hasThresholdUnitRoom: hasUnitRoom.value,
       sharedTimeScale: isTimeAxis.value ? chartGroup.v5?.timeScale : undefined,
       sharedElevationScale: chartGroup.v5?.elevationScale,
@@ -770,6 +766,20 @@ watch(
     if (!isSame) hiddenMarks.value = new Set(ids)
   },
 )
+/** By their place in the chart, as in the ids of their marks */
+const hiddenSeries = computed(
+  () =>
+    new Set(
+      legend.value.items
+        .filter(({ hidden }) => hidden)
+        .flatMap(({ markIds }) => markIds.map((id) => Number.parseInt(id, 10))),
+    ),
+)
+const nowMinute = computed(() =>
+  systemTimeStore.hasServerTime
+    ? Math.floor(systemTimeStore.systemTime.getTime() / 60_000) * 60_000
+    : undefined,
+)
 const getLoadState = useLoadedPeriods(
   () => props.loadStatus,
   () => props.loadStatus?.requestedPeriod ?? getLoadedPeriod(),
@@ -790,6 +800,29 @@ const isLegendOverlay = computed(
   () =>
     !message.value &&
     !['above chart', 'under chart'].includes(props.settings.legend.placement),
+)
+const runLabels = useRunLabels(plot, {
+  config: () => props.config,
+  series: () => props.series,
+  marks: () => (props.verticalProfile ? [] : (props.runMarks ?? [])),
+  hiddenSeries: () => hiddenSeries.value,
+  now: () =>
+    nowMinute.value === undefined
+      ? undefined
+      : { time: nowMinute.value, text: t('charts.now') },
+  covers: () => [
+    plotResetZoom.value?.$el as HTMLElement | undefined,
+    isLegendOverlay.value ? legendContainer.value?.firstElementChild : null,
+  ],
+  levels: () => [thresholds.levels.value, thresholds.hiddenIds.value],
+  enabled: () => isTimeAxis.value,
+})
+watch(runLabels.endLabels, (labels) => (endLabels.value = labels))
+watch(runLabels.uprightLabels, (labels) => (uprightLabels.value = labels))
+watch(
+  runLabels.markers,
+  (markers) => timeMarkersInteraction.update({ markers }),
+  { immediate: true },
 )
 const legendRows = computed(() =>
   getNumberOfLines(legend.value.items.length, props.settings.legend),
@@ -917,10 +950,6 @@ watch(
   },
   { immediate: true },
 )
-
-watch([() => props.runMarks, () => props.verticalProfile], () => {
-  timeMarkersInteraction.update({ markers: getTimeMarkers() })
-})
 
 watch(
   () => userSettings.scrollZoomMode,

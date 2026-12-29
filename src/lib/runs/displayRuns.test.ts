@@ -150,6 +150,17 @@ describe('getDisplayRuns', () => {
     ])
   })
 
+  it('says that a run is a what-if', () => {
+    const whatIfScenario = { id: 'dry', name: 'Dry', properties: [] }
+    const [run] = getDisplayRuns({
+      series: [item('Level [1]', 'a', 'run-a')],
+      resources: { a: resource({ forecastDate: T0 }) },
+      forecastLegend: LEGEND,
+      taskRuns: [taskRun({ whatIfScenario } as unknown as Partial<TaskRun>)],
+    })
+    expect(run.isWhatIf).toBe(true)
+  })
+
   it('leaves out an indexed series without forecast date or task run', () => {
     const runs = getDisplayRuns({
       series: [item('Level [1]', 'a')],

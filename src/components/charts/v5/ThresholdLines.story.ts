@@ -142,6 +142,7 @@ export const Thresholds = defineComponent({
       ...props.runs.map((hour, index) => ({
         id: `run-${index + 1}`,
         time: new Date(START + hour * HOUR),
+        index: index + 1,
         label: `T0 [${index + 1}]`,
       })),
     ])

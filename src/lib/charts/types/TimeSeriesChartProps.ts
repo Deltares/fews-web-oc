@@ -46,6 +46,8 @@ export interface ChartRunMark {
   id: string
   time: Date
   label: string
+  /** The number of the run in the label, when it has one */
+  index?: number
 }
 
 export interface TimeSeriesChartProps {

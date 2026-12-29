@@ -109,7 +109,7 @@ const RUN_SEPARATOR = ' · '
 export function splitName(name: string): { start: string; end: string } {
   // The run of a series, as only that tells it from the other run
   const run = name.lastIndexOf(RUN_SEPARATOR)
-  if (run > 0 && name.includes('T0 ', run))
+  if (run > 0 && /T0 |\d:\d\d/.test(name.slice(run)))
     return { start: name.slice(0, run), end: name.slice(run + 1) }
   const words = name.trim().split(/\s+/)
   let index = words.length - 1

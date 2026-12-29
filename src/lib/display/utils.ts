@@ -20,21 +20,25 @@ import { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { convertActionPeriodToDomain } from '@/lib/period'
 
 /**
- * Applies colors to subplot items based on their taskRunIds.
- * @param subPlot The subplot to which colors will be applied.
+ * The chart with the colors of the picked runs, and beside those the colors of
+ * the series itself. The answer of FEWS is not changed, as it is used again when
+ * the colors change.
  */
-function applyColorsToSubplotItems(subPlot: TimeSeriesDisplaySubplot): void {
+function toChartConfig(subPlot: TimeSeriesDisplaySubplot): ChartConfig {
   const taskRunColorsStore = useTaskRunColorsStore()
-  for (const item of subPlot.items) {
-    // find the taskRunId in the actionRequest array
-    const taskRunId = item.taskRunId
-    if (!taskRunId) continue
-    // Get color from the taskRunColorsStore
-    const color = taskRunColorsStore.getColor(taskRunId)
-    if (color) {
-      item.color = color
-    }
+  const chart = timeSeriesDisplayToChartConfig(subPlot)
+  const items = subPlot.items.map((item) => {
+    const color = item.taskRunId && taskRunColorsStore.getColor(item.taskRunId)
+    return color ? { ...item, color } : item
+  })
+  if (items.every(({ color }, index) => color === subPlot.items[index].color))
+    return chart
+  const colored = timeSeriesDisplayToChartConfig({ ...subPlot, items })
+  for (const [index, item] of colored.series.entries()) {
+    const { style, markerStyle } = chart.series[index]
+    item.ownStyle = { style, markerStyle }
   }
+  return colored
 }
 
 /**
@@ -81,11 +85,7 @@ function getDisplayConfigFromResult(
   }
   uniquePlotIds.add(plotId)
 
-  const subplots =
-    displayConfig.subplots?.map((subPlot) => {
-      applyColorsToSubplotItems(subPlot)
-      return timeSeriesDisplayToChartConfig(subPlot)
-    }) ?? []
+  const subplots = displayConfig.subplots?.map(toChartConfig) ?? []
   const period = displayConfig.period
   const display: DisplayConfig = {
     id: title,

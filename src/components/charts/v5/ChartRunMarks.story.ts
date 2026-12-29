@@ -121,11 +121,13 @@ export const Marks = defineComponent({
       const runMarks: ChartRunMark[] = [
         {
           id: 'run-1',
+          index: 1,
           time: new Date(T0),
           label: props.nowHours === undefined ? 'T0' : 'T0 [1]',
         },
         {
           id: 'run-2',
+          index: 2,
           time: new Date(T0 - (props.close ? 1 : props.apart) * HOUR),
           label: 'T0 [2]',
         },

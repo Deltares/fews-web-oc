@@ -92,6 +92,8 @@ describe('splitName', () => {
   it.each([
     ['North Pier Forecast', 'North Pier', 'Forecast'],
     ['North Pier Forecast [1]', 'North Pier', 'Forecast [1]'],
+    ['Level [2] · 28 Dec, 00:00', 'Level [2]', '· 28 Dec, 00:00'],
+    ['Level · What-if 28 Dec, 00:00', 'Level', '· What-if 28 Dec, 00:00'],
     ['Level', 'Level', ''],
     ['Level [m]', 'Level [m]', ''],
     [`Level ${'x'.repeat(30)}`, `Level ${'x'.repeat(30)}`, ''],

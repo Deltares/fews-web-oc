@@ -901,10 +901,10 @@ test('in a small chart each level has its text beside T0 and Now', async ({
     width: '460px',
     height: '265px',
   })
-  // The label of T0 [2] has no room between the lines
+  // The two T0 are close, so they share a label
   const svg = charts(page).locator('.chart-container > svg')
-  for (const text of ['T0 [1]', 'Now']) {
-    await expect(svg.getByText(text, { exact: true })).toBeVisible()
+  for (const text of ['T0 [1] [2]', /^Now$/]) {
+    await expect(svg.getByText(text)).toBeVisible()
   }
   const plot = (await plotOf(charts(page)).boundingBox())!
   expect([Math.round(plot.width), Math.round(plot.height)]).toEqual([360, 177])
@@ -940,7 +940,7 @@ test('in a small chart the names go before their units', async ({
   page,
 }) => {
   const component = await mount(story, twoUnits(460, 25.5))
-  await expect(charts(page).getByText('T0 [1]', { exact: true })).toBeVisible()
+  await expect(charts(page).getByText('T0 [1] [2]')).toBeVisible()
   let named = 0
   for (const value of [25.5, 25, 22, 18, 15.5]) {
     await component.update(twoUnits(460, value))

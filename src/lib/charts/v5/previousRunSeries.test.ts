@@ -50,6 +50,24 @@ describe('addPreviousRun', () => {
     expect(chart.series[0].name).toBe('Flow a [1]')
   })
 
+  it('is another line than those of the picked runs', () => {
+    const run = {
+      runLabel: '26 Dec, 09:00',
+      runLine: { text: '[1]', line: 'a' },
+    }
+    const item = line('a', run)
+    const chart = { id: 'chart', title: '', series: [item] }
+    const { series } = addPreviousRun(chart, { ...added, item: line('a') })
+    // The T0 of the picked run is in its label already
+    expect(series[0].name).toBe('Flow a [1]')
+    expect(series[1]).toMatchObject({
+      name: added.previousName,
+      runLabel: undefined,
+      runLine: undefined,
+      style: { 'stroke-dasharray': '10 3 2 3 2 3' },
+    })
+  })
+
   it('has other dashes than a series that is dashed already', () => {
     const item = line('a', { style: {} })
     const dashed = line('b', { style: { 'stroke-dasharray': '5 5' } })

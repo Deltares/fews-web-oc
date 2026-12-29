@@ -17,6 +17,7 @@ export interface DisplayRun {
   t0: Date
   /** Unknown when the task run of the series is not known */
   isCurrent?: boolean
+  isWhatIf?: boolean
 }
 
 export interface DisplayRunsInput {
@@ -212,6 +213,7 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       key: taskRunId ?? `${link.index}:${t0}`,
       index: link.index,
       taskRunId,
+      ...(taskRun?.whatIfScenario ? { isWhatIf: true } : {}),
       workflowId: taskRun?.workflowId,
       name: getRunName(link, taskRun, input.workflowName),
       t0: new Date(t0),
