@@ -1,20 +1,11 @@
-import {
-  computed,
-  onDeactivated,
-  onScopeDispose,
-  toValue,
-  useId,
-  watch,
-  type MaybeRefOrGetter,
-} from 'vue'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
-import { addRunStyles, countRuns } from '@/lib/charts/v5/runStyles'
+import { addRunStyles } from '@/lib/charts/v5/runStyles'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
-import { useShownRunsStore } from '@/stores/shownRuns'
 
 export interface RunStylesOptions {
   /** The chart is shown, by the engine that can draw the patterns */
@@ -40,10 +31,7 @@ export function useRunDates(runs: MaybeRefOrGetter<readonly DisplayRun[]>) {
     needsAll.value ? formatRunDate(t0, locale.value) : d(t0, 'shortDateTime')
 }
 
-/**
- * The charts of a display in which each run is recognised without its color,
- * and the numbers of those runs for the marks in the panels and on the map.
- */
+/** The charts of a display in which each run is recognised without its color */
 export function useRunStyles(options: RunStylesOptions) {
   const { t } = useI18n()
   const formatDate = useRunDates(options.runs)
@@ -63,20 +51,6 @@ export function useRunStyles(options: RunStylesOptions) {
       severalLines,
     })
   })
-
-  const store = useShownRunsStore()
-  const id = useId()
-  const numbers = computed(() => {
-    if (!toValue(options.enabled)) return []
-    const series = toValue(options.charts).flatMap((chart) => chart.series)
-    if (countRuns(series, toValue(options.forecastLegend)) < 2) return []
-    return toValue(options.runs).flatMap(({ taskRunId, index }) =>
-      taskRunId && index !== undefined ? [[taskRunId, index] as const] : [],
-    )
-  })
-  watch(numbers, (next) => store.setRuns(id, next), { immediate: true })
-  onDeactivated(() => store.setRuns(id, []))
-  onScopeDispose(() => store.setRuns(id, []))
 
   return { charts }
 }

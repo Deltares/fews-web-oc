@@ -191,6 +191,11 @@ test('shows the current run as a mark and the picks on top', async ({
     '[2]',
     '[3]',
   ])
+  // The line of each run as in the charts
+  const lines = component.getByTestId('run-mark').locator('line')
+  await expect(lines.nth(0)).not.toHaveAttribute('stroke-dasharray')
+  await expect(lines.nth(1)).toHaveAttribute('stroke-dasharray', '9 4')
+  await expect(lines.nth(2)).toHaveAttribute('stroke-dasharray', '4 3')
   await expect(cards.nth(0).getByRole('checkbox')).toHaveCount(0)
   await expect(cards.nth(2)).toContainText('outside this period')
   await expect(component.getByText('2 picked')).toBeVisible()

@@ -18,6 +18,7 @@ import { createChartHandlersGroup } from '@/services/useChartHandlers'
 import { useRunStyles } from '@/services/useRunStyles'
 import { setThemeSetting } from '@/services/useTheme'
 import { systemTimeAuthority } from '@/services/system-time'
+import { useShownRunsStore } from '@/stores/shownRuns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 
@@ -258,6 +259,18 @@ export const Runs = defineComponent({
       forecastLegend: () =>
         props.unnumbered ? undefined : forecastLegend.value,
       series: resources,
+    })
+    // As `useDisplayRuns` does for a display with several runs
+    const shownRuns = useShownRunsStore()
+    watchEffect(() => {
+      const isSeveral = runs.value.length > 1
+      const numbers = isSeveral ? runs.value : []
+      shownRuns.setRuns(
+        'story',
+        numbers.flatMap(({ taskRunId, index }) =>
+          taskRunId && index ? [[taskRunId, index]] : [],
+        ),
+      )
     })
     const group = createChartHandlersGroup()
     const domain = ref<[Date, Date]>()

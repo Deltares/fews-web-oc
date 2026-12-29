@@ -57,7 +57,7 @@ test('nothing changes with one run', async ({ mount }) => {
   ])
   await expect(getTexts(component, /^T0/)).toHaveText(['T0'])
   await expect(getTexts(component, /^\[\d\]$/)).toHaveCount(0)
-  await expect(component.getByTestId('run-mark')).toHaveCount(0)
+  await expect(component.getByTestId('run-mark')).toHaveText([''])
 })
 
 test('a what-if run is one in words', async ({ mount }) => {

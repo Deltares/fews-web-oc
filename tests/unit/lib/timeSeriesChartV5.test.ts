@@ -131,6 +131,31 @@ describe('v5 static chart config', () => {
     expect(mark.data.valueAt(1, 2)).toBe(6)
   })
 
+  it('gives the members the pattern of their run, and none with one run', () => {
+    const member = createResource([{ x: new Date(0), y: 1 }])
+    member.ensemble = { requestKey: 'request', memberId: '1' }
+    const own = createChartSeries('forecast', 'line', ['request'])
+    const item = { ...own, style: { ...own.style, 'stroke-dasharray': '9 4' } }
+    const getDash = (series: typeof own) => {
+      const { marks } = toPlotConfig(
+        { id: 'subplot', title: '', series: [series] },
+        {},
+        defaultChartSettings.timeSeriesChart,
+        {},
+        { member },
+      )
+      const mark = marks![0]
+      if (!('data' in mark) || !('memberCount' in mark.data))
+        throw new Error('Expected a native ensemble mark')
+      const { members } = mark.options.get().resolved as {
+        members: { strokeDasharray?: string }
+      }
+      return members.strokeDasharray
+    }
+    expect(getDash({ ...item, runLabel: '28 Dec, 00:00' })).toBe('9 4')
+    expect(getDash(item)).toBeUndefined()
+  })
+
   it('highlights the hovered ensemble member only on ensemble marks', () => {
     const forecast = createChartSeries('forecast', 'line', ['request'])
     const observation = createChartSeries('observation', 'line', ['obs'])

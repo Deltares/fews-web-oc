@@ -147,13 +147,6 @@ function getRunLabels(
   return labels
 }
 
-export const countRuns = (
-  series: ChartSeries[],
-  forecastLegend?: string,
-): number =>
-  new Set(getRunKeys(series, forecastLegend).filter((key) => key !== undefined))
-    .size
-
 /**
  * The charts of a display with several runs, in which each run can be told
  * from the others without its color: by the pattern of its lines, the number at
