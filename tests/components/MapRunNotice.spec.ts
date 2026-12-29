@@ -346,9 +346,13 @@ test('says nothing of a run for a layer that it did not make', async ({
   // The run ends before the last observation
   await setRun(page, { outputEndTime: '2026-12-26T06:00:00Z' })
   await press(page, 'Choose a run')
-  await expect.poll(() => getLastPicture(page)).toMatch(/^chosen /)
+  await expect(
+    page.getByRole('button', { name: 'Select task run' }),
+  ).toContainText('No picture here')
   await slider(page).press('End')
   await expect(slider(page)).toHaveAttribute('aria-valuetext', /10:00/)
+  // Nothing is asked of a run that has nothing for the layer
+  await expect.poll(() => getLastPicture(page)).toMatch(/^null /)
   await expect(line(page)).toHaveText('newest 10:00 · 10 min ago')
   await expectNoRun(page)
 })

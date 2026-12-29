@@ -146,12 +146,10 @@ import {
 } from '@ui-sdk/vue/collapsible'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { color as parseColor } from 'd3'
 import ForecastRange from './ForecastRange.vue'
 import DataTable from '@/components/general/DataTable.vue'
 import RunMark from '@/components/timeseries/RunMark.vue'
-import { onColor } from '@/services/useBranding/palette'
-import { useRunColor } from '@/services/useRunColor'
+import { getCheckboxColors, useRunColor } from '@/services/useRunColor'
 import { useRunName } from '@/services/useRunName'
 import { useTaskRunDetails } from '@/services/useTaskRunDetails'
 import { useTaskRunsStore } from '@/stores/taskRuns'
@@ -173,6 +171,8 @@ interface Props {
   isCurrentUsersTask?: boolean
   /** A picked run that the list of the period does not hold */
   outsidePeriod?: boolean
+  /** The open display has nothing of a picked run */
+  noDataHere?: boolean
   /** Whether the map shows this run; undefined without a choice for it */
   onMap?: boolean
   /** Whether the controls of the row are in the tab order */
@@ -186,6 +186,7 @@ const {
   endTime,
   isCurrentUsersTask = false,
   outsidePeriod = false,
+  noDataHere = false,
   onMap = undefined,
   tabbable = true,
 } = defineProps<Props>()
@@ -201,21 +202,7 @@ const tabindex = computed(() => (tabbable ? undefined : -1))
 const color = computed(() => taskRunColorsStore.getColor(task.taskRunId))
 const row = useTemplateRef<HTMLElement>('row')
 const ownColor = useRunColor(color, row)
-/** The box in the color of the line, with a tick that is visible on it */
-const checkboxColors = computed(() => {
-  const { value } = ownColor
-  if (!value) {
-    return {
-      '--ui-brand': 'var(--ui-contrast)',
-      '--ui-brand-contrast': 'var(--ui-surface)',
-    }
-  }
-  const hex = parseColor(value)?.formatHex()
-  return {
-    '--ui-brand': value,
-    ...(hex ? { '--ui-brand-contrast': onColor(hex) } : {}),
-  }
-})
+const checkboxColors = computed(() => getCheckboxColors(ownColor.value))
 
 const expanded = defineModel<boolean>('expanded', {
   required: false,
@@ -238,6 +225,7 @@ const state = computed(() =>
   [
     isPicked.value && task.isCurrent ? t('workflow.current') : '',
     outsidePeriod ? t('workflow.outsidePeriod') : '',
+    noDataHere ? t('workflow.noDataHere') : '',
   ]
     .filter(Boolean)
     .join(' · '),

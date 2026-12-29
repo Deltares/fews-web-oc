@@ -1,3 +1,4 @@
+import { color as parseColor } from 'd3'
 import { shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { usePlaceTheme } from '@/components/ui/theme/placeTheme'
 import {
@@ -5,6 +6,7 @@ import {
   resolveChartColorContext,
   resolveColorOnElement,
 } from '@/lib/table/adjustHeaderColor'
+import { onColor } from '@/services/useBranding/palette'
 import { useTheme } from '@/services/useTheme'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
@@ -59,4 +61,19 @@ export function useRunColor(
     { immediate: true, flush: 'post' },
   )
   return adjusted
+}
+
+/** The box in the color of the line, with a tick that is visible on it */
+export function getCheckboxColors(ownColor: string | undefined) {
+  if (!ownColor) {
+    return {
+      '--ui-brand': 'var(--ui-contrast)',
+      '--ui-brand-contrast': 'var(--ui-surface)',
+    }
+  }
+  const hex = parseColor(ownColor)?.formatHex()
+  return {
+    '--ui-brand': ownColor,
+    ...(hex ? { '--ui-brand-contrast': onColor(hex) } : {}),
+  }
 }

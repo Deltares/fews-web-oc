@@ -1,0 +1,184 @@
+/** Picked runs in the address: a map with the panel of the runs */
+import { expect, test, type Page } from '@playwright/test'
+import { expectNoViolations } from './axe'
+
+const story = 'spatialdisplay/MapState/Default'
+const chosen = '/?runs=chosen&mapRun=chosen'
+const gone = '/?runs=mc0:7,chosen&mapRun=mc0:7'
+
+interface StoryService {
+  requests: { request: string; taskRun: string | null }[]
+  runQueries: Record<string, string>[]
+  runsFail: boolean
+  runsWait: boolean
+  isChosenUnlisted: boolean
+  chosenRun?: Record<string, unknown>
+  release: () => void
+}
+
+const press = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true }).click()
+const plate = (page: Page) => page.getByTestId('map-run')
+const panel = (page: Page) => page.getByTestId('panel')
+const address = (page: Page) => page.getByTestId('address')
+
+const change = (page: Page, next: Partial<StoryService>) =>
+  page.evaluate((next) => {
+    const { storyService } = window as unknown as { storyService: StoryService }
+    Object.assign(storyService, next)
+  }, next)
+const read = (page: Page) =>
+  page.evaluate(() => {
+    const { storyService } = window as unknown as { storyService: StoryService }
+    const { requests, runQueries } = storyService
+    return JSON.parse(JSON.stringify({ requests, runQueries })) as StoryService
+  })
+const getLastRun = async (page: Page) =>
+  (await read(page)).requests
+    .filter(({ request }) => request === 'GetMap')
+    .at(-1)?.taskRun
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 900 })
+  await page.clock.install({ time: new Date('2026-12-26T10:10:00Z') })
+})
+
+const base = { width: 1200, height: 560, runs: 'older' }
+
+test('a link shows the picked run on the map and in the panel', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { ...base, address: chosen, panel: 'runs' })
+  await expect(plate(page)).toContainText('Not the current run', {
+    useInnerText: true,
+  })
+  await expect(panel(page).getByText('1 picked', { exact: true })).toBeVisible()
+  await expect(
+    panel(page).locator('[data-task-run-id="chosen"]').getByRole('checkbox'),
+  ).toBeChecked()
+  await expect.poll(() => getLastRun(page)).toBe('chosen')
+  // At the time of now, as when the run is picked here
+  await expect(
+    page.getByRole('slider', { name: 'Selected time' }),
+  ).toHaveAttribute('aria-valuetext', /10:00/)
+  // The map asked for no other run on its way
+  const { requests } = await read(page)
+  const pictures = requests.filter(({ request }) => request === 'GetMap')
+  expect(pictures.every(({ taskRun }) => taskRun === 'chosen')).toBe(true)
+  await expectNoViolations(page, '[data-testid="panel"]')
+
+  await panel(page)
+    .getByRole('button', { name: /^Clear/ })
+    .click()
+  await expect(address(page)).toHaveText('/')
+  await expect(plate(page)).toBeHidden()
+  await expect.poll(() => getLastRun(page)).toBeNull()
+})
+
+test('the run stays over charts, and over a layer without a picture', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, { ...base, address: chosen, panel: 'runs' })
+  await expect(plate(page)).toBeVisible()
+  await change(page, {
+    chosenRun: {
+      id: 'chosen',
+      current: false,
+      status: 'completed fully successful',
+      workflowId: 'rain',
+      time0: '2026-12-25T00:00:00Z',
+      dispatchTime: '2026-12-25T20:30:00Z',
+      topologyAssociations: { layerIds: ['rain', 'fog'] },
+    },
+  })
+  await change(page, { isChosenUnlisted: true })
+  await press(page, 'Refresh')
+  await press(page, 'Refresh forecasts')
+  await expect(
+    panel(page).locator('[data-task-run-id="chosen"]'),
+  ).toContainText('no data on this display')
+  await press(page, 'Charts')
+  await expect(plate(page)).toHaveCount(0)
+  await press(page, 'Map')
+  await expect(plate(page)).toContainText('Not the current run', {
+    useInnerText: true,
+  })
+  await expect.poll(() => getLastRun(page)).toBe('chosen')
+
+  await press(page, 'Layer Snow')
+  await expect(plate(page)).toContainText(
+    'Shows the current run · Reach model · T0 25 Dec 00:00 has no picture here',
+    { useInnerText: true },
+  )
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await expect(plate(page).locator('.mdi-alert')).toHaveCount(0)
+  await expect(address(page)).toHaveText(chosen)
+  await expectNoViolations(page, '[data-testid="panel"]')
+
+  await press(page, 'Layer Rain')
+  await expect(plate(page)).toContainText('Not the current run', {
+    useInnerText: true,
+  })
+  await expect.poll(() => getLastRun(page)).toBe('chosen')
+})
+
+test('names a run that is gone, and removes it', async ({ mount, page }) => {
+  await mount(story, { ...base, address: gone, panel: 'runs' })
+  await expect(plate(page)).toContainText(
+    'Shows the current run · the picked run is no longer in FEWS',
+    { useInnerText: true },
+  )
+  const row = panel(page).locator('[data-task-run-id="mc0:7"]')
+  await expect(row).toContainText('Run no longer in FEWS')
+  await expect(row).toContainText('mc0:7')
+  await expect(panel(page).getByText('2 picked', { exact: true })).toBeVisible()
+  const { requests, runQueries } = await read(page)
+  expect(requests.map(({ taskRun }) => taskRun)).not.toContain('mc0:7')
+  // One request for the two, later ones are not for the run that is gone
+  const asked = runQueries.filter((query) => query.taskRunIds)
+  expect(asked.filter((query) => query.taskRunIds.includes('mc0:7'))).toEqual([
+    expect.objectContaining({ taskRunIds: 'mc0:7,chosen' }),
+  ])
+  await expectNoViolations(page, '[data-testid="panel"]')
+
+  await row.getByRole('checkbox').click()
+  await expect(row).toHaveCount(0)
+  await expect(plate(page)).toBeHidden()
+  await expect(address(page)).toHaveText('/?runs=chosen')
+})
+
+test('a failed request is not a run that is gone', async ({ mount, page }) => {
+  const props = { ...base, address: chosen, panel: 'runs', runsAnswer: 'fail' }
+  await mount(story, props)
+  const row = panel(page).locator('[data-task-run-id="chosen"]')
+  await expect(row).toContainText('Run not loaded')
+  await expect(plate(page)).toContainText('the picked run is not loaded', {
+    useInnerText: true,
+  })
+  await change(page, { runsFail: false })
+  await row.getByRole('button', { name: 'Try again' }).click()
+  await expect(plate(page)).toContainText('Not the current run', {
+    useInnerText: true,
+  })
+  await expect(row).not.toContainText('Run not loaded')
+  await expect.poll(() => getLastRun(page)).toBe('chosen')
+  await expect(address(page)).toHaveText(chosen)
+})
+
+test('no picture is asked for while the run is not known', async ({
+  mount,
+  page,
+}) => {
+  const props = { ...base, address: chosen, panel: 'runs', runsAnswer: 'wait' }
+  await mount(story, props)
+  const row = panel(page).locator('[data-task-run-id="chosen"]')
+  await expect(row).toContainText('Loading run…')
+  await expect(plate(page)).toBeHidden()
+  await page.waitForTimeout(300)
+  expect(await getLastRun(page)).toBeUndefined()
+  await change(page, { runsWait: false })
+  await press(page, 'Answer now')
+  await expect.poll(() => getLastRun(page)).toBe('chosen')
+})
