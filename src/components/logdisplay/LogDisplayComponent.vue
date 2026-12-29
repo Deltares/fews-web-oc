@@ -23,7 +23,7 @@
           :items="
             logLevels.map((value) => ({
               value,
-              label: levelToTitle(value),
+              label: levelToTitle(value, t),
               icon: levelToIcon(value),
             }))
           "
@@ -149,6 +149,7 @@ import { DateTime } from 'luxon'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, computed, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
 import DateSeparator from './DateSeparator.vue'
@@ -192,6 +193,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 // Below 1024px the 350px filters drawer next to the main drawer would leave
 // too little room for the log, so it is an overlay, closed at start
 const { mdAndDown } = useBreakpoints()

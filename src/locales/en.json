@@ -1031,6 +1031,13 @@
     "deleteMessage": "Delete message",
     "deleteConfirmation": "Delete this message?",
     "logCount": "{count} log | {count} logs",
+    "levelFilter": "Log levels",
+    "level": {
+      "INFO": "Information",
+      "WARN": "Warning",
+      "ERROR": "Error",
+      "CRITICAL": "Critical"
+    },
     "manual": {
       "anonymousUser": "Anonymous User"
     },

@@ -1030,6 +1030,13 @@
     "deleteMessage": "Nachricht löschen",
     "deleteConfirmation": "Diese Nachricht löschen?",
     "logCount": "{count} Meldung | {count} Meldungen",
+    "levelFilter": "Meldungsstufen",
+    "level": {
+      "INFO": "Information",
+      "WARN": "Warnung",
+      "ERROR": "Fehler",
+      "CRITICAL": "Kritisch"
+    },
     "manual": {
       "anonymousUser": "Anonymer Benutzer"
     },
