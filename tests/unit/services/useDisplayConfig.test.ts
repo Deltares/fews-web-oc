@@ -2,6 +2,7 @@ import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import { createPinia, setActivePinia } from 'pinia'
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -13,8 +14,10 @@ import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import {
   useDisplayConfig,
   useDisplayConfigFilter,
+  type DisplayRole,
   type UseDisplayConfigReturn,
 } from '@/services/useDisplayConfig'
+import { loadLocale } from '@/plugins/i18n'
 import { useAlertsStore } from '@/stores/alerts'
 
 vi.mock('@/stores/taskRunColors', () => ({
@@ -25,6 +28,8 @@ interface Asked {
   subject: string
   taskRunIds: string
   answer: () => Promise<void>
+  /** An answer of a node without displays */
+  answerNothing: () => Promise<void>
   fail: () => Promise<void>
 }
 const asked: Asked[] = []
@@ -47,6 +52,10 @@ function hold(filter: Record<string, unknown>) {
         })
         return flush()
       },
+      answerNothing: () => {
+        resolve({ results: [] })
+        return flush()
+      },
       fail: () => {
         reject(new Error('offline'))
         return flush()
@@ -54,6 +63,8 @@ function hold(filter: Record<string, unknown>) {
     })
   })
 }
+
+beforeAll(() => loadLocale('en-GB'))
 
 const unhandled = vi.fn()
 let scope: EffectScope
@@ -80,6 +91,9 @@ afterEach(() => {
 
 const subject = ref('')
 const picks = ref<string[]>([])
+
+const PICKS = 'The picked runs could not be loaded. The charts show the'
+const messages = () => useAlertsStore().alerts.map((alert) => alert.message)
 
 const cases = {
   'of a node': () =>
@@ -172,5 +186,119 @@ describe.each(Object.entries(cases))('the display %s', (_, create) => {
     expect(title()).toBe('second')
     expect(alerts()).toEqual([])
     expect(unhandled).not.toHaveBeenCalled()
+  })
+})
+
+test('has no display of a former node when the new one has none', async () => {
+  subject.value = 'first'
+  picks.value = []
+  const display = scope.run(cases['of a node'])!
+  await asked[0].answer()
+  expect(display.displayConfig.value?.title).toBe('first')
+  subject.value = 'second'
+  await nextTick()
+  await asked[1].answerNothing()
+  expect(display.displayConfig.value).toBeNull()
+})
+
+describe('the message of a failed request', () => {
+  beforeEach(() => {
+    subject.value = 'first'
+    picks.value = []
+  })
+
+  async function change(to: { subject?: string; picks?: string[] }) {
+    if (to.subject) subject.value = to.subject
+    if (to.picks) picks.value = to.picks
+    await nextTick()
+  }
+
+  const create = (role?: DisplayRole) => () =>
+    useDisplayConfigFilter(
+      'https://example.test/rest',
+      () => ({ filterId: subject.value }),
+      picks,
+      role,
+    )
+
+  test('goes with the next answer, and comes with a new failure', async () => {
+    scope.run(create())
+    await asked[0].fail()
+    expect(messages()).toEqual(['Could not load the data of this display.'])
+
+    await change({ subject: 'second' })
+    await asked[1].answer()
+    expect(messages()).toEqual([])
+
+    await change({ subject: 'third' })
+    await asked[2].fail()
+    expect(messages()).toHaveLength(1)
+    // Also after the user has closed it
+    useAlertsStore().removeAlert(useAlertsStore().alerts[0].id)
+    await change({ subject: 'fourth' })
+    await asked[3].fail()
+    expect(messages()).toHaveLength(1)
+  })
+
+  test('says that the picks failed when the earlier display stays', async () => {
+    scope.run(create())
+    await asked[0].answer()
+    await change({ picks: ['a'] })
+    await asked[1].fail()
+    expect(messages()).toEqual([`${PICKS} earlier choice.`])
+
+    // Back to what is on screen: nothing is missing when that fails too
+    await change({ picks: [] })
+    await asked[2].fail()
+    expect(messages()).toEqual([])
+  })
+
+  test('is one for several loaders, and stays while one still fails', async () => {
+    scope.run(create())
+    scope.run(create())
+    await asked[0].fail()
+    await asked[1].fail()
+    expect(messages()).toHaveLength(1)
+
+    await change({ subject: 'second' })
+    await asked[2].answer()
+    expect(messages()).toHaveLength(1)
+    await asked[3].answer()
+    expect(messages()).toEqual([])
+  })
+
+  test('goes with the display that it was about', async () => {
+    const window = effectScope()
+    window.run(create())
+    await asked[0].fail()
+    window.stop()
+    expect(messages()).toEqual([])
+  })
+
+  test.each([
+    ['overview' as const, /full period/],
+    ['profile' as const, /^The vertical profile could not be loaded/],
+  ])('says what of the %s failed, not the display', async (role, text) => {
+    scope.run(create(role))
+    await asked[0].fail()
+    expect(messages()).toEqual([expect.stringMatching(text)])
+  })
+
+  test('is not there when the earlier overview stays', async () => {
+    scope.run(create('overview'))
+    await asked[0].answer()
+    await change({ picks: ['a'] })
+    await asked[1].fail()
+    expect(messages()).toEqual([])
+  })
+
+  test('says that the profile has the earlier choice of runs', async () => {
+    scope.run(create('profile'))
+    await asked[0].answer()
+    await change({ picks: ['a'] })
+    await asked[1].fail()
+    expect(messages()).toEqual([
+      expect.stringMatching(/vertical profile.*earlier choice/),
+    ])
   })
 })

@@ -890,9 +890,13 @@
   "timeSeries": {
     "close": "Zeitreihen schließen",
     "display": "Anzeige",
+    "fullPeriodNotLoaded": "Der gesamte Zeitraum der Daten konnte nicht geladen werden. Die Übersicht unter dem Diagramm hat einen Standardzeitraum.",
     "map": "Karte",
     "maximize": "Zeitreihen maximieren",
     "notLoaded": "Die Daten dieser Anzeige konnten nicht geladen werden.",
+    "picksNotLoaded": "Die ausgewählten Läufe konnten nicht geladen werden. Die Diagramme zeigen die vorherige Auswahl.",
+    "profileNotLoaded": "Das Vertikalprofil konnte nicht geladen werden.",
+    "profilePicksNotLoaded": "Die ausgewählten Läufe konnten im Vertikalprofil nicht geladen werden. Es zeigt die vorherige Auswahl.",
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
     "searchPlots": "Diagramme suchen",
