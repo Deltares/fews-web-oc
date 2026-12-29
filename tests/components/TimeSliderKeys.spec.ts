@@ -296,3 +296,76 @@ test('with two displays they are for the one with the focus, else for none', asy
   await expect(time(page, 'second')).toHaveText('15:00')
   await expect(time(page, 'first')).toHaveText('14:00')
 })
+
+test('work while the focus is in a server report', async ({ mount, page }) => {
+  const component = await mount(story('Report'))
+  const report = component.frameLocator('iframe')
+  await report.getByRole('button', { name: 'In the report' }).click()
+
+  await page.keyboard.press('l')
+  await expect(time(page)).toHaveText('15:00')
+  await page.keyboard.down('l')
+  await page.waitForTimeout(HELD)
+  await page.keyboard.down('l')
+  await page.keyboard.up('l')
+  await expect(time(page)).toHaveText('17:00')
+  await page.keyboard.press('n')
+  await expect(followButton(page)).toHaveAttribute('aria-pressed', 'true')
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByTestId('searches')).toHaveText('1')
+  await page.keyboard.press('?')
+  await expect(
+    page.getByRole('dialog', { name: 'Keyboard shortcuts' }),
+  ).toBeVisible()
+})
+
+test('leave the typing and the own keys of a report to it', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story('Report'))
+  const report = component.frameLocator('iframe')
+  const remark = report.getByRole('textbox', { name: 'Remark' })
+  await remark.click()
+  await page.keyboard.type('jkln?')
+  await expect(remark).toHaveValue('jkln?')
+
+  const editor = report.getByRole('textbox', { name: 'Editor' })
+  await editor.click()
+  await page.keyboard.type('jkln')
+  await expect(editor).toContainText('jkln')
+
+  await report.getByRole('option', { name: 'one' }).focus()
+  await page.keyboard.press('l')
+
+  await report.getByRole('button', { name: 'Own keys' }).click()
+  await page.keyboard.press('l')
+  await expect(report.locator('#heard')).toHaveText('l')
+
+  await expect(time(page)).toHaveText('14:00')
+  await expect(
+    page.getByRole('dialog', { name: 'Keyboard shortcuts' }),
+  ).toBeHidden()
+})
+
+test('a report of another origin keeps its keys, without an error', async ({
+  mount,
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  const component = await mount(story('Report'), { isOtherOrigin: true })
+  const button = component
+    .frameLocator('iframe')
+    .getByRole('button', { name: 'In the report' })
+  await button.focus()
+  await expect(button).toBeFocused()
+  await page.keyboard.press('l')
+  await page.waitForTimeout(HELD)
+  await expect(time(page)).toHaveText('14:00')
+  expect(errors).toEqual([])
+})

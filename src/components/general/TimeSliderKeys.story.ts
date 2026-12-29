@@ -10,6 +10,7 @@ import {
   UiMenuTrigger,
 } from '@/components/ui/menu'
 import KeyboardShortcutsDialog from '@/components/dialog/KeyboardShortcutsDialog.vue'
+import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { setupShortcutStory } from '@/components/shortcuts/storySetup'
 import { useDefinedShortcut } from '@/services/useShortcut'
 import { showShortcutHints } from '@/services/useShortcut/hints'
@@ -170,6 +171,44 @@ export const TwoDisplays = defineComponent({
         h(UiButton, null, () => 'Elsewhere'),
         h(Display, { name: 'first' }),
         h(Display, { name: 'second' }),
+      ])
+  },
+})
+
+const report = `<!doctype html><html><head><title>Bulletin</title></head><body>
+  <h1>Bulletin</h1>
+  <button>In the report</button>
+  <input aria-label="Remark">
+  <div contenteditable="true" aria-label="Editor" role="textbox">Text</div>
+  <ul role="listbox" aria-label="Choice"><li role="option" tabindex="0">one</li></ul>
+  <button id="own">Own keys</button>
+  <output id="heard"></output>
+  <script>
+    document.getElementById('own').addEventListener('keydown', (event) => {
+      event.preventDefault()
+      document.getElementById('heard').textContent = event.key
+    })
+  </script>
+</body></html>`
+
+const blob = (html: string) =>
+  URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+
+/** A server report next to a slider; `isOtherOrigin` for a foreign one */
+export const Report = defineComponent({
+  props: { isOtherOrigin: { type: Boolean, default: false } },
+  setup(props) {
+    const { isDialogOpen, searches } = setup(true)
+    // A data address is of an origin of its own
+    const src = props.isOtherOrigin
+      ? `data:text/html,${encodeURIComponent(report)}`
+      : blob(report)
+    return () =>
+      h('div', [
+        h(ReactiveIframe, { src, style: { width: '600px' } }),
+        h(Display, { name: 'map' }),
+        h('output', { 'data-testid': 'searches' }, String(searches.value)),
+        shortcutsDialog(isDialogOpen),
       ])
   },
 })

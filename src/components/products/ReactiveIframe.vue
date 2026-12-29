@@ -17,6 +17,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { restoreBlockedStyles } from '@/lib/css/blockedStyles'
 import { setDocumentStyles } from '@/lib/css/documentStyles'
+import { passOnShortcutKeys } from '@/services/useShortcut/frame'
 
 const RESIZE_MESSAGE_TYPE = 'reactive-iframe-resize'
 
@@ -188,6 +189,7 @@ function onLoad(event: Event) {
     restoreBlockedStyles(contentDoc)
     contentDoc.addEventListener('click', followLinkWithinPage)
   }
+  passOnShortcutKeys(iframeElement)
 }
 
 /**
