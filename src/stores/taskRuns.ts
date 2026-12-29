@@ -13,16 +13,8 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
   const keptTaskRuns = ref<TaskRun[]>([])
   /** The picks that a map does not go to by itself */
   const idsLeftOffMaps = ref(new Set<string>())
-  /** Of a run the previous one, by their ids, as far as that is known */
+  /** Of a run the previous one, by their ids, as a search found it */
   const previousRunIds = ref(new Map<string, string>())
-
-  function setPreviousRuns(
-    pairs: readonly [taskRunId: string, previousTaskRunId: string][],
-  ) {
-    for (const [taskRunId, previousTaskRunId] of pairs) {
-      previousRunIds.value.set(taskRunId, previousTaskRunId)
-    }
-  }
 
   function getTaskRunById(taskRunId: string | undefined) {
     if (!taskRunId) return
@@ -151,7 +143,6 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     selectedTaskRunIds,
     mapTaskRunIds,
     previousRunIds,
-    setPreviousRuns,
     sortedCurrentTaskRuns,
     sortedSelectedTaskRuns,
     getTaskRunById,

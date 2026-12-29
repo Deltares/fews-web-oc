@@ -129,7 +129,7 @@ describe('usePreviousRun', () => {
     const { isOn } = setup()
     const store = useTaskRunsStore()
     store.toggleTaskRun(run('before'))
-    store.setPreviousRuns([['now', 'before']])
+    store.previousRunIds.set('now', 'before')
     expect(isOn.value).toBe(true)
     store.clearSelectedTaskRuns()
     expect(isOn.value).toBe(false)
@@ -169,7 +169,49 @@ describe('usePreviousRun', () => {
     expect(isOn.value).toBe(true)
   })
 
+  it('forgets a failure when the button is pressed by a tick', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { press, state, isOn } = setup()
+    await press()
+    await press()
+    mocks.find.mockRejectedValueOnce(new Error('offline'))
+    await press()
+    expect(state.value).toEqual({ type: 'failed' })
+
+    useTaskRunsStore().toggleTaskRun(run('before'))
+    expect(isOn.value).toBe(true)
+    expect(state.value).toBeUndefined()
+    useTaskRunsStore().toggleTaskRun(run('before'))
+    expect(state.value).toBeUndefined()
+  })
+
+  it('keeps the note while "Try again" searches', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.find.mockRejectedValueOnce(new Error('offline'))
+    const { press, state, retry, answer } = setup()
+    await press()
+    expect(answer.value).toBe('failed')
+    mocks.find.mockReturnValue(new Promise(() => {}))
+    retry()
+    expect(state.value).toEqual({ type: 'searching' })
+    expect(answer.value).toBeUndefined()
+  })
+
   it.each([
+    [
+      'a tick that is taken away',
+      () => {
+        useTaskRunsStore().toggleTaskRun(run('other'))
+        useTaskRunsStore().toggleTaskRun(run('other'))
+      },
+    ],
+    [
+      '"Clear"',
+      () => {
+        useTaskRunsStore().toggleTaskRun(run('other'))
+        useTaskRunsStore().clearSelectedTaskRuns()
+      },
+    ],
     ['a second press', (chart: ReturnType<typeof setup>) => chart.toggle()],
     [
       'another display',
@@ -244,13 +286,48 @@ describe('usePreviousRun', () => {
   it('is not there without a filter, or for measurements alone', () => {
     const chart = setup()
     expect(chart.isAvailable.value).toBe(true)
-    chart.setSeries(
-      series('measured', 'import'),
-      series('flow', 'now', 'a [1]'),
-    )
+    // Beside a run [1] a task run without number is that of e.g. an import
+    chart.config.value = { ...chart.config.value, forecastLegend: '[1] run' }
+    chart.setSeries(series('measured', 'import'))
+    expect(chart.isAvailable.value).toBe(false)
+    chart.config.value = { ...chart.config.value, forecastLegend: undefined }
     chart.setSeries(series('flow', 'now'))
+    expect(chart.isAvailable.value).toBe(true)
     chart.config.value = { ...chart.config.value, filter: undefined }
     expect(chart.isAvailable.value).toBe(false)
+  })
+
+  it('does not search before a run that was just taken away', async () => {
+    const { press, setSeries, config } = setup()
+    // Until the display is asked again it still has the series of the pick
+    config.value = { ...config.value, pickedTaskRunIds: ['before'] }
+    setSeries(series('old', 'before'), series('flow', 'now'))
+    await press()
+    expect(mocks.find.mock.calls[0][1]).toBe('now')
+  })
+
+  it('shows no note for a series that is chosen elsewhere', async () => {
+    const { setSeries, chooseSeries, state, choices, resources } = setup()
+    resources.value = {
+      ...resources.value,
+      level: { header: { identity: 'level' } } as Series,
+    }
+    setSeries(series('flow', 'now'), series('level', 'inland'))
+    chooseSeries('level')
+    expect(state.value).toBeUndefined()
+    expect(choices.value).toEqual([])
+  })
+
+  it('closes the choice of the note in another display', async () => {
+    mocks.find.mockResolvedValue('none')
+    const { press, setSeries, choices, choice, state, config } = setup()
+    setSeries(series('flow', 'now'), series('level', 'inland'))
+    await press()
+    choice.value = choices.value[1].value
+    expect(state.value).toEqual({ type: 'choice' })
+
+    config.value = { ...config.value, title: 'Other' }
+    expect(state.value).toBeUndefined()
   })
 
   it('has a choice for a display with several runs', async () => {

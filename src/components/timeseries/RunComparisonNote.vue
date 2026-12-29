@@ -7,7 +7,7 @@
     ref="note"
     :tabindex="isScrollable ? 0 : -1"
     :aria-label="t(isPreviousRun ? 'previousRun.show' : 'runComparison.show')"
-    :aria-busy="state.type === 'loading'"
+    :aria-busy="state.type === 'loading' || state.type === 'searching'"
     :class="
       several
         ? 'tw:max-h-[min(40%,max(7.25rem,100%-15.5rem))]'
@@ -150,6 +150,11 @@ watch(canRetry, async () => {
   note.value?.focus({ preventScroll: true })
 })
 
+defineExpose({
+  focus: () => note.value?.focus({ preventScroll: true }),
+  hasFocus: () => !!note.value?.contains(document.activeElement),
+})
+
 /** Two runs are compared in sentences, more in a table */
 const ready = computed(() =>
   props.state.type === 'two' ? props.state : undefined,
@@ -159,6 +164,7 @@ const several = computed(() =>
 )
 const PREVIOUS_RUN_TYPES = new Set<string>([
   'choice',
+  'searching',
   'failed',
   'none',
   'unknownRun',
@@ -182,6 +188,8 @@ const message = computed(() => {
     case 'several':
     case 'choice':
       return undefined
+    case 'searching':
+      return t('common.loading')
     case 'notInRun':
       return t('previousRun.state.notInRun', { series: state.series })
     case 'notLoaded':

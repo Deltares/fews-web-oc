@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { getSeriesIdentity } from '@/lib/timeseries/seriesIdentity'
-import {
-  findPreviousOfCurrent,
-  findPreviousRun,
-  type ModelRun,
-} from './previousRun'
+import { findPreviousRun, type ModelRun } from './previousRun'
 
 const run = (id: string, time0: string, options: object = {}) =>
   ({
@@ -76,27 +72,6 @@ describe('findPreviousRun of a what-if run', () => {
   it('takes one with the same scenario, by either name', () => {
     const other = run('other', '25T20', { whatIfId: 'dry' })
     expect(findPreviousRun(current, [other])).toBe(other)
-  })
-})
-
-describe('findPreviousOfCurrent', () => {
-  const runs = [
-    run('current', '26T08', { current: true }),
-    run('before', '25T08'),
-    run('first', '24T08'),
-    run('inland', '26T08', { current: true, workflowId: 'inland' }),
-  ]
-
-  it('names the previous run of each current run that has one', () => {
-    expect(findPreviousOfCurrent(runs, -Infinity)).toEqual([
-      ['current', 'before'],
-    ])
-  })
-
-  it('names none that started before the time of the list', () => {
-    const since = Date.parse('2026-12-25T08:00:00Z')
-    expect(findPreviousOfCurrent(runs, since)).toHaveLength(1)
-    expect(findPreviousOfCurrent(runs, since + 1)).toEqual([])
   })
 })
 

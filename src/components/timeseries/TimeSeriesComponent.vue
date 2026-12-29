@@ -180,6 +180,7 @@
     </UiWindow>
     <RunComparisonNote
       v-if="comparisonState"
+      ref="comparisonNote"
       :choice="comparisonChoice"
       :state="comparisonState"
       :choices="comparisonChoices"
@@ -188,6 +189,7 @@
     />
     <RunComparisonNote
       v-if="previousRunState"
+      ref="previousRunNote"
       v-model:choice="previousRunChoice"
       :state="previousRunState"
       :choices="previousRunChoices"
@@ -687,6 +689,7 @@ const {
   toggle: togglePreviousRun,
   retry: retryPreviousRun,
   state: previousRunState,
+  answer: previousRunAnswer,
   choices: previousRunChoices,
   choice: previousRunChoice,
   chooseSeries: choosePreviousRunOf,
@@ -708,8 +711,30 @@ const {
 })
 const previousRunSwitch = computed(() =>
   hasPreviousRun.value
-    ? { isOn: isPreviousRunOn.value, isBusy: isPreviousRunBusy.value }
+    ? {
+        isOn: isPreviousRunOn.value,
+        isBusy: isPreviousRunBusy.value,
+        answer: previousRunAnswer.value,
+      }
     : null,
+)
+// "Try again" can take its note away before there is another one: the note
+// that comes next takes the focus, unless the user moved on
+const comparisonNote = useTemplateRef('comparisonNote')
+const previousRunNote = useTemplateRef('previousRunNote')
+let isNoteFocusLost = false
+watch(previousRunState, (state) => {
+  if (!state && previousRunNote.value?.hasFocus()) isNoteFocusLost = true
+})
+watch(
+  [previousRunNote, comparisonNote],
+  () => {
+    const note = previousRunNote.value ?? comparisonNote.value
+    if (!isNoteFocusLost || !note) return
+    isNoteFocusLost = false
+    if (document.activeElement === document.body) note.focus()
+  },
+  { flush: 'post' },
 )
 /** The previous run is one of the series that are compared */
 function chooseComparedSeries(identity: string | undefined) {

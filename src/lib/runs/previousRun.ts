@@ -56,20 +56,3 @@ export function getNameWithoutIndex(name: string): string {
     .replaceAll(/\s+/g, ' ')
     .trim()
 }
-
-/**
- * The previous run of each current run, as far as a list of all runs that were
- * dispatched since a time tells. A run that started before that time can have
- * a later one that is not in the list, so it is not named.
- */
-export function findPreviousOfCurrent(
-  runs: readonly ModelRun[],
-  since: number,
-): [taskRunId: string, previousTaskRunId: string][] {
-  return runs.flatMap((run) => {
-    const previous = run.current ? findPreviousRun(run, runs) : undefined
-    return previous && Date.parse(previous.time0) >= since
-      ? [[run.id, previous.id]]
-      : []
-  })
-}

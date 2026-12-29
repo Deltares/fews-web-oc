@@ -45,11 +45,16 @@ export interface PreviousRunChoice {
   label: string
 }
 
+/** Why a search picked nothing */
+export type PreviousRunAnswer = NotFound | 'failed' | 'newerRun'
+
 /** What is said below the charts, beside the choice of the series */
 export type PreviousRunState =
   /** Nothing to say: only the choice of the series */
   | { type: 'choice' }
-  | { type: NotFound | 'failed' | 'newerRun' | 'notInDisplay' }
+  /** After "Try again", which the note has and so has to keep */
+  | { type: 'searching' }
+  | { type: PreviousRunAnswer | 'notInDisplay' }
   | { type: 'notInRun'; series: string }
 
 const isSeriesOfRun = (item: ChartSeries) =>
@@ -59,16 +64,21 @@ const isSeriesOfRun = (item: ChartSeries) =>
 
 /**
  * "Previous run" picks the previous run of the run of one series, as a tick in
- * the panel with the runs does, and is pressed while that run is picked. A
- * search is stopped in another display and for another series.
+ * the panel with the runs does, and is pressed while that run is picked. Which
+ * run is the previous one is only known from a search, so the button is not
+ * pressed for a run that was ticked before the first one. A search is stopped in
+ * another display, for another series and when a pick is taken away.
  */
 export function usePreviousRun(options: PreviousRunOptions) {
   const taskRunsStore = useTaskRunsStore()
   // Without a router in some places that show parts of the app
   const route = useRoute() as ReturnType<typeof useRoute> | undefined
   const chosen = ref<string>()
+  /** The user chose the series in the note, which then stays */
+  const isChosenInNote = ref(false)
   const search = shallowRef<AbortController>()
-  const failure = ref<NotFound | 'failed' | 'newerRun'>()
+  const isRetry = ref(false)
+  const failure = ref<PreviousRunAnswer>()
   function stop() {
     search.value?.abort()
     search.value = undefined
@@ -95,9 +105,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
         keys[index] === item.taskRunId &&
         isSeriesOfRun(item),
     )
-    const ofDisplay = ofRuns.filter(
-      (item) => !taskRunsStore.selectedTaskRunIds.includes(item.taskRunId!),
-    )
+    // Also a pick that was just taken away, which the display still has
+    const picked = [
+      ...taskRunsStore.selectedTaskRunIds,
+      ...(toValue(options.config).pickedTaskRunIds ?? []),
+    ]
+    const ofDisplay = ofRuns.filter((item) => !picked.includes(item.taskRunId!))
     // A line and its points can be two items for the same values
     return [
       ...new Map(
@@ -167,6 +180,33 @@ export function usePreviousRun(options: PreviousRunOptions) {
     stop,
     { flush: 'sync' },
   )
+  // What was chosen in the note is of one display
+  watch(
+    [() => route?.path, () => getViewKey(toValue(options.config))],
+    () => {
+      chosen.value = undefined
+      isChosenInNote.value = false
+    },
+    { flush: 'sync' },
+  )
+  // A late answer does not put a pick back after e.g. "Clear"
+  watch(
+    () => taskRunsStore.selectedTaskRunIds,
+    (ids, oldIds) => {
+      if (oldIds.every((id) => ids.includes(id))) return
+      isChosenInNote.value = false
+      if (search.value) stop()
+    },
+    { flush: 'sync' },
+  )
+  // Nothing failed for a button that is pressed, e.g. by a tick after a failure
+  watch(
+    [pickedId, failure],
+    () => {
+      if (pickedId.value) failure.value = undefined
+    },
+    { flush: 'sync' },
+  )
   onDeactivated(stop)
   tryOnScopeDispose(stop)
 
@@ -183,8 +223,9 @@ export function usePreviousRun(options: PreviousRunOptions) {
     useTaskRunColorsStore().releaseColor(id)
   }
 
-  async function find() {
+  async function find({ retry = false } = {}) {
     stop()
+    isRetry.value = retry
     const item = choice.value?.item
     if (!item) return
     // The previous run of a run that the display does not know
@@ -203,7 +244,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
       if (controller.signal.aborted) return
       if (typeof found === 'string') failure.value = found
       else {
-        taskRunsStore.setPreviousRuns([[item.taskRunId!, found.taskRunId]])
+        taskRunsStore.previousRunIds.set(item.taskRunId!, found.taskRunId)
         pick(found)
         options.onAsk(getIdentity(item))
       }
@@ -248,11 +289,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
   const hasChoice = computed(
     () =>
       new Set(candidates.value.map((item) => item.taskRunId)).size > 1 &&
-      (chosen.value !== undefined || !!pickedId.value || !!failure.value),
+      (isChosenInNote.value || !!pickedId.value || !!failure.value),
   )
 
   const state = computed<PreviousRunState | undefined>(() => {
     if (!isAvailable.value) return undefined
+    if (search.value && isRetry.value) return { type: 'searching' }
     if (failure.value) return { type: failure.value }
     const missing = pickedId.value ? getMissing(pickedId.value) : undefined
     if (missing) return missing
@@ -265,8 +307,10 @@ export function usePreviousRun(options: PreviousRunOptions) {
     isOn: computed(() => !!pickedId.value),
     isBusy: computed(() => !!search.value),
     toggle,
-    retry: () => void find(),
+    retry: () => void find({ retry: true }),
     state,
+    /** For readers, who do not get what a note has when it appears */
+    answer: computed(() => (isAvailable.value ? failure.value : undefined)),
     /** The series to choose from, when they are of more than one run */
     choices: computed<PreviousRunChoice[]>(() =>
       hasChoice.value
@@ -277,6 +321,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
       get: () => choice.value?.value,
       set: (value) => {
         chosen.value = value
+        isChosenInNote.value = true
         options.onAsk(getIdentity(choice.value!.item))
       },
     }),

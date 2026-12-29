@@ -252,6 +252,7 @@ const states: Record<string, RunComparisonState | PreviousRunState> = {
       previous: { type: 'fromStart' },
     })),
   }),
+  searching: { type: 'searching' },
   failed: { type: 'failed' },
   none: { type: 'none' },
   unknownRun: { type: 'unknownRun' },
