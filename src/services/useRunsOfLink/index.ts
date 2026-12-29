@@ -135,7 +135,7 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
       return runsToQuery(picks.value, taskRuns.mapRunId)
     }
     if (!runsOfMaps.value || held.value.length === 0) return undefined
-    const mapRunId = runsOfMaps.value.find((run) => run)?.taskRunId
+    const mapRunId = runsOfMaps.value.find(Boolean)?.taskRunId
     // When not all fit: the map first, then what is shown, then the picks
     const byWeight = new Set([
       ...(mapRunId ? [mapRunId] : []),
