@@ -455,6 +455,22 @@ async function keepFocus(taskRunId: string): Promise<void> {
   await list.value?.focusRow(index === -1 ? fallback : index)
 }
 
+// The row of a run changes when FEWS answers after "Try again"
+watch(
+  () => taskRunsStore.unknownPicks,
+  (picks, oldPicks) => {
+    const failed = new Set(
+      picks
+        .filter(({ state }) => state === 'failed' || state === 'retrying')
+        .map(({ taskRunId }) => taskRunId),
+    )
+    for (const { taskRunId } of oldPicks) {
+      const isPicked = taskRunsStore.pickedIds.includes(taskRunId)
+      if (isPicked && !failed.has(taskRunId)) void keepFocus(taskRunId)
+    }
+  },
+)
+
 // Only what FEWS answers now says which runs are current
 const currentTasks = computed(() =>
   filteredTaskRuns.value.filter((run) => run.isCurrent).toSorted(sortTasks),

@@ -157,8 +157,30 @@ test('a failed request is not a run that is gone', async ({ mount, page }) => {
   await expect(plate(page)).toContainText('the picked run is not loaded', {
     useInnerText: true,
   })
-  await change(page, { runsFail: false })
-  await row.getByRole('button', { name: 'Try again' }).click()
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  // Once more, with the keyboard: the focus and the plate stay
+  const again = row.getByRole('button', { name: 'Try again' })
+  await change(page, { runsFail: false, runsWait: true })
+  await page.keyboard.press('Tab')
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect(row.locator('output')).toContainText(/Loading run….*chosen/)
+  await expect(again).toBeFocused()
+  await expect(plate(page)).toContainText('the picked run is not loaded', {
+    useInnerText: true,
+  })
+  await page.evaluate(() => {
+    const { storyService } = window as unknown as { storyService: StoryService }
+    storyService.runsWait = false
+    storyService.release()
+  })
+  await expect(row.getByRole('checkbox')).toBeVisible()
+  // The row is another one now, and still has the focus
+  await expect
+    .poll(() =>
+      row.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true)
   await expect(plate(page)).toContainText('Not the current run', {
     useInnerText: true,
   })

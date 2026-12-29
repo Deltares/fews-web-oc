@@ -16,16 +16,22 @@
     />
     <RunMark :task-run-id="pick.taskRunId" :color="color" />
     <div class="tw:min-w-0 tw:flex-1">
-      <output class="tw:block">{{ text }}</output>
-      <div class="tw:truncate tw:text-xs tw:text-muted" :title="pick.taskRunId">
-        {{ pick.taskRunId }}
-      </div>
+      <!-- With the id: there can be more of these rows -->
+      <output class="tw:block">
+        {{ text }}
+        <span
+          class="tw:block tw:truncate tw:text-xs tw:text-muted"
+          :title="pick.taskRunId"
+          >{{ pick.taskRunId }}</span
+        >
+      </output>
       <div v-if="pick.state === 'gone'" class="tw:text-xs tw:text-muted">
         {{ t('workflow.runGoneHint') }}
       </div>
     </div>
     <UiButton
-      v-if="pick.state === 'failed'"
+      v-if="pick.state === 'failed' || pick.state === 'retrying'"
+      :loading="pick.state === 'retrying'"
       size="sm"
       variant="outlined"
       :tabindex="tabbable ? undefined : -1"
@@ -63,6 +69,7 @@ const ownColor = useRunColor(color, () => row.value?.$el)
 const TEXTS = {
   loading: 'workflow.runLoading',
   failed: 'workflow.runNotLoaded',
+  retrying: 'workflow.runLoading',
   gone: 'workflow.runGone',
 }
 const text = computed(() => t(TEXTS[pick.state]))
