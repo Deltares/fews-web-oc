@@ -5,7 +5,7 @@
         <UiCheckbox
           :model-value="selected"
           :style="{ '--ui-brand': taskRunColor }"
-          :disabled="task.isCurrent"
+          :disabled="task.isCurrent && !isPicked"
           :aria-label="t('workflow.visualizeInCharts')"
           :title="t('workflow.visualizeInCharts')"
           @click.stop
@@ -130,9 +130,9 @@ const expanded = defineModel<boolean>('expanded', {
   default: false,
 })
 
-const selected = computed(
-  () => taskRunsStore.taskRunIsSelected(task) || !!task.isCurrent,
-)
+const isPicked = computed(() => taskRunsStore.taskRunIsSelected(task))
+// The current run is always shown; a picked one can still be taken away
+const selected = computed(() => isPicked.value || !!task.isCurrent)
 
 const {
   workflowTitle,
@@ -143,12 +143,10 @@ const {
 } = useTaskRunDetails(() => task)
 
 function toggleTaskSelection() {
-  if (task.isCurrent) return
+  if (task.isCurrent && !isPicked.value) return
   taskRunsStore.toggleTaskRun(task)
 
-  // Assign a color to the task if it doesn't have one already
-  if (!taskRunColorsStore.getColor(task.taskRunId)) {
-    taskRunColorsStore.assignColor(task.taskRunId)
-  }
+  if (isPicked.value) taskRunColorsStore.assignColor(task.taskRunId)
+  else taskRunColorsStore.releaseColor(task.taskRunId)
 }
 </script>

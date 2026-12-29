@@ -63,6 +63,10 @@ export function useTasksRuns(
   options: UseTasksRunsOptions = {},
 ) {
   const isConverting = ref(false)
+  /** The last answer was a failure; kept while the next request is out */
+  const hasFailed = ref(false)
+  /** The node of the runs in the list */
+  let listNodeId: string | undefined
   const lastUpdatedTimestamp = ref<number | null>(null)
   const allTaskRuns = ref<TaskRun[]>([])
   const filteredTaskRuns = computed<TaskRun[]>(filterTasks)
@@ -119,6 +123,7 @@ export function useTasksRuns(
 
     const currentConversionId = ++conversionId
     lastConvertedRuns = fetchedTaskRuns
+    const nodeId = taskRunsFilter.value?.topologyNodeId
     const _includeWhatIfScenario =
       toValue(options.includeWhatIfScenario) ?? true
 
@@ -149,6 +154,8 @@ export function useTasksRuns(
         if (currentConversionId !== conversionId) return
 
         allTaskRuns.value = converted
+        listNodeId = nodeId
+        hasFailed.value = false
 
         if (allTaskRuns.value.length > 0) {
           const range = getTasksOutputTimeRange(allTaskRuns.value)
@@ -183,6 +190,15 @@ export function useTasksRuns(
     },
     { immediate: true },
   )
+
+  watch(piTaskRuns.error, (error) => {
+    if (!error) return
+    hasFailed.value = true
+    // The list of another node would be read as that of this one
+    if (taskRunsFilter.value?.topologyNodeId === listNodeId) return
+    allTaskRuns.value = []
+    lastUpdatedTimestamp.value = null
+  })
 
   async function fetch(): Promise<void> {
     updateTaskRunsFilter()
@@ -252,6 +268,7 @@ export function useTasksRuns(
     outputEndTime,
     isLoading,
     error: piTaskRuns.error,
+    hasFailed,
     fetch: refresh,
   }
 }

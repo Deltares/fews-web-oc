@@ -722,6 +722,7 @@
     "more": "Weitere Seitenleisten",
     "lastUpdated": "Zuletzt aktualisiert: {time}",
     "refresh": "Aktualisieren",
+    "refreshFailed": "Aktualisierung fehlgeschlagen",
     "refreshForecasts": "Vorhersagen aktualisieren",
     "back": "Zurück",
     "home": "Startseite",

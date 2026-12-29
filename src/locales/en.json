@@ -723,6 +723,7 @@
     "more": "More side panels",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
+    "refreshFailed": "Refresh failed",
     "refreshForecasts": "Refresh forecasts",
     "back": "Back",
     "home": "Home",

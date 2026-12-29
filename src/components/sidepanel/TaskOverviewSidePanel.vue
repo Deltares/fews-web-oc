@@ -91,6 +91,7 @@ import {
   useFailedTasksStore,
 } from '@/stores/failedTasks'
 import { useTaskRunMonitorStore } from '@/stores/taskRunMonitor'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 
 import CurrentUserFilterControl from '@/components/tasks/CurrentUserFilterControl.vue'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
@@ -196,6 +197,10 @@ const {
 const hasLoadedAtLeastOnce = computed<boolean>(
   () => lastUpdatedTimestamp.value !== null,
 )
+
+const taskRunsStore = useTaskRunsStore()
+// Of the picked runs among them
+watch(allTaskRuns, (runs) => taskRunsStore.renewTaskRuns(runs))
 
 const failedTasks = useFailedTasksStore()
 const unavailableText = useUnavailableText()

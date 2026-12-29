@@ -1,4 +1,4 @@
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
@@ -101,6 +101,10 @@ export function useDisplayRuns(
   const taskRuns = computed(() =>
     hasFetchedTaskRuns.value ? fetchedTaskRuns.value : storedTaskRuns.value,
   )
+  // Of the picked runs among them
+  watch(fetchedTaskRuns, (answer) => taskRunsStore.renewTaskRuns(answer), {
+    immediate: true,
+  })
 
   // Another display can have the same node, plot and title, so its requests
   // and task runs are part of what it is

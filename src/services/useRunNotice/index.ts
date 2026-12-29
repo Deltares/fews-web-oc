@@ -19,6 +19,10 @@ import {
   type ShownRun,
 } from '@/lib/runs/shownRun'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import {
+  convertFewsPiTaskRunToTaskRun,
+  filterKnownTaskStatus,
+} from '@/lib/taskruns/convert'
 import { getWhatIfScenarioId } from '@/lib/taskruns/whatIf'
 import { getRunStart } from '@/lib/time/dataInfo'
 import { configManager } from '@/services/application-config'
@@ -78,6 +82,11 @@ export function useRunNotice(options: Options) {
       }
       for (const run of answer) next.set(run.id, run)
       runs.value = next
+      taskRunsStore.renewTaskRuns(
+        filterKnownTaskStatus(answer).map((run) =>
+          convertFewsPiTaskRunToTaskRun(run),
+        ),
+      )
     },
   )
 
