@@ -41,10 +41,12 @@ export function runsToQuery(
   const usable = pickedIds.filter((id) => TASK_RUN_ID.test(id))
   const mapId = usable.find((id) => id === mapRunId)
   // The one on the map goes along, also when it was picked last
-  const others = usable
-    .filter((id) => id !== mapId)
-    .slice(0, mapId ? MAX_RUNS - 1 : MAX_RUNS)
-  const ids = usable.filter((id) => id === mapId || others.includes(id))
+  const others = new Set(
+    usable
+      .filter((id) => id !== mapId)
+      .slice(0, mapId ? MAX_RUNS - 1 : MAX_RUNS),
+  )
+  const ids = usable.filter((id) => id === mapId || others.has(id))
   return {
     [RUNS_QUERY]: ids.join(',') || undefined,
     [MAP_RUN_QUERY]: mapId,

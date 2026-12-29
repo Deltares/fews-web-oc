@@ -428,6 +428,23 @@ function answerRuns(query: URLSearchParams) {
   return known.filter((run) => run && ids.includes((run as { id: string }).id))
 }
 
+function answerRunsRequest(
+  query: URLSearchParams,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const ids = query.getAll('taskRunIds')
+  const hasIds = ids.length > 0
+  service.runQueries.push({
+    ...Object.fromEntries(query),
+    ...(hasIds && { taskRunIds: ids.join(',') }),
+  })
+  let kind: Answer = 'ok'
+  if (hasIds && service.runsFail) kind = 'fail'
+  else if (hasIds && service.runsWait) kind = 'wait'
+  const answer = () => Response.json({ taskRuns: answerRuns(query) })
+  return answerWith(kind, answer, signal)
+}
+
 /** Pictures, legends and capabilities */
 async function answerWms(
   wms: string,
@@ -569,17 +586,7 @@ function mockRequests(locations: [number, number][]) {
       )
     }
     if (url.pathname.endsWith('/taskruns')) {
-      const ids = query.getAll('taskRunIds')
-      service.runQueries.push({
-        ...Object.fromEntries(query),
-        ...(ids.length > 0 && { taskRunIds: ids.join(',') }),
-      })
-      if (service.runsFail && query.has('taskRunIds')) {
-        return Promise.resolve(new Response('', { status: 500 }))
-      }
-      const answer = () => Response.json({ taskRuns: answerRuns(query) })
-      const isWaiting = service.runsWait && query.has('taskRunIds')
-      return answerWith(isWaiting ? 'wait' : 'ok', answer, signal)
+      return answerRunsRequest(query, signal)
     }
     if (url.pathname.endsWith('/locations')) {
       return Promise.resolve(

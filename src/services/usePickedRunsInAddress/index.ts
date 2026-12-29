@@ -48,7 +48,7 @@ export function usePickedRunsInAddress() {
       if (!ids.includes(id)) colors.releaseColor(id)
     }
     store.pickByIds(ids, mapRunId)
-    ids.forEach(colors.assignColor)
+    for (const id of ids) colors.assignColor(id)
     useMapRunsStore().select(mapRunId)
     void loadUnknownPicks()
   }

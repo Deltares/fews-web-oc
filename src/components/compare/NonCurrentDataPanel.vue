@@ -418,7 +418,9 @@ function getOnMap(row: Extract<Row, { kind: 'run' }>): boolean | undefined {
 
 async function clearPicks(): Promise<void> {
   const isKeyboard = document.activeElement?.matches(':focus-visible')
-  taskRunsStore.pickedIds.forEach(taskRunColorsStore.releaseColor)
+  for (const id of taskRunsStore.pickedIds) {
+    taskRunColorsStore.releaseColor(id)
+  }
   taskRunsStore.clearPicks()
   // The button goes, so the focus of the keyboard goes into the list
   if (!isKeyboard) return
