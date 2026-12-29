@@ -89,9 +89,15 @@
    * are the `material` preset; other presets (#2470) override them in the
    * theme.preset layer.
    *
+   * The --ui-on-* colours are the text on a filled --ui-* colour: black or
+   * white, with at least 4.5:1 (WCAG AA). Change a fill and its text colour
+   * together; tests/unit/styles/fillContrast.test.ts checks every pair.
+   *
    * Branding (#2416): src/services/useBranding overrides the --ui-brand*
    * and --ui-secondary tokens from the branding config, in this layer;
    * primary, ring and active follow --ui-brand.
+   * The branding config computes --ui-brand-contrast; a style sheet that sets
+   * --ui-brand itself sets --ui-brand-contrast with it.
    */
   :root,
   .v-theme--light,
@@ -112,15 +118,15 @@
     --ui-hover: rgb(0 0 0 / 0.04);
 
     --ui-secondary: #48a9a6;
-    --ui-on-secondary: #ffffff;
+    --ui-on-secondary: #000000;
     --ui-error: #b00020;
     --ui-on-error: #ffffff;
     --ui-warning: #fb8c00;
-    --ui-on-warning: #ffffff;
+    --ui-on-warning: #000000;
     --ui-success: #4caf50;
-    --ui-on-success: #ffffff;
+    --ui-on-success: #000000;
     --ui-info: #2196f3;
-    --ui-on-info: #ffffff;
+    --ui-on-info: #000000;
 
     --ui-shadow-color: rgb(0 0 0 / 0.3);
     --ui-shadow-ambient: rgb(0 0 0 / 0.15);
@@ -153,7 +159,7 @@
   .v-theme--dark,
   [data-theme='dark'] {
     --ui-brand: #2196f3;
-    --ui-brand-contrast: #ffffff;
+    --ui-brand-contrast: #000000;
 
     --ui-background: #121212;
     --ui-surface: #212121;
@@ -166,15 +172,15 @@
     --ui-hover: rgb(255 255 255 / 0.04);
 
     --ui-secondary: #54b6b2;
-    --ui-on-secondary: #ffffff;
+    --ui-on-secondary: #000000;
     --ui-error: #cf6679;
-    --ui-on-error: #ffffff;
+    --ui-on-error: #000000;
     --ui-warning: #fb8c00;
-    --ui-on-warning: #ffffff;
+    --ui-on-warning: #000000;
     --ui-success: #4caf50;
-    --ui-on-success: #ffffff;
+    --ui-on-success: #000000;
     --ui-info: #2196f3;
-    --ui-on-info: #ffffff;
+    --ui-on-info: #000000;
 
     --ui-shadow-color: rgb(0 0 0 / 0.3);
     --ui-shadow-ambient: rgb(0 0 0 / 0.15);
@@ -238,8 +244,15 @@
      */
     --ui-button-filled-bg: var(--ui-brand);
     --ui-button-filled-text: var(--ui-brand-contrast);
-    --ui-button-filled-hover-bg: var(--ui-button-filled-bg);
-    --ui-button-filled-hover-brightness: 110%;
+    /*
+     * A brand with white text that a brighter fill would make too faint gets
+     * a darker fill on hover instead (src/services/useBranding).
+     */
+    --ui-button-filled-hover-bg: var(
+      --ui-brand-hover-bg,
+      var(--ui-button-filled-bg)
+    );
+    --ui-button-filled-hover-brightness: var(--ui-brand-hover-brightness, 110%);
     --ui-button-outlined-text: var(--ui-brand);
     --ui-button-outlined-border: var(--ui-border);
     --ui-button-text-text: var(--ui-on-surface);

@@ -116,7 +116,7 @@ Without `dark` the light colour is also used in the dark theme; `"primary"` then
 }
 ```
 
-only change the Vuetify components, not the new components of the Web OC. Replace them with `colors.primary` (and `colors.secondary`), which sets both and checks the contrast. To set the new tokens directly in a style sheet instead, override `--ui-brand` and `--ui-brand-contrast` (the text colour on it) with the same selectors as the Web OC uses for its themes. Vuetify sets the theme again on many elements (`.v-theme--light`, `.v-theme--dark`), so a rule for `<html>` alone is not enough:
+only change the Vuetify components, not the new components of the Web OC. Replace them with `colors.primary` (and `colors.secondary`), which sets both and checks the contrast. A style sheet that still sets them must also set the text colour on them, `--v-theme-on-primary` and `--v-theme-on-secondary`: without it that text keeps the colour that goes with the default fill (on the primary colour white in the light and black in the dark theme, on the secondary colour black in both). To set the new tokens directly in a style sheet instead, override `--ui-brand` and `--ui-brand-contrast` (the text colour on it) with the same selectors as the Web OC uses for its themes. Vuetify sets the theme again on many elements (`.v-theme--light`, `.v-theme--dark`), so a rule for `<html>` alone is not enough:
 
 ```css
 :root,
@@ -133,7 +133,7 @@ only change the Vuetify components, not the new components of the Web OC. Replac
 }
 ```
 
-Such a style sheet is not checked for contrast.
+A style sheet that sets `--ui-brand` must also set `--ui-brand-contrast`, in both themes. The Web OC does not derive it from `--ui-brand`: without it the text on the brand colour is white in the light and black in the dark theme, whatever the colour. The same goes for `--ui-secondary` and `--ui-on-secondary`, which is black by default. Such a style sheet is not checked for contrast.
 
 ## Progressive Web Application Manifest File
 

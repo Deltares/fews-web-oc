@@ -120,7 +120,11 @@ beta stalls (see risks).
     `--ui-warning`, `--ui-success`, `--ui-info` (each with `--ui-on-*`) and
     the shadows `--ui-shadow-raised`, `--ui-shadow`, `--ui-shadow-dialog`.
     Their values are those of the Vuetify light and dark themes, so both
-    look the same. `@theme inline` maps them to Tailwind (`tw:bg-surface`,
+    look the same. The `--ui-on-*` colours, the text on a filled colour, are
+    black or white with at least 4.5:1 (WCAG AA), also on hover; Vuetify gets
+    the same ones (`src/plugins/vuetifyColors.ts`). Change a fill and its
+    text colour together: `tests/unit/styles/fillContrast.test.ts` checks
+    every pair of every preset. `@theme inline` maps them to Tailwind (`tw:bg-surface`,
     `tw:text-on-surface`, `tw:bg-primary`, `tw:shadow-overlay`,
     `tw:rounded-control`, `tw:rounded-container`, …). Branding = overriding `--ui-brand` and
     `--ui-brand-contrast`; primary, ring and active follow them (see
@@ -494,7 +498,9 @@ documented in `docs/public/app_configuration`.
     and gives no warning. The on-colour is white when it passes, else black
     (one of them always has at least 4.58:1). A derived dark colour normally
     gets black text: a colour that contrasts with `#212121` is too light for
-    white text.
+    white text. A filled button gets brighter on hover; where that would take
+    white text below 4.5:1 it gets darker instead (`--ui-brand-hover-*`). A
+    style sheet that sets `--ui-brand` itself sets `--ui-brand-contrast` too.
 - **Tokens**: the palette is a constructed style sheet (`setDocumentStyles`) in
   `@layer theme`, with the selectors of `ui.css`, setting `--ui-brand`,
   `--ui-brand-contrast`, `--ui-secondary` and `--ui-on-secondary`. Added

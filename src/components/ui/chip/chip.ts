@@ -74,9 +74,18 @@ export const chipInteractiveClasses = [
   'tw:hover:not-data-disabled:brightness-95 tw:dark:hover:not-data-disabled:brightness-125',
   'tw:data-pressed:border-transparent tw:data-pressed:bg-(--ui-chip-color) tw:data-pressed:text-(--ui-chip-on-color)',
   'tw:data-disabled:cursor-not-allowed',
+  'tw:data-pressed:hover:not-data-disabled:brightness-100 tw:data-pressed:hover:not-data-disabled:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.06)]',
   focusRingClasses(),
   touchTargetClasses(),
 ].join(' ')
+
+/**
+ * The hover of a filled chip that can be pressed, as of a pressed one:
+ * brightness changes the text as well and can take its contrast away, so the
+ * fill is darkened under the text instead
+ */
+export const chipFilledHoverClasses =
+  'tw:hover:not-data-disabled:brightness-100! tw:hover:not-data-disabled:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.06)]'
 
 const chipGroupKey: InjectionKey<true> = Symbol('ui-chip-group')
 

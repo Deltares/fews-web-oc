@@ -450,14 +450,14 @@ test.describe('UiAlert', () => {
   })
 
   test('has the colour of its type in both themes', async ({ mount }) => {
-    for (const [theme, error] of [
-      ['light', 'rgb(176, 0, 32)'],
-      ['dark', 'rgb(207, 102, 121)'],
+    for (const [theme, error, onError] of [
+      ['light', 'rgb(176, 0, 32)', 'rgb(255, 255, 255)'],
+      ['dark', 'rgb(207, 102, 121)', 'rgb(0, 0, 0)'],
     ]) {
       const component = await mount('ui/alert/UiAlert/Alerts', { theme })
       const filled = component.getByTestId('filled-error')
       await expect(filled).toHaveCSS('background-color', error)
-      await expect(filled).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await expect(filled).toHaveCSS('color', onError)
       await expect(component.getByTestId('outlined-error')).toHaveCSS(
         'border-top-color',
         error,
@@ -479,8 +479,73 @@ test.describe('UiAlert', () => {
 })
 
 test.describe('Colour contrast of chips and alerts', () => {
-  // Filled chips and alerts use the --ui-on-<type> palette tokens, which this
-  // test leaves out: their contrast is the palette's.
+  test('filled chips and alerts have 4.5:1 text', async ({ mount }) => {
+    for (const theme of ['light', 'dark']) {
+      const chips = await mount('ui/chip/UiChip/Chips', { theme })
+      const filled = chips
+        .getByTestId('row-filled')
+        .locator('[data-name="ui-chip"]')
+      for (const chip of await filled.all()) {
+        const name = `filled ${await chip.textContent()}, ${theme}`
+        expect((await contrast(chip)).text, name).toBeGreaterThanOrEqual(4.5)
+      }
+      const alerts = await mount('ui/alert/UiAlert/Alerts', { theme })
+      for (const type of ['info', 'success', 'warning', 'error']) {
+        const alert = alerts.getByTestId(`filled-${type}`)
+        expect(
+          (await contrast(alert)).text,
+          `filled ${type}, ${theme}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  // The colours themselves, so a component that takes another text token than
+  // the one of its fill is noticed; fillContrast.test.ts only knows tokens
+  for (const { theme, primary, onPrimary, onError, error } of [
+    {
+      theme: 'light',
+      primary: 'rgb(24, 103, 192)',
+      onPrimary: 'rgb(255, 255, 255)',
+      error: 'rgb(176, 0, 32)',
+      onError: 'rgb(255, 255, 255)',
+    },
+    {
+      theme: 'dark',
+      primary: 'rgb(33, 150, 243)',
+      onPrimary: 'rgb(0, 0, 0)',
+      error: 'rgb(207, 102, 121)',
+      onError: 'rgb(0, 0, 0)',
+    },
+  ]) {
+    test(`a filled button and a toast have their colours in ${theme}`, async ({
+      mount,
+      page,
+    }) => {
+      const buttons = await mount('ui/button/UiButton/States', { theme })
+      const button = buttons
+        .getByTestId('row-filled')
+        .getByRole('button', { name: 'Download filled' })
+      await expect(button).toHaveCSS('background-color', primary)
+      await expect(button).toHaveCSS('color', onPrimary)
+      await button.hover()
+      await expect(button).toHaveCSS('filter', 'brightness(1.1)')
+      await expect(button).toHaveCSS('background-color', primary)
+      await expect(button).toHaveCSS('color', onPrimary)
+
+      const toasts = await mount('ui/toast/UiToast/Toasts', { theme })
+      for (const [name, text, fill, ink] of [
+        ['Success', 'Workflow started', 'rgb(76, 175, 80)', 'rgb(0, 0, 0)'],
+        ['Error', 'Download failed', error, onError],
+      ]) {
+        await toasts.getByRole('button', { name, exact: true }).click()
+        const toast = page.locator('[data-name="ui-toast"]', { hasText: text })
+        await expect(toast).toHaveCSS('background-color', fill)
+        await expect(toast.getByText(text)).toHaveCSS('color', ink)
+      }
+    })
+  }
+
   test('tonal, outlined and text variants have 4.5:1 text', async ({
     mount,
   }) => {

@@ -430,6 +430,9 @@ const flat: PresetDefinition = {
     border: '#3f3f46',
     hover: '#27272a',
     active: '#3f3f46',
+    // Brand text on the grey of `active`; the default mix is 4.2:1
+    'active-text':
+      'color-mix(in srgb, var(--ui-brand) 70%, var(--ui-contrast))',
     'table-header-bg': 'var(--ui-surface)',
     'table-header-text': 'var(--ui-on-surface)',
     'table-hover-bg': 'var(--ui-hover)',

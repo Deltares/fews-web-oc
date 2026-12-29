@@ -4,7 +4,11 @@
     v-slot="{ state }"
     :value="value"
     :disabled="disabled"
-    :class="[classes, interactiveClasses]"
+    :class="[
+      classes,
+      interactiveClasses,
+      variant === 'filled' && chipFilledHoverClasses,
+    ]"
     :style="chipColorStyle(color)"
     data-name="ui-chip"
   >
@@ -35,6 +39,7 @@ import UiIcon from '../icon/UiIcon.vue'
 import {
   chipClasses,
   chipColorStyle,
+  chipFilledHoverClasses,
   chipInteractiveClasses as interactiveClasses,
   useInChipGroup,
   type UiChipVariant,

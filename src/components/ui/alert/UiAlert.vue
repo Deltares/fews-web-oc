@@ -10,7 +10,7 @@
       'tw:border-solid tw:border-(length:--ui-border-width)',
       'tw:px-(--ui-control-px) tw:py-[calc(var(--ui-control-px)*0.75)]',
       'tw:text-(length:--ui-font-size) tw:leading-normal',
-      'tw:[--ui-button-text-text:currentColor] tw:[--ui-hover:color-mix(in_srgb,currentColor_8%,transparent)]',
+      'tw:[--ui-button-text-text:currentColor]',
       variants[variant],
     ]"
     :style="colorStyle"
@@ -80,13 +80,16 @@ const icons: Record<UiAlertType, string> = {
   error: 'mdi-close-circle',
 }
 
+// The hover of a button in a filled alert darkens the fill: a tint of the
+// text colour would take contrast from the text
+const tintedHover =
+  'tw:[--ui-hover:color-mix(in_srgb,currentColor_8%,transparent)]'
+
 const variants: Record<UiAlertVariant, string> = {
   filled:
-    'tw:border-transparent tw:bg-(--ui-alert-color) tw:text-(--ui-alert-on-color)',
-  tonal:
-    'tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-alert-color)_12%,var(--ui-surface))] tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))]',
-  outlined:
-    'tw:border-(--ui-alert-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))]',
+    'tw:border-transparent tw:bg-(--ui-alert-color) tw:text-(--ui-alert-on-color) tw:[--ui-hover:rgb(0_0_0/0.06)]',
+  tonal: `tw:border-transparent tw:bg-[color-mix(in_srgb,var(--ui-alert-color)_12%,var(--ui-surface))] tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))] ${tintedHover}`,
+  outlined: `tw:border-(--ui-alert-color) tw:bg-transparent tw:text-[color-mix(in_srgb,var(--ui-alert-color)_60%,var(--ui-contrast))] ${tintedHover}`,
 }
 
 const iconName = computed(() =>

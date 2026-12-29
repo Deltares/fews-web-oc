@@ -204,7 +204,7 @@ const status = computed(() => {
       return {
         text: t('whatIfRuns.status.partlyCompleted'),
         icon: 'mdi-progress-check',
-        color: 'tw:text-warning',
+        color: 'tw:text-warning-text',
       }
     case TaskStatusCategory.Failed:
       return {
