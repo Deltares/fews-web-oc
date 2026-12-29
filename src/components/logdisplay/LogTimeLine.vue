@@ -6,7 +6,7 @@
           :name="levelToIcon(log.level)"
           size="1.25em"
           :color="levelToColor(log.level)"
-          :label="t(levelToTitleKey(log.level))"
+          :label="levelToTitle(log.level, t)"
         />
       </template>
       <div class="tw:flex tw:flex-col log_item__content">
@@ -40,7 +40,7 @@ import type {
 import {
   levelToColor,
   levelToIcon,
-  levelToTitleKey,
+  levelToTitle,
   type LogActionEmit,
   type LogDisseminationStatus,
   type LogMessage,

@@ -23,7 +23,7 @@
           :items="
             logLevels.map((value) => ({
               value,
-              label: t(levelToTitleKey(value)),
+              label: levelToTitle(value, t),
               icon: levelToIcon(value),
             }))
           "
@@ -161,7 +161,7 @@ import {
   logTypes,
   toTitleCase,
   LogMessage,
-  levelToTitleKey,
+  levelToTitle,
   levelToIcon,
 } from '@/lib/log'
 import {

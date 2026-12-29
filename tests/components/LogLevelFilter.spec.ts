@@ -242,6 +242,38 @@ for (const preset of presets) {
   })
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shows what is selected in forced colours, ${colorScheme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme })
+    await mount(story, { theme: colorScheme })
+    const filter = filterOf(page)
+    const warning = filter.getByRole('button', { name: 'Warning' })
+    const error = filter.getByRole('button', { name: 'Error' })
+    await warning.click()
+    await expect(warning).toHaveAttribute('aria-pressed', 'false')
+    await page.mouse.move(0, 0)
+
+    const looksOf = (button: Locator) =>
+      button.evaluate((element) => ({
+        background: getComputedStyle(element).backgroundColor,
+        text: getComputedStyle(element).color,
+        icon: getComputedStyle(element.querySelector('i')!).color,
+      }))
+    // Colours change with a transition
+    await expect
+      .poll(async () => {
+        const [on, off] = [await looksOf(error), await looksOf(warning)]
+        return on.background !== off.background && on.text !== off.text
+      })
+      .toBe(true)
+    const selected = await looksOf(error)
+    expect(selected.icon).toBe(selected.text)
+  })
+}
+
 for (const theme of ['light', 'dark']) {
   test(`has no axe violations in ${theme}`, async ({ mount, page }) => {
     await mount(story, { theme })

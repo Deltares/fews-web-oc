@@ -6,7 +6,7 @@
         size="1.5em"
         class="tw:ms-2"
         :color="logToColor(row)"
-        :label="t(levelToTitleKey(logToLevel(row)))"
+        :label="levelToTitle(logToLevel(row), t)"
       />
     </template>
     <template #cell-entryTime="{ row }">
@@ -31,7 +31,7 @@ import { useTable, type ColumnDef } from '@tanstack/vue-table'
 import { toHumanReadableDateTime } from '@/lib/date'
 import {
   type LogMessage,
-  levelToTitleKey,
+  levelToTitle,
   logToIcon,
   logToLevel,
   logToColor,

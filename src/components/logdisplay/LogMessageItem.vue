@@ -90,7 +90,7 @@
           :name="logToIcon(log)"
           size="1.25em"
           :color="logToColor(log)"
-          :label="t(levelToTitleKey(logToLevel(log)))"
+          :label="levelToTitle(logToLevel(log), t)"
           :style="isAcknowledged ? { opacity: 0.38 } : undefined"
         />
       </template>
@@ -121,7 +121,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   isLogMessageByCurrentUser,
-  levelToTitleKey,
+  levelToTitle,
   logToIcon,
   logToLevel,
   logToUser,

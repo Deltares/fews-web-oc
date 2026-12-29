@@ -32,12 +32,7 @@ import UiToggle from '@/components/ui/button/UiToggle.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  levelToIcon,
-  levelToColor,
-  levelToTitleKey,
-  logLevels,
-} from '@/lib/log'
+import { levelToIcon, levelToColor, levelToTitle, logLevels } from '@/lib/log'
 
 const selected = defineModel<string[]>({ required: true })
 const { t } = useI18n()
@@ -46,7 +41,7 @@ const pairs = computed(() => {
   const items = logLevels.map((level) => ({
     value: level,
     icon: levelToIcon(level),
-    title: t(levelToTitleKey(level)),
+    title: levelToTitle(level, t),
     color: levelToColor(level),
   }))
   return [items.slice(0, 2), items.slice(2)]
@@ -96,5 +91,23 @@ const pairs = computed(() => {
 /* Mixed with the text colour: plain warning is below 3:1 on a light surface */
 .log-level__icon {
   color: color-mix(in srgb, var(--log-level-color) 60%, var(--ui-contrast));
+}
+
+/*
+ * Forced colours draw every border and drop the tint, so a selected level gets
+ * the system colours of a selection.
+ */
+@media (forced-colors: active) {
+  .log-level[data-pressed] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    outline-color: CanvasText;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .log-level[data-pressed] .log-level__icon {
+    color: inherit;
+  }
 }
 </style>

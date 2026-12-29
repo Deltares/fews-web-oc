@@ -4,7 +4,12 @@ import type {
   LogDisplaySystemLog,
   LogsDisplay,
 } from '@deltares/fews-pi-requests'
-import type { LogLevel, LogMessage, LogType } from './types'
+import {
+  logLevels,
+  type LogLevel,
+  type LogMessage,
+  type LogType,
+} from './types'
 import { WorkflowItem } from '../workflows'
 import { TaskRun } from '@/lib/taskruns'
 import { hasEqualIdentity } from '@/lib/auth/identityEquality'
@@ -85,9 +90,17 @@ export function logToUserIcon(log: LogMessage) {
   }
 }
 
-/** The translation key of the name of a level */
-export function levelToTitleKey(level: LogLevel) {
-  return `logDisplay.level.${level}`
+/**
+ * The name of a level. FEWS can send a level that the Web OC does not know,
+ * such as DEBUG: that one is its own name.
+ */
+export function levelToTitle(
+  level: LogLevel,
+  translate: (key: string) => string,
+): string {
+  return logLevels.includes(level)
+    ? translate(`logDisplay.level.${level}`)
+    : level
 }
 
 /**
@@ -113,6 +126,8 @@ export function levelToIcon(level: LogLevel) {
       return 'mdi-alert-octagon'
     case 'CRITICAL':
       return 'mdi-alert-rhombus'
+    default:
+      return 'mdi-help-circle'
   }
 }
 
@@ -125,6 +140,8 @@ export function levelToColor(level: LogLevel) {
     case 'CRITICAL':
     case 'ERROR':
       return 'error'
+    default:
+      return 'muted'
   }
 }
 

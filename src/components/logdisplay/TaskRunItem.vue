@@ -51,7 +51,7 @@
                   <UiIcon
                     :name="levelToIcon(logLevelToPiLogLevel(level))"
                     :color="levelToColor(level)"
-                    :label="t(levelToTitleKey(logLevelToPiLogLevel(level)))"
+                    :label="levelToTitle(logLevelToPiLogLevel(level), t)"
                     :size="14"
                   />
                   {{ levelCount[logLevelToPiLogLevel(level)] }}
@@ -105,7 +105,7 @@ import {
   type LogMessage,
   levelToIcon,
   levelToColor,
-  levelToTitleKey,
+  levelToTitle,
   logLevelToPiLogLevel,
   manualLogLevels,
 } from '@/lib/log'

@@ -103,7 +103,7 @@ import {
   createRouteToken,
   levelToColor,
   levelToIcon,
-  levelToTitleKey,
+  levelToTitle,
   manualLogLevels,
   type ManualLogLevel,
 } from '@/lib/log'
@@ -159,7 +159,7 @@ const { t } = useI18n()
 const logLevelItems = computed(() =>
   manualLogLevels.map((level) => ({
     value: level,
-    label: t(levelToTitleKey(level)),
+    label: levelToTitle(level, t),
     icon: levelToIcon(level),
   })),
 )
