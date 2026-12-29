@@ -386,6 +386,45 @@ describe('useRunComparison', () => {
     expect(state.value?.type).toBe('several')
   })
 
+  it('starts with a forecast when the first run has none in this period', () => {
+    const toHindcast = (index: number) => {
+      const series = createSeries(8, {
+        header: { identity: 'hindcast', unit: 'm³/s' },
+      })
+      const t0 = T0 - (index - 1) * 6 * HOUR
+      series.data = series.data!.filter(({ x }) => Number(x) <= t0)
+      return series
+    }
+    const late = createRun(1, { t0: new Date(T0 + 48 * HOUR) })
+    const { choice } = setup({
+      runs: [late, createRun(2), createRun(3)],
+      names: ['Hindcast', 'Flow'],
+      series: Object.fromEntries(
+        [1, 2, 3].map((index) => [`hindcast-${index}`, toHindcast(index)]),
+      ),
+      picked: ['run-2'],
+    })
+    expect(choice.value).toBe('flow')
+  })
+
+  it('compares the others when the first run has no forecast values', () => {
+    // As after a zoom to the time before its T0, which is after all values
+    const late = createRun(1, { t0: new Date(T0 + 48 * HOUR) })
+    const { state } = setup({
+      runs: [late, createRun(2), createRun(3)],
+      picked: ['run-2'],
+    })
+    const { value } = state
+    if (value?.type !== 'several') throw new Error(value?.type)
+    expect(value.comparison.runs.map(({ type }) => type)).toEqual([
+      'noValues',
+      'compared',
+      'compared',
+    ])
+    expect(value.comparison.start).toBe(T0 - 6 * HOUR)
+    expect(value.comparison.levels).toHaveLength(1)
+  })
+
   it('stays off in the display where the user switched it off', async () => {
     const { isOn, toggle, viewKey, pickedRunIds } = setup({
       picked: ['run-2'],

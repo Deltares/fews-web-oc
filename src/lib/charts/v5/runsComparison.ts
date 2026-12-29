@@ -25,7 +25,10 @@ export interface ComparedRun {
 }
 
 export interface RunsComparison {
-  /** The first and last time that all compared runs have in their forecast */
+  /**
+   * The first and last time that all compared runs have in their forecast; those
+   * of all values when no two runs can be compared
+   */
   start: number
   end: number
   /** In the order in which they were given; the others are compared with the first */
@@ -46,8 +49,12 @@ export interface CompareManyOptions {
   periodEnd?: Date
 }
 
-const isRising = ({ maxTime, first, last }: LevelScan) =>
-  maxTime === last && first < last
+/** From the first to the last value of all of these */
+const getWholeTime = (t0: number, scans: LevelScan[]): SharedTime => ({
+  t0,
+  start: Math.min(...scans.map(({ first }) => first)),
+  end: Math.max(...scans.map(({ last }) => last)),
+})
 
 /** The time that the forecasts of all of these have values for */
 function getSharedTime(t0: number, scans: LevelScan[]): SharedTime | undefined {
@@ -55,6 +62,37 @@ function getSharedTime(t0: number, scans: LevelScan[]): SharedTime | undefined {
   const end = Math.min(...scans.map(({ last }) => last))
   return start <= end ? { t0, start, end } : undefined
 }
+
+/**
+ * Each forecast from the latest T0 on. The T0 of a run without a forecast in the
+ * loaded period says nothing about the others.
+ */
+function getForecasts(runs: RunValues[]) {
+  const hasForecast = runs.map(
+    (run) => getForecast(run, run.t0.getTime()).scan !== undefined,
+  )
+  const t0 = Math.max(
+    ...runs
+      .filter((_, index) => hasForecast[index])
+      .map((run) => run.t0.getTime()),
+  )
+  const scans = runs.map((run, index) =>
+    hasForecast[index] ? getForecast(run, t0).scan : undefined,
+  )
+  return { t0, scans }
+}
+
+/** Of a run that is not compared, in all of its values */
+const getRisingMaximum = (
+  { max, maxTime, last, hasGaps }: LevelScan,
+  hasOtherGaps = false,
+): RunMaximum => ({
+  max,
+  maxTime,
+  hasGaps: hasGaps || hasOtherGaps,
+  isRising: true,
+  ...(maxTime < last ? { flatUntil: last } : {}),
+})
 
 const negate = (value: number) => (value === 0 ? 0 : -value)
 
@@ -71,34 +109,36 @@ export function compareManyRuns({
   levels,
   periodEnd,
 }: CompareManyOptions): RunsComparison | undefined {
-  const t0 = Math.max(...runs.map((run) => run.t0.getTime()))
-  const scans = runs.map((run) => getForecast(run, t0).scan)
+  const { t0, scans } = getForecasts(runs)
   const withValues = scans.filter((scan) => scan !== undefined)
-  const comparable = withValues.filter((scan) => !isRising(scan))
-  const shared = getSharedTime(
-    t0,
-    comparable.length > 0 ? comparable : withValues,
-  )
+  const comparable = withValues.filter(({ endsAtMax }) => !endsAtMax)
+  const isAnyCompared = comparable.length > 1
+  const shared = isAnyCompared
+    ? getSharedTime(t0, comparable)
+    : getWholeTime(t0, withValues)
   if (withValues.length < 2 || !shared) return undefined
 
   const [first] = runs
-  const compare = (current: RunValues, previous: RunValues) =>
-    compareEachLevel({ current, previous, levels, periodEnd, shared })
+  const compare = (current: RunValues, previous: RunValues, time = shared) =>
+    compareEachLevel({ current, previous, levels, periodEnd, shared: time })
   let imprecision = 0
   const compared = runs.map((run, index): ComparedRun => {
     const scan = scans[index]
     if (!scan) return { type: 'noValues', passages: [] }
-    const own = compare(run, run)
+    // Over all of its values when no two runs are compared
+    const own = compare(
+      run,
+      run,
+      isAnyCompared ? shared : getWholeTime(t0, [scan]),
+    )
     const passages = own?.levels.map(({ current }) => current) ?? []
     imprecision = Math.max(imprecision, own?.imprecision ?? 0)
-    if (isRising(scan)) {
-      const { max, maxTime } = scan
-      const hasGaps = scan.hasGaps || !!own?.current.hasGaps
-      const maximum = { max, maxTime, hasGaps, isRising: true }
+    if (scan.endsAtMax) {
+      const maximum = getRisingMaximum(scan, own?.current.hasGaps)
       return { type: 'rising', maximum, passages }
     }
     if (!own) return { type: 'noValues', passages: [] }
-    const isFirstComparable = scans[0] && !isRising(scans[0])
+    const isFirstComparable = scans[0] && !scans[0].endsAtMax
     const difference =
       index > 0 && isFirstComparable
         ? compare(first, run)?.difference

@@ -299,16 +299,21 @@ const maximumText = computed(() => {
   return text + inBrackets([getValueText(value), ...getTimeTexts(time)])
 })
 
+const ENDS = { rising: 'endsRising', flat: 'endsFlat' } as const
+
 /** What one of the runs does at or after the end of the shared time */
 function getRemarks(
-  { isRising, endsAt, later, maxTime }: RunMaximum,
+  { isRising, flatUntil, endsAt, later, maxTime }: RunMaximum,
   run: string,
 ): string[] {
   const values = { run }
   const texts: string[] = []
   if (isRising) {
-    const key = endsAt === undefined ? 'rising' : 'endsRising'
-    texts.push(t(`previousRun.${key}`, { ...values, time: format(maxTime) }))
+    const isFlat = flatUntil !== undefined
+    const atEnd = isFlat ? 'flat' : 'rising'
+    const key = endsAt === undefined ? atEnd : ENDS[atEnd]
+    const time = format(flatUntil ?? maxTime)
+    texts.push(t(`previousRun.${key}`, { ...values, time }))
   } else if (endsAt !== undefined) {
     texts.push(t('previousRun.ends', { ...values, time: format(endsAt) }))
   }
@@ -363,7 +368,7 @@ function getSeveralRemarks(state: SeveralRunsState): string[] {
     .filter(({ type }) => type === 'compared')
     .map(({ maximum }) => maximum?.endsAt)
   // When all end at one time, that is the end in the caption
-  const isOneEnd = new Set(ends).size === 1
+  const isOneEnd = new Set(ends).size === 1 && ends[0] === comparison.end
   return [
     ...(lowLevels.length > 0
       ? [
@@ -424,7 +429,7 @@ const table = computed(() => {
       cells: [
         ...highest,
         isRising
-          ? t('runComparison.rising')
+          ? t(`runComparison.${maximum!.flatUntil ? 'flat' : 'rising'}`)
           : texts.map(({ text }) => text).join(', ') || NOTHING,
         ...levels.map((_, level) =>
           passages[level] ? getCellText(passages[level], isRising) : NOTHING,

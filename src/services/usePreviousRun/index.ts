@@ -25,6 +25,7 @@ import {
 import type { LoadState } from '@/lib/charts/v5/levelReport'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
+import { getViewKey } from '@/lib/display/viewKey'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { formatRunDate } from '@/lib/runs/format'
 import { getNameWithoutIndex } from '@/lib/runs/previousRun'
@@ -80,17 +81,6 @@ interface Choice extends PreviousRunChoice {
 interface Target extends PreviousRunQuery {
   key: string
   t0: Date
-}
-
-/**
- * Other than the id of the plot, which is another one after each answer for a
- * display that FEWS gives none
- */
-function getViewKey({ nodeId, title, index, subplots }: DisplayConfig) {
-  const locationIds = subplots.flatMap(({ series }) =>
-    series.map(({ locationId }) => locationId),
-  )
-  return JSON.stringify([nodeId, title, index, ...new Set(locationIds)])
 }
 
 function getFailure(current: LoadState, previous: LoadState) {

@@ -140,6 +140,71 @@ describe('compareManyRuns', () => {
     expect(result.runs[2].difference).toEqual({ value: -2, time: 0 })
   })
 
+  it('has no T0 of a run without forecast values', () => {
+    const second = run(8, [1, 5, 1, 1, 1, 1])
+    const third = run(4, [1, 1, 1, 1, 1, 4, 1, 1, 1, 1])
+    for (const first of [
+      // Failed or loading, and of a zoom to the time before its T0
+      run(10, []),
+      { ...run(6, [9, 9, 9, 9, 9]), t0: new Date(at(30)) },
+    ]) {
+      const result = compareManyRuns({
+        runs: [first, second, third],
+        levels: [level(3)],
+      })!
+      expect(result.runs.map(({ type }) => type)).toEqual([
+        'noValues',
+        'compared',
+        'compared',
+      ])
+      expect([result.start, result.end]).toEqual([at(8), at(13)])
+      expect(result.runs[1].maximum).toMatchObject({ max: 5, maxTime: at(9) })
+      expect(result.levels).toEqual([level(3)])
+      expect(result.lowLevels).toEqual([])
+    }
+  })
+
+  it('does not compare a run that is as high as its maximum at its end', () => {
+    const result = compareManyRuns({
+      runs: [
+        run(0, [230, 250, 230, 230]),
+        run(0, [230, 239, 239]),
+        run(0, [230, 230, 230, 230]),
+      ],
+      levels: [level(240)],
+    })!
+    expect(result.runs.map(({ type }) => type)).toEqual([
+      'compared',
+      'rising',
+      'compared',
+    ])
+    expect(result.runs[1].maximum).toMatchObject({
+      max: 239,
+      maxTime: at(1),
+      flatUntil: at(2),
+    })
+    expect(result.runs[1].difference).toBeUndefined()
+    // One that is the same all the time is compared
+    expect(result.runs[2].difference?.value).toBe(-20)
+  })
+
+  it('has the time of all values when no two runs can be compared', () => {
+    const levels = [level(3)]
+    const all = compareManyRuns({
+      runs: [run(0, [1, 2, 3]), run(1, [1, 2, 3, 5]), run(0, [1, 2])],
+      levels,
+    })!
+    expect([all.start, all.end]).toEqual([at(1), at(4)])
+    // That is in this time, and not after it
+    expect(all.runs[1].passages).toEqual([{ type: 'from', time: at(4) }])
+    const one = compareManyRuns({
+      runs: [run(0, [1, 4, 1]), run(0, [1, 2, 3, 4, 5]), run(0, [1, 2, 3, 4])],
+      levels,
+    })!
+    expect([one.start, one.end]).toEqual([at(0), at(4)])
+    expect(one.runs[1].passages).toEqual([{ type: 'from', time: at(3) }])
+  })
+
   it('keeps a run without values, as long as two have them', () => {
     const [first, second, empty] = [
       run(0, [1, 5, 1]),

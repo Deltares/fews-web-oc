@@ -43,6 +43,8 @@ export interface RunMaximum {
   hasGaps: boolean
   /** The highest value is its last one, so how high it gets is not known */
   isRising: boolean
+  /** The end of a run that is as high there as at `maxTime`, so not rising */
+  flatUntil?: number
   /** The last value of the run, when that is before the end of the period */
   endsAt?: number
   /** A higher value after the time that both runs cover */
@@ -159,13 +161,16 @@ function getMaximum(
   periodEnd: Date | undefined,
 ): RunMaximum {
   const { max, maxTime } = shared
-  const { first, last } = forecast
+  const { last } = forecast
+  // It can have risen before the shared time
+  const isRising = last === end && (shared.endsAtMax || forecast.endsAtMax)
   const reach = Math.max(step, forecast.longestStep)
   return {
     max,
     maxTime,
     hasGaps,
-    isRising: last === end && maxTime === last && first < last,
+    isRising,
+    ...(isRising && maxTime < last ? { flatUntil: last } : {}),
     ...(periodEnd && last + reach < periodEnd.getTime()
       ? { endsAt: last }
       : {}),

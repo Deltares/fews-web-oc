@@ -20,6 +20,7 @@ describe('scanLevel', () => {
       endsAbove: false,
       max: 9,
       maxTime: 3,
+      endsAtMax: false,
       isBelow: false,
       hasGaps: false,
       first: 0,

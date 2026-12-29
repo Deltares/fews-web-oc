@@ -276,6 +276,7 @@ import {
   getDomainWithConfigFallback,
   getSubplotWithDomain,
 } from '@/lib/display/utils'
+import { getViewKey } from '@/lib/display/viewKey'
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
@@ -618,13 +619,7 @@ const subplots = computed(() =>
 )
 
 /** Another display or location, not another period of the same one */
-const viewKey = computed(() => {
-  const { nodeId, plotId, title } = props.config
-  const locationIds = props.config.subplots.flatMap(({ series }) =>
-    series.map(({ locationId }) => locationId),
-  )
-  return JSON.stringify([nodeId, plotId, title, ...new Set(locationIds)])
-})
+const viewKey = computed(() => getViewKey(props.config))
 const shownSubplots = computed(() =>
   subplots.value.filter(
     ({ id }) =>

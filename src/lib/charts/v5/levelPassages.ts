@@ -16,6 +16,11 @@ export interface LevelScan {
   /** The highest value of the series and when it is first reached */
   max: number
   maxTime: number
+  /**
+   * The last value is as high as the highest one, after a lower one: how high it
+   * gets after that is not known
+   */
+  endsAtMax: boolean
   /** All values are below, so none is equal to the level either */
   isBelow: boolean
   /** The start of the last of these times above */
@@ -61,6 +66,7 @@ const createScan = (time: number, value: number): LevelScan => ({
   endsAbove: false,
   max: value,
   maxTime: time,
+  endsAtMax: false,
   isBelow: true,
   hasGaps: false,
   first: time,
@@ -102,6 +108,8 @@ function scan({ times, values }: Values, level: number): LevelScan | undefined {
   let isMissing = false
   let hasGaps = false
   let longestStep = 0
+  let min = Infinity
+  let lastValue = Number.NaN
   for (let index = 0; index < times.length; index++) {
     const time = times[index]
     const value = values[index]
@@ -114,8 +122,13 @@ function scan({ times, values }: Values, level: number): LevelScan | undefined {
     isMissing = false
     result ??= createScan(time, value)
     addValue(result, time, value, level)
+    min = Math.min(min, value)
+    lastValue = value
   }
-  return result && { ...result, hasGaps, longestStep }
+  if (!result) return undefined
+  const { max } = result
+  const endsAtMax = isSameValue(lastValue, max) && !isSameValue(min, max)
+  return { ...result, endsAtMax, hasGaps, longestStep }
 }
 
 // By the values themselves, which are another array after each answer

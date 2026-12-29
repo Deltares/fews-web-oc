@@ -20,13 +20,15 @@ interface RunOptions {
   /** Hours after the T0 of the first run */
   peakAt: number
   end?: number
+  /** The last hours stay as high as it is then */
+  flat?: number
   name?: string
   state?: LoadState
 }
 
 /** Rises to a peak, and falls after it */
 function createRun(index: number, options: RunOptions): RunValues {
-  const { peak, peakAt, end = END, state = 'loaded' } = options
+  const { peak, peakAt, end = END, flat = 0, state = 'loaded' } = options
   const first = -12 * index
   const length = end - first + 1
   return {
@@ -34,7 +36,8 @@ function createRun(index: number, options: RunOptions): RunValues {
     step: HOUR,
     data: Array.from({ length: state === 'loaded' ? length : 0 }, (_, step) => {
       const hour = first + step
-      const y = 200 + (peak - 200) * Math.exp(-(((hour - peakAt) / 20) ** 2))
+      const distance = (Math.min(hour, end - flat) - peakAt) / 20
+      const y = 200 + (peak - 200) * Math.exp(-(distance ** 2))
       return {
         x: new Date(T0 + hour * HOUR),
         y: Number(y.toFixed(1)),
@@ -90,6 +93,13 @@ const states = {
   three: getState(three),
   /** The second one has its highest value at its end */
   rising: getState([three[0], { peak: 468, peakAt: 60, end: 50 }, three[2]]),
+  /** The second one does not fall yet, and the values of the first failed */
+  flat: getState([
+    { ...three[0], state: 'failed' },
+    { peak: 468, peakAt: 60, end: 50, flat: 4 },
+    three[2],
+    { peak: 505, peakAt: 40 },
+  ]),
   /** As after a zoom to the time before the peak */
   allRising: getState(three.map((run) => ({ ...run, end: 30 }))),
   unknown: getState([

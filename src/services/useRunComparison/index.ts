@@ -121,16 +121,24 @@ interface Group {
   places: Set<string>
 }
 
-/** Whether at least two of the runs have, or can still get, forecast values */
-function hasForecasts({ entries }: Group): boolean {
-  const t0 = Math.max(...entries.map(({ run }) => run.t0?.getTime() ?? 0))
-  const withForecast = entries.filter(({ series }) => {
-    if (!series) return true
-    const last = scanLevel(series.data ?? [], Infinity)?.last
-    return last !== undefined && last >= t0
-  })
-  return withForecast.length > 1
+/** Without values after its own T0 there is no forecast in this period */
+function hasForecast({ series, run }: Entry, t0 = 0): boolean {
+  const last = scanLevel(series?.data ?? [], Infinity)?.last
+  return last !== undefined && last >= Math.max(t0, Number(run.t0 ?? 0))
 }
+
+/** Of the runs with values after their T0, as in the comparison itself */
+const getLatestT0 = (groups: Group[]): number =>
+  Math.max(
+    ...groups
+      .flatMap(({ entries }) => entries)
+      .filter((entry) => hasForecast(entry))
+      .map(({ run }) => Number(run.t0 ?? 0)),
+  )
+
+/** Whether at least two of the runs have, or can still get, forecast values */
+const hasForecasts = ({ entries }: Group, t0: number): boolean =>
+  entries.filter((entry) => !entry.series || hasForecast(entry, t0)).length > 1
 
 const canCompare = (item: ChartSeries) =>
   (item.type === 'line' || item.type === 'bar') &&
@@ -322,7 +330,8 @@ export function useRunComparison(options: RunComparisonOptions) {
   // Bars are mostly the rain behind a line, so a line goes first
   const choice = computed(() => {
     // Not a hindcast, as the runs are compared from the latest T0 on
-    const forecasts = shown.value.filter(hasForecasts)
+    const t0 = getLatestT0(shown.value)
+    const forecasts = shown.value.filter((group) => hasForecasts(group, t0))
     const possible = forecasts.length > 0 ? forecasts : shown.value
     const lines = possible.filter(({ item }) => item.type === 'line')
     const preferred = lines.length > 0 ? lines : possible

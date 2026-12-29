@@ -214,7 +214,10 @@ test('has the levels that runs that are still rising pass', async ({
     runs: { now: rising(950), before: rising(940), first: rising(930) },
   })
   await mount(story, { picked })
-  await expect(table(page)).toContainText('no two runs can be compared')
+  // Until the last of the values in the rows
+  await expect(table(page)).toContainText(
+    'to 4 Jan, 08:00; no two runs can be compared',
+  )
   await expect(table(page).getByRole('columnheader')).toHaveText([
     'Run',
     'Highest',
