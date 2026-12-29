@@ -71,6 +71,7 @@ import { componentTypeToRouteNameMap } from '@/lib/topology/component'
 import { displayTabsLayout } from '@/lib/topology/displayTabsLayout'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useTimeControlLength } from '@/services/useSelectedPeriodLabel'
+import { useViewName } from '@/services/useViewName'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
@@ -95,9 +96,13 @@ const props = defineProps<Props>()
 
 const displayTabs = ref<DisplayTab[]>([])
 const visibleDisplayTabs = computed(() =>
-  filterDisplayTabs(displayTabs.value, props.settings),
+  filterDisplayTabs(displayTabs.value, props.settings).map((tab) => ({
+    ...tab,
+    title: viewName(tab.type),
+  })),
 )
 const { t } = useI18n()
+const viewName = useViewName()
 const route = useRoute()
 const { width, xs, lgAndUp } = useBreakpoints()
 

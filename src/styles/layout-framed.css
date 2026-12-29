@@ -226,24 +226,26 @@
 }
 
 .side-panel-rail:not(:empty) {
-  display: flex;
-  flex-direction: column;
   flex: none;
-  gap: 4px;
   padding-block: 4px var(--ui-frame-inset);
   padding-inline-end: var(--ui-rail-inset);
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
-.side-panel-rail > button {
+.side-panel-rail .side-panel-rail__items {
+  display: flex;
+  gap: 4px;
+}
+
+.side-panel-rail button {
   flex: none;
   width: var(--ui-rail-button-size);
   height: var(--ui-rail-button-size);
   color: var(--ui-muted);
 }
 
-.side-panel-rail > .rail-thresholds {
+.side-panel-rail .rail-thresholds {
   padding: 0;
   font-size: 11px;
   font-weight: 600;
@@ -263,12 +265,12 @@
 
 /* Mirror the active tab across the two edges of the sheet. */
 .weboc-layout[data-layout='framed'] .weboc-treemenu .tree-menu--active,
-.side-panel-rail > [aria-expanded='true'] {
+.side-panel-rail [aria-expanded='true'] {
   background-color: var(--ui-sheet);
   color: var(--ui-active-text);
 }
 
-.side-panel-rail > [aria-expanded='true'] {
+.side-panel-rail [aria-expanded='true'] {
   border-radius: var(--ui-sheet-radius);
   border-start-start-radius: 0;
   border-end-start-radius: 0;

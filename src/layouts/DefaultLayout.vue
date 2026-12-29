@@ -1,6 +1,7 @@
 <template>
   <UiLayout full-height class="weboc-layout" :data-layout="layout">
     <template #top>
+      <SkipLink target="main" />
       <UiToolbar
         tag="header"
         ref="appBar"
@@ -223,7 +224,9 @@
         </div>
       </template>
     </NavigationDrawer>
-    <UiMain id="main">
+    <UiMain id="main" class="tw:outline-none">
+      <!-- The tabs and the navigation show it on the screen -->
+      <h1 v-if="pageName" class="tw:sr-only!">{{ pageName }}</h1>
       <!-- Full width below 1024px: next to the 320px main drawer a side panel
            would leave too little room for the view -->
       <UiSplitView
@@ -286,6 +289,8 @@ import {
 } from './useMainNavigation'
 import { TIME_SERIES_SPLIT_WIDTH } from '@/components/timeseries/splitWidth'
 import NavigationDrawer from './NavigationDrawer.vue'
+import SkipLink from './SkipLink.vue'
+import { usePageName } from '@/services/usePageName'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { StorageSerializers, unrefElement, useStorage } from '@vueuse/core'
 import {
@@ -322,6 +327,7 @@ const configStore = useConfigStore()
 const settings = useUserSettingsStore()
 const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
+const { name: pageName } = usePageName()
 
 const { width, xs, mobile, lgAndUp, mdAndDown, canHover, coarsePointer } =
   useBreakpoints()

@@ -15,9 +15,13 @@
         :class="windowTitleDividerClasses"
       />
       <div :class="windowTitleClasses">
-        <span class="tw:truncate tw:px-2" :title="displayConfig?.title">
-          {{ displayConfig?.title }}
-        </span>
+        <WindowTitle
+          v-if="displayConfig?.title"
+          class="tw:truncate tw:px-2"
+          :title="displayConfig.title"
+        >
+          {{ displayConfig.title }}
+        </WindowTitle>
       </div>
     </template>
     <template v-slot:toolbar-append>
@@ -43,6 +47,7 @@ import {
   windowTitleDividerClasses,
 } from '@/components/general/windowTitle'
 import WindowComponent from '@/components/general/WindowComponent.vue'
+import WindowTitle from '@/components/general/WindowTitle.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import { DisplayType } from '@/lib/display/DisplayConfig'
 import { useUserSettingsStore } from '@/stores/userSettings'

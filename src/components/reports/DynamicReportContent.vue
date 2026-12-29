@@ -47,6 +47,7 @@ import {
   type DynamicReportNode,
   findDynamicReportNodes,
 } from '@/lib/dynamic-report/nodes'
+import { lowerPageHeadings } from '@/directives/belowPageHeading'
 import { useDark } from '@/services/useDark'
 import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
@@ -335,6 +336,8 @@ watch(
       const caret = findReportCaretPosition(nextEditor.state.doc)
       if (isFocusWanted && caret !== undefined) nextEditor.commands.focus(caret)
     } else {
+      // The editor does this with ReportHeadings
+      lowerPageHeadings(fragment)
       container.replaceChildren(fragment)
       nodes.value = findDynamicReportNodes(container)
     }
