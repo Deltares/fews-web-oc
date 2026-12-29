@@ -1,5 +1,6 @@
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { systemTimeAuthority } from '@/services/system-time'
 import { useSsdDrawing } from '@/services/useSsdDrawing'
 
 let scope: EffectScope
@@ -9,6 +10,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   scope.stop()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -222,7 +224,8 @@ describe('a refresh', () => {
     reload.mockImplementation(
       () => new Promise<void>((resolve) => (answer = resolve)),
     )
-    await pass(5 * minute)
+    // So long after the last one a regular refresh can come
+    await pass(5.75 * minute)
     refreshSoon()
     expect(isOld.value).toBe(false)
     answer()
@@ -235,4 +238,36 @@ describe('a refresh', () => {
     await pass(0)
     expect(isOld.value).toBe(false)
   })
+
+  it.each([
+    ['now', true, 60],
+    ['a fixed time', false, 12],
+  ])(
+    'of %s goes on when the clock of FEWS stands still',
+    async (_, isLiveTime, count) => {
+      const stopped = new Date()
+      vi.spyOn(systemTimeAuthority, 'now').mockImplementation(() => stopped)
+      const display = await setup()
+      const { reload, refreshRegularly, onLoad, pass } = display
+      const { isLive, isHidden, isOld, drawn } = display
+      isLive.value = isLiveTime
+      onLoad('1')
+      for (let index = 0; index < 60; index++) {
+        await pass(minute - 5000)
+        refreshRegularly()
+        await pass(5000)
+      }
+      expect(reload).toHaveBeenCalledTimes(count)
+
+      isHidden.value = true
+      await pass(600 * minute)
+      reload.mockImplementation(() => new Promise(() => {}))
+      isHidden.value = false
+      await nextTick()
+      expect(reload).toHaveBeenCalledTimes(count + 1)
+      expect(isOld.value).toBe(true)
+      // The text says it on the clock of FEWS
+      expect(drawn.value?.loadedAt).toEqual(stopped)
+    },
+  )
 })

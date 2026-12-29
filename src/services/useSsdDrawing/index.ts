@@ -22,7 +22,7 @@ const RECENT_MS = 10_000
  */
 const FIXED_TIME_REFRESH_MS = 4.5 * 60_000
 /** Longer ago than any regular refresh, or this would be said at each of them */
-const OLD_MS = 5.5 * 60_000
+const OLD_MS = 6 * 60_000
 
 /** The displays on a page do not all refresh at the same moment */
 const SPREAD_MS = 500
@@ -64,15 +64,15 @@ export function useSsdDrawing(options: Options) {
   const wasOld = ref(false)
   let askedAt = -Infinity
   let changedAt = -Infinity
-  // On the clock of FEWS: that of `performance` can stand still in sleep
+  // On the clock of the computer. That of FEWS can stand still or run slow, and
+  // that of `performance` can stand still in sleep.
   let requestedAt = 0
+  let loadedOnClient = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
   function onRequest() {
-    const now = systemTimeAuthority.now().getTime()
-    requestedAt = now
-    const loadedAt = drawn.value?.loadedAt.getTime()
-    wasOld.value = loadedAt !== undefined && now - loadedAt > OLD_MS
+    requestedAt = Date.now()
+    wasOld.value = !!drawn.value && requestedAt - loadedOnClient > OLD_MS
   }
 
   function ask() {
@@ -126,6 +126,7 @@ export function useSsdDrawing(options: Options) {
   function onLoad(src: string) {
     if (src !== asked.value) return
     drawn.value = { src, loadedAt: systemTimeAuthority.now() }
+    loadedOnClient = Date.now()
     failed.value = undefined
     isUnanswered.value = false
     update()
@@ -151,8 +152,8 @@ export function useSsdDrawing(options: Options) {
   }
 
   function refreshAfter(ms: number) {
-    const passed = systemTimeAuthority.now().getTime() - requestedAt
-    // The clock of FEWS can also be set back
+    const passed = Date.now() - requestedAt
+    // The clock can also be set back
     if (passed >= 0 && passed < ms) return
     if (!toValue(options.isHidden)) void refresh()
   }
