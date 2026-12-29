@@ -439,3 +439,358 @@ describe('addRunStyles', () => {
     expect(series[1].style['stroke-dasharray']).toBe('9 4')
   })
 })
+
+describe('a forecast with the history of its hindcast', () => {
+  const HOUR = 3_600_000
+  const START = Date.UTC(2026, 11, 19, 16)
+  const LAST = 313
+  /** The hour of T0 of each run, after the start */
+  const T0S = [235, 223, 211]
+  const getT0 = (index: number) => new Date(START + T0S[index - 1] * HOUR)
+  const runs = [1, 2, 3].map((index) => run(index, { t0: getT0(index) }))
+  const names = ['Forecast', 'Hindcast']
+  // As FEWS numbers its colors, over all series
+  const items = names.flatMap((name, part) =>
+    [1, 2, 3].map((index) =>
+      line(`Q [${index}] ${name}`, `${name[0]}${index}`, {
+        ownStyle: { style: { stroke: `color ${part * 3 + index}` } },
+      }),
+    ),
+  )
+  const wave = (hour: number) => 300 + 40 * Math.sin(hour / 9)
+
+  interface Shape {
+    from?: number
+    to?: number
+    step?: number
+    value?: (hour: number) => number
+    t0?: Date
+  }
+  function toRun(
+    module: string,
+    { from = 0, to = LAST, step = 1, value = wave, t0 }: Shape,
+  ) {
+    const series = toSeries('north', 0, 0, module)
+    series.header.forecastDate = t0
+    const length = Math.max(0, Math.floor((to - from) / step) + 1)
+    series.data = Array.from({ length }, (_, index) => {
+      const hour = from + index * step
+      return { x: new Date(START + hour * HOUR), y: value(hour), flag: '0' }
+    })
+    return series
+  }
+  /** Each run with a forecast of the whole period, and a hindcast up to T0 */
+  function getAll(
+    {
+      from = 0,
+      to = LAST,
+      hasT0 = true,
+    }: { from?: number; to?: number; hasT0?: boolean } = {},
+    hindcast: Shape = {},
+    forecast: Shape = {},
+  ): Record<string, Series> {
+    return Object.fromEntries(
+      [1, 2, 3].flatMap((index) => {
+        const last = Math.min(to, T0S[index - 1])
+        const t0 = hasT0 ? getT0(index) : undefined
+        return [
+          [`F${index}`, toRun('forecast', { from, to, t0, ...forecast })],
+          [`H${index}`, toRun('hindcast', { from, to: last, t0, ...hindcast })],
+        ]
+      }),
+    )
+  }
+  const getColors = (
+    resources: Record<string, Series>,
+    knownPairs: KnownPairs = new Map(),
+    knownRuns = runs,
+  ) => getStrokes(style(items, { resources, knownPairs, runs: knownRuns }))
+  const OF_RUNS = ['red']
+  const OF_SERIES = ['color 1', 'color 4']
+
+  it('has the values that it has in FEWS', () => {
+    const { F1, H1, H2 } = getAll()
+    const lengths = [F1, H1, H2].map(({ data }) => data?.length)
+    expect(lengths).toEqual([314, 236, 224])
+  })
+
+  it.each([
+    ['forecasts', ['F1', 'F2', 'F3', 'H1', 'H2', 'H3']],
+    ['hindcasts', ['H1', 'H2', 'H3', 'F1', 'F2', 'F3']],
+    ['last run', ['H3', 'F3', 'F2', 'H2', 'H1', 'F1']],
+  ])('is one line with it, with the %s loaded first', (_, order) => {
+    const all = getAll()
+    const knownPairs: KnownPairs = new Map()
+    const resources: Record<string, Series> = {}
+    for (const key of order) {
+      resources[key] = all[key]
+      expect(getColors(resources, knownPairs)).toEqual(OF_RUNS)
+    }
+    const { series } = style(items, { resources, knownPairs, runs })
+    const lines = series.map(({ runLine }) => runLine?.line)
+    expect(lines.slice(0, 3)).toEqual(lines.slice(3))
+    expect(new Set(lines).size).toBe(3)
+  })
+
+  it('is one line whatever says T0, or when a value is rounded', () => {
+    const withoutT0 = getAll({ hasT0: false })
+    expect(getColors(withoutT0)).toEqual(OF_RUNS)
+    expect(getColors(getAll(), new Map(), [])).toEqual(OF_RUNS)
+    const rounded = { value: (hour: number) => Math.fround(wave(hour)) }
+    expect(getColors(getAll({}, rounded))).toEqual(OF_RUNS)
+    // Nothing says where a hindcast would stop
+    expect(getColors(withoutT0, new Map(), [])).toEqual(OF_SERIES)
+  })
+
+  it.each([
+    ['ends just before T0', -2, OF_RUNS],
+    ['ends just after T0', 2, OF_RUNS],
+    ['ends long before T0', -20, OF_SERIES],
+    ['ends long after T0', 20, OF_SERIES],
+  ])('has a hindcast that %s', (_, hours, colors) => {
+    const resources = getAll()
+    for (const index of [1, 2, 3])
+      resources[`H${index}`] = toRun('hindcast', {
+        to: T0S[index - 1] + hours,
+        t0: getT0(index),
+      })
+    expect(getColors(resources)).toEqual(colors)
+  })
+
+  it('is one line in a short period around T0', () => {
+    const one = items.filter(({ id }) => !id.endsWith('3'))
+    for (const [from, to] of [
+      [215, 240],
+      [220, 237],
+      [222, 236],
+    ]) {
+      const resources = getAll({ from, to })
+      expect(getStrokes(style(one, { resources, runs }))).toEqual(OF_RUNS)
+    }
+  })
+
+  it('stays one line in a zoom, also to a time before T0', () => {
+    const knownPairs: KnownPairs = new Map()
+    getColors(getAll(), knownPairs)
+    for (const [from, to] of [
+      [50, 120],
+      [-200, 100],
+      [230, 240],
+      [280, 300],
+    ])
+      expect(getColors(getAll({ from, to }), knownPairs)).toEqual(OF_RUNS)
+    // While the hindcasts still have the values of the last period
+    const { H1, H2, H3 } = getAll()
+    const { F1, F2, F3 } = getAll({ from: 50, to: 120 })
+    const mixed = { F1, F2, F3, H1, H2, H3 }
+    expect(getColors(mixed, knownPairs)).toEqual(OF_RUNS)
+  })
+
+  it('is one line once a period says so, also a shorter one', () => {
+    const knownPairs: KnownPairs = new Map()
+    // Before T0 these can be two models as well
+    for (const to of [200, 100, 0])
+      expect(getColors(getAll({ from: 0, to }), knownPairs)).toEqual(OF_SERIES)
+    const later = getAll({ from: 190, to: 300 })
+    expect(getColors(later, knownPairs)).toEqual(OF_RUNS)
+  })
+
+  it('is one line with thinned values, of which only some have one time', () => {
+    const knownPairs: KnownPairs = new Map()
+    const thinned = getAll({}, { step: 3 }, { step: 2 })
+    expect(getColors(thinned, knownPairs)).toEqual(OF_RUNS)
+    // Without a time that both have, what is known stays
+    const apart = getAll({}, { step: 2 }, { step: 2, from: -1 })
+    expect(getColors(apart, knownPairs)).toEqual(OF_RUNS)
+    expect(getColors(apart)).toEqual(OF_SERIES)
+  })
+
+  it('is one line in a zoom that says so after one with few shared times', () => {
+    const knownPairs: KnownPairs = new Map()
+    const thinned = getAll({}, { step: 11 }, { step: 7 })
+    expect(getColors(thinned, knownPairs)).toEqual(OF_SERIES)
+    const zoomed = getAll({ from: 190, to: 300 })
+    expect(getColors(zoomed, knownPairs)).toEqual(OF_RUNS)
+  })
+
+  it('is one line where its hindcast has no values, unless they are two', () => {
+    const past = getAll({ from: 0, to: 200 })
+    const future = getAll({ from: 240, to: 300 })
+    const knownPairs: KnownPairs = new Map()
+    expect(getColors(past, knownPairs)).toEqual(OF_SERIES)
+    expect(getColors(future, knownPairs)).toEqual(OF_RUNS)
+    const others: KnownPairs = new Map()
+    getColors(getAll({}, { value: (hour) => wave(hour) + 1 }), others)
+    expect(getColors(future, others)).toEqual(OF_SERIES)
+  })
+
+  it('stays one line when a newer run comes in a zoom before T0', () => {
+    const knownPairs: KnownPairs = new Map()
+    getColors(getAll(), knownPairs)
+    const newer = { t0: new Date(START + 247 * HOUR) }
+    const zoomed = getAll({ from: 50, to: 120 }, newer, newer)
+    expect(getColors(zoomed, knownPairs)).toEqual(OF_RUNS)
+    // Until the values of that run say something else
+    const other = { ...newer, value: (hour: number) => wave(hour) + 1 }
+    const changed = getAll({ from: 50, to: 120 }, other, newer)
+    expect(getColors(changed, knownPairs)).toEqual(OF_SERIES)
+  })
+
+  it('is another line with other values, also after a move to another time', () => {
+    const knownPairs: KnownPairs = new Map()
+    const value = (hour: number) => wave(hour) + 1
+    const getPeriod = (from: number, to: number) =>
+      getAll({}, { from, to, value }, { from, to })
+    const before = getPeriod(0, 90)
+    const after = getPeriod(100, 190)
+    expect(getColors(before, knownPairs)).toEqual(OF_SERIES)
+    // The forecasts are of the new period first
+    const { F1, F2, F3 } = after
+    getColors({ ...before, F1, F2, F3 }, knownPairs)
+    expect(getColors(after, knownPairs)).toEqual(OF_SERIES)
+    // Also when only a few values are left
+    expect(getColors(getPeriod(150, 151), knownPairs)).toEqual(OF_SERIES)
+  })
+
+  it('is another line than a hindcast with other values', () => {
+    const calculatedAgain = (hour: number) =>
+      wave(hour) + (hour === 100 ? 0.01 : 0)
+    expect(getColors(getAll({}, { value: calculatedAgain }))).toEqual(OF_SERIES)
+    // Also when that comes later, as with a new calculation
+    const knownPairs: KnownPairs = new Map()
+    expect(getColors(getAll(), knownPairs)).toEqual(OF_RUNS)
+    const again = getAll({}, { value: calculatedAgain })
+    expect(getColors(again, knownPairs)).toEqual(OF_SERIES)
+  })
+
+  it.each([
+    ['dry', () => 0],
+    ['equal', wave],
+  ])('is not what two %s models are', (_, value) => {
+    // Both go on after T0, one of them longer
+    for (const to of [LAST, LAST - 24]) {
+      const knownPairs: KnownPairs = new Map()
+      const resources = getAll({}, { value, to }, { value })
+      expect(getColors(resources, knownPairs)).toEqual(OF_SERIES)
+      for (const from of [100, 300, 313]) {
+        const zoomed = getAll({ from }, { value, to }, { value })
+        expect(getColors(zoomed, knownPairs)).toEqual(OF_SERIES)
+      }
+    }
+  })
+
+  it('is one line of a river that is dry', () => {
+    const value = () => 0
+    expect(getColors(getAll({}, { value }, { value }))).toEqual(OF_RUNS)
+  })
+
+  it('is no reason to have the bars of both as one', () => {
+    const bars = items.map((item) => ({ ...item, type: 'bar' as const }))
+    const styled = style(bars, { resources: getAll(), runs })
+    expect(getStrokes(styled)).toEqual(OF_SERIES)
+  })
+})
+
+describe('the colors of runs with several lines', () => {
+  const colored = (
+    name: string,
+    id: string,
+    color: string,
+    options: Partial<ChartSeries> = {},
+  ) =>
+    line(name, id, {
+      ownStyle: { style: { stroke: color, fill: 'none' } },
+      ...options,
+    })
+  const getAll = (items: ChartSeries[], places: Record<string, string>) => ({
+    resources: Object.fromEntries(
+      items.map(({ id }) => [id, toSeries(places[id[0]], 0, 9)]),
+    ),
+  })
+  const places = { F: 'north', H: 'south', X: 'east' }
+  const getOwn = (series: ChartSeries[]) =>
+    series.map(({ style }) => style.stroke)
+
+  // The colors of FEWS for 3 runs, with purple for two different series
+  const items = [
+    colored('Q [1] Forecast', 'F1', 'blue'),
+    colored('Q [2] Forecast', 'F2', 'purple'),
+    colored('Q [3] Forecast', 'F3', 'red'),
+    colored('Q [1] Hindcast', 'H1', 'cyan'),
+    colored('Q [2] Hindcast', 'H2', 'green'),
+    colored('Q [3] Hindcast', 'H3', 'purple'),
+  ]
+
+  it('are those of the same series in the first run', () => {
+    const { series } = style(items, getAll(items, places))
+    const colors = ['blue', 'blue', 'blue', 'cyan', 'cyan', 'cyan']
+    expect(getOwn(series)).toEqual(colors)
+    // The runs still differ
+    const dashes = series.map(({ style }) => style['stroke-dasharray'])
+    expect(new Set(dashes).size).toBe(3)
+  })
+
+  it('go by the number of a run and not by the order of the series', () => {
+    const reversed = items.toReversed()
+    const { series } = style(reversed, getAll(items, places))
+    const colors = ['cyan', 'cyan', 'cyan', 'blue', 'blue', 'blue']
+    expect(getOwn(series)).toEqual(colors)
+    const withoutFirst = items.filter(({ id }) => !id.endsWith('1'))
+    const others = style(withoutFirst, getAll(items, places))
+    expect(getOwn(others.series)).toEqual([
+      'purple',
+      'purple',
+      'green',
+      'green',
+    ])
+  })
+
+  it('are its own for a series that the first run does not have', () => {
+    const added = [...items, colored('Level [2]', 'X2', 'orange')]
+    const { series } = style(added, getAll(added, places))
+    expect(getOwn(series).at(-1)).toBe('orange')
+    // Nor when only the name is the same
+    const { resources } = getAll(items, places)
+    resources.H2 = toSeries('west', 0, 9)
+    expect(getOwn(style(items, { resources }).series)[4]).toBe('green')
+  })
+
+  it('are those of the first run that has the series', () => {
+    const added = [
+      ...items,
+      colored('Level [3]', 'X3', 'brown'),
+      colored('Level [2]', 'X2', 'orange'),
+    ]
+    const { series } = style(added, getAll(added, places))
+    expect(getOwn(series).slice(-2)).toEqual(['orange', 'orange'])
+  })
+
+  it('go by the order of series with one name', () => {
+    const same = items.map((item) => ({
+      ...item,
+      name: item.name.replace(/ \w+$/, ''),
+    }))
+    const { series } = style(same, getAll(same, places))
+    const colors = ['blue', 'blue', 'blue', 'cyan', 'cyan', 'cyan']
+    expect(getOwn(series)).toEqual(colors)
+  })
+
+  it('are also those of bars and markers, and nothing else of their look', () => {
+    const toLook = (fill: string, width: string) => ({
+      style: { fill },
+      markerStyle: { fill, stroke: fill, 'stroke-width': width },
+    })
+    const mixed = items.map((item, index) => ({
+      ...item,
+      type: item.id.startsWith('F') ? ('bar' as const) : ('marker' as const),
+      ownStyle: toLook(`color ${index}`, `${index}`),
+    }))
+    const { series } = style(mixed, getAll(mixed, places))
+    expect(series[2].style).toEqual({ fill: 'color 0' })
+    expect(series[5].markerStyle).toEqual({
+      fill: 'color 3',
+      stroke: 'color 3',
+      'stroke-width': '5',
+    })
+  })
+})
