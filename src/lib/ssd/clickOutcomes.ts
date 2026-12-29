@@ -37,8 +37,8 @@ export function createClickOutcomes(onFailed: (objectId: string) => void) {
     queueOf(clickType).push(outcome)
     const queues = CLICK_TYPES.map(queueOf)
     if (queues.some((queue) => queue.length === 0)) return
-    const outcomes = queues.map((queue) => queue.shift())
-    if (outcomes.includes('failed') && !outcomes.includes('worked')) {
+    const outcomes = new Set(queues.map((queue) => queue.shift()))
+    if (outcomes.has('failed') && !outcomes.has('worked')) {
       onFailed(objectId)
     }
   }
