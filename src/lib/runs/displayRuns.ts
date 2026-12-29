@@ -213,7 +213,7 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       key: taskRunId ?? `${link.index}:${t0}`,
       index: link.index,
       taskRunId,
-      ...(taskRun?.isWhatIf ? { isWhatIf: true } : {}),
+      isWhatIf: taskRun?.isWhatIf,
       workflowId: taskRun?.workflowId,
       name: getRunName(link, taskRun, input.workflowName),
       t0: new Date(t0),
