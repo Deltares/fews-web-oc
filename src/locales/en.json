@@ -123,6 +123,7 @@
     "hintsShown": "Shortcuts are shown on the page. Press a key or click to hide them.",
     "groups": {
       "global": "Anywhere",
+      "time": "Time slider",
       "spatialDisplay": "Spatial display",
       "search": "Search dialog",
       "table": "Time series table, while editing",
@@ -131,6 +132,12 @@
     "global": {
       "search": "Search",
       "showShortcuts": "Show keyboard shortcuts"
+    },
+    "time": {
+      "previous": "Previous step, repeats while held",
+      "next": "Next step, repeats while held",
+      "playPause": "Play or pause",
+      "followNow": "Follow now, or stop following"
     },
     "spatialDisplay": {
       "aggregation": "Go to the aggregations, then ← → to select one",

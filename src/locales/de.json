@@ -123,6 +123,7 @@
     "hintsShown": "Tastenkombinationen werden auf der Seite angezeigt. Eine Taste drücken oder klicken, um sie auszublenden.",
     "groups": {
       "global": "Überall",
+      "time": "Zeitschieber",
       "spatialDisplay": "Kartenansicht",
       "search": "Suchdialog",
       "table": "Zeitreihentabelle, beim Bearbeiten",
@@ -131,6 +132,12 @@
     "global": {
       "search": "Suchen",
       "showShortcuts": "Tastenkombinationen anzeigen"
+    },
+    "time": {
+      "previous": "Vorheriger Zeitschritt, wiederholt beim Gedrückthalten",
+      "next": "Nächster Zeitschritt, wiederholt beim Gedrückthalten",
+      "playPause": "Abspielen oder anhalten",
+      "followNow": "Der aktuellen Zeit folgen oder nicht mehr folgen"
     },
     "spatialDisplay": {
       "aggregation": "Zu den Aggregationen, dann mit ← → eine auswählen",
