@@ -276,6 +276,40 @@ test('more info: the page gets the class dark, also after a link', async ({
   await expectPaper(paper, WHITE)
 })
 
+test('more info: a page keeps the class dark of its own', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, { html: white.replace('lang="en"', 'class="dark"') })
+  const root = page.locator('iframe').contentFrame().locator('html')
+  const expectLoaded = () =>
+    expect.poll(() => root.evaluate(() => document.readyState)).toBe('complete')
+
+  await mount(story('MoreInfo'), { theme: 'light' })
+  await expectPaper(page.locator('iframe'), WHITE)
+  await expectLoaded()
+  await expect(root).toHaveClass('dark')
+
+  await mount(story('MoreInfo'), { theme: 'dark' })
+  await expectPaper(page.locator('iframe'), DIMMED)
+  await mount(story('MoreInfo'), { theme: 'light' })
+  await expectPaper(page.locator('iframe'), WHITE)
+  await expectLoaded()
+  await expect(root).toHaveClass('dark')
+})
+
+test('a rule for every span does not make a white page dark', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, {
+    html: white.replace('body {', 'span { color: #000 !important } body {'),
+  })
+  const component = await mount(story('ServerReport'))
+  await expect(button(component)).toBeVisible()
+  await expectPaper(page.locator('iframe'), DIMMED)
+})
+
 test('a report does not get the class dark', async ({ mount, page }) => {
   await serve(page)
   await mount(story('ServerReport'))
@@ -397,6 +431,7 @@ test.describe('no trace in what leaves the WebOC', () => {
       DIMMED,
     )
     await expect(button(component)).toBeVisible()
+    await expect(button(component)).toHaveCSS('margin-right', '4px')
     await editor.getByText('Water levels').click()
     await page.keyboard.type('Now ')
     await component.getByRole('button', { name: 'Save' }).click()

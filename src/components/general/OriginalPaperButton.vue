@@ -2,6 +2,7 @@
   <template v-if="setting && !setting.disabled">
     <UiIconButton
       v-if="compact"
+      v-bind="$attrs"
       :icon="ICON"
       :label="t('documents.originalPaper')"
       :size="size"
@@ -11,6 +12,7 @@
     />
     <UiButton
       v-else
+      v-bind="$attrs"
       :prepend-icon="ICON"
       :size="size"
       :active="isOriginal"
@@ -35,6 +37,8 @@ import { DIM_DOCUMENTS_SETTING_ID } from '@/services/useDocumentPaper/userSettin
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+defineOptions({ inheritAttrs: false })
 
 const ICON = 'mdi-brightness-7'
 

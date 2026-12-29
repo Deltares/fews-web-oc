@@ -41,6 +41,19 @@ export function usePaperDimming() {
   return { canDim, dimmedClass, isWanted: readonly(isWanted) }
 }
 
+// The pages that have the class `dark` from the WebOC and not of their own
+const markedPages = new WeakSet<Document>()
+
+function markPage(doc: Document, isDark: boolean): void {
+  const { classList } = doc.documentElement
+  if (isDark && !classList.contains('dark')) {
+    classList.add('dark')
+    markedPages.add(doc)
+  } else if (!isDark && markedPages.delete(doc)) {
+    classList.remove('dark')
+  }
+}
+
 interface DocumentPaperOptions {
   /** The address of the document */
   src: () => string | null | undefined
@@ -74,9 +87,7 @@ export function useDocumentPaper(options: DocumentPaperOptions) {
   function look() {
     if (!element) return
     const doc = 'contentDocument' in element && element.contentDocument
-    if (doc && options.markDark) {
-      doc.documentElement.classList.toggle('dark', isDark.value)
-    }
+    if (doc && options.markDark) markPage(doc, isDark.value)
     if (!canDim.value) {
       reset()
     } else if ('contentDocument' in element) {

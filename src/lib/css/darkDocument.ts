@@ -44,7 +44,7 @@ export function isDarkImage(image: HTMLImageElement): boolean {
 }
 
 function isPage(contentType: string): boolean {
-  return /^text\/|html|xml|json/.test(contentType)
+  return /(?:^text\/)|html|xml|json/.test(contentType)
 }
 
 /**
@@ -53,7 +53,8 @@ function isPage(contentType: string): boolean {
  */
 function getCanvasColor(root: HTMLElement, view: Window): string {
   const probe = root.ownerDocument.createElement('span')
-  probe.style.color = 'Canvas'
+  // The page can have rules for every element of this kind
+  probe.style.setProperty('color', 'Canvas', 'important')
   root.append(probe)
   const { color } = view.getComputedStyle(probe)
   probe.remove()
