@@ -198,6 +198,21 @@ describe('getBarLayout', () => {
     })
   })
 
+  it('has the short first step of a forecast with steps that grow', () => {
+    const [, forecast] = getLayout([
+      { name: 'Measured', values: every(1, -5, 0) },
+      {
+        name: 'Forecast',
+        values: [...every(1, 1, 3), ...every(3, 6, 24)],
+      },
+    ])
+    expect([1, 2, 6].map((hour) => getBar(forecast, hour))).toEqual([
+      [0, 1],
+      [1, 2],
+      [3, 6],
+    ])
+  })
+
   it('has no width for the first bar when no other one is before it', () => {
     const [, daily] = getLayout([
       { name: 'Hourly', values: every(1, -5, 48) },

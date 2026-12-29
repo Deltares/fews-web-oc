@@ -97,14 +97,15 @@ export function getAxisBarRows(
 
 /**
  * The first bar is one step wide when another series has a time before it, as
- * measurements have before a forecast. One value has the shortest step of the
- * others.
+ * measurements have before a forecast. That is the step to its second time when
+ * the steps of a forecast grow. One value has the shortest step of the others.
  */
 function widenFirstBar(bars: SteppedBars, others: SteppedBars[]): SteppedBars {
   const { rows } = bars
   const step = bars.step ?? min(others, (other) => other.step)
   if (step === undefined || rows.x.length === 0) return bars
-  const start = Math.round(rows.x[0] - step)
+  const [first, second = Infinity] = rows.x
+  const start = Math.round(first - Math.min(step, second - first))
   return others.some((other) => other.rows.x[0] <= start)
     ? { ...bars, rows: { ...rows, start: [start, ...rows.start.slice(1)] } }
     : bars
