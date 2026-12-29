@@ -1,4 +1,4 @@
-/** Picked runs in the address: a map with the panel of the runs */
+/** Picked runs in the address: a map with the panel of the runs or Share */
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoViolations } from './axe'
 
@@ -21,6 +21,8 @@ const press = (page: Page, name: string) =>
 const plate = (page: Page) => page.getByTestId('map-run')
 const panel = (page: Page) => page.getByTestId('panel')
 const address = (page: Page) => page.getByTestId('address')
+const shared = (page: Page) => page.getByRole('textbox', { name: 'URL' })
+const said = (page: Page) => page.getByTestId('share-runs')
 
 const change = (page: Page, next: Partial<StoryService>) =>
   page.evaluate((next) => {
@@ -203,4 +205,39 @@ test('no picture is asked for while the run is not known', async ({
   await change(page, { runsWait: false })
   await press(page, 'Answer now')
   await expect.poll(() => getLastRun(page)).toBe('chosen')
+})
+
+test('Share says what the link does with the runs', async ({ mount, page }) => {
+  await mount(story, { ...base, address: chosen, panel: 'share' })
+  await expect(said(page)).toHaveText(
+    /^Holds run Reach model, T0 .*With 1 picked run$/,
+  )
+  await expect(shared(page)).toHaveValue(/\?runs=chosen&mapRun=chosen$/)
+  await expectNoViolations(page, '[data-testid="panel"]')
+
+  await page.getByText('Current run', { exact: true }).click()
+  await expect(said(page)).toHaveText('Follows the current run')
+  await expect(shared(page)).toHaveValue(/^[^?]+$/)
+  // The page itself keeps its picks
+  await expect(address(page)).toHaveText(chosen)
+})
+
+test('Share holds the run that is the current one now', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    width: 1200,
+    height: 560,
+    layer: 'model',
+    address: '/',
+    panel: 'share',
+  })
+  await expect(said(page)).toHaveText('Follows the current run')
+  await expect(shared(page)).toHaveValue(/^[^?]+$/)
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await page.getByText('What I see now').click()
+  await expect(said(page)).toHaveText(/^Holds run Reach model, T0 /)
+  await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
+  await expect(address(page)).toHaveText('/')
 })

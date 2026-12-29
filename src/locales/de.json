@@ -982,7 +982,20 @@
     "linkCopied": "Kopiert",
     "linkCopyFailed": "Link konnte nicht kopiert werden",
     "map": "Karte",
-    "chart": "Diagramm"
+    "chart": "Diagramm",
+    "runs": {
+      "label": "Lauf des Links",
+      "follow": "Aktueller Lauf",
+      "picks": "Ausgewählte Läufe",
+      "hold": "Was ich jetzt sehe",
+      "follows": "Folgt dem aktuellen Lauf",
+      "withPicks": "Mit {count} ausgewähltem Lauf | Mit {count} ausgewählten Läufen",
+      "holds": "Hält den Lauf {run} fest",
+      "mapsDiffer": "Die Karten zeigen verschiedene Läufe: Der Link hält den der ersten Karte fest",
+      "mapFollows": "Der Lauf der Karte ist nicht bekannt, daher folgt sie dem aktuellen Lauf",
+      "unknown": "Es ist nicht bekannt, welcher Lauf hier gezeigt wird, daher kann er nicht festgehalten werden",
+      "failed": "Der gezeigte Lauf konnte nicht geladen werden"
+    }
   },
   "products": {
     "deleteProduct": "Produkt löschen",

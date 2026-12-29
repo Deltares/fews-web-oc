@@ -983,7 +983,20 @@
     "linkCopied": "Copied",
     "linkCopyFailed": "Failed to copy link",
     "map": "Map",
-    "chart": "Chart"
+    "chart": "Chart",
+    "runs": {
+      "label": "Run of the link",
+      "follow": "Current run",
+      "picks": "Picked runs",
+      "hold": "What I see now",
+      "follows": "Follows the current run",
+      "withPicks": "With {count} picked run | With {count} picked runs",
+      "holds": "Holds run {run}",
+      "mapsDiffer": "The maps show different runs: the link holds that of the first map",
+      "mapFollows": "The run of the map is not known, so the map follows the current run",
+      "unknown": "It is not known which run is shown here, so it cannot be held",
+      "failed": "The run that is shown could not be loaded"
+    }
   },
   "products": {
     "deleteProduct": "Delete product",

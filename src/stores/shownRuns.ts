@@ -1,5 +1,12 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
+
+/** A run that a chart shows by itself, not because it was picked */
+export interface CurrentRunOfChart {
+  taskRunId: string
+  name: string
+  t0: Date
+}
 
 /**
  * The numbers that the runs have in the charts that are open, by task run id.
@@ -9,6 +16,29 @@ export const useShownRunsStore = defineStore('shownRuns', () => {
   const numbersOfDisplay = shallowRef<Map<string, Map<string, number>>>(
     new Map(),
   )
+
+  const currentRunsOfDisplay = shallowRef<
+    ReadonlyMap<string, readonly CurrentRunOfChart[]>
+  >(new Map())
+  /** That the open charts show as the current ones */
+  const currentRuns = computed(() => [
+    ...new Map(
+      [...currentRunsOfDisplay.value.values()]
+        .flat()
+        .map((run) => [run.taskRunId, run]),
+    ).values(),
+  ])
+
+  function setCurrentRuns(
+    displayId: string,
+    runs: readonly CurrentRunOfChart[],
+  ) {
+    if (runs.length === 0 && !currentRunsOfDisplay.value.has(displayId)) return
+    const next = new Map(currentRunsOfDisplay.value)
+    if (runs.length > 0) next.set(displayId, runs)
+    else next.delete(displayId)
+    currentRunsOfDisplay.value = next
+  }
 
   function setRuns(
     displayId: string,
@@ -40,5 +70,5 @@ export const useShownRunsStore = defineStore('shownRuns', () => {
     return isShared ? undefined : number
   }
 
-  return { setRuns, getNumber }
+  return { currentRuns, setCurrentRuns, setRuns, getNumber }
 })

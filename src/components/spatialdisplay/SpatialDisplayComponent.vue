@@ -712,7 +712,19 @@ const { toggleTaskRun } = useTaskRunSelection(chosenRunId, {
   onPickCurrent: onPickCurrentRun,
   isKept: !props.independentContext,
   getShownId: () => taskRunId.value,
+  fetchCurrentRun: fetchRunOfPicture,
+  getTimeZero: () => runStart.value?.getTime(),
 })
+/** Not one that is newer than the picture, which is not renewed yet */
+async function fetchRunOfPicture() {
+  const run = props.nodeId
+    ? await fetchRunOfLayer(baseUrl, props.nodeId, props.layerName)
+    : undefined
+  const start = runStart.value?.getTime()
+  return start === undefined || start === run?.timeZeroTimestamp
+    ? run
+    : undefined
+}
 
 const currentElevation = useSelectedElevation()
 const minElevation = ref<number>(-Infinity)

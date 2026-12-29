@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
+import type { TaskRun } from '@/lib/taskruns'
 
 /** A map that can show a task run */
 export interface MapOfRuns {
@@ -7,6 +8,13 @@ export interface MapOfRuns {
   getTaskRunId: () => string | undefined
   /** Without an id the map follows the current run */
   select: (taskRunId: string | undefined) => void
+  /**
+   * The current run that its picture is of, asked from FEWS. Undefined when
+   * that is not clear
+   */
+  fetchCurrentRun?: () => Promise<TaskRun | undefined>
+  /** The T0 of the picture, which changes with another current run */
+  getTimeZero?: () => number | undefined
 }
 
 /** The maps on the page, so the panel can say and choose what they show */
@@ -30,5 +38,5 @@ export const useMapRunsStore = defineStore('mapRuns', () => {
     for (const map of maps.value) map.select(taskRunId)
   }
 
-  return { hasMap, shownIds, addMap, removeMap, select }
+  return { maps, hasMap, shownIds, addMap, removeMap, select }
 })

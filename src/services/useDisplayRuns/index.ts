@@ -32,7 +32,7 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import { useSidePanelControl } from '@/services/useSidePanelControl'
 import { useTaskRuns } from '@/services/useTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
-import { useShownRunsStore } from '@/stores/shownRuns'
+import { useShownRunsStore, type CurrentRunOfChart } from '@/stores/shownRuns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
@@ -226,7 +226,15 @@ export function useDisplayRuns(
       taskRunId && index !== undefined ? [[taskRunId, index] as const] : [],
     )
   })
-  useShownRunNumbers(numbers)
+  /** Also one that was replaced since: it is still what the charts show */
+  const currentRuns = computed(() =>
+    runs.value.flatMap(({ taskRunId, name, t0, index, isCurrent }) =>
+      taskRunId && (isCurrent !== false || index === 1)
+        ? { taskRunId, name, t0 }
+        : [],
+    ),
+  )
+  usePublishedRuns(numbers, currentRuns)
 
   /** The picks that the display shows nothing of */
   const missingPicks = computed(() =>
@@ -251,14 +259,21 @@ export function useDisplayRuns(
 }
 
 /** For as long as the chart is on the page */
-function useShownRunNumbers(
+function usePublishedRuns(
   numbers: Readonly<Ref<(readonly [string, number])[]>>,
+  currentRuns: Readonly<Ref<CurrentRunOfChart[]>>,
 ): void {
   const store = useShownRunsStore()
   const id = useId()
-  const publish = () => store.setRuns(id ?? '', numbers.value)
-  const withdraw = () => store.setRuns(id ?? '', [])
-  watch(numbers, publish, { immediate: true })
+  function publish() {
+    store.setRuns(id ?? '', numbers.value)
+    store.setCurrentRuns(id ?? '', currentRuns.value)
+  }
+  function withdraw() {
+    store.setRuns(id ?? '', [])
+    store.setCurrentRuns(id ?? '', [])
+  }
+  watch([numbers, currentRuns], publish, { immediate: true })
   if (getCurrentInstance()) {
     onActivated(publish)
     onDeactivated(withdraw)

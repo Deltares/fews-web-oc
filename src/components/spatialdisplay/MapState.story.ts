@@ -615,6 +615,9 @@ const nodeBoxes = {
 const RunsPanel = defineAsyncComponent(
   () => import('@/components/compare/NonCurrentDataPanel.vue'),
 )
+const SharePanel = defineAsyncComponent(
+  () => import('@/components/share/ShareMenu.vue'),
+)
 
 /** Opens an address and keeps its runs, as src/App.vue does */
 const RunsInAddress = defineComponent({
@@ -664,7 +667,7 @@ export const Default = defineComponent({
     runsAnswer: { type: String as PropType<Answer>, default: 'ok' },
     /** The side panel beside the map */
     panel: {
-      type: String as PropType<'runs'>,
+      type: String as PropType<'runs' | 'share'>,
       default: undefined,
     },
   },
@@ -832,7 +835,9 @@ export const Default = defineComponent({
           'data-testid': 'panel',
           style: 'width: 360px; max-width: 100%; height: 100%',
         },
-        h(RunsPanel, { topologyNode: getNode() }),
+        h(props.panel === 'share' ? SharePanel : RunsPanel, {
+          ...(props.panel === 'runs' && { topologyNode: getNode() }),
+        }),
       )
 
     return () =>
