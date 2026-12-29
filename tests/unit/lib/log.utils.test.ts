@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   canOpenTaskRunLogs,
   createRouteToken,
+  levelToIcon,
+  levelToTitleKey,
+  logToIcon,
+  logToLevel,
   parseLogTextSegments,
 } from '@/lib/log/utils'
+import { logLevels, type LogMessage } from '@/lib/log/types'
+import en from '@/locales/en.json'
+import de from '@/locales/de.json'
 
 describe('log route token helpers', () => {
   describe('createRouteToken', () => {
@@ -78,4 +85,41 @@ describe('log route token helpers', () => {
       ])
     })
   })
+})
+
+describe('log levels', () => {
+  const log = (type: string, level: string, eventAcknowledged = false) =>
+    ({ type, level, eventAcknowledged }) as LogMessage
+
+  it('gives every level an icon of its own', () => {
+    expect(new Set(logLevels.map(levelToIcon)).size).toBe(logLevels.length)
+  })
+
+  it('shows ERROR of a manual message as CRITICAL', () => {
+    expect(logToLevel(log('manual', 'ERROR'))).toBe('CRITICAL')
+    expect(logToLevel(log('system', 'ERROR'))).toBe('ERROR')
+  })
+
+  it.each(['system', 'manual'])(
+    'gives a %s message the icon of its level, outlined once acknowledged',
+    (type) => {
+      for (const level of logLevels) {
+        const shown = logToLevel(log(type, level))
+        expect(logToIcon(log(type, level))).toBe(levelToIcon(shown))
+        expect(logToIcon(log(type, level, true))).toBe(
+          `${levelToIcon(shown)}-outline`,
+        )
+      }
+    },
+  )
+
+  it.each(Object.entries({ en, de }))(
+    'has a name for every level in %s',
+    (_, messages) => {
+      for (const level of logLevels) {
+        expect(levelToTitleKey(level)).toBe(`logDisplay.level.${level}`)
+        expect(messages.logDisplay.level[level]).toBeTruthy()
+      }
+    },
+  )
 })

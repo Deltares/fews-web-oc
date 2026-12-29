@@ -68,5 +68,5 @@ export const Display = storyOf(LogDisplayComponent, 'height: 600px')
 
 export const SidePanel = storyOf(
   LogSidePanelComponent,
-  'flex-direction: column; width: 420px; height: 600px',
+  'flex-direction: column; width: 420px; height: 640px',
 )

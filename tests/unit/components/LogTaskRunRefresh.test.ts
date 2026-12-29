@@ -2,6 +2,8 @@
 import { createApp, h, nextTick, ref, shallowRef, type Component } from 'vue'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -93,6 +95,7 @@ describe.each<[string, Component]>([
     const app = createApp({
       render: () => h(component, { logDisplay: { id: 'logs' } }),
     })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(document.createElement('div'))
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
 

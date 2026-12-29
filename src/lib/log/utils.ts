@@ -44,8 +44,7 @@ export function filterLog(
       break
     case 'manual':
       {
-        // In case of manual logs, ERROR is CRITICAL
-        const level = log.level === 'ERROR' ? 'CRITICAL' : log.level
+        const level = logToLevel(log)
         if (levels.length > 0 && !levels.includes(level)) return false
       }
       break
@@ -86,34 +85,22 @@ export function logToUserIcon(log: LogMessage) {
   }
 }
 
-export function levelToTitle(level: LogLevel) {
-  switch (level) {
-    case 'INFO':
-      return 'Information'
-    case 'WARN':
-      return 'Warning'
-    case 'ERROR':
-      return 'Error'
-    case 'CRITICAL':
-      return 'Critical'
-    default:
-      return level
-  }
+/** The translation key of the name of a level */
+export function levelToTitleKey(level: LogLevel) {
+  return `logDisplay.level.${level}`
+}
+
+/**
+ * The level of a message as it is shown and filtered: in manual messages ERROR
+ * is CRITICAL.
+ */
+export function logToLevel(log: LogMessage): LogLevel {
+  return log.type === 'manual' && log.level === 'ERROR' ? 'CRITICAL' : log.level
 }
 
 export function logToIcon(log: LogMessage) {
-  switch (log.level) {
-    case 'INFO':
-      return log.eventAcknowledged
-        ? 'mdi-information-outline'
-        : 'mdi-information'
-    case 'WARN':
-      return log.eventAcknowledged ? 'mdi-alert-outline' : 'mdi-alert'
-    case 'ERROR':
-      return log.eventAcknowledged
-        ? 'mdi-alert-octagon-outline'
-        : 'mdi-alert-octagon'
-  }
+  const icon = levelToIcon(logToLevel(log))
+  return log.eventAcknowledged ? `${icon}-outline` : icon
 }
 
 export function levelToIcon(level: LogLevel) {
@@ -122,9 +109,10 @@ export function levelToIcon(level: LogLevel) {
       return 'mdi-information'
     case 'WARN':
       return 'mdi-alert'
-    case 'CRITICAL':
     case 'ERROR':
       return 'mdi-alert-octagon'
+    case 'CRITICAL':
+      return 'mdi-alert-rhombus'
   }
 }
 
