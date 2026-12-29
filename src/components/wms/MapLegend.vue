@@ -604,12 +604,10 @@ function isFoldedWith(legendHeight: number): boolean {
 const isKeyFolded = computed(() => {
   if (props.isPicture || isUnfoldedHere.value) return false
   // The run never folds the key, or the map could not tell its size
-  return isFoldedWith(
-    props.run
-      ? (crampedColoursHeight.value ?? coloursHeight.value) +
-          (props.hasReadout ? readoutHeight.value : 0)
-      : coloursAndReadoutHeight.value,
-  )
+  if (!props.run) return isFoldedWith(coloursAndReadoutHeight.value)
+  const colours = crampedColoursHeight.value ?? coloursHeight.value
+  const readout = props.hasReadout ? readoutHeight.value : 0
+  return isFoldedWith(colours + readout)
 })
 
 // A run line must not push the levels or the colours out of view

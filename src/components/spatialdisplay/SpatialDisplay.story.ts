@@ -357,11 +357,13 @@ MapLibreMap.prototype.addLayer = function (...args) {
 /** What is asked beside the map and its locations */
 function answerOther(url: URL): Response {
   if (url.pathname.endsWith('/taskruns')) {
-    const ids = url.searchParams.getAll('taskRunIds').join(',').split(',')
+    const ids = new Set(
+      url.searchParams.getAll('taskRunIds').join(',').split(','),
+    )
     const run = chosenRun()
     const known = [run, { ...run, id: 'current', current: true }]
     return Response.json({
-      taskRuns: known.filter(({ id }) => ids.includes(id)),
+      taskRuns: known.filter(({ id }) => ids.has(id)),
     })
   }
   if (url.pathname.endsWith('/actions')) return Response.json({ results: [] })
