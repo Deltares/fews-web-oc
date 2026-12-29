@@ -65,7 +65,7 @@ describe('texts of a run', () => {
       'T0 28 Dec 00:00',
     ])
     expect(getLegendRun(unknown, context)).toBeUndefined()
-    expect(getRunPlate(unknown, context, undefined)).toBeUndefined()
+    expect(getRunPlate(unknown, context)).toBeUndefined()
   })
 
   it('leaves out the age of a T0 that is to come', () => {
@@ -75,20 +75,33 @@ describe('texts of a run', () => {
     )
   })
 
-  it('says why there is no picture, in place of the line', () => {
-    const noPicture = {
+  it('has the date in the shortest step on another day', () => {
+    const yesterday = { ...notice, timeZero: new Date('2026-12-27T00:00:00Z') }
+    expect(steps(yesterday)).toContain('Old run 27 Dec 00:00')
+  })
+
+  it('says that the time is outside the run, in place of the line', () => {
+    const outside = {
       edge: 'ends' as const,
       time: new Date('2026-12-28T12:00:00Z'),
     }
-    expect(steps({ ...notice, noPicture })).toEqual([
-      'No picture: this run ends 28 Dec 12:00',
-      'No picture · ends 28 Dec 12:00',
-      'No picture',
+    expect(steps({ ...notice, outside })).toEqual([
+      'Outside this run: it ends 28 Dec 12:00',
+      'Outside run · ends 28 Dec 12:00',
+      'Outside run',
     ])
-    const at = new Date('2026-12-28T15:00:00Z')
-    expect(getRunPlate({ ...notice, noPicture }, context, at)?.noPicture).toBe(
-      'No picture for 28 Dec 15:00: this run ends 28 Dec 12:00',
-    )
+    expect(getRunPlate({ ...notice, outside }, context)?.outside).toEqual({
+      text: 'Outside this run: it ends 28 Dec 12:00',
+      shortText: 'Run ends 28 Dec 12:00',
+    })
+    const german = { ...context, t: translate(de) }
+    const starts = { ...outside, edge: 'starts' as const }
+    expect(
+      getRunPlate({ ...notice, outside: starts }, german)?.outside,
+    ).toEqual({
+      text: 'Außerhalb dieses Laufs: er beginnt 28 Dec 12:00',
+      shortText: 'Lauf ab 28 Dec 12:00',
+    })
   })
 
   it('writes in a time zone of half hours', () => {
@@ -98,23 +111,27 @@ describe('texts of a run', () => {
     )
   })
 
-  it('has a plate with the workflow, and a shorter text', () => {
-    expect(getRunPlate(notice, context, undefined)).toMatchObject({
+  it('has a plate with the workflow, and what is said of it', () => {
+    expect(getRunPlate(notice, context)).toMatchObject({
       flag: 'Not the current run',
-      text: ' · Reach model · T0 28 Dec 00:00',
       shortFlag: 'Not current',
-      shortText: ' · T0 28 Dec 00:00',
+      name: 'Reach model',
+      t0: ' · T0 28 Dec 00:00',
       age: '22 h old',
+      spoken: 'Not the current run · Reach model · T0 28 Dec 00:00',
     })
     const german = { ...context, t: translate(de) }
-    expect(getRunPlate(notice, german, undefined)?.flag).toBe(
-      'Nicht der aktuelle Lauf',
-    )
+    expect(getRunPlate(notice, german)?.flag).toBe('Nicht der aktuelle Lauf')
+  })
+
+  it('keeps the whole of a long name in the plate', () => {
+    const workflow = 'Expected precipitation of the made-up upper basin model'
+    expect(getRunPlate({ ...notice, workflow }, context)?.name).toBe(workflow)
   })
 
   it('has no plate where it is no warning', () => {
     const scenario = { ...notice, kind: 'whatIf' as const, isWarning: false }
-    expect(getRunPlate(scenario, context, undefined)).toBeUndefined()
+    expect(getRunPlate(scenario, context)).toBeUndefined()
     expect(getLegendRun(scenario, context)?.isWarning).toBe(false)
   })
 })

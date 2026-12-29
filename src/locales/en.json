@@ -589,17 +589,17 @@
     "notCurrentRun": "Not the current run",
     "notCurrent": "Not current",
     "oldRun": "Old run",
-    "noPicture": "No picture",
-    "starts": "this run starts {time}",
-    "ends": "this run ends {time}",
+    "outside": "Outside this run",
+    "outsideShort": "Outside run",
+    "starts": "it starts {time}",
+    "ends": "it ends {time}",
     "startsShort": "starts {time}",
     "endsShort": "ends {time}",
-    "noPictureAt": {
-      "starts": "No picture for {time}: this run starts {edge}",
-      "ends": "No picture for {time}: this run ends {edge}"
-    },
+    "runStarts": "Run starts {time}",
+    "runEnds": "Run ends {time}",
     "showCurrentRun": "Show current run",
     "showCurrent": "Show current",
+    "current": "Current",
     "iconsNotFollowing": "Icons do not follow this run"
   },
   "keptPicture": {

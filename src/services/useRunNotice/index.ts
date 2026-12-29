@@ -11,6 +11,7 @@ import {
   watch,
   type MaybeRefOrGetter,
 } from 'vue'
+import { getSumStart } from '@/lib/map/keptPicture'
 import type { ModelRun } from '@/lib/runs/previousRun'
 import {
   getRunNotice,
@@ -33,6 +34,8 @@ export interface ShownPicture {
   time?: Date
   /** What FEWS says of the layer of this run */
   data?: Layer
+  /** The period of a sum, as the map asks for it */
+  sum?: string
   /** A kept picture of a run that is gone: no id, and no longer current */
   formerRun?: { timeZero?: Date }
 }
@@ -69,7 +72,10 @@ export function useRunNotice(options: Options) {
     },
     (answer, { taskRunIds }) => {
       const next = new Map(runs.value)
-      for (const id of [taskRunIds ?? []].flat()) next.delete(id)
+      // A run that was not current stays so when FEWS no longer tells of it
+      for (const id of [taskRunIds ?? []].flat()) {
+        if (next.get(id)?.current !== false) next.delete(id)
+      }
       for (const run of answer) next.set(run.id, run)
       runs.value = next
     },
@@ -123,21 +129,63 @@ export function useRunNotice(options: Options) {
     }
   }
 
-  /** Without what the run made, nothing is claimed about its times */
-  function getOutput(
-    run: ModelRun,
+  /**
+   * Whether the picture can be of this run. A layer that the run did not make,
+   * such as observed rain, has nothing to do with it
+   */
+  function isRunOfPicture(
+    timeZero: Date | undefined,
+    layerIds: string[] | undefined,
     data: Layer | undefined,
-  ): OutputTimes | undefined {
+  ): boolean {
+    if (layerIds && !layerIds.includes(toValue(options.layerName))) return false
+    const dataStart = getRunStart(data)
+    if (dataStart) {
+      return !timeZero || dataStart.getTime() === timeZero.getTime()
+    }
+    // A layer without a run has no T0
+    return !!layerIds || !data
+  }
+
+  /** Only of a layer that the run is known to have made */
+  function getOutput(run: ModelRun): OutputTimes | undefined {
     const layerIds = run.topologyAssociations?.layerIds
-    const isOfRun = layerIds
-      ? layerIds.includes(toValue(options.layerName))
-      : getRunStart(data)?.getTime() === parseTime(run.time0)?.getTime()
-    return isOfRun
-      ? {
-          start: parseTime(run.outputStartTime),
-          end: parseTime(run.outputEndTime),
-        }
+    if (!layerIds?.includes(toValue(options.layerName))) return undefined
+    return {
+      start: parseTime(run.outputStartTime),
+      end: parseTime(run.outputEndTime),
+    }
+  }
+
+  /** The current run of the picture, when there is no doubt which it is */
+  function findCurrentRun(data: Layer | undefined): ShownRun | undefined {
+    const timeZero = getRunStart(data)
+    const matches = currentRunsOfLayer.value.filter(
+      (run) => parseTime(run.time0)?.getTime() === timeZero?.getTime(),
+    )
+    if (matches.length === 1) return describe(matches[0])
+    // Which what-if it is, is not known
+    return matches.length > 1 && matches.every(isWhatIf)
+      ? { isCurrent: true, isWhatIf: true, timeZero }
       : undefined
+  }
+
+  /** As long as FEWS has not answered, what the panel knew of the run */
+  function describeCopy(
+    taskRunId: string,
+    data: Layer | undefined,
+  ): ShownRun | undefined {
+    const copy = taskRunsStore.getTaskRunById(taskRunId)
+    const timeZero = copy && new Date(copy.timeZeroTimestamp)
+    if (!isRunOfPicture(timeZero, undefined, data)) return undefined
+    // Only "not current" is taken from it: a run does not become current
+    return {
+      timeZero: timeZero ?? getRunStart(data),
+      ...(copy?.isCurrent === false && {
+        isCurrent: false,
+        workflow: workflowsStore.byId(copy.workflowId)?.name,
+      }),
+    }
   }
 
   const shownRun = computed<ShownRun | undefined>(() => {
@@ -145,30 +193,27 @@ export function useRunNotice(options: Options) {
     if (!shown) return undefined
     if (shown.formerRun) return { isCurrent: false, ...shown.formerRun }
     const { taskRunId, data } = shown
-    if (taskRunId === undefined) {
-      const timeZero = getRunStart(data)?.getTime()
-      const run = currentRunsOfLayer.value.find(
-        (run) => parseTime(run.time0)?.getTime() === timeZero,
-      )
-      return run && describe(run)
-    }
+    if (taskRunId === undefined) return findCurrentRun(data)
     const run = runs.value.get(taskRunId)
-    if (run) return { ...describe(run), output: getOutput(run, data) }
-    // Not (yet) answered: only T0, which does not change
-    const copy = taskRunsStore.getTaskRunById(taskRunId)
-    return {
-      timeZero: copy ? new Date(copy.timeZeroTimestamp) : getRunStart(data),
-    }
+    if (!run) return describeCopy(taskRunId, data)
+    const layerIds = run.topologyAssociations?.layerIds
+    return isRunOfPicture(parseTime(run.time0), layerIds, data)
+      ? { ...describe(run), output: getOutput(run) }
+      : undefined
   })
 
   const notice = computed(() => {
     const shown = toValue(options.shown)
-    if (!shown) return undefined
+    const run = shownRun.value
+    // Without a run that fits the picture, nothing is said of one
+    if (!shown || !run) return undefined
+    const { time, sum } = shown
     return getRunNotice({
-      run: shownRun.value,
+      run,
       isPicked: shown.taskRunId !== undefined || !!shown.formerRun,
       hasOnlyScenarios: hasOnlyScenarios.value,
-      time: shown.time,
+      time,
+      from: time && sum ? getSumStart(sum, time, run.timeZero) : time,
     })
   })
 

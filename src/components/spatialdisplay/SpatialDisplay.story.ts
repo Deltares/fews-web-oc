@@ -29,6 +29,7 @@ import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import type { TaskRun } from '@/lib/taskruns'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useWarningLevelsStore } from '@/stores/warningLevels'
 import { useWorkflowsStore } from '@/stores/workflows'
 import SpatialDisplay from './SpatialDisplay.vue'
@@ -234,6 +235,28 @@ const layerBox = {
   maxy: '6900000',
 }
 
+/** What FEWS says of the run that is chosen in the story `WithRun` */
+function chosenRun() {
+  // A test sets this to 'whatIf' or 'outside'
+  const { storyRun } = window as { storyRun?: string }
+  return {
+    id: 'chosen',
+    current: false,
+    status: 'completed fully successful',
+    workflowId: 'made-up',
+    time0: '2026-01-05T00:00:00Z',
+    outputStartTime: '2026-01-05T00:00:00Z',
+    // 'outside': only the first time of the layer is one of the run
+    outputEndTime:
+      storyRun === 'outside' ? '2026-01-05T00:00:00Z' : '2026-01-05T23:00:00Z',
+    topologyAssociations: { layerIds: ['grid'] },
+    ...(storyRun === 'whatIf' && {
+      whatIfScenarioId: 'spill-1',
+      description: 'Spill at the weir',
+    }),
+  }
+}
+
 function capabilities(story: StoryLayer) {
   const { title, members, periods, animated, hasBox } = story
   const times = Array.from({ length: 24 }, (_, hour) =>
@@ -385,6 +408,10 @@ function mockRequests(
         }),
       )
     }
+    if (url.pathname.endsWith('/taskruns')) {
+      const run = url.searchParams.has('taskRunIds') ? [chosenRun()] : []
+      return Promise.resolve(Response.json({ taskRuns: run }))
+    }
     if (url.pathname.endsWith('/actions')) {
       return Promise.resolve(Response.json({ results: [] }))
     }
@@ -396,7 +423,13 @@ function mockRequests(
   return systemTick
 }
 
-function getMapStyle({ framed, fullWidth }: Record<string, unknown>): string {
+function getMapStyle(props: Record<string, unknown>): string {
+  const { framed, fullWidth, size } = props as {
+    framed?: boolean
+    fullWidth?: boolean
+    size?: [number, number]
+  }
+  if (size) return `flex: none; width: ${size[0]}px; height: ${size[1]}px`
   // As wide as a test makes it, with the toolbar
   if (framed) return 'flex: none; width: 900px; height: 420px'
   if (fullWidth) return 'position: fixed; inset: 0; max-height: 560px'
@@ -423,6 +456,8 @@ const Scenario = defineComponent({
     canClick: { type: Boolean, default: true },
     /** The id of a chosen threshold level */
     level: { type: String, default: undefined },
+    /** Width and height of the map in px */
+    size: { type: Array as unknown as PropType<[number, number]> },
   },
   setup(props) {
     ahead = undefined
@@ -587,6 +622,16 @@ const Scenario = defineComponent({
                   `Phone controls: ${value}`,
                 ),
               ),
+              h(
+                'button',
+                {
+                  onClick: () =>
+                    (useTaskRunsStore().selectedTaskRuns = [
+                      { ...taskRun, taskRunId: 'chosen' },
+                    ] as TaskRun[]),
+                },
+                'Choose a run',
+              ),
               // What search offers
               h(
                 'output',
@@ -722,3 +767,41 @@ export const CountOnly = withRouter(() =>
 )
 
 export const ManyLocations = withRouter(() => h(Scenario, { locations: many }))
+
+/** A map of a given size, with crossed levels and a run that can be chosen */
+export const WithRun = defineComponent({
+  props: {
+    width: { type: Number, default: 900 },
+    height: { type: Number, default: 420 },
+    /** So many levels are crossed, 1 or 3 */
+    levels: { type: Number, default: 1 },
+    longName: Boolean,
+  },
+  setup(props) {
+    useAvailableWorkflowsStore().workflows = [
+      {
+        id: 'made-up',
+        name: props.longName ? LONG_NAME : 'Reach model',
+      },
+    ] as never
+    const locations = [
+      few[1],
+      few[0],
+      { ...few[3], name: 'Sluice', level: 'extreme' },
+    ].slice(0, props.levels)
+    const Routed = withRouter(() =>
+      h(Scenario, {
+        locations,
+        layer: {
+          title: 'Precipitation',
+          members: [],
+          periods: [],
+          animated: false,
+          hasBox: true,
+        },
+        size: [props.width, props.height],
+      }),
+    )
+    return () => h(Routed)
+  },
+})

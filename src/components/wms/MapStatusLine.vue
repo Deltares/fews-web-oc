@@ -8,33 +8,52 @@
     <div class="map-status-line__stack" data-testid="map-status-stack">
       <!-- As long as the map shows such a run -->
       <div class="map-status-line__run-slot">
+        <!-- Always there, so that it is said when it appears. Without the age
+             and the time of the slider, which change by themselves -->
+        <span
+          class="tw:sr-only"
+          :aria-live="quiet ? 'off' : 'polite'"
+          data-testid="map-run-spoken"
+        >
+          <span>{{ run?.spoken }}</span>
+          <span>{{ run?.outside?.text }}</span>
+        </span>
         <div
           v-if="run"
           class="map-control map-status-line__plate map-status-line__run"
           data-testid="map-run"
         >
-          <p class="map-status-line__run-text">
-            <span aria-live="polite" aria-atomic="true">
-              <span class="map-status-line__long"
-                ><NoticeFlag :word="run.flag" isWarning />{{ run.text }}</span
-              >
-              <span class="map-status-line__short"
-                ><NoticeFlag :word="run.shortFlag" isWarning />{{
-                  run.shortText
-                }}</span
-              >
-            </span>
-            <span v-if="run.age" class="map-status-line__long">
-              · {{ run.age }}</span
-            >
+          <p class="map-status-line__run-text" :title="run.name">
+            <span class="map-status-line__long" aria-hidden="true"
+              ><NoticeFlag :word="run.flag" isWarning
+            /></span>
+            <span class="map-status-line__short" aria-hidden="true"
+              ><NoticeFlag :word="run.shortFlag" isWarning
+            /></span>
             <span
-              class="map-status-line__run-gap"
-              :aria-live="quiet ? 'off' : 'polite'"
-              >{{ run.noPicture }}</span
+              v-if="run.name"
+              class="map-status-line__long map-status-line__run-name"
+              aria-hidden="true"
+              >{{ ` · ${run.name}` }}</span
             >
+            <span aria-hidden="true">{{ run.t0 }}</span>
+            <span v-if="run.age" class="map-status-line__long">{{
+              ` · ${run.age}`
+            }}</span>
+          </p>
+          <p
+            v-if="run.outside"
+            class="map-status-line__run-outside"
+            aria-hidden="true"
+          >
+            <span class="map-status-line__long">{{ run.outside.text }}</span>
+            <span class="map-status-line__short">{{
+              run.outside.shortText
+            }}</span>
           </p>
           <UiButton
             v-if="canShowCurrent"
+            class="map-status-line__run-button"
             size="sm"
             variant="outlined"
             :aria-label="t('runNotice.showCurrentRun')"
@@ -43,8 +62,11 @@
             <span class="map-status-line__long">{{
               t('runNotice.showCurrentRun')
             }}</span>
-            <span class="map-status-line__short">{{
+            <span class="map-status-line__short map-status-line__not-tiny">{{
               t('runNotice.showCurrent')
+            }}</span>
+            <span class="map-status-line__tiny">{{
+              t('runNotice.current')
             }}</span>
           </UiButton>
         </div>
@@ -189,23 +211,27 @@ const text = computed(() => {
   margin-top: 8px;
 }
 
-.map-status-line__run {
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
+/* One line: a long name gives way first, and its title has all of it */
 .map-status-line__run-text {
-  flex: 1 1 9em;
-  min-width: 0;
+  display: flex;
+  flex: 1 1 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  white-space: pre;
 }
 
-.map-status-line__run-gap {
-  display: block;
+.map-status-line__run-name {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.map-status-line__short {
+.map-status-line__run-outside {
+  margin: 0;
+}
+
+.map-status-line__short,
+.map-status-line__tiny {
   display: none;
 }
 
@@ -215,6 +241,24 @@ const text = computed(() => {
   }
 
   .map-status-line__short {
+    display: inline;
+  }
+
+  /* On a line of its own before it wraps within */
+  .map-status-line__run-text {
+    flex: 1 0 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+
+/* So that the button stays beside what is said of the run's end */
+@container (max-width: 20em) {
+  .map-status-line__not-tiny {
+    display: none;
+  }
+
+  .map-status-line__tiny {
     display: inline;
   }
 }
@@ -240,6 +284,14 @@ const text = computed(() => {
 
 .map-status-line__plate > button {
   margin-inline-start: auto;
+}
+
+/* Low, as it stays over the map and has to fit above the slider */
+.map-status-line__run {
+  justify-content: center;
+  row-gap: 0;
+  margin-bottom: 8px;
+  padding-block: 1px;
 }
 
 .map-status-line__plate--failed {

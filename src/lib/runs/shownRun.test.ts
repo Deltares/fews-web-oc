@@ -14,6 +14,7 @@ const notice = (more: Partial<Parameters<typeof getRunNotice>[0]> = {}) =>
     isPicked: true,
     hasOnlyScenarios: false,
     time: hour(6),
+    from: more.time ?? hour(6),
     ...more,
   })
 
@@ -54,7 +55,7 @@ describe('getRunNotice', () => {
     const current = { ...run, isCurrent: true, isWhatIf: true }
     const options = { isPicked: false, hasOnlyScenarios: true, run: current }
     expect(notice(options)?.kind).toBe('whatIf')
-    expect(notice(options)?.noPicture).toBeUndefined()
+    expect(notice(options)?.outside).toBeUndefined()
   })
 
   it.each([
@@ -62,13 +63,29 @@ describe('getRunNotice', () => {
     [hour(3), undefined],
     [hour(12), undefined],
     [hour(13), { edge: 'ends', time: hour(12) }],
-  ])('tells that the run has no picture at %s', (time, noPicture) => {
-    expect(notice({ time })?.noPicture).toEqual(noPicture)
+  ])('tells that %s is outside the run', (time, outside) => {
+    expect(notice({ time })?.outside).toEqual(outside)
   })
 
-  it('claims no missing picture without the output or the time', () => {
+  it('counts a sum as outside only when all of it is', () => {
+    // Its window starts within the output, or with its end
+    expect(notice({ time: hour(15), from: hour(9) })?.outside).toBeUndefined()
+    expect(notice({ time: hour(15), from: hour(12) })?.outside).toBeUndefined()
+    expect(notice({ time: hour(20), from: hour(14) })?.outside).toEqual({
+      edge: 'ends',
+      time: hour(12),
+    })
+    // Before the output, however long the sum is
+    expect(notice({ time: hour(2), from: hour(0) })?.outside?.edge).toBe(
+      'starts',
+    )
+    // Where the sum starts is not known
+    expect(notice({ time: hour(20), from: undefined })?.outside).toBeUndefined()
+  })
+
+  it('claims nothing about times without the output or the time', () => {
     const open = { ...run, output: {} }
-    expect(notice({ run: open, time: hour(23) })?.noPicture).toBeUndefined()
-    expect(notice({ time: undefined })?.noPicture).toBeUndefined()
+    expect(notice({ run: open, time: hour(23) })?.outside).toBeUndefined()
+    expect(notice({ time: undefined })?.outside).toBeUndefined()
   })
 })

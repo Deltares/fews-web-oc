@@ -15,20 +15,26 @@
       :class="{
         'map-legend__plate--cramped': isCramped,
         'map-legend__plate--reading': hasReadout && isScrolling,
+        'map-legend__plate--levels-first': isLevelsFirst,
       }"
       :aria-label="t('wms.mapLegend')"
       :style="plateStyle"
       :tabindex="isScrolling ? 0 : undefined"
       @keydown="onKeydown"
     >
-      <!-- On top, so that a picture of the map has it too -->
+      <!-- On top, so that a picture of the map has it too. With little room it
+           goes below the levels, and the line that the map already says at its
+           top is left out -->
       <div
-        v-if="run"
+        v-if="run && !(isRunLineLeftOut && !runNote)"
         ref="runPart"
         class="map-legend__run"
+        :class="{
+          'map-legend__part--next': isLevelsFirst && !isRunLineLeftOut,
+        }"
         data-testid="legend-run"
       >
-        <p class="map-legend__run-line">
+        <p v-if="!isRunLineLeftOut" class="map-legend__run-line">
           {{ run.prefix
           }}<NoticeFlag
             v-if="run.flag"
@@ -43,14 +49,14 @@
         v-if="hasReadout"
         ref="readout"
         class="map-legend__readout"
-        :class="{ 'map-legend__part--next': run }"
+        :class="{ 'map-legend__part--next': isRunOnTop }"
         :style="{ minHeight: heldHeight && `${heldHeight}px` }"
       >
         <slot name="readout" />
       </div>
       <ThresholdKey
         v-if="hasKey"
-        :class="{ 'map-legend__part--next': hasReadout || run }"
+        :class="{ 'map-legend__part--next': hasReadout || isRunOnTop }"
         v-model:selected="selectedLevels"
         :levels="levels"
         :canSelect="canSelectLevels"
@@ -67,7 +73,9 @@
         ref="colours"
         class="map-legend__colours"
         data-legend-part
-        :class="{ 'map-legend__part--next': hasKey || hasReadout || run }"
+        :class="{
+          'map-legend__part--next': hasKey || hasReadout || isRunOnTop,
+        }"
         :style="coloursStyle"
       >
         <figcaption
@@ -231,6 +239,8 @@ interface Props {
   run?: DataText
   /** What does not go along with that run */
   runNote?: string
+  /** The top of the map says the same as `run` */
+  runSaidAbove?: boolean
   /** The colours are not yet, or could not be, those of the picture */
   pending?: 'loading' | 'failed'
   /** What else the layer draws, such as lines that move */
@@ -463,6 +473,19 @@ const { width: statusWidth, height: statusHeight } = useElementSize(
   undefined,
   { box: 'border-box' },
 )
+// The notice moves down when the controls take another line
+const controlsAtTop = shallowRef<HTMLElement>()
+onMounted(() => {
+  controlsAtTop.value =
+    mapElement.value?.querySelector<HTMLElement>(
+      '.mapcomponent__controls-container',
+    ) ?? undefined
+})
+const { height: controlsOnTopHeight } = useElementSize(
+  controlsAtTop,
+  undefined,
+  { box: 'border-box' },
+)
 
 function updateCramped(): void {
   const status = statusPlate.value?.getBoundingClientRect()
@@ -511,12 +534,16 @@ const runPart = ref<HTMLElement>()
 const { height: runHeight } = useElementSize(runPart, undefined, {
   box: 'border-box',
 })
+const coloursAndReadoutHeight = computed(
+  () =>
+    (hasColourPart.value ? coloursHeight.value : 0) +
+    (props.hasReadout ? readoutHeight.value : 0),
+)
 /** All but the levels */
 const otherHeight = computed(
   () =>
-    (props.run ? runHeight.value : 0) +
-    (hasColourPart.value ? coloursHeight.value : 0) +
-    (props.hasReadout ? readoutHeight.value : 0),
+    (props.run && !isLevelsFirst.value ? runHeight.value : 0) +
+    coloursAndReadoutHeight.value,
 )
 const keyRow = ref(0)
 /** The padding of the plate and of the levels, and the lines */
@@ -533,21 +560,53 @@ const keyChoice = useStorage<KeyChoice>(
 const isUnfoldedHere = ref(false)
 
 const legendRoom = ref(0)
-const isKeyFolded = computed(() => {
-  if (props.isPicture || isUnfoldedHere.value) return false
+/** Whether the key is one line, with so much else in the legend */
+function isFoldedWith(legendHeight: number): boolean {
   return isFoldedFor(
     {
       mapWidth: mapWidth.value,
       mapHeight: mapHeight.value,
       height: legendRoom.value,
-      legendHeight: otherHeight.value,
+      legendHeight,
       heading: keyHeading.value,
       row: keyRow.value,
       levels: props.levels.length,
     },
     keyChoice.value,
   )
+}
+const isKeyFolded = computed(() => {
+  if (props.isPicture || isUnfoldedHere.value) return false
+  return isFoldedWith(otherHeight.value)
 })
+
+// A run line must not push the levels out of view, nor may the notice of the
+// run at the top of the map cover them
+
+/** Height from the top of the map down to that notice, when it is in the way */
+const noticeInset = ref(0)
+/** As high as the run line is with its note, which can be left out */
+const runEstimate = computed(() => {
+  const width = Math.min(coloursWidth.value, MAX_WIDTH) || MAX_WIDTH
+  const lines = Math.ceil(runWidth.value / width) + (props.runNote ? 1 : 0)
+  return lines * lineHeight.value * 1.25 + PLATE_EDGE / 2
+})
+const isLevelsFirst = computed(() => {
+  if (!props.run || !hasKey.value || props.isPicture) return false
+  if (heightLimit.value === undefined) return false
+  const others = coloursAndReadoutHeight.value
+  const isFolded = (height: number) =>
+    !isUnfoldedHere.value && isFoldedWith(height)
+  // Nor may the run line be what folds the key
+  if (isFolded(others + runEstimate.value) && !isFolded(others)) return true
+  const rows = isFolded(others) ? 0 : props.levels.length - 1
+  const keyHeight = keyHeading.value + rows * keyRow.value
+  return others + keyHeight + runEstimate.value > heightLimit.value
+})
+const isRunOnTop = computed(() => !!props.run && !isLevelsFirst.value)
+const isRunLineLeftOut = computed(
+  () => isLevelsFirst.value && props.runSaidAbove,
+)
 const keyWidth = computed(
   () =>
     Math.min(available.value, isKeyFolded.value ? MAX_LINE_WIDTH : MAX_WIDTH) -
@@ -555,8 +614,10 @@ const keyWidth = computed(
 )
 /** At least one level; when that does not fit the whole legend scrolls */
 const keyListHeight = computed(() => {
-  const room =
-    (heightLimit.value ?? Infinity) - otherHeight.value - keyHeading.value
+  // Below a notice the levels keep their room, and the colours scroll
+  const others =
+    isLevelsFirst.value && noticeInset.value > 0 ? 0 : otherHeight.value
+  const room = (heightLimit.value ?? Infinity) - others - keyHeading.value
   return Math.max(keyRow.value, room)
 })
 
@@ -580,6 +641,20 @@ function sliderLeft(element: HTMLElement): number {
   return Math.min(left, right - closedValueReach)
 }
 
+/** 0 when the notice of the run does not come over the levels */
+function getNoticeInset(topInset: number): number {
+  if (!props.run || !hasKey.value || props.isPicture) return 0
+  const notice = mapElement.value?.querySelector<HTMLElement>(
+    '[data-testid="map-run"]',
+  )
+  if (!notice || !plate.value) return 0
+  const { left, right, bottom } = notice.getBoundingClientRect()
+  const legend = plate.value.getBoundingClientRect()
+  if (left >= legend.right || right <= legend.left) return 0
+  const inset = bottom - mapElement.value!.getBoundingClientRect().top
+  return inset > topInset ? inset : 0
+}
+
 function updateHeights(): void {
   updateCramped()
   const height = mapHeight.value
@@ -597,12 +672,27 @@ function updateHeights(): void {
     '.mapcomponent__controls-container',
   )
   const topInset = Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
+  noticeInset.value = getNoticeInset(topInset)
   heightLimit.value = maxLegendHeight(
     height,
     legendBottom,
     underSlider,
     topInset,
   )
+  // Down to the notice of the run, and at least the first level
+  if (noticeInset.value > 0) {
+    const below = maxLegendHeight(
+      height,
+      legendBottom,
+      underSlider,
+      noticeInset.value,
+    )
+    const room = height - legendBottom - noticeInset.value
+    heightLimit.value = Math.max(
+      keyHeading.value,
+      Math.min(below, room - PLATE_EDGE / 2),
+    )
+  }
   // Without the slider: whether the legend is under it depends on its width,
   // so on whether the levels are folded
   legendRoom.value = maxLegendHeight(height, legendBottom, false, topInset)
@@ -630,6 +720,9 @@ watch(
     sliderValueWidth,
     statusWidth,
     statusHeight,
+    controlsOnTopHeight,
+    isLevelsFirst,
+    () => props.run,
     () => props.slider?.element,
     () => props.slider?.base,
   ],
@@ -731,6 +824,20 @@ const barLabel = computed(
 .map-legend__run {
   max-width: min(100%, 360px);
   padding-inline: 8px;
+}
+
+/* The levels come first; what the legend says of the run is below the rest */
+.map-legend__plate--levels-first {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-legend__plate--levels-first > * {
+  flex: none;
+}
+
+.map-legend__plate--levels-first > .map-legend__run {
+  order: 1;
 }
 
 .map-legend__run p {

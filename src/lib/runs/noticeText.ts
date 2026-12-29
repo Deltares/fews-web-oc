@@ -1,5 +1,5 @@
 import { formatDuration } from '@/lib/time/duration'
-import { formatRecentTime, formatShortTime } from '@/lib/time/dataInfo'
+import { formatShortTime } from '@/lib/time/dataInfo'
 import type { RunNotice } from './shownRun'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -64,19 +64,19 @@ export function getRunLine(
   context: TextContext,
 ): DataText[] {
   const { now, locale, t } = context
-  const { noPicture, kind, isWarning, timeZero } = notice
+  const { outside, kind, isWarning, timeZero } = notice
   const name = shorten(notice.name)
-  if (noPicture) {
-    const { edge } = noPicture
-    const time = formatShortTime(noPicture.time, now, locale, true)
-    const flag = t('runNotice.noPicture')
+  if (outside) {
+    const { edge } = outside
+    const time = formatShortTime(outside.time, now, locale, true)
     const long = t(`runNotice.${edge}`, { time })
     const short = t(`runNotice.${edge}Short`, { time })
-    return [`: ${long}`, ` · ${short}`, ''].map((text) => ({
-      flag,
-      isWarning: true,
-      text,
-    }))
+    const flag = t('runNotice.outsideShort')
+    return [
+      { flag: t('runNotice.outside'), text: `: ${long}` },
+      { flag, text: ` · ${short}` },
+      { flag, text: '' },
+    ].map((line) => ({ ...line, isWarning: true }))
   }
 
   const date = getRunDate(notice, context)
@@ -95,7 +95,8 @@ export function getRunLine(
     after(date),
   ]
   const word = kind === 'nonCurrent' ? t('runNotice.oldRun') : flag
-  const short = timeZero && ` ${formatRecentTime(timeZero, now, locale)}`
+  // With the date when it is not of today, or it would read as today
+  const short = timeZero && ` ${formatShortTime(timeZero, now, locale)}`
   return [
     ...[...new Set(texts)].map((text) => ({ flag, isWarning, text })),
     ...[...new Set([short ?? '', ''])].map((text) => ({
@@ -127,40 +128,53 @@ export function getLegendRun(
 /** The plate at the top of the map, long and for a narrow map */
 export interface RunPlate {
   flag: string
-  text: string
   shortFlag: string
-  shortText: string
+  /** Of the workflow, or of a what-if run; the map can cut it off */
+  name?: string
+  /** " · T0 …" */
+  t0: string
   /** It changes by itself, so it is not said again each time */
   age?: string
-  /** Why there is no picture at this time */
-  noPicture?: string
+  /** What is said when the plate appears, with the whole name */
+  spoken: string
+  /** That the time is outside the run, long and short */
+  outside?: { text: string; shortText: string }
 }
 
 /** Only for a run that is a warning */
 export function getRunPlate(
   notice: RunNotice,
   context: TextContext,
-  time: Date | undefined,
 ): RunPlate | undefined {
-  const { kind, isWarning, workflow, noPicture } = notice
-  const name = shorten(notice.name)
+  const { kind, isWarning, workflow, outside } = notice
   if (!kind || !isWarning) return undefined
-  const { now, locale, t } = context
-  const t0 = getT0(getRunDate(notice, context))
+  const { t } = context
   const isWhatIf = kind === 'whatIf'
-  const format = (date: Date) => formatShortTime(date, now, locale, true)
+  const flag = t(isWhatIf ? 'runNotice.whatIf' : 'runNotice.notCurrentRun')
+  const name = isWhatIf ? notice.name : workflow
+  const t0 = after(getT0(getRunDate(notice, context)))
   return {
-    flag: t(isWhatIf ? 'runNotice.whatIf' : 'runNotice.notCurrentRun'),
-    text: after(isWhatIf ? name : workflow, t0),
+    flag,
     shortFlag: t(isWhatIf ? 'runNotice.whatIf' : 'runNotice.notCurrent'),
-    shortText: after(t0),
+    name,
+    t0,
     age: getRunAge(notice, context),
-    noPicture:
-      noPicture && time
-        ? t(`runNotice.noPictureAt.${noPicture.edge}`, {
-            time: format(time),
-            edge: format(noPicture.time),
-          })
-        : undefined,
+    spoken: `${flag}${after(name)}${t0}`,
+    outside: outside && getOutsideTexts(outside, context),
+  }
+}
+
+function getOutsideTexts(
+  { edge, time }: NonNullable<RunNotice['outside']>,
+  { now, locale, t }: TextContext,
+): RunPlate['outside'] {
+  const named = { time: formatShortTime(time, now, locale, true) }
+  const long = t(`runNotice.${edge}`, named)
+  return {
+    text: `${t('runNotice.outside')}: ${long}`,
+    shortText: t(
+      edge === 'ends' ? 'runNotice.runEnds' : 'runNotice.runStarts',
+      named,
+    ),
   }
 }

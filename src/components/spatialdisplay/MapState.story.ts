@@ -71,6 +71,12 @@ const service = {
   runStart: undefined as string | undefined,
   /** The T0 of the run to choose */
   chosenStart: '',
+  /** Whether the panel knew the chosen run as the current one */
+  chosenIsCurrent: undefined as boolean | undefined,
+  /** Requests for runs by id fail */
+  runsFail: false,
+  /** The layer is observed: it has no run */
+  observed: false,
   /** What FEWS says of the run to choose; without it that is not known */
   chosenRun: undefined as object | undefined,
   /** The current runs of the node, in place of those of the layers with one */
@@ -349,6 +355,27 @@ const runSituations = {
     })
     service.currentRuns = [runOfAll({ id: 'forecast', current: true })]
   },
+  /** An observed layer, which the chosen run did not make */
+  observed: () => {
+    runSituations.older()
+    service.observed = true
+    service.chosenRun = {
+      ...service.chosenRun,
+      topologyAssociations: { layerIds: ['other'] },
+    }
+  },
+  /** Two scenarios are current, and they start together */
+  twoScenarios: () => {
+    runSituations.scenarios()
+    service.currentRuns = ['weir', 'bridge'].map((place) =>
+      runOfAll({
+        ...scenario,
+        description: `Spill at the ${place}`,
+        id: place,
+        current: true,
+      }),
+    )
+  },
   /** There is nothing else than scenarios, the current one as well */
   scenarios: () => {
     service.chosenStart = '2026-12-25T00:00:00Z'
@@ -362,6 +389,15 @@ const runSituations = {
       runOfAll({ ...scenario, id: 'scenario', current: true }),
     ]
   },
+}
+
+/** A layer of a chosen run has its start, as FEWS answers for that run */
+function getRunKeywords(query: URLSearchParams) {
+  if (query.get('taskRunId') !== 'chosen') return {}
+  const run = service.chosenRun as { time0: string } | undefined
+  return {
+    keywordList: [{ forecastTime: run?.time0 ?? service.chosenStart }],
+  }
 }
 
 /** By id, or the current ones of the node */
@@ -414,6 +450,11 @@ async function answerWms(
           !query.has('taskRunId') && {
             keywordList: [{ forecastTime: service.runStart }],
           }),
+        ...getRunKeywords(query),
+        ...(service.observed && {
+          keywordList: [{ timeSeriesType: 'external historical' }],
+          lastValueTime: '2026-12-26T10:00:00Z',
+        }),
       }))
     const answer = () => Response.json({ title: 'Story', layers: asked })
     const isOfVisualiser = name && !query.has('forecastCount')
@@ -438,6 +479,9 @@ function mockRequests(locations: [number, number][]) {
   service.chosenRun = undefined
   service.currentRuns = undefined
   service.chosenStart = '2026-12-26T03:00:00Z'
+  service.chosenIsCurrent = undefined
+  service.runsFail = false
+  service.observed = false
   service.velocities = undefined
   service.times = undefined
   service.visualiserTimes = undefined
@@ -504,6 +548,9 @@ function mockRequests(locations: [number, number][]) {
     }
     if (url.pathname.endsWith('/taskruns')) {
       service.runQueries.push(Object.fromEntries(query))
+      if (service.runsFail && query.has('taskRunIds')) {
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
       return Promise.resolve(Response.json({ taskRuns: answerRuns(query) }))
     }
     if (url.pathname.endsWith('/locations')) {
@@ -642,6 +689,7 @@ export const Default = defineComponent({
               taskRunId: 'chosen',
               workflowId: 'rain',
               timeZeroTimestamp: Date.parse(service.chosenStart),
+              isCurrent: service.chosenIsCurrent,
             } as TaskRun,
           ]
         },

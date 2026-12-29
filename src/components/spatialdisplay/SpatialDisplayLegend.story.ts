@@ -116,6 +116,7 @@ function mockRequests() {
         status: 'completed fully successful',
         workflowId: 'rain',
         time0: times[0].toISOString(),
+        topologyAssociations: { layerIds: Object.keys(layers) },
       }
       return Promise.resolve(Response.json({ taskRuns: [run] }))
     }
@@ -193,18 +194,22 @@ const Scenario = defineComponent({
       } as unknown as Layer
     })
     return () =>
-      h('div', { style: 'height: 600px; display: flex' }, [
-        h(SpatialDisplayComponent, {
-          layerName: props.layer,
-          layerCapabilities: capabilities.value,
-          times,
-          geojson: { type: 'FeatureCollection', features: [] },
-          thresholdKey: props.crossed ? crossedKey : undefined,
-          taskRunId: props.taskRunId,
-          settings: getDefaultSettings().map,
-          independentContext: props.report,
-        }),
-      ])
+      h(
+        'div',
+        { style: 'height: 600px; display: flex; flex-direction: column' },
+        [
+          h(SpatialDisplayComponent, {
+            layerName: props.layer,
+            layerCapabilities: capabilities.value,
+            times,
+            geojson: { type: 'FeatureCollection', features: [] },
+            thresholdKey: props.crossed ? crossedKey : undefined,
+            taskRunId: props.taskRunId,
+            settings: getDefaultSettings().map,
+            independentContext: props.report,
+          }),
+        ],
+      )
   },
 })
 

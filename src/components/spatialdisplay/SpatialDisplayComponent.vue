@@ -76,6 +76,7 @@
         :age="legendAge"
         :run="legendRun"
         :runNote="legendRunNote"
+        :runSaidAbove="!!runPlate"
         :pending="legendPending"
         @retry="retryLegend"
         :caption="streamlinesCaption"
@@ -438,7 +439,7 @@
       :mapKey="layerName"
       :runStart="runStart"
       :dataInfo="dataInfo"
-      :announceDataInfo="!!runNotice?.noPicture && !runPlate"
+      :announceDataInfo="!!runNotice?.outside && !runPlate"
       :output="runOutput"
       :isCompared="!!keptLayer && showLayer"
       :isOtherShown="isKeptShown"
@@ -1369,6 +1370,8 @@ const shownPicture = computed<ShownPicture | undefined>(() => {
       taskRunId: keptPictureB.taskRunId,
       time: keptPictureB.time,
       data: keptCapabilities.value,
+      // The settings that both pictures have are those of the map
+      sum: layerOptions.value?.aggregationLabel,
       formerRun:
         !keptPictureB.taskRunId && isKeptOfFormerRun.value
           ? { timeZero: keptPictureB.run?.timeZero }
@@ -1381,6 +1384,7 @@ const shownPicture = computed<ShownPicture | undefined>(() => {
     taskRunId: chosen ? chosen.taskRunId : taskRunId.value,
     time: onMap ? pictureTime.value : undefined,
     data: dataOfPicture.value.data,
+    sum: chosen?.aggregationLabel,
   }
 })
 
@@ -1412,7 +1416,7 @@ const dataInfo = computed<(string | DataText)[]>(() => {
   // The current run is said as ever
   if (
     notice &&
-    (notice.kind || notice.noPicture || notice.isCurrent === undefined)
+    (notice.kind || notice.outside || notice.isCurrent === undefined)
   ) {
     return getRunLine(notice, textContext.value).map((line) =>
       prefix ? { ...line, prefix } : line,
@@ -1426,7 +1430,7 @@ const dataInfo = computed<(string | DataText)[]>(() => {
 
 const runPlate = computed(() =>
   showLayer.value && runNotice.value
-    ? getRunPlate(runNotice.value, textContext.value, shownPicture.value?.time)
+    ? getRunPlate(runNotice.value, textContext.value)
     : undefined,
 )
 
@@ -1455,7 +1459,7 @@ const legendRunNote = computed(() =>
 const legendAge = computed(() => {
   // The line of the run has it
   if (!isAgeLeftToLegend.value || legendRun.value) return ''
-  const line = runNotice.value?.noPicture
+  const line = runNotice.value?.outside
     ? dataInfo.value[0]
     : dataInfo.value.at(-1)
   if (typeof line !== 'object') return line ?? ''
@@ -1545,6 +1549,8 @@ const legendNote = computed(() => {
   if (!showLayer.value || canSelectEnsemble.value || layerHasElevation.value) {
     return ''
   }
+  // Outside the run it is not certain what the picture is of, if any
+  if (runNotice.value?.outside) return ''
   // They are of the data that the map has now
   if (
     isKeptShown.value &&
