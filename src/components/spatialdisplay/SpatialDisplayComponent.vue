@@ -713,9 +713,21 @@ const { toggleTaskRun } = useTaskRunSelection(chosenRunId, {
   isKept: !props.independentContext,
   getShownId: () => taskRunId.value,
   fetchCurrentRun: fetchRunOfPicture,
-  getTimeZero: () => runStart.value?.getTime(),
+  getPicture: getPictureOfRun,
   isKeptShown: () => isKeptShown.value,
 })
+const renewal = ref(0)
+watch(
+  () => props.layerCapabilities,
+  () => renewal.value++,
+  { flush: 'sync' },
+)
+function getPictureOfRun() {
+  if (props.layerState === 'loading') return undefined
+  const { nodeId, layerName } = props
+  const key = JSON.stringify([nodeId, layerName, runStart.value?.getTime()])
+  return { key, renewal: renewal.value }
+}
 /** Not one that is newer than the picture, which is not renewed yet */
 async function fetchRunOfPicture() {
   const run = props.nodeId

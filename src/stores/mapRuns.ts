@@ -2,6 +2,16 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import type { TaskRun } from '@/lib/taskruns'
 
+export interface PictureOfRun {
+  /** Changes with the node, the layer and the T0 */
+  key: string
+  /**
+   * Changes each time that the data of the picture is renewed: a rerun can
+   * have the same T0, and nothing else tells of it
+   */
+  renewal: number
+}
+
 /** A map that can show a task run */
 export interface MapOfRuns {
   /** Undefined while it shows the current run */
@@ -13,8 +23,8 @@ export interface MapOfRuns {
    * that is not clear
    */
   fetchCurrentRun?: () => Promise<TaskRun | undefined>
-  /** The T0 of the picture, which changes with another current run */
-  getTimeZero?: () => number | undefined
+  /** What it shows of the current run, undefined while that is loading */
+  getPicture?: () => PictureOfRun | undefined
   /** The kept picture B is on screen in place of the one of its run */
   isKeptShown?: () => boolean
 }

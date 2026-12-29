@@ -66,10 +66,39 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
       .map((value) => ({ value, label: t(`share.runs.${value}`) })),
   )
 
-  const runsOfMaps = shallowRef<RunsOfMaps>()
+  /** What the maps show now, undefined when that is not asked or loading */
+  const asked = computed(() => {
+    if (choice.value !== 'hold') return undefined
+    const pictures = mapRuns.maps.map((map) => {
+      const id = map.getTaskRunId()
+      if (id || !map.getPicture) return { key: id ?? '', renewal: 0 }
+      return map.getPicture()
+    })
+    if (pictures.includes(undefined)) return undefined
+    return {
+      key: JSON.stringify(pictures.map((picture) => picture?.key)),
+      renewals: JSON.stringify(pictures.map((picture) => picture?.renewal)),
+    }
+  })
+  const askedText = computed(() => JSON.stringify(asked.value))
+
+  const answer = shallowRef<{ key: string; asked: string; runs: RunsOfMaps }>()
+  /** Of other maps than those of now it says nothing, also when it is late */
+  const runsOfMaps = computed(() =>
+    answer.value && answer.value.key === asked.value?.key
+      ? answer.value.runs
+      : undefined,
+  )
   /** Until there is an answer, so also during a next try */
   const hasFailed = ref(false)
-  const isLoading = ref(false)
+  const failedFor = ref<string>()
+  /** Also when the picture is renewed: it can be of another run since */
+  const isLoading = computed(
+    () =>
+      choice.value === 'hold' &&
+      (!asked.value ||
+        ![answer.value?.asked, failedFor.value].includes(askedText.value)),
+  )
 
   async function findRunOfMap(map: MapOfRuns): Promise<HeldRun | undefined> {
     const id = map.getTaskRunId()
@@ -80,33 +109,30 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
   let lastRequest = 0
   async function findRunsOfMaps() {
     const request = ++lastRequest
-    runsOfMaps.value = undefined
-    isLoading.value = true
+    failedFor.value = undefined
+    if (!asked.value) {
+      // No old answer when the choice is made again
+      if (choice.value !== 'hold') answer.value = undefined
+      return
+    }
+    const { key } = asked.value
+    const text = askedText.value
     try {
       const runs = await Promise.all(mapRuns.maps.map(findRunOfMap))
       if (request !== lastRequest) return
-      runsOfMaps.value = runs
+      answer.value = { key, asked: text, runs }
       hasFailed.value = false
     } catch (error) {
       if (request !== lastRequest) return
       console.error('The runs for the link could not be loaded', error)
+      answer.value = undefined
+      failedFor.value = text
       hasFailed.value = true
     }
-    isLoading.value = false
   }
 
-  // Again when a map shows another run: the link holds what is there now
-  watch(
-    () =>
-      choice.value === 'hold' &&
-      JSON.stringify(
-        mapRuns.maps.map((map) => [map.getTaskRunId(), map.getTimeZero?.()]),
-      ),
-    (shown) => {
-      if (shown) void findRunsOfMaps()
-    },
-    { immediate: true },
-  )
+  // Only as long as the choice is made: that is when the request has a use
+  watch(askedText, findRunsOfMaps, { immediate: true })
 
   /** With and without an id: only the first can be in a link */
   const runsOfCharts = computed(() =>
@@ -128,8 +154,8 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
     return [...picks.value.filter((id) => !heldIds.has(id)), ...heldIds]
   })
 
-  /** Undefined as long as there is nothing to copy */
-  const query = computed(() => {
+  /** What the words are made from. Undefined when that is not known */
+  const saidQuery = computed(() => {
     if (choice.value === 'follow') return runsToQuery([], undefined)
     if (choice.value === 'picks') {
       return runsToQuery(picks.value, taskRuns.mapRunId)
@@ -146,6 +172,12 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
     const ids = wantedIds.value.filter((id) => kept.has(id))
     return runsToQuery(ids, mapRunId)
   })
+
+  /**
+   * Undefined as long as there is nothing to copy. While the picture is renewed
+   * the words stay, so they are not read out each minute
+   */
+  const query = computed(() => (isLoading.value ? undefined : saidQuery.value))
 
   function getNameById(id: string): string {
     const run = taskRuns.getTaskRunById(id)
@@ -173,10 +205,12 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
       texts.push(
         ofMaps.includes(undefined) && t('share.runs.mapUnknown'),
         runs !== '' && t('share.runs.notHeld', { runs }),
-        mapRuns.maps.some((map) => map.isKeptShown?.()) &&
-          t('share.runs.withoutKept'),
       )
     }
+    texts.push(
+      mapRuns.maps.some((map) => map.isKeptShown?.()) &&
+        t('share.runs.withoutKept'),
+    )
     return texts.filter((text) => text !== false)
   }
 
@@ -190,11 +224,11 @@ export function useRunsOfLink(pageQuery: () => LocationQuery) {
   }
 
   const texts = computed(() => {
-    if (!query.value) {
+    if (!saidQuery.value) {
       if (isLoading.value) return [t('common.loading')]
       return [t(hasFailed.value ? 'share.runs.failed' : 'share.runs.unknown')]
     }
-    const { runs, mapRun } = query.value
+    const { runs, mapRun } = saidQuery.value
     const ids = runs?.split(',') ?? []
     const others = ids.filter((id) => id !== mapRun)
     const also =

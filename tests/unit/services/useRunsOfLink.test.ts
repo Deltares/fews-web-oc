@@ -7,7 +7,7 @@ import type { LocationQuery } from 'vue-router'
 import en from '@/locales/en.json'
 import type { TaskRun } from '@/lib/taskruns'
 import { useRunsOfLink } from '@/services/useRunsOfLink'
-import { useMapRunsStore } from '@/stores/mapRuns'
+import { useMapRunsStore, type PictureOfRun } from '@/stores/mapRuns'
 import { useShownRunsStore } from '@/stores/shownRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
@@ -208,10 +208,14 @@ it('says it when the maps differ, and leaves out a run that is gone', async () =
 })
 
 it('says that the kept picture is not in the link', async () => {
-  const { link } = setup()
+  const { store, link } = setup()
   addMap(async () => run('now'), undefined, true)
   link.choice.value = 'hold'
   await flush()
+  expect(link.texts.value).toContain(texts.withoutKept)
+
+  store.toggleTaskRun(run('x'))
+  link.choice.value = 'picks'
   expect(link.texts.value).toContain(texts.withoutKept)
 })
 
@@ -238,4 +242,111 @@ it('keeps the run of the map when not all runs fit', async () => {
     '2 runs do not fit in the link',
     texts.withoutTime,
   ])
+})
+
+/** A map of which each request for its run waits for an answer */
+function addMapOfPicture() {
+  const picture = ref<PictureOfRun | undefined>({ key: 'a', renewal: 0 })
+  const answers: ((id: string) => void)[] = []
+  const fetchCurrentRun = vi.fn(
+    () =>
+      new Promise<TaskRun>((resolve) => answers.push((id) => resolve(run(id)))),
+  )
+  const id = ref<string>()
+  useMapRunsStore().addMap({
+    getTaskRunId: () => id.value,
+    select: () => {},
+    fetchCurrentRun,
+    getPicture: () => picture.value,
+  })
+  const answer = async (request: number, runId: string) => {
+    answers[request](runId)
+    await flush()
+  }
+  return { picture, id, fetchCurrentRun, answer }
+}
+
+it('asks again for another layer or node, and has no link until then', async () => {
+  const { link } = setup()
+  const { picture, answer, fetchCurrentRun } = addMapOfPicture()
+  link.choice.value = 'hold'
+  await nextTick()
+  await answer(0, 'first')
+  expect(link.query.value?.mapRun).toBe('first')
+
+  picture.value = { key: 'b', renewal: 0 }
+  // Also before the next request is made
+  expect(link.query.value).toBeUndefined()
+  expect(link.texts.value).toEqual([en.common.loading])
+  await flush()
+  picture.value = { key: 'c', renewal: 0 }
+  await flush()
+  expect(fetchCurrentRun).toHaveBeenCalledTimes(3)
+  await answer(2, 'third')
+  expect(link.query.value?.mapRun).toBe('third')
+  // The answer for the former layer is late
+  await answer(1, 'second')
+  expect(link.query.value?.mapRun).toBe('third')
+  expect(link.texts.value[0]).toBe('The map holds run Run third')
+})
+
+it('does not ask while the layer loads', async () => {
+  const { link } = setup()
+  const { picture, answer, fetchCurrentRun } = addMapOfPicture()
+  picture.value = undefined
+  link.choice.value = 'hold'
+  await flush()
+  expect(fetchCurrentRun).not.toHaveBeenCalled()
+  expect(link.isLoading.value).toBe(true)
+  expect(link.texts.value).toEqual([en.common.loading])
+  picture.value = { key: 'a', renewal: 1 }
+  await flush()
+  await answer(0, 'now')
+  expect(link.query.value?.mapRun).toBe('now')
+})
+
+it('finds a rerun with the same T0 when the picture is renewed', async () => {
+  const { link } = setup()
+  const { picture, answer } = addMapOfPicture()
+  link.choice.value = 'hold'
+  await nextTick()
+  await answer(0, 'first')
+  picture.value = { key: 'a', renewal: 1 }
+  await flush()
+  // The words stay, so they are not read out each minute. There is no link
+  expect(link.query.value).toBeUndefined()
+  expect(link.texts.value[0]).toBe('The map holds run Run first')
+  await answer(1, 'rerun')
+  expect(link.query.value).toEqual({ runs: 'rerun', mapRun: 'rerun' })
+  expect(link.texts.value[0]).toBe('The map holds run Run rerun')
+})
+
+it('asks nothing for a renewed picture when that has no use', async () => {
+  const { store, link } = setup()
+  const { picture, id, fetchCurrentRun } = addMapOfPicture()
+  picture.value = { key: 'a', renewal: 1 }
+  await flush()
+  store.toggleTaskRun(run('x'))
+  id.value = 'x'
+  link.choice.value = 'hold'
+  await flush()
+  picture.value = { key: 'a', renewal: 2 }
+  expect(link.query.value?.mapRun).toBe('x')
+  await flush()
+  expect(fetchCurrentRun).not.toHaveBeenCalled()
+})
+
+it('drops the answer when another choice is made', async () => {
+  const { link } = setup()
+  const { answer, fetchCurrentRun } = addMapOfPicture()
+  link.choice.value = 'hold'
+  await nextTick()
+  await answer(0, 'first')
+  link.choice.value = 'follow'
+  await flush()
+  link.choice.value = 'hold'
+  await flush()
+  expect(fetchCurrentRun).toHaveBeenCalledTimes(2)
+  expect(link.query.value).toBeUndefined()
+  expect(link.texts.value).toEqual([en.common.loading])
 })

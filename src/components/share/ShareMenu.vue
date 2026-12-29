@@ -36,12 +36,12 @@
             :loading="areRunsLoading"
             size="sm"
             variant="outlined"
-            @click="tryAgain"
+            @click="retryRuns"
             >{{ t('charts.tryAgain') }}</UiButton
           >
         </div>
       </div>
-      <CopyUrlField :url />
+      <CopyUrlField :url :loading="areRunsLoading" />
       <div v-if="embedType === 'iframe'" class="tw:flex tw:gap-2">
         <UiNumberField
           v-model="iframeWidth"
@@ -182,14 +182,12 @@ const {
 } = useRunsOfLink(() => route.query)
 
 const runTexts = useTemplateRef<HTMLElement>('runTexts')
-/** The button goes after an answer: the focus goes to what is said then */
-async function tryAgain() {
-  const hadFocus = runTexts.value?.contains(document.activeElement)
-  await retryRuns()
+// The button goes after an answer: the focus goes to what is said then
+watch(hasRunsFailed, async (hasFailed) => {
+  if (hasFailed || !runTexts.value?.contains(document.activeElement)) return
   await nextTick()
-  const isLost = document.activeElement === document.body
-  if (hadFocus && isLost) runTexts.value?.focus()
-}
+  if (document.activeElement === document.body) runTexts.value?.focus()
+})
 
 const embedUrl = computed(() => {
   // Not a link that does something else than what is said of it

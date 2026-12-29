@@ -14,7 +14,7 @@ import type { TaskRun } from '@/lib/taskruns'
 
 interface Options extends Pick<
   MapOfRuns,
-  'fetchCurrentRun' | 'getTimeZero' | 'isKeptShown'
+  'fetchCurrentRun' | 'getPicture' | 'isKeptShown'
 > {
   /** When the current run is chosen */
   onPickCurrent?: () => void
@@ -79,7 +79,7 @@ export function useTaskRunSelection(
     getTaskRunId: options.getShownId ?? (() => taskRunId.value),
     select,
     fetchCurrentRun: options.fetchCurrentRun,
-    getTimeZero: options.getTimeZero,
+    getPicture: options.getPicture,
     isKeptShown: options.isKeptShown,
   })
 
