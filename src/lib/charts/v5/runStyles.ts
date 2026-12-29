@@ -51,6 +51,11 @@ function follow(a: Series | undefined, b: Series | undefined): boolean {
   return shared <= Math.max(0, shortest * MAX_SHARED_PART)
 }
 
+/** What a series says something about, also before it is loaded */
+export const getItemPlace = (item: ChartSeries, getSeries: SeriesLookup) =>
+  getSeriesPlace(getSeries(item)?.header) ??
+  JSON.stringify([item.locationId, item.options?.y?.axisIndex])
+
 /**
  * The lines of one run in a chart, each with its series: a hindcast and a
  * forecast of the same location and parameter are one line.
@@ -60,9 +65,6 @@ export function groupRunLines(
   getSeries: SeriesLookup,
 ): ChartSeries[][] {
   const lines: ChartSeries[][] = []
-  const getPlace = (item: ChartSeries) =>
-    getSeriesPlace(getSeries(item)?.header) ??
-    JSON.stringify([item.locationId, item.options?.y?.axisIndex])
   for (const item of items) {
     const line = lines.find(([first, ...others]) => {
       // A line and its points can be two series of the same values
@@ -70,7 +72,7 @@ export function groupRunLines(
       if (first.type !== item.type || !['line', 'bar'].includes(item.type))
         return false
       return (
-        getPlace(first) === getPlace(item) &&
+        getItemPlace(first, getSeries) === getItemPlace(item, getSeries) &&
         [first, ...others].every((other) =>
           follow(getSeries(other), getSeries(item)),
         )
@@ -86,7 +88,7 @@ function getStyle(
   { type, style }: ChartSeries,
   number: number,
 ): ChartSeries['style'] {
-  // Bars of another run are outlines, see `createBarMarks`
+  // Bars of another run have a light fill, see `createBarMarks`
   if (type !== 'line') return style
   const { dash, minWidth, maxWidth = Infinity } = getRunPattern(number)
   const width = Number.parseFloat(String(style['stroke-width'] ?? '')) || 1

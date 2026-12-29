@@ -5,6 +5,7 @@ import {
   type Route,
 } from '@playwright/test'
 import { expectNoViolations } from './axe'
+import { getBarImages } from './barCharts'
 
 const story = 'timeseries/PreviousRun/Window'
 const shots = process.env.PREVIOUS_RUN_SHOTS
@@ -320,23 +321,24 @@ test('has another series when the user chooses it', async ({ mount, page }) => {
   )
 })
 
-test('shows the previous run of bars as an outline', async ({
+test('shows the previous run of bars as light bars', async ({
   mount,
   page,
 }) => {
   await mockWebService(page, { bars: true })
   await mount(story)
-  const outlines = page.locator(
-    '.chart-container [data-mark="ensemble"] [data-part="control"]',
-  )
   await button(page).click()
   // First the line, as before
   await expect(note(page)).toContainText('Highest in this time: this run 500')
-  await expect(outlines).toHaveCount(0)
+  expect(await getBarImages(page)).toEqual([])
   await note(page).getByRole('combobox').click()
   await page.getByRole('option', { name: 'Level north [1]' }).click()
   await expect(note(page)).toContainText('(equally high')
-  await expect(outlines).toHaveCount(1)
+  // Narrow bars are one image
+  await expect.poll(() => getBarImages(page)).toEqual([true])
+  await expect(
+    legendNames(page).locator('svg rect[fill-opacity="0.35"]'),
+  ).toHaveCount(1)
   await expect(legendNames(page)).toContainText(
     'Previous run, T0 25 Dec, 20:00',
   )

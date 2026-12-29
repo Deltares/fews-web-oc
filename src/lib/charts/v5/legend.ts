@@ -54,7 +54,7 @@ const getFirstIndex = (entry: LegendEntry) =>
 
 /**
  * In the order of the display. Bars with a long step are drawn first, as they
- * are behind the others, and outlines last.
+ * are behind the others, and light ones last.
  */
 export const sortEntries = (entries: readonly LegendEntry[]) =>
   entries.toSorted((a, b) => getFirstIndex(a) - getFirstIndex(b) || 0)

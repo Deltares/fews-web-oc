@@ -1,3 +1,4 @@
+import { color as parseColor } from 'd3'
 import { toMultiScaleDateLabel } from '@/lib/date'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { i18n } from '@/plugins/i18n'
@@ -47,18 +48,17 @@ import {
   getSeriesName,
 } from '@/lib/series/seriesHeaderName'
 import {
-  countInView,
   getCachedBarLayout,
   type BarLayoutOptions,
   type PlacedBars,
 } from './barLayout'
-import {
-  createOutlineStore,
-  getOutlineOptions,
-  getOutlineRows,
-} from './barOutline'
 import { END_LABEL_SIZE, type EndLabel, type UprightLabel } from './endLabels'
-import { getBarGroups, getBarSeries, getValuesByTime } from './barRows'
+import {
+  countSolidGroups,
+  getBarGroups,
+  getBarSeries,
+  getValuesByTime,
+} from './barRows'
 import { getBarTableRows, type BarTableRows } from './barTableRows'
 import { setBarRows } from './barTooltip'
 import {
@@ -106,6 +106,8 @@ export interface ToPlotConfigOptions {
   endLabels?: EndLabel[]
   /** The labels of T0 that have no room beside their line */
   uprightLabels?: UprightLabel[]
+  /** In pixels, to know how many bars there is room for; undefined at first */
+  plotWidth?: number
   /** Has the numbers of the runs, to know which bars are of one run */
   forecastLegend?: string
   /** False leaves different units out of the names in a small chart */
@@ -130,6 +132,8 @@ type MarkContext = {
   hiddenMarks?: ReadonlySet<string>
   forecastLegend?: string
   view: BarLayoutOptions['view']
+  plotWidth: number | undefined
+  isDark: boolean
   /** Of which the bars are drawn: all at once, at the first series */
   barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
@@ -138,8 +142,13 @@ type MarkContext = {
 /** From the bottom to the top of the plot, whatever the values are */
 export const LABEL_SCALE = 'labels'
 
-/** With more in view a bar is about 3 pixels or less in most charts */
-const MAX_WIDE_BARS = 250
+/**
+ * Of the fill of the bars of the runs after the first one: the lightest is just
+ * to be seen by itself, and the first run through all of them.
+ */
+const LIGHT_FILLS = [0.35, 0.22, 0.16, 0.14, 0.12]
+/** And of those of the first run that are over others of that run */
+const OVERLAID_FILL = 0.65
 
 export function toPlotConfig(
   config: ChartConfig,
@@ -557,10 +566,12 @@ function createMarks(
     verticalProfile = false,
     hiddenMarks,
     forecastLegend,
+    plotWidth,
+    theme,
     view,
   }: Pick<
     ToPlotConfigOptions,
-    'verticalProfile' | 'hiddenMarks' | 'forecastLegend'
+    'verticalProfile' | 'hiddenMarks' | 'forecastLegend' | 'plotWidth' | 'theme'
   > &
     Pick<MarkContext, 'view'>,
 ): { marks: PlotMark[]; ensembleMarks: EnsembleMark[] } {
@@ -575,6 +586,8 @@ function createMarks(
     hiddenMarks,
     forecastLegend,
     view,
+    plotWidth,
+    isDark: theme === 'dark',
     barAxes: new Set<string>(),
     ensembleMarks: [],
   }
@@ -736,7 +749,11 @@ function createBandMark(
   })
 }
 
-/** All bars of an axis: first the filled ones, so the outlines are over them */
+/**
+ * All bars of an axis: first the solid ones, so the light ones are over them.
+ * How the bars of a series look follows from its run and its place in the chart,
+ * and not from what is hidden.
+ */
 function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
   const { chartSeries, resources, yScales, barAxes, forecastLegend } = context
   if (barAxes.has(yScale)) return []
@@ -750,31 +767,37 @@ function createBarMarks(yScale: string, context: MarkContext): PlotMark[] {
     forecastLegend,
     isHidden: (item) => isHidden(item, context),
     view: context.view,
+    plotWidth: context.plotWidth,
   })
-  const bars = groups.flatMap((group, index) =>
+  const solidRuns = countSolidGroups(groups, forecastLegend)
+  const bars = groups.flatMap((group, run) =>
     group.flatMap((item) => {
       const placed = layout.get(item)
-      const isFilled = index === 0 && !placed?.isOverlaid
-      return placed ? [{ item, placed, isFilled }] : []
+      if (!placed) return []
+      const getFill = () => {
+        if (run >= solidRuns)
+          return LIGHT_FILLS[run - solidRuns] ?? LIGHT_FILLS.at(-1)
+        // Solid ones over each other would hide the lower ones
+        return placed.isOverlaid ? OVERLAID_FILL : undefined
+      }
+      const own = getBarColor(item)
+      // Else they can not be seen over solid ones of the same color
+      const isShared = groups.some(
+        (other) =>
+          other !== group && other.some((bars) => getBarColor(bars) === own),
+      )
+      const color = isShared ? getShade(own, context.isDark) : own
+      return [{ item, placed, fill: getFill(), color }]
     }),
   )
-  const outlined = bars.filter(({ isFilled }) => !isFilled)
+  const [solid, others] = [true, false].map((isSolid) =>
+    bars.filter(({ fill }) => (fill === undefined) === isSolid),
+  )
   return [
-    ...bars
-      .filter(({ isFilled }) => isFilled)
-      // The short ones are in front of the long ones
-      .sort((a, b) => b.placed.step - a.placed.step)
-      .map(({ item, placed }) => createBarMark(item, placed, yScale, context)),
-    ...outlined.map(({ item, placed }, index) =>
-      createOutlineMark(
-        item,
-        placed,
-        yScale,
-        context,
-        outlined.slice(0, index).map((other) => other.item),
-      ),
-    ),
-  ]
+    // The short ones are in front of the long ones
+    ...solid.toSorted((a, b) => b.placed.step - a.placed.step),
+    ...others,
+  ].map((bar) => createBarMark(bar, yScale, context))
 }
 
 const getItemMarkId = (item: ChartSeries, { chartSeries }: MarkContext) =>
@@ -786,45 +809,22 @@ const isHidden = (item: ChartSeries, context: MarkContext) =>
 const getBarColor = (item: ChartSeries) =>
   styleValue(item, 'fill') ?? styleValue(item, 'stroke')
 
-function createOutlineMark(
-  item: ChartSeries,
-  placed: PlacedBars,
-  yScale: string,
-  context: MarkContext,
-  others: ChartSeries[],
-): EnsembleMark {
-  const { handles, view } = context
-  const id = getItemMarkId(item, context)
-  const data = handles.use(`outline:${id}`, createOutlineStore, {
-    rows: getOutlineRows(placed),
-  })
-  const isNamed = item.visibleInLegend !== false
-  const color = getBarColor(item)
-  return handles.use(
-    `mark:outline:${id}`,
-    ensemble,
-    data.store,
-    getOutlineOptions({
-      id,
-      y: yScale,
-      // Bars can become an outline while they are hidden
-      visible: !isHidden(item, context),
-      label: isNamed ? getLabel(item) : '',
-      legendGroup: isNamed ? nonEmptyLabel(getLabel(item)) : undefined,
-      color,
-      // Else two outlines of one color are the same, as for a previous run
-      dash: others.some((other) => getBarColor(other) === color)
-        ? '5 3'
-        : undefined,
-      // Wider than narrow bars, so it would hide them
-      halo: countInView(placed.rows.x, view) > MAX_WIDE_BARS ? 0 : 1,
-    }),
-  )
+/** Somewhat darker, or lighter in the dark theme */
+function getShade(color: string | undefined, isDark: boolean) {
+  const parsed = color ? parseColor(color) : null
+  return (isDark ? parsed?.brighter() : parsed?.darker())?.formatHex() ?? color
+}
+
+interface DrawnBars {
+  item: ChartSeries
+  placed: PlacedBars
+  /** The opacity of a light fill with a line around it; undefined for solid */
+  fill: number | undefined
+  color: string | undefined
 }
 
 function createBarMark(
-  item: ChartSeries,
-  placed: PlacedBars,
+  { item, placed, fill, color }: DrawnBars,
   yScale: string,
   context: MarkContext,
 ): BarMark {
@@ -833,12 +833,30 @@ function createBarMark(
   const data = handles.use(`table:${markId}`, createBarStore, {
     rows: getBarTableRows(placed),
   })
+  const look =
+    fill === undefined
+      ? {
+          fill: styleValue(item, 'fill'),
+          opacity: 1,
+          stroke: styleValue(item, 'stroke'),
+          strokeWidth: styleNumber(item, 'stroke-width', 1),
+          symbol: undefined,
+        }
+      : {
+          fill: color,
+          opacity: fill,
+          stroke: color,
+          strokeWidth: placed.lineWidth,
+          // The line of narrow bars is too thin to see in a symbol
+          symbol: { strokeWidth: 1 },
+        }
   return handles.use(`mark:${markId}`, bar, data.store, {
     id: markId,
     x: 'x',
     y: 'y',
     scales: { x: 'x', y: yScale },
-    renderer: 'svg',
+    // Thousands of shapes make each zoom slow. An image of the plot has them.
+    renderer: fill !== undefined && placed.isNarrow ? 'canvas' : 'svg',
     orientation: 'vertical',
     interval: { start: 'start', end: 'x' },
     groupPadding: placed.padding,
@@ -849,10 +867,7 @@ function createBarMark(
       item.visibleInLegend === false
         ? undefined
         : nonEmptyLabel(getLabel(item)),
-    fill: styleValue(item, 'fill'),
-    opacity: 1,
-    stroke: styleValue(item, 'stroke'),
-    strokeWidth: styleNumber(item, 'stroke-width', 1),
+    ...look,
   })
 }
 

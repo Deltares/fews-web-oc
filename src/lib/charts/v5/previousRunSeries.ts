@@ -26,7 +26,7 @@ function getStyle(
   { type, style }: ChartSeries,
   dash: string,
 ): ChartSeries['style'] {
-  // The bars of another run are drawn as an outline already
+  // The bars of another run have a look of their own already
   if (type === 'bar') return style
   const width = Number.parseFloat(String(style['stroke-width'] ?? '')) || 1
   return {

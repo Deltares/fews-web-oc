@@ -2,7 +2,7 @@ import { bisectLeft, bisectRight, max, median, min } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getRunKeys } from '@/lib/runs/displayRuns'
+import { getStyledRunKeys } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getYScaleId, getYScales, type YScale } from './yScales'
@@ -163,8 +163,7 @@ export function getBarSeries(
 }
 
 /**
- * The bar series of one axis in a group for each run. The first group is filled,
- * the others are outlines over it.
+ * The bar series of one axis in a group for each run.
  *
  * With one run there is one group. With more, those without a run, e.g.
  * measurements, are the first one, as they are not of one of the runs.
@@ -173,7 +172,7 @@ export function getBarGroups(
   barSeries: ChartSeries[],
   forecastLegend?: string,
 ): ChartSeries[][] {
-  const keys = getRunKeys(barSeries, forecastLegend)
+  const keys = getStyledRunKeys(barSeries, forecastLegend)
   const runs = new Set(keys.filter((key) => key !== undefined))
   const groups =
     runs.size > 1
@@ -182,6 +181,19 @@ export function getBarGroups(
         )
       : [barSeries]
   return groups.filter((group) => group.length > 0)
+}
+
+/**
+ * How many of the groups have solid bars: that of the first run, and that of the
+ * measurements before it. The others have a light fill with a line around it.
+ */
+export const countSolidGroups = (
+  groups: ChartSeries[][],
+  forecastLegend?: string,
+): number => {
+  // Of all series, as a few alone do not say what is a run
+  const [key] = getStyledRunKeys(groups.flat(), forecastLegend)
+  return groups.length > 1 && key === undefined ? 2 : 1
 }
 
 /** The bars that are drawn for each bar series */
