@@ -2,7 +2,6 @@ import {
   DocumentFormat,
   PiWebserviceProvider,
 } from '@deltares/fews-pi-requests'
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import {
   convertFewsPiTaskRunToTaskRun,
@@ -27,7 +26,8 @@ export async function loadUnknownPicks(): Promise<void> {
   const store = useTaskRunsStore()
   const ids = store.unknownPicks
     .filter(({ state, taskRunId }) => {
-      return state === 'loading' && !underWay.has(taskRunId)
+      const isWanted = state === 'loading' || state === 'retrying'
+      return isWanted && !underWay.has(taskRunId)
     })
     .map(({ taskRunId }) => taskRunId)
   if (ids.length === 0) return
@@ -86,18 +86,7 @@ export function retryUnknownPicks(): Promise<void> {
   const failed = store.unknownPicks.filter(({ state }) => state === 'failed')
   store.setPickState(
     failed.map(({ taskRunId }) => taskRunId),
-    'loading',
+    'retrying',
   )
   return loadUnknownPicks()
-}
-
-/**
- * The filter of a display that shows the picked runs, once these are known:
- * the display is asked for one time, and not for a run that is gone.
- */
-export function useFilterAfterPicks<T>(
-  filter: MaybeRefOrGetter<T | undefined>,
-) {
-  const store = useTaskRunsStore()
-  return computed(() => (store.isLoadingPicks ? undefined : toValue(filter)))
 }

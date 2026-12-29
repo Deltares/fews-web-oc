@@ -2,11 +2,7 @@ import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { ref } from 'vue'
-import {
-  loadUnknownPicks,
-  retryUnknownPicks,
-  useFilterAfterPicks,
-} from '@/services/usePickedRuns'
+import { loadUnknownPicks, retryUnknownPicks } from '@/services/usePickedRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
 vi.mock('@/services/application-config', () => ({
@@ -72,7 +68,11 @@ it('does not call a run gone when the request fails, and tries again', async () 
   expect(states()).toEqual([['a', 'failed']])
 
   answer(toRun('a'))
-  await retryUnknownPicks()
+  const retry = retryUnknownPicks()
+  // Not as the first time: the charts and the map wait for nothing now
+  expect(states()).toEqual([['a', 'retrying']])
+  expect(store.isLoadingPicks).toBe(false)
+  await retry
   expect(states()).toEqual([])
   expect(store.selectedTaskRunIds).toEqual(['a'])
 })
@@ -122,15 +122,4 @@ it('adds the scenario of a what-if run later', async () => {
   await vi.waitFor(() =>
     expect(store.getTaskRunById('a')?.whatIfScenario).toEqual({ id: 'spill' }),
   )
-})
-
-it('has no filter for a display until the runs are known', async () => {
-  const store = useTaskRunsStore()
-  const filter = ref({ nodeId: 'a' })
-  const afterPicks = useFilterAfterPicks(filter)
-  expect(afterPicks.value).toBe(filter.value)
-  store.pickByIds(['a'], undefined)
-  expect(afterPicks.value).toBeUndefined()
-  store.setPickState(['a'], 'gone')
-  expect(afterPicks.value).toBe(filter.value)
 })

@@ -72,6 +72,9 @@ it('never asks for a run that is not known (any more)', () => {
     expect(shownId.value).toBeUndefined()
     expect(missingRun.value).toEqual({ reason: state })
   }
+  // The map still shows the current run, and says so
+  store.setPickState(['a'], 'retrying')
+  expect(missingRun.value).toEqual({ reason: 'failed' })
   store.renewTaskRuns([run('a')])
   expect(shownId.value).toBe('a')
 })

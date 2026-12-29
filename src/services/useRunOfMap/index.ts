@@ -50,7 +50,10 @@ export function useRunOfMap(
     const taskRunId = toValue(chosenId)
     if (taskRunId === undefined) return undefined
     const unknown = store.getUnknownPick(taskRunId)
-    if (unknown) return { reason: unknown.state }
+    if (unknown) {
+      const { state } = unknown
+      return { reason: state === 'retrying' ? 'failed' : state }
+    }
     const layer = toValue(layerName)
     const run = store.getTaskRunById(taskRunId)
     const isMade = !run?.layerIds || run.layerIds.includes(layer)

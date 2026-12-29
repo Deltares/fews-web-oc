@@ -19,6 +19,7 @@ import {
   addIndexToKeys,
 } from '@/lib/display'
 import { i18n } from '@/plugins/i18n'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useLoadAlert } from './loadAlert'
 import { tryOnScopeDispose } from '@vueuse/core'
 import { isEqual } from 'lodash-es'
@@ -251,6 +252,10 @@ interface ActionsLoader<F> {
  * what was chosen since. The message of the failure goes with the next good
  * answer.
  *
+ * As long as FEWS has not said which runs the picks of an address are, nothing
+ * is asked for: the display is then asked for once, and not for a run that is
+ * gone. What is on screen of another filter goes, as this can take a while.
+ *
  * Returns whether the last request left something to say.
  */
 function watchActions<F>(
@@ -275,12 +280,23 @@ function watchActions<F>(
   let lastRequest = 0
   /** What was asked for what is on screen */
   let shown: { filter: F; taskRunIds: string[] | undefined } | undefined
+  function clearShown(): void {
+    clear()
+    shown = undefined
+  }
+  const taskRunsStore = useTaskRunsStore()
+  const isWaiting = () =>
+    taskRunsStore.isLoadingPicks && toValue(taskRunIds) !== undefined
 
   watch(
-    [() => toValue(filter), () => toValue(taskRunIds)],
-    async ([_filter, _taskRunIds]) => {
+    [() => toValue(filter), () => toValue(taskRunIds), isWaiting],
+    async ([_filter, _taskRunIds, _isWaiting]) => {
       const request = ++lastRequest
       if (_filter === undefined) return settle()
+      if (_isWaiting) {
+        if (!isEqual(shown?.filter, _filter)) clearShown()
+        return settle()
+      }
       try {
         const show = await load(_filter, _taskRunIds)
         if (request !== lastRequest) return
@@ -291,10 +307,7 @@ function watchActions<F>(
         if (request !== lastRequest) return
         console.error('Failed to load the display.', error)
         const isKept = isEqual(shown?.filter, _filter)
-        if (!isKept) {
-          clear()
-          shown = undefined
-        }
+        if (!isKept) clearShown()
         // With the same picks too, what is on screen is what was asked
         const isMissing = !isKept || !isEqual(shown?.taskRunIds, _taskRunIds)
         const text = failureTexts[role][isKept ? 'kept' : 'gone']

@@ -6,8 +6,11 @@ import { computed, ref } from 'vue'
 /** A picked run of which only the id is known, as it came in an address */
 export interface UnknownPick {
   taskRunId: string
-  /** `gone` only when FEWS has answered, and does not have the run */
-  state: 'loading' | 'failed' | 'gone'
+  /**
+   * `retrying` is asked for once more, while all is shown as after the failure.
+   * `gone` only when FEWS has answered, and does not have the run
+   */
+  state: 'loading' | 'failed' | 'retrying' | 'gone'
 }
 
 export const useTaskRunsStore = defineStore('taskRuns', () => {
@@ -220,7 +223,7 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     return previous?.join() === ids.join() ? previous : ids
   })
 
-  /** FEWS is asked which runs the picks of an address are */
+  /** FEWS is asked for the first time which runs the picks of an address are */
   const isLoadingPicks = computed(() =>
     unknownPicks.value.some((pick) => pick.state === 'loading'),
   )

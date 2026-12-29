@@ -103,7 +103,6 @@ import type { NavigateRoute } from '@/lib/router'
 
 import { configManager } from '@/services/application-config'
 import { useDisplayConfig } from '@/services/useDisplayConfig/index.ts'
-import { useFilterAfterPicks } from '@/services/usePickedRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import {
@@ -170,7 +169,7 @@ const {
   hasFailed: hasDisplayFailed,
 } = useDisplayConfig(
   baseUrl,
-  useFilterAfterPicks(filter),
+  filter,
   selectedPlotId,
   () => taskRunsStore.selectedTaskRunIds,
 )
@@ -217,7 +216,7 @@ const brushFilter = computed(() => {
 
 const { displayConfig: brushChartConfig } = useDisplayConfig(
   baseUrl,
-  useFilterAfterPicks(brushFilter),
+  brushFilter,
   selectedPlotId,
   () => taskRunsStore.selectedTaskRunIds,
   'overview',

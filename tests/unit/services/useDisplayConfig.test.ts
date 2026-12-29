@@ -19,6 +19,7 @@ import {
 } from '@/services/useDisplayConfig'
 import { loadLocale } from '@/plugins/i18n'
 import { useAlertsStore } from '@/stores/alerts'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 
 vi.mock('@/stores/taskRunColors', () => ({
   useTaskRunColorsStore: () => ({ getColor: () => undefined }),
@@ -177,6 +178,31 @@ describe.each(Object.entries(cases))('the display %s', (_, create) => {
     await change({ subject: 'first' })
     await asked[2].answer()
     expect(title()).toBe('first')
+  })
+
+  test('is not that of the former subject while the picks load', async () => {
+    const store = useTaskRunsStore()
+    await asked[0].answer()
+    store.pickByIds(['a'], undefined)
+    await nextTick()
+    // The same subject, of which nothing is wrong
+    expect(title()).toBe('first')
+    await change({ subject: 'second' })
+    expect(title()).toBeUndefined()
+    expect(display.displays.value ?? []).toEqual([])
+    expect(asked).toHaveLength(1)
+
+    store.setPickState(['a'], 'failed')
+    await nextTick()
+    expect(asked).toHaveLength(2)
+    await asked[1].answer()
+    expect(title()).toBe('second')
+
+    // Nothing waits for a second try
+    store.setPickState(['a'], 'retrying')
+    await change({ subject: 'third' })
+    await asked[2].answer()
+    expect(title()).toBe('third')
   })
 
   test('says nothing of a failed request that was overtaken', async () => {
