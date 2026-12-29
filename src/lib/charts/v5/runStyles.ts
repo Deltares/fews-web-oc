@@ -1,6 +1,10 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getStyledRunKeys, type DisplayRun } from '@/lib/runs/displayRuns'
+import {
+  getNameWithoutRun,
+  getStyledRunKeys,
+  type DisplayRun,
+} from '@/lib/runs/displayRuns'
 import { getSeriesRuns } from '@/lib/runs/seriesRuns'
 import {
   createSeriesLookup,
@@ -36,6 +40,8 @@ interface KnownPair {
   isOneLine: boolean
   /** The time that both cover together: more says more */
   span: number
+  /** Only known of the time up to this one: values after it say more */
+  until: number
 }
 
 const isDrawn = (item: ChartSeries) =>
@@ -47,6 +53,9 @@ const isSolid = (dash: unknown) => !dash || dash === 'none' || dash === '0'
 interface SeriesFacts {
   /** The times of the values, in order */
   times: number[]
+  /** By time */
+  values: Map<number, number>
+  t0: number | undefined
   place: string | undefined
   version: string
 }
@@ -56,10 +65,15 @@ function getFacts(series: Series): SeriesFacts {
   const known = factsOfSeries.get(series)
   if (known) return known
   const { data = [], header } = series
+  const values = new Map(
+    data.flatMap(({ x, y }): [number, number][] =>
+      x !== null && y !== null && Number.isFinite(y) ? [[Number(x), y]] : [],
+    ),
+  )
   const facts = {
-    times: data
-      .filter(({ x, y }) => x !== null && y !== null && Number.isFinite(y))
-      .map(({ x }) => Number(x)),
+    times: [...values.keys()],
+    values,
+    t0: header?.forecastDate?.getTime(),
     place: getSeriesPlace(header),
     version: JSON.stringify([
       header?.identity,
@@ -95,6 +109,48 @@ function follow(a: number[], b: number[], type: ChartSeries['type']): boolean {
   )
 }
 
+/** FEWS has values of single precision, so of about 7 digits */
+const isEqual = (a: number, b: number) =>
+  Math.abs(a - b) <= 1e-6 * Math.max(Math.abs(a), Math.abs(b))
+
+/**
+ * Whether one stops at T0 and the other has the same history and goes on, as a
+ * hindcast and a forecast with its history. Undefined when these values do not
+ * say it, as those of a period before T0.
+ */
+function hasEqualHistory(
+  a: SeriesFacts,
+  b: SeriesFacts,
+  t0s: number[],
+): boolean | undefined {
+  const [short, long] = [a, b].toSorted(
+    (one, other) => one.times.at(-1)! - other.times.at(-1)!,
+  )
+  let equal = 0
+  for (const [time, value] of short.values) {
+    const other = long.values.get(time)
+    if (other === undefined) continue
+    if (!isEqual(value, other)) return false
+    equal++
+  }
+  // A few can be equal by chance, as of two series with other times
+  if (equal <= MAX_SHARED_VALUES + 1) return undefined
+
+  const end = short.times.at(-1)!
+  const last = long.times.at(-1)!
+  const isFew = (times: number[], from: number, to: number) =>
+    times.filter((time) => time > from && time <= to).length <=
+    MAX_SHARED_VALUES
+  const stopsAt = (t0: number) =>
+    last > Math.max(end, t0) &&
+    isFew(short.times, t0, end) &&
+    isFew(long.times, end, t0)
+  if (t0s.some(stopsAt)) return true
+  // Two models that are both dry or flat go on after T0
+  const goOn = t0s.length > 0 && t0s.every((t0) => !isFew(short.times, t0, end))
+  return goOn ? false : undefined
+}
+
 /** What a loaded series says something about */
 export const getItemPlace = (item: ChartSeries, getSeries: SeriesLookup) => {
   const series = getSeries(item)
@@ -119,6 +175,7 @@ function isOneLine(
   items: [ChartSeries, ChartSeries],
   getSeries: SeriesLookup,
   knownPairs: KnownPairs,
+  runT0: Date | undefined,
 ): boolean {
   const keys = items.map(getItemKey)
   const key = keys.join('\n')
@@ -133,30 +190,40 @@ function isOneLine(
   const known = isSame ? found : undefined
   if (!a || !b) return known?.isOneLine ?? true
 
-  const learn = (isOne: boolean, span: number) => {
+  const learn = (isOne: boolean, span: number, until = Infinity) => {
     const versions: KnownPair['versions'] = [a.version, b.version]
-    knownPairs.set(key, { keys, versions, isOneLine: isOne, span })
+    knownPairs.set(key, { keys, versions, isOneLine: isOne, span, until })
     return isOne
   }
   if (getItemPlace(items[0], getSeries) !== getItemPlace(items[1], getSeries))
     return learn(false, Infinity)
   if (a.times.length === 0 || b.times.length === 0)
     return known?.isOneLine ?? true
-  const span =
-    Math.max(a.times.at(-1)!, b.times.at(-1)!) -
-    Math.min(a.times[0], b.times[0])
-  if (known && span < known.span) return known.isOneLine
-  return learn(follow(a.times, b.times, items[0].type), span)
+  const end = Math.max(a.times.at(-1)!, b.times.at(-1)!)
+  const span = end - Math.min(a.times[0], b.times[0])
+  if (known && span < known.span && end <= known.until) return known.isOneLine
+  if (follow(a.times, b.times, items[0].type)) return learn(true, span)
+  // Not for bars, for the same reason as in `follow`
+  if (items[0].type !== 'line') return learn(false, span)
+  // Its values can be of a newer run than the display was made with
+  const t0s = [runT0?.getTime(), a.t0, b.t0].filter((t0) => t0 !== undefined)
+  const isOne = hasEqualHistory(a, b, t0s)
+  if (isOne !== undefined) return learn(isOne, span)
+  if (known) return known.isOneLine
+  const t0 = Math.max(...t0s)
+  return learn(false, span, end <= t0 ? t0 : Infinity)
 }
 
 /**
  * The lines of one run in a chart, each with its series: a hindcast and a
- * forecast of the same location and parameter are one line.
+ * forecast of the same location and parameter are one line, also when the
+ * forecast has the values of the hindcast too.
  */
 export function groupRunLines(
   items: readonly ChartSeries[],
   getSeries: SeriesLookup,
   knownPairs: KnownPairs = new Map(),
+  runT0?: Date,
 ): ChartSeries[][] {
   const lines: ChartSeries[][] = []
   for (const item of items) {
@@ -167,7 +234,7 @@ export function groupRunLines(
       if (first.type !== item.type || !['line', 'bar'].includes(item.type))
         return false
       return others.every((other) =>
-        isOneLine([other, item], getSeries, knownPairs),
+        isOneLine([other, item], getSeries, knownPairs, runT0),
       )
     })
     if (line) line.push(item)
@@ -191,6 +258,51 @@ function getStyle(
     'stroke-width': `${isFree ? Math.min(Math.max(width, minWidth), maxWidth) : width}`,
     ...(dash && isFree ? { 'stroke-dasharray': dash } : {}),
   }
+}
+
+type Look = Pick<ChartSeries, 'style' | 'markerStyle'>
+
+const withColor = <T extends ChartSeries['markerStyle']>(style: T, of: T) =>
+  style && of
+    ? {
+        ...style,
+        ...(of.stroke ? { stroke: of.stroke } : {}),
+        ...(of.fill ? { fill: of.fill } : {}),
+      }
+    : style
+
+/** The look of a series with the colors of another one of the same type */
+const withColorsOf = ({ style, markerStyle }: Look, of: Look): Look => ({
+  style: withColor(style, of.style),
+  ...(markerStyle
+    ? { markerStyle: withColor(markerStyle, of.markerStyle) }
+    : {}),
+})
+
+/**
+ * The same series of another run: with the same place in the display, by what is
+ * known before it is loaded, and not of something else once both are.
+ */
+function findCounterpart(
+  item: ChartSeries,
+  ofRun: ChartSeries[],
+  ofOther: ChartSeries[],
+  getSeries: SeriesLookup,
+  forecastLegend?: string,
+): ChartSeries | undefined {
+  const getPlace = (one: ChartSeries) => {
+    const series = getSeries(one)
+    return series && getFacts(series).place
+  }
+  const name = getNameWithoutRun(item, forecastLegend)
+  const place = getPlace(item)
+  const isSame = (other: ChartSeries) =>
+    other.type === item.type &&
+    other.locationId === item.locationId &&
+    getNameWithoutRun(other, forecastLegend) === name &&
+    (!place || (getPlace(other) ?? place) === place)
+  // Several can have one name, in the same order in each run
+  return ofOther.filter(isSame)[ofRun.filter(isSame).indexOf(item)]
 }
 
 /** The number of each run: that in the names of its series, or else its place */
@@ -245,8 +357,8 @@ function getRunLabels(
  * The charts of a display with several runs, in which each run can be told
  * from the others without its color: by the pattern of its lines, the number at
  * their end and its T0 in the legend. A run has a color of its own only in a
- * chart in which each run has one line; else the lines keep the colors of their
- * series. With one run the same charts.
+ * chart in which each run has one line; else a color is that of a series, which is
+ * the one that it has in the first run. With one run the same charts.
  */
 export function addRunStyles({
   charts,
@@ -283,6 +395,7 @@ export function addRunStyles({
         chart.series.filter((item) => isDrawn(item) && keyOf.get(item) === key),
         getSeries,
         knownPairs,
+        runOfKey.get(key)?.t0,
       ),
     )
     const hasRunColors = linesOfRun.every((lines) => lines.length <= 1)
@@ -291,12 +404,30 @@ export function addRunStyles({
       for (const [index, items] of lines.entries())
         for (const item of items) lineOf.set(item, `${run}:${index}`)
 
+    const [firstKey] = keys
+      .filter((_, run) => linesOfRun[run].length > 0)
+      .toSorted((a, b) => numbers.get(a)! - numbers.get(b)!)
+    const getOfRun = (key: string | undefined) =>
+      chart.series.filter((item) => keyOf.get(item) === key)
+    const first = getOfRun(firstKey)
+    /** The colors of its series and not of its run */
+    const getSeriesLook = (item: ChartSeries, key: string): Look => {
+      const own = item.ownStyle ?? item
+      const counterpart =
+        key !== firstKey &&
+        findCounterpart(item, getOfRun(key), first, getSeries, forecastLegend)
+      return counterpart
+        ? withColorsOf(own, counterpart.ownStyle ?? counterpart)
+        : own
+    }
+
     const styled = chart.series.map((item): ChartSeries => {
       const key = keyOf.get(item)
       if (key === undefined) return item
       const number = numbers.get(key)!
-      const own = hasRunColors ? undefined : item.ownStyle
-      const colored = own ? { ...item, ...own } : item
+      const colored = hasRunColors
+        ? item
+        : { ...item, ...getSeriesLook(item, key) }
       return {
         ...colored,
         style: getStyle(colored, number),
