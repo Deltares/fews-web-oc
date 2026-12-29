@@ -1,5 +1,5 @@
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getNameWithoutRun, getRunKeys } from '@/lib/runs/displayRuns'
+import { getNameWithoutRun, getStyledRunKeys } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { createSeriesLookup } from '@/lib/series/seriesHeaderName'
 import { getItemPlace, groupRunLines } from './runStyles'
@@ -140,7 +140,7 @@ function createBarLayout(
   const rows = getAxisBarRows(groups.flat(), options.resources)
   const columns = getColumns(groups, options)
   const items = groups.flat()
-  const runKeys = getRunKeys(items, options.forecastLegend)
+  const runKeys = getStyledRunKeys(items, options.forecastLegend)
   const bars = groups.flatMap((group, index) =>
     group.map((item): Bars => {
       const itemRows = rows.get(item)!
@@ -401,9 +401,11 @@ function getColumns(
   const getSeries = createSeriesLookup(resources)
   const columns: Column[] = []
   const result = new Map<ChartSeries, string>()
+  const all = groups.flat()
+  const runKeys = getStyledRunKeys(all, forecastLegend)
   for (const group of groups) {
     // Measurements are never one series with those of a run
-    const hasRun = getRunKeys(group, forecastLegend).some(Boolean)
+    const hasRun = group.some((item) => runKeys[all.indexOf(item)])
     const lines = groupRunLines(group, getSeries).map((items) => ({
       items,
       place: `${hasRun}:${getItemPlace(items[0], getSeries)}`,

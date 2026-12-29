@@ -55,28 +55,35 @@ describe('getBarGroups', () => {
   it('has a group for each run', () => {
     expect(
       getGroups([
-        ['hindcast 1', 'a'],
-        ['hindcast 2', 'b'],
-        ['forecast 1', 'a'],
-        ['forecast 2', 'b'],
-        ['forecast 3', 'c'],
+        ['hindcast [1]', 'a'],
+        ['hindcast [2]', 'b'],
+        ['forecast [1]', 'a'],
+        ['forecast [2]', 'b'],
+        ['forecast [3]', 'c'],
       ]),
     ).toEqual([
-      ['hindcast 1', 'forecast 1'],
-      ['hindcast 2', 'forecast 2'],
-      ['forecast 3'],
+      ['hindcast [1]', 'forecast [1]'],
+      ['hindcast [2]', 'forecast [2]'],
+      ['forecast [3]'],
     ])
   })
 
   it('has series without a run with the one run, but not with one of several', () => {
-    expect(getGroups([['one', 'a'], ['measured']])).toEqual([
-      ['one', 'measured'],
-    ])
-    expect(getGroups([['one', 'a'], ['measured'], ['two', 'b']])).toEqual([
-      ['measured'],
-      ['one'],
-      ['two'],
-    ])
+    // FEWS gives measurements the task run of their import
+    for (const measured of [['measured'], ['measured', 'import']] as [
+      string,
+      string?,
+    ][]) {
+      expect(getGroups([['[1]', 'a'], measured])).toEqual([['[1]', 'measured']])
+      expect(getGroups([['[1]', 'a'], measured, ['[2]', 'b']])).toEqual([
+        ['measured'],
+        ['[1]'],
+        ['[2]'],
+      ])
+      expect(getGroups([['forecast', 'a'], measured])).toEqual([
+        ['forecast', 'measured'],
+      ])
+    }
     expect(getGroups([])).toEqual([])
   })
 
@@ -148,18 +155,21 @@ describe('the look of bars of several runs', () => {
 
   it('is solid for measurements and the first run, and light for the others', () => {
     const colors = ['#00aa00', '#0000ff', '#ff0000', '#aa00aa']
-    const looks = get(
-      [['measured'], ['one', 'a'], ['two', 'b'], ['three', 'c']],
-      colors,
-    )
+    const runs: [string, string][] = [
+      ['one [1]', 'a'],
+      ['two [2]', 'b'],
+      ['three [3]', 'c'],
+    ]
+    const looks = get([['measured'], ...runs], colors)
     expect(looks.map(({ opacity }) => opacity)).toEqual([1, 1, 0.35, 0.22])
+    expect(get([['measured', 'import'], ...runs], colors)).toEqual(looks)
     expect(looks.map(({ fill }) => fill)).toEqual(colors)
     expect(looks[2]).toMatchObject({ stroke: '#ff0000', strokeWidth: 1 })
   })
 
   it('has another light fill for each of six runs, that is never blank', () => {
     const runs = Array.from({ length: 6 }, (_, index): [string, string] => [
-      `run ${index}`,
+      `run [${index + 1}]`,
       `${index}`,
     ])
     const fills = get(runs).map(({ opacity }) => Number(opacity))
@@ -176,8 +186,8 @@ describe('the look of bars of several runs', () => {
     const getShade = (theme: 'light' | 'dark') =>
       get(
         [
-          ['one', 'a'],
-          ['two', 'b'],
+          ['one [1]', 'a'],
+          ['two [2]', 'b'],
         ],
         colors,
         theme,

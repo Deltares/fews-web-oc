@@ -2,7 +2,7 @@ import { bisectLeft, bisectRight, max, median, min } from 'd3'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getRunKeys } from '@/lib/runs/displayRuns'
+import { getStyledRunKeys } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getYScaleId, getYScales, type YScale } from './yScales'
@@ -172,7 +172,7 @@ export function getBarGroups(
   barSeries: ChartSeries[],
   forecastLegend?: string,
 ): ChartSeries[][] {
-  const keys = getRunKeys(barSeries, forecastLegend)
+  const keys = getStyledRunKeys(barSeries, forecastLegend)
   const runs = new Set(keys.filter((key) => key !== undefined))
   const groups =
     runs.size > 1
@@ -188,10 +188,13 @@ export function getBarGroups(
  * measurements before it. The others have a light fill with a line around it.
  */
 export const countSolidGroups = (
-  [first = [], ...others]: ChartSeries[][],
+  groups: ChartSeries[][],
   forecastLegend?: string,
-): number =>
-  others.length > 0 && !getRunKeys(first, forecastLegend).some(Boolean) ? 2 : 1
+): number => {
+  // Of all series, as a few alone do not say what is a run
+  const [key] = getStyledRunKeys(groups.flat(), forecastLegend)
+  return groups.length > 1 && key === undefined ? 2 : 1
+}
 
 /** The bars that are drawn for each bar series */
 export function getDrawnBars(
