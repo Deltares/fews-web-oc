@@ -172,6 +172,8 @@ export const Runs = defineComponent({
     higher: { type: Boolean, default: false },
     /** What a hindcast is of the forecast, also at the T0 that both have */
     hindcastPart: { type: Number, default: 1 },
+    /** The series that are loaded, as "h0-0"; all of them without */
+    loaded: { type: Array as unknown as () => string[], default: undefined },
     /** All runs have the color of the first one */
     sameColor: { type: Boolean, default: false },
     placement: { type: String, default: 'above chart' },
@@ -236,7 +238,11 @@ export const Runs = defineComponent({
           [-props.hours, props.hours],
           peak(0, -0.1),
         )
-      return all
+      const { loaded } = props
+      if (!loaded) return all
+      return Object.fromEntries(
+        Object.entries(all).filter(([key]) => loaded.includes(key)),
+      )
     })
     const getColor = (index: number, line: number) =>
       index === 0 || props.sameColor

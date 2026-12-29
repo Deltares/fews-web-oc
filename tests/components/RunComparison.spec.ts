@@ -387,6 +387,23 @@ test('shows all of its tables without violations', async ({ mount, page }) => {
   }
 })
 
+test('has its caption on one line, also when the table is narrower', async ({
+  mount,
+}) => {
+  const component = await mount('timeseries/RunComparison/States')
+  const heights = await component
+    .locator('caption span')
+    .evaluateAll((all) =>
+      all.map(
+        (caption) =>
+          caption.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(caption).lineHeight),
+      ),
+    )
+  expect(heights.length).toBeGreaterThan(5)
+  expect(Math.max(...heights)).toBeLessThan(1.5)
+})
+
 test('a picked run looks the same in the panel, on the map and in the chart', async ({
   mount,
   page,

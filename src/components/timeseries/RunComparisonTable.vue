@@ -7,7 +7,7 @@
     <caption class="tw:text-start tw:whitespace-normal tw:text-muted">
       <!-- As wide as what is in view, not as the table -->
       <span
-        class="tw:sticky tw:start-0 tw:inline-block tw:max-w-[100cqw] tw:px-2"
+        class="tw:sticky tw:start-0 tw:inline-block tw:w-max tw:max-w-[100cqw] tw:px-2"
         >{{ caption }}</span
       >
     </caption>

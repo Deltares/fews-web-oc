@@ -394,6 +394,14 @@ describe('getBarLayout', () => {
     expectNested(bars, 2)
   })
 
+  it('shows the bars of two series with equal values, also of a short one', () => {
+    const dry = [
+      { name: 'Rain A [1]', run: 'a', values: every(1, 1, 3, 0) },
+      { name: 'Rain B [1]', run: 'a', values: every(1, 1, 5, 0) },
+    ]
+    expect(getLayout(dry).map((bars) => getBar(bars, 2))).toEqual(HALF)
+  })
+
   it('has a hindcast and a forecast of one series at one place', () => {
     const header = (run: string, parameter: string) => ({
       taskRunId: run,
