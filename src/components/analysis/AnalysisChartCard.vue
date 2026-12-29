@@ -7,6 +7,7 @@
         @update:model-value="updateTitle"
       />
       <UiSpacer />
+      <slot name="actions" />
       <template v-if="actions.length <= 2">
         <UiIconButton
           v-for="action in actions"

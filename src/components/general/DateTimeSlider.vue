@@ -1,5 +1,9 @@
 <template>
-  <div class="datetime-slider" :class="{ 'datetime-slider--narrow': isNarrow }">
+  <div
+    ref="root"
+    class="datetime-slider"
+    :class="{ 'datetime-slider--narrow': isNarrow }"
+  >
     <div
       ref="sliderContainer"
       class="slider-container"
@@ -69,16 +73,27 @@
     <div class="datetime-slider__actions">
       <slot name="prepend"></slot>
       <div class="now-tracking-control">
-        <UiTooltip :text="nowTrackingTooltip" type="description" side="top">
+        <UiTooltip
+          :text="withKey(nowTrackingTooltip, timeKeys.followNow.value)"
+          type="description"
+          side="top"
+        >
           <template #activator="{ props: tooltipProps }">
             <UiIconButton
               v-bind="tooltipProps"
               :icon="nowButtonIcon"
               :label="followNowLabel"
+              :tooltip="false"
+              :aria-keyshortcuts="timeKeys.followNow.value?.ariaKeyshortcuts"
               :aria-pressed="isFollowing ? 'true' : 'false'"
               :class="{ 'datetime-slider__button--active': isFollowing }"
               @click="toggleFollowNow"
-            />
+            >
+              <ShortcutBadge
+                v-if="timeKeys.followNow.value"
+                shortcut="time.followNow"
+              />
+            </UiIconButton>
           </template>
         </UiTooltip>
         <!-- A zone that does not fit is left out; then the date gives way,
@@ -212,19 +227,39 @@
         <UiIconButton
           icon="mdi-skip-previous"
           :label="t('timeControl.previousStep')"
+          :title="
+            withKey(t('timeControl.previousStep'), timeKeys.previous.value)
+          "
+          :aria-keyshortcuts="timeKeys.previous.value?.ariaKeyshortcuts"
           @click="onStepBackward"
-        />
+        >
+          <ShortcutBadge
+            v-if="timeKeys.previous.value"
+            shortcut="time.previous"
+          />
+        </UiIconButton>
         <UiIconButton
           :icon="playButtonIcon"
-          :label="isPlaying ? t('timeControl.pause') : t('timeControl.play')"
+          :label="playLabel"
+          :title="withKey(playLabel, timeKeys.playPause.value)"
+          :aria-keyshortcuts="timeKeys.playPause.value?.ariaKeyshortcuts"
           :class="{ 'datetime-slider__button--active': isPlaying }"
           @click="togglePlay"
-        />
+        >
+          <ShortcutBadge
+            v-if="timeKeys.playPause.value"
+            shortcut="time.playPause"
+          />
+        </UiIconButton>
         <UiIconButton
           icon="mdi-skip-next"
           :label="t('timeControl.nextStep')"
+          :title="withKey(t('timeControl.nextStep'), timeKeys.next.value)"
+          :aria-keyshortcuts="timeKeys.next.value?.ariaKeyshortcuts"
           @click="onStepForward"
-        />
+        >
+          <ShortcutBadge v-if="timeKeys.next.value" shortcut="time.next" />
+        </UiIconButton>
       </div>
       <slot name="append"></slot>
     </div>
@@ -278,6 +313,11 @@ import type { DataText } from '@/lib/runs/noticeText'
 import type { OutputTimes } from '@/lib/runs/shownRun'
 import SliderRail from './SliderRail.vue'
 import SliderDataInfo from './SliderDataInfo.vue'
+import ShortcutBadge from '@/components/shortcuts/ShortcutBadge.vue'
+import {
+  useTimeSliderShortcuts,
+  type TimeKeyHint,
+} from '@/services/useShortcut/timeSlider'
 import { systemTimeAuthority } from '@/services/system-time'
 import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import '@/assets/slider.css'
@@ -616,6 +656,9 @@ watch(
 )
 const playButtonIcon = computed(() =>
   isPlaying.value ? 'mdi-pause' : 'mdi-play',
+)
+const playLabel = computed(() =>
+  isPlaying.value ? t('timeControl.pause') : t('timeControl.play'),
 )
 // The follow button is a toggle (aria-pressed), so its name stays the same
 const followNowLabel = computed(() =>
@@ -968,6 +1011,19 @@ function setSpeed(speed: number) {
 
 function formatSpeed(speed: number) {
   return speed === defaultSpeed ? 'Normal' : `${speed}x`
+}
+
+const timeKeys = useTimeSliderShortcuts(useTemplateRef('root'), {
+  previous: onStepBackward,
+  next: onStepForward,
+  playPause: togglePlay,
+  followNow: toggleFollowNow,
+  isLoading: () => props.isLoading,
+})
+
+/** The text of a button with its key, like "Next step (L)" */
+function withKey(text: string, key: TimeKeyHint | undefined): string {
+  return key ? `${text} (${key.text})` : text
 }
 
 // Once there are dates to play

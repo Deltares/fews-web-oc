@@ -63,6 +63,9 @@
       "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen."
     }
   },
+  "documents": {
+    "originalPaper": "Originalhelligkeit"
+  },
   "reports": {
     "report": "Bericht",
     "analysisTime": "Analysezeit",
@@ -123,6 +126,7 @@
     "hintsShown": "Tastenkombinationen werden auf der Seite angezeigt. Eine Taste drücken oder klicken, um sie auszublenden.",
     "groups": {
       "global": "Überall",
+      "time": "Zeitschieber",
       "spatialDisplay": "Kartenansicht",
       "search": "Suchdialog",
       "table": "Zeitreihentabelle, beim Bearbeiten",
@@ -131,6 +135,12 @@
     "global": {
       "search": "Suchen",
       "showShortcuts": "Tastenkombinationen anzeigen"
+    },
+    "time": {
+      "previous": "Vorheriger Zeitschritt, wiederholt beim Gedrückthalten",
+      "next": "Nächster Zeitschritt, wiederholt beim Gedrückthalten",
+      "playPause": "Abspielen oder anhalten",
+      "followNow": "Der aktuellen Zeit folgen oder nicht mehr folgen"
     },
     "spatialDisplay": {
       "aggregation": "Zu den Aggregationen, dann mit ← → eine auswählen",
@@ -494,6 +504,9 @@
             "framed": "Gerahmt"
           }
         },
+        "dimDocuments": {
+          "label": "Weiße Dokumente im dunklen Design abdunkeln"
+        },
         "singleKeyShortcuts": {
           "label": "Tastenkürzel mit einer Taste"
         },
@@ -600,6 +613,20 @@
     "outside": "Daten liegen außerhalb des Ausschnitts",
     "small": "Daten sind in diesem Ausschnitt sehr klein",
     "zoomToData": "Dorthin zoomen",
+    "retry": "Erneut versuchen"
+  },
+  "ssd": {
+    "failed": "{time} konnte nicht geladen werden.",
+    "failedLatest": "Die neueste Zeichnung konnte nicht geladen werden.",
+    "failedDrawing": "Die Zeichnung konnte nicht geladen werden.",
+    "notRefreshed": "Nicht aktualisiert.",
+    "loadedAt": "Diese Zeichnung ist von {time}.",
+    "stillShowing": "Angezeigt wird weiterhin {time}.",
+    "stillShowingLoaded": "Angezeigt wird weiterhin der Stand von {time}.",
+    "outside": "Keine Zeichnung für {time}.",
+    "showingLatest": "Angezeigt wird die neueste.",
+    "listFailed": "Die Liste der Zeichnungen konnte nicht geladen werden.",
+    "actionFailed": "Die Aktion von „{object}“ konnte nicht geladen werden. Versuchen Sie es erneut.",
     "retry": "Erneut versuchen"
   },
   "runNotice": {

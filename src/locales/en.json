@@ -63,6 +63,9 @@
       "notEnoughData": "Not enough data to compare {y} with {x} from {start} to {end}."
     }
   },
+  "documents": {
+    "originalPaper": "Original paper"
+  },
   "reports": {
     "report": "Report",
     "analysisTime": "Analysis time",
@@ -123,6 +126,7 @@
     "hintsShown": "Shortcuts are shown on the page. Press a key or click to hide them.",
     "groups": {
       "global": "Anywhere",
+      "time": "Time slider",
       "spatialDisplay": "Spatial display",
       "search": "Search dialog",
       "table": "Time series table, while editing",
@@ -131,6 +135,12 @@
     "global": {
       "search": "Search",
       "showShortcuts": "Show keyboard shortcuts"
+    },
+    "time": {
+      "previous": "Previous step, repeats while held",
+      "next": "Next step, repeats while held",
+      "playPause": "Play or pause",
+      "followNow": "Follow now, or stop following"
     },
     "spatialDisplay": {
       "aggregation": "Go to the aggregations, then ← → to select one",
@@ -495,6 +505,9 @@
             "framed": "Framed"
           }
         },
+        "dimDocuments": {
+          "label": "Dim white documents in the dark theme"
+        },
         "singleKeyShortcuts": {
           "label": "Single key shortcuts"
         },
@@ -601,6 +614,20 @@
     "outside": "Data lies outside this view",
     "small": "Data is very small in this view",
     "zoomToData": "Zoom to it",
+    "retry": "Retry"
+  },
+  "ssd": {
+    "failed": "Could not load {time}.",
+    "failedLatest": "Could not load the latest drawing.",
+    "failedDrawing": "Could not load the drawing.",
+    "notRefreshed": "Could not refresh.",
+    "loadedAt": "This drawing was loaded at {time}.",
+    "stillShowing": "Still showing {time}.",
+    "stillShowingLoaded": "Still showing the one loaded at {time}.",
+    "outside": "No drawing for {time}.",
+    "showingLatest": "Showing the latest.",
+    "listFailed": "Could not load the list of drawings.",
+    "actionFailed": "Could not load the action of “{object}”. Try again.",
     "retry": "Retry"
   },
   "runNotice": {

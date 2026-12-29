@@ -32,6 +32,7 @@ import { useThemeFromUserSettings } from './services/useTheme/userSettings'
 import { useDensityFromUserSettings } from './services/useDensity/userSettings'
 import { useShapeFromUserSettings } from './services/useShape/userSettings'
 import { usePresetFromUserSettings } from './services/usePreset/userSettings'
+import { useDocumentDimmingFromUserSettings } from './services/useDocumentPaper/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
 import { useWhatIfRunsStore } from './stores/whatIfRuns'
 import { useSystemTimeStore } from './stores/systemTime'
@@ -157,6 +158,7 @@ useDensityFromUserSettings()
 useShapeFromUserSettings()
 // The preset is applied to <html> by syncPreset in main.ts
 usePresetFromUserSettings()
+useDocumentDimmingFromUserSettings()
 
 watch(
   () => userSettingsStore.get('ui.locale')?.value,

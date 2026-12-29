@@ -84,7 +84,7 @@ function setupDates() {
     }
   }
 
-  provideSelectedDate(selectedDate, isTimeBusy)
+  provideSelectedDate(selectedDate, isTimeBusy, doFollowNow)
   return createDateRegistry()
 }
 

@@ -24,6 +24,13 @@ export const shortcutDefinitions = {
     search: { keys: 'mod+k', handledBy: 'registry' },
     showShortcuts: { keys: '?', handledBy: 'registry' },
   },
+  // The buttons of the time slider, see `useTimeSliderShortcuts`
+  time: {
+    previous: { keys: 'j', handledBy: 'registry' },
+    next: { keys: 'l', handledBy: 'registry' },
+    playPause: { keys: 'k', handledBy: 'registry' },
+    followNow: { keys: 'n', handledBy: 'registry' },
+  },
   spatialDisplay: {
     aggregation: { keys: 'a', handledBy: 'registry' },
     ensemble: { keys: 'e', handledBy: 'registry' },

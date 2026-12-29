@@ -34,6 +34,16 @@ describe('shortcut definitions', () => {
     }
   })
 
+  it('give each single key of the page one thing to do', () => {
+    const ids = shortcutGroups().flatMap(({ ids }) => ids)
+    const keys = ids
+      .map(getShortcutDefinition)
+      .filter((definition) => isSingleKeyShortcut(definition.keys))
+      .flatMap((definition) => shortcutAlternatives(definition.keys))
+    expect(keys).toEqual([...new Set(keys)])
+    for (const key of ['j', 'k', 'l', 'n']) expect(keys).toContain(key)
+  })
+
   for (const [language, messages] of Object.entries({ en, de })) {
     it(`have ${language} translations`, () => {
       for (const { group, ids } of shortcutGroups()) {

@@ -36,6 +36,7 @@
         <div
           ref="displayList"
           class="plot-selection-list tw:flex tw:flex-col tw:gap-1"
+          data-takes-letters
         >
           <UiTextField
             v-model="displayFilter"
@@ -100,6 +101,7 @@ import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import { pressedDigit } from '@/lib/shortcuts/digit'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router'
@@ -407,8 +409,10 @@ const onMenuKeydown = (event: KeyboardEvent) => {
     return
   }
 
-  if (event.key >= '0' && event.key <= '9') {
-    displayIndexBuffer.value += event.key
+  // Within a name the keys of the digit row are its characters
+  const digit = pressedDigit(event, { byPlace: !displaySearchBuffer.value })
+  if (digit !== undefined) {
+    displayIndexBuffer.value += digit
     scheduleIndexSelection()
     return
   }

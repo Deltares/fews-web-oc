@@ -862,7 +862,10 @@ test.describe('autoplay', () => {
   }) => {
     const component = await mount(story, { before: 40, after: 0 })
     await component.getByRole('button', { name: /^Follow/ }).hover()
-    await expect(page.getByRole('tooltip')).toHaveText('Follow current time')
+    // And the key of the button
+    await expect(page.getByRole('tooltip')).toHaveText(
+      /^Follow current time \(.N.\)$/,
+    )
   })
 
   test('does not start when less motion is asked for', async ({

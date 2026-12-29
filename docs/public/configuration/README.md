@@ -99,6 +99,8 @@ When no `plotWeight` is specified, all subplots will have an equal height of 400
 
 A static document (typically HTML format) can be linked to a topology node. In order to link a document to a topology node, the element `<documentFile>` in `Topology.xml` has to be configured at topology node level. The document itself should be part of the FEWS configuration (`Config/WebResourcesFiles`). The content of the document will be visualised under the **"More Info"** section in the side panel.  
 
+When the Web OC is in dark mode, it adds the class `dark` to the `<html>` element of the document, so the document can have its own colours for dark mode, for example with `.dark body { background: #212121; color: white; }`. This works when the document has the same origin (scheme, host and port) as the Web OC. See also [White documents in dark mode](#white-documents-in-dark-mode).
+
 ---
 
 **Document Displays**
@@ -338,6 +340,17 @@ With Web OC styling the report can also use the theme colours of the Web OC, suc
 
 ---
 
+### White documents in dark mode
+
+In dark mode the Web OC shows white documents at 80% brightness: server reports, dynamic reports on white paper, products (HTML, images and other files) and the document under "More Info". Documents that are printed, saved, downloaded or copied do not change.
+
+- The button "Original paper" in the toolbar of the document shows all documents as they are. It is the user setting `ui.dimDocuments`, which can have another default, see [User settings](#user-settings). A display without a toolbar has no button.
+- A document with a dark background of its own is not dimmed. The Web OC looks at the background colour of `<html>` and `<body>`, or at the image as a whole.
+- The Web OC cannot look into a document of another origin, or into a PDF. These are always dimmed.
+- An embedded browser (`<embedUrl>`) is never dimmed.
+
+---
+
 **Embedded Browser**
 
 When a `<embedUrl>` element is configured in the selected topology node, Web OC will open an embedded browser window for the URL configured. Please note that [Content Security Policy](https://deltares.github.io/fews-web-oc/deployments/#content-security-policy-csp-headers) must be configured correctly to allow embedding.
@@ -573,6 +586,7 @@ Available settings:
 | UI | `ui.timeZone` | Time zone | `system`, `UTC` or an IANA time zone | `system` |
 | UI | `ui.hierarchical-menu-style` | Menu style | `auto`, `tree`, `column` | `auto` |
 | UI | `ui.sidebar-style` | Sidebar style | `minimal`, `full labels` | `full labels` |
+| UI | `ui.dimDocuments` | Dim white documents in the dark theme | `true`, `false` | `true` |
 | UI | `ui.singleKeyShortcuts` | Single key shortcuts | `true`, `false` | `true` |
 | UI | `ui.showShortcutsButton` | Show keyboard shortcuts button | `true`, `false` | `true` |
 | Map | `ui.map.theme` | Basemap | `automatic`, `light`, `dark` or a base map id | `automatic` |
