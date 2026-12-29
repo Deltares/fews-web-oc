@@ -294,6 +294,32 @@ export function vuetifyRgb(hex: string): string | undefined {
 }
 
 /**
+ * Whether the hover of a filled button, which gets brighter, would take white
+ * text on `theme` below 4.5:1. `filter: brightness()` can't brighten white
+ * text along with its fill.
+ */
+function fadesOnHover({ primary, onPrimary }: ThemePalette): boolean {
+  if (!primary || onPrimary !== WHITE) return false
+  const brighter = parseHexColor(primary)!.map((c) => Math.min(255, c * 1.1))
+  return contrastRatio(WHITE, toHex(brighter as Rgb)) < MIN_CONTRAST
+}
+
+/**
+ * Then the fill is darkened under the text instead. Both themes are set, so
+ * one does not leave its hover to the other through `:root`; `initial` is the
+ * hover of ui.css.
+ */
+function hoverDeclarations(darken: boolean): string[] {
+  const background = darken
+    ? 'color-mix(in srgb, #000000 12%, var(--ui-button-filled-bg))'
+    : 'initial'
+  return [
+    `    --ui-brand-hover-bg: ${background};`,
+    `    --ui-brand-hover-brightness: ${darken ? '100%' : 'initial'};`,
+  ]
+}
+
+/**
  * The palette as CSS for the `--ui-*` tokens, with the selectors of
  * src/styles/ui.css, in the same `theme` layer. Added after ui.css, it
  * overrides its defaults and a theme preset (src/services/usePreset); custom
@@ -302,6 +328,7 @@ export function vuetifyRgb(hex: string): string | undefined {
  * Empty when the palette has no colours.
  */
 export function brandPaletteCss(palette: BrandPalette): string {
+  const darkensHover = fadesOnHover(palette.light) || fadesOnHover(palette.dark)
   const blocks = (['light', 'dark'] as const)
     .map((theme) => {
       const declarations = CSS_TOKENS.filter(
@@ -312,7 +339,10 @@ export function brandPaletteCss(palette: BrandPalette): string {
         return rgb ? [`    --v-theme-${name}: ${rgb};`] : []
       })
       if (declarations.length === 0) return ''
-      return `  ${THEME_SELECTORS[theme]} {\n${[...declarations, ...vuetify].join('\n')}\n  }\n`
+      const hover = darkensHover
+        ? hoverDeclarations(fadesOnHover(palette[theme]))
+        : []
+      return `  ${THEME_SELECTORS[theme]} {\n${[...declarations, ...hover, ...vuetify].join('\n')}\n  }\n`
     })
     .join('')
   return blocks ? `@layer theme {\n${blocks}}\n` : ''

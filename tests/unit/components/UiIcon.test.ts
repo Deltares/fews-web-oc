@@ -101,6 +101,6 @@ describe('UiIcon', () => {
 
   it('maps colours to token classes', () => {
     const icon = mountIcon({ name: 'mdi-alert', color: 'warning' })
-    expect(icon.classList).toContain('tw:text-warning')
+    expect(icon.classList).toContain('tw:text-warning-text')
   })
 })

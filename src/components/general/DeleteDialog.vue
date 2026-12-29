@@ -39,6 +39,7 @@ const { t } = useI18n()
 // The filled variant in the error colors.
 const destructiveButtonStyle = {
   '--ui-button-filled-bg': 'var(--ui-error)',
+  '--ui-button-filled-hover-bg': 'var(--ui-error)',
   '--ui-button-filled-text': 'var(--ui-on-error)',
 }
 

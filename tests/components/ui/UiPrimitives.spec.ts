@@ -450,14 +450,14 @@ test.describe('UiAlert', () => {
   })
 
   test('has the colour of its type in both themes', async ({ mount }) => {
-    for (const [theme, error] of [
-      ['light', 'rgb(176, 0, 32)'],
-      ['dark', 'rgb(207, 102, 121)'],
+    for (const [theme, error, onError] of [
+      ['light', 'rgb(176, 0, 32)', 'rgb(255, 255, 255)'],
+      ['dark', 'rgb(207, 102, 121)', 'rgb(0, 0, 0)'],
     ]) {
       const component = await mount('ui/alert/UiAlert/Alerts', { theme })
       const filled = component.getByTestId('filled-error')
       await expect(filled).toHaveCSS('background-color', error)
-      await expect(filled).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await expect(filled).toHaveCSS('color', onError)
       await expect(component.getByTestId('outlined-error')).toHaveCSS(
         'border-top-color',
         error,
@@ -479,8 +479,27 @@ test.describe('UiAlert', () => {
 })
 
 test.describe('Colour contrast of chips and alerts', () => {
-  // Filled chips and alerts use the --ui-on-<type> palette tokens, which this
-  // test leaves out: their contrast is the palette's.
+  test('filled chips and alerts have 4.5:1 text', async ({ mount }) => {
+    for (const theme of ['light', 'dark']) {
+      const chips = await mount('ui/chip/UiChip/Chips', { theme })
+      const filled = chips
+        .getByTestId('row-filled')
+        .locator('[data-name="ui-chip"]')
+      for (const chip of await filled.all()) {
+        const name = `filled ${await chip.textContent()}, ${theme}`
+        expect((await contrast(chip)).text, name).toBeGreaterThanOrEqual(4.5)
+      }
+      const alerts = await mount('ui/alert/UiAlert/Alerts', { theme })
+      for (const type of ['info', 'success', 'warning', 'error']) {
+        const alert = alerts.getByTestId(`filled-${type}`)
+        expect(
+          (await contrast(alert)).text,
+          `filled ${type}, ${theme}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
   test('tonal, outlined and text variants have 4.5:1 text', async ({
     mount,
   }) => {

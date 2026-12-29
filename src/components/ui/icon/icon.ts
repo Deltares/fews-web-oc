@@ -26,7 +26,8 @@ export const iconColorClasses: Record<UiIconColor, string> = {
   muted: 'tw:text-muted',
   disabled: 'tw:text-disabled',
   error: 'tw:text-error',
-  warning: 'tw:text-warning',
+  // Plain warning is below 3:1 on a light surface
+  warning: 'tw:text-warning-text',
   success: 'tw:text-success',
   info: 'tw:text-info',
 }

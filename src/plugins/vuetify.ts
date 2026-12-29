@@ -10,11 +10,13 @@ import { useTheme } from '@/services/useTheme'
 import { breakpoints, mobileBreakpoint } from '@/services/useBreakpoints'
 import { tooltipTouchActivatorProps } from './tooltipTouch'
 import { themeHead } from './vuetifyThemeHead'
+import { VUETIFY_THEMES } from './vuetifyColors'
 
 const vuetify = createVuetify({
   theme: {
     // Follows src/services/useTheme, see syncTheme in main.ts
     defaultTheme: useTheme().name.value,
+    themes: VUETIFY_THEMES,
   },
   icons: {
     sets: {

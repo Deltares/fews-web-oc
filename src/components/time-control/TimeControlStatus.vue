@@ -25,10 +25,14 @@
         v-if="syncWarning"
         name="mdi-sync-alert"
         size="sm"
-        color="warning"
+        :class="warningClass"
       />
       <template v-if="isOtherTime">
-        <UiIcon name="mdi-clock-alert-outline" size="sm" color="warning" />
+        <UiIcon
+          name="mdi-clock-alert-outline"
+          size="sm"
+          :class="warningClass"
+        />
         <!-- Only for screen readers where the bar has no room for the words -->
         <span
           class="tw:font-semibold"
@@ -64,7 +68,7 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { useSelectedPeriodLabel } from '@/services/useSelectedPeriodLabel'
 import { useSystemTimeLabel } from '@/services/useSystemTimeLabel'
 
-defineProps<{
+const props = defineProps<{
   /** The time zone is not the one of the browser */
   isOtherTimeZone?: boolean
   /** In a menu the date gets a line of its own */
@@ -74,6 +78,12 @@ defineProps<{
 const { t } = useI18n()
 const period = useSelectedPeriodLabel()
 const { label, timeZone, isOtherTime, syncWarning } = useSystemTimeLabel()
+
+// The menu is a surface, where plain warning is too light. The app bar can be
+// dark in both themes, where the darker warning text would be.
+const warningClass = computed(() =>
+  props.isInMenu ? 'tw:text-warning-text' : 'tw:text-warning',
+)
 
 /** What the icons and the dimmed text mean, in words */
 const notes = computed(() =>

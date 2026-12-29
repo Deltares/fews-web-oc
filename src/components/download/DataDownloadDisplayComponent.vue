@@ -410,7 +410,7 @@
         <div class="sticky-footer tw:mt-auto tw:flex tw:items-center tw:gap-2">
           <span
             v-if="!nothingSelected && selectionProblems.length > 0"
-            class="tw:text-xs tw:text-(--ui-warning)"
+            class="tw:text-xs tw:text-(--ui-warning-text)"
           >
             Still required: {{ selectionProblems.join(', ') }}
           </span>

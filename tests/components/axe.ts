@@ -6,22 +6,16 @@ type Violation = Violations[number]
 type Node = Violation['nodes'][number]
 
 /**
- * Text on the theme colours that is below 4.5:1. The colours are those of
- * the Vuetify themes (see docs/adr/0001-ui-component-library.md); changing
- * them is a design decision, tracked in the PR of #2427. Each entry is
+ * Text that is below 4.5:1: coloured text on a surface in the Vuetify themes'
+ * colours (see docs/adr/0001-ui-component-library.md); changing it is a design
+ * decision. Text on filled controls has enough contrast. Each entry is
  * `foreground on background`, as axe reports them.
  */
 const knownContrastIssues = new Set<string>([
-  // white on primary (dark theme) and info
-  '#ffffff on #2196f3',
-  // white on success, warning and the pink of the chip stories
-  '#ffffff on #4caf50',
-  '#ffffff on #fb8c00',
+  // white on the pink of the chip stories
   '#ffffff on #e91e63',
   // primary text of an open or selected item in the dark theme (4.38:1)
   '#2196f3 on #212f3a',
-  // white on error in the dark theme (3.6:1)
-  '#ffffff on #cf6679',
   // error text in the dark theme (4.47:1)
   '#cf6679 on #212121',
 ])

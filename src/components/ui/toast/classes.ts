@@ -18,10 +18,10 @@ export const toastRegionClasses = [
 
 const toastColors = [
   'tw:bg-(--ui-surface-variant) tw:text-(--ui-on-surface-variant)',
-  'tw:data-[type=info]:bg-(--ui-info) tw:data-[type=info]:text-(--ui-on-info)',
-  'tw:data-[type=success]:bg-(--ui-success) tw:data-[type=success]:text-(--ui-on-success)',
-  'tw:data-[type=warning]:bg-(--ui-warning) tw:data-[type=warning]:text-(--ui-on-warning)',
-  'tw:data-[type=error]:bg-(--ui-error) tw:data-[type=error]:text-(--ui-on-error)',
+  'tw:data-[type=info]:bg-(--ui-info) tw:data-[type=info]:text-(--ui-on-info) tw:data-[type=info]:[--ui-hover:rgb(0_0_0/0.06)]',
+  'tw:data-[type=success]:bg-(--ui-success) tw:data-[type=success]:text-(--ui-on-success) tw:data-[type=success]:[--ui-hover:rgb(0_0_0/0.06)]',
+  'tw:data-[type=warning]:bg-(--ui-warning) tw:data-[type=warning]:text-(--ui-on-warning) tw:data-[type=warning]:[--ui-hover:rgb(0_0_0/0.06)]',
+  'tw:data-[type=error]:bg-(--ui-error) tw:data-[type=error]:text-(--ui-on-error) tw:data-[type=error]:[--ui-hover:rgb(0_0_0/0.06)]',
 ].join(' ')
 
 export const toastClasses = [

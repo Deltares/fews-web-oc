@@ -162,6 +162,18 @@ describe('generateBrandPalette', () => {
 })
 
 describe('brandPaletteCss', () => {
+  it('darkens the hover of a brand that would fade when brighter', () => {
+    const css = brandPaletteCss(
+      generateBrandPalette({ primary: { light: '#2e7d32' } }),
+    )
+    const [light, dark] = css.split("[data-theme='dark']")
+    expect(light).toContain('--ui-brand-hover-bg: color-mix(')
+    expect(light).toContain('--ui-brand-hover-brightness: 100%;')
+    // The dark theme has black text, which a brighter fill helps
+    expect(dark).toContain('--ui-brand-hover-bg: initial;')
+    expect(dark).toContain('--ui-brand-hover-brightness: initial;')
+  })
+
   it('is empty without colours', () => {
     expect(brandPaletteCss(generateBrandPalette({}))).toBe('')
   })

@@ -21,7 +21,14 @@ test('deletes a log message only after confirmation', async ({
   await expect(actions).toBeFocused()
 
   await askDelete()
-  await dialog.getByRole('button', { name: 'Delete' }).click()
+  // Hover keeps the error fill under the text that goes with it
+  const destructive = dialog.getByRole('button', { name: 'Delete' })
+  const fill = await destructive.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  )
+  await destructive.hover()
+  await expect(destructive).toHaveCSS('background-color', fill)
+  await destructive.click()
   await expect(dialog).toHaveCount(0)
   await expect(component.locator('output')).toHaveText('log-1')
 })
