@@ -25,6 +25,7 @@ export function convertFewsPiTaskRunToTaskRun(
     : null
   // Set null for undefined and empty descriptions.
   const description = taskRun.description ? taskRun.description : null
+  const layerIds = taskRun.topologyAssociations?.layerIds
   return {
     taskRunId: taskRun.id,
     workflowId: taskRun.workflowId,
@@ -40,6 +41,7 @@ export function convertFewsPiTaskRunToTaskRun(
     outputEndTimestamp,
     whatIfScenario,
     ...(isWhatIfRun(taskRun) && { isWhatIf: true }),
+    ...(layerIds?.length && { layerIds }),
   }
 }
 

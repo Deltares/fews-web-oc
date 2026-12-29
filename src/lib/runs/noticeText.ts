@@ -1,5 +1,6 @@
 import { formatDuration } from '@/lib/time/duration'
 import { formatShortTime } from '@/lib/time/dataInfo'
+import type { MissingRun } from './missingRun'
 import type { RunNotice } from './shownRun'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -139,6 +140,8 @@ export interface RunPlate {
   spoken: string
   /** That the time is outside the run, long and short */
   outside?: { text: string; shortText: string }
+  /** Nothing to warn of: the map shows the current run */
+  isNote?: boolean
 }
 
 /** Only for a run that is a warning */
@@ -161,6 +164,30 @@ export function getRunPlate(
     age: getRunAge(notice, context),
     spoken: `${flag}${after(name)}${t0}`,
     outside: outside && getOutsideTexts(outside, context),
+  }
+}
+
+/**
+ * That the map shows the current run in place of the chosen one, and why.
+ * Undefined while that is not clear yet
+ */
+export function getMissingRunPlate(
+  { reason, run }: MissingRun,
+  workflow: string | undefined,
+  { now, locale, t }: TextContext,
+): RunPlate | undefined {
+  if (reason === 'loading') return undefined
+  const flag = t('runNotice.showsCurrent')
+  const timeZero = run && new Date(run.timeZeroTimestamp)
+  const date = timeZero && formatShortTime(timeZero, now, locale, true)
+  const t0 = after(t(`runNotice.missing.${reason}`, { run: getT0(date) ?? '' }))
+  return {
+    flag,
+    shortFlag: t('runNotice.current'),
+    name: workflow,
+    t0,
+    spoken: `${flag}${after(workflow)}${t0}`,
+    isNote: true,
   }
 }
 

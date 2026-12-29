@@ -115,7 +115,7 @@ it('lets the panel choose the run, for as long as the map is there', () => {
   const taskRunId = ref<string>()
   const onPickCurrent = vi.fn()
   const scope = effectScope()
-  scope.run(() => useTaskRunSelection(taskRunId, onPickCurrent))
+  scope.run(() => useTaskRunSelection(taskRunId, { onPickCurrent }))
   const maps = useMapRunsStore()
   const store = useTaskRunsStore()
   store.setCurrentTaskRuns([current('now', 'wf')])

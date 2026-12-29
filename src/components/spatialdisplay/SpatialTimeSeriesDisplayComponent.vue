@@ -33,6 +33,7 @@ import type {
   TimeSeriesGridActionsFilter,
 } from '@deltares/fews-pi-requests'
 import { computed } from 'vue'
+import { useFilterAfterPicks } from '@/services/usePickedRuns'
 import { useLocationTooltip } from '@/services/useLocationTooltip'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useTaskRunsStore } from '@/stores/taskRuns'
@@ -68,13 +69,13 @@ const {
   hasFailed: hasDisplayFailed,
 } = useDisplayConfigFilter(
   baseUrl,
-  filter,
+  useFilterAfterPicks(filter),
   () => taskRunsStore.selectedTaskRunIds,
 )
 const { displayConfig: elevationChartDisplayconfigFromGrid } =
   useDisplayConfigFilter(
     baseUrl,
-    () => props.elevationChartFilter ?? {},
+    useFilterAfterPicks(() => props.elevationChartFilter ?? {}),
     () => taskRunsStore.selectedTaskRunIds,
     'profile',
   )
@@ -86,7 +87,7 @@ const elevationChartDisplayconfig = computed(
 
 const { displayConfig: brushChartConfig } = useDisplayConfigFilter(
   baseUrl,
-  () => props.brushFilter ?? {},
+  useFilterAfterPicks(() => props.brushFilter ?? {}),
   () => taskRunsStore.selectedTaskRunIds,
   'overview',
   hasDisplayFailed,

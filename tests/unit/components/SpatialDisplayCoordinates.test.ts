@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createPinia } from 'pinia'
 import { createApp, defineComponent, h, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createI18n } from 'vue-i18n'
@@ -30,6 +31,7 @@ vi.mock('@/services/useWms', () => ({
   useWmsLayerCapabilities: () => ({
     layerCapabilities: ref({ onlyGrids: onlyGrids.value }),
     times: ref([]),
+    answer: ref(),
   }),
 }))
 vi.mock('@/services/useFilterLocations', () => ({
@@ -74,6 +76,7 @@ describe('SpatialDisplay coordinate navigation', () => {
     const navigate = vi.fn()
     const container = document.createElement('div')
     app = createApp(SpatialDisplay, { onNavigate: navigate })
+    app.use(createPinia())
     app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(container)
 
@@ -91,6 +94,7 @@ describe('SpatialDisplay coordinate navigation', () => {
     const navigate = vi.fn()
     const container = document.createElement('div')
     app = createApp(SpatialDisplay, { onNavigate: navigate })
+    app.use(createPinia())
     app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
     app.mount(container)
 

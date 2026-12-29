@@ -602,7 +602,19 @@
     "showCurrent": "Aktuellen anzeigen",
     "current": "Aktuell",
     "iconsNotFollowing": "Symbole folgen diesem Lauf nicht",
-    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf"
+    "layerNotOfRun": "Ebene nicht aus dem gewählten Lauf",
+    "showsCurrent": "Zeigt den aktuellen Lauf",
+    "missing": {
+      "noPicture": "{run} hat hier kein Bild",
+      "failed": "der ausgewählte Lauf ist nicht geladen",
+      "gone": "der ausgewählte Lauf ist nicht mehr in FEWS"
+    },
+    "missingShort": {
+      "noPicture": "Hier kein Bild",
+      "loading": "Wird geladen…",
+      "failed": "Lauf nicht geladen",
+      "gone": "Nicht mehr in FEWS"
+    }
   },
   "keptPicture": {
     "keep": "Als B behalten",
@@ -796,7 +808,13 @@
     },
     "outputStart": "Hindcast ab {time}",
     "outputEnd": "Vorhersage bis {time}",
-    "dispatched": "gestartet {time}"
+    "dispatched": "gestartet {time}",
+    "noDataHere": "keine Daten in dieser Anzeige",
+    "runGone": "Lauf nicht mehr in FEWS",
+    "runGoneHint": "Oder Sie haben keinen Zugriff darauf",
+    "runNotLoaded": "Lauf nicht geladen",
+    "runLoading": "Lauf wird geladen…",
+    "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele."
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",

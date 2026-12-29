@@ -5,7 +5,8 @@ import { computed, shallowRef } from 'vue'
 export interface MapOfRuns {
   /** Undefined while it shows the current run */
   getTaskRunId: () => string | undefined
-  select: (taskRunId: string) => void
+  /** Without an id the map follows the current run */
+  select: (taskRunId: string | undefined) => void
 }
 
 /** The maps on the page, so the panel can say and choose what they show */
@@ -25,7 +26,7 @@ export const useMapRunsStore = defineStore('mapRuns', () => {
     () => new Set(maps.value.map((map) => map.getTaskRunId())),
   )
 
-  function select(taskRunId: string) {
+  function select(taskRunId: string | undefined) {
     for (const map of maps.value) map.select(taskRunId)
   }
 

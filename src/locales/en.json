@@ -603,7 +603,19 @@
     "showCurrent": "Show current",
     "current": "Current",
     "iconsNotFollowing": "Icons do not follow this run",
-    "layerNotOfRun": "Layer not from the picked run"
+    "layerNotOfRun": "Layer not from the picked run",
+    "showsCurrent": "Shows the current run",
+    "missing": {
+      "noPicture": "{run} has no picture here",
+      "failed": "the picked run is not loaded",
+      "gone": "the picked run is no longer in FEWS"
+    },
+    "missingShort": {
+      "noPicture": "No picture here",
+      "loading": "Loading…",
+      "failed": "Run not loaded",
+      "gone": "No longer in FEWS"
+    }
   },
   "keptPicture": {
     "keep": "Keep as B",
@@ -797,7 +809,13 @@
     },
     "outputStart": "Hindcast from {time}",
     "outputEnd": "forecast to {time}",
-    "dispatched": "dispatched {time}"
+    "dispatched": "dispatched {time}",
+    "noDataHere": "no data on this display",
+    "runGone": "Run no longer in FEWS",
+    "runGoneHint": "Or you have no access to it",
+    "runNotLoaded": "Run not loaded",
+    "runLoading": "Loading run…",
+    "linkIsCut": "Not all runs in the address could be picked: some are not valid, or there are too many."
   },
   "whatIfRuns": {
     "label": "Sent scenarios",
