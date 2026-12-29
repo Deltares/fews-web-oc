@@ -97,6 +97,7 @@ import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import { pressedDigit } from '@/lib/shortcuts/digit'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router'
@@ -404,8 +405,9 @@ const onMenuKeydown = (event: KeyboardEvent) => {
     return
   }
 
-  if (event.key >= '0' && event.key <= '9') {
-    displayIndexBuffer.value += event.key
+  const digit = pressedDigit(event)
+  if (digit !== undefined) {
+    displayIndexBuffer.value += digit
     scheduleIndexSelection()
     return
   }

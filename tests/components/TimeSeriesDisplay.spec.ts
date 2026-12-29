@@ -489,6 +489,25 @@ test.describe('TimeSeriesDisplay selection menu', () => {
     )
   })
 
+  test('the digit keys of a French keyboard pick a plot too', async ({
+    mount,
+    page,
+  }) => {
+    await mockDisplays(page)
+    const component = await mount('timeseries/TimeSeriesDisplay/SelectionMenu')
+    await component
+      .getByRole('button', { name: 'Display 1', exact: true })
+      .click()
+    await expect(menu(page)).toBeVisible()
+    await freezeClock(page)
+    // Without Shift the keys 1 and 2 type & and é
+    const list = menu(page).getByRole('option').first()
+    await list.dispatchEvent('keydown', { key: '&', code: 'Digit1' })
+    await list.dispatchEvent('keydown', { key: 'é', code: 'Digit2' })
+    await expect(activeItem(page)).toContainText('Display 12')
+    await expect(displayItem(page, 12)).toBeFocused()
+  })
+
   test('ambiguous numeric prefixes wait 450 ms after the last digit', async ({
     mount,
     page,
