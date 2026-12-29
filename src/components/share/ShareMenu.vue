@@ -14,7 +14,34 @@
           :label="t('share.view')"
         />
       </div>
-      <CopyUrlField :url />
+      <div v-if="hasRuns" class="tw:flex tw:flex-col tw:gap-1">
+        <UiSegmentedControl
+          v-model="linkRuns"
+          class="tw:self-start"
+          :items="linkRunChoices"
+          :label="t('share.runs.label')"
+        />
+        <div
+          ref="runTexts"
+          tabindex="-1"
+          class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:outline-none"
+        >
+          <output class="tw:text-sm" data-testid="share-runs">
+            <span v-for="text in linkRunTexts" :key="text" class="tw:block">{{
+              text
+            }}</span>
+          </output>
+          <UiButton
+            v-if="hasRunsFailed"
+            :loading="areRunsLoading"
+            size="sm"
+            variant="outlined"
+            @click="retryRuns"
+            >{{ t('charts.tryAgain') }}</UiButton
+          >
+        </div>
+      </div>
+      <CopyUrlField :url :loading="areRunsLoading" />
       <div v-if="embedType === 'iframe'" class="tw:flex tw:gap-2">
         <UiNumberField
           v-model="iframeWidth"
@@ -83,18 +110,20 @@ import {
   UiSegmentedControl,
   type UiSegmentedItem,
 } from '@/components/ui/segmented'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
 import UiNumberField from '@/components/ui/field/UiNumberField.vue'
 import UiSwitch from '@/components/ui/field/UiSwitch.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { UiCard } from '@/components/ui/card'
 import { UiList, UiListGroup } from '@/components/ui/list'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 
 import UserSettingsBoolean from '@/components/user-settings/UserSettingsBoolean.vue'
 import UserSettingsOneOfMultiple from '@/components/user-settings/UserSettingsOneOfMultiple.vue'
+import { useRunsOfLink } from '@/services/useRunsOfLink'
 import { useUserSettingsStore } from '@/stores/userSettings'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
@@ -141,21 +170,39 @@ const viewTypes = computed<UiSegmentedItem<'map' | 'chart'>[]>(() => [
   { value: 'chart', label: t('share.chart'), disabled: !routeHasChart.value },
 ])
 
+const {
+  hasRuns,
+  choice: linkRuns,
+  choices: linkRunChoices,
+  texts: linkRunTexts,
+  query: runsQuery,
+  hasFailed: hasRunsFailed,
+  isLoading: areRunsLoading,
+  retry: retryRuns,
+} = useRunsOfLink(() => route.query)
+
+const runTexts = useTemplateRef<HTMLElement>('runTexts')
+// The button goes after an answer: the focus goes to what is said then
+watch(hasRunsFailed, async (hasFailed) => {
+  if (hasFailed || !runTexts.value?.contains(document.activeElement)) return
+  await nextTick()
+  if (document.activeElement === document.body) runTexts.value?.focus()
+})
+
 const embedUrl = computed(() => {
-  const newRoute = {
-    name: route.name,
-    params: { ...route.params },
-    query: { ...route.query },
-  }
+  // Not a link that does something else than what is said of it
+  if (!runsQuery.value) return ''
+  const query: LocationQueryRaw = { ...route.query, ...runsQuery.value }
+  const newRoute = { name: route.name, params: { ...route.params }, query }
 
   newRoute.params['embed'] = 'embed'
 
   if (applySettings.value) {
     settings.value.forEach((setting) => {
       if (setting.type === 'boolean') {
-        newRoute.query[setting.id] = setting.value ? 'true' : 'false'
+        query[setting.id] = setting.value ? 'true' : 'false'
       } else if (setting.type === 'oneOfMultiple') {
-        newRoute.query[setting.id] = setting.value
+        query[setting.id] = setting.value
       }
     })
   }
@@ -180,6 +227,7 @@ const iframeWidth = ref<number | null>(600)
 const iframeHeight = ref<number | null>(400)
 
 const url = computed(() => {
+  if (!embedUrl.value) return ''
   switch (embedType.value) {
     case 'link':
       return embedUrl.value

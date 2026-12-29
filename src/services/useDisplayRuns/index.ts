@@ -32,7 +32,7 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import { useSidePanelControl } from '@/services/useSidePanelControl'
 import { useTaskRuns } from '@/services/useTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
-import { useShownRunsStore } from '@/stores/shownRuns'
+import { useShownRunsStore, type RunOfChart } from '@/stores/shownRuns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
@@ -226,7 +226,7 @@ export function useDisplayRuns(
       taskRunId && index !== undefined ? [[taskRunId, index] as const] : [],
     )
   })
-  useShownRunNumbers(numbers)
+  usePublishedRuns(numbers, runs)
 
   /** The picks that the display shows nothing of */
   const missingPicks = computed(() =>
@@ -251,14 +251,15 @@ export function useDisplayRuns(
 }
 
 /** For as long as the chart is on the page */
-function useShownRunNumbers(
+function usePublishedRuns(
   numbers: Readonly<Ref<(readonly [string, number])[]>>,
+  runs: Readonly<Ref<RunOfChart[]>>,
 ): void {
   const store = useShownRunsStore()
   const id = useId()
-  const publish = () => store.setRuns(id ?? '', numbers.value)
+  const publish = () => store.setRuns(id ?? '', numbers.value, runs.value)
   const withdraw = () => store.setRuns(id ?? '', [])
-  watch(numbers, publish, { immediate: true })
+  watch([numbers, runs], publish, { immediate: true })
   if (getCurrentInstance()) {
     onActivated(publish)
     onDeactivated(withdraw)

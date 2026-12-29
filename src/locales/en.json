@@ -983,7 +983,26 @@
     "linkCopied": "Copied",
     "linkCopyFailed": "Failed to copy link",
     "map": "Map",
-    "chart": "Chart"
+    "chart": "Chart",
+    "runs": {
+      "label": "Run of the link",
+      "follow": "Current run",
+      "picks": "Picked runs",
+      "hold": "Runs shown now",
+      "follows": "Follows the current run",
+      "mapHolds": "The map holds run {run}",
+      "alsoHolds": "Also holds run {run}",
+      "alsoHoldsRuns": "Also holds {count} runs",
+      "mapsDiffer": "The maps show different runs, and a link has one run for all maps",
+      "mapUnknown": "Not held, as it is not known: the run of a map",
+      "notHeld": "Not held, as FEWS gives no id: {runs}",
+      "tooMany": "{count} run does not fit in the link | {count} runs do not fit in the link",
+      "withoutKept": "Picture B is not in the link",
+      "holdsTime": "Holds the time {time}",
+      "withoutTime": "Does not hold the time",
+      "unknown": "It is not known which run is shown here, so it cannot be held",
+      "failed": "The run that is shown could not be loaded"
+    }
   },
   "products": {
     "deleteProduct": "Delete product",

@@ -982,7 +982,26 @@
     "linkCopied": "Kopiert",
     "linkCopyFailed": "Link konnte nicht kopiert werden",
     "map": "Karte",
-    "chart": "Diagramm"
+    "chart": "Diagramm",
+    "runs": {
+      "label": "Lauf des Links",
+      "follow": "Aktueller Lauf",
+      "picks": "Ausgewählte Läufe",
+      "hold": "Jetzt gezeigte Läufe",
+      "follows": "Folgt dem aktuellen Lauf",
+      "mapHolds": "Die Karte hält Lauf {run} fest",
+      "alsoHolds": "Hält auch Lauf {run} fest",
+      "alsoHoldsRuns": "Hält auch {count} Läufe fest",
+      "mapsDiffer": "Die Karten zeigen verschiedene Läufe, und ein Link hat einen Lauf für alle Karten",
+      "mapUnknown": "Nicht festgehalten, da nicht bekannt: der Lauf einer Karte",
+      "notHeld": "Nicht festgehalten, da FEWS keine ID angibt: {runs}",
+      "tooMany": "{count} Lauf passt nicht in den Link | {count} Läufe passen nicht in den Link",
+      "withoutKept": "Bild B ist nicht im Link",
+      "holdsTime": "Hält die Zeit {time} fest",
+      "withoutTime": "Hält die Zeit nicht fest",
+      "unknown": "Es ist nicht bekannt, welcher Lauf hier gezeigt wird, daher kann er nicht festgehalten werden",
+      "failed": "Der gezeigte Lauf konnte nicht geladen werden"
+    }
   },
   "products": {
     "deleteProduct": "Produkt löschen",

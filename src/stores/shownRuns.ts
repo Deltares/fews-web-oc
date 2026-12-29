@@ -1,24 +1,40 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
+
+/** A run that a chart shows, without an id when FEWS does not tell it */
+export interface RunOfChart {
+  taskRunId?: string
+  name: string
+  t0: Date
+}
+
+interface ShownRuns {
+  numbers: ReadonlyMap<string, number>
+  runs: readonly RunOfChart[]
+}
 
 /**
- * The numbers that the runs have in the charts that are open, by task run id.
- * The panels and the map show them, so that a run is the same one everywhere.
+ * The runs of the charts that are open, and the numbers that they have there, by
+ * task run id. The panels and the map show the numbers, so that a run is the
+ * same one everywhere.
  */
 export const useShownRunsStore = defineStore('shownRuns', () => {
-  const numbersOfDisplay = shallowRef<Map<string, Map<string, number>>>(
-    new Map(),
+  const displays = shallowRef<ReadonlyMap<string, ShownRuns>>(new Map())
+  const runs = computed(() =>
+    [...displays.value.values()].flatMap((display) => display.runs),
   )
 
   function setRuns(
     displayId: string,
-    runs: readonly (readonly [taskRunId: string, number: number])[],
+    numbers: readonly (readonly [taskRunId: string, number: number])[],
+    runs: readonly RunOfChart[] = [],
   ) {
-    if (runs.length === 0 && !numbersOfDisplay.value.has(displayId)) return
-    const next = new Map(numbersOfDisplay.value)
-    if (runs.length > 0) next.set(displayId, new Map(runs))
-    else next.delete(displayId)
-    numbersOfDisplay.value = next
+    const isEmpty = numbers.length === 0 && runs.length === 0
+    if (isEmpty && !displays.value.has(displayId)) return
+    const next = new Map(displays.value)
+    if (isEmpty) next.delete(displayId)
+    else next.set(displayId, { numbers: new Map(numbers), runs })
+    displays.value = next
   }
 
   /**
@@ -26,8 +42,8 @@ export const useShownRunsStore = defineStore('shownRuns', () => {
    * when a chart has another run with its number
    */
   function getNumber(taskRunId: string): number | undefined {
-    const shown = [...numbersOfDisplay.value.values()].flatMap((runs) => [
-      ...runs,
+    const shown = [...displays.value.values()].flatMap(({ numbers }) => [
+      ...numbers,
     ])
     const numbers = new Set(
       shown.flatMap(([id, number]) => (id === taskRunId ? number : [])),
@@ -40,5 +56,5 @@ export const useShownRunsStore = defineStore('shownRuns', () => {
     return isShared ? undefined : number
   }
 
-  return { setRuns, getNumber }
+  return { runs, setRuns, getNumber }
 })

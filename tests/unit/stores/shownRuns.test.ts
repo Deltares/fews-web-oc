@@ -42,3 +42,17 @@ it('has none when two displays number the run differently', () => {
   store.setRuns('right', [['run-a', 2]])
   expect(store.getNumber('run-a')).toBeUndefined()
 })
+
+it('has the runs of all charts, also without an id, until they close', () => {
+  const store = useShownRunsStore()
+  const t0 = new Date('2026-12-28T12:00:00Z')
+  const now = { taskRunId: 'now', name: 'Coastal', t0 }
+  const newer = { name: 'Coastal', t0 }
+  store.setRuns('left', [['now', 1]], [now])
+  store.setRuns('right', [], [newer])
+  expect(store.runs).toEqual([now, newer])
+  expect(store.getNumber('now')).toBe(1)
+  store.setRuns('left', [])
+  store.setRuns('right', [])
+  expect(store.runs).toEqual([])
+})

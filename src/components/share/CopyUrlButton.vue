@@ -7,6 +7,7 @@
         :icon="state.icon"
         label="Copy to clipboard"
         :disabled="disabled"
+        :loading="loading"
         :style="colorStyle"
         @click.stop="copyToClipboard"
       />
@@ -23,6 +24,7 @@ import { useI18n } from 'vue-i18n'
 interface Props {
   url: string
   disabled?: boolean
+  loading?: boolean
 }
 const props = defineProps<Props>()
 

@@ -1,4 +1,4 @@
-/** Picked runs in the address: a map with the panel of the runs */
+/** Picked runs in the address: a map with the panel of the runs or Share */
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoViolations } from './axe'
 
@@ -12,15 +12,25 @@ interface StoryService {
   runsFail: boolean
   runsWait: boolean
   isChosenUnlisted: boolean
+  currentRunsFail: boolean
+  currentRunsWait: boolean
+  currentRuns: object[]
   chosenRun?: Record<string, unknown>
   release: () => void
 }
 
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click()
+/** Without the mouse, which takes the focus along */
+const click = (page: Page, name: string) =>
+  page
+    .getByRole('button', { name, exact: true })
+    .evaluate((button: HTMLElement) => button.click())
 const plate = (page: Page) => page.getByTestId('map-run')
 const panel = (page: Page) => page.getByTestId('panel')
 const address = (page: Page) => page.getByTestId('address')
+const shared = (page: Page) => page.getByRole('textbox', { name: 'URL' })
+const said = (page: Page) => page.getByTestId('share-runs')
 
 const change = (page: Page, next: Partial<StoryService>) =>
   page.evaluate((next) => {
@@ -203,4 +213,157 @@ test('no picture is asked for while the run is not known', async ({
   await change(page, { runsWait: false })
   await press(page, 'Answer now')
   await expect.poll(() => getLastRun(page)).toBe('chosen')
+})
+
+test('Share says what the link does with the runs', async ({ mount, page }) => {
+  await mount(story, { ...base, address: chosen, panel: 'share' })
+  await expect(said(page)).toHaveText(
+    /^The map holds run Reach model, T0 25 Dec, 00:00$/,
+  )
+  await expect(shared(page)).toHaveValue(/\?runs=chosen&mapRun=chosen$/)
+  await expectNoViolations(page, '[data-testid="panel"]')
+
+  await page.getByText('Current run', { exact: true }).click()
+  await expect(said(page)).toHaveText('Follows the current run')
+  await expect(shared(page)).toHaveValue(/^[^?]+$/)
+  // The page itself keeps its picks
+  await expect(address(page)).toHaveText(chosen)
+})
+
+test('Share holds the run that is the current one now', async ({
+  mount,
+  page,
+}) => {
+  await mount(story, {
+    width: 1200,
+    height: 560,
+    layer: 'model',
+    address: '/',
+    panel: 'share',
+  })
+  await expect(said(page)).toHaveText('Follows the current run')
+  await expect(shared(page)).toHaveValue(/^[^?]+$/)
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await page.getByText('Runs shown now').click()
+  await expect(said(page)).toHaveText(
+    /^The map holds run Reach model, T0 26 Dec, 00:00\s*Does not hold the time$/,
+  )
+  await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
+  await expect(address(page)).toHaveText('/')
+})
+
+test('without a link there is nothing to copy, and a retry keeps the focus', async ({
+  mount,
+  page,
+}) => {
+  const props = { width: 1200, height: 560, layer: 'model', address: '/' }
+  await mount(story, { ...props, panel: 'share' })
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await change(page, { currentRunsFail: true })
+  await page.getByText('Runs shown now').click()
+  await expect(said(page)).toHaveText(
+    'The run that is shown could not be loaded',
+  )
+  await expect(shared(page)).toHaveValue('')
+  await expect(
+    page.getByRole('button', { name: 'Copy to clipboard' }),
+  ).toBeDisabled()
+
+  const again = panel(page).getByRole('button', { name: 'Try again' })
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect(said(page)).toHaveText(
+    'The run that is shown could not be loaded',
+  )
+  await expect(again).toBeFocused()
+  await change(page, { currentRunsFail: false })
+  await page.keyboard.press('Enter')
+  await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
+  await expect(again).toHaveCount(0)
+  await expect(
+    panel(page)
+      .locator('[tabindex="-1"]')
+      .filter({ has: said(page) }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'Copy to clipboard' }),
+  ).toBeEnabled()
+})
+
+const currentRun = (id: string, ...layerIds: string[]) => ({
+  id,
+  current: true,
+  status: 'completed fully successful',
+  workflowId: 'rain',
+  time0: '2026-12-26T00:00:00Z',
+  dispatchTime: '2026-12-25T20:30:00Z',
+  topologyAssociations: { layerIds },
+})
+
+test('Share holds the run of the layer, the node and the rerun of now', async ({
+  mount,
+  page,
+}) => {
+  const props = { width: 1200, height: 560, layer: 'rain', address: '/' }
+  await mount(story, { ...props, panel: 'share' })
+  await change(page, {
+    currentRuns: [currentRun('of-rain', 'rain'), currentRun('of-snow', 'snow')],
+  })
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await page.getByText('Runs shown now').click()
+  await expect(shared(page)).toHaveValue(/\?runs=of-rain&mapRun=of-rain$/)
+
+  // The same T0, and no link until the answer is there
+  await change(page, { currentRunsWait: true })
+  await press(page, 'Layer Snow')
+  await expect(shared(page)).toHaveValue('')
+  await expect(said(page)).not.toContainText('The map holds')
+  await change(page, { currentRunsWait: false })
+  await press(page, 'Answer now')
+  await expect(shared(page)).toHaveValue(/\?runs=of-snow&mapRun=of-snow$/)
+
+  // The same layer of another node
+  await change(page, { currentRuns: [currentRun('of-far', 'snow')] })
+  await press(page, 'Far node')
+  await expect(shared(page)).toHaveValue(/\?runs=of-far&mapRun=of-far$/)
+
+  // A rerun with the same T0, found when the picture is renewed
+  const copy = page.getByRole('button', { name: 'Copy to clipboard' })
+  await copy.focus()
+  await change(page, {
+    currentRuns: [currentRun('rerun', 'snow')],
+    currentRunsWait: true,
+  })
+  await click(page, 'Refresh')
+  await expect(shared(page)).toHaveValue('')
+  await expect(copy).toBeFocused()
+  await click(page, 'Answer now')
+  await expect(shared(page)).toHaveValue(/\?runs=rerun&mapRun=rerun$/)
+  await expect(copy).toBeFocused()
+})
+
+test('a retry keeps the focus when the map changes meanwhile', async ({
+  mount,
+  page,
+}) => {
+  const props = { width: 1200, height: 560, layer: 'model', address: '/' }
+  await mount(story, { ...props, panel: 'share' })
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await change(page, { currentRunsFail: true })
+  await page.getByText('Runs shown now').click()
+  const again = panel(page).getByRole('button', { name: 'Try again' })
+  await again.focus()
+  await change(page, { currentRunsFail: false, currentRunsWait: true })
+  await page.keyboard.press('Enter')
+  await click(page, 'Layer Rain of the members')
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await expect(again).toBeFocused()
+  await click(page, 'Answer now')
+  await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
+  await expect(again).toHaveCount(0)
+  await expect(
+    panel(page)
+      .locator('[tabindex="-1"]')
+      .filter({ has: said(page) }),
+  ).toBeFocused()
 })
