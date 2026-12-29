@@ -5,11 +5,8 @@ import {
 import { ref } from 'vue'
 import { configManager } from '@/services/application-config'
 
-/**
- * For the stories of the message board: answers every request to the FEWS web
- * services with `respond`.
- */
-export function mockLogRequests(respond: (url: string) => unknown) {
+/** For stories: answers every request to the FEWS web services with `respond` */
+export function mockFewsRequests(respond: (url: string) => unknown) {
   const baseUrl = `${window.location.origin}/test-fews`
   configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
   provideHostWebserviceContext({

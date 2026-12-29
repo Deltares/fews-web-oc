@@ -3,7 +3,7 @@ import { defineComponent, h, type Component } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import LogDisplayComponent from './LogDisplayComponent.vue'
 import LogSidePanelComponent from './LogSidePanelComponent.vue'
-import { mockLogRequests } from './logStoryService'
+import { mockFewsRequests } from '@/components/general/storyRequests'
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
@@ -33,7 +33,7 @@ function storyOf(component: Component, style: string) {
   return defineComponent({
     props: frameProps,
     setup(props) {
-      mockLogRequests(() => ({ logs, taskRuns: [], workflows: [] }))
+      mockFewsRequests(() => ({ logs, taskRuns: [], workflows: [] }))
       return () =>
         frame(props as FrameProps, () =>
           h('div', { style: `display: flex; ${style}` }, [

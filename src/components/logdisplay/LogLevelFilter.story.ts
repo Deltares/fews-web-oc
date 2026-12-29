@@ -7,7 +7,7 @@ import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import LogLevelFilter from './LogLevelFilter.vue'
 import LogSidePanelComponent from './LogSidePanelComponent.vue'
-import { mockLogRequests } from './logStoryService'
+import { mockFewsRequests } from '@/components/general/storyRequests'
 
 export const Multiple = defineComponent(() => {
   const levels = ref(['INFO'])
@@ -89,7 +89,7 @@ export const SidePanel = defineComponent({
     width: { type: Number, default: 400 },
   },
   setup(props) {
-    mockLogRequests((url) => ({
+    mockFewsRequests((url) => ({
       logs: url.includes('logType=manual') ? manualLogs : systemLogs,
       taskRuns: [],
       workflows: [],
