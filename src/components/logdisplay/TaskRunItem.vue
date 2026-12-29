@@ -49,9 +49,9 @@
                   class="tw:inline-flex tw:items-center tw:gap-0.5"
                 >
                   <UiIcon
-                    :name="levelToIcon(level)"
+                    :name="levelToIcon(logLevelToPiLogLevel(level))"
                     :color="levelToColor(level)"
-                    :label="levelToTitle(logLevelToPiLogLevel(level))"
+                    :label="levelToTitle(logLevelToPiLogLevel(level), t)"
                     :size="14"
                   />
                   {{ levelCount[logLevelToPiLogLevel(level)] }}
@@ -110,6 +110,7 @@ import {
   manualLogLevels,
 } from '@/lib/log'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   toDateAbsDifferenceString,
   toDateRangeString,
@@ -134,6 +135,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const expanded = ref(false)
 

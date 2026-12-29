@@ -96,7 +96,25 @@
     "views": "Ansichten",
     "changeView": "Ansicht wechseln",
     "about": "Über",
-    "switchTo": "Wechseln zu"
+    "switchTo": "Wechseln zu",
+    "skipToContent": "Zum Inhalt springen",
+    "viewNames": {
+      "dashboard": "Dashboard",
+      "micro-frontend-display": "Micro-Frontend",
+      "map": "Karte",
+      "charts": "Diagramme",
+      "data-analysis-display": "Datenanalyse",
+      "data-download-display": "Download",
+      "report": "Berichte",
+      "schematic-status-display": "Schema",
+      "system-monitor": "Systemmonitor",
+      "html-display": "Webanzeige",
+      "dynamic-report-display": "Dynamischer Bericht",
+      "runtask-display": "Task ausführen",
+      "log-display": "Log",
+      "documents-display": "Dokumente",
+      "embed-url": "Eingebetteter Inhalt"
+    }
   },
   "shortcuts": {
     "title": "Tastenkombinationen",
@@ -732,6 +750,7 @@
   "sidePanel": {
     "resize": "Breite der Seitenleiste ändern",
     "more": "Weitere Seitenleisten",
+    "panels": "Seitenleisten",
     "lastUpdated": "Zuletzt aktualisiert: {time}",
     "refresh": "Aktualisieren",
     "refreshFailed": "Aktualisierung fehlgeschlagen",
@@ -1011,6 +1030,13 @@
     "deleteMessage": "Nachricht löschen",
     "deleteConfirmation": "Diese Nachricht löschen?",
     "logCount": "{count} Meldung | {count} Meldungen",
+    "levelFilter": "Meldungsstufen",
+    "level": {
+      "INFO": "Information",
+      "WARN": "Warnung",
+      "ERROR": "Fehler",
+      "CRITICAL": "Kritisch"
+    },
     "manual": {
       "anonymousUser": "Anonymer Benutzer"
     },

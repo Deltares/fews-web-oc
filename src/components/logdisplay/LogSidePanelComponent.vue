@@ -38,23 +38,16 @@
       </template>
     </UiTextField>
   </div>
+  <LogLevelFilter
+    v-model="selectedLevels"
+    class="tw:shrink-0 tw:px-2 tw:pb-2"
+  />
   <div class="tw:relative tw:flex tw:flex-1 tw:overflow-y-auto">
-    <div
-      class="log-level-filter-overlay tw:flex tw:w-full tw:justify-center tw:py-2"
-      :class="{ hidden: shouldHideFilter && !isSearchVisible }"
-      @mouseenter="handleFilterMouseEnter"
-      @mouseleave="scheduleHideFilter"
-    >
-      <UiSheet>
-        <LogLevelFilter v-model="selectedLevels" />
-      </UiSheet>
-    </div>
     <UiVirtualList
       ref="virtualScroll"
       class="tw:w-full tw:ps-6 tw:pe-1 tw:pb-1"
       :items="groupedByTaskRunId"
       :item-height="50"
-      @scroll="scheduleHideFilter"
     >
       <template #default="{ item }">
         <DateSeparator v-if="item.type === 'dateSeparator'" :date="item.date" />
@@ -96,7 +89,6 @@ import { useNowDefault } from '@/services/useNowDefault'
 import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
-import UiSheet from '@/components/ui/card/UiSheet.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
@@ -153,8 +145,6 @@ const selectedLevels = ref<LogLevel[]>([...logLevels])
 const selectedLogTypes = ref<LogType[]>([...logTypes])
 const isSearchVisible = ref<boolean>(false)
 const searchBar = ref<HTMLElement | null>(null)
-const shouldHideFilter = ref<boolean>(false)
-let hideTimeout: ReturnType<typeof setTimeout> | null = null
 
 const filterDebounce = 100
 const debouncedSelectedLevels = refDebounced(selectedLevels, filterDebounce)
@@ -256,38 +246,4 @@ async function toggleSearch() {
     ?.querySelector<HTMLElement>(isSearchVisible.value ? 'input' : 'button')
     ?.focus()
 }
-
-function scheduleHideFilter() {
-  if (hideTimeout) {
-    clearTimeout(hideTimeout)
-  }
-  hideTimeout = setTimeout(() => {
-    shouldHideFilter.value = true
-  }, 1000)
-}
-
-function handleFilterMouseEnter() {
-  shouldHideFilter.value = false
-  if (hideTimeout) {
-    clearTimeout(hideTimeout)
-  }
-}
 </script>
-
-<style scoped>
-.log-level-filter-overlay {
-  position: absolute;
-  bottom: 0;
-  z-index: 10;
-  transition: opacity 0.2s ease-in-out;
-}
-
-.log-level-filter-overlay.hidden {
-  opacity: 0;
-}
-
-.filter-spacer {
-  height: 50px;
-  min-height: 50px;
-}
-</style>

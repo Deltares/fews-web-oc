@@ -48,7 +48,10 @@ import {
 import { MapLayerConfig } from '@deltares/fews-pi-requests'
 import { usePermissionsStore } from './stores/permissions'
 import { configManager } from './services/application-config'
+import { useIsEmbedded } from './services/useIsEmbedded'
+import { usePageAnnouncement } from './services/usePageAnnouncement'
 import { usePageMetadata } from './services/usePageMetadata'
+import { usePageName } from './services/usePageName'
 import {
   i18n,
   loadWebResourcesTranslations,
@@ -94,10 +97,10 @@ onMounted(() => {
   }
 })
 
+const isEmbedded = useIsEmbedded()
+
 const layoutComponent = computed(() => {
-  if (globalThis.location.href.includes('/embed/')) {
-    return EmptyLayout
-  }
+  if (isEmbedded.value) return EmptyLayout
 
   switch (route.meta.layout) {
     case 'EmptyLayout':
@@ -108,7 +111,12 @@ const layoutComponent = computed(() => {
   }
 })
 
-usePageMetadata(() => configStore.general)
+const page = usePageName()
+usePageMetadata(() => configStore.general, {
+  pageName: page.name,
+  isEmbedded,
+})
+usePageAnnouncement(page, isEmbedded)
 
 watch(
   () => configStore.general.mapLayerConfig,

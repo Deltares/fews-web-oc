@@ -36,9 +36,13 @@
             </template>
             <div :class="windowTitleClasses">
               <slot name="toolbar-title">
-                <span class="tw:truncate tw:px-2" :title="displayConfig?.title">
-                  {{ displayConfig?.title }}
-                </span>
+                <WindowTitle
+                  v-if="displayConfig?.title"
+                  class="tw:truncate tw:px-2"
+                  :title="displayConfig.title"
+                >
+                  {{ displayConfig.title }}
+                </WindowTitle>
               </slot>
             </div>
           </template>
@@ -92,6 +96,7 @@ import {
   windowTitleDividerClasses,
 } from '@/components/general/windowTitle'
 import WindowComponent from '@/components/general/WindowComponent.vue'
+import WindowTitle from '@/components/general/WindowTitle.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import TimeSeriesDisplayActions from '@/components/timeseries/TimeSeriesDisplayActions.vue'
 import { DisplayConfig, DisplayType } from '@/lib/display/DisplayConfig'

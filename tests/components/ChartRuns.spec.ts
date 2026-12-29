@@ -235,3 +235,76 @@ test('runs of several lines get the colors of the series once that is known', as
   await component.update({ ...props, loaded: ['f1-1', 'h0-0'] })
   await expect.poll(() => getColors(component)).toEqual(series)
 })
+
+/** The colors of the lines with the pattern of a run */
+const getColorsOfRun = (component: Locator, dash: string) =>
+  getPlot(component).evaluate(
+    (svg, dash) => [
+      ...new Set(
+        [...svg.querySelectorAll(`path[stroke-dasharray="${dash}"]`)].map(
+          (path) => path.getAttribute('stroke'),
+        ),
+      ),
+    ],
+    dash,
+  )
+const [SECOND, THIRD] = ['9 4', '4 3']
+
+test('a forecast with the history of its hindcast has the color of its run', async ({
+  mount,
+}) => {
+  const props = { runs: 3, history: true, fewsColors: true }
+  const loaded = ['f0-0', 'f1-0', 'f2-0']
+  const component = await mount(story, { ...props, loaded })
+  for (const id of ['h0-0', 'h1-0', 'h2-0']) {
+    loaded.push(id)
+    await component.update({ ...props, loaded })
+    await expect(component.locator('[data-legend-entry]')).toHaveCount(
+      loaded.length,
+    )
+    await expect
+      .poll(() => getColorsOfRun(component, SECOND))
+      .toEqual(['#e65100'])
+    await expect
+      .poll(() => getColorsOfRun(component, THIRD))
+      .toEqual(['#2e7d32'])
+  }
+  await expect(getTexts(component, /^\[\d\]$/)).toHaveCount(3)
+
+  // Without one of the two the other is still there
+  const lines = getPlot(component).locator(
+    `path[stroke-dasharray="${SECOND}"]:visible`,
+  )
+  await expect(lines).toHaveCount(2)
+  for (const name of [/\[2\] Forecast/, /\[2\] Hindcast/]) {
+    const entry = component
+      .locator('[data-legend-entry]')
+      .filter({ hasText: name })
+    await entry.click()
+    await expect(lines).toHaveCount(1)
+    await entry.click()
+    await expect(lines).toHaveCount(2)
+  }
+})
+
+test('a color is of the same series in each run when a run has several lines', async ({
+  mount,
+}) => {
+  const component = await mount(story, {
+    runs: 3,
+    history: true,
+    fewsColors: true,
+    // The hindcast has other values than the forecast
+    hindcastPart: 0.8,
+  })
+  await expect(component.locator('[data-legend-entry]')).toHaveCount(6)
+  for (const dash of [SECOND, THIRD])
+    await expect
+      .poll(async () => (await getColorsOfRun(component, dash)).toSorted())
+      .toEqual(['#00838f', '#1e88e5'])
+  // The legend says the same
+  const symbols = component.locator(
+    '[data-legend-entry]:has-text("Hindcast") svg [stroke="#00838f"]',
+  )
+  await expect(symbols).toHaveCount(3)
+})

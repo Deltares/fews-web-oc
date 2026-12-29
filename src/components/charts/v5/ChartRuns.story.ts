@@ -28,6 +28,15 @@ const T0 = Date.UTC(2026, 11, 28, 12)
 
 const RUN_COLORS = ['#1565c0', '#e65100', '#2e7d32', '#8e24aa', '#00838f']
 const SERIES_COLORS = ['#1565c0', '#8e24aa']
+/** As FEWS numbers them, over the series of all runs */
+const FEWS_COLORS = [
+  '#1e88e5',
+  '#9c27b0',
+  '#d81b60',
+  '#00838f',
+  '#558b2f',
+  '#9c27b0',
+]
 
 function toSeries(
   place: string,
@@ -122,20 +131,28 @@ const rain =
     return (4 - 0.5 * run - line) * shower * change
   }
 
+/** Also a small peak before T0, a bit higher in an older run */
+const withPast =
+  (wave: Wave, run: number): Wave =>
+  (hour) =>
+    wave(hour) + (1 + 0.15 * run) * Math.exp(-(((hour + 48) / 9) ** 2))
+
 interface WaveOptions {
   type: string
   sameEnd: boolean
   higher: boolean
+  history: boolean
 }
 
 function getWave(
-  { type, sameEnd, higher }: WaveOptions,
+  { type, sameEnd, higher, history }: WaveOptions,
   index: number,
   line: number,
 ): Wave {
   const run = sameEnd ? 0 : index
   if (type === 'bar') return rain(higher ? -run : run, line)
-  return peak(run, sameEnd ? line : line * 1.2)
+  const wave = peak(run, sameEnd ? line : line * 1.2)
+  return history ? withPast(wave, run) : wave
 }
 
 /** A chart of a display with several runs of one model */
@@ -172,6 +189,10 @@ export const Runs = defineComponent({
     higher: { type: Boolean, default: false },
     /** What a hindcast is of the forecast, also at the T0 that both have */
     hindcastPart: { type: Number, default: 1 },
+    /** The forecasts also have the values before T0 */
+    history: { type: Boolean, default: false },
+    /** Each series has the next color of FEWS, the forecasts first */
+    fewsColors: { type: Boolean, default: false },
     /** The series that are loaded, as "h0-0"; all of them without */
     loaded: { type: Array as unknown as () => string[], default: undefined },
     /** All runs have the color of the first one */
@@ -223,7 +244,8 @@ export const Runs = defineComponent({
           const id = `${index}-${line}`
           const before: Wave = (hour) => value(hour) * props.hindcastPart
           all[`h${id}`] = toSeries(place, [-props.hours, first], before, step)
-          const hours: [number, number] = [first, last]
+          const start = props.history ? -props.hours : first
+          const hours: [number, number] = [start, last]
           addForecast(
             all,
             `f${id}`,
@@ -254,7 +276,10 @@ export const Runs = defineComponent({
         Array.from({ length: props.lines }, (_, line) =>
           ['Hindcast', 'Forecast'].map((part): ChartSeries => {
             const id = `${part[0].toLowerCase()}${index}-${line}`
-            const own = SERIES_COLORS[line]
+            const fewsIndex = index + (part === 'Hindcast' ? props.runs : 0)
+            const own = props.fewsColors
+              ? FEWS_COLORS[fewsIndex % 6]
+              : SERIES_COLORS[line]
             const isDashed = props.dashed && part === 'Forecast'
             const place = props.lines > 1 ? ['North ', 'South '][line] : ''
             const number = props.unnumbered ? '' : `[${index + 1}] `
@@ -269,7 +294,11 @@ export const Runs = defineComponent({
               },
               unit: 'm³/s',
               taskRunId,
-              style: toStyle(type, getColor(index, line), isDashed),
+              style: toStyle(
+                type,
+                props.fewsColors && index === 0 ? own : getColor(index, line),
+                isDashed,
+              ),
               ownStyle:
                 index === 0
                   ? undefined
@@ -368,8 +397,11 @@ export const Runs = defineComponent({
         h(
           'div',
           { style: { display: 'flex', gap: '12px', padding: '4px 8px' } },
-          runs.value.map(({ taskRunId }) =>
-            h(RunMark, { taskRunId: taskRunId! }),
+          runs.value.map(({ taskRunId }, index) =>
+            h(RunMark, {
+              taskRunId: taskRunId!,
+              color: props.fewsColors && index ? RUN_COLORS[index] : undefined,
+            }),
           ),
         ),
       ])

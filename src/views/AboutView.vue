@@ -2,7 +2,7 @@
   <div>
     <UiCard class="home-card">
       <UiCardTitle class="tw:flex tw:items-center">
-        {{ branding.appName ?? configStore.general.title ?? DEFAULT_APP_NAME }}
+        {{ appTitle }}
       </UiCardTitle>
       <UiCardText class="tw:p-0">
         <UiAlert
@@ -113,7 +113,7 @@ import { version as packageVersion } from '../../package.json'
 import { PiWebserviceProvider, Version } from '@deltares/fews-pi-requests'
 import { useConfigStore } from '../stores/config.ts'
 import { configManager } from '@/services/application-config'
-import { DEFAULT_APP_NAME, useBranding } from '@/services/useBranding'
+import { useAppTitle } from '@/services/usePageMetadata'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 
 import ExcludedPermissionsControl from '@/components/permissions/ExcludedPermissionsControl.vue'
@@ -123,8 +123,6 @@ import ConfiguratorOnly from '@/components/configurator/ConfiguratorOnly.vue'
 import { useConfiguratorModeStore } from '@/stores/configuratorMode'
 import { usePermissionsStore } from '@/stores/permissions'
 
-// The same title as the browser tab, see usePageMetadata
-const { config: branding } = useBranding()
 const { t } = useI18n()
 const configuratorMode = useConfiguratorModeStore()
 const permissionsStore = usePermissionsStore()
@@ -145,6 +143,7 @@ const webServiceVersion = ref<Version>({
   buildTime: '',
 })
 const configStore = useConfigStore()
+const appTitle = useAppTitle(() => configStore.general)
 
 onMounted(async () => {
   const webServiceProvider = new PiWebserviceProvider(webServiceUrl, {
