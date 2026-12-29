@@ -293,7 +293,8 @@ watchEffect(() => {
 
 <style scoped>
 .elevation-slider {
-  z-index: 2000;
+  /* Above the map and its legend, below the panels of the controls (3) */
+  z-index: 2;
   position: absolute;
   right: 5px;
   bottom: 115px;

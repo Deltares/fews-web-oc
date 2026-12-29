@@ -661,6 +661,8 @@ export const Default = defineComponent({
     canDoubleClick: { type: Boolean, default: true },
     /** With the controls of the layer, which wait for the list of layers */
     hasLayerControls: Boolean,
+    /** The layer `wind` has levels, so the map has a slider for them */
+    hasLevels: Boolean,
     /** What FEWS knows of the runs, see `runSituations` */
     runs: {
       type: String as PropType<keyof typeof runSituations>,
@@ -678,6 +680,9 @@ export const Default = defineComponent({
   },
   setup(props) {
     mockRequests(props.locations)
+    service.levels = props.hasLevels
+      ? { lowerValue: -50, upperValue: 0 }
+      : undefined
     useAvailableWorkflowsStore().workflows = [
       { id: 'rain', name: 'Reach model' },
       ...(props.runs && props.runs !== 'older'

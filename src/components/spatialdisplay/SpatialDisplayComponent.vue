@@ -89,7 +89,6 @@
         :isPicture="independentContext"
         :bottom="offsetBottomControls"
         :slider="legendSlider"
-        @placeSlider="sliderPlacement = $event"
         :hasReadout="!!pointText"
         :isReadoutPending="isPointPending"
         :readoutSubject="pointSubject"
@@ -432,6 +431,14 @@
       :unit="elevationUnit"
       :style="elevationStyle"
     />
+    <!-- Measures where the elevation slider is on a map with room for it -->
+    <span
+      v-if="layerHasElevation"
+      ref="elevationBase"
+      class="spatial-display__slider-base"
+      aria-hidden="true"
+      :style="{ bottom: elevationSliderBottom }"
+    />
     <DateTimeSlider
       v-if="showDateTimeSlider"
       v-model:selectedDate="selectedDateOfSlider"
@@ -529,7 +536,7 @@ import {
   useWmsMaxValuesTimeSeries,
 } from '@/services/useWms'
 import MapLegend from '@/components/wms/MapLegend.vue'
-import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
+import { useSliderPlacement } from '@/services/useSliderPlacement'
 import AnimatedRasterLayer, {
   AnimatedRasterLayerOptions,
 } from '@/components/wms/AnimatedRasterLayer.vue'
@@ -1711,25 +1718,23 @@ const layerHasElevation = computed(() => {
   return props.layerCapabilities?.elevation !== undefined
 })
 
-// The legend moves the elevation slider when it reaches under it
+// The elevation slider keeps clear of all else on the map
 const elevationSlider = useTemplateRef('elevationSlider')
-const sliderPlacement = ref<SliderPlacement>()
+const elevationBase = useTemplateRef('elevationBase')
+const getSliderElement = () =>
+  elevationSlider.value?.$el as HTMLElement | undefined
+const { placement: sliderPlacement, style: sliderStyle } = useSliderPlacement(
+  getSliderElement,
+  () => elevationBase.value,
+)
 const legendSlider = computed(() =>
   layerHasElevation.value
-    ? {
-        element: elevationSlider.value?.$el as HTMLElement | undefined,
-        base: elevationSliderBottom.value,
-      }
+    ? { element: getSliderElement(), right: sliderPlacement.value?.right }
     : undefined,
 )
-const elevationStyle = computed(() => {
-  const placement = sliderPlacement.value
-  if (!placement) return { bottom: elevationSliderBottom.value }
-  return {
-    bottom: `${placement.bottom}px`,
-    '--elevation-slider-height': `${placement.track}px`,
-  }
-})
+const elevationStyle = computed(
+  () => sliderStyle.value ?? { bottom: elevationSliderBottom.value },
+)
 
 watch(
   () => props.layerCapabilities,
@@ -1969,6 +1974,13 @@ function onCoordinateMoved(lat: number, lng: number): void {
 <style scoped>
 .spatial-display {
   position: relative;
+}
+
+.spatial-display__slider-base {
+  position: absolute;
+  width: 0;
+  height: 0;
+  visibility: hidden;
 }
 
 .spatial-display__slider {
