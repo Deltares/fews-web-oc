@@ -102,6 +102,7 @@ import type {
   PreviousRunChoice,
   PreviousRunState,
 } from '@/services/usePreviousRun'
+import type { ComparedRun } from '@/lib/charts/v5/runsComparison'
 import type { NamedRun, RunComparisonState } from '@/services/useRunComparison'
 import RunComparisonTable, {
   type RunComparisonRow,
@@ -399,6 +400,14 @@ function getCellText(passage: RunPassage, isRising: boolean): string {
 
 const NOTHING = '–'
 
+function getDifferenceText(difference: ComparedRun['difference']): string {
+  if (!difference) return NOTHING
+  const { value, time } = difference
+  return [getValueText(value), ...getTimeTexts(time)]
+    .map(({ text }) => text)
+    .join(', ')
+}
+
 /** Why nothing is known of a run */
 const UNKNOWN = {
   loaded: 'noForecast',
@@ -421,16 +430,12 @@ const table = computed(() => {
     const { max, maxTime } = maximum!
     const highest = [withUnit(max), format(maxTime)]
     const isRising = type === 'rising'
-    const texts = difference
-      ? [getValueText(difference.value), ...getTimeTexts(difference.time)]
-      : []
+    const rising = maximum!.flatUntil ? 'flat' : 'rising'
     return {
       name: title,
       cells: [
         ...highest,
-        isRising
-          ? t(`runComparison.${maximum!.flatUntil ? 'flat' : 'rising'}`)
-          : texts.map(({ text }) => text).join(', ') || NOTHING,
+        isRising ? t(`runComparison.${rising}`) : getDifferenceText(difference),
         ...levels.map((_, level) =>
           passages[level] ? getCellText(passages[level], isRising) : NOTHING,
         ),
