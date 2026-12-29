@@ -106,11 +106,11 @@ export function usePreviousRun(options: PreviousRunOptions) {
         isSeriesOfRun(item),
     )
     // Also a pick that was just taken away, which the display still has
-    const picked = [
+    const picked = new Set([
       ...taskRunsStore.selectedTaskRunIds,
       ...(toValue(options.config).pickedTaskRunIds ?? []),
-    ]
-    const ofDisplay = ofRuns.filter((item) => !picked.includes(item.taskRunId!))
+    ])
+    const ofDisplay = ofRuns.filter((item) => !picked.has(item.taskRunId!))
     // A line and its points can be two items for the same values
     return [
       ...new Map(
