@@ -10,6 +10,9 @@ import {
   UiMenuTrigger,
 } from '@/components/ui/menu'
 import KeyboardShortcutsDialog from '@/components/dialog/KeyboardShortcutsDialog.vue'
+import { UiSelect } from '@/components/ui/select'
+import AggregationSelect from '@/components/wms/panel/AggregationSelect.vue'
+import EnsembleMemberPicker from '@/components/wms/panel/EnsembleMemberPicker.vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
 import { setupShortcutStory } from '@/components/shortcuts/storySetup'
 import { useDefinedShortcut } from '@/services/useShortcut'
@@ -59,6 +62,14 @@ const Display = defineComponent({
   },
 })
 
+/** Items of a list and of a menu, named as their value */
+const listboxItems = () =>
+  ['alpha', 'north', 'other'].map((value) =>
+    h(ListboxItem, { key: value, value }, () => value),
+  )
+const menuItems = () =>
+  ['export', 'new'].map((name) => h(UiMenuItem, { key: name }, () => name))
+
 function setup(singleKeyShortcuts: boolean) {
   setupShortcutStory(singleKeyShortcuts)
   const isDialogOpen = ref(false)
@@ -83,6 +94,7 @@ export const Default = defineComponent({
     singleKeyShortcuts: { type: Boolean, default: true },
     isLoading: { type: Boolean, default: false },
     hasSlider: { type: Boolean, default: true },
+    isSliderHidden: { type: Boolean, default: false },
   },
   setup(props) {
     const { isDialogOpen, searches } = setup(props.singleKeyShortcuts)
@@ -98,10 +110,7 @@ export const Default = defineComponent({
           value: chosen.value,
           'onUpdate:value': (value: unknown) => (chosen.value = String(value)),
         },
-        () =>
-          ['alpha', 'north', 'other'].map((value) =>
-            h(ListboxItem, { key: value, value }, () => value),
-          ),
+        listboxItems,
       ),
       h(UiTree, {
         'aria-label': 'Areas',
@@ -112,11 +121,7 @@ export const Default = defineComponent({
       }),
       h(UiMenu, null, () => [
         h(UiMenuTrigger, null, () => 'Menu'),
-        h(UiMenuContent, null, () =>
-          ['export', 'new'].map((item) =>
-            h(UiMenuItem, { key: item }, () => item),
-          ),
-        ),
+        h(UiMenuContent, null, menuItems),
       ]),
       h(
         UiButton,
@@ -135,10 +140,99 @@ export const Default = defineComponent({
       ),
       h(UiButton, { onClick: showShortcutHints }, () => 'Show hints'),
       props.hasSlider
-        ? h(Display, { name: 'map', isLoading: props.isLoading })
+        ? h('div', { style: { display: props.isSliderHidden ? 'none' : '' } }, [
+            h(Display, { name: 'map', isLoading: props.isLoading }),
+          ])
         : null,
       h('output', { 'data-testid': 'searches' }, String(searches.value)),
       shortcutsDialog(isDialogOpen),
+    ]
+    return () => h('div', content())
+  },
+})
+
+const aggregations = ['day', 'long'].map((id) => ({
+  id,
+  type: 'Sum',
+  label: id,
+  shortLabel: id,
+  startDate: dates[0],
+  endDate: dates[6],
+}))
+const ensembles = [
+  { ensembleId: 'members', ensembleMemberIds: ['1', '2', '3'] },
+]
+const parameters = ['flow', 'level'].map((value) => ({ value, label: value }))
+const areas = ['east', 'north', 'lake'].map((value) => ({
+  value,
+  label: value,
+}))
+
+/** A dialog that the page waits for, behind a button */
+const ButtonDialog = defineComponent({
+  props: { title: { type: String, required: true } },
+  setup(props, { slots }) {
+    const open = ref(false)
+    return () => [
+      h(UiButton, { onClick: () => (open.value = true) }, () => props.title),
+      h(
+        UiDialog,
+        {
+          title: props.title,
+          open: open.value,
+          'onUpdate:open': (value: boolean) => (open.value = value),
+        },
+        () => slots.default?.(),
+      ),
+    ]
+  },
+})
+
+const treeInDialog = () => h(UiTree, { 'aria-label': 'Areas', items: areas })
+const sliderInDialog = () => [
+  h(UiButton, { onClick: showShortcutHints }, () => 'Show hints'),
+  h(Display, { name: 'shot' }),
+]
+
+/**
+ * A slider with trees and selects, which keep the letters only when they were
+ * reached with the keyboard, and panels and dialogs.
+ */
+export const Widgets = defineComponent({
+  setup() {
+    setup(true)
+    const parameter = ref('flow')
+    const aggregation = ref('day')
+    const member = ref({ ensembleId: 'members', ensembleMemberId: '1' })
+    const content = () => [
+      h(UiButton, null, () => 'Start'),
+      h(UiTree, { 'aria-label': 'Areas', items: areas }),
+      h(UiSelect, {
+        ariaLabel: 'Parameter',
+        items: parameters,
+        modelValue: parameter.value,
+        'onUpdate:modelValue': (value: unknown) =>
+          (parameter.value = String(value)),
+      }),
+      h('div', { 'data-testid': 'aggregation' }, [
+        h(AggregationSelect, {
+          aggregations,
+          modelValue: aggregation.value,
+          'onUpdate:modelValue': (value: string | null) =>
+            (aggregation.value = String(value)),
+        }),
+      ]),
+      h('div', { 'data-testid': 'ensemble' }, [
+        h(EnsembleMemberPicker, {
+          ensembles,
+          modelValue: member.value,
+          'onUpdate:modelValue': (value: unknown) =>
+            (member.value = value as typeof member.value),
+        }),
+      ]),
+      h(ButtonDialog, { title: 'Tree dialog' }, treeInDialog),
+      h(ButtonDialog, { title: 'Slider dialog' }, sliderInDialog),
+      h(Display, { name: 'map' }),
     ]
     return () => h('div', content())
   },

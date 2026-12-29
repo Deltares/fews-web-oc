@@ -89,7 +89,10 @@
               :class="{ 'datetime-slider__button--active': isFollowing }"
               @click="toggleFollowNow"
             >
-              <ShortcutBadge shortcut="time.followNow" />
+              <ShortcutBadge
+                v-if="timeKeys.followNow.value"
+                shortcut="time.followNow"
+              />
             </UiIconButton>
           </template>
         </UiTooltip>
@@ -230,7 +233,10 @@
           :aria-keyshortcuts="timeKeys.previous.value?.ariaKeyshortcuts"
           @click="onStepBackward"
         >
-          <ShortcutBadge shortcut="time.previous" />
+          <ShortcutBadge
+            v-if="timeKeys.previous.value"
+            shortcut="time.previous"
+          />
         </UiIconButton>
         <UiIconButton
           :icon="playButtonIcon"
@@ -240,7 +246,10 @@
           :class="{ 'datetime-slider__button--active': isPlaying }"
           @click="togglePlay"
         >
-          <ShortcutBadge shortcut="time.playPause" />
+          <ShortcutBadge
+            v-if="timeKeys.playPause.value"
+            shortcut="time.playPause"
+          />
         </UiIconButton>
         <UiIconButton
           icon="mdi-skip-next"
@@ -249,7 +258,7 @@
           :aria-keyshortcuts="timeKeys.next.value?.ariaKeyshortcuts"
           @click="onStepForward"
         >
-          <ShortcutBadge shortcut="time.next" />
+          <ShortcutBadge v-if="timeKeys.next.value" shortcut="time.next" />
         </UiIconButton>
       </div>
       <slot name="append"></slot>

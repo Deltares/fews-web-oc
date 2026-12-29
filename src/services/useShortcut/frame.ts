@@ -14,8 +14,11 @@ const passedOn = shortcutGroups()
 /** The keys that are held and were passed on, to pass on their release */
 const held = new Set<string>()
 
-/** The same key, pressed or released on the frame: it bubbles from there */
-function passOn(event: KeyboardEvent, frame: Element): boolean {
+/**
+ * The same key, pressed or released on the element: it bubbles from there.
+ * Whether the page used it.
+ */
+export function passOn(event: KeyboardEvent, target: Element): boolean {
   const { key, code, ctrlKey, metaKey, altKey, shiftKey, repeat } = event
   const copy = new KeyboardEvent(event.type, {
     key,
@@ -28,7 +31,7 @@ function passOn(event: KeyboardEvent, frame: Element): boolean {
     bubbles: true,
     cancelable: true,
   })
-  return !frame.dispatchEvent(copy)
+  return !target.dispatchEvent(copy)
 }
 
 function onKeydown(event: KeyboardEvent): void {

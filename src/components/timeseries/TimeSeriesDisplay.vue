@@ -34,6 +34,7 @@
         <div
           ref="displayList"
           class="plot-selection-list tw:flex tw:flex-col tw:gap-1"
+          data-takes-letters
         >
           <UiTextField
             v-model="displayFilter"

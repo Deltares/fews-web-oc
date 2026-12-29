@@ -79,6 +79,16 @@ describe('chooseTimeSlider', () => {
     expect(choose('in-second')).toBe('second')
   })
 
+  it('gives a panel no other slider while its own is hidden', () => {
+    const choose = page(
+      `${panel(display('remote'))}<div>${slider('shared')}</div>`,
+    )
+    document.querySelector<HTMLElement>('#remote')!.checkVisibility = () =>
+      false
+    expect(choose('in-remote')).toBeUndefined()
+    expect(choose()).toBe('shared')
+  })
+
   it('leaves out a slider that is not shown', () => {
     const choose = page(`${display('first')}${display('second')}`)
     document.querySelector<HTMLElement>('#second')!.checkVisibility = () =>

@@ -1,7 +1,7 @@
 /** A panel of a dashboard, see `DashboardItem` */
 const DASHBOARD_PANEL = '[data-testid="dashboard-panel"]'
 
-function isShown(element: HTMLElement): boolean {
+export function isShown(element: HTMLElement): boolean {
   // Not in jsdom, and `checkVisibilityCSS` is the older name of the option
   return (
     element.checkVisibility?.({
@@ -34,9 +34,12 @@ export function chooseTimeSlider<T extends { element: HTMLElement }>(
 
   const panel = focused?.closest(DASHBOARD_PANEL)
   if (panel) {
-    const own = shown.filter(({ element }) => panel.contains(element))
-    // Never the slider of another panel
-    return own.length ? only(own) : only(shared)
+    // A panel with a slider of its own has no other one, also while it is
+    // hidden. Never the slider of another panel.
+    const own = sliders.filter(({ element }) => panel.contains(element))
+    return own.length
+      ? only(own.filter((s) => shown.includes(s)))
+      : only(shared)
   }
 
   const around = shared.filter(({ element }) =>

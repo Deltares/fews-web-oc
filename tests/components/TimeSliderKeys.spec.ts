@@ -255,16 +255,23 @@ test('nothing while single key shortcuts are off', async ({ mount, page }) => {
   await expect(page.locator('[data-name="shortcut-badge"]')).toHaveCount(0)
 })
 
-test('without a slider they are not in the list', async ({ mount, page }) => {
-  await mount(story('Default'), { hasSlider: false })
-  await page.keyboard.press('l')
-  await page.keyboard.press('?')
-  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-  await expect(dialog.getByRole('heading', { name: 'Anywhere' })).toBeVisible()
-  await expect(
-    dialog.getByRole('heading', { name: 'Time slider' }),
-  ).toBeHidden()
-})
+for (const [name, props] of [
+  ['without a slider', { hasSlider: false }],
+  ['with a hidden slider', { isSliderHidden: true }],
+] as const) {
+  test(`${name} they are not in the list`, async ({ mount, page }) => {
+    await mount(story('Default'), props)
+    await page.keyboard.press('l')
+    await page.keyboard.press('?')
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    await expect(
+      dialog.getByRole('heading', { name: 'Anywhere' }),
+    ).toBeVisible()
+    await expect(
+      dialog.getByRole('heading', { name: 'Time slider' }),
+    ).toBeHidden()
+  })
+}
 
 test('in a dashboard they are for the panel with its own slider or the shared one', async ({
   mount,
@@ -368,4 +375,174 @@ test('a report of another origin keeps its keys, without an error', async ({
   await page.waitForTimeout(HELD)
   await expect(time(page)).toHaveText('14:00')
   expect(errors).toEqual([])
+})
+
+const item = (page: Page, name: string) =>
+  page
+    .getByRole('tree', { name: 'Areas' })
+    .getByRole('treeitem', { name, exact: true })
+const playing = (page: Page) =>
+  page.getByRole('button', { name: 'Pause', exact: true })
+
+test('after a click in a tree they are for the time', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  await item(page, 'east').click()
+  await expect(item(page, 'east')).toBeFocused()
+  await page.keyboard.press('l')
+  await expect(time(page)).toHaveText('15:00')
+  await page.keyboard.press('j')
+  await expect(time(page)).toHaveText('14:00')
+
+  // Held: also the repeats that are too soon for a step stay with the page
+  await page.keyboard.down('l')
+  await page.waitForTimeout(HELD)
+  await page.keyboard.down('l')
+  await page.keyboard.down('l')
+  await page.keyboard.up('l')
+  await expect(time(page)).toHaveText('16:00')
+  await expect(item(page, 'east')).toBeFocused()
+
+  // N follows now, although an item starts with it
+  await page.keyboard.press('n')
+  await expect(followButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(item(page, 'east')).toBeFocused()
+})
+
+test('a tree that was reached with the keyboard searches by letters', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  await page.getByRole('button', { name: 'Start' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(item(page, 'east')).toBeFocused()
+  await page.keyboard.press('l')
+  await expect(item(page, 'lake')).toBeFocused()
+  await expect(time(page)).toHaveText('14:00')
+})
+
+test('after a click and an arrow key a tree searches by letters', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  await item(page, 'east').click()
+  await page.keyboard.press('ArrowDown')
+  await expect(item(page, 'north')).toBeFocused()
+  await page.keyboard.press('l')
+  await expect(item(page, 'lake')).toBeFocused()
+  await expect(time(page)).toHaveText('14:00')
+})
+
+test('after a click on a closed select they are for the time', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  const select = page.getByRole('combobox', { name: 'Parameter' })
+  await select.click()
+  // The open list keeps the letters
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.keyboard.press('j')
+  await expect(time(page)).toHaveText('14:00')
+  await page.getByRole('option', { name: 'flow' }).click()
+  await expect(select).toBeFocused()
+  await page.keyboard.press('l')
+  await expect(time(page)).toHaveText('15:00')
+  await expect(select).toHaveText('flow')
+})
+
+test('a closed select that was reached with the keyboard takes letters', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  const select = page.getByRole('combobox', { name: 'Parameter' })
+  await select.focus()
+  await page.keyboard.press('l')
+  await expect(select).toHaveText('level')
+  await expect(time(page)).toHaveText('14:00')
+})
+
+test('the aggregation select keeps only the letters of its items', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  const select = page.getByTestId('aggregation').getByRole('combobox')
+  await select.focus()
+  await page.keyboard.press('k')
+  await expect(playing(page)).toBeVisible()
+  await page.keyboard.press('k')
+  await expect(playing(page)).toBeHidden()
+  const before = await time(page).textContent()
+  await page.keyboard.press('l')
+  await expect(select).toContainText('long')
+  await expect(time(page)).toHaveText(before!)
+
+  await select.click()
+  await page.getByRole('option', { name: /day/ }).click()
+  await expect(select).toBeFocused()
+  await page.keyboard.press('j')
+  await page.keyboard.press('j')
+  await page.keyboard.press('l')
+  await expect(select).toContainText('day')
+  await expect(time(page)).not.toHaveText(before!)
+})
+
+test('work next to the open panel of the ensemble members', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  await page.getByTestId('ensemble').getByRole('button').click()
+  const member = page.getByRole('button', { name: '2', exact: true })
+  await member.click()
+  await expect(member).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('l')
+  await expect(time(page)).toHaveText('15:00')
+  await expect(member).toBeVisible()
+})
+
+test('nothing in a modal dialog, also after a click in its tree', async ({
+  mount,
+  page,
+}) => {
+  await mount(story('Widgets'))
+  await page.getByRole('button', { name: 'Tree dialog' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Tree dialog' })
+  const east = dialog.getByRole('treeitem', { name: 'east' })
+  await east.click()
+  await page.keyboard.press('l')
+  await expect(dialog.getByRole('treeitem', { name: 'lake' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(time(page)).toHaveText('14:00')
+})
+
+test('a slider in a dialog shows no keys', async ({ mount, page }) => {
+  await mount(story('Widgets'))
+  await page.getByRole('button', { name: 'Slider dialog' }).click()
+  const next = slider(page, 'shot').getByRole('button', {
+    name: 'Next time step',
+  })
+  await expect(next).toHaveAttribute('title', 'Next time step')
+  await expect(next).not.toHaveAttribute('aria-keyshortcuts')
+  await expect(followButton(page, 'shot')).not.toHaveAttribute(
+    'aria-keyshortcuts',
+  )
+  await followButton(page, 'shot').hover()
+  const tooltip = page.locator('[data-name="ui-tooltip"]:visible')
+  await expect(tooltip).toHaveText(/^Follow \w+ time$/)
+
+  await page.getByRole('button', { name: 'Show hints' }).click()
+  // The four of the slider behind the dialog, and none of this one
+  await expect(page.locator('[data-name="shortcut-badge"]')).toHaveCount(4)
+  await next.focus()
+  await page.keyboard.press('l')
+  await expect(time(page, 'shot')).toHaveText('14:00')
+  await expect(time(page)).toHaveText('14:00')
 })

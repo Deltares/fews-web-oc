@@ -11,6 +11,7 @@
             <button
               v-bind="mergeProps(tooltipProps, withoutTypeahead(triggerProps))"
               ref="trigger"
+              data-leaves-letters
               data-name="ui-button"
               :class="buttonClasses('text')"
               class="tw:pe-1 tw:normal-case"
