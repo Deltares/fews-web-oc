@@ -1,4 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { rgb } from 'd3'
+
+import { contrastRatio } from '../../src/services/useBranding/palette'
 
 const story = 'components/compare/NonCurrentDataPanel/Picked'
 
@@ -221,6 +224,84 @@ test('shows the current run as a mark and the picks on top', async ({
   await component.getByRole('button', { name: 'Clear picked runs' }).click()
   await expect(component.getByText('2 picked')).toHaveCount(0)
   await expect(cards).toHaveCount(3)
+})
+
+test('shows the color of a run on the dark and on the light theme', async ({
+  mount,
+  page,
+}) => {
+  await mockPeriods(page, [now, older, oldest])
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const indigo = '#1a1a5e'
+  const yellow = '#fff59d'
+  const component = await mount(runs, {
+    map: true,
+    picked: [picked(older), picked(oldest)],
+    colors: [yellow, indigo],
+  })
+  const card = (id: string) => component.locator(`[data-task-run-id="${id}"]`)
+  const toHex = (value: string) => rgb(value).formatHex()
+  async function getColors(id: string) {
+    const line = await card(id)
+      .getByTestId('run-mark')
+      .locator('line')
+      .evaluate((element) => getComputedStyle(element).stroke)
+    const box = await card(id)
+      .getByRole('checkbox')
+      .evaluate((element) => {
+        const tick = element.firstElementChild ?? element
+        const { backgroundColor } = getComputedStyle(element)
+        return { backgroundColor, color: getComputedStyle(tick).color }
+      })
+    const surface = await component.evaluate((element) => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--ui-surface)'
+      element.append(probe)
+      const { color } = getComputedStyle(probe)
+      probe.remove()
+      return color
+    })
+    return {
+      line: toHex(line),
+      box: toHex(box.backgroundColor),
+      tick: toHex(box.color),
+      surface: toHex(surface),
+    }
+  }
+  const getLine = async (id: string) => (await getColors(id)).line
+  /** The line, the box in the same color and the tick on it are visible */
+  async function expectVisible(id: string) {
+    // The box changes its color gradually
+    await expect
+      .poll(async () => (await getColors(id)).box)
+      .toBe(await getLine(id))
+    const { line, box, tick, surface } = await getColors(id)
+    expect(contrastRatio(line, surface)).toBeGreaterThanOrEqual(3)
+    expect(contrastRatio(tick, box)).toBeGreaterThanOrEqual(3)
+  }
+
+  await expect(card('oldest').getByRole('checkbox')).toBeVisible()
+  await expect.poll(() => getLine('older')).not.toBe(indigo)
+  await expectVisible('older')
+  // A color that is visible as it is stays the same
+  expect(await getLine('oldest')).toBe(yellow)
+  await expectVisible('oldest')
+  // The map has the same line
+  await mapButton(component, 'Yesterday evening').click()
+  const onMap = component
+    .getByRole('button', { name: 'Select task run' })
+    .getByTestId('run-mark')
+    .locator('line')
+  await expect(onMap).toHaveCSS(
+    'stroke',
+    rgb(await getLine('older')).formatRgb(),
+  )
+
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(() => getLine('older')).toBe(indigo)
+  await expectVisible('older')
+  await expect.poll(() => getLine('oldest')).not.toBe(yellow)
+  await expectVisible('oldest')
 })
 
 test('chooses which picked run is on the map, the same list as the map', async ({

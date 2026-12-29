@@ -1,6 +1,6 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getRunKeys, type DisplayRun } from '@/lib/runs/displayRuns'
+import type { DisplayRun } from '@/lib/runs/displayRuns'
 import { getSeriesRuns } from '@/lib/runs/seriesRuns'
 import {
   createSeriesLookup,

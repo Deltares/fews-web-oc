@@ -9,10 +9,14 @@ import {
 // a system colour or currentColor, is left to the browser to resolve.
 const LITERAL_COLOR = /^(?:#[\da-f]+|(?:rgb|hsl)a?\([\d\s.,%/+-]+\))$/i
 
-function resolveColorOnElement(value: string, element: Element): string {
+export function resolveColorOnElement(
+  value: string,
+  element?: Element | null,
+): string {
   const trimmed = value.trim()
   if (!trimmed || LITERAL_COLOR.test(trimmed)) return trimmed
   if (
+    !element ||
     typeof document === 'undefined' ||
     typeof getComputedStyle !== 'function'
   ) {

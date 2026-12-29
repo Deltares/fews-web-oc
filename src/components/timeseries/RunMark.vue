@@ -1,5 +1,6 @@
 <template>
   <span
+    ref="mark"
     class="tw:inline-flex tw:shrink-0 tw:items-center tw:gap-1 tw:text-xs tw:tabular-nums"
     data-testid="run-mark"
   >
@@ -10,7 +11,7 @@
         y2="4"
         :stroke-width="pattern.minWidth"
         :stroke-dasharray="pattern.dash"
-        :style="{ stroke: color ?? 'currentColor' }"
+        :style="{ stroke: ownColor ?? 'currentColor' }"
       />
     </svg>
     <span v-if="number !== undefined">[{{ number }}]</span>
@@ -22,13 +23,16 @@
  * The line of a run in its color, with the number and the pattern that it has
  * in the open charts when a chart compares it.
  */
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { getRunPattern } from '@/lib/charts/v5/runPattern'
+import { useRunColor } from '@/services/useRunColor'
 import { useShownRunsStore } from '@/stores/shownRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
 const props = defineProps<{ taskRunId: string; color?: string }>()
 
+const mark = useTemplateRef<HTMLElement>('mark')
+const ownColor = useRunColor(() => props.color, mark)
 const shownRuns = useShownRunsStore()
 const userSettings = useUserSettingsStore()
 const number = computed(() => shownRuns.getNumber(props.taskRunId))

@@ -72,6 +72,11 @@ export const Runs = defineComponent({
       type: Array as PropType<[string, number][]>,
       default: () => [],
     },
+    /** The colors that FEWS gives the runs, the last one first */
+    colors: {
+      type: Array as PropType<string[]>,
+      default: () => ['#2e7d32', '#ffa000', '#8e24aa', '#00838f', '#c62828'],
+    },
     map: Boolean,
     width: { type: Number, default: 400 },
     height: { type: Number, default: 640 },
@@ -84,7 +89,7 @@ export const Runs = defineComponent({
     const colors = useTaskRunColorsStore()
     taskRuns.clearSelectedTaskRuns()
     colors.clearColors()
-    colors.colors = ['#2e7d32', '#ffa000', '#8e24aa', '#00838f', '#c62828']
+    colors.colors = props.colors
     for (const overrides of props.picked) {
       const run = storyTaskRun(overrides)
       taskRuns.toggleTaskRun(run)
