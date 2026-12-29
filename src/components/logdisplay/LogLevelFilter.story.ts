@@ -1,7 +1,3 @@
-import {
-  provideHostRefreshContext,
-  provideHostWebserviceContext,
-} from '@deltares/fews-web-oc-composables'
 import type {
   ForecasterNoteGroup,
   LogsDisplay,
@@ -9,9 +5,9 @@ import type {
 import { defineComponent, h, ref } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
-import { configManager } from '@/services/application-config'
 import LogLevelFilter from './LogLevelFilter.vue'
 import LogSidePanelComponent from './LogSidePanelComponent.vue'
+import { mockLogRequests } from './logStoryService'
 
 export const Multiple = defineComponent(() => {
   const levels = ref(['INFO'])
@@ -67,23 +63,6 @@ const systemLogs = [
   { ...message(2, 'WARN', 'Missing values'), id: 'system-2' },
 ].map((log) => ({ ...log, taskRunId: 'task-1', code: 'Import' }))
 
-function mockRequests() {
-  const baseUrl = `${window.location.origin}/test-fews`
-  configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
-  provideHostWebserviceContext({
-    getBaseUrl: () => baseUrl,
-    getAuthorizationHeaders: () => Promise.resolve(new Headers()),
-  })
-  provideHostRefreshContext({ systemTick: ref<Date>() })
-  const originalFetch = window.fetch.bind(window)
-  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : String(input)
-    if (!url.includes('/test-fews/')) return originalFetch(input, init)
-    const logs = url.includes('logType=manual') ? manualLogs : systemLogs
-    return Promise.resolve(Response.json({ logs, taskRuns: [], workflows: [] }))
-  }) as typeof window.fetch
-}
-
 const logDisplay = {
   id: 'logs',
   name: 'Logs',
@@ -110,7 +89,11 @@ export const SidePanel = defineComponent({
     width: { type: Number, default: 400 },
   },
   setup(props) {
-    mockRequests()
+    mockLogRequests((url) => ({
+      logs: url.includes('logType=manual') ? manualLogs : systemLogs,
+      taskRuns: [],
+      workflows: [],
+    }))
     void setI18nLanguage(i18n, props.locale)
     return () =>
       frame(props as FrameProps, () =>
