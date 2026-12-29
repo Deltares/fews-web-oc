@@ -9,7 +9,7 @@ import {
 import ElevationSlider from './ElevationSlider.vue'
 import MapLegend from './MapLegend.vue'
 import type { ThresholdKeyLevel } from '@/lib/thresholds/thresholdKey'
-import type { SliderPlacement } from '@/lib/legend/sliderPlacement'
+import { useSliderPlacement } from '@/services/useSliderPlacement'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 
 const colours = [
@@ -57,7 +57,7 @@ const storyProps = {
 function onMap(
   props: StoryProps,
   legend: Record<string, unknown>,
-  slider?: VNode,
+  slider?: VNode[],
   height = 260,
 ) {
   return frame(props, () =>
@@ -85,12 +85,16 @@ function onMap(
           ),
         ),
         h('div', [h(MapLegend, legend as any)]),
-        slider,
+        ...(slider ?? []),
         // Like the controls at the top of the map
-        h('div', {
-          class: 'mapcomponent__controls-container',
-          style: 'position: absolute; top: 0; left: 0; height: 56px',
-        }),
+        h(
+          'div',
+          {
+            class: 'mapcomponent__controls-container',
+            style: 'position: absolute; top: 0; left: 0; height: 56px',
+          },
+          h('div', { style: 'width: 100px; height: 56px' }),
+        ),
       ],
     ),
   )
@@ -198,20 +202,12 @@ function withElevation(legend: Record<string, unknown>) {
     setup(props) {
       const slider =
         useTemplateRef<InstanceType<typeof ElevationSlider>>('slider')
-      const placement = ref<SliderPlacement>()
-      const style = computed(() =>
-        placement.value
-          ? {
-              bottom: `${placement.value.bottom}px`,
-              '--elevation-slider-height': `${placement.value.track}px`,
-            }
-          : { bottom: '127px' },
-      )
-      // The same object after a move of the slider, or the legend and the
-      // slider keep updating each other
+      const base = useTemplateRef<HTMLElement>('base')
+      const element = () => slider.value?.$el as HTMLElement | undefined
+      const { placement, style } = useSliderPlacement(element, () => base.value)
       const legendSlider = computed(() => ({
-        element: slider.value?.$el as HTMLElement | undefined,
-        base: '127px',
+        element: element(),
+        right: placement.value?.right,
       }))
       return () =>
         onMap(
@@ -221,17 +217,21 @@ function withElevation(legend: Record<string, unknown>) {
             ...(props.classes && { colourMap: numberedClasses(props.classes) }),
             bottom: '72px',
             slider: legendSlider.value,
-            onPlaceSlider: (value?: SliderPlacement) =>
-              (placement.value = value),
           },
-          h(ElevationSlider, {
-            ref: 'slider',
-            minValue: -50,
-            maxValue: 0,
-            modelValue: -50,
-            unit: 'm',
-            style: style.value,
-          }),
+          [
+            h(ElevationSlider, {
+              ref: 'slider',
+              minValue: -50,
+              maxValue: 0,
+              modelValue: -50,
+              unit: 'm',
+              style: style.value ?? { bottom: '127px' },
+            }),
+            h('span', {
+              ref: 'base',
+              style: 'position: absolute; bottom: 127px',
+            }),
+          ],
           props.height ?? 500,
         )
     },

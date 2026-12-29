@@ -225,8 +225,8 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 0;
   left: 0;
-  /* Above the markers of the map */
-  z-index: 2;
+  /* Above the markers of the map and the elevation slider */
+  z-index: 3;
   width: max-content;
   max-width: min(300px, calc(100% - 16px));
   padding: 6px 10px;

@@ -165,13 +165,6 @@
       </span>
     </figure>
   </div>
-  <!-- Measures where the elevation slider is without a legend -->
-  <span
-    ref="sliderBase"
-    class="map-legend__slider-base"
-    aria-hidden="true"
-    :style="{ bottom: slider?.base }"
-  />
 </template>
 
 <script setup lang="ts">
@@ -207,11 +200,7 @@ import {
   layoutColourBar,
   minLegendWidth,
 } from '@/lib/legend/colourBarLayout'
-import {
-  maxLegendHeight,
-  placeSlider,
-  type SliderPlacement,
-} from '@/lib/legend/sliderPlacement'
+import { maxLegendHeight } from '@/lib/legend/sliderPlacement'
 import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
@@ -268,8 +257,8 @@ interface Props {
   useGradients?: boolean
   /** Height of what covers the bottom of the map, as a CSS length */
   bottom?: string
-  /** The elevation slider, and its distance to the bottom as a CSS length */
-  slider?: { element?: HTMLElement; base: string }
+  /** The elevation slider, and its distance to the right side of the map */
+  slider?: { element?: HTMLElement; right?: number }
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -296,8 +285,6 @@ const selectedLevels = defineModel<string[]>('selectedLevels', {
 
 const emit = defineEmits<{
   retry: []
-  /** Where the slider goes, nothing when it can stay at its base */
-  placeSlider: [placement: SliderPlacement | undefined]
   /** Where the legend is without the run, nothing without a legend */
   room: [room: LegendRoom | undefined]
 }>()
@@ -456,7 +443,6 @@ const lift = computed(() => (isStacked.value ? controlsHeight.value + 4 : 10))
 const position = computed(() => `calc(${props.bottom} + ${lift.value}px)`)
 
 // Where the legend and the slider are on the map
-const sliderBase = ref<HTMLElement>()
 const sliderValue = computed(
   () =>
     props.slider?.element?.querySelector<HTMLElement>(
@@ -676,6 +662,15 @@ function sliderLeft(element: HTMLElement): number {
   return Math.min(left, right - closedValueReach)
 }
 
+/** The slider has to be below the buttons in its corner too */
+function buttonsInset(): number {
+  const buttons = mapElement.value?.querySelector('.maplibregl-ctrl-top-right')
+  if (!buttons) return 0
+  const { bottom } = buttons.getBoundingClientRect()
+  const top = mapElement.value!.getBoundingClientRect().top
+  return Math.min(bottom - top, MAX_TOP_INSET)
+}
+
 /** Where the run at the top of the map ends, when it is over the legend */
 function getRoomBelowRun(legendBottom: number): number | undefined {
   if (!props.runSaidAbove || !plate.value) return undefined
@@ -740,7 +735,6 @@ function updateHeights(): void {
   const height = mapHeight.value
   if (!root.value || !plate.value || height === 0) {
     heightLimit.value = undefined
-    emit('placeSlider', undefined)
     return
   }
   const legendBottom = height - root.value.offsetTop
@@ -752,7 +746,12 @@ function updateHeights(): void {
     '.mapcomponent__controls-container',
   )
   const topInset = Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
-  const limit = maxLegendHeight(height, legendBottom, underSlider, topInset)
+  const limit = maxLegendHeight(
+    height,
+    legendBottom,
+    underSlider,
+    underSlider ? Math.max(topInset, buttonsInset()) : topInset,
+  )
   heightLimit.value = limit
   // Without the slider: whether the legend is under it depends on its width,
   // so on whether the levels are folded
@@ -761,14 +760,6 @@ function updateHeights(): void {
   roomBelowRun.value = getRoomBelowRun(legendBottom)
   const shownLimit = Math.min(limit, roomBelowRun.value ?? Infinity)
   isScrolling.value = plate.value.scrollHeight > shownLimit
-  const legendTop =
-    legendBottom + Math.min(plate.value.scrollHeight + BORDER, shownLimit)
-  emit(
-    'placeSlider',
-    underSlider
-      ? placeSlider(height, height - sliderBase.value!.offsetTop, legendTop)
-      : undefined,
-  )
 }
 
 watch(
@@ -795,15 +786,12 @@ watch(
     () => props.runSaidAbove,
     () => props.run,
     () => props.slider?.element,
-    () => props.slider?.base,
+    () => props.slider?.right,
   ],
   updateHeights,
   { flush: 'post' },
 )
-onBeforeUnmount(() => {
-  emit('placeSlider', undefined)
-  emit('room', undefined)
-})
+onBeforeUnmount(() => emit('room', undefined))
 
 // Keys that scroll the legend must not reach the shortcuts of the map
 function onKeydown(event: KeyboardEvent): void {
@@ -1073,13 +1061,6 @@ const barLabel = computed(
 .map-legend__plate :deep(.legend-label) {
   min-width: 0;
   font-size: inherit;
-}
-
-.map-legend__slider-base {
-  position: absolute;
-  width: 0;
-  height: 0;
-  visibility: hidden;
 }
 
 .map-legend__probe {

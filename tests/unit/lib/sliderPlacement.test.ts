@@ -1,20 +1,84 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { maxLegendHeight, placeSlider } from '@/lib/legend/sliderPlacement'
+import {
+  maxLegendHeight,
+  placeSlider,
+  type SliderObstacle,
+} from '@/lib/legend/sliderPlacement'
+
+const map = { width: 400, height: 500 }
+const box = (
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  rank: SliderObstacle['rank'] = 3,
+): SliderObstacle => ({ left, top, right, bottom, rank })
+const place = (obstacles: SliderObstacle[], size = map) =>
+  placeSlider(size, obstacles, 56, 127)
+
+/** The box of the slider with its value, from the top left of the map */
+function covered(
+  { right, bottom, track }: ReturnType<typeof place>,
+  size = map,
+) {
+  return {
+    left: size.width - right - 56,
+    right: size.width - right,
+    top: size.height - bottom - track - 14 - 9,
+    bottom: size.height - bottom + 9,
+  }
+}
 
 describe('placeSlider', () => {
-  it('leaves the slider when the legend stays below it', () => {
-    expect(placeSlider(500, 127, 100)).toBeUndefined()
+  it('stays at its base in the corner when that is free', () => {
+    expect(place([])).toEqual({ right: 5, bottom: 127, track: 200 })
+    expect(place([box(5, 400, 200, 480, 2)])).toEqual(place([]))
   })
 
-  it('starts above the legend and keeps its top', () => {
-    expect(placeSlider(500, 127, 150)).toEqual({ bottom: 174, track: 153 })
+  it('starts above a legend that reaches under it', () => {
+    const slider = place([box(5, 350, 390, 480, 2)])
+    expect(slider.track).toBe(200)
+    expect(covered(slider).bottom).toBeLessThan(350)
   })
 
-  it('stays on the map above the tallest legend', () => {
-    const top = 74 + maxLegendHeight(500, 74, true)
-    const { bottom, track } = placeSlider(500, 127, top)!
-    expect(track).toBe(100)
-    expect(bottom + track + 14).toBeLessThanOrEqual(500)
+  it('gets shorter between the buttons and the legend', () => {
+    const slider = place([box(360, 10, 395, 100), box(5, 300, 390, 480, 2)])
+    expect(slider.right).toBe(5)
+    expect(slider.track).toBeGreaterThanOrEqual(100)
+    expect(slider.track).toBeLessThan(200)
+    expect(covered(slider).top).toBeGreaterThan(100)
+    expect(covered(slider).bottom).toBeLessThan(300)
+  })
+
+  it('goes past a column of tools that leaves no room', () => {
+    const tools = box(360, 10, 395, 460)
+    const slider = place([tools])
+    expect(covered(slider).right).toBeLessThan(tools.left)
+    expect(slider).toEqual({ right: 44, bottom: 127, track: 200 })
+  })
+
+  it('takes the longest part when no part is of a good length', () => {
+    const size = { width: 100, height: 250 }
+    const slider = place([box(0, 120, 100, 250)], size)
+    expect(slider.track).toBe(80)
+    expect(covered(slider, size).bottom).toBeLessThan(120)
+  })
+
+  it('covers the scale bar before the legend and the buttons', () => {
+    const size = { width: 100, height: 200 }
+    const obstacles = [
+      box(0, 0, 100, 40),
+      box(0, 130, 100, 170, 2),
+      box(0, 60, 100, 100, 1),
+    ]
+    const slider = place(obstacles, size)
+    expect(covered(slider, size).top).toBeGreaterThan(40)
+    expect(covered(slider, size).bottom).toBeLessThan(130)
+  })
+
+  it('keeps a track of a target on a map without any room', () => {
+    const size = { width: 100, height: 80 }
+    expect(place([box(0, 0, 100, 80)], size).track).toBe(44)
   })
 })
 
