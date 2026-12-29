@@ -13,6 +13,7 @@ import {
   END_LABEL_SIZE,
   getLineEnds,
   getFreeTop,
+  getPlotLines,
   placeEndLabels,
   type Box,
   type EndLabel,
@@ -86,10 +87,14 @@ export function useRunLabels(
     options
       .covers()
       .flatMap((element) => (element ? [getBox(element, current)] : []))
-  const getLevelNames = (current: Plot) =>
-    [...current.element.querySelectorAll('[data-rule-label]')]
+  const getBoxes = (selector: string, current: Plot) =>
+    [...current.element.querySelectorAll(selector)]
       .map((element) => getBox(element, current))
       .filter(({ width }) => width > 0)
+  const getLevelNames = (current: Plot) =>
+    getBoxes('[data-rule-label]', current)
+  const getLevelLines = (current: Plot) =>
+    getBoxes('[data-mark="rule"]', current)
 
   function placeMarks(current: Plot, [start, end]: [number, number]) {
     const marks = options.marks()
@@ -179,17 +184,21 @@ export function useRunLabels(
     return [...lines, ...upright.map(({ box }) => box)]
   }
 
+  /** Only a zoom or another size since the last time, so no number has to jump */
+  let isSameContent = false
+
   function getEndLabels(
     current: Plot,
     view: [number, number],
     upright: UprightBox[],
   ) {
-    const ends = getLineEnds(
+    const plotLines = getPlotLines(
       options.config(),
       options.series(),
       view,
       (_item, index) => options.hiddenSeries().has(index),
     )
+    const ends = getLineEnds(plotLines)
     if (ends.length === 0) return []
     const { family } = current.theme.get().fonts.timeLabel
     return placeEndLabels(ends, {
@@ -202,8 +211,11 @@ export function useRunLabels(
       obstacles: [
         ...getCovers(current),
         ...getLevelNames(current),
+        ...getLevelLines(current),
         ...getMarkBoxes(current, upright),
       ],
+      plotLines,
+      previous: isSameContent ? endLabels.value : [],
     })
   }
 
@@ -223,6 +235,7 @@ export function useRunLabels(
     setWhenOther(uprightLabels, upright)
     const labels = getEndLabels(current, [start, end], placed.upright)
     setWhenOther(endLabels, labels)
+    isSameContent = true
     // The names of the levels make way for the labels of T0
     if (setWhenOther(markers, placed.markers)) schedule(GESTURE_PAUSE)
   }
@@ -259,7 +272,10 @@ export function useRunLabels(
       options.enabled,
     ] satisfies WatchSource[],
     // Not before the plot has the new values
-    () => schedule(),
+    () => {
+      isSameContent = false
+      schedule()
+    },
     { flush: 'post' },
   )
 

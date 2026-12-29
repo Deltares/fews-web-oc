@@ -5,8 +5,10 @@ import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import {
   getFreeTop,
   getLineEnds,
+  getPlotLines,
   placeEndLabels,
   type Box,
+  type EndLabelOptions,
   type LineEnd,
   type LinePoint,
 } from './endLabels'
@@ -41,6 +43,8 @@ const line = (
 const chart = (...series: ChartSeries[]) => ({ id: 'a', title: '', series })
 const always: [number, number] = [0, 100]
 const never = () => false
+const getEnds = (...options: Parameters<typeof getPlotLines>) =>
+  getLineEnds(getPlotLines(...options))
 
 describe('getLineEnds', () => {
   const run = { text: '[1]', line: '0:0' }
@@ -51,7 +55,7 @@ describe('getLineEnds', () => {
       forecast: toSeries([2, 6], [3, 7]),
     }
     const config = chart(line('forecast', run), line('hindcast', run))
-    expect(getLineEnds(config, resources, always, never)).toMatchObject([
+    expect(getEnds(config, resources, always, never)).toMatchObject([
       {
         text: '[1]',
         points: [{ time: 2 }, { time: 3, value: 7 }],
@@ -60,7 +64,7 @@ describe('getLineEnds', () => {
     ])
     // Without the forecast the number is at the end of the hindcast
     expect(
-      getLineEnds(config, resources, always, (_, index) => index === 0),
+      getEnds(config, resources, always, (_, index) => index === 0),
     ).toMatchObject([{ points: [{ time: 1 }, { time: 2, value: 6 }] }])
   })
 
@@ -68,12 +72,25 @@ describe('getLineEnds', () => {
     const resources = { a: toSeries([1, 5], [2, 6], [3, null], [4, 8]) }
     const config = chart(line('a', run))
     const getTime = (end: number) =>
-      getLineEnds(config, resources, [0, end], never).map(
+      getEnds(config, resources, [0, end], never).map(
         ({ points }) => points.at(-1)!.time,
       )
     expect(getTime(4)).toEqual([4])
     expect(getTime(3)).toEqual([2])
     expect(getTime(0)).toEqual([])
+  })
+
+  it('knows where values are missing in the line', () => {
+    const resources = { a: toSeries([1, 5], [2, null], [3, 7], [4, 8]) }
+    expect(getEnds(chart(line('a', run)), resources, always, never)).toEqual([
+      expect.objectContaining({
+        points: [
+          { time: 1, value: 5 },
+          { time: 3, value: 7, isAfterGap: true },
+          { time: 4, value: 8 },
+        ],
+      }),
+    ])
   })
 
   it('leaves out bars, series without a run and what is not in the plot', () => {
@@ -83,7 +100,26 @@ describe('getLineEnds', () => {
       line('a', run, { type: 'bar' }),
       line('a', run, { visibleInPlot: false }),
     ])
-      expect(getLineEnds(chart(item), resources, always, never)).toEqual([])
+      expect(getEnds(chart(item), resources, always, never)).toEqual([])
+  })
+})
+
+describe('getPlotLines', () => {
+  it('has the lines without a run too, and both parts of a run', () => {
+    const run = { text: '[1]', line: '0:0' }
+    const resources = { a: toSeries([1, 5]), b: toSeries([1, 6]) }
+    const config = chart(
+      line('a', undefined),
+      line('b', run),
+      line('a', run),
+      line('b', undefined, { type: 'bar' }),
+    )
+    const lines = getPlotLines(config, resources, always, never)
+    expect(lines.map(({ id }) => id)).toEqual([
+      undefined,
+      'end-label:0:0',
+      'end-label:0:0',
+    ])
   })
 })
 
@@ -108,9 +144,13 @@ describe('placeEndLabels', () => {
     plot: { x: 0, y: 0, width: 200, height: 100 },
   }
   /** The left side and the middle of each label */
-  const place = (ends: LineEnd[], obstacles: Box[] = []) =>
+  const place = (
+    ends: LineEnd[],
+    obstacles: Box[] = [],
+    more: Partial<EndLabelOptions> = {},
+  ) =>
     Object.fromEntries(
-      placeEndLabels(ends, { ...options, obstacles }).map(
+      placeEndLabels(ends, { ...options, ...more, obstacles }).map(
         ({ text, time, value, dx, dy }) => [
           text,
           { x: time + dx, y: value + dy },
@@ -142,7 +182,8 @@ describe('placeEndLabels', () => {
   it('is not on a line that goes on after the end at the same height', () => {
     const { a } = place([flat('a', 50, 50), flat('b', 50)])
     expect(Math.abs(a.y - 50)).toBeGreaterThanOrEqual(6)
-    expect(a.x).toBe(54)
+    // There is only the other line after the end
+    expect(a.x + WIDTH / 2).toBeLessThanOrEqual(50)
   })
 
   it('is never nearer to the line of another run', () => {
@@ -187,6 +228,89 @@ describe('placeEndLabels', () => {
     const boxes = Object.values(places)
     expect(boxes).toHaveLength(3)
     for (const { y } of boxes) expect(Math.abs(y - 50)).toBeLessThanOrEqual(12)
+  })
+
+  it('is not where values of its line are missing', () => {
+    const { points, ...rest } = line(
+      'a',
+      [0, 50],
+      [60, 50],
+      [170, 50],
+      [174, 50],
+    )
+    const gap = { ...points[2], isAfterGap: true }
+    const end = { ...rest, points: [...points.slice(0, 2), gap, points[3]] }
+    // Nothing is free at the end
+    const { a } = place([end], [{ x: 150, y: 30, width: 50, height: 40 }])
+    expect(a.x + WIDTH / 2).toBeLessThanOrEqual(60)
+  })
+
+  it('keeps off a line without a number, as that of measurements', () => {
+    const { a } = place([flat('a', 50, 100)], [], {
+      plotLines: [flat('a', 50, 100), { ...flat('', 50), id: undefined }],
+    })
+    // Not on it, and not to be read as its number
+    expect(Math.abs(a.y - 50)).toBeGreaterThanOrEqual(5)
+    expect(a.x + WIDTH / 2).toBeLessThanOrEqual(100)
+    const near = { ...flat('', 40), id: undefined }
+    const other = place([flat('a', 50)], [], {
+      plotLines: [flat('a', 50), near],
+    })
+    expect(other.a.y).toBeGreaterThan(50)
+  })
+
+  it('is not on the line of a level', () => {
+    const level = { x: 0, y: 52, width: 200, height: 0 }
+    const { a } = place([flat('a', 50, 100)], [level])
+    expect(Math.abs(a.y - 52)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('is nearer to its own line than to one that crosses it', () => {
+    // All places but those around the crossing are taken
+    const names = [
+      { x: 0, y: 0, width: 80, height: 100 },
+      { x: 120, y: 0, width: 80, height: 100 },
+    ]
+    for (let slope = 6; slope <= 60; slope += 2) {
+      const lines = [
+        flat('a', 50),
+        line('b', [0, 50 - slope], [200, 50 + slope]),
+      ]
+      for (const [text, { x, y }] of Object.entries(place(lines, names))) {
+        const getDistance = (index: number) => {
+          const [from, to] = lines[index].points.map(({ value }) => value)
+          const steps = Array.from({ length: 401 }, (_, step) => step / 2)
+          return Math.min(
+            ...steps.map((at) => {
+              const height = from + ((to - from) * at) / 200
+              const across = Math.max(x - at, at - x - WIDTH, 0)
+              return Math.hypot(across, Math.max(Math.abs(height - y) - 5, 0))
+            }),
+          )
+        }
+        const [own, other] = text === 'a' ? [0, 1] : [1, 0]
+        expect(getDistance(own)).toBeLessThan(getDistance(other))
+      }
+    }
+  })
+
+  it('stays at its place in a zoom while that is right', () => {
+    const lines = [line('a', [0, 80], [100, 20], [200, 40])]
+    const name = { x: 150, y: 0, width: 50, height: 100 }
+    const previous = placeEndLabels(lines, { ...options, obstacles: [name] })
+    // The name is gone, so the end of the line is free
+    expect(placeEndLabels(lines, { ...options, previous })).toEqual(previous)
+    expect(placeEndLabels(lines, options)).not.toEqual(previous)
+    // Another name lies on it now
+    const [{ time, dx }] = previous
+    const cover = { x: time + dx, y: 0, width: 5, height: 100 }
+    const [other] = placeEndLabels(lines, {
+      ...options,
+      previous,
+      obstacles: [cover],
+    })
+    expect(other).toBeDefined()
+    expect(other).not.toEqual(previous[0])
   })
 
   it('has no label for a line above or below the plot', () => {

@@ -66,6 +66,30 @@ const toStyle = (type: string, color: string, isDashed: boolean) => ({
   ...(isDashed ? { 'stroke-dasharray': '5 5' } : {}),
 })
 
+/** A line without a run, close to that of the first run */
+const MEASURED: ChartSeries = {
+  id: 'measured',
+  name: 'Measured',
+  type: 'line',
+  dataResources: ['measured'],
+  options: { x: { key: 'x', axisIndex: 0 }, y: { key: 'y', axisIndex: 0 } },
+  unit: 'm³/s',
+  style: toStyle('line', '#546e7a', false),
+  visibleInLegend: true,
+  visibleInPlot: true,
+  visibleInTable: true,
+}
+
+const toLevel = (value: number) => ({
+  id: 'level',
+  x1: new Date(START),
+  x2: new Date(END),
+  value,
+  description: 'High',
+  yAxisIndex: 0,
+  color: '#c62828',
+})
+
 /** A chart of a display with several runs of one model */
 export const Runs = defineComponent({
   props: {
@@ -84,6 +108,10 @@ export const Runs = defineComponent({
     unnumbered: { type: Boolean, default: false },
     /** All runs have the same values at their end */
     sameEnd: { type: Boolean, default: false },
+    /** A line of measurements just below that of the first run */
+    measured: { type: Boolean, default: false },
+    /** The value of a threshold */
+    level: { type: Number, default: undefined },
     placement: { type: String, default: 'above chart' },
     width: { type: String, default: '900px' },
     height: { type: String, default: '380px' },
@@ -135,6 +163,8 @@ export const Runs = defineComponent({
           all[`f${id}`] = toSeries(place, [first, last], value, step)
         }
       }
+      if (props.measured)
+        all.measured = toSeries('place-0', [-72, 72], peak(0, -0.1))
       return all
     })
     const chart = computed((): ChartConfig => {
@@ -174,6 +204,9 @@ export const Runs = defineComponent({
           }),
         ).flat(),
       )
+      if (props.measured) series.push(MEASURED)
+      if (props.level !== undefined)
+        series[0].thresholds = [toLevel(props.level)]
       return {
         id: 'runs',
         title: '',

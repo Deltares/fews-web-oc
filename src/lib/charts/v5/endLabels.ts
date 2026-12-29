@@ -31,18 +31,26 @@ export interface UprightLabel {
   color: string
 }
 
-export interface LineEnd {
-  id: string
-  text: string
+/** A line in the plot, of a run or of measurements */
+export interface PlotLine {
+  /** The same for a hindcast and its forecast; undefined without a run */
+  id?: string
   yScale: string
   /** The values of the line in view, the last one is its end */
   points: LinePoint[]
+}
+
+export interface LineEnd extends PlotLine {
+  id: string
+  text: string
   color: string | undefined
 }
 
 export interface LinePoint {
   time: number
   value: number
+  /** Values are missing before it, so there is no line to it */
+  isAfterGap?: boolean
 }
 
 export const END_LABEL_SIZE = 12
@@ -56,16 +64,19 @@ const isValue = (event: SeriesData) =>
   Number.isFinite(event.y) &&
   isReliableData(event)
 
-/** The values that are in view */
+/** The values that are in view, and where some are missing */
 function getPoints(
   data: SeriesData[],
   [start, end]: [number, number],
 ): LinePoint[] {
   const times = data.map(({ x }) => Number(x))
-  return data
-    .slice(bisectLeft(times, start), bisectRight(times, end))
-    .filter(isValue)
-    .map(({ x, y }) => ({ time: Number(x), value: y! }))
+  const events = data.slice(bisectLeft(times, start), bisectRight(times, end))
+  return events.flatMap((event, index) => {
+    if (!isValue(event)) return []
+    const point = { time: Number(event.x), value: event.y! }
+    const isAfterGap = index > 0 && !isValue(events[index - 1])
+    return [isAfterGap ? { ...point, isAfterGap } : point]
+  })
 }
 
 /** Of an ensemble the member in the middle */
@@ -84,30 +95,42 @@ function findPoints(
   return last.at(Math.floor(last.length / 2))
 }
 
-/** The end in view of each line of a run, once for a hindcast and its forecast */
-export function getLineEnds(
+interface ShownLine extends PlotLine {
+  item: ChartSeries
+}
+
+/** The lines that are in view, also those without a run */
+export function getPlotLines(
   config: ChartConfig,
   resources: Record<string, Series>,
   view: [number, number],
   isHidden: (item: ChartSeries, index: number) => boolean,
-): LineEnd[] {
+): ShownLine[] {
   const yScales = getYScales(config.yAxis)
-  const ends = new Map<string, LineEnd>()
-  for (const [index, item] of config.series.entries()) {
-    if (item.type !== 'line' || !item.runLine) continue
-    if (item.visibleInPlot === false || isHidden(item, index)) continue
+  return config.series.flatMap((item, index) => {
+    if (item.type !== 'line') return []
+    if (item.visibleInPlot === false || isHidden(item, index)) return []
     const points = findPoints(item, resources, view)
-    if (!points) continue
-    const { text, line } = item.runLine
-    const known = ends.get(line)
+    if (!points) return []
+    const id = item.runLine && `end-label:${item.runLine.line}`
+    return [{ id, item, points, yScale: getYScaleId(item, yScales) }]
+  })
+}
+
+/** The end in view of each line of a run, once for a hindcast and its forecast */
+export function getLineEnds(lines: ShownLine[]): LineEnd[] {
+  const ends = new Map<string, LineEnd>()
+  for (const { id, item, points, yScale } of lines) {
+    if (!id || !item.runLine) continue
+    const known = ends.get(id)
     if (known && known.points.at(-1)!.time >= points.at(-1)!.time) continue
-    ends.set(line, {
+    const { stroke } = item.style
+    ends.set(id, {
       points,
-      id: `end-label:${line}`,
-      text,
-      yScale: getYScaleId(item, yScales),
-      color:
-        typeof item.style.stroke === 'string' ? item.style.stroke : undefined,
+      id,
+      text: item.runLine.text,
+      yScale,
+      color: typeof stroke === 'string' ? stroke : undefined,
     })
   }
   return [...ends.values()]
@@ -120,6 +143,10 @@ export interface EndLabelOptions {
   plot: Box
   /** What a label may not lie on, as the names of levels or a button */
   obstacles?: Box[]
+  /** All lines in the plot; one without a number is as good a line to read it at */
+  plotLines?: PlotLine[]
+  /** Where the numbers are now: they stay while that is still right */
+  previous?: EndLabel[]
 }
 
 interface Point {
@@ -132,10 +159,20 @@ export interface Box extends Point {
   height: number
 }
 
-interface Line {
+interface PathPoint extends Point {
+  isAfterGap?: boolean
+}
+
+/** In pixels, from left to right */
+type Path = PathPoint[]
+
+interface OtherLine {
+  id?: string
+  path: Path
+}
+
+interface Line extends OtherLine {
   end: LineEnd
-  /** In pixels, from left to right */
-  path: Point[]
   width: number
 }
 
@@ -173,33 +210,83 @@ const COSTS = {
  */
 export function placeEndLabels(
   ends: LineEnd[],
-  { project, measure, plot, obstacles = [] }: EndLabelOptions,
+  {
+    project,
+    measure,
+    plot,
+    obstacles = [],
+    plotLines = ends,
+    previous = [],
+  }: EndLabelOptions,
 ): EndLabel[] {
+  const getPath = ({ points, yScale }: PlotLine): Path =>
+    points.map((point) => ({
+      ...project(point, yScale),
+      isAfterGap: point.isAfterGap,
+    }))
   const lines = ends.map((end): Line => ({
     end,
-    path: end.points.map((point) => project(point, end.yScale)),
+    id: end.id,
+    path: getPath(end),
     width: measure(end.text),
   }))
+  const paths = plotLines.map((line): OtherLine => ({
+    id: line.id,
+    path: getPath(line),
+  }))
   const taken = [...obstacles]
+  const isFree = (line: Line, place: Place) => {
+    const box = getBox(line, place)
+    return (
+      isInside(box, plot) &&
+      !taken.some((other) => overlaps(box, other)) &&
+      isNearest(
+        line,
+        place,
+        paths.filter(({ id }) => id !== line.id),
+      )
+    )
+  }
+  /** From places with the least cost first, as most of them need no look then */
+  function findBest(line: Line, all: Place[]): Place | undefined {
+    let best: Place | undefined
+    for (const place of all) {
+      if (best && place.cost >= best.cost) break
+      if (!isFree(line, place)) continue
+      const crossed = isCrossed(line, place, paths) ? COSTS.crossed : 0
+      const cost = place.cost + crossed
+      if (!best || cost < best.cost) best = { ...place, cost }
+    }
+    return best
+  }
+  const places = new Map<Line, Place>()
+  function take(line: Line, place: Place | undefined) {
+    if (!place) return
+    places.set(line, place)
+    taken.push(getBox(line, place))
+  }
+
+  for (const line of lines) {
+    const label = previous.find(({ id }) => id === line.id)
+    if (!label) continue
+    const { x, y } = project(label, line.end.yScale)
+    const place = { left: x + label.dx, y: y + label.dy, cost: 0 }
+    if (isFree(line, place) && !isCrossed(line, place, paths)) take(line, place)
+  }
+  for (const line of lines) {
+    if (places.has(line)) continue
+    const all = [...getEndPlaces(line, plot), ...getLinePlaces(line, plot)]
+    take(
+      line,
+      findBest(
+        line,
+        all.toSorted((a, b) => a.cost - b.cost),
+      ),
+    )
+  }
   return lines.flatMap((line) => {
-    const others = lines.filter((other) => other !== line)
-    const [best] = [...getEndPlaces(line, plot), ...getLinePlaces(line, plot)]
-      .filter((place) => {
-        const box = getBox(line, place)
-        return (
-          isInside(box, plot) &&
-          isNearest(line, place, others) &&
-          !taken.some((other) => overlaps(box, other))
-        )
-      })
-      .map((place) => ({
-        ...place,
-        cost: place.cost + getCrossedCost(line, place, lines),
-      }))
-      .toSorted((a, b) => a.cost - b.cost)
-    if (!best) return []
-    taken.push(getBox(line, best))
-    return [toLabel(line, best)]
+    const place = places.get(line)
+    return place ? [toLabel(line, place)] : []
   })
 }
 
@@ -222,7 +309,8 @@ function getLinePlaces({ path, width }: Line, plot: Box): Place[] {
   const up = HALF_TEXT + GAP
   const beside = width / 2 + GAP
   for (let x = end; x >= path[0].x; x -= STEP) {
-    const y = getHeight(path, x)!
+    const y = getHeight(path, x)
+    if (y === undefined) continue
     const cost = COSTS.notAtEnd + COSTS.distance * (end - x)
     const left = x - width / 2
     places.push(
@@ -238,12 +326,13 @@ function getLinePlaces({ path, width }: Line, plot: Box): Place[] {
 
 const bisectPoints = bisector((point: Point) => point.x).left
 
-/** The height of a line at a place; undefined where it is not */
-function getHeight(path: Point[], x: number): number | undefined {
+/** The height of a line at a place; undefined where it is not, as in a gap */
+function getHeight(path: Path, x: number): number | undefined {
   const index = bisectPoints(path, x)
   const [before, after] = [path[index - 1], path[index]]
   if (!after) return undefined
-  if (after.x === x || !before) return after.x === x ? after.y : undefined
+  if (after.x === x) return after.y
+  if (!before || after.isAfterGap) return undefined
   const part = (x - before.x) / (after.x - before.x)
   return before.y + part * (after.y - before.y)
 }
@@ -261,23 +350,40 @@ const isInside = (box: Box, plot: Box) =>
   box.y >= plot.y &&
   box.y + box.height <= plot.y + plot.height
 
+/** The part of a line that is near a text */
+const getReach = (path: Path, { left }: Place, width: number) => ({
+  from: Math.max(left - ROW, path[0].x),
+  to: Math.min(left + width + ROW, path.at(-1)!.x),
+})
+
 /** Between a text and a line in pixels, zero when that goes through the text */
-function getGap(path: Point[], { left, y }: Place, width: number): number {
+function getGap(path: Path, place: Place, width: number): number {
+  const { left, y } = place
   const right = left + width
-  const from = Math.max(left - ROW, path[0].x)
-  const to = Math.min(right + ROW, path.at(-1)!.x)
+  const { from, to } = getReach(path, place, width)
   let gap = Infinity
-  let before = getHeight(path, from)
-  for (let x = from; x <= to && before !== undefined; x += 2) {
-    const height = getHeight(path, x) ?? before
-    const top = Math.min(before, height)
-    const bottom = Math.max(before, height)
-    const across = Math.max(left - x, x - right, 0)
-    const along = Math.max(top - y - HALF_TEXT, y - HALF_TEXT - bottom, 0)
-    gap = Math.min(gap, Math.hypot(across, along))
+  let before: number | undefined
+  for (let x = from; x <= to; x += 1) {
+    const height = getHeight(path, x)
+    if (height !== undefined) {
+      const top = Math.min(before ?? height, height)
+      const bottom = Math.max(before ?? height, height)
+      const across = Math.max(left - x, x - right, 0)
+      const along = Math.max(top - y - HALF_TEXT, y - HALF_TEXT - bottom, 0)
+      gap = Math.min(gap, Math.hypot(across, along))
+    }
     before = height
   }
   return gap
+}
+
+/** Whether two lines can not be told apart anywhere near a text */
+function isSameNear(path: Path, other: Path, place: Place, width: number) {
+  const { from, to } = getReach(path, place, width)
+  return [from, (from + to) / 2, to].every((x) => {
+    const own = getHeight(path, x) ?? Infinity
+    return Math.abs(own - (getHeight(other, x) ?? -Infinity)) <= 1
+  })
 }
 
 /**
@@ -287,31 +393,32 @@ function getGap(path: Point[], { left, y }: Place, width: number): number {
 function isNearest(
   { path, width }: Line,
   place: Place,
-  others: Line[],
+  others: OtherLine[],
 ): boolean {
   const own = getGap(path, place, width)
   if (own > MAX_GAP) return false
-  const center = Math.min(place.left + width / 2, path.at(-1)!.x)
   return others.every((other) => {
-    const height = getHeight(other.path, center) ?? Infinity
-    if (Math.abs(height - getHeight(path, center)!) <= 1) return true
     const gap = getGap(other.path, place, width)
-    return gap > 0 && gap >= own - 1
+    if (gap >= own + 1) return true
+    // One that goes on after the end of its own line is nearer there
+    return gap >= own - 1 && isSameNear(path, other.path, place, width)
   })
 }
 
 /** Of the others only those at the place of its own line can go through it */
-const getCrossedCost = ({ width }: Line, place: Place, lines: Line[]) =>
-  lines.some(({ path }) => getGap(path, place, width) === 0) ? COSTS.crossed : 0
+const isCrossed = ({ width }: Line, place: Place, lines: OtherLine[]) =>
+  lines.some(({ path }) => getGap(path, place, width) === 0)
 
 /** From the value that is nearest, so it goes with its line in a zoom */
 function toLabel({ end, path, width }: Line, { left, y }: Place): EndLabel {
   const { points, ...label } = end
   const center = left + width / 2
   const nearest = minIndex(path, (point) => Math.abs(point.x - center))
+  const { time, value } = points[nearest]
   return {
     ...label,
-    ...points[nearest],
+    time,
+    value,
     dx: Math.round(left - path[nearest].x),
     dy: Math.round(y - path[nearest].y),
   }

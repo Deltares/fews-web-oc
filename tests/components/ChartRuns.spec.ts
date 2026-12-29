@@ -116,3 +116,75 @@ test('the number of a line keeps off the button for a zoom', async ({
   }
   await expect.poll(getTop).toBeGreaterThanOrEqual(-2)
 })
+
+/** The numbers in the plot that lie on a line that is not of a run */
+const getOnLines = (component: Locator) =>
+  getPlot(component).evaluate((svg) => {
+    const numbers = [...svg.querySelectorAll('text')].filter((text) =>
+      /^\[\d\]$/.test(text.textContent ?? ''),
+    )
+    const lines = [
+      ...svg.querySelectorAll<SVGGeometryElement>(
+        '[data-mark="rule"], path[stroke="#546e7a"]',
+      ),
+    ]
+    const points = lines.flatMap((line) => {
+      const matrix = line.getScreenCTM()!
+      const length = line.getTotalLength()
+      return Array.from({ length: Math.ceil(length) }, (_, at) =>
+        line.getPointAtLength(at).matrixTransform(matrix),
+      )
+    })
+    if (lines.length < 2) return ['no lines']
+    return numbers
+      .filter((number) => {
+        const { left, right, top, bottom } = number.getBoundingClientRect()
+        return points.some(
+          ({ x, y }) => x > left && x < right && y > top + 3 && y < bottom - 3,
+        )
+      })
+      .map(({ textContent }) => textContent)
+  })
+
+test('a number is not on the line of measurements or a level', async ({
+  mount,
+}) => {
+  // At the end of the first run, and where those of the others are
+  for (const level of [1.1, 1.4]) {
+    const component = await mount(story, { runs: 3, measured: true, level })
+    await expect(getTexts(component, /^\[1\]$/)).toHaveCount(1)
+    await expect.poll(() => getOnLines(component)).toEqual([])
+    await component.unmount()
+  }
+})
+
+test('a number stays at its place in a zoom', async ({ mount, page }) => {
+  const component = await mount(story, { runs: 3 })
+  const numbers = getTexts(component, /^\[\d\]$/)
+  await expect(numbers).toHaveCount(3)
+  const plot = component.locator('.chart-container > svg > rect').first()
+  const box = (await plot.boundingBox())!
+  const getPlaces = async () =>
+    Promise.all((await numbers.all()).map((number) => number.boundingBox()))
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2)
+  await page.keyboard.down('Shift')
+  const isInPlot = (place: Awaited<ReturnType<typeof getPlaces>>[number]) =>
+    place!.x > box.x && place!.x + place!.width < box.x + box.width
+  let kept = 0
+  for (let step = 0; step < 6; step++) {
+    await page.mouse.wheel(0, -120)
+    await page.waitForTimeout(30)
+    const before = await getPlaces()
+    // A new place would come after a pause in the gesture
+    await page.waitForTimeout(200)
+    const after = await getPlaces()
+    expect(after).toHaveLength(before.length)
+    for (const [index, place] of before.entries()) {
+      if (!isInPlot(place)) continue
+      kept++
+      expect(Math.abs(after[index]!.x - place!.x)).toBeLessThan(5)
+      expect(Math.abs(after[index]!.y - place!.y)).toBeLessThan(5)
+    }
+  }
+  expect(kept).toBeGreaterThan(5)
+})
