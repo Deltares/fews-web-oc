@@ -249,7 +249,7 @@ test.describe('a schematic with a time slider', () => {
       await set(page, { drawings: 'fail' })
       await comeBack(page)
       await expect(says(page)).toHaveText(
-        'Could not refresh the drawing. Still showing the one loaded at 18:00.',
+        'Could not refresh. This drawing was loaded at 18:00.',
       )
       await expect(drawing(page)).toHaveText('latest #1')
       await set(page, { drawings: 'ok' })

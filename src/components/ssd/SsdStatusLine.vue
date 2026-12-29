@@ -67,7 +67,7 @@ function getText(status: DrawingStatus): string {
     case 'failed':
       return getFailedText(status)
     case 'notRefreshed':
-      return `${t('ssd.notRefreshed')} ${getLoadedText(status.loadedAt)}`
+      return t('ssd.notRefreshed', { time: getLoadedTime(status.loadedAt) })
     case 'listFailed':
       return status.isLatestShown
         ? `${t('ssd.listFailed')} ${t('ssd.showingLatest')}`
@@ -92,16 +92,15 @@ function getFailedText({
     : t('ssd.failedLatest')
   const still = shownTime
     ? t('ssd.stillShowing', { time: shownTime })
-    : getLoadedText(shown.loadedAt)
+    : t('ssd.stillShowingLoaded', { time: getLoadedTime(shown.loadedAt) })
   return `${failed} ${still}`
 }
 
-function getLoadedText(loadedAt: Date): string {
+function getLoadedTime(loadedAt: Date): string {
   const dates = [loadedAt, systemTimeAuthority.now()] as const
   // In whole minutes: seconds say no more here
   const [loaded, now] = dates.map((date) => new Date(date).setSeconds(0, 0))
-  const [time] = formatPictureTimes(new Date(loaded), new Date(now))
-  return t('ssd.stillShowingLoaded', { time })
+  return formatPictureTimes(new Date(loaded), new Date(now))[0]
 }
 
 // The button goes when it has helped: the focus stays at the display

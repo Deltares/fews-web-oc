@@ -12,9 +12,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function setup(first: string | undefined = '1') {
+async function setup({ isKnown = true } = {}) {
   const panelId = ref('panel')
-  const wanted = ref(first)
+  const wanted = ref(isKnown ? '1' : undefined)
   const isTimeBusy = ref(false)
   const isHidden = ref(false)
   const reload = vi.fn(() => Promise.resolve())
@@ -35,7 +35,7 @@ async function setup(first: string | undefined = '1') {
 
 describe('what a schematic display asks for', () => {
   it('is only the last of what is wanted at the start', async () => {
-    const { asked, want, isLoading } = await setup(undefined)
+    const { asked, want, isLoading } = await setup({ isKnown: false })
     expect(asked.value).toBeUndefined()
     expect(isLoading.value).toBe(true)
     await want('1')

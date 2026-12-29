@@ -181,16 +181,19 @@ export const InDashboard = defineComponent({
             }),
           ),
         ),
-        combinedDates.value.length > 0 &&
-          h(DateTimeSlider, {
-            style: { width: `${props.width}px` },
-            dates: outerDates(),
-            selectedDate: selectedDate.value,
-            'onUpdate:selectedDate': (date: Date) =>
-              (selectedDate.value = date),
-            busy: isBusy.value,
-            'onUpdate:busy': (busy: boolean) => (isBusy.value = busy),
-          }),
+        ...(combinedDates.value.length > 0
+          ? [
+              h(DateTimeSlider, {
+                style: { width: `${props.width}px` },
+                dates: outerDates(),
+                selectedDate: selectedDate.value,
+                'onUpdate:selectedDate': (date: Date) =>
+                  (selectedDate.value = date),
+                busy: isBusy.value,
+                'onUpdate:busy': (busy: boolean) => (isBusy.value = busy),
+              }),
+            ]
+          : []),
       ])
   },
 })
