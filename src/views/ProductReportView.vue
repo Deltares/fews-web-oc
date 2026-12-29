@@ -26,7 +26,7 @@
       </UiMenu>
     </template>
     <template #placeholder="{ isLoading: isProductLoading }">
-      <!-- The texts have the colours of the theme, the canvas is always grey -->
+      <!-- On the surface of the page, there is no paper on the canvas -->
       <div class="tw:absolute tw:inset-0 tw:bg-(--ui-surface)">
         <ReportViewState
           :state="placeholderState(isProductLoading)"
