@@ -428,7 +428,7 @@ export function findNewerRun(
     .filter((candidate) => {
       const t0 = newestT0.get(candidate.workflowId)
       return (
-        !candidate.whatIfScenarioId &&
+        !candidate.isWhatIf &&
         t0 !== undefined &&
         candidate.timeZeroTimestamp > t0
       )

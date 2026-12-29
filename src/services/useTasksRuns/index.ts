@@ -67,6 +67,8 @@ export function useTasksRuns(
   const hasFailed = ref(false)
   /** The node of the runs in the list */
   let listNodeId: string | undefined
+  /** The node of the last answer, which can still be converted */
+  let answerNodeId: string | undefined
   const lastUpdatedTimestamp = ref<number | null>(null)
   const allTaskRuns = ref<TaskRun[]>([])
   const filteredTaskRuns = computed<TaskRun[]>(filterTasks)
@@ -124,6 +126,7 @@ export function useTasksRuns(
     const currentConversionId = ++conversionId
     lastConvertedRuns = fetchedTaskRuns
     const nodeId = taskRunsFilter.value?.topologyNodeId
+    answerNodeId = nodeId
     const _includeWhatIfScenario =
       toValue(options.includeWhatIfScenario) ?? true
 
@@ -194,8 +197,14 @@ export function useTasksRuns(
   watch(piTaskRuns.error, (error) => {
     if (!error) return
     hasFailed.value = true
+    const nodeId = taskRunsFilter.value?.topologyNodeId
+    // An answer for another node, whose scenarios are still looked up
+    if (nodeId !== answerNodeId) {
+      conversionId++
+      isConverting.value = false
+    }
     // The list of another node would be read as that of this one
-    if (taskRunsFilter.value?.topologyNodeId === listNodeId) return
+    if (nodeId === listNodeId) return
     allTaskRuns.value = []
     lastUpdatedTimestamp.value = null
   })

@@ -37,7 +37,7 @@ export interface TaskRun {
   outputEndTimestamp: number | null
   whatIfScenario: WhatIfScenarioDescriptor | null
   /** Only of a what-if run, also when its scenario is not looked up */
-  whatIfScenarioId?: string
+  isWhatIf?: boolean
 }
 
 export function isTaskStatus(value: string): value is TaskStatus {

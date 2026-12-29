@@ -731,20 +731,24 @@ describe('findNewerRun', () => {
     const whatIf = taskRun({
       taskRunId: 'what-if',
       timeZeroTimestamp: later + 3_600_000,
-      whatIfScenarioId: 'scenario',
+      isWhatIf: true,
     })
     expect(findNewerRun(shown, [whatIf])).toBeUndefined()
     const forecast = taskRun({ taskRunId: 'new', timeZeroTimestamp: later })
     expect(findNewerRun(shown, [whatIf, forecast])?.taskRunId).toBe('new')
   })
 
-  it('knows a what-if run of the answer of FEWS', () => {
+  it.each([
+    { whatIfScenarioId: 'scenario' },
+    { whatIfId: 'scenario' },
+    { whatIfTemplateId: 'gates' },
+  ])('knows a what-if run of the answer of FEWS by %o', (whatIf) => {
     const answered = convertFewsPiTaskRunToTaskRun({
       id: 'what-if',
       workflowId: 'coastal',
       status: 'running',
       time0: new Date(later).toISOString(),
-      whatIfScenarioId: 'scenario',
+      ...whatIf,
     } as never)
     expect(findNewerRun(shown, [answered])).toBeUndefined()
   })
