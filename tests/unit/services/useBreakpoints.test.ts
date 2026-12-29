@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { mockMediaQueries } from './mockMediaQueries'
 
 /** Fresh module, so the shared window size does not leak between tests. */
@@ -118,6 +118,89 @@ describe('useBreakpoints', () => {
     resize(500)
     expect(a.width.value).toBe(500)
     expect(b.width.value).toBe(500)
+  })
+})
+
+describe('isLow', () => {
+  /** The time a keyboard has to leave the screen after its field */
+  const afterKeyboard = () => vi.advanceTimersByTime(500)
+
+  function focusOn(html: string): HTMLElement {
+    document.body.innerHTML = html
+    const element = document.body.firstElementChild as HTMLElement
+    element.focus()
+    return element
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockMediaQueries({})
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it.each([
+    [325, true],
+    [499, true],
+    [500, false],
+    [844, false],
+  ])('of a window of %ipx high is %s', async (height, isLow) => {
+    resize(1280, height)
+    const { useBreakpoints, isLowHeight } = await importBreakpoints()
+    expect(useBreakpoints().isLow.value).toBe(isLow)
+    expect(isLowHeight(height)).toBe(isLow)
+  })
+
+  it('follows the window, also with the focus on a button', async () => {
+    const { isLow } = (await importBreakpoints()).useBreakpoints()
+    focusOn('<button></button>')
+    resize(844, 390)
+    expect(isLow.value).toBe(true)
+    resize(390, 844)
+    expect(isLow.value).toBe(false)
+  })
+
+  it('does not change for the keyboard of a field', async () => {
+    const { isLow } = (await importBreakpoints()).useBreakpoints()
+    const field = focusOn('<input />')
+    resize(1024, 400)
+    expect(isLow.value).toBe(false)
+
+    // The field loses the focus before the keyboard has gone
+    field.blur()
+    expect(isLow.value).toBe(false)
+    resize(1024, 768)
+    afterKeyboard()
+    expect(isLow.value).toBe(false)
+  })
+
+  it('is right after the field when the window stayed low', async () => {
+    const { isLow } = (await importBreakpoints()).useBreakpoints()
+    const field = focusOn('<input />')
+    resize(844, 390)
+    field.blur()
+    afterKeyboard()
+    expect(isLow.value).toBe(true)
+  })
+
+  it('keeps a low window low while a field has the focus', async () => {
+    resize(844, 390)
+    const { isLow } = (await importBreakpoints()).useBreakpoints()
+    focusOn('<textarea></textarea>')
+    resize(844, 200)
+    expect(isLow.value).toBe(true)
+  })
+
+  it('knows a field in the shadow root of a micro frontend', async () => {
+    const { isLow } = (await importBreakpoints()).useBreakpoints()
+    const host = focusOn('<div></div>')
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = '<input />'
+    root.querySelector('input')!.focus()
+    resize(1024, 400)
+    expect(isLow.value).toBe(false)
   })
 })
 

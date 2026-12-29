@@ -259,6 +259,10 @@ interface Props {
   bottom?: string
   /** The elevation slider, and its distance to the right side of the map */
   slider?: { element?: HTMLElement; right?: number }
+  /** In a low window: with less space around its parts, the levels as a line */
+  isLow?: boolean
+  /** The time slider can leave room at its start for the legend */
+  canBeBesideSlider?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -287,6 +291,8 @@ const emit = defineEmits<{
   retry: []
   /** Where the legend is without the run, nothing without a legend */
   room: [room: LegendRoom | undefined]
+  /** Where the time slider can start, nothing when it is below the legend */
+  sliderStart: [start: number | undefined]
 }>()
 
 const { t } = useI18n()
@@ -297,6 +303,8 @@ const SCALE_RESERVE = 115
 const BORDER = 2
 /** The first line is in the font of the plate, the measured labels smaller */
 const HEADING_FONT_SCALE = 1.25
+/** With less, the legend is above the slider: a few levels and a short scale */
+const MIN_WIDTH_BESIDE = 240
 /** An open panel does not squeeze the legend */
 const MAX_TOP_INSET = 120
 
@@ -342,18 +350,49 @@ const besideControls = computed(() => {
   if (controlsWidth.value === 0) return mapWidth.value
   return mapWidth.value - Math.max(controlsWidth.value, SCALE_RESERVE) - 3
 })
+const narrowest = computed(
+  () =>
+    BORDER +
+    (props.useGradients && hasColours.value
+      ? minLegendWidth(values.value, measure.value)
+      : COLOUR_BAR_MIN_WIDTH),
+)
+
+// In a low window, where a legend above the slider covers most of the map
+/** For the buttons and the date of the slider, in rem as they are of text */
+const MIN_SLIDER_WIDTH = 22.5
+const SLIDER_GAP = 5
+const besideSlider = computed(() => {
+  // Read again when the probe changes size, as with other text
+  const rem = probeWidth.value
+    ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+    : 16
+  return mapWidth.value - MIN_SLIDER_WIDTH * rem - SLIDER_GAP
+})
+/** Not by the width that the legend has now, or it would come and go */
+const isBesideSlider = computed(
+  () =>
+    !!props.canBeBesideSlider &&
+    mapWidth.value > 0 &&
+    besideSlider.value >= Math.max(narrowest.value, MIN_WIDTH_BESIDE),
+)
+const sliderStart = computed(() =>
+  isBesideSlider.value && plateWidth.value > 0
+    ? Math.ceil(plateWidth.value) + 2 * SLIDER_GAP
+    : undefined,
+)
+watch(sliderStart, (start) => emit('sliderStart', start), { flush: 'post' })
+onBeforeUnmount(() => emit('sliderStart', undefined))
+
 // Above the controls when the narrowest legend does not fit next to them
 const isStacked = computed(() => {
-  if (mapWidth.value === 0) return false
-  const narrowest =
-    props.useGradients && hasColours.value
-      ? minLegendWidth(values.value, measure.value)
-      : COLOUR_BAR_MIN_WIDTH
-  return besideControls.value < narrowest + BORDER
+  if (mapWidth.value === 0 || isBesideSlider.value) return false
+  return besideControls.value < narrowest.value
 })
 const available = computed(() => {
   // Not measured yet
   if (mapWidth.value === 0) return Infinity
+  if (isBesideSlider.value) return besideSlider.value
   return isStacked.value ? mapWidth.value : besideControls.value
 })
 
@@ -440,7 +479,11 @@ const coloursStyle = computed(() =>
 )
 
 const lift = computed(() => (isStacked.value ? controlsHeight.value + 4 : 10))
-const position = computed(() => `calc(${props.bottom} + ${lift.value}px)`)
+const position = computed(() =>
+  isBesideSlider.value
+    ? `${SLIDER_GAP}px`
+    : `calc(${props.bottom} + ${lift.value}px)`,
+)
 
 // Where the legend and the slider are on the map
 const sliderValue = computed(
@@ -491,6 +534,10 @@ const { height: controlsOnTopHeight } = useElementSize(
 )
 
 function updateCramped(): void {
+  if (props.isLow) {
+    isCramped.value = true
+    return
+  }
   const status = statusPlate.value?.getBoundingClientRect()
   if (!status?.height || !plate.value) {
     isCramped.value = false
@@ -583,6 +630,7 @@ function isFoldedWith(legendHeight: number): boolean {
       heading: keyHeading.value,
       row: keyRow.value,
       levels: props.levels.length,
+      isLow: props.isLow,
     },
     keyChoice.value,
   )
@@ -783,6 +831,7 @@ watch(
     keyRow,
     isKeyFolded,
     () => props.levels.length,
+    () => props.isLow,
     () => props.runSaidAbove,
     () => props.run,
     () => props.slider?.element,

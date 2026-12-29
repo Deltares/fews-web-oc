@@ -13,6 +13,8 @@ export const repositoryRoot = resolve(packageRoot, '../..')
 const allowedAppModules = [
   // Tailwind's breakpoints and media queries of the window
   'src/services/useBreakpoints/index.ts',
+  // Whether an element is a field to type in
+  'src/lib/shortcuts/keyTargets.ts',
   // Parses an icon name
   'src/lib/icons/index.ts',
 ]

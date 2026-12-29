@@ -34,6 +34,7 @@ jobs:
             src/lib/date
             src/lib/icons
             src/lib/input
+            src/lib/shortcuts/keyTargets.ts
             src/lib/whatif
             src/plugins/i18n.ts
             src/plugins/ui.ts

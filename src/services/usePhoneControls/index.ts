@@ -1,5 +1,4 @@
 import { computed, type ComputedRef } from 'vue'
-import { shortWindowHeight } from '@/components/ui/dialog/fullscreen'
 import { breakpoints, useBreakpoints } from '@/services/useBreakpoints'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
@@ -17,26 +16,22 @@ export type PhoneControls = 'button' | 'row'
  */
 export function isPhoneScreen(window: {
   width: number
-  height: number
+  isLow: boolean
   coarsePointer: boolean
 }): boolean {
   if (window.width < breakpoints.md) return true
-  return (
-    window.coarsePointer &&
-    window.width < breakpoints.lg &&
-    window.height < shortWindowHeight
-  )
+  return window.coarsePointer && window.width < breakpoints.lg && window.isLow
 }
 
 /** Undefined on a larger screen, where the user setting says nothing */
 export function usePhoneControls(): ComputedRef<PhoneControls | undefined> {
-  const { width, height, coarsePointer } = useBreakpoints()
+  const { width, isLow, coarsePointer } = useBreakpoints()
   const userSettings = useUserSettingsStore()
 
   return computed(() => {
     const isPhone = isPhoneScreen({
       width: width.value,
-      height: height.value,
+      isLow: isLow.value,
       coarsePointer: coarsePointer.value,
     })
     if (!isPhone) return undefined

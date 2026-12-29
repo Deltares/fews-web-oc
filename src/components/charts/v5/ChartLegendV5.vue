@@ -3,17 +3,18 @@
     v-if="legend.items.length > 0 && maxRows > 0"
     ref="root"
     class="chart-legend"
-    :class="
+    :class="[
       overlay
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
-        : 'tw:relative tw:px-2 tw:py-0.5'
-    "
+        : 'tw:relative tw:px-2 tw:py-0.5',
+      isTitleBeside ? 'tw:flex tw:items-center tw:gap-2' : '',
+    ]"
     :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
   >
     <div
       v-if="legend.title && !collapsed"
       class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
-      :class="{ 'tw:px-2': overlay }"
+      :class="{ 'tw:px-2': overlay, 'tw:shrink-0': isTitleBeside }"
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
@@ -24,7 +25,10 @@
       :label="legend.title ?? t('charts.legend')"
       :orientation="overlay ? 'vertical' : 'horizontal'"
       class="tw:flex! tw:min-w-0 tw:gap-1!"
-      :class="overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap'"
+      :class="[
+        overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap',
+        isTitleBeside ? 'tw:flex-1' : '',
+      ]"
     >
       <ChartLegendEntry
         v-for="item in shownItems"
@@ -102,6 +106,12 @@
         data-legend-more-size
         >+{{ legend.items.length }}</span
       >
+      <span
+        v-if="titleBeside && legend.title"
+        class="tw:whitespace-pre tw:font-bold"
+        data-legend-title-size
+        >{{ legend.title }}</span
+      >
     </div>
   </div>
 </template>
@@ -158,6 +168,11 @@ const props = defineProps<{
   overlay?: boolean
   /** Only a button, over a plot without room for the entries */
   collapsed?: boolean
+  /**
+   * The title and one row of entries share a row when the title and at least
+   * the first entry fit in it, whole
+   */
+  titleBeside?: boolean
   /** The width of the buttons in the corner that it leaves room for */
   cornerWidth?: number
   /** When the series are above the levels; only called for an open list */
@@ -174,6 +189,7 @@ const root = useTemplateRef<HTMLElement>('root')
 const measure = useTemplateRef<HTMLElement>('measure')
 const open = ref(false)
 const fitting = ref({ count: Infinity, pinned: 0 })
+const isTitleBeside = ref(false)
 /** For the entries with a name that is longer than a row */
 const shortened = ref(
   new Map<string, { maxWidth: number; shortened?: string }>(),
@@ -288,12 +304,48 @@ function shorten(entry: HTMLElement, maxWidth: number) {
   )
 }
 
+function getContentWidth(element: HTMLElement) {
+  const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(element)
+  return (
+    getWidth(element) -
+    Number.parseFloat(paddingInlineStart) -
+    Number.parseFloat(paddingInlineEnd)
+  )
+}
+
+/** Between the title and the entries, in rem as in the template */
+const TITLE_GAP = 0.5
+
+/** One row of whole entries next to the whole title, if there is room */
+function fitBesideTitle(
+  widths: number[],
+  options: Parameters<typeof fitEntries>[1],
+) {
+  const title = measure.value?.querySelector('[data-legend-title-size]')
+  if (!props.titleBeside || !title) return undefined
+  const { fontSize } = getComputedStyle(document.documentElement)
+  const gap = TITLE_GAP * Number.parseFloat(fontSize)
+  const available = options.available - getWidth(title) - gap
+  const needsMore = options.alwaysMore || widths.length > 1
+  const least = widths[0] + (needsMore ? options.gap + options.moreWidth : 0)
+  if (least > available) return undefined
+  return {
+    available,
+    fitting: fitEntries(widths, { ...options, available, maxRows: 1 }),
+  }
+}
+
 function fit() {
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
   const more = measure.value?.querySelector('[data-legend-more-size]')
   if (!list || !more) return
   const style = getComputedStyle(list)
-  const available = getWidth(list) - Number.parseFloat(style.paddingInlineEnd)
+  const gap = Number.parseFloat(style.columnGap) || 0
+  const listPadding = Number.parseFloat(style.paddingInlineEnd)
+  // Not that of the list, which is narrower next to the title
+  const available =
+    (props.titleBeside ? getContentWidth(root.value!) : getWidth(list)) -
+    listPadding
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
   // A shortened entry is there twice: the last one is whole
@@ -311,18 +363,22 @@ function fit() {
   // The thresholds, which are after the series, can be hidden without the list
   const pinnable =
     items.length - 1 - items.findLastIndex((item) => !item.levels)
-  const { count, pinned, maxWidth } = fitEntries(widths, {
+  const options = {
     moreWidth: getWidth(more),
-    gap: Number.parseFloat(style.columnGap) || 0,
+    gap,
     available,
     maxRows: props.maxRows,
     alwaysMore: alwaysMore.value,
     pinned: pinnable,
-  })
+  }
+  const beside = fitBesideTitle(widths, options)
+  isTitleBeside.value = !!beside
+  const { count, pinned, maxWidth } =
+    beside?.fitting ?? fitEntries(widths, options)
   fitting.value = { count, pinned }
   // Also the only entry, when it leaves no room for the button on its row
   const isAlone = count === 1 && pinned === 0 && count < widths.length
-  const limit = isAlone ? maxWidth : available
+  const limit = isAlone ? maxWidth : (beside?.available ?? available)
   shortened.value = new Map(
     widths
       .slice(0, count)
@@ -360,6 +416,7 @@ watch(
     props.width,
     props.cornerWidth,
     props.overlay,
+    props.titleBeside,
     density.value,
     alwaysMore.value,
   ],

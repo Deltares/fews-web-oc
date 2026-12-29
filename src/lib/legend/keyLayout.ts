@@ -21,6 +21,8 @@ export interface KeyRoom {
   heading: number
   row: number
   levels: number
+  /** In a low window the map comes before the names, see `useLowLayout` */
+  isLow?: boolean
 }
 
 /** Whether the key is one line instead of a list with names */
@@ -35,6 +37,7 @@ export function isKeyFolded(room: KeyRoom, choice: KeyChoice): boolean {
   }
   const height = heightOf(room.levels)
   return (
+    !!room.isLow ||
     room.mapWidth < MIN_MAP_WIDTH ||
     room.levels > MAX_LEVELS ||
     height > available ||

@@ -1,5 +1,10 @@
 <template>
-  <UiLayout full-height class="weboc-layout" :data-layout="layout">
+  <UiLayout
+    full-height
+    class="weboc-layout"
+    :data-layout="layout"
+    :data-low="isLow ? '' : undefined"
+  >
     <template #top>
       <SkipLink target="main" />
       <UiToolbar
@@ -22,13 +27,13 @@
           :aria-expanded="navigationExpanded"
           @click="toggleNavigation"
         />
-        <!-- On small screens the logo is at the top of the navigation -->
+        <!-- On small and low screens the logo is at the top of the navigation -->
         <AppBarBrand
-          v-if="!isInstalledPWA && !mobile"
+          v-if="!isInstalledPWA && !hasSmallBar"
           :to="{ name: 'Default' }"
         />
         <UiButton
-          v-if="!mobile"
+          v-if="!hasSmallBar"
           class="app-bar-search"
           prepend-icon="mdi-magnify"
           aria-label="Search"
@@ -56,11 +61,14 @@
         </div>
         <template #append>
           <UiIconButton
-            v-if="mobile"
+            v-if="hasSmallBar"
             icon="mdi-magnify"
             label="Search"
+            :aria-keyshortcuts="mobile ? undefined : searchShortcutAria"
             @click="showSearchDialog = !showSearchDialog"
-          />
+          >
+            <ShortcutBadge v-if="!mobile" shortcut="global.search" />
+          </UiIconButton>
           <div id="app-bar-content-end" class="tw:flex tw:items-center" />
           <TimeControlMenu v-model:open="showTimeControl" :no-activator="xs" />
           <UserSettingsMenu
@@ -82,7 +90,7 @@
       <template #prepend="{ rail }">
         <!-- In the colours of the app bar, which the logo is made for -->
         <div
-          v-if="mobile && !isInstalledPWA"
+          v-if="hasSmallBar && !isInstalledPWA && shownNavigation !== 'rail'"
           class="weboc-app-bar weboc-drawer-brand"
           :style="appBarStyle"
         >
@@ -153,6 +161,14 @@
         />
       </template>
       <template #append="{ rail }">
+        <!-- At the end of a rail that opens, where it moves no icons -->
+        <div
+          v-if="isLow && !isInstalledPWA && shownNavigation === 'rail' && !rail"
+          class="weboc-app-bar weboc-drawer-brand"
+          :style="appBarStyle"
+        >
+          <AppBarBrand :to="{ name: 'Default' }" />
+        </div>
         <div
           class="weboc-drawer-footer tw:flex tw:items-center tw:justify-between tw:p-2"
         >
@@ -329,8 +345,18 @@ const configuratorMode = useConfiguratorModeStore()
 const { t } = useI18n()
 const { name: pageName } = usePageName()
 
-const { width, xs, mobile, lgAndUp, mdAndDown, canHover, coarsePointer } =
-  useBreakpoints()
+const {
+  width,
+  xs,
+  mobile,
+  isLow,
+  lgAndUp,
+  mdAndDown,
+  canHover,
+  coarsePointer,
+} = useBreakpoints()
+/** Without the logo and the search field, which is an icon then */
+const hasSmallBar = computed(() => mobile.value || isLow.value)
 
 const navigation = computed(() =>
   navigationMode(width.value, {
@@ -625,6 +651,12 @@ const layout = computed(() => (framed.value ? 'framed' : 'classic'))
   align-items: center;
   min-height: var(--ui-toolbar-height);
   padding-inline: 1rem;
+}
+
+/* In a low window all bars are as high as a button for a finger, or less */
+.weboc-layout[data-low]
+  :is(.weboc-app-bar, .weboc-drawer-brand, .weboc-drawer-header) {
+  min-height: min(var(--ui-toolbar-height), 2.75rem);
 }
 
 /* Below Tailwind's sm breakpoint, as the xs of useBreakpoints. The title gets

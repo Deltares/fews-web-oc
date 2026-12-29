@@ -1,7 +1,8 @@
 <template>
   <div
     :aria-busy="runs.length === 0"
-    class="tw:@container tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
+    class="tw:@container tw:relative tw:shrink-0 tw:text-on-surface tw:text-(length:--ui-font-size)"
+    :class="isInBar ? '' : 'tw:border-b tw:border-border tw:bg-surface'"
     data-testid="run-line"
   >
     <RunLineRow
@@ -13,6 +14,7 @@
       :comparison="comparison"
       :level="level"
       :show-index="showIndex"
+      :in-bar="isInBar"
       @open-task-overview="emit('open-task-overview')"
       @toggle-previous-run="emit('toggle-previous-run')"
       @toggle-comparison="emit('toggle-comparison')"
@@ -37,6 +39,7 @@
         :comparison="comparison"
         :level="probeLevel"
         :show-index="showIndex"
+        :in-bar="isInBar"
         :class="isFitting ? '' : 'tw:w-max'"
         probe
       />
@@ -57,12 +60,24 @@
  * what does not fit, so parts are never drawn over each other; the steps
  * back see to it that nothing is cut off.
  *
+ * In a low window it is in the toolbar of the window, next to the title when
+ * both fit: it tells the toolbar how much room it needs.
+ *
  * Without runs it keeps its height, so the window does not move when the
  * runs arrive.
  */
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { useWindowBar } from '@/components/general/windowBar'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import type { MissingPick } from '@/lib/runs/missingPicks'
 import RunLineRow from './RunLineRow.vue'
@@ -101,6 +116,10 @@ const emit = defineEmits<{
 const { locale } = useI18n()
 const showIndex = computed(() => props.severalRuns || props.runs.length > 1)
 
+const { target: bar, line: barLine } = useWindowBar()
+const isInBar = computed(() => !!bar.value)
+onBeforeUnmount(() => (barLine.value = undefined))
+
 const probe = useTemplateRef<HTMLElement>('probe')
 const probeRow = () => probe.value?.firstElementChild as HTMLElement | null
 const level = ref<number>(Level.Full)
@@ -128,10 +147,32 @@ async function fit(): Promise<void> {
     }
   }
   level.value = fitting
-  probeLevel.value = Level.Full
   isFitting.value = false
+  const minWidth = isInBar.value ? await measure(Level.Compact) : 0
+  const width = await measure(Level.Full)
+  if (current !== fits) return
+  contentWidth = width
+  tellBar(width, minWidth)
+}
+
+/** How wide the row is with all of its content at a level */
+async function measure(ofLevel: number): Promise<number> {
+  probeLevel.value = ofLevel
   await nextTick()
-  if (current === fits) contentWidth = probeRow()?.offsetWidth ?? -1
+  return probeRow()?.offsetWidth ?? -1
+}
+
+function tellBar(width: number, minWidth: number): void {
+  // A pixel more, as these are rounded
+  const next = isInBar.value
+    ? { width: width + 1, minWidth: minWidth + 1 }
+    : undefined
+  if (
+    next?.width !== barLine.value?.width ||
+    next?.minWidth !== barLine.value?.minWidth
+  ) {
+    barLine.value = next
+  }
 }
 
 /** The text of the row, or an entry that had to give way to the rest of it. */
@@ -161,6 +202,7 @@ watch(
     () => !!props.previousRun,
     () => !!props.comparison,
     locale,
+    isInBar,
   ],
   fit,
   { flush: 'post' },

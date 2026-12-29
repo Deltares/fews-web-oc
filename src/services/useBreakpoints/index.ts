@@ -1,5 +1,6 @@
-import { computed, effectScope, readonly, type Ref } from 'vue'
-import { useMediaQuery, useWindowSize } from '@vueuse/core'
+import { computed, effectScope, readonly, ref, watch, type Ref } from 'vue'
+import { useEventListener, useMediaQuery, useWindowSize } from '@vueuse/core'
+import { takesText } from '@/lib/shortcuts/keyTargets'
 
 /**
  * Tailwind CSS's default breakpoints (min-width, in CSS pixels), the same as
@@ -22,9 +23,19 @@ export type BreakpointName = 'xs' | keyof typeof breakpoints
  */
 export const mobileBreakpoint = 'md' satisfies keyof typeof breakpoints
 
+/**
+ * Below this height a window is low, with every pointer: a phone on its side,
+ * a tiled window, a laptop at 200% zoom. The only place with this limit.
+ */
+export const lowWindowHeight = 500
+
+/** Whether a height is that of a low window, whatever makes it low */
+export const isLowHeight = (height: number) => height < lowWindowHeight
+
 interface SharedState {
   width: Ref<number>
   height: Ref<number>
+  isLow: Ref<boolean>
   coarsePointer: Ref<boolean>
   canHover: Ref<boolean>
 }
@@ -36,12 +47,46 @@ interface SharedState {
  */
 let shared: SharedState | undefined
 
+/** The keyboard of a phone leaves the screen some time after its field */
+const KEYBOARD_CLOSE_MS = 500
+
+/** The focus is in a field to type in, also one of a micro frontend */
+function isTyping(): boolean {
+  let element = document.activeElement
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement
+  }
+  return takesText(element)
+}
+
+/**
+ * Whether the window is low. The keyboard on a screen makes it low too, which
+ * must not change the page around the field that is typed in: while such a
+ * field has the focus the window does not become low.
+ */
+function trackLow(height: Ref<number>): Ref<boolean> {
+  const isLow = ref(isLowHeight(height.value))
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function update() {
+    if (isLowHeight(height.value) && isTyping()) return
+    isLow.value = isLowHeight(height.value)
+  }
+  watch(height, update, { flush: 'sync' })
+  useEventListener(globalThis.document, 'focusout', () => {
+    clearTimeout(timer)
+    timer = setTimeout(update, KEYBOARD_CLOSE_MS)
+  })
+  return isLow
+}
+
 function state(): SharedState {
   shared ??= effectScope(true).run(() => {
     const { width, height } = useWindowSize()
     return {
       width,
       height,
+      isLow: trackLow(height),
       coarsePointer: useMediaQuery('(pointer: coarse)'),
       // No hover for a finger; a stylus or a mouse next to a touch screen can
       // still hover, so this is not simply the opposite of coarsePointer
@@ -70,7 +115,7 @@ export function useInputModality() {
  * so `smAndDown` is true for `xs` and `sm`, like in Vuetify.
  */
 export function useBreakpoints() {
-  const { width, height } = state()
+  const { width, height, isLow } = state()
   const atLeast = (px: number) => computed(() => width.value >= px)
   const below = (px: number) => computed(() => width.value < px)
 
@@ -97,6 +142,11 @@ export function useBreakpoints() {
     lgAndDown: below(breakpoints.xl),
     /** A phone or portrait tablet sized window: narrower than `md` (768px). */
     mobile: below(breakpoints[mobileBreakpoint]),
+    /**
+     * A window lower than `lowWindowHeight` (500px), with every pointer. Not
+     * because of the keyboard on the screen.
+     */
+    isLow: readonly(isLow),
     thresholds: breakpoints,
     ...useInputModality(),
   }

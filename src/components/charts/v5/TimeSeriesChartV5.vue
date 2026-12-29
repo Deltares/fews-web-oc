@@ -6,6 +6,7 @@
       'vertical-profile': verticalProfile,
       maximized,
       collapsed,
+      low: isLow,
     }"
     :style="chartLayoutStyle"
     tabindex="-1"
@@ -36,6 +37,7 @@
         :max-rows="legendRows"
         :width="width"
         :overlay="isLegendOverlay"
+        :title-beside="isLow"
         :collapsed="isLegendCollapsed"
         :corner-width="
           settings.legend.placement === 'above chart' ? cornerWidth : 0
@@ -215,6 +217,7 @@ import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useDensity } from '@/services/useDensity'
+import { useLowLayout } from '@/services/useLowLayout'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import { useChartImage } from '@/services/useChartImage'
@@ -241,6 +244,7 @@ const emit = defineEmits<{
   'show-table': []
 }>()
 const domain = defineModel<[Date, Date]>('domain')
+const isLow = useLowLayout()
 const chartGroup = props.group ?? useChartHandlers()
 const root = useTemplateRef<HTMLElement>('root')
 const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
@@ -496,7 +500,10 @@ const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
 
-const plotWeight = computed(() => props.config.plotWeight)
+/** In a low window each chart fills the view, whatever its weight */
+const plotWeight = computed(() =>
+  isLow.value ? undefined : props.config.plotWeight,
+)
 
 const chartState = computed<ChartStateResult>((previous) => {
   if (!props.loadStatus) return { state: 'ok', failedKeys: [], data: '' }
@@ -1342,6 +1349,22 @@ defineExpose({ getSvgElement, getImage })
 :has(> .chart-v5.collapsed)
   > .chart-v5:not(.collapsed):not(.maximized):not(.vertical-profile) {
   max-height: max(50%, 400px, 100cqw);
+}
+
+/*
+ * In a low window a chart fills the view, with the next one a scroll away: two
+ * would both be too low to read. A chart with its legend on more rows can be
+ * higher than the view.
+ */
+.chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile) {
+  flex: 0 0 auto;
+  height: 100%;
+  min-height: min-content;
+  max-height: none;
+}
+
+.chart-v5.low {
+  scroll-snap-align: start;
 }
 
 .chart-body {
