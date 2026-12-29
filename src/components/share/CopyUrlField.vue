@@ -8,7 +8,7 @@
     @focus="selectUrl"
   >
     <template #suffix>
-      <CopyUrlButton :url="url" />
+      <CopyUrlButton :url="url" :disabled="!url" />
     </template>
   </UiTextField>
 </template>

@@ -37,7 +37,7 @@
       </button>
 
       <UiSpacer />
-      <CopyUrlButton :url="url" />
+      <CopyUrlButton :url="url" :disabled="!url" />
     </div>
     <table v-if="expanded" class="copy-url-link__query-table tw:text-xs">
       <thead>
