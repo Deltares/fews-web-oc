@@ -50,18 +50,25 @@ export function isKeyFolded(room: KeyRoom, choice: KeyChoice): boolean {
  *
  * @param widths of each level in the line
  * @param more width of the button for the rest, which is always there
+ * @param rows of the levels, when they can have more than one
  */
 export function countLevelsInLine(
   widths: number[],
   gap: number,
   more: number,
   available: number,
+  rows = 1,
 ): number {
   let used = more
+  let row = 1
   let count = 0
   for (const width of widths) {
+    if (used + width + gap > available) {
+      row += 1
+      used = more
+    }
     used += width + gap
-    if (used > available) break
+    if (row > rows || used > available) break
     count += 1
   }
   return Math.max(1, count)

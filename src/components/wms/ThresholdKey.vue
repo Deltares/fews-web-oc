@@ -4,6 +4,7 @@
     :class="{
       'threshold-key--folded': isFolded,
       'threshold-key--picture': isPicture,
+      'threshold-key--named': hasNamesInLine,
     }"
     :aria-label="t('thresholds.keyTitle')"
     :style="{ maxWidth: `${maxWidth}px` }"
@@ -67,7 +68,10 @@
             >{{ nameOf(level) }}</span
           >
           <template v-if="level.count !== undefined">
-            <span v-if="hasName(level)" class="legend-label" aria-hidden="true"
+            <span
+              v-if="hasName(level) && !hasNamesInLine"
+              class="legend-label"
+              aria-hidden="true"
               >·</span
             >
             <span v-if="isPicture" class="legend-label"
@@ -79,7 +83,7 @@
               v-else
               class="threshold-key__count"
               :aria-hidden="!hasButtons && !hasName(level) ? true : undefined"
-              :data-unit="unitOf(level.count)"
+              :data-unit="hasNamesInLine ? undefined : unitOf(level.count)"
               >{{ level.count }}</span
             >
           </template>
@@ -116,7 +120,7 @@
 /**
  * Explains the threshold icons on the map: each level that is crossed, with its
  * icon, name and number of locations. It is a list, or one line of icons where
- * there is little room. Where the map follows the level filter a level is a
+ * there is little room, or two lines with the names in a low window. Where the map follows the level filter a level is a
  * button, the same as in the thresholds overview.
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
@@ -139,6 +143,8 @@ interface Props {
   canSelect?: boolean
   hiddenKinds?: string[]
   isFolded: boolean
+  /** The line has the names as well, and a second line when they need it */
+  hasNames?: boolean
   /** For a picture: all levels with their names, and nothing to press */
   isPicture?: boolean
   /** In px, for the whole key */
@@ -167,6 +173,8 @@ const ENTRY_GAP = 4
 const MARK = 16
 /** Of the button for the rest, "+12" with an arrow */
 const MORE = 52
+/** Of that button when there is no rest */
+const ARROW = 24
 const LINE_GAP = 4
 const LINE_PADDING = 16
 
@@ -192,9 +200,11 @@ function hasHidden(level: ThresholdKeyLevel): boolean {
   )
 }
 
+const hasNamesInLine = computed(() => props.isFolded && props.hasNames)
 /** In the line only where its icon does not say which level it is */
 function hasName(level: ThresholdKeyLevel): boolean {
-  if (!props.isFolded || level.count === undefined) return true
+  if (!props.isFolded || props.hasNames) return true
+  if (level.count === undefined) return true
   const icons = new Set(level.marks.map(({ icon }) => icon))
   return (
     icons.has(undefined) ||
@@ -233,10 +243,13 @@ const lineWidths = computed(() =>
     // As it is cut off by the style
     if (hasName(level)) {
       parts.push(Math.min(measure.value(nameOf(level)), nameWidth.value))
-      if (level.count !== undefined) parts.push(measure.value('·'))
+      if (level.count !== undefined && !hasNamesInLine.value) {
+        parts.push(measure.value('·'))
+      }
     }
     if (level.count !== undefined) {
-      parts.push(measure.value(`${level.count} ${unitOf(level.count)}`))
+      const unit = hasNamesInLine.value ? '' : ` ${unitOf(level.count)}`
+      parts.push(measure.value(`${level.count}${unit}`))
     }
     if (hasHidden(level)) parts.push(MARK)
     if (selected.value.includes(level.id)) parts.push(MARK)
@@ -246,14 +259,14 @@ const lineWidths = computed(() =>
 )
 /** 20ch */
 const nameWidth = computed(() => 20 * measure.value('0'))
-const inLine = computed(() =>
-  countLevelsInLine(
-    lineWidths.value,
-    LINE_GAP,
-    MORE,
-    props.maxWidth - LINE_PADDING,
-  ),
-)
+const inLine = computed(() => {
+  const available = props.maxWidth - LINE_PADDING
+  const count = (more: number, rows: number) =>
+    countLevelsInLine(lineWidths.value, LINE_GAP, more, available, rows)
+  if (!props.hasNames) return count(MORE, 1)
+  const all = count(ARROW, 2)
+  return all === props.levels.length ? all : count(MORE, 2)
+})
 const shown = computed(() =>
   props.isFolded ? props.levels.slice(0, inLine.value) : props.levels,
 )
@@ -350,6 +363,23 @@ function onKeydown(event: KeyboardEvent): void {
   overflow: visible;
 }
 
+.threshold-key--named .threshold-key__levels {
+  flex-wrap: wrap;
+  min-width: 0;
+  /* A row that is a touch target has room enough */
+  padding-block: clamp(
+    0px,
+    calc(var(--ui-chip-height) + 4px - var(--ui-target-size)),
+    2px
+  );
+}
+
+/* The targets of touch are higher than the buttons, and do not overlap */
+.threshold-key--named .threshold-key__level {
+  min-height: var(--ui-target-size);
+  align-items: center;
+}
+
 .threshold-key__level {
   display: flex;
   flex: none;
@@ -389,7 +419,7 @@ span.threshold-key__entry:not([data-name]) {
   content: attr(data-more);
 }
 
-.threshold-key__count::after {
+.threshold-key__count[data-unit]::after {
   content: ' ' attr(data-unit);
 }
 

@@ -81,13 +81,13 @@ type Mount = (story: string, props?: object) => Promise<unknown>
 async function openCharts(
   mount: Mount,
   page: Page,
-  options: ChartsMock & { layout?: string } = {},
+  options: ChartsMock & { layout?: string; path?: string } = {},
 ) {
-  const { layout = 'framed', ...mocks } = options
+  const { layout = 'framed', path = 'real-series', ...mocks } = options
   await page.clock.install({ time: NOW })
   await mockCharts(page, mocks)
   await mount(layoutStory, {
-    start: '/topology/t/node/inland/real-series',
+    start: `/topology/t/node/inland/${path}`,
     layout,
   })
   await expect(plot(page)).toBeVisible()
@@ -247,34 +247,95 @@ test.describe('the title and the legend', () => {
   })
 })
 
-test.describe('the stops of the charts', () => {
-  const snapType = (page: Page) =>
-    chartsScroller(page).evaluate(
-      (element) => getComputedStyle(element).scrollSnapType,
-    )
-  const scrollTop = (page: Page) =>
-    chartsScroller(page).evaluate((element) => element.scrollTop)
+test.describe('a chart follows the height of the window', () => {
+  /** How much of the view the chart takes, and whether its plot fits in it */
+  const getFit = (page: Page, index = 0) =>
+    page
+      .locator('.chart-v5')
+      .nth(index)
+      .evaluate((chart) => {
+        const view = chart.parentElement!.clientHeight
+        const svg = chart.querySelector('.chart-container svg')!
+        return {
+          chart: Math.round(chart.getBoundingClientRect().height - view),
+          svg: svg.getBoundingClientRect().height < view,
+        }
+      })
+
+  for (const charts of [1, 3]) {
+    test(`lower and higher with ${charts} charts`, async ({ mount, page }) => {
+      await page.setViewportSize({ width: 1280, height: 1000 })
+      await openCharts(mount, page, { charts })
+      const high = await heightOf(page, plot)
+      for (const height of [420, 480, 340]) {
+        await page.setViewportSize({ width: 1280, height })
+        await expect.poll(() => getFit(page)).toEqual({ chart: 0, svg: true })
+        await expect
+          .poll(() => getFit(page, charts - 1))
+          .toEqual({ chart: 0, svg: true })
+      }
+      await page.setViewportSize({ width: 1280, height: 1000 })
+      await expect
+        .poll(async () => Math.abs((await heightOf(page, plot)) - high))
+        .toBeLessThan(2)
+    })
+  }
+})
+
+const scrollTop = (page: Page) =>
+  chartsScroller(page).evaluate((element) => element.scrollTop)
+const snapType = (page: Page) =>
+  chartsScroller(page).evaluate(
+    (element) => getComputedStyle(element).scrollSnapType,
+  )
+
+for (const step of [100, 120]) {
+  test(`steps of ${step} px of a mouse wheel scroll on`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 480 })
+    await openCharts(mount, page)
+    await plot(page).hover()
+    for (let count = 1; count <= 5; count++) {
+      await page.mouse.wheel(0, step)
+      await expect.poll(() => scrollTop(page)).toBe(count * step)
+      // Longer than the browser takes to go to a stop
+      await page.waitForTimeout(300)
+      expect(await scrollTop(page)).toBe(count * step)
+    }
+    expect(await snapType(page)).toBe('none')
+  })
+}
+
+test.describe('the stops for a finger', () => {
+  test.use({ ...phone, isMobile: true })
+
+  async function swipe(page: Page, distance: number) {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.synthesizeScrollGesture', {
+      x: 400,
+      y: 300,
+      yDistance: -distance,
+      gestureSourceType: 'touch',
+      preventFling: true,
+    })
+  }
 
   test('hold a chart that is nearly in place', async ({ mount, page }) => {
-    await page.setViewportSize({ width: 1280, height: 480 })
     await openCharts(mount, page)
     // The browser would choose one of the charts to start with
     expect(await scrollTop(page)).toBe(0)
     const next = await page
       .locator('.chart-v5')
       .nth(1)
-      .evaluate((element) => {
-        const parent = element.parentElement!
-        return (
-          element.getBoundingClientRect().top -
-          parent.getBoundingClientRect().top
-        )
-      })
-    await plot(page).hover()
-    // The first turn of the wheel switches them on
-    await page.mouse.wheel(0, 40)
-    await expect.poll(() => snapType(page)).toMatch(/^y/)
-    await page.mouse.wheel(0, next - 80)
+      .evaluate(
+        (chart) =>
+          chart.getBoundingClientRect().top -
+          chart.parentElement!.getBoundingClientRect().top,
+      )
+    await swipe(page, next - 40)
+    expect(await snapType(page)).toMatch(/^y/)
     await expect
       .poll(async () => Math.abs((await scrollTop(page)) - next))
       .toBeLessThan(2)
@@ -282,37 +343,213 @@ test.describe('the stops of the charts', () => {
 
   test('are not there with less motion', async ({ mount, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 1280, height: 480 })
     await openCharts(mount, page)
-    await plot(page).hover()
-    await page.mouse.wheel(0, 100)
-    await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
+    await swipe(page, 150)
+    expect(await scrollTop(page)).toBeGreaterThan(50)
     expect(await snapType(page)).toBe('none')
   })
 })
 
-test('the keyboard of a field changes nothing', async ({ mount, page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
-  await openCharts(mount, page)
-  const layout = page.locator('.weboc-layout')
-  await page.locator('.app-bar-search').click()
-  await expect(page.getByRole('dialog').locator('input')).toBeFocused()
-  await page.setViewportSize({ width: 1024, height: 400 })
-  await expect(page.locator('.app-bar-search')).toHaveCount(1)
-  await expect(layout).not.toHaveAttribute('data-low')
+test.describe('with the focus in a field', () => {
+  async function openSearch(mount: Mount, page: Page) {
+    await openCharts(mount, page)
+    await page.locator('.app-bar-search').click()
+    await expect(page.getByRole('dialog').locator('input')).toBeFocused()
+  }
+  const layout = (page: Page) => page.locator('.weboc-layout')
+
+  test.describe('on a tablet', () => {
+    test.use({
+      viewport: { width: 1024, height: 768 },
+      hasTouch: true,
+      isMobile: true,
+    })
+
+    test('the keyboard changes nothing', async ({ mount, page }) => {
+      await openSearch(mount, page)
+      await page.setViewportSize({ width: 1024, height: 400 })
+      await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(400)
+      await expect(page.locator('.app-bar-search')).toHaveCount(1)
+      await expect(layout(page)).not.toHaveAttribute('data-low')
+    })
+
+    test('turning it does', async ({ mount, page }) => {
+      await openSearch(mount, page)
+      await page.setViewportSize({ width: 900, height: 390 })
+      await expect(layout(page)).toHaveAttribute('data-low')
+    })
+  })
+
+  test('a window with a mouse gets low', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openSearch(mount, page)
+    await page.setViewportSize({ width: 1024, height: 400 })
+    await expect(layout(page)).toHaveAttribute('data-low')
+  })
 })
 
-test('turning the phone keeps the focus in the run line', async ({
+test.describe('another height of the window', () => {
+  const low = { width: 1280, height: 480 }
+  const high = { width: 1280, height: 800 }
+
+  for (const [name, from, to] of [
+    ['lower', high, low],
+    ['higher', low, high],
+  ] as const) {
+    test(`keeps the focus in the run line when it gets ${name}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize(from)
+      await openCharts(mount, page)
+      await expect.poll(() => isOneRow(page)).toBe(from === low)
+      const button = page.getByTestId('run-line-previous')
+      await button.focus()
+      await page.setViewportSize(to)
+      await expect.poll(() => isOneRow(page)).toBe(to === low)
+      await expect(button).toBeFocused()
+    })
+
+    test(`keeps the list of runs open when it gets ${name}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize(from)
+      await openCharts(mount, page, { runs: 4 })
+      await expect.poll(() => isOneRow(page)).toBe(from === low)
+      const more = page.getByTestId('run-line-more')
+      await more.click()
+      await expect(more).toHaveAttribute('aria-expanded', 'true')
+      const list = page.locator('[data-name="ui-popover"]:visible')
+      await expect(list).toBeVisible()
+      await page.setViewportSize(to)
+      await expect.poll(() => isOneRow(page)).toBe(to === low)
+      await expect(more).toHaveAttribute('aria-expanded', 'true')
+      // Still below its button
+      await expect
+        .poll(async () => {
+          const [a, b] = [await more.boundingBox(), await list.boundingBox()]
+          return Math.abs(b!.y - a!.y - a!.height)
+        })
+        .toBeLessThan(16)
+    })
+  }
+
+  for (const [name, size] of [
+    ['one row', low],
+    ['two rows', { width: 480, height: 480 }],
+  ] as const) {
+    test(`tab goes along ${name} as on the screen`, async ({ mount, page }) => {
+      await page.setViewportSize(size)
+      await openCharts(mount, page, { runs: 4, model: LONG_MODEL })
+      await expect.poll(() => isOneRow(page)).toBe(size === low)
+      const order = await page.evaluate(() => {
+        const bar = document.querySelector(
+          '[data-name="ui-toolbar"].weboc-pane-header',
+        )!
+        const line = document.querySelector('[data-testid="run-line"]')!
+        return [...document.querySelectorAll<HTMLElement>('button')]
+          .filter(
+            (button) =>
+              (bar.contains(button) || line.contains(button)) &&
+              button.checkVisibility({ visibilityProperty: true }),
+          )
+          .map((button) => {
+            const { left, top } = button.getBoundingClientRect()
+            return { left, top }
+          })
+      })
+      expect(order.length).toBeGreaterThan(4)
+      order.slice(1).forEach(({ left, top }, index) => {
+        const before = order[index]
+        const isSameRow = Math.abs(top - before.top) < 15
+        expect(isSameRow ? left > before.left : top > before.top).toBe(true)
+      })
+    })
+  }
+
+  test('an open dialog of the toolbar takes no room in it', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await openCharts(mount, page)
+    await expect.poll(() => isOneRow(page)).toBe(true)
+    await page.getByRole('button', { name: 'Download time series' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(await isOneRow(page)).toBe(true)
+  })
+
+  test('keeps the focus and the list in a browser without moveBefore', async ({
+    mount,
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      delete (Element.prototype as { moveBefore?: unknown }).moveBefore
+    })
+    await page.setViewportSize(high)
+    await openCharts(mount, page, { runs: 4 })
+    const more = page.getByTestId('run-line-more')
+    const button = page.getByTestId('run-line-previous')
+    await button.focus()
+    await page.setViewportSize(low)
+    await expect.poll(() => isOneRow(page)).toBe(true)
+    await expect(button).toBeFocused()
+
+    await more.click()
+    await expect(more).toHaveAttribute('aria-expanded', 'true')
+    await page.setViewportSize(high)
+    await expect.poll(() => isOneRow(page)).toBe(false)
+    await expect(more).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test.describe('with a finger', () => {
+    test.use({ ...phone, isMobile: true })
+    test('the name of the plot has the room that is left', async ({
+      mount,
+      page,
+    }) => {
+      await openCharts(mount, page)
+      await expect.poll(() => isOneRow(page)).toBe(true)
+      await expect
+        .poll(() =>
+          page
+            .locator('.window-bar__title')
+            .getByText('Upper basin')
+            .evaluate((name) => name.scrollWidth - name.clientWidth),
+        )
+        .toBeLessThanOrEqual(0)
+      expect(await getFaults(page)).toEqual([])
+    })
+  })
+})
+
+test('the bar is low with a style sheet that makes it higher', async ({
   mount,
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openCharts(mount, page)
-  await expect.poll(() => isOneRow(page)).toBe(false)
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('.weboc-app-bar { height: 80px }')
+    document.adoptedStyleSheets.push(sheet)
+  })
+  await expect.poll(() => heightOf(page, header)).toBe(80)
   await page.setViewportSize({ width: 1280, height: 480 })
-  await expect.poll(() => isOneRow(page)).toBe(true)
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => heightOf(page, header)).toBe(40)
+})
+
+test('charts next to a map have their own two rows', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 })
+  await openCharts(mount, page, { path: 'split-series' })
   await expect.poll(() => isOneRow(page)).toBe(false)
+  await expect.poll(() => getFaults(page)).toEqual([])
+  await expect.poll(() => heightOf(page, plot)).toBeGreaterThan(270)
 })
 
 for (const [width, height] of [
@@ -362,7 +599,7 @@ test.describe('the map', () => {
       await page.setViewportSize({ width, height })
       await mount(story, { width, height: height - 40, levels: 3 })
       await expect.poll(() => isBeside(page)).toBe(true)
-      await expect.poll(() => getCovered(page)).toBeLessThan(125)
+      await expect.poll(() => getCovered(page)).toBeLessThan(110)
       // The key of the icons is one line, with every level in it
       await expect(page.locator('.threshold-key')).toBeVisible()
       expect(
@@ -378,6 +615,54 @@ test.describe('the map', () => {
       ).toContainText(/T0 .+ d/)
     })
   }
+
+  for (const [width, height] of [
+    [844, 390],
+    [683, 325],
+    [1280, 480],
+    [500, 390],
+  ]) {
+    test(`says the name of each level at ${width}x${height}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await mount(story, { width, height: height - 40, levels: 3 })
+      const key = page.locator('.threshold-key')
+      // The highest first, each with its icon, name and number
+      await expect(key.locator('.threshold-key__entry')).toHaveText([
+        /^Extreme\s*1$/,
+        /^Warning\s*1$/,
+        /^Watch\s*1$/,
+      ])
+      await expect(key.locator('img')).toHaveCount(3)
+    })
+  }
+
+  test('has the highest level whole when not all of them fit', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 330, height: 390 })
+    await page.addInitScript(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    await mount(story, { width: 330, height: 350, levels: 3 })
+    const key = page.locator('.threshold-key')
+    const first = key.locator('.threshold-key__entry').first()
+    await expect(first).toHaveText(/^Extreme\s*1$/)
+    await expect(key.locator('button[aria-expanded="false"]')).toHaveText(
+      /^\+\d/,
+    )
+    expect(
+      await first
+        .locator('.threshold-key__name')
+        .evaluate((name) => name.scrollWidth - name.clientWidth),
+    ).toBeLessThanOrEqual(0)
+    // What is shown fits in the plate
+    const [a, b] = [await legend(page).boundingBox(), await key.boundingBox()]
+    expect(b!.x + b!.width).toBeLessThanOrEqual(a!.x + a!.width + 1)
+  })
 
   test('has them above each other with text of 200%', async ({
     mount,

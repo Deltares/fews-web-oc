@@ -607,7 +607,7 @@ test('a value and the scale stay in view next to unfolded levels on a low map', 
   mount,
   page,
 }) => {
-  await page.setViewportSize({ width: 600, height: 320 })
+  await page.setViewportSize({ width: 560, height: 320 })
   await mount('spatialdisplay/SpatialDisplay/Phone', { box: true })
   const plate = page.getByRole('figure', { name: 'Map legend' })
   await plate
@@ -615,7 +615,7 @@ test('a value and the scale stay in view next to unfolded levels on a low map', 
     .click()
   await page
     .getByRole('region', { name: 'Map', exact: true })
-    .click({ position: { x: 500, y: 120 } })
+    .click({ position: { x: 460, y: 120 } })
   await expect(page.getByTestId('point-value')).toBeVisible()
   const isInView = (selector: string) =>
     plate.evaluate((element, selector) => {

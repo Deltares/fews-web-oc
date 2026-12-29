@@ -4,22 +4,24 @@
     data-name="time-series-component"
     class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col"
   >
-    <!-- In a low window it is in the toolbar -->
-    <Teleport :to="toolbarLine" :disabled="!toolbarLine">
-      <RunLine
-        v-if="showRunLine && isRunLineTab"
-        :runs="runs"
-        :missing-picks="missingPicks"
-        :several-runs="severalRuns"
-        :now="now"
-        :newer-run="newerRun"
-        :previous-run="previousRunSwitch"
-        :comparison="comparisonSwitch"
-        @open-task-overview="openTaskOverview"
-        @toggle-previous-run="togglePreviousRun"
-        @toggle-comparison="toggleComparison"
-      />
-    </Teleport>
+    <!-- In a low window it moves to the toolbar when it fits there -->
+    <div ref="runLineHome" class="tw:contents">
+      <div ref="runLinePart" class="tw:contents">
+        <RunLine
+          v-if="showRunLine && isRunLineTab"
+          :runs="runs"
+          :missing-picks="missingPicks"
+          :several-runs="severalRuns"
+          :now="now"
+          :newer-run="newerRun"
+          :previous-run="previousRunSwitch"
+          :comparison="comparisonSwitch"
+          @open-task-overview="openTaskOverview"
+          @toggle-previous-run="togglePreviousRun"
+          @toggle-comparison="toggleComparison"
+        />
+      </div>
+    </div>
     <OverviewPeakLine
       v-if="tab === DisplayType.TimeSeriesChart"
       :messages="peakMessages"
@@ -35,9 +37,8 @@
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
         :class="{ 'chart-stops': isLow && hasStops }"
-        @wheel.passive="hasStops = true"
-        @pointerdown.passive="hasStops = true"
-        @keydown="hasStops = true"
+        @touchstart.passive="hasStops = true"
+        @wheel.passive="hasStops = false"
       >
         <output
           v-if="store.isAwaitingPeriod"
@@ -267,7 +268,7 @@ import { useHeaderPeriod } from '@/services/usePeriodUse'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
-import { useWindowBar } from '@/components/general/windowBar'
+import { usePlaceOfPart, useWindowBar } from '@/components/general/windowBar'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useLowLayout } from '@/services/useLowLayout'
 import { onBeforeRouteUpdate, onBeforeRouteLeave } from 'vue-router'
@@ -369,6 +370,11 @@ const confirmationDialog = ref(false)
 const { xs } = useBreakpoints()
 const isLow = useLowLayout()
 const { target: toolbarLine } = useWindowBar()
+usePlaceOfPart(
+  useTemplateRef('runLinePart'),
+  useTemplateRef('runLineHome'),
+  toolbarLine,
+)
 const chartGroup = useChartHandlers()
 
 type SubplotListKey = 'chart' | 'elevation'
@@ -831,9 +837,10 @@ watch(elevationChartSubplots, (newSubplots) => {
 })
 
 /**
- * The stops of the charts in a low window are only there once the user is about
- * to scroll. While charts are added the browser would choose one of them to
- * stay at, which need not be the first one.
+ * The stops of the charts in a low window are for a finger. The steps of a
+ * mouse wheel are so short that a stop would take each of them back. They are
+ * only there once the user is about to scroll: while charts are added the
+ * browser would choose one of them to stay at, which need not be the first.
  */
 const hasStops = ref(false)
 watch(

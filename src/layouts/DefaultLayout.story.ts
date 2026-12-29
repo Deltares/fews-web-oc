@@ -25,6 +25,7 @@ import {
 import DisplayTabs from '@/components/DisplayTabs.vue'
 import HtmlDisplay from '@/components/general/HtmlDisplay.vue'
 import WindowTitle from '@/components/general/WindowTitle.vue'
+import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import TopologySidePanel from '@/components/topology/TopologySidePanel.vue'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
@@ -84,6 +85,16 @@ const RealCharts = defineComponent({
     settings.charts.metaDataPanel.enabled = false
     return () => h(TimeSeriesDisplay, { nodeId: route.params.nodeId, settings })
   },
+})
+
+/** Those charts next to a map */
+const SplitCharts = defineComponent({
+  setup: () => () =>
+    h(
+      TimeSeriesSplit,
+      { open: true, selection: 'weir', isMap: true },
+      { default: () => 'The map', 'time-series': () => h(RealCharts) },
+    ),
 })
 
 // The frame of a report is a document of its own, with its own heading
@@ -165,6 +176,11 @@ const routes: RouteRecordRaw[] = [
         path: 'real-series',
         name: 'TopologyRealTimeSeries',
         component: RealCharts,
+      },
+      {
+        path: 'split-series',
+        name: 'TopologySplitTimeSeries',
+        component: SplitCharts,
       },
       { path: 'reports', name: 'TopologyReports', component: Reports },
       { path: 'dashboard', name: 'TopologyDashboard', component: Dashboard },

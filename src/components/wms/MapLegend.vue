@@ -65,6 +65,7 @@
         :canSelect="canSelectLevels"
         :hiddenKinds="hiddenKinds"
         :isFolded="isKeyFolded"
+        :hasNames="isLow"
         :isPicture="isPicture"
         :maxWidth="keyWidth"
         :maxListHeight="keyListHeight"
@@ -360,7 +361,7 @@ const narrowest = computed(
 
 // In a low window, where a legend above the slider covers most of the map
 /** For the buttons and the date of the slider, in rem as they are of text */
-const MIN_SLIDER_WIDTH = 22.5
+const MIN_SLIDER_WIDTH = 21.5
 const SLIDER_GAP = 5
 const besideSlider = computed(() => {
   // Read again when the probe changes size, as with other text
@@ -666,11 +667,12 @@ const isRunLineLeftOut = computed(() => isRunBelow.value && props.runSaidAbove)
 const isRunBeforeColours = computed(
   () => isRunBelow.value && !props.runSaidAbove && !props.hasRunSelect,
 )
-const keyWidth = computed(
-  () =>
-    Math.min(available.value, isKeyFolded.value ? MAX_LINE_WIDTH : MAX_WIDTH) -
-    BORDER,
-)
+const keyWidth = computed(() => {
+  // The names of the levels come before a wide slider
+  if (props.isLow && isKeyFolded.value) return available.value - BORDER
+  const most = isKeyFolded.value ? MAX_LINE_WIDTH : MAX_WIDTH
+  return Math.min(available.value, most) - BORDER
+})
 // Where the select in the toolbar warns of the run, the legend has the room of
 // a legend without that warning. Where that room is not enough for the levels
 // and all of the colours, the scale comes before what says what it is of, so

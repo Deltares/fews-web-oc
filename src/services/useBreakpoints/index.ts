@@ -61,18 +61,28 @@ function isTyping(): boolean {
 
 /**
  * Whether the window is low. The keyboard on a screen makes it low too, which
- * must not change the page around the field that is typed in: while such a
- * field has the focus the window does not become low.
+ * must not change the page around the field that is typed in. So with a finger
+ * the window does not become low while such a field has the focus, unless its
+ * width changes as well: then the screen was turned.
  */
-function trackLow(height: Ref<number>): Ref<boolean> {
+function trackLow(
+  width: Ref<number>,
+  height: Ref<number>,
+  coarsePointer: Ref<boolean>,
+): Ref<boolean> {
   const isLow = ref(isLowHeight(height.value))
   let timer: ReturnType<typeof setTimeout> | undefined
+  let lastWidth = width.value
 
   function update() {
-    if (isLowHeight(height.value) && isTyping()) return
+    const isTurned = width.value !== lastWidth
+    lastWidth = width.value
+    const isKeyboard = coarsePointer.value && !isTurned && isTyping()
+    if (isLowHeight(height.value) && isKeyboard) return
     isLow.value = isLowHeight(height.value)
   }
-  watch(height, update, { flush: 'sync' })
+  // Not at once: the width and the height change one after the other
+  watch([width, height], update)
   useEventListener(globalThis.document, 'focusout', () => {
     clearTimeout(timer)
     timer = setTimeout(update, KEYBOARD_CLOSE_MS)
@@ -83,11 +93,12 @@ function trackLow(height: Ref<number>): Ref<boolean> {
 function state(): SharedState {
   shared ??= effectScope(true).run(() => {
     const { width, height } = useWindowSize()
+    const coarsePointer = useMediaQuery('(pointer: coarse)')
     return {
       width,
       height,
-      isLow: trackLow(height),
-      coarsePointer: useMediaQuery('(pointer: coarse)'),
+      isLow: trackLow(width, height, coarsePointer),
+      coarsePointer,
       // No hover for a finger; a stylus or a mouse next to a touch screen can
       // still hover, so this is not simply the opposite of coarsePointer
       canHover: useMediaQuery('(hover: hover)'),

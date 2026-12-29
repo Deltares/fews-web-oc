@@ -654,9 +654,15 @@ const layout = computed(() => (framed.value ? 'framed' : 'classic'))
 }
 
 /* In a low window all bars are as high as a button for a finger, or less */
-.weboc-layout[data-low]
+.weboc-layout[data-low][data-layout]
   :is(.weboc-app-bar, .weboc-drawer-brand, .weboc-drawer-header) {
   min-height: min(var(--ui-toolbar-height), 2.75rem);
+}
+
+/* Also when a style sheet of the organisation makes it higher, which is for
+   the logo that is not in it now */
+.weboc-layout[data-low][data-layout] .weboc-app-bar:not(.weboc-drawer-brand) {
+  height: auto;
 }
 
 /* Below Tailwind's sm breakpoint, as the xs of useBreakpoints. The title gets

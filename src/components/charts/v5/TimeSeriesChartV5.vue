@@ -1363,6 +1363,13 @@ defineExpose({ getSvgElement, getImage })
   max-height: none;
 }
 
+/* The plot follows the height of the chart. As it was drawn it would count in
+   `min-content` above, and keep the chart as high as it once was. */
+.chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile)
+  .chart-container {
+  contain: size;
+}
+
 .chart-v5.low {
   scroll-snap-align: start;
 }
