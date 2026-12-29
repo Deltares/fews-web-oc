@@ -16,9 +16,16 @@
       v-if="viewMode === 'img'"
       :src="src"
       :alt="props.product?.attributes.name ?? 'Product'"
+      :class="paperClass"
+      @load="onPaperLoad"
     />
     <template v-if="['html', 'pdf', 'iframe'].includes(viewMode)">
-      <iframe :src="src" title="Document Viewer" @load="restoreFrameStyles" />
+      <iframe
+        :src="src"
+        title="Document Viewer"
+        :class="paperClass"
+        @load="(restoreFrameStyles($event), onPaperLoad($event))"
+      />
     </template>
   </template>
 </template>
@@ -31,6 +38,7 @@ import { configManager } from '@/services/application-config'
 import { ProductMetaDataType } from '@/services/useProducts/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDocumentPaper } from '@/services/useDocumentPaper'
 import { getProductURL } from '@/components/products/productTools'
 import { fetchProductBlob } from '@/lib/products/requests'
 import { getFileExtension, getViewMode } from '@/lib/products'
@@ -39,6 +47,10 @@ interface Props {
   product: ProductMetaDataType | undefined
 }
 const props = defineProps<Props>()
+const emit = defineEmits<{
+  /** Whether the button for the original paper is of use */
+  dimmable: [isDimmable: boolean]
+}>()
 const { t } = useI18n()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
@@ -50,6 +62,10 @@ const viewMode = computed(() =>
 const isLoading = ref(true)
 const hasError = ref(false)
 const src = ref('')
+const { paperClass, onPaperLoad } = useDocumentPaper({
+  src: () => src.value,
+  onDimmable: (isDimmable) => emit('dimmable', isDimmable),
+})
 // Only the answer of the last request counts
 let latestRequest = 0
 
@@ -77,6 +93,11 @@ watch(
 </script>
 
 <style scoped>
+/* An image can be transparent */
+img {
+  background-color: white;
+}
+
 iframe {
   border: none;
 }

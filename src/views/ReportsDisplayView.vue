@@ -9,6 +9,7 @@
       :report="selectedReport"
       :item="selectedItem"
       :compact="!!panel"
+      :dimmable="isDimmable && !!src"
       @select-report="select"
       @select-item="(item) => selectedReport && select(selectedReport, item)"
       @download="downloadFile"
@@ -44,6 +45,7 @@
         :src="src"
         :title="frameTitle"
         class="report-display-view__item tw:w-full"
+        @dimmable="isDimmable = $event"
       />
     </section>
   </div>
@@ -164,6 +166,7 @@ const {
 } = useReport(baseUrl, selectedItem)
 
 const src = ref('')
+const isDimmable = ref(false)
 
 function revokeSrc() {
   if (src.value) {

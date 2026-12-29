@@ -114,6 +114,10 @@
       <div
         :class="compact ? 'report-toolbar__buttons--compact' : 'tw:contents'"
       >
+        <OriginalPaperButton
+          v-if="dimmable"
+          :compact="compact || toolbarWidth < TIGHT_WIDTH_PX"
+        />
         <UiIconButton
           v-if="settings.downloadReport && item"
           icon="mdi-download"
@@ -127,6 +131,7 @@
 </template>
 
 <script setup lang="ts">
+import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { fieldLabelClasses } from '@/components/ui/field/classes'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
@@ -158,6 +163,8 @@ interface Props {
    * the buttons after it.
    */
   compact?: boolean
+  /** The report is white paper, which is dimmed in the dark theme */
+  dimmable?: boolean
 }
 
 const props = defineProps<Props>()

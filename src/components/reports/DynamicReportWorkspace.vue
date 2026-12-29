@@ -76,6 +76,10 @@
           >
             {{ t('dynamicReport.addScreenshot') }}
           </UiButton>
+          <OriginalPaperButton
+            v-if="isDimmable && report.html"
+            :compact="toolbarWidth < WIDE_WIDTH_PX"
+          />
           <template v-if="showExport && report.html">
             <UiMenu v-if="isNarrow">
               <UiMenuTrigger
@@ -166,6 +170,7 @@
         class="tw:flex-1 tw:min-h-0"
         :style="isEditing ? { paddingTop: `${formattingSpace}px` } : undefined"
         @update="setBody"
+        @dimmable="isDimmable = $event"
         @styles-loaded="(failedCount) => (isStyleMissing = failedCount > 0)"
       >
         <template #node="{ node }">
@@ -213,6 +218,7 @@
 </template>
 
 <script setup lang="ts">
+import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -264,6 +270,8 @@ interface Props {
 // Below this width of the toolbar, two export buttons do not fit next to the
 // other controls
 const NARROW_WIDTH_PX = 560
+// From this width there is also room for the text of the paper button
+const WIDE_WIDTH_PX = 900
 
 const props = withDefaults(defineProps<Props>(), { showToolbar: true })
 const emit = defineEmits<{ 'close-export': [] }>()
@@ -303,6 +311,7 @@ const showScreenshotDialog = ref(false)
 const screenshotError = ref('')
 const printError = ref('')
 const isStyleMissing = ref(false)
+const isDimmable = ref(false)
 const isDiscardDialogOpen = ref(false)
 const isLeaveDialogOpen = ref(false)
 

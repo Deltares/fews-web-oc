@@ -4,7 +4,7 @@
   <section
     ref="root"
     class="dynamic-report-root tw:overflow-auto"
-    :class="{ 'v-theme--light': isPaper }"
+    :class="[{ 'v-theme--light': isPaper }, isDimmable && dimmedClass]"
     :data-theme="isPaper ? 'light' : undefined"
     :style="{ backgroundColor: canvasColor ?? (isPaper ? '#fff' : undefined) }"
     :aria-label="reportName"
@@ -48,6 +48,8 @@ import {
   findDynamicReportNodes,
 } from '@/lib/dynamic-report/nodes'
 import { lowerPageHeadings } from '@/directives/belowPageHeading'
+import { isDarkColor } from '@/lib/css/darkDocument'
+import { usePaperDimming } from '@/services/useDocumentPaper'
 import { useDark } from '@/services/useDark'
 import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
@@ -78,6 +80,8 @@ const emit = defineEmits<{
   update: [html: string]
   /** The report is shown, with or without all of its style sheets */
   'styles-loaded': [failedCount: number]
+  /** Whether the button for the original paper is of use */
+  dimmable: [isDimmable: boolean]
 }>()
 
 defineSlots<{
@@ -131,6 +135,16 @@ function updateCanvasColor(container: HTMLElement) {
   canvasColor.value =
     styling.value === 'isolated' && isOpaque ? backgroundColor : undefined
 }
+
+// Paper that is not dark itself is dimmed in the dark theme
+const { canDim, dimmedClass } = usePaperDimming()
+const isDimmable = computed(
+  () =>
+    canDim.value &&
+    isPaper.value &&
+    !(canvasColor.value && isDarkColor(canvasColor.value)),
+)
+watch(isDimmable, (value) => emit('dimmable', value), { immediate: true })
 
 const imageStorage = new InlineReportImageStorage()
 

@@ -258,6 +258,13 @@
     "group": "UI"
   },
   {
+    "id": "ui.dimDocuments",
+    "type": "boolean",
+    "label": "Dim white documents in the dark theme",
+    "value": true,
+    "group": "UI"
+  },
+  {
     "id": "ui.singleKeyShortcuts",
     "type": "boolean",
     "label": "Single key shortcuts",

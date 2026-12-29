@@ -13,7 +13,7 @@
       @close="onClose"
     />
     <template v-else>
-      <UiToolbar>
+      <UiToolbar class="tw:flex-wrap">
         <slot name="toolbar-start" />
         <template v-if="viewMode === 'html' && editPermissions">
           <UiButton
@@ -62,6 +62,10 @@
           </UiMenu>
         </template>
         <UiSpacer />
+        <OriginalPaperButton
+          v-if="isDimmable && src && !hasError"
+          :compact="mobile"
+        />
         <UiToolbarItems label="Product downloads">
           <UiIconButton
             icon="mdi-download"
@@ -77,7 +81,8 @@
         :src="src"
         title="Document Viewer"
         class="pdf-iframe tw:min-h-0 tw:w-full tw:flex-1"
-        @load="restoreFrameStyles"
+        :class="paperClass"
+        @load="(restoreFrameStyles($event), onPaperLoad($event))"
       ></iframe>
       <div
         v-else
@@ -92,11 +97,14 @@
           v-else-if="viewMode === 'img'"
           :src="src"
           :alt="product?.attributes.name ?? 'Product'"
+          :class="paperClass"
+          @load="onPaperLoad"
         />
         <ReactiveIframe
           v-else-if="viewMode === 'html'"
           :src="src"
           class="products-browser-view__item"
+          @dimmable="isDimmable = $event"
         ></ReactiveIframe>
         <slot v-else name="placeholder" :isLoading="isLoading" />
       </div>
@@ -127,6 +135,7 @@ import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import { getFileExtension, getViewMode } from '@/lib/products'
 import { configManager } from '@/services/application-config'
+import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import EditReport from '@/components/reports/EditReport.vue'
 import ReportViewState from '@/components/reports/ReportViewState.vue'
 import DOMPurify from 'dompurify'
@@ -136,6 +145,8 @@ import {
   getContentType,
   postProduct,
 } from '@/lib/products/requests'
+import { useBreakpoints } from '@/services/useBreakpoints'
+import { useDocumentPaper } from '@/services/useDocumentPaper'
 import { useReportActions } from '@/services/useReportActions'
 import { clickDownloadUrl } from '@/lib/download'
 import { isLocalProduct } from '@/lib/products/local'
@@ -178,6 +189,13 @@ const isEditing = ref(false)
 const isLoading = ref(false)
 const hasError = ref(false)
 const productArea = useTemplateRef<HTMLElement>('productArea')
+
+const { mobile } = useBreakpoints()
+const isDimmable = ref(false)
+const { paperClass, onPaperLoad } = useDocumentPaper({
+  src: () => src.value,
+  onDimmable: (value) => (isDimmable.value = value),
+})
 
 const { t } = useI18n()
 const alertsStore = useAlertsStore()
@@ -403,6 +421,8 @@ onBeforeUnmount(onClose)
 
 img {
   box-sizing: border-box;
+  /* An image can be transparent */
+  background-color: white;
   margin: auto;
   box-shadow: 0 0.5mm 2mm rgba(0, 0, 0, 0.3);
   position: absolute;

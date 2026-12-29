@@ -22,6 +22,7 @@
       :class="saving && 'tw:opacity-50'"
     />
     <div class="tw:flex-1" />
+    <OriginalPaperButton v-if="canDim" compact size="sm" class="tw:mr-1" />
     <UiButton
       @click="onSave"
       variant="filled"
@@ -38,7 +39,12 @@
       @click="onClose"
     />
   </div>
-  <UiThemeProvider with-background theme="light" class="tw:flex-1 tw:relative">
+  <UiThemeProvider
+    with-background
+    theme="light"
+    class="tw:flex-1 tw:relative"
+    :class="dimmedClass"
+  >
     <editor-content :editor="editor" />
   </UiThemeProvider>
 </template>
@@ -47,18 +53,21 @@
 import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { extensions } from '@/components/reports/tiptap/extensions'
 import TableMenu from '@/components/reports/tiptap/TableMenu.vue'
 import UnsavedChangesGuard from '@/components/reports/UnsavedChangesGuard.vue'
 import ConfirmModal from '@/components/reports/ConfirmModal.vue'
+import { usePaperDimming } from '@/services/useDocumentPaper'
 import { setDocumentStyles } from '@/lib/css/documentStyles'
 import { useI18n } from 'vue-i18n'
 
 const REPORT_STYLES_ID = 'tiptap-injected-styles'
 
 const { t } = useI18n()
+const { canDim, dimmedClass } = usePaperDimming()
 
 const { modelValue, saving = false } = defineProps<{
   modelValue?: string

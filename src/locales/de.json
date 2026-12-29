@@ -63,6 +63,9 @@
       "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen."
     }
   },
+  "documents": {
+    "originalPaper": "Originalhelligkeit"
+  },
   "reports": {
     "report": "Bericht",
     "analysisTime": "Analysezeit",
@@ -493,6 +496,9 @@
             "classic": "Klassisch",
             "framed": "Gerahmt"
           }
+        },
+        "dimDocuments": {
+          "label": "Weiße Dokumente im dunklen Design abdunkeln"
         },
         "singleKeyShortcuts": {
           "label": "Tastenkürzel mit einer Taste"
