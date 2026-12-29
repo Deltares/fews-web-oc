@@ -1,6 +1,7 @@
 <template>
   <!-- The dates of the bar for who can't see it, and on hover -->
-  <div class="forecast-range" role="img" :aria-label="dates" :title="dates">
+  <div class="forecast-range" :title="dates">
+    <span class="tw:sr-only">{{ dates }}</span>
     <div class="forecast-range__track tw:bg-(--ui-border)"></div>
     <div
       v-if="startForecastTime"

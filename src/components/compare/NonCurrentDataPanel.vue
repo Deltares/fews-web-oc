@@ -3,9 +3,9 @@
     <div class="tw:flex tw:shrink-0 tw:flex-col tw:gap-2 tw:p-2">
       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <template v-if="runs.picked.length > 0">
-          <span role="status" class="tw:text-sm tw:font-semibold">
+          <output class="tw:text-sm tw:font-semibold">
             {{ t('workflow.pickedCount', { count: runs.picked.length }) }}
-          </span>
+          </output>
           <UiButton
             size="sm"
             :aria-label="t('workflow.clearPickedRuns')"
@@ -339,10 +339,9 @@ const list = useTemplateRef('list')
  */
 async function keepFocus(taskRunId: string): Promise<void> {
   const active = document.activeElement
-  const card = active?.closest('[data-task-run-id]')
+  const card = active?.closest<HTMLElement>('[data-task-run-id]')
   const isKeyboard =
-    card?.getAttribute('data-task-run-id') === taskRunId &&
-    active?.matches(':focus-visible')
+    card?.dataset.taskRunId === taskRunId && active?.matches(':focus-visible')
   if (!isKeyboard) return
   const place = () =>
     rows.value.findIndex((row) => row.key === runKey(taskRunId))

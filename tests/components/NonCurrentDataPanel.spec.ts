@@ -200,11 +200,9 @@ test('shows the current run as a mark and the picks on top', async ({
       }),
     ).toHaveCount(1)
   }
-  await expect(
-    cards
-      .nth(1)
-      .getByRole('img', { name: /^Hindcast from .*, T0 .*, forecast to / }),
-  ).toBeAttached()
+  // The dates of the thin bar, on hover and for a screen reader
+  const dates = /^Hindcast from .*, T0 .*, forecast to /
+  await expect(cards.nth(1).getByTitle(dates)).toHaveText(dates)
 
   await component.getByRole('button', { name: 'Clear picked runs' }).click()
   await expect(component.getByText('2 picked')).toHaveCount(0)
