@@ -198,9 +198,28 @@ it('does not go by itself to a pick that leaves the maps', async () => {
   await nextTick()
   expect(taskRunId.value).toBeUndefined()
 
-  // Also a map that shows the current run stays on it
+  // Without picks the map follows the current run, also when one was chosen
   taskRunId.value = 'current'
   store.toggleTaskRun(run('quiet', 1))
   await nextTick()
-  expect(taskRunId.value).toBe('current')
+  expect(taskRunId.value).toBeUndefined()
 })
+
+it.each(['quiet', 'current'])(
+  'stays on the %s run that the user put it on at a first tick',
+  async (chosen) => {
+    const taskRunId = ref<string>()
+    useTaskRunSelection(taskRunId)
+    const store = useTaskRunsStore()
+    store.toggleTaskRun(run('quiet', 1), { leaveMaps: true })
+    await nextTick()
+    taskRunId.value = chosen
+    store.toggleTaskRun(run('a', 2))
+    await nextTick()
+    expect(taskRunId.value).toBe(chosen)
+
+    store.clearSelectedTaskRuns()
+    await nextTick()
+    expect(taskRunId.value).toBeUndefined()
+  },
+)

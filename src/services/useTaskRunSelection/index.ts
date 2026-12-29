@@ -26,25 +26,28 @@ export function useTaskRunSelection(
   const taskRunsStore = useTaskRunsStore()
   const taskRuns = computed(() => taskRunsStore.sortedSelectedTaskRuns)
 
-  // Both only go to picks that do not leave the maps, see `toggleTaskRun`
+  // By itself a map only goes to a first tick, and not away from a run that the
+  // user put it on. Not to a pick that leaves the maps, see `toggleTaskRun`
   watch(
     () => taskRunsStore.mapTaskRunIds.length,
     (count, oldCount) => {
-      if (count > 0 && oldCount === 0) {
+      if (count > 0 && oldCount === 0 && taskRunId.value === undefined) {
         taskRunId.value = taskRunsStore.mapTaskRunIds[0]
       }
     },
   )
 
-  // Only away from a run that was picked and is no longer: the current run
-  // that the user chose stays, as long as there are picks to choose from
+  // Without picks there is no control to leave a run with, so the map follows
+  // the current run again. With picks only away from a run that no longer is one
   watch(
-    [() => taskRunsStore.selectedTaskRunIds, () => taskRunsStore.mapTaskRunIds],
-    ([ids, mapIds], [oldIds, oldMapIds]) => {
+    () => taskRunsStore.selectedTaskRunIds,
+    (ids, oldIds) => {
       const shown = taskRunId.value
-      if (!shown || ids.includes(shown)) return
-      const isCleared = ids.length === 0 && oldMapIds.length > 0
-      if (isCleared || oldIds.includes(shown)) taskRunId.value = mapIds[0]
+      if (!shown) return
+      const isGone = oldIds.includes(shown) && !ids.includes(shown)
+      if (ids.length === 0 ? oldIds.length > 0 : isGone) {
+        taskRunId.value = taskRunsStore.mapTaskRunIds[0]
+      }
     },
   )
 

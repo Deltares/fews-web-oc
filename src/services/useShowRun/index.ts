@@ -15,6 +15,7 @@ import {
   type TaskRun,
 } from '@/lib/taskruns'
 import { configManager } from '@/services/application-config'
+import { useMapRunsStore } from '@/stores/mapRuns'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
@@ -90,7 +91,11 @@ export function useShowRun() {
     if (!found) return isKnown ? 'noData' : 'unknown'
     taskRunsStore.renewTaskRuns([found])
     if (found.isCurrent) {
-      const isBehind = hasMap.value && taskRunsStore.mapTaskRunIds.length > 0
+      // A map that shows a picked run does not show this one
+      const { shownIds } = useMapRunsStore()
+      const isBehind = taskRunsStore.selectedTaskRunIds.some(
+        (id) => id !== found.taskRunId && shownIds.has(id),
+      )
       return isBehind ? 'currentBehindPicked' : 'current'
     }
     await pick(found)
