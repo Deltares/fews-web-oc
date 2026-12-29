@@ -11,7 +11,7 @@ const TITLES = {
 const GAP = 4
 
 /** A unit at the end: "Water level (m NAP)" or "Discharge [m3/s]" */
-const UNIT = /\s*(\([^()]*\)|\[[^[\]]*\])$/
+const UNIT = /(\([^()]*\)|\[[^[\]]*\])$/
 
 /**
  * A title that fits in `room`: cut off with "…", before the unit at its end
@@ -34,7 +34,8 @@ export function fitAxisTitle(
   const match = UNIT.exec(title)
   const unit = match?.[1]
   if (unit) {
-    const withUnit = cut(title.slice(0, match.index), ` ${unit}`)
+    const name = title.slice(0, match.index).trimEnd()
+    const withUnit = cut(name, ` ${unit}`)
     if (withUnit) return withUnit
     if (fits(unit)) return unit
   }
