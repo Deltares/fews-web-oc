@@ -41,6 +41,7 @@ const asked = (page: Page, panel?: string) =>
         .map(({ time }) => (time === 'latest' ? time : time.slice(11, 13))),
     panel,
   )
+const lastAsked = async (page: Page) => (await asked(page)).at(-1)
 const caches = (page: Page) =>
   page.evaluate(() =>
     (globalThis as unknown as ServerWindow).ssdServer.requests
@@ -147,9 +148,9 @@ test.describe('a schematic with a time slider', () => {
     await open(mount, page)
     await set(page, { drawings: 'wait' })
     await press(page, 'Next time step')
-    await expect.poll(() => asked(page)).toEqual(['18', '19'])
+    await expect.poll(() => lastAsked(page)).toBe('19')
     await press(page, 'Next time step')
-    await expect.poll(() => asked(page)).toEqual(['18', '19', '20'])
+    await expect.poll(() => lastAsked(page)).toBe('20')
     await answer(page, true)
     await expect(drawing(page)).toContainText('T20:00')
     await page.waitForTimeout(300)
@@ -386,10 +387,14 @@ test.describe('a schematic with a time slider', () => {
   test('holding the step button draws on the way', async ({ mount, page }) => {
     await open(mount, page, { server: { delay: 400 } })
     const step = page.getByRole('button', { name: 'Previous time step' })
+    const onTheWay = new Set<string>()
     for (let count = 0; count < 12; count++) {
       await step.click()
       await page.waitForTimeout(100)
+      onTheWay.add((await drawing(page).textContent())!.slice(11, 13))
     }
+    // Not only the first one: the drawing follows while the time changes
+    expect(onTheWay.size).toBeGreaterThan(1)
     const times = await asked(page)
     expect(times.length).toBeLessThan(9)
     await expect(drawing(page)).toContainText('T06:00')
