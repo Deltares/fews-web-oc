@@ -82,7 +82,10 @@ function showOnPage() {
   showShortcutHints()
 }
 
-const hasTimeKeys = computed(() => open.value && hasShownTimeSlider())
+// Kept while the dialog closes, so that the list does not shrink as it goes
+const hasTimeKeys = computed<boolean>((previous) =>
+  open.value ? hasShownTimeSlider() : !!previous,
+)
 const groups = computed(() =>
   shortcutGroups().filter(({ group }) => group !== 'time' || hasTimeKeys.value),
 )
