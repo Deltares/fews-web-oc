@@ -14,6 +14,7 @@ import {
   getDisplayTaskRunIds,
   getRunAge,
   getRunKeys,
+  getStyledRunKeys,
   getLegendRunIndexes,
   getReplacedRunIds,
   getRunIndex,
@@ -804,6 +805,19 @@ describe('getRunKeys', () => {
     ).toEqual([undefined, 'a', 'a', 'b'])
   })
 
+  it('leaves out the import of measurements beside several numbered runs', () => {
+    const items = [
+      run('Measured', 'import'),
+      run('Rain [1]', 'a'),
+      run('Rain [2]', 'b'),
+      run('Hindcast', 'b'),
+    ]
+    expect(getRunKeys(items)).toEqual([undefined, 'a', 'b', 'b'])
+    // Also where the first run is not, as on another axis
+    const legend = 'Model: [1] a\nModel: [2] b'
+    expect(getRunKeys([items[0], items[2]], legend)).toEqual([undefined, 'b'])
+  })
+
   it('has a run without a number beside one with a higher number', () => {
     expect(
       getRunKeys([run('Measured'), run('Rain', 'a'), run('Rain [2]', 'b')]),
@@ -822,5 +836,46 @@ describe('getRunKeys', () => {
       'import',
       'a',
     ])
+  })
+})
+
+describe('getStyledRunKeys', () => {
+  const item = (id: string, name: string, taskRunId?: string, of?: string) => ({
+    id,
+    name,
+    taskRunId,
+    previousRunOf: of,
+    isPreviousRun: of !== undefined,
+  })
+
+  it('has no run that can be the import of measurements', () => {
+    const items = [item('m', 'Measured', 'import'), item('q', 'Rain', 'a')]
+    expect(getStyledRunKeys(items)).toEqual([undefined, undefined])
+    // The previous run and its own one are runs for certain
+    expect(getStyledRunKeys([...items, item('p', 'Rain', 'b', 'q')])).toEqual([
+      undefined,
+      'a',
+      'b',
+    ])
+  })
+
+  it('has the runs with series of one name, which look the same otherwise', () => {
+    expect(
+      getStyledRunKeys([
+        item('m', 'Measured', 'import'),
+        item('q', 'Rain', 'a'),
+        item('r', 'Rain', 'b'),
+      ]),
+    ).toEqual([undefined, 'a', 'b'])
+  })
+
+  it('has the numbered runs', () => {
+    expect(
+      getStyledRunKeys([
+        item('m', 'Measured', 'import'),
+        item('q', 'Rain [1]', 'a'),
+        item('r', 'Rain [2]', 'b'),
+      ]),
+    ).toEqual([undefined, 'a', 'b'])
   })
 })

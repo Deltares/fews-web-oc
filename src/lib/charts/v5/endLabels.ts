@@ -38,6 +38,8 @@ export interface PlotLine {
   yScale: string
   /** The values of the line in view, the last one is its end */
   points: LinePoint[]
+  /** Drawn as dots, without a line between them */
+  isDots?: boolean
 }
 
 export interface LineEnd extends PlotLine {
@@ -57,6 +59,8 @@ export const END_LABEL_SIZE = 12
 /** The height of a row of labels, so that they do not touch */
 const ROW = 14
 const GAP = 4
+/** Half the width of a dot */
+const DOT = 3
 
 const isValue = (event: SeriesData) =>
   event.x !== null &&
@@ -99,7 +103,7 @@ interface ShownLine extends PlotLine {
   item: ChartSeries
 }
 
-/** The lines that are in view, also those without a run */
+/** The lines that are in view, also those without a run, and measurements as dots */
 export function getPlotLines(
   config: ChartConfig,
   resources: Record<string, Series>,
@@ -108,20 +112,21 @@ export function getPlotLines(
 ): ShownLine[] {
   const yScales = getYScales(config.yAxis)
   return config.series.flatMap((item, index) => {
-    if (item.type !== 'line') return []
+    if (item.type !== 'line' && item.type !== 'marker') return []
     if (item.visibleInPlot === false || isHidden(item, index)) return []
     const points = findPoints(item, resources, view)
     if (!points) return []
     const id = item.runLine && `end-label:${item.runLine.line}`
-    return [{ id, item, points, yScale: getYScaleId(item, yScales) }]
+    const isDots = item.type === 'marker'
+    return [{ id, item, points, isDots, yScale: getYScaleId(item, yScales) }]
   })
 }
 
 /** The end in view of each line of a run, once for a hindcast and its forecast */
 export function getLineEnds(lines: ShownLine[]): LineEnd[] {
   const ends = new Map<string, LineEnd>()
-  for (const { id, item, points, yScale } of lines) {
-    if (!id || !item.runLine) continue
+  for (const { id, item, points, isDots, yScale } of lines) {
+    if (!id || !item.runLine || isDots) continue
     const known = ends.get(id)
     if (known && known.points.at(-1)!.time >= points.at(-1)!.time) continue
     const { stroke } = item.style
@@ -219,11 +224,13 @@ export function placeEndLabels(
     previous = [],
   }: EndLabelOptions,
 ): EndLabel[] {
-  const getPath = ({ points, yScale }: PlotLine): Path =>
-    points.map((point) => ({
+  const getPath = ({ points, yScale, isDots }: PlotLine): Path => {
+    const path = points.map((point) => ({
       ...project(point, yScale),
       isAfterGap: point.isAfterGap,
     }))
+    return isDots ? joinDots(path) : path
+  }
   const lines = ends.map((end): Line => ({
     end,
     id: end.id,
@@ -288,6 +295,18 @@ export function placeEndLabels(
     const place = places.get(line)
     return place ? [toLabel(line, place)] : []
   })
+}
+
+/** Dots with no room for a number between them as a line, others by themselves */
+function joinDots(path: Path): Path {
+  const isJoined = (a?: Point, b?: Point) => a && b && b.x - a.x <= ROW
+  return path.flatMap(({ x, y }, index) => [
+    ...(isJoined(path[index - 1], path[index])
+      ? []
+      : [{ x: x - DOT, y, isAfterGap: true }]),
+    { x, y },
+    ...(isJoined(path[index], path[index + 1]) ? [] : [{ x: x + DOT, y }]),
+  ])
 }
 
 /** Beside the end of a line that has room there */

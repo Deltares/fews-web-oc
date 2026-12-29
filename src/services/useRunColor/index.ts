@@ -1,4 +1,5 @@
 import { shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { usePlaceTheme } from '@/components/ui/theme/placeTheme'
 import {
   adjustTableHeaderColor,
   resolveChartColorContext,
@@ -20,7 +21,9 @@ export function useRunColor(
   color: MaybeRefOrGetter<string | undefined>,
   element: MaybeRefOrGetter<Element | null | undefined>,
 ) {
-  const { name: theme } = useTheme()
+  const { name: appTheme } = useTheme()
+  // The controls of a map have the theme of the base map
+  const placeTheme = usePlaceTheme()
   const userSettings = useUserSettingsStore()
   const systemTime = useSystemTimeStore()
   const adjusted = shallowRef(toValue(color))
@@ -30,15 +33,16 @@ export function useRunColor(
       [
         toValue(color),
         toValue(element),
-        theme.value,
+        appTheme.value,
+        placeTheme?.value ?? appTheme.value,
         userSettings.chartEngine === 'v5'
           ? userSettings.chartColorContrast
           : 'none',
         systemTime.hasServerTime,
       ] as const,
-    ([own, target, themeName, contrast, hasFutureTint]) => {
+    ([own, target, theme, place, contrast, hasFutureTint]) => {
       const context = resolveChartColorContext(
-        themeName,
+        theme,
         contrast,
         target,
         hasFutureTint,
@@ -47,7 +51,7 @@ export function useRunColor(
       const surface = resolveColorOnElement(SURFACE, target)
       adjusted.value = adjustTableHeaderColor(
         inChart,
-        { theme: themeName, background: surface, colorContrast: contrast },
+        { theme: place, background: surface, colorContrast: contrast },
         target,
       )
     },

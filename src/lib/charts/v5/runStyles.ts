@@ -1,6 +1,6 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import type { DisplayRun } from '@/lib/runs/displayRuns'
+import { getStyledRunKeys, type DisplayRun } from '@/lib/runs/displayRuns'
 import { getSeriesRuns } from '@/lib/runs/seriesRuns'
 import {
   createSeriesLookup,
@@ -167,8 +167,9 @@ export function addRunStyles({
   const keyOf = new Map<ChartSeries, string>()
   const runOfKey = new Map<string, DisplayRun>()
   const found = getSeriesRuns(all, getSeries, runs, forecastLegend)
+  const styledKeys = getStyledRunKeys(all, forecastLegend)
   for (const [index, { key, run } = {}] of found.entries()) {
-    if (key === undefined) continue
+    if (key === undefined || styledKeys[index] === undefined) continue
     keyOf.set(all[index], key)
     if (run) runOfKey.set(key, run)
   }

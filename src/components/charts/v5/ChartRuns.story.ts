@@ -137,6 +137,8 @@ export const Runs = defineComponent({
     members: { type: Number, default: 0 },
     /** A line of measurements just below that of the first run */
     measured: { type: Boolean, default: false },
+    /** Those are dots, as FEWS has them without a line */
+    dots: { type: Boolean, default: false },
     /** The value of a threshold */
     level: { type: Number, default: undefined },
     placement: { type: String, default: 'above chart' },
@@ -237,7 +239,8 @@ export const Runs = defineComponent({
           }),
         ).flat(),
       )
-      if (props.measured) series.push(MEASURED)
+      if (props.measured)
+        series.push({ ...MEASURED, type: props.dots ? 'marker' : 'line' })
       if (props.level !== undefined)
         series[0].thresholds = [toLevel(props.level)]
       return {

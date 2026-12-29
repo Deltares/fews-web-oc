@@ -52,7 +52,7 @@ function style(
   series: ChartSeries[],
   {
     runs = [run(1), run(2), run(3)],
-    forecastLegend = LEGEND as string | undefined,
+    forecastLegend = LEGEND,
     resources = {} as Record<string, Series>,
     severalLines = new Set<string>(),
   } = {},
@@ -187,6 +187,29 @@ describe('addRunStyles', () => {
     },
   )
 
+  it('leaves measurements as FEWS gives them, also with a task run', () => {
+    const measured = line('Observed', 'm', { taskRunId: 'import' })
+    const imported = run(9, { taskRunId: 'import', index: undefined })
+    const runs = [run(1), run(2), imported]
+    const { series } = style(
+      [
+        measured,
+        line('Q [1]', 'a', { taskRunId: 'run-1' }),
+        line('Q [2]', 'b', { taskRunId: 'run-2' }),
+      ],
+      { runs },
+    )
+    expect(series[0]).toEqual(measured)
+    expect(series[2].style['stroke-dasharray']).toBe('9 4')
+
+    // Nor with one run without a number beside them
+    const { charts, styled } = style(
+      [measured, line('Q', 'a', { taskRunId: 'run-1' })],
+      { runs, forecastLegend: '' },
+    )
+    expect(styled).toBe(charts)
+  })
+
   it('says in words that a run is a what-if', () => {
     const runs = [run(1), run(2, { isWhatIf: true })]
     const { series } = style([line('Q [1]', 'a'), line('Q [2]', 'b')], { runs })
@@ -195,7 +218,7 @@ describe('addRunStyles', () => {
 
   it('never gives two runs one entry in the legend', () => {
     const t0 = new Date(Date.UTC(2026, 11, 28))
-    const unnumbered = { forecastLegend: undefined }
+    const unnumbered = { forecastLegend: '' }
     const items = ['run-1', 'run-2'].map((taskRunId) =>
       line('Q', taskRunId, { taskRunId }),
     )
@@ -220,7 +243,7 @@ describe('addRunStyles', () => {
       line('Q', taskRunId, { taskRunId }),
     )
     const runs = [1, 2].map((index) => run(index, { index: undefined }))
-    const { series } = style(items, { forecastLegend: undefined, runs })
+    const { series } = style(items, { forecastLegend: '', runs })
     expect(series[1].runLine).toBeUndefined()
     expect(series[1].style['stroke-dasharray']).toBe('9 4')
   })

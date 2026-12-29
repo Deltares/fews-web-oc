@@ -6,6 +6,7 @@ import { defineComponent, h, ref, type PropType } from 'vue'
 
 import NonCurrentDataPanel from './NonCurrentDataPanel.vue'
 import { storyTaskRun } from '@/components/tasks/taskRunStoryFixtures'
+import UiThemeProvider from '@/components/ui/theme/UiThemeProvider.vue'
 import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import type { TaskRun } from '@/lib/taskruns'
@@ -78,6 +79,8 @@ export const Runs = defineComponent({
       default: () => ['#2e7d32', '#ffa000', '#8e24aa', '#00838f', '#c62828'],
     },
     map: Boolean,
+    /** The theme of the base map, that of the page without; a button changes it */
+    mapTheme: { type: String as PropType<'light' | 'dark'> },
     width: { type: Number, default: 400 },
     height: { type: Number, default: 640 },
     locale: { type: String, default: 'en-GB' },
@@ -98,6 +101,7 @@ export const Runs = defineComponent({
     useShownRunsStore().setRuns('story', props.numbers)
 
     const mapRunId = ref<string>()
+    const mapTheme = ref(props.mapTheme)
     const selection = props.map ? useTaskRunSelection(mapRunId) : undefined
     const isReady = useWorkflowsReady()
 
@@ -112,7 +116,18 @@ export const Runs = defineComponent({
           [isReady.value ? h(NonCurrentDataPanel) : null],
         ),
         selection
-          ? h('div', [
+          ? h(UiThemeProvider, { theme: mapTheme.value }, () => [
+              mapTheme.value &&
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    onClick: () =>
+                      (mapTheme.value =
+                        mapTheme.value === 'dark' ? 'light' : 'dark'),
+                  },
+                  'Other base map',
+                ),
               h(TaskRunControl, {
                 taskRunId: mapRunId.value,
                 'onUpdate:taskRunId': (id: string | undefined) =>

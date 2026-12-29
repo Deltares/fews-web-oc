@@ -24,7 +24,9 @@
  * their theme from Vue, not the page: until they are migrated, wrap them in
  * a `v-theme-provider` with the same theme.
  */
-withDefaults(
+import { providePlaceTheme } from './placeTheme'
+
+const props = withDefaults(
   defineProps<{
     theme?: 'light' | 'dark'
     withBackground?: boolean
@@ -36,4 +38,5 @@ withDefaults(
     tag: 'div',
   },
 )
+providePlaceTheme(() => props.theme)
 </script>

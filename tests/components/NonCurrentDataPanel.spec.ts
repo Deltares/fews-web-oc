@@ -304,6 +304,48 @@ test('shows the color of a run on the dark and on the light theme', async ({
   await expectVisible('oldest')
 })
 
+test('shows the color of a run on a map that is not in the theme of the page', async ({
+  mount,
+  page,
+}) => {
+  await mockPeriods(page, [now, older])
+  await page.emulateMedia({ colorScheme: 'light' })
+  const component = await mount(runs, {
+    map: true,
+    mapTheme: 'light',
+    picked: [picked(older)],
+    colors: ['#1a1a5e'],
+  })
+  await mapButton(component, 'Yesterday evening').click()
+  const control = component.getByRole('button', { name: 'Select task run' })
+  const getContrast = () =>
+    control
+      .getByTestId('run-mark')
+      .locator('line')
+      .evaluate((line) => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--ui-surface)'
+        line.closest('button')!.append(probe)
+        const surface = getComputedStyle(probe).color
+        probe.remove()
+        return [getComputedStyle(line).stroke, surface]
+      })
+      .then(([line, surface]) =>
+        contrastRatio(rgb(line).formatHex(), rgb(surface).formatHex()),
+      )
+  await expect.poll(getContrast).toBeGreaterThan(10)
+
+  // Another base map, or one of which the style is loaded later
+  await component.getByRole('button', { name: 'Other base map' }).click()
+  await expect(
+    component.locator('[data-name="ui-theme-provider"]'),
+  ).toHaveAttribute('data-theme', 'dark')
+  await expect.poll(getContrast).toBeGreaterThanOrEqual(3)
+  // That of the page is as it was
+  const line = component.locator('[data-task-run-id="older"] line').first()
+  await expect(line).toHaveCSS('stroke', 'rgb(26, 26, 94)')
+})
+
 test('chooses which picked run is on the map, the same list as the map', async ({
   mount,
   page,

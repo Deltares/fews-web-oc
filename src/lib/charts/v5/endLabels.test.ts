@@ -105,6 +105,24 @@ describe('getLineEnds', () => {
 })
 
 describe('getPlotLines', () => {
+  it('has measurements that are dots, which have no number', () => {
+    const run = { text: '[1]', line: '0:0' }
+    const resources = { a: toSeries([1, 5], [2, 6]), b: toSeries([1, 5]) }
+    const config = chart(
+      line('a', run),
+      // The dots of the same run, and those of measurements
+      line('a', run, { type: 'marker' }),
+      line('b', undefined, { type: 'marker' }),
+    )
+    const lines = getPlotLines(config, resources, always, never)
+    expect(lines.map(({ id, isDots }) => [id, isDots])).toEqual([
+      ['end-label:0:0', false],
+      ['end-label:0:0', true],
+      [undefined, true],
+    ])
+    expect(getLineEnds(lines)).toHaveLength(1)
+  })
+
   it('has the lines without a run too, and both parts of a run', () => {
     const run = { text: '[1]', line: '0:0' }
     const resources = { a: toSeries([1, 5]), b: toSeries([1, 6]) }
@@ -257,6 +275,25 @@ describe('placeEndLabels', () => {
       plotLines: [flat('a', 50), near],
     })
     expect(other.a.y).toBeGreaterThan(50)
+  })
+
+  it('keeps off measurements that are dots', () => {
+    const own = flat('a', 50)
+    const placeBeside = (every: number, y: number) => {
+      const times = Array.from(
+        { length: 200 / every },
+        (_, index) => 20 + index * every,
+      )
+      const points = times.map((time): [number, number] => [time, y])
+      const dots = { ...line('', ...points), id: undefined, isDots: true }
+      return place([own], [], { plotLines: [own, dots] }).a
+    }
+    // Above the line, where the number is without them
+    for (const y of [38, 41, 44]) {
+      expect(placeBeside(10, y).y).toBeGreaterThan(50)
+      // There is room between dots that are far apart
+      expect(placeBeside(50, y)).toEqual({ x: 182, y: 41 })
+    }
   })
 
   it('is not on the line of a level', () => {
