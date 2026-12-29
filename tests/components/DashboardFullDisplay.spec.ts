@@ -271,7 +271,7 @@ test.describe('the full display of a dashboard panel', () => {
     await expect(slider).toHaveValue('0')
     await expect(
       component.getByTestId('slider-requested-unavailable'),
-    ).toHaveText(/^Requested time 20 Dec 2026, .* is not available here$/)
+    ).toHaveText(/^20 Dec 2026, .* is not available here$/)
     await expect
       .poll(() => requests.length, { timeout: 10_000 })
       .toBeGreaterThan(0)
@@ -721,6 +721,105 @@ test.describe('the full display of a dashboard panel', () => {
       expect(asked).toEqual([nearest])
     })
   }
+
+  for (const display of ['map', 'dashboard', 'report', 'schematic'] as const) {
+    const other = display === 'map' ? 'dashboard' : 'map'
+    /** The display, following the current time, with a link to another one */
+    async function follows(mount: Mount, page: Page) {
+      await mockDashboardWebService(page, {
+        reportTimes: true,
+        ssdTimes: true,
+      })
+      const mounted = await mountDashboard(mount, {
+        realDisplays: true,
+        path: paths[display],
+        links: [paths[other]],
+      })
+      const { component, slider } = mounted
+      await expect(slider).toHaveValue('10')
+      const goOn = () =>
+        component
+          .getByRole('button', { name: paths[other], exact: true })
+          .click()
+      const play = component.getByRole('button', { name: 'Play', exact: true })
+      return { ...mounted, goOn, play }
+    }
+
+    test(`playing chooses no time: ${display}`, async ({ mount, page }) => {
+      const { slider, follow, route, goOn, play } = await follows(mount, page)
+      await play.click()
+      await expect(slider).not.toHaveValue('10')
+      await goOn()
+      await expect(slider).toHaveValue('10')
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(route).toHaveText(paths[other])
+    })
+
+    test(`playing keeps the time that was chosen before: ${display}`, async ({
+      mount,
+      page,
+    }) => {
+      const { component, slider, route, goOn, play } = await follows(
+        mount,
+        page,
+      )
+      await component
+        .getByRole('button', { name: 'Previous time step' })
+        .click()
+      const time = new Date(mapTimes[9]).toISOString()
+      await expect(route).toHaveText(`${paths[display]}?time=${time}`)
+      await play.click()
+      await expect(slider).not.toHaveValue('9')
+      await goOn()
+      await expect(route).toHaveText(`${paths[other]}?time=${time}`)
+      await expect(slider).toHaveValue('9')
+    })
+
+    test(`following off chooses no time: ${display}`, async ({
+      mount,
+      page,
+    }) => {
+      const { slider, follow, route, goOn } = await follows(mount, page)
+      await follow.click()
+      await expect(follow).toHaveAttribute('aria-pressed', 'false')
+      await page.waitForTimeout(800)
+      await expect(route).toHaveText(paths[display])
+      await goOn()
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(route).toHaveText(paths[other])
+      await expect(slider).toHaveValue('10')
+    })
+  }
+
+  test('a time in the address of a dynamic report without times does no harm', async ({
+    mount,
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const time = new Date(mapTimes[5]).toISOString()
+    const report = `${paths.report}?time=${time}`
+    const { component, slider, route } = await mountDashboard(mount, {
+      realDisplays: true,
+      path: report,
+      links: [paths.map],
+    })
+    await expect(
+      component.getByText('All rivers are below the first level.'),
+    ).toBeVisible()
+    await expect(slider).toHaveCount(0)
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveCount(0)
+    await page.waitForTimeout(800)
+    await expect(route).toHaveText(report)
+    await component
+      .getByRole('button', { name: paths.map, exact: true })
+      .click()
+    await expect(route).toHaveText(`${paths.map}?time=${time}`)
+    await expect(slider).toHaveValue('5')
+    expect(errors).toEqual([])
+  })
 
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,

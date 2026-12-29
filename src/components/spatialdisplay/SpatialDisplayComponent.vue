@@ -438,6 +438,7 @@
       v-model:doFollowNow="doFollowNow"
       v-model:requestedDate="requestedDate"
       v-model:busy="isTimeBusy"
+      v-model:held="isTimeHeld"
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
       :isLoading="isLoading"
@@ -450,7 +451,7 @@
       :output="runOutput"
       :isCompared="!!keptLayer && showLayer"
       :isOtherShown="isKeptShown"
-      @timeChosen="chooseTime"
+      @playAbandoned="dropPlayedTime"
       @dataInfoOmitted="isDataInfoOmitted = $event"
     >
       <template #below-track>
@@ -718,8 +719,10 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  isHeld: isTimeHeld,
   holdTime,
   chooseTime,
+  dropPlayedTime,
   goToNearest,
   releaseTime,
 } = useDisplayTime(!props.independentContext && !hasProvidedSelectedDate())

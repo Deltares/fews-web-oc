@@ -16,7 +16,9 @@
           v-model:doFollowNow="doFollowNow"
           v-model:requestedDate="requestedDate"
           v-model:busy="isTimeBusy"
+          v-model:held="isTimeHeld"
           :dates="dates"
+          @playAbandoned="dropPlayedTime"
         />
       </div>
       <!-- With the chart behind the schematic, the buttons of the panel are
@@ -125,6 +127,8 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  isHeld: isTimeHeld,
+  dropPlayedTime,
   goToNearest,
 } = useDisplayTime(!hasProvidedSelectedDate(), systemTimeAuthority.now())
 const { selectedDate, dateTimeSliderEnabled } =

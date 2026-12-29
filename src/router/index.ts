@@ -1,6 +1,5 @@
 import {
   createRouter,
-  createWebHistory,
   RouteLocationNormalized,
   RouteRecordNormalized,
   RouteRecordRaw,
@@ -16,6 +15,7 @@ import { useConfigStore } from '../stores/config.ts'
 import { hasDefaultPath, type WebOcComponent } from '@/lib/fews-config/types.ts'
 import { loadCustomStyleSheet } from '@/services/useCustomStyleSheet/index.ts'
 import { handleStartupError } from '@/lib/startup/startup-error.js'
+import { createTimeHistory } from '@/services/useDisplayTime/formerTimes'
 
 const SystemMonitorDisplayView = () =>
   import('../views/SystemMonitorDisplayView.vue')
@@ -323,7 +323,7 @@ export const dynamicRoutes: Readonly<RouteRecordRaw[]> = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createTimeHistory(import.meta.env.BASE_URL),
   routes: routesBase,
 })
 

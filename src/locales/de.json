@@ -177,7 +177,7 @@
     "nextPeriod": "Nächster Zeitraum",
     "enterDateTime": "Datum und Uhrzeit eingeben",
     "skippedTime": "Diese Uhrzeit gibt es wegen der Umstellung auf Sommerzeit nicht",
-    "requestedUnavailable": "Angefragte Zeit {time} ist hier nicht verfügbar",
+    "requestedUnavailable": "{time} ist hier nicht verfügbar",
     "browserTime": "Browser Zeit",
     "browserTimeZone": "Zeitzone des Browsers",
     "days": "Tage",

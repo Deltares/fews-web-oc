@@ -562,7 +562,7 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByTestId('requested')).toHaveText(at(8))
     const note = component.getByTestId('slider-requested-unavailable')
     await expect(note).toHaveText(
-      /^Requested time 25 Dec 2026, \d{2}:00 \S+ is not available here$/,
+      /^25 Dec 2026, \d{2}:\d{2} \S+ is not available here$/,
     )
     await expect(note).toHaveRole('status')
     await expect(component.getByRole('slider')).toHaveValue('1')
@@ -574,7 +574,7 @@ test.describe('a time that was asked for', () => {
     await expect(button).toBeFocused()
     await expect(
       page.locator('[data-name="ui-tooltip"]', {
-        hasText: /^Requested time .* is not available here$/,
+        hasText: /^25 Dec 2026, .* is not available here$/,
       }),
     ).toBeVisible()
     expect(errors.filter((text) => /TypeError/.test(text))).toEqual([])
@@ -686,6 +686,29 @@ test.describe('a time that was asked for', () => {
     await expect(component.getByRole('slider')).toHaveValue('5')
     await expect(component.getByTestId('selected')).toHaveText(at(5))
     await expect(component.getByTestId('requested')).toHaveText(at(5))
+  })
+
+  test('both dates can be read in a slider of 700 px', async ({ mount }) => {
+    const component = await mount(story, { steps: [6], width: 700 })
+    const note = component.getByTestId('slider-requested-unavailable')
+    await expect(note).toBeVisible()
+    /** How much of the first `length` characters is cut off, in pixels */
+    const cutOff = (selector: string, length: number) =>
+      component.locator(selector).evaluate((element, length) => {
+        const text = element.firstChild!
+        const range = document.createRange()
+        range.setStart(text, 0)
+        range.setEnd(text, length || text.textContent!.length)
+        const { right } = range.getBoundingClientRect()
+        return Math.max(right - element.getBoundingClientRect().right, 0)
+      }, length)
+    // Without the zone: a long one, such as GMT+5:30, can be cut at its end
+    const date = /^25 Dec 2026, \d{2}:\d{2}/.exec(await note.innerText())![0]
+    expect(
+      await cutOff('.datetime-slider__unavailable-text', date.length),
+    ).toBe(0)
+    // Nor does the note take anything from the date of the slider
+    expect(await cutOff('.datetime-slider__date', 0)).toBe(0)
   })
 
   test('the note gives way in a narrow slider, the buttons stay', async ({
@@ -1215,5 +1238,113 @@ test.describe('the difference of the shown step with now', () => {
     const component = await mount(story, { theme: 'dark' })
     await expect(component.getByTestId('slider-now-offset')).toBeVisible()
     await expectNoViolations(page)
+  })
+})
+
+test.describe('what is a chosen time', () => {
+  const story = 'general/DateTimeSlider/Choosing'
+  const at = (hour: number) =>
+    new Date(Date.UTC(2026, 11, 25, hour)).toISOString()
+  const controls = (component: Locator) => ({
+    follow: component.getByRole('button', { name: /^Follow/ }),
+    play: component.getByRole('button', { name: 'Play', exact: true }),
+    pause: component.getByRole('button', { name: 'Pause' }),
+    next: component.getByRole('button', { name: 'Next time step' }),
+    selected: component.getByTestId('selected'),
+    busy: component.getByTestId('busy'),
+    held: component.getByTestId('held'),
+    abandoned: component.getByTestId('abandoned'),
+    byHand: component.getByTestId('by-hand'),
+  })
+
+  test('following off stays at the last step there has been, which is not a choice', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    const { follow, next, selected, held, byHand } = controls(component)
+    // Following shows the nearest step, which is yet to come
+    await expect(selected).toHaveText(at(11))
+
+    await follow.click()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    await expect(selected).toHaveText(at(10))
+    await expect(held).toHaveText('true')
+    // The date changed by what the user did
+    await expect(byHand).toHaveText('1')
+    await expect(
+      component.getByTestId('slider-requested-unavailable'),
+    ).toHaveCount(0)
+
+    await follow.click()
+    await expect(selected).toHaveText(at(11))
+    await follow.click()
+    await next.click()
+    await expect(selected).toHaveText(at(11))
+    await expect(held).toHaveText('false')
+  })
+
+  test('following off before the first step shows the first', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { now: '2026-12-24T00:00:00.000Z' })
+    const { follow, selected, held } = controls(component)
+    await expect(selected).toHaveText(at(0))
+    await follow.click()
+    await expect(follow).toHaveAttribute('aria-pressed', 'false')
+    await expect(selected).toHaveText(at(0))
+    await expect(held).toHaveText('true')
+  })
+
+  test('a slider that goes while it plays says that playing was abandoned', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    const { play, selected, busy, abandoned } = controls(component)
+    await play.click()
+    await expect(busy).toHaveText('true')
+    await expect(selected).not.toHaveText(at(11))
+    await component.update({ isRemoved: true })
+    await expect(abandoned).toHaveText('1')
+    await expect(busy).toHaveText('false')
+    // It does not play on without a slider
+    const last = await selected.textContent()
+    await component.page().waitForTimeout(500)
+    await expect(selected).toHaveText(last!)
+  })
+
+  test('nothing is abandoned after a pause, or while it plays by itself', async ({
+    mount,
+  }) => {
+    const component = await mount(story)
+    const { play, pause, held, busy, abandoned } = controls(component)
+    await play.click()
+    await pause.click()
+    await expect(busy).toHaveText('false')
+    await expect(held).toHaveText('false')
+    // Autoplay is only for a slider that follows now
+    await component.getByRole('button', { name: /^Follow/ }).click()
+    await component.update({ isRemoved: true })
+    await expect(abandoned).toHaveText('0')
+
+    await component.update({ isRemoved: false, autoPlay: true })
+    await expect(pause).toBeVisible()
+    await component.update({ isRemoved: true, autoPlay: true })
+    await expect(abandoned).toHaveText('0')
+  })
+
+  test('waiting for the picture before it plays is playing', async ({
+    mount,
+  }) => {
+    const component = await mount(story, { isLoading: true })
+    const { play, pause, selected, busy } = controls(component)
+    await play.click()
+    await expect(busy).toHaveText('true')
+    await pause.click()
+    await expect(busy).toHaveText('false')
+    // The picture has come: nothing starts
+    await component.update({ isLoading: false })
+    await component.page().waitForTimeout(500)
+    await expect(selected).toHaveText(at(11))
+    await expect(play).toBeVisible()
   })
 })

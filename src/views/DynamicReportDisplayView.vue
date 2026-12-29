@@ -67,7 +67,9 @@
       v-model:doFollowNow="doFollowNow"
       v-model:requestedDate="requestedDate"
       v-model:busy="isTimeBusy"
+      v-model:held="isTimeHeld"
       :dates="times"
+      @playAbandoned="dropPlayedTime"
     >
       <template #below-track>
         <DateTimeSliderValues
@@ -134,6 +136,8 @@ const {
   doFollowNow,
   requestedDate,
   isBusy: isTimeBusy,
+  isHeld: isTimeHeld,
+  dropPlayedTime,
   goToNearest,
 } = useDisplayTime(!hasProvidedSelectedDate())
 const { selectedDate, dateTimeSliderEnabled } =

@@ -18,8 +18,8 @@ import {
  * full display leads back to the dashboard. Both ways are in the URL query:
  *
  * - `dashboard`: the node id path of the dashboard to go back to;
- * - `time`: the time a display starts at. Without it a display follows the
- *   current time.
+ * - `time`: the time a display starts at. Without it a display starts at the
+ *   time the user chose before, or else follows the current time.
  */
 export const DASHBOARD_QUERY = 'dashboard'
 export const TIME_QUERY = 'time'

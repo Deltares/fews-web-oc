@@ -19,6 +19,7 @@ import {
   type RouteLocationNormalizedLoaded,
   type Router,
   useRoute,
+  useRouter,
 } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import {
@@ -28,13 +29,15 @@ import {
   withTime,
 } from '@/lib/dashboard/fullDisplay'
 import { findNearestDateIndex } from '@/lib/utils/dates'
+import { forgetFormerTimes, useFormerTimes } from './formerTimes'
 
 /**
  * The time that the user chose, as for the URL: in a time slider, or by an
  * address with a time. Undefined while the current time is followed, and at a
- * time that the user did not choose. Each display with a time slider starts at
- * it, whatever was shown in between. It is only in memory: a reload, a new tab
- * and signing in start with the address.
+ * time that the user did not choose. The steps of an animation are not chosen.
+ * Each display with a time slider starts at it, whatever was shown in between.
+ * It is only in memory: a reload, a new tab and signing in start with the
+ * address.
  */
 export const chosenTime = shallowRef<string>()
 
@@ -49,20 +52,24 @@ export interface DisplayTime {
   selectedDate: Ref<Date | undefined>
   doFollowNow: Ref<boolean>
   /**
-   * The time that was asked for in the URL, until the user chooses a time.
-   * The display shows the nearest date it has; the way back keeps this one.
+   * The time that was asked for, in the URL or chosen in another display,
+   * until the user chooses a time here. The display shows the nearest date it
+   * has; links and the way back keep this one.
    */
   requestedDate: Ref<Date | undefined>
   /** The slider plays or is dragged: the time is not yet chosen */
   isBusy: Ref<boolean>
   /**
-   * Stops following without a choice of the user, as for a run: the time that
-   * stays is not in the URL, nor in links to another display, until
-   * `chooseTime`.
+   * The user did not choose the time that stays: it is not in the URL, nor in
+   * links to another display, until the user chooses one.
    */
+  isHeld: Ref<boolean>
+  /** Stops following without a choice of the user, as for a run */
   holdTime: () => void
   /** The user chose the time that is shown */
   chooseTime: () => void
+  /** The slider is gone while it played: back to the time chosen before */
+  dropPlayedTime: () => void
   /**
    * Goes to the nearest of the dates that the display has, as the slider does.
    * The slider is later: the display would load both times. A slider that
@@ -77,8 +84,9 @@ export interface DisplayTime {
 }
 
 /**
- * The time of a display with a time slider of its own. Bind all four to the
- * `DateTimeSlider`.
+ * The time of a display with a time slider of its own. Bind `selectedDate`,
+ * `doFollowNow`, `requestedDate`, `isBusy` (as `busy`), `isHeld` (as `held`)
+ * and `dropPlayedTime` (on `playAbandoned`) to the `DateTimeSlider`.
  *
  * The display starts at `time` of the URL query, or else at the time that the
  * user chose before, see `chosenTime`. Without both it follows the current time.
@@ -129,6 +137,12 @@ export function useDisplayTime(
   const chooseTime = () => {
     isHeld.value = false
   }
+  function dropPlayedTime() {
+    if (!ownsTime) return
+    const former = chosenTime.value
+    requestedDate.value = former ? new Date(former) : undefined
+    if (!former) doFollowNow.value = true
+  }
   function goToNearest(dates: Date[] | undefined) {
     const date = requestedDate.value ?? selectedDate.value
     if (!ownsTime || doFollowNow.value || isBusy.value) return
@@ -152,14 +166,18 @@ export function useDisplayTime(
     doFollowNow,
     requestedDate,
     isBusy,
+    isHeld,
     holdTime,
     chooseTime,
+    dropPlayedTime,
     goToNearest,
     releaseTime,
   }
   if (!ownsTime) return display
   watch(doFollowNow, (isFollowing) => {
-    if (isFollowing) chooseTime()
+    if (!isFollowing) return
+    chooseTime()
+    forgetFormerTimes()
   })
 
   // What was asked for goes on as it is, not as the nearest date of here
@@ -171,7 +189,7 @@ export function useDisplayTime(
   )
 
   watchEffect(() => {
-    chosenTime.value = time.value
+    if (!isBusy.value) chosenTime.value = time.value
   })
 
   if (route && router) {
@@ -289,6 +307,8 @@ function nodeOf(route: RouteLocationNormalized): string | undefined {
  */
 export function useTimeOfAddress() {
   const route = useRoute()
+  // Before anything reads the address of an entry of the history
+  useFormerTimes(useRouter())
   watch(
     () => route.query[TIME_QUERY],
     () => {
