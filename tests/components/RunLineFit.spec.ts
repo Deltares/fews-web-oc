@@ -98,6 +98,7 @@ interface Case {
   longNames: boolean
   locale: string
   density: string
+  missing?: string
 }
 
 const cases: Case[] = []
@@ -108,6 +109,10 @@ for (const locale of ['en-GB', 'de']) {
         cases.push({ runs, newerRun, longNames, locale, density: 'compact' })
       }
     }
+  }
+  for (const missing of ['gone', 'several']) {
+    const line = { newerRun: true, longNames: true, locale, missing }
+    cases.push({ runs: 'two', ...line, density: 'compact' })
   }
   // The most there is to show, with the larger controls for touch
   cases.push(
@@ -128,13 +133,15 @@ const ONE_LINE_FROM: Record<string, number> = { compact: 440, touch: 500 }
 const runCount = { single: 1, two: 2, many: 2 }
 const runText = { single: 'one run', two: 'two runs', many: 'four runs' }
 
-for (const { runs, newerRun, longNames, locale, density } of cases) {
+for (const testCase of cases) {
+  const { runs, newerRun, longNames, locale, density, missing } = testCase
   const name = [
     runText[runs],
     newerRun ? 'with the link' : 'without the link',
     longNames ? 'long names' : 'short names',
     locale,
     density,
+    ...(missing ? [`${missing} missing`] : []),
   ].join(', ')
 
   test(`nothing is over something else or cut off: ${name}`, async ({
@@ -148,6 +155,7 @@ for (const { runs, newerRun, longNames, locale, density } of cases) {
       longNames,
       locale,
       density,
+      missing,
     })
     const status = locale === 'de' ? 'Aktuell' : 'Current'
     await expect(component.getByTestId('run-line-status').first()).toHaveText(
@@ -182,6 +190,9 @@ for (const { runs, newerRun, longNames, locale, density } of cases) {
     expect(twoLines.filter((width) => width >= ONE_LINE_FROM[density])).toEqual(
       [],
     )
+
+    // The words for missing runs leave two runs in full no room at any width
+    if (missing) return
 
     // With room there is nothing to leave out; the larger controls for
     // touch need more than this for two runs in full

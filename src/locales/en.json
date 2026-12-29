@@ -815,6 +815,7 @@
     "runGoneHint": "Or you have no access to it",
     "runNotLoaded": "Run not loaded",
     "runLoading": "Loading run…",
+    "picksNotInAddress": "Not all picked runs fit in the address: a link or a reload keeps {max} at most.",
     "linkIsCut": "Not all runs in the address could be picked: some are not valid, or there are too many."
   },
   "whatIfRuns": {
@@ -875,6 +876,12 @@
     "old": "{age} old",
     "ahead": "in {age}",
     "moreRuns": "+{count} run | +{count} runs",
+    "missing": {
+      "gone": "+{count} run no longer in FEWS | +{count} runs no longer in FEWS",
+      "failed": "+{count} run not loaded | +{count} runs not loaded",
+      "noData": "+{count} run without data here | +{count} runs without data here",
+      "several": "+{count} runs not shown"
+    },
     "allRuns": "Runs in this display",
     "newerRunInProgress": "Newer run in progress",
     "newerRunInProgressHint": "{name}, T0 {date}. Open the task overview."

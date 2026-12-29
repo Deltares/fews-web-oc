@@ -6,6 +6,7 @@
   >
     <RunLineRow
       :runs="runs"
+      :missing-picks="missingPicks"
       :now="now"
       :newer-run="newerRun"
       :previous-run="previousRun"
@@ -29,6 +30,7 @@
     >
       <RunLineRow
         :runs="runs"
+        :missing-picks="missingPicks"
         :now="now"
         :newer-run="newerRun"
         :previous-run="previousRun"
@@ -62,6 +64,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
+import type { MissingPick } from '@/lib/runs/missingPicks'
 import RunLineRow from './RunLineRow.vue'
 import type { PreviousRunMessage } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
@@ -69,6 +72,8 @@ import { RunLineLevel as Level } from './runLineLevel'
 const props = defineProps<{
   /** The newest first */
   runs: DisplayRun[]
+  /** The picks that the display shows nothing of */
+  missingPicks?: MissingPick[]
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
@@ -150,6 +155,7 @@ useResizeObserver(probeRow, () => {
 watch(
   [
     () => props.runs,
+    () => props.missingPicks,
     () => props.now,
     () => props.newerRun,
     () => !!props.previousRun,

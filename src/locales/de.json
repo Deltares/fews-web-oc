@@ -814,6 +814,7 @@
     "runGoneHint": "Oder Sie haben keinen Zugriff darauf",
     "runNotLoaded": "Lauf nicht geladen",
     "runLoading": "Lauf wird geladen…",
+    "picksNotInAddress": "Nicht alle ausgewählten Läufe passen in die Adresse: Ein Link oder ein Neuladen behält höchstens {max}.",
     "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele."
   },
   "whatIfRuns": {
@@ -874,6 +875,12 @@
     "old": "{age} alt",
     "ahead": "in {age}",
     "moreRuns": "+{count} Lauf | +{count} Läufe",
+    "missing": {
+      "gone": "+{count} Lauf nicht mehr in FEWS | +{count} Läufe nicht mehr in FEWS",
+      "failed": "+{count} Lauf nicht geladen | +{count} Läufe nicht geladen",
+      "noData": "+{count} Lauf ohne Daten hier | +{count} Läufe ohne Daten hier",
+      "several": "+{count} Läufe nicht gezeigt"
+    },
     "allRuns": "Läufe in dieser Anzeige",
     "newerRunInProgress": "Neuerer Lauf in Arbeit",
     "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."

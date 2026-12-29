@@ -401,3 +401,32 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+
+test('says that a picked run is not shown, with which one in the list', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, { missing: 'gone' })
+  const more = component.getByTestId('run-line-more')
+  await expect(more).toHaveText('+1 run no longer in FEWS', {
+    useInnerText: true,
+  })
+  await expect(more).toHaveAccessibleName('+1 run no longer in FEWS')
+  await more.click()
+  const missing = page.getByTestId('run-line-missing')
+  await expect(missing).toHaveText('mc0:7 · Run no longer in FEWS')
+  await expectNoViolations(page)
+
+  const several = await mount(story, {
+    case: 'many',
+    missing: 'several',
+    width: '1200px',
+  })
+  await expect(several.getByTestId('run-line-more')).toHaveAccessibleName(
+    '+2 runs, Non-current, +3 runs not shown',
+  )
+  await several.getByTestId('run-line-more').click()
+  await expect(missing).toHaveCount(3)
+  await expect(missing.nth(1)).toHaveText('mc0:8 · Run not loaded')
+  await expect(missing.nth(2)).toContainText('no data on this display')
+})

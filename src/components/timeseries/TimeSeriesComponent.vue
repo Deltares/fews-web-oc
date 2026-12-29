@@ -7,6 +7,7 @@
     <RunLine
       v-if="showRunLine && isRunLineTab"
       :runs="runs"
+      :missing-picks="missingPicks"
       :several-runs="severalRuns"
       :now="now"
       :newer-run="newerRun"
@@ -545,6 +546,7 @@ const {
   runs,
   replacedRunIds,
   severalRuns,
+  missingPicks,
   showRunLine,
   now,
   newerRun,

@@ -1,7 +1,9 @@
+import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LocationQuery } from 'vue-router'
 import {
   MAP_RUN_QUERY,
+  MAX_RUNS,
   RUNS_QUERY,
   runsFromQuery,
   runsToQuery,
@@ -24,6 +26,17 @@ export function usePickedRunsInAddress() {
   const { t } = useI18n()
 
   const toQuery = () => runsToQuery(store.pickedIds, store.mapRunId)
+
+  // At the tick that is one too many, not only after a reload
+  watch(
+    () =>
+      store.pickedIds.length - (toQuery()[RUNS_QUERY]?.split(',').length ?? 0),
+    (count, oldCount) => {
+      if (count === 0 || oldCount > 0) return
+      const message = t('workflow.picksNotInAddress', { max: MAX_RUNS })
+      alerts.addAlert({ type: 'warning', message })
+    },
+  )
 
   function isOfApp(query: LocationQuery): boolean {
     const { ids, mapRunId } = runsFromQuery(query)

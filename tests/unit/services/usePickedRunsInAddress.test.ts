@@ -77,7 +77,7 @@ async function open(path: string, known: TaskRun[] = []) {
   await wait()
   const query = () => {
     const { runs, mapRun } = router.currentRoute.value.query
-    return { runs, mapRun }
+    return { runs, mapRun } as Record<string, string | undefined>
   }
   return { router, store, chosen, query, other }
 }
@@ -195,6 +195,23 @@ it('ignores what is no id, and says so', async () => {
   expect(store.pickedIds).toEqual(['x'])
   expect(store.mapRunId).toBeUndefined()
   expect(useAlertsStore().alerts).toHaveLength(1)
+})
+
+it('says it at the tick that is one too many for the address', async () => {
+  const { store, query } = await open('/map/a')
+  const messages = () => useAlertsStore().alerts
+  for (let id = 1; id <= 20; id++) store.toggleTaskRun(run(`${id}`))
+  await wait()
+  expect(messages()).toHaveLength(0)
+  store.toggleTaskRun(run('21'))
+  await wait()
+  expect(messages()).toMatchObject([{ type: 'warning' }])
+  expect(query().runs?.split(',')).toHaveLength(20)
+  // Once, and nothing is taken away from what is picked
+  store.toggleTaskRun(run('22'))
+  await wait()
+  expect(messages()).toHaveLength(1)
+  expect(store.pickedIds).toHaveLength(22)
 })
 
 it('leaves the page to sign in alone', async () => {
