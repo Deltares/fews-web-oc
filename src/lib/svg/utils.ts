@@ -1,6 +1,10 @@
 import * as d3 from 'd3'
 
-export function addD3ZoomToSvg(element: SVGElement) {
+/** Starts at `transform`, such as that of the drawing that it replaces */
+export function addD3ZoomToSvg(
+  element: SVGElement,
+  transform?: d3.ZoomTransform,
+) {
   const svg = d3.select(element)
 
   const allChildren = svg.selectChildren()
@@ -52,6 +56,12 @@ export function addD3ZoomToSvg(element: SVGElement) {
   }
 
   svg.call(zoom).on('dblclick.zoom', resetZoom)
+  if (transform) svg.call(zoom.transform, transform)
+}
+
+/** How a drawing with `addD3ZoomToSvg` is zoomed and moved */
+export function getZoomTransform(element: SVGElement): d3.ZoomTransform {
+  return d3.zoomTransform(element)
 }
 
 export function isSVGElement(node: Node): node is SVGElement {
@@ -79,12 +89,14 @@ export function getSvgContainerSizes(svg: SVGElement) {
   }
 }
 
+/** @param inset the height at the top that something else needs */
 export function getDimensions(
   element: HTMLElement,
   aspectRatio: number,
   fitWidthValue: boolean,
+  inset = 0,
 ) {
-  let height = element.clientHeight
+  let height = element.clientHeight - inset
   let width = element.offsetWidth
   let margins = { top: 0, left: 0 }
 

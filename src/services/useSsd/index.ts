@@ -8,7 +8,11 @@ import { computed, ref, shallowRef, toValue, watchEffect } from 'vue'
 import { absoluteUrl } from '../../lib/utils/absoluteUrl.ts'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
+import {
+  useRefreshCoordinator,
+  type RefreshPolicy,
+} from '@/services/useRefreshCoordinator'
+
 export interface UseSsdCapabilitiesReturn {
   error: Ref<string | undefined>
   capabilities: Ref<SsdGetCapabilitiesResponse | undefined>
@@ -16,9 +20,19 @@ export interface UseSsdCapabilitiesReturn {
   isLoading: Ref<boolean>
   panel: Ref<SsdDisplayPanel | undefined>
   dates: Ref<Date[]>
+  /** Loads the list again, for who asks for it */
+  reload: () => Promise<void>
 }
 
-const REFRESH_INTERVAL = 1000 * 60 * 5 // 5 minutes
+/** When the list of drawings and the drawing itself are loaded again */
+export const ssdRefreshOptions = {
+  policies: [
+    'onSystemTick',
+    'onInterval',
+    'onVisibilityResume',
+  ] satisfies RefreshPolicy[],
+  intervalMs: 1000 * 60 * 5, // 5 minutes
+}
 
 function findPanel(
   capabilities: SsdGetCapabilitiesResponse,
@@ -57,6 +71,7 @@ export function useSsdCapabilities(
 
     try {
       capabilities.value = await ssdProvider.getCapabilities()
+      error.value = undefined
     } catch {
       error.value = 'error-loading'
     } finally {
@@ -66,8 +81,7 @@ export function useSsdCapabilities(
   }
 
   useRefreshCoordinator(loadCapabilities, {
-    policies: ['onSystemTick', 'onInterval', 'onVisibilityResume'],
-    intervalMs: REFRESH_INTERVAL,
+    ...ssdRefreshOptions,
     immediateCallback: true,
   })
 
@@ -88,14 +102,16 @@ export function useSsdCapabilities(
       return
     }
 
-    // Update the available dates for this display.
-    if (panel.value.dimension) {
-      if (panel.value.dimension.period) {
-        // The steps of the slider are searched, so they must ascend
-        dates.value = datesFromPeriod(panel.value.dimension.period).sort(
-          (first, second) => first.getTime() - second.getTime(),
-        )
-      }
+    // Update the available dates for this display. Those of the panel before
+    // it are not for a panel without dates.
+    const period = panel.value.dimension?.period
+    if (period) {
+      // The steps of the slider are searched, so they must ascend
+      dates.value = datesFromPeriod(period).sort(
+        (first, second) => first.getTime() - second.getTime(),
+      )
+    } else if (dates.value.length > 0) {
+      dates.value = []
     }
   })
 
@@ -106,6 +122,7 @@ export function useSsdCapabilities(
     error,
     panel,
     dates,
+    reload: loadCapabilities,
   }
 }
 
