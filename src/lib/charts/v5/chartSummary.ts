@@ -501,6 +501,15 @@ function getHighest(
   return { value: max, time }
 }
 
+/**
+ * An amount in each time step, such as rain. FEWS can also have this type for a
+ * rate, such as a discharge: as a line that is read as any other value.
+ */
+function isAmountPerStep({ item, series }: Member, unit: string): boolean {
+  const isLineOfRate = item.type !== 'bar' && unit.includes('/')
+  return series.header.valueType === 'accumulative' && !isLineOfRate
+}
+
 function describeValues(
   member: Member,
   unit: string,
@@ -509,7 +518,7 @@ function describeValues(
   const { latestT0, view, isShort, digits } = context
   const { item, series, scan } = member
   const { part, start } = getPart(member, latestT0, view)
-  const isAccumulation = series.header.valueType === 'accumulative'
+  const isAccumulation = isAmountPerStep(member, unit)
   const data = getValues(member, start, view, isAccumulation)
   const own = scanLevel(data, NO_LEVEL)!
   const { values } = getPoints(data)

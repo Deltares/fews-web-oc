@@ -399,6 +399,16 @@ describe('a chart in words', () => {
     ).not.toContain('total')
   })
 
+  it('reads a line of a rate as other values, also when it is accumulative', () => {
+    const rising = { values: (hour: number) => hour, valueType: 'accumulative' }
+    expect(inWords([rising], { now: 6 })).toContain(
+      'Values: 6.0 now, highest 72.0 on 1 Jan, 12:00, still rising at the end',
+    )
+    expect(inWords([{ ...rising, unit: 'mm' }], { now: 6 })).toContain(
+      'highest time step 72.0',
+    )
+  })
+
   it('does not count the amount before T0', () => {
     expect(
       inWords(
