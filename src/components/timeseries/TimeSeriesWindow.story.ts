@@ -122,7 +122,11 @@ export const RunWindow = defineComponent({
     }
     const opened = ref(0)
     if (props.taskOverview) {
-      provideSidePanelControl(['taskOverview'], () => opened.value++)
+      provideSidePanelControl(
+        ['taskOverview'],
+        () => opened.value++,
+        () => {},
+      )
     }
 
     const settings = getDefaultSettings().charts

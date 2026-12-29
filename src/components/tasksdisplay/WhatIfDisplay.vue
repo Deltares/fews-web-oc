@@ -1,7 +1,14 @@
 <template>
   <div class="tw:flex tw:size-full tw:flex-col tw:overflow-y-hidden">
+    <WhatIfRuns
+      v-if="!hideRuns"
+      class="tw:w-full tw:max-w-200 tw:shrink-0"
+      @emptied="form?.focus()"
+    />
     <form
-      class="tw:flex tw:w-full tw:max-w-200 tw:flex-col tw:overflow-y-auto tw:gap-4 tw:p-4"
+      ref="form"
+      tabindex="-1"
+      class="tw:outline-none tw:flex tw:w-full tw:max-w-200 tw:flex-col tw:overflow-y-auto tw:gap-4 tw:p-4"
       @submit.prevent
     >
       <div v-if="whatIfTemplates.length === 1">
@@ -97,6 +104,7 @@
             v-model="description"
             label="Task run description"
             :rows="2"
+            :hint="t('whatIfRuns.descriptionHint')"
           />
         </div>
       </template>
@@ -105,15 +113,38 @@
         <AvailableWorkflowServers :workflow="selectedWorkflow" />
       </div>
     </form>
-    <UiButton
-      variant="filled"
-      class="tw:my-2 tw:mx-4 tw:shrink-0"
-      :disabled="!canSubmit"
-      @click="submit"
-      :loading="isPosting"
+    <div
+      class="tw:relative tw:my-2 tw:mx-4 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1"
+      @keydown.capture="ignoreHeldKey"
     >
-      Submit
-    </UiButton>
+      <UiButton
+        variant="filled"
+        class="tw:grow"
+        :disabled="!canSubmit || isSent"
+        :focusable-when-disabled="isSent"
+        @click="submit"
+        :loading="isPosting"
+      >
+        Submit
+      </UiButton>
+      <!-- Always there, so a screen reader tells what comes in it -->
+      <output
+        class="tw:text-sm tw:text-muted"
+        :class="{ 'tw:absolute': !isSent }"
+      >
+        <template v-if="isSent">{{ t('whatIfRuns.sent') }}{{ ' ' }}</template>
+        <UiButton
+          v-if="isSent"
+          size="sm"
+          variant="tonal"
+          :disabled="!canSubmit || isSending"
+          focusable-when-disabled
+          @click="runAgain"
+        >
+          {{ t('whatIfRuns.runAgain') }}
+        </UiButton>
+      </output>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
@@ -124,10 +155,12 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
+import WhatIfRuns from './WhatIfRuns.vue'
 import WhatIfScenarioSelect from './WhatIfScenarioSelect.vue'
 import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
 
-import { computed, provide, ref, watch } from 'vue'
+import { computed, provide, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ErrorObject } from 'ajv'
 
 import { JsonForms } from '@jsonforms/vue'
@@ -158,7 +191,8 @@ import { useAlertsStore } from '@/stores/alerts'
 import { useWorkflowsStore, WorkflowType } from '@/stores/workflows'
 import { useWorkflowBoundingBox } from '@/services/useWorkflowBoundingBox'
 import { useWhatIfTemplateSchemas } from '@/services/useWhatIfTemplateSchemas'
-import { useTaskRunMonitorStore } from '@/stores/taskRunMonitor'
+import { useWhatIfRunsStore } from '@/stores/whatIfRuns'
+import { toHumanReadableTime } from '@/lib/date'
 import { systemTimeAuthority } from '@/services/system-time'
 
 interface Props {
@@ -167,6 +201,8 @@ interface Props {
   hideScenarioSelect?: boolean
   hideTimeZeroSelect?: boolean
   hideDescription?: boolean
+  /** For a display that shows its runs in another way */
+  hideRuns?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
   configurationTitle: 'Scenario configuration',
@@ -180,7 +216,8 @@ const emit = defineEmits<Emits>()
 const availableWhatIfTemplatesStore = useAvailableWhatIfTemplatesStore()
 const alertStore = useAlertsStore()
 const workflowsStore = useWorkflowsStore()
-const taskRunMonitor = useTaskRunMonitorStore()
+const whatIfRuns = useWhatIfRunsStore()
+const { t } = useI18n()
 
 const selectedWhatIfTemplate = ref<WhatIfTemplate>()
 const selectedWhatIfScenario = ref<WhatIfScenarioDescriptor>()
@@ -192,6 +229,7 @@ const additionalErrors = ref<ErrorObject[]>([])
 const ajv = createJsonFormsAjv()
 
 const isPosting = ref<boolean>(false)
+const form = useTemplateRef('form')
 
 const temporaryWhatIfScenarioName = 'Temporary'
 
@@ -315,7 +353,70 @@ const isProcessDataTask = computed<boolean>(
     ) ?? false,
 )
 
-async function submit() {
+/**
+ * What is computed. The description is not part of it: the same values with
+ * another description give the same result.
+ */
+const sentValues = computed(() =>
+  JSON.stringify([
+    selectedWorkflow.value?.id,
+    selectedWhatIfTemplate.value?.id,
+    timeZero.value,
+    Object.entries(selectedProperties.value).toSorted(([a], [b]) =>
+      a.localeCompare(b),
+    ),
+  ]),
+)
+/** Also when a form that was closed since is still sending the same */
+const isSending = computed(
+  () =>
+    isPosting.value ||
+    (!isProcessDataTask.value && whatIfRuns.isSending(sentValues.value)),
+)
+const isSent = computed(
+  () =>
+    !isProcessDataTask.value &&
+    (whatIfRuns.isSent(sentValues.value) ||
+      (isSending.value && !isPosting.value)),
+)
+
+const PAUSE_MS = 1000
+/** Of the last press, or of the last answer when that came later */
+let lastEvent = -Infinity
+watch(
+  isSending,
+  () => (lastEvent = performance.now()),
+  // Before the answer changes the buttons
+  { flush: 'sync' },
+)
+
+/**
+ * Whether a press is meant for what is on the button now, and not one of a
+ * double click or an impatient one just after the answer.
+ */
+function isIntended(): boolean {
+  const pause = performance.now() - lastEvent
+  lastEvent = performance.now()
+  return pause >= PAUSE_MS
+}
+
+/** A key that is held down is one press, however many runs it could start */
+function ignoreHeldKey(event: KeyboardEvent): void {
+  if (!event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function runAgain(): Promise<void> | undefined {
+  if (isIntended()) return postScenario()
+}
+
+function submit(): Promise<void> | undefined {
+  if (isIntended() && !isSent.value) return postScenario()
+}
+
+async function postScenario() {
+  if (isPosting.value) return
   if (!selectedWorkflow.value) {
     showErrorMessage('No workflow selected')
     return
@@ -325,55 +426,132 @@ async function submit() {
     return
   }
 
-  isPosting.value = true
+  let request: CapturedRequest
   try {
-    const scenarioId = await submitWhatIfScenario(selectedWhatIfTemplate.value)
+    request = captureRequest(
+      selectedWorkflow.value,
+      selectedWhatIfTemplate.value,
+    )
+  } catch (error) {
+    showError(error)
+    return
+  }
+
+  const { isDownload, values } = request
+  isPosting.value = true
+  if (!isDownload) whatIfRuns.startSending(values)
+  try {
+    const scenarioId = await submitWhatIfScenario(request.scenarioFilter)
     if (scenarioId === null) return
-
-    const workflowType = isProcessDataTask.value
-      ? WorkflowType.ProcessData
-      : WorkflowType.RunTask
-    const workflowId = selectedWorkflow.value.id
-    const fileName = selectedProperties.value['FILE_NAME'] as string
-    const filter =
-      workflowType === WorkflowType.ProcessData
-        ? getProcessDataFilter(workflowId)
-        : getRunTaskFilter(workflowId, scenarioId)
-
-    const taskId = await workflowsStore.startWorkflow(workflowType, filter, {
-      fileName,
-    })
-    emit('postTask', taskId)
-
-    if (workflowType === WorkflowType.ProcessData) {
-      showSuccessMessage('File download completed')
-    } else {
-      monitorWorkflowTaskProgress(taskId)
-    }
-  } catch (e) {
-    if (typeof e === 'string') {
-      showErrorMessage(e)
-    } else if (e instanceof Error) {
-      showErrorMessage(e.message)
-    }
+    if (isDownload) await download(request)
+    else await startRun(request, scenarioId)
+  } catch (error) {
+    showError(error)
   } finally {
     isPosting.value = false
+    whatIfRuns.endSending(values)
   }
 }
 
-async function submitWhatIfScenario(
-  template: WhatIfTemplate,
-): Promise<string | null> {
-  const properties = convertPropertiesToFewsPi(
-    selectedProperties.value,
-    template.properties,
-  )
+/**
+ * Everything that is sent, at the moment of the press. The form can change
+ * while the requests wait for an answer, so they read nothing from it.
+ */
+function captureRequest(workflow: WorkflowItem, template: WhatIfTemplate) {
+  const isDownload = isProcessDataTask.value
+  const { startTime, endTime } = workflowsStore
   const scenarioFilter: PostWhatIfScenarioFilter = {
     whatIfTemplateId: template.id,
     name: temporaryWhatIfScenarioName,
-    properties,
+    properties: convertPropertiesToFewsPi(
+      selectedProperties.value,
+      template.properties,
+    ),
   }
-  const scenarioResult = await postWhatIfScenario(scenarioFilter)
+  const runTaskFilter: Omit<RunTaskFilter, 'scenarioId'> = {
+    workflowId: workflow.id,
+    timeZero: timeZero.value,
+    description: description.value,
+    userId: '',
+  }
+  return {
+    isDownload,
+    values: sentValues.value,
+    scenarioFilter,
+    runTaskFilter,
+    processDataFilter: isDownload
+      ? getProcessDataFilter(workflow.id)
+      : undefined,
+    downloadOptions: {
+      fileName: selectedProperties.value['FILE_NAME'] as string,
+      period: { startTime, endTime },
+    },
+    run: {
+      name: getRunName(template),
+      workflowId: workflow.id,
+      timeZeroTimestamp: Date.parse(timeZero.value ?? ''),
+      isHidden: props.hideRuns,
+    },
+  }
+}
+type CapturedRequest = ReturnType<typeof captureRequest>
+
+async function download({
+  processDataFilter,
+  downloadOptions,
+}: CapturedRequest): Promise<void> {
+  if (!processDataFilter) return
+  await workflowsStore.startWorkflow(
+    WorkflowType.ProcessData,
+    processDataFilter,
+    downloadOptions,
+  )
+  emit('postTask', undefined)
+  showSuccessMessage('File download completed')
+}
+
+async function startRun(
+  { runTaskFilter, run, values }: CapturedRequest,
+  scenarioId: string,
+): Promise<void> {
+  // The result is a taskId (note: not a taskRunId!)
+  let taskId: string | undefined
+  try {
+    taskId = await workflowsStore.startWorkflow(WorkflowType.RunTask, {
+      ...runTaskFilter,
+      scenarioId,
+    })
+  } catch (error) {
+    if (isRefused(error)) throw error
+    console.error(error)
+    showErrorMessage(t('whatIfRuns.lostAnswer', { name: run.name }))
+    return
+  }
+  emit('postTask', taskId)
+  whatIfRuns.setSent(values, taskId)
+  if (taskId) whatIfRuns.add({ ...run, taskId })
+  showStartMessage(
+    'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
+  )
+  setTimeout(() => refreshTaskRuns(), 1500)
+}
+
+/**
+ * Whether the server clearly did not do it. Without an answer, or after an
+ * error of the server or a proxy, it can have been done.
+ */
+function isRefused(error: unknown): boolean {
+  // The request library passes the response as the cause
+  const cause = error instanceof Error ? error.cause : undefined
+  if (!(cause instanceof Response)) return false
+  const isTimeout = cause.status === 408
+  return cause.status >= 400 && cause.status < 500 && !isTimeout
+}
+
+async function submitWhatIfScenario(
+  filter: PostWhatIfScenarioFilter,
+): Promise<string | null> {
+  const scenarioResult = await postWhatIfScenario(filter)
   if (scenarioResult.status === 'error') {
     showErrorMessage(scenarioResult.error)
     return null
@@ -381,37 +559,19 @@ async function submitWhatIfScenario(
   return scenarioResult.data.id
 }
 
-function monitorWorkflowTaskProgress(taskId: string | undefined): void {
-  // The result is a taskId (note: not a taskRunId!); monitor this task's
-  // progress to notify the user when it completes or fails.
-  if (taskId) {
-    taskRunMonitor
-      .followByTaskId(taskId)
-      .catch((error) =>
-        console.error(`Failed to monitor task with taskId ${taskId}: ${error}`),
-      )
-  }
-  showStartMessage(
-    'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
-  )
-  setTimeout(() => refreshTaskRuns(), 1500)
-}
-
-function getRunTaskFilter(
-  workflowId: string,
-  scenarioId: string,
-): RunTaskFilter {
-  return {
-    workflowId,
-    timeZero: timeZero.value,
-    scenarioId,
-    description: description.value,
-    userId: '',
-  }
+/** The description, or else the name of the template and the time */
+function getRunName(template: WhatIfTemplate): string {
+  const now = toHumanReadableTime(systemTimeAuthority.now())
+  return description.value?.trim() || `${template.name} ${now}`
 }
 
 function showMessage(message: string, type: 'error' | 'success'): void {
   alertStore.addAlert({ type, message })
+}
+
+function showError(error: unknown): void {
+  if (typeof error === 'string') showErrorMessage(error)
+  else if (error instanceof Error) showErrorMessage(error.message)
 }
 
 function showErrorMessage(message: string) {

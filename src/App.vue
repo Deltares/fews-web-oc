@@ -33,6 +33,7 @@ import { useDensityFromUserSettings } from './services/useDensity/userSettings'
 import { useShapeFromUserSettings } from './services/useShape/userSettings'
 import { usePresetFromUserSettings } from './services/usePreset/userSettings'
 import { useTaskRunMonitorStore } from './stores/taskRunMonitor'
+import { useWhatIfRunsStore } from './stores/whatIfRuns'
 import { useSystemTimeStore } from './stores/systemTime'
 import { useTimeOfAddress } from './services/useDisplayTime'
 import { usePeriodInAddress } from './services/usePeriodInAddress'
@@ -60,6 +61,8 @@ const userSettingsStore = useUserSettingsStore()
 
 // Initialise task run monitoring and permissions store.
 useTaskRunMonitorStore()
+// Follows the scenarios that were sent, also while their form is not open.
+useWhatIfRunsStore()
 const permissionsStore = usePermissionsStore()
 // Initialise FEWS system time authority.
 useSystemTimeStore()

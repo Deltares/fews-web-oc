@@ -105,10 +105,9 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   getColorForTaskStatus,
   getIconForTaskStatus,
-  getTaskStatusCategory,
   getTaskStatusLabelKey,
+  isEndStatus,
   TaskRun,
-  TaskStatusCategory,
 } from '@/lib/taskruns'
 import {
   Collapsible,
@@ -183,13 +182,7 @@ function onExpansionPanelToggle() {
   }
 }
 
-const canBeFollowed = computed<boolean>(() => {
-  const category = getTaskStatusCategory(props.task.status)
-  return (
-    category !== TaskStatusCategory.Completed &&
-    category !== TaskStatusCategory.Failed
-  )
-})
+const canBeFollowed = computed<boolean>(() => !isEndStatus(props.task.status))
 
 function toggleFollow(): void {
   if (props.isFollowed) {

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, h, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
 import {
@@ -47,8 +49,9 @@ vi.mock('@/stores/workflows', () => ({
   useWorkflowsStore: () => ({}),
   WorkflowType: {},
 }))
-vi.mock('@/stores/taskRunMonitor', () => ({
-  useTaskRunMonitorStore: () => ({}),
+vi.mock('./WhatIfRuns.vue', stub)
+vi.mock('@/stores/whatIfRuns', () => ({
+  useWhatIfRunsStore: () => ({ isSent: () => false, isSending: () => false }),
 }))
 
 let cleanup: (() => void) | undefined
@@ -71,6 +74,7 @@ function mount() {
       hideTimeZeroSelect: true,
     }),
   )
+  app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.mount(container)
   cleanup = () => {
     app.unmount()

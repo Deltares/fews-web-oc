@@ -35,6 +35,18 @@ const STATUS_CATEGORIES: TaskStatusCategoryDefinition[] = [
   },
 ] as const
 
+const STATUS_CODES: Partial<Record<string, TaskStatus>> = {
+  I: TaskStatus.Invalid,
+  P: TaskStatus.Pending,
+  T: TaskStatus.Terminated,
+  R: TaskStatus.Running,
+  F: TaskStatus.Failed,
+  C: TaskStatus.CompletedFullySuccessful,
+  D: TaskStatus.CompletePartlySuccessful,
+  A: TaskStatus.Approved,
+  B: TaskStatus.ApprovedPartlySuccessful,
+}
+
 export function getAllTaskStatusCategories(): TaskStatusCategory[] {
   return Object.values(TaskStatusCategory)
 }
@@ -57,6 +69,22 @@ export function getTaskStatusCategory(status: TaskStatus): TaskStatusCategory {
     )
   }
   return definition.category
+}
+
+/** Whether a task run with this status does not change any more. */
+export function isEndStatus(status: TaskStatus): boolean {
+  const category = getTaskStatusCategory(status)
+  return (
+    category !== TaskStatusCategory.Pending &&
+    category !== TaskStatusCategory.Running
+  )
+}
+
+/** The status of a code of the task run status endpoint, if it has one. */
+export function getTaskStatusForCode(
+  code: string | null | undefined,
+): TaskStatus | undefined {
+  return code ? STATUS_CODES[code] : undefined
 }
 
 export function getExhaustiveTaskStatusCategories(

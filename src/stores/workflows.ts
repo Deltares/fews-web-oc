@@ -40,6 +40,8 @@ export type PartialProcessDataFilter = OmitForWorkflow<ProcessDataFilter>
 export interface StartWorkflowOptions {
   body?: string
   fileName?: string
+  /** Of a download; by default the period that is chosen now */
+  period?: Pick<WorkflowsState, 'startTime' | 'endTime'>
 }
 
 function isPartialProcessDataFilter(
@@ -68,13 +70,14 @@ export const useWorkflowsStore = defineStore('workflows', {
         type === WorkflowType.ProcessData &&
         isPartialProcessDataFilter(filter)
       ) {
-        if (this.startTime === null || this.endTime === null) {
+        const { startTime, endTime } = options?.period ?? this
+        if (startTime === null || endTime === null) {
           throw new Error('Start time or end time has not been set.')
         }
         const completeFilter: ProcessDataFilter = {
           ...filter,
-          startTime: this.startTime,
-          endTime: this.endTime,
+          startTime,
+          endTime,
         }
         const url = webServiceProvider.processDataUrl(completeFilter)
         const now = toISOString(new Date())

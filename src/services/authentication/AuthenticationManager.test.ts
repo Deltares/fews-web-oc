@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   construct: vi.fn(),
   getUser: vi.fn<() => Promise<User | null>>(),
   signinSilent: vi.fn<() => Promise<User | null>>(),
+  removeUser: vi.fn<() => Promise<void>>(),
   addUserLoaded: vi.fn<(callback: (user: User) => void) => void>(),
   configManager: {
     authenticationIsEnabled: true,
@@ -24,6 +25,7 @@ vi.mock('oidc-client-ts', async (importOriginal) => ({
     events = { addUserLoaded: mocks.addUserLoaded }
     getUser = mocks.getUser
     signinSilent = mocks.signinSilent
+    removeUser = mocks.removeUser
   },
 }))
 
@@ -187,6 +189,27 @@ describe('AuthenticationManager authorization headers', () => {
 
     expect(headers.get('Authorization')).toBe('Bearer renewed-token')
     expect(mocks.signinSilent).toHaveBeenCalledOnce()
+  })
+
+  it('tells an expired session from a sign-out before the user is removed', async () => {
+    mocks.getUser.mockResolvedValue(createUser('expired-token', true))
+    mocks.signinSilent.mockRejectedValue(new Error('No session'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('window', {
+      location: { pathname: '/', search: '', hash: '', href: '' },
+    })
+    const manager = new AuthenticationManager()
+    manager.init(settings)
+    let wasExpired: boolean | undefined
+    mocks.removeUser.mockImplementation(async () => {
+      wasExpired = manager.isSessionExpired
+    })
+    expect(manager.isSessionExpired).toBe(false)
+
+    await manager.getUser()
+
+    expect(wasExpired).toBe(true)
+    vi.unstubAllGlobals()
   })
 
   it('propagates token-loading failures instead of returning empty headers', async () => {

@@ -312,6 +312,7 @@ function openSidePanel(type: SidePanelType): void {
 provideSidePanelControl(
   () => enabledSidePanels.value.map((sidePanel) => sidePanel.type),
   openSidePanel,
+  pushRequestedPanel,
 )
 
 function toggleSidePanel(type: SidePanelType): void {

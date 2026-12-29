@@ -20,6 +20,7 @@
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
         v-else-if="hasLoadedAtLeastOnce"
+        ref="taskList"
         class="tw:overflow-y-auto tw:h-full"
         :aria-label="t('sidePanel.taskOverview')"
         :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
@@ -73,7 +74,7 @@ import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { RelativePeriod } from '@/lib/period'
@@ -102,6 +103,8 @@ const { t } = useI18n()
 
 interface Props {
   topologyNode?: TopologyNode
+  /** A task run to open with, expanded */
+  shownRun?: { taskRunId: string; workflowId: string }
 }
 const props = defineProps<Props>()
 
@@ -136,6 +139,19 @@ watch(
     } else {
       // Otherwise, select all available workflows.
       selectedWorkflowIds.value = availableWorkflowsStore.workflowIds
+    }
+  },
+  { immediate: true },
+)
+
+// The run someone asked for, also when its workflow is not one of this node
+watch(
+  () => props.shownRun,
+  (run) => {
+    if (!run) return
+    expandedItems.value = { [run.taskRunId]: true }
+    if (!selectedWorkflowIds.value.includes(run.workflowId)) {
+      selectedWorkflowIds.value = [...selectedWorkflowIds.value, run.workflowId]
     }
   },
   { immediate: true },
@@ -209,6 +225,21 @@ watch(seenRuns, (runs) => failedTasks.markSeen(runs), { immediate: true })
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
+
+const taskList = useTemplateRef('taskList')
+const shownRunIndex = computed(() =>
+  groupedTasks.value.findIndex(
+    (task) => isTaskRun(task) && task.taskRunId === props.shownRun?.taskRunId,
+  ),
+)
+// Once, as the user can have scrolled when the list is asked again
+watch(
+  [() => props.shownRun, () => shownRunIndex.value >= 0],
+  ([run, isListed]) => {
+    if (run && isListed) taskList.value?.scrollToIndex(shownRunIndex.value)
+  },
+  { flush: 'post' },
+)
 </script>
 
 <style scoped>

@@ -15,8 +15,6 @@
     "start": "Start",
     "unsavedChanges": "Unsaved changes",
     "unsavedChangesExitWarning": "You have unsaved changes. Leave without saving?",
-    "finished": "finished",
-    "failed": "failed",
     "maximizeChart": "Show only this chart",
     "restoreChart": "Show all charts",
     "chartUnavailable": "This chart cannot be shown.",
@@ -753,6 +751,13 @@
     "startedByMe": "Started by me",
     "unknownWorkflow": "Unknown workflow",
     "taskRunFinishedMessage": "Task run for workflow {name} started at {datetime} has {statusVerb}.",
+    "endedAs": {
+      "completed": "finished",
+      "partlyCompleted": "finished partly successfully",
+      "failed": "failed",
+      "terminated": "been terminated"
+    },
+    "taskRunUnknownMessage": "A task run you followed is no longer known by FEWS.",
     "following": "Showing notification upon task completion or failure",
     "notFollowing": "Not showing notification upon task completion or failure",
     "workflows": "Workflows",
@@ -770,6 +775,49 @@
     "outputTimeSpan": "Output time span",
     "taskDuration": "Task duration",
     "expectedCompletionTime": "Expected completion time"
+  },
+  "whatIfRuns": {
+    "label": "Sent scenarios",
+    "timeZero": "T0 {time}",
+    "status": {
+      "submitted": "Submitted",
+      "running": "Running",
+      "ready": "Ready",
+      "readyAt": "Ready {time}",
+      "partlyCompleted": "Partly successful",
+      "failed": "Failed",
+      "terminated": "Terminated",
+      "unknown": "No longer known by FEWS",
+      "notKnownSince": "Status not known since {time}"
+    },
+    "runningFor": "Running {duration}",
+    "longerThanExpected": "longer than expected",
+    "left": "about {duration} left",
+    "almostReady": "less than 1 min left",
+    "minutes": "{minutes} min",
+    "hours": "{hours} h {minutes} min",
+    "showResult": "Show result",
+    "details": "Details",
+    "remove": "Remove {name} from this list",
+    "answer": {
+      "current": "This is now the current run: the map and the charts show it.",
+      "currentBehindPicked": "This is now the current run. The map shows a run that was picked: switch that off to see this one.",
+      "noData": "This display has no data of this run.",
+      "elsewhere": "The run is picked. Open the map or the charts to see it.",
+      "unknown": "FEWS no longer knows this run.",
+      "failed": "FEWS gave no answer. Try again."
+    },
+    "ended": {
+      "completed": "{name} (T0 {timeZero}) is ready.",
+      "partlyCompleted": "{name} (T0 {timeZero}) is partly successful.",
+      "failed": "{name} (T0 {timeZero}) has failed.",
+      "terminated": "{name} (T0 {timeZero}) was terminated.",
+      "unknown": "{name} (T0 {timeZero}) is no longer known by FEWS."
+    },
+    "lostAnswer": "No clear answer from FEWS for {name}. The run may have started: check the Task overview before you send it again.",
+    "sent": "Sent. Change a value, or",
+    "runAgain": "run again",
+    "descriptionHint": "Tells this run apart later"
   },
   "taskDuration": {
     "noExpectedRuntime": "No expected runtime",
