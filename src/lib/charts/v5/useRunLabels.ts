@@ -114,8 +114,10 @@ export function useRunLabels(
         const x = project(time.getTime())
         return x > line && x < line + room
       })
-      taken.push({ from: line - (isLeft ? room : 0), to: line })
-      taken.push({ from: line, to: line + (isLeft ? 0 : room) })
+      taken.push(
+        { from: line - (isLeft ? room : 0), to: line },
+        { from: line, to: line + (isLeft ? 0 : room) },
+      )
     }
     const placed = placeRunMarkLabels(
       inView.map((mark) => ({ ...mark, x: project(mark.time.getTime()) })),

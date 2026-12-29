@@ -60,6 +60,12 @@ const peak =
     offset +
     (3.4 - 0.25 * run) * Math.exp(-(((hour - 40 - 3 * run) / 14) ** 2))
 
+const toStyle = (type: string, color: string, isDashed: boolean) => ({
+  stroke: color,
+  fill: type === 'bar' ? color : 'none',
+  ...(isDashed ? { 'stroke-dasharray': '5 5' } : {}),
+})
+
 /** A chart of a display with several runs of one model */
 export const Runs = defineComponent({
   props: {
@@ -138,13 +144,7 @@ export const Runs = defineComponent({
           ['Hindcast', 'Forecast'].map((part): ChartSeries => {
             const id = `${part[0].toLowerCase()}${index}-${line}`
             const own = SERIES_COLORS[line]
-            const toStyle = (color: string) => ({
-              stroke: color,
-              fill: type === 'bar' ? color : 'none',
-              ...(props.dashed && part === 'Forecast'
-                ? { 'stroke-dasharray': '5 5' }
-                : {}),
-            })
+            const isDashed = props.dashed && part === 'Forecast'
             const place = props.lines > 1 ? ['North ', 'South '][line] : ''
             const number = props.unnumbered ? '' : `[${index + 1}] `
             return {
@@ -158,8 +158,15 @@ export const Runs = defineComponent({
               },
               unit: 'm³/s',
               taskRunId,
-              style: toStyle(index === 0 ? own : RUN_COLORS[index % 5]),
-              ownStyle: index === 0 ? undefined : { style: toStyle(own) },
+              style: toStyle(
+                type,
+                index === 0 ? own : RUN_COLORS[index % 5],
+                isDashed,
+              ),
+              ownStyle:
+                index === 0
+                  ? undefined
+                  : { style: toStyle(type, own, isDashed) },
               visibleInLegend: true,
               visibleInPlot: true,
               visibleInTable: true,

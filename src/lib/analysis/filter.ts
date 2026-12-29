@@ -310,14 +310,30 @@ export function addForecastLegend(
   },
 ): string | undefined {
   if (!added.forecastLegend) return forecastLegend
-  const lines = forecastLegend?.split('\n') ?? []
-  const taken = getLegendRunIndexes(forecastLegend)
+  const { lines, newNumbers } = mergeLegendLines(
+    forecastLegend,
+    added.forecastLegend,
+  )
   const addedIndexes = getLegendRunIndexes(added.forecastLegend)
+  for (const item of added.subplot.items) {
+    if (!item.legend) continue
+    const index = findRunIndex(item.legend, addedIndexes)
+    const number = index === undefined ? undefined : newNumbers.get(index)
+    if (number === undefined || number === index) continue
+    item.legend = replaceLast(item.legend, `[${index}]`, `[${number}]`)
+  }
+  return lines.join('\n')
+}
+
+/** The lines of both, and the new number of each run that is added */
+function mergeLegendLines(legend: string | undefined, added: string) {
+  const lines = legend?.split('\n') ?? []
+  const taken = getLegendRunIndexes(legend)
   const withoutNumber = (line: string) =>
     replaceLast(line, `[${getLegendLineIndex(line)}]`, '')
 
   const newNumbers = new Map<number, number>()
-  for (const line of added.forecastLegend.split('\n')) {
+  for (const line of added.split('\n')) {
     const index = getLegendLineIndex(line)
     if (index === undefined) {
       if (!lines.includes(line)) lines.push(line)
@@ -334,15 +350,7 @@ export function addForecastLegend(
     }
     newNumbers.set(index, number)
   }
-
-  for (const item of added.subplot.items) {
-    if (!item.legend) continue
-    const index = findRunIndex(item.legend, addedIndexes)
-    const number = index === undefined ? undefined : newNumbers.get(index)
-    if (number === undefined || number === index) continue
-    item.legend = replaceLast(item.legend, `[${index}]`, `[${number}]`)
-  }
-  return lines.join('\n')
+  return { lines, newNumbers }
 }
 
 function replaceLast(text: string, search: string, replacement: string) {
