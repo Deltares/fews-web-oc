@@ -70,7 +70,7 @@
                 :domain="visibleDomain ?? fullDomain"
                 @update:domain="visibleDomain = $event"
                 :fullDomain="fullBrushDomain"
-                :config="subplot"
+                :config="styledCharts.get(subplot.id) ?? subplot"
                 :series="brushChartSeries"
                 :settings="settings.timeSeriesChart"
                 :mainChartMargin="chartMargin"
@@ -226,6 +226,7 @@ import RunLine from './RunLine.vue'
 import { useOverviewPeaks } from '@/services/useOverviewPeaks'
 import { usePreviousRun } from '@/services/usePreviousRun'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
+import { useRunStyles } from '@/services/useRunStyles'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
   DisplayType,
@@ -632,6 +633,20 @@ const {
   visible: visibleDomain,
 })
 
+const { charts: runCharts } = useRunStyles({
+  // The other engine has one color for a run, as in the table
+  enabled: () =>
+    tab.value === DisplayType.TimeSeriesChart &&
+    userSettings.chartEngine === 'v5',
+  charts: subplots,
+  runs,
+  forecastLegend,
+  series: chartSeries,
+})
+const styledCharts = computed(
+  () => new Map(runCharts.value.map((chart) => [chart.id, chart])),
+)
+
 const {
   isAvailable: hasPreviousRun,
   isOn: isPreviousRunOn,
@@ -663,7 +678,9 @@ const previousRunSwitch = computed(() =>
 )
 const shownCharts = computed(
   () =>
-    new Map(subplots.value.map((chart) => [chart.id, addPreviousRunTo(chart)])),
+    new Map(
+      runCharts.value.map((chart) => [chart.id, addPreviousRunTo(chart)]),
+    ),
 )
 // The same object without a previous run, so the charts have nothing to update
 const shownChartSeries = computed(() =>

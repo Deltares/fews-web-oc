@@ -36,6 +36,14 @@
         >·</span
       >
     </template>
+    <template v-if="run.isWhatIf">
+      <span class="tw:shrink-0" :data-testid="id('run-line-what-if')">
+        {{ t('runNotice.whatIf') }}
+      </span>
+      <span v-if="!compact" aria-hidden="true" class="tw:shrink-0 tw:text-muted"
+        >·</span
+      >
+    </template>
     <span v-if="showT0" class="tw:shrink-0" :data-testid="id('run-line-t0')">
       {{ t0 }}
     </span>

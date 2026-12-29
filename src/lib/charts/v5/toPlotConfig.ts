@@ -16,6 +16,7 @@ import {
   linearScale,
   line,
   series as seriesMark,
+  text,
   timeScale,
   type AutoscalePolicy,
   type AxisHandle,
@@ -33,6 +34,7 @@ import {
   type SeriesMark,
   type SeriesOptions,
   type SeriesStore,
+  type TextMark,
   type ThemeMode,
 } from '@deltares/fews-web-oc-charts'
 import type { ChartAxis } from '@/lib/charts/types/ChartAxis'
@@ -55,6 +57,7 @@ import {
   getOutlineOptions,
   getOutlineRows,
 } from './barOutline'
+import { END_LABEL_SIZE, type EndLabel, type UprightLabel } from './endLabels'
 import { getBarGroups, getBarSeries, getValuesByTime } from './barRows'
 import { getBarTableRows, type BarTableRows } from './barTableRows'
 import { setBarRows } from './barTooltip'
@@ -69,6 +72,7 @@ import {
   getYScales,
   type YScale,
 } from './yScales'
+import { addRunToName } from './legend'
 import { isReliableData } from '@/lib/charts/dataFromResources'
 
 export interface ToPlotConfigOptions {
@@ -98,13 +102,23 @@ export interface ToPlotConfigOptions {
   hiddenThresholds?: ReadonlySet<string>
   /** Marks that are hidden in the legend, so other bars get their room */
   hiddenMarks?: ReadonlySet<string>
+  /** The numbers of the runs at the ends of their lines */
+  endLabels?: EndLabel[]
+  /** The labels of T0 that have no room beside their line */
+  uprightLabels?: UprightLabel[]
   /** Has the numbers of the runs, to know which bars are of one run */
   forecastLegend?: string
   /** False leaves different units out of the names in a small chart */
   hasThresholdUnitRoom?: boolean
 }
 
-type PlotMark = BandMark | BarMark | EnsembleMark | SeriesMark | LineMark
+type PlotMark =
+  | BandMark
+  | BarMark
+  | EnsembleMark
+  | SeriesMark
+  | LineMark
+  | TextMark
 
 type MarkContext = {
   chartSeries: ChartSeries[]
@@ -120,6 +134,9 @@ type MarkContext = {
   barAxes: Set<string>
   ensembleMarks: EnsembleMark[]
 }
+
+/** From the bottom to the top of the plot, whatever the values are */
+export const LABEL_SCALE = 'labels'
 
 /** With more in view a bar is about 3 pixels or less in most charts */
 const MAX_WIDE_BARS = 250
@@ -174,6 +191,16 @@ function buildPlotConfig(
     directions[id] = 'y'
   }
 
+  const { uprightLabels = [] } = options
+  if (uprightLabels.length > 0) {
+    scales[LABEL_SCALE] = handles.use(`scale:${LABEL_SCALE}`, linearScale, {
+      defaultDomain: [0, 1],
+      autoscale: 'fixed',
+      nice: false,
+    })
+    directions[LABEL_SCALE] = 'y'
+  }
+
   const { thresholds = [], hiddenThresholds = new Set() } = options
   const [start, end] = toNumberRange(options.domain ?? xAxis.domain) ?? [
     -Infinity,
@@ -208,10 +235,67 @@ function buildPlotConfig(
         legendSide: getLegendSide(settings.legend.placement),
         hasUnitRoom: options.hasThresholdUnitRoom,
       }),
+      ...(options.endLabels ?? []).map(createEndLabel),
+      ...uprightLabels.map(createUprightLabel),
     ],
     plugins: createPlugins(ensembleMarks, options, handles),
   }
 }
+
+/** Without a name, so it is not in the legend */
+function createEndLabel({
+  id,
+  text: content,
+  yScale,
+  time,
+  value,
+  dx,
+  dy,
+  color,
+}: EndLabel): TextMark {
+  return text({
+    id,
+    x: 'x',
+    y: yScale,
+    xValues: [time],
+    yValues: [value],
+    textValues: [content],
+    dx,
+    dy,
+    textAnchor: 'start',
+    dominantBaseline: 'central',
+    fill: color,
+    fontSize: END_LABEL_SIZE,
+    fontWeight: 700,
+  })
+}
+
+/** From the top of the plot down along the line of its T0 */
+const createUprightLabel = ({
+  id,
+  text: content,
+  time,
+  height,
+  side,
+  color,
+}: UprightLabel): TextMark =>
+  text({
+    id: `t0-label:${id}`,
+    x: 'x',
+    y: LABEL_SCALE,
+    xValues: [time],
+    yValues: [height],
+    textValues: [content],
+    // Turned to the left, so along the text is up and below it is to the right
+    angle: -90,
+    dx: -4,
+    dy: side === 'right' ? 8 : -8,
+    textAnchor: 'end',
+    dominantBaseline: 'central',
+    fill: color,
+    fontSize: END_LABEL_SIZE,
+    fontWeight: 600,
+  })
 
 /** The side of a legend on the plot; undefined above or under it */
 function getLegendSide(
@@ -603,15 +687,21 @@ function createEnsembleMark(
     id: markId,
     x: 'x',
     y: yScale,
-    label: item.name,
+    label: getLabel(item),
     legendGroup:
-      item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
+      item.visibleInLegend === false
+        ? undefined
+        : nonEmptyLabel(getLabel(item)),
     visible: true,
     renderer: 'svg',
     members: {
       stroke: styleValue(item, 'stroke'),
       width: styleNumber(item, 'stroke-width', 1),
       opacity: 1,
+      // The pattern of a run; with one run the members stay as they were
+      strokeDasharray: item.runLabel
+        ? styleValue(item, 'stroke-dasharray')
+        : undefined,
     },
     spread: false,
     median: false,
@@ -634,9 +724,11 @@ function createBandMark(
     id: markId,
     x: 'x',
     y: yScale,
-    label: item.visibleInLegend === false ? undefined : item.name,
+    label: item.visibleInLegend === false ? undefined : getLabel(item),
     legendGroup:
-      item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
+      item.visibleInLegend === false
+        ? undefined
+        : nonEmptyLabel(getLabel(item)),
     visible: true,
     xValues: pairedData.x,
     yValues: pairedData.y,
@@ -717,8 +809,8 @@ function createOutlineMark(
       y: yScale,
       // Bars can become an outline while they are hidden
       visible: !isHidden(item, context),
-      label: isNamed ? item.name : '',
-      legendGroup: isNamed ? nonEmptyLabel(item.name) : undefined,
+      label: isNamed ? getLabel(item) : '',
+      legendGroup: isNamed ? nonEmptyLabel(getLabel(item)) : undefined,
       color,
       // Else two outlines of one color are the same, as for a previous run
       dash: others.some((other) => getBarColor(other) === color)
@@ -752,9 +844,11 @@ function createBarMark(
     groupPadding: placed.padding,
     layerPadding: 0,
     visible: !isHidden(item, context),
-    label: item.visibleInLegend === false ? '' : item.name,
+    label: item.visibleInLegend === false ? '' : getLabel(item),
     legendGroup:
-      item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
+      item.visibleInLegend === false
+        ? undefined
+        : nonEmptyLabel(getLabel(item)),
     fill: styleValue(item, 'fill'),
     opacity: 1,
     stroke: styleValue(item, 'stroke'),
@@ -805,7 +899,9 @@ function createSeriesOptions(
     y: yScale,
     label: seriesLabel(item),
     legendGroup:
-      item.visibleInLegend === false ? undefined : nonEmptyLabel(item.name),
+      item.visibleInLegend === false
+        ? undefined
+        : nonEmptyLabel(getLabel(item)),
     visible: true,
     line: createLineOptions(item),
     markers: markerItem
@@ -989,8 +1085,12 @@ function markerStyleNumber(item: ChartSeries, key: string, fallback: number) {
  */
 function seriesLabel(item: ChartSeries) {
   if (!item.name.trim()) return ' '
-  return item.visibleInLegend === false ? '' : item.name
+  return item.visibleInLegend === false ? '' : getLabel(item)
 }
+
+/** With what it says of the run, when the display has several */
+const getLabel = ({ name, runLabel }: ChartSeries) =>
+  runLabel ? addRunToName(name, runLabel) : name
 
 function nonEmptyLabel(label: string) {
   return label.trim() ? label : undefined

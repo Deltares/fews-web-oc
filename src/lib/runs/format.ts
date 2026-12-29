@@ -47,7 +47,12 @@ export function formatRunSummary(
   t: Translate,
   locale?: string,
 ): string {
-  const parts = [run.name, formatRunT0(run, t, locale), formatRunStatus(run, t)]
+  const parts = [
+    run.name,
+    run.isWhatIf && t('runNotice.whatIf'),
+    formatRunT0(run, t, locale),
+    formatRunStatus(run, t),
+  ]
   const text = parts.filter(Boolean).join(' · ')
   return run.index === undefined ? text : `[${run.index}] ${text}`
 }

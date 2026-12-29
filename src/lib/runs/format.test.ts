@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   'runLine.days': '{n} d',
   'runLine.old': '{age} old',
   'runLine.ahead': 'in {age}',
+  'runNotice.whatIf': 'What-if',
   'workflow.current': 'Current',
   'workflow.nonCurrent': 'Non-current',
 }
@@ -58,6 +59,9 @@ describe('run texts', () => {
     expect(
       formatRunSummary(run({ index: 1, isCurrent: true }), t, 'en-GB'),
     ).toBe('[1] Coastal model · T0 24 Dec 2026, 01:00 CET · Current')
+    expect(formatRunSummary(run({ isWhatIf: true }), t, 'en-GB')).toBe(
+      'Coastal model · What-if · T0 24 Dec 2026, 01:00 CET',
+    )
     expect(formatRunSummary(run({ name: '' }), t, 'en-GB')).toBe(
       'T0 24 Dec 2026, 01:00 CET',
     )

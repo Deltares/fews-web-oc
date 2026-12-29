@@ -15,6 +15,11 @@ import { uniq, uniqBy } from '../utils/uniq'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { convertFewsPiDateTimeToJsDate } from '../date'
 import { uid } from '@/lib/utils/uid'
+import {
+  findRunIndex,
+  getLegendLineIndex,
+  getLegendRunIndexes,
+} from '@/lib/runs/runIndex'
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
@@ -60,15 +65,21 @@ export async function createNewChartForFilter(
 
   const requests = result.requests
 
-  const forecastLegend = result.config?.timeSeriesDisplay?.forecastLegend
+  let forecastLegend = result.config?.timeSeriesDisplay?.forecastLegend
   const subplot = result.config?.timeSeriesDisplay?.subplots?.[0]
   if (!subplot) return
 
   actions.slice(1).forEach((action) => {
     const requestsToAdd = action.action.results[0].requests
-    const subplotItemsToAdd =
-      action.action.results[0].config?.timeSeriesDisplay?.subplots?.[0].items ??
-      []
+    const displayToAdd = action.action.results[0].config?.timeSeriesDisplay
+    const subplotItemsToAdd = displayToAdd?.subplots?.[0].items ?? []
+    forecastLegend = addForecastLegend(
+      { forecastLegend },
+      {
+        forecastLegend: displayToAdd?.forecastLegend,
+        subplot: { items: subplotItemsToAdd },
+      },
+    )
     requests.push(...requestsToAdd)
     subplot.items.push(...subplotItemsToAdd)
   })
@@ -257,6 +268,8 @@ async function addFilterToChartPosition(
     item.yAxis.axisPosition = position
   })
 
+  chart.forecastLegend = addForecastLegend(chart, newChart)
+
   const newItems = [...chart.subplot.items, ...newChart.subplot.items]
   const uniqItems = uniqBy(newItems, (item) => item.request)
   replaceDuplicateColors(uniqItems)
@@ -282,6 +295,68 @@ async function addFilterToChartPosition(
   } else {
     chart.fullDomain = chart.fullDomain ?? newChart.fullDomain
   }
+}
+
+/**
+ * The forecast legend with the runs of an added chart. Each answer of FEWS
+ * numbers its own runs, so a number that is of another run already becomes the
+ * next one that is free, also in the names of the added series.
+ */
+export function addForecastLegend(
+  { forecastLegend }: Pick<FilterChart, 'forecastLegend'>,
+  added: {
+    forecastLegend?: string
+    subplot: { items: Pick<FilterSubplotItem, 'legend'>[] }
+  },
+): string | undefined {
+  if (!added.forecastLegend) return forecastLegend
+  const { lines, newNumbers } = mergeLegendLines(
+    forecastLegend,
+    added.forecastLegend,
+  )
+  const addedIndexes = getLegendRunIndexes(added.forecastLegend)
+  for (const item of added.subplot.items) {
+    if (!item.legend) continue
+    const index = findRunIndex(item.legend, addedIndexes)
+    const number = index === undefined ? undefined : newNumbers.get(index)
+    if (number === undefined || number === index) continue
+    item.legend = replaceLast(item.legend, `[${index}]`, `[${number}]`)
+  }
+  return lines.join('\n')
+}
+
+/** The lines of both, and the new number of each run that is added */
+function mergeLegendLines(legend: string | undefined, added: string) {
+  const lines = legend?.split('\n') ?? []
+  const taken = getLegendRunIndexes(legend)
+  const withoutNumber = (line: string) =>
+    replaceLast(line, `[${getLegendLineIndex(line)}]`, '')
+
+  const newNumbers = new Map<number, number>()
+  for (const line of added.split('\n')) {
+    const index = getLegendLineIndex(line)
+    if (index === undefined) {
+      if (!lines.includes(line)) lines.push(line)
+      continue
+    }
+    const same = lines.find(
+      (other) => withoutNumber(other) === withoutNumber(line),
+    )
+    let number = same === undefined ? index : getLegendLineIndex(same)!
+    if (same === undefined) {
+      while (taken.has(number)) number++
+      taken.add(number)
+      lines.push(replaceLast(line, `[${index}]`, `[${number}]`))
+    }
+    newNumbers.set(index, number)
+  }
+  return { lines, newNumbers }
+}
+
+function replaceLast(text: string, search: string, replacement: string) {
+  const place = text.lastIndexOf(search)
+  if (place < 0) return text
+  return text.slice(0, place) + replacement + text.slice(place + search.length)
 }
 
 function addLocationNameToLegend(item: FilterSubplotItem) {

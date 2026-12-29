@@ -20,7 +20,6 @@ import {
   getDisplayRuns,
   getDisplayTaskRunIds,
   getReplacedRunIds,
-  selectShownRuns,
   type DisplayRun,
 } from '@/lib/runs/displayRuns'
 import {
@@ -204,12 +203,13 @@ export function useDisplayRuns(
     ),
   )
 
-  /** T0 of the runs of the run line, so many runs do not fill the chart. */
+  /** T0 of all runs; the chart gives those that are close one label */
   const runMarks = computed<ChartRunMark[]>(() => {
     const withIndex = runs.value.length > 1 || severalRuns.value
-    return selectShownRuns(runs.value).shown.map((run) => ({
+    return runs.value.map((run) => ({
       id: run.key,
       time: run.t0,
+      index: run.index,
       label:
         withIndex && run.index !== undefined
           ? `${t('runLine.t0Mark')} [${run.index}]`

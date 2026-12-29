@@ -5,11 +5,11 @@
     @click="toggleTaskSelection"
   >
     <Collapsible v-model:open="expanded">
-      <div class="tw:flex tw:items-center tw:gap-2 tw:ps-1">
+      <div ref="row" class="tw:flex tw:items-center tw:gap-2 tw:ps-1">
         <UiCheckbox
           v-if="!isAlwaysShown"
           :model-value="isPicked"
-          :style="{ '--ui-brand': color ?? 'var(--ui-contrast)' }"
+          :style="checkboxColors"
           :aria-label="t('workflow.visualizeRunInCharts', { run: runName })"
           :title="t('workflow.visualizeInCharts')"
           :data-list-action="''"
@@ -144,11 +144,14 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from '@ui-sdk/vue/collapsible'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { color as parseColor } from 'd3'
 import ForecastRange from './ForecastRange.vue'
 import DataTable from '@/components/general/DataTable.vue'
 import RunMark from '@/components/timeseries/RunMark.vue'
+import { onColor } from '@/services/useBranding/palette'
+import { useRunColor } from '@/services/useRunColor'
 import { useRunName } from '@/services/useRunName'
 import { useTaskRunDetails } from '@/services/useTaskRunDetails'
 import { useTaskRunsStore } from '@/stores/taskRuns'
@@ -196,6 +199,23 @@ const emit = defineEmits<{
 const tabindex = computed(() => (tabbable ? undefined : -1))
 
 const color = computed(() => taskRunColorsStore.getColor(task.taskRunId))
+const row = useTemplateRef<HTMLElement>('row')
+const ownColor = useRunColor(color, row)
+/** The box in the color of the line, with a tick that is visible on it */
+const checkboxColors = computed(() => {
+  const { value } = ownColor
+  if (!value) {
+    return {
+      '--ui-brand': 'var(--ui-contrast)',
+      '--ui-brand-contrast': 'var(--ui-surface)',
+    }
+  }
+  const hex = parseColor(value)?.formatHex()
+  return {
+    '--ui-brand': value,
+    ...(hex ? { '--ui-brand-contrast': onColor(hex) } : {}),
+  }
+})
 
 const expanded = defineModel<boolean>('expanded', {
   required: false,

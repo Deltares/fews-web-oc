@@ -1,9 +1,22 @@
 import type { Header } from '@deltares/fews-pi-requests'
+import type { SeriesHeader } from './types/SeriesHeader'
 
 /** The ids of qualifiers have no order; FEWS can give a single one as text */
 function getQualifiers({ qualifierId }: Header): string[] {
   const ids: string[] = qualifierId === undefined ? [] : [qualifierId].flat()
   return ids.toSorted((a, b) => a.localeCompare(b))
+}
+
+/**
+ * What a series says something about: its location, parameter and qualifiers.
+ * Equal for e.g. a hindcast and the forecast after it, that are of two models.
+ */
+export function getSeriesPlace(
+  header: Pick<SeriesHeader, 'identity'> | undefined,
+): string | undefined {
+  if (!header?.identity) return undefined
+  const [, , locationId, parameterId, qualifiers] = JSON.parse(header.identity)
+  return JSON.stringify([locationId, parameterId, qualifiers])
 }
 
 /**

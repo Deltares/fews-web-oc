@@ -15,8 +15,11 @@ export interface PreviousRunSeries {
 const DASH = '5 4'
 /** Longer than those of FEWS, for a chart that has a dashed series already */
 const LONG_DASH = '12 4'
+/** Unlike those of the picked runs, see `getRunPattern` */
+const RUNS_DASH = '10 3 2 3 2 3'
 
-const isSolid = (dash: unknown) => !dash || dash === 'none' || dash === '0'
+export const isSolid = (dash: unknown) =>
+  !dash || dash === 'none' || dash === '0'
 
 /** Thinner and dashed, so it is another line without its color too */
 function getStyle(
@@ -56,11 +59,16 @@ export function addPreviousRun(
   const hasDashes = chart.series.some(
     ({ style }) => !isSolid(style['stroke-dasharray']),
   )
+  let dash = hasDashes ? LONG_DASH : DASH
+  if (source.runLabel) dash = RUNS_DASH
   return {
     ...chart,
     series: [
       ...chart.series.map((other) =>
-        isSame(other) ? { ...other, name: currentName } : other,
+        // With several runs in the display it has its T0 already
+        isSame(other) && !other.runLabel
+          ? { ...other, name: currentName }
+          : other,
       ),
       {
         ...source,
@@ -68,7 +76,9 @@ export function addPreviousRun(
         dataResources: [key],
         name: previousName,
         taskRunId,
-        style: getStyle(source, hasDashes ? LONG_DASH : DASH),
+        runLabel: undefined,
+        runLine: undefined,
+        style: getStyle(source, dash),
         marker: undefined,
         markerStyle: undefined,
         thresholds: undefined,

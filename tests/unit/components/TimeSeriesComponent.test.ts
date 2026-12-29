@@ -133,6 +133,9 @@ vi.mock('@/services/useDisplayRuns', () => ({
     forecastLegend: ref(undefined),
   }),
 }))
+vi.mock('@/services/useRunStyles', () => ({
+  useRunStyles: ({ charts }: { charts: unknown }) => ({ charts }),
+}))
 vi.mock('@/services/usePreviousRun', () => ({
   usePreviousRun: () => ({
     isAvailable: ref(false),
