@@ -23,6 +23,8 @@ export const peak = (max: number, time: string) => (now: number) =>
 
 interface RunMock {
   values: (time: number) => number
+  /** The first value; a day before T0 without */
+  start?: string
   /** The last value; the end of the period without */
   end?: string
   unit?: string
@@ -136,7 +138,10 @@ function timeSeries(url: URL, options: MockOptions) {
   const mock = { ...defaultRuns, ...options.runs }[run]
   const toTime = (name: string, otherwise: number) =>
     Date.parse(url.searchParams.get(name) ?? '') || otherwise
-  const start = Math.max(toTime('startTime', START), T0[run] - 24 * HOUR)
+  const start = Math.max(
+    toTime('startTime', START),
+    mock.start ? Date.parse(mock.start) : T0[run] - 24 * HOUR,
+  )
   const end = Math.min(
     toTime('endTime', END),
     mock.end ? Date.parse(mock.end) : END,

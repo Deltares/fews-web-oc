@@ -21,6 +21,11 @@ export type RunPassage =
   | { type: 'from'; time: number }
   /** Above at the first value: when it came above is not in this time */
   | { type: 'fromStart' }
+  /**
+   * Above at this value, its first one, which is not at the start of the time:
+   * when it came above is not known. Two runs share no such time.
+   */
+  | { type: 'fromFirst'; time: number }
   /** Only above after the time that both runs cover, first at this value */
   | { type: 'later'; time: number }
   | { type: 'below' }
@@ -140,12 +145,14 @@ function getPassage(
   level: number,
 ): RunPassage {
   const { first, start, startsAbove, isBelow } = scanLevel(shared, level)!
-  // Without a value at the shared start, the one before it says whether the
-  // run was above already
-  const isAboveAtStart =
-    startsAbove &&
-    (first === sharedStart || scanLevel(before, level)?.endsAbove !== false)
-  if (isAboveAtStart) return { type: 'fromStart' }
+  if (startsAbove) {
+    // Without a value at the shared start, the one before it says whether the
+    // run was above already
+    const wasAbove =
+      first === sharedStart || scanLevel(before, level)?.endsAbove
+    if (wasAbove === undefined) return { type: 'fromFirst', time: first }
+    if (wasAbove) return { type: 'fromStart' }
+  }
   if (start !== undefined) return { type: 'from', time: start }
   const later = scanLevel(fromStart, level)?.start
   if (later !== undefined) return { type: 'later', time: later }

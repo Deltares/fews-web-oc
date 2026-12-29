@@ -56,6 +56,13 @@ const getWholeTime = (t0: number, scans: LevelScan[]): SharedTime => ({
   end: Math.max(...scans.map(({ last }) => last)),
 })
 
+/** All values of a run, also those that are not in the shared time */
+const getAnyTime = (t0: number): SharedTime => ({
+  t0,
+  start: -Infinity,
+  end: Infinity,
+})
+
 /** The time that the forecasts of all of these have values for */
 function getSharedTime(t0: number, scans: LevelScan[]): SharedTime | undefined {
   const start = Math.max(...scans.map(({ first }) => first))
@@ -125,12 +132,11 @@ export function compareManyRuns({
   const compared = runs.map((run, index): ComparedRun => {
     const scan = scans[index]
     if (!scan) return { type: 'noValues', passages: [] }
-    // Over all of its values when no two runs are compared
-    const own = compare(
-      run,
-      run,
-      isAnyCompared ? shared : getWholeTime(t0, [scan]),
-    )
+    // The highest value of a rising run can be outside the shared time, and so
+    // can all of its values: the levels are those that it is above there
+    const own =
+      compare(run, run) ??
+      (scan.endsAtMax ? compare(run, run, getAnyTime(t0)) : undefined)
     const passages = own?.levels.map(({ current }) => current) ?? []
     imprecision = Math.max(imprecision, own?.imprecision ?? 0)
     if (scan.endsAtMax) {

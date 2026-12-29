@@ -209,6 +209,49 @@ test('compares with the previous run when that is in the chart already', async (
   await expect(note(page)).toHaveCount(0)
 })
 
+test('does not say since when a run is above a level that starts above it', async ({
+  mount,
+  page,
+}) => {
+  const first = {
+    values: peak(800, '2027-01-04T08:00:00Z'),
+    start: '2026-12-28T00:00:00Z',
+  }
+  const end = '2026-12-31T20:00:00Z'
+  const runs = {
+    now: { ...defaultRuns.now, end },
+    before: { values: peak(380, '2026-12-30T12:00:00Z'), end },
+  }
+  await mockWebService(page, { ...three, runs: { ...runs, first } })
+  const component = await mount(story, { picked })
+  const cells = rows(page).nth(2).getByRole('cell')
+  await expect(cells).toHaveText([
+    '800 m3/s',
+    '4 Jan, 08:00',
+    'still rising then: not compared',
+    'already on 28 Dec, 00:00, since when is not known',
+  ])
+  await expect(rows(page).nth(1).getByRole('cell').last()).toHaveText('not')
+  await component.unmount()
+
+  // Also when all of its values are after the time of the others
+  const after = { ...first, start: '2027-01-02T00:00:00Z' }
+  const low = { values: peak(300, '2026-12-30T12:00:00Z'), end }
+  await mockWebService(page, {
+    ...three,
+    runs: { now: low, before: low, first: after },
+  })
+  await mount(story, { picked })
+  await expect(cells).toHaveText([
+    '800 m3/s',
+    '4 Jan, 08:00',
+    'still rising then: not compared',
+    'already on 2 Jan, 00:00, since when is not known',
+  ])
+  await expect(note(page)).toContainText('is above 900 Extreme in this time.')
+  await expect(note(page)).not.toContainText('above 390')
+})
+
 test('has the levels that runs that are still rising pass', async ({
   mount,
   page,

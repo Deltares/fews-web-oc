@@ -930,6 +930,7 @@
     "noForecast": "Keine Vorhersagewerte in diesem Zeitraum: nicht verglichen",
     "from": "ab {time}",
     "fromStart": "schon zu Beginn",
+    "fromFirst": "schon am {time}, seit wann ist nicht bekannt",
     "later": "erst nach diesem Zeitraum, ab {time}",
     "never": "nicht",
     "notAbove": "Keiner der geladenen Werte liegt in diesem Zeitraum über {levels}.",

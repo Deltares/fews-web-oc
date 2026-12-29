@@ -931,6 +931,7 @@
     "noForecast": "No forecast values in this time: not compared",
     "from": "from {time}",
     "fromStart": "already at the start",
+    "fromFirst": "already on {time}, since when is not known",
     "later": "only after this time, from {time}",
     "never": "not",
     "notAbove": "None of the loaded values is above {levels} in this time.",

@@ -257,6 +257,8 @@ function getPassageText(passage: RunPassage): string {
     return t(`previousRun.passage.${passage.type}`, {
       time: format(passage.time),
     })
+  // Not of two runs, which both have a value at the start of their time
+  if (passage.type === 'fromFirst') return getCellText(passage, false)
   const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
   return t(`previousRun.passage.${key}`)
 }
@@ -391,7 +393,7 @@ function getSeveralRemarks(state: SeveralRunsState): string[] {
 }
 
 function getCellText(passage: RunPassage, isRising: boolean): string {
-  if (passage.type === 'from' || passage.type === 'later')
+  if ('time' in passage)
     return t(`runComparison.${passage.type}`, { time: format(passage.time) })
   if (passage.type === 'fromStart') return t('runComparison.fromStart')
   // How high a rising run gets is not known

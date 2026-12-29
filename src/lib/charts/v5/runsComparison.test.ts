@@ -205,6 +205,109 @@ describe('compareManyRuns', () => {
     expect(one.runs[1].passages).toEqual([{ type: 'from', time: at(3) }])
   })
 
+  describe('a rising run without a value at the start', () => {
+    const levels = [level(3)]
+    const every = (
+      hours: number,
+      first: number,
+      values: number[],
+    ): RunValues => ({
+      t0: new Date(at(0)),
+      step: hours * HOUR,
+      data: values.map((y, index) => ({
+        x: new Date(at(first + index * hours)),
+        y,
+        flag: '0',
+      })),
+    })
+    const hourly = run(0, [1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1])
+
+    it('does not say that it is above a level at the start', () => {
+      const result = compareManyRuns({
+        runs: [hourly, hourly, every(6, 6, [5, 6])],
+        levels,
+      })!
+      expect(result.start).toBe(at(0))
+      expect(result.runs[2].passages).toEqual([
+        { type: 'fromFirst', time: at(6) },
+      ])
+    })
+
+    it('says that values are missing before its first one', () => {
+      const result = compareManyRuns({
+        runs: [hourly, hourly, run(0, [null, null, 5, 6])],
+        levels,
+      })!
+      expect(result.runs[2].passages).toEqual([
+        { type: 'fromFirst', time: at(2) },
+      ])
+      expect(result.runs[2].maximum?.hasGaps).toBe(true)
+    })
+
+    it('has the start of all runs when all of them rise', () => {
+      const early = run(0, [4, 5, 6, 7, 8])
+      const result = compareManyRuns({
+        runs: [
+          early,
+          every(1, 3, [5, 6]),
+          every(1, 3, [2, 6]),
+          run(0, [null, 5, 6]),
+        ],
+        levels,
+      })!
+      expect([result.start, result.end]).toEqual([at(0), at(4)])
+      expect(result.runs.map(({ passages }) => passages[0])).toEqual([
+        { type: 'fromStart' },
+        { type: 'fromFirst', time: at(3) },
+        { type: 'from', time: at(4) },
+        { type: 'fromFirst', time: at(1) },
+      ])
+      expect(result.runs.map(({ maximum }) => maximum?.hasGaps)).toEqual([
+        false,
+        false,
+        false,
+        true,
+      ])
+    })
+
+    it('has the levels of one with all values outside the shared time', () => {
+      const short = run(4, [1, 2, 1])
+      const other = every(1, 3, [1, 1, 2, 1])
+      const get = (rising: RunValues) =>
+        compareManyRuns({
+          runs: [short, other, rising],
+          levels: [level(3), level(20)],
+        })!
+      const after = get(every(1, 8, [9, 10]))
+      expect([after.start, after.end]).toEqual([at(4), at(6)])
+      expect(after.runs[2]).toMatchObject({
+        type: 'rising',
+        maximum: { max: 10, maxTime: at(9) },
+        passages: [{ type: 'fromFirst', time: at(8) }],
+      })
+      // So the text does not say that no value is above it
+      expect(after.levels).toEqual([level(3)])
+      expect(after.lowLevels).toEqual([level(20)])
+
+      const crossing = get(every(1, 8, [2, 10]))
+      expect(crossing.runs[2].passages).toEqual([{ type: 'from', time: at(9) }])
+
+      const late = { t0: new Date(at(5)), step: HOUR }
+      const before = compareManyRuns({
+        runs: [
+          { ...late, data: every(1, 8, [1, 2, 1]).data },
+          { ...late, data: every(1, 8, [1, 2, 1]).data },
+          { ...late, data: every(1, 5, [9, 10]).data },
+        ],
+        levels,
+      })!
+      expect(before.start).toBe(at(8))
+      expect(before.runs[2].passages).toEqual([
+        { type: 'fromFirst', time: at(5) },
+      ])
+    })
+  })
+
   it('keeps a run without values, as long as two have them', () => {
     const [first, second, empty] = [
       run(0, [1, 5, 1]),
