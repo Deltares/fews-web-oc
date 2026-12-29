@@ -15,6 +15,7 @@ import { printDynamicReport } from '@/lib/dynamic-report/print'
 import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import en from '@/locales/en.json'
+import { findExportButton, openExportMenu } from './reportExportMenu'
 
 const { downloadBlob } = vi.hoisted(() => ({ downloadBlob: vi.fn() }))
 
@@ -162,6 +163,12 @@ describe('DynamicReportWorkspace', () => {
     await flush()
   }
 
+  async function exportAs(label: string) {
+    const items = await openExportMenu(texts.export)
+    items.get(label)!.click()
+    await flush()
+  }
+
   async function typeText() {
     await click(texts.editReport)
     await click('Type')
@@ -289,7 +296,7 @@ describe('DynamicReportWorkspace', () => {
     props.time = '2026-12-25T03:40:00.000Z'
     await flush()
     expect(shownHtml()).toContain('typed')
-    await click(texts.saveHtml)
+    await exportAs(texts.saveHtml)
     expect(downloadBlob).toHaveBeenCalledOnce()
   })
 
@@ -316,7 +323,7 @@ describe('DynamicReportWorkspace', () => {
 
     await typeValue('3')
     await moveTo(props, '03:40')
-    await click(texts.savePdf)
+    await exportAs(texts.savePdf)
     expect(vi.mocked(printDynamicReport).mock.calls[0][0]).toContain(
       '>3</span>',
     )
@@ -448,16 +455,34 @@ describe('DynamicReportWorkspace', () => {
     expect(editState()).toContain('03:30')
   })
 
+  it('has no export while the report loads', async () => {
+    const { props } = await mount({ canEdit: false })
+    expect(findExportButton(texts.export)!.disabled).toBe(true)
+    props.canEdit = true
+    await flush()
+    expect(findExportButton(texts.export)!.disabled).toBe(false)
+  })
+
+  it('closes the menu while the page to print is still loading', async () => {
+    await mount()
+    vi.mocked(printDynamicReport).mockReturnValueOnce(new Promise(() => {}))
+    await exportAs(texts.savePdf)
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="menuitem"]')).toBeNull(),
+    )
+    expect(printDynamicReport).toHaveBeenCalledOnce()
+  })
+
   it('exports the edited report with its own time, and it stays not saved to FEWS', async () => {
     const { props } = await mount()
     await typeText()
     await moveTo(props, '03:40')
-    await click(texts.saveHtml)
+    await exportAs(texts.saveHtml)
     expect(downloadBlob).toHaveBeenCalledWith(
       expect.any(Blob),
       'forecast-a-2026-12-25T03_30_00.000Z.html',
     )
-    await click(texts.savePdf)
+    await exportAs(texts.savePdf)
     expect(printDynamicReport).toHaveBeenCalledWith(
       expect.stringContaining('typed'),
       'forecast-a-2026-12-25T03_30_00.000Z',
@@ -584,7 +609,7 @@ describe('DynamicReportWorkspace', () => {
     vi.mocked(printDynamicReport).mockResolvedValueOnce({
       isStyleMissing: true,
     })
-    await click(texts.savePdf)
+    await exportAs(texts.savePdf)
     expect(styleNotice().textContent).toBe(texts.styleSheetFailed)
     expect(container.textContent).not.toContain(texts.printFailed)
   })

@@ -14,6 +14,7 @@ import DynamicReportPanel from '@/components/timeseries/DynamicReportPanel.vue'
 import TimeSeriesWindowComponent from '@/components/timeseries/TimeSeriesWindowComponent.vue'
 import { printDynamicReport } from '@/lib/dynamic-report/print'
 import en from '@/locales/en.json'
+import { findExportButton, openExportMenu } from './reportExportMenu'
 import de from '@/locales/de.json'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -256,8 +257,6 @@ function config(dimensionName?: string): DynamicReportPanelConfig {
   } as DynamicReportPanelConfig
 }
 
-HTMLElement.prototype.scrollIntoView ??= vi.fn()
-
 describe('DynamicReportPanel', () => {
   let app: App | undefined
   let container: HTMLElement
@@ -323,6 +322,12 @@ describe('DynamicReportPanel', () => {
     await flushPromises()
   }
 
+  async function exportAs(label: string) {
+    const items = await openExportMenu(en.dynamicReport.export)
+    items.get(label)!.click()
+    await flushPromises()
+  }
+
   it('keeps the normal report view free of editing and export toolbars', async () => {
     getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
     mountPanel({ config: config(), exportMode: false })
@@ -372,23 +377,11 @@ describe('DynamicReportPanel', () => {
       expect(container.textContent).not.toContain(
         messages.dynamicReport.exportReport,
       )
-      const buttons = Array.from(container.querySelectorAll('button'))
-      expect(
-        buttons
-          .find(
-            (button) =>
-              button.textContent?.trim() === messages.dynamicReport.saveHtml,
-          )
-          ?.getAttribute('prepend-icon'),
-      ).toBe('mdi-file-code-outline')
-      expect(
-        buttons
-          .find(
-            (button) =>
-              button.textContent?.trim() === messages.dynamicReport.savePdf,
-          )
-          ?.getAttribute('prepend-icon'),
-      ).toBe('mdi-printer')
+      const items = await openExportMenu(messages.dynamicReport.export)
+      expect([...items.keys()]).toEqual([
+        messages.dynamicReport.saveHtml,
+        messages.dynamicReport.savePdf,
+      ])
 
       await click(messages.dynamicReport.editReport)
       expect(firstButton().textContent?.trim()).toBe(
@@ -436,7 +429,9 @@ describe('DynamicReportPanel', () => {
 
     props.exportMode = true
     await flushPromises()
-    expect(toolbarTarget.textContent).toContain(en.dynamicReport.saveHtml)
+    expect(
+      toolbarTarget.contains(findExportButton(en.dynamicReport.export)!),
+    ).toBe(true)
     expect(container.querySelector('.report')?.textContent).toContain('edited')
   })
 
@@ -473,8 +468,9 @@ describe('DynamicReportPanel', () => {
       expect(exportArea.parentElement).toBe(container)
       const toolbar = container.querySelector('.window-toolbar')!
       expect(toolbar.textContent).toContain(messages.dynamicReport.editReport)
-      expect(toolbar.textContent).toContain(messages.dynamicReport.saveHtml)
-      expect(toolbar.textContent).toContain(messages.dynamicReport.savePdf)
+      expect(
+        toolbar.contains(findExportButton(messages.dynamicReport.export)!),
+      ).toBe(true)
       expect(toolbar.textContent).not.toContain(
         messages.dynamicReport.exportReport,
       )
@@ -538,7 +534,7 @@ describe('DynamicReportPanel', () => {
 
     await click(en.dynamicReport.editReport)
     await click('Change')
-    await click(en.dynamicReport.saveHtml)
+    await exportAs(en.dynamicReport.saveHtml)
 
     expect(downloadBlob).toHaveBeenCalledWith(
       expect.any(Blob),
@@ -568,7 +564,7 @@ describe('DynamicReportPanel', () => {
 
     await click(en.dynamicReport.editReport)
     await click('Change')
-    await click(en.dynamicReport.savePdf)
+    await exportAs(en.dynamicReport.savePdf)
 
     expect(printDynamicReport).toHaveBeenCalledWith(
       expect.stringContaining('<p>edited</p>'),
@@ -587,7 +583,7 @@ describe('DynamicReportPanel', () => {
     getDynamicReportDisplay.mockResolvedValue('<p>report</p>')
     mountPanel({ config: config() })
     await flushPromises()
-    await click(en.dynamicReport.savePdf)
+    await exportAs(en.dynamicReport.savePdf)
     expect(container.textContent).toContain(en.dynamicReport.printFailed)
     expect(error).toHaveBeenCalledWith(
       'Failed to print dynamic report',
@@ -609,8 +605,7 @@ describe('DynamicReportPanel', () => {
       await flushPromises()
 
       expect(container.textContent).not.toContain(en.dynamicReport.exportReport)
-      expect(container.textContent).not.toContain(en.dynamicReport.saveHtml)
-      expect(container.textContent).not.toContain(en.dynamicReport.savePdf)
+      expect(findExportButton(en.dynamicReport.export)).toBeUndefined()
       expect(container.textContent).toContain(en.dynamicReport.editReport)
     },
   )
@@ -704,7 +699,7 @@ describe('DynamicReportPanel', () => {
     expect(container.textContent).toContain(en.dynamicReport.applyEditsReport)
     expect(container.textContent).not.toContain(en.dynamicReport.edited)
 
-    await click(en.dynamicReport.saveHtml)
+    await exportAs(en.dynamicReport.saveHtml)
     expect(downloadBlob).toHaveBeenCalledWith(
       expect.any(Blob),
       'display-b.html',

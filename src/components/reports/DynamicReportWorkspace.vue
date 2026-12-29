@@ -80,39 +80,28 @@
             v-if="isDimmable && report.html"
             :compact="toolbarWidth < WIDE_WIDTH_PX"
           />
-          <template v-if="showExport && report.html">
-            <UiMenu v-if="isNarrow">
-              <UiMenuTrigger
-                :disabled="!isUsable"
-                :data-control="exportControl"
-              >
-                {{ t('dynamicReport.export') }}
-                <UiIcon name="mdi-chevron-down" />
-              </UiMenuTrigger>
-              <UiMenuContent :data-control="exportControl">
-                <UiMenuItem
-                  v-for="item in exportItems"
-                  :key="item.label"
-                  :value="item.label"
-                  @select="item.action"
-                >
-                  <UiIcon :name="item.icon" />{{ item.label }}
-                </UiMenuItem>
-              </UiMenuContent>
-            </UiMenu>
-            <template v-else>
-              <UiButton
-                v-for="item in exportItems"
-                :key="item.label"
-                :disabled="!isUsable"
-                :data-control="exportControl"
-                :prepend-icon="item.icon"
-                @click="item.action"
-              >
-                {{ item.label }}
-              </UiButton>
-            </template>
-          </template>
+          <UiMenu v-if="showExport && report.html">
+            <MenuTrigger :disabled="!isUsable">
+              <template #render="{ props: triggerProps }">
+                <UiIconButton
+                  v-bind="triggerProps"
+                  icon="mdi-dots-horizontal"
+                  :label="t('dynamicReport.export')"
+                />
+              </template>
+            </MenuTrigger>
+            <UiMenuContent>
+              <UiMenuItem @select="saveAsHtml">
+                <UiIcon name="mdi-file-code-outline" />
+                {{ t('dynamicReport.saveHtml') }}
+              </UiMenuItem>
+              <!-- No promise: the menu would stay open until the page is ready -->
+              <UiMenuItem @select="() => void saveAsPdf()">
+                <UiIcon name="mdi-printer" />
+                {{ t('dynamicReport.savePdf') }}
+              </UiMenuItem>
+            </UiMenuContent>
+          </UiMenu>
           <slot name="toolbar-end" />
           <UiIconButton
             v-if="toolbarTarget"
@@ -225,12 +214,8 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import {
-  UiMenu,
-  UiMenuContent,
-  UiMenuItem,
-  UiMenuTrigger,
-} from '@/components/ui/menu'
+import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import { MenuTrigger } from '@ui-sdk/vue/menu'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
@@ -267,8 +252,7 @@ interface Props {
   toolbarTarget?: HTMLElement
 }
 
-// Below this width of the toolbar, two export buttons do not fit next to the
-// other controls
+// Below this width of the toolbar, the screenshot button is only an icon
 const NARROW_WIDTH_PX = 560
 // From this width there is also room for the text of the paper button
 const WIDE_WIDTH_PX = 900
@@ -324,16 +308,14 @@ const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
 const isNarrow = computed(
   () => toolbarWidth.value > 0 && toolbarWidth.value < NARROW_WIDTH_PX,
 )
-// A control has another form in a narrow toolbar. Its other form gets the
-// focus, which would be lost when the control goes away.
-const id = useId()
-const exportControl = `${id}-export`
-const screenshotControl = `${id}-screenshot`
+// The screenshot button has another form in a narrow toolbar. Its other form
+// gets the focus, which would be lost when the button goes away.
+const screenshotControl = `${useId()}-screenshot`
 watch(isNarrow, async () => {
   const control =
     document.activeElement?.closest<HTMLElement>('[data-control]')?.dataset
       .control
-  if (control !== exportControl && control !== screenshotControl) return
+  if (control !== screenshotControl) return
   await nextTick()
   document.querySelector<HTMLElement>(`[data-control="${control}"]`)?.focus()
 })
@@ -350,19 +332,6 @@ const formattingSpace = computed(() =>
 // A dashboard provides the date to its panels, they have no slider
 const { dateTimeSliderEnabled } = useSelectedDate(undefined)
 const isInDashboard = computed(() => !dateTimeSliderEnabled.value)
-
-const exportItems = computed(() => [
-  {
-    icon: 'mdi-file-code-outline',
-    label: t('dynamicReport.saveHtml'),
-    action: saveAsHtml,
-  },
-  {
-    icon: 'mdi-printer',
-    label: t('dynamicReport.savePdf'),
-    action: saveAsPdf,
-  },
-])
 
 watch(report, () => {
   screenshotError.value = ''

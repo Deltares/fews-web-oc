@@ -483,7 +483,9 @@ test.describe('no trace in what leaves the WebOC', () => {
     await component.getByRole('button', { name: 'Done' }).click()
 
     const download = page.waitForEvent('download')
-    await component.getByRole('button', { name: 'Save as HTML' }).click()
+    const exportMenu = component.getByRole('button', { name: 'Export' })
+    await exportMenu.click()
+    await page.getByRole('menuitem', { name: 'Save as HTML' }).click()
     const stream = await (await download).createReadStream()
     let text = ''
     for await (const chunk of stream) text += chunk
@@ -492,9 +494,8 @@ test.describe('no trace in what leaves the WebOC', () => {
 
     await page.context().addInitScript(() => (globalThis.print = () => {}))
     const popup = page.waitForEvent('popup')
-    await component
-      .getByRole('button', { name: 'Print or save as PDF' })
-      .click()
+    await exportMenu.click()
+    await page.getByRole('menuitem', { name: 'Print or save as PDF' }).click()
     const tab = await popup
     await expect(tab.locator('#text')).toBeVisible()
     expect(await tab.content()).not.toMatch(traces)

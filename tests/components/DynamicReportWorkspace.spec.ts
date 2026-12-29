@@ -244,7 +244,8 @@ test('says that a style sheet failed and still prints', async ({
   await expect(component.getByRole('status').nth(1)).toHaveText(message)
 
   const popup = page.waitForEvent('popup')
-  await component.getByRole('button', { name: 'Print or save as PDF' }).click()
+  await component.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('menuitem', { name: 'Print or save as PDF' }).click()
   await expect((await popup).locator('table')).toBeVisible()
   await (await popup).close()
   await expect(component.getByText(message)).toBeVisible()
@@ -259,11 +260,11 @@ for (const width of [380, 480, 700]) {
     }) => {
       const component = await mount(story, { width, dashboard })
       const panel = component.getByTestId('panel')
-      const isNarrow = width < 560
       const exportMenu = component.getByRole('button', { name: 'Export' })
-      const saveButton = component.getByRole('button', { name: 'Save as HTML' })
-      await expect(exportMenu).toHaveCount(isNarrow ? 1 : 0)
-      await expect(saveButton).toHaveCount(isNarrow ? 0 : 1)
+      await expect(exportMenu).toHaveCount(1)
+      await expect(
+        component.getByRole('button', { name: 'Save as HTML' }),
+      ).toHaveCount(0)
 
       await typeComment(component, page, 'High ')
       await component.getByRole('button', { name: 'Automatic step' }).click()
@@ -284,15 +285,14 @@ for (const width of [380, 480, 700]) {
         component.getByRole('button', { name: 'Add screenshot' }),
       ).toBeVisible()
 
-      if (isNarrow) {
-        await exportMenu.click()
-        await expect(
-          page.getByRole('menuitem', { name: 'Print or save as PDF' }),
-        ).toBeVisible()
-        const download = page.waitForEvent('download')
-        await page.getByRole('menuitem', { name: 'Save as HTML' }).click()
-        expect((await download).suggestedFilename()).toContain('03_30')
-      }
+      await exportMenu.click()
+      await expect(
+        page.getByRole('menuitem', { name: 'Print or save as PDF' }),
+      ).toBeVisible()
+      const download = page.waitForEvent('download')
+      await page.getByRole('menuitem', { name: 'Save as HTML' }).click()
+      expect((await download).suggestedFilename()).toContain('03_30')
+      await expect(exportMenu).toBeFocused()
     })
   }
 }
@@ -348,38 +348,35 @@ test('the focus stays on a control that changes with the width', async ({
   page,
 }) => {
   const component = await mount(story, { width: 480, dashboard: true })
-  const resize = (width: number) =>
-    component
-      .getByTestId('panel')
-      .evaluate((panel, value) => (panel.style.width = `${value}px`), width)
   const button = (name: string) =>
     component.getByRole('button', { name, exact: true })
-
-  await button('Export').focus()
-  await resize(800)
-  await expect(button('Save as HTML')).toBeFocused()
-  await button('Print or save as PDF').focus()
-  await resize(480)
-  await expect(button('Export')).toBeFocused()
-
-  // Also from the open menu
-  await button('Export').click()
-  await expect(page.getByRole('menuitem').first()).toBeVisible()
-  await resize(800)
-  await expect(button('Save as HTML')).toBeFocused()
+  const screenshot = button('Add screenshot')
+  /** Also waits until the toolbar has its other form */
+  async function resize(width: number) {
+    await component
+      .getByTestId('panel')
+      .evaluate((panel, value) => (panel.style.width = `${value}px`), width)
+    await expect(screenshot).toHaveText(width < 560 ? '' : 'Add screenshot')
+  }
 
   await button('Edit').click()
-  await button('Add screenshot').focus()
-  await resize(480)
-  await expect(button('Add screenshot')).toBeFocused()
+  await screenshot.focus()
   await resize(800)
-  await expect(button('Add screenshot')).toBeFocused()
-
-  // Other controls keep the focus
-  await button('Done').focus()
+  await expect(screenshot).toBeFocused()
   await resize(480)
-  await expect(button('Export')).toBeVisible()
+  await expect(screenshot).toBeFocused()
+
+  // Other controls keep the focus, and an open menu stays open
+  await button('Done').focus()
+  await resize(800)
   await expect(button('Done')).toBeFocused()
+  await button('Export').press('Enter')
+  const menuItem = page.getByRole('menuitem', { name: 'Save as HTML' })
+  await expect(menuItem).toBeFocused()
+  await resize(480)
+  await expect(menuItem).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button('Export')).toBeFocused()
 })
 
 test('fills the cells of a table with a pasted one, and goes on with Tab', async ({

@@ -160,7 +160,7 @@ in saved HTML and print/PDF. For print, aim for approximately 300 effective DPI:
 resolution and printed width; enlarging a smaller source does not improve detail.
 
 In both the report view and the time series report
-panel, use **Save as HTML** or **Print or save as PDF** to save the current report, including local edits and
+panel, use **Save as HTML** or **Print or save as PDF** in the dots menu to save the current report, including local edits and
 screenshots, as HTML or through the browser print dialog as PDF.
 These export options respect the report download setting. In a time series
 window, choose **Export and edit report...** from the dot menu to open the report and replace the
@@ -175,8 +175,8 @@ editor formatting limitations in a tooltip.
 The **Edit**/**Done** button is first in the toolbar. **Done** leaves the editor
 and displays the locally edited report; it does not save changes to FEWS.
 **Discard changes** removes the edits, after a question.
-**Save as HTML** and **Print or save as PDF** are separate buttons with icons, or
-one **Export** menu in a narrow panel. They always export the report that is
+**Save as HTML** and **Print or save as PDF** are in the **Export** menu (the
+button with the three dots) at the end of the toolbar. They always export the report that is
 shown, with its own time in the file name.
 Printing opens the current report in a new browser tab and opens the print
 dialog after its styles, images and fonts load. Allow popups for this site.
