@@ -97,6 +97,7 @@
     "changeView": "change view",
     "about": "About",
     "switchTo": "Switch to",
+    "skipToContent": "Skip to content",
     "viewNames": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro Frontend",

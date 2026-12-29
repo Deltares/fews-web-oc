@@ -97,6 +97,7 @@
     "changeView": "Ansicht wechseln",
     "about": "Über",
     "switchTo": "Wechseln zu",
+    "skipToContent": "Zum Inhalt springen",
     "viewNames": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro-Frontend",
