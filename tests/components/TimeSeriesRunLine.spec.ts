@@ -251,7 +251,7 @@ test('says no status when the task runs of the display cannot be read', async ({
   await expect(runLine(page)).not.toContainText('Current')
 })
 
-test('series of a newer run than the display names: no line and no mark', async ({
+test('series of a newer run than the display names: only what they say', async ({
   mount,
   page,
 }) => {
@@ -262,10 +262,15 @@ test('series of a newer run than the display names: no line and no mark', async 
   await expect(
     component.locator('.chart-container svg path[data-mark="line"]').first(),
   ).toBeVisible()
-  await expect(runLine(page)).toHaveCount(0)
+  // Module and forecast date of the series: not the workflow, not a status
+  const entry = runLine(page).getByTestId('run-line-entry')
+  await expect(entry).toContainText('Coastal_forecast')
+  await expect(entry).toContainText('12 h old')
+  await expect(entry).not.toContainText('Coastal model')
+  await expect(runLine(page)).not.toContainText('Current')
   await expect(
     component.locator('.chart-container > svg [data-time-marker]'),
-  ).toHaveCount(0)
+  ).toHaveCount(1)
   await expect(component).not.toContainText('18 h old')
 })
 

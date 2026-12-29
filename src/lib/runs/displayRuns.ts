@@ -58,8 +58,11 @@ interface RunLink {
   taskRunId: string | undefined
   /** The forecast dates of the series; more than one is no T0 */
   t0s: Set<number>
-  /** The forecast dates of series whose request does not name a task run */
-  followingT0s: Set<number>
+  /**
+   * The forecast dates of series whose request does not name a task run, each
+   * with the module instances of those series
+   */
+  followingT0s: Map<number, Set<string>>
   /** A request of the series does not name a task run */
   follows: boolean
   modules: string[]
@@ -188,14 +191,19 @@ function linkTaskRuns(input: DisplayRunsInput) {
  * also set for series that are not of a run.
  *
  * A run only gets what is certain. Without a task run it has the module as
- * name and no status. An index that two runs would have is left out. A run
- * of the display configuration whose series can be of a newer run by now is
- * left out, see {@link canBeOfNewerRun}.
+ * name and no status. An index that two runs would have is left out. Series
+ * that can be of a newer run than the task run of the display configuration
+ * are a run without task run, see {@link getNewerT0s}; the configured run is
+ * only there when series still have its T0.
  */
 export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
   const runs: DisplayRun[] = []
+  const newer = new Map<string, NewerRun>()
   for (const { link, taskRun } of linkTaskRuns(input)) {
-    if (taskRun && canBeOfNewerRun(link, taskRun)) continue
+    const newerT0s = taskRun ? getNewerT0s(link, taskRun) : []
+    addNewerRuns(newer, link, newerT0s)
+    const isReplaced = newerT0s.length > 0
+    if (isReplaced && !link.t0s.has(taskRun!.timeZeroTimestamp)) continue
     const t0 = taskRun?.timeZeroTimestamp ?? getLinkT0(link)
     if (t0 === undefined || !Number.isFinite(t0)) continue
 
@@ -207,7 +215,26 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
       workflowId: taskRun?.workflowId,
       name: getRunName(link, taskRun, input.workflowName),
       t0: new Date(t0),
-      isCurrent: getStatus(link, taskRun, input),
+      // "Current" can be an answer from before the newer series
+      isCurrent:
+        isReplaced && taskRun!.isCurrent
+          ? undefined
+          : getStatus(link, taskRun, input),
+    })
+  }
+
+  for (const [key, { index, t0, modules }] of newer) {
+    // Also series of the display that have no task run can be of it
+    if (runs.some((run) => run.key === key)) continue
+    const name = [...modules].join(', ')
+    runs.push({
+      key,
+      index,
+      taskRunId: undefined,
+      workflowId: undefined,
+      name,
+      t0: new Date(t0),
+      isCurrent: undefined,
     })
   }
 
@@ -219,26 +246,51 @@ export function getDisplayRuns(input: DisplayRunsInput): DisplayRun[] {
 }
 
 /**
- * The task runs of the display that `getDisplayRuns` leaves out, as the loaded
- * series can be of a newer run by now.
+ * The task runs of the display of which the loaded series can be of a newer
+ * run by now.
  */
 export function getReplacedRunIds(input: DisplayRunsInput): string[] {
   return linkTaskRuns(input).flatMap(({ link, taskRun }) =>
-    taskRun && canBeOfNewerRun(link, taskRun) ? [taskRun.taskRunId] : [],
+    taskRun && getNewerT0s(link, taskRun).length > 0 ? [taskRun.taskRunId] : [],
   )
 }
 
 /**
- * Whether the loaded series can be of a newer run than the task run of the
- * display configuration.
+ * The forecast dates of series that can be of a newer run than the task run of
+ * the display configuration.
  *
  * The series are loaded again every minute, the configuration is not. A
  * request that does not name a task run then gives the series of the run
  * that is current by now. A forecast date after T0 of the configured run
  * says so; the configured name, T0 and status are then of another run.
  */
-function canBeOfNewerRun(link: RunLink, taskRun: TaskRun): boolean {
-  return [...link.followingT0s].some((t0) => t0 > taskRun.timeZeroTimestamp)
+function getNewerT0s(link: RunLink, taskRun: TaskRun): number[] {
+  return [...link.followingT0s.keys()].filter(
+    (t0) => t0 > taskRun.timeZeroTimestamp,
+  )
+}
+
+/** A run that is only known from the series that are drawn */
+interface NewerRun {
+  index: number | undefined
+  t0: number
+  modules: Set<string>
+}
+
+/** One run per index and T0, as for other series without a task run */
+function addNewerRuns(
+  newer: Map<string, NewerRun>,
+  { index, followingT0s }: RunLink,
+  t0s: number[],
+): void {
+  for (const t0 of t0s) {
+    const key = `${index}:${t0}`
+    const modules = new Set([
+      ...(newer.get(key)?.modules ?? []),
+      ...followingT0s.get(t0)!,
+    ])
+    newer.set(key, { index, t0, modules })
+  }
 }
 
 /**
@@ -356,7 +408,7 @@ export function getRunAge(t0: Date, now: Date): RunAge {
 
 /**
  * The newest task run of a workflow of the shown runs that is later than the
- * shown runs of that workflow.
+ * shown runs of that workflow. A what-if run is not a newer forecast.
  */
 export function findNewerRun(
   runs: DisplayRun[],
@@ -375,7 +427,11 @@ export function findNewerRun(
   return candidates
     .filter((candidate) => {
       const t0 = newestT0.get(candidate.workflowId)
-      return t0 !== undefined && candidate.timeZeroTimestamp > t0
+      return (
+        !candidate.whatIfScenarioId &&
+        t0 !== undefined &&
+        candidate.timeZeroTimestamp > t0
+      )
     })
     .toSorted((a, b) => b.timeZeroTimestamp - a.timeZeroTimestamp)[0]
 }
@@ -426,14 +482,17 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
       index,
       taskRunId: item.taskRunId,
       t0s: new Set(),
-      followingT0s: new Set(),
+      followingT0s: new Map(),
       follows: !namesTaskRun,
       modules: [],
     }
     for (const { header } of resources) {
       if (header.forecastDate) {
         link.t0s.add(header.forecastDate.getTime())
-        if (!namesTaskRun) link.followingT0s.add(header.forecastDate.getTime())
+        if (!namesTaskRun) {
+          const modules = header.source ? [header.source] : []
+          addModules(link.followingT0s, header.forecastDate.getTime(), modules)
+        }
       }
       if (header.source && !link.modules.includes(header.source)) {
         link.modules.push(header.source)
@@ -447,9 +506,18 @@ function collectLinks(input: DisplayRunsInput): RunLink[] {
     return [...link.t0s].map((t0) => ({
       ...link,
       t0s: new Set([t0]),
-      followingT0s: new Set([t0]),
+      followingT0s: new Map([[t0, new Set(link.modules)]]),
     }))
   })
+}
+
+/** Adds to the module instances of a forecast date, without changing a set */
+function addModules(
+  modulesOfT0: RunLink['followingT0s'],
+  t0: number,
+  modules: Iterable<string>,
+): void {
+  modulesOfT0.set(t0, new Set([...(modulesOfT0.get(t0) ?? []), ...modules]))
 }
 
 /** The task runs per run index, of the series that have both. */
@@ -498,14 +566,16 @@ function mergeLinks(links: RunLink[]): RunLink[] {
         ...link,
         taskRunId,
         t0s: new Set(link.t0s),
-        followingT0s: new Set(link.followingT0s),
+        followingT0s: new Map(link.followingT0s),
         modules: [...link.modules],
       })
       continue
     }
     existing.index ??= link.index
     link.t0s.forEach((t0) => existing.t0s.add(t0))
-    link.followingT0s.forEach((t0) => existing.followingT0s.add(t0))
+    link.followingT0s.forEach((modules, t0) =>
+      addModules(existing.followingT0s, t0, modules),
+    )
     existing.follows ||= link.follows
     existing.modules = [...new Set([...existing.modules, ...link.modules])]
   }

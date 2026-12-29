@@ -4,6 +4,7 @@ import {
 } from '@deltares/fews-pi-requests'
 
 import { TaskRun, TaskStatus } from './types'
+import { getWhatIfScenarioId } from './whatIf'
 
 export function convertFewsPiTaskRunToTaskRun(
   taskRun: FewsPiTaskRun,
@@ -24,6 +25,7 @@ export function convertFewsPiTaskRunToTaskRun(
     : null
   // Set null for undefined and empty descriptions.
   const description = taskRun.description ? taskRun.description : null
+  const whatIfScenarioId = getWhatIfScenarioId(taskRun)
   return {
     taskRunId: taskRun.id,
     workflowId: taskRun.workflowId,
@@ -38,6 +40,7 @@ export function convertFewsPiTaskRunToTaskRun(
     outputStartTimestamp,
     outputEndTimestamp,
     whatIfScenario,
+    ...(whatIfScenarioId && { whatIfScenarioId }),
   }
 }
 
