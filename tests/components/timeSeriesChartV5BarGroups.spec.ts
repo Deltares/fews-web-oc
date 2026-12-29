@@ -3,11 +3,11 @@ import {
   bars,
   display,
   entries,
+  getBarImages,
   getBars,
   getSettledPlot,
-  getSteps,
+  getLightBars,
   hourly,
-  outlines,
   quarters,
   rows,
   shoot,
@@ -79,8 +79,8 @@ for (const theme of ['light', 'dark']) {
       })
       await expect(entries(page)).toHaveCount(series.length)
       await expect(bars(page).first()).toBeAttached()
-      await expect(outlines(page)).toHaveCount(name === 'runs' ? 2 : 0)
       await getSettledPlot(page)
+      expect((await getLightBars(page)).length > 0).toBe(name === 'runs')
       await shoot(page, `${name}-${theme}`)
       await component.unmount()
     }
@@ -92,9 +92,10 @@ for (const theme of ['light', 'dark']) {
       { ...forecast, values: quarters(2, 2.4) },
     ])
     await mount(story, { items, theme })
-    // There is no room to have them next to each other
-    await expect(outlines(page)).toHaveCount(1)
+    await expect(bars(page).first()).toBeAttached()
     await getSettledPlot(page)
+    // There is no room to have them next to each other
+    expect(await getBarImages(page)).toEqual([true])
     await shoot(page, `dense-${theme}`)
   })
 }
@@ -226,33 +227,37 @@ test('a hidden series leaves no empty place', async ({ mount, page }) => {
   await expect.poll(getWidth).toBeCloseTo(0.3, 2)
 })
 
-test('an outline is at the place of the bars of its series', async ({
+test('the bars of one series in two runs are over each other', async ({
   mount,
   page,
 }) => {
   const items = await display(page, scenes.runs)
   await mount(story, { items, period })
-  await expect(outlines(page)).toHaveCount(2)
   await expect.poll(async () => (await getBars(page)).length).toBeGreaterThan(9)
   await getSettledPlot(page)
-  const all = await getBars(page)
-  for (const [index, filled] of [
+  const half = <T>(all: T[]) => [
     all.slice(0, all.length / 2),
     all.slice(all.length / 2),
-  ].entries()) {
-    const steps = (await getSteps(page, index)).filter(
-      ({ from, to }) => to - from > 5,
-    )
-    for (const { x, width } of filled.slice(3, 9)) {
-      const center = x + width / 2
-      expect(
-        steps.some(({ from, to }) => Math.abs((from + to) / 2 - center) < 0.1),
-      ).toBe(true)
+  ]
+  const [rain, snow] = half(await getBars(page))
+  const [nextRain, nextSnow] = half(await getLightBars(page))
+  for (let hour = 3; hour < 9; hour++) {
+    for (const [first, next] of [
+      [rain, nextRain],
+      [snow, nextSnow],
+    ]) {
+      expect(next[hour].x).toBeGreaterThan(first[hour].x)
+      expect(next[hour].x + next[hour].width).toBeLessThan(
+        first[hour].x + first[hour].width,
+      )
     }
+    // The other series is beside those
+    const end = rain[hour].x + rain[hour].width
+    expect(snow[hour].x).toBeGreaterThanOrEqual(end)
   }
 })
 
-test('a hidden series stays hidden when others are drawn otherwise', async ({
+test('a hidden series stays hidden, and the others do not', async ({
   mount,
   page,
 }) => {
@@ -261,10 +266,10 @@ test('a hidden series stays hidden when others are drawn otherwise', async ({
     { ...forecast, values: quarters(2, 2.4) },
     { ...radar, values: hourly({ 60: 1 }) },
   ])
-  const component = await mount(story, { items })
-  await expect(outlines(page)).toHaveCount(1)
+  await mount(story, { items })
+  const getImages = () => getBarImages(page)
+  await expect.poll(getImages).toEqual([true])
   await entries(page).filter({ hasText: 'measured' }).click()
-  await expect(outlines(page)).toHaveCount(0)
   await expect(entries(page).filter({ hasText: 'measured' })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -273,7 +278,7 @@ test('a hidden series stays hidden when others are drawn otherwise', async ({
     'aria-pressed',
     'true',
   )
+  await expect.poll(getImages).toEqual([true])
   await entries(page).filter({ hasText: 'measured' }).click()
-  await expect(outlines(page)).toHaveCount(1)
-  await component.unmount()
+  await expect.poll(getImages).toEqual([true])
 })

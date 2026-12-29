@@ -273,6 +273,14 @@ const { t, locale } = useI18n()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
+/** The last one while the chart is not shown */
+const plotWidth = computed<number | undefined>(
+  (before) => Math.round(plotSize.value.width) || before,
+)
+/** Only for bars the width says how they are drawn */
+const hasBars = computed(() =>
+  props.config.series.some(({ type }) => type === 'bar'),
+)
 const isPlotSmall = ref(false)
 const isPlotCrowded = ref(false)
 const coversLowPlot = ref(false)
@@ -718,6 +726,7 @@ function getPlotConfig() {
       thresholds: thresholds.levels.value,
       hiddenThresholds: thresholds.hiddenIds.value,
       hiddenMarks: hiddenMarks.value,
+      plotWidth: hasBars.value ? plotWidth.value : undefined,
       forecastLegend: props.forecastLegend,
       endLabels: endLabels.value,
       uprightLabels: uprightLabels.value,

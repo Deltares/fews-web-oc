@@ -2,7 +2,7 @@
 import {
   createPlot,
   handleCache,
-  type EnsembleMark,
+  type BarMark,
   type TooltipEntryContext,
 } from '@deltares/fews-web-oc-charts'
 import type { TimeSeriesDisplaySubplot } from '@deltares/fews-pi-requests'
@@ -10,14 +10,11 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { getBarLayout } from './barLayout'
-import { getOutlineRows } from './barOutline'
 import { getBarGroups, getDrawnBars } from './barRows'
 import { formatBarEntry, getBarTime } from './barTooltip'
 import { toPlotConfig } from './toPlotConfig'
 
 const HOUR = 3_600_000
-const none = Number.NaN
 
 const getConfig = (
   items: [request: string, run?: string][],
@@ -127,98 +124,66 @@ describe('getDrawnBars with several runs', () => {
   })
 })
 
-describe('getOutlineRows', () => {
-  const { series } = getConfig([
-    ['rain', 'b'],
-    ['snow', 'b'],
-  ])
-  const getRows = (values: Record<string, (number | null)[]>) => {
-    const items = series.filter(({ id }) => id in values)
-    const resources = Object.fromEntries(
-      Object.entries(values).map(([id, all]) => [id, resource(all)]),
-    )
-    const layout = getBarLayout([items], { resources })
-    return items.map((item) => getOutlineRows(layout.get(item)!))
-  }
-
-  it('goes up and down from zero, and skips missing values', () => {
-    const [rain] = getRows({ rain: [1, null, -2, 3] })
-    expect(rain).toEqual({
-      x: [-1, 0, HOUR, 2 * HOUR, 3 * HOUR],
-      members: [
-        [none, 1, none, -2, 3],
-        [none, 0, none, 0, 0],
-        [none, 1, none, -2, 3],
-      ],
-      values: [1, 1, none, -2, 3],
-      times: [0, 0, HOUR, 2 * HOUR, 3 * HOUR],
-    })
-  })
-
-  it('has sides where it is not over the whole interval', () => {
-    const [, snow] = getRows({ rain: [0, 1], snow: [0, 2] })
-    // The edges of the bar in its place
-    const from = 0.5 * HOUR
-    const to = 0.95 * HOUR
-    expect(snow).toEqual({
-      x: [-1, 0, from - 1, from, to, to + 1, HOUR],
-      members: [
-        [none, none, none, 0, 2, 0, none],
-        [none, 0, 0, 0, 0, 0, 0],
-        [none, 0, 0, 0, 2, 0, 0],
-      ],
-      values: [0, 0, 2, 2, 2, 2, 2],
-      times: [0, 0, HOUR, HOUR, HOUR, HOUR, HOUR],
-    })
-  })
-
-  it('has no line along zero, only beside a bar', () => {
-    const [{ members }] = getRows({ rain: [0, 0, 0, 2, 0, 0, 0] })
-    const [line, , top] = members
-    expect(line).toEqual([none, none, none, 0, 2, 0, none, none])
-    expect(top).toEqual([none, 0, 0, 0, 2, 0, 0, 0])
-  })
-
-  it('has no rows without values', () => {
-    expect(getRows({ rain: [] })).toEqual([
-      { x: [], members: [[], [], []], values: [], times: [] },
-    ])
-  })
-})
-
-describe('the line of an outline', () => {
-  const getControls = (count: number, domain?: [Date, Date]) => {
-    const values = Array.from({ length: count }, () => 1)
-    const config = getConfig([['measured'], ['one', 'a'], ['two', 'b']])
+describe('the look of bars of several runs', () => {
+  const get = (
+    items: [request: string, run?: string][],
+    colors: string[] = [],
+    theme: 'light' | 'dark' = 'light',
+  ) => {
+    const config = getConfig(items)
+    for (const [index, color] of colors.entries())
+      config.series[index].style = { fill: color, stroke: color }
     const { marks } = toPlotConfig(
       config,
       {},
       defaultChartSettings.timeSeriesChart,
-      { domain },
-      {
-        measured: resource(values),
-        one: resource(values),
-        two: resource(values),
-      },
+      { theme },
+      Object.fromEntries(items.map(([id]) => [id, resource([1, 2, 3])])),
     )
-    return (marks!.slice(1) as EnsembleMark[]).map(
-      (mark) => mark.options.get().resolved.control,
-    )
+    return (marks as BarMark[]).map(({ options }) => {
+      const { fill, stroke, opacity, strokeWidth } = options.get().resolved
+      return { fill, stroke, opacity, strokeWidth }
+    })
   }
 
-  it('is dashed when another outline has the same color', () => {
-    const [one, two] = getControls(3)
-    expect(one).toMatchObject({ halo: 1 })
-    expect(one).not.toHaveProperty('strokeDasharray', '5 3')
-    expect(two).toMatchObject({ halo: 1, strokeDasharray: '5 3' })
+  it('is solid for measurements and the first run, and light for the others', () => {
+    const colors = ['#00aa00', '#0000ff', '#ff0000', '#aa00aa']
+    const looks = get(
+      [['measured'], ['one', 'a'], ['two', 'b'], ['three', 'c']],
+      colors,
+    )
+    expect(looks.map(({ opacity }) => opacity)).toEqual([1, 1, 0.35, 0.22])
+    expect(looks.map(({ fill }) => fill)).toEqual(colors)
+    expect(looks[2]).toMatchObject({ stroke: '#ff0000', strokeWidth: 1 })
   })
 
-  it('has no halo while many bars are in view', () => {
-    expect(getControls(300)).toMatchObject([{ halo: 0 }, { halo: 0 }])
-    expect(getControls(300, [new Date(0), new Date(24 * HOUR)])).toMatchObject([
-      { halo: 1 },
-      { halo: 1 },
+  it('has another light fill for each of six runs, that is never blank', () => {
+    const runs = Array.from({ length: 6 }, (_, index): [string, string] => [
+      `run ${index}`,
+      `${index}`,
     ])
+    const fills = get(runs).map(({ opacity }) => Number(opacity))
+    expect(new Set(fills).size).toBe(6)
+    expect(fills.toSorted((a, b) => b - a)).toEqual(fills)
+    expect(Math.min(...fills)).toBeGreaterThanOrEqual(0.12)
+    // The first run is to be seen through all others
+    const through = fills.slice(1).reduce((left, fill) => left * (1 - fill), 1)
+    expect(through).toBeGreaterThan(0.3)
+  })
+
+  it('has a shade when another run has the same color', () => {
+    const colors = ['#0000ff', '#0000ff']
+    const getShade = (theme: 'light' | 'dark') =>
+      get(
+        [
+          ['one', 'a'],
+          ['two', 'b'],
+        ],
+        colors,
+        theme,
+      ).map(({ fill }) => fill)
+    expect(getShade('light')).toEqual(['#0000ff', '#0000b3'])
+    expect(getShade('dark')[1]).not.toBe('#0000b3')
   })
 })
 
@@ -256,17 +221,13 @@ describe('the tooltip of bars', () => {
     const text = (value: string) => [{ key: 'value', text: value }]
     expect(getTexts(0, [0, 1], 'layer')).toEqual([text('1 mm'), text('0.1 mm')])
     // The room before the bar of the snow, the bar and the room after it
-    expect(getTexts(2, [2, 3, 4, 5, 6], 'ensemble')).toEqual(
-      Array(5).fill(text('0.7 mm')),
+    expect(getTexts(2, [1, 2, 3], 'layer')).toEqual(
+      Array(3).fill(text('0.7 mm')),
     )
   })
 
-  it('has one row for an outline', () => {
-    expect(format(1, 2, 'ensemblePart')).toBeNull()
-  })
-
   it('has the time of the value also beside its bar', () => {
-    const mark = marks![2] as EnsembleMark
+    const mark = marks![2] as BarMark
     expect(getBarTime(mark, 0)).toBe(0)
     expect(getBarTime(mark, 0.475 * HOUR)).toBe(HOUR)
     expect(getBarTime(mark, HOUR)).toBe(HOUR)

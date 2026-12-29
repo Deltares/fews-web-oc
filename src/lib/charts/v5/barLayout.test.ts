@@ -57,16 +57,19 @@ function getLayout(
   items: Item[],
   {
     hidden = [],
+    plotWidth,
     chart = getChart(items),
     resources = getResources(items),
   }: {
     hidden?: number[]
+    plotWidth?: number
     chart?: ReturnType<typeof getChart>
     resources?: Record<string, Series>
   } = {},
 ) {
   const layout = getBarLayout(getBarGroups(chart.series), {
     resources,
+    plotWidth,
     isHidden: (item) => hidden.includes(chart.series.indexOf(item)),
   })
   return chart.series.map((item) => layout.get(item)!)
@@ -78,16 +81,40 @@ function getBar({ rows, from, to }: PlacedBars, hour: number) {
   return [from[row], to[row]].map((time) => time / HOUR)
 }
 
+/** The bars that end at an hour are in this order, and none is over another */
+function expectBeside(bars: PlacedBars[], hour: number) {
+  const places = bars.map((item) => getBar(item, hour))
+  for (const [index, [from, to]] of places.entries()) {
+    expect(to).toBeGreaterThan(from)
+    expect(from).toBeGreaterThanOrEqual(places[index - 1]?.[1] ?? hour - 1)
+  }
+  expect(places.at(-1)![1]).toBeLessThanOrEqual(hour)
+}
+
+/** Each bar that ends at an hour is within the one before it */
+function expectNested(bars: PlacedBars[], hour: number) {
+  const places = bars.map((item) => getBar(item, hour))
+  for (const [index, [from, to]] of places.slice(1).entries()) {
+    expect(from).toBeGreaterThan(places[index][0])
+    expect(to).toBeLessThan(places[index][1])
+    // Never much narrower, however many there are
+    expect(to - from).toBeGreaterThan((places[0][1] - places[0][0]) / 4)
+  }
+}
+
 const HALF = [
   [1.025, 1.525],
   [1.475, 1.975],
 ]
 
-/** Somewhat narrower, with room for the outlines */
-const HALF_WITH_OUTLINES = [
-  [1.075, 1.475],
-  [1.525, 1.925],
-]
+/** Of each run the rain and the snow */
+const runs = ['a', 'b'].flatMap((run, index) =>
+  ['Rain', 'Snow'].map((name) => ({
+    name: `${name} [${index + 1}]`,
+    run,
+    values: every(1, 0, 3),
+  })),
+)
 
 describe('getBarLayout', () => {
   it('has the full width for one series', () => {
@@ -188,13 +215,11 @@ describe('getBarLayout', () => {
           values: every(step, first, first + 3 * step),
         })),
       ])
-      for (const { rows, ...places } of bars) {
+      for (const { rows } of bars)
         expect(rows.start[0]).toBe((first - step) * HOUR)
-        expect(getBar({ rows, ...places }, first)).toEqual([
-          first - step,
-          first,
-        ])
-      }
+      const places = bars.map((item) => getBar(item, first))
+      if (bars.length === 1) expect(places).toEqual([[first - step, first]])
+      else expectNested(bars, first)
     })
   })
 
@@ -233,16 +258,8 @@ describe('getBarLayout', () => {
   })
 
   it('has different series next to each other when each run has one hidden', () => {
-    const [rain, , , snow] = getLayout(
-      [
-        { name: 'Rain [1]', run: 'a', values: every(1, 0, 3) },
-        { name: 'Snow [1]', run: 'a', values: every(1, 0, 3) },
-        { name: 'Rain [2]', run: 'b', values: every(1, 0, 3) },
-        { name: 'Snow [2]', run: 'b', values: every(1, 0, 3) },
-      ],
-      { hidden: [1, 2] },
-    )
-    expect([getBar(rain, 2), getBar(snow, 2)]).toEqual(HALF_WITH_OUTLINES)
+    const bars = getLayout(runs, { hidden: [1, 2] })
+    expectBeside([bars[0], bars[3]], 2)
   })
 
   it('has the full width beside a hidden series with other times', () => {
@@ -273,23 +290,78 @@ describe('getBarLayout', () => {
     expect(second.rows.y[1]).toBeNaN()
   })
 
-  it('has a series at the same place in each run', () => {
-    const [rain, snow, nextRain, nextSnow] = getLayout([
-      { name: 'Rain [1]', run: 'a', values: every(1, 0, 3) },
-      { name: 'Snow [1]', run: 'a', values: every(1, 0, 3) },
-      { name: 'Rain [2]', run: 'b', values: every(1, 0, 3) },
-      { name: 'Snow [2]', run: 'b', values: every(1, 0, 3) },
+  it.each([
+    ['wide', 1000],
+    ['narrow', 30],
+  ])('has the runs of a series over each other, %s', (_, plotWidth) => {
+    const [rain, snow, nextRain, nextSnow] = getLayout(runs, { plotWidth })
+    expectBeside([rain, snow], 2)
+    expectBeside([nextRain, nextSnow], 2)
+    if (plotWidth === 1000) {
+      expectNested([rain, nextRain], 2)
+      expectNested([snow, nextSnow], 2)
+    } else {
+      expect(getBar(nextRain, 2)).toEqual(getBar(rain, 2))
+      expect(getBar(nextSnow, 2)).toEqual(getBar(snow, 2))
+    }
+    expect(rain.isOverlaid || snow.isOverlaid).toBe(false)
+  })
+
+  it('has six runs within each other, also when some are hidden', () => {
+    const items = Array.from({ length: 6 }, (_, index) => ({
+      name: `Rain [${index + 1}]`,
+      run: `${index}`,
+      values: every(1, 0, 3),
+    }))
+    const bars = getLayout(items)
+    expectNested(bars, 2)
+    const [last] = getLayout(items, { hidden: [0, 1, 2, 3, 4] }).slice(-1)
+    expect(getBar(last, 2)).toEqual(getBar(bars[5], 2))
+  })
+
+  it('has all bars over each other when the series are too narrow', () => {
+    const bars = getLayout(runs, { plotWidth: 9 })
+    expect(bars.map((item) => getBar(item, 2))).toEqual(Array(4).fill([1, 2]))
+    expect(bars.map(({ isOverlaid }) => isOverlaid)).toEqual([
+      false,
+      true,
+      true,
+      true,
     ])
-    expect([getBar(rain, 2), getBar(snow, 2)]).toEqual(HALF_WITH_OUTLINES)
-    expect([getBar(nextRain, 2), getBar(nextSnow, 2)]).toEqual(
-      HALF_WITH_OUTLINES,
+  })
+
+  it('counts the hidden bars too, so a click never changes the look', () => {
+    const get = (hidden: number[]) =>
+      getLayout(runs, { plotWidth: 9, hidden }).map(
+        ({ isOverlaid }) => isOverlaid,
+      )
+    expect(get([0, 2, 3])).toEqual(get([]))
+  })
+
+  it('is not over a series that it follows', () => {
+    const hindcast = { values: every(1, 0, 10) }
+    const forecast = { values: every(1, 10, 20) }
+    const bars = getLayout(
+      [
+        { name: 'Hindcast north', ...hindcast },
+        { name: 'Forecast north', ...forecast },
+        { name: 'Hindcast south', ...hindcast },
+        { name: 'Forecast south', ...forecast },
+      ],
+      { plotWidth: 20 },
     )
+    expect(bars.map(({ isOverlaid }) => isOverlaid)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ])
   })
 
   it.each([
     ['Rain', 'Snow'],
     ['Rain', 'Rain'],
-  ])('has the previous run at the bars of its series: %s, %s', (...names) => {
+  ])('has the previous run over its series: %s, %s', (...names) => {
     const items = names.map((name) => ({
       name,
       run: 'a',
@@ -304,27 +376,114 @@ describe('getBarLayout', () => {
       previousName: 'Snow · T0 1 Jan',
     })
     const resources = getResources(items)
-    const bars = getLayout(items, {
+    const [first, second, previous] = getLayout(items, {
       chart: withPrevious,
       resources: { ...resources, previous: resources.s1 },
     })
-    expect(bars.map((item) => getBar(item, 2))).toEqual([
-      ...HALF_WITH_OUTLINES,
-      HALF_WITH_OUTLINES[1],
-    ])
+    expectBeside([first, second], 2)
+    expectNested([second, previous], 2)
   })
 
-  it('has runs without a series in common over each other', () => {
-    const layout = getLayout([
+  it('has the measurements before the runs, which are over each other', () => {
+    const [measured, ...bars] = getLayout([
       { name: 'Measured', values: every(1, 0, 3) },
       { name: 'Rain [1]', run: 'a', values: every(1, 0, 3) },
       { name: 'Rain [2]', run: 'b', values: every(1, 0, 3) },
     ])
-    expect(layout.map((bars) => getBar(bars, 2))).toEqual([
-      [1, 2],
-      [1, 2],
-      [1, 2],
-    ])
+    expectBeside([measured, bars[0]], 2)
+    expectNested(bars, 2)
+  })
+
+  it('has a hindcast and a forecast of one series at one place', () => {
+    const header = (run: string, parameter: string) => ({
+      taskRunId: run,
+      locationId: 'l',
+      parameterId: parameter,
+    })
+    const items = [
+      { name: 'Snow [1]', run: 'a', values: every(1, 0, 10) },
+      { name: 'Hindcast [1]', run: 'a', values: every(1, 0, 5) },
+      { name: 'Forecast [1]', run: 'a', values: every(1, 5, 10) },
+      { name: 'Snow [2]', run: 'b', values: every(1, 0, 10) },
+      { name: 'Forecast [2]', run: 'b', values: every(1, 0, 10) },
+    ]
+    const resources = getResources(items)
+    for (const [index, { name, run }] of items.entries()) {
+      resources[`s${index}`].header = header(
+        run,
+        name.startsWith('Snow') ? 'snow' : 'rain',
+      ) as Series['header']
+    }
+    const [snow, hindcast, forecast, , next] = getLayout(items, { resources })
+    expectBeside([snow, hindcast], 3)
+    expectBeside([snow, forecast], 8)
+    expectNested([hindcast, next], 3)
+    expectNested([forecast, next], 8)
+    // Both have the same value there: that is one bar
+    const getWidth = (bars: PlacedBars, hour: number) => {
+      const [from, to] = getBar(bars, hour)
+      return to - from
+    }
+    expect(getWidth(forecast, 5)).toBeCloseTo(getWidth(forecast, 8))
+    expect(getWidth(next, 5)).toBeCloseTo(getWidth(next, 8))
+  })
+
+  describe('a hindcast and a forecast of one run at one time', () => {
+    /** The hindcast ends where the forecast starts, at hour 5 */
+    const getOwn = (
+      hindcast: number,
+      forecast: number,
+      options: { hidden?: number[]; plotWidth?: number } = {},
+    ) =>
+      getLayout(
+        [
+          {
+            name: 'Forecast [1]',
+            run: 'a',
+            values: every(1, 5, 10, forecast),
+          },
+          {
+            name: 'Hindcast [1]',
+            run: 'a',
+            values: every(1, 0, 5, hindcast),
+          },
+        ],
+        options,
+      ).map((bars) => getBar(bars, 5))
+
+    it('has only the forecast when the values are equal', () => {
+      const [forecast, hindcast] = getOwn(2, 2)
+      expect(forecast).toEqual([4, 5])
+      expect(hindcast[1] - hindcast[0]).toBe(0)
+      const [, alone] = getOwn(2, 2, { hidden: [0] })
+      expect(alone).toEqual([4, 5])
+    })
+
+    it('has other values next to each other, as a solid bar hides a value', () => {
+      for (const [hindcast, forecast] of [
+        [3, 2],
+        [2, 3],
+      ])
+        expect(getOwn(hindcast, forecast)).toEqual([
+          [4.025, 4.525],
+          [4.475, 4.975],
+        ])
+    })
+
+    it('has the value of both in the tooltip', () => {
+      const bars = getLayout([
+        { name: 'Hindcast [1]', run: 'a', values: every(1, 0, 5, 2) },
+        { name: 'Forecast [1]', run: 'a', values: every(1, 5, 10, 2) },
+      ])
+      for (const { rows, from, to } of bars) {
+        const row = rows.x.indexOf(5 * HOUR)
+        expect(rows.y[row]).toBe(2)
+        const parts = getBarParts({ ...bars[0], rows, from, to })
+        const own = parts.filter((part) => part.row === row)
+        expect(own.at(0)?.start).toBe(4 * HOUR)
+        expect(own.at(-1)?.end).toBe(5 * HOUR)
+      }
+    })
   })
 
   it('has many bars over each other, unless they are hardly ever together', () => {
@@ -338,7 +497,7 @@ describe('getBarLayout', () => {
   })
 })
 
-it('has a place for each of many series, also with outlines', () => {
+it('has a place for each of many series', () => {
   const layout = getLayout(
     ['a', 'b'].flatMap((run) =>
       Array.from({ length: 15 }, (_, index) => ({
@@ -348,11 +507,8 @@ it('has a place for each of many series, also with outlines', () => {
       })),
     ),
   )
-  const starts = layout.slice(0, 15).map((bars) => getBar(bars, 2))
-  for (const [index, [from, to]] of starts.entries()) {
-    expect(to).toBeGreaterThan(from)
-    expect(from).toBeGreaterThanOrEqual(starts[index - 1]?.[1] ?? 1)
-  }
+  expectBeside(layout.slice(0, 15), 2)
+  expectNested([layout[0], layout[15]], 2)
 })
 
 describe('getCachedBarLayout', () => {
@@ -364,11 +520,17 @@ describe('getCachedBarLayout', () => {
   const groups = getBarGroups(series)
   const resources = getResources(items)
   const owner = {}
-  const get = (hours: number, hidden = '', data = resources) => [
+  const get = (
+    hours: number,
+    hidden = '',
+    data = resources,
+    plotWidth = 1000,
+  ) => [
     ...getCachedBarLayout(owner, 'y0', groups, {
       resources: data,
       isHidden: ({ id }) => id === hidden,
       view: [0, hours * HOUR],
+      plotWidth,
     }).values(),
   ]
 
@@ -380,6 +542,30 @@ describe('getCachedBarLayout', () => {
     expect(far.map(({ isOverlaid }) => isOverlaid)).toEqual([false, true])
     expect(get(390)[1]).toBe(far[1])
     expect(getBar(get(100)[0], 2)).toEqual(HALF[0])
+  })
+
+  it('goes by the width of a bar, not by the number of bars', () => {
+    const isOverlaid = (plotWidth: number) =>
+      get(400, '', resources, plotWidth)[1].isOverlaid
+    expect(isOverlaid(1000)).toBe(true)
+    expect(isOverlaid(2000)).toBe(false)
+  })
+
+  it('has a thinner line around narrow bars', () => {
+    const getLine = (plotWidth: number) =>
+      get(400, '', resources, plotWidth)[1].lineWidth
+    // Of 5, 2.5 and 1 pixels, the last ones over each other
+    expect([4000, 2000, 400].map(getLine)).toEqual([1, 0.5, 0.1])
+  })
+
+  it('does not go back and forth around the least width', () => {
+    // 2 bars of 2 pixels are 250 hours
+    const isOverlaid = (hours: number) => get(hours)[1].isOverlaid
+    expect(isOverlaid(100)).toBe(false)
+    expect([245, 255, 245].map(isOverlaid)).toEqual([false, false, false])
+    expect(isOverlaid(300)).toBe(true)
+    expect([255, 245, 255].map(isOverlaid)).toEqual([true, true, true])
+    expect(isOverlaid(200)).toBe(false)
   })
 
   it('has other bars for other values and hidden series', () => {

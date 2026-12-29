@@ -25,8 +25,6 @@ import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 const HOUR = 3_600_000
 /** T0 of the first run */
 const T0 = Date.UTC(2026, 11, 28, 12)
-const START = T0 - 72 * HOUR
-const END = T0 + 72 * HOUR
 
 const RUN_COLORS = ['#1565c0', '#e65100', '#2e7d32', '#8e24aa', '#00838f']
 const SERIES_COLORS = ['#1565c0', '#8e24aa']
@@ -105,15 +103,40 @@ const MEASURED: ChartSeries = {
   visibleInTable: true,
 }
 
-const toLevel = (value: number) => ({
+const toLevel = (value: number, hours: number) => ({
   id: 'level',
-  x1: new Date(START),
-  x2: new Date(END),
+  x1: new Date(T0 - hours * HOUR),
+  x2: new Date(T0 + hours * HOUR),
   value,
   description: 'High',
   yAxisIndex: 0,
   color: '#c62828',
 })
+
+/** Showers, that are later and less for each older run */
+const rain =
+  (run: number, line: number): Wave =>
+  (hour) => {
+    const shower = Math.max(0, Math.sin((hour - 2 * run - 4 * line) / 9)) ** 4
+    const change = 0.75 + 0.25 * Math.sin(hour * 1.7 + run)
+    return (4 - 0.5 * run - line) * shower * change
+  }
+
+interface WaveOptions {
+  type: string
+  sameEnd: boolean
+  higher: boolean
+}
+
+function getWave(
+  { type, sameEnd, higher }: WaveOptions,
+  index: number,
+  line: number,
+): Wave {
+  const run = sameEnd ? 0 : index
+  if (type === 'bar') return rain(higher ? -run : run, line)
+  return peak(run, sameEnd ? line : line * 1.2)
+}
 
 /** A chart of a display with several runs of one model */
 export const Runs = defineComponent({
@@ -125,13 +148,17 @@ export const Runs = defineComponent({
     /** Of each run, so with 2 the lines keep the colors of their series */
     lines: { type: Number, default: 1 },
     type: { type: String, default: 'line' },
+    /** Hours between two bars */
+    step: { type: Number, default: 6 },
+    /** The period before and after T0 */
+    hours: { type: Number, default: 72 },
     /** The last run is a what-if run with the T0 of the first */
     whatIf: { type: Boolean, default: false },
     /** FEWS has a dash for the forecast of each run */
     dashed: { type: Boolean, default: false },
     /** The names have no number of the run */
     unnumbered: { type: Boolean, default: false },
-    /** All runs have the same values at their end */
+    /** All runs have the same values, at least at their end */
     sameEnd: { type: Boolean, default: false },
     /** Of each forecast, which is an ensemble then */
     members: { type: Number, default: 0 },
@@ -141,6 +168,12 @@ export const Runs = defineComponent({
     dots: { type: Boolean, default: false },
     /** The value of a threshold */
     level: { type: Number, default: undefined },
+    /** An older run has higher bars than the first one, not lower */
+    higher: { type: Boolean, default: false },
+    /** What a hindcast is of the forecast, also at the T0 that both have */
+    hindcastPart: { type: Number, default: 1 },
+    /** All runs have the color of the first one */
+    sameColor: { type: Boolean, default: false },
     placement: { type: String, default: 'above chart' },
     width: { type: String, default: '900px' },
     height: { type: String, default: '380px' },
@@ -179,16 +212,15 @@ export const Runs = defineComponent({
       const all: Record<string, Series> = {}
       for (const [index, { t0 }] of runs.value.entries()) {
         const first = Math.round((t0.getTime() - T0) / HOUR)
+        const isBar = props.type === 'bar'
+        const last = props.hours - (isBar ? 0 : 6 + 2 * index)
+        const step = isBar ? props.step : 1
         for (let line = 0; line < props.lines; line++) {
-          const wave = props.sameEnd ? peak(0, line) : peak(index, line * 1.2)
-          const isBar = props.type === 'bar'
-          const last = isBar ? 54 : 66 - 2 * index
-          const value: Wave = (hour) =>
-            isBar ? wave(hour + 10) - 1 : wave(hour)
-          const step = isBar ? 6 : 1
+          const value = getWave(props, index, line)
           const place = `place-${line}`
           const id = `${index}-${line}`
-          all[`h${id}`] = toSeries(place, [-72, first], value, step)
+          const before: Wave = (hour) => value(hour) * props.hindcastPart
+          all[`h${id}`] = toSeries(place, [-props.hours, first], before, step)
           const hours: [number, number] = [first, last]
           addForecast(
             all,
@@ -199,9 +231,17 @@ export const Runs = defineComponent({
         }
       }
       if (props.measured)
-        all.measured = toSeries('place-0', [-72, 72], peak(0, -0.1))
+        all.measured = toSeries(
+          'place-0',
+          [-props.hours, props.hours],
+          peak(0, -0.1),
+        )
       return all
     })
+    const getColor = (index: number, line: number) =>
+      index === 0 || props.sameColor
+        ? SERIES_COLORS[line]
+        : RUN_COLORS[index % 5]
     const chart = computed((): ChartConfig => {
       const { type } = props
       const series = runs.value.flatMap(({ taskRunId }, index) =>
@@ -223,11 +263,7 @@ export const Runs = defineComponent({
               },
               unit: 'm³/s',
               taskRunId,
-              style: toStyle(
-                type,
-                index === 0 ? own : RUN_COLORS[index % 5],
-                isDashed,
-              ),
+              style: toStyle(type, getColor(index, line), isDashed),
               ownStyle:
                 index === 0
                   ? undefined
@@ -242,11 +278,19 @@ export const Runs = defineComponent({
       if (props.measured)
         series.push({ ...MEASURED, type: props.dots ? 'marker' : 'line' })
       if (props.level !== undefined)
-        series[0].thresholds = [toLevel(props.level)]
+        series[0].thresholds = [toLevel(props.level, props.hours)]
       return {
         id: 'runs',
         title: '',
-        xAxis: [{ kind: 'time', domain: [new Date(START), new Date(END)] }],
+        xAxis: [
+          {
+            kind: 'time',
+            domain: [
+              new Date(T0 - props.hours * HOUR),
+              new Date(T0 + props.hours * HOUR),
+            ],
+          },
+        ],
         yAxis: [{ kind: 'value', label: 'Discharge', unit: 'm³/s' }],
         series,
       }

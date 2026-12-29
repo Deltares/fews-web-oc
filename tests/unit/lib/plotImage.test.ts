@@ -337,7 +337,13 @@ describe('legend of the image', () => {
 
 describe('thresholds in the image', () => {
   const entries = [
-    { id: '0:a', label: 'Level', visibility: 'visible', children: [] },
+    {
+      id: '0:a',
+      label: 'Level',
+      visibility: 'visible',
+      symbol: { type: 'line' },
+      children: [],
+    },
     {
       id: 'group:weboc%3Athresholds',
       label: 'weboc:thresholds',

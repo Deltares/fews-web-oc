@@ -163,8 +163,7 @@ export function getBarSeries(
 }
 
 /**
- * The bar series of one axis in a group for each run. The first group is filled,
- * the others are outlines over it.
+ * The bar series of one axis in a group for each run.
  *
  * With one run there is one group. With more, those without a run, e.g.
  * measurements, are the first one, as they are not of one of the runs.
@@ -183,6 +182,16 @@ export function getBarGroups(
       : [barSeries]
   return groups.filter((group) => group.length > 0)
 }
+
+/**
+ * How many of the groups have solid bars: that of the first run, and that of the
+ * measurements before it. The others have a light fill with a line around it.
+ */
+export const countSolidGroups = (
+  [first = [], ...others]: ChartSeries[][],
+  forecastLegend?: string,
+): number =>
+  others.length > 0 && !getRunKeys(first, forecastLegend).some(Boolean) ? 2 : 1
 
 /** The bars that are drawn for each bar series */
 export function getDrawnBars(

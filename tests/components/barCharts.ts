@@ -80,14 +80,12 @@ export const hourly = (values: Record<number, number | null>) =>
 
 export const bars = (page: Page) =>
   page.locator('.chart-container [data-mark="bar-segment"]')
-export const outlines = (page: Page) =>
-  page.locator('.chart-container [data-mark="ensemble"] [data-part="control"]')
 export const entries = (page: Page) =>
   page.locator('.chart-legend button[data-legend-entry]')
 export const rows = (page: Page) => page.locator('[data-tooltip-entry]')
 
-/** The filled bars, in the order of their marks and then of time */
-export const getBars = (page: Page) =>
+/** The bars with a height, in the order of their marks and then of time */
+export const getAllBars = (page: Page) =>
   bars(page).evaluateAll((all) =>
     all
       .map((bar) => ({
@@ -95,23 +93,54 @@ export const getBars = (page: Page) =>
         height: Number(bar.getAttribute('height')),
         x: Number(bar.getAttribute('x')),
         width: Number(bar.getAttribute('width')),
+        color: bar.getAttribute('fill'),
+        opacity: Number(bar.getAttribute('fill-opacity')),
       }))
       .filter(({ height }) => height > 0.01),
   )
+/** Those of the first run or the only one */
+export const getBars = async (page: Page) =>
+  (await getAllBars(page)).filter(({ opacity }) => opacity === 1)
+/** Those of the other runs, and those over other ones of the first run */
+export const getLightBars = async (page: Page) =>
+  (await getAllBars(page)).filter(({ opacity }) => opacity < 1)
 
-/** The levels of the flat parts of an outline, from left to right */
-export async function getSteps(page: Page, index = 0) {
-  const d = (await outlines(page).nth(index).getAttribute('d'))!
-  const points = [...d.matchAll(/([ML])([-\d.e]+),([-\d.e]+)/g)].map(
-    ([, command, x, y]) => ({ command, x: Number(x), y: Number(y) }),
+/** For each series with many light bars, which are one image: is there a bar */
+export const getBarImages = (page: Page) =>
+  page.locator('.chart-container canvas').evaluateAll((all) =>
+    (all as HTMLCanvasElement[]).map((canvas) => {
+      const { width, height } = canvas
+      if (!width || !height) return false
+      const { data } = canvas
+        .getContext('2d')!
+        .getImageData(0, 0, width, height)
+      return data.some(Boolean)
+    }),
   )
-  return points.flatMap((point, i) => {
-    const next = points[i + 1]
-    return next?.command === 'L' && next.y === point.y && next.x > point.x
-      ? [{ from: point.x, to: next.x, y: point.y }]
-      : []
-  })
-}
+
+/**
+ * How much of a period is painted in the images of light bars: the columns of
+ * pixels with a color, by hour after the start.
+ */
+export const getPaintedColumns = (page: Page, from: number, to: number) =>
+  page.locator('.chart-container canvas').evaluateAll(
+    (all, [first, last]) =>
+      (all as HTMLCanvasElement[]).map((canvas) => {
+        const left = Math.ceil(canvas.width * first)
+        const width = Math.floor(canvas.width * last) - left
+        const { data } = canvas
+          .getContext('2d')!
+          .getImageData(left, 0, width, canvas.height)
+        const columns = Array.from({ length: width }, (_, x) =>
+          Array.from(
+            { length: canvas.height },
+            (_, y) => data[4 * (y * width + x) + 3],
+          ).some(Boolean),
+        )
+        return columns.filter(Boolean).length
+      }),
+    [from / PERIOD_HOURS, to / PERIOD_HOURS],
+  )
 
 /** The box of the plot once it is the same for some time */
 export async function getSettledPlot(page: Page) {
