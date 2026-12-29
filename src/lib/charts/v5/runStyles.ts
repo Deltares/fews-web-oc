@@ -1,6 +1,7 @@
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getRunKeys, type DisplayRun } from '@/lib/runs/displayRuns'
+import { getSeriesRuns } from '@/lib/runs/seriesRuns'
 import {
   createSeriesLookup,
   getSeriesName,
@@ -169,22 +170,20 @@ export function addRunStyles({
   severalLines,
 }: RunStyleOptions): readonly ChartConfig[] {
   const all = charts.flatMap(({ series }) => series)
+  const getSeries = createSeriesLookup(resources)
   const keyOf = new Map<ChartSeries, string>()
-  for (const [index, key] of getRunKeys(all, forecastLegend).entries())
-    if (key !== undefined) keyOf.set(all[index], key)
+  const runOfKey = new Map<string, DisplayRun>()
+  const found = getSeriesRuns(all, getSeries, runs, forecastLegend)
+  for (const [index, { key, run } = {}] of found.entries()) {
+    if (key === undefined) continue
+    keyOf.set(all[index], key)
+    if (run) runOfKey.set(key, run)
+  }
   const keys = [...new Set(keyOf.values())]
   if (keys.length < 2) return charts
 
-  const runOfKey = new Map<string, DisplayRun>()
-  for (const key of keys) {
-    const run = runs.find(
-      ({ taskRunId, index }) => taskRunId === key || `[${index}]` === key,
-    )
-    if (run) runOfKey.set(key, run)
-  }
   const numbers = getRunNumbers(keys, runOfKey)
   const labels = getRunLabels(keys, runOfKey, getRunLabel)
-  const getSeries = createSeriesLookup(resources)
 
   return charts.map((chart) => {
     const linesOfRun = keys.map((key) =>

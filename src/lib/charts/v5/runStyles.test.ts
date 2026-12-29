@@ -89,6 +89,35 @@ describe('addRunStyles', () => {
     expect(styled).toBe(charts)
   })
 
+  it('gives values of a newer run the T0 of that run, not that of the display', () => {
+    const forecastDate = new Date(Date.UTC(2026, 11, 30))
+    const newer = toSeries('north', 0, 10)
+    newer.header.forecastDate = forecastDate
+    const key = `1:${forecastDate.getTime()}`
+    const added = { key, taskRunId: undefined, t0: forecastDate }
+    const { series } = style(
+      [
+        line('Q [1]', 'a', { taskRunId: 'run-1' }),
+        line('H [1]', 'b', { taskRunId: 'run-1' }),
+        line('Q [2]', 'c', { taskRunId: 'run-2' }),
+      ],
+      {
+        // Two runs with one number have none
+        runs: [
+          run(1, { ...added, index: undefined }),
+          run(1, { index: undefined }),
+          run(2),
+        ],
+        resources: { a: newer },
+      },
+    )
+    expect(series.map(({ runLabel }) => runLabel)).toEqual([
+      '30 Dec',
+      '27 Dec',
+      '26 Dec',
+    ])
+  })
+
   it('gives each run a pattern, a number and its T0, and no other name', () => {
     const { series } = style([
       line('Q [1]', 'a'),
