@@ -1,8 +1,31 @@
 <template>
-  <div v-if="hasLoadedCss" class="display-container tw:p-1 tw:gap-1">
+  <div
+    v-if="hasLoadedCss || hasFailedCss"
+    class="display-container tw:p-1 tw:gap-1"
+  >
+    <UiAlert
+      v-if="hasFailedCss"
+      class="tw:flex-none tw:items-center!"
+      type="warning"
+      variant="tonal"
+      :text="t('dashboard.layoutNotLoaded')"
+    >
+      <template #actions>
+        <UiButton
+          variant="outlined"
+          size="sm"
+          :loading="isRetrying"
+          @click="retry"
+          >{{ t('dashboard.tryAgain') }}</UiButton
+        >
+      </template>
+    </UiAlert>
     <!-- An enlarged panel fills this area; the grid may scroll inside it -->
     <div class="dashboard-area">
-      <div class="dashboard-container tw:flex-1 tw:gap-1">
+      <div
+        class="dashboard-container tw:flex-1 tw:gap-1"
+        :class="{ 'dashboard-container--stacked': hasFailedCss }"
+      >
         <DashboardGroup
           v-for="(group, index) in groups"
           :key="index"
@@ -29,12 +52,19 @@
       />
     </UiCard>
   </div>
+  <div v-else class="tw:flex tw:h-full tw:items-center tw:justify-center">
+    <UiProgressCircular size="lg" :label="t('common.loading')" />
+  </div>
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
 import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -56,6 +86,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 interface Emits {
   navigate: [to: NavigateRoute]
@@ -94,7 +125,8 @@ const groups = computed(() => props.dashboard.groups)
 const cssUrl = computed(() =>
   getResourcesStaticUrl(props.dashboard.cssTemplate),
 )
-const { hasLoadedCss } = useDynamicCss(cssUrl)
+// The style sheet has the grid; without it the panels are stacked
+const { hasLoadedCss, hasFailedCss, isRetrying, retry } = useDynamicCss(cssUrl)
 
 // The full display takes over the time of the dashboard
 const { enlargedPanelId, restore } = provideDashboardPanels((panel) =>
@@ -127,6 +159,18 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+/* Without the grid of the style sheet: the panels under each other, in the
+   order of the configuration */
+.dashboard-container--stacked {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.dashboard-container--stacked > :deep(.dashboard-panel) {
+  flex: 0 0 clamp(16rem, 80%, 24rem);
 }
 
 .display-container {

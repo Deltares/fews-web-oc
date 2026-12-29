@@ -3,6 +3,8 @@
     :symbol="item.symbol"
     :class="{ 'tw:invisible': item.hidden }"
   />
+  <!-- The name is cut off before the value gets less room. Its end, which
+       tells a forecast from a hindcast, stays the longest. -->
   <span
     class="tw:flex tw:min-w-0 tw:whitespace-pre"
     :class="{ 'tw:line-through': item.hidden }"
@@ -11,9 +13,11 @@
       :class="{ shortened }"
       data-legend-name
       >{{ shortened ?? name.start }}</span
-    ><span v-if="name.end" class="tw:shrink-0 tw:leading-normal">{{
-      ` ${name.end}`
-    }}</span></span
+    ><span
+      v-if="name.end"
+      class="tw:max-w-full tw:shrink-0 tw:overflow-hidden tw:text-ellipsis tw:leading-normal"
+      >{{ ` ${name.end}` }}</span
+    ></span
   >
   {{ ' ' }}
   <!-- As wide as the widest value it can have, whatever it has now -->

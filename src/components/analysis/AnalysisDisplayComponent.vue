@@ -1,36 +1,47 @@
 <template>
   <div class="tw:flex tw:h-full tw:w-full tw:overflow-hidden">
+    <!-- On a small window the drawer lies over the page, as there is no room
+         next to it. It only closes by itself, see `onDrawerOpen`. -->
     <UiNavigationDrawer
-      v-model:open="drawer"
+      :open="isDrawerOpen"
+      :temporary="mdAndDown"
       label="Analysis selection"
-      width="500"
+      :width="500"
+      @update:open="onDrawerOpen"
     >
-      <div v-show="tab === 'data-selection'" class="tw:h-full">
-        <AnalysisDataSelection
-          :charts="selectedCollection.charts"
-          :filters="config.filters"
-          :boundingBox="boundingBox"
-          :config="config.selectionPanel"
-          :startTime="startTime"
-          :endTime="endTime"
-          @addChart="addChart"
-        />
-      </div>
-      <div v-show="tab === 'analysis'" class="tw:h-full">
-        <AnalysisFunctions
-          :charts="selectedCollection.charts"
-          :series="series"
-          :startTime="startTime"
-          :endTime="endTime"
-          :config="config"
-          :settings="settings"
-          @addChart="addChart"
-        />
-      </div>
-      <div v-show="tab === 'workflows'" class="tw:h-full">
-        <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
-      </div>
+      <div ref="drawerSlot" class="tw:h-full" />
     </UiNavigationDrawer>
+    <!-- Kept here and moved into the drawer: a drawer over the page removes
+         its content when it closes, and what was filled in has to stay -->
+    <div hidden>
+      <Teleport :to="drawerSlot ?? 'body'" :disabled="!drawerSlot">
+        <div v-show="tab === 'data-selection'" class="tw:h-full">
+          <AnalysisDataSelection
+            :charts="selectedCollection.charts"
+            :filters="config.filters"
+            :boundingBox="boundingBox"
+            :config="config.selectionPanel"
+            :startTime="startTime"
+            :endTime="endTime"
+            @addChart="addChart"
+          />
+        </div>
+        <div v-show="tab === 'analysis'" class="tw:h-full">
+          <AnalysisFunctions
+            :charts="selectedCollection.charts"
+            :series="series"
+            :startTime="startTime"
+            :endTime="endTime"
+            :config="config"
+            :settings="settings"
+            @addChart="addChart"
+          />
+        </div>
+        <div v-show="tab === 'workflows'" class="tw:h-full">
+          <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
+        </div>
+      </Teleport>
+    </div>
     <div class="tw:flex-none">
       <div class="tw:flex tw:flex-col tw:mt-2">
         <UiIconButton
@@ -97,7 +108,8 @@ import type {
   BoundingBox,
   DataAnalysisDisplayElement,
 } from '@deltares/fews-pi-requests'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useBreakpoints } from '@/services/useBreakpoints'
 import { useTimeSeries } from '@/services/useTimeSeries'
 import {
   type ComponentSettings,
@@ -291,18 +303,24 @@ const { series: brushSeries } = useTimeSeries(
   { policies: [], immediate: true },
 )
 
-const tab = ref()
-const drawer = ref(false)
-watch(tab, () => {
-  drawer.value = tab.value !== undefined
-})
+const { mdAndDown } = useBreakpoints()
+const drawerSlot = useTemplateRef('drawerSlot')
+/** The last one that was chosen, which stays while the drawer is closed */
+const tab = ref<string>()
+const isDrawerOpen = ref(false)
+
+// The drawer also asks to open when the window gets wide; it stays as it is
+function onDrawerOpen(isOpen: boolean) {
+  if (!isOpen) isDrawerOpen.value = false
+}
 
 function isActive(tabName: string) {
-  return tab.value === tabName
+  return isDrawerOpen.value && tab.value === tabName
 }
 
 function toggleTab(tabName: string) {
-  tab.value = tab.value === tabName ? undefined : tabName
+  isDrawerOpen.value = !isActive(tabName)
+  tab.value = tabName
 }
 
 const canDoAnalysis = computed(() =>
@@ -340,7 +358,8 @@ watch(tabs, () => {
   const activeTab = tabs.value.find((t) => t.value === tab.value)
   if (!activeTab || activeTab.disabled) {
     const firstEnabledTab = tabs.value.find((t) => !t.disabled)
-    tab.value = firstEnabledTab ? firstEnabledTab.value : undefined
+    tab.value = firstEnabledTab?.value
+    if (!firstEnabledTab) isDrawerOpen.value = false
   }
 })
 </script>

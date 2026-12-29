@@ -7,37 +7,56 @@ import {
   watch,
 } from 'vue'
 
+/**
+ * Adds the style sheet of `url` to the page while the component is there.
+ * `hasFailedCss` stays true while it is loaded again with `retry`, so that
+ * what is shown without it stays as it is.
+ */
 export function useDynamicCss(url: MaybeRefOrGetter<string>) {
   const hasLoadedCss = ref(false)
+  const hasFailedCss = ref(false)
+  const isRetrying = ref(false)
   const link = shallowRef<HTMLLinkElement | null>(null)
 
   function addCss(_url: string) {
-    link.value = document.createElement('link')
-    link.value.rel = 'stylesheet'
-    link.value.href = _url
-    link.value.onload = () => {
-      hasLoadedCss.value = true
+    const element = document.createElement('link')
+    element.rel = 'stylesheet'
+    element.href = _url
+    // A style sheet that was removed can still answer
+    const settle = (isLoaded: boolean) => {
+      if (link.value !== element) return
+      hasLoadedCss.value = isLoaded
+      hasFailedCss.value = !isLoaded
+      isRetrying.value = false
     }
-    document.head.appendChild(link.value)
+    element.onload = () => settle(true)
+    element.onerror = () => settle(false)
+    link.value = element
+    document.head.appendChild(element)
   }
 
   function removeCss() {
-    if (link.value) {
-      link.value.remove()
-      link.value = null
-      hasLoadedCss.value = false
-    }
+    link.value?.remove()
+    link.value = null
+  }
+
+  function retry() {
+    if (!hasFailedCss.value || isRetrying.value) return
+    isRetrying.value = true
+    removeCss()
+    addCss(toValue(url))
   }
 
   watch(
     () => toValue(url),
     (newUrl) => {
-      if (!link.value) {
-        addCss(newUrl)
-      } else if (link.value.href !== newUrl) {
-        removeCss()
-        addCss(newUrl)
-      }
+      // The address of a link is absolute, the one asked for need not be
+      if (link.value?.href === new URL(newUrl, document.baseURI).href) return
+      removeCss()
+      hasLoadedCss.value = false
+      hasFailedCss.value = false
+      isRetrying.value = false
+      addCss(newUrl)
     },
     { immediate: true },
   )
@@ -48,5 +67,8 @@ export function useDynamicCss(url: MaybeRefOrGetter<string>) {
 
   return {
     hasLoadedCss,
+    hasFailedCss,
+    isRetrying,
+    retry,
   }
 }

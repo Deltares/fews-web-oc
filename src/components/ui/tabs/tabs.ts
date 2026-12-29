@@ -34,8 +34,9 @@ export function useTabs(): TabsContext | undefined {
 
 const justify: Record<UiTabsAlign, string> = {
   start: 'tw:justify-start',
-  center: 'tw:justify-center',
-  end: 'tw:justify-end',
+  // Tabs that do not fit start at the start, so scrolling reaches all
+  center: 'tw:justify-center-safe',
+  end: 'tw:justify-end-safe',
   stretch: 'tw:justify-stretch',
 }
 

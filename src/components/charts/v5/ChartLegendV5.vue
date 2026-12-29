@@ -271,21 +271,25 @@ watch(
 
 const canvas = document.createElement('canvas').getContext('2d')
 
-/** The start of the name in an entry that gets less than its own width */
+/**
+ * The width of an entry that gets less than its own, and the start of its name
+ * that fits in it. It keeps room for the value: the name is at least "…".
+ */
 function shorten(entry: HTMLElement, maxWidth: number) {
   const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
   const text = name.textContent
-  if (!canvas) return undefined
+  if (!canvas) return { maxWidth }
   const { font, letterSpacing } = getComputedStyle(name)
   canvas.font = font
   canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  const measureText = (part: string) => canvas.measureText(part).width
+  // The name with its end is in the parent of its start
+  const besideName = getWidth(entry) - getWidth(name.parentElement!)
+  const width = Math.max(maxWidth, Math.ceil(besideName + measureText(' …')))
   const rest = getWidth(entry) - getWidth(name)
   // A pixel more, as the canvas can round otherwise than the page
-  return shortenAtWord(
-    text,
-    maxWidth - rest - 1,
-    (part) => canvas.measureText(part).width,
-  )
+  const shortened = shortenAtWord(text, width - rest - 1, measureText)
+  return { maxWidth: width, shortened }
 }
 
 function fit() {
@@ -331,7 +335,7 @@ function fit() {
           ? [
               [
                 props.legend.items[index].id,
-                { maxWidth, shortened: shorten(measured[index], maxWidth) },
+                shorten(measured[index], maxWidth),
               ] as const,
             ]
           : [],
