@@ -43,6 +43,8 @@ export interface MockOptions {
   ensemble?: boolean
   /** The second series is drawn as bars */
   bars?: boolean
+  /** Without the second series */
+  oneSeries?: boolean
   withoutFilterRuns?: boolean
   /** Called for each request before it is answered, to wait or to fail */
   onRequest?: (name: string, url: URL) => Promise<'fail' | void>
@@ -68,10 +70,14 @@ export const taskRun = (id: string, options: object = {}) => ({
 })
 
 /** The display of a location, with the series of its runs */
-function actions(location: string, runs: string[], bars = false) {
+function actions(
+  location: string,
+  runs: string[],
+  { bars, oneSeries }: MockOptions,
+) {
   const parameters = [
     ['flow', 'Flow', '#0000ff'],
-    ['level', 'Level', '#009900'],
+    ...(oneSeries ? [] : [['level', 'Level', '#009900']]),
   ]
   const series = runs.flatMap((run, index) =>
     parameters.map((parameter) => [run, `[${index + 1}]`, ...parameter]),
@@ -194,7 +200,7 @@ export async function mockWebService(page: Page, options: MockOptions = {}) {
         const shown = options.shown ?? [options.current?.() ?? 'now']
         const runs = ids ? [ids.replace('run-', '')] : shown
         const location = url.searchParams.get('locationIds') ?? 'north'
-        return actions(location, runs, options.bars)
+        return actions(location, runs, options)
       }
       if (name === 'taskruns') {
         const taskRuns = options.taskRuns ?? [taskRun('now'), taskRun('before')]
@@ -208,7 +214,8 @@ export async function mockWebService(page: Page, options: MockOptions = {}) {
       }
       if (name === 'workflows')
         return { workflows: [{ id: 'coastal', name: 'Coastal model' }] }
-      return {}
+      // Asked by the panel with the runs
+      return { moduleRunTimes: [], whatIfTemplates: [] }
     }
     // The page can be gone, or the request stopped
     await route.fulfill({ json: json() }).catch(() => undefined)

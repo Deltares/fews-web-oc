@@ -1,4 +1,9 @@
-import { test, expect as baseExpect, type Page } from '@playwright/test'
+import {
+  test,
+  expect as baseExpect,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { expectNoViolations } from './axe'
 import {
   defaultRuns,
@@ -153,7 +158,9 @@ test('says that a run is a what-if or of another model', async ({
   await expect(rows(page).nth(2)).toContainText(
     '[3] What-if 25 Dec, 08:00 other',
   )
-  await expect(rows(page).nth(0)).toContainText('[1] 26 Dec, 08:00 coastal')
+  await expect(rows(page).nth(0)).toContainText(
+    '[1] 26 Dec, 08:00 Coastal model',
+  )
   await expect(note(page)).toContainText('The runs are of different models.')
 })
 
@@ -335,4 +342,89 @@ test('shows all of its tables without violations', async ({ mount, page }) => {
     )
     await expectNoViolations(page, '[data-testid="ui-frame"]')
   }
+})
+
+test('a picked run looks the same in the panel, on the map and in the chart', async ({
+  mount,
+  page,
+}) => {
+  const whatIf = { current: false, whatIfScenarioId: 'dry' }
+  await page.setViewportSize({ width: 1320, height: 700 })
+  await mockWebService(page, {
+    shown: ['now', 'new', 'before', 'first'],
+    oneSeries: true,
+    taskRuns: [
+      taskRun('now'),
+      taskRun('new', whatIf),
+      taskRun('before'),
+      taskRun('first'),
+    ],
+    runs: { new: { ...defaultRuns.new, taskRun: whatIf } },
+  })
+  const component = await mount(story, {
+    panel: true,
+    theme: 'dark',
+    picked: ['run-new', 'run-before', 'run-first'],
+    colors: ['#80cbc4', '#ffa000', '#1a1a5e'],
+  })
+  const panel = component.getByTestId('panel')
+  const getMark = (parent: Locator) =>
+    parent.getByTestId('run-mark').evaluate((mark) => {
+      const line = mark.querySelector('line')!
+      return {
+        number: mark.textContent?.trim(),
+        dash: line.getAttribute('stroke-dasharray'),
+        color: getComputedStyle(line).stroke,
+      }
+    })
+  const chart = component.locator('.chart-container > svg').first()
+  await expect(
+    chart.locator('text').filter({ hasText: /^\[\d\]$/ }),
+  ).toHaveCount(4)
+
+  // The run line has the T0 of each number, that of the what-if run too
+  await component
+    .getByTestId('run-line')
+    .getByTestId('run-line-more')
+    .first()
+    .click()
+  await expect(
+    page.getByRole('dialog').getByTestId('run-line-index'),
+  ).toHaveText(['[1]', '[2]', '[3]', '[4]'])
+  await expect(page.getByRole('dialog').getByRole('listitem')).toContainText([
+    '26 Dec 2026, 08:00',
+    /What-if.*26 Dec 2026, 20:00/,
+    '25 Dec 2026, 20:00',
+    '25 Dec 2026, 08:00',
+  ])
+  await page.keyboard.press('Escape')
+
+  const colors = new Set<string>()
+  for (const [index, id] of ['new', 'before', 'first'].entries()) {
+    const card = panel.locator(`[data-task-run-id="run-${id}"]`)
+    await expect(card.getByTestId('run-mark')).toHaveText(`[${index + 2}]`)
+    const mark = await getMark(card)
+    colors.add(mark.color)
+
+    // The line in the chart
+    const line = chart.locator(`path[stroke-dasharray="${mark.dash}"]`)
+    await expect(line.first()).toHaveCSS('stroke', mark.color)
+    // The legend
+    const entry = component
+      .locator('[data-legend-entry]')
+      .filter({ hasText: `[${index + 2}]` })
+    await expect(
+      entry.locator(`[stroke-dasharray="${mark.dash}"]`).first(),
+    ).toHaveCSS('stroke', mark.color)
+
+    // The control of the map
+    await card.getByRole('button', { name: /^Show on map: / }).click()
+    const onMap = component
+      .getByTestId('map')
+      .getByRole('button', { name: 'Select task run' })
+    await expect(onMap.getByTestId('run-mark')).toHaveText(`[${index + 2}]`)
+    expect(await getMark(onMap)).toEqual(mark)
+  }
+  expect(colors.size).toBe(3)
+  if (shots) await page.screenshot({ path: `${shots}/panel.png` })
 })
