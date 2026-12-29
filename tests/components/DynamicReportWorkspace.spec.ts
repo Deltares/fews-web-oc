@@ -348,18 +348,28 @@ test('the focus stays on a control that changes with the width', async ({
   page,
 }) => {
   const component = await mount(story, { width: 480, dashboard: true })
-  const resize = (width: number) =>
-    component
-      .getByTestId('panel')
-      .evaluate((panel, value) => (panel.style.width = `${value}px`), width)
   const button = (name: string) =>
     component.getByRole('button', { name, exact: true })
+  const screenshot = button('Add screenshot')
+  /** Also waits until the toolbar has its other form */
+  async function resize(width: number) {
+    await component
+      .getByTestId('panel')
+      .evaluate((panel, value) => (panel.style.width = `${value}px`), width)
+    await expect(screenshot).toHaveText(width < 560 ? '' : 'Add screenshot')
+  }
 
-  await button('Export').focus()
+  await button('Edit').click()
+  await screenshot.focus()
   await resize(800)
-  await expect(button('Export')).toBeFocused()
+  await expect(screenshot).toBeFocused()
+  await resize(480)
+  await expect(screenshot).toBeFocused()
 
-  // The menu stays open
+  // Other controls keep the focus, and an open menu stays open
+  await button('Done').focus()
+  await resize(800)
+  await expect(button('Done')).toBeFocused()
   await button('Export').press('Enter')
   const menuItem = page.getByRole('menuitem', { name: 'Save as HTML' })
   await expect(menuItem).toBeFocused()
@@ -367,20 +377,6 @@ test('the focus stays on a control that changes with the width', async ({
   await expect(menuItem).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(button('Export')).toBeFocused()
-  await resize(800)
-
-  await button('Edit').click()
-  await button('Add screenshot').focus()
-  await resize(480)
-  await expect(button('Add screenshot')).toBeFocused()
-  await resize(800)
-  await expect(button('Add screenshot')).toBeFocused()
-
-  // Other controls keep the focus
-  await button('Done').focus()
-  await resize(480)
-  await expect(button('Export')).toBeVisible()
-  await expect(button('Done')).toBeFocused()
 })
 
 test('fills the cells of a table with a pasted one, and goes on with Tab', async ({

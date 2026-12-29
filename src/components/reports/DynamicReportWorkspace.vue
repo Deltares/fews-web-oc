@@ -95,7 +95,8 @@
                 <UiIcon name="mdi-file-code-outline" />
                 {{ t('dynamicReport.saveHtml') }}
               </UiMenuItem>
-              <UiMenuItem @select="saveAsPdf">
+              <!-- No promise: the menu would stay open until the page is ready -->
+              <UiMenuItem @select="() => void saveAsPdf()">
                 <UiIcon name="mdi-printer" />
                 {{ t('dynamicReport.savePdf') }}
               </UiMenuItem>

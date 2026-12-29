@@ -15,7 +15,7 @@ import { printDynamicReport } from '@/lib/dynamic-report/print'
 import { countDateChangeByHand } from '@/services/useSelectedDate/dateChangesByHand'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import en from '@/locales/en.json'
-import { openExportMenu } from './reportExportMenu'
+import { findExportButton, openExportMenu } from './reportExportMenu'
 
 const { downloadBlob } = vi.hoisted(() => ({ downloadBlob: vi.fn() }))
 
@@ -453,6 +453,24 @@ describe('DynamicReportWorkspace', () => {
     await flush()
     expect(notice()).toContain('03:40')
     expect(editState()).toContain('03:30')
+  })
+
+  it('has no export while the report loads', async () => {
+    const { props } = await mount({ canEdit: false })
+    expect(findExportButton(texts.export)!.disabled).toBe(true)
+    props.canEdit = true
+    await flush()
+    expect(findExportButton(texts.export)!.disabled).toBe(false)
+  })
+
+  it('closes the menu while the page to print is still loading', async () => {
+    await mount()
+    vi.mocked(printDynamicReport).mockReturnValueOnce(new Promise(() => {}))
+    await exportAs(texts.savePdf)
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="menuitem"]')).toBeNull(),
+    )
+    expect(printDynamicReport).toHaveBeenCalledOnce()
   })
 
   it('exports the edited report with its own time, and it stays not saved to FEWS', async () => {
