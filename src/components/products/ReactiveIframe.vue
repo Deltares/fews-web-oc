@@ -7,14 +7,15 @@
     :title="props.title"
     :src="props.src"
     class="iframe"
-    :class="{ loading: isLoading }"
-    @load="onLoad"
+    :class="[paperClass, { loading: isLoading }]"
+    @load="(onLoad($event), onPaperLoad($event))"
   ></iframe>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
+import { useDocumentPaper } from '@/services/useDocumentPaper'
 import { restoreBlockedStyles } from '@/lib/css/blockedStyles'
 import { setDocumentStyles } from '@/lib/css/documentStyles'
 import { passOnShortcutKeys } from '@/services/useShortcut/frame'
@@ -54,6 +55,15 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   title: 'Product Viewer',
+})
+
+const emit = defineEmits<{
+  /** Whether the button for the original paper is of use */
+  dimmable: [isDimmable: boolean]
+}>()
+const { paperClass, onPaperLoad } = useDocumentPaper({
+  src: () => props.src,
+  onDimmable: (isDimmable) => emit('dimmable', isDimmable),
 })
 
 const iframeRef = useTemplateRef<HTMLIFrameElement>('iframeRef')

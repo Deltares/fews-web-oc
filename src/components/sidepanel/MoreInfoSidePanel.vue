@@ -6,6 +6,7 @@
       size="sm"
       @click="goHome"
     />
+    <OriginalPaperButton v-if="isDimmable" compact size="sm" />
   </Teleport>
 
   <iframe
@@ -14,20 +15,23 @@
     :src="url"
     title="Information Document"
     class="tw:w-full tw:h-full tw:m-0 tw:p-0 tw:border-none"
-    @load="restoreFrameStyles"
+    :class="paperClass"
+    @load="(restoreFrameStyles($event), onPaperLoad($event))"
   ></iframe>
   <div v-else class="tw:p-4 tw:text-muted">
     <span>No information document configured</span>
   </div>
 </template>
 <script setup lang="ts">
+import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
+import { useDocumentPaper } from '@/services/useDocumentPaper'
 
 interface Props {
   topologyNode?: TopologyNode
@@ -41,6 +45,13 @@ const url = computed<string | null>(() => {
   if (!resource) return null
 
   return getResourcesStaticUrl(resource)
+})
+
+const isDimmable = ref(false)
+const { paperClass, onPaperLoad } = useDocumentPaper({
+  src: () => url.value,
+  onDimmable: (value) => (isDimmable.value = value),
+  markDark: true,
 })
 
 function goHome(): void {

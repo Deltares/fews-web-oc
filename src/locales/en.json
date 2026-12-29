@@ -63,6 +63,9 @@
       "notEnoughData": "Not enough data to compare {y} with {x} from {start} to {end}."
     }
   },
+  "documents": {
+    "originalPaper": "Original paper"
+  },
   "reports": {
     "report": "Report",
     "analysisTime": "Analysis time",
@@ -501,6 +504,9 @@
             "classic": "Classic",
             "framed": "Framed"
           }
+        },
+        "dimDocuments": {
+          "label": "Dim white documents in the dark theme"
         },
         "singleKeyShortcuts": {
           "label": "Single key shortcuts"
