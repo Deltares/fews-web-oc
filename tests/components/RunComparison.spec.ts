@@ -128,7 +128,7 @@ test('names a run that still rises at its end, and does not compare it', async (
   })
   await mount(story, { picked })
   await expect(rows(page).nth(1)).toContainText(
-    'Still rising at its end: not compared',
+    'Still rising at its last value: not compared',
   )
   await expect(rows(page).nth(1)).not.toContainText('lower')
   // The others are compared until their own end

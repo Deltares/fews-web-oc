@@ -924,7 +924,7 @@
     "when": "When",
     "against": "Against {run}",
     "above": "Above {level}",
-    "rising": "Still rising at its end: not compared",
+    "rising": "Still rising at its last value: not compared",
     "noForecast": "No forecast values in this time: not compared",
     "from": "from {time}",
     "fromStart": "already at the start",

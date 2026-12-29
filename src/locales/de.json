@@ -923,7 +923,7 @@
     "when": "Wann",
     "against": "Gegenüber {run}",
     "above": "Über {level}",
-    "rising": "Steigt am Ende noch: nicht verglichen",
+    "rising": "Steigt beim letzten Wert noch: nicht verglichen",
     "noForecast": "Keine Vorhersagewerte in diesem Zeitraum: nicht verglichen",
     "from": "ab {time}",
     "fromStart": "schon zu Beginn",
