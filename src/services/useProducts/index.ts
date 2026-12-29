@@ -44,7 +44,6 @@ export function useProducts(
   const isLoading = ref<boolean>(false)
 
   const refresh = async () => {
-    error.value = null
     if (await fetchProducts()) lastUpdated.value = systemTimeAuthority.now()
   }
 
@@ -54,6 +53,7 @@ export function useProducts(
   /** False when a newer request took over */
   const fetchProducts = async () => {
     const current = ++request
+    error.value = null
     const period = toValue(viewPeriod)
     const [startForecastTime, endForecastTime] = productDateRange(period)
 
@@ -68,18 +68,32 @@ export function useProducts(
 
     isLoading.value = true
 
-    const answer = isArchiveProductSet(_archiveProducts)
-      ? await getArchiveProductSets(
-          baseUrl,
-          _archiveProducts,
-          toValue(viewPeriod),
-        )
-      : await getArchiveProducts(baseUrl, _archiveProducts, toValue(viewPeriod))
+    let answer: ProductMetaDataType[]
+    try {
+      answer = isArchiveProductSet(_archiveProducts)
+        ? await getArchiveProductSets(baseUrl, _archiveProducts, period)
+        : await getArchiveProducts(baseUrl, _archiveProducts, period)
+    } catch (err) {
+      if (current === request) {
+        error.value = String(err)
+        isLoading.value = false
+      }
+      throw err
+    }
     if (current !== request) return false
 
     products.value = answer
     isLoading.value = false
     return true
+  }
+
+  /** Adds a product that this browser just saved, before the server lists it */
+  const addSaved = (relativePathMetaDataFile: string) => {
+    const saved = getLocalProductsMetaData({}).filter(
+      (product) =>
+        product.relativePathMetaDataFile === relativePathMetaDataFile,
+    )
+    products.value = combineProductsMetaData(products.value, saved)
   }
 
   const getProductByKey = (key: string) => {
@@ -99,6 +113,7 @@ export function useProducts(
     products,
     getProductByKey,
     refresh,
+    addSaved,
     lastUpdated,
     error,
     isLoading,

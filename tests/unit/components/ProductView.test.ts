@@ -1,20 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import { createPinia } from 'pinia'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import Product from '@/components/products/Product.vue'
 import ProductView from '@/components/products/ProductView.vue'
-import ProductReportView from '@/views/ProductReportView.vue'
 import { clickDownloadUrl } from '@/lib/download'
 import { postProduct } from '@/lib/products/requests'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
-import type { ReportDisplay } from '@/lib/products/documentDisplay'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
+const replace = vi.hoisted(() => vi.fn())
+const addSaved = vi.hoisted(() => vi.fn())
 const products = shallowRef<ProductMetaDataType[]>([])
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'documents', params: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
   onBeforeRouteUpdate: vi.fn(),
   onBeforeRouteLeave: vi.fn(),
 }))
@@ -31,6 +32,7 @@ vi.mock('@/services/useProducts', () => ({
   useProducts: () => ({
     products,
     refresh: vi.fn(),
+    addSaved,
     lastUpdated: ref(null),
     isLoading: ref(false),
   }),
@@ -40,7 +42,9 @@ vi.mock('@/lib/requests/transformRequest', () => ({
 }))
 vi.mock('@/lib/products/requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/products/requests')>()),
-  postProduct: vi.fn(),
+  postProduct: vi.fn(async () => ({
+    relativePathMetaDataFile: 'saved/metaData.xml',
+  })),
 }))
 vi.mock('@/lib/download', () => ({ clickDownloadUrl: vi.fn() }))
 
@@ -79,6 +83,7 @@ function mount(render: () => ReturnType<typeof h>) {
   const root = document.body.appendChild(document.createElement('div'))
   const app = createApp({ render })
   app.use(i18n)
+  app.use(createPinia())
   app.mount(root)
   unmount = () => {
     app.unmount()
@@ -359,22 +364,60 @@ test('closes the editor when another product is chosen', async () => {
   expect(await lastBlob().text()).toBe('<p>Report B</p>')
 })
 
-test.each(['report.html', 'report.pdf', 'chart.png'])(
-  'the report display shows %s in the plain frame, without edit button',
-  async (file) => {
-    const config = {
-      relativeViewPeriod: { unit: 'day', start: '-1', end: '0' },
-      editPermissions: true,
-    } as unknown as ReportDisplay
-    products.value = [product([file])]
-    const root = mount(() => h(ProductReportView, { config }))
+test('shows the saved version 1000 instead of version 2', async () => {
+  const { answer } = stubAnswers()
+  const version = (number: string) => ({
+    ...product([`v${number}.html`], {}, `v${number}`),
+    version: number,
+  })
+  mount(() => h(ProductView, { productKey: 'v1000' }))
+  products.value = [version('2'), version('1000')]
+  await answer('v1000.html', new Response('<p>Saved</p>'))
+  expect(await lastBlob().text()).toBe('<p>Saved</p>')
+})
 
-    await vi.waitFor(() =>
-      expect(root.querySelector('iframe')?.title).toBe('Document Viewer'),
+test.each([true, false])(
+  'goes to the saved version, with all versions %s',
+  async (showAllVersions) => {
+    const { answer } = stubAnswers()
+    const productKey = ref('a')
+    const root = mount(() =>
+      h(ProductView, {
+        productKey: productKey.value,
+        editPermissions: true,
+        showAllVersions,
+      }),
     )
-    expect(root.querySelector('iframe')!.getAttribute('src')).toBe(
-      'blob:product',
-    )
-    expect(editButton(root)).toBeUndefined()
+    const content = '<p>Saved</p>'
+    const saved = {
+      ...product(['a.html', content, ''], { 'fews:local': 'true' }, 'saved'),
+      version: '1000',
+      relativePathMetaDataFile: 'saved/metaData.xml',
+    }
+    addSaved.mockImplementationOnce(() => {
+      products.value = [...products.value, saved]
+    })
+    replace.mockImplementationOnce(({ params }) => {
+      // The editor would ask about unsaved text
+      expect(editorOf(root)).toBeNull()
+      productKey.value = params.productKey
+    })
+    products.value = [reportA, reportB]
+    await answer('a.html', new Response('<p>Report A</p>'))
+    editButton(root)!.click()
+    await vi.waitFor(() => expect(editorOf(root)).not.toBeNull())
+    editorOf(root)!.editor.commands.insertContent('My edit ')
+    await vi.waitFor(() => expect(button('Save')!.disabled).toBe(false))
+    button('Save')!.click()
+
+    await vi.waitFor(() => expect(productKey.value).toBe('saved'))
+    await nextTick()
+    expect(addSaved).toHaveBeenCalledWith('saved/metaData.xml')
+    expect(await lastBlob().text()).toBe(content)
+
+    if (!showAllVersions) return
+    productKey.value = 'a'
+    await answer('a.html', new Response('<p>Report A</p>'))
+    expect(await lastBlob().text()).toBe('<p>Report A</p>')
   },
 )

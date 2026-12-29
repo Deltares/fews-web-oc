@@ -15,13 +15,19 @@
     v-if="editor"
     class="tw:flex tw:items-center tw:justify-between tw:px-2 tw:border-b tw:border-solid tw:border-(--ui-border) tw:bg-(--ui-surface-light)"
   >
-    <TableMenu :editor="editor" ref="EditMenu" />
+    <TableMenu
+      :editor="editor"
+      ref="EditMenu"
+      :inert="saving || undefined"
+      :class="saving && 'tw:opacity-50'"
+    />
     <div class="tw:flex-1" />
     <UiButton
       @click="onSave"
       variant="filled"
       class="tw:mr-1"
       :disabled="!hasChanges"
+      :loading="saving"
     >
       Save
     </UiButton>
@@ -54,10 +60,14 @@ const REPORT_STYLES_ID = 'tiptap-injected-styles'
 
 const { t } = useI18n()
 
-const modelValue = defineModel<string>()
+const { modelValue, saving = false } = defineProps<{
+  modelValue?: string
+  /** While it is being saved the text cannot be changed */
+  saving?: boolean
+}>()
 
 interface Emits {
-  save: []
+  save: [html: string]
   close: []
   change: [isDirty: boolean]
 }
@@ -72,6 +82,13 @@ const editor = useEditor({
   content: '', // Start empty, we'll set content after processing
   injectCSS: false, // See prosemirror.css
 })
+// Not a watchEffect: that would also follow the state of the editor, which this
+// changes
+watch(
+  [editor, () => saving],
+  ([newEditor, isSaving]) => newEditor?.setEditable(!isSaving),
+  { immediate: true },
+)
 const guard = ref<InstanceType<typeof UnsavedChangesGuard> | null>(null)
 
 const showModal = ref<boolean>(false)
@@ -129,14 +146,15 @@ function applyCssToEditor(css: string) {
 
 // Process modelValue when it changes
 watch(
-  () => modelValue.value,
+  () => modelValue,
   (newValue) => {
     if (!newValue) return
     const { html, css } = extractStylesFromHTML(newValue)
     if (editor.value && editor.value.getHTML() !== html) {
-      editor.value.commands.setContent(modelValue.value || '')
-      initialContent.value = editor.value.getHTML()
+      editor.value.commands.setContent(modelValue || '')
     }
+    // Also when the text is the same: it is the saved text now
+    if (editor.value) initialContent.value = editor.value.getHTML()
 
     // Apply the extracted CSS
     applyCssToEditor(css)
@@ -144,10 +162,10 @@ watch(
 )
 
 onMounted(() => {
-  if (!modelValue.value) return
-  const { html, css } = extractStylesFromHTML(modelValue.value)
+  if (!modelValue) return
+  const { html, css } = extractStylesFromHTML(modelValue)
   if (editor.value && editor.value.getHTML() !== html) {
-    editor.value.commands.setContent(modelValue.value)
+    editor.value.commands.setContent(modelValue)
     initialContent.value = editor.value.getHTML()
   }
   applyCssToEditor(css)
@@ -167,9 +185,7 @@ function onSave() {
   // This is a workaround for the Tiptap editor, which adds <p> tags around table cell content
   html = html.replace(/<td([^>]*)><p>(.*?)<\/p><\/td>/g, '<td$1>$2</td>')
   html = html.replace(/<th([^>]*)><p>(.*?)<\/p><\/th>/g, '<th$1>$2</th>')
-  modelValue.value = html
-  emit('save')
-  initialContent.value = editor.value.getHTML()
+  emit('save', html)
 }
 
 function onClose() {

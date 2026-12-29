@@ -58,7 +58,7 @@ export const ProductEditor = defineComponent({
     return () => [
       h(EditReport, {
         modelValue: html.value,
-        'onUpdate:modelValue': (value?: string) => (html.value = value ?? ''),
+        onSave: (value: string) => (html.value = value),
       }),
       h('output', { 'data-testid': 'saved' }, html.value),
     ]

@@ -5,7 +5,12 @@
     :config="config"
     :productKey="productKey"
   />
-  <ProductReportView v-else-if="isReportDisplay(config)" :config="config" />
+  <!-- A new view per display, so the report of the previous one is gone -->
+  <ProductReportView
+    v-else-if="isReportDisplay(config)"
+    :key="config.id"
+    :config="config"
+  />
   <ProductsComposeView
     v-else-if="isComposeDisplay(config)"
     class="tw:overflow-auto"

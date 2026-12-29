@@ -1,5 +1,6 @@
 import { systemTimeAuthority } from '@/services/system-time'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { compareVersions } from '@/lib/products/utils'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { convertToProductMetaDataType } from '@/services/useProducts/'
 import {
@@ -49,6 +50,22 @@ function getUniqueProducts(products: ProductMetaDataType[]) {
     }
   }
   return Array.from(productMap.values())
+}
+
+/** The newest T0 first, with only its latest version unless all are asked for */
+export function sortProducts(
+  products: ProductMetaDataType[],
+  showAllVersions = false,
+) {
+  const sorted = products.toSorted(
+    (a, b) =>
+      Date.parse(b.timeZero) - Date.parse(a.timeZero) ||
+      compareVersions(b.version, a.version),
+  )
+  if (showAllVersions) return sorted
+  return sorted.filter(
+    (product, index) => product.timeZero !== sorted[index - 1]?.timeZero,
+  )
 }
 
 /**

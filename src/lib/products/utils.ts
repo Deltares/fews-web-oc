@@ -23,3 +23,12 @@ export function getViewMode(extension: string): ViewMode {
       return 'iframe'
   }
 }
+
+/**
+ * Above 0 when `a` is the later one. Versions are numbers as text, so 10 is
+ * later than 9. Other text is compared too, by the numbers in it: v10 and v9.
+ * A missing version comes before all others.
+ */
+export function compareVersions(a?: string, b?: string): number {
+  return String(a ?? '').localeCompare(String(b ?? ''), 'en', { numeric: true })
+}
