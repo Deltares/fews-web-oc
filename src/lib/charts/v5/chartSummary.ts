@@ -92,6 +92,15 @@ export interface ValuesSummary {
   noneAfter?: number
 }
 
+/** Why a series has no values that can be put in words */
+export type SeriesProblem =
+  | 'failed'
+  | 'partlyFailed'
+  | 'noValues'
+  | 'unreliable'
+  | 'ensemble'
+  | 'area'
+
 export interface SeriesSummary {
   name: string
   unit: string
@@ -104,14 +113,7 @@ export interface SeriesSummary {
    * the series can be equal, and `none` with one run that is named before
    */
   runText: 'all' | 't0' | 'none'
-  /** Without values that can be put in words: why */
-  problem?:
-    | 'failed'
-    | 'partlyFailed'
-    | 'noValues'
-    | 'unreliable'
-    | 'ensemble'
-    | 'area'
+  problem?: SeriesProblem
   values?: ValuesSummary
   levels: LevelFact[]
 }
@@ -419,12 +421,34 @@ function getValues(
   return later.some(isValue) ? later : all
 }
 
+interface DescribeContext {
+  latestT0: number
+  view?: [Date, Date]
+  now?: number
+  isShort: boolean
+  digits: number
+}
+
+/** The value now, and the last one when that was before now */
+function getNow(
+  { series, scan, step }: Member,
+  last: ValueAt,
+  { view, now, isShort }: DescribeContext,
+): Pick<ValuesSummary, 'now' | 'last'> {
+  if (isShort || now === undefined) return {}
+  if (view && (now < Number(view[0]) || now > Number(view[1]))) return {}
+  const value = getValueAt(series.data!, now, step)
+  if (value !== undefined) return { now: value }
+  return now > scan.last ? { last } : {}
+}
+
 function describeValues(
   member: Member,
   unit: string,
-  { latestT0, view, now, isShort, digits }: DescribeContext,
+  context: DescribeContext,
 ): ValuesSummary {
-  const { item, series, scan, step } = member
+  const { latestT0, view, isShort, digits } = context
+  const { item, series, scan } = member
   const { part, start } = getPart(member, latestT0, view)
   const isAccumulation = series.header.valueType === 'accumulative'
   const data = getValues(member, start, view, isAccumulation)
@@ -446,35 +470,26 @@ function describeValues(
   const isEqual = min.toFixed(digits) === own.max.toFixed(digits)
   if (isEqual) return { ...summary, equal: own.max }
 
-  const isInView =
-    now !== undefined && (!view || (now >= +view[0] && now <= +view[1]))
-  if (!isShort && !isPerStep && isInView) {
-    summary.now = getValueAt(series.data!, now, step)
-    if (now > scan.last && summary.now === undefined) summary.last = last
-  }
+  const current = isPerStep ? {} : getNow(member, last, context)
   // It has no highest value: 359 degrees is next to 1 degree
-  if (circular) {
-    if (summary.now === undefined) summary.last = last
-    return summary
-  }
-  if (isAccumulation && !isShort) summary.total = getTotal(member, data, unit)
-  summary.isPerStep = isAccumulation
-  summary.highest = { value: own.max, time: own.maxTime }
-  summary.isAbout = isThinned(member)
-  // Not the same value twice
-  if (own.maxTime === last.time) summary.last = undefined
-  // Between the values that are left out it can go the other way
-  if (!isShort && !isPerStep && !isThinned(member))
-    summary.trend = getTrend(data)
-  return summary
-}
+  if (circular)
+    return { ...summary, ...(current.now === undefined ? { last } : current) }
 
-interface DescribeContext {
-  latestT0: number
-  view?: [Date, Date]
-  now?: number
-  isShort: boolean
-  digits: number
+  const highest = { value: own.max, time: own.maxTime }
+  // Not the same value twice
+  if (highest.time === last.time) delete current.last
+  const described: ValuesSummary = {
+    ...summary,
+    ...current,
+    highest,
+    isPerStep: isAccumulation,
+    isAbout: isThinned(member),
+  }
+  if (isShort) return described
+  if (isAccumulation) described.total = getTotal(member, data, unit)
+  // Between the values that are left out it can go the other way
+  const hasTrend = !isPerStep && !described.isAbout
+  return hasTrend ? { ...described, trend: getTrend(data) } : described
 }
 
 /**
@@ -689,7 +704,7 @@ function getProblem(
   item: ChartSeries,
   loaded: Series[],
   states: LoadState[],
-): SeriesSummary['problem'] {
+): SeriesProblem | undefined {
   if (states.includes('failed'))
     return states.every((state) => state === 'failed')
       ? 'failed'
@@ -728,7 +743,7 @@ function getLevelRank(facts: LevelFact[]): number {
 
 interface Entry {
   item: ChartSeries
-  problem?: SeriesSummary['problem']
+  problem?: SeriesProblem
   member?: Member
   run?: DisplayRun
 }

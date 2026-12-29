@@ -93,10 +93,7 @@
       <div
         ref="chartContainer"
         class="chart-container"
-        role="img"
-        :aria-label="chartName || $t('charts.displayType.chart')"
-        :aria-describedby="inWords ? inWordsId : undefined"
-        :aria-description="message?.text"
+        v-bind="imageAttributes"
       ></div>
       <div
         v-if="message"
@@ -845,6 +842,17 @@ const inWords = useChartInWords(
     }
   },
   () => props.imageRuns ?? [],
+)
+/** Without a plot, after an error, there is no image but only a message */
+const imageAttributes = computed(() =>
+  plot.value
+    ? {
+        role: 'img',
+        'aria-label': chartName.value || t('charts.displayType.chart'),
+        'aria-describedby': inWords.value ? inWordsId : undefined,
+        'aria-description': message.value?.text,
+      }
+    : {},
 )
 const isLegendOverlay = computed(
   () =>
