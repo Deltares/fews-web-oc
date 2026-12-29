@@ -2,14 +2,30 @@
   <div class="container">
     <TimeSeriesSplit :open="!!objectId" :selection="objectId">
       <div class="child-container" ref="ssdContainer">
-        <SsdComponent
-          :src="isWaitingForDates ? undefined : src"
-          :key="panelId"
-          :mobile="ssdMobile"
-          :allowZooming="settings.ssd.zoomEnabled"
-          @action="onAction"
-          ref="ssdComponent"
-        />
+        <div class="drawing" ref="drawingArea" tabindex="-1">
+          <SsdStatusLine
+            ref="statusLine"
+            :status="status"
+            :isRetrying="isRetrying"
+            :quiet="isAnyTimeBusy"
+            @retry="retry"
+          />
+          <SsdComponent
+            :src="askedSrc"
+            :key="panelId"
+            :mobile="ssdMobile"
+            :allowZooming="settings.ssd.zoomEnabled"
+            :isLoading="isLoading"
+            :isTimeBusy="isAnyTimeBusy"
+            :isLive="isLive"
+            :lineHeight="lineHeight"
+            @load="onLoad"
+            @loadError="onLoadError"
+            @action="onAction"
+            @actionFailed="onActionFailed"
+            ref="ssdComponent"
+          />
+        </div>
         <DateTimeSlider
           v-if="dateTimeSliderEnabled"
           v-model:selectedDate="selectedDateOfSlider"
@@ -18,6 +34,8 @@
           v-model:busy="isTimeBusy"
           v-model:held="isTimeHeld"
           :dates="dates"
+          :isLoading="isLoading"
+          :pictureDate="drawnTime"
           @playAbandoned="dropPlayedTime"
         />
       </div>
@@ -53,16 +71,34 @@ import type {
   SsdActionResult,
   SsdActionRequest,
 } from '@deltares/fews-ssd-requests'
-import { ref, computed, watch, defineAsyncComponent } from 'vue'
+import {
+  ref,
+  computed,
+  watch,
+  defineAsyncComponent,
+  onScopeDispose,
+  useTemplateRef,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAlertsStore } from '@/stores/alerts.ts'
 import { configManager } from '@/services/application-config/index.ts'
 import { useSsd, useSsdCapabilities } from '@/services/useSsd/index.ts'
+import { useSsdDrawing } from '@/services/useSsdDrawing'
+import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
-import SsdComponent from '@/components/ssd/SsdComponent.vue'
+import SsdComponent, {
+  type SsdActionEventPayload,
+} from '@/components/ssd/SsdComponent.vue'
+import SsdStatusLine from '@/components/ssd/SsdStatusLine.vue'
 import { breakpoints } from '@/services/useBreakpoints'
-import { refDebounced, useElementSize } from '@vueuse/core'
+import {
+  useDocumentVisibility,
+  useElementSize,
+  useElementVisibility,
+} from '@vueuse/core'
 import {
   getDefaultSettings,
   type ComponentSettings,
@@ -70,12 +106,20 @@ import {
 import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import {
   hasProvidedSelectedDate,
+  useIsProvidedDateBusy,
+  useIsProvidedDateFollowingNow,
   useSelectedDate,
 } from '@/services/useSelectedDate'
 import { useDisplayTime } from '@/services/useDisplayTime'
 import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
 import type { NavigateRoute } from '@/lib/router'
-import { convertJSDateToFewsPiParameter, isInDatesRange } from '@/lib/date'
+import { convertJSDateToFewsPiParameter } from '@/lib/date'
+import {
+  getDrawingStatus,
+  getDrawingTime,
+  getOutsideTime,
+  LATEST_TIME,
+} from '@/lib/ssd/drawingStatus'
 import { getNodeIdFromSelectTopologyNodeActionResult } from '@/lib/ssd/selectTopologyNode'
 const SSDTimeSeriesDisplay = defineAsyncComponent(
   () => import('@/components/ssd/SsdTimeSeriesDisplay.vue'),
@@ -95,30 +139,28 @@ const props = withDefaults(defineProps<Props>(), {
   settings: () => getDefaultSettings(),
 })
 
-interface SsdActionEventPayload {
-  objectId: string
-  panelId: string
-  results: SsdActionResult[]
-}
-
 interface Emits {
   navigate: [to: NavigateRoute]
   dashboardAction: [result: SsdActionResult]
 }
 const emit = defineEmits<Emits>()
 
-const sliderDebounceInterval = 500
+/** So long a display that follows now waits for its dates */
+const MAX_WAIT_FOR_DATES_MS = 1000
 
+const { t } = useI18n()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const alertsStore = useAlertsStore()
 
 const ssdComponent = ref<InstanceType<typeof SsdComponent> | null>(null)
 const ssdContainer = ref<HTMLElement | null>(null)
 
-const { capabilities, dates, error } = useSsdCapabilities(
-  baseUrl,
-  () => props.panelId,
-)
+const {
+  capabilities,
+  dates,
+  error,
+  reload: reloadList,
+} = useSsdCapabilities(baseUrl, () => props.panelId)
 useDateRegistry(dates)
 
 // A display with a time slider of its own starts at the time of the URL
@@ -134,44 +176,145 @@ const {
 const { selectedDate, dateTimeSliderEnabled } =
   useSelectedDate(selectedDateOfSlider)
 
-// Only with its dates the display can tell what to load for a chosen time.
-// Until then it would load its latest state first.
-const isWaitingForDates = ref(!doFollowNow.value)
 watch(dates, goToNearest)
-watch([capabilities, error], () => (isWaitingForDates.value = false), {
-  flush: 'post',
-})
 
-const selectedDateString = computed(() => {
-  const isInvalidDate =
-    !selectedDate.value || Number.isNaN(selectedDate.value.getTime())
-  const isOutOfRange = !isInDatesRange(selectedDate.value, dates.value)
+const isProvidedDateBusy = useIsProvidedDateBusy()
+const isAnyTimeBusy = computed(
+  () => isTimeBusy.value || isProvidedDateBusy.value,
+)
 
-  if (isInvalidDate || isOutOfRange) {
-    // Use epoch date as a fallback as no date leads to most recent ssd
-    return convertJSDateToFewsPiParameter(new Date(0))
+// The slider can be that of the dashboard
+const isProvidedDateFollowingNow = useIsProvidedDateFollowingNow()
+const isFollowingNow = computed(() =>
+  dateTimeSliderEnabled.value
+    ? doFollowNow.value
+    : isProvidedDateFollowingNow.value,
+)
+
+// Only with its dates the display can tell what to load for the time. Until
+// then it would load its latest state first, which is wrong for a chosen time
+// and double for now. A list that does not come does not hold up now.
+const isTooLate = ref(false)
+const waitTimer = setTimeout(
+  () => (isTooLate.value = true),
+  MAX_WAIT_FOR_DATES_MS,
+)
+onScopeDispose(() => clearTimeout(waitTimer))
+const isWaitingForDates = computed(() => {
+  if (capabilities.value || error.value) {
+    // The slider is about to go to one of the dates
+    return dates.value.length > 0 && !selectedDate.value
   }
-
-  return convertJSDateToFewsPiParameter(selectedDate.value)
+  const isTimeChosen = selectedDate.value !== undefined && !isFollowingNow.value
+  return isTimeChosen || !isTooLate.value
 })
 
-// Debounce the selected date string from the slider input,
-// so we do not send hundreds of requests when dragging the slider around.
-const debouncedDateString = refDebounced(selectedDateString, () =>
-  isWaitingForDates.value ? 0 : sliderDebounceInterval,
+const outsideTime = computed(() =>
+  getOutsideTime(selectedDate.value, dates.value),
+)
+const selectedDateString = computed(() => {
+  const date = selectedDate.value
+  const hasDrawing =
+    date &&
+    !Number.isNaN(date.getTime()) &&
+    dates.value.length > 0 &&
+    !outsideTime.value
+  // FEWS has nothing before this time, and answers with the latest drawing
+  return hasDrawing ? convertJSDateToFewsPiParameter(date) : LATEST_TIME
+})
+
+const { src } = useSsd(baseUrl, () => props.panelId, selectedDateString)
+const wantedSrc = computed(() =>
+  isWaitingForDates.value || !props.panelId ? undefined : src.value,
 )
 
-const { src } = useSsd(
-  baseUrl,
-  () => props.panelId,
-  () => debouncedDateString.value,
+const drawingArea = useTemplateRef('drawingArea')
+const panel = useDashboardPanel()
+const pageVisibility = useDocumentVisibility()
+const isInView = useElementVisibility(drawingArea, { initialValue: true })
+/** Behind another tab, behind an enlarged panel or scrolled out of sight */
+const isHidden = computed(
+  () =>
+    pageVisibility.value !== 'visible' ||
+    !!panel?.hidden.value ||
+    !isInView.value,
 )
+
+/** What is asked for is of now, so the browser must not have it in its cache */
+const isLive = computed(
+  () =>
+    isFollowingNow.value ||
+    (wantedSrc.value !== undefined && !getDrawingTime(wantedSrc.value)),
+)
+
+const {
+  asked: askedSrc,
+  drawn,
+  drawnTime,
+  failed,
+  isLoading,
+  isOld,
+  onLoad,
+  onLoadError,
+  refresh,
+  refreshSoon,
+  refreshRegularly,
+} = useSsdDrawing({
+  panelId: () => props.panelId,
+  wanted: wantedSrc,
+  isTimeBusy: isAnyTimeBusy,
+  isLive,
+  isHidden,
+  reload: () => ssdComponent.value?.refresh(),
+})
+// Every minute, and also when FEWS does not answer what time it is
+useRefreshCoordinator(refreshRegularly, {
+  policies: ['onSystemTick', 'onInterval'],
+  intervalMs: 1000 * 60 * 5,
+})
+// Back to now can be at the same drawing, which then has to be loaded again.
+// The slider first gets to go to another one.
+let followTimer: ReturnType<typeof setTimeout> | undefined
+watch(isFollowingNow, (isFollowing) => {
+  clearTimeout(followTimer)
+  if (isFollowing) followTimer = setTimeout(refreshSoon)
+})
+onScopeDispose(() => clearTimeout(followTimer))
+
+const status = computed(() =>
+  getDrawingStatus({
+    wanted: wantedSrc.value,
+    drawn: drawn.value,
+    failed: failed.value,
+    isLoading: isLoading.value,
+    isOld: isOld.value,
+    hasListFailed: error.value !== undefined,
+    outsideTime: outsideTime.value,
+  }),
+)
+
+const isRetrying = ref(false)
+async function retry(): Promise<void> {
+  isRetrying.value = true
+  const requests: Promise<void>[] = []
+  if (error.value) requests.push(reloadList())
+  if (failed.value) requests.push(refresh())
+  await Promise.all(requests)
+  isRetrying.value = false
+}
+
+const { height: lineHeight } = useElementSize(
+  useTemplateRef('statusLine'),
+  undefined,
+  { box: 'border-box' },
+)
+const { height: drawingHeight } = useElementSize(drawingArea)
 
 const { width: ssdContainerWidth } = useElementSize(ssdContainer)
 const ssdMobile = computed(() => {
   return ssdContainerWidth.value < breakpoints.md
 })
-watch(ssdContainerWidth, () => {
+watch([ssdContainerWidth, drawingHeight], () => {
   ssdComponent.value?.resize()
 })
 
@@ -216,6 +359,13 @@ function onAction(event: CustomEvent<SsdActionEventPayload>): void {
         message: `Action '${result.type}' not supported yet.`,
       })
   }
+}
+
+function onActionFailed(objectId: string): void {
+  alertsStore.addAlert({
+    type: 'error',
+    message: t('ssd.actionFailed', { object: objectId }),
+  })
 }
 
 function navigateToTopologyNodeById(nodeId: string): void {
@@ -270,6 +420,13 @@ function closeTimeSeriesDisplay(): void {
 .container {
   width: 100%;
   height: 100%;
+}
+
+.drawing {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  outline: none;
 }
 
 .child-container {

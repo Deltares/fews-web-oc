@@ -615,6 +615,20 @@
     "zoomToData": "Dorthin zoomen",
     "retry": "Erneut versuchen"
   },
+  "ssd": {
+    "failed": "{time} konnte nicht geladen werden.",
+    "failedLatest": "Die neueste Zeichnung konnte nicht geladen werden.",
+    "failedDrawing": "Die Zeichnung konnte nicht geladen werden.",
+    "notRefreshed": "Nicht aktualisiert.",
+    "loadedAt": "Diese Zeichnung ist von {time}.",
+    "stillShowing": "Angezeigt wird weiterhin {time}.",
+    "stillShowingLoaded": "Angezeigt wird weiterhin der Stand von {time}.",
+    "outside": "Keine Zeichnung für {time}.",
+    "showingLatest": "Angezeigt wird die neueste.",
+    "listFailed": "Die Liste der Zeichnungen konnte nicht geladen werden.",
+    "actionFailed": "Die Aktion von „{object}“ konnte nicht geladen werden. Versuchen Sie es erneut.",
+    "retry": "Erneut versuchen"
+  },
   "runNotice": {
     "nonCurrent": "Nicht aktuell",
     "whatIf": "What-if",
