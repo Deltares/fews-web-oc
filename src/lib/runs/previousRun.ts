@@ -1,6 +1,4 @@
 import type { TaskRun as FewsPiTaskRun } from '@deltares/fews-pi-requests'
-import type { DisplayConfig } from '@/lib/display/DisplayConfig'
-import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { TaskStatus } from '@/lib/taskruns/types'
 import { getWhatIfScenarioId } from '@/lib/taskruns/whatIf'
 
@@ -60,38 +58,18 @@ export function getNameWithoutIndex(name: string): string {
 }
 
 /**
- * The series of a run in the display that was asked for that run, the ones
- * with the name of the given one first. Only their headers can tell which of
- * them it is.
+ * The previous run of each current run, as far as a list of all runs that were
+ * dispatched since a time tells. A run that started before that time can have
+ * a later one that is not in the list, so it is not named.
  */
-export function getSeriesOfRun(
-  displays: readonly DisplayConfig[],
-  display: Pick<DisplayConfig, 'plotId' | 'title' | 'index'>,
-  item: Pick<ChartSeries, 'name' | 'locationId'>,
-  taskRunId: string,
-): { sameName: string[]; others: string[] } {
-  // The id of a plot that FEWS gives none is another one in each answer
-  const found =
-    displays.find(({ plotId }) => plotId === display.plotId) ??
-    displays.find(
-      ({ title, index }) => title === display.title && index === display.index,
-    )
-  const name = getNameWithoutIndex(item.name)
-  const keys = { sameName: new Set<string>(), others: new Set<string>() }
-  for (const other of found?.subplots.flatMap(({ series }) => series) ?? []) {
-    if (other.taskRunId !== taskRunId) continue
-    if (other.locationId !== item.locationId) continue
-    const isSameName = getNameWithoutIndex(other.name) === name
-    for (const key of other.dataResources) {
-      keys[isSameName ? 'sameName' : 'others'].add(key)
-    }
-  }
-  const getRequests = (selected: Set<string>) =>
-    (found?.requests ?? []).flatMap(({ key, request }) =>
-      key !== undefined && selected.has(key) ? [request] : [],
-    )
-  return {
-    sameName: getRequests(keys.sameName),
-    others: getRequests(keys.others),
-  }
+export function findPreviousOfCurrent(
+  runs: readonly ModelRun[],
+  since: number,
+): [taskRunId: string, previousTaskRunId: string][] {
+  return runs.flatMap((run) => {
+    const previous = run.current ? findPreviousRun(run, runs) : undefined
+    return previous && Date.parse(previous.time0) >= since
+      ? [[run.id, previous.id]]
+      : []
+  })
 }

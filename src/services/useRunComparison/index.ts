@@ -40,18 +40,6 @@ import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useRunDates } from '@/services/useRunStyles'
 
-/** The run that is added to one of the series, see `usePreviousRun` */
-export interface AddedRun {
-  taskRunId: string
-  t0: Date
-  /** The key of the series that it is of, and that of its own values */
-  sourceKey: string
-  key: string
-  series: Series
-  /** Whether these are the values of the period that is shown */
-  state: LoadState
-}
-
 export interface RunComparisonOptions {
   /** The chart is shown, by the engine that draws the runs */
   enabled: MaybeRefOrGetter<boolean>
@@ -66,9 +54,6 @@ export interface RunComparisonOptions {
   series: MaybeRefOrGetter<Record<string, Series>>
   status: MaybeRefOrGetter<SeriesLoadStatus>
   period: MaybeRefOrGetter<[Date, Date] | undefined>
-  added: MaybeRefOrGetter<AddedRun | undefined>
-  /** The user asked for the previous run, and the display has it already */
-  hasPreviousRun?: MaybeRefOrGetter<boolean>
 }
 
 /** A run of the comparison, as it is called in a table or a sentence */
@@ -109,7 +94,6 @@ interface Entry {
   /** Undefined while it is not loaded, and when that failed */
   series: Series | undefined
   run: EntryRun
-  isAdded?: boolean
 }
 
 interface Group {
@@ -174,14 +158,11 @@ export function useRunComparison(options: RunComparisonOptions) {
     },
     { flush: 'sync' },
   )
-  watch(
-    () => toValue(options.hasPreviousRun),
-    (hasPreviousRun) => {
-      if (!hasPreviousRun) return
-      offKeys.delete(toValue(options.viewKey))
-      if (wanted.value === false) wanted.value = undefined
-    },
-  )
+  /** Also where the user switched it off: it is asked for */
+  function show() {
+    offKeys.delete(toValue(options.viewKey))
+    if (wanted.value === false) wanted.value = undefined
+  }
   function toggle() {
     wanted.value = !isOn.value
     if (wanted.value) offKeys.delete(toValue(options.viewKey))
@@ -271,24 +252,10 @@ export function useRunComparison(options: RunComparisonOptions) {
     }
   }
 
-  function addPreviousRun(all: Group[], added: AddedRun) {
-    const { key, taskRunId, t0, series, sourceKey } = added
-    const entries = all
-      .map((group) => group.entries)
-      .find((entries) => entries.some((entry) => entry.key === sourceKey))
-    if (!entries || entries.some(({ run }) => run.taskRunId === taskRunId))
-      return
-    const { workflowId, name } = entries[0].run
-    const run = { key: taskRunId, taskRunId, workflowId, name, t0 }
-    entries.push({ key, series, run, isAdded: true })
-  }
-
   const groups = computed<Group[]>(() => {
     if (!toValue(options.enabled)) return []
     const all = groupLoaded()
     addUnloaded(all)
-    const added = toValue(options.added)
-    if (added) addPreviousRun(all, added)
     return all.filter(({ entries }) => entries.length > 1)
   })
 
@@ -304,13 +271,9 @@ export function useRunComparison(options: RunComparisonOptions) {
     )
     return new Set(found.filter((key) => key !== undefined))
   })
-  /** More than one run in the display: "Previous run" by itself has its own */
+  /** More than one run in the display */
   const isAvailable = computed(
-    () =>
-      ensembleRuns.value.size > 1 ||
-      groups.value.some(
-        ({ entries }) => entries.filter(({ isAdded }) => !isAdded).length > 1,
-      ),
+    () => ensembleRuns.value.size > 1 || groups.value.length > 0,
   )
   const hasPicked = computed(() => {
     const picked = toValue(options.pickedRunIds)
@@ -324,7 +287,7 @@ export function useRunComparison(options: RunComparisonOptions) {
     () =>
       isAvailable.value &&
       !offKeys.has(toValue(options.viewKey)) &&
-      (wanted.value ?? (hasPicked.value || !!toValue(options.hasPreviousRun))),
+      (wanted.value ?? hasPicked.value),
   )
   const shown = computed(() => (isOn.value ? groups.value : []))
   // Bars are mostly the rain behind a line, so a line goes first
@@ -355,14 +318,13 @@ export function useRunComparison(options: RunComparisonOptions) {
     return new Set(ids).size > 1
   })
 
-  function toNamedRun({ run, isAdded }: Entry) {
+  function toNamedRun({ run }: Entry) {
     const date = run.t0 ? formatDate(run.t0) : ''
     const number = run.index === undefined ? '' : `[${run.index}]`
-    const own = isAdded ? t('previousRun.show') : number
     return {
-      name: own || t('runLine.t0', { date }),
+      name: number || t('runLine.t0', { date }),
       title: [
-        own,
+        number,
         run.isWhatIf ? t('runNotice.whatIf') : '',
         date,
         hasOtherModels.value ? run.name : '',
@@ -375,9 +337,7 @@ export function useRunComparison(options: RunComparisonOptions) {
   function compare(): RunComparisonState | undefined {
     if (!isOn.value) return undefined
     if (!choice.value) return { type: 'onlyEnsembles' }
-    const states = entries.value.map(({ key, isAdded }) =>
-      isAdded ? toValue(options.added)!.state : getState(key),
-    )
+    const states = entries.value.map(({ key }) => getState(key))
     const units = entries.value.flatMap(
       ({ series }) => series?.header.unit ?? [],
     )
@@ -450,6 +410,7 @@ export function useRunComparison(options: RunComparisonOptions) {
     isAvailable,
     isOn,
     toggle,
+    show,
     choices: computed(() =>
       shown.value.map(({ value, label }) => ({ value, label })),
     ),
@@ -457,8 +418,6 @@ export function useRunComparison(options: RunComparisonOptions) {
       get: () => choice.value?.value,
       set: (value) => (chosen.value = value),
     }),
-    /** The key of the series of the first run, for the previous run of it */
-    sourceKey: computed(() => entries.value.at(0)?.key),
     hasEnsembles: computed(() => ensembleRuns.value.size > 0),
     state: computed(() => compared.value?.state),
   }

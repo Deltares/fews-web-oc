@@ -122,6 +122,7 @@ import {
 } from '@/lib/taskruns'
 import { getPanelRuns, searchRuns, SEARCH_FROM } from '@/lib/runs/panelRuns'
 import { toHumanReadableDateTime } from '@/lib/date'
+import { findPreviousOfCurrent } from '@/lib/runs/previousRun'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useRunName } from '@/services/useRunName'
@@ -167,6 +168,7 @@ const {
   isLoading,
   lastUpdatedTimestamp,
   listPeriod,
+  listedRuns,
   fetch: refreshTaskRuns,
 } = useTasksRuns(period, availableWorkflowsStore.workflowIds, {
   topologyNodeId: () => props.topologyNode?.id,
@@ -185,6 +187,17 @@ function refresh(): void {
 
 // Of the picked runs among them
 watch(allTaskRuns, (runs) => taskRunsStore.renewTaskRuns(runs))
+
+// So "Previous run" above the charts knows, without a request, that a pick is
+// the previous run
+watch(listedRuns, (listed) => {
+  const offset = listPeriod.value?.startOffsetSeconds
+  const since =
+    offset === undefined
+      ? -Infinity
+      : lastUpdatedTimestamp.value! + offset * 1000
+  taskRunsStore.setPreviousRuns(findPreviousOfCurrent(listed, since))
+})
 
 const runs = computed(() => {
   const groups = getPanelRuns(

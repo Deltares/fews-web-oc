@@ -155,12 +155,6 @@ function createBarLayout(
       }
     }),
   )
-  for (const previous of bars) {
-    const source = bars.find(
-      ({ item }) => item.id === previous.item.previousRunOf,
-    )
-    if (source) previous.column = source.column
-  }
   for (const { item, rows, step } of bars) {
     const { start: from, x: to } = rows
     const whole = { from, to, padding: PADDING, step }
@@ -332,7 +326,6 @@ export function getCachedBarLayout(
           item.id,
           item.name,
           item.taskRunId,
-          item.previousRunOf,
           !!options.isHidden?.(item),
           data,
           data?.length,

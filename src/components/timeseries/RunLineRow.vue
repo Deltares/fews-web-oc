@@ -84,11 +84,16 @@
       icon="mdi-history"
       :label="t('previousRun.show')"
       :is-on="previousRun.isOn"
+      :busy="previousRun.isBusy && !probe"
       :show-text="hasSwitchText"
       :probe="probe"
       :data-testid="probe ? undefined : 'run-line-previous'"
       @click="emit('toggle-previous-run')"
     />
+    <!-- The spinner in the button says nothing to a screen reader -->
+    <output v-if="previousRun && !probe" class="tw:sr-only">{{
+      previousRun.isBusy ? t('common.loading') : ''
+    }}</output>
     <RunLineSwitch
       v-if="comparison"
       icon="mdi-table"
@@ -139,8 +144,8 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
-  /** The switch for the previous run in the chart, when it can have one */
-  previousRun?: { isOn: boolean } | null
+  /** The switch that picks the previous run, when there can be one */
+  previousRun?: { isOn: boolean; isBusy?: boolean } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   level: number

@@ -172,7 +172,7 @@ test('has the previous run as one more row', async ({ mount, page }) => {
   await expect(table(page).getByRole('rowheader')).toHaveText([
     '[1] 26 Dec, 08:00',
     '[2] 25 Dec, 08:00',
-    'Previous run 25 Dec, 20:00',
+    '[3] 25 Dec, 20:00',
   ])
   await expect(rows(page).nth(2)).toContainText('80 m3/s lower, 2 d later')
   await expect(note(page)).toHaveCount(1)
@@ -188,7 +188,7 @@ test('has no second copy of a run that is picked too', async ({
   await expect(rows(page)).toHaveCount(3)
   const count = values.length
   await previousRun(page).click()
-  await expect(note(page).last()).toContainText('is in the chart already')
+  await expect(previousRun(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(rows(page)).toHaveCount(3)
   expect(values).toHaveLength(count)
 })
@@ -201,10 +201,10 @@ test('compares with the previous run when that is in the chart already', async (
   await mount(story)
   await expect(comparison(page)).toHaveAttribute('aria-pressed', 'false')
   await previousRun(page).click()
-  await expect(note(page).first()).toContainText(
+  await expect(note(page)).toContainText(
     '[1] 26 Dec, 08:00 compared with [2] 25 Dec, 20:00',
   )
-  await expect(note(page).first()).toContainText('[1] 80 m3/s higher')
+  await expect(note(page)).toContainText('[1] 80 m3/s higher')
   await previousRun(page).click()
   await expect(note(page)).toHaveCount(0)
 })

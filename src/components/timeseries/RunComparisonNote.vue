@@ -6,9 +6,7 @@
   <section
     ref="note"
     :tabindex="isScrollable ? 0 : -1"
-    :aria-label="
-      t(several || names ? 'runComparison.show' : 'previousRun.show')
-    "
+    :aria-label="t(isPreviousRun ? 'previousRun.show' : 'runComparison.show')"
     :aria-busy="state.type === 'loading'"
     :class="
       several
@@ -28,7 +26,9 @@
           v-if="choices.length > 1"
           v-model="choice"
           :items="choices"
-          :aria-label="t('previousRun.series')"
+          :aria-label="
+            t(isPreviousRun ? 'previousRun.of' : 'previousRun.series')
+          "
           density="compact"
           class="tw:max-w-64 tw:flex-1 tw:basis-40"
         />
@@ -103,7 +103,7 @@ import type {
   PreviousRunState,
 } from '@/services/usePreviousRun'
 import type { ComparedRun } from '@/lib/charts/v5/runsComparison'
-import type { NamedRun, RunComparisonState } from '@/services/useRunComparison'
+import type { RunComparisonState } from '@/services/useRunComparison'
 import RunComparisonTable, {
   type RunComparisonRow,
 } from './RunComparisonTable.vue'
@@ -111,9 +111,8 @@ import RunComparisonTable, {
 type SeveralRunsState = Extract<RunComparisonState, { type: 'several' }>
 
 const props = defineProps<{
-  state: PreviousRunState | Exclude<RunComparisonState, { type: 'two' }>
-  /** What the two runs are called, when that is not this and the previous run */
-  names?: { current: NamedRun; previous: NamedRun }
+  /** Of the runs that are compared, or what "Previous run" has to say */
+  state: RunComparisonState | PreviousRunState
   choices: PreviousRunChoice[]
   /** Some of the series are ensembles, which are not in the choices */
   hasEnsembles?: boolean
@@ -142,9 +141,7 @@ watch(
 )
 
 // The button goes away when it is used: the focus stays in the note
-const canRetry = computed(() =>
-  ['failed', 'currentFailed', 'bothFailed'].includes(props.state.type),
-)
+const canRetry = computed(() => props.state.type === 'failed')
 const retryButton = useTemplateRef<InstanceType<typeof UiButton>>('retryButton')
 watch(canRetry, async () => {
   const button = retryButton.value?.$el as HTMLElement | undefined
@@ -153,42 +150,56 @@ watch(canRetry, async () => {
   note.value?.focus({ preventScroll: true })
 })
 
+/** Two runs are compared in sentences, more in a table */
 const ready = computed(() =>
-  props.state.type === 'ready' ? props.state : undefined,
+  props.state.type === 'two' ? props.state : undefined,
 )
 const several = computed(() =>
   props.state.type === 'several' ? props.state : undefined,
 )
+const PREVIOUS_RUN_TYPES = new Set<string>([
+  'choice',
+  'failed',
+  'none',
+  'unknownRun',
+  'newerRun',
+  'notInDisplay',
+  'notInRun',
+] satisfies PreviousRunState['type'][])
+const isPreviousRun = computed(() => PREVIOUS_RUN_TYPES.has(props.state.type))
+
 const heading = computed(() => {
-  if (several.value) return t('runComparison.show')
-  if (props.names) {
-    const { current, previous } = props.names
-    if (!ready.value) return t('runComparison.show')
-    const values = { run: current.title, other: previous.title }
-    return t('runComparison.heading', values)
-  }
-  const { t0 } = props.state as PreviousRunState
-  if (!t0) return t('previousRun.show')
-  return t(`previousRun.${ready.value ? 'heading' : 'name'}`, { t0 })
+  if (isPreviousRun.value) return t('previousRun.show')
+  if (!ready.value) return t('runComparison.show')
+  const [current, previous] = ready.value.runs
+  const values = { run: current.title, other: previous.title }
+  return t('runComparison.heading', values)
 })
 const message = computed(() => {
-  if (ready.value || several.value) return undefined
-  const texts = props.names ? 'runComparison' : 'previousRun'
   const { state } = props
-  const shownAs = state.type === 'alreadyShown' ? state.shownAs : ''
-  const run = state.type === 'notLoaded' ? state.run : shownAs
-  return t(`${texts}.state.${props.state.type}`, { run })
+  switch (state.type) {
+    case 'two':
+    case 'several':
+    case 'choice':
+      return undefined
+    case 'notInRun':
+      return t('previousRun.state.notInRun', { series: state.series })
+    case 'notLoaded':
+      return t('runComparison.state.notLoaded', { run: state.run })
+    default:
+      return isPreviousRun.value
+        ? t(`previousRun.state.${state.type}`)
+        : t(`runComparison.state.${state.type}`)
+  }
 })
 
 const withUnit = (value: number) =>
   [toShownValue(value), (ready.value ?? several.value)?.unit]
     .filter(Boolean)
     .join(' ')
-/** In a sentence, and at its start */
-const getInText = (name: 'current' | 'previous') =>
-  props.names?.[name].name ?? t(`previousRun.inText.${name}`)
+/** The first of two runs is "current" and the second "previous" */
 const getRunName = (name: 'current' | 'previous') =>
-  props.names?.[name].name ?? t(`previousRun.run.${name}`)
+  ready.value!.runs[name === 'current' ? 0 : 1].name
 
 const MINUTE = 60_000
 
@@ -236,7 +247,7 @@ function inBrackets(differences: DifferenceText[]): string {
   const texts = differences.map(({ text }, index) =>
     index === first
       ? t('previousRun.thisRun', {
-          run: getInText('current'),
+          run: getRunName('current'),
           difference: text,
         })
       : text,
@@ -274,8 +285,8 @@ function getLevelText(comparison: LevelComparison): string {
   return (
     t('previousRun.level', {
       level: names,
-      thisRun: getInText('current'),
-      otherRun: getInText('previous'),
+      thisRun: getRunName('current'),
+      otherRun: getRunName('previous'),
       current: getPassageText(current),
       previous: getPassageText(previous),
     }) + inBrackets(getTimeTexts(difference))
@@ -292,8 +303,8 @@ const maximumText = computed(() => {
   const getText = ({ max, maxTime }: RunMaximum) =>
     t('previousRun.valueOn', { value: withUnit(max), time: format(maxTime) })
   const text = t('previousRun.highest', {
-    thisRun: getInText('current'),
-    otherRun: getInText('previous'),
+    thisRun: getRunName('current'),
+    otherRun: getRunName('previous'),
     current: getText(current),
     previous: getText(previous),
   })

@@ -74,6 +74,8 @@ export function useTasksRuns(
   let answerNodeId: string | undefined
   const lastUpdatedTimestamp = ref<number | null>(null)
   const allTaskRuns = ref<TaskRun[]>([])
+  /** Those of the list as FEWS gives them */
+  const listedRuns = shallowRef<FewsPiTaskRun[]>([])
   const filteredTaskRuns = computed<TaskRun[]>(filterTasks)
   const outputStartTime = ref<Date | null>(null)
   const outputEndTime = ref<Date | null>(null)
@@ -162,6 +164,7 @@ export function useTasksRuns(
         if (currentConversionId !== conversionId) return
 
         allTaskRuns.value = converted
+        listedRuns.value = knownTaskRuns
         listNodeId = nodeId
         listPeriod.value = period
         hasFailed.value = false
@@ -212,6 +215,7 @@ export function useTasksRuns(
     // The list of another node would be read as that of this one
     if (nodeId === listNodeId) return
     allTaskRuns.value = []
+    listedRuns.value = []
     lastUpdatedTimestamp.value = null
   })
 
@@ -277,6 +281,7 @@ export function useTasksRuns(
 
   return {
     allTaskRuns,
+    listedRuns,
     filteredTaskRuns,
     lastUpdatedTimestamp,
     /** Undefined or null for all */
@@ -344,7 +349,7 @@ async function convertTaskRunsWithWhatIfScenario(
   )
 }
 
-async function fetchWhatIfScenarioForTaskRun(
+export async function fetchWhatIfScenarioForTaskRun(
   piProvider: PiWebserviceProvider,
   fetchedTaskRun: FewsPiTaskRun,
 ): Promise<WhatIfScenarioDescriptor | null> {

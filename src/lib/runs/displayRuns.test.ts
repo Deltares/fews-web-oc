@@ -772,11 +772,7 @@ describe('findNewerRun', () => {
 })
 
 describe('getRunKeys', () => {
-  const run = (name: string, taskRunId?: string, isPreviousRun?: boolean) => ({
-    name,
-    taskRunId,
-    isPreviousRun,
-  })
+  const run = (name: string, taskRunId?: string) => ({ name, taskRunId })
 
   it('has the task run, also for a series that only has its number', () => {
     expect(
@@ -800,9 +796,8 @@ describe('getRunKeys', () => {
         run('Measured', 'import'),
         run('Rain [1]', 'a'),
         run('Hindcast', 'a'),
-        run('Rain', 'b', true),
       ]),
-    ).toEqual([undefined, 'a', 'a', 'b'])
+    ).toEqual([undefined, 'a', 'a'])
   })
 
   it('leaves out the import of measurements beside several numbered runs', () => {
@@ -840,31 +835,19 @@ describe('getRunKeys', () => {
 })
 
 describe('getStyledRunKeys', () => {
-  const item = (id: string, name: string, taskRunId?: string, of?: string) => ({
-    id,
-    name,
-    taskRunId,
-    previousRunOf: of,
-    isPreviousRun: of !== undefined,
-  })
+  const item = (name: string, taskRunId?: string) => ({ name, taskRunId })
 
   it('has no run that can be the import of measurements', () => {
-    const items = [item('m', 'Measured', 'import'), item('q', 'Rain', 'a')]
+    const items = [item('Measured', 'import'), item('Rain', 'a')]
     expect(getStyledRunKeys(items)).toEqual([undefined, undefined])
-    // The previous run and its own one are runs for certain
-    expect(getStyledRunKeys([...items, item('p', 'Rain', 'b', 'q')])).toEqual([
-      undefined,
-      'a',
-      'b',
-    ])
   })
 
   it('has the runs with series of one name, which look the same otherwise', () => {
     expect(
       getStyledRunKeys([
-        item('m', 'Measured', 'import'),
-        item('q', 'Rain', 'a'),
-        item('r', 'Rain', 'b'),
+        item('Measured', 'import'),
+        item('Rain', 'a'),
+        item('Rain', 'b'),
       ]),
     ).toEqual([undefined, 'a', 'b'])
   })
@@ -872,9 +855,9 @@ describe('getStyledRunKeys', () => {
   it('has the numbered runs', () => {
     expect(
       getStyledRunKeys([
-        item('m', 'Measured', 'import'),
-        item('q', 'Rain [1]', 'a'),
-        item('r', 'Rain [2]', 'b'),
+        item('Measured', 'import'),
+        item('Rain [1]', 'a'),
+        item('Rain [2]', 'b'),
       ]),
     ).toEqual([undefined, 'a', 'b'])
   })

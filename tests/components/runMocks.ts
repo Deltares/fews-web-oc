@@ -47,7 +47,8 @@ export interface MockOptions {
   bars?: boolean
   /** Without the second series */
   oneSeries?: boolean
-  withoutFilterRuns?: boolean
+  /** Runs that the display does not give, also when they are picked */
+  withheld?: string[]
   /** Called for each request before it is answered, to wait or to fail */
   onRequest?: (name: string, url: URL) => Promise<'fail' | void>
 }
@@ -182,7 +183,7 @@ function timeSeries(url: URL, options: MockOptions) {
 }
 
 export async function mockWebService(page: Page, options: MockOptions = {}) {
-  /** All requests that are only for the previous run */
+  /** The requests that finding and picking the run before cause */
   const requests: string[] = []
   await page.route('**/test-fews/**', async (route: Route) => {
     const url = new URL(route.request().url())
@@ -203,7 +204,11 @@ export async function mockWebService(page: Page, options: MockOptions = {}) {
       if (name === 'timeseries') return timeSeries(url, options)
       if (name === 'actions') {
         const shown = options.shown ?? [options.current?.() ?? 'now']
-        const runs = ids ? [ids.replace('run-', '')] : shown
+        // The current runs stay beside the picked ones
+        const picked = ids.split(',').flatMap((id) => id.slice(4) || [])
+        const runs = [...new Set([...shown, ...picked])].filter(
+          (run) => !options.withheld?.includes(run),
+        )
         const location = url.searchParams.get('locationIds') ?? 'north'
         return actions(location, runs, options)
       }

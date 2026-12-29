@@ -9,7 +9,6 @@ import {
 } from '@/lib/series/seriesHeaderName'
 import { getSeriesPlace } from '@/lib/timeseries/seriesIdentity'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { isSolid } from './previousRunSeries'
 import { getRunPattern } from './runPattern'
 
 export interface RunStyleOptions {
@@ -28,7 +27,9 @@ export interface RunStyleOptions {
 }
 
 const isDrawn = (item: ChartSeries) =>
-  item.visibleInPlot !== false && item.type !== 'dummy' && !item.isPreviousRun
+  item.visibleInPlot !== false && item.type !== 'dummy'
+
+const isSolid = (dash: unknown) => !dash || dash === 'none' || dash === '0'
 
 function getPeriod(series: Series | undefined): [number, number] | undefined {
   const values = series?.data?.filter(

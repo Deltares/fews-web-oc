@@ -71,8 +71,8 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
-  /** The switch for the previous run in the chart, when it can have one */
-  previousRun?: { isOn: boolean } | null
+  /** The switch that picks the previous run, when there can be one */
+  previousRun?: { isOn: boolean; isBusy?: boolean } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   /**

@@ -33,4 +33,6 @@ export interface DisplayConfig {
   subplots: ChartConfig[]
   /** What the display was asked with, to ask it for another run too */
   filter?: DisplayFilter
+  /** The picked runs that it was asked with */
+  pickedTaskRunIds?: string[]
 }

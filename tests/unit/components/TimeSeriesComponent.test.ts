@@ -144,14 +144,13 @@ vi.mock('@/services/usePreviousRun', () => ({
   usePreviousRun: () => ({
     isAvailable: ref(false),
     isOn: ref(false),
+    isBusy: ref(false),
     toggle: vi.fn(),
+    retry: vi.fn(),
     choices: ref([]),
     choice: ref(undefined),
-    hasEnsembles: ref(false),
     state: ref(undefined),
-    retry: vi.fn(),
-    addTo: (chart: unknown) => chart,
-    series: ref({}),
+    chooseSeries: vi.fn(),
   }),
 }))
 vi.mock('@/stores/taskRuns', () => ({
@@ -164,9 +163,9 @@ vi.mock('@/services/useRunComparison', () => ({
       isAvailable: ref(false),
       isOn: ref(false),
       toggle: vi.fn(),
+      show: vi.fn(),
       choices: ref([]),
       choice: ref(undefined),
-      sourceKey: ref(undefined),
       hasEnsembles: ref(false),
       state: ref(undefined),
     }

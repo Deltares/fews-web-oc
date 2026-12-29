@@ -105,14 +105,13 @@ export function getNameWithoutRun(
  * not a run to compare with. With only higher ones it can be the current run.
  */
 export function getRunKeys(
-  series: Pick<ChartSeries, 'name' | 'taskRunId' | 'isPreviousRun'>[],
+  series: Pick<ChartSeries, 'name' | 'taskRunId'>[],
   forecastLegend?: string,
 ): (string | undefined)[] {
   const legendIndexes = getLegendRunIndexes(forecastLegend)
-  const links = series.map(({ name, taskRunId, isPreviousRun }) => ({
+  const links = series.map(({ name, taskRunId }) => ({
     index: getRunIndex({ name, taskRunId }, legendIndexes),
     taskRunId: taskRunId || undefined,
-    isPreviousRun,
   }))
   const taskRunsOfIndex = getTaskRunsOfIndex(links)
   const numbered = new Set(
@@ -123,9 +122,7 @@ export function getRunKeys(
   return links.map((link) => {
     const taskRunId = getLinkTaskRunId(link, taskRunsOfIndex)
     if (taskRunId) {
-      return !hasFirst || link.isPreviousRun || numbered.has(taskRunId)
-        ? taskRunId
-        : undefined
+      return !hasFirst || numbered.has(taskRunId) ? taskRunId : undefined
     }
     return link.index === undefined ? undefined : `[${link.index}]`
   })
@@ -134,29 +131,21 @@ export function getRunKeys(
 /**
  * As `getRunKeys`, of the runs that look different from each other. Without any
  * number a task run can as well be the import of measurements. Then these are
- * only the previous run with the one that it is compared with, and those with
- * series of one name, as nothing else tells these series apart.
+ * only those with series of one name, as nothing else tells these series apart.
  */
 export function getStyledRunKeys(
-  series: Pick<
-    ChartSeries,
-    'id' | 'name' | 'taskRunId' | 'isPreviousRun' | 'previousRunOf'
-  >[],
+  series: Pick<ChartSeries, 'name' | 'taskRunId'>[],
   forecastLegend?: string,
 ): (string | undefined)[] {
   const keys = getRunKeys(series, forecastLegend)
   const legendIndexes = getLegendRunIndexes(forecastLegend)
   if (series.some((item) => getRunIndex(item, legendIndexes) !== undefined))
     return keys
-  const sources = new Set(series.map(({ previousRunOf }) => previousRunOf))
   const keysOfName = new Map<string, Set<string | undefined>>()
   for (const [index, { name }] of series.entries())
     keysOfName.set(name, (keysOfName.get(name) ?? new Set()).add(keys[index]))
   const styled = new Set(
-    keys.filter((_, index) => {
-      const { id, name, isPreviousRun } = series[index]
-      return isPreviousRun || sources.has(id) || keysOfName.get(name)!.size > 1
-    }),
+    keys.filter((_, index) => keysOfName.get(series[index].name)!.size > 1),
   )
   return keys.map((key) => (styled.has(key) ? key : undefined))
 }

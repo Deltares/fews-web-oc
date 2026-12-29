@@ -30,7 +30,7 @@ export function getSeriesRuns(
     const item = series[place]
     const index = getRunIndex(item, legendIndexes)
     // Also one without a task run id beside others of its run that have one
-    if (key !== `[${index}]` && !item.isPreviousRun) {
+    if (key !== `[${index}]`) {
       const t0 = getSeries(item)?.header.forecastDate?.getTime()
       const newerKey = `${index}:${t0}`
       const newer = runs.find((run) => run.key === newerKey)
