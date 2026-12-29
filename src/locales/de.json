@@ -891,6 +891,7 @@
     "display": "Anzeige",
     "map": "Karte",
     "maximize": "Zeitreihen maximieren",
+    "notLoaded": "Die Daten dieser Anzeige konnten nicht geladen werden.",
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
     "searchPlots": "Diagramme suchen",

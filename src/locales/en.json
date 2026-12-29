@@ -892,6 +892,7 @@
     "display": "Display",
     "map": "Map",
     "maximize": "Maximize time series",
+    "notLoaded": "Could not load the data of this display.",
     "resize": "Resize time series",
     "restore": "Restore time series",
     "searchPlots": "Search plots",
