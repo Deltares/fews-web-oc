@@ -23,6 +23,7 @@ import type {
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useSsdPanelTitlesStore } from '@/stores/ssdPanelTitles'
 import { useUserSettingsStore } from '@/stores/userSettings.ts'
 
 import { configManager } from '../services/application-config/index.ts'
@@ -42,6 +43,7 @@ interface Props {
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const settings = useUserSettingsStore()
+const ssdPanelTitlesStore = useSsdPanelTitlesStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -95,6 +97,10 @@ watch(() => props.groupId, onGroupIdChange)
 watch(() => props.panelId, onPanelIdChange)
 
 const { capabilities } = useSsdCapabilities(baseUrl, () => props.panelId)
+
+watch(capabilities, (value) => {
+  if (value) ssdPanelTitlesStore.setCapabilities(value)
+})
 
 // If the capabilities changes, make sure our currently selected groupId and panelId are still
 // valid. If invalid or empty, select the first group and panel.

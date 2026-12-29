@@ -10,6 +10,7 @@ import {
 import { useViewName } from '@/services/useViewName'
 import { useConfigStore } from '@/stores/config'
 import { useLocationNamesStore } from '@/stores/locationNames'
+import { useSsdPanelTitlesStore } from '@/stores/ssdPanelTitles'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 
 /** The pages of a component without nodes, which can have a title of its own */
@@ -61,21 +62,37 @@ export function usePageName(): PageName {
   const route = useRoute()
   const configStore = useConfigStore()
   const locationNamesStore = useLocationNamesStore()
+  const ssdPanelTitlesStore = useSsdPanelTitlesStore()
   const topologyNodesStore = useTopologyNodesStore()
 
-  const nodeCounts = computed(() => {
-    const counts = new Map<string, number>()
-    for (const { name } of topologyNodesStore._idToNodeMap.values()) {
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+  /** The names of the nodes above a node, the nearest first */
+  function ancestorNames({ id }: TopologyNode): string[] {
+    // A set, as an id that is used twice can make a circle
+    const ancestors = new Set<TopologyNode>()
+    let parent = topologyNodesStore.getParentNodeById(id)
+    while (parent && !ancestors.has(parent)) {
+      ancestors.add(parent)
+      parent = topologyNodesStore.getParentNodeById(parent.id)
     }
-    return counts
-  })
+    return Array.from(ancestors, ({ name }) => name)
+  }
 
-  /** With the parent when another node has the same name */
-  function nameOfNode({ id, name }: TopologyNode): string {
-    if ((nodeCounts.value.get(name) ?? 0) < 2) return name
-    const parentName = topologyNodesStore.getParentNodeById(id)?.name
-    return parentName && parentName !== name ? `${name}, ${parentName}` : name
+  /**
+   * With the ancestors that tell it apart from other nodes with the same name:
+   * "Gauges, North" when both North and South have Rivers with Gauges.
+   */
+  function nameOfNode(node: TopologyNode): string {
+    let others = [...topologyNodesStore._idToNodeMap.values()]
+      .filter(({ id, name }) => name === node.name && id !== node.id)
+      .map(ancestorNames)
+    const names = [node.name]
+    for (const ancestor of ancestorNames(node)) {
+      const left = others.filter((ancestors) => ancestors.includes(ancestor))
+      if (left.length === others.length || ancestor === node.name) continue
+      names.push(ancestor)
+      others = left
+    }
+    return names.join(', ')
   }
 
   const locationName = computed(() => {
@@ -98,6 +115,15 @@ export function usePageName(): PageName {
     return [nodePart, viewPart].filter(Boolean).join(' – ') || undefined
   }
 
+  /** Of a page with only schematic status displays, not of one of a node */
+  const isSsdPage = computed(
+    () => route.matched[0]?.name === 'SchematicStatusDisplay',
+  )
+  const ssdPanelTitle = computed(() => {
+    const panelId = isSsdPage.value && lastOf(route.params.panelId)
+    return panelId ? ssdPanelTitlesStore.byId(panelId) : undefined
+  })
+
   /** The name without the location */
   const baseName = computed(() => {
     const page = String(route.matched[0]?.name)
@@ -115,7 +141,11 @@ export function usePageName(): PageName {
       default: {
         const view = viewOf(route)
         const title = configStore.getComponentByRoute(route)?.title
-        return title || (view && viewName(view))
+        const viewPart = title || (view && viewName(view))
+        return (
+          [ssdPanelTitle.value, viewPart].filter(Boolean).join(' – ') ||
+          undefined
+        )
       }
     }
   })
@@ -130,11 +160,14 @@ export function usePageName(): PageName {
     const view = viewOf(route)
     // A node without its view is on the way to one
     if (!baseName.value || (nodeId.value && !view)) return undefined
+    // The panels are still loading, or the first one will be opened
+    if (isSsdPage.value && ssdPanelTitle.value === undefined) return undefined
     return JSON.stringify([
       route.matched[0]?.name,
       view,
       nodeId.value,
       route.params.path,
+      isSsdPage.value && route.params.panelId,
     ])
   })
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Location, TopologyNode } from '@deltares/fews-pi-requests'
+import type { SsdGetCapabilitiesResponse } from '@deltares/fews-ssd-requests'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, nextTick, type App } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -16,6 +17,7 @@ import de from '@/locales/de.json'
 import en from '@/locales/en.json'
 import { useConfigStore } from '@/stores/config'
 import { useLocationNamesStore } from '@/stores/locationNames'
+import { useSsdPanelTitlesStore } from '@/stores/ssdPanelTitles'
 import { useTopologyNodesStore } from '@/stores/topologyNodes'
 import { usePageName, type PageName } from './index'
 
@@ -31,6 +33,7 @@ const routes = [
   route('/auth/callback', 'AuthCallback'),
   route('/systemmonitor', 'SystemMonitor'),
   route('/map/:layerName?', 'SpatialDisplay'),
+  route('/ssd/:groupId?/:panelId?', 'SchematicStatusDisplay'),
   route('/resources/:path?', 'HtmlDisplay'),
   route('/series/node/:nodeId?/:plotId?', 'TimeSeriesDisplay'),
   route('/topology/:topologyId?/node/:nodeId*', 'TopologyDisplay', [
@@ -129,6 +132,61 @@ describe('usePageName', () => {
     expect(await open('/topology/t/node/south_south_id/map')).toBe(
       'South – Map',
     )
+  })
+
+  it('has the ancestors that tell nodes with the same name apart', async () => {
+    const node = (id: string, name: string, topologyNodes?: TopologyNode[]) =>
+      ({ id, name, topologyNodes }) as TopologyNode
+    useTopologyNodesStore().nodes = [
+      node('north', 'North', [
+        node('north_rivers', 'Rivers', [node('q1', 'Q'), node('h1', 'H')]),
+        node('north_lakes', 'Lakes', [node('h2', 'H')]),
+      ]),
+      node('south', 'South', [
+        node('south_rivers', 'Rivers', [node('q2', 'Q'), node('h3', 'H')]),
+      ]),
+    ]
+    await nextTick()
+    const nameOf = (id: string) => open(`/topology/t/node/${id}/series`)
+    // Both are in Rivers
+    expect(await nameOf('q1')).toBe('Q, North – Charts')
+    expect(await nameOf('q2')).toBe('Q, South – Charts')
+    expect(await nameOf('h1')).toBe('H, Rivers, North – Charts')
+    expect(await nameOf('h2')).toBe('H, Lakes – Charts')
+    expect(await nameOf('h3')).toBe('H, Rivers, South – Charts')
+  })
+
+  it('does not hang on an id that is used twice', async () => {
+    const child = { id: 'loop', name: 'Loop' }
+    useTopologyNodesStore().nodes = [
+      { ...child, topologyNodes: [child] },
+      { id: 'other', name: 'Loop' },
+    ]
+    await nextTick()
+    expect(await open('/topology/t/node/loop/map')).toBe('Loop – Map')
+  })
+
+  it('has the panel of a schematic status display once it is known', async () => {
+    expect(await open('/ssd')).toBe('Schematic')
+    expect(await open('/ssd/group/inland')).toBe('Schematic')
+    // Not announced before that
+    expect(page.key.value).toBeUndefined()
+
+    useSsdPanelTitlesStore().setCapabilities({
+      displayGroups: [
+        {
+          displayPanels: [
+            { name: 'inland', title: 'Inland levels' },
+            { name: 'coast', title: 'Coast levels' },
+          ],
+        },
+      ],
+    } as SsdGetCapabilitiesResponse)
+    expect(page.name.value).toBe('Inland levels – Schematic')
+    const inland = page.key.value
+    expect(inland).toBeDefined()
+    expect(await open('/ssd/group/coast')).toBe('Coast levels – Schematic')
+    expect(page.key.value).not.toBe(inland)
   })
 
   it('has the name of the view only for a node that is not known', async () => {
