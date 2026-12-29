@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { effectScope, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
@@ -51,39 +51,59 @@ function setup({
   /** The runs that the display was made with, when those are others */
   displayRunIds = undefined as string[] | undefined,
   failedKeys = [] as string[],
+  pendingKeys = [] as string[],
+  /** Without values: nothing is known of these series */
+  missing = [] as string[],
+  /** The end of the values, when that is before the end of the display */
+  loadedUntil = undefined as Date | undefined,
+  /** The numbers of runs in the chart that are not in `runs` yet */
+  unknown = [] as number[],
+  /** The series of each run */
+  names = ['Flow'],
 } = {}) {
-  const resources = {
+  const resources: Record<string, Series> = {
     ...Object.fromEntries(
-      runs.map(({ index }) => [`flow-${index}`, createSeries(10 - index!)]),
+      [...runs.map(({ index }) => index!), ...unknown].map((index) => [
+        `flow-${index}`,
+        createSeries(10 - index),
+      ]),
     ),
     ...series,
   }
+  const keys = Object.keys(resources)
+  for (const key of missing) delete resources[key]
   const chart = {
     id: 'chart',
-    series: runs.map(({ index, taskRunId }, place) => ({
-      id: `flow-${index}`,
-      name: `Flow [${index}]`,
-      type: 'line',
-      dataResources: [`flow-${index}`],
-      taskRunId: displayRunIds?.[place] ?? taskRunId,
-      thresholds: [{ value: 5, description: 'High' }],
-    })),
+    series: names.flatMap((name) =>
+      [...runs, ...unknown.map((index) => createRun(index))].map(
+        ({ index, taskRunId }, place) => ({
+          id: `${name.toLowerCase()}-${index}`,
+          name: `${name} [${index}]`,
+          type: 'line',
+          dataResources: [`${name.toLowerCase()}-${index}`],
+          taskRunId: displayRunIds?.[place] ?? taskRunId,
+          thresholds: [{ value: 5, description: 'High' }],
+        }),
+      ),
+    ),
   } as unknown as ChartConfig
   const period: [Date, Date] = [
     new Date(T0 - 12 * HOUR),
     new Date(T0 + 36 * HOUR),
   ]
   const status: SeriesLoadStatus = {
-    keys: Object.keys(resources),
+    keys,
     dataKeys: {},
-    pendingKeys: [],
+    pendingKeys,
     failedKeys,
     retryingKeys: [],
-    period,
+    period: loadedUntil ? [period[0], loadedUntil] : period,
     requestedPeriod: period,
     retry: () => {},
   }
   const viewKey = ref('north')
+  const pickedRunIds = ref(picked)
+  const hasPreviousRun = ref(false)
   scope = effectScope()
   const comparison = scope.run(() =>
     useRunComparison({
@@ -91,7 +111,8 @@ function setup({
       viewKey,
       charts: [chart],
       runs,
-      pickedRunIds: picked,
+      pickedRunIds,
+      hasPreviousRun,
       forecastLegend: undefined,
       series: resources,
       status,
@@ -99,7 +120,7 @@ function setup({
       added,
     }),
   )!
-  return { ...comparison, viewKey }
+  return { ...comparison, viewKey, pickedRunIds, hasPreviousRun }
 }
 let scope = effectScope()
 afterEach(() => scope.stop())
@@ -188,6 +209,7 @@ describe('useRunComparison', () => {
       sourceKey: 'flow-1',
       key: 'previous',
       series: createSeries(3),
+      state: 'loaded',
     })
     const options = {
       runs: [createRun(1), createRun(2)],
@@ -230,14 +252,176 @@ describe('useRunComparison', () => {
     expect(state.value?.type).toBe('otherUnit')
 
     const failed = setup({ picked, failedKeys: ['flow-2', 'flow-3'] })
-    expect(failed.state.value?.type).toBe('notLoaded')
+    expect(failed.state.value).toEqual({ type: 'notLoaded', run: '[2], [3]' })
     const { value: one } = setup({ picked, failedKeys: ['flow-3'] }).state
     if (one?.type !== 'several') throw new Error('No table')
-    expect(one.runs.map(({ isFailed }) => isFailed)).toEqual([
-      false,
-      false,
-      true,
+    expect(one.runs.map(({ state }) => state)).toEqual([
+      'loaded',
+      'loaded',
+      'failed',
     ])
     expect(one.comparison.runs[2].type).toBe('noValues')
+  })
+
+  it.each([
+    ['loading', { pendingKeys: ['flow-3'] }],
+    ['failed', { failedKeys: ['flow-3'] }],
+    ['loaded', {}],
+  ])('names a run without a series, which is %s', (state, options) => {
+    const { value: result } = setup({
+      picked: ['run-2'],
+      missing: ['flow-3'],
+      ...options,
+    }).state
+    if (result?.type !== 'several') throw new Error('No table')
+    expect(getNames(result)).toEqual(['[1]', '[2]', '[3]'])
+    expect(result.runs[2].state).toBe(state)
+    expect(result.comparison.runs[2].type).toBe('noValues')
+    // Not a word of all runs
+    expect(result.comparison.isBelowLowLevels).toBe(false)
+  })
+
+  it('names a run of which only the number is known', () => {
+    const runs = [createRun(1), createRun(2)]
+    const { isOn, state } = setup({
+      runs,
+      unknown: [3],
+      picked: ['run-3'],
+      missing: ['flow-3'],
+      pendingKeys: ['flow-3'],
+    })
+    expect(isOn.value).toBe(true)
+    if (state.value?.type !== 'several') throw new Error('No table')
+    expect(state.value.runs[2]).toEqual({
+      name: '[3]',
+      title: '[3]',
+      state: 'loading',
+    })
+  })
+
+  it('has a run that is not loaded only with the series of its name', () => {
+    const header = { identity: 'level', unit: 'm' }
+    const { choices, choice, state } = setup({
+      names: ['Flow', 'Level'],
+      series: Object.fromEntries(
+        [1, 2, 3].map((index) => [
+          `level-${index}`,
+          createSeries(4, { header }),
+        ]),
+      ),
+      picked: ['run-2'],
+      missing: ['level-3'],
+      failedKeys: ['level-3'],
+    })
+    expect(choices.value.map(({ value }) => value)).toEqual(['flow', 'level'])
+    choice.value = 'level'
+    if (state.value?.type !== 'several') throw new Error('No table')
+    expect(state.value.runs[2].state).toBe('failed')
+    choice.value = 'flow'
+    if (state.value?.type !== 'several') throw new Error('No table')
+    expect(state.value.runs[2].state).toBe('loaded')
+  })
+
+  it('does not say that a run ends where only the loaded values end', () => {
+    // After a zoom to before the peak of all runs
+    const until = new Date(T0 + 12 * HOUR)
+    const values = [1, 2, 3].map((index) => {
+      const series = createSeries(1)
+      const data = series.data!.filter(({ x }) => Number(x) <= Number(until))
+      return [`flow-${index}`, { ...series, data }]
+    })
+    const get = (loadedUntil?: Date) => {
+      const { value } = setup({
+        picked: ['run-2'],
+        series: Object.fromEntries(values) as Record<string, Series>,
+        loadedUntil,
+      }).state
+      if (value?.type !== 'several') throw new Error('No table')
+      return value.comparison.runs.map(({ maximum }) => maximum?.endsAt)
+    }
+    expect(get(until)).toEqual([undefined, undefined, undefined])
+    expect(get()).toEqual(Array(3).fill(until.getTime()))
+  })
+
+  it.each(['loading', 'failed'] as const)(
+    'does not compare values of the previous run of another period: %s',
+    (state) => {
+      const { value: result } = setup({
+        picked: ['run-2'],
+        added: {
+          taskRunId: 'run-9',
+          t0: new Date(T0 - 24 * HOUR),
+          sourceKey: 'flow-1',
+          key: 'previous',
+          series: createSeries(3),
+          state,
+        },
+      }).state
+      if (result?.type !== 'several') throw new Error('No table')
+      expect(result.runs[3].state).toBe(state)
+      expect(result.comparison.runs[3]).toEqual({
+        type: 'noValues',
+        passages: [],
+      })
+    },
+  )
+
+  it('starts with a series that has a forecast, not with a hindcast', () => {
+    const toHindcast = () => {
+      const series = createSeries(8, {
+        header: { identity: 'hindcast', unit: 'm³/s' },
+      })
+      series.data = series.data!.filter(({ x }) => Number(x) < T0 - 3 * HOUR)
+      return series
+    }
+    const { choice, choices, state } = setup({
+      names: ['Hindcast', 'Flow'],
+      series: Object.fromEntries(
+        [1, 2, 3].map((index) => [`hindcast-${index}`, toHindcast()]),
+      ),
+      picked: ['run-2'],
+    })
+    expect(choices.value).toHaveLength(2)
+    expect(choice.value).toBe('flow')
+    expect(state.value?.type).toBe('several')
+  })
+
+  it('stays off in the display where the user switched it off', async () => {
+    const { isOn, toggle, viewKey, pickedRunIds } = setup({
+      picked: ['run-2'],
+    })
+    toggle()
+    expect(isOn.value).toBe(false)
+    pickedRunIds.value = ['run-2', 'run-3']
+    await nextTick()
+    expect(isOn.value).toBe(false)
+    viewKey.value = 'south'
+    await nextTick()
+    expect(isOn.value).toBe(false)
+    pickedRunIds.value = ['run-2']
+    pickedRunIds.value = ['run-2', 'run-3']
+    await nextTick()
+    expect(isOn.value).toBe(true)
+    viewKey.value = 'north'
+    await nextTick()
+    expect(isOn.value).toBe(false)
+  })
+
+  it('is on for a previous run that the display has already', async () => {
+    const { isOn, hasPreviousRun, toggle } = setup()
+    expect(isOn.value).toBe(false)
+    hasPreviousRun.value = true
+    await nextTick()
+    expect(isOn.value).toBe(true)
+    hasPreviousRun.value = false
+    await nextTick()
+    expect(isOn.value).toBe(false)
+    // Also after it was switched off, as the user asks for it now
+    toggle()
+    toggle()
+    expect(isOn.value).toBe(false)
+    hasPreviousRun.value = true
+    await nextTick()
+    expect(isOn.value).toBe(true)
   })
 })

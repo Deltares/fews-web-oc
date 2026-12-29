@@ -5,6 +5,7 @@ import {
   matrixOf,
   type FrameProps,
 } from '@/components/ui/storyFrame'
+import type { LoadState } from '@/lib/charts/v5/levelReport'
 import type { RunValues } from '@/lib/charts/v5/runComparison'
 import { compareManyRuns } from '@/lib/charts/v5/runsComparison'
 import type { NamedRun } from '@/services/useRunComparison'
@@ -20,16 +21,18 @@ interface RunOptions {
   peakAt: number
   end?: number
   name?: string
+  state?: LoadState
 }
 
 /** Rises to a peak, and falls after it */
 function createRun(index: number, options: RunOptions): RunValues {
-  const { peak, peakAt, end = END } = options
+  const { peak, peakAt, end = END, state = 'loaded' } = options
   const first = -12 * index
+  const length = end - first + 1
   return {
     t0: new Date(T0 + first * HOUR),
     step: HOUR,
-    data: Array.from({ length: end - first + 1 }, (_, step) => {
+    data: Array.from({ length: state === 'loaded' ? length : 0 }, (_, step) => {
       const hour = first + step
       const y = 200 + (peak - 200) * Math.exp(-(((hour - peakAt) / 20) ** 2))
       return {
@@ -66,13 +69,13 @@ function getState(runs: RunOptions[], manyLevels = false) {
     type: 'several' as const,
     unit: 'm³/s',
     hasOtherModels: runs.some(({ name }) => name),
-    runs: runs.map(({ name }, index): NamedRun => {
+    runs: runs.map(({ name, state = 'loaded' }, index): NamedRun => {
       const number = `[${index + 1}]`
       const date = [...dates, ...moreDates][index]
       return {
         name: number,
         title: [number, date, name].filter(Boolean).join(' '),
-        isFailed: false,
+        state,
       }
     }),
     comparison: compareManyRuns({
@@ -87,6 +90,13 @@ const states = {
   three: getState(three),
   /** The second one has its highest value at its end */
   rising: getState([three[0], { peak: 468, peakAt: 60, end: 50 }, three[2]]),
+  /** As after a zoom to the time before the peak */
+  allRising: getState(three.map((run) => ({ ...run, end: 30 }))),
+  unknown: getState([
+    ...three,
+    { ...three[0], state: 'loading' },
+    { ...three[0], state: 'failed' },
+  ]),
   six: getState([
     ...three,
     { peak: 420, peakAt: 52, end: 100 },

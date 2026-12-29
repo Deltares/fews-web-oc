@@ -924,24 +924,27 @@
     "when": "When",
     "against": "Against {run}",
     "above": "Above {level}",
-    "rising": "Still rising at its last value: not compared",
+    "rising": "still rising then: not compared",
     "noForecast": "No forecast values in this time: not compared",
     "from": "from {time}",
     "fromStart": "already at the start",
     "later": "only after this time, from {time}",
     "never": "not",
-    "notAbove": "No compared run has a value above {levels} in this time.",
+    "notAbove": "None of the loaded values is above {levels} in this time.",
     "below": "All compared runs stay below {levels} in this time.",
     "otherModels": "The runs are of different models.",
+    "notLoaded": "Its values could not be loaded: not compared",
+    "notYet": "not yet",
+    "loading": "Loading…",
+    "nothingCompared": "Values from {start} to {end}; no two runs can be compared",
     "state": {
       "loading": "Loading…",
       "noValues": "No values to compare in this period.",
       "noSharedTime": "The runs have no forecast values for the same time in this period.",
       "otherUnit": "The runs have this series in different units, so they cannot be compared.",
-      "notLoaded": "The values of the runs could not be loaded.",
+      "notLoaded": "The values of {run} could not be loaded.",
       "onlyEnsembles": "Ensembles cannot be compared yet."
-    },
-    "notLoaded": "Its values could not be loaded: not compared"
+    }
   },
   "timeSeries": {
     "close": "Close time series",

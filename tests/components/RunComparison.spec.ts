@@ -128,7 +128,7 @@ test('names a run that still rises at its end, and does not compare it', async (
   })
   await mount(story, { picked })
   await expect(rows(page).nth(1)).toContainText(
-    'Still rising at its last value: not compared',
+    'still rising then: not compared',
   )
   await expect(rows(page).nth(1)).not.toContainText('lower')
   // The others are compared until their own end
@@ -186,6 +186,77 @@ test('has no second copy of a run that is picked too', async ({
   expect(values).toHaveLength(count)
 })
 
+test('compares with the previous run when that is in the chart already', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page, { shown: ['now', 'before'], taskRuns })
+  await mount(story)
+  await expect(comparison(page)).toHaveAttribute('aria-pressed', 'false')
+  await previousRun(page).click()
+  await expect(note(page).first()).toContainText(
+    '[1] 26 Dec, 08:00 compared with [2] 25 Dec, 20:00',
+  )
+  await expect(note(page).first()).toContainText('[1] 80 m3/s higher')
+  await previousRun(page).click()
+  await expect(note(page)).toHaveCount(0)
+})
+
+test('has the levels that runs that are still rising pass', async ({
+  mount,
+  page,
+}) => {
+  const rising = (max: number) => ({
+    values: peak(max, '2027-01-04T08:00:00Z'),
+  })
+  await mockWebService(page, {
+    ...three,
+    runs: { now: rising(950), before: rising(940), first: rising(930) },
+  })
+  await mount(story, { picked })
+  await expect(table(page)).toContainText('no two runs can be compared')
+  await expect(table(page).getByRole('columnheader')).toHaveText([
+    'Run',
+    'Highest',
+    'When',
+    'Against [1]',
+    'Above 390 High',
+    'Above 900 Extreme',
+  ])
+  for (const [index, time] of ['3 Jan, 08:00', '3 Jan, 13:00'].entries())
+    await expect(rows(page).nth(index)).toContainText(`from ${time}`)
+  await expect(note(page)).not.toContainText('below')
+  await expect(note(page)).not.toContainText('None of the loaded')
+})
+
+test('names a run that is loading, and one that failed', async ({
+  mount,
+  page,
+}) => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await mockWebService(page, {
+    ...three,
+    onRequest: async (_, url) => {
+      if (!url.searchParams.get('timeSeriesIds')?.endsWith('.first')) return
+      await promise
+      return 'fail'
+    },
+  })
+  await mount(story, { picked })
+  await expect(rows(page)).toHaveCount(3)
+  await expect(rows(page).nth(2)).toContainText('[3]')
+  await expect(rows(page).nth(2)).toContainText('Loading…')
+  await expect(note(page)).toContainText(
+    'None of the loaded values is above 900 Extreme in this time.',
+  )
+  resolve()
+  await expect(rows(page).nth(2)).toContainText(
+    'Its values could not be loaded: not compared',
+  )
+  // Readers do not get the whole table again
+  await expect(page.locator('[aria-live]').filter(table(page))).toHaveCount(0)
+})
+
 test('does not compare ensembles, and says so', async ({ mount, page }) => {
   await mockWebService(page, { ...three, ensemble: true })
   await mount(story, { picked })
@@ -206,7 +277,7 @@ test('scrolls in its own area in a narrow and low window', async ({
   await expect(rows(page)).toHaveCount(3)
   // On is a check mark on the icon, that takes no room of its own
   expect((await comparison(page).boundingBox())!.width).toBeLessThan(40)
-  const area = page.getByTestId('run-comparison-scroll')
+  const area = note(page)
   await expect(area).toHaveAttribute('tabindex', '0')
   const caption = (await table(page).locator('caption span').boundingBox())!
   expect(caption.x + caption.width).toBeLessThanOrEqual(390)
@@ -225,6 +296,32 @@ test('scrolls in its own area in a narrow and low window', async ({
   const text = (await note(page).boundingBox())!
   expect(text.y).toBeGreaterThanOrEqual(plot.y + plot.height)
   if (shots) await page.screenshot({ path: `${shots}/three-390-end.png` })
+})
+
+test('shows a run without scrolling in a low window, and keeps the headings', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 })
+  await mockWebService(page, three)
+  const props = { picked, width: '100%' }
+  const component = await mount(story, { ...props, height: '420px' })
+  await expect(rows(page)).toHaveCount(3)
+  const area = (await note(page).boundingBox())!
+  const first = (await rows(page).nth(0).boundingBox())!
+  if (shots) await page.screenshot({ path: `${shots}/three-low.png` })
+  expect(first.y + first.height).toBeLessThanOrEqual(area.y + area.height)
+
+  // So low that the headings would be out of view
+  await component.unmount()
+  await mount(story, { ...props, height: '300px' })
+  await expect(rows(page)).toHaveCount(3)
+  await note(page).evaluate((node) => node.scrollTo({ top: 1000 }))
+  const heading = table(page).getByRole('columnheader').first()
+  const top = (await heading.boundingBox())!.y
+  expect(Math.abs(top - (await note(page).boundingBox())!.y)).toBeLessThan(3)
+  await expect(rows(page).last()).toBeInViewport()
+  if (shots) await page.screenshot({ path: `${shots}/three-low-end.png` })
 })
 
 test('shows all of its tables without violations', async ({ mount, page }) => {

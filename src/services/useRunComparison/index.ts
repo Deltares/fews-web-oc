@@ -1,9 +1,17 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import {
+  computed,
+  reactive,
+  ref,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getResources } from '@/lib/charts/v5/chartMarks'
-import { getTimeStep } from '@/lib/charts/v5/levelReport'
+import { scanLevel } from '@/lib/charts/v5/levelPassages'
+import { getTimeStep, type LoadState } from '@/lib/charts/v5/levelReport'
 import {
   compareRuns,
   getUniqueLevels,
@@ -14,7 +22,13 @@ import {
   type RunsComparison,
 } from '@/lib/charts/v5/runsComparison'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
-import { getRunKeys, type DisplayRun } from '@/lib/runs/displayRuns'
+import {
+  getLegendRunIndexes,
+  getNameWithoutRun,
+  getRunIndex,
+  getRunKeys,
+  type DisplayRun,
+} from '@/lib/runs/displayRuns'
 import { getNameWithoutIndex } from '@/lib/runs/previousRun'
 import { getSeriesRuns } from '@/lib/runs/seriesRuns'
 import {
@@ -34,6 +48,8 @@ export interface AddedRun {
   sourceKey: string
   key: string
   series: Series
+  /** Whether these are the values of the period that is shown */
+  state: LoadState
 }
 
 export interface RunComparisonOptions {
@@ -51,6 +67,8 @@ export interface RunComparisonOptions {
   status: MaybeRefOrGetter<SeriesLoadStatus>
   period: MaybeRefOrGetter<[Date, Date] | undefined>
   added: MaybeRefOrGetter<AddedRun | undefined>
+  /** The user asked for the previous run, and the display has it already */
+  hasPreviousRun?: MaybeRefOrGetter<boolean>
 }
 
 /** A run of the comparison, as it is called in a table or a sentence */
@@ -59,8 +77,8 @@ export interface NamedRun {
   name: string
   /** "[2] What-if 28 Dec, 00:00", with its model when the runs differ in that */
   title: string
-  /** Its values could not be loaded; the chart has the button to try again */
-  isFailed: boolean
+  /** Of its values; the chart has the button to load failed ones again */
+  state: LoadState
 }
 
 export type RunComparisonState =
@@ -68,11 +86,12 @@ export type RunComparisonState =
       type:
         | 'loading'
         | 'noValues'
-        | 'notLoaded'
         | 'noSharedTime'
         | 'otherUnit'
         | 'onlyEnsembles'
     }
+  /** With the names of the runs that could not be loaded */
+  | { type: 'notLoaded'; run: string }
   | { type: 'two'; runs: NamedRun[]; comparison: RunComparison; unit: string }
   | {
       type: 'several'
@@ -82,10 +101,14 @@ export type RunComparisonState =
       hasOtherModels: boolean
     }
 
+/** Of a run without values only the number is known */
+type EntryRun = Omit<DisplayRun, 't0'> & { t0?: Date }
+
 interface Entry {
   key: string
-  series: Series
-  run: DisplayRun
+  /** Undefined while it is not loaded, and when that failed */
+  series: Series | undefined
+  run: EntryRun
   isAdded?: boolean
 }
 
@@ -94,12 +117,29 @@ interface Group {
   label: string
   item: ChartSeries
   entries: Entry[]
+  /** What its series have in common before they are loaded */
+  places: Set<string>
+}
+
+/** Whether at least two of the runs have, or can still get, forecast values */
+function hasForecasts({ entries }: Group): boolean {
+  const t0 = Math.max(...entries.map(({ run }) => run.t0?.getTime() ?? 0))
+  const withForecast = entries.filter(({ series }) => {
+    if (!series) return true
+    const last = scanLevel(series.data ?? [], Infinity)?.last
+    return last !== undefined && last >= t0
+  })
+  return withForecast.length > 1
 }
 
 const canCompare = (item: ChartSeries) =>
   (item.type === 'line' || item.type === 'bar') &&
   item.visibleInPlot !== false &&
   item.dataResources.length === 1
+
+const isLoading = (state: RunComparisonState) =>
+  state.type === 'loading' ||
+  ('runs' in state && state.runs.some((run) => run.state === 'loading'))
 
 /**
  * The runs of one series beside each other, with the values that the chart has
@@ -109,14 +149,56 @@ export function useRunComparison(options: RunComparisonOptions) {
   const { t } = useI18n()
   const chosen = ref<string>()
   const wanted = ref<boolean>()
+  /** The displays in which the user switched it off */
+  const offKeys = reactive(new Set<string>())
   watch(
     () => toValue(options.viewKey),
     () => (chosen.value = undefined),
   )
+  // A run that is picked in another display is to be compared again
+  watch(
+    () => [...toValue(options.pickedRunIds)],
+    (picked, before) => {
+      const isMore = picked.some((id) => !before.includes(id))
+      const isOffHere = offKeys.has(toValue(options.viewKey))
+      if (isMore && !isOffHere && wanted.value === false)
+        wanted.value = undefined
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    () => toValue(options.hasPreviousRun),
+    (hasPreviousRun) => {
+      if (!hasPreviousRun) return
+      offKeys.delete(toValue(options.viewKey))
+      if (wanted.value === false) wanted.value = undefined
+    },
+  )
+  function toggle() {
+    wanted.value = !isOn.value
+    if (wanted.value) offKeys.delete(toValue(options.viewKey))
+    else offKeys.add(toValue(options.viewKey))
+  }
 
-  const groups = computed<Group[]>(() => {
-    if (!toValue(options.enabled)) return []
-    const added = toValue(options.added)
+  const getPeriodState = useLoadedPeriods(
+    () => toValue(options.status),
+    () => toValue(options.status).requestedPeriod,
+  )
+  function getState(key: string): LoadState {
+    const state = getPeriodState(key)
+    const isRetrying = toValue(options.status).retryingKeys.includes(key)
+    return state === 'failed' && isRetrying ? 'loading' : state
+  }
+
+  const getPlace = (item: ChartSeries) =>
+    JSON.stringify([
+      item.locationId,
+      item.type,
+      getNameWithoutRun(item, toValue(options.forecastLegend)),
+    ])
+
+  /** The series that can be compared, each with its run when that is known */
+  const members = computed(() => {
     const resources = toValue(options.series)
     const items = toValue(options.charts).flatMap(({ series }) => series)
     const seriesRuns = getSeriesRuns(
@@ -125,35 +207,81 @@ export function useRunComparison(options: RunComparisonOptions) {
       toValue(options.runs),
       toValue(options.forecastLegend),
     )
-    const found = new Map<string, Group>()
-    for (const [index, item] of items.entries()) {
+    return items.flatMap((item, index) => {
+      const seriesRun = seriesRuns[index]
       const [key] = item.dataResources
-      const series = resources[key]
+      if (!seriesRun || !canCompare(item)) return []
+      if (getResources(key, resources).some(({ ensemble }) => ensemble))
+        return []
+      const { key: runKey, run } = seriesRun
+      const series: Series | undefined = resources[key]
+      return [{ item, key, series, runKey, run }]
+    })
+  })
+
+  /** By what they are of, only those that are loaded */
+  function groupLoaded(): Group[] {
+    const found = new Map<string, Group>()
+    for (const { item, key, series, run } of members.value) {
       const identity = series?.header.identity
-      const run = seriesRuns[index]?.run
-      if (!canCompare(item) || !identity || !run || series.ensemble) continue
-      const label = getNameWithoutIndex(getSeriesName(item, resources))
+      if (!run || !identity) continue
+      const label = getSeriesName(item, toValue(options.series))
       const group = found.get(identity) ?? {
         value: identity,
-        label: label || item.id,
+        label: getNameWithoutIndex(label) || item.id,
         item,
         entries: [],
+        places: new Set(),
       }
       found.set(identity, group)
+      group.places.add(getPlace(item))
       // A line and its points can be two items for the same values
       if (group.entries.some((entry) => entry.run === run)) continue
       group.entries.push({ key, series, run })
     }
-    for (const { entries } of found.values()) {
-      if (!added || !entries.some(({ key }) => key === added.sourceKey))
-        continue
-      if (entries.some(({ run }) => run.taskRunId === added.taskRunId)) continue
-      const { workflowId, name } = entries[0].run
-      const { key, taskRunId, t0, series } = added
-      const run = { key: taskRunId, taskRunId, workflowId, name, t0 }
-      entries.push({ key, series, run, isAdded: true })
+    return [...found.values()]
+  }
+
+  /**
+   * Only the name says of which series one is that is not loaded. One that is
+   * like none can be of each: a run is never left out without a word.
+   */
+  function addUnloaded(all: Group[]) {
+    const legendIndexes = getLegendRunIndexes(toValue(options.forecastLegend))
+    for (const { item, key, series, run, runKey } of members.value) {
+      const index = getRunIndex(item, legendIndexes)
+      // Without a number or a T0 there is no name for the run
+      if (series || (!run && index === undefined)) continue
+      const same = all.filter(({ places }) => places.has(getPlace(item)))
+      const isKnown = same.length > 0 || getState(key) === 'loaded'
+      for (const { entries } of isKnown ? same : all) {
+        if (entries.some((entry) => entry.run.key === (run?.key ?? runKey)))
+          continue
+        const unknown = { key: runKey, index, name: '' }
+        entries.push({ key, series: undefined, run: run ?? unknown })
+      }
     }
-    return [...found.values()].filter(({ entries }) => entries.length > 1)
+  }
+
+  function addPreviousRun(all: Group[], added: AddedRun) {
+    const { key, taskRunId, t0, series, sourceKey } = added
+    const entries = all
+      .map((group) => group.entries)
+      .find((entries) => entries.some((entry) => entry.key === sourceKey))
+    if (!entries || entries.some(({ run }) => run.taskRunId === taskRunId))
+      return
+    const { workflowId, name } = entries[0].run
+    const run = { key: taskRunId, taskRunId, workflowId, name, t0 }
+    entries.push({ key, series, run, isAdded: true })
+  }
+
+  const groups = computed<Group[]>(() => {
+    if (!toValue(options.enabled)) return []
+    const all = groupLoaded()
+    addUnloaded(all)
+    const added = toValue(options.added)
+    if (added) addPreviousRun(all, added)
+    return all.filter(({ entries }) => entries.length > 1)
   })
 
   /** The runs of which the display has ensembles */
@@ -178,18 +306,26 @@ export function useRunComparison(options: RunComparisonOptions) {
   )
   const hasPicked = computed(() => {
     const picked = toValue(options.pickedRunIds)
-    return toValue(options.runs).some(
+    // A run is only known when it has values, a series before that
+    const items = toValue(options.charts).flatMap(({ series }) => series)
+    return [...toValue(options.runs), ...items].some(
       ({ taskRunId }) => taskRunId && picked.includes(taskRunId),
     )
   })
   const isOn = computed(
-    () => isAvailable.value && (wanted.value ?? hasPicked.value),
+    () =>
+      isAvailable.value &&
+      !offKeys.has(toValue(options.viewKey)) &&
+      (wanted.value ?? (hasPicked.value || !!toValue(options.hasPreviousRun))),
   )
   const shown = computed(() => (isOn.value ? groups.value : []))
   // Bars are mostly the rain behind a line, so a line goes first
   const choice = computed(() => {
-    const lines = shown.value.filter(({ item }) => item.type === 'line')
-    const preferred = lines.length > 0 ? lines : shown.value
+    // Not a hindcast, as the runs are compared from the latest T0 on
+    const forecasts = shown.value.filter(hasForecasts)
+    const possible = forecasts.length > 0 ? forecasts : shown.value
+    const lines = possible.filter(({ item }) => item.type === 'line')
+    const preferred = lines.length > 0 ? lines : possible
     return (
       shown.value.find(({ value }) => value === chosen.value) ??
       preferred.find(({ item }) => item.thresholds?.length) ??
@@ -201,7 +337,9 @@ export function useRunComparison(options: RunComparisonOptions) {
       (a, b) => (a.run.index ?? Infinity) - (b.run.index ?? Infinity) || 0,
     ),
   )
-  const formatDate = useRunDates(() => entries.value.map(({ run }) => run))
+  const formatDate = useRunDates(() =>
+    entries.value.flatMap(({ run: { t0 } }) => (t0 ? { t0 } : [])),
+  )
   // A run of which the model is not known says nothing about it
   const hasOtherModels = computed(() => {
     const ids = entries.value.flatMap(({ run }) => run.workflowId ?? [])
@@ -209,7 +347,7 @@ export function useRunComparison(options: RunComparisonOptions) {
   })
 
   function toNamedRun({ run, isAdded }: Entry) {
-    const date = formatDate(run.t0)
+    const date = run.t0 ? formatDate(run.t0) : ''
     const number = run.index === undefined ? '' : `[${run.index}]`
     const own = isAdded ? t('previousRun.show') : number
     return {
@@ -225,39 +363,45 @@ export function useRunComparison(options: RunComparisonOptions) {
     }
   }
 
-  const getState = useLoadedPeriods(
-    () => toValue(options.status),
-    () => toValue(options.status).requestedPeriod,
-  )
   function compare(): RunComparisonState | undefined {
     if (!isOn.value) return undefined
     if (!choice.value) return { type: 'onlyEnsembles' }
     const states = entries.value.map(({ key, isAdded }) =>
-      isAdded ? 'loaded' : getState(key),
+      isAdded ? toValue(options.added)!.state : getState(key),
     )
-    if (states.includes('loading')) return { type: 'loading' }
-    const units = entries.value.map(({ series }) => series.header.unit)
+    const units = entries.value.flatMap(
+      ({ series }) => series?.header.unit ?? [],
+    )
     if (new Set(units).size > 1) return { type: 'otherUnit' }
     const { item } = choice.value
     const values = entries.value.map(({ run, series }, index) => ({
-      t0: run.t0,
+      // Without a T0 there are no values either
+      t0: run.t0 ?? new Date(0),
       // Those of another period say nothing about this one
-      data: states[index] === 'failed' ? [] : (series.data ?? []),
-      step: getTimeStep(series),
+      data: states[index] === 'loaded' ? (series?.data ?? []) : [],
+      step: series && getTimeStep(series),
     }))
-    if (values.filter(({ data }) => data.length > 0).length < 2)
-      return { type: states.includes('failed') ? 'notLoaded' : 'noValues' }
+    const runs = entries.value.map((entry, index) => ({
+      ...toNamedRun(entry),
+      state: states[index],
+    }))
+    if (values.filter(({ data }) => data.length > 0).length < 2) {
+      if (states.includes('loading')) return { type: 'loading' }
+      const failed = runs.filter(({ state }) => state === 'failed')
+      const names = failed.map(({ name }) => name)
+      return names.length > 0
+        ? { type: 'notLoaded', run: names.join(', ') }
+        : { type: 'noValues' }
+    }
     const levels = getUniqueLevels(
       (item.thresholds ?? []).map(({ value, description }) => ({
         value,
         name: description.trim(),
       })),
     )
-    const shared = { levels, periodEnd: toValue(options.period)?.[1] }
-    const runs = entries.value.map((entry, index) => ({
-      ...toNamedRun(entry),
-      isFailed: states[index] === 'failed',
-    }))
+    // Of the loaded values: after a zoom a run can go on after those
+    const period = toValue(options.status).period ?? toValue(options.period)
+    const shared = { levels, periodEnd: period?.[1] }
     const unit = getSeriesUnit(item, toValue(options.series))
     if (values.length === 2) {
       const [current, previous] = values
@@ -287,7 +431,7 @@ export function useRunComparison(options: RunComparisonOptions) {
       choice.value?.value,
       entries.value.map((entry) => entry.run.key),
     ])
-    return state.type === 'loading' && before?.key === key
+    return isLoading(state) && before?.key === key && !isLoading(before.state)
       ? before
       : { key, state }
   })
@@ -296,7 +440,7 @@ export function useRunComparison(options: RunComparisonOptions) {
     /** Whether a series has more than one run in the display */
     isAvailable,
     isOn,
-    toggle: () => (wanted.value = !isOn.value),
+    toggle,
     choices: computed(() =>
       shown.value.map(({ value, label }) => ({ value, label })),
     ),

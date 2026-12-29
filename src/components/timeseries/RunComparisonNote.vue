@@ -1,7 +1,8 @@
 <template>
   <!-- It can scroll when there are many levels, so the keyboard has to get there.
        In a low window it leaves the lowest chart, its legend and the run line
-       their 15.5rem, as the time axis is out of view otherwise -->
+       their 15.5rem, as the time axis is out of view otherwise. Of a table the
+       first run is always in view -->
   <section
     ref="note"
     :tabindex="isScrollable ? 0 : -1"
@@ -9,57 +10,71 @@
       t(several || names ? 'runComparison.show' : 'previousRun.show')
     "
     :aria-busy="state.type === 'loading'"
-    class="tw:max-h-[min(40%,max(4rem,100%-15.5rem))] tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
+    :class="
+      several
+        ? 'tw:max-h-[min(40%,max(7.25rem,100%-15.5rem))]'
+        : 'tw:max-h-[min(40%,max(4rem,100%-15.5rem))]'
+    "
+    class="tw:@container tw:shrink-0 tw:overflow-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:pb-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
     data-testid="previous-run-note"
   >
-    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
-      <span class="tw:font-medium">{{ heading }}</span>
-      <UiSelect
-        v-if="choices.length > 1"
-        v-model="choice"
-        :items="choices"
-        :aria-label="t('previousRun.series')"
-        density="compact"
-        class="tw:w-64 tw:max-w-full"
-      />
-      <span v-if="ready" class="tw:text-muted">{{
-        t('previousRun.range', {
-          start: format(ready.comparison.start),
-          end: format(ready.comparison.end),
-        })
-      }}</span>
-      <!-- Always there, as readers only follow a region that they know -->
+    <!-- As wide as the table, so the text beside that can stay in view -->
+    <div class="tw:w-max tw:min-w-full">
       <div
-        aria-live="polite"
-        :class="{ 'tw:w-full': !message }"
-        data-testid="previous-run-result"
+        class="tw:sticky tw:start-0 tw:flex tw:w-[100cqw] tw:flex-wrap tw:items-center tw:gap-x-2 tw:px-2 tw:pt-1"
       >
-        <template v-if="message">{{ message }}</template>
-        <RunComparisonTable v-else-if="table" v-bind="table" />
-        <ul
-          v-else
-          class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
+        <span class="tw:font-medium">{{ heading }}</span>
+        <UiSelect
+          v-if="choices.length > 1"
+          v-model="choice"
+          :items="choices"
+          :aria-label="t('previousRun.series')"
+          density="compact"
+          class="tw:max-w-64 tw:flex-1 tw:basis-40"
+        />
+        <span v-if="ready" class="tw:text-muted">{{
+          t('previousRun.range', {
+            start: format(ready.comparison.start),
+            end: format(ready.comparison.end),
+          })
+        }}</span>
+        <!-- Always there, as readers only follow a region that they know. Not for
+             the table, as all of that would be read after each zoom -->
+        <div
+          aria-live="polite"
+          :class="{ 'tw:w-full': ready }"
+          data-testid="previous-run-result"
         >
-          <li v-for="text in levelTexts" :key="text">{{ text }}</li>
-          <li>{{ maximumText }}</li>
-        </ul>
-        <template v-if="!message">
-          <p v-if="remarks.length > 0" class="tw:m-0">
-            {{ remarks.join(' ') }}
-          </p>
-          <p v-if="caveats.length > 0" class="tw:m-0 tw:text-muted">
-            {{ caveats.join(' ') }}
-          </p>
-        </template>
+          <template v-if="message">{{ message }}</template>
+          <ul
+            v-else-if="ready"
+            class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
+          >
+            <li v-for="text in levelTexts" :key="text">{{ text }}</li>
+            <li>{{ maximumText }}</li>
+          </ul>
+        </div>
+        <UiButton
+          v-if="canRetry"
+          ref="retryButton"
+          variant="text"
+          size="sm"
+          @click="emit('retry')"
+          >{{ t('charts.tryAgain') }}</UiButton
+        >
       </div>
-      <UiButton
-        v-if="canRetry"
-        ref="retryButton"
-        variant="text"
-        size="sm"
-        @click="emit('retry')"
-        >{{ t('charts.tryAgain') }}</UiButton
+      <RunComparisonTable v-if="table" v-bind="table" />
+      <div
+        v-if="!message && (remarks.length > 0 || caveats.length > 0)"
+        class="tw:sticky tw:start-0 tw:w-[100cqw] tw:px-2"
       >
+        <p v-if="remarks.length > 0" class="tw:m-0">
+          {{ remarks.join(' ') }}
+        </p>
+        <p v-if="caveats.length > 0" class="tw:m-0 tw:text-muted">
+          {{ caveats.join(' ') }}
+        </p>
+      </div>
     </div>
   </section>
 </template>
@@ -112,8 +127,11 @@ const format = (time: number) => d(time, 'shortDateTime')
 const note = useTemplateRef<HTMLElement>('note')
 const isScrollable = ref(false)
 function updateScrollable() {
-  const { scrollHeight = 0, clientHeight = 0 } = note.value ?? {}
-  isScrollable.value = scrollHeight > clientHeight
+  const area = note.value
+  isScrollable.value =
+    !!area &&
+    (area.scrollHeight > area.clientHeight ||
+      area.scrollWidth > area.clientWidth)
 }
 useResizeObserver(note, updateScrollable)
 // At its largest height another text does not resize it
@@ -155,7 +173,9 @@ const heading = computed(() => {
 const message = computed(() => {
   if (ready.value || several.value) return undefined
   const texts = props.names ? 'runComparison' : 'previousRun'
-  const run = props.state.type === 'alreadyShown' ? props.state.shownAs : ''
+  const { state } = props
+  const shownAs = state.type === 'alreadyShown' ? state.shownAs : ''
+  const run = state.type === 'notLoaded' ? state.run : shownAs
   return t(`${texts}.state.${props.state.type}`, { run })
 })
 
@@ -339,7 +359,9 @@ const caveats = computed(() => {
 function getSeveralRemarks(state: SeveralRunsState): string[] {
   const { runs, comparison, hasOtherModels } = state
   const { lowLevels, isBelowLowLevels } = comparison
-  const ends = comparison.runs.map(({ maximum }) => maximum?.endsAt)
+  const ends = comparison.runs
+    .filter(({ type }) => type === 'compared')
+    .map(({ maximum }) => maximum?.endsAt)
   // When all end at one time, that is the end in the caption
   const isOneEnd = new Set(ends).size === 1
   return [
@@ -362,39 +384,38 @@ function getSeveralRemarks(state: SeveralRunsState): string[] {
   ]
 }
 
-function getCellText(passage: RunPassage): string {
+function getCellText(passage: RunPassage, isRising: boolean): string {
   if (passage.type === 'from' || passage.type === 'later')
     return t(`runComparison.${passage.type}`, { time: format(passage.time) })
-  const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
-  return t(`runComparison.${key}`)
+  if (passage.type === 'fromStart') return t('runComparison.fromStart')
+  // How high a rising run gets is not known
+  return t(`runComparison.${isRising ? 'notYet' : 'never'}`)
 }
 
 const NOTHING = '–'
+
+/** Why nothing is known of a run */
+const UNKNOWN = {
+  loaded: 'noForecast',
+  loading: 'loading',
+  failed: 'notLoaded',
+} as const
 
 const table = computed(() => {
   if (!several.value) return undefined
   const { runs, comparison } = several.value
   const { start, end, levels } = comparison
-  const rows = runs.map(({ title, isFailed }, index): RunComparisonRow => {
+  const rows = runs.map(({ title, state }, index): RunComparisonRow => {
     const { type, maximum, difference, passages } = comparison.runs[index]
     if (type === 'noValues')
       return {
         name: title,
-        cells: [
-          NOTHING,
-          NOTHING,
-          t(`runComparison.${isFailed ? 'notLoaded' : 'noForecast'}`),
-        ],
+        cells: [NOTHING, NOTHING, t(`runComparison.${UNKNOWN[state]}`)],
         lastSpan: 1 + levels.length,
       }
     const { max, maxTime } = maximum!
     const highest = [withUnit(max), format(maxTime)]
-    if (type === 'rising')
-      return {
-        name: title,
-        cells: [...highest, t('runComparison.rising')],
-        lastSpan: 1 + levels.length,
-      }
+    const isRising = type === 'rising'
     const texts = difference
       ? [getValueText(difference.value), ...getTimeTexts(difference.time)]
       : []
@@ -402,13 +423,19 @@ const table = computed(() => {
       name: title,
       cells: [
         ...highest,
-        texts.map(({ text }) => text).join(', ') || NOTHING,
-        ...passages.map(getCellText),
+        isRising
+          ? t('runComparison.rising')
+          : texts.map(({ text }) => text).join(', ') || NOTHING,
+        ...levels.map((_, level) =>
+          passages[level] ? getCellText(passages[level], isRising) : NOTHING,
+        ),
       ],
     }
   })
+  const compared = comparison.runs.filter(({ type }) => type === 'compared')
+  const caption = compared.length > 1 ? 'caption' : 'nothingCompared'
   return {
-    caption: t('runComparison.caption', {
+    caption: t(`runComparison.${caption}`, {
       start: format(start),
       end: format(end),
     }),

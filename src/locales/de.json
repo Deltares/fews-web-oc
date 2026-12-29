@@ -923,24 +923,27 @@
     "when": "Wann",
     "against": "Gegenüber {run}",
     "above": "Über {level}",
-    "rising": "Steigt beim letzten Wert noch: nicht verglichen",
+    "rising": "steigt da noch: nicht verglichen",
     "noForecast": "Keine Vorhersagewerte in diesem Zeitraum: nicht verglichen",
     "from": "ab {time}",
     "fromStart": "schon zu Beginn",
     "later": "erst nach diesem Zeitraum, ab {time}",
     "never": "nicht",
-    "notAbove": "Kein verglichener Lauf hat in diesem Zeitraum einen Wert über {levels}.",
+    "notAbove": "Keiner der geladenen Werte liegt in diesem Zeitraum über {levels}.",
     "below": "Alle verglichenen Läufe bleiben in diesem Zeitraum unter {levels}.",
     "otherModels": "Die Läufe sind von verschiedenen Modellen.",
+    "notLoaded": "Die Werte konnten nicht geladen werden: nicht verglichen",
+    "notYet": "noch nicht",
+    "loading": "Wird geladen…",
+    "nothingCompared": "Werte von {start} bis {end}; keine zwei Läufe sind vergleichbar",
     "state": {
       "loading": "Wird geladen…",
       "noValues": "Keine Werte zum Vergleichen in diesem Zeitraum.",
       "noSharedTime": "Die Läufe haben in diesem Zeitraum keine Vorhersagewerte für die gleiche Zeit.",
       "otherUnit": "Die Läufe haben diese Reihe in verschiedenen Einheiten, daher sind sie nicht vergleichbar.",
-      "notLoaded": "Die Werte der Läufe konnten nicht geladen werden.",
+      "notLoaded": "Die Werte von {run} konnten nicht geladen werden.",
       "onlyEnsembles": "Ensembles können noch nicht verglichen werden."
-    },
-    "notLoaded": "Die Werte konnten nicht geladen werden: nicht verglichen"
+    }
   },
   "timeSeries": {
     "close": "Zeitreihen schließen",

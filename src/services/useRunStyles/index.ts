@@ -17,7 +17,9 @@ export interface RunStylesOptions {
 }
 
 /** "28 Dec, 00:00"; all of it when the runs differ in the year or the zone */
-export function useRunDates(runs: MaybeRefOrGetter<readonly DisplayRun[]>) {
+export function useRunDates(
+  runs: MaybeRefOrGetter<readonly Pick<DisplayRun, 't0'>[]>,
+) {
   const { locale } = useI18n()
   const { d } = useDisplayDateFormat()
   const needsAll = computed(() => {

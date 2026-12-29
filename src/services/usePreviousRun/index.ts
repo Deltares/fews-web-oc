@@ -492,6 +492,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
             sourceKey: drawn.value.item.dataResources[0],
             key: drawn.value.key,
             series: previous.value,
+            state: getStates(drawn.value.item.dataResources[0]).previous,
           }
         : undefined,
     ),

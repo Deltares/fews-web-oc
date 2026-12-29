@@ -13,14 +13,14 @@ import {
 export interface ComparedRun {
   /**
    * Rising when its highest value is its last one: how high it gets is not
-   * known, so nothing of it is compared
+   * known, so it is not compared with the first run
    */
   type: 'compared' | 'rising' | 'noValues'
   /** The highest value: in the shared time, or of a rising run in all of it */
   maximum?: RunMaximum
   /** Of the maxima: this run minus the first one, when they are comparable */
   difference?: { value: number; time?: number }
-  /** For each of the levels of the comparison; empty when not compared */
+  /** For each of the levels of the comparison; empty without values */
   passages: RunPassage[]
 }
 
@@ -30,11 +30,11 @@ export interface RunsComparison {
   end: number
   /** In the order in which they were given; the others are compared with the first */
   runs: ComparedRun[]
-  /** The levels that at least one of the runs is above */
+  /** The levels that at least one of the runs is above, also a rising one */
   levels: ComparedLevel[]
-  /** Those that none is above */
+  /** Those that none of the values is above; empty when there are no values */
   lowLevels: ComparedLevel[]
-  /** All values are below these levels, and none is missing */
+  /** All runs are compared and stay below these levels, with no value missing */
   isBelowLowLevels: boolean
   /** See `LevelReport` */
   imprecision?: number
@@ -88,14 +88,16 @@ export function compareManyRuns({
   const compared = runs.map((run, index): ComparedRun => {
     const scan = scans[index]
     if (!scan) return { type: 'noValues', passages: [] }
-    if (isRising(scan)) {
-      const { max, maxTime, hasGaps } = scan
-      const maximum = { max, maxTime, hasGaps, isRising: true }
-      return { type: 'rising', maximum, passages: [] }
-    }
     const own = compare(run, run)
+    const passages = own?.levels.map(({ current }) => current) ?? []
+    imprecision = Math.max(imprecision, own?.imprecision ?? 0)
+    if (isRising(scan)) {
+      const { max, maxTime } = scan
+      const hasGaps = scan.hasGaps || !!own?.current.hasGaps
+      const maximum = { max, maxTime, hasGaps, isRising: true }
+      return { type: 'rising', maximum, passages }
+    }
     if (!own) return { type: 'noValues', passages: [] }
-    imprecision = Math.max(imprecision, own.imprecision ?? 0)
     const isFirstComparable = scans[0] && !isRising(scans[0])
     const difference =
       index > 0 && isFirstComparable
@@ -104,7 +106,7 @@ export function compareManyRuns({
     return {
       type: 'compared',
       maximum: own.current,
-      passages: own.levels.map(({ current }) => current),
+      passages,
       ...(difference
         ? {
             difference: {
@@ -124,6 +126,7 @@ export function compareManyRuns({
       ({ passages }) => passages[index] && isAbove(passages[index]),
     ),
   )
+  const hasPassages = compared.some(({ passages }) => passages.length > 0)
   return {
     start: shared.start,
     end: shared.end,
@@ -132,9 +135,14 @@ export function compareManyRuns({
       passages: run.passages.filter((_, index) => isPassed[index]),
     })),
     levels: levels.filter((_, index) => isPassed[index]),
-    lowLevels: levels.filter((_, index) => !isPassed[index]),
-    isBelowLowLevels: compared.every(({ passages }) =>
-      passages.every(({ type }, index) => isPassed[index] || type === 'below'),
+    // Without a value nothing is known, also not that a level is not passed
+    lowLevels: hasPassages ? levels.filter((_, index) => !isPassed[index]) : [],
+    isBelowLowLevels: compared.every(
+      ({ type, passages }) =>
+        type === 'compared' &&
+        passages.every(
+          ({ type }, index) => isPassed[index] || type === 'below',
+        ),
     ),
     ...(imprecision > 0 ? { imprecision } : {}),
   }

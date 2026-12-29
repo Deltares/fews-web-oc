@@ -61,9 +61,56 @@ describe('compareManyRuns', () => {
     expect(result.runs[1]).toEqual({
       type: 'rising',
       maximum: { max: 3, maxTime: at(2), hasGaps: false, isRising: true },
-      passages: [],
+      passages: [{ type: 'notAbove' }],
     })
     expect(result.runs[2].difference).toEqual({ value: -1, time: HOUR })
+  })
+
+  it('has the levels that runs that are still rising pass', () => {
+    const rising = (last: number) => run(0, [1, 5, last])
+    const levels = [level(3), level(8), level(20)]
+    const all = compareManyRuns({
+      runs: [rising(10), rising(9), rising(8)],
+      levels,
+    })!
+    expect(all.levels).toEqual([level(3), level(8)])
+    expect(all.runs.map(({ passages }) => passages[1].type)).toEqual([
+      'from',
+      'from',
+      'notAbove',
+    ])
+    expect(all.lowLevels).toEqual([level(20)])
+    // The runs can still get there
+    expect(all.isBelowLowLevels).toBe(false)
+
+    const first = compareManyRuns({
+      runs: [rising(10), run(0, [1, 2, 1]), run(0, [1, 2, 1])],
+      levels,
+    })!
+    expect(first.levels).toEqual([level(3), level(8)])
+    expect(first.runs.map(({ passages }) => passages[1].type)).toEqual([
+      'from',
+      'below',
+      'below',
+    ])
+  })
+
+  it('has the levels that a rising run passes after the shared time', () => {
+    const result = compareManyRuns({
+      runs: [run(0, [1, 2, 1]), run(0, [1, 2, 1]), run(0, [1, 1, 1, 1, 10])],
+      levels: [level(8)],
+    })!
+    expect(result.runs[2].passages).toEqual([{ type: 'later', time: at(4) }])
+    expect(result.levels).toEqual([level(8)])
+  })
+
+  it('does not say that all runs stay below a level when one is unknown', () => {
+    const result = compareManyRuns({
+      runs: [run(0, [1, 2, 1]), run(0, [1, 2, 1]), run(0, [])],
+      levels: [level(8)],
+    })!
+    expect(result.lowLevels).toEqual([level(8)])
+    expect(result.isBelowLowLevels).toBe(false)
   })
 
   it('compares nothing with a first run that is still rising', () => {

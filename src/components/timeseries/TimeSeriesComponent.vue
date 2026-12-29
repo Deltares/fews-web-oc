@@ -239,7 +239,7 @@ import RunLine from './RunLine.vue'
 import { useOverviewPeaks } from '@/services/useOverviewPeaks'
 import { usePreviousRun } from '@/services/usePreviousRun'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
-import { useRunComparison } from '@/services/useRunComparison'
+import { useRunComparison, type NamedRun } from '@/services/useRunComparison'
 import { useRunStyles } from '@/services/useRunStyles'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -717,11 +717,12 @@ const {
   status: chartLoadStatus,
   period: fullDomain,
   added: addedRun,
+  hasPreviousRun: () => previousRunState.value?.type === 'alreadyShown',
 })
 const comparisonSwitch = computed(() =>
   hasComparison.value ? { isOn: isComparisonOn.value } : null,
 )
-const NO_NAME = { name: '', title: '', isFailed: false }
+const NO_NAME: NamedRun = { name: '', title: '', state: 'loaded' }
 /** Two runs are compared in sentences, more in a table */
 const comparison = computed(() => {
   const { value: state } = comparisonState
