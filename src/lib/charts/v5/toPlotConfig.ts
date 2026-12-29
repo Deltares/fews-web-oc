@@ -92,6 +92,8 @@ export interface ToPlotConfigOptions {
   isBrush?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
+  /** The chosen time has a row below the plot, above the labels of the axis */
+  hasTimeRow?: boolean
   /** The least margins, for the buttons in the top right corner of the chart */
   corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
@@ -370,7 +372,7 @@ export function getV5PlotMargins(
     | ChartsSettings['verticalProfileChart'],
   options: Pick<
     ToPlotConfigOptions,
-    'verticalProfile' | 'isBrush' | 'hasTimeLabels' | 'corner'
+    'verticalProfile' | 'isBrush' | 'hasTimeLabels' | 'hasTimeRow' | 'corner'
   > = {},
 ): NonNullable<PlotConfig['margins']> {
   const margins = {
@@ -398,6 +400,8 @@ export function getV5PlotMargins(
     margins.top = 5
     margins.bottom = 25
   }
+  // The labels are one row lower, see TimeSeriesChartV5
+  if (options.hasTimeRow) margins.bottom = 50
 
   if (options.corner) {
     margins.right = Math.max(margins.right, options.corner.width)
