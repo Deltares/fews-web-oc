@@ -49,6 +49,7 @@ import { MapLayerConfig } from '@deltares/fews-pi-requests'
 import { usePermissionsStore } from './stores/permissions'
 import { configManager } from './services/application-config'
 import { useIsEmbedded } from './services/useIsEmbedded'
+import { usePageAnnouncement } from './services/usePageAnnouncement'
 import { usePageMetadata } from './services/usePageMetadata'
 import { usePageName } from './services/usePageName'
 import {
@@ -115,6 +116,7 @@ usePageMetadata(() => configStore.general, {
   pageName: page.name,
   isEmbedded,
 })
+usePageAnnouncement(page, isEmbedded)
 
 watch(
   () => configStore.general.mapLayerConfig,

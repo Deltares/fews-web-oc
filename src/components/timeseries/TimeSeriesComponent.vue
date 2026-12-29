@@ -158,6 +158,7 @@
         <div
           v-html="informationContent"
           v-restore-styles
+          v-below-page-heading
           class="tw:p-4 tw:h-full tw:w-full"
         />
       </UiWindowItem>
@@ -276,6 +277,7 @@ import {
   getSubplotWithDomain,
 } from '@/lib/display/utils'
 import { getViewKey } from '@/lib/display/viewKey'
+import { vBelowPageHeading } from '@/directives/belowPageHeading'
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
