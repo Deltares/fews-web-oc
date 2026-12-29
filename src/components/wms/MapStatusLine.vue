@@ -162,7 +162,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { onFocusin, onFocusout } = useMapFocusReturn()
+const { onFocusin, onFocusout, returnFocusFrom } = useMapFocusReturn()
 
 const isFailure = computed(
   () =>
@@ -242,7 +242,10 @@ watch(
     stayingHeight,
   ],
   () => {
-    isRunIn.value = hasRoomForRun()
+    const isIn = hasRoomForRun()
+    // Before it is hidden, which would drop the focus
+    if (!isIn) returnFocusFrom(runPlate.value)
+    isRunIn.value = isIn
     emit('placeRun', isRunIn.value)
   },
   { flush: 'post' },

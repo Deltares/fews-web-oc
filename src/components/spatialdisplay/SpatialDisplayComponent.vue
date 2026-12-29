@@ -1452,13 +1452,18 @@ const runPlate = computed(() =>
 // the run in the toolbar warns instead
 const legendRoom = shallowRef<LegendRoom>()
 const isPlateIn = ref(true)
-/** A phone does not always show the select, and B is not of the run in it */
+/**
+ * The select can warn of the picture when the run that it names is that of the
+ * picture: not of B, nor while the picture of another run is still on the map.
+ * A phone does not always show the select.
+ */
 const hasRunSelect = computed(
   () =>
     showLayerControls.value &&
     !phoneControls.value &&
     !isKeptShown.value &&
-    taskRunId.value !== undefined,
+    taskRunId.value !== undefined &&
+    shownPicture.value?.taskRunId === taskRunId.value,
 )
 const runSelectWarning = computed(() => {
   if (!runPlate.value || isPlateIn.value || !hasRunSelect.value) {

@@ -11,7 +11,10 @@ interface StoryService {
   chosenRun?: Record<string, unknown>
   release: () => void
 }
-type Mount = (id: string, props?: object) => Promise<unknown>
+type Mount = (
+  id: string,
+  props?: object,
+) => Promise<{ update: (props: object) => Promise<unknown> }>
 type StoryWindow = Window & { storyService: StoryService }
 
 const press = (page: Page, name: string) =>
@@ -617,15 +620,23 @@ async function openSized(
   run: 'older' | 'outside' | 'whatIf' = 'older',
 ) {
   await page.setViewportSize({ width: 1300, height: 800 })
-  await mount(sized, { width, height, ...props })
+  const component = await mount(sized, { width, height, ...props })
   await page.evaluate((run) => Object.assign(window, { storyRun: run }), run)
   await expect(levelsOf(page).first()).toBeAttached()
   await press(page, 'Choose a run')
   // Said on the plate, or else in the select of the run
   await expect(plate(page).or(selectWarning(page)).first()).toBeVisible()
-  if (run !== 'outside') return
-  await slider(page).press('End')
-  await expect(page.getByTestId('map-run-spoken')).toContainText('Outside')
+  if (run === 'outside') {
+    await slider(page).press('End')
+    await expect(page.getByTestId('map-run-spoken')).toContainText('Outside')
+  }
+  return component
+}
+
+async function pickCurrentRunInSelect(page: Page) {
+  await page.getByRole('button', { name: 'Select task run' }).click()
+  // The first is that of the current runs
+  await page.locator('.map-control-panel').getByRole('button').first().click()
 }
 
 /**
@@ -661,14 +672,19 @@ const measureLegend = (page: Page) =>
 
 /** The plate is either over none of the legend, or left to the select */
 async function expectLegendUncovered(page: Page) {
-  if (!(await plate(page).isVisible())) {
-    await expect(selectWarning(page)).toHaveText('Not current')
-    return
-  }
-  await expect(selectWarning(page)).toHaveCount(0)
-  const above = (await plate(page).boundingBox())!
-  const below = (await page.locator('.map-legend__plate').boundingBox())!
-  expect(above.y + above.height).toBeLessThanOrEqual(below.y)
+  // Where the run is said can still change while the map settles
+  await expect(async () => {
+    if (!(await plate(page).isVisible())) {
+      await expect(selectWarning(page)).toHaveText('Not current', {
+        timeout: 100,
+      })
+      return
+    }
+    await expect(selectWarning(page)).toHaveCount(0, { timeout: 100 })
+    const above = (await plate(page).boundingBox())!
+    const below = (await page.locator('.map-legend__plate').boundingBox())!
+    expect(above.y + above.height).toBeLessThanOrEqual(below.y)
+  }).toPass()
 }
 
 // What is in view on next, and more: with the toolbar as it is, the select of
@@ -784,13 +800,44 @@ test('goes back to the current run by picking it in the select', async ({
   page,
 }) => {
   await openSized(mount, page, [400, 300])
-  await page.getByRole('button', { name: 'Select task run' }).click()
-  // The first is that of the current runs
-  await page.locator('.map-control-panel').getByRole('button').first().click()
+  await pickCurrentRunInSelect(page)
   await expect(selectWarning(page)).toHaveCount(0)
   await expect(plate(page)).toBeHidden()
   await expect(legend(page)).toHaveCount(0)
   await expect(follow(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('does not warn in the select of a run that the picture is not of', async ({
+  mount,
+  page,
+}) => {
+  await openSized(mount, page, [400, 300])
+  // The picture of the older run is on the map
+  await page.waitForTimeout(800)
+  await page.evaluate(() => Object.assign(window, { storyPictures: 'wait' }))
+  await pickCurrentRunInSelect(page)
+  // The select names the current run, while the map still shows the older one
+  await expect(selectWarning(page)).toHaveCount(0)
+  await expect(legend(page)).toContainText('Non-current · T0')
+  await expect(legend(page)).toBeInViewport({ ratio: 0.9 })
+
+  await page.evaluate(() => {
+    Object.assign(window, { storyPictures: undefined })
+    window.dispatchEvent(new Event('story-answer'))
+  })
+  await expect(legend(page)).toHaveCount(0)
+  await expect(selectWarning(page)).toHaveCount(0)
+})
+
+test('keeps the keyboard at the map when a resize takes the plate away', async ({
+  mount,
+  page,
+}) => {
+  const component = await openSized(mount, page, [900, 420])
+  await showCurrent(page).focus()
+  await component.update({ width: 400, height: 300 })
+  await expect(plate(page)).toBeHidden()
+  await expect(page.locator('.maplibregl-canvas')).toBeFocused()
 })
 
 test('leaves the run in the legend where there is no select of it', async ({

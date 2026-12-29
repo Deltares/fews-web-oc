@@ -329,7 +329,13 @@ const legend = {
  */
 async function picture(): Promise<Response> {
   const { storyPictures } = window as { storyPictures?: string }
-  if (storyPictures === 'wait') return new Promise(() => {})
+  // Until a test asks for the answers that wait
+  if (storyPictures === 'wait') {
+    return new Promise((resolve) => {
+      const answer = () => resolve(picture())
+      window.addEventListener('story-answer', answer, { once: true })
+    })
+  }
   if (storyPictures === 'fail') return new Response('', { status: 500 })
   const canvas = new OffscreenCanvas(8, 8)
   const context = canvas.getContext('2d')!
